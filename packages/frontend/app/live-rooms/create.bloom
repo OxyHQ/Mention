@@ -1,0 +1,5 @@
+/// `/live-rooms/create`: an address, not a screen (the original's `CreateRoomRedirect`). Creating is Live Rooms' Create sheet, so its entry is
+/// replaced by `/live-rooms`.
+struct LiveRoomCreate: View {
+  var body: some View { Redirect(to: "/live-rooms") }
+}

@@ -1,0 +1,211 @@
+// Live Rooms (`app/(app)/live-rooms/index.tsx`): the toolbar's "Live Rooms" with Create, and the reader's Syra rooms: "Live Now" (the live red
+// disc, "Join the conversation") over the live rooms' cards and "Upcoming" (the accent disc, "Scheduled rooms") over the scheduled ones. The first
+// read draws the rooms' skeleton; a failed read with nothing to show the offline state with Try again; no room the rooms' art with Create Room.
+// Signed out it is `SessionGate`'s prompt (`agora.signInRequired`), and Create is offered only to a reader who can create.
+//
+// A room's card opens the room's page (`/live-rooms/<id>`). The original opened a live room's audio sheet at once (Syra's LiveKit room);
+// Bloom has no WebRTC audio node yet, so a live room opens its page, which says it is live and who is in it.
+
+import Core
+import Home
+import Illustrations
+import Session
+
+/// A section's disc (`w-9 h-9`).
+let LIVE_ROOMS_SECTION_DISC = 36.0
+
+/// A section's heading (`SectionHeader`): its disc (36), then the title (20 on 28, bold) over the subtitle (13, muted), 12 apart; 12 above the cards.
+struct LiveRoomsSection: View {
+  let live: Bool
+  let title: String
+  let subtitle: String
+  let rooms: [LiveRoomInfo]
+  let onOpen: (LiveRoomInfo) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        if live {
+          RoomStatusDisc(live: true, size: 36)
+        } else {
+          VStack { Icon(.calendar).size("18").foreground(.onPrimary) }
+          .frame(width: LIVE_ROOMS_SECTION_DISC, height: LIVE_ROOMS_SECTION_DISC)
+          .background(.primary)
+          .corner(.full)
+          .align(.center)
+          .justify(.center)
+        }
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(title).font(.xl).leading("28px").weight(.bold).role(.header)
+          Text(subtitle).font(.sm).leading("16px").foreground(.muted)
+        }
+        .grow()
+        .shrink(.normal)
+      }
+      VStack(spacing: .none) {
+        for room in rooms { RoomCard(room: room, onPress: { onOpen(room) }).id(room.id) }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .lg)
+    .frame(width: .full)
+  }
+}
+
+/// The toolbar the list draws signed in, and while the session is read with no Create yet.
+func liveRoomsToolbar(_ onCreate: (() -> Void)?) -> View {
+  TopToolbar(String(localized: "agora.title", defaultValue: "Live Rooms"))
+    .presentation(.floating)
+    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .toolbar(
+      Group {
+        if let onCreate {
+          Button {
+            Icon(.add)
+            Text("Create")
+          }
+          .size(.sm)
+          .onPress { onCreate() }
+        }
+      },
+    )
+    .inPage()
+}
+
+/// The list while the session is read: the toolbar over the rooms' skeleton.
+struct LiveRoomsPending: View {
+  var body: some View {
+    ScrollView { RoomsListSkeleton() }.topToolbar(liveRoomsToolbar(none))
+  }
+}
+
+/// The signed-in list.
+struct LiveRoomsList: View {
+  let onOpen: (String) -> Void
+  @State private var live: [LiveRoomInfo] = []
+  @State private var scheduled: [LiveRoomInfo] = []
+  @State private var fetched = false
+  @State private var failed = false
+  @State private var creating = false
+  @State private var refreshing = false
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+
+  /// `loadRooms`: the live and the scheduled rooms together; a failed read keeps the rooms already shown.
+  func load() async {
+    failed = false
+    let syra = session.syraClient(language: locale.identifier)
+    do {
+      async let liveRooms = fetchLiveRooms(syra, status: "live")
+      async let scheduledRooms = fetchLiveRooms(syra, status: "scheduled")
+      let nowLive = try await liveRooms
+      let later = try await scheduledRooms
+      live = nowLive
+      scheduled = later
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    fetched = true
+    refreshing = false
+  }
+
+  func content() -> View {
+    let hasRooms = !live.isEmpty || !scheduled.isEmpty
+    if !fetched {
+      RoomsListSkeleton()
+    } else if failed && !hasRooms {
+      EmptyState(String(localized: "agora.loadRoomsFailedTitle", defaultValue: "Couldn't load rooms"))
+      .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "agora.loadRoomsFailedMessage", defaultValue: "Check your connection and try again."))
+      .action(
+        Button {
+          Icon(.refresh)
+          Text(String(localized: "common.retry", defaultValue: "Try again"))
+        }
+        .onPress { Task { await load() } },
+      )
+      .padding(.vertical, "48")
+      .padding(.horizontal, .xl)
+    } else if !hasRooms {
+      EmptyState("No rooms available")
+      .illustration(RoomsIllustration(size: EMPTY_STATE_ART))
+      .description("Create a room to start a live audio conversation or schedule one for later")
+      .action(Button(String(localized: "agora.createRoom", defaultValue: "Create Room")).onPress { creating = true })
+      .padding(.vertical, "48")
+      .padding(.horizontal, .xl)
+    } else {
+      VStack(spacing: .none) {
+        if !live.isEmpty {
+          LiveRoomsSection(
+            live: true,
+            title: String(localized: "agora.liveNow", defaultValue: "Live Now"),
+            subtitle: "Join the conversation",
+            rooms: live,
+            onOpen: { room in onOpen(room.id) },
+          )
+        }
+        if !scheduled.isEmpty {
+          LiveRoomsSection(
+            live: false,
+            title: String(localized: "agora.upcoming", defaultValue: "Upcoming"),
+            subtitle: "Scheduled rooms",
+            rooms: scheduled,
+            onOpen: { room in onOpen(room.id) },
+          )
+        }
+      }
+      .padding(.bottom, .xl)
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    ScrollView { content().frame(width: .full) }
+    .contentGrows()
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      refreshing = true
+      Task { await load() }
+    } })
+    .topToolbar(liveRoomsToolbar({ creating = true }))
+    .documentTitle("Live Rooms")
+    .task(id: session.accountId ?? "") { await load() }
+    .sheet(
+      creating,
+      {
+        BottomSheet {
+          CreateRoomSheet(
+            onClose: { creating = false },
+            // A room started now opens its page (the original joined its audio); a scheduled one joins the list.
+            onCreated: { room, started in
+              Task { await load() }
+              if started { onOpen(room.id) }
+            },
+          )
+        }
+        .label("Create Room")
+      },
+      { onDismiss: { creating = false } },
+    )
+  }
+}
+
+/// `/live-rooms`: the reader's rooms, through the session's gate.
+public struct LiveRoomsScreen: View {
+  /// Opens a room's page (`/live-rooms/<id>`).
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    SessionGate(
+      title: String(localized: "agora.title", defaultValue: "Live Rooms"),
+      label: String(localized: "agora.signInRequired", defaultValue: "Sign in to join live rooms"),
+      description: String(
+        localized: "agora.signInRequiredDesc",
+        defaultValue: "Live audio conversations, and the rooms you host, appear here once you sign in.",
+      ),
+      pending: LiveRoomsPending(),
+    ) {
+      LiveRoomsList(onOpen: onOpen)
+    }
+  }
+}

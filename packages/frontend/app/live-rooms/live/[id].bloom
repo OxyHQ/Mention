@@ -1,0 +1,8 @@
+/// `/live-rooms/live/<id>` (the original's `LiveRoomRedirect`, what the right rail's rooms and shared links open): the original joined the room's
+/// audio and went to `/live-rooms`; Bloom has no WebRTC audio node yet, so the address is replaced by the room's page, `/live-rooms/<id>`, which
+/// says it is live and who is in it.
+struct LiveRoomLive: View {
+  let id: String
+
+  var body: some View { Redirect(to: id.isEmpty ? "/live-rooms" : "/live-rooms/\(percentEncoded(id))") }
+}

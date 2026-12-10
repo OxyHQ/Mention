@@ -30,8 +30,8 @@ struct LiveRoom: Equatable {
   let listeners: Int
 }
 
-/// Syra's live rooms (`getLiveRooms`): the list under `rooms` or `data`, or the answer itself; a room missing its id, title
-/// or host, or with no known status, is dropped (`parseRoom`).
+/// Syra's live rooms (`getLiveRooms`): the list under `rooms` or `data`, or the answer itself; a room missing its id (`_id`, or the `id` Syra
+/// answers with now), title or host, or with no known status, is dropped (`parseRoom`).
 func fetchLiveRooms(_ client: HTTPClient) async throws -> [LiveRoom] {
   let response = try await client.send(.get, "/rooms", query: ["status": "live"])
   let body = try response.json()
@@ -39,7 +39,7 @@ func fetchLiveRooms(_ client: HTTPClient) async throws -> [LiveRoom] {
   var rooms: [LiveRoom] = []
   for item in list {
     guard let room = item.object,
-      let id = room["_id"]?.string,
+      let id = room["_id"]?.string ?? room["id"]?.string,
       let title = room["title"]?.string,
       let host = room["host"]?.string else { continue }
     let status = room["status"]?.string ?? ""
@@ -50,11 +50,11 @@ func fetchLiveRooms(_ client: HTTPClient) async throws -> [LiveRoom] {
   return rooms
 }
 
-/// The host as a row names them (`useUserById` of Oxy's `GET /users/:id`): `@username`, else the display name, else the id's
-/// first ten characters.
+/// The host as a row names them (`useUserById` of Oxy's `GET /users/:id`, read as the reader with the session's Oxy client): `@username`, else
+/// the display name, else the id's first ten characters.
 func liveRoomHostName(_ userId: String, language: String) async -> String {
   do {
-    let response = try await oxyPublicClient(language: language).send(.get, "/users/\(percentEncoded(userId))")
+    let response = try await MentionSession.shared.oxyClient(language: language).send(.get, "/users/\(percentEncoded(userId))")
     if response.status < 400 {
       let user = oxyPayload(try response.json())?.object
       let username = user?["username"]?.string ?? ""
