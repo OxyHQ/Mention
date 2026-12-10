@@ -3,8 +3,8 @@
 // `.keyboardShortcut`: a key typed in a text field is the field's, and while a dialog or a sheet is open the page's keys wait. The
 // help dialog lists the keys from the same constants.
 //
-// `j` / `k` (the next and previous post, the original's `focusAdjacentPost` over the rows' `data-post-uri`) are not here: Bloom has no
-// way yet to move the keyboard focus between a list's rows, and a help dialog that lists keys that do nothing would lie.
+// `j` / `k` (the next and previous post, the original's `focusAdjacentPost` over the rows' `data-post-uri`) are the feed's own
+// (`FeedList`'s `.keyboardNavigation(.rows)`): Bloom moves the focus between the list's rows, and Enter opens the post.
 
 import Session
 
@@ -18,6 +18,8 @@ public struct KeyboardShortcut: Equatable {
 public let KEYBOARD_SHORTCUTS: [KeyboardShortcut] = [
   KeyboardShortcut(key: "n", description: "New post"),
   KeyboardShortcut(key: "/", description: "Search"),
+  KeyboardShortcut(key: "j", description: "Next post"),
+  KeyboardShortcut(key: "k", description: "Previous post"),
   KeyboardShortcut(key: "g h", description: "Go home"),
   KeyboardShortcut(key: "g n", description: "Go to Activity"),
   KeyboardShortcut(key: "g e", description: "Go to explore"),

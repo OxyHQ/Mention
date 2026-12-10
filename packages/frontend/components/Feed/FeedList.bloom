@@ -159,6 +159,8 @@ public struct FeedList: View {
     .itemKey { item, _ in feedListItemKey(item) }
     .itemType { item, _ in feedListItemType(item) }
     .stickyIndices(strip != none ? [0] : none)
+    // `j` / `k` (and ↓/↑ from a post) move the focus post by post, Enter opens it (the original's `focusAdjacentPost`).
+    .keyboardNavigation(.rows)
     .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
     .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
     .headerContent(header ?? VStack(spacing: .none) {})
