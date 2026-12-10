@@ -269,6 +269,8 @@ let STORY_TRAY_GRID = 9
 let STORY_CHIP_FILL = 48.0
 let STORY_CHIP_REST = 40.0
 let STORY_CHIP_TRACK = 6.0
+/// The GIFs' and the stickers' cards under the chips: 156 wide (Instagram's).
+let STORY_TRAY_CARD = 156.0
 /// A chip's glyph: 20. A form's people and songs: 40.
 let STORY_TRAY_ROW_PICTURE = 40.0
 
@@ -445,7 +447,7 @@ public struct StoryStickerTray: View {
     }
     return HStack(alignment: .center, spacing: .xs) {
       Icon(chip.glyph).size(.md).foregroundStyle(Color(hex: chip.tint)).accessibilityHidden(true)
-      Text(chip.label).font(.md).weight(.semibold).foregroundStyle(.black).lineLimit(1)
+      Text(chip.label).font(.lg).weight(.medium).foregroundStyle(.black).lineLimit(1)
     }
     .padding(.horizontal, .md)
     .padding(.vertical, .sm)
@@ -541,19 +543,21 @@ public struct StoryStickerTray: View {
       .padding(.all, .sm)
       .background(.white.opacity(0.1))
       .corner(.xl)
-      Text(title).font(.sm).weight(.semibold)
+      Text(title).font(.md).weight(.medium)
     }
-    .padding(.horizontal, .sm)
+    .frame(width: STORY_TRAY_CARD)
     .role(.button)
     .label(title)
     .onPress { opened = id }
   }
 
+  /// The two cards at their own width from the start, 16 apart (Instagram's), not halves of the row.
   func cards() -> View {
-    HStack(alignment: .start, spacing: .none) {
-      card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs")).flex(1)
-      card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers")).flex(1)
+    HStack(alignment: .start, spacing: .lg) {
+      card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs"))
+      card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers"))
     }
+    .justify(.start)
     .frame(width: .full)
   }
 

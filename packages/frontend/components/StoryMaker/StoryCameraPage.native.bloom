@@ -7,6 +7,7 @@
 import Core
 import MediaParts
 import Session
+import Stories
 
 public struct StoryCameraPage: View {
   private let camera = StoryCamera.shared
@@ -199,7 +200,7 @@ struct StoryCameraLive: View {
 
   @Environment(\.safeAreaInsets) private var insets
   private let settings = StoryCameraSettings.shared
-  @State private var controller = CameraController(facing: StoryCameraSettings.shared.frontFirst ? .front : .back)
+  @State private var controller = CameraController(facing: StoryCameraSettings.shared.opensFront() ? .front : .back)
   @State private var taking: Bool = false
   /// Seconds recorded, while a video records (updated a few times a second then, never at rest).
   @State private var elapsed: Double = 0.0
@@ -220,6 +221,12 @@ struct StoryCameraLive: View {
     if let newest = (await PhotoLibrary.recent(limit: 1)).first, (newest.mimeType ?? "").hasPrefix("image/") {
       lastThumb = newest.url.absoluteString
     }
+  }
+
+  /// The camera turned round, the lens kept for the next time it opens (Instagram's).
+  func flip() {
+    controller.flip()
+    StoryCameraSettings.shared.turned(front: controller.facing == .front)
   }
 
   func pinchZoom(_ factor: Double) {
@@ -348,7 +355,7 @@ struct StoryCameraLive: View {
   func railView() -> View {
     VStack(alignment: .leading, spacing: .xs) {
       railItem(
-        Text("Aa").font(.lg).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)"),
+        Text("Aa").font(.xl).weight(.regular).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)"),
         String(localized: "stories.camera.create", defaultValue: "Create"),
         on: false,
       ) { onText() }
@@ -394,7 +401,8 @@ struct StoryCameraLive: View {
       }
     }
     .padding(.leading, .md)
-    .layerAlignment(x: 0.0, y: 0.5)
+    // Create stands just under the card's middle and the tools open downwards from it (Instagram's).
+    .layerAlignment(x: 0.0, y: STORY_CAMERA_RAIL_AT)
   }
 
   /// One cell of the Layout's grid over the preview: the photo taken for it, else its frame (the next one brighter).
@@ -487,7 +495,7 @@ struct StoryCameraLive: View {
         Spacer()
         plainButton(Icon(.cameraSwitch).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.flip", defaultValue: "Switch camera")) {
           Haptics.selection()
-          controller.flip()
+          flip()
         }
       }
       .grow()
@@ -506,7 +514,7 @@ struct StoryCameraLive: View {
         // Instagram's: a double tap turns the camera round, a pinch zooms.
         .onDoubleTap {
           Haptics.selection()
-          controller.flip()
+          flip()
         }
         .pinch { p in pinchZoom(p.scale) }
         .onPinchEnded { _ in zoomFrom = controller.zoom }
@@ -517,11 +525,12 @@ struct StoryCameraLive: View {
         }
         shutter()
       }
-      .grow()
+      // The story's own 9:16 under the status bar, as the editor's card and Instagram's; the strip under it.
       .frame(width: .full)
+      .aspectRatio(STORY_RATIO)
       .corner(.xl)
       .clipped()
-      strip()
+      strip().padding(.top, STORY_CAMERA_STRIP_TOP)
     }
     .padding(.top, insets.top)
     .frame(width: .full, height: .full)

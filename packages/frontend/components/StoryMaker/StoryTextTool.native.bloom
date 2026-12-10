@@ -1,7 +1,8 @@
-// Writing words on a story, as Instagram's text tool: over the dimmed editor, the words drawn as the story will draw them while they
-// are typed, centred, and Done at the top trailing corner; the size on a slider up the leading edge; just above the keyboard the
-// faces in a row (the colours there instead while they are open), under it the tools (faces, colours, how the lines line up, the
-// plate behind them), and a mention and a place to add. Done hands the words and their style back (emptied words remove the layer).
+// Writing words on a story, as Instagram's text tool: over the dimmed editor, the words typed where they will stand, in their face,
+// colour, alignment and plate (Bloom's editor drawn as the story draws them, its caret in the words' ink), and Done at the top
+// trailing corner; the size on a slider up the leading edge; just above the keyboard the faces in a row (the colours there instead
+// while they are open), under it the tools (faces, colours, how the lines line up, the plate behind them), and a mention and a
+// place to add. Done (or Back) hands the words and their style back (emptied words remove the layer).
 
 import Core
 import Stories
@@ -19,21 +20,86 @@ struct StoryTextTool: View {
   @State private var look: StoryDraftStyle = style
   /// The colours are open in the row above the keyboard, in place of the faces.
   @State private var colours: Bool = false
-  /// The hidden field holds the keyboard: the words are typed into the story itself, as Instagram's.
+  /// The words hold the keyboard while the tool is open: they are typed into the story itself, as Instagram's.
   @State private var typing: Bool = true
+  /// The tool's height with the keyboard down, whether the keyboard came up since it opened, and whether the words were handed back.
+  @State private var tallest: Double = 0.0
+  @State private var keyboardSeen: Bool = false
+  @State private var finished: Bool = false
   @Environment(\.safeAreaInsets) private var insets
 
-  func preview() -> StoryOverlay {
-    var sticker = StorySticker()
-    var drawn = StoryTextStyle()
-    drawn.face = StoryTextFace(rawValue: look.font) ?? .classic
-    drawn.color = look.color
-    drawn.background = look.background == "solid" ? .solid : look.background == "translucent" ? .translucent : .clear
-    let align: TextAlign = look.align == "start" ? "start" : look.align == "end" ? "end" : "center"
-    drawn.align = align
-    drawn.size = look.size
-    sticker.style = drawn
-    return StoryOverlay(id: "editing", kind: .text, text: text.isEmpty ? " " : text, sticker: sticker)
+  /// How the lines line up, as the story's text sticker reads it.
+  func align() -> TextAlign { look.align == "start" ? "start" : look.align == "end" ? "end" : "center" }
+
+  /// The words' ink, as the sticker draws them (`StoryPlainSticker`): on a solid plate black or white against it, on a see-through
+  /// one white, without one their colour.
+  func ink() -> Color {
+    if look.background == "solid" { return storyColourIsLight(look.color) ? .black : .white }
+    if look.background == "translucent" { return .white }
+    return Color(hex: look.color)
+  }
+
+  /// The plate behind the words: their colour, solid or see-through, or none.
+  func plate() -> Color {
+    if look.background == "solid" { return Color(hex: look.color) }
+    if look.background == "translucent" { return Color(hex: "\(look.color)8C") }
+    return .transparent
+  }
+
+  /// The words in their face, typed in place: Bloom's editor in the sticker's face, size, weight, ink and alignment, as wide as its
+  /// longest line on its plate; empty, its caret alone.
+  func words() -> View {
+    ZStack {
+      if look.font == "serif" {
+        TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+        .rows(1)
+        .autoResize(8)
+        .maxLength(500)
+        .autoFocus()
+        .focused($typing)
+        .font(.title1)
+        .foregroundStyle(ink())
+        .textAlign(align())
+        .background(.transparent)
+        .frame(width: .fit)
+      } else if look.font == "typewriter" {
+        TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+        .rows(1)
+        .autoResize(8)
+        .maxLength(500)
+        .autoFocus()
+        .focused($typing)
+        .font("28")
+        .font(.mono)
+        .foregroundStyle(ink())
+        .textAlign(align())
+        .background(.transparent)
+        .frame(width: .fit)
+      } else {
+        // Classic, modern, strong (in capitals) and neon: one face at their own weights; neon's glow under it.
+        if look.font == "neon" && !text.isEmpty {
+          Text(text).font("28").weight(.bold).foregroundStyle(Color(hex: look.color)).textAlign(align()).blur(6.0).allowsHitTesting(false)
+        }
+        TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+        .rows(1)
+        .autoResize(8)
+        .maxLength(500)
+        .autoFocus()
+        .focused($typing)
+        .autocapitalize(look.font == "strong" ? .characters : .sentences)
+        .font("28")
+        .weight(look.font == "modern" ? .light : look.font == "strong" ? .extrabold : look.font == "neon" ? .semibold : .bold)
+        .foregroundStyle(look.font == "neon" ? .white : ink())
+        .textAlign(align())
+        .background(.transparent)
+        .frame(width: .fit)
+      }
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .xxs)
+    .background(plate())
+    .corner(.sm)
+    .scale(max(0.4, min(3.5, look.size / 28.0)))
   }
 
   func plateLabel() -> String {
@@ -62,6 +128,24 @@ struct StoryTextTool: View {
     .onPress { action() }
   }
 
+  /// The words handed back once (a keyboard going down and a press can both ask).
+  func handBack() {
+    if finished { return }
+    finished = true
+    onDone(text, look)
+  }
+
+  /// The window gives the keyboard its room (the tool is shorter while it is up): once it has been up, the keyboard going down
+  /// (Back, its own key) is Done, as Instagram's.
+  func measured(_ height: Double) {
+    let full = max(tallest, height)
+    tallest = full
+    let up = height < full - STORY_TEXT_KEYBOARD
+    let seen = keyboardSeen || up
+    keyboardSeen = seen
+    if seen && !up { handBack() }
+  }
+
   func top() -> View {
     HStack(alignment: .center, spacing: .sm) {
       Spacer()
@@ -72,7 +156,7 @@ struct StoryTextTool: View {
       .padding(.horizontal, .md)
       .frame(height: STORY_TEXT_DONE)
       .role(.button)
-      .onPress { onDone(text, look) }
+      .onPress { handBack() }
     }
     .padding(.horizontal, .xs)
     .padding(.top, insets.top)
@@ -111,7 +195,10 @@ struct StoryTextTool: View {
       .grow()
     }
     .padding(.horizontal, .md)
+    .padding(.vertical, .xs)
     .frame(width: .full)
+    // Instagram's strip under the tools, darker than the dimmed story.
+    .background(.black.opacity(0.4))
   }
 
   /// A mention's and a place's stickers, added beside the words: two halves of a row, each its glyph and its name (Instagram's).
@@ -135,6 +222,8 @@ struct StoryTextTool: View {
       .flex(1)
     }
     .frame(width: .full)
+    // The darkest strip, just over the keyboard (Instagram's).
+    .background(.black.opacity(0.6))
   }
 
   /// The size, up the leading edge: a drag up makes the words larger.
@@ -144,6 +233,23 @@ struct StoryTextTool: View {
       label: String(localized: "stories.create.textSize", defaultValue: "Size"),
       onChange: { share in look.size = storySliderValue(share, low: STORY_TEXT_MIN_SIZE, high: STORY_TEXT_MAX_SIZE).rounded() },
     )
+  }
+
+  /// A face's name on its chip, drawn in that face.
+  func faceName(_ face: StoryTextFace, chosen: Bool) -> View {
+    ZStack {
+      if face == .serif {
+        Text(storyFaceName(face)).font(.title3).foregroundStyle(chosen ? .black : .white)
+      } else if face == .typewriter {
+        Text(storyFaceName(face)).font(.md).font(.mono).foregroundStyle(chosen ? .black : .white)
+      } else if face == .modern {
+        Text(storyFaceName(face)).font(.md).weight(.light).foregroundStyle(chosen ? .black : .white)
+      } else if face == .strong {
+        Text(storyFaceName(face).uppercased()).font(.md).weight(.extrabold).foregroundStyle(chosen ? .black : .white)
+      } else {
+        Text(storyFaceName(face)).font(.md).weight(.bold).foregroundStyle(chosen ? .black : .white)
+      }
+    }
   }
 
   /// Just above the keyboard: the faces, or the colours while they are open.
@@ -167,14 +273,12 @@ struct StoryTextTool: View {
           }
         } else {
           for face in STORY_TEXT_FACES {
-            Text(storyFaceName(face))
-            .font(.md)
-            .weight(.semibold)
-            .foregroundStyle(look.font == face.rawValue ? .black : .white)
+            // Each face's name in that face, the chosen one white with black words (Instagram's).
+            faceName(face, chosen: look.font == face.rawValue)
             .padding(.horizontal, .lg)
             .frame(height: STORY_TEXT_CHIP)
-            .background(look.font == face.rawValue ? .white : .transparent)
-            .border(look.font == face.rawValue ? .transparent : .white.opacity(0.6), .thin)
+            .background(look.font == face.rawValue ? .white : .black.opacity(0.4))
+            .border(look.font == face.rawValue ? .transparent : .white.opacity(0.3), .thin)
             .corner(.full)
             .role(.button)
             .label(storyFaceName(face))
@@ -196,34 +300,16 @@ struct StoryTextTool: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
-      top()
-      HStack(alignment: .center, spacing: .sm) {
-        sizeSlider()
-        // The words as the story draws them, where they are typed (the field under them holds the keyboard, unseen); empty, the caret.
-        ZStack {
-          TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
-          .rows(1)
-          .autoResize(4)
-          .maxLength(500)
-          .autoFocus()
-          .focused($typing)
-          .background(.transparent)
-          .opacity("transparent")
-          .frame(width: .full)
-          .layerAlignment(x: 0.5, y: 0.5)
-          if text.isEmpty {
-            ZStack {}.frame(width: STORY_TEXT_CARET, height: STORY_TEXT_CHIP).background(.white).layerAlignment(x: 0.5, y: 0.5)
-          } else {
-            StoryOverlayContent(overlay: preview()).allowsHitTesting(false).layerAlignment(x: 0.5, y: 0.5)
-          }
-        }
-        .grow()
-        .frame(height: .full)
-        .role(.button)
-        .onPress { typing = true }
+      // Back with the keyboard already down leaves the tool with the words kept, as Done; never the whole editor. On an inner
+      // view: on the root it would also draw a screen's back arrow.
+      top().onBack { handBack() }
+      // The words in the middle of what is left (a tap off them is Done, Instagram's), the size slider over the leading edge.
+      ZStack {
+        ZStack { words().layerAlignment(x: 0.5, y: 0.5) }
+        .frame(width: .full, height: .full)
+        .onPress { handBack() }
+        sizeSlider().padding(.leading, .sm).layerAlignment(x: 0.0, y: 0.5)
       }
-      .padding(.leading, .sm)
-      .padding(.trailing, .md)
       .grow()
       .frame(width: .full)
       keyboardRow()
@@ -233,5 +319,6 @@ struct StoryTextTool: View {
     .frame(width: .full, height: .full)
     .background(.black.opacity(0.6))
     .colorScope(.dark)
+    .onLayout { size in measured(size.height) }
   }
 }

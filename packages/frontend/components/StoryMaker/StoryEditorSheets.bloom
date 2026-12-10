@@ -9,10 +9,11 @@ import Stories
 let STORY_TEXT_SWATCH = 28.0
 /// A text tool's button above the keyboard: 40.
 let STORY_TEXT_TOOL = 40.0
-/// Done's row: 48; a face's chip and the caret: 36 high, the caret 2 wide.
+/// Done's row: 48; a face's chip: 36 high.
 let STORY_TEXT_DONE = 48.0
 let STORY_TEXT_CHIP = 36.0
-let STORY_TEXT_CARET = 2.0
+/// The least the text tool shortens by when the keyboard comes up: 120.
+let STORY_TEXT_KEYBOARD = 120.0
 let STORY_TEXT_MIN_SIZE = 14.0
 let STORY_TEXT_MAX_SIZE = 72.0
 /// The face's name on its chip.
@@ -39,10 +40,11 @@ public func storyNextAlign(_ align: String) -> String {
   return "center"
 }
 
-/// A slider up the leading edge (the text's size, the brush's width): 220 tall, 28 wide; its knob 20.
-let STORY_SLIDER_TRACK = 220.0
-let STORY_SLIDER_WIDTH = 28.0
-let STORY_SLIDER_KNOB = 20.0
+/// A slider up the leading edge (the text's size, the brush's width): 236 tall, its line 16 in from the edge, its knob 16
+/// (Instagram's).
+let STORY_SLIDER_TRACK = 236.0
+let STORY_SLIDER_WIDTH = 16.0
+let STORY_SLIDER_KNOB = 16.0
 
 /// A vertical slider's value, 0 at its foot to 1 at its top, `dy` points down from where a drag began at `from`, held within it.
 public func storySliderDragged(_ from: Double, dy: Double, track: Double = STORY_SLIDER_TRACK) -> Double {
@@ -93,8 +95,8 @@ struct StoryVerticalSlider: View {
   }
 }
 
-/// The avatar in the share sheet's rows: 36.
-let STORY_SHARE_AVATAR = 36.0
+/// The picture in the share sheet's rows: 48 (Instagram's).
+let STORY_SHARE_AVATAR = 48.0
 
 /// Whether a turn of `rotation` degrees is one the canvas catches (square to the frame: 0, 90, 180 or 270).
 public func storyRotationSnapped(_ rotation: Double) -> Bool {
@@ -112,56 +114,65 @@ struct StoryShareSheet: View {
 
   @State private var friends: Bool = closeFriends
 
+  /// One audience, Instagram's: its picture, its name over a muted line, the radio at the trailing side; the row takes the press.
   func row(_ picture: View, _ title: String, _ detail: String, _ chosen: Bool, _ choose: () -> Void) -> View {
     HStack(alignment: .center, spacing: .md) {
       picture
-      VStack(alignment: .leading, spacing: .xxs) {
-        Text(title).font(.md).weight(.semibold)
-        Text(detail).font(.sm).foregroundStyle(.muted)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(title).font(.lg).weight(.semibold)
+        Text(detail).font(.md).foregroundStyle(.muted).lineLimit(1)
       }
       .grow()
       .shrink(.normal)
-      Icon(chosen ? .checkboxCircleFill : .checkboxBlankCircleLine).size(.lg).foregroundStyle(chosen ? .primary : .muted)
+      RadioIndicator(chosen)
     }
     .padding(.vertical, .sm)
+    .padding(.horizontal, .lg)
     .frame(width: .full)
     .role(.radio)
+    .accessibilityState({ selected: chosen })
     .label(title)
     .onPress { choose() }
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(String(localized: "stories.create.shareTitle", defaultValue: "Share to")).font(.xl).weight(.bold).grow()
-        Button(Icon(.close))
-        .iconOnly()
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { onClose() }
+    VStack(alignment: .center, spacing: .none) {
+      // "Share" over the audiences, centred under the handle (Instagram's), its line under it.
+      Text(String(localized: "stories.create.share", defaultValue: "Share")).font(.lg).weight(.semibold).padding(.bottom, .md)
+      Divider()
+      VStack(alignment: .leading, spacing: .none) {
+        row(
+          Avatar(avatar, { name: name }).frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR),
+          String(localized: "stories.create.yourStory", defaultValue: "Your story"),
+          String(localized: "stories.create.yourStoryDetail", defaultValue: "Everyone who sees your stories"),
+          !friends,
+        ) { friends = false }
+        row(
+          ZStack { Icon(.starFill).size(.lg).foregroundStyle(.white) }
+          .frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR)
+          .background(.success)
+          .corner(.full),
+          String(localized: "stories.create.closeFriends", defaultValue: "Close friends"),
+          String(localized: "stories.create.closeFriendsDetail", defaultValue: "Only the people on your close friends list"),
+          friends,
+        ) { friends = true }
       }
-      row(
-        Avatar(avatar, { name: name }).frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR),
-        String(localized: "stories.create.yourStory", defaultValue: "Your story"),
-        String(localized: "stories.create.yourStoryDetail", defaultValue: "Everyone who sees your stories"),
-        !friends,
-      ) { friends = false }
-      row(
-        ZStack { Icon(.starFill).foregroundStyle(.white) }
-        .frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR)
-        .background(.success)
-        .corner(.full),
-        String(localized: "stories.create.closeFriends", defaultValue: "Close friends"),
-        String(localized: "stories.create.closeFriendsDetail", defaultValue: "Only the people on your close friends list"),
-        friends,
-      ) { friends = true }
-      Button(String(localized: "stories.create.share", defaultValue: "Share")).frame(width: .full).onPress { onShare(friends) }
+      .padding(.vertical, .sm)
+      .grow()
+      .frame(width: .full)
+      // Share across the foot under its line, a rounded rectangle (Instagram's).
+      Divider()
+      Button(String(localized: "stories.create.share", defaultValue: "Share"))
+      .size(.large)
+      .shape(.rounded)
+      .fullWidth()
+      .onPress { onShare(friends) }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
     }
-    .padding(.horizontal, .lg)
-    .padding(.bottom, .lg)
-    .frame(width: .full)
+    // Under the sheet's handle (the sheet bleeds: its rows and lines run edge to edge).
+    .padding(.top, .xl)
+    .frame(width: .full, height: .full)
   }
 }
 

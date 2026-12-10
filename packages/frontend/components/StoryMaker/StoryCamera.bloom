@@ -93,6 +93,11 @@ public func storyCameraVideo(_ video: RecordedVideo) -> PickedDocument {
 
 // MARK: The camera's modes, its rail and its settings
 
+/// The strip of modes' room above it, under the card: 24 (its middle 57 under the card, Instagram's).
+public let STORY_CAMERA_STRIP_TOP = 24.0
+/// Where the tools down the card's leading side stand: Create a little under the middle (Instagram's).
+public let STORY_CAMERA_RAIL_AT = 0.53
+
 /// The longest a story's video runs when the shutter is held, in seconds.
 public let STORY_RECORD_LIMIT = 15.0
 
@@ -208,6 +213,8 @@ public final class StoryCameraSettings {
 
   /// The camera opens facing the reader.
   public var frontFirst: Bool = false
+  /// The lens turned to last: the camera opens on it unless `frontFirst` says the front one (Instagram's).
+  public var lastFront: Bool = false
   /// A held shutter records the sound too.
   public var recordSound: Bool = true
   /// Snaps and the trash tap the phone.
@@ -215,6 +222,7 @@ public final class StoryCameraSettings {
 
   init() {
     frontFirst = store.bool("frontFirst") ?? false
+    lastFront = store.bool("lastFront") ?? false
     recordSound = store.bool("recordSound") ?? true
     haptics = store.bool("haptics") ?? true
     Haptics.setEnabled(haptics)
@@ -224,6 +232,15 @@ public final class StoryCameraSettings {
     frontFirst = on
     store.setBool(on, for: "frontFirst")
   }
+
+  /// The lens the camera faces now, kept for the next time it opens.
+  public func turned(front: Bool) {
+    lastFront = front
+    store.setBool(front, for: "lastFront")
+  }
+
+  /// The lens the camera opens on: the front one when the reader asked for it, else the one turned to last.
+  public func opensFront() -> Bool { frontFirst || lastFront }
 
   public func setRecordSound(_ on: Bool) {
     recordSound = on

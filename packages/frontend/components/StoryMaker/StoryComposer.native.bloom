@@ -19,10 +19,14 @@ import Stories
 let STORY_EDITOR_GUIDE = 1.0
 /// The trash's circle at the canvas's foot: 56, larger over it.
 let STORY_EDITOR_TRASH = 56.0
-/// The reader's picture on \"Your story\": 28.
-let STORY_EDITOR_AVATAR = 28.0
+/// The reader's picture on \"Your story\" and the close friends' star: 22 (Instagram's).
+let STORY_EDITOR_AVATAR = 22.0
 /// A tool's disc, back's, the audience pills' height and the arrow's: 44 (Instagram's).
 let STORY_EDITOR_TOOL = 44.0
+/// The "more tools" chevron's pill: 44 by 28.
+let STORY_EDITOR_CHEVRON = 28.0
+/// The audience strip's room above its pills, under the card: 32 (Instagram's).
+let STORY_EDITOR_BAR_TOP = 32.0
 
 /// What covers the canvas.
 enum StoryEditorTool: Equatable {
@@ -260,18 +264,25 @@ public struct StoryComposer: View {
       onDone()
       return
     }
+    // Instagram's three ways: keep it as a draft and leave, discard it, or keep editing.
     Task {
-      let discard = await confirm(
+      let choice = await choose(
         title: String(localized: "stories.create.discardTitle", defaultValue: "Discard this story?"),
         message: String(
           localized: "stories.create.discardMessage",
           defaultValue: "Save it as a draft to finish it later.",
         ),
-        confirmLabel: String(localized: "stories.create.discard", defaultValue: "Discard"),
+        confirmLabel: String(localized: "stories.create.saveDraft", defaultValue: "Save draft"),
+        alternateLabel: String(localized: "stories.create.discard", defaultValue: "Discard"),
         cancelLabel: String(localized: "stories.create.keepEditing", defaultValue: "Keep editing"),
-        destructive: true,
+        destructiveAlternate: true,
       )
-      if discard { onDone() }
+      if choice == .confirm {
+        keep()
+        onDone()
+      } else if choice == .alternate {
+        onDone()
+      }
     }
   }
 
@@ -352,13 +363,13 @@ public struct StoryComposer: View {
 
   /// One tool of the column: its glyph on a dark disc, its name to its leading side while the column shows every tool; the whole row
   /// takes the press (Instagram's).
-  func toolRow(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
+  func toolRow(_ glyph: View, _ label: String, height: Double = STORY_EDITOR_TOOL, _ action: () -> Void) -> View {
     HStack(alignment: .center, spacing: .sm) {
       if allTools {
         Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
       }
       ZStack { glyph }
-      .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+      .frame(width: STORY_EDITOR_TOOL, height: height)
       .background(.black.opacity(0.4))
       .corner(.full)
     }
@@ -398,12 +409,14 @@ public struct StoryComposer: View {
           moreSheet = true
         }
       }
+      // The chevron is a short pill under the discs (Instagram's), not a disc of its own.
       toolRow(
-        Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.lg).foregroundStyle(.white),
+        Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.md).foregroundStyle(.white),
         allTools ? String(localized: "stories.create.fewerTools", defaultValue: "Show fewer tools") : String(
           localized: "stories.create.moreTools",
           defaultValue: "Show more tools",
         ),
+        height: STORY_EDITOR_CHEVRON,
       ) { allTools = !allTools }
     }
     .padding(.all, .md)
@@ -414,7 +427,7 @@ public struct StoryComposer: View {
   func audiencePill(_ picture: View, _ title: String, _ action: () -> Void) -> View {
     HStack(alignment: .center, spacing: .sm) {
       picture
-      Text(title).font(.md).weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+      Text(title).font("14").weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
     }
     .justify(.center)
     .padding(.horizontal, .md)
@@ -461,7 +474,7 @@ public struct StoryComposer: View {
       .frame(width: .full)
     }
     .padding(.horizontal, .md)
-    .padding(.top, "28")
+    .padding(.top, STORY_EDITOR_BAR_TOP)
     .frame(width: .full)
   }
 
@@ -555,6 +568,9 @@ public struct StoryComposer: View {
         Spacer()
       }
       .frame(width: .full, height: .full)
+      // Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool). On an
+      // inner view: on the root it would also draw a screen's back arrow.
+      .onBack { close() }
       if tool == .text {
         StoryTextTool(
           words: editing?.text ?? "",
@@ -607,7 +623,10 @@ public struct StoryComposer: View {
             onClose: { sharingSheet = false },
           ),
         )
-        .presentationDetents([.medium])
+        // Seven tenths of the window, the story above it, the rows and their lines edge to edge (Instagram's).
+        .presentationDetents([.fraction(0.7)])
+        .scrollable(false)
+        .bleed()
       },
       { onDismiss: { sharingSheet = false } },
     )
