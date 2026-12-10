@@ -1,0 +1,21 @@
+import Shell
+
+func workspace(_ order: [String], sync: Bool = true) -> WireWorkspace {
+  WireWorkspace(syncEnabled: sync, panels: [:], order: order)
+}
+
+test("loading a page never writes the Deck: a read with no change of the reader's leaves nothing to send") {
+  // The account holds nothing yet, or a copy that differs only as this device would write it: nothing to send.
+  #expect(!deckStaysDirty(wasDirty: false, sent: false, remote: none, next: workspace([])))
+  #expect(!deckStaysDirty(wasDirty: false, sent: false, remote: workspace(["a"]), next: workspace(["b"])))
+}
+
+test("a change of the reader's is sent until the account holds it") {
+  #expect(deckStaysDirty(wasDirty: true, sent: false, remote: none, next: workspace(["a"])))
+  #expect(deckStaysDirty(wasDirty: true, sent: false, remote: workspace(["a"]), next: workspace(["b"])))
+  #expect(!deckStaysDirty(wasDirty: true, sent: false, remote: workspace(["a"]), next: workspace(["a"])))
+  #expect(!deckStaysDirty(wasDirty: false, sent: true, remote: workspace(["b"]), next: workspace(["b"])))
+  // Sync switched off: only the preference is the account's, sent until it says off.
+  #expect(deckStaysDirty(wasDirty: true, sent: false, remote: workspace(["a"]), next: workspace(["a"], sync: false)))
+  #expect(!deckStaysDirty(wasDirty: true, sent: false, remote: workspace(["a"], sync: false), next: workspace(["a"], sync: false)))
+}

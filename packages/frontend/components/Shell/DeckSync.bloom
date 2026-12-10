@@ -116,6 +116,7 @@ public final class DeckSync {
   /// The account's answer taken in (`reconcile`): what changed here over what is there, the Deck given the result, the record set to what the account now holds.
   private func reconcile(_ remote: WireResponse, sent: WireWorkspace?) throws {
     guard let state = deck else { return }
+    let wasDirty = record.dirty
     let mine = local()
     var remoteState: WireWorkspace? = none
     if let held = remote.state {
@@ -152,8 +153,7 @@ public final class DeckSync {
     }
     record.revision = remote.revision
     record.base = remoteState.map { s in JSON.encode(WireWorkspace.self, s) }
-    record.dirty = remote.state == none ||
-      (next.syncEnabled ? next != remoteState : remote.state?.syncEnabled != false)
+    record.dirty = deckStaysDirty(wasDirty: wasDirty, sent: sent != none, remote: remoteState, next: next)
     keep()
   }
 
@@ -215,6 +215,15 @@ public final class DeckSync {
     for _ in 0..<n { out = out * 2 }
     return out
   }
+}
+
+/// Whether the workspace is still to be sent once the account has answered. Only what the reader changed here is sent: a read that finds the account holding
+/// nothing, or holding a copy this device would merely write back in its own words, sends nothing, so loading a page never writes (`PUT /deck` on every
+/// load, seen with writes blocked). After a send (`sent`) or with changes of the reader's still waiting (`wasDirty`), it is dirty while the account's copy differs.
+public func deckStaysDirty(wasDirty: Bool, sent: Bool, remote: WireWorkspace?, next: WireWorkspace) -> Bool {
+  if !sent && !wasDirty { return false }
+  guard let held = remote else { return true }
+  return next.syncEnabled ? next != held : held.syncEnabled != false
 }
 
 /// `PUT /deck`'s body (`DeckWorkspaceUpdate`).
