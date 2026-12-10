@@ -13,27 +13,6 @@ import ViewerSettings
 import FeedRules
 import Illustrations
 
-/// The signed-out prompt of a feed preferences page (`SignInEmptyState`): the original's art (`access` unless it names one).
-public struct FeedSignInPrompt: View {
-  let label: String
-  let description: String
-  var discovery: Bool = false
-
-  var body: some View {
-    VStack(spacing: .lg) {
-      SignInEmptyState(
-        label: label,
-        description: description,
-        illustration: discovery ? DiscoveryIllustration(size: EMPTY_STATE_ART) : none,
-        onSignIn: {
-          mentionSettings.close()
-          MentionSession.shared.signIn()
-        },
-      )
-    }
-  }
-}
-
 /// A ranking slider of the original (`pages/feed.bloom`'s slider blocks): Bloom's `Slider` with its title over the track and its
 /// value over the thumb, its line under it. A drag shows the value it is at (`previewChange`) and saves where it comes to rest
 /// (`onSlidingComplete`), as a key does at once.
@@ -113,186 +92,186 @@ public struct FeedSettingsPage: View {
 
   var body: some View {
     Group {
-      if session.resolving {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else if !session.signedIn {
-        FeedSignInPrompt(
-          label: String(localized: "settings.feed.signInRequired", defaultValue: "Sign in to customize your feed"),
-          description: String(
-            localized: "settings.feed.signInRequiredDesc",
-            defaultValue: "Tune the algorithm, diversity, and recency to your taste.",
-          ),
-          discovery: true,
-        )
-      } else if viewer.isLoading {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else {
-        let current = settings()
-        VStack(spacing: .lg) {
-          if saving > 0 { Loading().style(.inline).size(.sm) }
+      SessionGateContent(
+        label: String(localized: "settings.feed.signInRequired", defaultValue: "Sign in to customize your feed"),
+        description: String(
+          localized: "settings.feed.signInRequiredDesc",
+          defaultValue: "Tune the algorithm, diversity, and recency to your taste.",
+        ),
+        illustration: DiscoveryIllustration(size: EMPTY_STATE_ART),
+        skeleton: VStack(spacing: .lg) { SettingsSkeleton() },
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if viewer.isLoading {
+          VStack(spacing: .lg) { SettingsSkeleton() }
+        } else {
+          let current = settings()
           VStack(spacing: .lg) {
-            SettingsSection(String(localized: "settings.feed.following.title")) {
-              GroupedSection {
-                GroupedSectionItem(String(localized: "settings.feed.following.order"))
-                .wrapControl()
-                .description(String(localized: "settings.feed.following.description"))
-                .trailing(
-                  SettingsSelect(
-                    String(localized: "settings.feed.following.order"),
-                    Binding(
-                      get: current.followingSort,
-                      set: { sort in
-                        var next = current
-                        next.followingSort = sort
-                        save(next)
-                      },
-                    ),
-                    [
-                      { value: "chronological", label: String(localized: "settings.feed.following.chronological") },
-                      { value: "relevance", label: String(localized: "settings.feed.following.relevance") },
-                    ],
-                  ),
-                )
-              }
-            }
-            SettingsSection(String(localized: "settings.feed.presets.title")) {
-              GroupedSection {
-                for key in FEED_PRESET_KEYS {
-                  GroupedSectionItem(feedPresetName(key))
+            if saving > 0 { Loading().style(.inline).size(.sm) }
+            VStack(spacing: .lg) {
+              SettingsSection(String(localized: "settings.feed.following.title")) {
+                GroupedSection {
+                  GroupedSectionItem(String(localized: "settings.feed.following.order"))
                   .wrapControl()
-                  .description(String(localized: "settings.feed.presets.\(key)Desc"))
+                  .description(String(localized: "settings.feed.following.description"))
                   .trailing(
-                    Button(String(localized: "common.open", defaultValue: "Open"))
-                      .size(.sm)
-                      .buttonStyle(.subtle)
-                      .tint(.neutral)
-                      .label(feedPresetName(key))
-                      .onPress { save(feedPresetSettings(key, keeping: current), fresh: true) },
+                    SettingsSelect(
+                      String(localized: "settings.feed.following.order"),
+                      Binding(
+                        get: current.followingSort,
+                        set: { sort in
+                          var next = current
+                          next.followingSort = sort
+                          save(next)
+                        },
+                      ),
+                      [
+                        { value: "chronological", label: String(localized: "settings.feed.following.chronological") },
+                        { value: "relevance", label: String(localized: "settings.feed.following.relevance") },
+                      ],
+                    ),
                   )
-                  .id(key)
                 }
               }
-            }
-            SettingsSection(String(localized: "settings.feed.diversity.title")) {
-              GroupedSection {
-                GroupedSectionItem(String(localized: "settings.feed.diversity.enabled"))
-                .wrapControl()
-                .description(String(localized: "settings.feed.diversity.enabledDesc"))
-                .trailing(
-                  Toggle(
-                    Binding(
-                      get: current.diversityEnabled,
-                      set: { on in
-                        var next = current
-                        next.diversityEnabled = on
-                        save(next)
-                      },
-                    ),
+              SettingsSection(String(localized: "settings.feed.presets.title")) {
+                GroupedSection {
+                  for key in FEED_PRESET_KEYS {
+                    GroupedSectionItem(feedPresetName(key))
+                    .wrapControl()
+                    .description(String(localized: "settings.feed.presets.\(key)Desc"))
+                    .trailing(
+                      Button(String(localized: "common.open", defaultValue: "Open"))
+                        .size(.sm)
+                        .buttonStyle(.subtle)
+                        .tint(.neutral)
+                        .label(feedPresetName(key))
+                        .onPress { save(feedPresetSettings(key, keeping: current), fresh: true) },
+                    )
+                    .id(key)
+                  }
+                }
+              }
+              SettingsSection(String(localized: "settings.feed.diversity.title")) {
+                GroupedSection {
+                  GroupedSectionItem(String(localized: "settings.feed.diversity.enabled"))
+                  .wrapControl()
+                  .description(String(localized: "settings.feed.diversity.enabledDesc"))
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: current.diversityEnabled,
+                        set: { on in
+                          var next = current
+                          next.diversityEnabled = on
+                          save(next)
+                        },
+                      ),
+                    )
+                    .label(String(localized: "settings.feed.diversity.enabled")),
                   )
-                  .label(String(localized: "settings.feed.diversity.enabled")),
-                )
+                }
               }
-            }
-            if current.diversityEnabled {
-              VStack(spacing: .lg) {
-                FeedRankingSlider(
-                  title: String(localized: "settings.feed.diversity.sameAuthorPenalty"),
-                  detail: String(localized: "settings.feed.diversity.sameAuthorPenaltyDesc"),
-                  value: current.sameAuthorPenalty,
-                  min: 0.5,
-                  max: 1.0,
-                  step: 0.01,
-                  format: { v in v.formatted(digits: 2) },
-                  onCommit: { v in
-                    var next = current
-                    next.sameAuthorPenalty = v
-                    save(next)
-                  },
-                )
-                FeedRankingSlider(
-                  title: String(localized: "settings.feed.diversity.sameTopicPenalty"),
-                  detail: String(localized: "settings.feed.diversity.sameTopicPenaltyDesc"),
-                  value: current.sameTopicPenalty,
-                  min: 0.5,
-                  max: 1.0,
-                  step: 0.01,
-                  format: { v in v.formatted(digits: 2) },
-                  onCommit: { v in
-                    var next = current
-                    next.sameTopicPenalty = v
-                    save(next)
-                  },
-                )
-              }
-              .padding(.vertical, .md)
-            }
-            SettingsSection(String(localized: "settings.feed.recency.title")) {
-              GroupedSection {
+              if current.diversityEnabled {
                 VStack(spacing: .lg) {
                   FeedRankingSlider(
-                    title: String(localized: "settings.feed.recency.halfLifeHours"),
-                    detail: String(localized: "settings.feed.recency.halfLifeHoursDesc"),
-                    value: current.halfLifeHours,
-                    min: 6.0,
-                    max: 72.0,
-                    step: 1.0,
-                    format: { v in "\(v.rounded().formatted()) \(hours())" },
+                    title: String(localized: "settings.feed.diversity.sameAuthorPenalty"),
+                    detail: String(localized: "settings.feed.diversity.sameAuthorPenaltyDesc"),
+                    value: current.sameAuthorPenalty,
+                    min: 0.5,
+                    max: 1.0,
+                    step: 0.01,
+                    format: { v in v.formatted(digits: 2) },
                     onCommit: { v in
                       var next = current
-                      next.halfLifeHours = v.rounded()
+                      next.sameAuthorPenalty = v
                       save(next)
                     },
                   )
                   FeedRankingSlider(
-                    title: String(localized: "settings.feed.recency.maxAgeHours"),
-                    detail: String(localized: "settings.feed.recency.maxAgeHoursDesc"),
-                    value: current.maxAgeHours,
-                    min: 24.0,
-                    max: 336.0,
-                    step: 24.0,
-                    format: { v in "\((v / 24.0).rounded().formatted()) \(days())" },
+                    title: String(localized: "settings.feed.diversity.sameTopicPenalty"),
+                    detail: String(localized: "settings.feed.diversity.sameTopicPenaltyDesc"),
+                    value: current.sameTopicPenalty,
+                    min: 0.5,
+                    max: 1.0,
+                    step: 0.01,
+                    format: { v in v.formatted(digits: 2) },
                     onCommit: { v in
                       var next = current
-                      next.maxAgeHours = v.rounded()
+                      next.sameTopicPenalty = v
                       save(next)
                     },
                   )
                 }
                 .padding(.vertical, .md)
               }
-            }
-            SettingsSection(String(localized: "settings.feed.quality.title")) {
-              GroupedSection {
-                GroupedSectionItem(String(localized: "settings.feed.quality.boostHighQuality"))
-                .wrapControl()
-                .description(String(localized: "settings.feed.quality.boostHighQualityDesc"))
-                .trailing(
-                  Toggle(
-                    Binding(
-                      get: current.boostHighQuality,
-                      set: { on in
+              SettingsSection(String(localized: "settings.feed.recency.title")) {
+                GroupedSection {
+                  VStack(spacing: .lg) {
+                    FeedRankingSlider(
+                      title: String(localized: "settings.feed.recency.halfLifeHours"),
+                      detail: String(localized: "settings.feed.recency.halfLifeHoursDesc"),
+                      value: current.halfLifeHours,
+                      min: 6.0,
+                      max: 72.0,
+                      step: 1.0,
+                      format: { v in "\(v.rounded().formatted()) \(hours())" },
+                      onCommit: { v in
                         var next = current
-                        next.boostHighQuality = on
+                        next.halfLifeHours = v.rounded()
                         save(next)
                       },
-                    ),
-                  )
-                  .label(String(localized: "settings.feed.quality.boostHighQuality")),
-                )
+                    )
+                    FeedRankingSlider(
+                      title: String(localized: "settings.feed.recency.maxAgeHours"),
+                      detail: String(localized: "settings.feed.recency.maxAgeHoursDesc"),
+                      value: current.maxAgeHours,
+                      min: 24.0,
+                      max: 336.0,
+                      step: 24.0,
+                      format: { v in "\((v / 24.0).rounded().formatted()) \(days())" },
+                      onCommit: { v in
+                        var next = current
+                        next.maxAgeHours = v.rounded()
+                        save(next)
+                      },
+                    )
+                  }
+                  .padding(.vertical, .md)
+                }
               }
-            }
-            SettingsSection(none) {
-              GroupedSection {
-                GroupedSectionItem(String(localized: "settings.feed.resetToDefaults"))
-                .wrapControl()
-                .trailing(
-                  Button(String(localized: "common.open", defaultValue: "Open"))
-                    .size(.sm)
-                    .buttonStyle(.subtle)
-                    .tint(.danger)
-                    .label(String(localized: "settings.feed.resetToDefaults"))
-                    .onPress { resetToDefaults() },
-                )
+              SettingsSection(String(localized: "settings.feed.quality.title")) {
+                GroupedSection {
+                  GroupedSectionItem(String(localized: "settings.feed.quality.boostHighQuality"))
+                  .wrapControl()
+                  .description(String(localized: "settings.feed.quality.boostHighQualityDesc"))
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: current.boostHighQuality,
+                        set: { on in
+                          var next = current
+                          next.boostHighQuality = on
+                          save(next)
+                        },
+                      ),
+                    )
+                    .label(String(localized: "settings.feed.quality.boostHighQuality")),
+                  )
+                }
+              }
+              SettingsSection(none) {
+                GroupedSection {
+                  GroupedSectionItem(String(localized: "settings.feed.resetToDefaults"))
+                  .wrapControl()
+                  .trailing(
+                    Button(String(localized: "common.open", defaultValue: "Open"))
+                      .size(.sm)
+                      .buttonStyle(.subtle)
+                      .tint(.danger)
+                      .label(String(localized: "settings.feed.resetToDefaults"))
+                      .onPress { resetToDefaults() },
+                  )
+                }
               }
             }
           }
@@ -391,52 +370,52 @@ public struct ForYouSettingsPage: View {
 
   var body: some View {
     Group {
-      if session.resolving {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else if !session.signedIn {
-        FeedSignInPrompt(
-          label: String(localized: "feed.tuning.signInRequired", defaultValue: "Sign in to tune your For You feed"),
-          description: String(
-            localized: "feed.tuning.signInRequiredDesc",
-            defaultValue: "Adjust which quality, engagement, and content filters shape your discovery feed.",
-          ),
-          discovery: true,
-        )
-      } else if !loaded {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else {
-        // What a drag started from: a release that is refused goes back to it.
-        let stored = tuning
-        VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "feed.tuning.signInRequired", defaultValue: "Sign in to tune your For You feed"),
+        description: String(
+          localized: "feed.tuning.signInRequiredDesc",
+          defaultValue: "Adjust which quality, engagement, and content filters shape your discovery feed.",
+        ),
+        illustration: DiscoveryIllustration(size: EMPTY_STATE_ART),
+        skeleton: VStack(spacing: .lg) { SettingsSkeleton() },
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if !loaded {
+          VStack(spacing: .lg) { SettingsSkeleton() }
+        } else {
+          // What a drag started from: a release that is refused goes back to it.
+          let stored = tuning
           VStack(spacing: .lg) {
-            VStack {
-              Text(
-                String(
-                  localized: "feed.tuning.intro",
-                  defaultValue: "These filters shape only your For You discovery feed. Accounts you follow are never filtered.",
-                ),
-              )
-              .font(.sm)
-              .leading("18px")
-              .foregroundStyle(.muted)
-            }
-            .padding(.top, .sm)
-            .padding(.bottom, .xs)
-            for category in FOR_YOU_TUNING_CATEGORIES {
-              SettingsSection(String(localized: "feed.tuning.categories.\(category)")) {
-                GroupedSection {
-                  for module in forYouTuningModules(in: category) {
-                    ForYouTuningRows(
-                      module: module,
-                      tuning: stored,
-                      onSave: { next in save(next, previous: stored) },
-                    )
+            VStack(spacing: .lg) {
+              VStack {
+                Text(
+                  String(
+                    localized: "feed.tuning.intro",
+                    defaultValue: "These filters shape only your For You discovery feed. Accounts you follow are never filtered.",
+                  ),
+                )
+                .font(.sm)
+                .leading("18px")
+                .foregroundStyle(.muted)
+              }
+              .padding(.top, .sm)
+              .padding(.bottom, .xs)
+              for category in FOR_YOU_TUNING_CATEGORIES {
+                SettingsSection(String(localized: "feed.tuning.categories.\(category)")) {
+                  GroupedSection {
+                    for module in forYouTuningModules(in: category) {
+                      ForYouTuningRows(
+                        module: module,
+                        tuning: stored,
+                        onSave: { next in save(next, previous: stored) },
+                      )
+                    }
                   }
                 }
+                .id(category)
               }
-              .id(category)
+              LessLikeThisSection()
             }
-            LessLikeThisSection()
           }
         }
       }
@@ -623,36 +602,36 @@ public struct LivePresenceSettingsPage: View {
 
   var body: some View {
     Group {
-      if session.resolving {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else if !session.signedIn {
-        FeedSignInPrompt(
-          label: String(localized: "settings.livePresence.signInRequired", defaultValue: "Sign in to manage your live presence"),
-          description: String(
-            localized: "settings.livePresence.signInRequiredDesc",
-            defaultValue: "Choose when others see you live in a room.",
-          ),
-        )
-      } else if !loaded {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else {
-        SettingsSection(none) {
-          GroupedSection {
-            GroupedSectionItem(String(localized: "settings.livePresence.title", defaultValue: "Live presence"))
-            .wrapControl()
-            .description(
-              String(
-                localized: "settings.livePresence.footer",
-                defaultValue: "This controls when your avatar shows a live badge across Mention.",
-              ),
-            )
-            .trailing(
-              SettingsSelect(
-                String(localized: "settings.livePresence.title", defaultValue: "Live presence"),
-                Binding(get: selected, set: { value in choose(value) }),
-                LIVE_PRESENCE_CHOICES.map { value in { value: value, label: choiceLabel(value) } },
-              ),
-            )
+      SessionGateContent(
+        label: String(localized: "settings.livePresence.signInRequired", defaultValue: "Sign in to manage your live presence"),
+        description: String(
+          localized: "settings.livePresence.signInRequiredDesc",
+          defaultValue: "Choose when others see you live in a room.",
+        ),
+        skeleton: VStack(spacing: .lg) { SettingsSkeleton() },
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if !loaded {
+          VStack(spacing: .lg) { SettingsSkeleton() }
+        } else {
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.livePresence.title", defaultValue: "Live presence"))
+              .wrapControl()
+              .description(
+                String(
+                  localized: "settings.livePresence.footer",
+                  defaultValue: "This controls when your avatar shows a live badge across Mention.",
+                ),
+              )
+              .trailing(
+                SettingsSelect(
+                  String(localized: "settings.livePresence.title", defaultValue: "Live presence"),
+                  Binding(get: selected, set: { value in choose(value) }),
+                  LIVE_PRESENCE_CHOICES.map { value in { value: value, label: choiceLabel(value) } },
+                ),
+              )
+            }
           }
         }
       }
@@ -677,45 +656,45 @@ public struct ExternalMediaSettingsPage: View {
 
   var body: some View {
     Group {
-      if session.resolving {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else if !session.signedIn {
-        FeedSignInPrompt(
-          label: String(localized: "settings.externalMedia.signInRequired", defaultValue: "Sign in to manage external media"),
-          description: String(
-            localized: "settings.externalMedia.signInRequiredDesc",
-            defaultValue: "Choose which third-party media players can load inline.",
-          ),
-        )
-      } else if viewer.isLoading {
-        VStack(spacing: .lg) { SettingsSkeleton() }
-      } else {
-        let prefs = viewer.section("externalEmbeds")
-        VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.externalMedia.signInRequired", defaultValue: "Sign in to manage external media"),
+        description: String(
+          localized: "settings.externalMedia.signInRequiredDesc",
+          defaultValue: "Choose which third-party media players can load inline.",
+        ),
+        skeleton: VStack(spacing: .lg) { SettingsSkeleton() },
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if viewer.isLoading {
+          VStack(spacing: .lg) { SettingsSkeleton() }
+        } else {
+          let prefs = viewer.section("externalEmbeds")
           VStack(spacing: .lg) {
-            VStack {
-              Admonition(
-                Text(
-                  String(
-                    localized: "settings.externalMedia.banner",
-                    defaultValue: "External media may allow websites to collect information about you and your device. No information is sent or requested until you press the \"play\" button.",
+            VStack(spacing: .lg) {
+              VStack {
+                Admonition(
+                  Text(
+                    String(
+                      localized: "settings.externalMedia.banner",
+                      defaultValue: "External media may allow websites to collect information about you and your device. No information is sent or requested until you press the \"play\" button.",
+                    ),
                   ),
-                ),
-              )
-              .style(.info)
-            }
-            .padding(.bottom, .xs)
-            .padding(.top, .sm)
-            SettingsSection(String(localized: "settings.externalMedia.enableFor", defaultValue: "Enable media players for")) {
-              GroupedSection {
-                for source in EXTERNAL_EMBED_SOURCES {
-                  GroupedSectionItem(externalEmbedLabel(source))
-                  .wrapControl()
-                  .trailing(
-                    Toggle(Binding(get: prefs[source]?.string == "show", set: { _ in toggle(source) }))
-                    .label(externalEmbedLabel(source)),
-                  )
-                  .id(source)
+                )
+                .style(.info)
+              }
+              .padding(.bottom, .xs)
+              .padding(.top, .sm)
+              SettingsSection(String(localized: "settings.externalMedia.enableFor", defaultValue: "Enable media players for")) {
+                GroupedSection {
+                  for source in EXTERNAL_EMBED_SOURCES {
+                    GroupedSectionItem(externalEmbedLabel(source))
+                    .wrapControl()
+                    .trailing(
+                      Toggle(Binding(get: prefs[source]?.string == "show", set: { _ in toggle(source) }))
+                      .label(externalEmbedLabel(source)),
+                    )
+                    .id(source)
+                  }
                 }
               }
             }

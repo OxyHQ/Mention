@@ -14,29 +14,25 @@ import MentionTypes
 import OxyAccountCenter
 import OxyHost
 
-/// The composer for whoever is reading: the session decides, and a change of it (a sign-in in Oxy's dialog) redraws.
+/// The composer for whoever is reading: the session decides (`SessionGate`), and a change of it (a sign-in in Oxy's dialog) redraws.
 public struct ComposeScreen: View {
   var context: ComposeContext = .fresh
-  private let session = MentionSession.shared
 
   var body: some View {
-    if session.resolving {
-      ComposeSkeleton()
-    } else if session.signedIn {
+    // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing the composer; while the
+    // session is read, the composer's own skeleton under its toolbar.
+    SessionGate(
+      title: String(localized: "compose.newPost", defaultValue: "New post"),
+      label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
+      description: String(
+        localized: "compose.signInRequiredDesc",
+        defaultValue: "You need to be signed in to write and publish a post.",
+      ),
+      illustration: JournalIllustration(size: EMPTY_STATE_ART),
+      backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
+      pending: ComposeSkeleton(),
+    ) {
       ComposeEditor(context: context)
-    } else {
-      // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing the composer.
-      SignedOutPage(
-        title: String(localized: "compose.newPost", defaultValue: "New post"),
-        label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
-        description: String(
-          localized: "compose.signInRequiredDesc",
-          defaultValue: "You need to be signed in to write and publish a post.",
-        ),
-        illustration: JournalIllustration(size: EMPTY_STATE_ART),
-        backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
-        onSignIn: { MentionSession.shared.signIn() },
-      )
     }
   }
 }

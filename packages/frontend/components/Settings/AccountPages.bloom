@@ -50,17 +50,13 @@ public struct EditProfileSettingsPage: View {
 
   var body: some View {
     Group {
-    if !session.signedIn {
-      SignInEmptyState(
-        label: String(localized: "settings.editProfile.signInRequired", defaultValue: "Sign in to customize your profile"),
-        description: String(localized: "settings.editProfile.signInRequiredDesc", defaultValue: "Choose your profile layout and accent color."),
-        illustration: PeopleIllustration(size: EMPTY_STATE_ART),
-        onSignIn: {
-          mentionSettings.close()
-          MentionSession.shared.signIn()
-        },
-      )
-    } else {
+    SessionGateContent(
+      label: String(localized: "settings.editProfile.signInRequired", defaultValue: "Sign in to customize your profile"),
+      description: String(localized: "settings.editProfile.signInRequiredDesc", defaultValue: "Choose your profile layout and accent color."),
+      illustration: PeopleIllustration(size: EMPTY_STATE_ART),
+      skeleton: SettingsSkeleton(),
+      beforeSignIn: { mentionSettings.close() },
+    ) {
       VStack(spacing: .lg) {
         GroupedSection {
           OxyIdentityRow(field: "avatar")

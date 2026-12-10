@@ -3,7 +3,6 @@ import Feed
 import Home
 import Profile
 import Routes
-import Session
 
 /// A feed by its descriptor at `/feeds/view/<descriptor>` (`/feeds/view/trending`; the original's `/feeds/view?descriptor=trending`,
 /// MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. A built-in feed relative to the account
@@ -27,7 +26,6 @@ struct FeedView: View {
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in push(href: personAddress(user)) },
       onLink: { href in push(href: href) },
-      onSignIn: { MentionSession.shared.signIn() },
     )
   }
 }

@@ -231,15 +231,13 @@ public struct InterestsSettingsPage: View {
   @State private var query: String = ""
 
   var body: some View {
-    if session.resolving {
-      VStack(spacing: .lg) { SettingsSkeleton() }
-    } else if !session.signedIn {
-      FeedSignInPrompt(
-        label: String(localized: "settings.interests.signInRequired", defaultValue: "Sign in to choose your interests"),
-        description: String(localized: "settings.interests.signInRequiredDesc", defaultValue: "Pick topics so we can tailor your feed."),
-        discovery: true,
-      )
-    } else {
+    SessionGateContent(
+      label: String(localized: "settings.interests.signInRequired", defaultValue: "Sign in to choose your interests"),
+      description: String(localized: "settings.interests.signInRequiredDesc", defaultValue: "Pick topics so we can tailor your feed."),
+      illustration: DiscoveryIllustration(size: EMPTY_STATE_ART),
+      skeleton: VStack(spacing: .lg) { SettingsSkeleton() },
+      beforeSignIn: { mentionSettings.close() },
+    ) {
       VStack(spacing: .lg) {
         VStack(spacing: .lg) {
           VStack {

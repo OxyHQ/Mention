@@ -17,26 +17,20 @@ import OxyAccountCenter
 import Profile
 import Session
 
-/// The upload screen for whoever is reading: the session decides, and a sign-in in Oxy's dialog redraws.
+/// The upload screen for whoever is reading: the session decides (`SessionGate`), and a sign-in in Oxy's dialog redraws.
 public struct VideoUploadScreen: View {
-  private let session = MentionSession.shared
-
   var body: some View {
-    if session.resolving {
-      ComposeSkeleton()
-    } else if session.signedIn {
+    SessionGate(
+      title: String(localized: "videos.upload", defaultValue: "Upload video"),
+      label: String(localized: "videoUpload.signIn", defaultValue: "Sign in to upload videos"),
+      description: String(
+        localized: "videoUpload.signInDesc",
+        defaultValue: "You need to be signed in to upload and publish a video.",
+      ),
+      illustration: JournalIllustration(size: EMPTY_STATE_ART),
+      pending: ComposeSkeleton(),
+    ) {
       VideoUploadEditor()
-    } else {
-      SignedOutPage(
-        title: String(localized: "videos.upload", defaultValue: "Upload video"),
-        label: String(localized: "videoUpload.signIn", defaultValue: "Sign in to upload videos"),
-        description: String(
-          localized: "videoUpload.signInDesc",
-          defaultValue: "You need to be signed in to upload and publish a video.",
-        ),
-        illustration: JournalIllustration(size: EMPTY_STATE_ART),
-        onSignIn: { MentionSession.shared.signIn() },
-      )
     }
   }
 }

@@ -166,22 +166,20 @@ public struct FediverseSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if session.resolving || (session.signedIn && session.account.user == none) {
-        SettingsSkeleton()
-      } else if !session.signedIn {
-        SignInEmptyState(
-          label: String(localized: "fediverse.settings.signInRequired", defaultValue: "Sign in to manage fediverse sharing"),
-          description: String(
-            localized: "fediverse.settings.signInRequiredDesc",
-            defaultValue: "Control whether your profile and posts are shared across the fediverse.",
-          ),
-          onSignIn: {
-            mentionSettings.close()
-            session.signIn()
-          },
-        )
-      } else {
-        FediverseSharingBody().id(session.accountId ?? "")
+      SessionGateContent(
+        label: String(localized: "fediverse.settings.signInRequired", defaultValue: "Sign in to manage fediverse sharing"),
+        description: String(
+          localized: "fediverse.settings.signInRequiredDesc",
+          defaultValue: "Control whether your profile and posts are shared across the fediverse.",
+        ),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if session.account.user == none {
+          SettingsSkeleton()
+        } else {
+          FediverseSharingBody().id(session.accountId ?? "")
+        }
       }
     }
   }

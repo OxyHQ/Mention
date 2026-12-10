@@ -1,6 +1,6 @@
 // A feed by its descriptor (`app/(app)/feeds/view`, what a Deck's Trending and Following panels hold): the screen's toolbar with the feed's name at its
 // start, and the feed under it: MentionFeed's `Feed`, the one Home and every other list of posts use (`GET /feed/mtn?descriptor=…`). A feed that is the reader's own
-// (Following) says "Sign in to view this feed" signed out, as the original does. One source for the web and Android.
+// (Following) goes through `SessionGate`: "Sign in to view this feed" signed out, as the original does. One source for the web and Android.
 
 import Feed
 import Post
@@ -17,38 +17,35 @@ public struct FeedViewScreen: View {
   var onOpen: (String) -> Void = { _ in }
   var onProfile: (PostUser) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
-  let onSignIn: () -> Void
 
   @Environment(\.profileClient) private var client
 
-  var body: some View {
-    ZStack {
-      if personal {
-        ScrollView {
-          SignInEmptyState(
-            label: String(
-              localized: "feeds.view.signInRequired.title",
-              defaultValue: "Sign in to view this feed",
-            ),
-            description: String(
-              localized: "feeds.view.signInRequired.subtitle",
-              defaultValue: "This feed is personalized to your account.",
-            ),
-            onSignIn: onSignIn,
-          )
-        }
-        .contentGrows()
-        .frame(width: .full)
-      } else {
-        Feed(
-          feedKey: descriptor,
-          descriptor: descriptor,
-          read: descriptorFeedRead(client, descriptor),
-          actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
-        )
-        .frame(width: .full)
-      }
-    }
+  func page() -> View {
+    Feed(
+      feedKey: descriptor,
+      descriptor: descriptor,
+      read: descriptorFeedRead(client, descriptor),
+      actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
+    )
+    .frame(width: .full)
     .topToolbar(TopToolbar(title).presentation(.floating).inPage())
+  }
+
+  var body: some View {
+    if personal {
+      // The account's own feed: the session decides (`SessionGate`).
+      SessionGate(
+        title: title,
+        label: String(localized: "feeds.view.signInRequired.title", defaultValue: "Sign in to view this feed"),
+        description: String(
+          localized: "feeds.view.signInRequired.subtitle",
+          defaultValue: "This feed is personalized to your account.",
+        ),
+      ) {
+        page()
+      }
+    } else {
+      page()
+    }
   }
 }

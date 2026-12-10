@@ -13,19 +13,6 @@ import SettingsAPI
 import Illustrations
 import FeedRules
 
-/// The signed-out prompt these pages draw (`SignInEmptyState`); signing in closes the settings first.
-struct PrivacyListSignIn: View {
-  let label: String
-  let description: String
-
-  var body: some View {
-    SignInEmptyState(label: label, description: description, onSignIn: {
-      mentionSettings.close()
-      MentionSession.shared.signIn()
-    })
-  }
-}
-
 /// Mention's empty state as these lists draw it (`EmptyState.bloom`): the art (smaller when `compact`), the title and its line,
 /// and for a failed read, the retry (`common.retry`).
 struct PrivacyListEmpty: View {
@@ -305,24 +292,19 @@ struct PrivacyRelationPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if session.resolving {
-        SettingsSkeleton()
-      } else if !session.signedIn {
-        if isBlocked() {
-          PrivacyListSignIn(
-            label: String(localized: "settings.privacy.blocked.signInRequired", defaultValue: "Sign in to manage blocked accounts"),
-            description: String(localized: "settings.privacy.blocked.signInRequiredDesc", defaultValue: "You can block or unblock people once signed in."),
-          )
-        } else {
-          PrivacyListSignIn(
-            label: String(localized: "settings.privacy.restricted.signInRequired", defaultValue: "Sign in to manage restricted accounts"),
-            description: String(
-              localized: "settings.privacy.restricted.signInRequiredDesc",
-              defaultValue: "Restricted accounts can interact with you but their replies are hidden by default.",
-            ),
-          )
-        }
-      } else {
+      SessionGateContent(
+        label: isBlocked()
+          ? String(localized: "settings.privacy.blocked.signInRequired", defaultValue: "Sign in to manage blocked accounts")
+          : String(localized: "settings.privacy.restricted.signInRequired", defaultValue: "Sign in to manage restricted accounts"),
+        description: isBlocked()
+          ? String(localized: "settings.privacy.blocked.signInRequiredDesc", defaultValue: "You can block or unblock people once signed in.")
+          : String(
+            localized: "settings.privacy.restricted.signInRequiredDesc",
+            defaultValue: "Restricted accounts can interact with you but their replies are hidden by default.",
+          ),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
         if !isBlocked() {
           SettingsSection(none) {
             GroupedSection {
@@ -459,15 +441,15 @@ public struct MutedAccountsSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if !session.signedIn {
-        PrivacyListSignIn(
-          label: String(localized: "settings.privacy.mutedAccounts.signInRequired", defaultValue: "Sign in to manage muted accounts"),
-          description: String(
-            localized: "settings.privacy.mutedAccounts.description",
-            defaultValue: "Posts from muted accounts stay out of your feeds. They are not told, and you keep following them.",
-          ),
-        )
-      } else {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.mutedAccounts.signInRequired", defaultValue: "Sign in to manage muted accounts"),
+        description: String(
+          localized: "settings.privacy.mutedAccounts.description",
+          defaultValue: "Posts from muted accounts stay out of your feeds. They are not told, and you keep following them.",
+        ),
+        skeleton: ListSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
         Admonition {
           Text(
             String(
@@ -569,15 +551,15 @@ public struct MutedLanesSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if !session.signedIn {
-        PrivacyListSignIn(
-          label: String(localized: "lanes.muted.signInRequired", defaultValue: "Sign in to manage muted lanes"),
-          description: String(
-            localized: "lanes.muted.description",
-            defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
-          ),
-        )
-      } else {
+      SessionGateContent(
+        label: String(localized: "lanes.muted.signInRequired", defaultValue: "Sign in to manage muted lanes"),
+        description: String(
+          localized: "lanes.muted.description",
+          defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
+        ),
+        skeleton: ListSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
         // The original's `<View className="mb-4">` around it: 16 more under it than between the other sections.
         VStack(spacing: .none) {
           Admonition {
@@ -722,15 +704,15 @@ public struct HiddenWordsSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if !session.signedIn {
-        PrivacyListSignIn(
-          label: String(localized: "settings.privacy.hiddenWordsSignInRequired", defaultValue: "Sign in to manage muted words"),
-          description: String(
-            localized: "settings.privacy.hiddenWordsSignInRequiredDesc",
-            defaultValue: "Muted words and hashtags hide matching posts from your feeds.",
-          ),
-        )
-      } else {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.hiddenWordsSignInRequired", defaultValue: "Sign in to manage muted words"),
+        description: String(
+          localized: "settings.privacy.hiddenWordsSignInRequiredDesc",
+          defaultValue: "Muted words and hashtags hide matching posts from your feeds.",
+        ),
+        skeleton: ListSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
         // The original's `<View className="mb-4">` around it: 16 more under it than between the other sections.
         VStack(spacing: .none) {
           Admonition {

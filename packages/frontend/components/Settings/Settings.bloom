@@ -247,21 +247,15 @@ public struct SettingsScreen: View {
   }
 }
 
-/// An account page signed out (each page's `SignInEmptyState` branch): its prompt; signed in, its content is still mention.org's.
+/// An account page whose content is still mention.org's: its prompt signed out (each page's `SignInEmptyState` branch), the notice signed in.
 struct SettingsSignInPage: View {
   let page: String
   let label: String
   var description: String? = none
-  private let session = MentionSession.shared
 
   var body: some View {
-    if session.signedIn {
+    SessionGateContent(label: label, description: description, skeleton: SettingsSkeleton(), beforeSignIn: { mentionSettings.close() }) {
       ComingNotice(path: "/settings/\(page)")
-    } else {
-      SignInEmptyState(label: label, description: description, onSignIn: {
-        mentionSettings.close()
-        MentionSession.shared.signIn()
-      })
     }
   }
 }

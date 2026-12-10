@@ -47,22 +47,18 @@ public struct NotificationSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if session.resolving {
-        SettingsSkeleton()
-      } else if !session.signedIn {
-        SignInEmptyState(
-          label: String(localized: "settings.notifications.signInRequired", defaultValue: "Sign in to manage notifications"),
-          description: String(localized: "settings.notifications.signInRequiredDesc", defaultValue: "Choose what alerts you receive and how."),
-          illustration: ActivityIllustration(size: EMPTY_STATE_ART),
-          onSignIn: {
-            mentionSettings.close()
-            session.signIn()
-          },
-        )
-      } else if settings.isLoading {
-        SettingsSkeleton()
-      } else {
-        content(notificationPreferences(settings.section(NOTIFICATION_PREFERENCES_SECTION)))
+      SessionGateContent(
+        label: String(localized: "settings.notifications.signInRequired", defaultValue: "Sign in to manage notifications"),
+        description: String(localized: "settings.notifications.signInRequiredDesc", defaultValue: "Choose what alerts you receive and how."),
+        illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          content(notificationPreferences(settings.section(NOTIFICATION_PREFERENCES_SECTION)))
+        }
       }
     }
     .task(id: session.accountId ?? "") { await settings.load() }
@@ -285,63 +281,59 @@ public struct ActivitySubscriptionsSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      if session.resolving {
-        ListSkeleton()
-      } else if !session.signedIn {
-        SignInEmptyState(
-          label: String(localized: "subscription.list.signInRequired", defaultValue: "Sign in to manage activity notifications"),
-          description: String(localized: "subscription.list.signInRequiredDesc", defaultValue: "Choose which accounts notify you when they post."),
-          illustration: ActivityIllustration(size: EMPTY_STATE_ART),
-          onSignIn: {
-            mentionSettings.close()
-            session.signIn()
-          },
-        )
-      } else if failed && authors.isEmpty {
-        EmptyState(String(localized: "subscription.list.error.title", defaultValue: "Failed to load your subscriptions"))
-        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-        .description(
-          String(
-            localized: "subscription.list.error.message",
-            defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
-          ),
-        )
-        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await reload() } })
-      } else if loading && authors.isEmpty {
-        VStack(spacing: .none) {
-          header()
-          ProfileCardSkeletonList(count: 6)
-        }
-        .frame(width: .full)
-      } else {
-        VStack(spacing: .none) {
-          header()
-          if authors.isEmpty {
-            EmptyState(String(localized: "subscription.list.empty.title", defaultValue: "No activity notifications"))
-            .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
-            .description(
-              String(
-                localized: "subscription.list.empty.subtitle",
-                defaultValue: "Open someone's profile and tap the bell to get notified whenever they post.",
-              ),
-            )
-            .padding(.vertical, .xl)
-          } else {
-            for author in authors { row(author).id(author.id) }
+      SessionGateContent(
+        label: String(localized: "subscription.list.signInRequired", defaultValue: "Sign in to manage activity notifications"),
+        description: String(localized: "subscription.list.signInRequiredDesc", defaultValue: "Choose which accounts notify you when they post."),
+        illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+        skeleton: ListSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if failed && authors.isEmpty {
+          EmptyState(String(localized: "subscription.list.error.title", defaultValue: "Failed to load your subscriptions"))
+          .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+          .description(
+            String(
+              localized: "subscription.list.error.message",
+              defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
+            ),
+          )
+          .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await reload() } })
+        } else if loading && authors.isEmpty {
+          VStack(spacing: .none) {
+            header()
+            ProfileCardSkeletonList(count: 6)
           }
-          // The foot (`listFooter`): the next page's rows while it is read, else 32 of room above "Load more" (or at the end).
-          if loadingMore { ListSkeleton(count: 2) }
-          if hasMore() {
-            Button(String(localized: "common.loadMore", defaultValue: "Load more"))
-            .buttonStyle(.subtle)
-            .tint(.neutral)
-            .loading(loadingMore)
-            .onPress { loadMore() }
-            .padding(.top, loadingMore ? .none : .xxl)
+          .frame(width: .full)
+        } else {
+          VStack(spacing: .none) {
+            header()
+            if authors.isEmpty {
+              EmptyState(String(localized: "subscription.list.empty.title", defaultValue: "No activity notifications"))
+              .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
+              .description(
+                String(
+                  localized: "subscription.list.empty.subtitle",
+                  defaultValue: "Open someone's profile and tap the bell to get notified whenever they post.",
+                ),
+              )
+              .padding(.vertical, .xl)
+            } else {
+              for author in authors { row(author).id(author.id) }
+            }
+            // The foot (`listFooter`): the next page's rows while it is read, else 32 of room above "Load more" (or at the end).
+            if loadingMore { ListSkeleton(count: 2) }
+            if hasMore() {
+              Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+              .buttonStyle(.subtle)
+              .tint(.neutral)
+              .loading(loadingMore)
+              .onPress { loadMore() }
+              .padding(.top, loadingMore ? .none : .xxl)
+            }
           }
+          .frame(width: .full)
+          .padding(.bottom, loadingMore || hasMore() ? .none : .xxl)
         }
-        .frame(width: .full)
-        .padding(.bottom, loadingMore || hasMore() ? .none : .xxl)
       }
     }
     .task(id: session.accountId ?? "") { await reload() }
