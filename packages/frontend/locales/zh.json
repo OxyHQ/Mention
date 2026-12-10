@@ -3528,7 +3528,9 @@
     "publishFailed": "无法确认是否发布。请先检查你的帖子，再重试。你的拍摄内容仍在这里。",
     "preparing": "正在准备…",
     "recordingFailed": "录制失败，请重试。",
-    "open": "打开相机"
+    "open": "打开相机",
+    "stopRecording": "停止录制",
+    "shutterVideo": "轻点拍照，按住录像"
   },
   "jobs": {
     "detail": {
@@ -4125,7 +4127,17 @@
       },
       "drawSurface": "在快拍上画画",
       "undo": "撤销",
-      "brushWidth": "笔刷大小"
+      "brushWidth": "笔刷大小",
+      "allStickers": "所有贴纸",
+      "faces": "字体",
+      "colours": "颜色",
+      "shareTitle": "分享到",
+      "yourStoryDetail": "所有能看到你快拍的人",
+      "closeFriendsDetail": "仅你的密友名单中的人",
+      "save": "保存",
+      "more": "更多",
+      "fewerTools": "收起工具",
+      "moreTools": "显示更多工具"
     },
     "delete": {
       "message": "将对所有人删除。",
@@ -4206,7 +4218,26 @@
       "close": "关闭相机",
       "torch": "手电筒",
       "shutter": "拍照",
-      "flip": "切换相机"
+      "flip": "切换相机",
+      "flashOn": "闪光灯开",
+      "flashAuto": "闪光灯自动",
+      "flashOff": "闪光灯关",
+      "settings": "相机设置",
+      "create": "创建",
+      "layout": "布局",
+      "handsFree": "免手持",
+      "railLess": "收起工具",
+      "railMore": "更多工具",
+      "layoutCount": "{count} 张照片",
+      "modeClip": "短片",
+      "modeLive": "直播",
+      "modeStory": "快拍",
+      "frontFirst": "以前置摄像头开启",
+      "frontFirstDetail": "相机打开时朝向你",
+      "recordSound": "录制声音",
+      "recordSoundDetail": "按住快门拍摄的视频保留声音",
+      "haptics": "振动",
+      "hapticsDetail": "贴纸对齐时轻触反馈"
     },
     "sticker": {
       "reveal": "揭晓",

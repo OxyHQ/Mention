@@ -3563,7 +3563,9 @@
     "publishFailed": "Impossibile confermare la pubblicazione. Controlla i tuoi post prima di riprovare. La tua acquisizione è ancora qui.",
     "preparing": "Preparazione…",
     "recordingFailed": "Registrazione non riuscita. Riprova.",
-    "open": "Apri fotocamera"
+    "open": "Apri fotocamera",
+    "stopRecording": "Interrompi registrazione",
+    "shutterVideo": "Tocca per una foto, tieni premuto per un video"
   },
   "jobs": {
     "detail": {
@@ -4165,7 +4167,17 @@
       },
       "drawSurface": "Disegna sulla tua storia",
       "undo": "Annulla",
-      "brushWidth": "Dimensione pennello"
+      "brushWidth": "Dimensione pennello",
+      "allStickers": "Tutti gli sticker",
+      "faces": "Caratteri",
+      "colours": "Colori",
+      "shareTitle": "Condividi su",
+      "yourStoryDetail": "Tutte le persone che vedono le tue storie",
+      "closeFriendsDetail": "Solo le persone nella tua lista di amici più stretti",
+      "save": "Salva",
+      "more": "Altro",
+      "fewerTools": "Mostra meno strumenti",
+      "moreTools": "Mostra più strumenti"
     },
     "delete": {
       "message": "Verrà rimossa per tutti.",
@@ -4246,7 +4258,26 @@
       "close": "Chiudi fotocamera",
       "torch": "Torcia",
       "shutter": "Scatta foto",
-      "flip": "Cambia fotocamera"
+      "flip": "Cambia fotocamera",
+      "flashOn": "Flash attivo",
+      "flashAuto": "Flash automatico",
+      "flashOff": "Flash disattivato",
+      "settings": "Impostazioni fotocamera",
+      "create": "Crea",
+      "layout": "Layout",
+      "handsFree": "Mani libere",
+      "railLess": "Meno strumenti",
+      "railMore": "Altri strumenti",
+      "layoutCount": "{count} foto",
+      "modeClip": "CLIP",
+      "modeLive": "LIVE",
+      "modeStory": "STORIA",
+      "frontFirst": "Inizia con la fotocamera frontale",
+      "frontFirstDetail": "La fotocamera si apre rivolta verso di te",
+      "recordSound": "Registra l'audio",
+      "recordSoundDetail": "I video registrati tenendo premuto l'otturatore mantengono l'audio",
+      "haptics": "Vibrazione",
+      "hapticsDetail": "Un leggero tocco quando uno sticker si aggancia"
     },
     "sticker": {
       "reveal": "Svela",

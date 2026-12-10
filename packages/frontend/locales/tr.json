@@ -3528,7 +3528,9 @@
     "publishFailed": "Paylaşım doğrulanamadı. Tekrar denemeden önce gönderilerinizi kontrol edin. Çekiminiz hâlâ burada.",
     "preparing": "Hazırlanıyor…",
     "recordingFailed": "Kayıt başarısız oldu. Lütfen tekrar deneyin.",
-    "open": "Kamerayı aç"
+    "open": "Kamerayı aç",
+    "stopRecording": "Kaydı durdur",
+    "shutterVideo": "Fotoğraf için dokun, video için basılı tut"
   },
   "jobs": {
     "detail": {
@@ -4129,7 +4131,17 @@
       },
       "drawSurface": "Hikâyene çiz",
       "undo": "Geri al",
-      "brushWidth": "Fırça boyutu"
+      "brushWidth": "Fırça boyutu",
+      "allStickers": "Tüm çıkartmalar",
+      "faces": "Yazı tipleri",
+      "colours": "Renkler",
+      "shareTitle": "Şurada paylaş",
+      "yourStoryDetail": "Hikayelerini gören herkes",
+      "closeFriendsDetail": "Yalnızca Yakın Arkadaşlar listendeki kişiler",
+      "save": "Kaydet",
+      "more": "Diğer",
+      "fewerTools": "Daha az araç göster",
+      "moreTools": "Daha fazla araç göster"
     },
     "delete": {
       "message": "Herkes için kaldırılacak.",
@@ -4210,7 +4222,26 @@
       "close": "Kamerayı kapat",
       "torch": "Fener",
       "shutter": "Fotoğraf çek",
-      "flip": "Kamerayı değiştir"
+      "flip": "Kamerayı değiştir",
+      "flashOn": "Flaş açık",
+      "flashAuto": "Flaş otomatik",
+      "flashOff": "Flaş kapalı",
+      "settings": "Kamera ayarları",
+      "create": "Oluştur",
+      "layout": "Düzen",
+      "handsFree": "Eller serbest",
+      "railLess": "Daha az araç",
+      "railMore": "Daha fazla araç",
+      "layoutCount": "{count} fotoğraf",
+      "modeClip": "KLİP",
+      "modeLive": "CANLI",
+      "modeStory": "HİKAYE",
+      "frontFirst": "Ön kamerayla başla",
+      "frontFirstDetail": "Kamera sana dönük açılır",
+      "recordSound": "Ses kaydet",
+      "recordSoundDetail": "Deklanşöre basılı tutarak çektiğin videolar sesini korur",
+      "haptics": "Titreşim",
+      "hapticsDetail": "Bir çıkartma yerine oturduğunda hafif bir dokunuş"
     },
     "sticker": {
       "reveal": "Göster",

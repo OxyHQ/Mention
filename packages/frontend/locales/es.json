@@ -3563,7 +3563,9 @@
     "publishFailed": "No se ha podido confirmar la publicación. Comprueba tus publicaciones antes de volver a intentarlo. Tu captura sigue aquí.",
     "preparing": "Preparando…",
     "recordingFailed": "No se pudo grabar. Inténtalo de nuevo.",
-    "open": "Abrir cámara"
+    "open": "Abrir cámara",
+    "stopRecording": "Detener grabación",
+    "shutterVideo": "Toca para foto, mantén para vídeo"
   },
   "jobs": {
     "detail": {
@@ -4165,7 +4167,17 @@
       },
       "drawSurface": "Dibuja en tu historia",
       "undo": "Deshacer",
-      "brushWidth": "Tamaño del pincel"
+      "brushWidth": "Tamaño del pincel",
+      "allStickers": "Todos los stickers",
+      "faces": "Fuentes",
+      "colours": "Colores",
+      "shareTitle": "Compartir en",
+      "yourStoryDetail": "Todas las personas que ven tus historias",
+      "closeFriendsDetail": "Solo las personas de tu lista de mejores amigos",
+      "save": "Guardar",
+      "more": "Más",
+      "fewerTools": "Mostrar menos herramientas",
+      "moreTools": "Mostrar más herramientas"
     },
     "delete": {
       "message": "Se eliminará para todos.",
@@ -4246,7 +4258,26 @@
       "close": "Cerrar cámara",
       "torch": "Linterna",
       "shutter": "Hacer foto",
-      "flip": "Cambiar de cámara"
+      "flip": "Cambiar de cámara",
+      "flashOn": "Flash activado",
+      "flashAuto": "Flash automático",
+      "flashOff": "Flash desactivado",
+      "settings": "Ajustes de la cámara",
+      "create": "Crear",
+      "layout": "Diseño",
+      "handsFree": "Manos libres",
+      "railLess": "Menos herramientas",
+      "railMore": "Más herramientas",
+      "layoutCount": "{count} fotos",
+      "modeClip": "CLIP",
+      "modeLive": "EN VIVO",
+      "modeStory": "HISTORIA",
+      "frontFirst": "Empezar con la cámara frontal",
+      "frontFirstDetail": "La cámara se abre mirando hacia ti",
+      "recordSound": "Grabar sonido",
+      "recordSoundDetail": "Los vídeos que grabas manteniendo el disparador conservan el sonido",
+      "haptics": "Vibración",
+      "hapticsDetail": "Un toque suave cuando un sticker encaja en su sitio"
     },
     "sticker": {
       "reveal": "Revelar",

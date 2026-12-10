@@ -3563,7 +3563,9 @@
     "publishFailed": "Não foi possível confirmar a publicação. Verifique suas publicações antes de tentar novamente. Sua captura continua aqui.",
     "preparing": "Preparando…",
     "recordingFailed": "Não foi possível gravar. Tente novamente.",
-    "open": "Abrir câmera"
+    "open": "Abrir câmera",
+    "stopRecording": "Parar gravação",
+    "shutterVideo": "Toca para foto, mantém para vídeo"
   },
   "jobs": {
     "detail": {
@@ -4165,7 +4167,17 @@
       },
       "drawSurface": "Desenhe no seu story",
       "undo": "Desfazer",
-      "brushWidth": "Tamanho do pincel"
+      "brushWidth": "Tamanho do pincel",
+      "allStickers": "Todos os stickers",
+      "faces": "Fontes",
+      "colours": "Cores",
+      "shareTitle": "Partilhar em",
+      "yourStoryDetail": "Todas as pessoas que veem as tuas stories",
+      "closeFriendsDetail": "Só as pessoas da tua lista de amigos próximos",
+      "save": "Guardar",
+      "more": "Mais",
+      "fewerTools": "Mostrar menos ferramentas",
+      "moreTools": "Mostrar mais ferramentas"
     },
     "delete": {
       "message": "Ele será removido para todos.",
@@ -4246,7 +4258,26 @@
       "close": "Fechar câmera",
       "torch": "Lanterna",
       "shutter": "Tirar foto",
-      "flip": "Trocar câmera"
+      "flip": "Trocar câmera",
+      "flashOn": "Flash ligado",
+      "flashAuto": "Flash automático",
+      "flashOff": "Flash desligado",
+      "settings": "Definições da câmara",
+      "create": "Criar",
+      "layout": "Layout",
+      "handsFree": "Mãos livres",
+      "railLess": "Menos ferramentas",
+      "railMore": "Mais ferramentas",
+      "layoutCount": "{count} fotos",
+      "modeClip": "CLIPE",
+      "modeLive": "AO VIVO",
+      "modeStory": "STORY",
+      "frontFirst": "Começar com a câmara frontal",
+      "frontFirstDetail": "A câmara abre virada para ti",
+      "recordSound": "Gravar som",
+      "recordSoundDetail": "Os vídeos gravados a segurar o obturador mantêm o som",
+      "haptics": "Vibração",
+      "hapticsDetail": "Um toque leve quando um sticker encaixa no lugar"
     },
     "sticker": {
       "reveal": "Revelar",

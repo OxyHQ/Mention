@@ -3563,7 +3563,9 @@
     "publishFailed": "Publication non confirmée. Vérifiez vos publications avant de réessayer. Votre capture est conservée.",
     "preparing": "Préparation…",
     "recordingFailed": "L’enregistrement a échoué. Réessayez.",
-    "open": "Ouvrir la caméra"
+    "open": "Ouvrir la caméra",
+    "stopRecording": "Arrêter l'enregistrement",
+    "shutterVideo": "Touchez pour une photo, maintenez pour une vidéo"
   },
   "jobs": {
     "detail": {
@@ -4165,7 +4167,17 @@
       },
       "drawSurface": "Dessinez sur votre story",
       "undo": "Annuler",
-      "brushWidth": "Taille du pinceau"
+      "brushWidth": "Taille du pinceau",
+      "allStickers": "Tous les stickers",
+      "faces": "Polices",
+      "colours": "Couleurs",
+      "shareTitle": "Partager sur",
+      "yourStoryDetail": "Toutes les personnes qui voient vos stories",
+      "closeFriendsDetail": "Uniquement les personnes de votre liste d'amis proches",
+      "save": "Enregistrer",
+      "more": "Plus",
+      "fewerTools": "Afficher moins d'outils",
+      "moreTools": "Afficher plus d'outils"
     },
     "delete": {
       "message": "Elle sera supprimée pour tout le monde.",
@@ -4246,7 +4258,26 @@
       "close": "Fermer l'appareil photo",
       "torch": "Lampe",
       "shutter": "Prendre une photo",
-      "flip": "Changer de caméra"
+      "flip": "Changer de caméra",
+      "flashOn": "Flash activé",
+      "flashAuto": "Flash auto",
+      "flashOff": "Flash désactivé",
+      "settings": "Réglages de l'appareil photo",
+      "create": "Créer",
+      "layout": "Disposition",
+      "handsFree": "Mains libres",
+      "railLess": "Moins d'outils",
+      "railMore": "Plus d'outils",
+      "layoutCount": "{count} photos",
+      "modeClip": "CLIP",
+      "modeLive": "EN DIRECT",
+      "modeStory": "STORY",
+      "frontFirst": "Démarrer avec la caméra frontale",
+      "frontFirstDetail": "L'appareil photo s'ouvre face à vous",
+      "recordSound": "Enregistrer le son",
+      "recordSoundDetail": "Les vidéos filmées en maintenant le déclencheur gardent leur son",
+      "haptics": "Vibration",
+      "hapticsDetail": "Une légère vibration quand un sticker se met en place"
     },
     "sticker": {
       "reveal": "Révéler",

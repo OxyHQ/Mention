@@ -3528,7 +3528,9 @@
     "publishFailed": "Publikasi belum dapat dipastikan. Periksa postingan Anda sebelum mencoba lagi. Hasil tangkapan Anda masih ada.",
     "preparing": "Menyiapkan…",
     "recordingFailed": "Perekaman gagal. Silakan coba lagi.",
-    "open": "Buka kamera"
+    "open": "Buka kamera",
+    "stopRecording": "Berhenti merekam",
+    "shutterVideo": "Ketuk untuk foto, tahan untuk video"
   },
   "jobs": {
     "detail": {
@@ -4125,7 +4127,17 @@
       },
       "drawSurface": "Gambar di cerita Anda",
       "undo": "Urungkan",
-      "brushWidth": "Ukuran kuas"
+      "brushWidth": "Ukuran kuas",
+      "allStickers": "Semua stiker",
+      "faces": "Font",
+      "colours": "Warna",
+      "shareTitle": "Bagikan ke",
+      "yourStoryDetail": "Semua orang yang melihat cerita Anda",
+      "closeFriendsDetail": "Hanya orang di daftar teman dekat Anda",
+      "save": "Simpan",
+      "more": "Lainnya",
+      "fewerTools": "Tampilkan lebih sedikit alat",
+      "moreTools": "Tampilkan lebih banyak alat"
     },
     "delete": {
       "message": "Story ini akan dihapus untuk semua orang.",
@@ -4206,7 +4218,26 @@
       "close": "Tutup kamera",
       "torch": "Senter",
       "shutter": "Ambil foto",
-      "flip": "Ganti kamera"
+      "flip": "Ganti kamera",
+      "flashOn": "Flash nyala",
+      "flashAuto": "Flash otomatis",
+      "flashOff": "Flash mati",
+      "settings": "Pengaturan kamera",
+      "create": "Buat",
+      "layout": "Tata letak",
+      "handsFree": "Bebas genggam",
+      "railLess": "Lebih sedikit alat",
+      "railMore": "Alat lainnya",
+      "layoutCount": "{count} foto",
+      "modeClip": "KLIP",
+      "modeLive": "LIVE",
+      "modeStory": "CERITA",
+      "frontFirst": "Mulai dengan kamera depan",
+      "frontFirstDetail": "Kamera terbuka menghadap Anda",
+      "recordSound": "Rekam suara",
+      "recordSoundDetail": "Video yang Anda rekam dengan menahan rana tetap bersuara",
+      "haptics": "Getaran",
+      "hapticsDetail": "Getaran ringan saat stiker pas di tempatnya"
     },
     "sticker": {
       "reveal": "Ungkap",

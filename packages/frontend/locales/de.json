@@ -3528,7 +3528,9 @@
     "publishFailed": "Die Veröffentlichung konnte nicht bestätigt werden. Prüfe deine Beiträge, bevor du es erneut versuchst. Deine Aufnahme ist noch da.",
     "preparing": "Vorbereitung…",
     "recordingFailed": "Die Aufnahme ist fehlgeschlagen. Bitte versuche es erneut.",
-    "open": "Kamera öffnen"
+    "open": "Kamera öffnen",
+    "stopRecording": "Aufnahme beenden",
+    "shutterVideo": "Tippen für Foto, halten für Video"
   },
   "jobs": {
     "detail": {
@@ -4129,7 +4131,17 @@
       },
       "drawSurface": "Auf deine Story zeichnen",
       "undo": "Rückgängig",
-      "brushWidth": "Pinselgröße"
+      "brushWidth": "Pinselgröße",
+      "allStickers": "Alle Sticker",
+      "faces": "Schriftarten",
+      "colours": "Farben",
+      "shareTitle": "Teilen in",
+      "yourStoryDetail": "Alle, die deine Stories sehen",
+      "closeFriendsDetail": "Nur die Personen auf deiner Liste enger Freunde",
+      "save": "Speichern",
+      "more": "Mehr",
+      "fewerTools": "Weniger Werkzeuge anzeigen",
+      "moreTools": "Mehr Werkzeuge anzeigen"
     },
     "delete": {
       "message": "Sie wird für alle entfernt.",
@@ -4210,7 +4222,26 @@
       "close": "Kamera schließen",
       "torch": "Taschenlampe",
       "shutter": "Foto aufnehmen",
-      "flip": "Kamera wechseln"
+      "flip": "Kamera wechseln",
+      "flashOn": "Blitz an",
+      "flashAuto": "Blitz automatisch",
+      "flashOff": "Blitz aus",
+      "settings": "Kameraeinstellungen",
+      "create": "Erstellen",
+      "layout": "Layout",
+      "handsFree": "Freihändig",
+      "railLess": "Weniger Werkzeuge",
+      "railMore": "Mehr Werkzeuge",
+      "layoutCount": "{count} Fotos",
+      "modeClip": "CLIP",
+      "modeLive": "LIVE",
+      "modeStory": "STORY",
+      "frontFirst": "Mit der Frontkamera starten",
+      "frontFirstDetail": "Die Kamera öffnet sich mit Blick auf dich",
+      "recordSound": "Ton aufnehmen",
+      "recordSoundDetail": "Videos, für die du den Auslöser gedrückt hältst, behalten ihren Ton",
+      "haptics": "Vibration",
+      "hapticsDetail": "Ein leichtes Tippen, wenn ein Sticker einrastet"
     },
     "sticker": {
       "reveal": "Aufdecken",

@@ -3528,7 +3528,9 @@
     "publishFailed": "投稿を確認できませんでした。再試行する前に自分の投稿を確認してください。撮影した内容は残っています。",
     "preparing": "準備中…",
     "recordingFailed": "録画に失敗しました。もう一度お試しください。",
-    "open": "カメラを開く"
+    "open": "カメラを開く",
+    "stopRecording": "録画を停止",
+    "shutterVideo": "タップで写真、長押しで動画"
   },
   "jobs": {
     "detail": {
@@ -4125,7 +4127,17 @@
       },
       "drawSurface": "ストーリーに描く",
       "undo": "元に戻す",
-      "brushWidth": "ブラシのサイズ"
+      "brushWidth": "ブラシのサイズ",
+      "allStickers": "すべてのスタンプ",
+      "faces": "フォント",
+      "colours": "カラー",
+      "shareTitle": "シェア先",
+      "yourStoryDetail": "ストーリーズを見ているすべての人",
+      "closeFriendsDetail": "親しい友達リストの人だけ",
+      "save": "保存",
+      "more": "その他",
+      "fewerTools": "ツールを減らして表示",
+      "moreTools": "ツールをさらに表示"
     },
     "delete": {
       "message": "すべての人から削除されます。",
@@ -4206,7 +4218,26 @@
       "close": "カメラを閉じる",
       "torch": "ライト",
       "shutter": "写真を撮る",
-      "flip": "カメラを切り替え"
+      "flip": "カメラを切り替え",
+      "flashOn": "フラッシュ オン",
+      "flashAuto": "フラッシュ 自動",
+      "flashOff": "フラッシュ オフ",
+      "settings": "カメラ設定",
+      "create": "作成",
+      "layout": "レイアウト",
+      "handsFree": "ハンズフリー",
+      "railLess": "ツールを減らす",
+      "railMore": "ツールを増やす",
+      "layoutCount": "{count}枚の写真",
+      "modeClip": "クリップ",
+      "modeLive": "ライブ",
+      "modeStory": "ストーリーズ",
+      "frontFirst": "インカメラで起動",
+      "frontFirstDetail": "カメラが自分の方を向いて開きます",
+      "recordSound": "音声を録音",
+      "recordSoundDetail": "シャッター長押しで撮った動画に音声を残します",
+      "haptics": "バイブレーション",
+      "hapticsDetail": "スタンプがぴたりと合うと軽く振動します"
     },
     "sticker": {
       "reveal": "リビール",

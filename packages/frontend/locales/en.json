@@ -3528,7 +3528,9 @@
     "publishFailed": "Could not confirm publication. Check your posts before trying again. Your capture is still here.",
     "preparing": "Preparing…",
     "recordingFailed": "Recording failed. Please try again.",
-    "open": "Open camera"
+    "open": "Open camera",
+    "stopRecording": "Stop recording",
+    "shutterVideo": "Take photo, hold for video"
   },
   "jobs": {
     "detail": {
@@ -4129,7 +4131,17 @@
       },
       "drawSurface": "Draw on your story",
       "undo": "Undo",
-      "brushWidth": "Brush size"
+      "brushWidth": "Brush size",
+      "allStickers": "All stickers",
+      "faces": "Fonts",
+      "colours": "Colours",
+      "shareTitle": "Share to",
+      "yourStoryDetail": "Everyone who sees your stories",
+      "closeFriendsDetail": "Only the people on your close friends list",
+      "save": "Save",
+      "more": "More",
+      "fewerTools": "Show fewer tools",
+      "moreTools": "Show more tools"
     },
     "delete": {
       "message": "It will be removed for everyone.",
@@ -4210,7 +4222,26 @@
       "close": "Close camera",
       "torch": "Torch",
       "shutter": "Take photo",
-      "flip": "Switch camera"
+      "flip": "Switch camera",
+      "flashOn": "Flash on",
+      "flashAuto": "Flash auto",
+      "flashOff": "Flash off",
+      "settings": "Camera settings",
+      "create": "Create",
+      "layout": "Layout",
+      "handsFree": "Hands-free",
+      "railLess": "Fewer tools",
+      "railMore": "More tools",
+      "layoutCount": "{count} photos",
+      "modeClip": "CLIP",
+      "modeLive": "LIVE",
+      "modeStory": "STORY",
+      "frontFirst": "Start with the front camera",
+      "frontFirstDetail": "The camera opens facing you",
+      "recordSound": "Record sound",
+      "recordSoundDetail": "Videos you hold the shutter for keep their sound",
+      "haptics": "Vibration",
+      "hapticsDetail": "A light tap when a sticker snaps into place"
     },
     "sticker": {
       "reveal": "Reveal",
