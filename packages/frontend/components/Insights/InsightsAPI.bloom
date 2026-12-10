@@ -1,0 +1,215 @@
+// What Insights reads (the original's `services/insightsService.ts`), as data: the account's analytics over a window
+// (`GET /statistics/user`), its engagement ratios (`GET /statistics/engagement`), the weekly recap's summary
+// (`GET /statistics/weekly-summary`) and the top posts in one batch read (`GET /posts/batch`, `feedService.getPostsByIds`).
+// Pure builders and readers the screens send and the tests read.
+//
+// The period-scoped reads take an optional `accountId`: the account the numbers are ABOUT, the signed-in reader when it is
+// none. A channel can never be signed in as, so its operators reach its numbers only by naming it; the server decides who
+// may, and answers 403 otherwise, never the caller's own numbers. The weekly summary takes no account: it is a
+// second-person recap addressed to the reader, so only the reader's own insights offer it.
+
+import MentionTypes
+
+/// The window every period-scoped read uses unless one is chosen (`DEFAULT_PERIOD_DAYS`).
+public let INSIGHTS_DEFAULT_PERIOD = 30
+
+/// The windows the period control offers (`PERIOD_OPTIONS`).
+public let INSIGHTS_PERIODS = [7, 30, 90]
+
+/// How many top posts the dashboards draw.
+public let INSIGHTS_TOP_POSTS = 5
+
+/// One request of Insights, as data.
+public struct InsightsRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+}
+
+/// The query of a period-scoped read (`subjectParams`): `accountId` left out entirely when there is none, so the reader's
+/// own request is the one the app has always made (an absent parameter and a self-naming one read the same; an empty one is neither).
+func insightsSubjectQuery(_ days: Int, _ accountId: String?) -> [String: String] {
+  var query = ["days": "\(days)"]
+  if let id = accountId?.trimmed(), !id.isEmpty { query["accountId"] = id }
+  return query
+}
+
+/// `getAccountInsights(days, { accountId })`.
+public func insightsAccountRequest(days: Int, accountId: String? = none) -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/statistics/user", query: insightsSubjectQuery(days, accountId))
+}
+
+/// `getEngagementRatios(days, { accountId })`.
+public func insightsEngagementRequest(days: Int, accountId: String? = none) -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/statistics/engagement", query: insightsSubjectQuery(days, accountId))
+}
+
+/// `getWeeklySummary()`: no account, ever.
+public func insightsWeeklySummaryRequest() -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/statistics/weekly-summary")
+}
+
+/// `getPostsByIds(ids)`: the posts in one read (`GET /posts/batch?ids=a,b`), blank and repeated ids dropped; none when nothing is left.
+public func insightsPostsRequest(_ ids: [String]) -> InsightsRequest? {
+  var seen: [String] = []
+  for id in ids {
+    if !id.isEmpty && id != "undefined" && id != "null" && !seen.contains(id) { seen.append(id) }
+  }
+  if seen.isEmpty { return none }
+  return InsightsRequest(method: HTTPMethod.get, path: "/posts/batch", query: ["ids": seen.joined(separator: ",")])
+}
+
+/// The window an answer covers (`period`).
+public struct InsightsPeriod: Equatable {
+  public var startDate: String = ""
+  public var endDate: String = ""
+  public var days: Int = 0
+}
+
+/// One publication date's current counters (`dailyBreakdown[]`).
+public struct InsightsDay: Equatable {
+  public let date: String
+  public var views: Double = 0
+  public var likes: Double = 0
+  public var replies: Double = 0
+  public var boosts: Double = 0
+  public var interactions: Double = 0
+}
+
+/// A top post's id and figures (`topPosts[]`).
+public struct InsightsTopPost: Equatable {
+  public let postId: String
+  public var views: Double = 0
+  public var engagement: Double = 0
+}
+
+/// `AccountInsights`: the account's analytics over the window.
+public struct AccountInsights: Equatable {
+  public var period: InsightsPeriod = InsightsPeriod()
+  public var totalPosts: Double = 0
+  public var totalViews: Double = 0
+  public var totalInteractions: Double = 0
+  public var engagementRate: Double = 0
+  public var averageEngagementPerPost: Double = 0
+  public var likes: Double = 0
+  public var replies: Double = 0
+  public var boosts: Double = 0
+  public var shares: Double = 0
+  public var dailyBreakdown: [InsightsDay] = []
+  public var topPosts: [InsightsTopPost] = []
+  /// `postsByType`, as the answer lists it (`text`, `image`, `video`, `poll`, `repost`…).
+  public var postsByType: [InsightsTypeCount] = []
+}
+
+/// One format's post count (`postsByType[kind]`).
+public struct InsightsTypeCount: Equatable {
+  public let kind: String
+  public let count: Double
+}
+
+/// `EngagementRatios`: rates of views, averages per post and totals over the window.
+public struct EngagementRatios: Equatable {
+  public var period: InsightsPeriod = InsightsPeriod()
+  public var engagementRate: Double = 0
+  public var likeRate: Double = 0
+  public var replyRate: Double = 0
+  public var boostRate: Double = 0
+  public var shareRate: Double = 0
+  public var viewsPerPost: Double = 0
+  public var engagementPerPost: Double = 0
+  public var interactions: Double = 0
+}
+
+func insightsNumber(_ value: JSONValue?) -> Double { value?.number ?? 0 }
+
+func insightsPeriod(_ node: JSONValue?) -> InsightsPeriod {
+  InsightsPeriod(
+    startDate: node?["startDate"]?.string ?? "",
+    endDate: node?["endDate"]?.string ?? "",
+    days: node?["days"]?.int ?? 0,
+  )
+}
+
+/// An answer's document: the body itself, or its `data` when the server wraps it.
+func insightsDocument(_ body: JSONValue?) -> JSONValue? {
+  if let data = body?["data"], data.object != none { return data }
+  return body
+}
+
+/// `GET /statistics/user`'s answer; none when it is not an object with a period (a fault the screen says as such).
+public func accountInsights(_ body: JSONValue?) -> AccountInsights? {
+  guard let doc = insightsDocument(body), doc.object != none, doc["period"]?.object != none else { return none }
+  let overview = doc["overview"]
+  let interactions = doc["interactions"]
+  var stats = AccountInsights(
+    period: insightsPeriod(doc["period"]),
+    totalPosts: insightsNumber(overview?["totalPosts"]),
+    totalViews: insightsNumber(overview?["totalViews"]),
+    totalInteractions: insightsNumber(overview?["totalInteractions"]),
+    engagementRate: insightsNumber(overview?["engagementRate"]),
+    averageEngagementPerPost: insightsNumber(overview?["averageEngagementPerPost"]),
+    likes: insightsNumber(interactions?["likes"]),
+    replies: insightsNumber(interactions?["replies"]),
+    boosts: insightsNumber(interactions?["boosts"]),
+    shares: insightsNumber(interactions?["shares"]),
+  )
+  for day in doc["dailyBreakdown"]?.array ?? [] {
+    guard let date = day["date"]?.string else { continue }
+    stats.dailyBreakdown.append(
+      InsightsDay(
+        date: date,
+        views: insightsNumber(day["views"]),
+        likes: insightsNumber(day["likes"]),
+        replies: insightsNumber(day["replies"]),
+        boosts: insightsNumber(day["boosts"]),
+        interactions: insightsNumber(day["interactions"]),
+      ),
+    )
+  }
+  for post in doc["topPosts"]?.array ?? [] {
+    guard let id = post["postId"]?.string else { continue }
+    stats.topPosts.append(InsightsTopPost(postId: id, views: insightsNumber(post["views"]), engagement: insightsNumber(post["engagement"])))
+  }
+  for (kind, count) in doc["postsByType"]?.object ?? [:] {
+    stats.postsByType.append(InsightsTypeCount(kind: kind, count: count.number ?? 0))
+  }
+  return stats
+}
+
+/// `GET /statistics/engagement`'s answer; none when it is not an object with its ratios.
+public func engagementRatios(_ body: JSONValue?) -> EngagementRatios? {
+  guard let doc = insightsDocument(body), doc["ratios"]?.object != none else { return none }
+  let ratios = doc["ratios"]
+  let averages = doc["averages"]
+  return EngagementRatios(
+    period: insightsPeriod(doc["period"]),
+    engagementRate: insightsNumber(ratios?["engagementRate"]),
+    likeRate: insightsNumber(ratios?["likeRate"]),
+    replyRate: insightsNumber(ratios?["replyRate"]),
+    boostRate: insightsNumber(ratios?["boostRate"]),
+    shareRate: insightsNumber(ratios?["shareRate"]),
+    viewsPerPost: insightsNumber(averages?["viewsPerPost"]),
+    engagementPerPost: insightsNumber(averages?["engagementPerPost"]),
+    interactions: insightsNumber(doc["totals"]?["interactions"]),
+  )
+}
+
+/// `GET /statistics/weekly-summary`'s `summary`: none when unavailable or blank.
+public func insightsWeeklySummary(_ body: JSONValue?) -> String? {
+  guard let text = insightsDocument(body)?["summary"]?.string else { return none }
+  return text.trimmed().isEmpty ? none : text
+}
+
+/// The posts of `GET /posts/batch` (`{ items }`), in the order `ids` asks for them; one the types do not read, or the reader may
+/// not see, is left out.
+public func insightsPosts(_ body: JSONValue?, order ids: [String]) -> [HydratedPost] {
+  var byId: [String: HydratedPost] = [:]
+  for item in insightsDocument(body)?["items"]?.array ?? [] {
+    if let post = try? HydratedPost.decode(item, "HydratedPost") { byId[post.id] = post }
+  }
+  var posts: [HydratedPost] = []
+  for id in ids {
+    if let post = byId[id], !posts.contains(where: { $0.id == id }) { posts.append(post) }
+  }
+  return posts
+}

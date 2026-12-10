@@ -1,0 +1,152 @@
+// The figures the dashboards draw, derived from one `AccountInsights` (the original's `components/insights/insightsSeries.ts`):
+// views by publication date, interactions by publication weekday, and publishing presence over the window. All in UTC, as the
+// API groups them: a post's CURRENT counters by the date it was published, never by when they happened.
+
+/// A day's point: its short label (the day's number for a week, else "Nov 26"), its full one ("26 November 2026") and its views.
+public struct InsightsPoint: Equatable {
+  public let label: String
+  public let fullLabel: String
+  public let value: Double
+}
+
+let INSIGHTS_DAY = 86400.0
+
+/// Bloom's complete 37-week grid, its cells outside the window kept empty.
+public let INSIGHTS_GRID_WEEKS = 37
+
+/// `YYYY-MM-DD` of an ISO date or datetime: its first ten characters.
+func insightsDayKey(_ iso: String) -> String { String(iso.prefix(10)) }
+
+/// Midnight UTC of a `YYYY-MM-DD` (or the start of an ISO datetime's day).
+func insightsUTCDay(_ iso: String) -> Date? { Date.parse(iso8601: "\(insightsDayKey(iso))T00:00:00Z") }
+
+/// The `YYYY-MM-DD` of a UTC instant.
+func insightsKey(_ date: Date) -> String { String(date.iso8601.prefix(10)) }
+
+/// A UTC weekday, Monday 0 … Sunday 6 (`(getUTCDay() + 6) % 7`).
+func insightsMondayIndex(_ date: Date) -> Int { (date.components(utc: true).weekday + 5) % 7 }
+
+/// Views per publication date, both boundary dates included (a rolling seven-day window can span eight dates); a date with no
+/// bucket had no publications and counts zero (`buildInsightsSeries`).
+public func insightsSeries(_ stats: AccountInsights, locale: String) -> [InsightsPoint] {
+  guard let start = insightsUTCDay(stats.period.startDate), let end = insightsUTCDay(stats.period.endDate) else { return [] }
+  var counts: [String: Double] = [:]
+  for day in stats.dailyBreakdown { counts[insightsDayKey(day.date)] = day.views }
+  var points: [InsightsPoint] = []
+  var date = start
+  while !date.isAfter(end) {
+    let short = stats.period.days <= 7
+      ? "\(date.components(utc: true).day)"
+      : date.formatted(.dateTime.day().month(.abbreviated), locale: locale, timeZone: "UTC")
+    points.append(
+      InsightsPoint(
+        label: short,
+        fullLabel: date.formatted(.dateTime.day().month(.wide).year(), locale: locale, timeZone: "UTC"),
+        value: counts[insightsKey(date)] ?? 0,
+      ),
+    )
+    date = date.addingTimeInterval(INSIGHTS_DAY)
+  }
+  return points
+}
+
+/// Interactions by UTC publication weekday, Monday first (`buildWeekdayInteractions`). Shares are in each day's `interactions`
+/// but not a field of their own, so they are what is left of it.
+public struct InsightsWeekdays: Equatable {
+  /// The weekdays' short names in the locale ("Mon" … "Sun").
+  public let columns: [String]
+  public var likes: [Double] = [0, 0, 0, 0, 0, 0, 0]
+  public var replies: [Double] = [0, 0, 0, 0, 0, 0, 0]
+  public var boosts: [Double] = [0, 0, 0, 0, 0, 0, 0]
+  public var shares: [Double] = [0, 0, 0, 0, 0, 0, 0]
+
+  /// Every kind added up, per weekday.
+  public var totals: [Double] {
+    var sums: [Double] = []
+    for index in 0..<7 { sums.append(likes[index] + replies[index] + boosts[index] + shares[index]) }
+    return sums
+  }
+}
+
+public func insightsWeekdays(_ stats: AccountInsights, locale: String) -> InsightsWeekdays {
+  var columns: [String] = []
+  // 5 January 2026 was a Monday.
+  for index in 0..<7 {
+    let day = Date.parse(iso8601: "2026-01-0\(5 + index)T00:00:00Z") ?? Date(timeIntervalSince1970: 0)
+    columns.append(day.formatted(.dateTime.weekday(.abbreviated), locale: locale, timeZone: "UTC"))
+  }
+  var result = InsightsWeekdays(columns: columns)
+  for day in stats.dailyBreakdown {
+    guard let date = insightsUTCDay(day.date) else { continue }
+    let index = insightsMondayIndex(date)
+    result.likes[index] += day.likes
+    result.replies[index] += day.replies
+    result.boosts[index] += day.boosts
+    result.shares[index] += day.interactions - day.likes - day.replies - day.boosts
+  }
+  return result
+}
+
+/// A cell of the publishing grid: inside the window it names its date and whether anything was published that day.
+public struct InsightsCell: Equatable {
+  public var date: String? = none
+  public var published: Bool = false
+}
+
+/// Days published of the days counted.
+public struct InsightsDayShare: Equatable {
+  public var active: Int = 0
+  public var total: Int = 0
+}
+
+/// Publishing presence, not post count (`buildPublishingSummary`): the API has one bucket for each date with publications,
+/// even when its posts have no interactions yet.
+public struct InsightsPublishing: Equatable {
+  public var activeDays: Int = 0
+  public var longestStreak: Int = 0
+  /// `columns × 7` cells, a week per column from a Monday, the window's last week last.
+  public var cells: [InsightsCell] = []
+  public var columns: Int = INSIGHTS_GRID_WEEKS
+  public var weekdays: InsightsDayShare = InsightsDayShare()
+  public var weekends: InsightsDayShare = InsightsDayShare()
+
+  /// The calendar days the window holds.
+  public var calendarDays: Int { weekdays.total + weekends.total }
+}
+
+public func insightsPublishing(_ stats: AccountInsights) -> InsightsPublishing {
+  var result = InsightsPublishing()
+  guard let start = insightsUTCDay(stats.period.startDate), let end = insightsUTCDay(stats.period.endDate) else { return result }
+  var dates: [String: Bool] = [:]
+  for day in stats.dailyBreakdown { dates[insightsDayKey(day.date)] = true }
+  let back = Double(insightsMondayIndex(end) + (INSIGHTS_GRID_WEEKS - 1) * 7)
+  let monday = end.addingTimeInterval(-back * INSIGHTS_DAY)
+  var streak = 0
+  for index in 0..<(INSIGHTS_GRID_WEEKS * 7) {
+    let date = monday.addingTimeInterval(Double(index) * INSIGHTS_DAY)
+    if date.isBefore(start) || date.isAfter(end) {
+      result.cells.append(InsightsCell())
+      continue
+    }
+    let key = insightsKey(date)
+    let published = dates[key] ?? false
+    let weekend = insightsMondayIndex(date) >= 5
+    if weekend {
+      result.weekends.total += 1
+      if published { result.weekends.active += 1 }
+    } else {
+      result.weekdays.total += 1
+      if published { result.weekdays.active += 1 }
+    }
+    streak = published ? streak + 1 : 0
+    if streak > result.longestStreak { result.longestStreak = streak }
+    if published { result.activeDays += 1 }
+    result.cells.append(InsightsCell(date: key, published: published))
+  }
+  return result
+}
+
+/// The formats published, most first, the ones with none left out.
+public func insightsFormats(_ stats: AccountInsights) -> [InsightsTypeCount] {
+  stats.postsByType.filter { $0.count > 0 }.sorted { a, b in a.count > b.count }
+}

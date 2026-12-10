@@ -1,0 +1,87 @@
+// What an Insights screen has read: the analytics and the engagement ratios of one subject over one window, and its top posts
+// (the original's `useQuery` over `insightsService`, `keepPreviousData`). A new window keeps the figures on screen while it is
+// read (`fetching`); a new subject or a new reader starts clean, so one account's figures are never shown under another's name.
+
+import MentionTypes
+
+/// One read's figures.
+public struct InsightsData: Equatable {
+  public let stats: AccountInsights
+  public var engagement: EngagementRatios? = none
+  public var topPosts: [HydratedPost] = []
+  /// The weekly recap's summary, when it asked for one and the server wrote one.
+  public var summary: String? = none
+}
+
+@MainActor
+@Observable
+public final class InsightsStore {
+  public private(set) var data: InsightsData? = none
+  /// The first read of this subject is running: the skeleton.
+  public private(set) var loading: Bool = true
+  /// A read the figures are kept on screen through (another window).
+  public private(set) var fetching: Bool = false
+  /// The last read failed: the error and its retry.
+  public private(set) var failed: Bool = false
+  @ObservationIgnored private var key: String = ""
+
+  public init() {}
+
+  /// Reads `days` of the subject (`accountId`, none: the reader), as the reader whose session is `reader`. `engagement` reads the
+  /// ratios too (the dashboard); `summary` the weekly summary (the recap, the reader's own only).
+  public func load(
+    _ client: HTTPClient,
+    reader: String,
+    accountId: String?,
+    days: Int,
+    engagement: Bool = true,
+    summary: Bool = false,
+  ) async {
+    let subject = "\(reader)|\(accountId ?? "")"
+    if subject != key {
+      key = subject
+      data = none
+      loading = true
+    } else if data != none {
+      fetching = true
+    }
+    failed = false
+    do {
+      let account = insightsAccountRequest(days: days, accountId: accountId)
+      guard let stats = accountInsights(try await client.send(account.method, account.path, query: account.query).json()) else {
+        throw InsightsMalformed()
+      }
+      var next = InsightsData(stats: stats)
+      if engagement {
+        let ratios = insightsEngagementRequest(days: days, accountId: accountId)
+        guard let read = engagementRatios(try await client.send(ratios.method, ratios.path, query: ratios.query).json()) else {
+          throw InsightsMalformed()
+        }
+        next.engagement = read
+      }
+      // The top posts in one batch read; a failure leaves the figures without them.
+      let ids = stats.topPosts.prefix(INSIGHTS_TOP_POSTS).map { $0.postId }
+      if let batch = insightsPostsRequest(Array(ids)) {
+        if let answer = try? await client.send(batch.method, batch.path, query: batch.query).json() {
+          next.topPosts = insightsPosts(answer, order: Array(ids))
+        }
+      }
+      if summary {
+        let request = insightsWeeklySummaryRequest()
+        if let answer = try? await client.send(request.method, request.path).json() {
+          next.summary = insightsWeeklySummary(answer)
+        }
+      }
+      if subject != key { return }
+      data = next
+    } catch {
+      if subject != key || isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+    fetching = false
+  }
+}
+
+/// An answer that is not the figures it should be: shown as a failed read, never as "no activity".
+public struct InsightsMalformed: Error {}
