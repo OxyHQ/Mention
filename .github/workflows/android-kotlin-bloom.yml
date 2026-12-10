@@ -1,0 +1,148 @@
+name: Android Kotlin (Bloom)
+
+# The Bloom app's Android build, compiled: `bloom build android --check-only` writes the Gradle project of
+# `packages/frontend` and compiles its Kotlin (`:app:compileDebugKotlin`, no APK). `bloom check --platform android`
+# runs no kotlinc, and the web beta checks the web alone, so a push could pass both and still break the APK (a
+# BloomSocial function returning a `Length`, `Video(player:)` given `.autoplay()`, 2026-12-10). The pre-push hook runs
+# the same step where the Android toolchain is installed (scripts/check-bloom-against-origin.sh --android).
+#
+# It builds what deploy-web-beta.yml builds: the pushed commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and
+# OxyHQ/Gemies' `bloom` branches, laid out as the owner's tree, with a compiler built from that Bloom (the beta's
+# cache entry, by Bloom's commit). Gradle's dependencies and build cache are kept by setup-gradle (written on pushes
+# to `bloom`, read by pull requests).
+
+on:
+  push:
+    branches: [bloom]
+    paths:
+      - 'packages/frontend/**'
+      - 'packages/shared-types/**'
+      - '.github/workflows/android-kotlin-bloom.yml'
+  pull_request:
+    branches: [bloom]
+    paths:
+      - 'packages/frontend/**'
+      - 'packages/shared-types/**'
+      - '.github/workflows/android-kotlin-bloom.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-kotlin-bloom-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The compiler's pinned toolchain, as deploy-web-beta.yml and Bloom's own CI pin it.
+  RUST_TOOLCHAIN: 1.99.0
+  # What the generated project builds with (Bloom's android.rs): Gradle 9.4.1, compileSdk 37.
+  GRADLE_VERSION: 9.4.1
+  ANDROID_PACKAGES: platforms;android-37.0 build-tools;37.0.0
+
+jobs:
+  compile:
+    name: The Android app's Kotlin compiles
+    if: github.repository == 'OxyHQ/Mention'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # `packages/frontend/bloom.json` reads its siblings by the paths of the owner's checkout (deploy-web-beta.yml).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: Mention/.worktrees/app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Bloom
+          ref: bloom
+          path: Bloom
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/oxy
+          ref: bloom
+          path: oxy
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Gemies
+          ref: bloom
+          path: Gemies
+          persist-credentials: false
+      - name: Lay out the owner's tree and record what is built
+        id: sources
+        run: |
+          set -euo pipefail
+          ln -s ../../oxy Mention/.worktrees/oxy
+          bloom_sha="$(git -C Bloom rev-parse HEAD)"
+          echo "bloom=$bloom_sha" >>"$GITHUB_OUTPUT"
+          {
+            echo "### Mention's Android Kotlin"
+            echo
+            echo "| repository | commit |"
+            echo "| --- | --- |"
+            echo "| OxyHQ/Mention | \`$(git -C Mention/.worktrees/app rev-parse HEAD)\` |"
+            echo "| OxyHQ/Bloom | \`$bloom_sha\` |"
+            echo "| OxyHQ/oxy | \`$(git -C oxy rev-parse HEAD)\` |"
+            echo "| OxyHQ/Gemies | \`$(git -C Gemies rev-parse HEAD)\` |"
+          } >>"$GITHUB_STEP_SUMMARY"
+      # The beta's cache entries: the compiler of this Bloom commit, else cargo's (by Bloom's Cargo.lock).
+      - name: Restore the compiler of this Bloom commit
+        id: bloom-bin
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      - name: Restore cargo's cache
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Bloom/target
+          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
+          restore-keys: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+      - name: Build the Bloom compiler from source
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        working-directory: Bloom
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build -p bloomc --bins --locked --release
+          mkdir -p "$RUNNER_TEMP/bloom-bin"
+          install -m 755 target/release/bloom target/release/bloomc "$RUNNER_TEMP/bloom-bin/"
+      - name: Save the compiler of this Bloom commit
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      - name: Put the compiler on PATH
+        run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Gradle on PATH (what `bloom build android` runs), its dependency cache and build cache kept between runs.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      # The runner image's SDK, with the platform and build tools the generated project compiles against.
+      - name: The Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          # Word splitting is the package list.
+          # shellcheck disable=SC2086
+          "$sdkmanager" --install $ANDROID_PACKAGES >/dev/null
+      - name: Compile the Android app's Kotlin
+        working-directory: Mention/.worktrees/app/packages/frontend
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true
+        run: bloom build android --check-only
