@@ -502,7 +502,7 @@ struct VoteStyleRow: View {
     .wrapControl()
     // The original's small subtle button holding its radio mark (`RadioIndicator`).
     .trailing(
-      Button(RadioIndicator(selected: selected))
+      Button(RadioIndicator(selected))
       .size(.sm)
       .buttonStyle(.subtle)
       .tint(.neutral)
@@ -544,6 +544,8 @@ public struct ThreadPreferencesSettingsPage: View {
         }
       }
     }
+    // As wide as the page, as the other pages' columns.
+    .frame(width: .full)
   }
 }
 

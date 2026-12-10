@@ -318,7 +318,8 @@ struct ForYouTuningRows: View {
 
   var body: some View {
     let state = forYouTuningResolve(tuning, module)
-    Group {
+    // One row of the group (the original's `TuningModuleRow` element): its toggle and its threshold together, no separator between them.
+    VStack(spacing: .none) {
       GroupedSectionItem(String(localized: module.labelKey))
       .wrapControl()
       .description(String(localized: module.descriptionKey))
