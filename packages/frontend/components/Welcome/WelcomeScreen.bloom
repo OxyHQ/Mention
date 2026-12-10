@@ -7,31 +7,19 @@
 //
 // One decision per step, the progress always in sight, Back to change a choice, and Not now on every step: nothing blocks the way
 // into the app. A choice is drawn at once and written when the person moves on (`WelcomeModel`), so nothing waits on the network,
-// and `?preview=1` runs the whole flow with nothing written. Steps change along the shared x axis (the new one slides in from the
-// side the person is going, Bloom's `enter` motion), and not at all under reduced motion. The same file on the web and on Android.
+// and `?preview=1` runs the whole flow with nothing written. The progress and the way a step arrives are BloomUI's `StepFlow` (the
+// shared x axis on Bloom's `enter` motion, nothing under reduced motion). The same file on the web and on Android.
 
 import Core
 import Session
 import StarterPacks
+import StepFlow
 import OxyCore
 import OxyHost
 
-/// Bloom's `enter` motion (300 ms, outQuart): how a step arrives along the shared axis.
-let WELCOME_ENTER_MS = 300.0
-let WELCOME_ENTER_CURVE: [Double] = [0.25, 1.0, 0.5, 1.0]
-/// How far a step travels as it arrives.
-let WELCOME_ENTER_DISTANCE = 32.0
 /// The flow's column: a phone's width, on a desktop too (the flow is the shell's main panel there).
 let WELCOME_COLUMN = 600.0
 
-func welcomeEnter(_ from: Double, _ to: Double) -> [Keyframe] {
-  [Keyframe.timingCurve(to, WELCOME_ENTER_CURVE[0], WELCOME_ENTER_CURVE[1], WELCOME_ENTER_CURVE[2], WELCOME_ENTER_CURVE[3], duration: WELCOME_ENTER_MS)]
-}
-
-/// A step's arrival: it fades in as it slides from the side the person is going (forward from the trailing side, back from the leading).
-let WELCOME_STEP_FADE = KeyframeTrack.opacity(from: 0.0, welcomeEnter(0.0, 1.0))
-let WELCOME_STEP_FORWARD = KeyframeTrack.x(from: WELCOME_ENTER_DISTANCE, welcomeEnter(WELCOME_ENTER_DISTANCE, 0.0))
-let WELCOME_STEP_BACK = KeyframeTrack.x(from: -WELCOME_ENTER_DISTANCE, welcomeEnter(-WELCOME_ENTER_DISTANCE, 0.0))
 /// The finish's mark: it pops in (Bloom's `pop`, 300 ms, outExpo), past its size and back.
 let WELCOME_DONE_POP = KeyframeTrack.scale(
   from: 0.4,
@@ -47,28 +35,6 @@ func welcomeHeading(_ title: String, _ detail: String) -> View {
     Text(detail).font(.lg).leading("24px").foregroundStyle(.muted)
   }
   .frame(width: .full)
-}
-
-/// The progress over the steps: one segment per step, filled as far as the person has come, read as one progress bar ("Step 2 of 3").
-struct WelcomeProgress: View {
-  let fills: [Double]
-  let current: Int
-
-  var body: some View {
-    let count = String(
-      localized: "welcome.stepCount",
-      args: ["position": "\(min(current + 1, fills.count))", "total": "\(fills.count)"],
-      defaultValue: "Step {{position}} of {{total}}",
-    )
-    HStack(alignment: .center, spacing: .xs) {
-      for (index, fill) in fills.enumerated() {
-        Meter(fill).decorative().thickness(.xs).grow().id(index)
-      }
-    }
-    .frame(width: .full)
-    .role(.progressbar)
-    .label(count)
-  }
 }
 
 /// The finish: a mark that pops in, what the feed now starts from, and the way into it (the bottom toolbar's).
@@ -314,10 +280,20 @@ public struct WelcomeScreen: View {
     .inPage()
   }
 
+  /// What the progress says as one progress bar ("Step 2 of 3").
+  func progressLabel(_ count: Int) -> String {
+    String(
+      localized: "welcome.stepCount",
+      args: ["position": "\(min(current + 1, count))", "total": "\(count)"],
+      defaultValue: "Step {{position}} of {{total}}",
+    )
+  }
+
   public var body: some View {
+    let count = welcomeProgressCount(steps)
     VStack(alignment: .stretch, spacing: .none) {
       VStack(alignment: .center, spacing: .none) {
-        WelcomeProgress(fills: welcomeSegmentFills(steps, current: current), current: current)
+        StepProgress(count: count, current: current, label: progressLabel(count))
         .frame(width: .full, maxWidth: WELCOME_COLUMN)
         .padding(.horizontal, .lg)
         .padding(.bottom, .md)
@@ -329,8 +305,8 @@ public struct WelcomeScreen: View {
           .padding(.horizontal, .lg)
           .padding(.top, .lg)
           .padding(.bottom, "3xl")
-          .keyframes(WELCOME_STEP_FADE, current + 1)
-          .keyframes(forward ? WELCOME_STEP_FORWARD : WELCOME_STEP_BACK, current + 1)
+          .keyframes(STEP_ARRIVAL_FADE, current + 1)
+          .keyframes(stepArrival(forward: forward), current + 1)
           .id("\(current)")
         }
         .frame(width: .full)

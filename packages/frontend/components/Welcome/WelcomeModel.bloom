@@ -46,15 +46,9 @@ public func welcomeMissingProfile(avatar: String?, displayName: String?, bio: St
   return missing
 }
 
-/// The progress bar's segments, one per step before the finish: the steps done and the current one full, the rest empty. At the
-/// finish every segment is full.
-public func welcomeSegmentFills(_ steps: [WelcomeStep], current: Int) -> [Double] {
-  var fills: [Double] = []
-  for (index, step) in steps.enumerated() {
-    if step == WelcomeStep.done { continue }
-    fills.append(index <= current ? 1.0 : 0.0)
-  }
-  return fills
+/// The progress's segments: one per step before the finish (at the finish every one is full).
+public func welcomeProgressCount(_ steps: [WelcomeStep]) -> Int {
+  steps.filter { $0 != WelcomeStep.done }.count
 }
 
 /// `list` with `id` added at its end, or taken out when it is there.

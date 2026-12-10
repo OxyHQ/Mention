@@ -25,11 +25,9 @@ test("the profile step is only offered while the profile lacks something") {
   #expect(welcomeMissingProfile(avatar: "", displayName: "Nate", bio: none) == ["avatar", "bio"])
 }
 
-test("the progress fills the steps done and the current one, never a segment for the finish") {
-  let steps = welcomeSteps(profileMissing: true)
-  #expect(welcomeSegmentFills(steps, current: 0) == [1.0, 0.0, 0.0])
-  #expect(welcomeSegmentFills(steps, current: 2) == [1.0, 1.0, 1.0])
-  #expect(welcomeSegmentFills(steps, current: 3) == [1.0, 1.0, 1.0])
+test("the progress has a segment per step, never one for the finish") {
+  #expect(welcomeProgressCount(welcomeSteps(profileMissing: true)) == 3)
+  #expect(welcomeProgressCount(welcomeSteps(profileMissing: false)) == 2)
 }
 
 test("a choice toggles in order, and a Follow all takes a group in or out") {
