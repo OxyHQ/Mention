@@ -3866,14 +3866,38 @@
       "loadError": "Starter-Packs konnten nicht geladen werden.",
       "signInToFollow": "Melde dich an, um einem Starter-Pack zu folgen.",
       "followAll": "Allen folgen",
-      "followingAll": "Du folgst allen"
+      "followingAll": "Du folgst allen",
+      "followNamed": "{{name}} folgen",
+      "peopleError": "Vorschläge konnten nicht geladen werden.",
+      "packMembers_one": "{{count}} Konto",
+      "packMembers_other": "{{count}} Konten",
+      "selected_one": "{{count}} zum Folgen",
+      "selected_other": "{{count}} zum Folgen"
     },
     "profile": {
       "title": "Mach es zu deinem",
       "description": "Füge ein Foto und eine Bio hinzu, damit andere wissen, wem sie folgen.",
       "heading": "Dein Profil",
       "body": "Ein Foto und eine kurze Bio helfen anderen, dir zurückzufolgen. Du kannst sie jederzeit in den Einstellungen ändern.",
-      "edit": "Profil bearbeiten"
+      "edit": "Profil bearbeiten",
+      "bioPlaceholder": "Hier steht deine Bio.",
+      "photoSet": "Hinzugefügt"
+    },
+    "notNow": "Nicht jetzt",
+    "preview": "Vorschau",
+    "peek": {
+      "title": "Dein Feed bisher",
+      "empty": "Wähle ein Thema und sieh zu, wie dein Feed Gestalt annimmt.",
+      "none": "Zu diesen Themen gibt es noch keine Beiträge. Probier ein anderes."
+    },
+    "done": {
+      "title": "Alles bereit",
+      "body": "Dein Feed ist fertig. Deine Interessen und wem du folgst, kannst du jederzeit ändern.",
+      "cta": "Zu meinem Feed",
+      "topics_one": "{{count}} Thema",
+      "topics_other": "{{count}} Themen",
+      "people_one": "{{count}} Person",
+      "people_other": "{{count}} Personen"
     }
   },
   "privateMentions": {

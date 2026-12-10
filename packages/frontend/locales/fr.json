@@ -3902,14 +3902,38 @@
       "loadError": "Impossible de charger les packs de démarrage.",
       "signInToFollow": "Connectez-vous pour suivre un pack de démarrage.",
       "followAll": "Tout suivre",
-      "followingAll": "Tous suivis"
+      "followingAll": "Tous suivis",
+      "followNamed": "Suivre {{name}}",
+      "peopleError": "Impossible de charger les suggestions.",
+      "packMembers_one": "{{count}} compte",
+      "packMembers_other": "{{count}} comptes",
+      "selected_one": "{{count}} à suivre",
+      "selected_other": "{{count}} à suivre"
     },
     "profile": {
       "title": "À votre image",
       "description": "Ajoutez une photo et une bio pour que les gens sachent qui ils suivent.",
       "heading": "Votre profil",
       "body": "Une photo et une courte bio aident les gens à vous suivre en retour. Vous pouvez les modifier à tout moment dans les Réglages.",
-      "edit": "Modifier le profil"
+      "edit": "Modifier le profil",
+      "bioPlaceholder": "Votre bio s'affichera ici.",
+      "photoSet": "Ajoutée"
+    },
+    "notNow": "Plus tard",
+    "preview": "Aperçu",
+    "peek": {
+      "title": "Votre fil, pour l'instant",
+      "empty": "Choisissez un sujet pour voir votre fil prendre forme.",
+      "none": "Pas encore de publications sur ces sujets. Essayez-en un autre."
+    },
+    "done": {
+      "title": "Tout est prêt",
+      "body": "Votre fil est prêt. Vous pouvez modifier vos centres d'intérêt et les personnes que vous suivez à tout moment.",
+      "cta": "Voir mon fil",
+      "topics_one": "{{count}} sujet",
+      "topics_other": "{{count}} sujets",
+      "people_one": "{{count}} personne",
+      "people_other": "{{count}} personnes"
     }
   },
   "privateMentions": {

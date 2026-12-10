@@ -3866,14 +3866,34 @@
       "loadError": "Paket awal tidak dapat dimuat.",
       "signInToFollow": "Masuk untuk mengikuti paket awal.",
       "followAll": "Ikuti semua",
-      "followingAll": "Mengikuti semua"
+      "followingAll": "Mengikuti semua",
+      "followNamed": "Ikuti {{name}}",
+      "peopleError": "Saran tidak dapat dimuat.",
+      "packMembers_other": "{{count}} akun",
+      "selected_other": "{{count}} akan diikuti"
     },
     "profile": {
       "title": "Jadikan milikmu",
       "description": "Tambahkan foto dan bio agar orang tahu siapa yang mereka ikuti.",
       "heading": "Profilmu",
       "body": "Foto dan bio singkat membantu orang untuk mengikutimu balik. Kamu bisa mengubahnya kapan saja di Pengaturan.",
-      "edit": "Edit profil"
+      "edit": "Edit profil",
+      "bioPlaceholder": "Bio kamu akan tampil di sini.",
+      "photoSet": "Ditambahkan"
+    },
+    "notNow": "Nanti saja",
+    "preview": "Pratinjau",
+    "peek": {
+      "title": "Feed kamu sejauh ini",
+      "empty": "Pilih topik untuk melihat feed kamu terbentuk.",
+      "none": "Belum ada postingan tentang topik ini. Coba topik lain."
+    },
+    "done": {
+      "title": "Semua siap",
+      "body": "Feed kamu sudah siap. Kamu bisa mengubah minat dan siapa yang kamu ikuti kapan saja.",
+      "cta": "Ke feed saya",
+      "topics_other": "{{count}} topik",
+      "people_other": "{{count}} orang"
     }
   },
   "privateMentions": {

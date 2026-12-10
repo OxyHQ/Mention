@@ -1,0 +1,308 @@
+// The welcome's first step: what the person is into. The curated topics as chips (the catalogue's categories, `GET /topics/categories`),
+// and, once some are chosen, what the catalogue has learned is related to them, so the grid grows towards the person as they pick.
+// Beside the chips (under them on a phone), a peek at the feed those topics make: real posts of the topics chosen, read again as the
+// choice changes, so a tap visibly pays off. A topic followed here is followed in the graph every Oxy app shares (`oxy.topic`), when
+// the person moves on (`welcomeApplyTopics`).
+
+import Core
+import Post
+import Profile
+import Session
+import SettingsAPI
+import MentionTypes
+import OxyFollow
+
+/// The chips' skeleton: pills of a few widths, as many as the curated grid usually has.
+let WELCOME_CHIP_SKELETON_WIDTHS: [Double] = [92.0, 120.0, 76.0, 104.0, 136.0, 84.0, 112.0, 96.0, 128.0, 72.0, 108.0, 88.0]
+/// The peek's width beside the chips on a wide window.
+let WELCOME_PEEK_WIDTH = 360.0
+/// How long the peek waits for the choice to settle before it reads (a run of taps reads once).
+let WELCOME_PEEK_SETTLE_MS = 350
+/// A face in a row (`md`, 40) and a chip's height (`lg`, 40): the skeletons' sizes.
+let WELCOME_FACE = 40.0
+
+/// The topics step's content: its heading, the chips and the peek.
+struct WelcomeTopicsStep: View {
+  /// The slugs chosen, in the order they were chosen.
+  let chosen: [String]
+  /// A chip's press.
+  let onToggle: (String) -> Void
+  /// The topics the person already follows (slug to follow target), once the sweep has landed: the flow starts with them chosen.
+  let onFollowed: ([String: String]) -> Void
+  /// The heading over the content (the flow's, so every step's heading is one).
+  let heading: View
+
+  private let session = MentionSession.shared
+  private let viewport = Viewport.shared
+
+  @State private var topics: [PickerTopic] = []
+  @State private var related: [PickerTopic] = []
+  /// The catalogue's read: `loading`, `failed` or `ready`.
+  @State private var phase: String = "loading"
+  @State private var attempt: Int = 0
+
+  func loadCatalogue() async {
+    phase = "loading"
+    let request = topicCatalogueRequest("")
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path, query: request.query)
+      topics = pickerTopicsFrom(try response.json())
+      phase = "ready"
+    } catch {
+      if !isCancelled(error) { phase = "failed" }
+    }
+  }
+
+  /// What the person already follows of topics (`GET /v2/me/follows?kind=oxy.topic`, paged), handed to the flow once.
+  func sweep() async {
+    if !session.signedIn { return }
+    var followed: [String: String] = [:]
+    var cursor: String? = none
+    do {
+      for _ in 0..<TOPIC_FOLLOW_MAX_PAGES {
+        let request = topicFollowsRequest(cursor)
+        let response = try await session.oxyClient(language: "").send(request.method, request.path, query: request.query)
+        let page = followedTopicsPageFrom(try response.json())
+        for record in page.records {
+          if record.effectiveState == "following", let slug = topicSlugFromFollowUri(record.uri) { followed[slug] = record.targetId }
+        }
+        cursor = page.nextCursor
+        if cursor == none { break }
+      }
+    } catch { return }
+    onFollowed(followed)
+  }
+
+  /// Topics related to the last ones chosen; a topic nothing is learned about yet only means no extra chips.
+  func loadRelated() async {
+    let shown = related
+    let seeds = Array(chosen.reversed().prefix(TOPIC_RELATED_SEEDS))
+    if seeds.isEmpty {
+      related = []
+      return
+    }
+    var answers: [[RelatedPickerTopic]] = []
+    for slug in seeds {
+      let request = topicRelatedRequest(slug)
+      if let response = try? await session.client(language: "").send(request.method, request.path, query: request.query) {
+        if let body = try? response.json() { answers.append(relatedTopicsFrom(body)) }
+      }
+    }
+    var exclude = Set(chosen)
+    for topic in topics { exclude.insert(topic.slug) }
+    // A related chip already shown stays, so the grid never reshuffles under a finger.
+    var kept: [PickerTopic] = shown.filter { chosen.contains($0.slug) || !exclude.contains($0.slug) }
+    for topic in mergeRelatedTopics(answers, exclude: exclude, limit: TOPIC_RELATED_CHIPS) {
+      if !kept.contains(where: { $0.slug == topic.slug }) { kept.append(topic) }
+    }
+    related = Array(kept.prefix(TOPIC_RELATED_CHIPS))
+  }
+
+  func chip(_ topic: PickerTopic) -> View {
+    let on = chosen.contains(topic.slug)
+    // Inverted: an outlined chip off, the ink's solid fill on, so a choice reads at a glance in light and dark.
+    return Chip(Icon(on ? .check : .add), Text(topic.label))
+    .size(.lg)
+    .style(.inverted)
+    .toggle(Binding(get: on, set: { _ in onToggle(topic.slug) }))
+    .id(topic.slug)
+  }
+
+  func chips() -> View {
+    Group {
+      if phase == "loading" {
+        HStack(spacing: .sm) {
+          for (index, width) in WELCOME_CHIP_SKELETON_WIDTHS.enumerated() {
+            Skeleton("box").frame(width: width, height: WELCOME_FACE).corner(.full).id(index)
+          }
+        }
+        .wrap()
+        .accessibilityHidden(true)
+      } else if phase == "failed" {
+        VStack(alignment: .leading, spacing: .md) {
+          Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
+          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          .size(.sm)
+          .buttonStyle(.subtle)
+          .tint(.neutral)
+          .onPress { attempt += 1 }
+        }
+      } else {
+        HStack(spacing: .sm) {
+          for topic in topics + related { chip(topic) }
+        }
+        .wrap()
+      }
+    }
+  }
+
+  var body: some View {
+    let peek = WelcomeFeedPeek(chosen: chosen)
+    VStack(alignment: .stretch, spacing: .none) {
+      if viewport.wide {
+        HStack(alignment: .top, spacing: "3xl") {
+          VStack(alignment: .stretch, spacing: "2xl") {
+            heading
+            chips()
+          }
+          .flex("1")
+          peek.frame(width: WELCOME_PEEK_WIDTH).sticky(.top)
+        }
+      } else {
+        VStack(alignment: .stretch, spacing: "2xl") {
+          heading
+          chips()
+          peek
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: "\(attempt)") { await loadCatalogue() }
+    .task(id: session.accountId ?? "") { await sweep() }
+    .task(id: "\(phase)|\(chosen.joined(separator: ","))") { if phase == "ready" { await loadRelated() } }
+  }
+}
+
+/// One post of the peek, as little as says what it is: the author's face, name and handle, a few lines of the text, and its first
+/// picture. It opens nothing: it is a preview of the feed the person is making, not the feed.
+struct WelcomePeekPost: View {
+  let post: HydratedPost
+
+  func picture() -> String? {
+    guard let media = post.attachments.media?.first else { return none }
+    if media.type == MediaItemType.image { return media.thumbUrl ?? oxyImageURL(media.id, variant: "w640") }
+    if media.type == MediaItemType.video { return media.posterUrl ?? media.thumbUrl ?? oxyImageURL(media.id, variant: "poster") }
+    return none
+  }
+
+  var body: some View {
+    let name = postUserName(post.user)
+    let text = (post.content.text ?? "").trimmed()
+    HStack(alignment: .top, spacing: .md) {
+      Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: name }).size(.md)
+      VStack(alignment: .stretch, spacing: .xs) {
+        HStack(alignment: .center, spacing: .xs) {
+          Text(name).font(.body).weight(.semibold).lines(1).shrink(.normal)
+          if let handle = post.user.username { Text("@\(handle)").font(.body).foregroundStyle(.muted).lines(1).shrink(.normal) }
+        }
+        if !text.isEmpty { Text(text).font(.body).leading("20px").lines(3) }
+        if let uri = picture() {
+          Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg).clipped()
+        }
+      }
+      .flex("1")
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+}
+
+/// The peek's loading rows: a face and three lines, in a post's geometry.
+struct WelcomePeekSkeleton: View {
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      Skeleton("circle").frame(width: WELCOME_FACE, height: WELCOME_FACE)
+      VStack(alignment: .stretch, spacing: "6") {
+        Skeleton("text").frame(width: "45%").leading("20px")
+        Skeleton("text").frame(width: "100%").leading("20px")
+        Skeleton("text").frame(width: "70%").leading("20px")
+      }
+      .flex("1")
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+}
+
+/// One topic feed's first posts for the peek; none for no descriptor or a read that failed (a topic with nothing yet only means
+/// fewer posts).
+func welcomePeekPage(_ client: HTTPClient, _ descriptor: String?) async -> [ProfilePost] {
+  guard let d = descriptor else { return [] }
+  guard let page = try? await descriptorFeedPage(client, d, limit: WELCOME_PEEK_POSTS) else { return [] }
+  return page.posts
+}
+
+/// A peek at the feed the chosen topics make: up to three posts of the last three topics chosen, one of each first (`topic|<slug>` on
+/// `/feed/mtn`), read again once the choice settles. With nothing chosen it says what it will show.
+struct WelcomeFeedPeek: View {
+  let chosen: [String]
+  private let session = MentionSession.shared
+  @State private var posts: [HydratedPost] = []
+  @State private var loading: Bool = false
+
+  func read() async {
+    let descriptors = welcomePeekDescriptors(chosen)
+    if descriptors.isEmpty {
+      posts = []
+      loading = false
+      return
+    }
+    loading = true
+    // A run of taps reads once: a new choice cancels this task before the wait is over.
+    do { try await sleep(for: .milliseconds(WELCOME_PEEK_SETTLE_MS)) } catch { return }
+    // The topics are read side by side: a cold topic feed can take seconds, and three in a row would be three times that.
+    let client = session.client(language: "")
+    async let first = welcomePeekPage(client, descriptors.element(at: 0))
+    async let second = welcomePeekPage(client, descriptors.element(at: 1))
+    async let third = welcomePeekPage(client, descriptors.element(at: 2))
+    let pages = [await first, await second, await third]
+    var lists: [[String]] = []
+    var byId: [String: HydratedPost] = [:]
+    for page in pages {
+      lists.append(page.map { $0.id })
+      for item in page { byId[item.id] = item.post }
+    }
+    var next: [HydratedPost] = []
+    for id in welcomeInterleave(lists, limit: WELCOME_PEEK_POSTS) {
+      if let post = byId[id] { next.append(post) }
+    }
+    posts = next
+    loading = false
+  }
+
+  var body: some View {
+    VStack(alignment: .stretch, spacing: .none) {
+      HStack(alignment: .center, spacing: .sm) {
+        Icon(.sparkling).size("18").foreground(.primary)
+        Text(String(localized: "welcome.peek.title", defaultValue: "Your feed, so far")).font(.headline).weight(.semibold).headingLevel(2)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, .xs)
+      if chosen.isEmpty {
+        Text(String(localized: "welcome.peek.empty", defaultValue: "Pick a topic to see your feed take shape."))
+        .font(.body)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .lg)
+      } else if loading && posts.isEmpty {
+        VStack(alignment: .stretch, spacing: .none) {
+          WelcomePeekSkeleton()
+          WelcomePeekSkeleton()
+        }
+        .accessibilityHidden(true)
+      } else if posts.isEmpty {
+        Text(String(localized: "welcome.peek.none", defaultValue: "No posts about these yet. Try another topic."))
+        .font(.body)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .lg)
+      } else {
+        VStack(alignment: .stretch, spacing: .none) {
+          for (index, post) in posts.enumerated() {
+            if index > 0 { Divider() }
+            WelcomePeekPost(post: post).id(post.id)
+          }
+        }
+        .opacity(loading ? "half" : "opaque")
+        .animation(.fade, loading)
+      }
+    }
+    .frame(width: .full)
+    .background(.surface)
+    .corner(.xl)
+    .clipped()
+    .liveRegion(.polite)
+    .task(id: chosen.joined(separator: ",")) { await read() }
+  }
+}

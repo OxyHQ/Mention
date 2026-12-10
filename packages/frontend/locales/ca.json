@@ -3902,14 +3902,38 @@
       "loadError": "No s'han pogut carregar els packs d'inici.",
       "signInToFollow": "Inicia sessió per seguir un pack d'inici.",
       "followAll": "Segueix-los tots",
-      "followingAll": "Els segueixes tots"
+      "followingAll": "Els segueixes tots",
+      "followNamed": "Segueix {{name}}",
+      "peopleError": "No s'han pogut carregar els suggeriments.",
+      "packMembers_one": "{{count}} compte",
+      "packMembers_other": "{{count}} comptes",
+      "selected_one": "{{count}} per seguir",
+      "selected_other": "{{count}} per seguir"
     },
     "profile": {
       "title": "Fes-lo teu",
       "description": "Afegeix una foto i una bio perquè la gent sàpiga a qui segueix.",
       "heading": "El teu perfil",
       "body": "Una foto i una bio curta ajuden la gent a seguir-te de tornada. Les pots canviar quan vulguis a Configuració.",
-      "edit": "Edita el perfil"
+      "edit": "Edita el perfil",
+      "bioPlaceholder": "Aquí apareixerà la teva biografia.",
+      "photoSet": "Afegida"
+    },
+    "notNow": "Ara no",
+    "preview": "Previsualització",
+    "peek": {
+      "title": "El teu feed, de moment",
+      "empty": "Tria un tema per veure com pren forma el teu feed.",
+      "none": "Encara no hi ha publicacions d'aquests temes. Prova'n un altre."
+    },
+    "done": {
+      "title": "Tot a punt",
+      "body": "El teu feed ja està a punt. Pots canviar els teus interessos i qui segueixes quan vulguis.",
+      "cta": "Ves al meu feed",
+      "topics_one": "{{count}} tema",
+      "topics_other": "{{count}} temes",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} persones"
     }
   },
   "privateMentions": {

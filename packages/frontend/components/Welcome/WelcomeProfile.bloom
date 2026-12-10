@@ -1,0 +1,68 @@
+// The welcome's profile step, offered only while the profile lacks a photo, a name or a bio: the profile as others will see it (the
+// face, the name, the handle and the bio, drawn live from the Oxy account, so a change made in Oxy's editor shows at once), and a row
+// for each of the three that opens Oxy's own editor of it. The profile is the shared Oxy identity, so nothing here edits a copy.
+
+import Core
+import Session
+import OxyCore
+import OxyHost
+
+/// The profile step's content: its heading, the profile as others see it, and the rows that open Oxy's editors.
+struct WelcomeProfileStep: View {
+  let heading: View
+  private let session = MentionSession.shared
+
+  func name() -> String { (session.profile?.displayName ?? "").trimmed() }
+  func bio() -> String { (session.account.user?.bio ?? "").trimmed() }
+
+  /// One field's row: what it is, what the account holds under it ("Not set" while empty, as Oxy's Edit profile says), and a press
+  /// that opens Oxy's editor.
+  func row(_ label: String, _ value: String, _ glyph: Glyph, open: () -> Void) -> View {
+    GroupedSectionItem(label)
+    .leadingView(Icon(glyph).size("18").foreground(.primary))
+    .description(value.isEmpty ? String(localized: "settings.editProfile.notSet", defaultValue: "Not set") : value)
+    .onPress { open() }
+  }
+
+  func card() -> View {
+    let shown = name()
+    let handle = session.profile?.username.map { "@\($0)" } ?? ""
+    let about = bio()
+    VStack(alignment: .center, spacing: .md) {
+      Avatar(session.profile?.avatar ?? "", { name: shown.isEmpty ? handle : shown })
+      .size(.xl)
+      .label(String(localized: "settings.profile.photo", defaultValue: "Profile photo"))
+      .onPress { session.account.showScreen("ChangeAvatar") }
+      VStack(alignment: .center, spacing: "2xs") {
+        Text(shown.isEmpty ? handle : shown).font(.title3).weight(.bold).textAlign(.center).lines(1)
+        if !shown.isEmpty && !handle.isEmpty { Text(handle).font(.body).foregroundStyle(.muted).lines(1) }
+      }
+      Text(about.isEmpty ? String(localized: "welcome.profile.bioPlaceholder", defaultValue: "Your bio will show here.") : about)
+      .font(.body)
+      .leading("20px")
+      .foregroundStyle(about.isEmpty ? .muted : .foreground)
+      .textAlign(.center)
+      .lines(4)
+    }
+    .padding(.all, "2xl")
+    .frame(width: .full)
+    .background(.surface)
+    .corner(.xl)
+  }
+
+  var body: some View {
+    VStack(alignment: .stretch, spacing: "2xl") {
+      heading
+      card()
+      GroupedSection {
+        row(String(localized: "settings.profile.photo", defaultValue: "Profile photo"), (session.profile?.avatar ?? "").isEmpty ? "" : String(localized: "welcome.profile.photoSet", defaultValue: "Added"), .camera, open: { session.account.showScreen("ChangeAvatar") })
+        row(String(localized: "settings.profile.name", defaultValue: "Name"), name(), .user, open: { session.account.showScreen("EditProfileField", props: ["fieldType": "displayName"]) })
+        row(String(localized: "settings.profile.bio", defaultValue: "Bio"), bio(), .pencil, open: { session.account.showScreen("EditProfileField", props: ["fieldType": "bio"]) })
+      }
+      Text(String(localized: "welcome.profile.body", defaultValue: "A photo and a short bio help people decide to follow you back. You can change them any time in Settings."))
+      .font(.body)
+      .foregroundStyle(.muted)
+    }
+    .frame(width: .full)
+  }
+}

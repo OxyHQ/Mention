@@ -3902,14 +3902,38 @@
       "loadError": "No se pudieron cargar los packs de inicio.",
       "signInToFollow": "Inicia sesión para seguir un pack de inicio.",
       "followAll": "Seguir a todos",
-      "followingAll": "Siguiendo a todos"
+      "followingAll": "Siguiendo a todos",
+      "followNamed": "Seguir a {{name}}",
+      "peopleError": "No se pudieron cargar las sugerencias.",
+      "packMembers_one": "{{count}} cuenta",
+      "packMembers_other": "{{count}} cuentas",
+      "selected_one": "{{count}} por seguir",
+      "selected_other": "{{count}} por seguir"
     },
     "profile": {
       "title": "Hazlo tuyo",
       "description": "Añade una foto y una bio para que la gente sepa a quién sigue.",
       "heading": "Tu perfil",
       "body": "Una foto y una bio corta ayudan a que la gente te siga de vuelta. Puedes cambiarlas cuando quieras en Ajustes.",
-      "edit": "Editar perfil"
+      "edit": "Editar perfil",
+      "bioPlaceholder": "Aquí aparecerá tu biografía.",
+      "photoSet": "Añadida"
+    },
+    "notNow": "Ahora no",
+    "preview": "Vista previa",
+    "peek": {
+      "title": "Tu feed, por ahora",
+      "empty": "Elige un tema para ver cómo toma forma tu feed.",
+      "none": "Aún no hay publicaciones de estos temas. Prueba con otro."
+    },
+    "done": {
+      "title": "Todo listo",
+      "body": "Tu feed está listo. Puedes cambiar tus intereses y a quién sigues cuando quieras.",
+      "cta": "Ir a mi feed",
+      "topics_one": "{{count}} tema",
+      "topics_other": "{{count}} temas",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} personas"
     }
   },
   "privateMentions": {

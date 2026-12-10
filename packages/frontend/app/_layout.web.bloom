@@ -19,6 +19,7 @@ import Settings
 import SettingsDialog
 import Shell
 import Shortcuts
+import ViewerSettings
 import Watch
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
@@ -249,6 +250,10 @@ struct RootLayout: View {
     .task(id: session.accountId ?? "") {
       if !embedded() { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
     }
+    // The welcome gate (`WelcomeRedirectGate`): the reader's settings, once per account, and an account the server says has not been
+    // through `/welcome` sent there, back to where it was going after.
+    .task(id: session.accountId ?? "") { if !embedded() { await ViewerSettings.shared.load() } }
+    .task(id: "\(ViewerSettings.shared.needsWelcome)|\(pathname)") { if !embedded() { welcomeGate(pathname) } }
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.

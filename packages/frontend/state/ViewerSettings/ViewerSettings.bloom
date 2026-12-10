@@ -23,6 +23,18 @@ public func viewerSettingsSaveRequest(_ section: String, _ patch: [String: JSONV
   ViewerSettingsRequest(method: HTTPMethod.put, path: "/profile/settings", body: jsonObject([section: jsonObject(patch)]))
 }
 
+/// `POST /profile/settings/welcome`: the viewer finished or skipped `/welcome` (`useCompleteWelcome`), idempotent on the server.
+public func viewerWelcomeRequest() -> ViewerSettingsRequest {
+  ViewerSettingsRequest(method: HTTPMethod.post, path: "/profile/settings/welcome")
+}
+
+/// Whether the document says the first-run flow is unfinished (`selectNeedsWelcome`): only a `welcomeCompletedAt` the server
+/// answered as `null`. A document that does not carry the field at all (a server that predates the flow) says no.
+public func viewerNeedsWelcome(_ document: [String: JSONValue]) -> Bool {
+  guard let value = document["welcomeCompletedAt"] else { return document.keys.contains("welcomeCompletedAt") }
+  return jsonIsAbsentOrNull(value)
+}
+
 /// The document an answer carries: the API's `{ data }` envelope or the document itself; none when it holds no object.
 public func viewerSettingsDocument(_ body: JSONValue) -> [String: JSONValue]? {
   if let data = body.object?["data"]?.object { return data }
@@ -134,6 +146,32 @@ public final class ViewerSettings {
     }
   }
 
+  /// Whether this account has not been through `/welcome` (`useWelcomeStatus().needsWelcome`): true only once the server has
+  /// answered so. Loading, signed out and a failed read all say false: nobody is sent to `/welcome` on a guess.
+  public var needsWelcome: Bool {
+    MentionSession.shared.signedIn && loaded && viewerNeedsWelcome(document)
+  }
+
+  /// Records that the viewer finished or skipped `/welcome` (`useCompleteWelcome`). A failed write does not trap the person in the
+  /// flow either: this session treats it as done, and the server asks again the next time it is read.
+  public func completeWelcome() async {
+    let session = MentionSession.shared
+    let request = viewerWelcomeRequest()
+    var completedAt: JSONValue? = none
+    if let response = try? await session.client(language: "").send(request.method, request.path) {
+      if let body = try? response.json() {
+        completedAt = (body.object?["data"]?.object ?? body.object)?["welcomeCompletedAt"]
+      }
+    }
+    var next = document
+    if let answered = completedAt, answered != JSONValue.null {
+      next["welcomeCompletedAt"] = answered
+    } else if next["welcomeCompletedAt"] == none || next["welcomeCompletedAt"] == JSONValue.null {
+      next["welcomeCompletedAt"] = String.encode(Date.now.iso8601)
+    }
+    document = next
+  }
+
   /// Paints a change the server already holds (another screen saved it) without sending anything.
   public func paint(_ section: String, _ patch: [String: JSONValue]) {
     document = viewerSettingsMerged(document, section, patch)
@@ -148,4 +186,23 @@ public final class ViewerSettings {
     loaded = false
     failed = false
   }
+}
+
+// MARK: - The welcome gate
+
+// `components/WelcomeRedirectGate.tsx`: an account that has not been through `/welcome` is sent there, once, and back to where it was
+// going afterwards (`?next=`). It never touches the home screen itself: the flow is its own route. The roots run it, with nothing but
+// this store, so the welcome's own screens stay out of the first load.
+
+/// Where the gate sends a reader at `pathname`, or none: the welcome (with `next` unless it is home) while the server has answered that
+/// this account has not been through it; nothing on `/welcome` itself.
+public func welcomeGatePath(_ pathname: String, needsWelcome: Bool) -> String? {
+  if !needsWelcome || pathname == "/welcome" { return none }
+  return pathname == "/" ? "/welcome" : "/welcome?next=\(percentEncoded(pathname))"
+}
+
+/// The gate at `pathname`: the welcome in place of the page, leaving no entry of its own.
+@MainActor
+public func welcomeGate(_ pathname: String) {
+  if let path = welcomeGatePath(pathname, needsWelcome: ViewerSettings.shared.needsWelcome) { replace(href: path) }
 }

@@ -3866,14 +3866,34 @@
       "loadError": "无法加载入门合集。",
       "signInToFollow": "登录后即可关注入门合集。",
       "followAll": "全部关注",
-      "followingAll": "已全部关注"
+      "followingAll": "已全部关注",
+      "followNamed": "关注 {{name}}",
+      "peopleError": "无法加载推荐。",
+      "packMembers_other": "{{count}} 个账号",
+      "selected_other": "将关注 {{count}} 人"
     },
     "profile": {
       "title": "打造你的主页",
       "description": "添加头像和简介，让大家知道他们关注的是谁。",
       "heading": "你的个人资料",
       "body": "头像和简短的简介能让别人更愿意回关你。你可以随时在设置中修改。",
-      "edit": "编辑个人资料"
+      "edit": "编辑个人资料",
+      "bioPlaceholder": "你的简介会显示在这里。",
+      "photoSet": "已添加"
+    },
+    "notNow": "以后再说",
+    "preview": "预览",
+    "peek": {
+      "title": "你目前的动态",
+      "empty": "选择一个话题，看看你的动态如何成形。",
+      "none": "这些话题还没有帖子。试试别的话题。"
+    },
+    "done": {
+      "title": "一切就绪",
+      "body": "你的动态已准备好。你可以随时更改兴趣和关注的人。",
+      "cta": "前往我的动态",
+      "topics_other": "{{count}} 个话题",
+      "people_other": "{{count}} 人"
     }
   },
   "privateMentions": {

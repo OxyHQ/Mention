@@ -32,3 +32,23 @@ test("a patch merges into its section field by field, the others kept") {
   let fresh = viewerSettingsMerged([:], "notificationPreferences", ["likes": Bool.encode(false)])
   #expect(fresh["notificationPreferences"]?.object?["likes"]?.bool == false)
 }
+
+test("finishing the welcome is POST /profile/settings/welcome") {
+  let request = viewerWelcomeRequest()
+  #expect(request.method == HTTPMethod.post)
+  #expect(request.path == "/profile/settings/welcome")
+  #expect(request.body == none)
+}
+
+test("only a welcomeCompletedAt answered as null sends a person to the welcome") {
+  #expect(viewerNeedsWelcome(viewerSettingsDocument(try JSON.parse("{\"welcomeCompletedAt\":null}")) ?? [:]))
+  #expect(!viewerNeedsWelcome(viewerSettingsDocument(try JSON.parse("{\"welcomeCompletedAt\":\"2026-12-01T00:00:00Z\"}")) ?? [:]))
+  #expect(!viewerNeedsWelcome(viewerSettingsDocument(try JSON.parse("{\"privacy\":{}}")) ?? [:]))
+}
+
+test("the gate sends an unfinished account to the welcome, with where it was going") {
+  #expect(welcomeGatePath("/", needsWelcome: true) == "/welcome")
+  #expect(welcomeGatePath("/@nate", needsWelcome: true) == "/welcome?next=%2F%40nate")
+  #expect(welcomeGatePath("/welcome", needsWelcome: true) == none)
+  #expect(welcomeGatePath("/explore", needsWelcome: false) == none)
+}

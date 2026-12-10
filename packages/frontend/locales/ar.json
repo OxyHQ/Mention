@@ -4009,14 +4009,54 @@
       "loadError": "تعذّر تحميل حزم البداية.",
       "signInToFollow": "سجّل الدخول لمتابعة حزمة بداية.",
       "followAll": "متابعة الجميع",
-      "followingAll": "تتابع الجميع"
+      "followingAll": "تتابع الجميع",
+      "followNamed": "متابعة {{name}}",
+      "peopleError": "تعذّر تحميل الاقتراحات.",
+      "packMembers_zero": "لا حسابات",
+      "packMembers_one": "حساب واحد",
+      "packMembers_two": "حسابان",
+      "packMembers_few": "{{count}} حسابات",
+      "packMembers_many": "{{count}} حسابًا",
+      "packMembers_other": "{{count}} حساب",
+      "selected_zero": "لا أحد للمتابعة",
+      "selected_one": "شخص واحد للمتابعة",
+      "selected_two": "شخصان للمتابعة",
+      "selected_few": "{{count}} أشخاص للمتابعة",
+      "selected_many": "{{count}} شخصًا للمتابعة",
+      "selected_other": "{{count}} شخص للمتابعة"
     },
     "profile": {
       "title": "اجعله خاصًا بك",
       "description": "أضف صورة ونبذة ليعرف الناس من يتابعون.",
       "heading": "ملفك الشخصي",
       "body": "تساعد الصورة والنبذة القصيرة الناس على متابعتك بالمقابل. يمكنك تغييرهما في أي وقت من الإعدادات.",
-      "edit": "تعديل الملف الشخصي"
+      "edit": "تعديل الملف الشخصي",
+      "bioPlaceholder": "ستظهر نبذتك هنا.",
+      "photoSet": "أُضيفت"
+    },
+    "notNow": "ليس الآن",
+    "preview": "معاينة",
+    "peek": {
+      "title": "خلاصتك حتى الآن",
+      "empty": "اختر موضوعًا لترى خلاصتك تتشكّل.",
+      "none": "لا توجد منشورات عن هذه المواضيع بعد. جرّب موضوعًا آخر."
+    },
+    "done": {
+      "title": "كل شيء جاهز",
+      "body": "خلاصتك جاهزة. يمكنك تغيير اهتماماتك ومن تتابع في أي وقت.",
+      "cta": "اذهب إلى خلاصتي",
+      "topics_zero": "لا مواضيع",
+      "topics_one": "موضوع واحد",
+      "topics_two": "موضوعان",
+      "topics_few": "{{count}} مواضيع",
+      "topics_many": "{{count}} موضوعًا",
+      "topics_other": "{{count}} موضوع",
+      "people_zero": "لا أحد",
+      "people_one": "شخص واحد",
+      "people_two": "شخصان",
+      "people_few": "{{count}} أشخاص",
+      "people_many": "{{count}} شخصًا",
+      "people_other": "{{count}} شخص"
     }
   },
   "privateMentions": {

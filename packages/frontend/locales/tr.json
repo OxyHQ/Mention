@@ -3866,14 +3866,38 @@
       "loadError": "Başlangıç paketleri yüklenemedi.",
       "signInToFollow": "Bir başlangıç paketini takip etmek için giriş yap.",
       "followAll": "Tümünü takip et",
-      "followingAll": "Tümünü takip ediyorsun"
+      "followingAll": "Tümünü takip ediyorsun",
+      "followNamed": "{{name}} adlı kişiyi takip et",
+      "peopleError": "Öneriler yüklenemedi.",
+      "packMembers_one": "{{count}} hesap",
+      "packMembers_other": "{{count}} hesap",
+      "selected_one": "{{count}} kişi takip edilecek",
+      "selected_other": "{{count}} kişi takip edilecek"
     },
     "profile": {
       "title": "Sana özel yap",
       "description": "İnsanlar kimi takip ettiğini bilsin diye bir fotoğraf ve biyografi ekle.",
       "heading": "Profilin",
       "body": "Bir fotoğraf ve kısa bir biyografi, insanların seni geri takip etmesine yardımcı olur. İstediğin zaman Ayarlar'dan değiştirebilirsin.",
-      "edit": "Profili düzenle"
+      "edit": "Profili düzenle",
+      "bioPlaceholder": "Biyografin burada görünecek.",
+      "photoSet": "Eklendi"
+    },
+    "notNow": "Şimdi değil",
+    "preview": "Önizleme",
+    "peek": {
+      "title": "Şimdilik akışın",
+      "empty": "Akışının şekillendiğini görmek için bir konu seç.",
+      "none": "Bu konularda henüz gönderi yok. Başka bir konu dene."
+    },
+    "done": {
+      "title": "Her şey hazır",
+      "body": "Akışın hazır. İlgi alanlarını ve kimi takip ettiğini istediğin zaman değiştirebilirsin.",
+      "cta": "Akışıma git",
+      "topics_one": "{{count}} konu",
+      "topics_other": "{{count}} konu",
+      "people_one": "{{count}} kişi",
+      "people_other": "{{count}} kişi"
     }
   },
   "privateMentions": {

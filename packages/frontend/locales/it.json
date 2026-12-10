@@ -3902,14 +3902,38 @@
       "loadError": "Impossibile caricare i pacchetti di partenza.",
       "signInToFollow": "Accedi per seguire un pacchetto di partenza.",
       "followAll": "Segui tutti",
-      "followingAll": "Segui tutti"
+      "followingAll": "Segui tutti",
+      "followNamed": "Segui {{name}}",
+      "peopleError": "Impossibile caricare i suggerimenti.",
+      "packMembers_one": "{{count}} account",
+      "packMembers_other": "{{count}} account",
+      "selected_one": "{{count}} da seguire",
+      "selected_other": "{{count}} da seguire"
     },
     "profile": {
       "title": "Rendilo tuo",
       "description": "Aggiungi una foto e una bio così le persone sanno chi stanno seguendo.",
       "heading": "Il tuo profilo",
       "body": "Una foto e una breve bio aiutano le persone a ricambiare il follow. Puoi cambiarle quando vuoi nelle Impostazioni.",
-      "edit": "Modifica profilo"
+      "edit": "Modifica profilo",
+      "bioPlaceholder": "Qui comparirà la tua bio.",
+      "photoSet": "Aggiunta"
+    },
+    "notNow": "Non ora",
+    "preview": "Anteprima",
+    "peek": {
+      "title": "Il tuo feed, per ora",
+      "empty": "Scegli un argomento per vedere il tuo feed prendere forma.",
+      "none": "Ancora nessun post su questi argomenti. Provane un altro."
+    },
+    "done": {
+      "title": "Tutto pronto",
+      "body": "Il tuo feed è pronto. Puoi cambiare i tuoi interessi e chi segui in qualsiasi momento.",
+      "cta": "Vai al mio feed",
+      "topics_one": "{{count}} argomento",
+      "topics_other": "{{count}} argomenti",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} persone"
     }
   },
   "privateMentions": {

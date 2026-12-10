@@ -3866,14 +3866,34 @@
       "loadError": "スターターパックを読み込めませんでした。",
       "signInToFollow": "スターターパックをフォローするにはサインインしてください。",
       "followAll": "すべてフォロー",
-      "followingAll": "すべてフォロー中"
+      "followingAll": "すべてフォロー中",
+      "followNamed": "{{name}}さんをフォロー",
+      "peopleError": "おすすめを読み込めませんでした。",
+      "packMembers_other": "{{count}}件のアカウント",
+      "selected_other": "{{count}}人をフォロー予定"
     },
     "profile": {
       "title": "あなたらしく",
       "description": "写真と自己紹介を追加して、誰をフォローしているかわかるようにしましょう。",
       "heading": "あなたのプロフィール",
       "body": "写真と短い自己紹介があると、フォローを返してもらいやすくなります。設定からいつでも変更できます。",
-      "edit": "プロフィールを編集"
+      "edit": "プロフィールを編集",
+      "bioPlaceholder": "ここに自己紹介が表示されます。",
+      "photoSet": "追加済み"
+    },
+    "notNow": "今はしない",
+    "preview": "プレビュー",
+    "peek": {
+      "title": "今のあなたのフィード",
+      "empty": "トピックを選ぶと、フィードができあがっていく様子が見られます。",
+      "none": "これらのトピックの投稿はまだありません。別のトピックを試してください。"
+    },
+    "done": {
+      "title": "準備完了",
+      "body": "フィードの準備ができました。興味やフォローする人はいつでも変更できます。",
+      "cta": "フィードへ",
+      "topics_other": "{{count}}件のトピック",
+      "people_other": "{{count}}人"
     }
   },
   "privateMentions": {

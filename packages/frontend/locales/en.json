@@ -3866,14 +3866,38 @@
       "loadError": "Starter packs couldn't load.",
       "signInToFollow": "Sign in to follow a starter pack.",
       "followAll": "Follow all",
-      "followingAll": "Following all"
+      "followingAll": "Following all",
+      "followNamed": "Follow {{name}}",
+      "peopleError": "Suggestions couldn't load.",
+      "packMembers_one": "{{count}} account",
+      "packMembers_other": "{{count}} accounts",
+      "selected_one": "{{count}} to follow",
+      "selected_other": "{{count}} to follow"
     },
     "profile": {
       "title": "Make it yours",
       "description": "Add a photo and a bio so people know who they're following.",
       "heading": "Your profile",
       "body": "A photo and a short bio help people decide to follow you back. You can change them any time in Settings.",
-      "edit": "Edit profile"
+      "edit": "Edit profile",
+      "bioPlaceholder": "Your bio will show here.",
+      "photoSet": "Added"
+    },
+    "notNow": "Not now",
+    "preview": "Preview",
+    "peek": {
+      "title": "Your feed, so far",
+      "empty": "Pick a topic to see your feed take shape.",
+      "none": "No posts about these yet. Try another topic."
+    },
+    "done": {
+      "title": "You're all set",
+      "body": "Your feed is ready. You can change your interests and who you follow any time.",
+      "cta": "Go to my feed",
+      "topics_one": "{{count}} topic",
+      "topics_other": "{{count}} topics",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people"
     }
   },
   "privateMentions": {
