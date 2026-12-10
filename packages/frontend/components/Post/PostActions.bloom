@@ -138,7 +138,7 @@ public struct PostActionsBar: View {
       onLike: { postToggleLike(post, source: feedDescriptor) },
       onReply: { onReply() },
       onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
-      onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
+      onSend: { postSend(post) { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } } },
       onShare: { postShare(post) },
       onSave: { postToggleSave(post, source: feedDescriptor) },
     )

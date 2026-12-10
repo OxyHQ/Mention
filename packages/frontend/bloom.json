@@ -135,6 +135,8 @@
     "OxyServices": { "path": "../../../oxy/packages/services" },
     // Alia (the Gemies SDK's Bloom package: `AskAlia`, the API client and the chat model) from the Gemies checkout beside these.
     "GemiesSDK": { "path": "../../../../../Gemies/packages/sdk/bloom" },
+    // Allo (Allo's SDK Bloom package: the share sheet's "Send to" grid and the links into Allo) from the Allo checkout beside these.
+    "AlloSDK": { "path": "../../../../../Allo/packages/sdk/bloom" },
     // The wire types the backend and the frontend share (`scripts/generateBloomTypes.mjs` writes them).
     "MentionTypes": { "path": "../shared-types" },
   },

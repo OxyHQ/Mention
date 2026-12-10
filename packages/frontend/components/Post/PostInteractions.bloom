@@ -13,6 +13,7 @@
 // not export, which would stop the whole app from loading); Bloom's web toasts (#1706) are on Bloom's main line,
 // not on this one. Each place that needs one says which text it waits for.
 
+import AlloLinks
 import Core
 import Session
 import MentionTypes
@@ -128,10 +129,16 @@ public func postShareMessage(_ post: HydratedPost) -> String {
   return body.isEmpty ? "\(who) shared a post" : "\(who): \(body)"
 }
 
-/// Share the post. Where stories are made (Android and iOS, BloomSocial's `STORY_CREATION`) a public post offers "Add to your story"
+/// Share the post. Signed in, the share sheet (`PostSendSheet`: "Send to" in Allo over Add to your story, Copy link and Share).
+/// Signed out, where stories are made (Android and iOS, BloomSocial's `STORY_CREATION`) a public post offers "Add to your story"
 /// (the story composer with the post as its card, `StoryShare`) beside the system's sheet; elsewhere, or for a post a story cannot
 /// carry, the system's sheet at once (`postShareOut`).
 @MainActor public func postShare(_ post: HydratedPost) {
+  // Signed in, the share sheet: "Send to" in Allo, then these same actions (`PostSendSheet`).
+  if MentionSession.shared.signedIn {
+    PostSend.shared.start(post)
+    return
+  }
   let shown = postViewPost(post)
   if !STORY_CREATION || !storyShareable(shown) {
     postShareOut(post)
@@ -179,9 +186,8 @@ public func postCopyLink(_ postId: String) {
   Task { await Pasteboard.general.setString(postPermalink(postId)) }
 }
 
-/// Allo's share picker with the post's permalink to send (`alloShareLinks`' web link, which `openInAllo` opens on
-/// the web). The original opens the `allo://` link on a phone and offers to get Allo when it is not installed;
-/// that branch needs the platform (the app-link item), so every platform opens the web link.
+/// Allo's share picker with the post's permalink to send (AlloSDK's `alloShareLinks`, its web link): the send plane signed out.
+/// Signed in, the share sheet hands Allo the post itself (`AlloSendSheet`, the installed app first on a phone).
 public func postAlloShareLink(_ postId: String) -> String {
-  "https://allo.you/share?text=\(percentEncoded(postPermalink(postId)))"
+  alloShareLinks(postPermalink(postId))?.web ?? ALLO_WEB_ORIGIN
 }

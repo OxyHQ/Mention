@@ -350,7 +350,7 @@ public struct ClipsScreen: View {
             onReveal: { revealed = revealed.setting(row.item.id, true) },
             onProfile: { onProfile(row.item.post.user) },
             onReplies: { replies.open(row.item.post) },
-            onSend: { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } },
+            onSend: { postSend(row.item.post) { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } } },
             menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
           )
         })
