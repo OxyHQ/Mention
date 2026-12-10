@@ -1,0 +1,6 @@
+import Jobs
+
+/// The reader's own listings (`app/(app)/jobs/mine.tsx`), at `/jobs/mine`.
+struct JobsMine: View {
+  var body: some View { MyJobsScreen() }
+}

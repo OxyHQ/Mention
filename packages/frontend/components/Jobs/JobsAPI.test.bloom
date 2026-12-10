@@ -1,0 +1,117 @@
+import Jobs
+import MentionTypes
+
+test("discovery sends only the filters set, the salary as whole numbers and the date as an instant") {
+  var draft = JobsDiscoveryDraft()
+  #expect(jobsDiscoveryRequest(draft).query == ["limit": "20"])
+  draft.q = "  designer "
+  draft.location = " Berlin"
+  draft.workplaceType = "remote"
+  draft.employmentType = "full_time"
+  draft.salaryMin = "50000"
+  draft.salaryMax = "abc"
+  draft.datePosted = .day
+  let now = Date.parse(iso8601: "2026-12-10T12:00:00Z") ?? Date.now
+  let request = jobsDiscoveryRequest(draft, cursor: "c2", now: now)
+  #expect(request.method == HTTPMethod.get)
+  #expect(request.path == "/jobs")
+  #expect(request.query["q"] == "designer")
+  #expect(request.query["location"] == "Berlin")
+  #expect(request.query["workplaceType"] == "remote")
+  #expect(request.query["employmentType"] == "full_time")
+  #expect(request.query["salaryMin"] == "50000")
+  #expect(request.query["salaryMax"] == none)
+  #expect(request.query["cursor"] == "c2")
+  #expect((request.query["publishedAfter"] ?? "").hasPrefix("2026-12-09T12:00:00"))
+}
+
+test("a discovery page keeps each result with an id and stops at a cursor already read") {
+  let body = try JSON.parse(
+    "{\"data\":[{\"id\":\"j1\",\"title\":\"Designer\",\"employer\":{\"name\":\"Acme\"},\"locations\":[{\"raw\":\"Remote\"}],\"employmentTypes\":[\"full_time\"],\"source\":{\"type\":\"first_party\",\"domain\":\"mention.org\",\"canonicalUrl\":\"https://mention.org/jobs/j1\"}},{\"title\":\"no id\"}],\"nextCursor\":\"n1\"}",
+  )
+  let page = jobsDiscoveryPage(body)
+  #expect(page.results.count == 1)
+  #expect(page.results[0].employerName == "Acme")
+  #expect(page.results[0].sourceType == "first_party")
+  #expect(page.next == "n1")
+  #expect(jobsDiscoveryPage(body, visited: ["n1"]).next == none)
+}
+
+test("the status moves, the metrics and the reports are the original's requests") {
+  #expect(jobActionRequest("a b", .publish) == JobsRequest(method: HTTPMethod.post, path: "/jobs/a%20b/publish"))
+  #expect(jobActionRequest("1", .duplicate).path == "/jobs/1/duplicate")
+  #expect(jobMetricRequest("1", event: "view").body?.object?["event"]?.string == "view")
+  let report = jobReportRequest("1", categories: ["spam"], details: "x")
+  #expect(report.path == "/reports")
+  #expect(report.body?.object?["reportedType"]?.string == "job")
+  #expect(report.body?.object?["categories"]?.array?.count == 1)
+  let external = jobsExternalReportRequest("c1", reason: "scam")
+  #expect(external.path == "/jobs/external/c1/report")
+  #expect(external.body?.object?["reason"]?.string == "scam")
+  #expect(external.body?.object?["detail"] == none)
+}
+
+test("create leaves cleared fields out; edit clears them with null") {
+  var values = JobFormValues()
+  values.title = " Designer "
+  values.description = "Draw things"
+  #expect(jobFormComplete(values))
+  values.location = .place(none)
+  #expect(!jobFormComplete(values))
+  values.location = .country("ES")
+  let create = jobCreateRequest(employer: "org1", values, publish: false)
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/jobs")
+  #expect(create.body?.object?["title"]?.string == "Designer")
+  #expect(create.body?.object?["publish"]?.bool == false)
+  #expect(create.body?.object?["location"]?.object?["countryCode"]?.string == "ES")
+  #expect(create.body?.object?["salary"] == none)
+  #expect(create.body?.object?["skills"] == none)
+  values.applicationMode = "external"
+  #expect(!jobFormApplyReady(values))
+  values.externalApplyUrl = "https://acme.test/apply"
+  values.salaryMin = "100"
+  let update = jobUpdateRequest("j1", values)
+  #expect(update.method == HTTPMethod.put)
+  #expect(update.path == "/jobs/j1")
+  #expect(update.body?.object?["workplaceType"]?.string == none)
+  #expect(update.body?.object?["externalApplyUrl"]?.string == "https://acme.test/apply")
+  #expect(update.body?.object?["salary"]?.object?["min"]?.number == 100.0)
+  #expect(update.body?.object?["salary"]?.object?["max"] == none)
+}
+
+test("only organizations and projects may publish a job") {
+  let payload = try JSON.parse(
+    "{\"accounts\":[{\"accountId\":\"o1\",\"kind\":\"organization\",\"account\":{\"username\":\"acme\"}},{\"accountId\":\"c1\",\"kind\":\"channel\",\"account\":{\"username\":\"news\"}}]}",
+  )
+  let employers = jobEligibleEmployers(jobOperatedAccounts(payload))
+  #expect(employers.count == 1)
+  #expect(employers[0].id == "o1")
+}
+
+test("an application sends only what was filled in, and its links once") {
+  var draft = JobApplicationDraft()
+  draft.displayName = " Ana "
+  draft.portfolioLinks = jobPortfolioAdded(jobPortfolioAdded([], " https://a.test "), "https://a.test")
+  #expect(draft.portfolioLinks == ["https://a.test"])
+  let submit = jobApplicationSubmitRequest("j1", draft)
+  #expect(submit.path == "/jobs/j1/applications")
+  #expect(submit.body?.object?["displayName"]?.string == "Ana")
+  #expect(submit.body?.object?["contactMethod"] == none)
+  #expect(jobApplicationsRequest("j1", status: "new", cursor: "c").query == ["status": "new", "cursor": "c"])
+  let status = jobApplicationStatusRequest("j1", "a1", status: "hired")
+  #expect(status.method == HTTPMethod.put)
+  #expect(status.path == "/jobs/j1/applications/a1")
+  #expect(jobApplicationNoteRequest("j1", "a1", note: "ok").body?.object?["note"]?.string == "ok")
+  #expect(jobApplicationWithdrawRequest("j1", "a1").path == "/jobs/j1/applications/a1/withdraw")
+}
+
+test("salaries, places and paths read as the original writes them") {
+  #expect(jobSalaryLabel(JobsSalary(min: 50000.0, max: 70000.0, currency: "USD", interval: "year")) == "USD 50,000–70,000 / year")
+  #expect(jobSalaryLabel(JobsSalary(min: none, max: 70000.0, currency: "EUR", interval: "month")) == "EUR Up to 70,000 / month")
+  #expect(jobSalaryLabel(JobsSalary(currency: "EUR", interval: "month")) == none)
+  #expect(jobAppPath("https://mention.org/jobs/j1", home: "https://mention.org") == "/jobs/j1")
+  #expect(jobAppPath("https://other.test/jobs/j1", home: "https://mention.org") == none)
+  #expect(jobClarityLocationLabel(JobsClarityLocation(raw: "Somewhere")) == "Somewhere")
+  #expect(jobLocationParts(city: "Madrid", region: "Madrid", countryCode: "ZZ") == ["Madrid", "ZZ"])
+}

@@ -1,0 +1,475 @@
+// The listing's fields, shared by Create and Edit (`components/Jobs/JobFormFields.bloom`, `JobLocationField.tsx`, `JobCurrencyField`,
+// `CodePickerDialog`): the title, the description, the location (none, a Clarity city or region from `GET /jobs/places/search`, or a
+// country alone: never free text), the workplace kind, the employment kind (chips: six would cram a segmented row on a phone), the
+// salary (min, max, a currency from Clarity's closed list, and per what), the skills (Enter commits one, each chip removes itself)
+// and how people apply (on Mention, or an external link that is then required). One source for the web and Android.
+
+import Core
+import Illustrations
+import MentionTypes
+import Profile
+import SettingsDialog
+
+/// One code of a closed list (ISO countries, ISO currencies) and its name where the platform has one.
+public struct JobCodeOption: Identifiable, Equatable {
+  public let id: String
+  public var name: String? = none
+}
+
+/// The options of a picker whose `query` matches: a code by its start, a name anywhere, case and accents ignored.
+public func jobCodeMatches(_ options: [JobCodeOption], _ query: String) -> [JobCodeOption] {
+  let needle = query.trimmed()
+  if needle.isEmpty { return options }
+  let code = needle.lowercased()
+  return options.filter { option in
+    option.id.lowercased().hasPrefix(code) || (option.name ?? "").localizedStandardContains(needle)
+  }
+}
+
+/// Every country Clarity validates (`COUNTRY_CODES`), named and sorted by name.
+public func jobCountryOptions() -> [JobCodeOption] {
+  CountryCode.allCases
+  .filter { $0 != .other }
+  .map { code in
+    let name = jobCountryName(code.rawValue)
+    return JobCodeOption(id: code.rawValue, name: name == code.rawValue ? none : name)
+  }
+  .sorted { ($0.name ?? $0.id) < ($1.name ?? $1.id) }
+}
+
+/// Every currency Clarity validates (`CURRENCY_CODES`).
+public func jobCurrencyOptions() -> [JobCodeOption] {
+  CurrencyCode.allCases.filter { $0 != .other }.map { JobCodeOption(id: $0.rawValue) }
+}
+
+/// Pick one code from a closed list (`CodePickerDialog`): a code the list does not hold cannot be entered at all.
+struct JobCodePickerDialog: View {
+  let title: String
+  let searchLabel: String
+  let options: [JobCodeOption]
+  let selected: String?
+  @Binding var open: Bool
+  let onSelect: (String) -> Void
+  @State private var query: String = ""
+
+  var body: some View {
+    let shown = jobCodeMatches(options, query)
+    Dialog(
+      VStack(alignment: .leading, spacing: .sm) {
+        Search($query).label(searchLabel).onClearText { query = "" }
+        ScrollView {
+          if shown.isEmpty {
+            EmptyState(String(localized: "jobs.create.noMatches", defaultValue: "Nothing matches"))
+            .style(.compact)
+            .illustration(SearchIllustration(size: EMPTY_STATE_ART))
+          } else {
+            VStack(alignment: .leading, spacing: .none) {
+              for option in shown {
+                JobRow(
+                  title: option.name ?? option.id,
+                  subtitle: option.name != none ? option.id : none,
+                  selected: option.id == selected,
+                  onPress: {
+                    query = ""
+                    onSelect(option.id)
+                  },
+                )
+                .id(option.id)
+              }
+            }
+          }
+        }
+        .frame(maxHeight: "360")
+      },
+    )
+    .title(title)
+    .label(title)
+    .presented(Binding(get: open, set: { on in
+      if !on { query = "" }
+      open = on
+    }))
+  }
+}
+
+/// How long the place search waits after the last letter (`PLACE_SEARCH_DEBOUNCE_MS`).
+let JOB_PLACE_DEBOUNCE: Duration = .milliseconds(300)
+
+/// Find a city or region (`PlaceSearchDialog`): two letters at least, then Clarity's gazetteer.
+struct JobPlaceSearchDialog: View {
+  let selectedId: String?
+  @Binding var open: Bool
+  let onSelect: (JobPlace) -> Void
+  @Environment(\.profileClient) private var client
+  @State private var query: String = ""
+  @State private var term: String = ""
+  @State private var places: [JobPlace] = []
+  @State private var searching: Bool = false
+  @State private var failed: Bool = false
+
+  func results() -> View {
+    if term.count < 2 {
+      Text(String(localized: "jobs.create.placeSearchHint", defaultValue: "Type at least 2 letters of a city or region"))
+      .font(.sm)
+      .textAlign(.center)
+      .foregroundStyle(.muted)
+      .padding(.vertical, "2xl")
+      .frame(width: .full)
+    } else if failed {
+      Text(String(localized: "jobs.create.placeSearchFailed", defaultValue: "Place search is unavailable right now"))
+      .font(.sm)
+      .textAlign(.center)
+      .foregroundStyle(.muted)
+      .padding(.vertical, "2xl")
+      .frame(width: .full)
+    } else if searching && places.isEmpty {
+      ListSkeleton(count: 2)
+    } else if places.isEmpty {
+      EmptyState(String(localized: "jobs.create.noMatches", defaultValue: "Nothing matches"))
+      .style(.compact)
+      .illustration(SearchIllustration(size: EMPTY_STATE_ART))
+    } else {
+      VStack(alignment: .leading, spacing: .none) {
+        for place in places {
+          JobRow(
+            title: place.name,
+            subtitle: [
+              place.region ?? "",
+              jobCountryName(place.countryCode),
+              place.kind == "region" ? String(localized: "jobs.create.placeKindRegion", defaultValue: "Region") : "",
+            ]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · "),
+            selected: place.id == selectedId,
+            onPress: {
+              query = ""
+              term = ""
+              onSelect(place)
+            },
+          )
+          .id(place.id)
+        }
+      }
+    }
+  }
+
+  var body: some View {
+    let title = String(localized: "jobs.create.placeSearchTitle", defaultValue: "Find a city or region")
+    Group {
+      Dialog(
+        VStack(alignment: .leading, spacing: .sm) {
+          Search($query)
+          .label(String(localized: "jobs.create.placeSearchLabel", defaultValue: "Search places"))
+          .onClearText { query = "" }
+          ScrollView { results() }.frame(maxHeight: "360")
+        },
+      )
+      .title(title)
+      .label(title)
+      .presented(Binding(get: open, set: { on in
+        if !on {
+          query = ""
+          term = ""
+        }
+        open = on
+      }))
+    }
+    .task(id: query.trimmed()) {
+      let next = query.trimmed()
+      if next == term { return }
+      do { try await sleep(for: JOB_PLACE_DEBOUNCE) } catch { return }
+      term = next
+    }
+    .task(id: term) {
+      if term.count < 2 {
+        places = []
+        return
+      }
+      searching = true
+      failed = false
+      do {
+        places = jobPlaces(try await sendJobs(client, jobPlacesRequest(term)).json())
+      } catch {
+        if isCancelled(error) { return }
+        failed = true
+      }
+      searching = false
+    }
+  }
+}
+
+/// A bordered card holding one row (the original's `border border-border rounded-[14px] bg-card`).
+func jobPickerCard(_ row: View) -> View {
+  VStack(spacing: .none) { row }
+  .background(.card)
+  .border(.border, .thin)
+  .corner("14")
+  .clipped()
+}
+
+/// The location (`JobLocationField`): none, a place or a country, and the picker of the one chosen.
+struct JobLocationField: View {
+  @Binding var value: JobLocationDraft
+  @State private var placeOpen: Bool = false
+  @State private var countryOpen: Bool = false
+
+  func choose(_ kind: String) {
+    if kind == jobLocationKind(value) { return }
+    if kind == "place" {
+      value = .place(none)
+    } else if kind == "country" {
+      value = .country(none)
+    } else {
+      value = .unset
+    }
+  }
+
+  var body: some View {
+    let label = String(localized: "jobs.create.location", defaultValue: "Location")
+    VStack(alignment: .leading, spacing: "6") {
+      Text(label).font(.sm).foregroundStyle(.muted)
+      Segmented(Binding(get: jobLocationKind(value), set: { kind in choose(kind) })) {
+        Option("none", String(localized: "jobs.create.locationNone", defaultValue: "None"))
+        Option("place", String(localized: "jobs.create.locationPlace", defaultValue: "City or region"))
+        Option("country", String(localized: "jobs.create.locationCountry", defaultValue: "Country only"))
+      }
+      .size(.sm)
+      .label(label)
+      switch value {
+      case let .place(place):
+        jobPickerCard(
+          JobRow(
+            title: place?.name ?? String(localized: "jobs.create.selectPlace", defaultValue: "Choose a city or region"),
+            subtitle: place.map { [$0.region ?? "", jobCountryName($0.countryCode)].filter { !$0.isEmpty }.joined(separator: ", ") },
+            onPress: { placeOpen = true },
+          ),
+        )
+        .padding(.top, "2xs")
+      case let .country(code):
+        jobPickerCard(
+          JobRow(
+            title: code.map { jobCountryName($0) } ?? String(localized: "jobs.create.selectCountry", defaultValue: "Choose a country"),
+            subtitle: code.flatMap { jobCountryName($0) != $0 ? $0 : none },
+            onPress: { countryOpen = true },
+          ),
+        )
+        .padding(.top, "2xs")
+      case .unset:
+        EmptyView()
+      }
+      JobPlaceSearchDialog(
+        selectedId: {
+          if case let .place(place) = value { return place?.id }
+          return none
+        }(),
+        open: $placeOpen,
+        onSelect: { place in
+          value = .place(place)
+          placeOpen = false
+        },
+      )
+      JobCodePickerDialog(
+        title: String(localized: "jobs.create.selectCountry", defaultValue: "Choose a country"),
+        searchLabel: String(localized: "jobs.create.countrySearchLabel", defaultValue: "Search countries"),
+        options: jobCountryOptions(),
+        selected: {
+          if case let .country(code) = value { return code }
+          return none
+        }(),
+        open: $countryOpen,
+        onSelect: { code in
+          value = .country(code)
+          countryOpen = false
+        },
+      )
+    }
+  }
+}
+
+/// The salary's currency (`JobCurrencyField`): a row that opens Clarity's closed list.
+struct JobCurrencyField: View {
+  @Binding var value: String
+  @State private var open: Bool = false
+
+  var body: some View {
+    VStack(spacing: .none) {
+      jobPickerCard(
+        JobRow(title: value, subtitle: String(localized: "jobs.create.currency", defaultValue: "Currency"), onPress: { open = true }),
+      )
+      JobCodePickerDialog(
+        title: String(localized: "jobs.create.selectCurrency", defaultValue: "Choose a currency"),
+        searchLabel: String(localized: "jobs.create.currencySearchLabel", defaultValue: "Search currencies"),
+        options: jobCurrencyOptions(),
+        selected: value,
+        open: $open,
+        onSelect: { code in
+          value = code
+          open = false
+        },
+      )
+    }
+  }
+}
+
+/// The skills (`TagField`): the typed skill commits on Enter or a comma; each chip removes itself.
+struct JobSkillsField: View {
+  @Binding var skills: [String]
+  @State private var draft: String = ""
+
+  func commit(_ text: String) {
+    let value = text.trimmed()
+    if value.isEmpty || skills.contains(value) {
+      draft = ""
+      return
+    }
+    skills = skills + [value]
+    draft = ""
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      TextField(
+        Binding(get: draft, set: { text in
+          if text.hasSuffix(",") { commit(String(text.dropLast())) } else { draft = text }
+        }),
+        String(localized: "jobs.create.skills", defaultValue: "Skills"),
+      )
+      .placeholder(String(localized: "jobs.create.addSkill", defaultValue: "Add a skill"))
+      .submitLabel(.done)
+      .onSubmit { commit(draft) }
+      if !skills.isEmpty {
+        HStack(spacing: .sm) {
+          for skill in skills {
+            Chip(Text(skill))
+            .onClose({ skills = skills.filter { $0 != skill } }, String(localized: "common.remove", defaultValue: "Remove"))
+            .id(skill)
+          }
+        }
+        .wrap()
+      }
+    }
+  }
+}
+
+/// The form's values as the create and edit screens hold them (`useJobForm`): one object the fields write into.
+@MainActor
+@Observable
+public final class JobForm {
+  public var values = JobFormValues()
+
+  public init() {}
+}
+
+/// Every editable field of a listing.
+public struct JobFormFields: View {
+  let form: JobForm
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      TextField(
+        Binding(get: form.values.title, set: { text in form.values.title = text }),
+        String(localized: "jobs.create.jobTitle", defaultValue: "Job title"),
+      )
+      .maxLength(200)
+      .padding(.top, .lg)
+      TextEditor(
+        Binding(get: form.values.description, set: { text in form.values.description = text }),
+        String(localized: "jobs.create.description", defaultValue: "Description"),
+      )
+      .placeholder(String(localized: "jobs.create.description", defaultValue: "Description"))
+      .rows(6)
+      .padding(.top, .md)
+      JobLocationField(value: Binding(get: form.values.location, set: { draft in form.values.location = draft }))
+      .padding(.top, .lg)
+      jobField(
+        String(localized: "jobs.create.workplaceType", defaultValue: "Workplace type"),
+        Segmented(
+          Binding(
+            get: form.values.workplaceType.isEmpty ? "unset" : form.values.workplaceType,
+            set: { value in form.values.workplaceType = value == "unset" ? "" : value },
+          ),
+        ) {
+          Option("unset", String(localized: "jobs.create.notSpecified", defaultValue: "Not specified"))
+          for kind in JOBS_WORKPLACE_TYPES { Option(kind, jobWorkplaceLabel(kind) ?? kind) }
+        }
+        .label(String(localized: "jobs.create.workplaceType", defaultValue: "Workplace type")),
+      )
+      .padding(.top, .lg)
+      jobField(
+        String(localized: "jobs.create.employmentType", defaultValue: "Employment type"),
+        HStack(spacing: .sm) {
+          for kind in JOBS_EMPLOYMENT_TYPES {
+            Chip(Text(jobEmploymentLabel(kind) ?? kind))
+            .selected(form.values.employmentType == kind)
+            .onPress { form.values.employmentType = form.values.employmentType == kind ? "" : kind }
+            .id(kind)
+          }
+        }
+        .wrap(),
+      )
+      .padding(.top, .lg)
+      jobField(
+        String(localized: "jobs.create.salary", defaultValue: "Salary (optional)"),
+        VStack(alignment: .leading, spacing: .sm) {
+          HStack(spacing: .sm) {
+            TextField(
+              Binding(get: form.values.salaryMin, set: { text in form.values.salaryMin = text }),
+              String(localized: "jobs.create.salaryMin", defaultValue: "Min"),
+            )
+            .keyboard(.numeric)
+            .grow()
+            TextField(
+              Binding(get: form.values.salaryMax, set: { text in form.values.salaryMax = text }),
+              String(localized: "jobs.create.salaryMax", defaultValue: "Max"),
+            )
+            .keyboard(.numeric)
+            .grow()
+          }
+          JobCurrencyField(value: Binding(get: form.values.salaryCurrency, set: { code in form.values.salaryCurrency = code }))
+          Segmented(Binding(get: form.values.salaryInterval, set: { value in form.values.salaryInterval = value })) {
+            for interval in JOBS_SALARY_INTERVALS { Option(interval, jobIntervalLabel(interval)) }
+          }
+          .label(String(localized: "jobs.create.salaryInterval", defaultValue: "Per"))
+          .size(.sm)
+        },
+      )
+      .padding(.top, .lg)
+      jobField(
+        String(localized: "jobs.create.skills", defaultValue: "Skills"),
+        JobSkillsField(skills: Binding(get: form.values.skills, set: { list in form.values.skills = list })),
+      )
+      .padding(.top, .lg)
+      VStack(alignment: .leading, spacing: .sm) {
+        jobField(
+          String(localized: "jobs.create.applicationMode", defaultValue: "How do people apply?"),
+          Segmented(Binding(get: form.values.applicationMode, set: { mode in form.values.applicationMode = mode })) {
+            Option("mention", String(localized: "jobs.create.applyViaMention", defaultValue: "On Mention"))
+            Option("external", String(localized: "jobs.create.applyExternally", defaultValue: "External link"))
+          }
+          .label(String(localized: "jobs.create.applicationMode", defaultValue: "How do people apply?")),
+        )
+        if form.values.applicationMode == "external" {
+          TextField(
+            Binding(get: form.values.externalApplyUrl, set: { text in form.values.externalApplyUrl = text }),
+            String(localized: "jobs.create.externalApplyUrl", defaultValue: "Application URL"),
+          )
+          .invalid(form.values.externalApplyUrl.trimmed().isEmpty)
+          .autocapitalize(.none)
+          .autocorrect(false)
+          .keyboard(.url)
+        } else {
+          Text(
+            String(
+              localized: "jobs.create.applyViaMentionHint",
+              defaultValue: "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+            ),
+          )
+          .font(.xs)
+          .leading("16px")
+          .foregroundStyle(.muted)
+        }
+      }
+      .padding(.top, .lg)
+    }
+    .frame(width: .full)
+  }
+}

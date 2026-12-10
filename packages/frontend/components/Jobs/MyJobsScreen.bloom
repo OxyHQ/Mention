@@ -1,0 +1,240 @@
+// The reader's own listings (`app/(app)/jobs/mine.tsx`): `GET /jobs/mine`, across every organization or project account they operate,
+// each employer named from the same account-graph read the composer's "publish as" uses (Oxy's `GET /accounts`). Each card: the title,
+// "<employer> · Published 2d" and the status, the count of applications, and the moves its status allows (Edit, Publish, Discard
+// asked first, View, Pause, Close, Duplicate, View applications for a job applied to on Mention). "Create job" in the toolbar. It needs
+// a session (`SessionGate`); while it is read, the list's skeleton under the same toolbar. One source for the web and Android.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import OxyCore
+import OxyHost
+import Profile
+import Session
+import SettingsDialog
+
+/// The dashboard's page: "My jobs", Back and "Create job" over `content`'s scroller.
+func myJobsPage(_ content: View) -> View {
+  ScrollView { content }
+  .contentGrows()
+  .topToolbar(
+    TopToolbar(String(localized: "jobs.mine.title", defaultValue: "My jobs"))
+      .presentation(.floating)
+      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .toolbar(
+        Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).size(.sm).onPress { push(href: "/jobs/create") },
+      )
+      .inPage(),
+  )
+}
+
+/// The reader's operated accounts (Oxy's `GET /accounts`, as the session); none when it fails.
+public func readOperatedEmployers() async -> [JobEmployer]? {
+  guard let payload = try? authPayload(await MentionSession.shared.account.send(.get, "/accounts")) else { return none }
+  return jobOperatedAccounts(payload)
+}
+
+/// `/jobs/mine`.
+public struct MyJobsScreen: View {
+  var body: some View {
+    SessionGate(
+      title: String(localized: "jobs.mine.title", defaultValue: "My jobs"),
+      label: String(localized: "jobs.signInRequired", defaultValue: "Sign in to publish jobs"),
+      description: String(
+        localized: "jobs.signInRequiredDesc",
+        defaultValue: "Jobs are published by an organization or project account you operate.",
+      ),
+      illustration: WorkIllustration(size: EMPTY_STATE_ART),
+      pending: myJobsPage(ListSkeleton()),
+    ) {
+      MyJobsDashboard()
+    }
+  }
+}
+
+struct MyJobsDashboard: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var jobs: [MentionJobPosting] = []
+  @State private var employers: [JobEmployer] = []
+  @State private var loaded: Bool = false
+  @State private var failed: Bool = false
+  @State private var attempt: Int = 0
+  @State private var pending: String? = none
+  @State private var discarding: MentionJobPosting? = none
+
+  func read() async {
+    failed = false
+    do {
+      jobs = jobsFromBody(try await sendJobs(client, jobsMineRequest()).json())
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loaded = true
+    employers = await readOperatedEmployers() ?? employers
+  }
+
+  func employerLabel(_ id: String) -> String {
+    guard let account = employers.first(where: { $0.id == id }) else { return id }
+    return displayNameOrHandle(account.name.isEmpty ? none : account.name, account.username)
+  }
+
+  func run(_ job: MentionJobPosting, _ action: JobAction) {
+    pending = job.id
+    Task {
+      do {
+        let _ = try await sendJobs(client, jobActionRequest(job.id, action))
+        await read()
+      } catch {
+        toast(
+          jobsErrorMessage(error, fallback: String(localized: "jobs.mine.actionFailed", defaultValue: "That action failed")),
+          type: "error",
+        )
+      }
+      pending = none
+    }
+  }
+
+  func dateLabel(_ job: MentionJobPosting) -> String {
+    if let published = job.publishedAt, !published.isEmpty {
+      return String(localized: "jobs.mine.publishedAgo", args: ["time": timeAgo(published, now: Date.now)], defaultValue: "Published {time}")
+    }
+    return String(localized: "jobs.mine.createdAgo", args: ["time": timeAgo(job.createdAt, now: Date.now)], defaultValue: "Created {time}")
+  }
+
+  /// One move of a card: `solid` (the accent), `plain` or `subtle`, busy while it runs.
+  func action(_ label: String, kind: String, busy: Bool, press: () -> Void) -> View {
+    if kind == "solid" {
+      Button(label).size(.sm).loading(busy).onPress { press() }
+    } else if kind == "plain" {
+      Button(label).size(.sm).style(.plain).tint(.neutral).loading(busy).onPress { press() }
+    } else {
+      Button(label).size(.sm).style(.subtle).tint(.neutral).loading(busy).onPress { press() }
+    }
+  }
+
+  func card(_ job: MentionJobPosting) -> View {
+    let busy = pending == job.id
+    let status = job.status.rawValue
+    let edit = String(localized: "common.edit", defaultValue: "Edit")
+    let publish = String(localized: "jobs.mine.publish", defaultValue: "Publish")
+    let close = String(localized: "jobs.mine.close", defaultValue: "Close")
+    Card {
+      JobRow(
+        title: job.title,
+        subtitle: "\(employerLabel(job.employerOxyUserId)) · \(dateLabel(job))",
+        trailing: jobStatusBadge(status),
+        onPress: { push(href: "/jobs/\(percentEncoded(job.id))/edit") },
+      )
+      HStack(alignment: .center, spacing: .sm) {
+        Text(
+          String(localized: "jobs.mine.applications", args: ["count": "\(job.applicationCount)"], defaultValue: "{count} applications"),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+        .grow()
+        HStack(spacing: .sm) {
+          if status == "draft" {
+            action(edit, kind: "subtle", busy: false, press: { push(href: "/jobs/\(percentEncoded(job.id))/edit") })
+            action(publish, kind: "solid", busy: busy, press: { run(job, .publish) })
+            action(String(localized: "jobs.mine.discard", defaultValue: "Discard"), kind: "plain", busy: busy, press: { discarding = job })
+          }
+          if status == "published" {
+            action(String(localized: "common.view", defaultValue: "View"), kind: "subtle", busy: false, press: { push(href: jobPath(job)) })
+            action(edit, kind: "subtle", busy: false, press: { push(href: "/jobs/\(percentEncoded(job.id))/edit") })
+            action(String(localized: "jobs.mine.pause", defaultValue: "Pause"), kind: "subtle", busy: busy, press: { run(job, .pause) })
+            action(close, kind: "plain", busy: busy, press: { run(job, .close) })
+          }
+          if status == "paused" {
+            action(edit, kind: "subtle", busy: false, press: { push(href: "/jobs/\(percentEncoded(job.id))/edit") })
+            action(publish, kind: "solid", busy: busy, press: { run(job, .publish) })
+            action(close, kind: "plain", busy: busy, press: { run(job, .close) })
+          }
+          if status == "closed" || status == "expired" {
+            action(String(localized: "jobs.mine.duplicate", defaultValue: "Duplicate"), kind: "subtle", busy: busy, press: { run(job, .duplicate) })
+          }
+          // Applications exist only for a job applied to THROUGH Mention: an external job's live on its own site.
+          if job.applicationMode == .mention {
+            action(String(localized: "jobs.mine.viewApplications", defaultValue: "View applications"), kind: "subtle", busy: false, press: {
+              push(href: "/jobs/\(percentEncoded(job.id))/applications")
+            })
+          }
+        }
+        .wrap()
+        .justify(.end)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .xs)
+      .padding(.bottom, .md)
+    }
+    .style(.outline)
+    .radius(.lg)
+    .elevation(.none)
+  }
+
+  func content() -> View {
+    if !loaded {
+      ListSkeleton()
+    } else if failed {
+      VStack(alignment: .center, spacing: .md) {
+        Text(String(localized: "jobs.mine.loadFailed", defaultValue: "Could not load your jobs"))
+        .font(.md)
+        .textAlign(.center)
+        .foregroundStyle(.muted)
+        Button(String(localized: "common.tryAgain", defaultValue: "Try again")).size(.sm).style(.subtle).tint(.neutral).onPress {
+          attempt += 1
+        }
+      }
+      .padding(.horizontal, "3xl")
+      .frame(width: .full)
+      .grow()
+      .justify(.center)
+    } else if jobs.isEmpty {
+      EmptyState(String(localized: "jobs.mine.emptyTitle", defaultValue: "No jobs yet"))
+      .illustration(WorkIllustration(size: EMPTY_STATE_ART))
+      .description(
+        String(
+          localized: "jobs.mine.emptySubtitle",
+          defaultValue: "Create a job listing for an organization or project account you operate.",
+        ),
+      )
+      .action(Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).onPress { push(href: "/jobs/create") })
+      .padding(.top, "4xl")
+    } else {
+      VStack(alignment: .leading, spacing: .md) {
+        for job in jobs { card(job).id(job.id) }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .sm)
+      .padding(.bottom, "4xl")
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    Group {
+      myJobsPage(content())
+      Dialog(
+        LibraryConfirm(
+          message: String(
+            localized: "jobs.mine.discardMessage",
+            defaultValue: "This closes the draft. It will no longer appear as active.",
+          ),
+          confirm: String(localized: "jobs.mine.discard", defaultValue: "Discard"),
+          destructive: true,
+          onConfirm: {
+            if let job = discarding { run(job, .close) }
+            discarding = none
+          },
+          onCancel: { discarding = none },
+        ),
+      )
+      .title(String(localized: "jobs.mine.discardTitle", defaultValue: "Discard this draft?"))
+      .frame(maxWidth: "480")
+      .presented(Binding(get: discarding != none, set: { on in if !on { discarding = none } }))
+    }
+    .task(id: "\(session.accountId ?? "")|\(attempt)") { await read() }
+  }
+}

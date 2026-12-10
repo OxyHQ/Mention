@@ -1,0 +1,678 @@
+// Applying on Mention (`app/(app)/jobs/[id]/apply.tsx`) and the employer's inbox of one job (`app/(app)/jobs/[id]/applications.tsx`,
+// `components/Jobs/JobApplicationDetailSheet.tsx`). Apply: two steps in one screen, the form (name, contact, cover note, portfolio
+// links, a resume picked from Oxy's files) and a review of exactly what is shared, then `POST /jobs/:id/applications`; a job not
+// applied to on Mention, or not published, says so instead. One `apply_start` per job opened. Applications: the status chips, each
+// application's card, and its sheet (every disclosed field, the status changer, the internal notes). Both need a session
+// (`SessionGate`); while it is read, the form's or the list's skeleton under the same toolbar. One source for the web and Android.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import OxyAccountCenter
+import Profile
+import Session
+import SettingsDialog
+
+/// `/jobs/:id/apply`.
+public struct JobApplyScreen: View {
+  let id: String
+
+  var body: some View {
+    let title = String(localized: "jobs.apply.title", defaultValue: "Apply")
+    SessionGate(
+      title: title,
+      label: String(localized: "jobs.apply.signInRequired", defaultValue: "Sign in to apply"),
+      illustration: WorkIllustration(size: EMPTY_STATE_ART),
+      pending: jobsFormPage(title, FormSkeleton().padding(.all, .lg)),
+    ) {
+      JobApplyForm(id: id)
+    }
+  }
+}
+
+/// One shared field of the review: its name, muted 12, over its value, or "Not provided".
+func jobReviewField(_ label: String, _ values: [String]) -> View {
+  VStack(alignment: .leading, spacing: .none) {
+    Text(label).font(.xs).foregroundStyle(.muted)
+    if values.isEmpty {
+      Text(String(localized: "jobs.apply.notProvided", defaultValue: "Not provided")).font(.body).foregroundStyle(.foreground)
+    } else {
+      for value in values { Text(value).font(.body).foregroundStyle(.foreground).id(value) }
+    }
+  }
+}
+
+struct JobApplyForm: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  @State private var job: MentionJobPosting? = none
+  @State private var loaded: Bool = false
+  @State private var employerName: String = ""
+  @State private var started: String = ""
+  @State private var reviewing: Bool = false
+  @State private var draft = JobApplicationDraft()
+  @State private var linkDraft: String = ""
+  @State private var picking: Bool = false
+  @State private var submitting: Bool = false
+
+  func read() async {
+    var found: MentionJobPosting? = none
+    do {
+      found = jobFromBody(try await sendJobs(client, jobRequest(id)).json())
+    } catch {
+      if isCancelled(error) { return }
+    }
+    job = found
+    loaded = true
+    if draft.displayName.isEmpty { draft.displayName = session.profile?.displayName ?? "" }
+    guard let shown = found else { return }
+    if started != shown.id {
+      started = shown.id
+      recordJobMetric(client, shown.id, event: "apply_start")
+    }
+    if let employer = await readJobEmployer(oxy, shown.employerOxyUserId) {
+      employerName = displayNameOrHandle(employer.name.isEmpty ? none : employer.name, employer.username)
+    }
+  }
+
+  func submit() async {
+    submitting = true
+    do {
+      let _ = try await sendJobs(client, jobApplicationSubmitRequest(id, draft))
+      recordJobMetric(client, id, event: "application_completed")
+      submitting = false
+      toast(String(localized: "jobs.apply.submitted", defaultValue: "Application sent"), type: "success")
+      replace(href: "/jobs/\(percentEncoded(id))")
+    } catch {
+      submitting = false
+      toast(
+        jobsErrorMessage(error, fallback: String(localized: "jobs.apply.failed", defaultValue: "Could not submit your application")),
+        type: "error",
+      )
+    }
+  }
+
+  func picked(_ files: [OxyFile]) {
+    picking = false
+    guard let file = files.first else { return }
+    draft.resumeFileId = file.id
+    draft.resumeFileName = file.filename.isEmpty ? String(localized: "jobs.apply.resumeAttached", defaultValue: "Resume attached") : file.filename
+  }
+
+  func review() -> View {
+    jobsFormBody(
+      VStack(alignment: .leading, spacing: .none) {
+        Text(String(localized: "jobs.apply.reviewTitle", defaultValue: "Review what you are sharing"))
+        .font(.lg)
+        .weight(.bold)
+        .foregroundStyle(.foreground)
+        .padding(.bottom, .xs)
+        Text(
+          String(
+            localized: "jobs.apply.reviewSubtitle",
+            args: ["employer": employerName.isEmpty ? String(localized: "jobs.apply.thisEmployer", defaultValue: "this employer") : employerName],
+            defaultValue: "This is exactly what {employer} will see. Nothing else about your Mention account is shared.",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.bottom, .lg)
+        VStack(alignment: .leading, spacing: .md) {
+          jobReviewField(
+            String(localized: "jobs.apply.displayName", defaultValue: "Name"),
+            draft.displayName.trimmed().isEmpty ? [] : [draft.displayName.trimmed()],
+          )
+          jobReviewField(
+            String(localized: "jobs.apply.contactMethod", defaultValue: "Contact method"),
+            draft.contactMethod.trimmed().isEmpty ? [] : [draft.contactMethod.trimmed()],
+          )
+          jobReviewField(
+            String(localized: "jobs.apply.coverNote", defaultValue: "Cover note"),
+            draft.coverNote.trimmed().isEmpty ? [] : [draft.coverNote.trimmed()],
+          )
+          jobReviewField(String(localized: "jobs.apply.portfolio", defaultValue: "Portfolio links"), draft.portfolioLinks)
+          jobReviewField(String(localized: "jobs.apply.resume", defaultValue: "Resume"), draft.resumeFileName.map { [$0] } ?? [])
+        }
+        .padding(.all, .lg)
+        .border(.border, .thin)
+        .corner(.lg)
+        .frame(width: .full)
+        HStack(spacing: .md) {
+          Button(String(localized: "jobs.apply.backToEdit", defaultValue: "Edit"))
+          .size(.lg)
+          .style(.subtle)
+          .tint(.neutral)
+          .disabled(submitting)
+          .onPress { reviewing = false }
+          .grow()
+          Button(String(localized: "jobs.apply.submit", defaultValue: "Submit application"))
+          .size(.lg)
+          .loading(submitting)
+          .onPress { Task { await submit() } }
+          .grow()
+        }
+        .padding(.top, "2xl")
+      },
+    )
+  }
+
+  func edit(_ shown: MentionJobPosting) -> View {
+    let canContinue = !draft.displayName.trimmed().isEmpty || !draft.contactMethod.trimmed().isEmpty
+    jobsFormBody(
+      VStack(alignment: .leading, spacing: .none) {
+        Text(shown.title).font(.lg).weight(.bold).foregroundStyle(.foreground).padding(.bottom, .xs)
+        Text(
+          String(
+            localized: "jobs.apply.privacyNote",
+            defaultValue: "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.bottom, .lg)
+        TextField(
+          Binding(get: draft.displayName, set: { text in draft.displayName = text }),
+          String(localized: "jobs.apply.displayName", defaultValue: "Name"),
+        )
+        .maxLength(200)
+        .padding(.top, .xs)
+        TextField(
+          Binding(get: draft.contactMethod, set: { text in draft.contactMethod = text }),
+          String(localized: "jobs.apply.contactMethod", defaultValue: "Contact method (email, etc.)"),
+        )
+        .maxLength(200)
+        .padding(.top, .md)
+        TextEditor(Binding(get: draft.coverNote, set: { text in draft.coverNote = text }))
+        .placeholder(String(localized: "jobs.apply.coverNote", defaultValue: "Cover note (optional)"))
+        .label(String(localized: "jobs.apply.coverNote", defaultValue: "Cover note (optional)"))
+        .rows(5)
+        .padding(.top, .md)
+        jobField(
+          String(localized: "jobs.apply.portfolio", defaultValue: "Portfolio links (optional)"),
+          VStack(alignment: .leading, spacing: .sm) {
+            HStack(alignment: .center, spacing: .sm) {
+              TextField($linkDraft, String(localized: "jobs.apply.addLink", defaultValue: "Add a link"))
+              .autocapitalize(.none)
+              .autocorrect(false)
+              .keyboard(.url)
+              .submitLabel(.done)
+              .onSubmit {
+                draft.portfolioLinks = jobPortfolioAdded(draft.portfolioLinks, linkDraft)
+                linkDraft = ""
+              }
+              .grow()
+              Button(String(localized: "common.add", defaultValue: "Add"))
+              .size(.sm)
+              .style(.plain)
+              .tint(.neutral)
+              .disabled(linkDraft.trimmed().isEmpty)
+              .onPress {
+                draft.portfolioLinks = jobPortfolioAdded(draft.portfolioLinks, linkDraft)
+                linkDraft = ""
+              }
+            }
+            if !draft.portfolioLinks.isEmpty {
+              HStack(spacing: .sm) {
+                for link in draft.portfolioLinks {
+                  Chip(Text(link))
+                  .onClose(
+                    { draft.portfolioLinks = draft.portfolioLinks.filter { $0 != link } },
+                    String(localized: "common.remove", defaultValue: "Remove"),
+                  )
+                  .id(link)
+                }
+              }
+              .wrap()
+            }
+          },
+        )
+        .padding(.top, .lg)
+        jobField(
+          String(localized: "jobs.apply.resume", defaultValue: "Resume (optional)"),
+          VStack(alignment: .leading, spacing: .none) {
+            if let name = draft.resumeFileName {
+              HStack(alignment: .center, spacing: .md) {
+                Text(name).font("14").lineLimit(1).foregroundStyle(.foreground).grow()
+                Button(String(localized: "common.remove", defaultValue: "Remove")).size(.sm).style(.plain).tint(.neutral).onPress {
+                  draft.resumeFileId = none
+                  draft.resumeFileName = none
+                }
+              }
+              .padding(.horizontal, .lg)
+              .padding(.vertical, .md)
+              .border(.border, .thin)
+              .corner(.lg)
+              .frame(width: .full)
+            } else {
+              Button(String(localized: "jobs.apply.attachResume", defaultValue: "Attach a resume"))
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { picking = true }
+            }
+          },
+        )
+        .padding(.top, .lg)
+        Button(String(localized: "jobs.apply.review", defaultValue: "Review and submit"))
+        .size(.lg)
+        .disabled(!canContinue)
+        .onPress { reviewing = true }
+        .padding(.top, "2xl")
+      },
+    )
+  }
+
+  func content() -> View {
+    if !loaded {
+      FormSkeleton().padding(.all, .lg)
+    } else if let shown = job, shown.applicationMode == .mention {
+      // The backend takes an application only for a published job: said up front, never a form that is refused.
+      if shown.status != .published {
+        EmptyState(String(localized: "jobs.apply.notAccepting", defaultValue: "This job is not accepting applications"))
+        .illustration(WorkIllustration(size: EMPTY_STATE_ART))
+      } else if reviewing {
+        review()
+      } else {
+        edit(shown)
+      }
+    } else {
+      EmptyState(String(localized: "jobs.apply.unavailable", defaultValue: "You can't apply to this job on Mention"))
+      .illustration(WorkIllustration(size: EMPTY_STATE_ART))
+    }
+  }
+
+  var body: some View {
+    ScrollView { content() }
+    .contentGrows()
+    .keyboardTaps(.handled)
+    .topToolbar(
+      TopToolbar(String(localized: "jobs.apply.title", defaultValue: "Apply"))
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        // Back from the review returns to the form, as the original's header does.
+        .onBack({
+          if reviewing { reviewing = false } else { dismiss() }
+        })
+        .inPage(),
+    )
+    .sheet(
+      picking,
+      {
+        BottomSheet {
+          FileManagementScreen(
+            account: session.account,
+            use: .pick,
+            options: OxyFilePickOptions(disabledMimeTypes: ["image/", "video/", "audio/"]),
+            close: { picking = false },
+            picked: { files in picked(files) },
+          )
+        }
+      },
+      { onDismiss: { picking = false } },
+    )
+    .task(id: id) { await read() }
+  }
+}
+
+/// `/jobs/:id/applications`.
+public struct JobApplicationsScreen: View {
+  let id: String
+
+  var body: some View {
+    let title = String(localized: "jobs.applications.title", defaultValue: "Applications")
+    SessionGate(
+      title: title,
+      label: String(localized: "jobs.signInRequired", defaultValue: "Sign in to publish jobs"),
+      description: String(
+        localized: "jobs.signInRequiredDesc",
+        defaultValue: "Jobs are published by an organization or project account you operate.",
+      ),
+      illustration: WorkIllustration(size: EMPTY_STATE_ART),
+      pending: jobsPage(title, ListSkeleton()),
+    ) {
+      JobApplicationsInbox(id: id)
+    }
+  }
+}
+
+struct JobApplicationsInbox: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var filter: String = "all"
+  @State private var applications: [MentionJobApplication] = []
+  @State private var next: String? = none
+  @State private var visited: [String] = []
+  @State private var loading: Bool = true
+  @State private var loadingMore: Bool = false
+  @State private var failed: Bool = false
+  @State private var forbidden: Bool = false
+  @State private var attempt: Int = 0
+  @State private var open: MentionJobApplication? = none
+
+  func status() -> String? { filter == "all" ? none : filter }
+
+  func reload() async {
+    loading = true
+    failed = false
+    forbidden = false
+    visited = []
+    do {
+      let page = jobApplicationsPage(try await sendJobs(client, jobApplicationsRequest(id, status: status())).json())
+      applications = page.applications
+      next = page.next
+    } catch {
+      if isCancelled(error) { return }
+      applications = []
+      next = none
+      if jobsFailureStatus(error) == 403 { forbidden = true } else { failed = true }
+    }
+    loading = false
+  }
+
+  func loadMore() async {
+    guard let cursor = next, !loadingMore, !loading else { return }
+    loadingMore = true
+    let seen = visited + [cursor]
+    visited = seen
+    do {
+      let page = jobApplicationsPage(try await sendJobs(client, jobApplicationsRequest(id, status: status(), cursor: cursor)).json(), visited: seen)
+      let known = Set(applications.map { $0.id })
+      applications = applications + page.applications.filter { !known.contains($0.id) }
+      next = page.next
+    } catch {
+      next = none
+    }
+    loadingMore = false
+  }
+
+  func card(_ application: MentionJobApplication) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .top, spacing: .sm) {
+        Text(application.displayName ?? String(localized: "jobs.applications.unnamed", defaultValue: "Applicant"))
+        .font(.body)
+        .weight(.semibold)
+        .lineLimit(1)
+        .foregroundStyle(.foreground)
+        .grow()
+        jobApplicationBadge(application.status.rawValue)
+      }
+      if let contact = application.contactMethod, !contact.isEmpty {
+        Text(contact).font(.sm).lineLimit(1).foregroundStyle(.muted).padding(.top, "2xs")
+      }
+      if let note = application.coverNote, !note.isEmpty {
+        Text(note).font(.sm).lineLimit(2).foregroundStyle(.foreground).padding(.top, .sm)
+      }
+      Text(String(localized: "jobs.applications.viewDetails", defaultValue: "View details"))
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.primary)
+      .padding(.top, .sm)
+    }
+    .padding(.all, .lg)
+    .border(.border, .thin)
+    .corner(.lg)
+    .frame(width: .full)
+    .role(.button)
+    .onPress { open = application }
+  }
+
+  func filters() -> View {
+    HStack(spacing: .sm) {
+      Chip(Text(String(localized: "jobs.applications.all", defaultValue: "All"))).selected(filter == "all").onPress { filter = "all" }
+      for value in MENTION_JOB_APPLICATION_STATUSES {
+        Chip(Text(value)).selected(filter == value).onPress { filter = value }.id(value)
+      }
+    }
+    .wrap()
+    .padding(.horizontal, .lg)
+    .padding(.top, .sm)
+    .padding(.bottom, .xs)
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !forbidden { filters() }
+      if forbidden {
+        EmptyState(String(localized: "jobs.applications.forbidden", defaultValue: "Only this job's operators can view applications"))
+        .illustration(AccessIllustration(size: EMPTY_STATE_ART))
+        .padding(.top, "4xl")
+      } else if loading {
+        ListSkeleton()
+      } else if failed {
+        EmptyState(String(localized: "jobs.applications.errorTitle", defaultValue: "Could not load applications"))
+        .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
+        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { attempt += 1 })
+      } else if applications.isEmpty {
+        EmptyState(String(localized: "jobs.applications.emptyTitle", defaultValue: "No applications yet"))
+        .illustration(WorkIllustration(size: EMPTY_STATE_ART))
+        .padding(.top, "4xl")
+      } else {
+        VStack(alignment: .leading, spacing: .md) {
+          for application in applications { card(application).id(application.id) }
+          if loadingMore { ListSkeleton(count: 2) }
+          if next != none && !loadingMore {
+            VStack(spacing: .none) {}.onVisible { visible in if visible { Task { await loadMore() } } }
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, .sm)
+        .padding(.bottom, "4xl")
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    jobsPage(String(localized: "jobs.applications.title", defaultValue: "Applications"), content())
+    .sheet(
+      open != none,
+      {
+        BottomSheet {
+          if let shown = open {
+            JobApplicationDetailSheet(
+              jobId: id,
+              application: shown,
+              onStatusChanged: {
+                open = none
+                attempt += 1
+              },
+            )
+          }
+        }
+      },
+      { onDismiss: { open = none } },
+    )
+    .task(id: "\(id)|\(filter)|\(attempt)|\(session.accountId ?? "")") { await reload() }
+  }
+}
+
+/// The employer's view of one application (`JobApplicationDetailSheet`): every disclosed field, the status changer and the internal
+/// notes, which the applicant never sees.
+struct JobApplicationDetailSheet: View {
+  let jobId: String
+  let application: MentionJobApplication
+  let onStatusChanged: () -> Void
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+  @State private var notes: [JobApplicationNote] = []
+  @State private var notesLoaded: Bool = false
+  @State private var noteDraft: String = ""
+  @State private var changing: Bool = false
+  @State private var adding: Bool = false
+
+  func readNotes() async {
+    if let body = try? await sendJobs(client, jobApplicationNotesRequest(jobId, application.id)).json() { notes = jobApplicationNotes(body) }
+    notesLoaded = true
+  }
+
+  func change(_ status: String) async {
+    changing = true
+    do {
+      let _ = try await sendJobs(client, jobApplicationStatusRequest(jobId, application.id, status: status))
+      changing = false
+      toast(String(localized: "jobs.applications.statusUpdated", defaultValue: "Status updated"), type: "success")
+      onStatusChanged()
+    } catch {
+      changing = false
+      toast(
+        jobsErrorMessage(error, fallback: String(localized: "jobs.applications.statusFailed", defaultValue: "Could not update status")),
+        type: "error",
+      )
+    }
+  }
+
+  func addNote() async {
+    let text = noteDraft.trimmed()
+    if text.isEmpty { return }
+    adding = true
+    do {
+      let _ = try await sendJobs(client, jobApplicationNoteRequest(jobId, application.id, note: text))
+      noteDraft = ""
+      await readNotes()
+    } catch {
+      toast(
+        jobsErrorMessage(error, fallback: String(localized: "jobs.applications.noteFailed", defaultValue: "Could not add this note")),
+        type: "error",
+      )
+    }
+    adding = false
+  }
+
+  func section(_ label: String, _ content: View) -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(label).font(.sm).foregroundStyle(.muted)
+      content
+    }
+    .padding(.bottom, .md)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .top, spacing: .sm) {
+        Text(application.displayName ?? String(localized: "jobs.applications.unnamed", defaultValue: "Applicant"))
+        .font(.lg)
+        .weight(.bold)
+        .foregroundStyle(.foreground)
+        .grow()
+        jobApplicationBadge(application.status.rawValue)
+      }
+      .padding(.bottom, .sm)
+      Text(
+        String(localized: "jobs.applications.appliedAgo", args: ["time": timeAgo(application.createdAt, now: Date.now)], defaultValue: "Applied {time}"),
+      )
+      .font(.xs)
+      .foregroundStyle(.muted)
+      .padding(.bottom, .lg)
+      if let contact = application.contactMethod, !contact.isEmpty {
+        section(String(localized: "jobs.applications.contact", defaultValue: "Contact"), Text(contact).font(.body).foregroundStyle(.foreground))
+      }
+      if let note = application.coverNote, !note.isEmpty {
+        section(
+          String(localized: "jobs.applications.coverNote", defaultValue: "Cover note"),
+          Text(note).font(.body).leading("20px").foregroundStyle(.foreground),
+        )
+      }
+      if let links = application.portfolioLinks, !links.isEmpty {
+        section(
+          String(localized: "jobs.applications.portfolio", defaultValue: "Portfolio links"),
+          VStack(alignment: .leading, spacing: .none) {
+            for link in links {
+              Text(link)
+              .font("14")
+              .lineLimit(1)
+              .foregroundStyle(.primary)
+              .role(.link)
+              .onPress { if let url = URL(string: link) { openURL(url) } }
+              .id(link)
+            }
+          },
+        )
+      }
+      if let resume = application.resumeFileId {
+        Button(String(localized: "jobs.applications.viewResume", defaultValue: "View resume"))
+        .size(.sm)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { if let url = URL(string: "\(oxyCloudBase)/\(percentEncoded(resume))") { openURL(url) } }
+        .padding(.bottom, .md)
+      }
+      if let answers = application.answers, !answers.isEmpty {
+        VStack(alignment: .leading, spacing: .sm) {
+          for (index, answer) in answers.enumerated() {
+            VStack(alignment: .leading, spacing: .none) {
+              Text(answer.question).font(.sm).foregroundStyle(.muted)
+              Text(answer.answer).font(.body).foregroundStyle(.foreground)
+            }
+            .id("\(answer.question)-\(index)")
+          }
+        }
+        .padding(.bottom, .md)
+      }
+      VStack(alignment: .leading, spacing: "6") {
+        Text(String(localized: "jobs.applications.changeStatus", defaultValue: "Change status")).font(.sm).foregroundStyle(.muted)
+        HStack(spacing: .sm) {
+          for value in MENTION_JOB_APPLICATION_STATUSES {
+            Chip(Text(value))
+            .selected(application.status.rawValue == value)
+            .onPress { Task { await change(value) } }
+            .id(value)
+          }
+        }
+        .wrap()
+        if changing { Loading().size(.sm).padding(.top, .sm) }
+      }
+      .padding(.top, .sm)
+      .padding(.bottom, .lg)
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(
+          String(localized: "jobs.applications.internalNotes", defaultValue: "Internal notes (never shown to the applicant)"),
+        )
+        .font(.sm)
+        .foregroundStyle(.muted)
+        if !notesLoaded {
+          ListSkeleton(count: 2)
+        } else if notes.isEmpty {
+          EmptyState(String(localized: "jobs.applications.noNotes", defaultValue: "No notes yet"))
+          .style(.compact)
+          .illustration(WritingIllustration(size: EMPTY_STATE_ART))
+        } else {
+          for note in notes {
+            VStack(alignment: .leading, spacing: .xs) {
+              Text(note.note).font("14").foregroundStyle(.foreground)
+              Text(timeAgo(note.createdAt, now: Date.now)).font("11").foregroundStyle(.muted)
+            }
+            .padding(.all, .md)
+            .background(.mutedFill)
+            .corner(.md)
+            .frame(width: .full)
+            .id(note.id)
+          }
+        }
+        TextEditor($noteDraft, String(localized: "jobs.applications.addNote", defaultValue: "Add a note")).rows(2).autoResize(6)
+        HStack(spacing: .none) {
+          Button(String(localized: "common.add", defaultValue: "Add"))
+          .size(.sm)
+          .style(.subtle)
+          .tint(.neutral)
+          .loading(adding)
+          .disabled(noteDraft.trimmed().isEmpty)
+          .onPress { Task { await addNote() } }
+        }
+        .justify(.end)
+        .frame(width: .full)
+      }
+      .padding(.top, .md)
+      .border(.border, .thin, .top)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, "2xl")
+    .frame(width: .full)
+    .task(id: application.id) { await readNotes() }
+  }
+}

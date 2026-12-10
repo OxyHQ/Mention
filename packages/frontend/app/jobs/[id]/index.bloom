@@ -1,0 +1,8 @@
+import Jobs
+
+/// The canonical public job page (`app/(app)/jobs/[id].tsx`), at `/jobs/<id or slug>`.
+struct Job: View {
+  let id: String
+
+  var body: some View { JobDetailScreen(id: id) }
+}
