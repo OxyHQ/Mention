@@ -156,14 +156,12 @@ public struct HomeScreen: View {
           // Alia's launcher (the Gemies SDK's `AskAliaButton`): its own glass pill lit by her spectrum, reading her suggestions,
           // beside the group, never a segment of it. It opens her sheet out of its glass; signed out, the sign-in.
           AskAliaButton(label: String(localized: "header.askAlia", defaultValue: "Ask Alia")),
-          ButtonGroup {
-            Button(Icon(.notification3))
-              .shape(.circle)
-              .style(.subtle)
-              .tint(.neutral)
-              .onPress { onNotifications() }
-              .label(String(localized: "notifications.title", defaultValue: "Notifications"))
-          },
+          Button(Icon(.notification3))
+            .shape(.circle)
+            .style(.glass)
+            .tint(.neutral)
+            .onPress { onNotifications() }
+            .label(String(localized: "notifications.title", defaultValue: "Notifications")),
         )
         .inPage(),
     )
