@@ -97,7 +97,7 @@ public struct StoryDraftLayer: Equatable, Identifiable {
   public var subtitle: String? = none
   /// A sticker's or an avatar's picture, a song's cover, a GIF's still.
   public var image: String? = none
-  /// A link's address.
+  /// A link's address; a catalogue sticker's animation (its Lottie JSON).
   public var url: String? = none
   /// The person a mention names.
   public var userId: String? = none
@@ -350,6 +350,8 @@ public func storyLayerJSON(_ layer: StoryDraftLayer, mediaId uploaded: String? =
   if let style = layer.style { out["style"] = storyStyleJSON(style) }
   if type == .mention, let person = layer.userId { out["mentionedUserId"] = String.encode(person) }
   if type == .link, let address = layer.url { out["url"] = String.encode(address) }
+  // A catalogue sticker's animation (its Lottie on Oxy's CDN): the viewer plays it over the still.
+  if type == .sticker, let animation = layer.url, animation.hasPrefix("https://") { out["url"] = String.encode(animation) }
   if (type == .sticker || type == .avatar), let picture = layer.image { out["image"] = String.encode(picture) }
   if type == .photo || type == .gif {
     if let file = uploaded ?? layer.mediaId { out["mediaId"] = String.encode(file) }

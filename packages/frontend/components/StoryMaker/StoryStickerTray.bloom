@@ -163,10 +163,11 @@ public func storySongs(_ payload: JSONValue) -> [StorySong] {
 /// The furthest a song's snippet may start: 15 s before its end, never below 0.
 public func storySongLatestStart(_ song: StorySong) -> Double { max(0.0, song.seconds - 15.0) }
 
-/// A sticker of Oxy's catalogue: its id and its still picture.
+/// A sticker of Oxy's catalogue: its id, its still picture and its animation (a Lottie JSON on Oxy's CDN; none: the still alone).
 public struct StoryCatalogueSticker: Equatable, Identifiable {
   public let id: String
   public let image: String
+  public var animation: String? = none
 }
 
 /// The stickers a catalogue answer holds: `{ stickers }` (a search) or a pack's `{ stickers }`, either under `data`.
@@ -174,8 +175,19 @@ public func storyCatalogueStickers(_ payload: JSONValue) -> [StoryCatalogueStick
   let rows = payload["stickers"]?.array ?? payload["data"]?["stickers"]?.array ?? []
   return rows.compactMap { row in
     guard let id = row["id"]?.string, let image = row["fallback"]?["url"]?.string, image.hasPrefix("https://") else { return none }
-    return StoryCatalogueSticker(id: id, image: image)
+    let animation = row["animation"]?["url"]?.string
+    return StoryCatalogueSticker(id: id, image: image, animation: animation?.hasPrefix("https://") == true ? animation : none)
   }
+}
+
+/// A catalogue sticker as the tray shows it: its animation looping over its still (the still alone until it loads, under reduced
+/// motion, or for a sticker without one). Only the stickers on screen play; the button it is drawn as names it.
+public func storyCatalogueStickerView(_ sticker: StoryCatalogueSticker) -> View {
+  let still = Image(sticker.image).contentFit(.contain)
+  if let animation = sticker.animation {
+    return Lottie(animation).loop().fallback(still)
+  }
+  return still
 }
 
 /// The published packs' slugs a `GET /stickers/packs` answered (`{ data: [...] }` or `{ items }`).
@@ -388,6 +400,7 @@ public struct StoryStickerTray: View {
   func chooseSticker(_ sticker: StoryCatalogueSticker) {
     var layer = storyStickerLayer(id(.sticker), .sticker)
     layer.image = sticker.image
+    layer.url = sticker.animation
     add(layer)
   }
 
@@ -507,8 +520,7 @@ public struct StoryStickerTray: View {
           Text(String(localized: "stories.create.stickers", defaultValue: "Stickers")).font(.sm).weight(.semibold).foregroundStyle(.muted)
           Grid {
             for sticker in stickers {
-              Image(sticker.image)
-              .contentFit(.contain)
+              storyCatalogueStickerView(sticker)
               .aspectRatio(1.0)
               .frame(width: .full)
               .padding(.all, .xs)
@@ -532,7 +544,7 @@ public struct StoryStickerTray: View {
       if id == "gifs" && index < gifs.count, let address = URL.parse(gifs[index].previewUrl) {
         Video(url: address).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
       } else if id == "stickers" && index < stickers.count {
-        Image(stickers[index].image).contentFit(.contain).frame(width: .full, height: .full)
+        storyCatalogueStickerView(stickers[index]).frame(width: .full, height: .full)
       }
     }
     .aspectRatio(1.0)

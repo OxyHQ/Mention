@@ -31,6 +31,28 @@ const layer = (input: Partial<CreateStoryLayer> & Pick<CreateStoryLayer, 'kind'>
   parseOverlay({ ...at, ...input } as CreateStoryLayer, 0, NOW);
 
 describe('sticker kinds', () => {
+  it('stores a catalogue sticker with its still and, when it has one, its animation', () => {
+    expect(
+      layer({
+        kind: 'sticker',
+        image: 'https://cloud.oxy.so/s.webp',
+        url: 'https://cloud.oxy.so/s.json',
+      }),
+    ).toMatchObject({
+      kind: 'sticker',
+      image: 'https://cloud.oxy.so/s.webp',
+      url: 'https://cloud.oxy.so/s.json',
+    });
+    expect(layer({ kind: 'sticker', image: 'https://cloud.oxy.so/s.webp' })).toMatchObject({
+      url: null,
+    });
+    expect(
+      refusal(() =>
+        layer({ kind: 'sticker', image: 'https://cloud.oxy.so/s.webp', url: 'http://x/s.json' }),
+      ),
+    ).not.toBe('accepted');
+  });
+
   it('stores a styled text layer with its size', () => {
     expect(
       layer({

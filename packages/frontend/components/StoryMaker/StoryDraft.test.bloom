@@ -85,6 +85,18 @@ test("a plain gradient sends one colour") {
   #expect(sent["overlays"]?.array?[0]["text"]?.string == "😍")
 }
 
+test("a catalogue sticker sends its still and its animation") {
+  var draft = StoryDraft()
+  draft = storyDraftAdding(
+    draft,
+    StoryDraftLayer(id: "k", type: .sticker, image: "https://cloud.oxy.so/s.webp", url: "https://cloud.oxy.so/s.json"),
+  )
+  let layer = body(draft)["overlays"]?.array?[0]
+  #expect(layer?["image"]?.string == "https://cloud.oxy.so/s.webp")
+  #expect(layer?["url"]?.string == "https://cloud.oxy.so/s.json")
+  #expect(storyDraftOverlay(draft.layers[0]).url == "https://cloud.oxy.so/s.json")
+}
+
 test("each answered sticker sends its own settings") {
   var draft = StoryDraft()
   draft = storyDraftAdding(draft, StoryDraftLayer(id: "p", type: .poll, text: "Tea?", options: [" Yes ", "No"]))
@@ -270,10 +282,12 @@ test("the searches' answers read: places, songs, catalogue stickers and GIFs") {
   let stickers = storyCatalogueStickers(
     try! JSON.decode(
       JSONValue.self,
-      from: "{\"data\":{\"stickers\":[{\"id\":\"s1\",\"fallback\":{\"url\":\"https://cdn/s1.png\"}},{\"id\":\"s2\",\"fallback\":{\"url\":\"http://x\"}}]}}",
+      from: "{\"data\":{\"stickers\":[{\"id\":\"s1\",\"fallback\":{\"url\":\"https://cdn/s1.png\"},\"animation\":{\"url\":\"https://cdn/s1.json\"}},{\"id\":\"s2\",\"fallback\":{\"url\":\"http://x\"}},{\"id\":\"s3\",\"fallback\":{\"url\":\"https://cdn/s3.png\"},\"animation\":{\"url\":\"http://cdn/s3.json\"}}]}}",
     ),
   )
-  #expect(stickers.map { $0.id } == ["s1"])
+  #expect(stickers.map { $0.id } == ["s1", "s3"])
+  #expect(stickers[0].animation == "https://cdn/s1.json")
+  #expect(stickers[1].animation == none)
   let gifs = storyGifs(
     try! JSON.decode(JSONValue.self, from: "{\"gifs\":[{\"id\":\"g1\",\"mp4Url\":\"https://g\"},{\"id\":\"\"}]}"),
   )
