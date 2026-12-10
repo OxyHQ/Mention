@@ -1,0 +1,30 @@
+// "Add to your story" from a post's or a clip's Share (Android and iOS, where stories are made: BloomSocial's `STORY_CREATION`): the
+// story composer opens over the app with the post as its card (`StoryComposer`'s `shared`, the root's one sheet). The web makes no
+// story, so its Share is the system's alone.
+
+import MentionTypes
+
+/// The post the reader is putting on their story, while the composer is open for it.
+@Observable
+@MainActor
+public final class StoryShare {
+  public static let shared = StoryShare()
+
+  /// The post going on the story.
+  public private(set) var post: HydratedPost? = none
+  /// The composer is open (a sheet's condition is a Bool of its own).
+  public private(set) var open: Bool = false
+
+  public func start(_ post: HydratedPost) {
+    self.post = post
+    open = true
+  }
+
+  public func close() {
+    open = false
+    post = none
+  }
+}
+
+/// Whether `post` may go on a story: a public one (the server refuses any other, and checks again at every read).
+public func storyShareable(_ post: HydratedPost) -> Bool { post.metadata.visibility == .PUBLIC }

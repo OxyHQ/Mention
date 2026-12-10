@@ -3,6 +3,7 @@
 // bloom:colour-data the palette a person picks a story's text colour from: content, not chrome
 
 import Core
+import MentionStories
 import MentionTypes
 import Stories
 
@@ -32,17 +33,41 @@ public struct StoryDraft: Equatable {
   public var color: String = STORY_TEXT_COLORS[0]
   public var layers: [StoryDraftLayer] = []
   public var closeFriends: Bool = false
+  /// A post or a clip shared from its Share ("Add to your story"), as its card draws it; its `y` and `scale` are where the reader
+  /// moved and sized it.
+  public var shared: StoryShared? = none
+}
+
+/// A shared card's smallest and largest width share, as the server takes it.
+public let STORY_DRAFT_CARD_MIN = 0.3
+public let STORY_DRAFT_CARD_MAX = 1.0
+
+/// The draft for "Add to your story" with `post`: its card centred, 80 % of the width.
+public func storyDraftSharing(_ post: StorySharedPost) -> StoryDraft {
+  StoryDraft(shared: storyShared(post, card: none))
+}
+
+/// The shared card moved down by `dy` of a preview `height` tall from where the finger went down (`fromY`), kept on the frame.
+public func storyDraftMovedCard(_ fromY: Double, dy: Double, height: Double) -> Double {
+  if height <= 0.0 { return fromY }
+  return min(1.0, max(0.0, fromY + dy / height))
+}
+
+/// The shared card pinched by `factor` from its width share when the pinch began (`fromScale`), kept within the server's bounds.
+public func storyDraftScaledCard(_ fromScale: Double, factor: Double) -> Double {
+  min(STORY_DRAFT_CARD_MAX, max(STORY_DRAFT_CARD_MIN, fromScale * factor))
 }
 
 /// What the draft is: a video, a picture, or words on a colour.
 public func storyDraftKind(_ draft: StoryDraft) -> StoryMediaKind {
+  if draft.shared != none { return .post }
   guard let media = draft.media else { return .text }
   return (media.mimeType ?? "").hasPrefix("video/") ? .video : .image
 }
 
 /// Whether the draft can be shared: a picture or a video, or some words.
 public func storyDraftReady(_ draft: StoryDraft) -> Bool {
-  draft.media != none || !draft.text.trimmed().isEmpty
+  draft.shared != none || draft.media != none || !draft.text.trimmed().isEmpty
 }
 
 /// Where the layer at `index` sits: mentions and links stacked in the lower half, one above the other.
@@ -77,6 +102,7 @@ public func storyDraftItem(_ draft: StoryDraft) -> StoryItem {
     index += 1
   }
   let kind = storyDraftKind(draft)
+  if kind == .post { return StoryItem(id: "draft", kind: .shared, overlays: overlays, shared: draft.shared) }
   return StoryItem(
     id: "draft",
     kind: kind == .video ? .video : kind == .image ? .image : .text,
@@ -106,6 +132,15 @@ public func storyDraftRequest(_ draft: StoryDraft, mediaId: String?) -> CreateSt
       ),
     )
     index += 1
+  }
+  if kind == .post, let post = draft.shared {
+    return CreateStoryRequest(
+      kind: .post,
+      sharedPostId: post.id,
+      card: StoryCardPlacement(x: 0.5, y: post.y, scale: post.scale, rotation: 0.0),
+      audience: draft.closeFriends ? .closeFriends : .everyone,
+      overlays: overlays,
+    )
   }
   return CreateStoryRequest(
     kind: kind,

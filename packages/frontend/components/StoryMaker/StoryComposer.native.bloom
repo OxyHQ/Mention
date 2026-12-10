@@ -1,5 +1,6 @@
 // Making a story, on Android and iOS (the tray's "+"): a picture or a video from the gallery, a photo the system's camera takes now
-// (`PhotoPicker.pick(source: .camera)`), or words on a colour; people named
+// (`PhotoPicker.pick(source: .camera)`), or words on a colour; or, from a post's or a clip's Share ("Add to your story"), the post as
+// a card over its own blurred picture, moved up and down with a finger and sized with two; people named
 // and links laid over it; shared with everyone or with close friends. The picture or the video is uploaded to the reader's Oxy
 // files, public (stories are served from the CDN), then `POST /stories`. The web never makes a story (`StoryComposer.web.bloom`).
 
@@ -17,6 +18,8 @@ let STORY_MENTION_RESULTS = 5
 let STORY_SWATCH = 32.0
 /// A person's picture in the mention results: 32.
 let STORY_PERSON_AVATAR = 32.0
+/// How tall the preview is on a phone, which a drag of the shared card is a share of: 520 (the window less the composer's own rows).
+let STORY_COMPOSER_PREVIEW = 520.0
 
 /// What the controls under the preview are adding.
 enum StoryComposerTool: Equatable {
@@ -30,11 +33,16 @@ public struct StoryComposer: View {
   let client: HTTPClient
   /// Closed: shared, or given up.
   let onDone: () -> Void
+  /// The post or the clip going on the story ("Add to your story"); none: a story of the reader's own.
+  var shared: StorySharedPost? = none
 
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
   private let store = StoryStore.shared
-  @State private var draft = StoryDraft()
+  @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft()
+  /// Where the shared card was, and how wide, when the finger (or the pinch) went down.
+  @State private var cardFromY: Double = 0.5
+  @State private var cardFromScale: Double = 0.8
   @State private var tool: StoryComposerTool = .closed
   @State private var query: String = ""
   @State private var people: [SearchUser] = []
@@ -140,6 +148,36 @@ public struct StoryComposer: View {
     }
   }
 
+  /// The shared card follows the finger down the preview (a phone's preview is about `STORY_COMPOSER_PREVIEW` tall).
+  func moveCard(_ dy: Double) {
+    guard let current = draft.shared else { return }
+    var post = current
+    post.y = storyDraftMovedCard(cardFromY, dy: dy, height: STORY_COMPOSER_PREVIEW)
+    draft.shared = post
+  }
+
+  func scaleCard(_ factor: Double) {
+    guard let current = draft.shared else { return }
+    var post = current
+    post.scale = storyDraftScaledCard(cardFromScale, factor: factor)
+    draft.shared = post
+  }
+
+  /// The gestures settled: the next one starts from here.
+  func settleCard() {
+    cardFromY = draft.shared?.y ?? 0.5
+    cardFromScale = draft.shared?.scale ?? 0.8
+  }
+
+  func preview() -> View {
+    StoryPreview(
+      item: storyDraftItem(draft),
+      onOverlay: { id in draft.layers = draft.layers.filter { $0.id != id } },
+    )
+    .grow()
+    .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
+  }
+
   func head() -> View {
     HStack(alignment: .center, spacing: .sm) {
       Button(Icon(.close))
@@ -195,6 +233,33 @@ public struct StoryComposer: View {
         .onPress { draft.media = none }
       }
       Spacer()
+      Button(Icon(.at))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .pressed(tool == .mention)
+      .disabled(draft.layers.count >= STORY_DRAFT_MAX_LAYERS)
+      .label(String(localized: "stories.create.mention", defaultValue: "Mention someone"))
+      .onPress { tool = tool == .mention ? .closed : .mention }
+      Button(Icon(.link))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .pressed(tool == .link)
+      .disabled(draft.layers.count >= STORY_DRAFT_MAX_LAYERS)
+      .label(String(localized: "stories.create.link", defaultValue: "Add a link"))
+      .onPress { tool = tool == .link ? .closed : .link }
+    }
+    .frame(width: .full)
+  }
+
+  /// With a shared post: a hint for the card's gestures, then the mention and link buttons.
+  func sharedRow() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Text(String(localized: "stories.create.cardHint", defaultValue: "Drag to move, pinch to resize"))
+      .font(.xs)
+      .foregroundStyle(.muted)
+      .grow()
       Button(Icon(.at))
       .shape(.circle)
       .style(.subtle)
@@ -285,19 +350,23 @@ public struct StoryComposer: View {
   public var body: some View {
     VStack(alignment: .center, spacing: .sm) {
       head()
-      StoryPreview(
-        item: storyDraftItem(draft),
-        onOverlay: { id in draft.layers = draft.layers.filter { $0.id != id } },
-      )
-      .grow()
-      .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
+      if draft.shared != none {
+        // A shared post's card: a drag moves it up and down, a pinch sizes it.
+        preview()
+        .drag(.vertical) { d in moveCard(d.y) }
+        .onDragEnded { _ in settleCard() }
+        .pinch { p in scaleCard(p.scale) }
+        .onPinchEnded { _ in settleCard() }
+      } else {
+        preview()
+      }
       VStack(alignment: .leading, spacing: .sm) {
         if sharing {
           ProgressBar(progress, 1.0)
           .label(String(localized: "stories.create.sharing", defaultValue: "Sharing…"))
         }
-        kindRow()
-        if draft.media == none { textControls() }
+        if draft.shared == none { kindRow() } else { sharedRow() }
+        if draft.media == none && draft.shared == none { textControls() }
         toolControls()
         if !draft.layers.isEmpty {
           Text(

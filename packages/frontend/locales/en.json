@@ -4030,7 +4030,8 @@
       "text": "Text",
       "title": "New story",
       "words": "Your words",
-      "wordsPlaceholder": "Start typing…"
+      "wordsPlaceholder": "Start typing…",
+      "cardHint": "Drag to move, pinch to resize"
     },
     "delete": {
       "message": "It will be removed for everyone.",
@@ -4090,7 +4091,12 @@
     "unmute": "Turn sound on",
     "unseenLabel": "{name}'s story, not seen",
     "viewer": "Stories",
-    "yours": "Your story"
+    "yours": "Your story",
+    "addToStory": "Add to your story",
+    "watchFullClip": "Watch full clip",
+    "viewPost": "View post",
+    "sharedUnavailable": "This clip isn't available",
+    "openShared": "Open the clip"
   },
   "videoUpload": {
     "signIn": "Sign in to upload videos",
@@ -4257,8 +4263,7 @@
     "charcoal-lime": "Charcoal + Cobalt + Electric Lime",
     "pewter-current": "Pewter + Purple + Turquoise",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "Trending list",

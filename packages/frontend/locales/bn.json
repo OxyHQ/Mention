@@ -4030,7 +4030,8 @@
       "text": "টেক্সট",
       "title": "নতুন স্টোরি",
       "words": "আপনার কথা",
-      "wordsPlaceholder": "লেখা শুরু করুন…"
+      "wordsPlaceholder": "লেখা শুরু করুন…",
+      "cardHint": "সরাতে টানুন, আকার বদলাতে চিমটি দিন"
     },
     "delete": {
       "message": "এটি সবার জন্য সরিয়ে দেওয়া হবে।",
@@ -4090,7 +4091,12 @@
     "unmute": "শব্দ চালু করুন",
     "unseenLabel": "{name}-এর স্টোরি, দেখা হয়নি",
     "viewer": "স্টোরি",
-    "yours": "আপনার স্টোরি"
+    "yours": "আপনার স্টোরি",
+    "addToStory": "আপনার স্টোরিতে যোগ করুন",
+    "watchFullClip": "পুরো ক্লিপ দেখুন",
+    "viewPost": "পোস্ট দেখুন",
+    "sharedUnavailable": "এই ক্লিপটি উপলব্ধ নেই",
+    "openShared": "ক্লিপটি খুলুন"
   },
   "videoUpload": {
     "signIn": "ভিডিও আপলোড করতে সাইন ইন করুন",
@@ -4257,8 +4263,7 @@
     "charcoal-lime": "কয়লা + কোবাল্ট + বৈদ্যুতিক লেবু",
     "pewter-current": "দস্তা + বেগুনি + ফিরোজা",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "ট্রেন্ডিং তালিকা",

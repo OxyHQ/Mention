@@ -27,6 +27,8 @@ func storyKind(_ kind: StoryMediaKind) -> StoryKind {
     return .video
   case .text:
     return .text
+  case .post:
+    return .shared
   default:
     return .image
   }
@@ -77,7 +79,39 @@ public func storyItem(_ item: HydratedStory) -> StoryItem {
     liked: item.liked,
     viewers: item.viewerCount,
     aspect: storyAspect(item),
+    shared: item.sharedPost.map { storyShared($0, card: item.card) },
   )
+}
+
+/// A shared post or clip as its card draws it: the author by their handle, the clip (its still behind it) or the picture, where the
+/// story's author placed the card (centred at 80 % when they did not say).
+public func storyShared(_ post: StorySharedPost, card: StoryCardPlacement?) -> StoryShared {
+  let media = post.media
+  let clip = media?.type == .video
+  var aspect: Double? = media?.aspectRatio
+  if aspect == none, let width = media?.width, let height = media?.height, height > 0.0 { aspect = width / height }
+  return StoryShared(
+    id: post.id,
+    available: post.available,
+    author: post.user.map { user in user.username ?? storyName(user) } ?? "",
+    authorId: post.user?.id,
+    authorAvatar: post.user.flatMap { user in oxyImageURL(user.avatar, variant: "thumb") },
+    image: clip ? (media?.posterUrl ?? media?.thumbUrl) : media?.url,
+    video: clip ? media?.url : none,
+    aspect: aspect,
+    duration: media?.durationSec,
+    text: post.text,
+    y: card?.y ?? 0.5,
+    scale: card?.scale ?? 0.8,
+    rotation: card?.rotation ?? 0.0,
+  )
+}
+
+/// A post the reader holds, as a shared card shows it (the composer's preview): its first video, else its first picture.
+public func storySharedPost(_ post: HydratedPost) -> StorySharedPost {
+  let media = post.content.media ?? []
+  let shown = media.first(where: { $0.type == .video }) ?? media.first(where: { $0.type == .image })
+  return StorySharedPost(id: post.id, available: true, user: post.user, text: post.content.text, media: shown)
 }
 
 /// A picture's or a video's width over its height, when the story says both (the viewer draws one far from 9:16 whole over its

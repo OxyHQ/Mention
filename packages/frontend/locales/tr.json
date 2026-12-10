@@ -4030,7 +4030,8 @@
       "text": "Metin",
       "title": "Yeni hikaye",
       "words": "Sözlerin",
-      "wordsPlaceholder": "Yazmaya başla…"
+      "wordsPlaceholder": "Yazmaya başla…",
+      "cardHint": "Taşımak için sürükle, boyutlandırmak için sıkıştır"
     },
     "delete": {
       "message": "Herkes için kaldırılacak.",
@@ -4090,7 +4091,12 @@
     "unmute": "Sesi aç",
     "unseenLabel": "{name} hikayesi, görülmedi",
     "viewer": "Hikayeler",
-    "yours": "Hikayen"
+    "yours": "Hikayen",
+    "addToStory": "Hikayene ekle",
+    "watchFullClip": "Klibin tamamını izle",
+    "viewPost": "Gönderiyi görüntüle",
+    "sharedUnavailable": "Bu klip kullanılamıyor",
+    "openShared": "Klibi aç"
   },
   "videoUpload": {
     "signIn": "Video yüklemek için giriş yap",
@@ -4257,8 +4263,7 @@
     "charcoal-lime": "Kömür + Kobalt + Elektrik limonu",
     "pewter-current": "Kalay + Mor + Turkuaz",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "Gündem listesi",

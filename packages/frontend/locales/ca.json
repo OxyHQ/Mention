@@ -4066,7 +4066,8 @@
       "text": "Text",
       "title": "Nova història",
       "words": "Les teves paraules",
-      "wordsPlaceholder": "Comença a escriure…"
+      "wordsPlaceholder": "Comença a escriure…",
+      "cardHint": "Arrossega per moure, pessiga per canviar la mida"
     },
     "delete": {
       "message": "S'eliminarà per a tothom.",
@@ -4126,7 +4127,12 @@
     "unmute": "Activa el so",
     "unseenLabel": "Història de {name}, no vista",
     "viewer": "Històries",
-    "yours": "La teva història"
+    "yours": "La teva història",
+    "addToStory": "Afegeix a la teva història",
+    "watchFullClip": "Mira el clip sencer",
+    "viewPost": "Mostra la publicació",
+    "sharedUnavailable": "Aquest clip no està disponible",
+    "openShared": "Obre el clip"
   },
   "videoUpload": {
     "signIn": "Inicia la sessió per pujar vídeos",
@@ -4294,8 +4300,7 @@
     "charcoal-lime": "Carbó + Cobalt + Llima elèctrica",
     "pewter-current": "Peltre + Morat + Turquesa",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "Llista de tendències",

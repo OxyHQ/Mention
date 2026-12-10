@@ -4189,7 +4189,8 @@
       "text": "نص",
       "title": "قصة جديدة",
       "words": "كلماتك",
-      "wordsPlaceholder": "ابدأ الكتابة…"
+      "wordsPlaceholder": "ابدأ الكتابة…",
+      "cardHint": "اسحب للتحريك، واقرص لتغيير الحجم"
     },
     "delete": {
       "message": "ستتم إزالتها للجميع.",
@@ -4249,7 +4250,12 @@
     "unmute": "تشغيل الصوت",
     "unseenLabel": "قصة {name}، لم تُشاهد",
     "viewer": "القصص",
-    "yours": "قصتك"
+    "yours": "قصتك",
+    "addToStory": "أضف إلى قصتك",
+    "watchFullClip": "شاهد المقطع كاملًا",
+    "viewPost": "عرض المنشور",
+    "sharedUnavailable": "هذا المقطع غير متاح",
+    "openShared": "افتح المقطع"
   },
   "videoUpload": {
     "signIn": "سجّل الدخول لرفع الفيديوهات",
@@ -4420,8 +4426,7 @@
     "charcoal-lime": "فحمي + كوبالتي + ليموني كهربائي",
     "pewter-current": "قصديري + بنفسجي + فيروزي",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "قائمة الرائج",

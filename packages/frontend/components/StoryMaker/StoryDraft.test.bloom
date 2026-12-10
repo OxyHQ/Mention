@@ -1,6 +1,8 @@
 // A story being made: when it can be shared, what `POST /stories` receives, and how a written link is stored.
 
+import MentionStories
 import MentionTypes
+import Stories
 import StoryMaker
 
 test("a draft is ready with words or a picture, and is a text story without one") {
@@ -35,4 +37,34 @@ test("a written link is stored as https, and what is not a link is refused") {
   #expect(storyDraftLink("https://mention.org") == "https://mention.org")
   #expect(storyDraftLink("not a link") == none)
   #expect(storyDraftLink("localhost") == none)
+}
+
+test("a shared post's story sends the post, where its card sits and its audience, never a file or words") {
+  let post = StorySharedPost(id: "clip-1", available: true, text: "A clip")
+  var draft = storyDraftSharing(post)
+  #expect(storyDraftReady(draft))
+  #expect(storyDraftKind(draft) == StoryMediaKind.post)
+  draft.closeFriends = true
+  var card = draft.shared!
+  card.y = 0.35
+  card.scale = 0.6
+  draft.shared = card
+  let request = storyDraftRequest(draft, mediaId: "ignored")
+  #expect(request.kind == StoryMediaKind.post)
+  #expect(request.sharedPostId == "clip-1")
+  #expect(request.card?.y == 0.35)
+  #expect(request.card?.scale == 0.6)
+  #expect(request.card?.x == 0.5)
+  #expect(request.mediaId == none)
+  #expect(request.text == none)
+  #expect(request.audience == StoryAudience.closeFriends)
+  #expect(storyDraftItem(draft).kind == StoryKind.shared)
+}
+
+test("the shared card follows a drag on the frame and a pinch within the server's bounds") {
+  #expect(storyDraftMovedCard(0.5, dy: 104.0, height: 520.0) == 0.7)
+  #expect(storyDraftMovedCard(0.5, dy: -900.0, height: 520.0) == 0.0)
+  #expect(storyDraftScaledCard(0.8, factor: 2.0) == 1.0)
+  #expect(storyDraftScaledCard(0.8, factor: 0.1) == 0.3)
+  #expect(abs(storyDraftScaledCard(0.5, factor: 1.2) - 0.6) < 0.0001)
 }

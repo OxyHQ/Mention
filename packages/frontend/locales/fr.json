@@ -4066,7 +4066,8 @@
       "text": "Texte",
       "title": "Nouvelle story",
       "words": "Tes mots",
-      "wordsPlaceholder": "Commence à écrire…"
+      "wordsPlaceholder": "Commence à écrire…",
+      "cardHint": "Fais glisser pour déplacer, pince pour redimensionner"
     },
     "delete": {
       "message": "Elle sera supprimée pour tout le monde.",
@@ -4126,7 +4127,12 @@
     "unmute": "Activer le son",
     "unseenLabel": "Story de {name}, non vue",
     "viewer": "Stories",
-    "yours": "Ta story"
+    "yours": "Ta story",
+    "addToStory": "Ajouter à ta story",
+    "watchFullClip": "Voir le clip en entier",
+    "viewPost": "Voir la publication",
+    "sharedUnavailable": "Ce clip n'est pas disponible",
+    "openShared": "Ouvrir le clip"
   },
   "videoUpload": {
     "signIn": "Connecte-toi pour importer des vidéos",
@@ -4294,8 +4300,7 @@
     "charcoal-lime": "Charbon + Cobalt + Citron vert électrique",
     "pewter-current": "Étain + Violet + Turquoise",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "Liste des tendances",

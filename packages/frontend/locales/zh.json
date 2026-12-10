@@ -4026,7 +4026,8 @@
       "text": "文字",
       "title": "新快拍",
       "words": "你的文字",
-      "wordsPlaceholder": "开始输入…"
+      "wordsPlaceholder": "开始输入…",
+      "cardHint": "拖动以移动，双指缩放以调整大小"
     },
     "delete": {
       "message": "将对所有人删除。",
@@ -4086,7 +4087,12 @@
     "unmute": "打开声音",
     "unseenLabel": "{name}的快拍，未看",
     "viewer": "快拍",
-    "yours": "你的快拍"
+    "yours": "你的快拍",
+    "addToStory": "添加到你的快拍",
+    "watchFullClip": "观看完整片段",
+    "viewPost": "查看帖子",
+    "sharedUnavailable": "此片段不可用",
+    "openShared": "打开片段"
   },
   "videoUpload": {
     "signIn": "登录后即可上传视频",
@@ -4253,8 +4259,7 @@
     "charcoal-lime": "炭灰 + 钴蓝 + 电光青柠",
     "pewter-current": "锡灰 + 紫色 + 绿松石",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "趋势列表",

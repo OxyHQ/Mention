@@ -4026,7 +4026,8 @@
       "text": "テキスト",
       "title": "新しいストーリー",
       "words": "テキスト",
-      "wordsPlaceholder": "入力を始めましょう…"
+      "wordsPlaceholder": "入力を始めましょう…",
+      "cardHint": "ドラッグで移動、ピンチでサイズを変更"
     },
     "delete": {
       "message": "すべての人から削除されます。",
@@ -4086,7 +4087,12 @@
     "unmute": "ミュート解除",
     "unseenLabel": "{name}のストーリー（未読）",
     "viewer": "ストーリー",
-    "yours": "あなたのストーリー"
+    "yours": "あなたのストーリー",
+    "addToStory": "ストーリーに追加",
+    "watchFullClip": "クリップ全体を見る",
+    "viewPost": "投稿を見る",
+    "sharedUnavailable": "このクリップは利用できません",
+    "openShared": "クリップを開く"
   },
   "videoUpload": {
     "signIn": "動画をアップロードするにはサインインしてください",
@@ -4253,8 +4259,7 @@
     "charcoal-lime": "チャコール + コバルト + エレクトリックライム",
     "pewter-current": "ピューター + パープル + ターコイズ",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "トレンド一覧",

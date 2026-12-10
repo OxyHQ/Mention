@@ -4030,7 +4030,8 @@
       "text": "टेक्स्ट",
       "title": "नई स्टोरी",
       "words": "आपके शब्द",
-      "wordsPlaceholder": "लिखना शुरू करें…"
+      "wordsPlaceholder": "लिखना शुरू करें…",
+      "cardHint": "हिलाने के लिए खींचें, आकार बदलने के लिए पिंच करें"
     },
     "delete": {
       "message": "इसे सभी के लिए हटा दिया जाएगा।",
@@ -4090,7 +4091,12 @@
     "unmute": "आवाज़ चालू करें",
     "unseenLabel": "{name} की स्टोरी, नहीं देखी",
     "viewer": "स्टोरी",
-    "yours": "आपकी स्टोरी"
+    "yours": "आपकी स्टोरी",
+    "addToStory": "अपनी स्टोरी में जोड़ें",
+    "watchFullClip": "पूरी क्लिप देखें",
+    "viewPost": "पोस्ट देखें",
+    "sharedUnavailable": "यह क्लिप उपलब्ध नहीं है",
+    "openShared": "क्लिप खोलें"
   },
   "videoUpload": {
     "signIn": "वीडियो अपलोड करने के लिए साइन इन करें",
@@ -4257,8 +4263,7 @@
     "charcoal-lime": "कोयला + कोबाल्ट + बिजली नीबू",
     "pewter-current": "जस्ता + बैंगनी + फ़िरोज़ी",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "ट्रेंडिंग सूची",

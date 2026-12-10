@@ -14,6 +14,7 @@ import Live
 import Lists
 import LiveRooms
 import LiveUpdates
+import MentionStories
 import OxyAccountSheet
 import Post
 import Profile
@@ -24,6 +25,7 @@ import Settings
 import SettingsDialog
 import Shell
 import Shortcuts
+import Stories
 import ViewerSettings
 import Watch
 
@@ -226,10 +228,10 @@ struct RootLayout: View {
           // The community-note flows (write, rate, about), one sheet for the app.
           .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
           // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
-          .sheet(PostMenuState.shared.reportOpen, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-          .sheet(PostMenuState.shared.postInfoOpen, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-          .sheet(PostMenuState.shared.insightsOpen, { PostInsightsSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-          .sheet(PostMenuState.shared.listsOpen, { AddToListSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.postInfo != none, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.insightsPost != none, { PostInsightsSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.listsPerson != none, { AddToListSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
           // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the pages change; folded, its dock.
           .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
         }
@@ -237,6 +239,8 @@ struct RootLayout: View {
         .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))
     // "About this note" under a post opens the community-note sheet.
     .environment(postNoteAbout, PostNoteAbout(open: { note in CommunityNotes.shared.openAbout(note) }))
+    // Where a shared post's card in a story goes (BloomSocial's `storySharedActions`): the clip, the post, its author.
+    .environment(storySharedActions, storySharedOpeners())
         // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
         .environment(profileClient, session.client(language: locale.identifier))
         .environment(profileOxyClient, session.oxyClient(language: locale.identifier))

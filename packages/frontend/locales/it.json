@@ -4066,7 +4066,8 @@
       "text": "Testo",
       "title": "Nuova storia",
       "words": "Le tue parole",
-      "wordsPlaceholder": "Inizia a scrivere…"
+      "wordsPlaceholder": "Inizia a scrivere…",
+      "cardHint": "Trascina per spostare, pizzica per ridimensionare"
     },
     "delete": {
       "message": "Verrà rimossa per tutti.",
@@ -4126,7 +4127,12 @@
     "unmute": "Attiva audio",
     "unseenLabel": "Storia di {name}, non vista",
     "viewer": "Storie",
-    "yours": "La tua storia"
+    "yours": "La tua storia",
+    "addToStory": "Aggiungi alla tua storia",
+    "watchFullClip": "Guarda il clip completo",
+    "viewPost": "Vedi il post",
+    "sharedUnavailable": "Questo clip non è disponibile",
+    "openShared": "Apri il clip"
   },
   "videoUpload": {
     "signIn": "Accedi per caricare video",
@@ -4294,8 +4300,7 @@
     "charcoal-lime": "Carbone + Cobalto + Lime elettrico",
     "pewter-current": "Peltro + Viola + Turchese",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "Elenco tendenze",

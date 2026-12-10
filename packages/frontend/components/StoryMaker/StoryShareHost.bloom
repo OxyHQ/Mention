@@ -1,0 +1,26 @@
+// The root's one sheet for "Add to your story" (`StoryShare`): the story composer, full screen, with the post as its card.
+
+import Core
+import MentionStories
+import MentionTypes
+import Session
+
+public struct StoryShareSheetHost: View {
+  private let share = StoryShare.shared
+  private let session = MentionSession.shared
+  @Environment(\.locale) private var locale
+
+  var body: some View {
+    BottomSheet {
+      if let post = share.post {
+        StoryComposer(
+          client: session.client(language: locale.identifier),
+          onDone: { share.close() },
+          shared: storySharedPost(post),
+        )
+      }
+    }
+    .sizing(.fullScreen)
+    .scrollable(false)
+  }
+}

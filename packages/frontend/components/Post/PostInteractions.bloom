@@ -17,6 +17,8 @@ import Core
 import Session
 import MentionTypes
 import ActionMenu
+import MentionStories
+import Stories
 
 /// A post's public permalink (`postPermalink`): what sharing the post, copying its link or sending it in Allo
 /// hands out.
@@ -126,9 +128,35 @@ public func postShareMessage(_ post: HydratedPost) -> String {
   return body.isEmpty ? "\(who) shared a post" : "\(who): \(body)"
 }
 
-/// Share the post (`sharePost`): Bloom's `share` (the system sheet, Web Share, else the message and the link copied), titled
-/// "<name> on Mention", with a toast only when it fell back to the clipboard ("Link copied to clipboard") or failed (`shareLink`).
-public func postShare(_ post: HydratedPost) {
+/// Share the post. Where stories are made (Android and iOS, BloomSocial's `STORY_CREATION`) a public post offers "Add to your story"
+/// (the story composer with the post as its card, `StoryShare`) beside the system's sheet; elsewhere, or for a post a story cannot
+/// carry, the system's sheet at once (`postShareOut`).
+@MainActor public func postShare(_ post: HydratedPost) {
+  let shown = postViewPost(post)
+  if !STORY_CREATION || !storyShareable(shown) {
+    postShareOut(post)
+    return
+  }
+  showActionMenu(
+    label: String(localized: "videos.share", defaultValue: "Share"),
+    groups: [
+      [
+        ActionMenuItem(id: "story", label: String(localized: "stories.addToStory", defaultValue: "Add to your story"), icon: .addCircleLine),
+        ActionMenuItem(id: "share", label: String(localized: "videos.share", defaultValue: "Share"), icon: .shareForwardLine),
+      ],
+    ],
+    onSelect: {
+      id in
+      if id == "story" && postRequireSession() { StoryShare.shared.start(shown) }
+      if id == "share" { postShareOut(post) }
+    },
+  )
+}
+
+/// The system's share of the post (`sharePost`): Bloom's `share` (the system sheet, Web Share, else the message and the link copied),
+/// titled "<name> on Mention", with a toast only when it fell back to the clipboard ("Link copied to clipboard") or failed
+/// (`shareLink`).
+public func postShareOut(_ post: HydratedPost) {
   let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
   let title = "\(named.isEmpty ? "Someone" : named) on Mention"
   Task {

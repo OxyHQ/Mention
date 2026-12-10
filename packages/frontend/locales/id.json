@@ -4026,7 +4026,8 @@
       "text": "Teks",
       "title": "Story baru",
       "words": "Kata-katamu",
-      "wordsPlaceholder": "Mulai mengetik…"
+      "wordsPlaceholder": "Mulai mengetik…",
+      "cardHint": "Seret untuk memindahkan, cubit untuk mengubah ukuran"
     },
     "delete": {
       "message": "Story ini akan dihapus untuk semua orang.",
@@ -4086,7 +4087,12 @@
     "unmute": "Nyalakan suara",
     "unseenLabel": "Story {name}, belum dilihat",
     "viewer": "Story",
-    "yours": "Story kamu"
+    "yours": "Story kamu",
+    "addToStory": "Tambahkan ke story kamu",
+    "watchFullClip": "Tonton klip lengkap",
+    "viewPost": "Lihat postingan",
+    "sharedUnavailable": "Klip ini tidak tersedia",
+    "openShared": "Buka klip"
   },
   "videoUpload": {
     "signIn": "Masuk untuk mengunggah video",
@@ -4253,8 +4259,7 @@
     "charcoal-lime": "Arang + Kobalt + Limau listrik",
     "pewter-current": "Timah + Ungu + Pirus",
     "gemies": "Gemies"
-  }
-,
+  },
   "homeWidgets": {
     "trendsList": {
       "label": "Daftar tren",

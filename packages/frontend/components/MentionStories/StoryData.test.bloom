@@ -88,3 +88,49 @@ test("a link leads to its address and a mention to the person's profile") {
   #expect(storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "o1") == "/@lena")
   #expect(storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "none") == none)
 }
+
+func sharedEntry(available: Bool) -> StoryTrayUser {
+  let post = available ? """
+  {"id": "clip-1", "available": true,
+   "user": {"id": "u-elena", "username": "elena.reines", "name": {"displayName": "Elena"}, "avatar": "file-elena"},
+   "text": "A clip",
+   "media": {"id": "m1", "type": "video", "url": "https://cdn.test/clip.mp4", "posterUrl": "https://cdn.test/clip.jpg",
+             "width": 1080, "height": 1920, "durationSec": 41}}
+  """ : """
+  {"id": "clip-1", "available": false}
+  """
+  let json = """
+  {"user": {"id": "sharer", "username": "sharer", "name": {"displayName": "Sharer"}},
+   "isOwn": false, "closeFriends": false, "allSeen": false,
+   "items": [
+     {"id": "s-1", "kind": "post", "fit": "cover", "audience": "everyone", "overlays": [], "duration": 41,
+      "sharedPost": \(post), "card": {"x": 0.5, "y": 0.4, "scale": 0.75, "rotation": 0},
+      "createdAt": "2026-12-09T10:00:00.000Z", "expiresAt": "2026-12-10T10:00:00.000Z", "seen": false, "liked": false}
+   ]}
+  """
+  return try! JSON.decode(StoryTrayUser.self, from: json)
+}
+
+test("a shared clip becomes a shared card: its author's handle, the clip over its still, its shape and where it sits") {
+  let item = storyUser(sharedEntry(available: true)).items[0]
+  #expect(item.kind == StoryKind.shared)
+  let card = item.shared!
+  #expect(card.id == "clip-1")
+  #expect(card.available)
+  #expect(card.author == "elena.reines")
+  #expect(card.authorId == "u-elena")
+  #expect(card.video == "https://cdn.test/clip.mp4")
+  #expect(card.image == "https://cdn.test/clip.jpg")
+  #expect(abs((card.aspect ?? 0.0) - 0.5625) < 0.0001)
+  #expect(card.duration == 41.0)
+  #expect(card.y == 0.4)
+  #expect(card.scale == 0.75)
+}
+
+test("a shared post the reader may no longer see is a card that says so, with nothing of it") {
+  let card = storyUser(sharedEntry(available: false)).items[0].shared!
+  #expect(!card.available)
+  #expect(card.author.isEmpty)
+  #expect(card.video == none)
+  #expect(card.image == none)
+}

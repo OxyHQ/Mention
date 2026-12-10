@@ -10,9 +10,15 @@ public struct StoryUserResponse: Codable {
     @jsNull public var stories: StoryTrayUser?
 }
 
-/// `POST /stories`: a picture or a video already uploaded to the author's Oxy files, or a text story.
+/// `POST /stories`: a picture or a video already uploaded to the author's Oxy files, a text story,
+/// or a post or clip of Mention the author may read (`kind: 'post'`, `sharedPostId`, its `card`, and
+/// an optional `background` behind it; none: the clip's own blurred picture).
 public struct CreateStoryRequest: Codable {
     public var kind: StoryMediaKind
+  /// The post or clip shared (`kind: 'post'`): a public post the author may read.
+    public var sharedPostId: String? = none
+  /// Where its card sits (`kind: 'post'`).
+    public var card: StoryCardPlacement? = none
   /// The Oxy file id of the picture or the video.
     public var mediaId: String? = none
     public var width: Double? = none
@@ -117,7 +123,15 @@ public struct StoryTrayUser: Codable {
   case text
   case image
   case video
+  case post
   case other
+}
+
+public struct StoryCardPlacement: Codable {
+    public var x: Double
+    public var y: Double
+    public var scale: Double
+    public var rotation: Double
 }
 
 @unknownCase(other) public enum StoryMediaFit: String, Codable, CaseIterable {
@@ -175,6 +189,10 @@ public struct HydratedStory: Codable, Identifiable {
     public var liked: Bool
   /// How many people have seen it: the author's own stories only.
     public var viewerCount: Int? = none
+  /// A `post` story's post or clip, resolved for the reader.
+    public var sharedPost: StorySharedPost? = none
+  /// Where a `post` story's card sits; absent: centred at 80% of the width.
+    public var card: StoryCardPlacement? = none
 }
 
 /// One person who saw the author's story.
@@ -231,4 +249,18 @@ public struct StoryLayer: Codable, Identifiable {
     public var mentionedUserId: String? = none
   /// Its turn, in degrees.
     public var rotation: Double
+}
+
+/// The post or clip a `post` story shares, as the reader may see it NOW: resolved at every read
+/// through the post's own read gate, so a post deleted, made private, or whose author blocked the
+/// reader since is `available: false` with nothing else ("This clip isn't available").
+public struct StorySharedPost: Codable, Identifiable {
+    public var id: String
+    public var available: Bool
+  /// Its author (available only).
+    public var user: PostUser? = none
+  /// Its words, cut to the card's few lines (available only).
+    public var text: String? = none
+  /// Its first video, else its first picture: a clip plays inside the card (available only).
+    public var media: MediaItem? = none
 }
