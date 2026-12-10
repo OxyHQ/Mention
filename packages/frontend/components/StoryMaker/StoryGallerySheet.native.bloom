@@ -24,7 +24,7 @@ struct StoryGallerySheet: View {
     // The first cell is the camera's; the rest the library's, newest first.
     if index == 0 {
       return ZStack { Icon(.cameraLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
-      .grow()
+      .flex(1)
       .aspectRatio(0.5625)
       .background(.white.opacity(0.1))
       .role(.button)
@@ -32,7 +32,7 @@ struct StoryGallerySheet: View {
       .onPress { onCamera() }
     }
     if index - 1 >= items.count {
-      return ZStack {}.grow().aspectRatio(0.5625)
+      return ZStack {}.flex(1).aspectRatio(0.5625)
     }
     let item = items[index - 1]
     let video = (item.mimeType ?? "").hasPrefix("video/")
@@ -45,7 +45,7 @@ struct StoryGallerySheet: View {
         Image(item.url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
       }
     }
-    .grow()
+    .flex(1)
     .aspectRatio(0.5625)
     .clipped()
     .role(.button)
@@ -95,7 +95,7 @@ struct StoryGallerySheet: View {
         VStack(spacing: "2xs") {
           for row in 0..<3 {
             HStack(spacing: "2xs") {
-              for column in 0..<STORY_GALLERY_COLUMNS { Skeleton("rect").grow().aspectRatio(0.5625).id("\(column)") }
+              for column in 0..<STORY_GALLERY_COLUMNS { Skeleton("rect").flex(1).aspectRatio(0.5625).id("\(column)") }
             }
             .id("\(row)")
           }

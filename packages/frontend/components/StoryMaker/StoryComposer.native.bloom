@@ -421,8 +421,7 @@ public struct StoryComposer: View {
     .frame(width: .full, height: STORY_EDITOR_TOOL)
     .background(.white.opacity(0.2))
     .corner(.full)
-    .padding(.trailing, .xs)
-    .frame(width: "1/2")
+    .flex(1)
     .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
     .role(.button)
     .label(title)
@@ -435,9 +434,8 @@ public struct StoryComposer: View {
       if sharing {
         ProgressBar(progress, 1.0).label(String(localized: "stories.create.sharing", defaultValue: "Sharing…"))
       }
-      HStack(alignment: .center, spacing: .sm) {
-        // The two pills share what the arrow leaves, half each.
-        HStack(alignment: .center, spacing: .none) {
+      HStack(alignment: .center, spacing: "6") {
+        // The two pills share what the arrow leaves, half each (weights, Compose's and the DOM's flex: 1).
           audiencePill(
           Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
           .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR),
@@ -450,8 +448,6 @@ public struct StoryComposer: View {
           .corner(.full),
           String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends"),
         ) { publish(closeFriends: true) }
-        }
-        .grow()
         ZStack { Icon(.arrowRightLine).size(.lg).foregroundStyle(.white) }
         .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
         .background(.accent)

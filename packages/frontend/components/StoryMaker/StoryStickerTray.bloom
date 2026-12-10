@@ -544,7 +544,7 @@ public struct StoryStickerTray: View {
       Text(title).font(.sm).weight(.semibold)
     }
     .padding(.horizontal, .sm)
-    .frame(width: "1/2")
+    .flex(1)
     .role(.button)
     .label(title)
     .onPress { opened = id }

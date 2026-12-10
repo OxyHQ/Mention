@@ -14,6 +14,9 @@ let STORY_STROKE_STEP = 0.004
 let STORY_ERASER_REACH = 0.03
 /// A colour swatch: 28.
 let STORY_DRAW_SWATCH = 28.0
+/// A draw toolbar glyph's target: 44; the chosen brush's disc: 36.
+let STORY_DRAW_HIT = 44.0
+let STORY_DRAW_DISC = 36.0
 
 /// The brushes, then the eraser.
 public let STORY_BRUSHES = ["pen", "marker", "highlighter", "neon", "eraser"]
@@ -116,6 +119,42 @@ struct StoryDrawTool: View {
     return .penNib
   }
 
+  /// A plain white glyph over the story (Instagram's draw toolbar); the chosen brush on a white disc.
+  func glyphButton(_ glyph: Glyph, _ label: String, on: Bool = false, dim: Bool = false, _ action: () -> Void) -> View {
+    ZStack {
+      ZStack { Icon(glyph).size(.lg).foregroundStyle(on ? .black : .white) }
+      .frame(width: STORY_DRAW_DISC, height: STORY_DRAW_DISC)
+      .background(on ? .white : .transparent)
+      .corner(.full)
+    }
+    .frame(width: STORY_DRAW_HIT, height: STORY_DRAW_HIT)
+    .opacity(dim ? "half" : "opaque")
+    .role(.button)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func top() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      glyphButton(.arrowGoBack, String(localized: "stories.create.undo", defaultValue: "Undo"), dim: history.isEmpty) { undo() }
+      HStack(alignment: .center, spacing: .none) {
+        for one in STORY_BRUSHES {
+          glyphButton(brushGlyph(one), brushName(one), on: tool == one) {
+            Haptics.selection()
+            pickTool(one)
+          }
+          .id(one)
+        }
+      }
+      .justify(.center)
+      .flex(1)
+      glyphButton(.check, String(localized: "stories.create.done", defaultValue: "Done")) { onDone(drawn) }
+    }
+    .padding(.horizontal, .xs)
+    .padding(.top, .sm)
+    .frame(width: .full)
+  }
+
   func canvas() -> View {
     ZStack {
       StoryPreview(item: ground).frame(width: .full, height: .full).allowsHitTesting(false)
@@ -138,6 +177,8 @@ struct StoryDrawTool: View {
         .padding(.leading, .sm)
         .layerAlignment(x: 0.0, y: 0.5)
       }
+      // The brushes across the card's top, as Instagram's (a layer of the card: round it, it would fill the window).
+      top().layerAlignment(x: 0.5, y: 0.0)
     }
     .frame(width: .full)
     .aspectRatio(STORY_RATIO)
@@ -148,47 +189,6 @@ struct StoryDrawTool: View {
       canvasWidth = size.width
       canvasHeight = size.height
     }
-  }
-
-  func top() -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.arrowGoBack).foregroundStyle(.white))
-      .iconOnly()
-      .shape(.circle)
-      .style(.glass)
-      .tint(.neutral)
-      .disabled(history.isEmpty)
-      .label(String(localized: "stories.create.undo", defaultValue: "Undo"))
-      .onPress { undo() }
-      HStack(alignment: .center, spacing: .xs) {
-        for one in STORY_BRUSHES {
-          Button(Icon(brushGlyph(one)).foregroundStyle(tool == one ? .black : .white))
-          .iconOnly()
-          .shape(.circle)
-          .style(tool == one ? .solid : .glass)
-          .tint(.neutral)
-          .pressed(tool == one)
-          .label(brushName(one))
-          .onPress {
-            Haptics.selection()
-            pickTool(one)
-          }
-          .id(one)
-        }
-      }
-      .justify(.center)
-      .grow()
-      Button(Icon(.check).foregroundStyle(.white))
-      .iconOnly()
-      .shape(.circle)
-      .style(.glass)
-      .tint(.neutral)
-      .label(String(localized: "stories.create.done", defaultValue: "Done"))
-      .onPress { onDone(drawn) }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
   }
 
   /// The colours at the foot, in one row that scrolls sideways.
@@ -220,13 +220,12 @@ struct StoryDrawTool: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
-      top()
+      // The card where it lies in the editor, its brushes over it; the colours in the strip under it (Instagram's).
       canvas()
-      Spacer()
       if tool != "eraser" { palette() }
+      Spacer()
     }
     .padding(.top, insets.top)
-    .padding(.bottom, insets.bottom)
     .frame(width: .full, height: .full)
     .background(.black)
     .colorScope(.dark)
