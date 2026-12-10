@@ -148,6 +148,7 @@ struct PersonSkeletonBody: View {
         cover: Skeleton("box").frame(width: .full, height: .full),
         height: PROFILE_BANNER_HEIGHT,
         overlap: PROFILE_AVATAR_OVERLAP,
+        cutout: profileAvatarCutout(),
       ) {
         // The header and the summary 6 apart, as `ProfileSummary` draws them.
         VStack(alignment: .leading, spacing: "6") {
@@ -161,8 +162,6 @@ struct PersonSkeletonBody: View {
               )
             }
             .frame(width: PROFILE_AVATAR_SIZE, height: PROFILE_AVATAR_SIZE)
-            .background(.surfaceFill)
-            .corner(.full)
             .alignment(.center)
             HStack(alignment: .center, spacing: .md) {
               Skeleton("pill").frame(width: SK_FOLLOW_W, height: "36")

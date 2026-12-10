@@ -1034,6 +1034,8 @@ struct ProfileSummary: View {
       client: client,
       userId: user.id,
       size: PROFILE_STORY_AVATAR,
+      // The plain avatar's gap round the story ring (`ProfileAvatarDisc`'s), cut out of the banner.
+      outerGap: PROFILE_AVATAR_RING,
       readerId: session.accountId ?? "",
       onLink: onLink,
     )
@@ -1046,6 +1048,8 @@ struct ProfileSummary: View {
       image: profileImageURL(design?.profileHeaderImage, variant: "w1280"),
       height: PROFILE_BANNER_HEIGHT,
       overlap: PROFILE_AVATAR_OVERLAP,
+      // The avatar's gap cut out of the banner, round the live avatar's larger box while it is live.
+      cutout: profileAvatarCutout(live: live.roomId(user.id) != none),
     ) {
       // The header and the summary, 6 apart (the TS header's `mb-1.5`).
       VStack(alignment: .leading, spacing: "6") {

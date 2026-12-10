@@ -1,27 +1,48 @@
 // A person's profile header (`components/Profile/ProfileHeader.tsx`), as a pure view: the same file
-// on the web and on Android. The 90 avatar overlaps the banner on the left, cut out of it by a ring
-// in the surface fill, and it shrinks as the profile scrolls. The controls sit on the right: Edit
-// profile, Analytics, Settings and the "…" menu on the reader's own profile; on another's, the
-// follow and the "…" menu (#2325 moved the poke into that menu).
+// on the web and on Android. The 90 avatar overlaps the banner on the left, its 4 gap cut out of the
+// banner (`profileAvatarCutout`, the banner's `CoverHeader` cutout: what is under the banner shows
+// through, never a ring painted in a fill), and it shrinks as the profile scrolls, the cutout with it.
+// The controls sit on the right: Edit profile, Analytics, Settings and the "…" menu on the reader's
+// own profile; on another's, the follow and the "…" menu (#2325 moved the poke into that menu).
 //
 // The screen gives it values and actions: whether the account is live and the menu as a view. The follow is
 // `ProfileViewerControls` (Oxy's follow button).
+
+import CoverHeader
 
 /// The banner band's height (`PROFILE_BANNER_HEIGHT`).
 public let PROFILE_BANNER_HEIGHT = 170.0
 /// How far the summary rises into the banner: half the avatar (`PROFILE_AVATAR_OVERLAP`).
 public let PROFILE_AVATAR_OVERLAP = 45.0
-/// The ring that cuts the avatar out of the banner (`PROFILE_AVATAR_RING`).
+/// The gap round the avatar, cut out of the banner (`PROFILE_AVATAR_RING`).
 public let PROFILE_AVATAR_RING = 4.0
-/// The avatar's box, ring included.
+/// The avatar's box, gap included.
 public let PROFILE_AVATAR_SIZE = 90.0
-/// The picture inside a story ring (its 2.5 stroke and 2.5 gap on each side make the same 90 box).
-public let PROFILE_STORY_AVATAR = 80.0
+/// The picture inside a story ring: the plain avatar's 4 gap, then the ring's 2.5 stroke and 2.5 gap, on each side, make the
+/// same 90 box (`storyRingBox(72, outer: 4)`), so nothing moves when stories come and go.
+public let PROFILE_STORY_AVATAR = 72.0
+/// The live avatar's box: the live avatar's 90 and the 4 gap round it (`LiveAvatar size={90}` in its ring).
+public let PROFILE_LIVE_AVATAR_BOX = 98.0
+/// How far the header row starts from the column's leading edge: its `.lg` padding, where the avatar's box starts.
+public let PROFILE_HEADER_INSET = 16.0
 /// How far the profile scrolls before the avatar is fully collapsed
 /// (`LAYOUT.HEADER_HEIGHT_EXPANDED`), and how small and how low it ends.
 public let PROFILE_AVATAR_COLLAPSE_DISTANCE = 120.0
 public let PROFILE_AVATAR_COLLAPSE_MIN_SCALE = 0.45
 public let PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y = 16.0
+
+/// The avatar's box cut out of the banner with its gap (`CoverHeader`'s cutout), where the header row puts it: `PROFILE_HEADER_INSET`
+/// in, its top where the summary starts, collapsing as the avatar does (`.scrollLinked` below), so the hole follows the avatar.
+/// `live`: the live avatar's larger box.
+public func profileAvatarCutout(live: Bool = false) -> CoverCutout {
+  CoverCutout(
+    diameter: live ? PROFILE_LIVE_AVATAR_BOX : PROFILE_AVATAR_SIZE,
+    leading: PROFILE_HEADER_INSET,
+    collapse: PROFILE_AVATAR_COLLAPSE_DISTANCE,
+    scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,
+    drop: PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y,
+  )
+}
 
 /// Where the tab strip starts on a profile with a banner: the summary begins
 /// `PROFILE_AVATAR_OVERLAP` short of the banner's bottom edge (`profileTabsOffset`).
@@ -32,8 +53,9 @@ public func profileTabsOffset(_ summaryHeight: Double) -> Double {
 /// The live avatar's diameter (`LiveAvatar size={90}`): the avatar's own size, inside its ring.
 let profileAvatarSizes = defineTokens({ avatarSize: { live: 90 } })
 
-/// The avatar in its ring: the picture, or the account's initials disc without one, on the muted
-/// fill, `size` across (90 on a person's profile, a channel's 96) with the ring in the surface fill.
+/// The avatar in its gap: the picture, or the account's initials disc without one, on the muted fill,
+/// centred in its `size` box (90 on a person's profile, a channel's 96) with `ring` of room round it,
+/// drawn in nothing: over a banner the banner's cutout makes the gap.
 struct ProfileAvatarDisc: View {
   var avatarUri: String? = none
   /// The initials disc's name when there is no picture.
@@ -53,13 +75,12 @@ struct ProfileAvatarDisc: View {
         Avatar("", { name: name }).frame(width: size - ring * 2, height: size - ring * 2).corner(.full)
       }
     }
+    .alignment(.center)
     .frame(width: size, height: size)
-    .background(.surfaceFill)
-    .corner(.full)
   }
 }
 
-/// The avatar in its ring (`ProfileAvatarDisc`). A press opens the picture in Bloom's media viewer, a circle at every
+/// The avatar in its gap (`ProfileAvatarDisc`). A press opens the picture in Bloom's media viewer, a circle at every
 /// size (`ZoomableAvatar`: the same viewer a post's pictures open, `cornerRadius="circle"`), its large rendition over the
 /// resting one; with no picture it takes no press and is drawn as it is, never faded as a disabled control.
 public struct ProfileAvatar: View {
@@ -132,12 +153,12 @@ public struct ProfileHeader: View {
     HStack(alignment: .bottom, spacing: .md) {
       ZStack {
         if let live = liveAvatar {
-          // The live avatar is 90 across inside its 4 ring (`LiveAvatar size={90}` in a bordered
-          // wrapper), as the original draws it.
-          VStack { live }
-          .background(.mutedFill)
-          .border(.surfaceFill, "4")
-          .corner(.full)
+          // The live avatar is 90 across inside its 4 gap (`LiveAvatar size={90}` in a bordered
+          // wrapper), as the original draws it: room round it, which the banner's cutout makes a gap.
+          VStack {
+            VStack { live }.background(.mutedFill).corner(.full)
+          }
+          .padding(.all, PROFILE_AVATAR_RING)
           .scrollLinked(
             over: 0...PROFILE_AVATAR_COLLAPSE_DISTANCE,
             scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,

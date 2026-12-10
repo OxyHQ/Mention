@@ -20,8 +20,10 @@ public struct ProfileStoryRing: View {
   let client: HTTPClient
   /// The person whose stories it opens.
   let userId: String
-  /// The picture's diameter (the ring adds its gap and stroke).
+  /// The picture's diameter (the ring adds its gap and stroke, and `outerGap` round them).
   let size: Double
+  /// Room round the ring: the plain avatar's own gap, which the banner's cutout makes.
+  var outerGap: Double = 0.0
   /// The reader (their own stories are not marked seen, and carry "Seen by").
   let readerId: String
   /// A link's address, or the app's path a mention opens.
@@ -38,6 +40,7 @@ public struct ProfileStoryRing: View {
       content: StoryRingButton(
         user: stories(),
         size: size,
+        outerGap: outerGap,
         menu: storyMenu(),
         ownMenu: storyOwnMenu(),
         onSeen: { person, item in if person != readerId { store.seen(client, item) } },
