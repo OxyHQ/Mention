@@ -368,19 +368,25 @@ struct ListDetailPage: View {
   }
 
   /// The list that could not be read: the error, or not found, with Retry.
+  /// Centred in the page, as the original's (`contentContainerStyle={{ flex: 1, justifyContent: 'center' }}`).
   func unavailable() -> View {
-    EmptyState(failed ? "Failed to load list" : "List not found")
-    .illustration(
-      failed ? UnavailableIllustration(size: EMPTY_STATE_ART) : NotFoundIllustration(
-        size: EMPTY_STATE_ART,
-      ),
-    )
-    .action(
-      Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
-        loading = true
-        Task { await load() }
-      },
-    )
+    VStack(alignment: .center, spacing: .none) {
+      EmptyState(failed ? "Failed to load list" : "List not found")
+      .illustration(
+        failed ? UnavailableIllustration(size: EMPTY_STATE_ART) : NotFoundIllustration(
+          size: EMPTY_STATE_ART,
+        ),
+      )
+      .action(
+        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+          loading = true
+          Task { await load() }
+        },
+      )
+    }
+    .frame(width: .full)
+    .grow()
+    .justify(.center)
   }
 
   var body: some View {

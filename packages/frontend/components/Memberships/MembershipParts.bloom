@@ -37,6 +37,15 @@ func membershipPlainAction(_ label: String, disabled: Bool = false, _ press: () 
   Button(label).size(.sm).buttonStyle(.plain).disabled(disabled).onPress { press() }
 }
 
+/// The retry of a read that failed (`EmptyState`'s `error.onRetry`): the refresh mark before "Try again".
+func membershipRetry(_ press: () -> Void) -> View {
+  Button {
+    Icon(.refresh)
+    Text(String(localized: "common.retry", defaultValue: "Try again"))
+  }
+  .onPress { press() }
+}
+
 /// One piece of member content: its title, its text, a poll's options (each its votes; the reader's pick solid), its attachments, and its
 /// foot (Discussion, Report, Remove for its author or a manager, Revoke membership for a manager on someone else's).
 public struct MembershipContentCard: View {

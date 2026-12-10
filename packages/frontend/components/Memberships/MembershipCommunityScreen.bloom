@@ -230,7 +230,7 @@ public struct MembershipCommunityScreen: View {
         EmptyState(String(localized: "memberships.contentUnavailable", defaultValue: "Member content unavailable"))
         .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
         .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
-        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } })
+        .action(membershipRetry({ Task { await read() } }))
       } else if next == none && contents.isEmpty && (thread == none || parent != none) {
         if thread != none {
           EmptyState(String(localized: "feed.emptyState.thread.title", defaultValue: "No replies yet"))
@@ -300,7 +300,7 @@ public struct MembershipCommunityScreen: View {
       EmptyState(String(localized: "memberships.unavailable", defaultValue: "Community unavailable"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } })
+      .action(membershipRetry({ Task { await read() } }))
     } else if let landing {
       loaded(landing)
     } else {

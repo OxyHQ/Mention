@@ -255,8 +255,14 @@ public struct LabelerDetailScreen: View {
       .padding(.bottom, "4xl")
       .frame(width: .full)
     } else {
-      EmptyState(String(localized: "labelers.notFound", defaultValue: "Labeler not found"))
-      .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+      // Centred in the page (`contentContainerStyle={{ flex: 1, justifyContent: 'center' }}`).
+      VStack(alignment: .center, spacing: .none) {
+        EmptyState(String(localized: "labelers.notFound", defaultValue: "Labeler not found"))
+        .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+      }
+      .frame(width: .full)
+      .grow()
+      .justify(.center)
     }
   }
 
