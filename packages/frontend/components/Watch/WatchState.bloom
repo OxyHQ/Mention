@@ -24,8 +24,6 @@ public final class WatchState {
   /// Where the player of the video `startFor` starts, or was sent since (`Video(…).startAt`), in seconds.
   public private(set) var startFor: String = ""
   public private(set) var startSeconds: Double = 0
-  /// The seconds the page resumed `startFor` from (its "Resuming at 3:12"), 0 when it started from the beginning or a link's time.
-  public private(set) var resumedFrom: Double = 0
   /// Where the player of `positionFor` is now: read at a press (Share's "Start at"), never drawn, so it is not observed.
   @ObservationIgnored public private(set) var positionFor: String = ""
   @ObservationIgnored public private(set) var position: Double = 0
@@ -61,26 +59,21 @@ public final class WatchState {
     if post?.id == id { post = none }
   }
 
-  /// The video `postId` starts at `seconds` as its page opens: a link's time (`?t=`), else where the reader stopped (`resumed`).
-  public func begin(_ postId: String, at seconds: Double, resumed: Bool) {
+  /// The video `postId` starts at `seconds` as its page opens: a link's time (`?t=`), else where the reader stopped.
+  public func begin(_ postId: String, at seconds: Double) {
     startFor = postId
     startSeconds = seconds
-    resumedFrom = resumed ? seconds : 0
   }
 
-  /// A time pressed (the description's, a comment's, "Start over"): the player of `postId` moves there, playing or not.
+  /// A time pressed (the description's, a reply's): the player of `postId` moves there, playing or not.
   public func seek(_ postId: String, to seconds: Double) {
     nudged = !nudged
     startFor = postId
     startSeconds = max(0, seconds) + (nudged ? 0.001 : 0)
-    resumedFrom = 0
   }
 
   /// Where the player of `postId` starts (0: the beginning).
   public func startAt(_ postId: String) -> Double { startFor == postId ? startSeconds : 0 }
-
-  /// The page of `postId` resumed it from where the reader stopped: the seconds, else 0.
-  public func resumed(_ postId: String) -> Double { startFor == postId ? resumedFrom : 0 }
 
   /// The player of `postId` is at `seconds` (`.onTimeUpdate`).
   public func playing(_ postId: String, at seconds: Double) {

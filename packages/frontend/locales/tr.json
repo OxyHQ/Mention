@@ -4088,8 +4088,6 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} video"
     },
-    "resumingAt": "{{time}} noktasından devam ediliyor",
-    "startOver": "Baştan başla",
     "bell": {
       "failed": "Bildirimler değiştirilemedi. Tekrar deneyin.",
       "on": "{{name}} yeni gönderi paylaştığında bildirim alacaksınız",

@@ -51,7 +51,7 @@ public struct WatchVideoScreen: View {
   /// at the end), else the beginning.
   func startPlayer(_ shown: HydratedPost, _ source: WatchVideoSource) {
     if let at = startAt, at > 0 {
-      state.begin(shown.id, at: Double(at), resumed: false)
+      state.begin(shown.id, at: Double(at))
       return
     }
     let stopped = WatchProgress.shared.resumeSeconds(
@@ -61,7 +61,7 @@ public struct WatchVideoScreen: View {
       hydratedIndex: shown.viewerState.resumeMediaIndex,
     )
     let from = stopped.flatMap { mediaResumePoint($0, duration: source.durationSec ?? 0) } ?? 0
-    state.begin(shown.id, at: from, resumed: from > 0)
+    state.begin(shown.id, at: from)
   }
 
   func readPost() async {
@@ -121,7 +121,6 @@ public struct WatchVideoScreen: View {
             upNext: upNext(shown),
             onAutoplayNext: { playNext(shown) },
           )
-          if state.resumed(shown.id) > 0 { WatchResumeNote(postId: shown.id, seconds: state.resumed(shown.id)) }
           // The playlist played, folded to its next video under the player; a wide window draws it in the context panel.
           if !sidebar && queueId != none && queue.position(shown.id) >= 0 {
             WatchQueuePanel(postId: shown.id, onPlace: onPlace, folded: true).padding(.horizontal, .md)
@@ -191,29 +190,6 @@ public struct WatchVideoScreen: View {
     .onScreenBlur { state.withdraw(id) }
     // Consent lasts as long as this page.
     .onDisappear { state.conceal(id) }
-  }
-}
-
-/// "Resuming at 3:12" under the player (YouTube's resume), with "Start over", which moves the player to the beginning and goes.
-struct WatchResumeNote: View {
-  let postId: String
-  let seconds: Double
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      Icon(.history).size(.sm).foregroundStyle(.muted)
-      Text(String(localized: "watch.resumingAt", args: ["time": mediaDuration(seconds)], defaultValue: "Resuming at {time}"))
-      .font(.sm)
-      .foregroundStyle(.muted)
-      .grow()
-      .shrink(.normal)
-      Button(String(localized: "watch.startOver", defaultValue: "Start over"))
-      .size(.sm)
-      .style(.subtle)
-      .onPress { WatchState.shared.seek(postId, to: 0) }
-    }
-    .padding(.horizontal, .lg)
-    .testID("watch-resume")
   }
 }
 

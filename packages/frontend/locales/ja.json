@@ -4088,8 +4088,6 @@
       "videoCount_one": "{{count}} 本の動画",
       "videoCount_other": "{{count}} 本の動画"
     },
-    "resumingAt": "{{time}} から再開",
-    "startOver": "最初から",
     "bell": {
       "failed": "通知を変更できませんでした。もう一度お試しください。",
       "on": "{{name}} の新しい投稿を通知します",

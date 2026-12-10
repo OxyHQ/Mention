@@ -4235,8 +4235,6 @@
       "videoCount_many": "{{count}} فيديو",
       "videoCount_other": "{{count}} فيديو"
     },
-    "resumingAt": "الاستئناف من {{time}}",
-    "startOver": "البدء من جديد",
     "bell": {
       "failed": "تعذّر تغيير الإشعارات. حاول مرة أخرى.",
       "on": "ستصلك إشعارات بالمنشورات الجديدة من {{name}}",

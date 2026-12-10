@@ -4088,8 +4088,6 @@
       "videoCount_one": "{{count}} 个视频",
       "videoCount_other": "{{count}} 个视频"
     },
-    "resumingAt": "从 {{time}} 继续播放",
-    "startOver": "从头开始",
     "bell": {
       "failed": "无法更改通知。请重试。",
       "on": "{{name}} 发布新帖子时会通知你",

@@ -4125,8 +4125,6 @@
       "videoCount_many": "{{count}} vídeos",
       "videoCount_other": "{{count}} vídeos"
     },
-    "resumingAt": "Se reanuda en {{time}}",
-    "startOver": "Empezar de nuevo",
     "bell": {
       "failed": "No se pudieron cambiar las notificaciones. Inténtalo de nuevo.",
       "on": "Recibirás avisos de las publicaciones nuevas de {{name}}",

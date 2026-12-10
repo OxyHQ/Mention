@@ -4088,8 +4088,6 @@
       "videoCount_one": "{{count}} वीडियो",
       "videoCount_other": "{{count}} वीडियो"
     },
-    "resumingAt": "{{time}} से फिर शुरू",
-    "startOver": "शुरू से",
     "bell": {
       "failed": "सूचनाएँ नहीं बदली जा सकीं। फिर से कोशिश करें।",
       "on": "{{name}} की नई पोस्ट की सूचना मिलेगी",

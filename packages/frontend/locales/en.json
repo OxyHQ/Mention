@@ -4088,8 +4088,6 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} videos"
     },
-    "resumingAt": "Resuming at {{time}}",
-    "startOver": "Start over",
     "bell": {
       "failed": "Couldn’t change notifications. Try again.",
       "on": "You’ll be notified of new posts from {{name}}",
