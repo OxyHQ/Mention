@@ -4374,6 +4374,34 @@
     },
     "home": {
       "continue": "Weiterschauen"
+    },
+    "player": {
+      "volume": "Lautstärke",
+      "exitFullscreen": "Vollbild beenden",
+      "pictureInPicture": "Bild im Bild",
+      "exitPictureInPicture": "Bild im Bild beenden",
+      "playbackSpeed": "Wiedergabegeschwindigkeit",
+      "settings": "Einstellungen",
+      "captions": "Untertitel",
+      "off": "Aus",
+      "chapters": "Kapitel",
+      "autoplay": "Autoplay",
+      "upNext": "Als Nächstes",
+      "replay": "Erneut ansehen",
+      "playNow": "Jetzt abspielen",
+      "quality": "Qualität",
+      "auto": "Automatisch",
+      "loop": "Wiederholen",
+      "sleepTimer": "Sleep-Timer",
+      "endOfVideo": "Ende des Videos"
+    },
+    "transcript": {
+      "title": "Transkript",
+      "language": "Sprache des Transkripts",
+      "failed": "Das Transkript konnte nicht geladen werden",
+      "noMatches": "Keine Zeile passt zu deiner Suche",
+      "search": "Transkript durchsuchen",
+      "seek": "Ab {{time}} abspielen"
     }
   },
   "colorPreset": {

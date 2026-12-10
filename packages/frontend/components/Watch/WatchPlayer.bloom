@@ -13,6 +13,10 @@
 // context column under the widgets once the page is covered or has scrolled the picture away, on a window with the column; expand comes back
 // here to the same player, playing on where it is. The player is the dock's when it holds this video (`WatchState.player`).
 //
+// The video's caption tracks (`WatchVideoSource.captions`, Oxy's WebVTT) are the player's: its CC button turns them on and off and the
+// settings' Captions menu picks the language, which stays on for the next video the page plays. The controls speak the reader's language
+// (`.labels`).
+//
 // What the reader watches is reported (`WatchPlaybackVideo`'s `useVideoPlaybackMetrics`, surface `watch`, feed `videos`): from the
 // moment the video is shown to the moment it goes, its first-pass progress from the player's positions; and the view of the post.
 // Where the reader is goes to their watch history (`WatchProgress`: every ten seconds while it plays, and as it goes), unless they
@@ -63,6 +67,39 @@ public struct WatchPlayer: View {
         .upNext(upNext)
         .onAutoplayNext { onAutoplayNext() }
         .chapters(video.chapters)
+        .captions(video.captions)
+        .labels({
+          play: String(localized: "videos.play", defaultValue: "Play"),
+          pause: String(localized: "videos.pause", defaultValue: "Pause"),
+          seek: String(localized: "videos.playbackPosition", defaultValue: "Playback position"),
+          mute: String(localized: "videos.mute", defaultValue: "Mute"),
+          unmute: String(localized: "videos.unmute", defaultValue: "Unmute"),
+          volume: String(localized: "watch.player.volume", defaultValue: "Volume"),
+          fullscreen: String(localized: "videos.fullscreen", defaultValue: "Full screen"),
+          exitFullscreen: String(localized: "watch.player.exitFullscreen", defaultValue: "Exit full screen"),
+          pictureInPicture: String(localized: "watch.player.pictureInPicture", defaultValue: "Picture in picture"),
+          exitPictureInPicture: String(localized: "watch.player.exitPictureInPicture", defaultValue: "Exit picture in picture"),
+          playbackSpeed: String(localized: "watch.player.playbackSpeed", defaultValue: "Playback speed"),
+          skipBack: String(localized: "videos.backTenSeconds", defaultValue: "Back 10 seconds"),
+          skipForward: String(localized: "videos.forwardTenSeconds", defaultValue: "Forward 10 seconds"),
+          unavailable: String(localized: "videos.unavailable", defaultValue: "Video unavailable"),
+          retry: String(localized: "common.retry", defaultValue: "Try again"),
+          settings: String(localized: "watch.player.settings", defaultValue: "Settings"),
+          captions: String(localized: "watch.player.captions", defaultValue: "Captions"),
+          captionsOff: String(localized: "watch.player.off", defaultValue: "Off"),
+          chapters: String(localized: "watch.player.chapters", defaultValue: "Chapters"),
+          autoplay: String(localized: "watch.player.autoplay", defaultValue: "Autoplay"),
+          upNext: String(localized: "watch.player.upNext", defaultValue: "Up next"),
+          cancel: String(localized: "common.cancel", defaultValue: "Cancel"),
+          replay: String(localized: "watch.player.replay", defaultValue: "Replay"),
+          playNext: String(localized: "watch.player.playNow", defaultValue: "Play now"),
+          quality: String(localized: "watch.player.quality", defaultValue: "Quality"),
+          qualityAuto: String(localized: "watch.player.auto", defaultValue: "Auto"),
+          loop: String(localized: "watch.player.loop", defaultValue: "Loop"),
+          sleepTimer: String(localized: "watch.player.sleepTimer", defaultValue: "Sleep timer"),
+          sleepTimerOff: String(localized: "watch.player.off", defaultValue: "Off"),
+          endOfVideo: String(localized: "watch.player.endOfVideo", defaultValue: "End of video"),
+        })
         .startAt(state.startAt(video.postId))
         .onTimeUpdate { seconds in
           playback?.position(seconds)

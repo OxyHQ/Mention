@@ -4374,6 +4374,34 @@
     },
     "home": {
       "continue": "দেখা চালিয়ে যান"
+    },
+    "player": {
+      "volume": "ভলিউম",
+      "exitFullscreen": "ফুল স্ক্রিন থেকে বেরিয়ে আসুন",
+      "pictureInPicture": "পিকচার-ইন-পিকচার",
+      "exitPictureInPicture": "পিকচার-ইন-পিকচার থেকে বেরিয়ে আসুন",
+      "playbackSpeed": "প্লেব্যাকের গতি",
+      "settings": "সেটিংস",
+      "captions": "ক্যাপশন",
+      "off": "বন্ধ",
+      "chapters": "অধ্যায়",
+      "autoplay": "অটোপ্লে",
+      "upNext": "এরপর",
+      "replay": "আবার দেখুন",
+      "playNow": "এখনই চালান",
+      "quality": "কোয়ালিটি",
+      "auto": "অটো",
+      "loop": "লুপ",
+      "sleepTimer": "স্লিপ টাইমার",
+      "endOfVideo": "ভিডিওর শেষে"
+    },
+    "transcript": {
+      "title": "ট্রান্সক্রিপ্ট",
+      "language": "ট্রান্সক্রিপ্টের ভাষা",
+      "failed": "ট্রান্সক্রিপ্ট লোড করা যায়নি",
+      "noMatches": "আপনার সার্চের সাথে কোনো লাইন মেলেনি",
+      "search": "ট্রান্সক্রিপ্টে সার্চ করুন",
+      "seek": "{{time}} থেকে চালান"
     }
   },
   "colorPreset": {

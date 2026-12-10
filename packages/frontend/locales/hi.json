@@ -4374,6 +4374,34 @@
     },
     "home": {
       "continue": "देखना जारी रखें"
+    },
+    "player": {
+      "volume": "आवाज़",
+      "exitFullscreen": "फ़ुल स्क्रीन से बाहर निकलें",
+      "pictureInPicture": "पिक्चर-इन-पिक्चर",
+      "exitPictureInPicture": "पिक्चर-इन-पिक्चर से बाहर निकलें",
+      "playbackSpeed": "प्लेबैक स्पीड",
+      "settings": "सेटिंग",
+      "captions": "कैप्शन",
+      "off": "बंद",
+      "chapters": "चैप्टर",
+      "autoplay": "ऑटोप्ले",
+      "upNext": "आगे चलने वाला",
+      "replay": "फिर से देखें",
+      "playNow": "अभी चलाएं",
+      "quality": "क्वालिटी",
+      "auto": "ऑटो",
+      "loop": "लूप",
+      "sleepTimer": "स्लीप टाइमर",
+      "endOfVideo": "वीडियो के आखिर में"
+    },
+    "transcript": {
+      "title": "ट्रांसक्रिप्ट",
+      "language": "ट्रांसक्रिप्ट की भाषा",
+      "failed": "ट्रांसक्रिप्ट लोड नहीं हो सका",
+      "noMatches": "आपकी खोज से मेल खाने वाली कोई पंक्ति नहीं है",
+      "search": "ट्रांसक्रिप्ट में खोजें",
+      "seek": "{{time}} से चलाएं"
     }
   },
   "colorPreset": {

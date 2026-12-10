@@ -4370,6 +4370,34 @@
     },
     "home": {
       "continue": "続きを見る"
+    },
+    "player": {
+      "volume": "音量",
+      "exitFullscreen": "全画面表示を終了",
+      "pictureInPicture": "ピクチャー イン ピクチャー",
+      "exitPictureInPicture": "ピクチャー イン ピクチャーを終了",
+      "playbackSpeed": "再生速度",
+      "settings": "設定",
+      "captions": "字幕",
+      "off": "オフ",
+      "chapters": "チャプター",
+      "autoplay": "自動再生",
+      "upNext": "次の動画",
+      "replay": "もう一度見る",
+      "playNow": "今すぐ再生",
+      "quality": "画質",
+      "auto": "自動",
+      "loop": "ループ再生",
+      "sleepTimer": "スリープタイマー",
+      "endOfVideo": "動画の終了時"
+    },
+    "transcript": {
+      "title": "文字起こし",
+      "language": "文字起こしの言語",
+      "failed": "文字起こしを読み込めませんでした",
+      "noMatches": "検索に一致する行はありません",
+      "search": "文字起こしを検索",
+      "seek": "{{time}} から再生"
     }
   },
   "colorPreset": {

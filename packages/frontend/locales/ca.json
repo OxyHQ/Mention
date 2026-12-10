@@ -4411,6 +4411,34 @@
     },
     "home": {
       "continue": "Continua mirant"
+    },
+    "player": {
+      "volume": "Volum",
+      "exitFullscreen": "Surt de la pantalla completa",
+      "pictureInPicture": "Imatge sobre imatge",
+      "exitPictureInPicture": "Surt d’imatge sobre imatge",
+      "playbackSpeed": "Velocitat de reproducció",
+      "settings": "Configuració",
+      "captions": "Subtítols",
+      "off": "Desactivat",
+      "chapters": "Capítols",
+      "autoplay": "Reproducció automàtica",
+      "upNext": "A continuació",
+      "replay": "Torna a veure",
+      "playNow": "Reprodueix ara",
+      "quality": "Qualitat",
+      "auto": "Automàtica",
+      "loop": "Repeteix",
+      "sleepTimer": "Temporitzador",
+      "endOfVideo": "Al final del vídeo"
+    },
+    "transcript": {
+      "title": "Transcripció",
+      "language": "Idioma de la transcripció",
+      "failed": "No s’ha pogut carregar la transcripció",
+      "noMatches": "Cap línia coincideix amb la cerca",
+      "search": "Cerca a la transcripció",
+      "seek": "Reprodueix des de {{time}}"
     }
   },
   "colorPreset": {

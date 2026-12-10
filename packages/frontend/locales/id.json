@@ -4370,6 +4370,34 @@
     },
     "home": {
       "continue": "Lanjutkan menonton"
+    },
+    "player": {
+      "volume": "Volume",
+      "exitFullscreen": "Keluar dari layar penuh",
+      "pictureInPicture": "Picture-in-picture",
+      "exitPictureInPicture": "Keluar dari picture-in-picture",
+      "playbackSpeed": "Kecepatan pemutaran",
+      "settings": "Setelan",
+      "captions": "Teks",
+      "off": "Nonaktif",
+      "chapters": "Bab",
+      "autoplay": "Putar otomatis",
+      "upNext": "Berikutnya",
+      "replay": "Tonton lagi",
+      "playNow": "Putar sekarang",
+      "quality": "Kualitas",
+      "auto": "Otomatis",
+      "loop": "Ulangi",
+      "sleepTimer": "Timer tidur",
+      "endOfVideo": "Akhir video"
+    },
+    "transcript": {
+      "title": "Transkrip",
+      "language": "Bahasa transkrip",
+      "failed": "Tidak dapat memuat transkrip",
+      "noMatches": "Tidak ada baris yang cocok dengan penelusuran Anda",
+      "search": "Telusuri transkrip",
+      "seek": "Putar dari {{time}}"
     }
   },
   "colorPreset": {

@@ -1,6 +1,8 @@
 import Core
-import Watch
+import MentionTypes
+import Post
 import Profile
+import Watch
 
 test("a short description fits closed: no preview") {
   #expect(watchDescriptionPreview("One line.", more: "more") == none)
@@ -59,4 +61,17 @@ test("a comments page's marks: the first page replaces them, a later one adds it
   marks.read(ProfileFeedPage(), first: true)
   #expect(marks.pinnedId == "")
   #expect(marks.hearted.isEmpty)
+}
+
+test("a video's caption tracks are the player's: each one served with its file, named by its label") {
+  var item = MediaItem(id: "v1", type: .video)
+  item.captions = [
+    MediaCaption(lang: "es", label: "Español", auto: false, url: "https://cloud.oxy.so/v1?variant=captions_es"),
+    MediaCaption(lang: "en", label: "", auto: true, url: "https://cloud.oxy.so/v1?variant=captions_en"),
+    MediaCaption(lang: "fr", label: "Français", auto: false),
+  ]
+  let tracks = mediaCaptions(item)
+  #expect(tracks.map { $0.url } == ["https://cloud.oxy.so/v1?variant=captions_es", "https://cloud.oxy.so/v1?variant=captions_en"])
+  #expect(tracks.map { $0.lang } == ["es", "en"])
+  #expect(tracks.map { $0.label ?? "-" } == ["Español", "-"])
 }

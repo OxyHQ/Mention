@@ -4537,6 +4537,34 @@
     },
     "home": {
       "continue": "متابعة المشاهدة"
+    },
+    "player": {
+      "volume": "مستوى الصوت",
+      "exitFullscreen": "الخروج من وضع ملء الشاشة",
+      "pictureInPicture": "صورة داخل صورة",
+      "exitPictureInPicture": "الخروج من وضع صورة داخل صورة",
+      "playbackSpeed": "سرعة التشغيل",
+      "settings": "الإعدادات",
+      "captions": "الترجمة",
+      "off": "إيقاف",
+      "chapters": "الفصول",
+      "autoplay": "التشغيل التلقائي",
+      "upNext": "التالي",
+      "replay": "إعادة المشاهدة",
+      "playNow": "التشغيل الآن",
+      "quality": "الجودة",
+      "auto": "تلقائي",
+      "loop": "تكرار",
+      "sleepTimer": "مؤقت النوم",
+      "endOfVideo": "نهاية الفيديو"
+    },
+    "transcript": {
+      "title": "النص",
+      "language": "لغة النص",
+      "failed": "تعذّر تحميل النص",
+      "noMatches": "لا توجد أسطر تطابق بحثك",
+      "search": "البحث في النص",
+      "seek": "التشغيل من {{time}}"
     }
   },
   "colorPreset": {

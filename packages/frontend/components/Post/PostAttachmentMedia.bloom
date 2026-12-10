@@ -201,3 +201,15 @@ struct PostStripVideo: View {
     .alignment(.bottomTrailing)
   }
 }
+
+/// A video's caption tracks as Bloom's player takes them (`Video(…).captions`): each one the server served with its WebVTT file's address
+/// (`MediaItem.captions`, Oxy's: uploaded by the owner, or written by speech-to-text), named by its label (the language's own name unless
+/// the owner named it), else its language.
+public func mediaCaptions(_ item: MediaItem) -> [VideoCaption] {
+  var out: [VideoCaption] = []
+  for caption in item.captions ?? [] {
+    guard let url = caption.url, !url.isEmpty, !caption.lang.isEmpty else { continue }
+    out.append(VideoCaption(url: url, lang: caption.lang, label: caption.label.isEmpty ? none : caption.label))
+  }
+  return out
+}

@@ -19,7 +19,8 @@ public func watchLineCount(_ text: String) -> Int {
 
 /// The video the watch page plays (`watchVideo`): the post's media at `mediaIndex`, where it plays from (`url`: the HLS rendition,
 /// else the original; `fallback`: the original when `url` is the rendition, `VideoPreview.fallbackSource`, tried once if the
-/// rendition fails, as one still transcoding does), its poster, its length and the chapters its description writes.
+/// rendition fails, as one still transcoding does), its poster, its length, the chapters its description writes and its caption
+/// tracks (`MediaItem.captions`, Oxy's WebVTT files: uploaded by the owner, or written by speech-to-text).
 public struct WatchVideoSource: Equatable {
   public let postId: String
   public let mediaIndex: Int
@@ -28,7 +29,9 @@ public struct WatchVideoSource: Equatable {
   public var poster: String? = none
   public var durationSec: Double? = none
   public var chapters: [VideoChapter] = []
+  public var captions: [VideoCaption] = []
 }
+
 
 /// Oxy's CDN address of an asset (`assets.publicUrl`): an absolute address as it is.
 func watchAssetURL(_ ref: String) -> String {
@@ -74,6 +77,7 @@ public func watchVideoSource(_ post: HydratedPost, index: Int? = none) -> WatchV
     poster: item.posterUrl ?? item.thumbUrl ?? oxyImageURL(item.id.isEmpty ? none : item.id, variant: "thumb"),
     durationSec: duration,
     chapters: watchChapters(post.content.text ?? "", durationSec: duration),
+    captions: mediaCaptions(item),
   )
 }
 

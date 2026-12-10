@@ -4411,6 +4411,34 @@
     },
     "home": {
       "continue": "Continuar assistindo"
+    },
+    "player": {
+      "volume": "Volume",
+      "exitFullscreen": "Sair da tela cheia",
+      "pictureInPicture": "Picture-in-picture",
+      "exitPictureInPicture": "Sair do picture-in-picture",
+      "playbackSpeed": "Velocidade de reprodução",
+      "settings": "Configurações",
+      "captions": "Legendas",
+      "off": "Desativadas",
+      "chapters": "Capítulos",
+      "autoplay": "Reprodução automática",
+      "upNext": "A seguir",
+      "replay": "Assistir de novo",
+      "playNow": "Reproduzir agora",
+      "quality": "Qualidade",
+      "auto": "Automática",
+      "loop": "Repetir",
+      "sleepTimer": "Timer de desligamento",
+      "endOfVideo": "Fim do vídeo"
+    },
+    "transcript": {
+      "title": "Transcrição",
+      "language": "Idioma da transcrição",
+      "failed": "Não foi possível carregar a transcrição",
+      "noMatches": "Nenhuma linha corresponde à sua pesquisa",
+      "search": "Pesquisar na transcrição",
+      "seek": "Reproduzir a partir de {{time}}"
     }
   },
   "colorPreset": {

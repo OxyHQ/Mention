@@ -4411,6 +4411,34 @@
     },
     "home": {
       "continue": "Reprendre la lecture"
+    },
+    "player": {
+      "volume": "Volume",
+      "exitFullscreen": "Quitter le plein écran",
+      "pictureInPicture": "Picture-in-picture",
+      "exitPictureInPicture": "Quitter le picture-in-picture",
+      "playbackSpeed": "Vitesse de lecture",
+      "settings": "Paramètres",
+      "captions": "Sous-titres",
+      "off": "Désactivés",
+      "chapters": "Chapitres",
+      "autoplay": "Lecture automatique",
+      "upNext": "À suivre",
+      "replay": "Revoir",
+      "playNow": "Lire maintenant",
+      "quality": "Qualité",
+      "auto": "Automatique",
+      "loop": "Lire en boucle",
+      "sleepTimer": "Minuteur de mise en veille",
+      "endOfVideo": "Fin de la vidéo"
+    },
+    "transcript": {
+      "title": "Transcription",
+      "language": "Langue de la transcription",
+      "failed": "Impossible de charger la transcription",
+      "noMatches": "Aucune ligne ne correspond à votre recherche",
+      "search": "Rechercher dans la transcription",
+      "seek": "Lire à partir de {{time}}"
     }
   },
   "colorPreset": {

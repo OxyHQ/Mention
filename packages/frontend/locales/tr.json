@@ -4374,6 +4374,34 @@
     },
     "home": {
       "continue": "İzlemeye devam et"
+    },
+    "player": {
+      "volume": "Ses düzeyi",
+      "exitFullscreen": "Tam ekrandan çık",
+      "pictureInPicture": "Pencere içinde pencere",
+      "exitPictureInPicture": "Pencere içinde pencereden çık",
+      "playbackSpeed": "Oynatma hızı",
+      "settings": "Ayarlar",
+      "captions": "Altyazılar",
+      "off": "Kapalı",
+      "chapters": "Bölümler",
+      "autoplay": "Otomatik oynat",
+      "upNext": "Sıradaki",
+      "replay": "Tekrar izle",
+      "playNow": "Şimdi oynat",
+      "quality": "Kalite",
+      "auto": "Otomatik",
+      "loop": "Döngü",
+      "sleepTimer": "Uyku zamanlayıcısı",
+      "endOfVideo": "Videonun sonu"
+    },
+    "transcript": {
+      "title": "Transkript",
+      "language": "Transkript dili",
+      "failed": "Transkript yüklenemedi",
+      "noMatches": "Aramanızla eşleşen satır yok",
+      "search": "Transkriptte ara",
+      "seek": "{{time}} itibarıyla oynat"
     }
   },
   "colorPreset": {

@@ -4374,6 +4374,34 @@
     },
     "home": {
       "continue": "Continue watching"
+    },
+    "player": {
+      "volume": "Volume",
+      "exitFullscreen": "Exit full screen",
+      "pictureInPicture": "Picture in picture",
+      "exitPictureInPicture": "Exit picture in picture",
+      "playbackSpeed": "Playback speed",
+      "settings": "Settings",
+      "captions": "Captions",
+      "off": "Off",
+      "chapters": "Chapters",
+      "autoplay": "Autoplay",
+      "upNext": "Up next",
+      "replay": "Replay",
+      "playNow": "Play now",
+      "quality": "Quality",
+      "auto": "Auto",
+      "loop": "Loop",
+      "sleepTimer": "Sleep timer",
+      "endOfVideo": "End of video"
+    },
+    "transcript": {
+      "title": "Transcript",
+      "language": "Transcript language",
+      "failed": "Couldn’t load the transcript",
+      "noMatches": "No lines match your search",
+      "search": "Search transcript",
+      "seek": "Play from {{time}}"
     }
   },
   "colorPreset": {
