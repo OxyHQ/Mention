@@ -21,6 +21,9 @@ public struct LinkRun: Equatable {
 /// web hosts): a URL naming a profile on one of them reads as the mention it is.
 let linkOwnHosts: [String] = ["mention.earth", "mention.org"]
 
+/// A link's colour over a reel's picture (`styles.postLink`): a light blue that reads on the dark video in every scheme, named once.
+private let linkTokens = defineTokens({ color: { overMedia: "#9FD0FF" } })
+
 /// A letter, number or `_` (`HASHTAG_CONTINUE_CLASS`): what a tag runs on, and what may not stand
 /// right before a sigil.
 func linkContinues(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
@@ -363,7 +366,7 @@ public struct LinkifiedText: View, Equatable {
   var body: some View {
     let parts = runs.map {
       r in
-      r.kind == "" ? Text(r.text) : style == .reel ? Text(r.text).foregroundStyle(Color(hex: "#9FD0FF")).weight(.semibold).onPress { onRun(r) } : Text(
+      r.kind == "" ? Text(r.text) : style == .reel ? Text(r.text).foregroundStyle(linkTokens.color.overMedia).weight(.semibold).onPress { onRun(r) } : Text(
         r.text,
       ).foregroundStyle(.primary).onPress { onRun(r) }
     }

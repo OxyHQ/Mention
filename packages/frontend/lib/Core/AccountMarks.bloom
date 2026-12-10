@@ -81,6 +81,9 @@ func goldCheckSide(_ px: Int) -> Double {
   return 22.0
 }
 
+/// The marks' own colours, named once (the original's): the trust seal's blue, and the gold check in each scheme.
+private let markTokens = defineTokens({ color: { trust: "#0095F6", goldLight: "#9b6b00", goldDark: "#e5b544" } })
+
 /// The seal at `size` (`TrustSeal`): the verified badge, tinted from the muted tone toward blue as
 /// the score rises (a score of 1 is the muted tone, 100 is `#0095F6`). Not a control: no surface
 /// we draw passes `onExplainTrust`, so it is a labelled image.
@@ -91,7 +94,7 @@ struct TrustSeal: View {
   var body: some View {
     Icon(.verifiedFill)
     .size(iconToken(size))
-    .foregroundStyle(Color(mix: .muted, with: Color(hex: "#0095F6"), by: (score - 1.0) / 99.0))
+    .foregroundStyle(Color(mix: .muted, with: markTokens.color.trust, by: (score - 1.0) / 99.0))
     .role(.image)
     .label(
       String(
@@ -113,7 +116,7 @@ struct GoldCheck: View {
   var body: some View {
     Icon(.verifiedFill)
     .size(iconToken(Int(goldCheckSide(size))))
-    .foregroundStyle(Color(light: Color(hex: "#9b6b00"), dark: Color(hex: "#e5b544")))
+    .foregroundStyle(Color(light: markTokens.color.goldLight, dark: markTokens.color.goldDark))
     .role(.image)
     .label(
       String(

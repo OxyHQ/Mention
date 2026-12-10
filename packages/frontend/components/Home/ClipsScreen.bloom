@@ -664,10 +664,10 @@ struct ClipCaption: View {
           // The author's avatar and name preview them on hover (`ProfileHoverCard`), as a post's do.
           ProfileHoverCard(username: reel.handle) { Avatar(reel.avatar ?? "", { name: reel.name }).size(.md) }
           VStack(alignment: .leading, spacing: .xxs) {
-            // `UserName` (`styles.userFullName`): the name in the text's colour, then its marks (the trust seal, the account's kind).
+            // `UserName` (`styles.userFullName`): the name in white over the video (`#FFFFFF`, as the music line), then its marks (the trust seal, the account's kind).
             HStack(alignment: .center, spacing: .none) {
               ProfileHoverCard(username: reel.handle) {
-                Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.foreground).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
+                Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
               }
               .shrink(.normal)
               AccountMarks(
