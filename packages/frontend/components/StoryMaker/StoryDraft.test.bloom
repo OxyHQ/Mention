@@ -321,3 +321,11 @@ test("a new drawing lies under the stickers, a second replaces its strokes, none
   draft = storyDraftDrawing(draft, [])
   #expect(draft.layers.map { $0.id } == ["e"])
 }
+
+test("a re-shared answer starts the story with its question sticker and the answer") {
+  let seed = storyAnswerSeed("Ask me", answer: "Yes")
+  #expect(seed.count == 1)
+  #expect(seed[0].type == StoryLayerType.question)
+  #expect(seed[0].answer == "Yes")
+  #expect(storyAnswerSeed(none, answer: "x").isEmpty)
+}

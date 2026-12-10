@@ -1,4 +1,6 @@
-// The root's one sheet for "Add to your story" (`StoryShare`): the story composer, full screen, with the post as its card.
+// The root's one sheet for the story composer opened from elsewhere (`StoryShare`): "Add to your story" with the post as its card,
+// "Add yours" answering a story's prompt, or a question's answer the author re-shares as a new story. Full screen; made afresh
+// each time it opens (the composer reads what it starts with once).
 
 import Core
 import MentionStories
@@ -12,15 +14,23 @@ public struct StoryShareSheetHost: View {
 
   var body: some View {
     BottomSheet {
-      if let post = share.post {
+      if share.open {
         StoryComposer(
           client: session.client(language: locale.identifier),
           onDone: { share.close() },
-          shared: storySharedPost(post),
+          shared: share.post.map { storySharedPost($0) },
+          respondsTo: share.promptOverlay.map { StoryDraftPrompt(overlayId: $0, prompt: share.promptText) },
+          seed: storyAnswerSeed(share.answerQuestion, answer: share.answerText),
         )
       }
     }
     .sizing(.fullScreen)
     .scrollable(false)
   }
+}
+
+/// A question re-shared with one of its answers: the question's sticker, the answer under it, a little above the middle.
+public func storyAnswerSeed(_ question: String?, answer: String) -> [StoryDraftLayer] {
+  guard let asked = question else { return [] }
+  return [StoryDraftLayer(id: "answer", type: .question, y: 0.45, text: asked, answer: answer)]
 }

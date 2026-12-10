@@ -7,6 +7,8 @@ public struct StoryComposer: View {
   let client: HTTPClient
   let onDone: () -> Void
   var shared: StorySharedPost? = none
+  var respondsTo: StoryDraftPrompt? = none
+  var seed: [StoryDraftLayer] = []
 
   public var body: some View {
     VStack {}.onAppear { onDone() }
