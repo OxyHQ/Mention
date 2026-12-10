@@ -63,7 +63,7 @@ public func composeEventCapacity(_ text: String) -> (Bool, Int?) {
 
 /// "Create event" (`EventEditor`): capacity, the name (required), the day and the time, where and what; Save once it has a name, a
 /// valid time and capacity.
-struct ComposeEventSheet: View {
+public struct ComposeEventSheet: View {
   let event: ComposeEvent?
   let onSave: (ComposeEvent?) -> Void
   let onClose: () -> Void

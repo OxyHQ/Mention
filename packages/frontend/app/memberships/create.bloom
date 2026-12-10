@@ -1,0 +1,6 @@
+import Memberships
+
+/// Create a membership community (`app/(app)/memberships/create.tsx`, Memberships' `MembershipCreateScreen`).
+struct MembershipCreate: View {
+  var body: some View { MembershipCreateScreen() }
+}

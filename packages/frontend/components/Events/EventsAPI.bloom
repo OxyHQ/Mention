@@ -1,0 +1,145 @@
+// What an event's page (`app/(app)/events/[id].bloom`) sends and reads, as data: the requests (`services/eventsService.ts`, every one under
+// `/posts/:id/event` on Mention's API), which the tests read, and the answers' parsers (`@oxy.so/mention-contracts`' `EventState` and
+// `EventAttendees`). The reads go out on the reader's client: signed out it carries no bearer, which is the original's public client.
+
+/// One request of the event page, as data: the method, the path, the query and the body.
+public struct EventRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+func eventPath(_ id: String, _ rest: String = "") -> String { "/posts/\(percentEncoded(id))/event\(rest)" }
+
+/// `eventsService.get(id)`: `GET /posts/:id/event`.
+public func eventReadRequest(_ id: String) -> EventRequest {
+  EventRequest(method: HTTPMethod.get, path: eventPath(id))
+}
+
+/// `eventsService.register(id, public)`: `PUT /posts/:id/event/attendance` with `{ public }` (also how a registered reader changes it).
+public func eventRegisterRequest(_ id: String, publiclyVisible: Bool) -> EventRequest {
+  EventRequest(method: HTTPMethod.put, path: eventPath(id, "/attendance"), body: jsonObject(["public": Bool.encode(publiclyVisible)]))
+}
+
+/// `eventsService.withdraw(id)`: `DELETE /posts/:id/event/attendance`.
+public func eventWithdrawRequest(_ id: String) -> EventRequest {
+  EventRequest(method: HTTPMethod.delete, path: eventPath(id, "/attendance"))
+}
+
+/// `eventsService.cancel(id, revision)`: `POST /posts/:id/event/cancel` with `{ revision }`.
+public func eventCancelRequest(_ id: String, revision: Int) -> EventRequest {
+  EventRequest(method: HTTPMethod.post, path: eventPath(id, "/cancel"), body: jsonObject(["revision": Int.encode(revision)]))
+}
+
+/// `eventsService.edit(id, input)`: `PUT /posts/:id/event` with the details and the revision it edits; as the original's `mutationFn`, an
+/// empty capacity field sends no capacity, and a location or description only when given.
+public func eventEditRequest(
+  _ id: String,
+  name: String,
+  date: String,
+  location: String?,
+  description: String?,
+  capacity: Int?,
+  revision: Int,
+) -> EventRequest {
+  var fields: [String: JSONValue] = [
+    "name": String.encode(name),
+    "date": String.encode(date),
+    "revision": Int.encode(revision),
+  ]
+  if let capacity { fields["capacity"] = Int.encode(capacity) }
+  if let location { fields["location"] = String.encode(location) }
+  if let description { fields["description"] = String.encode(description) }
+  return EventRequest(method: HTTPMethod.put, path: eventPath(id), body: jsonObject(fields))
+}
+
+/// `eventsService.attendees(id, full, cursor)`: `GET /posts/:id/event/attendees?scope=organizers|public[&cursor=]`.
+public func eventAttendeesRequest(_ id: String, full: Bool, cursor: String? = none) -> EventRequest {
+  var query = ["scope": full ? "organizers" : "public"]
+  if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
+  return EventRequest(method: HTTPMethod.get, path: eventPath(id, "/attendees"), query: query)
+}
+
+public func eventSend(_ client: HTTPClient, _ request: EventRequest) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status == 204 || response.text.isEmpty { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+// MARK: - Answers
+
+/// An event as its page reads it (`EventState`).
+public struct EventState: Equatable {
+  public let postId: String
+  public var name: String = ""
+  public var date: String = ""
+  public var location: String? = none
+  public var description: String? = none
+  public var capacity: Int? = none
+  public var cancelled: Bool = false
+  public var revision: Int = 0
+  public var attendingCount: Int = 0
+  /// The reader's attendance (`viewerAttendance`), and whether it is public; none when they are not attending.
+  public var attending: Bool = false
+  public var attendingPublicly: Bool = false
+  public var canManage: Bool = false
+}
+
+public func eventState(_ body: JSONValue) -> EventState? {
+  guard let postId = body["postId"]?.string else { return none }
+  let viewer = body["viewerAttendance"]
+  let location = body["location"]?.string
+  let description = body["description"]?.string
+  return EventState(
+    postId: postId,
+    name: body["name"]?.string ?? "",
+    date: body["date"]?.string ?? "",
+    location: (location ?? "").isEmpty ? none : location,
+    description: (description ?? "").isEmpty ? none : description,
+    capacity: body["capacity"]?.int,
+    cancelled: body["cancelled"]?.bool ?? false,
+    revision: body["revision"]?.int ?? 0,
+    attendingCount: body["attendingCount"]?.int ?? 0,
+    attending: viewer?.object != none,
+    attendingPublicly: viewer?["public"]?.bool ?? false,
+    canManage: body["canManage"]?.bool ?? false,
+  )
+}
+
+/// One attendee of the roster (`EventAttendee`).
+public struct EventAttendee: Equatable, Identifiable {
+  public let id: String
+  public var displayName: String? = none
+  public var isPublic: Bool = false
+}
+
+/// A page of the roster (`{ items, nextCursor }`).
+public struct EventAttendeesPage: Equatable {
+  public var items: [EventAttendee] = []
+  public var nextCursor: String? = none
+}
+
+public func eventAttendeesPage(_ body: JSONValue) -> EventAttendeesPage {
+  EventAttendeesPage(
+    items: (body["items"]?.array ?? []).compactMap { row in
+      guard let id = row["oxyUserId"]?.string else { return none }
+      let name = row["displayName"]?.string
+      return EventAttendee(id: id, displayName: (name ?? "").isEmpty ? none : name, isPublic: row["public"]?.bool ?? false)
+    },
+    nextCursor: body["nextCursor"]?.string,
+  )
+}
+
+/// Whether registration is over: the event is cancelled or its time has passed (`closed`).
+public func eventClosed(_ event: EventState, now: Date) -> Bool {
+  if event.cancelled { return true }
+  guard let at = Date.parse(iso8601: event.date) else { return true }
+  return at.millisecondsSince1970 <= now.millisecondsSince1970
+}
+
+/// Whether the event is full for a new registration.
+public func eventFull(_ event: EventState) -> Bool {
+  guard let capacity = event.capacity else { return false }
+  return event.attendingCount >= capacity
+}

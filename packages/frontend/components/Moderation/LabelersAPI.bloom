@@ -1,0 +1,153 @@
+// What the labeler screens (`app/(app)/moderation/labelers.tsx`, `moderation/labelers/[id].tsx`) send and read, as data: the requests
+// (`services/labelerService.ts`, on Mention's API), which the tests read, and the answers' parsers. A labeler's subscription and the
+// reader's per-label actions are the reader's, so every request goes out on the reader's client (`\.profileClient`).
+
+/// One request of the labeler screens, as data: the method, the path, the query and the body.
+public struct LabelerRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// How long typing settles before it becomes a search (`SEARCH_DEBOUNCE_MS`).
+public let LABELERS_SEARCH_DEBOUNCE_MS = 300
+/// How long the label actions settle before they are saved together (the detail's 800 ms timer).
+public let LABELER_ACTIONS_SAVE_MS = 800
+
+/// `labelerService.list({ search })`: `GET /labelers`, `?search=` when there is one.
+public func labelersListRequest(search: String = "") -> LabelerRequest {
+  let term = search.trimmed()
+  return LabelerRequest(method: HTTPMethod.get, path: "/labelers", query: term.isEmpty ? [:] : ["search": term])
+}
+
+/// `labelerService.get(id)`: `GET /labelers/:id`.
+public func labelerReadRequest(_ id: String) -> LabelerRequest {
+  LabelerRequest(method: HTTPMethod.get, path: "/labelers/\(percentEncoded(id))")
+}
+
+/// `labelerService.subscribe(id)` (`POST /labelers/:id/subscribe`), or `unsubscribe` (`DELETE`) for a labeler the reader follows.
+public func labelerSubscriptionRequest(_ id: String, subscribe: Bool) -> LabelerRequest {
+  LabelerRequest(method: subscribe ? HTTPMethod.post : HTTPMethod.delete, path: "/labelers/\(percentEncoded(id))/subscribe")
+}
+
+/// `labelerService.updatePreferences(labelActions)`: `PUT /labelers/preferences` with `{ labelActions: [{ labelerId, labelSlug, action }] }`,
+/// the actions in their labels' order.
+public func labelerPreferencesRequest(_ labelerId: String, _ actions: [(String, String)]) -> LabelerRequest {
+  LabelerRequest(
+    method: HTTPMethod.put,
+    path: "/labelers/preferences",
+    body: jsonObject([
+      "labelActions": Array.encode(actions, { pair in
+        jsonObject([
+          "labelerId": String.encode(labelerId),
+          "labelSlug": String.encode(pair.0),
+          "action": String.encode(pair.1),
+        ])
+      }),
+    ]),
+  )
+}
+
+public func labelerSend(_ client: HTTPClient, _ request: LabelerRequest) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status == 204 || response.text.isEmpty { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+// MARK: - Answers
+
+/// A label a labeler applies (`LabelDefinition`).
+public struct LabelDefinition: Equatable, Identifiable {
+  public let slug: String
+  public var name: String = ""
+  public var description: String? = none
+  /// `low`, `medium`, `high` or `critical`.
+  public var severity: String = "low"
+  /// `show`, `warn`, `blur` or `hide`, when the labeler names one.
+  public var defaultAction: String? = none
+
+  public var id: String { slug }
+}
+
+/// A labeler (`Labeler`, `LabelerDetail`).
+public struct Labeler: Equatable, Identifiable {
+  public let id: String
+  public var name: String = ""
+  public var description: String? = none
+  public var subscriberCount: Int = 0
+  public var labels: [LabelDefinition] = []
+  public var isOfficial: Bool = false
+  public var isSubscribed: Bool = false
+  /// Who made it (`createdBy`: the display name, else the handle).
+  public var creator: String? = none
+  /// The reader's own actions by label (`userPreferences`), when they set any.
+  public var preferences: [String: String]? = none
+}
+
+public func labelDefinition(_ value: JSONValue) -> LabelDefinition? {
+  guard let slug = value["slug"]?.string, !slug.isEmpty else { return none }
+  let text = value["description"]?.string
+  return LabelDefinition(
+    slug: slug,
+    name: value["name"]?.string ?? slug,
+    description: (text ?? "").isEmpty ? none : text,
+    severity: value["severity"]?.string ?? "low",
+    defaultAction: value["defaultAction"]?.string,
+  )
+}
+
+public func parseLabeler(_ value: JSONValue) -> Labeler? {
+  guard let id = value["_id"]?.string ?? value["id"]?.string, !id.isEmpty else { return none }
+  let text = value["description"]?.string
+  let createdBy = value["createdBy"]
+  let shown = createdBy?["name"]?["displayName"]?.string ?? createdBy?["username"]?.string
+  var preferences: [String: String]? = none
+  if let entries = value["userPreferences"]?.object {
+    var read: [String: String] = [:]
+    for (slug, action) in entries {
+      if let name = action.string { read[slug] = name }
+    }
+    preferences = read
+  }
+  return Labeler(
+    id: id,
+    name: value["name"]?.string ?? "",
+    description: (text ?? "").isEmpty ? none : text,
+    subscriberCount: value["subscriberCount"]?.int ?? 0,
+    labels: (value["labelDefinitions"]?.array ?? []).compactMap { labelDefinition($0) },
+    isOfficial: value["isOfficial"]?.bool ?? false,
+    isSubscribed: value["isSubscribed"]?.bool ?? false,
+    creator: (shown ?? "").isEmpty ? none : shown,
+    preferences: preferences,
+  )
+}
+
+/// The labelers of `GET /labelers` (`{ items }`).
+public func parseLabelers(_ body: JSONValue) -> [Labeler] {
+  (body["items"]?.array ?? []).compactMap { parseLabeler($0) }
+}
+
+/// A labeler after its subscription flips (the optimistic write): subscribed or not, its count one up or down.
+public func labelerToggled(_ value: Labeler) -> Labeler {
+  var next = value
+  next.isSubscribed = !value.isSubscribed
+  next.subscriberCount = value.isSubscribed ? value.subscriberCount - 1 : value.subscriberCount + 1
+  return next
+}
+
+/// The action each label starts at: the reader's own when they set any, else each label's default, else warn.
+public func labelerActions(_ value: Labeler) -> [String: String] {
+  if let own = value.preferences { return own }
+  var actions: [String: String] = [:]
+  for label in value.labels { actions[label.slug] = label.defaultAction ?? "warn" }
+  return actions
+}
+
+/// The actions a label may take, in the chips' order (`ACTION_OPTIONS_CONFIG`).
+public let LABEL_ACTIONS = ["show", "warn", "blur", "hide"]
+
+/// A severity as its badge says it: capitalised.
+public func labelSeverityText(_ severity: String) -> String {
+  severity.isEmpty ? severity : "\(severity.prefix(1).uppercased())\(severity.dropFirst())"
+}

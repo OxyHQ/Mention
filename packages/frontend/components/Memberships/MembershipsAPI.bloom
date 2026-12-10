@@ -1,0 +1,356 @@
+// What the membership screens (`app/(app)/memberships/index.tsx`, `memberships/[id].tsx`, `memberships/create.tsx`) send and read, as data:
+// the requests (`services/membershipsService.ts`, every one under `/membership-communities` on Mention's API), which the tests read, the
+// answers' parsers and the access rules (`components/Memberships/membershipQueries.ts`). Every request goes out on the reader's client
+// (`\.profileClient`); the owner picker's operated accounts are Oxy's (`GET /accounts`, the session's account).
+
+import MentionTypes
+import SettingsAPI
+
+/// One request of the membership screens, as data: the method, the path, the query and the body.
+public struct MembershipRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// Where every membership request goes (`base`).
+let MEMBERSHIPS_BASE = "/membership-communities"
+
+func membershipPath(_ id: String, _ rest: String = "") -> String { "\(MEMBERSHIPS_BASE)/\(percentEncoded(id))\(rest)" }
+
+func membershipContentPath(_ id: String, _ rest: String = "") -> String { "\(MEMBERSHIPS_BASE)/content/\(percentEncoded(id))\(rest)" }
+
+/// `membershipsService.mine()`: `GET /membership-communities/mine`, the communities the reader owns and has joined.
+public func membershipsMineRequest() -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: "\(MEMBERSHIPS_BASE)/mine")
+}
+
+/// `membershipsService.landing(id)`: `GET /membership-communities/:id/landing`, what anyone may read of a community and the reader's access.
+public func membershipLandingRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipPath(id, "/landing"))
+}
+
+/// `membershipsService.create(input)`: `POST /membership-communities` with the owner, the name, the handle, the description and the visibility,
+/// each trimmed.
+public func membershipCreateRequest(
+  owner: String,
+  name: String,
+  slug: String,
+  description: String,
+  visibility: String,
+) -> MembershipRequest {
+  MembershipRequest(
+    method: HTTPMethod.post,
+    path: MEMBERSHIPS_BASE,
+    body: jsonObject([
+      "ownerOxyUserId": String.encode(owner),
+      "name": String.encode(name.trimmed()),
+      "slug": String.encode(slug.trimmed()),
+      "description": String.encode(description.trimmed()),
+      "visibility": String.encode(visibility),
+    ]),
+  )
+}
+
+/// `membershipsService.update(id, patch)`: `PATCH /membership-communities/:id` with only the fields given.
+public func membershipUpdateRequest(
+  _ id: String,
+  name: String? = none,
+  description: String? = none,
+  visibility: String? = none,
+  status: String? = none,
+) -> MembershipRequest {
+  var fields: [String: JSONValue] = [:]
+  if let name { fields["name"] = String.encode(name.trimmed()) }
+  if let description { fields["description"] = String.encode(description.trimmed()) }
+  if let visibility { fields["visibility"] = String.encode(visibility) }
+  if let status { fields["status"] = String.encode(status) }
+  return MembershipRequest(method: HTTPMethod.patch, path: membershipPath(id), body: jsonObject(fields))
+}
+
+/// `membershipsService.join(id, tierId)`: `PUT /membership-communities/:id/membership` with `{ tierId }`.
+public func membershipJoinRequest(_ id: String, tierId: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.put, path: membershipPath(id, "/membership"), body: jsonObject(["tierId": String.encode(tierId)]))
+}
+
+/// `membershipsService.leave(id)`: `DELETE /membership-communities/:id/membership`.
+public func membershipLeaveRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.delete, path: membershipPath(id, "/membership"))
+}
+
+/// `membershipsService.badge(id, publicBadge)`: `PATCH /membership-communities/:id/membership` with `{ publicBadge }`.
+public func membershipBadgeRequest(_ id: String, publicBadge: Bool) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.patch, path: membershipPath(id, "/membership"), body: jsonObject(["publicBadge": Bool.encode(publicBadge)]))
+}
+
+/// `membershipsService.content(id, cursor, parentContentId)`: `GET /membership-communities/:id/content`, a page of member content (a thread's
+/// replies with `parentContentId`).
+public func membershipContentRequest(_ id: String, cursor: String? = none, parent: String? = none) -> MembershipRequest {
+  var query: [String: String] = [:]
+  if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
+  if let parent, !parent.isEmpty { query["parentContentId"] = parent }
+  return MembershipRequest(method: HTTPMethod.get, path: membershipPath(id, "/content"), query: query)
+}
+
+/// What the composer publishes (`CreateMembershipContentRequest`).
+public struct MembershipDraft: Equatable {
+  public var kind: String = "discussion"
+  public var title: String = ""
+  public var body: String = ""
+  public var teaser: String = ""
+  public var pollOptions: [String] = []
+  public var requiredTierIds: [String] = []
+  public var mediaIds: [String] = []
+}
+
+/// `membershipsService.createContent(id, input)`: `POST /membership-communities/:id/content`. A reply carries its parent; only a manager's top
+/// post carries the tiers it is for and a teaser; a poll closes `endsAt` (the composer's 24 hours from now).
+public func membershipCreateContentRequest(
+  _ id: String,
+  _ draft: MembershipDraft,
+  manager: Bool,
+  parent: String? = none,
+  pollEndsAt: String,
+) -> MembershipRequest {
+  let reply = !(parent ?? "").isEmpty
+  var fields: [String: JSONValue] = [
+    "kind": String.encode(draft.kind),
+    "mediaIds": Array.encode(draft.mediaIds, { String.encode($0) }),
+    "body": String.encode(draft.body.trimmed()),
+  ]
+  if manager && !reply { fields["requiredTierIds"] = Array.encode(draft.requiredTierIds, { String.encode($0) }) }
+  let title = draft.title.trimmed()
+  if !title.isEmpty { fields["title"] = String.encode(title) }
+  let teaser = draft.teaser.trimmed()
+  if manager && !teaser.isEmpty && !reply { fields["teaser"] = String.encode(teaser) }
+  if reply, let parent { fields["parentContentId"] = String.encode(parent) }
+  if draft.kind == "poll" {
+    fields["poll"] = jsonObject([
+      "options": Array.encode(draft.pollOptions, { String.encode($0) }),
+      "endsAt": String.encode(pollEndsAt),
+    ])
+  }
+  return MembershipRequest(method: HTTPMethod.post, path: membershipPath(id, "/content"), body: jsonObject(fields))
+}
+
+/// `membershipsService.readContent(id)`: `GET /membership-communities/content/:id`, a thread's opening post.
+public func membershipReadContentRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipContentPath(id))
+}
+
+/// `membershipsService.removeContent(id)`: `DELETE /membership-communities/content/:id`.
+public func membershipRemoveContentRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.delete, path: membershipContentPath(id))
+}
+
+/// `membershipsService.vote(id, optionId)`: `PUT /membership-communities/content/:id/vote` with `{ optionId }`.
+public func membershipVoteRequest(_ id: String, optionId: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.put, path: membershipContentPath(id, "/vote"), body: jsonObject(["optionId": String.encode(optionId)]))
+}
+
+/// `membershipsService.report(id, reason)`: `POST /membership-communities/content/:id/reports` with `{ reason }`.
+public func membershipReportRequest(_ id: String, reason: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.post, path: membershipContentPath(id, "/reports"), body: jsonObject(["reason": String.encode(reason)]))
+}
+
+/// `membershipsService.revoke(id, memberId)`: `DELETE /membership-communities/:id/members/:memberId`.
+public func membershipRevokeRequest(_ id: String, memberId: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.delete, path: membershipPath(id, "/members/\(percentEncoded(memberId))"))
+}
+
+/// `membershipsService.insights(id)`: `GET /membership-communities/:id/insights`, the members by state.
+public func membershipInsightsRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipPath(id, "/insights"))
+}
+
+/// `membershipsService.teaser(id)`: `GET /membership-communities/content/:id/teaser`, what a non-member may read of a thread.
+public func membershipTeaserRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipContentPath(id, "/teaser"))
+}
+
+/// `membershipsService.reports(id)`: `GET /membership-communities/:id/reports`, the open content reports.
+public func membershipReportsRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipPath(id, "/reports"))
+}
+
+/// `membershipsService.resolveReport(id, reportId)`: `POST /membership-communities/:id/reports/:reportId/resolve`.
+public func membershipResolveReportRequest(_ id: String, reportId: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.post, path: membershipPath(id, "/reports/\(percentEncoded(reportId))/resolve"))
+}
+
+/// `membershipsService.directory(id)`: `GET /membership-communities/:id/directory`, the members who chose to be listed.
+public func membershipDirectoryRequest(_ id: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipPath(id, "/directory"))
+}
+
+/// `membershipsService.download(contentId, mediaId)`: `GET /membership-communities/content/:id/media/:mediaId`, a link that lives for one gesture.
+public func membershipDownloadRequest(_ contentId: String, mediaId: String) -> MembershipRequest {
+  MembershipRequest(method: HTTPMethod.get, path: membershipContentPath(contentId, "/media/\(percentEncoded(mediaId))"))
+}
+
+/// `membershipsService.createTier(id, input)`: `POST /membership-communities/:id/tiers`; a new tier is planned as a paid draft (`kind: 'paid'`).
+public func membershipCreateTierRequest(_ id: String, name: String, description: String, benefits: [String]) -> MembershipRequest {
+  MembershipRequest(
+    method: HTTPMethod.post,
+    path: membershipPath(id, "/tiers"),
+    body: jsonObject([
+      "name": String.encode(name.trimmed()),
+      "description": String.encode(description.trimmed()),
+      "kind": String.encode("paid"),
+      "benefits": Array.encode(benefits, { String.encode($0) }),
+    ]),
+  )
+}
+
+/// `membershipsService.updateTier(id, tierId, input)`: `PATCH /membership-communities/:id/tiers/:tierId`, its status only when one is set.
+public func membershipUpdateTierRequest(
+  _ id: String,
+  tierId: String,
+  name: String,
+  description: String,
+  benefits: [String],
+  status: String? = none,
+) -> MembershipRequest {
+  var fields: [String: JSONValue] = [
+    "name": String.encode(name.trimmed()),
+    "description": String.encode(description.trimmed()),
+    "benefits": Array.encode(benefits, { String.encode($0) }),
+  ]
+  if let status { fields["status"] = String.encode(status) }
+  return MembershipRequest(method: HTTPMethod.patch, path: membershipPath(id, "/tiers/\(percentEncoded(tierId))"), body: jsonObject(fields))
+}
+
+/// Sends one request on the reader's client; an empty answer is `null`.
+public func membershipSend(_ client: HTTPClient, _ request: MembershipRequest) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status == 204 || response.text.isEmpty { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+// MARK: - Answers
+
+/// The communities of `GET /mine` (`{ owned, joined }`).
+public struct MembershipsMine: Equatable {
+  public var owned: [MembershipCommunity] = []
+  public var joined: [MembershipCommunity] = []
+}
+
+public func membershipCommunities(_ value: JSONValue?) -> [MembershipCommunity] {
+  (value?.array ?? []).compactMap { try? MembershipCommunity.decode($0, "MembershipCommunity") }
+}
+
+public func membershipsMine(_ body: JSONValue) -> MembershipsMine {
+  MembershipsMine(owned: membershipCommunities(body["owned"]), joined: membershipCommunities(body["joined"]))
+}
+
+/// A page of member content (`{ items, nextCursor }`).
+public struct MembershipContentPage: Equatable {
+  public var items: [MembershipContent] = []
+  public var nextCursor: String? = none
+}
+
+public func membershipContentPage(_ body: JSONValue) -> MembershipContentPage {
+  MembershipContentPage(
+    items: (body["items"]?.array ?? []).compactMap { try? MembershipContent.decode($0, "MembershipContent") },
+    nextCursor: body["nextCursor"]?.string,
+  )
+}
+
+/// A report of member content.
+public struct MembershipReport: Equatable, Identifiable {
+  public let id: String
+  public let contentId: String
+  public let reason: String
+}
+
+public func membershipReports(_ body: JSONValue) -> [MembershipReport] {
+  (body.array ?? []).compactMap { row in
+    guard let id = row["id"]?.string, let contentId = row["contentId"]?.string else { return none }
+    return MembershipReport(id: id, contentId: contentId, reason: row["reason"]?.string ?? "")
+  }
+}
+
+/// The members by state (`insights.membershipsByState`), as "state: total" lines.
+public func membershipInsightLines(_ body: JSONValue) -> [String] {
+  (body["membershipsByState"]?.array ?? []).compactMap { row in
+    guard let state = row["state"]?.string else { return none }
+    return "\(state): \(row["total"]?.int ?? 0)"
+  }
+}
+
+/// The member ids of `GET /directory` (`[{ oxyUserId }]`).
+public func membershipDirectoryIds(_ body: JSONValue) -> [String] {
+  (body.array ?? []).compactMap { $0["oxyUserId"]?.string }
+}
+
+// MARK: - Access
+
+/// `hasCurrentMembership`: an active, grace-period or cancelled membership whose access has not ended (one with no end only while active).
+public func membershipIsCurrent(_ member: CommunityMembership?, now: Date) -> Bool {
+  guard let member else { return false }
+  if ![MembershipState.active, MembershipState.gracePeriod, MembershipState.cancelled].contains(member.state) { return false }
+  guard let ends = member.accessEndsAt, let end = Date.parse(iso8601: ends) else { return member.state == MembershipState.active }
+  return end.millisecondsSince1970 > now.millisecondsSince1970
+}
+
+/// `canReadMembership`: never in a closed or suspended community; a manager always; else a current member whose benefits include reading,
+/// while the community is active or paused.
+public func membershipCanRead(_ landing: MembershipLandingResponse, now: Date) -> Bool {
+  let status = landing.community.status
+  if status == MembershipCommunityState.closed || status == MembershipCommunityState.suspended { return false }
+  if landing.canManage { return true }
+  if !landing.viewerBenefits.contains(MembershipBenefit.contentRead) { return false }
+  if status != MembershipCommunityState.active && status != MembershipCommunityState.paused { return false }
+  return membershipIsCurrent(landing.membership, now: now)
+}
+
+/// A community handle the create form accepts: 3 or more of lowercase letters and digits in dash-separated runs.
+public func membershipSlugValid(_ slug: String) -> Bool {
+  if slug.count < 3 { return false }
+  let runs = slug.components(separatedBy: "-")
+  for run in runs {
+    if run.isEmpty { return false }
+    for character in run {
+      if !("abcdefghijklmnopqrstuvwxyz0123456789".contains(character)) { return false }
+    }
+  }
+  return true
+}
+
+/// A poll's options as the composer reads them: one per line, trimmed, blank lines dropped.
+public func membershipPollOptions(_ text: String) -> [String] {
+  text.components(separatedBy: "\n").map { $0.trimmed() }.filter { !$0.isEmpty }
+}
+
+/// Whether the composer may publish: a body, and a poll's 2 to 10 options of 200 characters at most.
+public func membershipDraftReady(_ draft: MembershipDraft) -> Bool {
+  if draft.body.trimmed().isEmpty { return false }
+  if draft.kind != "poll" { return true }
+  let options = draft.pollOptions
+  return options.count >= 2 && options.count <= 10 && !options.contains(where: { $0.utf16.count > 200 })
+}
+
+/// The benefits in the order the tier editor offers them (`MEMBERSHIP_BENEFITS`).
+public let MEMBERSHIP_BENEFITS = ["content_read", "discussion_write", "polls_vote", "media_download"]
+
+/// What a benefit says (`benefitLabels`).
+public func membershipBenefitLabel(_ benefit: String) -> String {
+  switch benefit {
+  case "content_read":
+    return String(localized: "memberships.benefitRead", defaultValue: "Read member content")
+  case "discussion_write":
+    return String(localized: "memberships.benefitDiscuss", defaultValue: "Participate in discussions")
+  case "polls_vote":
+    return String(localized: "memberships.benefitVote", defaultValue: "Vote in polls")
+  case "media_download":
+    return String(localized: "memberships.benefitDownload", defaultValue: "Download private files")
+  default:
+    return benefit
+  }
+}
+
+/// The line under a failed action (`getErrorMessage(error, fallback)`): the server's `error` or `message`, else the page's.
+public func membershipErrorMessage(_ error: Error) -> String {
+  privacyErrorMessage(error, String(localized: "memberships.failed", defaultValue: "The action could not be completed."))
+}

@@ -1,0 +1,64 @@
+import Events
+
+test("events: the event and its roster are read under /posts/:id/event") {
+  #expect(eventReadRequest("p 1") == EventRequest(method: HTTPMethod.get, path: "/posts/p%201/event"))
+  let everyone = eventAttendeesRequest("p1", full: false)
+  #expect(everyone.path == "/posts/p1/event/attendees")
+  #expect(everyone.query == ["scope": "public"])
+  let organizers = eventAttendeesRequest("p1", full: true, cursor: "c2")
+  #expect(organizers.query == ["scope": "organizers", "cursor": "c2"])
+}
+
+test("events: registering, the visibility choice and withdrawing are the attendance's verbs") {
+  let register = eventRegisterRequest("p1", publiclyVisible: true)
+  #expect(register.method == HTTPMethod.put)
+  #expect(register.path == "/posts/p1/event/attendance")
+  #expect(register.body?["public"]?.bool == true)
+  #expect(eventWithdrawRequest("p1") == EventRequest(method: HTTPMethod.delete, path: "/posts/p1/event/attendance"))
+}
+
+test("events: cancelling and editing carry the revision they act on") {
+  let cancel = eventCancelRequest("p1", revision: 3)
+  #expect(cancel.method == HTTPMethod.post)
+  #expect(cancel.path == "/posts/p1/event/cancel")
+  #expect(cancel.body?["revision"]?.int == 3)
+  let edit = eventEditRequest("p1", name: "Meetup", date: "2026-12-20T18:00:00.000Z", location: none, description: "Bring snacks", capacity: none, revision: 2)
+  #expect(edit.method == HTTPMethod.put)
+  #expect(edit.path == "/posts/p1/event")
+  #expect(edit.body?["capacity"] == none)
+  #expect(edit.body?["location"] == none)
+  #expect(edit.body?["description"]?.string == "Bring snacks")
+  #expect(edit.body?["revision"]?.int == 2)
+  #expect(eventEditRequest("p1", name: "M", date: "d", location: "Here", description: none, capacity: 50, revision: 0).body?["capacity"]?.int == 50)
+}
+
+test("events: an event's state, its closing and its capacity") {
+  let body = try JSON.parse(
+    "{\"postId\":\"p1\",\"name\":\"Meetup\",\"date\":\"2026-12-20T18:00:00.000Z\",\"capacity\":2,\"cancelled\":false,\"revision\":1,\"attendingCount\":2,\"viewerAttendance\":{\"public\":true},\"canManage\":false}",
+  )
+  let event = eventState(body)
+  #expect(event?.name == "Meetup")
+  #expect(event?.attending == true)
+  #expect(event?.attendingPublicly == true)
+  #expect(event.map { eventFull($0) } == true)
+  let before = Date.parse(iso8601: "2026-12-10T00:00:00Z") ?? Date.now
+  let after = Date.parse(iso8601: "2026-12-21T00:00:00Z") ?? Date.now
+  #expect(event.map { eventClosed($0, now: before) } == false)
+  #expect(event.map { eventClosed($0, now: after) } == true)
+  let bare = eventState(try JSON.parse("{\"postId\":\"p2\",\"viewerAttendance\":null,\"capacity\":null}"))
+  #expect(bare?.attending == false)
+  #expect(bare.map { eventFull($0) } == false)
+  #expect(eventState(try JSON.parse("{}")) == none)
+}
+
+test("events: a roster page") {
+  let page = eventAttendeesPage(try JSON.parse("{\"items\":[{\"oxyUserId\":\"u1\",\"public\":true,\"displayName\":\"Ana\"},{\"oxyUserId\":\"u2\",\"public\":false}],\"nextCursor\":null}"))
+  #expect(page.items.count == 2)
+  #expect(page.items[0].id == "u1")
+  #expect(page.items[0].displayName == "Ana")
+  #expect(page.items[0].isPublic)
+  #expect(page.items[1].id == "u2")
+  #expect(page.items[1].displayName == none)
+  #expect(!page.items[1].isPublic)
+  #expect(page.nextCursor == none)
+}

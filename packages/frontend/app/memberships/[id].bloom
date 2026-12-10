@@ -1,0 +1,11 @@
+import Memberships
+
+/// A membership community (`app/(app)/memberships/[id].tsx`, Memberships' `MembershipCommunityScreen`): `/memberships/<id>`, and one of its
+/// discussions at `/memberships/<id>?thread=<contentId>`, as the original's links write it.
+struct MembershipPage: View {
+  let id: String
+  /// `?thread=`: the discussion whose replies the page shows.
+  let thread: String?
+
+  var body: some View { MembershipCommunityScreen(id: id, thread: thread) }
+}

@@ -1,0 +1,316 @@
+// A membership community (`app/(app)/memberships/[id].tsx`), at `/memberships/<id>` and a thread of it at `/memberships/<id>?thread=<contentId>`:
+// the toolbar's community name with Manage for its managers; the landing card (its description, who may read it, the free tiers with their
+// benefits and "Join free", the member's badge and Leave, or the sign-in prompt signed out; "revoked" when it is); the public member
+// directory; the manager's panel; a non-member's public teaser of a thread; and for a reader who may read it, the thread's opening post, the
+// composer and the member content a page at a time ("Load more"), else "Content is for members". Anyone may open the landing; what is
+// private needs a current membership (`membershipCanRead`). Nothing protected is kept once the reader leaves or the account changes: each
+// read is the screen's own state. One source for the web and Android.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import Profile
+import Session
+import SettingsDialog
+
+public struct MembershipCommunityScreen: View {
+  let id: String
+  /// `?thread=`: the discussion whose replies the page shows.
+  var thread: String? = none
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var landing: MembershipLandingResponse? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var manage: Bool = false
+  @State private var leaving: Bool = false
+  @State private var pending: Bool = false
+  @State private var failure: String? = none
+  @State private var contents: [MembershipContent] = []
+  @State private var next: String? = none
+  @State private var contentLoading: Bool = false
+  @State private var contentLoadingMore: Bool = false
+  @State private var contentFailed: Bool = false
+  @State private var parent: MembershipContent? = none
+  @State private var parentFailed: Bool = false
+  @State private var teaser: String? = none
+
+  func threadId() -> String? { (thread ?? "").isEmpty ? none : thread }
+
+  /// Whether the reader may read the member content now (`readable`).
+  func readable() -> Bool {
+    guard let landing else { return false }
+    return session.signedIn && !leaving && membershipCanRead(landing, now: Date.now)
+  }
+
+  func readPage(_ cursor: String?) async {
+    if cursor != none { contentLoadingMore = true }
+    do {
+      let page = membershipContentPage(try await membershipSend(client, membershipContentRequest(id, cursor: cursor, parent: threadId())))
+      contents = cursor == none ? page.items : contents + page.items
+      next = page.nextCursor
+    } catch {
+      if cursor == none { contentFailed = true }
+    }
+    contentLoadingMore = false
+  }
+
+  /// The thread's opening post and the first page of content when the reader may read them, else a thread's public teaser.
+  func readContent() async {
+    contents = []
+    next = none
+    parent = none
+    parentFailed = false
+    contentFailed = false
+    teaser = none
+    if landing == none { return }
+    if !readable() {
+      if let thread = threadId() {
+        teaser = (try? await membershipSend(client, membershipTeaserRequest(thread)))?["teaser"]?.string
+      }
+      return
+    }
+    contentLoading = true
+    if let thread = threadId() {
+      do {
+        parent = try MembershipContent.decode(try await membershipSend(client, membershipReadContentRequest(thread)), "MembershipContent")
+      } catch {
+        parentFailed = true
+      }
+    }
+    await readPage(none)
+    contentLoading = false
+  }
+
+  /// Everything the page shows, again (`refresh`: the community's queries invalidated): the landing, then what it opens.
+  func read() async {
+    if session.resolving { return }
+    loading = true
+    failed = false
+    do {
+      landing = try MembershipLandingResponse.decode(try await membershipSend(client, membershipLandingRequest(id)), "MembershipLandingResponse")
+    } catch {
+      if isCancelled(error) { return }
+      landing = none
+      failed = true
+    }
+    loading = false
+    await readContent()
+  }
+
+  /// One write of the landing card, then the page again.
+  func run(_ request: MembershipRequest) async {
+    pending = true
+    failure = none
+    do {
+      let _ = try await membershipSend(client, request)
+      await read()
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  /// Leave (asks first): the protected content goes before the membership does.
+  func leave() async {
+    let sure = await confirm(
+      title: String(localized: "memberships.leave", defaultValue: "Leave community?"),
+      message: String(localized: "memberships.leaveHelp", defaultValue: "You will lose access to member content immediately."),
+      confirmLabel: String(localized: "memberships.leaveAction", defaultValue: "Leave community"),
+      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      destructive: true,
+    )
+    if !sure { return }
+    leaving = true
+    contents = []
+    parent = none
+    await run(membershipLeaveRequest(id))
+    leaving = false
+  }
+
+  func title() -> String { landing?.community.name ?? membershipsTitle() }
+
+  func manageButton() -> View? {
+    guard landing?.canManage == true else { return none }
+    return Button(String(localized: "memberships.manage", defaultValue: "Manage")).size(.sm).buttonStyle(.plain).onPress { manage = !manage }
+  }
+
+  /// The free tiers that are open (`kind === 'free' && status === 'active'`).
+  func freeTiers(_ landing: MembershipLandingResponse) -> [MembershipTier] {
+    landing.tiers.filter { $0.kind == MembershipTierKind.free && $0.status == MembershipTierStatus.active }
+  }
+
+  func memberControls(_ landing: MembershipLandingResponse) -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      if let member = landing.membership, membershipIsCurrent(member, now: Date.now) {
+        Button(
+          member.publicBadge
+            ? String(localized: "memberships.hideBadge", defaultValue: "Hide my membership badge")
+            : String(localized: "memberships.showBadge", defaultValue: "Show my membership publicly"),
+        )
+        .buttonStyle(.outline)
+        .frame(width: .full)
+        .disabled(pending)
+        .onPress { Task { await run(membershipBadgeRequest(id, publicBadge: !member.publicBadge)) } }
+        Button(String(localized: "memberships.leaveAction", defaultValue: "Leave community"))
+        .buttonStyle(.plain)
+        .frame(width: .full)
+        .disabled(pending)
+        .onPress { Task { await leave() } }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func landingCard(_ landing: MembershipLandingResponse) -> View {
+    let free = freeTiers(landing)
+    membershipCard(
+      VStack(alignment: .leading, spacing: .md) {
+        Text(landing.community.description).font("14")
+        Text(String(localized: "memberships.privateHelp", defaultValue: "Only authorized members can read community posts and files.")).font("14").foregroundStyle(.muted)
+        if !free.isEmpty {
+          Text(String(localized: "memberships.freeOnly", defaultValue: "Free memberships are available. Paid subscriptions are not enabled.")).font("14").foregroundStyle(.muted)
+        }
+        for tier in free {
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(tier.name).font("18").leading("28px").weight(.semibold).role(.header)
+            if !tier.description.isEmpty { Text(tier.description).font("14").foregroundStyle(.muted) }
+            for benefit in tier.benefits { Text(membershipBenefitLabel(benefit.rawValue)).font("14").id(benefit.rawValue) }
+            if session.signedIn &&
+              !membershipIsCurrent(landing.membership, now: Date.now) &&
+              !readable() &&
+              landing.community.status == MembershipCommunityState.active {
+              Button(String(localized: "memberships.joinFree", defaultValue: "Join free"))
+              .frame(width: .full)
+              .loading(pending)
+              .disabled(landing.membership?.state == MembershipState.revoked)
+              .onPress { Task { await run(membershipJoinRequest(id, tierId: tier.id)) } }
+            }
+          }
+          .frame(width: .full)
+          .id(tier.id)
+        }
+        SessionGateContent(
+          label: String(localized: "memberships.signIn", defaultValue: "Sign in to join a community"),
+          description: String(localized: "memberships.privateHelp", defaultValue: "Only authorized members can read community posts and files."),
+          content: memberControls(landing),
+        )
+        if landing.membership?.state == MembershipState.revoked {
+          Text(String(localized: "memberships.revoked", defaultValue: "Your membership has been revoked.")).font("14").foregroundStyle(.muted)
+        }
+      },
+    )
+  }
+
+  /// The member content: back to all posts from a thread, its opening post, the composer, the pages and "Load more".
+  func memberContent(_ landing: MembershipLandingResponse, viewer: String) -> View {
+    let benefits = landing.viewerBenefits
+    let thread = threadId()
+    VStack(alignment: .leading, spacing: .lg) {
+      if thread != none {
+        Button(String(localized: "memberships.allPosts", defaultValue: "All community posts"))
+        .buttonStyle(.plain)
+        .frame(width: .full)
+        .onPress { replace(href: "/memberships/\(percentEncoded(id))") }
+      }
+      if parentFailed {
+        EmptyState(String(localized: "memberships.contentUnavailable", defaultValue: "This content is unavailable."))
+        .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+      } else if let opening = parent {
+        MembershipContentCard(content: opening, viewerId: viewer, manager: landing.canManage, benefits: benefits, onChange: { await read() })
+      }
+      if benefits.contains(MembershipBenefit.discussionWrite) && (thread == none || (parent != none && !parentFailed)) {
+        MembershipComposer(communityId: id, manager: landing.canManage, parentContentId: thread, tiers: landing.tiers, onCreated: { await read() })
+        .id("\(id):\(thread ?? "root"):\(viewer)")
+      }
+      if contentLoading {
+        ListSkeleton()
+      } else if contentFailed {
+        EmptyState(String(localized: "memberships.contentUnavailable", defaultValue: "Member content unavailable"))
+        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+        .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
+        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } })
+      } else if next == none && contents.isEmpty && (thread == none || parent != none) {
+        if thread != none {
+          EmptyState(String(localized: "feed.emptyState.thread.title", defaultValue: "No replies yet"))
+          .illustration(ConversationIllustration(size: EMPTY_STATE_ART))
+        } else {
+          EmptyState(String(localized: "feed.emptyState.posts.title", defaultValue: "No posts yet"))
+          .illustration(MembershipIllustration(size: EMPTY_STATE_ART))
+        }
+      } else {
+        for content in contents {
+          MembershipContentCard(
+            content: content,
+            viewerId: viewer,
+            manager: landing.canManage,
+            benefits: benefits,
+            onChange: { await read() },
+            onThread: { push(href: "/memberships/\(percentEncoded(id))?thread=\(percentEncoded(content.id))") },
+          )
+          .id(content.id)
+        }
+      }
+      if let cursor = next {
+        Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+        .buttonStyle(.outline)
+        .frame(width: .full)
+        .loading(contentLoadingMore)
+        .onPress { Task { await readPage(cursor) } }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  /// The page once the landing is read.
+  func loaded(_ landing: MembershipLandingResponse) -> View {
+    VStack(alignment: .leading, spacing: .lg) {
+      landingCard(landing)
+      if let failure { Text(failure).font("14").foregroundStyle(.destructive).role(.alert) }
+      if landing.community.status == MembershipCommunityState.active || landing.community.status == MembershipCommunityState.paused {
+        MembershipDirectory(communityId: id)
+      }
+      if manage && landing.canManage {
+        MembershipManagement(landing: landing, onChange: { await read() }).id("\(id):\(session.accountId ?? "")")
+      }
+      if !readable(), let text = teaser, !text.isEmpty {
+        membershipCard(
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(String(localized: "memberships.publicTeaser", defaultValue: "Public teaser")).font("14").foregroundStyle(.muted)
+            Text(text).font("14")
+          },
+        )
+      }
+      if readable(), let viewer = session.accountId {
+        memberContent(landing, viewer: viewer)
+      } else if session.signedIn {
+        EmptyState(String(localized: "memberships.locked", defaultValue: "Content is for members"))
+        .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+        .description(String(localized: "memberships.lockedHelp", defaultValue: "Join an available tier to read and participate."))
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading || session.resolving {
+      ListSkeleton()
+    } else if failed {
+      EmptyState(String(localized: "memberships.unavailable", defaultValue: "Community unavailable"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
+      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } })
+    } else if let landing {
+      loaded(landing)
+    } else {
+      ListSkeleton()
+    }
+  }
+
+  var body: some View {
+    membershipsPage(title(), content(), action: manageButton())
+    .task(id: "\(id)|\(threadId() ?? "")|\(session.accountId ?? "")|\(session.resolving)") { await read() }
+    .onScreenFocus { if !loading { Task { await read() } } }
+  }
+}

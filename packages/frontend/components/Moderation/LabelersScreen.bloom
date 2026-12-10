@@ -1,0 +1,182 @@
+// Content labelers (`app/(app)/moderation/labelers.tsx`): the toolbar's "Content Labels", the search field, and the labelers, each a muted
+// card (its name and "Official" when it is, Subscribe or Unsubscribe, two lines of what it does, its subscribers and labels) that opens its page.
+// Subscribing flips the card at once and puts it back if refused, with a toast either way. Whether the reader follows a labeler is theirs, so
+// the list is read as the reader: signed out it reads nothing and says "No labelers found", as the original. Pull to read again. One source for
+// the web and Android.
+
+import Core
+import Illustrations
+import Profile
+import Session
+import SettingsDialog
+
+func labelersTitle() -> String { String(localized: "labelers.title", defaultValue: "Content Labels") }
+
+/// The "Official" mark (`bg-primary`, a 10 shield and 10 bold white text, 6 across, 2 down, corner 6).
+func labelerOfficialMark() -> View {
+  HStack(spacing: "3") {
+    Icon(.shieldCheck).size("10").foregroundStyle(.white)
+    Text(String(localized: "labelers.official", defaultValue: "Official")).font("2xs").weight(.bold).foregroundStyle(.white)
+  }
+  .align(.center)
+  .padding(.horizontal, "6")
+  .padding(.vertical, "2xs")
+  .background(.primary)
+  .corner("6")
+}
+
+/// Subscribe (the accent's fill) or Unsubscribe (outlined), 90 wide at least.
+func labelerSubscribeButton(_ subscribed: Bool, busy: Bool, size: String = "sm", _ press: () -> Void) -> View {
+  Button(
+    subscribed
+      ? String(localized: "labelers.unsubscribe", defaultValue: "Unsubscribe")
+      : String(localized: "labelers.subscribe", defaultValue: "Subscribe"),
+  )
+  .size(size == "sm" ? .sm : .md)
+  .shape(.pill)
+  .buttonStyle(subscribed ? .outline : .solid)
+  .loading(busy)
+  .stopPropagation()
+  .onPress { press() }
+}
+
+/// One labeler's card (`LabelerCard`).
+struct LabelerCard: View {
+  let labeler: Labeler
+  let subscribing: Bool
+  let onToggle: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .top, spacing: .md) {
+        HStack(spacing: .sm) {
+          Text(labeler.name).font("16").weight(.bold).lineLimit(1)
+          if labeler.isOfficial { labelerOfficialMark() }
+        }
+        .align(.center)
+        .wrap()
+        .grow()
+        labelerSubscribeButton(labeler.isSubscribed, busy: subscribing) { onToggle() }
+      }
+      if let text = labeler.description {
+        Text(text).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
+      }
+      HStack(spacing: "6") {
+        Text(String(localized: "labelers.subscriberCount", count: labeler.subscriberCount, defaultValue: "{count} subscribers")).font(.sm).foregroundStyle(.muted)
+        Text("\u{00B7}").font(.sm).foregroundStyle(.muted)
+        Text(String(localized: "labelers.labelCount", count: labeler.labels.count, defaultValue: "{count} labels")).font(.sm).foregroundStyle(.muted)
+      }
+      .align(.center)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
+    .onPress { push(href: "/moderation/labelers/\(percentEncoded(labeler.id))") }
+  }
+}
+
+public struct LabelersScreen: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var search: String = ""
+  @State private var term: String = ""
+  @State private var items: [Labeler] = []
+  @State private var loading: Bool = true
+  @State private var refreshing: Bool = false
+  @State private var subscribing: [String] = []
+
+  /// The labelers for the settled search, as the reader (`enabled: canUsePrivateApi`).
+  func read() async {
+    if session.resolving { return }
+    if !session.signedIn {
+      items = []
+      loading = false
+      return
+    }
+    do {
+      items = parseLabelers(try await labelerSend(client, labelersListRequest(search: term)))
+    } catch {
+      if isCancelled(error) { return }
+    }
+    loading = false
+  }
+
+  /// Subscribe or unsubscribe at once (`onMutate`), put back if refused, then the list again (`onSettled`).
+  func toggle(_ labeler: Labeler) async {
+    if subscribing.contains(labeler.id) { return }
+    let busy = subscribing + [labeler.id]
+    subscribing = busy
+    let before = items
+    items = items.map { $0.id == labeler.id ? labelerToggled($0) : $0 }
+    do {
+      let _ = try await labelerSend(client, labelerSubscriptionRequest(labeler.id, subscribe: !labeler.isSubscribed))
+      toast(
+        labeler.isSubscribed
+          ? String(localized: "labelers.unsubscribed", defaultValue: "Unsubscribed")
+          : String(localized: "labelers.subscribed", defaultValue: "Subscribed"),
+        type: "success",
+      )
+    } catch {
+      items = before
+      toast(String(localized: "labelers.subscribeError", defaultValue: "Action failed"), type: "error")
+    }
+    subscribing = busy.filter { $0 != labeler.id }
+    await read()
+  }
+
+  func list() -> View {
+    if loading || session.resolving {
+      ListSkeleton()
+    } else if items.isEmpty {
+      EmptyState(String(localized: "labelers.emptyTitle", defaultValue: "No labelers found"))
+      .illustration(SearchIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "labelers.emptySubtitle", defaultValue: "Try adjusting your search or check back later."))
+      .padding(.top, "5xl")
+    } else {
+      VStack(alignment: .leading, spacing: .sm) {
+        for item in items {
+          LabelerCard(labeler: item, subscribing: subscribing.contains(item.id), onToggle: { Task { await toggle(item) } }).id(item.id)
+        }
+      }
+      .padding(.all, .lg)
+      .padding(.top, .sm)
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        Search($search)
+        .label(String(localized: "labelers.searchPlaceholder", defaultValue: "Search labelers\u{2026}"))
+        .onClearText { search = "" }
+        .padding(.horizontal, .lg)
+        .padding(.top, .sm)
+        .padding(.bottom, .xs)
+        list()
+      }
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      Task {
+        refreshing = true
+        await read()
+        refreshing = false
+      }
+    } })
+    .topToolbar(
+      TopToolbar(labelersTitle())
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+    .task(id: search.trimmed()) {
+      // The typed query settles into the search 300 ms after the last letter.
+      do { try await sleep(for: .milliseconds(Double(LABELERS_SEARCH_DEBOUNCE_MS))) } catch { return }
+      term = search.trimmed()
+    }
+    .task(id: "\(term)|\(session.accountId ?? "")|\(session.resolving)") { await read() }
+  }
+}

@@ -1,0 +1,6 @@
+import Moderation
+
+/// Content labelers (`app/(app)/moderation/labelers.tsx`, Moderation's `LabelersScreen`): search them, subscribe, open one.
+struct Labelers: View {
+  var body: some View { LabelersScreen() }
+}

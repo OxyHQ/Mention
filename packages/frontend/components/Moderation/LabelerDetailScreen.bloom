@@ -1,0 +1,287 @@
+// A labeler's page (`app/(app)/moderation/labelers/[id].tsx`): the toolbar's labeler name ("Labeler" while it is read), the hero card (its
+// name and "Official", what it does, its subscribers and who made it, Subscribe or Unsubscribe), and "Label Definitions": each label's name,
+// its severity and default action badges, its slug, what it means and, for a subscriber, the action chips (Show, Warn, Blur, Hide). A chip
+// paints at once; the choices settle 800 ms and are saved together. Subscribing flips at once and goes back if refused, with a toast. Pull to
+// read again. One source for the web and Android.
+
+import Core
+import Illustrations
+import Profile
+import Session
+
+let LABELER_SKELETON_TITLE = 28.0
+let LABELER_SKELETON_LINE = 14.0
+let LABELER_SKELETON_BLOCK = 180.0
+
+/// The page while the labeler is read (`DetailSkeleton`): a title, a line, a block and five lines.
+struct LabelerDetailSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "3/4", height: LABELER_SKELETON_TITLE).corner(.sm)
+        Skeleton("box").frame(width: "45%", height: LABELER_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: .full, height: LABELER_SKELETON_BLOCK).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: LABELER_SKELETON_LINE).corner("6").id(index)
+        }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The severity badge's text, tint and hairline (`SEVERITY_COLORS`' grey, amber, orange and red as the theme's roles): low muted, medium
+/// the warning's, high the error's, critical the error's fill.
+func labelSeverityBadge(_ severity: String) -> View {
+  let text = labelSeverityText(severity)
+  switch severity {
+  case "medium":
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.warningText).padding(.horizontal, "6").padding(.vertical, "2xs").background("warning/10").border("warning/30", .thin).corner("6")
+  case "high":
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.errorText).padding(.horizontal, "6").padding(.vertical, "2xs").background("error/10").border("error/30", .thin).corner("6")
+  case "critical":
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.onError).padding(.horizontal, "6").padding(.vertical, "2xs").background(.error).border(.error, .thin).corner("6")
+  default:
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.muted).padding(.horizontal, "6").padding(.vertical, "2xs").background("muted/10").border("muted/30", .thin).corner("6")
+  }
+}
+
+/// A label's default action badge (`bg-primary/10 border-primary/25`, the accent's text).
+func labelActionBadge(_ action: String) -> View {
+  Text(action)
+  .font("11")
+  .weight(.semibold)
+  .foregroundStyle(.primary)
+  .padding(.horizontal, "6")
+  .padding(.vertical, "2xs")
+  .background("primary/10")
+  .border("primary/25", .thin)
+  .corner("6")
+}
+
+func labelActionName(_ action: String) -> String {
+  switch action {
+  case "show":
+    return String(localized: "moderation.show", defaultValue: "Show")
+  case "blur":
+    return String(localized: "moderation.blur", defaultValue: "Blur")
+  case "hide":
+    return String(localized: "moderation.hide", defaultValue: "Hide")
+  default:
+    return String(localized: "moderation.warn", defaultValue: "Warn")
+  }
+}
+
+public struct LabelerDetailScreen: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var labeler: Labeler? = none
+  @State private var loading: Bool = true
+  @State private var refreshing: Bool = false
+  @State private var subscribing: Bool = false
+  @State private var actions: [String: String] = [:]
+  /// The choices not saved yet (`pendingActions`), and the save that waits for them to settle.
+  @State private var unsaved: [String: String] = [:]
+  @State private var saveRound: Int = 0
+
+  func read() async {
+    if session.resolving { return }
+    do {
+      if let next = parseLabeler(try await labelerSend(client, labelerReadRequest(id))) {
+        labeler = next
+        actions = labelerActions(next)
+      }
+    } catch {
+      if isCancelled(error) { return }
+      toast(String(localized: "labelers.loadError", defaultValue: "Failed to load labeler"), type: "error")
+    }
+    loading = false
+  }
+
+  /// Subscribe or unsubscribe at once, put back if refused.
+  func toggle(_ current: Labeler) async {
+    subscribing = true
+    labeler = labelerToggled(current)
+    do {
+      let _ = try await labelerSend(client, labelerSubscriptionRequest(current.id, subscribe: !current.isSubscribed))
+      toast(
+        current.isSubscribed
+          ? String(localized: "labelers.unsubscribed", defaultValue: "Unsubscribed")
+          : String(localized: "labelers.subscribed", defaultValue: "Subscribed"),
+        type: "success",
+      )
+    } catch {
+      labeler = current
+      toast(String(localized: "labelers.subscribeError", defaultValue: "Action failed"), type: "error")
+    }
+    subscribing = false
+  }
+
+  /// A chip: painted now, saved with the others once they settle.
+  func choose(_ slug: String, _ action: String) {
+    var next = actions
+    next[slug] = action
+    actions = next
+    var waiting = unsaved
+    waiting[slug] = action
+    unsaved = waiting
+    saveRound = saveRound + 1
+  }
+
+  /// The settled choices in one `PUT /labelers/preferences`, in their labels' order.
+  func saveChoices(_ current: Labeler) async {
+    let waiting = unsaved
+    if waiting.isEmpty { return }
+    unsaved = [:]
+    var pairs: [(String, String)] = []
+    for label in current.labels {
+      if let action = waiting[label.slug] { pairs.append((label.slug, action)) }
+    }
+    do {
+      let _ = try await labelerSend(client, labelerPreferencesRequest(current.id, pairs))
+    } catch {
+      toast(String(localized: "labelers.prefSaveError", defaultValue: "Failed to save preferences"), type: "error")
+    }
+  }
+
+  func actionChips(_ slug: String, _ current: String) -> View {
+    HStack(spacing: "6") {
+      for action in LABEL_ACTIONS {
+        Text(labelActionName(action))
+        .font(.xs)
+        .weight(.semibold)
+        .foregroundStyle(current == action ? .primary : .muted)
+        .padding(.horizontal, .md)
+        .padding(.vertical, "6")
+        .background(current == action ? "primary/10" : .transparent)
+        .border(current == action ? .primary : .border, .thin)
+        .corner(.full)
+        .role(.button)
+        .onPress { choose(slug, action) }
+        .id(action)
+      }
+    }
+    .wrap()
+    .padding(.top, .xs)
+  }
+
+  func hero(_ current: Labeler) -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(spacing: .sm) {
+        Text(current.name).font(.xl).weight(.bold)
+        if current.isOfficial { labelerOfficialMark() }
+      }
+      .align(.center)
+      .wrap()
+      if let text = current.description {
+        Text(text).font(.md).leading("22px").foregroundStyle(.muted)
+      }
+      HStack(spacing: .md) {
+        HStack(spacing: .xs) {
+          Icon(.group).size("14").foregroundStyle(.muted)
+          Text("\(current.subscriberCount) \(String(localized: "labelers.subscribers", defaultValue: "subscribers"))").font(.sm).foregroundStyle(.muted)
+        }
+        .align(.center)
+        if let creator = current.creator {
+          HStack(spacing: .xs) {
+            Icon(.user).size("14").foregroundStyle(.muted)
+            Text("\(String(localized: "labelers.by", defaultValue: "by")) \(creator)").font(.sm).foregroundStyle(.muted)
+          }
+          .align(.center)
+        }
+      }
+      .wrap()
+      labelerSubscribeButton(current.isSubscribed, busy: subscribing, size: "md") { Task { await toggle(current) } }
+      .frame(width: .full)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
+  }
+
+  func definitions(_ current: Labeler) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(String(localized: "labelers.labelDefinitions", defaultValue: "Label Definitions"))
+      .font(.sm)
+      .weight(.semibold)
+      .textCase(.uppercase)
+      .tracking(.wide)
+      .foregroundStyle(.muted)
+      .padding(.horizontal, .xs)
+      .padding(.top, .lg)
+      VStack(alignment: .leading, spacing: .md) {
+        for (index, label) in current.labels.enumerated() {
+          if index > 0 { Divider() }
+          VStack(alignment: .leading, spacing: "6") {
+            HStack(spacing: .sm) {
+              Text(label.name).font(.md).weight(.semibold).grow()
+              HStack(spacing: "6") {
+                labelSeverityBadge(label.severity)
+                if let action = label.defaultAction { labelActionBadge(action) }
+              }
+              .align(.center)
+            }
+            .align(.center)
+            Text(label.slug).font(.xs).font(.mono).foregroundStyle(.muted).lineLimit(1)
+            if let text = label.description { Text(text).font(.sm).leading("18px").foregroundStyle(.muted) }
+            if current.isSubscribed {
+              actionChips(label.slug, actions[label.slug] ?? label.defaultAction ?? "warn")
+            }
+          }
+          .frame(width: .full)
+          .id(label.slug)
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .corner(.lg)
+    }
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading || session.resolving {
+      LabelerDetailSkeleton()
+    } else if let current = labeler {
+      VStack(alignment: .leading, spacing: .sm) {
+        hero(current)
+        if !current.labels.isEmpty { definitions(current) }
+      }
+      .padding(.all, .lg)
+      .padding(.bottom, "4xl")
+      .frame(width: .full)
+    } else {
+      EmptyState(String(localized: "labelers.notFound", defaultValue: "Labeler not found"))
+      .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+    }
+  }
+
+  var body: some View {
+    ScrollView { content() }
+    .contentGrows()
+    .frame(width: .full)
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      Task {
+        refreshing = true
+        await read()
+        refreshing = false
+      }
+    } })
+    .topToolbar(
+      TopToolbar(labeler?.name ?? String(localized: "labelers.detailTitle", defaultValue: "Labeler"))
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+    .task(id: "\(id)|\(session.accountId ?? "")|\(session.resolving)") { await read() }
+    .task(id: saveRound) {
+      if saveRound == 0 { return }
+      do { try await sleep(for: .milliseconds(Double(LABELER_ACTIONS_SAVE_MS))) } catch { return }
+      if let current = labeler { await saveChoices(current) }
+    }
+  }
+}
