@@ -4137,7 +4137,8 @@
       "save": "保存",
       "more": "その他",
       "fewerTools": "ツールを減らして表示",
-      "moreTools": "ツールをさらに表示"
+      "moreTools": "ツールをさらに表示",
+      "mentionShort": "メンション"
     },
     "delete": {
       "message": "すべての人から削除されます。",
@@ -4237,7 +4238,10 @@
       "recordSound": "音声を録音",
       "recordSoundDetail": "シャッター長押しで撮った動画に音声を残します",
       "haptics": "バイブレーション",
-      "hapticsDetail": "スタンプがぴたりと合うと軽く振動します"
+      "hapticsDetail": "スタンプがぴたりと合うと軽く振動します",
+      "backToCamera": "カメラ",
+      "addToStory": "ストーリーに追加",
+      "recents": "最近"
     },
     "sticker": {
       "reveal": "リビール",

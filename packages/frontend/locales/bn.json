@@ -4141,7 +4141,8 @@
       "save": "সেভ করুন",
       "more": "আরও",
       "fewerTools": "কম টুল দেখান",
-      "moreTools": "আরও টুল দেখান"
+      "moreTools": "আরও টুল দেখান",
+      "mentionShort": "উল্লেখ করুন"
     },
     "delete": {
       "message": "এটি সবার জন্য সরিয়ে দেওয়া হবে।",
@@ -4241,7 +4242,10 @@
       "recordSound": "শব্দ রেকর্ড করুন",
       "recordSoundDetail": "শাটার ধরে রেখে তোলা ভিডিওতে শব্দ থাকে",
       "haptics": "ভাইব্রেশন",
-      "hapticsDetail": "স্টিকার জায়গামতো বসলে হালকা টোকা"
+      "hapticsDetail": "স্টিকার জায়গামতো বসলে হালকা টোকা",
+      "backToCamera": "ক্যামেরা",
+      "addToStory": "স্টোরিতে যোগ করুন",
+      "recents": "সাম্প্রতিক"
     },
     "sticker": {
       "reveal": "রিভিল",

@@ -7,6 +7,12 @@ import Stories
 
 /// A colour swatch: 28. The size slider's bounds.
 let STORY_TEXT_SWATCH = 28.0
+/// A text tool's button above the keyboard: 40.
+let STORY_TEXT_TOOL = 40.0
+/// Done's row: 48; a face's chip and the caret: 36 high, the caret 2 wide.
+let STORY_TEXT_DONE = 48.0
+let STORY_TEXT_CHIP = 36.0
+let STORY_TEXT_CARET = 2.0
 let STORY_TEXT_MIN_SIZE = 14.0
 let STORY_TEXT_MAX_SIZE = 72.0
 /// The face's name on its chip.
@@ -159,13 +165,12 @@ struct StoryShareSheet: View {
   }
 }
 
-/// The editor's "more": a picture from the gallery or the camera, the colour behind words (or the picture taken away), a mention,
+/// The editor's "more": a picture from the gallery, the colour behind words (or the picture taken away), a mention,
 /// a link, and the draft kept.
 struct StoryMoreSheet: View {
   let hasMedia: Bool
   let shared: Bool
   let onPick: () -> Void
-  let onShoot: () -> Void
   let onGround: () -> Void
   let onMention: () -> Void
   let onLink: () -> Void
@@ -188,7 +193,6 @@ struct StoryMoreSheet: View {
     VStack(alignment: .leading, spacing: .none) {
       if !shared {
         item(.galleryLine, String(localized: "stories.create.gallery", defaultValue: "Gallery")) { onPick() }
-        item(.cameraLine, String(localized: "camera.open", defaultValue: "Open camera")) { onShoot() }
         if hasMedia {
           item(.closeCircleLine, String(localized: "stories.create.removeMedia", defaultValue: "Remove the picture")) { onGround() }
         } else {

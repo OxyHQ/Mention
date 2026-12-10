@@ -19,8 +19,10 @@ import Stories
 let STORY_EDITOR_GUIDE = 1.0
 /// The trash's circle at the canvas's foot: 56, larger over it.
 let STORY_EDITOR_TRASH = 56.0
-/// The reader's picture on \"Your story\": 24.
-let STORY_EDITOR_AVATAR = 24.0
+/// The reader's picture on \"Your story\": 28.
+let STORY_EDITOR_AVATAR = 28.0
+/// A tool's disc, back's, the audience pills' height and the arrow's: 44 (Instagram's).
+let STORY_EDITOR_TOOL = 44.0
 
 /// What covers the canvas.
 enum StoryEditorTool: Equatable {
@@ -47,6 +49,8 @@ public struct StoryComposer: View {
   var ground: [String]? = none
   /// It opens on the text tool (the camera's Create: words on a colour).
   var writing: Bool = false
+  /// The photo is the camera's own 9:16 shot: it fills the frame (a gallery's is drawn whole over its blurred copy).
+  var fill: Bool = false
 
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
@@ -57,6 +61,7 @@ public struct StoryComposer: View {
     ground: ground ?? STORY_GROUNDS[0],
     layers: seed,
     respondsTo: respondsTo,
+    cover: fill,
   )
   @Environment(\.safeAreaInsets) private var insets
   /// The canvas's size in points, for turning a drag into fractions of it.
@@ -88,12 +93,12 @@ public struct StoryComposer: View {
   // MARK: The ground
 
   func pick() {
-    Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { draft.media = picked } }
-  }
-
-  /// A photo the system's camera takes now, as the story's picture.
-  func shoot() {
-    Task { if let shot = (await PhotoPicker.pick(source: .camera)).first { draft.media = shot } }
+    Task {
+      if let picked = (await PhotoPicker.pick(limit: 1)).first {
+        draft.media = picked
+        draft.cover = false
+      }
+    }
   }
 
   /// The next gradient behind a colour story.
@@ -327,14 +332,14 @@ public struct StoryComposer: View {
 
   // MARK: Drawing
 
-  /// A tool of the column at the canvas's top trailing corner: its glyph on a dark disc, over any picture.
+  /// A tool of the column at the canvas's top trailing corner, and back: its white glyph on a dark see-through disc (44, Instagram's),
+  /// over any picture.
   func toolButton(_ glyph: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
-    Button(glyph)
-    .iconOnly()
-    .shape(.circle)
-    .style(.glass)
-    .tint(.neutral)
-    .pressed(pressed)
+    ZStack { glyph }
+    .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+    .background(.black.opacity(0.4))
+    .corner(.full)
+    .role(.button)
     .label(label)
     .onPress { action() }
   }
@@ -354,97 +359,99 @@ public struct StoryComposer: View {
     }
   }
 
-  /// Back at the top leading corner; down the trailing side text, stickers and music, and behind the chevron every other tool with
-  /// its name (mention, draw, save, more), as Instagram's.
-  func chrome() -> View {
-    ZStack {
-      toolButton(Icon(.arrowLeftLine).size(.lg).foregroundStyle(.white), String(localized: "common.back", defaultValue: "Back")) { close() }
-      .padding(.all, .md)
-      .layerAlignment(x: 0.0, y: 0.0)
-      VStack(alignment: .trailing, spacing: .sm) {
-        toolRow(Text("Aa").font(.md).weight(.bold).foregroundStyle(.white), String(localized: "stories.create.text", defaultValue: "Text")) {
-          editing = none
-          tool = .text
-        }
-        toolRow(Icon(.emotionHappyLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.stickers", defaultValue: "Stickers")) {
-          openTray(.chips)
-        }
-        toolRow(Icon(.music2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.music", defaultValue: "Music")) {
-          openTray(.music)
-        }
-        if allTools {
-          toolRow(Icon(.at).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.mention", defaultValue: "@mention")) {
-            openTray(.mention)
-          }
-          toolRow(Icon(.brushLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
-          toolRow(Icon(.download2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.save", defaultValue: "Save")) { keep() }
-          toolRow(Icon(.moreFill).size(.lg).foregroundStyle(.white), String(localized: "stories.create.more", defaultValue: "More")) {
-            moreSheet = true
-          }
-        }
-        toolRow(
-          Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.lg).foregroundStyle(.white),
-          allTools ? String(localized: "stories.create.fewerTools", defaultValue: "Show fewer tools") : String(
-            localized: "stories.create.moreTools",
-            defaultValue: "Show more tools",
-          ),
-        ) { allTools = !allTools }
-      }
-      .padding(.all, .md)
-      .layerAlignment(x: 1.0, y: 0.0)
-    }
-    .frame(width: .full, height: .full)
+  /// Back at the top leading corner.
+  func backButton() -> View {
+    toolButton(Icon(.arrowLeftLine).size(.lg).foregroundStyle(.white), String(localized: "common.back", defaultValue: "Back")) { close() }
+    .padding(.all, .md)
+    .layerAlignment(x: 0.0, y: 0.0)
   }
 
-  /// "Your story" and "Close friends" share at once, each with its own picture; the arrow asks who first.
+  /// Down the trailing side text, stickers and music, and behind the chevron every other tool with its name (mention, draw, save,
+  /// more), as Instagram's: 44 discs 8 apart, 12 in from the card's corner.
+  func toolColumn() -> View {
+    VStack(alignment: .trailing, spacing: .sm) {
+      toolRow(Text("Aa").font(.lg).weight(.bold).foregroundStyle(.white), String(localized: "stories.create.text", defaultValue: "Text")) {
+        editing = none
+        tool = .text
+      }
+      toolRow(Icon(.emotionHappyLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.stickers", defaultValue: "Stickers")) {
+        openTray(.chips)
+      }
+      toolRow(Icon(.music2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.music", defaultValue: "Music")) {
+        openTray(.music)
+      }
+      if allTools {
+        toolRow(Icon(.at).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.mention", defaultValue: "@mention")) {
+          openTray(.mention)
+        }
+        toolRow(Icon(.brushLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
+        toolRow(Icon(.download2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.save", defaultValue: "Save")) { keep() }
+        toolRow(Icon(.moreFill).size(.lg).foregroundStyle(.white), String(localized: "stories.create.more", defaultValue: "More")) {
+          moreSheet = true
+        }
+      }
+      toolRow(
+        Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.lg).foregroundStyle(.white),
+        allTools ? String(localized: "stories.create.fewerTools", defaultValue: "Show fewer tools") : String(
+          localized: "stories.create.moreTools",
+          defaultValue: "Show more tools",
+        ),
+      ) { allTools = !allTools }
+    }
+    .padding(.all, .md)
+    .layerAlignment(x: 1.0, y: 0.0)
+  }
+
+  /// One of the bar's two pills, Instagram's: a dark grey pill 44 high, its picture and its name.
+  func audiencePill(_ picture: View, _ title: String, _ action: () -> Void) -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      picture
+      Text(title).font(.md).weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+    }
+    .justify(.center)
+    .padding(.horizontal, .md)
+    .frame(height: STORY_EDITOR_TOOL)
+    .grow()
+    .background(.white.opacity(0.2))
+    .corner(.full)
+    .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
+    .role(.button)
+    .label(title)
+    .onPress { if storyDraftReady(draft) && !sharing { action() } }
+  }
+
+  /// Under the card, as Instagram's: "Your story" and "Close friends" share at once, each with its picture, and the arrow asks who first.
   func bottomBar() -> View {
     VStack(alignment: .leading, spacing: .sm) {
       if sharing {
         ProgressBar(progress, 1.0).label(String(localized: "stories.create.sharing", defaultValue: "Sharing…"))
       }
-      HStack(alignment: .center, spacing: .sm) {
-        Button(
-          HStack(alignment: .center, spacing: .xs) {
-            Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
-            .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR)
-            Text(String(localized: "stories.create.yourStory", defaultValue: "Your story")).weight(.semibold)
-          },
-        )
-        .style(.subtle)
-        .shape(.pill)
-        .tint(.neutral)
-        .disabled(!storyDraftReady(draft) || sharing)
-        .onPress { publish(closeFriends: false) }
-        Button(
-          HStack(alignment: .center, spacing: .xs) {
-            ZStack { Icon(.starFill).size(.sm).foregroundStyle(.white) }
-            .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR)
-            .background(.success)
-            .corner(.full)
-            Text(String(localized: "stories.create.closeFriends", defaultValue: "Close friends")).weight(.semibold)
-          },
-        )
-        .style(.subtle)
-        .shape(.pill)
-        .tint(.neutral)
-        .disabled(!storyDraftReady(draft) || sharing)
-        .onPress { publish(closeFriends: true) }
-        Spacer()
-        Button(Icon(.arrowRightLine).size(.lg))
-        .iconOnly()
-        .shape(.circle)
-        .style(.solid)
-        .tint(.accent)
-        .disabled(!storyDraftReady(draft) || sharing)
+      HStack(alignment: .center, spacing: "6") {
+        audiencePill(
+          Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
+          .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR),
+          String(localized: "stories.create.yourStory", defaultValue: "Your story"),
+        ) { publish(closeFriends: false) }
+        audiencePill(
+          ZStack { Icon(.starFill).size(.sm).foregroundStyle(.white) }
+          .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR)
+          .background(.success)
+          .corner(.full),
+          String(localized: "stories.create.closeFriends", defaultValue: "Close friends"),
+        ) { publish(closeFriends: true) }
+        ZStack { Icon(.arrowRightLine).size(.lg).foregroundStyle(.white) }
+        .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+        .background(.accent)
+        .corner(.full)
+        .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
+        .role(.button)
         .label(String(localized: "stories.create.share", defaultValue: "Share"))
-        .onPress { sharingSheet = true }
+        .onPress { if storyDraftReady(draft) && !sharing { sharingSheet = true } }
       }
       .frame(width: .full)
     }
     .padding(.horizontal, .md)
-    .padding(.top, .sm)
-    .padding(.bottom, insets.bottom)
-    .padding(.bottom, .sm)
+    .padding(.top, "28")
     .frame(width: .full)
   }
 
@@ -527,15 +534,16 @@ public struct StoryComposer: View {
   public var body: some View {
     ZStack {
       VStack(alignment: .center, spacing: .none) {
-        // The story full bleed under the status bar, its tools over it; the audience under it.
+        // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
         ZStack {
           canvas()
-          chrome()
+          backButton()
+          toolColumn()
         }
         .frame(width: .full)
         .padding(.top, insets.top)
-        Spacer()
         bottomBar()
+        Spacer()
       }
       .frame(width: .full, height: .full)
       if tool == .text {
@@ -604,10 +612,6 @@ public struct StoryComposer: View {
             onPick: {
               moreSheet = false
               pick()
-            },
-            onShoot: {
-              moreSheet = false
-              shoot()
             },
             onGround: {
               moreSheet = false

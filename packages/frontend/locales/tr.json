@@ -4141,7 +4141,8 @@
       "save": "Kaydet",
       "more": "Diğer",
       "fewerTools": "Daha az araç göster",
-      "moreTools": "Daha fazla araç göster"
+      "moreTools": "Daha fazla araç göster",
+      "mentionShort": "Bahset"
     },
     "delete": {
       "message": "Herkes için kaldırılacak.",
@@ -4241,7 +4242,10 @@
       "recordSound": "Ses kaydet",
       "recordSoundDetail": "Deklanşöre basılı tutarak çektiğin videolar sesini korur",
       "haptics": "Titreşim",
-      "hapticsDetail": "Bir çıkartma yerine oturduğunda hafif bir dokunuş"
+      "hapticsDetail": "Bir çıkartma yerine oturduğunda hafif bir dokunuş",
+      "backToCamera": "Kamera",
+      "addToStory": "Hikayeye ekle",
+      "recents": "Son eklenenler"
     },
     "sticker": {
       "reveal": "Göster",

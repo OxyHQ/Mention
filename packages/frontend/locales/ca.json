@@ -4177,7 +4177,8 @@
       "save": "Desa",
       "more": "Més",
       "fewerTools": "Mostra menys eines",
-      "moreTools": "Mostra més eines"
+      "moreTools": "Mostra més eines",
+      "mentionShort": "Esmenta"
     },
     "delete": {
       "message": "S'eliminarà per a tothom.",
@@ -4277,7 +4278,10 @@
       "recordSound": "Enregistra el so",
       "recordSoundDetail": "Els vídeos que graves mantenint l'obturador conserven el so",
       "haptics": "Vibració",
-      "hapticsDetail": "Un toc suau quan un adhesiu encaixa al seu lloc"
+      "hapticsDetail": "Un toc suau quan un adhesiu encaixa al seu lloc",
+      "backToCamera": "Càmera",
+      "addToStory": "Afegeix a la història",
+      "recents": "Recents"
     },
     "sticker": {
       "reveal": "Revela",

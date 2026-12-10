@@ -4137,7 +4137,8 @@
       "save": "保存",
       "more": "更多",
       "fewerTools": "收起工具",
-      "moreTools": "显示更多工具"
+      "moreTools": "显示更多工具",
+      "mentionShort": "提及"
     },
     "delete": {
       "message": "将对所有人删除。",
@@ -4237,7 +4238,10 @@
       "recordSound": "录制声音",
       "recordSoundDetail": "按住快门拍摄的视频保留声音",
       "haptics": "振动",
-      "hapticsDetail": "贴纸对齐时轻触反馈"
+      "hapticsDetail": "贴纸对齐时轻触反馈",
+      "backToCamera": "相机",
+      "addToStory": "添加到快拍",
+      "recents": "最近项目"
     },
     "sticker": {
       "reveal": "揭晓",

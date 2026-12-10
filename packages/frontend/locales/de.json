@@ -4141,7 +4141,8 @@
       "save": "Speichern",
       "more": "Mehr",
       "fewerTools": "Weniger Werkzeuge anzeigen",
-      "moreTools": "Mehr Werkzeuge anzeigen"
+      "moreTools": "Mehr Werkzeuge anzeigen",
+      "mentionShort": "Erwähnen"
     },
     "delete": {
       "message": "Sie wird für alle entfernt.",
@@ -4241,7 +4242,10 @@
       "recordSound": "Ton aufnehmen",
       "recordSoundDetail": "Videos, für die du den Auslöser gedrückt hältst, behalten ihren Ton",
       "haptics": "Vibration",
-      "hapticsDetail": "Ein leichtes Tippen, wenn ein Sticker einrastet"
+      "hapticsDetail": "Ein leichtes Tippen, wenn ein Sticker einrastet",
+      "backToCamera": "Kamera",
+      "addToStory": "Zur Story hinzufügen",
+      "recents": "Neueste"
     },
     "sticker": {
       "reveal": "Aufdecken",

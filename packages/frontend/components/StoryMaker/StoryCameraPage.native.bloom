@@ -14,6 +14,8 @@ public struct StoryCameraPage: View {
   @Environment(\.locale) private var locale
   /// The camera's permission, read each time the page settles open.
   @State private var permission: PermissionStatus? = none
+  /// The in-app gallery (Instagram's "Add to story" grid) is open.
+  @State private var galleryOpen: Bool = false
 
   func allow() { Task { permission = await Permissions.request(.camera) } }
 
@@ -24,8 +26,18 @@ public struct StoryCameraPage: View {
     push(href: route)
   }
 
-  func gallery() {
+  /// The system's picker, where the device's library cannot be read in place.
+  func systemGallery() {
     Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { camera.compose(picked) } }
+  }
+
+  /// The gallery: the in-app grid of the newest photos and videos (asked for once), else the system's picker.
+  func gallery() {
+    Task {
+      var status = await Permissions.status(.photos)
+      if status == .undetermined { status = await Permissions.request(.photos) }
+      if status == .granted { galleryOpen = true } else { systemGallery() }
+    }
   }
 
   /// Words over the dark page, with what the reader can do.
@@ -92,7 +104,7 @@ public struct StoryCameraPage: View {
         if camera.open { signedOut() }
       } else if stage == StoryCameraStage.live {
         StoryCameraLive(
-          onShot: { photo in camera.compose(photo) },
+          onShot: { photo in camera.compose(photo, filled: true) },
           onText: { camera.composeText() },
           onLayout: { photos in camera.composeLayout(photos) },
           onGallery: { gallery() },
@@ -121,6 +133,7 @@ public struct StoryCameraPage: View {
             media: camera.shot,
             ground: camera.ground,
             writing: camera.writing,
+            fill: camera.filled,
           ),
         )
         .sizing(.fullScreen)
@@ -128,13 +141,34 @@ public struct StoryCameraPage: View {
       },
       { onDismiss: { camera.composed() } },
     )
+    .sheet(
+      galleryOpen,
+      {
+        BottomSheet(
+          StoryGallerySheet(
+            onPick: { picked in
+              galleryOpen = false
+              camera.compose(picked)
+            },
+            onCamera: { galleryOpen = false },
+            onClose: { galleryOpen = false },
+          ),
+        )
+        .sizing(.fullScreen)
+        .scrollable(false)
+      },
+      { onDismiss: { galleryOpen = false } },
+    )
   }
 }
 
-/// The gallery's tile at the shutter's leading side: 44, rounded.
-let STORY_CAMERA_TILE = 44.0
-/// A rail button's glyph disc: 40.
-let STORY_CAMERA_RAIL = 40.0
+/// The gallery's tile at the strip's leading end: 40, rounded 8, a white rim (Instagram's).
+let STORY_CAMERA_TILE = 40.0
+/// A rail row's glyph box: 28; its row: 44, so the rows are 48 apart (Instagram's 50).
+let STORY_CAMERA_RAIL = 28.0
+let STORY_CAMERA_RAIL_ROW = 44.0
+/// A pinch's zoom, and a held shutter's: 1 to 8.
+let STORY_CAMERA_MAX_ZOOM = 8.0
 
 /// What the rail has switched on.
 enum StoryCameraRailMode: Equatable {
@@ -171,6 +205,20 @@ struct StoryCameraLive: View {
   /// The last photo taken here, the gallery tile's picture.
   @State private var lastThumb: String? = none
   @State private var settingsOpen: Bool = false
+  /// The zoom when a pinch began.
+  @State private var zoomFrom: Double = 1.0
+
+  /// The gallery tile's picture: the device's newest photo, where the library may be read; else the last one taken here.
+  func readLatest() async {
+    if await Permissions.status(.photos) != .granted { return }
+    if let newest = (await PhotoLibrary.recent(limit: 1)).first, (newest.mimeType ?? "").hasPrefix("image/") {
+      lastThumb = newest.url.absoluteString
+    }
+  }
+
+  func pinchZoom(_ factor: Double) {
+    controller.zoom = min(STORY_CAMERA_MAX_ZOOM, max(1.0, zoomFrom * factor))
+  }
 
   func shoot() {
     if taking { return }
@@ -252,7 +300,7 @@ struct StoryCameraLive: View {
       Spacer()
       plainButton(
         ZStack {
-          Icon(.flashlight).size(.lg).foregroundStyle(controller.flash == .off ? .white.opacity(0.6) : .white)
+          Icon(controller.flash == .off ? .flashlightLine : .flashlight).size(.lg).foregroundStyle(.white)
           if controller.flash == .auto {
             Text("A").font("9").weight(.bold).foregroundStyle(.white).layerAlignment(x: 1.0, y: 1.0)
           }
@@ -273,45 +321,51 @@ struct StoryCameraLive: View {
     .layerAlignment(x: 0.5, y: 0.0)
   }
 
-  func railItem(_ glyph: View, _ label: String, on: Bool, _ action: () -> Void) -> View {
-    HStack(alignment: .center, spacing: .sm) {
+  /// A rail row, Instagram's: a plain white glyph (a white disc only while switched on) and its name beside it; the chevron's name is
+  /// said, not drawn.
+  func railItem(_ glyph: View, _ label: String, on: Bool, showsLabel: Bool = true, _ action: () -> Void) -> View {
+    HStack(alignment: .center, spacing: .md) {
       ZStack { glyph }
       .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
-      .background(on ? .white : .black.opacity(0.4))
+      .background(on ? .white : .transparent)
       .corner(.full)
-      Text(label).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+      if showsLabel {
+        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+      }
     }
+    .frame(height: STORY_CAMERA_RAIL_ROW)
     .role(.button)
     .label(label)
     .onPress { action() }
   }
 
   func railView() -> View {
-    VStack(alignment: .leading, spacing: .md) {
+    VStack(alignment: .leading, spacing: .xs) {
       railItem(
-        Text("Aa").font(.md).weight(.bold).foregroundStyle(.white),
+        Text("Aa").font(.lg).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)"),
         String(localized: "stories.camera.create", defaultValue: "Create"),
         on: false,
       ) { onText() }
       if railOpen || rail != .off {
         railItem(
-          Icon(.layoutGridLine).foregroundStyle(rail == .grid ? .black : .white),
+          Icon(.layoutGridLine).size(.lg).foregroundStyle(rail == .grid ? .black : .white),
           String(localized: "stories.camera.layout", defaultValue: "Layout"),
           on: rail == .grid,
         ) { toggleRail(.grid) }
         railItem(
-          Icon(.hand).foregroundStyle(rail == .handsFree ? .black : .white),
+          Icon(.hand).size(.lg).foregroundStyle(rail == .handsFree ? .black : .white),
           String(localized: "stories.camera.handsFree", defaultValue: "Hands-free"),
           on: rail == .handsFree,
         ) { toggleRail(.handsFree) }
       }
       railItem(
-        Icon(railOpen ? .arrowUpSLine : .arrowDownSLine).foregroundStyle(.white),
+        Icon(railOpen ? .arrowUpSLine : .arrowDownSLine).size(.lg).foregroundStyle(.white),
         railOpen ? String(localized: "stories.camera.railLess", defaultValue: "Fewer tools") : String(
           localized: "stories.camera.railMore",
           defaultValue: "More tools",
         ),
         on: false,
+        showsLabel: false,
       ) { railOpen = !railOpen }
       if rail == .grid {
         // How many photos the grid takes.
@@ -334,7 +388,7 @@ struct StoryCameraLive: View {
       }
     }
     .padding(.leading, .md)
-    .layerAlignment(x: 0.0, y: 0.45)
+    .layerAlignment(x: 0.0, y: 0.5)
   }
 
   /// One cell of the Layout's grid over the preview: the photo taken for it, else its frame (the next one brighter).
@@ -375,9 +429,9 @@ struct StoryCameraLive: View {
       }
     }
     .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
-    .background(.black.opacity(0.4))
-    .border(.white, .thin)
-    .corner(.md)
+    .background(.white.opacity(0.1))
+    .border(.white, .thick)
+    .corner(.sm)
     .clipped()
     .role(.button)
     .label(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
@@ -400,6 +454,7 @@ struct StoryCameraLive: View {
       onPhoto: { tap() },
       onRecordStart: { record() },
       onRecordEnd: { stopRecording() },
+      onZoomDrag: { rise in controller.zoom = cameraShutterZoom(rise: rise, maxZoom: STORY_CAMERA_MAX_ZOOM) },
     )
     .padding(.bottom, .lg)
     .layerAlignment(x: 0.5, y: 1.0)
@@ -410,10 +465,11 @@ struct StoryCameraLive: View {
     HStack(alignment: .center, spacing: .none) {
       HStack(spacing: .none) { galleryTile() }.grow()
       HStack(alignment: .center, spacing: .lg) {
-        for mode in STORY_CAMERA_MODES {
+        for mode in STORY_CAMERA_CAROUSEL {
           Text(modeName(mode))
-          .font(.sm)
+          .font(.md)
           .weight(mode == .story ? .bold : .medium)
+          .tracking("wider")
           .foregroundStyle(mode == .story ? .white : .white.opacity(0.6))
           .role(.button)
           .label(modeName(mode))
@@ -439,7 +495,15 @@ struct StoryCameraLive: View {
   var body: some View {
     VStack(spacing: .none) {
       ZStack {
-        CameraPreview(camera: controller).frame(width: .full, height: .full)
+        CameraPreview(camera: controller)
+        .frame(width: .full, height: .full)
+        // Instagram's: a double tap turns the camera round, a pinch zooms.
+        .onDoubleTap {
+          Haptics.selection()
+          controller.flip()
+        }
+        .pinch { p in pinchZoom(p.scale) }
+        .onPinchEnded { _ in zoomFrom = controller.zoom }
         if rail == .grid { grid() }
         if !controller.isRecording {
           top()
@@ -473,6 +537,8 @@ struct StoryCameraLive: View {
       { BottomSheet(StoryCameraSettingsSheet(onClose: { settingsOpen = false })).presentationDetents([.medium]) },
       { onDismiss: { settingsOpen = false } },
     )
+    .task { await readLatest() }
+    .onChange(of: controller.isRecording) { _, now in if !now { controller.zoom = 1.0; zoomFrom = 1.0 } }
     .onDisappear { controller.release() }
   }
 }

@@ -90,7 +90,7 @@ public func storyDraftGround(_ draft: StoryDraft) -> StoryItem {
     id: "draft",
     kind: kind == .video ? .video : .image,
     url: draft.media?.url.absoluteString ?? "",
-    fit: .contain,
+    fit: draft.cover ? .cover : .contain,
   )
 }
 

@@ -4177,7 +4177,8 @@
       "save": "Guardar",
       "more": "Mais",
       "fewerTools": "Mostrar menos ferramentas",
-      "moreTools": "Mostrar mais ferramentas"
+      "moreTools": "Mostrar mais ferramentas",
+      "mentionShort": "Mencionar"
     },
     "delete": {
       "message": "Ele será removido para todos.",
@@ -4277,7 +4278,10 @@
       "recordSound": "Gravar som",
       "recordSoundDetail": "Os vídeos gravados a segurar o obturador mantêm o som",
       "haptics": "Vibração",
-      "hapticsDetail": "Um toque leve quando um sticker encaixa no lugar"
+      "hapticsDetail": "Um toque leve quando um sticker encaixa no lugar",
+      "backToCamera": "Câmera",
+      "addToStory": "Adicionar ao story",
+      "recents": "Recentes"
     },
     "sticker": {
       "reveal": "Revelar",

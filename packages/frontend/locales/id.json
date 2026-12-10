@@ -4137,7 +4137,8 @@
       "save": "Simpan",
       "more": "Lainnya",
       "fewerTools": "Tampilkan lebih sedikit alat",
-      "moreTools": "Tampilkan lebih banyak alat"
+      "moreTools": "Tampilkan lebih banyak alat",
+      "mentionShort": "Sebut"
     },
     "delete": {
       "message": "Story ini akan dihapus untuk semua orang.",
@@ -4237,7 +4238,10 @@
       "recordSound": "Rekam suara",
       "recordSoundDetail": "Video yang Anda rekam dengan menahan rana tetap bersuara",
       "haptics": "Getaran",
-      "hapticsDetail": "Getaran ringan saat stiker pas di tempatnya"
+      "hapticsDetail": "Getaran ringan saat stiker pas di tempatnya",
+      "backToCamera": "Kamera",
+      "addToStory": "Tambahkan ke cerita",
+      "recents": "Terbaru"
     },
     "sticker": {
       "reveal": "Ungkap",

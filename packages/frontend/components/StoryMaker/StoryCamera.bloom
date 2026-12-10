@@ -14,6 +14,8 @@ public final class StoryCamera {
   public var open: Bool = false
   /// The photo the composer starts from, while it is open.
   public private(set) var shot: PickedDocument? = none
+  /// The shot is the camera's own (9:16): it fills the story's frame.
+  public private(set) var filled: Bool = false
   /// The composer is open (a sheet's condition is a Bool of its own).
   public private(set) var composing: Bool = false
   /// The composer opens on the text tool (Create: words on a colour).
@@ -22,8 +24,9 @@ public final class StoryCamera {
   public private(set) var seed: [StoryDraftLayer] = []
   public private(set) var ground: [String]? = none
 
-  public func compose(_ photo: PickedDocument) {
+  public func compose(_ photo: PickedDocument, filled: Bool = false) {
     shot = photo
+    self.filled = filled
     composing = true
   }
 
@@ -46,6 +49,7 @@ public final class StoryCamera {
   public func composed() {
     composing = false
     shot = none
+    filled = false
     writing = false
     seed = []
     ground = none
@@ -232,3 +236,6 @@ public final class StoryCameraSettings {
     store.setBool(on, for: "haptics")
   }
 }
+
+/// The carousel's order under the shutter, the story's in the middle (Instagram's POST · STORY · REEL).
+public let STORY_CAMERA_CAROUSEL: [StoryCameraMode] = [.clip, .story, .live]

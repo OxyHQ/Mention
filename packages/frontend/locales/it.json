@@ -4177,7 +4177,8 @@
       "save": "Salva",
       "more": "Altro",
       "fewerTools": "Mostra meno strumenti",
-      "moreTools": "Mostra più strumenti"
+      "moreTools": "Mostra più strumenti",
+      "mentionShort": "Menziona"
     },
     "delete": {
       "message": "Verrà rimossa per tutti.",
@@ -4277,7 +4278,10 @@
       "recordSound": "Registra l'audio",
       "recordSoundDetail": "I video registrati tenendo premuto l'otturatore mantengono l'audio",
       "haptics": "Vibrazione",
-      "hapticsDetail": "Un leggero tocco quando uno sticker si aggancia"
+      "hapticsDetail": "Un leggero tocco quando uno sticker si aggancia",
+      "backToCamera": "Fotocamera",
+      "addToStory": "Aggiungi alla storia",
+      "recents": "Recenti"
     },
     "sticker": {
       "reveal": "Svela",

@@ -4141,7 +4141,8 @@
       "save": "Save",
       "more": "More",
       "fewerTools": "Show fewer tools",
-      "moreTools": "Show more tools"
+      "moreTools": "Show more tools",
+      "mentionShort": "Mention"
     },
     "delete": {
       "message": "It will be removed for everyone.",
@@ -4241,7 +4242,10 @@
       "recordSound": "Record sound",
       "recordSoundDetail": "Videos you hold the shutter for keep their sound",
       "haptics": "Vibration",
-      "hapticsDetail": "A light tap when a sticker snaps into place"
+      "hapticsDetail": "A light tap when a sticker snaps into place",
+      "backToCamera": "Camera",
+      "addToStory": "Add to story",
+      "recents": "Recents"
     },
     "sticker": {
       "reveal": "Reveal",

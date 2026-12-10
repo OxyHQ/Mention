@@ -1,0 +1,115 @@
+// The camera's gallery, as Instagram's "Add to story": the device's newest photos and videos in place, three to a row in 9:16 tiles
+// under the title, the camera's tile first (it goes back to the camera); a press puts the photo or the video in the composer. The
+// library is read once it opens (the photos permission is asked by the camera page first); the web has no such gallery.
+
+import Core
+
+/// Photos and videos the grid shows: the newest 60.
+let STORY_GALLERY_COUNT = 60
+/// Close's target: 52.
+let STORY_GALLERY_HIT = 52.0
+/// Tiles in a row: 3, 2 apart.
+let STORY_GALLERY_COLUMNS = 3
+
+struct StoryGallerySheet: View {
+  let onPick: (PickedDocument) -> Void
+  let onCamera: () -> Void
+  let onClose: () -> Void
+
+  @Environment(\.safeAreaInsets) private var insets
+  @State private var items: [PickedDocument] = []
+  @State private var loaded: Bool = false
+
+  func tile(_ index: Int) -> View {
+    // The first cell is the camera's; the rest the library's, newest first.
+    if index == 0 {
+      return ZStack { Icon(.cameraLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
+      .grow()
+      .aspectRatio(0.5625)
+      .background(.white.opacity(0.1))
+      .role(.button)
+      .label(String(localized: "stories.camera.backToCamera", defaultValue: "Camera"))
+      .onPress { onCamera() }
+    }
+    if index - 1 >= items.count {
+      return ZStack {}.grow().aspectRatio(0.5625)
+    }
+    let item = items[index - 1]
+    let video = (item.mimeType ?? "").hasPrefix("video/")
+    return ZStack {
+      if video {
+        ZStack { Icon(.videoLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
+        .frame(width: .full, height: .full)
+        .background(.white.opacity(0.1))
+      } else {
+        Image(item.url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
+      }
+    }
+    .grow()
+    .aspectRatio(0.5625)
+    .clipped()
+    .role(.button)
+    .label(item.name)
+    .onPress { onPick(item) }
+  }
+
+  func rows() -> View {
+    let count = items.count + 1
+    let rowCount = (count + STORY_GALLERY_COLUMNS - 1) / STORY_GALLERY_COLUMNS
+    VStack(spacing: "2xs") {
+      for row in 0..<rowCount {
+        HStack(spacing: "2xs") {
+          for column in 0..<STORY_GALLERY_COLUMNS { tile(row * STORY_GALLERY_COLUMNS + column).id("\(column)") }
+        }
+        .frame(width: .full)
+        .id("\(row)")
+      }
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .none) {
+        ZStack { Icon(.close).size(.lg).foregroundStyle(.white) }
+        .frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
+        .role(.button)
+        .label(String(localized: "common.close", defaultValue: "Close"))
+        .onPress { onClose() }
+        Text(String(localized: "stories.camera.addToStory", defaultValue: "Add to story"))
+        .font(.lg)
+        .weight(.bold)
+        .foregroundStyle(.white)
+        .textAlign(.center)
+        .grow()
+        ZStack {}.frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
+      }
+      .padding(.top, insets.top)
+      .frame(width: .full)
+      Text(String(localized: "stories.camera.recents", defaultValue: "Recents"))
+      .font(.lg)
+      .weight(.semibold)
+      .foregroundStyle(.white)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      if !loaded {
+        VStack(spacing: "2xs") {
+          for row in 0..<3 {
+            HStack(spacing: "2xs") {
+              for column in 0..<STORY_GALLERY_COLUMNS { Skeleton("rect").grow().aspectRatio(0.5625).id("\(column)") }
+            }
+            .id("\(row)")
+          }
+        }
+      } else {
+        ScrollView { rows() }.grow()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    .task {
+      items = await PhotoLibrary.recent(limit: STORY_GALLERY_COUNT)
+      loaded = true
+    }
+  }
+}

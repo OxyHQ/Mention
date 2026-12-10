@@ -4141,7 +4141,8 @@
       "save": "सेव करें",
       "more": "और",
       "fewerTools": "कम टूल दिखाएँ",
-      "moreTools": "और टूल दिखाएँ"
+      "moreTools": "और टूल दिखाएँ",
+      "mentionShort": "उल्लेख करें"
     },
     "delete": {
       "message": "इसे सभी के लिए हटा दिया जाएगा।",
@@ -4241,7 +4242,10 @@
       "recordSound": "आवाज़ रिकॉर्ड करें",
       "recordSoundDetail": "शटर दबाए रखकर बनाए गए वीडियो में आवाज़ रहती है",
       "haptics": "वाइब्रेशन",
-      "hapticsDetail": "स्टिकर के जगह पर बैठने पर हल्का टैप"
+      "hapticsDetail": "स्टिकर के जगह पर बैठने पर हल्का टैप",
+      "backToCamera": "कैमरा",
+      "addToStory": "स्टोरी में जोड़ें",
+      "recents": "हाल के"
     },
     "sticker": {
       "reveal": "रिवील",

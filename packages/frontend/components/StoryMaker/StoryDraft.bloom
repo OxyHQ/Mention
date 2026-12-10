@@ -151,6 +151,8 @@ public struct StoryDraft: Equatable {
   public var shared: StoryShared? = none
   /// The prompt this story answers.
   public var respondsTo: StoryDraftPrompt? = none
+  /// The picture fills the frame, cropped (the camera's own 9:16 shot); else it is drawn whole over its blurred copy (a gallery's).
+  public var cover: Bool = false
 }
 
 /// A shared card's smallest and largest width share, as the server takes it.
@@ -418,7 +420,7 @@ public func storyDraftBody(_ draft: StoryDraft, mediaId: String?, uploads: [Stri
     ])
   } else if kind == .image || kind == .video {
     if let file = mediaId { out["mediaId"] = String.encode(file) }
-    out["fit"] = String.encode("contain")
+    out["fit"] = String.encode(draft.cover ? "cover" : "contain")
   }
   if kind == .text || kind == .post {
     out["background"] = String.encode(storyHex(draft.ground[0]))
