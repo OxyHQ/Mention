@@ -163,9 +163,18 @@ public func plusAccessRequest(_ accountId: String) -> AccountSettingsRequest {
   )
 }
 
+/// An Oxy answer's payload (`HttpService.unwrapResponse`): the body of its `{ data }` success envelope, unless `data` sits beside a page's
+/// `pagination` or `nextCursor`; any other body as it is.
+public func oxyPayload(_ body: JSONValue?) -> JSONValue? {
+  guard let doc = body, let keys = doc.object?.keys, keys.contains("data") else { return body }
+  // A page's envelope is told by its keys, never their values: the last page sends `nextCursor: null`.
+  if keys.contains("pagination") || keys.contains("nextCursor") { return body }
+  return doc["data"]
+}
+
 /// Whether an access answer for `accountId` grants Plus (`includesPlus`): none when it is another account's or product's ("Account changed").
 public func plusAccessGranted(_ body: JSONValue?, accountId: String) -> Bool? {
-  guard let doc = body else { return none }
+  guard let doc = oxyPayload(body) else { return none }
   if doc["subjectAccountId"]?.string != accountId || doc["productId"]?.string != MENTION_PLUS_PRODUCT_ID { return none }
   for capability in doc["capabilities"]?.array ?? [] {
     if capability["key"]?.string == MENTION_PLUS_CAPABILITY_KEY && !(capability["grantIds"]?.array ?? []).isEmpty { return true }
@@ -176,7 +185,7 @@ public func plusAccessGranted(_ body: JSONValue?, accountId: String) -> Bool? {
 /// The sources an answer lists (`{ subscriptions }`).
 public func plusSubscriptions(_ body: JSONValue?) -> [PlusSubscription] {
   var sources: [PlusSubscription] = []
-  for item in body?["subscriptions"]?.array ?? [] {
+  for item in oxyPayload(body)?["subscriptions"]?.array ?? [] {
     guard let sourceId = item["sourceId"]?.string else { continue }
     let offer = item["offers"]?.array?.last
     sources.append(
@@ -199,7 +208,7 @@ public func plusSubscriptions(_ body: JSONValue?) -> [PlusSubscription] {
 /// The withdrawals an answer lists (`{ withdrawals }`).
 public func plusWithdrawals(_ body: JSONValue?) -> [PlusWithdrawal] {
   var list: [PlusWithdrawal] = []
-  for item in body?["withdrawals"]?.array ?? [] {
+  for item in oxyPayload(body)?["withdrawals"]?.array ?? [] {
     guard let sourceId = item["sourceId"]?.string else { continue }
     list.append(PlusWithdrawal(sourceId: sourceId, requestedAt: item["requestedAt"]?.string))
   }

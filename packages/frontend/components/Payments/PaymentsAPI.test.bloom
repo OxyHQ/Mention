@@ -111,6 +111,8 @@ test("plus: the checkout's answers and refusals") {
     == "https://checkout.peable.to/c/x")
   #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"fulfilled\",\"intentId\":\"i\"}"))?.state == "fulfilled")
   #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"paid\"}")) == none)
+  // Oxy's success envelope is read through (`unwrapResponse`).
+  #expect(plusCheckoutResult(try? JSON.parse("{\"data\":{\"state\":\"closed\",\"intentId\":\"i\"}}"))?.state == "closed")
   #expect(plusCheckoutFailureKey(status: 403, codes: ["PURCHASES_UNAVAILABLE_IN_COUNTRY"]) == "unavailableInCountry")
   #expect(plusCheckoutFailureKey(status: 409, codes: ["PAYMENT_REVIEW_REQUIRED"]) == "review")
   #expect(plusCheckoutFailureKey(status: 502, codes: ["CHECKOUT_PROVIDER_UNAVAILABLE"]) == "providerUnavailable")

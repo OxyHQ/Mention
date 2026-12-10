@@ -11,12 +11,12 @@ import Illustrations
 import Session
 import SettingsAPI
 
-/// One thing Plus gives (`SubscriptionPlan`'s `benefits`).
-struct PlusBenefit {
+/// One thing Plus gives (`SubscriptionPlan`'s `benefits`), drawn as the original's grouped rows: its glyph in the primary colour.
+struct PlusBenefit: Equatable {
   let id: String
   let title: String
   var description: String? = none
-  var icon: View? = none
+  let glyph: Glyph
 }
 
 /// The plan SubscriptionPlans offers: Plus, worded or priced.
@@ -30,7 +30,6 @@ struct PlusPlan {
   var locale: String? = none
   var suffix: String? = none
   var priceDescription: String? = none
-  var benefits: [PlusBenefit] = []
 }
 
 /// `/plus`.
@@ -91,7 +90,7 @@ public struct PlusScreen: View {
       PlusBenefit(
         id: "social",
         title: String(localized: "plus.freeBenefitSocial", defaultValue: "Post, follow and talk across the fediverse"),
-        icon: Icon(.chat3).size(.lg).foregroundStyle(.primary),
+        glyph: .chat3,
       ),
     ]
     if features?.enforced ?? false {
@@ -99,28 +98,28 @@ public struct PlusScreen: View {
         PlusBenefit(
           id: "insights",
           title: String(localized: "plus.benefitInsights", defaultValue: "Advanced post and audience insights"),
-          icon: Icon(.barChart).size(.lg).foregroundStyle(.primary),
+        glyph: .barChart,
         ),
       )
       list.append(
         PlusBenefit(
           id: "schedule",
           title: String(localized: "plus.benefitSchedule", defaultValue: "Schedule posts"),
-          icon: Icon(.time).size(.lg).foregroundStyle(.primary),
+        glyph: .time,
         ),
       )
       list.append(
         PlusBenefit(
           id: "edit",
           title: String(localized: "plus.benefitEdit", defaultValue: "Edit posts for up to 24 hours"),
-          icon: Icon(.editBox).size(.lg).foregroundStyle(.primary),
+        glyph: .editBox,
         ),
       )
       list.append(
         PlusBenefit(
           id: "video",
           title: String(localized: "plus.benefitVideo", defaultValue: "Upload videos up to 20 minutes and 1080p"),
-          icon: Icon(.video).size(.lg).foregroundStyle(.primary),
+        glyph: .video,
         ),
       )
     }
@@ -130,7 +129,7 @@ public struct PlusScreen: View {
           id: "gold",
           title: String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"),
           description: String(localized: "settings.appearance.goldReputationCheck.description"),
-          icon: Icon(.verifiedBadge).size(.lg).foregroundStyle(.primary),
+        glyph: .verifiedBadge,
         ),
       )
     }
@@ -145,7 +144,6 @@ public struct PlusScreen: View {
       id: "plus",
       label: "Plus",
       subtitle: String(localized: "plus.plusSubtitle", defaultValue: "Subscribe to Plus on its own, or access it with Oxy One."),
-      benefits: benefits(),
     )
     if let offer = state.offer, let price = offer.price {
       shown.amount = majorUnits(price.amountMinorUnits, currency: price.currency)
@@ -181,16 +179,20 @@ public struct PlusScreen: View {
         productName: "Mention",
         plans: [plusPlan()],
         // The billing period, then "Save 20% with annual billing." under it while annual is chosen.
+        // SubscriptionPlans keeps the app's views of its first read: what they show is read through bindings, inside them.
         controls: PlusCadenceControls(
           cadence: Binding(get: cadence, set: { value in if !paymentOpen { cadence = value } }),
-          locked: paymentOpen,
+          locked: Binding(get: paymentOpen, set: { _ in }),
+          benefits: Binding(get: benefits(), set: { _ in }),
         ),
         primaryAction: {
           label: actionLabel(state),
           disabled: hasAccess || loading() || !state.purchaseAvailable,
           onPress: { if !hasAccess && !loading() && state.purchaseAvailable { paymentOpen = true } },
         },
-        footer: PlusFooter(notReady: !hasAccess && !state.purchaseAvailable && !catalogueFailed && !loading()),
+        footer: PlusFooter(
+          notReady: Binding(get: !hasAccess && !offerState().purchaseAvailable && !catalogueFailed && !loading(), set: { _ in }),
+        ),
       })
     }
     .topToolbar(TopToolbar("").backLabel(String(localized: "common.back", defaultValue: "Back")).inPage())
@@ -210,11 +212,12 @@ public struct PlusScreen: View {
   }
 }
 
-/// The billing period (`SegmentedControl`, small), then "Save 20% with annual billing." under it while annual is chosen; locked while the
-/// checkout is open.
+/// The billing period (`SegmentedControl`, small), then "Save 20% with annual billing." under it while annual is chosen (locked while the
+/// checkout is open), and what Plus gives as the original's grouped rows, each title and description on as many lines as they take.
 struct PlusCadenceControls: View {
   @Binding var cadence: String
-  var locked: Bool = false
+  @Binding var locked: Bool
+  @Binding var benefits: [PlusBenefit]
 
   var body: some View {
     VStack(alignment: .center, spacing: .lg) {
@@ -229,6 +232,25 @@ struct PlusCadenceControls: View {
       if cadence == "year" {
         Text(String(localized: "plus.payment.annualDiscount", defaultValue: "Save 20% with annual billing.")).font(.xs).textAlign(.center)
       }
+      GroupedSection {
+        for benefit in benefits {
+          if let description = benefit.description {
+            GroupedSectionItem(benefit.title)
+            .description(description)
+            .leadingView(Icon(benefit.glyph).size(.lg).foregroundStyle(.primary))
+            .lines(0)
+            .descriptionLines(0)
+            .chevron(false)
+            .id(benefit.id)
+          } else {
+            GroupedSectionItem(benefit.title)
+            .leadingView(Icon(benefit.glyph).size(.lg).foregroundStyle(.primary))
+            .lines(0)
+            .chevron(false)
+            .id(benefit.id)
+          }
+        }
+      }
     }
     .frame(width: .full)
   }
@@ -236,7 +258,7 @@ struct PlusCadenceControls: View {
 
 /// Under the purchase action: Explore Oxy One, and while Plus is not on sale yet the empty state that says it is being readied.
 struct PlusFooter: View {
-  let notReady: Bool
+  @Binding var notReady: Bool
   @Environment(\.openURL) private var openURL
 
   var body: some View {

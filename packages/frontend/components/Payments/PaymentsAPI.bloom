@@ -149,7 +149,7 @@ public func plusCatalogueRequest() -> AccountSettingsRequest {
 
 /// The catalogue an answer holds, or none for one that is not a catalogue.
 public func plusCatalogue(_ body: JSONValue?) -> PlusCatalogue? {
-  guard let doc = body, let productId = doc["productId"]?.string else { return none }
+  guard let doc = oxyPayload(body), let productId = doc["productId"]?.string else { return none }
   var catalogue = PlusCatalogue(productId: productId, purchase: doc["purchase"]?.string ?? "unavailable")
   for plan in doc["plans"]?.array ?? [] {
     guard let planProduct = plan["productId"]?.string, let offerId = plan["offerId"]?.string else { continue }
@@ -257,7 +257,7 @@ public func plusReviewRequest() -> AccountSettingsRequest {
 
 /// The review an answer holds, none unless it names terms and two dates ("Invalid Mention Plus checkout review").
 public func plusCheckoutReview(_ body: JSONValue?) -> PlusCheckoutReview? {
-  guard let doc = body, let terms = doc["termsVersion"]?.string, !terms.isEmpty else { return none }
+  guard let doc = oxyPayload(body), let terms = doc["termsVersion"]?.string, !terms.isEmpty else { return none }
   guard let month = doc["renewalDates"]?["month"]?.string, Date.parse(iso8601: month) != none else { return none }
   guard let year = doc["renewalDates"]?["year"]?.string, Date.parse(iso8601: year) != none else { return none }
   return PlusCheckoutReview(termsVersion: terms, renewalMonth: month, renewalYear: year)
@@ -300,9 +300,10 @@ public struct PlusCheckoutResult: Equatable {
 }
 
 public func plusCheckoutResult(_ body: JSONValue?) -> PlusCheckoutResult? {
-  guard let state = body?["state"]?.string else { return none }
+  let doc = oxyPayload(body)
+  guard let state = doc?["state"]?.string else { return none }
   if !["pending", "closed", "fulfilled", "unconfigured"].contains(state) { return none }
-  return PlusCheckoutResult(state: state, checkoutUrl: body?["checkoutUrl"]?.string)
+  return PlusCheckoutResult(state: state, checkoutUrl: doc?["checkoutUrl"]?.string)
 }
 
 /// Whether an access answer re-read on Continue already grants Plus (`includesPlus`): none when it is another account's.

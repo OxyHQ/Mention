@@ -136,3 +136,12 @@ test("the profile header is saved as a top-level field, empty removing it") {
   #expect(request.path == "/profile/settings")
   #expect(request.body?["profileHeaderImage"]?.string == "")
 }
+
+test("plus: Oxy's answers are read inside their { data } envelope, a page's as it is") {
+  let wrapped = try JSON.parse("{\"data\":{\"subjectAccountId\":\"acc\",\"productId\":\"mention\",\"capabilities\":[{\"key\":\"plus\",\"grantIds\":[\"g\"]}]}}")
+  #expect(plusAccessGranted(wrapped, accountId: "acc") == true)
+  let page = try JSON.parse("{\"data\":[],\"nextCursor\":null}")
+  // A page travels whole: its `data` stays beside its cursor.
+  #expect(oxyPayload(page)?["data"]?.array != none)
+  #expect(plusWithdrawals(try JSON.parse("{\"data\":{\"withdrawals\":[{\"sourceId\":\"b\",\"requestedAt\":null}]}}")).map { $0.sourceId } == ["b"])
+}
