@@ -298,14 +298,16 @@ let mentionSidebarState = SidebarState()
 
 /// The sidebar's destinations (`useMentionDestinations`): each row with its line glyph, also on the row in front (the kit's sidebar marks that row with its fill, not
 /// with the destination's `activeIcon`, which is the bar's).
-/// Profile's row is the reader's own picture (`avatar`, the session's `destinationAvatar`), as the original's `ProfileAvatar`.
-func mentionSidebarItems(_ signedIn: Bool, communities: Bool = false, avatar: DestinationAvatar? = none) -> [SidebarNavItem] {
+/// Profile's row is the reader's own picture (`avatar`, the session's `destinationAvatar`), as the original's `ProfileAvatar`; Activity's carries the unread total
+/// (`unread`, the destination's `badge: unreadCount`), the bottom bar's own mark.
+func mentionSidebarItems(_ signedIn: Bool, communities: Bool = false, avatar: DestinationAvatar? = none, unread: Int = 0) -> [SidebarNavItem] {
   mentionSidebarRows(signedIn, communities: communities).map { row in
     SidebarNavItem(
       id: row.id,
       label: row.label,
       icon: { _, size in DestinationIcon(id: row.id, active: false, size: size) },
       avatar: row.id == "you" ? avatar : none,
+      badge: row.id == "activity" && unread > 0 ? TabBadge.count(unread) : none,
     )
   }
 }
@@ -459,6 +461,7 @@ public struct MentionSidebar: View {
         session.signedIn,
         communities: canUseCommunities(session.profile?.username),
         avatar: session.destinationAvatar,
+        unread: ActivityStore.shared.unread,
       ),
       selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,
@@ -492,8 +495,6 @@ public struct MentionTabBar: View {
   @Environment(\.pathname) private var pathname
   private let session = MentionSession.shared
   private let actionSlot = ShellActionSlot.shared
-  /// The inbox, whose unread total is Activity's badge (a member, so the bar reads it again as it changes).
-  private let inbox = ActivityStore.shared
 
   var body: some View {
     BottomBar(
@@ -501,7 +502,7 @@ public struct MentionTabBar: View {
       Tab(route: "clips", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
       // The unread total, live (`useUnreadCount` over the `/notifications` events), as the original's destination `badge`.
       Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3")
-        .badge(inbox.unread > 0 ? TabBadge.count(inbox.unread) : none),
+        .badge(ActivityStore.shared.unread > 0 ? TabBadge.count(ActivityStore.shared.unread) : none),
       Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle")
         .avatar(session.destinationAvatar),
     )
