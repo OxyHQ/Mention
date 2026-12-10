@@ -72,8 +72,9 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
 /**
  * The paths whose page the web shell renders with its own content and indexing
  * policy: a first segment, and how many segments the path has. `/watch/<id>`
- * is one: the shell answers it with its post's canonical (`/p/<id>`) and its own
- * verdict, so no `X-Robots-Tag` may contradict that. Bare `/watch` is not.
+ * is one: the shell answers it as the post's video page (`videoPage.ts`), with
+ * its own canonical and verdict, so no `X-Robots-Tag` may contradict that. Bare
+ * `/watch` is not.
  */
 const INDEXED_PATHS: ReadonlyMap<string, number> = new Map([
   ['explore', 1],

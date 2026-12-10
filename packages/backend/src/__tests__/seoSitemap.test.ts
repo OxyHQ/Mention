@@ -5,6 +5,7 @@ import {
   SITEMAP_URL_LIMIT,
   renderSitemapIndex,
   renderUrlSet,
+  renderVideoUrlSet,
   shardPath,
 } from '../services/webshell/seoSitemap';
 
@@ -87,5 +88,47 @@ describe('SEO sitemap XML', () => {
       loc: `https://mention.earth/p/${index}`,
     }));
     expect(() => renderUrlSet(urls)).toThrow('Sitemap URL limit exceeded');
+  });
+});
+
+describe('the video sitemap', () => {
+  it("lists each watch page's video with Google's video extension, escaped", () => {
+    const xml = renderVideoUrlSet([
+      {
+        loc: 'https://mention.earth/watch/1',
+        lastModified: '2026-12-01T10:00:00.000Z',
+        title: 'Tom & Jerry <3',
+        description: 'A chase',
+        thumbnail: 'https://cloud.oxy.so/v?variant=w320&x=1',
+        content: 'https://cloud.oxy.so/v',
+        player: 'https://mention.earth/embed/1',
+        durationSec: 65.4,
+        publishedAt: '2026-11-30T10:00:00.000Z',
+      },
+    ]);
+    expect(xml).toContain('xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"');
+    expect(xml).toContain(
+      '<url><loc>https://mention.earth/watch/1</loc><lastmod>2026-12-01T10:00:00.000Z</lastmod><video:video>',
+    );
+    expect(xml).toContain(
+      '<video:thumbnail_loc>https://cloud.oxy.so/v?variant=w320&amp;x=1</video:thumbnail_loc>',
+    );
+    expect(xml).toContain('<video:title>Tom &amp; Jerry &lt;3</video:title>');
+    expect(xml).toContain('<video:content_loc>https://cloud.oxy.so/v</video:content_loc>');
+    expect(xml).toContain('<video:player_loc>https://mention.earth/embed/1</video:player_loc>');
+    expect(xml).toContain('<video:duration>65</video:duration>');
+    expect(xml).toContain(
+      '<video:publication_date>2026-11-30T10:00:00.000Z</video:publication_date>',
+    );
+  });
+
+  it('is named in the index only when the build listed a video', () => {
+    const base = { profiles: [], posts: [] };
+    expect(renderSitemapIndex(base)).not.toContain('videos.xml');
+    expect(
+      renderSitemapIndex({ ...base, videos: { lastmod: '2026-12-01T10:00:00.000Z' } }),
+    ).toContain(
+      '<sitemap><loc>https://mention.earth/sitemaps/videos.xml</loc><lastmod>2026-12-01T10:00:00.000Z</lastmod></sitemap>',
+    );
   });
 });
