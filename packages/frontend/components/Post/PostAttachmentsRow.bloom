@@ -49,9 +49,6 @@ struct PostAttachmentsRow: View {
   var leftOffset: Double = 0.0
   /// Which media cells are behind the sensitive cover, by media index.
   var concealed: [Bool] = []
-  /// A picture or a video alone in the row (`hasSingleMedia`): its volume.
-  var muted: Bool = true
-  var onMute: () -> Void = {}
   /// A video pressed, by its media index (and a picture when the row opens no viewer: a quoted post's opens the post).
   let onTap: (Int) -> Void
   /// Whether a picture opens the media viewer (`galleryImages.length > 0` on the outer row).
@@ -126,9 +123,9 @@ struct PostAttachmentsRow: View {
           // A video alone: its own width under the ceiling (`PostVideoBox`), the same box in a post, its page and a quote.
           if row.media[i].kind == "gif" {
             // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
-            PostVideoBox(media: row.media[i], url: url, muted: muted, mutable: true, onMute: { onMute() })
+            PostVideoBox(media: row.media[i], url: url, mutable: true)
           } else {
-            PostVideoBox(media: row.media[i], url: url, muted: muted, mutable: true, onMute: { onMute() })
+            PostVideoBox(media: row.media[i], url: url, mutable: true)
             .onPress { press(i) }
           }
         } else if stream != none && row.media[i].kind == "gif" {
@@ -147,14 +144,14 @@ struct PostAttachmentsRow: View {
         .corner("15")
       } else if row.media[i].kind == "gif" && row.media[i].video != none {
         // A native gif (`PostAttachmentGif`): a looping muted video, not tappable: the row's press opens the post.
-        PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+        PostStripVideo(media: row.media[i])
         .frame(width: width, height: rowHeight)
         .background(.surface)
         .corner("15")
       } else if row.media[i].video != none {
         // A video plays in its cell as it does alone (`PostAttachmentVideo`).
         Card {
-          PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+          PostStripVideo(media: row.media[i])
           .frame(width: width, height: rowHeight)
           .background(.surface)
           .corner("15")

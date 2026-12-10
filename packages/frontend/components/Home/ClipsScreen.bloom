@@ -182,9 +182,6 @@ public struct ClipsScreen: View {
   @State private var current: String? = none
   /// The warned reels the reader revealed, in this screen.
   @State private var revealed: [String: Bool] = [:]
-  /// Whether reels play without sound: on until the reader turns the sound on (a browser starts media with sound only
-  /// after a gesture).
-  @State private var muted: Bool = true
   /// The target post's reel, read on its own (`readTarget`), first in the reel, and which of its media the address named.
   @State private var target: ClipReel? = none
   @State private var targetIndex: Int? = none
@@ -345,8 +342,6 @@ public struct ClipsScreen: View {
             reel: row.item,
             active: current.map { $0 == row.item.id } ?? (row.index == 0),
             playbackFeed: playbackFeed(row.item),
-            muted: muted,
-            onMute: { muted = !muted },
             onReveal: { revealed = revealed.setting(row.item.id, true) },
             onProfile: { onProfile(row.item.post.user) },
             onReplies: { replies.open(row.item.post) },
@@ -476,8 +471,6 @@ struct ClipPage: View, Equatable {
   let active: Bool
   /// The feed its playback is reported under; none: not measured.
   var playbackFeed: String? = none
-  let muted: Bool
-  let onMute: () -> Void
   let onReveal: () -> Void
   let onProfile: () -> Void
   /// The reel's replies opened.
@@ -505,8 +498,6 @@ struct ClipPage: View, Equatable {
           wide: reel.wide,
           active: active,
           playbackFeed: playbackFeed,
-          muted: muted,
-          onMute: onMute,
           // A double tap only likes (`handleDoubleTapLike`), never takes a like back.
           onDoubleTap: {
             if !PostEngagement.shared.state(reel.id, "liked", shown: reel.isLiked) {
@@ -524,7 +515,7 @@ struct ClipPage: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.reel == b.reel && a.active == b.active && a.playbackFeed == b.playbackFeed && a.muted == b.muted && a.menu == b.menu
+    a.reel == b.reel && a.active == b.active && a.playbackFeed == b.playbackFeed && a.menu == b.menu
   }
 }
 
@@ -754,8 +745,6 @@ struct ClipVideo: View {
   let active: Bool
   /// The feed its playback is reported under (`useReelChrome`'s `clipPlayback`); none: not measured.
   var playbackFeed: String? = none
-  let muted: Bool
-  let onMute: () -> Void
   let onDoubleTap: () -> Void
   /// The page's overlay (`ClipOverlay`), above the progress.
   let overlay: View
@@ -770,6 +759,8 @@ struct ClipVideo: View {
   /// The words of the caption showing now (`.onCaption`), "" between them.
   @State private var cue: String = ""
   private let captionsShown = ClipsCaptions.shared
+  /// The app's sound (Bloom's `AudioSession`): a reel plays without it until the reader turns it on, for every video of the app.
+  private let audio = AudioSession.shared
 
   func sync(front: Bool, held: Bool) {
     if front && !held { player.play() } else { player.pause() }
@@ -821,8 +812,9 @@ struct ClipVideo: View {
         // No fill of its own: the bands beside a reel drawn whole are the backdrop over the page's black.
         .background(.transparent)
         .onPress {
-          if muted {
-            onMute()
+          // A tap on a reel playing without sound turns the app's sound on (on the web the tap that unlocks the page does).
+          if audio.isMuted {
+            audio.toggleMuted()
           } else {
             let next = !paused
             paused = next
@@ -882,9 +874,7 @@ struct ClipVideo: View {
       sync(front: front, held: false)
       if front { startPlayback() } else { stopPlayback(swiped: true) }
     }
-    .onChange(of: muted) { _, quiet in player.isMuted = quiet }
     .onAppear {
-      player.isMuted = muted
       player.loops = true
       sync(front: active, held: paused)
       startPlayback()

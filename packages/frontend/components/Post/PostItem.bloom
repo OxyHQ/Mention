@@ -151,8 +151,6 @@ public func postQuoteAddress(_ id: String) -> String { "/compose/quote/\(percent
 public struct PostItem: View, Equatable {
   let post: HydratedPost
   var thread: PostThread = PostThread()
-  /// Whether videos play without sound (the reader's choice; `onMute` toggles it).
-  var muted: Bool = true
   /// The clock the age is written against; none: now.
   var now: Date? = none
   /// The post nested in another (PostItem's `isNested`): a card, its header compact (the 20 avatar
@@ -178,7 +176,6 @@ public struct PostItem: View, Equatable {
   /// (`handleReply`: `/compose/reply/<id>`). The other actions (like, repost, send, share, save) and the ⋯ menu are the
   /// row's own: `PostInteractions` and `PostMenu`.
   var onReply: (() -> Void)? = none
-  var onMute: () -> Void = {}
   /// The post's article opened, by its id: the host's own (a reel opens the post); none opens the row's reader over the screen
   /// (`PostArticleModal`, `PostArticleReader`).
   var onArticle: ((String) -> Void)? = none
@@ -507,8 +504,6 @@ public struct PostItem: View, Equatable {
           row: row,
           leftOffset: inset,
           concealed: row.media.map { m in hidden(row, m) },
-          muted: muted,
-          onMute: { onMute() },
           // A video opens the reel at its post and video (`handleVideoPress`: `/clips/<postId>`, `/<index>` in the post's media
           // when it is not the reel's default); a quoted post's media opens the quoted post.
           onTap: { i in nested ? onMedia(i) : onLink(clipsAddress(post, row.media[i].key)) },
@@ -531,13 +526,11 @@ public struct PostItem: View, Equatable {
               post: itemPostOf(quote),
               nested: true,
               now: now,
-              muted: muted,
               onOpen: onOpen,
               onProfile: onProfile,
               onLink: onLink,
               // The nested row's pictures open the quoted post (the gallery is the outer row's).
               onMedia: { _ in onOpen(quote.id) },
-              onMute: onMute,
             )
           },
         )
@@ -782,7 +775,6 @@ public struct PostItem: View, Equatable {
       a.post.communityNote?.id == b.post.communityNote?.id &&
       a.post.repost?.originalPost?.id == b.post.repost?.originalPost?.id &&
       a.thread == b.thread &&
-      a.muted == b.muted &&
       a.full == b.full &&
       a.now == b.now &&
       a.feedDescriptor == b.feedDescriptor &&

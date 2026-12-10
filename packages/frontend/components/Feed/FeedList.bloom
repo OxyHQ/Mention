@@ -28,7 +28,6 @@ public struct FeedActions {
   public var onReply: (HydratedPost) -> Void = { post in push(href: postReplyAddress(post.id)) }
   /// The "Liked by" / "Reposted by" line pressed: the post's likes or reposts.
   public var onSocial: (HydratedPost, FeedPostSliceSocialContext) -> Void = { _, _ in }
-  public var onMute: () -> Void = {}
   /// A row held down (500 ms; a right click on the web), by its post's id: Saved's "Move to folder". None: a hold does nothing of the list's.
   public var onLongPress: ((String) -> Void)? = none
 }
@@ -88,8 +87,6 @@ func feedListItemType(_ item: FeedListItem) -> String {
 public struct FeedList: View {
   let rows: [FeedRow]
   var actions: FeedActions = FeedActions()
-  /// Whether videos play without sound (the reader's choice; `onMute` toggles it).
-  var muted: Bool = true
   /// The feed this list is (`lane|<id>` leaves out its own lane's chip).
   var feedDescriptor: String? = none
   /// A recommendation card, by its placement and its ordinal among the feed's cards. None: the feed
@@ -147,7 +144,6 @@ public struct FeedList: View {
           FeedRowView(
             row: row,
             actions: actions,
-            muted: muted,
             feedDescriptor: feedDescriptor,
             card: card,
             onSeen: feedDescriptor.map { descriptor in { id, visible in impression(descriptor, id, visible) } },
@@ -173,7 +169,6 @@ public struct FeedList: View {
 public struct FeedRowView: View {
   let row: FeedRow
   var actions: FeedActions = FeedActions()
-  var muted: Bool = true
   var feedDescriptor: String? = none
   var card: ((FeedInterstitialSlot, Int) -> View)? = none
   /// A post row on screen (half of it) and off it, by the post's id: the feed's impressions. A card has no post to report.
@@ -186,10 +181,10 @@ public struct FeedRowView: View {
     case let .post(post):
       // A list that acts on a hold (Saved's "Move to folder", the original's `onLongPress` of 500 ms) holds the whole row; any other list adds nothing.
       if let hold = actions.onLongPress {
-        FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor, onSeen: onSeen)
+        FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
         .onLongPress { hold(post.item.id) }
       } else {
-        FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor, onSeen: onSeen)
+        FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
       }
     }
   }
@@ -199,7 +194,6 @@ public struct FeedRowView: View {
 struct FeedPostCell: View {
   let row: FeedPostRow
   let actions: FeedActions
-  var muted: Bool = true
   var feedDescriptor: String? = none
   var onSeen: ((String, Bool) -> Void)? = none
 
@@ -225,14 +219,12 @@ struct FeedPostCell: View {
           closed: closed,
           separator: branch == none,
         ),
-        muted: muted,
         feedDescriptor: feedDescriptor,
         onOpen: { id in actions.onOpen(feedOpenTarget(row, id)) },
         onProfile: actions.onProfile,
         onLink: actions.onLink,
         onMedia: { i in actions.onMedia(shown, i) },
         onReply: { actions.onReply(shown) },
-        onMute: actions.onMute,
         // A reposted reply's "Reposted by" heads its slice, on the parent; the repost row under it
         // draws no second line.
         repostedBy: row.headReposter,
