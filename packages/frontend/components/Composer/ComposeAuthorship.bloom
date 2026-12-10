@@ -11,59 +11,6 @@ import OxyCore
 import OxyHost
 import Profile
 
-/// A language an author can write a post in (`ContentLanguage`): its BCP-47 tag, its own name and its English one.
-public struct ComposeLanguage: Equatable, Identifiable {
-  public let tag: String
-  public let nativeName: String
-  public let englishName: String
-  public var id: String { tag }
-}
-
-/// The languages offered (`CONTENT_LANGUAGES`).
-public let COMPOSE_LANGUAGES: [ComposeLanguage] = [
-  ComposeLanguage(tag: "ar", nativeName: "العربية", englishName: "Arabic"),
-  ComposeLanguage(tag: "bn", nativeName: "বাংলা", englishName: "Bengali"),
-  ComposeLanguage(tag: "ca", nativeName: "Català", englishName: "Catalan"),
-  ComposeLanguage(tag: "cs", nativeName: "Čeština", englishName: "Czech"),
-  ComposeLanguage(tag: "da", nativeName: "Dansk", englishName: "Danish"),
-  ComposeLanguage(tag: "de", nativeName: "Deutsch", englishName: "German"),
-  ComposeLanguage(tag: "el", nativeName: "Ελληνικά", englishName: "Greek"),
-  ComposeLanguage(tag: "en", nativeName: "English", englishName: "English"),
-  ComposeLanguage(tag: "es-ES", nativeName: "Español (España)", englishName: "Spanish (Spain)"),
-  ComposeLanguage(tag: "es-419", nativeName: "Español (Latinoamérica)", englishName: "Spanish (Latin America)"),
-  ComposeLanguage(tag: "eu", nativeName: "Euskara", englishName: "Basque"),
-  ComposeLanguage(tag: "fa", nativeName: "فارسی", englishName: "Persian"),
-  ComposeLanguage(tag: "fi", nativeName: "Suomi", englishName: "Finnish"),
-  ComposeLanguage(tag: "fr", nativeName: "Français", englishName: "French"),
-  ComposeLanguage(tag: "gl", nativeName: "Galego", englishName: "Galician"),
-  ComposeLanguage(tag: "he", nativeName: "עברית", englishName: "Hebrew"),
-  ComposeLanguage(tag: "hi", nativeName: "हिन्दी", englishName: "Hindi"),
-  ComposeLanguage(tag: "hu", nativeName: "Magyar", englishName: "Hungarian"),
-  ComposeLanguage(tag: "id", nativeName: "Bahasa Indonesia", englishName: "Indonesian"),
-  ComposeLanguage(tag: "it", nativeName: "Italiano", englishName: "Italian"),
-  ComposeLanguage(tag: "ja", nativeName: "日本語", englishName: "Japanese"),
-  ComposeLanguage(tag: "ko", nativeName: "한국어", englishName: "Korean"),
-  ComposeLanguage(tag: "nl", nativeName: "Nederlands", englishName: "Dutch"),
-  ComposeLanguage(tag: "no", nativeName: "Norsk", englishName: "Norwegian"),
-  ComposeLanguage(tag: "pl", nativeName: "Polski", englishName: "Polish"),
-  ComposeLanguage(tag: "pt-BR", nativeName: "Português (Brasil)", englishName: "Portuguese (Brazil)"),
-  ComposeLanguage(tag: "pt-PT", nativeName: "Português (Portugal)", englishName: "Portuguese (Portugal)"),
-  ComposeLanguage(tag: "ro", nativeName: "Română", englishName: "Romanian"),
-  ComposeLanguage(tag: "ru", nativeName: "Русский", englishName: "Russian"),
-  ComposeLanguage(tag: "sv", nativeName: "Svenska", englishName: "Swedish"),
-  ComposeLanguage(tag: "th", nativeName: "ไทย", englishName: "Thai"),
-  ComposeLanguage(tag: "tr", nativeName: "Türkçe", englishName: "Turkish"),
-  ComposeLanguage(tag: "uk", nativeName: "Українська", englishName: "Ukrainian"),
-  ComposeLanguage(tag: "vi", nativeName: "Tiếng Việt", englishName: "Vietnamese"),
-  ComposeLanguage(tag: "zh-Hans", nativeName: "简体中文", englishName: "Chinese (Simplified)"),
-  ComposeLanguage(tag: "zh-Hant", nativeName: "繁體中文", englishName: "Chinese (Traditional)"),
-]
-
-/// A tag's entry, an unknown one as itself (`describeContentLanguage`).
-public func composeLanguage(_ tag: String) -> ComposeLanguage {
-  COMPOSE_LANGUAGES.first(where: { $0.tag == tag }) ?? ComposeLanguage(tag: tag, nativeName: tag, englishName: tag)
-}
-
 /// The catalog's tag closest to a locale (`contentLanguageForLocale`): the exact tag, the bare language, the first of the same
 /// language, else English.
 public func composeLanguageForLocale(_ locale: String) -> String {

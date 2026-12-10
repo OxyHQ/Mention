@@ -2,6 +2,7 @@
 // `contentLanguageForLocale` and `PublishAsDialog`'s account filter.
 
 import Composer
+import Core
 
 let T1 = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
 

@@ -768,6 +768,7 @@
     "restrictedNotice": "La moderazione ha limitato questo post. Le altre persone non possono vederlo.",
     "threadPosition": "Post {{index}} di {{total}} del thread",
     "viewConversation": "Mostra conversazione",
+    "showThisThread": "Mostra questo thread",
     "threadContinuation": "Continuazione del thread ({{count}})",
     "repostOptions": "Opzioni di repost",
     "repost": "Reposta",

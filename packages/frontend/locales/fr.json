@@ -768,6 +768,7 @@
     "restrictedNotice": "La modération a restreint ce post. Les autres personnes ne peuvent pas le voir.",
     "threadPosition": "Publication {{index}} sur {{total}} du fil",
     "viewConversation": "Voir la conversation",
+    "showThisThread": "Afficher ce fil",
     "threadContinuation": "Suite du fil ({{count}})",
     "repostOptions": "Options de republication",
     "repost": "Republier",

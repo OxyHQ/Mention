@@ -11,10 +11,11 @@
 // translation that lands after the row moved on still reaches the post it was asked for. The languages the reader reads are
 // the app's language: the account's own list of languages (`user.languages`) comes with the session.
 //
-// Not drawn yet: the busy state of the icon while a translation is asked for (`busy`), and the picker a long press on it
-// opens ("Read this post in", `usePostLanguagePicker`): Bloom's `Action` has neither (`onLongPress`, `busy`). The
-// translate call needs the session (`POST /posts/:id/translate` is on the authenticated router).
+// A long press on the icon opens the picker ("Read this post in", `usePostLanguagePicker`, `PostLanguageSheet`): the renditions the post
+// carries, the one on screen ticked, then the whole catalog to translate into. The translate call needs the session (`POST
+// /posts/:id/translate` is on the authenticated router).
 
+import Core
 import Session
 import MentionTypes
 
@@ -132,6 +133,29 @@ public func postShouldOfferTranslation(
   return !authored
 }
 
+/// The languages offered to translate into (`translateTargets`): the whole catalog less the renditions the post already carries. The
+/// catalog is offered whole, never an inventory of the translations that happen to exist: the server takes any valid tag.
+public func postTranslateTargets(_ options: [PostLanguageOption]) -> [ComposeLanguage] {
+  COMPOSE_LANGUAGES.filter { language in !options.contains(where: { $0.tag == language.tag }) }
+}
+
+/// A tag's name in its own language (`languageLabel`): the catalog's entry, else its base language's, else the tag itself.
+public func postLanguageLabel(_ tag: String) -> String {
+  let exact = composeLanguage(tag).nativeName
+  if exact != tag { return exact }
+  if let base = postLanguageBase(tag) {
+    let named = composeLanguage(base).nativeName
+    if named != base { return named }
+  }
+  return tag
+}
+
+/// What the picker offers for one post: its renditions and the one on screen (`activeTag`: the reader's choice, else the server's).
+public struct PostLanguagePicking: Equatable {
+  public var options: [PostLanguageOption] = []
+  public var activeTag: String? = none
+}
+
 /// What the reader chose for one post (`PostTranslationState`): the language on screen when it is not the server's, the bodies
 /// fetched, and a translation being asked for.
 public struct PostTranslationState: Equatable {
@@ -207,6 +231,21 @@ public final class PostLanguageStore {
     if let target = postTranslateTarget(options, readerLanguages) {
       select(post, target, options: options, language: language)
     }
+  }
+
+  /// What the picker offers for `post` (`usePostLanguage`'s `options` and `activeTag`).
+  public func picking(_ post: HydratedPost) -> PostLanguagePicking {
+    let held = state(post.id)
+    return PostLanguagePicking(
+      options: postLanguageOptions(post.content, post.metadata.language, held.fetched),
+      activeTag: held.selectedTag ?? postServedLanguage(post.content, post.metadata.language),
+    )
+  }
+
+  /// A language chosen in the picker (`selectLanguage`).
+  public func choose(_ post: HydratedPost, _ tag: String, language: String) {
+    let held = state(post.id)
+    select(post, tag, options: postLanguageOptions(post.content, post.metadata.language, held.fetched), language: language)
   }
 
   /// A language chosen (`selectLanguage`): the server's own is no override; a rendition on hand is switched to without a request;

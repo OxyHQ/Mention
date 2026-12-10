@@ -789,6 +789,7 @@
     "restrictedNotice": "قيّد الإشراف هذا المنشور. لا يمكن للآخرين رؤيته.",
     "threadPosition": "المنشور {{index}} من {{total}} في السلسلة",
     "viewConversation": "عرض المحادثة",
+    "showThisThread": "عرض هذه السلسلة",
     "threadContinuation": "متابعة السلسلة ({{count}})",
     "repostOptions": "خيارات إعادة النشر",
     "repost": "إعادة نشر",

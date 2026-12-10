@@ -222,6 +222,8 @@ public struct PostItem: View, Equatable {
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
   @State private var revealed: [String: Bool] = [:]
+  /// The language picker a long press on the translate icon opens ("Read this post in").
+  @State private var languagesOpen: Bool = false
 
   func hidden(_ row: ItemData, _ m: ItemMedia) -> Bool {
     (row.sensitive || !row.warning.isEmpty) && !warningOpen && !(revealed[m.key] ?? false)
@@ -533,7 +535,26 @@ public struct PostItem: View, Equatable {
             PostLanguageStore.shared
             .toggle(post, readerLanguages: [locale.identifier], language: locale.identifier)
           },
+          onTranslateHold: { languagesOpen = true },
           onInsights: detail && post.viewerState.isOwner ? onInsights : none,
+        )
+        .sheet(
+          languagesOpen,
+          {
+            BottomSheet {
+              let picking = PostLanguageStore.shared.picking(post)
+              PostLanguageSheet(
+                options: picking.options,
+                activeTag: picking.activeTag,
+                onSelect: { tag in
+                  languagesOpen = false
+                  PostLanguageStore.shared.choose(post, tag, language: locale.identifier)
+                },
+              )
+            }
+            .label(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in"))
+          },
+          { onDismiss: { languagesOpen = false } },
         )
         .padding(.leading, inset)
         .padding(.trailing, .md)

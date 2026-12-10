@@ -768,6 +768,7 @@
     "restrictedNotice": "A moderação restringiu esta publicação. Outras pessoas não podem vê-la.",
     "threadPosition": "Publicação {{index}} de {{total}} na sequência",
     "viewConversation": "Ver conversa",
+    "showThisThread": "Mostrar esta sequência",
     "threadContinuation": "Continuação da sequência ({{count}})",
     "repostOptions": "Opções de repost",
     "repost": "Repostar",

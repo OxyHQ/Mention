@@ -761,6 +761,7 @@
     "restrictedNotice": "This post was restricted by moderation. Other people can’t see it.",
     "threadPosition": "Post {{index}} of {{total}} in thread",
     "viewConversation": "View conversation",
+    "showThisThread": "Show this thread",
     "threadContinuation": "Thread continuation ({{count}})",
     "repostOptions": "Repost options",
     "repost": "Repost",

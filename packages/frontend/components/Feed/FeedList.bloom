@@ -240,8 +240,7 @@ struct FeedPostCell: View {
       VStack(alignment: .leading, spacing: .none) {
       if showThread {
         FeedThreadLink(
-          // English only, as feedRows.tsx writes it (no catalog key yet).
-          text: "Show this thread",
+          text: String(localized: "post.showThisThread", defaultValue: "Show this thread"),
           separator: true,
           onPress: { actions.onOpen(shown.id) },
         )

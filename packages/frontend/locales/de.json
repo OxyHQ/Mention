@@ -761,6 +761,7 @@
     "restrictedNotice": "Die Moderation hat diesen Beitrag eingeschränkt. Andere können ihn nicht sehen.",
     "threadPosition": "Beitrag {{index}} von {{total}} im Thread",
     "viewConversation": "Unterhaltung ansehen",
+    "showThisThread": "Diesen Thread anzeigen",
     "threadContinuation": "Fortsetzung des Threads ({{count}})",
     "repostOptions": "Repost-Optionen",
     "repost": "Reposten",

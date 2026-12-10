@@ -761,6 +761,7 @@
     "restrictedNotice": "Postingan ini dibatasi oleh moderasi. Orang lain tidak dapat melihatnya.",
     "threadPosition": "Postingan {{index}} dari {{total}} dalam utas",
     "viewConversation": "Lihat percakapan",
+    "showThisThread": "Tampilkan utas ini",
     "threadContinuation": "Lanjutan utas ({{count}})",
     "repostOptions": "Opsi repost",
     "repost": "Repost",

@@ -761,6 +761,7 @@
     "restrictedNotice": "この投稿はモデレーションにより制限されています。他のユーザーには表示されません。",
     "threadPosition": "スレッド内の投稿 {{index}} / {{total}}",
     "viewConversation": "会話を見る",
+    "showThisThread": "このスレッドを表示",
     "threadContinuation": "スレッドの続き（{{count}}）",
     "repostOptions": "リポストのオプション",
     "repost": "リポスト",

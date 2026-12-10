@@ -761,6 +761,7 @@
     "restrictedNotice": "Bu gönderi moderasyon tarafından kısıtlandı. Diğer kişiler göremez.",
     "threadPosition": "Dizideki {{total}} gönderiden {{index}}. gönderi",
     "viewConversation": "Sohbeti görüntüle",
+    "showThisThread": "Bu diziyi göster",
     "threadContinuation": "Dizinin devamı ({{count}})",
     "repostOptions": "Yeniden paylaşım seçenekleri",
     "repost": "Yeniden paylaş",

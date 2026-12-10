@@ -768,6 +768,7 @@
     "restrictedNotice": "La moderació ha restringit aquesta publicació. Les altres persones no la poden veure.",
     "threadPosition": "Publicació {{index}} de {{total}} del fil",
     "viewConversation": "Mostra la conversa",
+    "showThisThread": "Mostra aquest fil",
     "threadContinuation": "Continuació del fil ({{count}})",
     "repostOptions": "Opcions de republicació",
     "repost": "Republicar",

@@ -91,3 +91,30 @@ test("the reader's own post offers no translation") {
   let post = samplePost(owner: true, contentJSON: "{\"text\":\"Hola\",\"textLang\":\"es\"}")
   #expect(!PostLanguageStore().reading(post, readerLanguages: ["en"]).canTranslate)
 }
+
+test("the picker offers the post's renditions, the one on screen ticked, and every other catalog language to translate into") {
+  let post = samplePost(
+    contentJSON: "{\"text\":\"Hola\",\"textLang\":\"es-ES\",\"variants\":[{\"tag\":\"es-ES\",\"source\":\"author\",\"text\":\"Hola\"},{\"tag\":\"en\",\"source\":\"machine\",\"text\":\"Hello\"}]}",
+  )
+  let store = PostLanguageStore()
+  let picking = store.picking(post)
+  #expect(picking.options.map { $0.tag } == ["es-ES", "en"])
+  #expect(picking.activeTag == "es-ES")
+  let targets = postTranslateTargets(picking.options)
+  #expect(!targets.contains(where: { $0.tag == "en" || $0.tag == "es-ES" }))
+  #expect(targets.contains(where: { $0.tag == "fr" }))
+  // A rendition on hand is switched to without a request, and the picker then ticks it.
+  store.choose(post, "en", language: "en")
+  #expect(store.picking(post).activeTag == "en")
+  #expect(store.reading(post, readerLanguages: ["en"]).displayText == "Hello")
+  // The server's own language is no override.
+  store.choose(post, "es-ES", language: "en")
+  #expect(store.reading(post, readerLanguages: ["en"]).displayText == none)
+}
+
+test("a language's label is its own name, its base language's, else the tag") {
+  #expect(postLanguageLabel("fr") == "Français")
+  #expect(postLanguageLabel("es-ES") == "Español (España)")
+  #expect(postLanguageLabel("fr-CA") == "Français")
+  #expect(postLanguageLabel("xx") == "xx")
+}

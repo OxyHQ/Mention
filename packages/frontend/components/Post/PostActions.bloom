@@ -20,6 +20,8 @@ struct PostActionRow: View, Equatable {
   var isTranslated: Bool = false
   var translating: Bool = false
   var onTranslate: () -> Void = {}
+  /// A long press on it: the picker of every language the post can be read in (`onTranslateLongPress`, "Read in another language").
+  var onTranslateHold: (() -> Void)? = none
   /// The owner's insights on their focal post (PostActions' `onInsightsPress`), after the translate.
   var onInsights: (() -> Void)? = none
 
@@ -60,6 +62,7 @@ struct PostActionRow: View, Equatable {
         .active(isTranslated)
         .loading(translating)
         .onPress { onTranslate() }
+        .onLongPress(onTranslateHold)
       }
       if let insights = onInsights {
         Action(.barChartBox, String(localized: "postActions.insights", defaultValue: "Insights"))
@@ -83,6 +86,7 @@ struct PostActionRow: View, Equatable {
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       a.translating == b.translating &&
+      (a.onTranslateHold == none) == (b.onTranslateHold == none) &&
       (a.onInsights == none) == (b.onInsights == none)
   }
 }

@@ -761,6 +761,7 @@
     "restrictedNotice": "मॉडरेशन ने इस पोस्ट को प्रतिबंधित किया है। दूसरे लोग इसे नहीं देख सकते।",
     "threadPosition": "थ्रेड की {{total}} में से {{index}} पोस्ट",
     "viewConversation": "बातचीत देखें",
+    "showThisThread": "यह थ्रेड दिखाएँ",
     "threadContinuation": "थ्रेड का अगला भाग ({{count}})",
     "repostOptions": "रीपोस्ट विकल्प",
     "repost": "रीपोस्ट करें",
