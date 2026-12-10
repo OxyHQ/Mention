@@ -10,6 +10,7 @@ import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { loadPublicReputationTotal } from '../services/accounts/publicReputationTotal';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
+import { countHighlights } from '../db/stories/highlightRepository';
 
 const router = Router();
 
@@ -29,6 +30,11 @@ interface PublicProfileDesignResponse {
    * arrive together. Omitted when Oxy did not supply a total.
    */
   reputationTotal?: number;
+  /**
+   * How many story highlights the account keeps, so a client can hold their row's room from the
+   * first frame (each reader may see fewer: `GET /stories/highlights/users/:userId` decides).
+   */
+  highlightsCount?: number;
   profileHeaderImage?: string;
   profileMedia?: ProfileMedia;
   privacy?: {
@@ -70,6 +76,8 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     const factsRead = loadPublicProfileFacts(userId);
     factsRead.catch(() => undefined);
     const reputationRead = loadPublicReputationTotal(userId);
+    const highlightsRead = countHighlights(userId);
+    highlightsRead.catch(() => undefined);
     const [erased, doc] = await Promise.all([isAccountErased(userId), loadUserSettings(userId)]);
 
     // An account Oxy told us was deleted has no profile to describe. Without this
@@ -94,12 +102,17 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     // User has access - return full profile design data with privacy info
     const response = extractPublicProfileData(doc, userId) as PublicProfileDesignResponse;
 
-    const [{ counts, remote }, reputationTotal] = await Promise.all([factsRead, reputationRead]);
+    const [{ counts, remote }, reputationTotal, highlightsCount] = await Promise.all([
+      factsRead,
+      reputationRead,
+      highlightsRead,
+    ]);
 
     response.postsCount = counts.postsCount;
     response.boostsCount = counts.boostsCount;
     response.repliesCount = counts.repliesCount;
     if (reputationTotal !== undefined) response.reputationTotal = reputationTotal;
+    if (highlightsCount > 0) response.highlightsCount = highlightsCount;
     if (remote) response.remote = remote;
 
     // Report the same resolved policy used by the access check, including the

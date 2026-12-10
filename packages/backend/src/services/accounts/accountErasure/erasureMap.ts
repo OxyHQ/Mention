@@ -642,6 +642,13 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: "Other people muting the account's stories. Nothing is left to mute.",
   },
   {
+    table: 'story_highlights',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's highlights. Their items cascade; the stories in them go with `stories`.",
+  },
+  {
     table: 'watch_history',
     column: 'oxyUserId',
     disposition: 'delete-row',

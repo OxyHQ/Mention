@@ -2041,6 +2041,20 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ['story_reactions.oxyUserId', 'a person who reacted to a story; a story is read as oneself'],
   ['story_close_friends.ownerOxyUserId', 'the author whose close friends list it is, a person'],
   ['story_mutes.userId', 'the reader who muted the stories, a person'],
+  [
+    'story_highlights.oxyUserId',
+    "a highlight's author, a person: a highlight gathers its author's stories, never a channel's",
+  ],
+  ['story_highlights.coverStoryId', 'a story, which a channel never makes'],
+  ['story_highlights.coverMediaId', 'an Oxy file id'],
+  [
+    'story_highlight_items.highlightId',
+    'a highlight, which a channel never makes; it cascades from the highlight',
+  ],
+  [
+    'story_highlight_items.storyId',
+    'a story, which a channel never makes; it cascades from the story',
+  ],
 ]);
 
 /**

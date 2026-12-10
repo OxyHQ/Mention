@@ -3,10 +3,11 @@
  *
  * ## Who sees a story
  *
- * Its author always. Anyone else only while it is up, only when Oxy lets them see the author's
- * profile (`profilesVisibleTo`: no block either way, not a private account they do not follow, not
- * one a supervision policy keeps from them), and only inside its audience: `everyone`, the author's
- * `followers`, or the author's `close_friends`. Every read and every act (seen, like, reaction,
+ * Its author always. Anyone else only while it is up (or through one of the author's highlights,
+ * `highlightService.ts`), only when Oxy lets them see the author's profile (`profilesVisibleTo`: no
+ * block either way, not a private account they do not follow, not one a supervision policy keeps
+ * from them), and only inside its audience: `everyone`, the author's `followers`, or the author's
+ * `close_friends`. Every read and every act (seen, like, reaction,
  * reply) passes through {@link visibleStories}, so a reader can do nothing to a story they could not
  * open.
  *
@@ -113,9 +114,10 @@ class AudienceLookup {
 
 /**
  * Among `rows`, the stories `reader` may see (their own, and others' by profile access and
- * audience), in the order given.
+ * audience), in the order given. It does not look at `expires_at`: the caller chose the rows (up
+ * now for the tray, a highlight's for a highlight).
  */
-async function visibleStories(
+export async function visibleStories(
   reader: StoryReader,
   rows: readonly StoryRow[],
   audience = new AudienceLookup(reader),
@@ -202,16 +204,21 @@ function toItem(
   };
 }
 
-/** `rows` (visible to the reader) grouped by author, each with their items and rings. */
-async function groupByAuthor(reader: StoryReader, rows: StoryRow[]): Promise<StoryTrayUser[]> {
+/**
+ * `rows` (each one the reader may see) as the reader receives them, in the order given: their
+ * overlays, the reader's seen mark and heart, and on the reader's own the count of who saw it.
+ */
+export async function hydrateStories(
+  reader: StoryReader,
+  rows: readonly StoryRow[],
+): Promise<HydratedStory[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const ownIds = rows.filter((row) => row.oxyUserId === reader.viewerId).map((row) => row.id);
-  const [overlays, state, viewCounts, profiles] = await Promise.all([
+  const [overlays, state, viewCounts] = await Promise.all([
     overlaysOf(ids),
     viewerStateOf(reader.viewerId, ids),
     viewCountsOf(ownIds),
-    resolveKnownUsers(rows.map((row) => row.oxyUserId)),
   ]);
   const overlaysByStory = new Map<string, StoryOverlayRow[]>();
   for (const overlay of overlays) {
@@ -219,6 +226,24 @@ async function groupByAuthor(reader: StoryReader, rows: StoryRow[]): Promise<Sto
     if (list) list.push(overlay);
     else overlaysByStory.set(overlay.storyId, [overlay]);
   }
+  return rows.map((row) => {
+    const isOwn = row.oxyUserId === reader.viewerId;
+    return toItem(row, overlaysByStory.get(row.id) ?? [], {
+      seen: isOwn || state.seen.has(row.id),
+      liked: state.liked.has(row.id),
+      ...(isOwn ? { viewerCount: viewCounts.get(row.id) ?? 0 } : {}),
+    });
+  });
+}
+
+/** `rows` (visible to the reader) grouped by author, each with their items and rings. */
+async function groupByAuthor(reader: StoryReader, rows: StoryRow[]): Promise<StoryTrayUser[]> {
+  if (rows.length === 0) return [];
+  const [hydrated, profiles] = await Promise.all([
+    hydrateStories(reader, rows),
+    resolveKnownUsers(rows.map((row) => row.oxyUserId)),
+  ]);
+  const itemById = new Map(hydrated.map((item) => [item.id, item]));
 
   const byAuthor = new Map<string, StoryRow[]>();
   for (const row of rows) {
@@ -231,20 +256,16 @@ async function groupByAuthor(reader: StoryReader, rows: StoryRow[]): Promise<Sto
   for (const [authorId, authored] of byAuthor) {
     const user: PostUser | undefined = profiles.get(authorId);
     if (!user) continue;
-    const isOwn = authorId === reader.viewerId;
     const items = authored
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map((row) =>
-        toItem(row, overlaysByStory.get(row.id) ?? [], {
-          seen: isOwn || state.seen.has(row.id),
-          liked: state.liked.has(row.id),
-          ...(isOwn ? { viewerCount: viewCounts.get(row.id) ?? 0 } : {}),
-        }),
-      );
+      .flatMap((row) => {
+        const item = itemById.get(row.id);
+        return item ? [item] : [];
+      });
     users.push({
       user,
       items,
-      isOwn,
+      isOwn: authorId === reader.viewerId,
       closeFriends: items.some((item) => !item.seen && item.audience === 'close_friends'),
       allSeen: items.every((item) => item.seen),
     });

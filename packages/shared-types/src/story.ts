@@ -2,7 +2,9 @@
  * Stories: a picture, a video or words on a colour that a person shares for 24 hours, the wire
  * shapes of `/stories` (docs/api.mdx, "Stories").
  *
- * A story is made only in the native app; every client reads, replies and reacts.
+ * A story is made only in the native app; every client reads, replies and reacts. A story that came
+ * down stays in its author's archive, from which they gather highlights for their profile; every
+ * client reads and edits those.
  */
 
 import type { PostUser } from './post';
@@ -24,6 +26,18 @@ export const MAX_STORY_CLOSE_FRIENDS = 500;
 
 /** Stories one `POST /stories/seen` may mark. */
 export const MAX_STORY_SEEN_BATCH = 100;
+
+/** Highlights one person may keep on their profile. */
+export const MAX_STORY_HIGHLIGHTS = 100;
+
+/** Stories one highlight may hold. */
+export const MAX_STORY_HIGHLIGHT_ITEMS = 100;
+
+/** Characters a highlight's title may hold. */
+export const MAX_STORY_HIGHLIGHT_TITLE_LENGTH = 30;
+
+/** Stories one page of `GET /stories/archive` lists. */
+export const STORY_ARCHIVE_PAGE_SIZE = 30;
 
 /** What a story shows. */
 export const STORY_KINDS = ['image', 'video', 'text'] as const;
@@ -172,4 +186,72 @@ export interface StoryReplyResponse {
 /** `GET /stories/close-friends` and `GET /stories/mutes`. */
 export interface StoryPeopleResponse {
   users: PostUser[];
+}
+
+/** `GET /stories/archive`: the reader's own stories, up now or down, newest first. */
+export interface StoryArchiveResponse {
+  items: HydratedStory[];
+  /** Pass back as `?cursor=` for the next page; absent on the last. */
+  nextCursor?: string;
+}
+
+/** A highlight as a profile lists it. */
+export interface StoryHighlight {
+  id: string;
+  title: string;
+  /**
+   * The cover's picture: the image the author uploaded, else the cover story's picture or video
+   * still. Absent when the cover is words on a colour (`coverBackground`).
+   */
+  coverUrl?: string;
+  /** The cover story's colour, `#RRGGBB`, when it is words on a colour. */
+  coverBackground?: string;
+  /** How many of its stories the reader may see. */
+  itemCount: number;
+  /** ISO times. */
+  createdAt: string;
+  updatedAt: string;
+  /**
+   * The author's own choice of cover, sent to the author only: a story of the highlight, or an
+   * image they uploaded. Neither: the first story is the cover.
+   */
+  coverStoryId?: string;
+  coverMediaId?: string;
+}
+
+/** `GET /stories/highlights/users/:userId`: that person's highlights the reader may see, newest first. */
+export interface StoryHighlightsResponse {
+  highlights: StoryHighlight[];
+}
+
+/** `GET /stories/highlights/:id`, and what a create or an edit answers. */
+export interface StoryHighlightResponse {
+  highlight: StoryHighlight;
+  /** Its author. */
+  user: PostUser;
+  /** The reader is its author. */
+  isOwn: boolean;
+  /** Its stories the reader may see, in the author's order. */
+  items: HydratedStory[];
+}
+
+/** `POST /stories/highlights`. */
+export interface CreateStoryHighlightRequest {
+  title: string;
+  /** Stories of the author's own (up now or in the archive), in the order the highlight shows them. */
+  storyIds: string[];
+  /** The cover: one of `storyIds`, or an image the author uploaded to their Oxy files; neither: the first story. */
+  coverStoryId?: string;
+  coverMediaId?: string;
+}
+
+/**
+ * `PATCH /stories/highlights/:id`: only what changes. `storyIds` replaces the stories and their
+ * order; a cover replaces the other kind; `null` for both puts the first story back as the cover.
+ */
+export interface UpdateStoryHighlightRequest {
+  title?: string;
+  storyIds?: string[];
+  coverStoryId?: string | null;
+  coverMediaId?: string | null;
 }

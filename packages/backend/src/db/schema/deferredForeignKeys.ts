@@ -80,7 +80,7 @@ import {
   postVariantMedia,
 } from './postContent';
 import { postEngagementRanks, posts } from './posts';
-import { stories } from './stories';
+import { stories, storyHighlights } from './stories';
 import { membershipMedia } from './memberships';
 import { userBehaviorTopics, userSettings, userSettingsLabelActions } from './userProfile';
 
@@ -576,6 +576,13 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     reason:
       'The Oxy file id of the picture or the video a story shows — Oxy owns files, ' +
       'and the author uploaded it to their own.',
+  },
+  {
+    table: storyHighlights,
+    column: storyHighlights.coverMediaId,
+    reason:
+      "The Oxy file id of the image a highlight's author uploaded as its cover — Oxy owns " +
+      'files, and the author uploaded it to their own.',
   },
   {
     table: postAttachments,
