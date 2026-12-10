@@ -47,10 +47,11 @@ public func storyDraftSharing(_ post: StorySharedPost) -> StoryDraft {
   StoryDraft(shared: storyShared(post, card: none))
 }
 
-/// The shared card moved down by `dy` of a preview `height` tall from where the finger went down (`fromY`), kept on the frame.
-public func storyDraftMovedCard(_ fromY: Double, dy: Double, height: Double) -> Double {
-  if height <= 0.0 { return fromY }
-  return min(1.0, max(0.0, fromY + dy / height))
+/// The shared card moved by `delta` (across or down) of a preview `length` (its width or its height) from where the finger went
+/// down (`from`), kept on the frame.
+public func storyDraftMovedCard(_ from: Double, dy delta: Double, height length: Double) -> Double {
+  if length <= 0.0 { return from }
+  return min(1.0, max(0.0, from + delta / length))
 }
 
 /// The shared card pinched by `factor` from its width share when the pinch began (`fromScale`), kept within the server's bounds.
@@ -137,7 +138,7 @@ public func storyDraftRequest(_ draft: StoryDraft, mediaId: String?) -> CreateSt
     return CreateStoryRequest(
       kind: .post,
       sharedPostId: post.id,
-      card: StoryCardPlacement(x: 0.5, y: post.y, scale: post.scale, rotation: 0.0),
+      card: StoryCardPlacement(x: post.x, y: post.y, scale: post.scale, rotation: 0.0),
       audience: draft.closeFriends ? .closeFriends : .everyone,
       overlays: overlays,
     )

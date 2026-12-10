@@ -46,6 +46,7 @@ test("a shared post's story sends the post, where its card sits and its audience
   #expect(storyDraftKind(draft) == StoryMediaKind.post)
   draft.closeFriends = true
   var card = draft.shared!
+  card.x = 0.4
   card.y = 0.35
   card.scale = 0.6
   draft.shared = card
@@ -54,7 +55,7 @@ test("a shared post's story sends the post, where its card sits and its audience
   #expect(request.sharedPostId == "clip-1")
   #expect(request.card?.y == 0.35)
   #expect(request.card?.scale == 0.6)
-  #expect(request.card?.x == 0.5)
+  #expect(request.card?.x == 0.4)
   #expect(request.mediaId == none)
   #expect(request.text == none)
   #expect(request.audience == StoryAudience.closeFriends)

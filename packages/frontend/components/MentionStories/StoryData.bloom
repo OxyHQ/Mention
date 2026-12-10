@@ -101,6 +101,7 @@ public func storyShared(_ post: StorySharedPost, card: StoryCardPlacement?) -> S
     aspect: aspect,
     duration: media?.durationSec,
     text: post.text,
+    x: card?.x ?? 0.5,
     y: card?.y ?? 0.5,
     scale: card?.scale ?? 0.8,
     rotation: card?.rotation ?? 0.0,

@@ -1,6 +1,6 @@
 // Making a story, on Android and iOS (the tray's "+"): a picture or a video from the gallery, a photo the system's camera takes now
 // (`PhotoPicker.pick(source: .camera)`), or words on a colour; or, from a post's or a clip's Share ("Add to your story"), the post as
-// a card over its own blurred picture, moved up and down with a finger and sized with two; people named
+// a card over its own blurred picture, moved with a finger and sized with two; people named
 // and links laid over it; shared with everyone or with close friends. The picture or the video is uploaded to the reader's Oxy
 // files, public (stories are served from the CDN), then `POST /stories`. The web never makes a story (`StoryComposer.web.bloom`).
 
@@ -41,6 +41,7 @@ public struct StoryComposer: View {
   private let store = StoryStore.shared
   @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft()
   /// Where the shared card was, and how wide, when the finger (or the pinch) went down.
+  @State private var cardFromX: Double = 0.5
   @State private var cardFromY: Double = 0.5
   @State private var cardFromScale: Double = 0.8
   @State private var tool: StoryComposerTool = .closed
@@ -148,10 +149,11 @@ public struct StoryComposer: View {
     }
   }
 
-  /// The shared card follows the finger down the preview (a phone's preview is about `STORY_COMPOSER_PREVIEW` tall).
-  func moveCard(_ dy: Double) {
+  /// The shared card follows the finger over the preview (a phone's preview is about `STORY_COMPOSER_PREVIEW` tall, 9:16).
+  func moveCard(_ dx: Double, _ dy: Double) {
     guard let current = draft.shared else { return }
     var post = current
+    post.x = storyDraftMovedCard(cardFromX, dy: dx, height: STORY_COMPOSER_PREVIEW * STORY_RATIO)
     post.y = storyDraftMovedCard(cardFromY, dy: dy, height: STORY_COMPOSER_PREVIEW)
     draft.shared = post
   }
@@ -165,6 +167,7 @@ public struct StoryComposer: View {
 
   /// The gestures settled: the next one starts from here.
   func settleCard() {
+    cardFromX = draft.shared?.x ?? 0.5
     cardFromY = draft.shared?.y ?? 0.5
     cardFromScale = draft.shared?.scale ?? 0.8
   }
@@ -351,9 +354,9 @@ public struct StoryComposer: View {
     VStack(alignment: .center, spacing: .sm) {
       head()
       if draft.shared != none {
-        // A shared post's card: a drag moves it up and down, a pinch sizes it.
+        // A shared post's card: a drag moves it, a pinch sizes it.
         preview()
-        .drag(.vertical) { d in moveCard(d.y) }
+        .drag { d in moveCard(d.x, d.y) }
         .onDragEnded { _ in settleCard() }
         .pinch { p in scaleCard(p.scale) }
         .onPinchEnded { _ in settleCard() }
