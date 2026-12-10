@@ -3891,7 +3891,7 @@
       "none": "No posts about these yet. Try another topic."
     },
     "done": {
-      "title": "You're all set",
+      "title": "You’re all set",
       "body": "Your feed is ready. You can change your interests and who you follow any time.",
       "cta": "Go to my feed",
       "topics_one": "{{count}} topic",

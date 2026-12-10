@@ -199,7 +199,7 @@ struct RootLayout: View {
             // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the
             // video upload, whose own bottom toolbar holds Publish.
             fullScreen: ["/compose", "/welcome", "/video-upload"].contains(
-              where: { route in pathname == route || pathname.hasPrefix("\(route)/") },
+              where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
             ),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
             dock: LiveRoomSession.shared.docked ? LiveRoomDock() : none,

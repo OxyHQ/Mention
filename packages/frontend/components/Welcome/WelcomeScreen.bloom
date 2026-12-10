@@ -21,9 +21,8 @@ let WELCOME_ENTER_MS = 300.0
 let WELCOME_ENTER_CURVE: [Double] = [0.25, 1.0, 0.5, 1.0]
 /// How far a step travels as it arrives.
 let WELCOME_ENTER_DISTANCE = 32.0
-/// The flow's column: a phone's width on a desktop, wider for the topics and their peek side by side.
+/// The flow's column: a phone's width, on a desktop too (the flow is the shell's main panel there).
 let WELCOME_COLUMN = 600.0
-let WELCOME_COLUMN_WIDE = 1040.0
 
 func welcomeEnter(_ from: Double, _ to: Double) -> [Keyframe] {
   [Keyframe.timingCurve(to, WELCOME_ENTER_CURVE[0], WELCOME_ENTER_CURVE[1], WELCOME_ENTER_CURVE[2], WELCOME_ENTER_CURVE[3], duration: WELCOME_ENTER_MS)]
@@ -89,7 +88,7 @@ struct WelcomeDone: View {
       .accessibilityHidden(true)
       .keyframes(WELCOME_DONE_POP, true)
       VStack(alignment: .center, spacing: .sm) {
-        Text(String(localized: "welcome.done.title", defaultValue: "You're all set")).font(.display3).weight(.bold).textAlign(.center).headingLevel(1)
+        Text(String(localized: "welcome.done.title", defaultValue: "You’re all set")).font(.display3).weight(.bold).textAlign(.center).headingLevel(1)
         Text(String(localized: "welcome.done.body", defaultValue: "Your feed is ready. You can change your interests and who you follow any time."))
         .font(.lg)
         .leading("24px")
@@ -122,7 +121,6 @@ public struct WelcomeScreen: View {
   var preview: Bool = false
 
   private let session = MentionSession.shared
-  private let viewport = Viewport.shared
 
   /// The steps, fixed as the flow opens (the profile step stays once offered, even after the person fills the profile in).
   @State private var steps: [WelcomeStep] = welcomeSteps(profileMissing: false)
@@ -207,7 +205,7 @@ public struct WelcomeScreen: View {
     case WelcomeStep.profile:
       return String(localized: "welcome.profile.title", defaultValue: "Make it yours")
     default:
-      return String(localized: "welcome.done.title", defaultValue: "You're all set")
+      return String(localized: "welcome.done.title", defaultValue: "You’re all set")
     }
   }
 
@@ -287,9 +285,9 @@ public struct WelcomeScreen: View {
         .liveRegion(.polite)
       }
       if done {
-        Button(primaryLabel()).size(.lg).frame(width: .full).onPress { leave() }
+        Button(primaryLabel()).size(.lg).tint(.neutral).inverted().frame(width: .full).onPress { leave() }
       } else {
-        Button(primaryLabel()).size(.lg).onPress { goForward() }
+        Button(primaryLabel()).size(.lg).tint(.neutral).inverted().onPress { goForward() }
       }
     }
     .frame(width: .full, maxWidth: WELCOME_COLUMN)
@@ -317,18 +315,17 @@ public struct WelcomeScreen: View {
   }
 
   public var body: some View {
-    let wideTopics = step() == WelcomeStep.topics && viewport.wide
     VStack(alignment: .stretch, spacing: .none) {
       VStack(alignment: .center, spacing: .none) {
         WelcomeProgress(fills: welcomeSegmentFills(steps, current: current), current: current)
-        .frame(width: .full, maxWidth: wideTopics ? WELCOME_COLUMN_WIDE : WELCOME_COLUMN)
+        .frame(width: .full, maxWidth: WELCOME_COLUMN)
         .padding(.horizontal, .lg)
         .padding(.bottom, .md)
       }
       ScrollView {
         VStack(alignment: .center, spacing: .none) {
           VStack(alignment: .stretch, spacing: .none) { content() }
-          .frame(width: .full, maxWidth: wideTopics ? WELCOME_COLUMN_WIDE : WELCOME_COLUMN)
+          .frame(width: .full, maxWidth: WELCOME_COLUMN)
           .padding(.horizontal, .lg)
           .padding(.top, .lg)
           .padding(.bottom, "3xl")

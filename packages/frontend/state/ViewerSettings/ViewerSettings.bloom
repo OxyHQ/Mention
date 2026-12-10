@@ -196,9 +196,16 @@ public final class ViewerSettings {
 
 /// Where the gate sends a reader at `pathname`, or none: the welcome (with `next` unless it is home) while the server has answered that
 /// this account has not been through it; nothing on `/welcome` itself.
+/// `pathname` is the address of the screen in front, its query included (`/welcome?next=…`): the welcome is recognised by its path, or
+/// the gate would send the welcome to itself.
 public func welcomeGatePath(_ pathname: String, needsWelcome: Bool) -> String? {
-  if !needsWelcome || pathname == "/welcome" { return none }
+  if !needsWelcome || routePath(pathname) == "/welcome" { return none }
   return pathname == "/" ? "/welcome" : "/welcome?next=\(percentEncoded(pathname))"
+}
+
+/// An address's path, without its query (`/welcome?preview=1` is `/welcome`).
+public func routePath(_ address: String) -> String {
+  address.components(separatedBy: "?").first ?? address
 }
 
 /// The gate at `pathname`: the welcome in place of the page, leaving no entry of its own.

@@ -1,6 +1,6 @@
 // The welcome's first step: what the person is into. The curated topics as chips (the catalogue's categories, `GET /topics/categories`),
 // and, once some are chosen, what the catalogue has learned is related to them, so the grid grows towards the person as they pick.
-// Beside the chips (under them on a phone), a peek at the feed those topics make: real posts of the topics chosen, read again as the
+// Under the chips, a peek at the feed those topics make: real posts of the topics chosen, read again as the
 // choice changes, so a tap visibly pays off. A topic followed here is followed in the graph every Oxy app shares (`oxy.topic`), when
 // the person moves on (`welcomeApplyTopics`).
 
@@ -14,8 +14,6 @@ import OxyFollow
 
 /// The chips' skeleton: pills of a few widths, as many as the curated grid usually has.
 let WELCOME_CHIP_SKELETON_WIDTHS: [Double] = [92.0, 120.0, 76.0, 104.0, 136.0, 84.0, 112.0, 96.0, 128.0, 72.0, 108.0, 88.0]
-/// The peek's width beside the chips on a wide window.
-let WELCOME_PEEK_WIDTH = 360.0
 /// How long the peek waits for the choice to settle before it reads (a run of taps reads once).
 let WELCOME_PEEK_SETTLE_MS = 350
 /// A face in a row (`md`, 40) and a chip's height (`lg`, 40): the skeletons' sizes.
@@ -33,7 +31,6 @@ struct WelcomeTopicsStep: View {
   let heading: View
 
   private let session = MentionSession.shared
-  private let viewport = Viewport.shared
 
   @State private var topics: [PickerTopic] = []
   @State private var related: [PickerTopic] = []
@@ -137,24 +134,10 @@ struct WelcomeTopicsStep: View {
   }
 
   var body: some View {
-    let peek = WelcomeFeedPeek(chosen: chosen)
-    VStack(alignment: .stretch, spacing: .none) {
-      if viewport.wide {
-        HStack(alignment: .top, spacing: "3xl") {
-          VStack(alignment: .stretch, spacing: "2xl") {
-            heading
-            chips()
-          }
-          .flex("1")
-          peek.frame(width: WELCOME_PEEK_WIDTH).sticky(.top)
-        }
-      } else {
-        VStack(alignment: .stretch, spacing: "2xl") {
-          heading
-          chips()
-          peek
-        }
-      }
+    VStack(alignment: .stretch, spacing: "2xl") {
+      heading
+      chips()
+      WelcomeFeedPeek(chosen: chosen)
     }
     .frame(width: .full)
     .task(id: "\(attempt)") { await loadCatalogue() }

@@ -50,5 +50,9 @@ test("the gate sends an unfinished account to the welcome, with where it was goi
   #expect(welcomeGatePath("/", needsWelcome: true) == "/welcome")
   #expect(welcomeGatePath("/@nate", needsWelcome: true) == "/welcome?next=%2F%40nate")
   #expect(welcomeGatePath("/welcome", needsWelcome: true) == none)
+  #expect(welcomeGatePath("/welcome?next=%2Fexplore", needsWelcome: true) == none)
+  #expect(welcomeGatePath("/welcome?preview=1", needsWelcome: true) == none)
+  #expect(routePath("/search?q=a") == "/search")
+  #expect(routePath("/") == "/")
   #expect(welcomeGatePath("/explore", needsWelcome: false) == none)
 }

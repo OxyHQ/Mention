@@ -142,7 +142,6 @@ struct WelcomePeopleStep: View {
   let heading: View
 
   private let session = MentionSession.shared
-  private let viewport = Viewport.shared
 
   @State private var packs: [StarterPack] = []
   /// `loading`, `failed` or `ready`.
@@ -193,22 +192,18 @@ struct WelcomePeopleStep: View {
   func packsSection() -> View {
     Group {
       if packsPhase == "loading" {
-        Grid {
+        VStack(alignment: .stretch, spacing: .md) {
           for index in 0..<WELCOME_PACK_SKELETONS { WelcomePackSkeleton().id(index) }
         }
-        .columns(viewport.regular ? 2 : 1)
-        .spacing(.md)
         .accessibilityHidden(true)
       } else if packsPhase == "failed" {
         retryRow(String(localized: "welcome.people.loadError", defaultValue: "Starter packs couldn't load."))
       } else {
-        Grid {
+        VStack(alignment: .stretch, spacing: .md) {
           for pack in packs {
             WelcomePackCard(pack: pack, chosen: chosen, onFollowAll: { on in onSetAll(pack.memberIds, on) }).id(pack.id)
           }
         }
-        .columns(viewport.regular ? 2 : 1)
-        .spacing(.md)
       }
     }
   }
