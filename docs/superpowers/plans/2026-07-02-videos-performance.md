@@ -22,9 +22,11 @@
 ### Task 1: Add `hlsUrl` to the shared `MediaItem` type
 
 **Files:**
+
 - Modify: `packages/shared-types/src/post.ts:42-72` (the `MediaItem` interface)
 
 **Interfaces:**
+
 - Produces: `MediaItem.hlsUrl?: string` — consumed by Task 2 (backend resolver) and Task 3 (frontend types).
 
 - [ ] **Step 1: Add the field**
@@ -72,10 +74,12 @@ git commit -m "feat(shared-types): add MediaItem.hlsUrl for adaptive video strea
 ### Task 2: Wire `hlsUrl` into Mention's `mediaResolver.ts`
 
 **Files:**
+
 - Modify: `packages/backend/src/utils/mediaResolver.ts:210-224` (the `item.type === 'video'` branch in `resolveMediaItems`)
 - Test: `packages/backend/src/__tests__/utils/mediaResolver.test.ts` (create if it doesn't already exist — check first with `ls packages/backend/src/__tests__/utils/mediaResolver.test.ts`)
 
 **Interfaces:**
+
 - Consumes: `MediaItem.hlsUrl` from Task 1.
 - Produces: `resolveMediaItems([...])[i].hlsUrl` populated for native video items — consumed by Task 3 (frontend).
 
@@ -211,9 +215,11 @@ git commit -m "feat(backend): resolve hls_master variant URL for native video po
 ### Task 3: Frontend types + resolution — carry `hlsUrl` and a fallback URL through to `VideoPost`
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/videos.tsx` (the `MediaRef` interface ~line 112, `VideoPost` interface ~line 132-155, `resolveVideoUrl`/new `resolveFallbackVideoUrl` ~line 875, `toVideoPost` ~line 895-925)
 
 **Interfaces:**
+
 - Consumes: `MediaItem.hlsUrl` (Task 1/2), arrives on the wire as part of each post's `content.media[]`.
 - Produces: `VideoPost.videoUrl` (now HLS-preferred), `VideoPost.fallbackVideoUrl?: string` (the raw original) — consumed by Task 4.
 
@@ -405,9 +411,11 @@ git commit -m "feat(frontend): resolve HLS-preferred + fallback video URLs in vi
 ### Task 4: One-shot fallback in `ActiveVideoSurface` when the preferred source errors
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/videos.tsx` (`ActiveVideoSurfaceProps` ~line 192-207, `ActiveVideoSurface` body ~line 209-284, its call site(s) ~lines 613 and wherever else it's rendered — grep `<ActiveVideoSurface` to find all)
 
 **Interfaces:**
+
 - Consumes: `VideoPost.fallbackVideoUrl` (Task 3).
 - Produces: nothing new consumed by later tasks.
 
@@ -524,6 +532,7 @@ Expected: 0 errors.
 - [ ] **Step 8: Manual device/browser verification**
 
 No render-testing harness exists for this screen (established convention). Verify by reasoning AND, if a device/browser is available in your environment, by actually loading the Videos screen:
+
 - A video with a ready HLS ladder plays normally (no visible change from today).
 - To exercise the fallback path without waiting for a real not-yet-transcoded video: temporarily hardcode a broken `hlsUrl` (e.g. append `-broken` to one post's resolved `hlsUrl` in a local debug build) and confirm the video still plays via `fallbackVideoUrl`, with exactly one silent retry (no visible error badge), and that a SECOND induced failure (break both URLs) DOES show the existing "unavailable" error badge — i.e. the one-shot guard truly stops after one retry, not zero and not infinite.
 - Revert any temporary debug hardcoding before committing.
@@ -540,9 +549,11 @@ git commit -m "fix(frontend): fall back to original video once when HLS source e
 ### Task 5: Widen the preload window and pagination lookahead
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/videos.tsx:36,43` (the `ACTIVE_WINDOW_RADIUS` and `FLATLIST_CONFIG.END_REACHED_THRESHOLD` constants)
 
 **Interfaces:**
+
 - Consumes: nothing new.
 - Produces: nothing new consumed by later tasks — pure constant tuning.
 
@@ -603,9 +614,11 @@ git commit -m "perf(frontend): widen video preload window and pagination lookahe
 ### Task 6: Prefetch poster images ahead of the live-player window
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/videos.tsx` (add a new effect near the `currentVisibleIndex` state, and the poster `<Image>` render in `ActiveVideoSurface`)
 
 **Interfaces:**
+
 - Consumes: `posts` array and `currentVisibleIndex` (both already exist in the screen's main component).
 - Produces: nothing new consumed by later tasks.
 

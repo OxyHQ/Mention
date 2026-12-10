@@ -50,7 +50,7 @@ function tree(english, translations = {}) {
     }),
     'packages/frontend/locales/en.json': catalog(english),
     'packages/frontend/locales/es.json': catalog(spanish),
-    'packages/frontend/Sources/App/Screen.bloom': `${keys
+    'packages/frontend/app/Screen.bloom': `${keys
       .map(
         (key) =>
           `export const k${keys.indexOf(key)} = t(${JSON.stringify(key.replace(/_(?:zero|one|two|few|many|other)$/, ''))}, { count: 1 });`,
@@ -417,7 +417,7 @@ const cases = [
       files['packages/frontend/locales/en.json'] = `${JSON.stringify(english, null, 2)}\n`;
       files['packages/frontend/locales/es.json'] =
         `${JSON.stringify({ 'common.retry': 'Reintentar' }, null, 2)}\n`;
-      files['packages/frontend/Sources/App/Screen.bloom'] = "export const k = t('common.retry');\n";
+      files['packages/frontend/app/Screen.bloom'] = "export const k = t('common.retry');\n";
       return files;
     })(),
     expectFailure: true,
@@ -431,7 +431,7 @@ const cases = [
         `${JSON.stringify({ common: { retry: 'Try again' } }, null, 2)}\n`;
       files['packages/frontend/locales/es.json'] =
         `${JSON.stringify({ common: { retry: 'Reintentar' } }, null, 2)}\n`;
-      files['packages/frontend/Sources/App/Screen.bloom'] = "export const k = t('common.retry');\n";
+      files['packages/frontend/app/Screen.bloom'] = "export const k = t('common.retry');\n";
       return files;
     })(),
     expectFailure: false,
@@ -444,7 +444,7 @@ const cases = [
         `${JSON.stringify({ 'common.retry': 'Try again' }, null, 2)}\n`;
       files['packages/frontend/locales/es.json'] =
         `${JSON.stringify({ 'common.retry': 'Reintentar' }, null, 2)}\n`;
-      files['packages/frontend/Sources/App/Screen.bloom'] = "export const k = t('common.retry');\n";
+      files['packages/frontend/app/Screen.bloom'] = "export const k = t('common.retry');\n";
       return files;
     })(),
     expectFailure: false,

@@ -17,6 +17,7 @@ NOT in Oxy core/account settings.
 ## Goal
 
 A setting `postTextExpand` with four levels, applied to feed post text:
+
 - `default` → 280 chars (current)
 - `more` → 600
 - `muchMore` → 1200

@@ -18,16 +18,19 @@ Mention federates every account by default with no user-facing control and no ex
 ## Boundary: what lives in Mention vs Oxy
 
 **Oxy owns WHO** — identity and graph, read by the whole ecosystem:
+
 - Federated actors as Oxy users `type:'federated'` (`PUT /users/resolve`).
 - The follow graph (`Follow` edges + `_count`), fed by Mention via the service route `POST /federation/follow`.
 - User AP signing keys (`/federation/sign`, public-key routes, domain-scoped credentials).
 
 **Mention owns HOW** — wire protocol and app policy:
+
 - `FederatedActor` (transport cache: inbox/sharedInbox URLs, remote public keys).
 - `FederatedFollow` (AP state machine: direction, pending/accepted, activity ids for Accept/Undo correlation). Not a duplicate of Oxy's graph — protocol state; the bridge keeps both in sync, idempotently.
 - HTTP signatures, delivery queues, inbox processing, media proxying.
 
 **The `fediverseSharing` consent flag lives in OXY** (revised 2026-07-02 with Nate, superseding the first draft). Rationale:
+
 - It is identity-level consent — "my identity may be shared outside the Oxy ecosystem" — not app policy. Oxy already owns the other identity-level federation material (AP signing keys, the federated-user bridge, the follow graph). If a second Oxy app federates tomorrow, it inherits the same single decision.
 - Zero hot-path cost: Mention's AP routes ALREADY resolve the user through oxy-api (`resolveOxyUser`) on every actor/webfinger hit and cache the result (`userSummaryCache`). The flag rides on the user DTO Mention already fetches — no extra network call.
 - Enforcement and protocol cleanup stay in Mention: Oxy states the decision; the Mention post office enforces it on its own AP surface.
@@ -37,10 +40,12 @@ Mention federates every account by default with no user-facing control and no ex
 ### Data + chokepoint
 
 **oxy-api (owns the flag):**
+
 - `privacySettings.fediverseSharing: boolean, default true` on the User model, exposed in the user/profile DTOs (so it arrives wherever the user object already travels), writable by the session user through the existing settings/profile update route (field whitelisted like its siblings), and surfaced by an SDK accessor in `@oxy.so/core`.
 - No new Oxy route: it is one more privacy field on existing plumbing.
 
 **Mention (reads it, never stores it):**
+
 - New `services/fediverseSharing.ts` — the ONLY read path: `isFediverseSharingEnabled(oxyUserId)` / `...ByUsername(username)`. It reads the flag from the Oxy user object Mention already resolves and caches (`resolveOxyUser` / `userSummaryCache`, Redis TTL 10m). Default `true` when the field is absent (older DTOs).
 - When the toggle is flipped FROM Mention, the app tells its backend to invalidate that user's cache entry immediately (gates flip at once). A flip made elsewhere (e.g. a future Oxy accounts UI) propagates within the cache TTL — documented, acceptable.
 - No inline lookups at gates — everything imports the helper.

@@ -228,7 +228,6 @@ and what to measure.
 | `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
-
 `FEDERATION_FOLLOW_SYNC_OVERRIDE` (letting one tick the follow sync's circuit breaker
 hold through) is no longer an operator variable: it is `undefined` in `fixedEnvironment`,
 and releasing a held tick is a reviewed change that names it there, bounded by the same
