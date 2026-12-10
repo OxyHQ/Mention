@@ -42,7 +42,7 @@ Avisos:
   de stories.
 - ✅ Tirar para refrescar (nativo), impresiones y teclas j/k.
 - 🟡 Falta:
-  - volver a pulsar la pestaña Home no refresca;
+  - volver a pulsar la pestaña Home no refresca: el renderizador web de Bloom aún no dibuja `.onReselect`;
   - no hay error boundaries por post;
   - no hay `FeedUpdatePolicy` (pausar actualizaciones mientras lees, por columna del Deck);
   - no hay resaltado del hilo al pasar el ratón.
@@ -61,7 +61,8 @@ Avisos:
 - ✅ Todas las filas del menú «…» de la original.
 - ✅ Detalle del post: ancestros, árbol de respuestas, preferencias de hilo, barra de respuesta,
   contadores en vivo y páginas de likes, reposts y citas.
-- 🟡 «Thread continuation (n)» no se pliega (falta un Accordion en el renderizador web).
+- ✅ «Thread continuation (n)» se pliega y se despliega como la original (el `Accordion` de Bloom, abierto
+  por defecto).
 - ✅ «Vote style: Pill» dibuja la píldora de votos (arriba con la puntuación, abajo en rojo) en lugar del corazón, en todas
   las filas al momento. Es un `ButtonGroup` de Bloom: el `ActionGroup` de Bloom aún no lo dibujan ni la web ni Android.
 - Commits:
@@ -111,7 +112,7 @@ Avisos:
   quién lee desde que se fue la app Expo).
 - ✅ «Añadir/quitar de listas» abre la hoja de listas; en una cuenta que operas (organización, proyecto,
   bot o canal) el menú no ofrece silenciar ni bloquear y Denunciar sale desactivado, como la original.
-- 🟡 Falta «Añadir/quitar de starter packs»: la app aún no tiene esa hoja.
+- ✅ «Añadir/quitar de starter packs» abre su hoja (`AddToStarterPackSheet.bloom`, portada de la original).
 - Probado en el Chrome del Pixel con tu sesión y las escrituras interceptadas (no se envió nada).
 - Commits:
   [`404b369c0`](https://github.com/OxyHQ/Mention/commit/404b369c0),
@@ -176,7 +177,9 @@ Avisos:
     visibilidad (la Library se quitó en [`d0bd62034`](https://github.com/OxyHQ/Mention/commit/d0bd62034)).
 - 🟡 **Historial:**
   - solo hay retomar y «Seguir viendo»;
-  - no hay pantalla para verlo, pausarlo o borrarlo; la API ya existe.
+  - no hay pantalla para verlo, pausarlo o borrarlo; la API ya existe. La original no tenía historial y
+    `/library/history` se quitó a propósito: hace falta tu sí para una pantalla o ruta nueva (o decir en
+    qué pantalla existente va, por ejemplo Ajustes › Privacidad).
 - 🟡 **Clips:** faltan la burbuja de repost y el PiP en Android.
 - 🟡 Las pistas automáticas no llevan su etiqueta «auto».
 - ❌ **Subtítulos automáticos (Kaana):** no están conectados; es una decisión pendiente (ver
@@ -203,7 +206,8 @@ Avisos:
 - 🟡 Falta:
   - la caja de búsqueda no escribe `?q=` en la URL;
   - no está el bloqueo para cuentas supervisadas;
-  - «No me interesa» solo dura la visita;
+  - (hecho) «No me interesa» oculta la tendencia en todas las superficies durante la visita, como la
+    original, que tampoco lo guardaba (`HiddenTrends.bloom`);
   - la página de tema no tiene «Denunciar» ni el menú «…».
 - Commits:
   [`e1a8c84dc`](https://github.com/OxyHQ/Mention/commit/e1a8c84dc),
@@ -343,7 +347,7 @@ Avisos:
 | Deslizar a la cámara de stories desde Home | ✅ | [`42f3b9440`](https://github.com/OxyHQ/Mention/commit/42f3b9440). Cambia respecto a la original, que abría la cámara de posts. |
 | Pestañas (Home, Clips, Notificaciones, Perfil) con cajón lateral | ✅ | El deslizamiento entre pestañas lo da el runtime Android de Bloom. [`a02953c50`](https://github.com/OxyHQ/Mention/commit/a02953c50) |
 | `/camera` (cámara de posts) | 🟡 | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`. |
-| Navegador dentro de la app | ✅ | Custom Tab (`Links.kt` de Bloom). ⚠️ La original solo abría http(s), mailto, tel y sms; ahora cualquier otro esquema va al sistema. Revisar. |
+| Navegador dentro de la app | ✅ | Custom Tab (`Links.kt` de Bloom) solo para http(s). Los esquemas que ejecutan o leen algo (`javascript:`, `data:`, `file:`, `content:`, `intent:`…) no abren nada, en Android y en la web, como la original. `mailto:`, `tel:`, `sms:`, `geo:` y los esquemas de apps (como Allo) siguen yendo al sistema; la original rechazaba también estos últimos en enlaces de posts. |
 | App Links (mention.org, beta.mention.org) | 🟡 | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). `ANDROID_APP_SIGNING_SHA256` está vacío: vale solo si Play firma `org.mention.app` con la clave de Oxy. |
 | Push | ❌ | Ver Actividad. Además falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`. |
 | Build en Play | ❌ | `android-release.yml` existe (solo se lanza a mano, pista `beta`), pero nunca se ha ejecutado. |
@@ -380,11 +384,11 @@ Arreglados el 2026-12-10:
 - ~~«Compartir» en una tendencia no hace nada~~: comparte su dirección (`shareTrend`).
 - ~~Comentarios desactualizados~~ de `app/watch/index.bloom`, `PostInteractions.bloom` y `bloom.json`.
 - ~~Textos en inglés fijos~~ y ~~sin aviso de cambio de Términos~~ (ver Idiomas).
+- ~~Navegador dentro de la app sin filtrar esquemas~~ (ver App nativa).
 
 Quedan:
 
-1. **Navegador dentro de la app:** no filtra esquemas (ver la tabla de App nativa).
-2. **Comentarios desactualizados:** salas «sin audio WebRTC» (`LiveRoomsScreen.bloom`, que otro trabajo
+1. **Comentarios desactualizados:** salas «sin audio WebRTC» (`LiveRoomsScreen.bloom`, que otro trabajo
    está tocando) y el header de `FeedList.bloom`. No afectan a lo que ve el usuario.
 
 ## Cambios de backend ya en producción
@@ -449,8 +453,15 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
    - `ANDROID_APP_SIGNING_SHA256`.
    - Firebase para `org.mention.app` (`google-services.json` nuevo).
    - Lanzar a mano `android-release.yml` (pista `beta`) para el primer build de prueba abierta.
-5. **Push.** Necesita antes el módulo de notificaciones (FCM) en Bloom y el registro del token en
-   Mention. Es trabajo, no configuración.
+5. **Push.** Lo que tienes que preparar tú (el código, el módulo FCM de Bloom y el registro del token, es
+   trabajo aparte, sin empezar):
+   - en Firebase (el proyecto de Mention), una app Android `org.mention.app` con las huellas SHA-256 de la
+     firma de Play y de la de subida, y bajar su `google-services.json` (hoy solo hay `earth.mention.app`);
+   - para iOS, la app `org.mention.app` en Firebase y una clave APNs (.p8) de Apple subida a Firebase;
+   - una cuenta de servicio de Firebase con permiso de Cloud Messaging: su JSON en base64 en el secreto
+     `FIREBASE_SERVICE_ACCOUNT_BASE64` del backend (SSM y `deploy-aws.yml`), que ya lee y usa para enviar
+     (`utils/push.ts`, solo tokens `fcm`); comprueba si en producción ya está puesto;
+   - decidir si las cuentas de `earth.mention.app` (la app Expo) siguen recibiendo push durante el cambio.
 6. **iOS.**
    - `APPLE_TEAM_ID` (Universal Links).
    - Workflow de build y publicación.
