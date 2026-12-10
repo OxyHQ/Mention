@@ -50,7 +50,29 @@ The viewer's author row names a sticker story's kind ("Frames by Mention", "Reve
   translucent, alignment, size.
 - Drawing tool: pen, marker, highlighter, neon, eraser; colours; width; undo.
 - Sticker tray: a bottom sheet with search, the chips grid, then GIFs and stickers.
+- Picture or video: two fingers move, size and turn it over a gradient read from it (`MediaRender.probe`); one finger swiped across
+  it changes the colour filter (`StoryFilters.bloom`, drawn live by Bloom's `Filtered`, its name shown in the middle).
+- The keyboard rises over the editor (its sheet says `.keyboardAvoiding(false)`): the card stays put and the text tool pads itself.
 - Draft saved on the device; publish to everyone or close friends.
+
+## Baked on the device
+
+Sharing makes the story's file on the phone, as Instagram does (`StoryComposer.bake`, Bloom's `MediaRender`): the media placed and
+filtered over its gradient (or a colour story's own), the layers `storyLayerBaked` names (words, the drawing, still stickers, an avatar,
+a plain photo) recorded by a `SnapshotView` and drawn over it at 1080 × 1920. A picture becomes a JPEG; a video is re-encoded on the
+device (Media3 Transformer, hardware H.264, its sound kept). The file is sent `fit: cover` and only the other layers go as overlays
+(poll, question, slider, countdown, add yours, reveal, mention, hashtag, location, link, music, GIF and animated sticker, reaction,
+Frames' photo): the viewer draws them and acts on them. In the editor those lie over the baked ones, as the story will show them.
+When the file cannot be made the story is shared as its parts, as before. No backend change: `fit`, `kind` and `overlays` already say it.
+
+## The camera's other modes
+
+- Boomerang (the rail): a 1.2 s moment, its first second forwards and backwards three times (`MediaRender.boomerang`), into the editor.
+- CLIP (`StoryClipCamera.native.bloom`, Instagram's Reels camera): parts recorded at a speed (0.3x to 3x) up to a length (15, 30, 60,
+  90 s), a timer, the bar across the top, the last part taken back; Next lists the parts to trim, reorder and delete; Next again joins
+  them on the device (`MediaRender.join`) and hands the clip to `/video-upload` (`ClipHandoff`), which publishes it as a clip.
+- LIVE (`StoryLiveSetup.native.bloom`): Mention's live is an audio room. The setup (a title, who may speak) goes to Live Rooms
+  (`LiveSetupHandoff`), which creates and starts the room and opens it.
 
 ## Backend
 

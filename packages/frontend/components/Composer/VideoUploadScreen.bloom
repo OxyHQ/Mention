@@ -16,6 +16,7 @@ import MentionTypes
 import OxyAccountCenter
 import Profile
 import Session
+import StoryMaker
 
 /// The upload screen for whoever is reading: the session decides (`SessionGate`), and a sign-in in Oxy's dialog redraws.
 public struct VideoUploadScreen: View {
@@ -148,6 +149,8 @@ struct VideoUploadEditor: View {
       { onDismiss: { scheduling = false } },
     )
     .task { plus = try? await client.send(.get, "/plus/features").json() }
+    // A clip made in the camera (its CLIP mode) arrives with its video: its upload starts at once.
+    .task { if let clip = ClipHandoff.shared.take() { await store.start(session.account, clip) } }
   }
 }
 

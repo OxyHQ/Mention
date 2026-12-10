@@ -10,6 +10,7 @@ import Core
 import Home
 import Illustrations
 import Session
+import StoryMaker
 
 /// A section's disc (`w-9 h-9`).
 let LIVE_ROOMS_SECTION_DISC = 36.0
@@ -170,6 +171,21 @@ struct LiveRoomsList: View {
     .topToolbar(liveRoomsToolbar({ creating = true }))
     .documentTitle("Live Rooms")
     .task(id: session.accountId ?? "") { await load() }
+    // The camera's LIVE setup (its title and who may speak): the room is created and started now, and its page opens.
+    .task {
+      guard let setup = LiveSetupHandoff.shared.take() else { return }
+      var draft = LiveRoomDraft()
+      draft.title = setup.title
+      draft.speakerPermission = setup.speakers
+      let syra = session.syraClient(language: locale.identifier)
+      guard let room = await createLiveRoom(syra, draft, schedule: false) else {
+        toast(CREATE_ROOM_FAILED, type: "error")
+        return
+      }
+      let started = await runLiveRoomCommand(syra, room.id, "start")
+      Task { await load() }
+      if started { onOpen(room.id) } else { toast("Room created but failed to start", type: "error") }
+    }
     .sheet(
       creating,
       {

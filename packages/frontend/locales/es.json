@@ -4282,7 +4282,9 @@
       "hapticsDetail": "Un toque suave cuando un sticker encaja en su sitio",
       "backToCamera": "Cámara",
       "addToStory": "Añadir a la historia",
-      "recents": "Recientes"
+      "recents": "Recientes",
+      "boomerang": "Boomerang",
+      "loopFailed": "No se pudo crear tu boomerang. Vuelve a intentarlo."
     },
     "sticker": {
       "reveal": "Revelar",
@@ -4312,7 +4314,17 @@
       "none": "Sé el primero en sumarte"
     },
     "answerSent": "Respuesta enviada",
-    "reminderSet": "Te avisaremos cuando termine"
+    "reminderSet": "Te avisaremos cuando termine",
+    "liveSetup": {
+      "titleNeeded": "Añade un título para emitir en directo",
+      "everyone": "Todos",
+      "followers": "Personas que sigues",
+      "invited": "Invitados",
+      "addTitle": "Añade un título…",
+      "whoSpeaks": "Quién puede hablar",
+      "goLive": "Emitir en directo",
+      "audioRoom": "Tu directo es una sala de audio"
+    }
   },
   "videoUpload": {
     "signIn": "Inicia sesión para subir vídeos",
@@ -4549,5 +4561,28 @@
       "cardDescription": "{text}. Publicado por {author}."
     },
     "openApp": "Abrir Mention"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "¿Descartar el último clip?",
+      "discardPartMessage": "Se borra la última parte que grabaste.",
+      "joinFailed": "No se pudo crear tu clip. Vuelve a intentarlo.",
+      "length": "Duración",
+      "speed": "Velocidad",
+      "timer": "Temporizador",
+      "undo": "Descartar el último clip",
+      "next": "Siguiente",
+      "gallery": "Añadir un vídeo de tu galería"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Editar clips",
+      "making": "Creando tu clip…",
+      "start": "Empieza en",
+      "end": "Termina en",
+      "earlier": "Mover antes",
+      "later": "Mover después",
+      "delete": "Eliminar"
+    }
   }
 }

@@ -1,0 +1,131 @@
+// A clip made in the camera, as Instagram's Reels camera: recorded in parts (each at its speed, the bar across the top filling part by
+// part up to the length chosen), the last part taken back, the parts trimmed and put in order, then joined on the device into one
+// vertical video (`MediaRender.join`) that Mention's upload publishes as a clip. The rules here are plain data; the camera is
+// `StoryClipCamera.native.bloom`.
+
+import Core
+
+/// The lengths a clip may run, in seconds (Instagram's 15, 30, 60, 90).
+public let CLIP_LENGTHS: [Double] = [15.0, 30.0, 60.0, 90.0]
+/// The speeds a part is recorded at (0.3 and 0.5 slow, 2 and 3 fast).
+public let CLIP_SPEEDS: [Double] = [0.3, 0.5, 1.0, 2.0, 3.0]
+/// The timer's counts before recording starts by itself, in seconds (0: off).
+public let CLIP_TIMERS: [Int] = [0, 3, 10]
+/// The shortest a part is kept, in seconds of the clip.
+public let CLIP_MIN_PART = 0.5
+
+/// One part of a clip: the file the camera recorded, its length, the speed it plays at and the part of it kept.
+public struct ClipPart: Equatable, Identifiable {
+  public let id: String
+  public let url: URL
+  public let name: String
+  public let size: Int?
+  /// Its length as recorded, in seconds.
+  public let duration: Double
+  public var speed: Double = 1.0
+  /// The part kept, in seconds of the recording (an `end` of 0: to its end).
+  public var start: Double = 0.0
+  public var end: Double = 0.0
+  /// A still of its first frame, for the strip of parts.
+  public var thumbnail: String? = none
+}
+
+/// The seconds of the recording a part keeps.
+public func clipPartKept(_ part: ClipPart) -> Double {
+  let end = part.end > 0.0 ? min(part.end, part.duration) : part.duration
+  return max(0.0, end - part.start)
+}
+
+/// How long a part plays in the clip: what it keeps, at its speed.
+public func clipPartLength(_ part: ClipPart) -> Double { clipPartKept(part) / max(0.1, part.speed) }
+
+/// How long the clip plays.
+public func clipTotal(_ parts: [ClipPart]) -> Double {
+  var total = 0.0
+  for part in parts { total += clipPartLength(part) }
+  return total
+}
+
+/// The seconds the next part may record at `speed` before the clip reaches `limit`: what is left of it, as recorded.
+public func clipRecordLimit(_ parts: [ClipPart], limit: Double, speed: Double) -> Double {
+  max(0.0, (limit - clipTotal(parts)) * speed)
+}
+
+/// Whether the clip has room for another part.
+public func clipHasRoom(_ parts: [ClipPart], limit: Double) -> Bool { limit - clipTotal(parts) >= CLIP_MIN_PART }
+
+/// Each part's share of the bar across the top (the clip's length chosen), in order.
+public func clipBarShares(_ parts: [ClipPart], limit: Double) -> [Double] {
+  if limit <= 0.0 { return parts.map { _ in 0.0 } }
+  return parts.map { min(1.0, clipPartLength($0) / limit) }
+}
+
+/// The length after `limit` (15, 30, 60, 90, then 15 again).
+public func clipNextLength(_ limit: Double) -> Double {
+  let index = CLIP_LENGTHS.firstIndex(where: { $0 == limit }) ?? -1
+  return CLIP_LENGTHS[(index + 1) % CLIP_LENGTHS.count]
+}
+
+/// The timer after `seconds` (off, 3, 10, off again).
+public func clipNextTimer(_ seconds: Int) -> Int {
+  let index = CLIP_TIMERS.firstIndex(where: { $0 == seconds }) ?? -1
+  return CLIP_TIMERS[(index + 1) % CLIP_TIMERS.count]
+}
+
+/// A speed as the camera says it: `0.3x`, `1x`, `2x`.
+public func clipSpeedLabel(_ speed: Double) -> String {
+  let whole = speed.rounded()
+  if abs(speed - whole) < 0.001 { return "\(Int(whole))x" }
+  return "\(speed)x"
+}
+
+/// A length as the camera says it: `15`, `1:30`.
+public func clipLengthLabel(_ seconds: Double) -> String {
+  let whole = Int(seconds.rounded())
+  if whole < 60 { return "\(whole)" }
+  let rest = whole % 60
+  return rest < 10 ? "\(whole / 60):0\(rest)" : "\(whole / 60):\(rest)"
+}
+
+/// The parts with the one `id` moved `by` places (towards the start when negative), kept within the list.
+public func clipMoving(_ parts: [ClipPart], _ id: String, by: Int) -> [ClipPart] {
+  guard let index = parts.firstIndex(where: { $0.id == id }) else { return parts }
+  let target = min(parts.count - 1, max(0, index + by))
+  if target == index { return parts }
+  var next = parts.filter { $0.id != id }
+  next.insert(parts[index], at: target)
+  return next
+}
+
+/// `part` kept from `start` to `end` seconds of its recording, at least `CLIP_MIN_PART` of the clip long and within the recording.
+public func clipTrimmed(_ part: ClipPart, start: Double, end: Double) -> ClipPart {
+  var next = part
+  let least = CLIP_MIN_PART * max(0.1, part.speed)
+  let to = min(part.duration, max(end, least))
+  next.start = min(max(0.0, start), max(0.0, to - least))
+  next.end = to >= part.duration ? 0.0 : to
+  return next
+}
+
+/// The parts as `MediaRender.join` takes them.
+public func clipMediaClips(_ parts: [ClipPart]) -> [MediaClip] {
+  parts.map { MediaClip(url: $0.url, start: $0.start, end: $0.end, speed: $0.speed) }
+}
+
+/// A clip joined in the camera, handed to Mention's upload (`/video-upload`), which publishes it as a clip.
+@Observable
+@MainActor
+public final class ClipHandoff {
+  public static let shared = ClipHandoff()
+  /// The video waiting for the upload screen.
+  public private(set) var pending: PickedDocument? = none
+
+  public func hand(_ video: PickedDocument) { pending = video }
+
+  /// The video waiting, taken once.
+  public func take() -> PickedDocument? {
+    let video = pending
+    pending = none
+    return video
+  }
+}

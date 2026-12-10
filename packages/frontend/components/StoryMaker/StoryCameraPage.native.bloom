@@ -17,15 +17,10 @@ public struct StoryCameraPage: View {
   @State private var permission: PermissionStatus? = none
   /// The in-app gallery (Instagram's "Add to story" grid) is open.
   @State private var galleryOpen: Bool = false
+  /// The maker the carousel is on: a story, a clip (Reels' camera) or a live room's setup.
+  @State private var mode: StoryCameraMode = .story
 
   func allow() { Task { permission = await Permissions.request(.camera) } }
-
-  /// A maker other than the story's: the camera page closes and the app goes there (Clips' upload, a new live room).
-  func leave(_ mode: StoryCameraMode) {
-    guard let route = storyCameraModeRoute(mode) else { return }
-    camera.close()
-    push(href: route)
-  }
 
   /// The system's picker, where the device's library cannot be read in place.
   func systemGallery() {
@@ -104,14 +99,29 @@ public struct StoryCameraPage: View {
       if !session.signedIn {
         if camera.open { signedOut() }
       } else if stage == StoryCameraStage.live {
-        StoryCameraLive(
-          onShot: { photo in camera.compose(photo, filled: true) },
-          onText: { camera.composeText() },
-          onLayout: { photos in camera.composeLayout(photos) },
-          onGallery: { gallery() },
-          onMode: { mode in leave(mode) },
-          onClose: { camera.close() },
-        )
+        if mode == .clip {
+          StoryClipCamera(
+            onMode: { next in mode = next },
+            onClose: { camera.close() },
+            onDone: {
+              // The clip goes to Mention's upload: its caption, where it shows and who sees it.
+              camera.close()
+              mode = .story
+              push(href: "/video-upload")
+            },
+          )
+        } else if mode == .live {
+          StoryLiveSetup(onMode: { next in mode = next }, onClose: { camera.close() })
+        } else {
+          StoryCameraLive(
+            onShot: { photo in camera.compose(photo, filled: true) },
+            onText: { camera.composeText() },
+            onLayout: { photos in camera.composeLayout(photos) },
+            onGallery: { gallery() },
+            onMode: { next in mode = next },
+            onClose: { camera.close() },
+          )
+        }
       } else if stage == StoryCameraStage.explain {
         explainer()
       } else if stage == StoryCameraStage.blocked {
@@ -138,6 +148,8 @@ public struct StoryCameraPage: View {
           ),
         )
         .sizing(.fullScreen)
+        // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
+        .keyboardAvoiding(false)
         .scrollable(false)
         .dragIndicator(.hidden)
         .bleed()
@@ -184,7 +196,12 @@ enum StoryCameraRailMode: Equatable {
   case grid
   /// Hands-free: a tap starts the recording and another stops it.
   case handsFree
+  /// Boomerang: a tap records a moment that plays forwards and backwards (Instagram's).
+  case loop
 }
+
+/// A boomerang's moment: the shutter records 1.2 seconds and the first second loops.
+let STORY_LOOP_RECORD = 1.2
 
 /// The live camera, as Instagram's: the preview a rounded card from under the status bar, with close, the flash and the settings across
 /// its top, the rail at its leading side (Create, and behind its chevron Layout and Hands-free) and the shutter at its foot (a tap a
@@ -258,7 +275,7 @@ struct StoryCameraLive: View {
   }
 
   func record() {
-    if controller.isRecording || rail == .grid { return }
+    if controller.isRecording || rail == .grid || rail == .loop { return }
     Task {
       // The sound needs the microphone: asked the first time a video records it.
       if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
@@ -279,8 +296,30 @@ struct StoryCameraLive: View {
     }
   }
 
-  /// A tap of the shutter: a photo, or with Hands-free on the recording started and stopped.
+  /// Boomerang: a moment recorded (silent), made into a loop that plays forwards and backwards three times, the composer opened with it.
+  func loop() {
+    if taking || controller.isRecording { return }
+    taking = true
+    Task {
+      defer { taking = false }
+      if !(await controller.startRecording(audio: false)) { return }
+      Haptics.impact(.light)
+      do { try await sleep(for: .milliseconds(STORY_LOOP_RECORD * 1000.0)) } catch {}
+      guard let moment = await controller.stopRecording() else { return }
+      guard let looped = await MediaRender.boomerang(moment.url, seconds: 1.0, loops: 3) else {
+        toast(String(localized: "stories.camera.loopFailed", defaultValue: "Your boomerang couldn't be made. Try again."), type: "error")
+        return
+      }
+      onShot(PickedDocument(url: looped.url, name: looped.name, size: looped.size, mimeType: looped.mimeType))
+    }
+  }
+
+  /// A tap of the shutter: a photo, a boomerang, or with Hands-free on the recording started and stopped.
   func tap() {
+    if rail == .loop {
+      loop()
+      return
+    }
     if rail == .handsFree {
       if controller.isRecording { stopRecording() } else { record() }
     } else {
@@ -367,6 +406,11 @@ struct StoryCameraLive: View {
           String(localized: "stories.camera.layout", defaultValue: "Layout"),
           on: rail == .grid,
         ) { toggleRail(.grid) }
+        railItem(
+          Icon(.infinity).size(.lg).foregroundStyle(rail == .loop ? .black : .white),
+          String(localized: "stories.camera.boomerang", defaultValue: "Boomerang"),
+          on: rail == .loop,
+        ) { toggleRail(.loop) }
         railItem(
           Icon(.hand).size(.lg).foregroundStyle(rail == .handsFree ? .black : .white),
           String(localized: "stories.camera.handsFree", defaultValue: "Hands-free"),
@@ -467,7 +511,7 @@ struct StoryCameraLive: View {
     CameraShutter(
       recording: controller.isRecording,
       elapsed: elapsed,
-      limit: rail == .grid ? 0.0 : STORY_RECORD_LIMIT,
+      limit: rail == .grid || rail == .loop ? 0.0 : STORY_RECORD_LIMIT,
       busy: taking,
       onPhoto: { tap() },
       onRecordStart: { record() },

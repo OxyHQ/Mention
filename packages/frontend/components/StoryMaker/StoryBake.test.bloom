@@ -1,0 +1,139 @@
+// A story baked on the device as Instagram's: which layers are drawn into its file and which stay layers the viewer acts on, the
+// media's placement and filter, the draft once baked, and the clip camera's parts.
+
+import MentionStories
+import MentionTypes
+import Stories
+import StoryMaker
+
+func picture() -> PickedDocument {
+  PickedDocument(url: URL.parse("file:///photo.jpg")!, name: "photo.jpg", size: none, mimeType: "image/jpeg")
+}
+
+test("words, a drawing, still stickers and plain photos are baked; what the viewer acts on stays a layer") {
+  #expect(storyLayerBaked(StoryDraftLayer(id: "t", type: .text, text: "hi")))
+  #expect(storyLayerBaked(StoryDraftLayer(id: "d", type: .drawing)))
+  #expect(storyLayerBaked(StoryDraftLayer(id: "a", type: .avatar)))
+  #expect(storyLayerBaked(StoryDraftLayer(id: "p", type: .photo, frame: "none")))
+  #expect(!storyLayerBaked(StoryDraftLayer(id: "f", type: .photo, frame: "polaroid")))
+  #expect(storyLayerBaked(StoryDraftLayer(id: "s", type: .sticker, image: "https://cdn/s.png")))
+  #expect(!storyLayerBaked(StoryDraftLayer(id: "l", type: .sticker, image: "https://cdn/s.png", url: "https://cdn/s.json")))
+  for kind in [StoryLayerType.poll, .question, .slider, .countdown, .addYours, .reveal, .mention, .hashtag, .location, .link, .music, .gif, .emoji] {
+    #expect(!storyLayerBaked(StoryDraftLayer(id: "x", type: kind)))
+  }
+}
+
+test("a story of its own with media or a baked layer is baked; a shared post keeps its card") {
+  var draft = StoryDraft()
+  #expect(!storyDraftBakes(draft))
+  draft.layers = [StoryDraftLayer(id: "p", type: .poll, options: ["a", "b"])]
+  #expect(!storyDraftBakes(draft))
+  draft.layers = [StoryDraftLayer(id: "t", type: .text, text: "hi")]
+  #expect(storyDraftBakes(draft))
+  var media = StoryDraft()
+  media.media = picture()
+  #expect(storyDraftBakes(media))
+  var shared = StoryDraft(shared: StoryShared(id: "post"))
+  shared.layers = [StoryDraftLayer(id: "t", type: .text, text: "hi")]
+  #expect(!storyDraftBakes(shared))
+}
+
+test("the baked draft is its file filling the frame with only the layers the viewer draws") {
+  var draft = StoryDraft()
+  draft.media = picture()
+  draft.mediaScale = 2.0
+  draft.filter = "oslo"
+  draft.layers = [StoryDraftLayer(id: "t", type: .text, text: "hi"), StoryDraftLayer(id: "q", type: .question, text: "Ask")]
+  let made = PickedDocument(url: URL.parse("file:///story.jpg")!, name: "story.jpg", size: 10, mimeType: "image/jpeg")
+  let baked = storyDraftBaked(draft, made)
+  #expect(baked.media == made)
+  #expect(baked.cover)
+  #expect(baked.layers.map { $0.id } == ["q"])
+  #expect(baked.mediaScale == 1.0)
+  #expect(baked.filter == "normal")
+  let sent = storyDraftBody(baked, mediaId: "file-1")
+  #expect(sent["kind"]?.string == "image")
+  #expect(sent["fit"]?.string == "cover")
+  #expect(sent["overlays"]?.array?.count == 1)
+}
+
+test("the media's placement is kept on the frame and travels to the renderer as placed") {
+  var draft = StoryDraft()
+  draft = storyDraftPlacingMedia(draft, StoryCanvasPlacement(x: 1.4, y: -0.2, scale: 9.0, rotation: -90.0))
+  #expect(draft.mediaX == 1.0)
+  #expect(draft.mediaY == 0.0)
+  #expect(draft.mediaScale == STORY_DRAFT_LAYER_MAX)
+  #expect(draft.mediaRotation == 270.0)
+  draft.cover = true
+  let layout = storyDraftLayout(draft)
+  #expect(layout.x == 1.0 && layout.scale == STORY_DRAFT_LAYER_MAX && layout.rotation == 270.0 && layout.fill)
+}
+
+test("the ground behind baked media is the colours read from it, black until read, or a colour story's own") {
+  var draft = StoryDraft()
+  #expect(storyDraftBakedGround(draft) == STORY_GROUNDS[0])
+  draft.media = picture()
+  #expect(storyDraftBakedGround(draft) == ["#000000", "#000000"])
+  draft.mediaGround = ["#102030", "#405060"]
+  #expect(storyDraftBakedGround(draft) == ["#102030", "#405060"])
+}
+
+test("the placement and the filter are kept with the draft on the device") {
+  var draft = StoryDraft()
+  draft.media = picture()
+  draft.mediaX = 0.3
+  draft.mediaScale = 1.5
+  draft.mediaRotation = 45.0
+  draft.filter = "tokyo"
+  draft.cover = true
+  let back = storyDraftFrom(JSON.stringify(storyDraftJSON(draft)))!
+  #expect(back.mediaX == 0.3 && back.mediaScale == 1.5 && back.mediaRotation == 45.0)
+  #expect(back.filter == "tokyo")
+  #expect(back.cover)
+}
+
+test("a swipe steps the filters round their ends; an unknown one is none") {
+  #expect(storyFilterStep("normal", 1) == STORY_FILTERS[1].id)
+  #expect(storyFilterStep("normal", -1) == STORY_FILTERS[STORY_FILTERS.count - 1].id)
+  #expect(storyFilterStep(STORY_FILTERS[STORY_FILTERS.count - 1].id, 1) == "normal")
+  #expect(storyFilter("nope").id == "normal")
+  #expect(storyFilter("normal").matrix.isIdentity)
+  #expect(!storyFilter("newyork").matrix.isIdentity)
+}
+
+func part(_ id: String, _ duration: Double, speed: Double = 1.0) -> ClipPart {
+  ClipPart(id: id, url: URL.parse("file:///\(id).mp4")!, name: "\(id).mp4", size: none, duration: duration, speed: speed)
+}
+
+test("a clip's parts fill its bar at their speed and the next part records what is left") {
+  let parts = [part("a", 4.0), part("b", 4.0, speed: 2.0)]
+  #expect(clipTotal(parts) == 6.0)
+  #expect(clipBarShares(parts, limit: 15.0) == [4.0 / 15.0, 2.0 / 15.0])
+  #expect(clipRecordLimit(parts, limit: 15.0, speed: 0.5) == 4.5)
+  #expect(clipHasRoom(parts, limit: 15.0))
+  #expect(!clipHasRoom([part("c", 15.0)], limit: 15.0))
+}
+
+test("the length, the timer and the speeds step and read as the camera says them") {
+  #expect(clipNextLength(15.0) == 30.0)
+  #expect(clipNextLength(90.0) == 15.0)
+  #expect(clipNextTimer(0) == 3 && clipNextTimer(3) == 10 && clipNextTimer(10) == 0)
+  #expect(clipSpeedLabel(1.0) == "1x")
+  #expect(clipSpeedLabel(0.5) == "0.5x")
+  #expect(clipLengthLabel(15.0) == "15")
+  #expect(clipLengthLabel(90.0) == "1:30")
+}
+
+test("a part is trimmed within its recording, at least half a second, and parts move within the list") {
+  let one = part("a", 10.0)
+  let cut = clipTrimmed(one, start: 2.0, end: 6.0)
+  #expect(cut.start == 2.0 && cut.end == 6.0 && clipPartKept(cut) == 4.0)
+  let whole = clipTrimmed(one, start: 0.0, end: 10.0)
+  #expect(whole.end == 0.0)
+  let tight = clipTrimmed(one, start: 9.9, end: 10.0)
+  #expect(clipPartKept(tight) >= CLIP_MIN_PART)
+  let parts = [part("a", 1.0), part("b", 1.0), part("c", 1.0)]
+  #expect(clipMoving(parts, "c", by: -1).map { $0.id } == ["a", "c", "b"])
+  #expect(clipMoving(parts, "a", by: -1).map { $0.id } == ["a", "b", "c"])
+  #expect(clipMediaClips([cut])[0].start == 2.0)
+}

@@ -4246,7 +4246,9 @@
       "hapticsDetail": "A light tap when a sticker snaps into place",
       "backToCamera": "Camera",
       "addToStory": "Add to story",
-      "recents": "Recents"
+      "recents": "Recents",
+      "boomerang": "Boomerang",
+      "loopFailed": "Your boomerang couldn't be made. Try again."
     },
     "sticker": {
       "reveal": "Reveal",
@@ -4276,7 +4278,17 @@
       "none": "Be the first to add yours"
     },
     "answerSent": "Answer sent",
-    "reminderSet": "We'll remind you when it ends"
+    "reminderSet": "We'll remind you when it ends",
+    "liveSetup": {
+      "titleNeeded": "Add a title to go live",
+      "everyone": "Everyone",
+      "followers": "People you follow",
+      "invited": "Invited",
+      "addTitle": "Add a title…",
+      "whoSpeaks": "Who can speak",
+      "goLive": "Go live",
+      "audioRoom": "Your live is an audio room"
+    }
   },
   "videoUpload": {
     "signIn": "Sign in to upload videos",
@@ -4512,5 +4524,28 @@
       "cardDescription": "{text}. Posted by {author}."
     },
     "openApp": "Open Mention"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Discard the last clip?",
+      "discardPartMessage": "The last part you recorded is deleted.",
+      "joinFailed": "Your clip couldn't be made. Try again.",
+      "length": "Length",
+      "speed": "Speed",
+      "timer": "Timer",
+      "undo": "Discard the last clip",
+      "next": "Next",
+      "gallery": "Add a video from your gallery"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Edit clips",
+      "making": "Making your clip…",
+      "start": "Starts at",
+      "end": "Ends at",
+      "earlier": "Move earlier",
+      "later": "Move later",
+      "delete": "Delete"
+    }
   }
 }
