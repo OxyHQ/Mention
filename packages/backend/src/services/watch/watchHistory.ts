@@ -20,6 +20,7 @@ import { getDb } from '../../db/postgres';
 import { watchHistory, watchHistorySettings } from '../../db/schema/watch';
 import { ApiError } from '../../utils/error';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../../utils/chronoCursor';
+import { forgetViewerVideoSignals, isVideoCompleted, recordVideoWatchSignal } from './videoSignals';
 
 /** A row is rewritten at most this often, unless the reader moved to another of the post's videos. */
 export const WATCH_POSITION_MIN_INTERVAL_MS = 5_000;
@@ -118,7 +119,7 @@ export async function recordWatchPosition(
 ): Promise<boolean> {
   if (await isWatchHistoryPaused(readerId)) return false;
   const [known] = await getDb()
-    .select({ postId: watchHistory.postId })
+    .select({ postId: watchHistory.postId, durationSec: watchHistory.durationSec })
     .from(watchHistory)
     .where(and(eq(watchHistory.oxyUserId, readerId), eq(watchHistory.postId, postId)))
     .limit(1);
@@ -152,7 +153,28 @@ export async function recordWatchPosition(
         },
         setWhere: sql`${qualified(watchHistory.updatedAt)} <= ${staleBefore.toISOString()}::timestamptz or ${qualified(watchHistory.mediaIndex)} <> excluded.media_index`,
       })
-      .returning({ postId: watchHistory.postId });
+      .returning({ postId: watchHistory.postId, durationSec: watchHistory.durationSec });
+    if (written.length > 0) {
+      const effectiveDuration =
+        duration ?? written[0]?.durationSec ?? known?.durationSec ?? undefined;
+      if (typeof effectiveDuration === 'number' && effectiveDuration > 0) {
+        void recordVideoWatchSignal({
+          viewerId: readerId,
+          postId,
+          positionSec: position,
+          durationSec: effectiveDuration,
+        });
+        if (isVideoCompleted(position, effectiveDuration)) {
+          // Loaded here, not at the top: post hydration imports this module, and
+          // the seen service opens its Redis client as soon as it is imported.
+          void import('../feed/FeedSeenPostsService.js')
+            .then(({ feedSeenPostsService }) =>
+              feedSeenPostsService.markPostsConsumed(readerId, [postId]),
+            )
+            .catch(() => undefined);
+        }
+      }
+    }
     return written.length > 0;
   } catch (error) {
     if (isForeignKeyViolation(error)) {
@@ -207,8 +229,12 @@ export async function listWatchHistory(
   };
 }
 
-/** Forget one post, or (without `postId`) the reader's whole history. How many rows went. */
+/**
+ * Forget one post, or (without `postId`) the reader's whole history, with the
+ * per-viewer recommendation signals it fed in Redis. How many rows went.
+ */
 export async function clearWatchHistory(readerId: string, postId?: string): Promise<number> {
+  await forgetViewerVideoSignals(readerId, postId);
   const removed = await getDb()
     .delete(watchHistory)
     .where(

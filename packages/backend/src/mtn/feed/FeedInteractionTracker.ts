@@ -31,6 +31,7 @@ const IS_FEDERATED = sql<boolean>`(
 )`;
 import { recordDedupedView } from '../../services/engagement/feedViewCounter';
 import { recordDwell } from '../../services/engagement/dwellAggregate';
+import { feedSeenPostsService } from '../../services/feed/FeedSeenPostsService';
 import {
   type InteractionEntry,
   userPreferenceService,
@@ -109,10 +110,21 @@ export async function trackFeedInteractions(
 
   // A report is a strong negative feed signal — count it (split by origin) so
   // report-per-impression can be tracked online and per A/B cohort offline.
+  const engagedByUser = new Map<string, string[]>();
   for (const interaction of ranked) {
+    if (interaction.event !== 'impression' && interaction.postUri) {
+      const list = engagedByUser.get(interaction.userId) ?? [];
+      list.push(interaction.postUri);
+      engagedByUser.set(interaction.userId, list);
+    }
     if (interaction.event !== 'report') continue;
     recordReportSignal(interaction).catch((error) => {
       logger.warn('[FeedInteractionTracker] Failed to record report signal', error);
+    });
+  }
+  for (const [userId, postIds] of engagedByUser) {
+    feedSeenPostsService.markPostsConsumed?.(userId, postIds).catch((error) => {
+      logger.debug('[FeedInteractionTracker] Failed to mark engaged posts consumed', error);
     });
   }
 
@@ -189,6 +201,7 @@ export async function applyImpressionSignals(
   // Built synchronously, in batch order, so the preference write applies the
   // signals in the order they were observed.
   const preferenceSignals = new Map<string, InteractionEntry[]>();
+  const consumedByUser = new Map<string, string[]>();
   const counted = await Promise.all(
     impressions.map(async (impression) => {
       const post = postById.get(impression.postUri);
@@ -228,6 +241,11 @@ export async function applyImpressionSignals(
         // first view of this (post, viewer) pair within the window, and null
         // otherwise (no-op without Redis / on duplicate).
         const countedViewsCount = await recordDedupedView(post.id, impression.userId);
+        if (countedViewsCount !== null || dwellMs > 0) {
+          const consumed = consumedByUser.get(impression.userId) ?? [];
+          consumed.push(post.id);
+          consumedByUser.set(impression.userId, consumed);
+        }
 
         // Fold the dwell duration into the post's rolling average (opt-in
         // `dwellTime` ranking signal). Recorded ONCE per (post, viewer) — gated
@@ -250,6 +268,11 @@ export async function applyImpressionSignals(
     } catch (error) {
       logger.warn('[FeedInteractionTracker] Failed to record preference signals', error);
     }
+  }
+  for (const [userId, consumedIds] of consumedByUser) {
+    feedSeenPostsService.markPostsConsumed?.(userId, consumedIds).catch((error) => {
+      logger.debug('[FeedInteractionTracker] Failed to mark impressed posts consumed', error);
+    });
   }
   return counted;
 }

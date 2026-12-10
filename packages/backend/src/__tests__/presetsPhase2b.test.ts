@@ -52,13 +52,16 @@ describe('preset definitions include Phase 2b signals', () => {
    * prefix invariant `FeedEngine.finalizeRanked`'s score cursor pages on, and
    * could drop landscape videos from every page.
    */
-  it('videosDefinition retains shared signals plus portraitBoost, without ForYou bell priority', () => {
+  it('videosDefinition retains shared signals plus video-surface signals, without ForYou bell priority', () => {
     const forYouIds = forYouDefinition.signals.map((ref) => ref.module);
     const videoIds = videosDefinition.signals.map((ref) => ref.module);
     expect(videoIds).toEqual([
       // The For You-only bell priority.
       ...forYouIds.filter((id) => id !== 'activitySubscriptionBoost'),
       'portraitBoost',
+      'dwellTime',
+      'videoRetention',
+      'videoDurationMatch',
     ]);
     expect(forYouIds).toContain('weightedTopicAffinity');
     expect(forYouIds).toContain('activitySubscriptionBoost');

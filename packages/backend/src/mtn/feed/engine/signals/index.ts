@@ -64,6 +64,8 @@ const SIGNAL_WEIGHT_KEYS: Record<string, string> = {
   // starter packs that were actually used (see `services/accounts/starterPackCuration.ts`).
   starterPackBoost: 'starterPackBoost',
   trustTierBoost: 'trustTierBoost',
+  videoRetention: 'videoRetention',
+  videoDurationMatch: 'videoDurationMatch',
 };
 
 export const signalModules: SignalModule[] = Object.entries(SIGNAL_WEIGHT_KEYS).map(

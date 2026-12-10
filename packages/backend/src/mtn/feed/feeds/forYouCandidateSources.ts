@@ -54,11 +54,18 @@ import { eligibleActivitySubscriptionAuthors } from '../../../services/notificat
  */
 
 import { MtnConfig, PostVisibility } from '@mention/shared-types';
-import { and, arrayOverlaps, eq, gte, inArray, lte, or, type SQL } from 'drizzle-orm';
+import { and, arrayOverlaps, desc, eq, exists, gte, inArray, lte, or, type SQL } from 'drizzle-orm';
 import { getDb } from '../../../db/postgres';
-import { posts, postAuthorships, postSubscriptions } from '../../../db/schema';
+import {
+  engagementRankSql,
+  postClassificationTopicRefs,
+  posts,
+  postAuthorships,
+  postSubscriptions,
+} from '../../../db/schema';
 import { assembleShellRecords } from '../../../db/posts/postRepository';
 import { ContentAffinityService } from '../../../services/feed/ContentAffinityService';
+import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signalContext';
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../feedLanguage';
 import { isAffinityRelationship } from '../recommendation/viewerChoice';
@@ -84,7 +91,7 @@ export interface CandidateUserBehavior {
   mutedAuthors?: string[];
   blockedAuthors?: string[];
   preferredAuthors?: Array<{ authorId?: string; weight?: number }>;
-  preferredTopics?: Array<{ topic?: string; weight?: number }>;
+  preferredTopics?: Array<{ topic?: string; topicId?: unknown; weight?: number }>;
 }
 
 /** Inputs to candidate gathering, resolved by the caller. */
@@ -263,6 +270,7 @@ async function runSource(
   conditions: SQL[],
   cap: number,
   failOnError = false,
+  orderBy: SQL[] = chronoOrderBy(),
 ): Promise<CandidatePost[]> {
   try {
     const db = getDb();
@@ -270,17 +278,9 @@ async function runSource(
       .select()
       .from(posts)
       .where(and(...conditions))
-      // `created_at` leads; the id is the uniqueness tiebreak that makes the
-      // order total. Sorting by id alone would be meaningless here — see
-      // `chronoOrderBy` in `CursorBuilder.ts`, which is now CALLED rather than
-      // cited: the bare `desc()` this replaces spells `DESC NULLS FIRST`, which
-      // matches none of the chronological indexes on `posts` (drizzle emits
-      // `.desc()` in index DDL as `DESC NULLS LAST`), so every lane sorted its
-      // whole match set instead of streaming the first `cap` rows out of an
-      // index. Measured on 624k posts with a 7-day window: 6.04 ms → 0.54 ms per
-      // lane, and the gap grows with the WINDOW rather than the page — seven
-      // lanes run this per For You request.
-      .orderBy(...chronoOrderBy())
+      // `created_at` leads by default; the id is the uniqueness tiebreak that
+      // makes the order total. See `chronoOrderBy` in `CursorBuilder.ts`.
+      .orderBy(...orderBy)
       .limit(cap);
     // Shell-only: the 9-table join is deferred until the engine knows which
     // ~20-40 candidates, of the up to 7 lanes' worth gathered here, actually
@@ -291,6 +291,26 @@ async function runSource(
     logger.warn(`[ForYouCandidates] source "${label}" failed; skipping`, error);
     return [];
   }
+}
+
+/** Merge two candidate slices while preserving priority order and deduplicating by id. */
+function mergeCandidateSlices(
+  primary: readonly CandidatePost[],
+  secondary: readonly CandidatePost[],
+  cap: number,
+): CandidatePost[] {
+  const merged = new Map<string, CandidatePost>();
+  for (const post of primary) {
+    if (!post?.id || merged.has(post.id)) continue;
+    merged.set(post.id, post);
+    if (merged.size >= cap) return Array.from(merged.values());
+  }
+  for (const post of secondary) {
+    if (!post?.id || merged.has(post.id)) continue;
+    merged.set(post.id, post);
+    if (merged.size >= cap) return Array.from(merged.values());
+  }
+  return Array.from(merged.values());
 }
 
 /**
@@ -358,16 +378,27 @@ function resolveSubscribedListIds(params: GatherForYouCandidatesParams): string[
     .slice(0, MtnConfig.feed.candidateSources.maxAuthorIds);
 }
 
-/** Preferred topic slugs (by descending weight), clamped. */
-function resolvePreferredTopics(params: GatherForYouCandidatesParams): string[] {
-  return (params.userBehavior?.preferredTopics ?? [])
+/** Preferred topic slugs and registry ids (by descending weight), clamped. */
+function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
+  names: string[];
+  ids: string[];
+} {
+  const entries = (params.userBehavior?.preferredTopics ?? [])
     .filter(
-      (t): t is { topic: string; weight?: number } =>
+      (t): t is { topic: string; topicId?: unknown; weight?: number } =>
         typeof t.topic === 'string' && t.topic.length > 0,
     )
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
-    .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics)
-    .map((t) => t.topic);
+    .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
+  const names = [
+    ...new Set(entries.map((t) => normalizeTopicAffinityName(t.topic)).filter(Boolean)),
+  ];
+  const ids = [
+    ...new Set(
+      entries.map((t) => (t.topicId ? String(t.topicId) : '')).filter((id) => id.length > 0),
+    ),
+  ];
+  return { names, ids };
 }
 
 /** The non-empty coarse region string, or undefined. */
@@ -496,50 +527,94 @@ export async function gatherAffinityLane(
   const affinityAuthorIds = await resolveAffinityAuthorIds(params);
   if (affinityAuthorIds.length === 0) return [];
   const since = recencyStart(params.rankingAsOf);
-  return runSource(
-    'affinity',
-    withViewerLanguage(
-      [
-        ...buildBaseConditions(
-          params.seenPostIds,
-          since,
-          params.candidateLimit === undefined ? undefined : params.rankingAsOf,
-        ),
-        followedAuthorsSql(affinityAuthorIds, since),
-      ],
-      params.viewerLanguages,
-    ),
-    params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.affinity,
-    params.candidateLimit !== undefined,
+  const cap = params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.affinity;
+  const failOnError = params.candidateLimit !== undefined;
+  const conditions = withViewerLanguage(
+    [
+      ...buildBaseConditions(
+        params.seenPostIds,
+        since,
+        params.candidateLimit === undefined ? undefined : params.rankingAsOf,
+      ),
+      followedAuthorsSql(affinityAuthorIds, since),
+    ],
+    params.viewerLanguages,
   );
+  if (cap < 4) {
+    return runSource('affinity', conditions, cap, failOnError);
+  }
+  const recentCap = Math.ceil(cap / 2);
+  const engagedCap = Math.max(1, cap - recentCap);
+  // The recent scan reads the full `cap`: when the most engaged posts are also
+  // the newest (or engagement is flat) the two halves overlap, and the extra
+  // recent rows refill what the overlap took instead of shrinking the lane.
+  const [recent, engaged] = await Promise.all([
+    runSource('affinity', conditions, cap, failOnError),
+    runSource('affinity-engaged', conditions, engagedCap, false, [
+      desc(engagementRankSql(posts)),
+      ...chronoOrderBy(),
+    ]),
+  ]);
+  return mergeCandidateSlices([...recent.slice(0, recentCap), ...engaged], recent, cap);
 }
 
 /**
  * TOPICS (DISCOVERY): classification-topic match, sensitive excluded (SFW).
  *
- * ANY-overlap over the `classification_topics` array (`&&`).
+ * Matches both `posts.classification_topics` and canonical
+ * `post_classification_topic_refs`, blending recent posts with top-engagement
+ * topic matches inside the recency window so active topics don't drown in
+ * zero-engagement noise.
  */
 export async function gatherTopicsLane(
   params: GatherForYouCandidatesParams,
 ): Promise<CandidatePost[]> {
-  const preferredTopics = resolvePreferredTopics(params);
-  if (preferredTopics.length === 0) return [];
-  return runSource(
-    'topics',
-    withDiscoveryGuards(
-      [
-        ...buildBaseConditions(
-          params.seenPostIds,
-          recencyStart(params.rankingAsOf),
-          params.candidateLimit === undefined ? undefined : params.rankingAsOf,
+  const { names, ids } = resolvePreferredTopicKeys(params);
+  if (names.length === 0 && ids.length === 0) return [];
+  const db = getDb();
+  const refMatch = exists(
+    db
+      .select({ postId: postClassificationTopicRefs.postId })
+      .from(postClassificationTopicRefs)
+      .where(
+        and(
+          eq(postClassificationTopicRefs.postId, posts.id),
+          or(
+            names.length > 0 ? inArray(postClassificationTopicRefs.name, names) : undefined,
+            ids.length > 0 ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+          ),
         ),
-        arrayOverlaps(posts.classificationTopics, preferredTopics),
-      ],
-      params,
-    ),
-    params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.topics,
-    params.candidateLimit !== undefined,
+      ),
   );
+  const topicMatch =
+    names.length > 0 ? or(arrayOverlaps(posts.classificationTopics, names), refMatch) : refMatch;
+  const cap = params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.topics;
+  const failOnError = params.candidateLimit !== undefined;
+  const conditions = withDiscoveryGuards(
+    [
+      ...buildBaseConditions(
+        params.seenPostIds,
+        recencyStart(params.rankingAsOf),
+        params.candidateLimit === undefined ? undefined : params.rankingAsOf,
+      ),
+      topicMatch as SQL,
+    ],
+    params,
+  );
+  if (cap < 4) {
+    return runSource('topics', conditions, cap, failOnError);
+  }
+  const engagedCap = Math.ceil(cap / 2);
+  // Full `cap` for the recent scan, for the overlap reason given in the
+  // affinity lane: the merge fills what the engaged half did not bring.
+  const [engaged, recent] = await Promise.all([
+    runSource('topics-engaged', conditions, engagedCap, false, [
+      desc(engagementRankSql(posts)),
+      ...chronoOrderBy(),
+    ]),
+    runSource('topics', conditions, cap, failOnError),
+  ]);
+  return mergeCandidateSlices(engaged, recent, cap);
 }
 
 /** REGION (DISCOVERY): region match, sensitive excluded (SFW). */

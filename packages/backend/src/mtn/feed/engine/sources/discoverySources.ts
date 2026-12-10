@@ -25,8 +25,19 @@ import {
 } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { isStatementTimeout, withStatementTimeout } from '../../../../utils/withStatementTimeout';
-import { postClassificationTopicRefs, postMedia, posts } from '../../../../db/schema';
+import {
+  playlistItems,
+  playlists,
+  postClassificationTopicRefs,
+  postMedia,
+  posts,
+} from '../../../../db/schema';
 import { assemblePostRecords, assembleShellRecords } from '../../../../db/posts/postRepository';
+import {
+  durationBandOf,
+  getCoWatchScores,
+  type VideoDurationBand,
+} from '../../../../services/watch/videoSignals';
 import {
   FeedQueryBuilder,
   authorNotInSql,
@@ -270,9 +281,41 @@ async function selectVideoCandidatesByMediaChrono(
   return assemblePostRecords(rows, db);
 }
 
+/** Recent high-engagement videos within the bounded media window, for Clips/Videos discovery blending. */
+async function selectRecentEngagedVideoCandidates(
+  ctx: FeedEngineContext,
+  cap: number,
+): Promise<CandidatePost[]> {
+  if (cap <= 0) return [];
+  try {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(posts)
+      .where(
+        and(
+          boundedVideoConditions(ctx),
+          excludedVideoAuthors(ctx),
+          // Like the chrono scan: without it the same top videos return on every
+          // page and the engaged slice is spent on posts the reader just saw.
+          excludeSeenSql(ctx.seenPostIds ?? []),
+        ),
+      )
+      .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
+      .limit(cap);
+    return await assemblePostRecords(rows, db);
+  } catch (error) {
+    logger.debug('[videos] recent-engaged video blend failed; continuing with chrono pool', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return [];
+  }
+}
+
 const WATCH_TERM_LIMIT = 16;
 const WATCH_RELATED_SCAN_MS = 2_000;
 const WATCH_RECENT_SCAN_MS = 1_000;
+const WATCH_DEEP_SCAN_MS = 750;
 const WATCH_RECENT_FALLBACK_ROWS = 500;
 
 function watchSeedTerms(terms: string[] | null): string[] {
@@ -282,7 +325,54 @@ function watchSeedTerms(terms: string[] | null): string[] {
   );
 }
 
-/** Score the bounded media window, with a smaller window after a timeout. */
+/** Load next-in-playlist / same-playlist public video post ids for a Watch anchor (`postId -> relatedness`). */
+async function loadWatchPlaylistNeighbors(anchorId: string): Promise<Map<string, number>> {
+  const neighbors = new Map<string, number>();
+  try {
+    const db = getDb();
+    const anchorEntries = await db
+      .select({ playlistId: playlistItems.playlistId, position: playlistItems.position })
+      .from(playlistItems)
+      .innerJoin(playlists, eq(playlists.id, playlistItems.playlistId))
+      .where(and(eq(playlistItems.postId, anchorId), eq(playlists.visibility, 'public')))
+      .limit(5);
+    if (anchorEntries.length === 0) return neighbors;
+
+    const siblingRows = await db
+      .select({
+        playlistId: playlistItems.playlistId,
+        postId: playlistItems.postId,
+        position: playlistItems.position,
+      })
+      .from(playlistItems)
+      .where(
+        inArray(
+          playlistItems.playlistId,
+          anchorEntries.map((e) => e.playlistId),
+        ),
+      )
+      .limit(60);
+
+    const anchorPosByPlaylist = new Map(
+      anchorEntries.map((entry) => [entry.playlistId, entry.position]),
+    );
+    for (const row of siblingRows) {
+      if (row.postId === anchorId) continue;
+      const anchorPos = anchorPosByPlaylist.get(row.playlistId) ?? 0;
+      // The immediate next items in the playlist get the highest continuity score.
+      const isImmediateNext = row.position > anchorPos && row.position <= anchorPos + 3;
+      const score = isImmediateNext ? 5 : 4;
+      neighbors.set(row.postId, Math.max(neighbors.get(row.postId) ?? 0, score));
+    }
+  } catch (error) {
+    logger.debug('[videos] playlist neighbor lookup failed (ignored)', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+  }
+  return neighbors;
+}
+
+/** Score the bounded media window, supplemented by playlist, co-watch, and deeper corpus matches. */
 async function selectWatchCandidates(
   ctx: FeedEngineContext,
   anchorId: string,
@@ -292,24 +382,80 @@ async function selectWatchCandidates(
   const db = getDb();
   // The controller authorized the anchor. Use public, published metadata only,
   // including when a readable private anchor or a concurrent edit reaches here.
-  const [seed] = await db
-    .select({ topics: posts.classificationTopics, tags: posts.hashtags, authorId: posts.oxyUserId })
-    .from(posts)
-    .where(
-      and(
-        eq(posts.id, anchorId),
-        eq(posts.visibility, PostVisibility.PUBLIC),
-        eq(posts.status, 'published'),
-      ),
-    )
-    .limit(1);
-  const topics = watchSeedTerms(seed?.topics ?? null);
+  const [[seed], anchorTopicRefRows, anchorMediaRows, anchorPlaylistNeighbors, anchorCoWatch] =
+    await Promise.all([
+      db
+        .select({
+          topics: posts.classificationTopics,
+          tags: posts.hashtags,
+          authorId: posts.oxyUserId,
+        })
+        .from(posts)
+        .where(
+          and(
+            eq(posts.id, anchorId),
+            eq(posts.visibility, PostVisibility.PUBLIC),
+            eq(posts.status, 'published'),
+          ),
+        )
+        .limit(1),
+      db
+        .select({
+          name: postClassificationTopicRefs.name,
+          topicId: postClassificationTopicRefs.topicId,
+        })
+        .from(postClassificationTopicRefs)
+        .where(eq(postClassificationTopicRefs.postId, anchorId))
+        .limit(WATCH_TERM_LIMIT),
+      db
+        .select({ durationSec: postMedia.durationSec })
+        .from(postMedia)
+        .where(and(eq(postMedia.postId, anchorId), eq(postMedia.type, 'video')))
+        .limit(1),
+      loadWatchPlaylistNeighbors(anchorId),
+      getCoWatchScores([anchorId], 20),
+    ]);
+
+  // The other reads run beside the public/published one for speed, so they are
+  // used only when it found the anchor: a private or unpublished anchor seeds
+  // nothing from its topics, duration, playlists or co-watch.
+  const anchorIsPublic = seed !== undefined;
+  const anchorTopicRefs = anchorIsPublic ? anchorTopicRefRows : [];
+  const playlistNeighbors = anchorIsPublic ? anchorPlaylistNeighbors : new Map<string, number>();
+  const coWatchScores = anchorIsPublic ? anchorCoWatch : new Map<string, number>();
+  const anchorDurationBand: VideoDurationBand | undefined = anchorIsPublic
+    ? durationBandOf(anchorMediaRows[0]?.durationSec)
+    : undefined;
+
+  const topics = watchSeedTerms([
+    ...(seed?.topics ?? []),
+    ...anchorTopicRefs.map((ref) => ref.name),
+  ]);
+  const topicIds = [
+    ...new Set(anchorTopicRefs.map((ref) => ref.topicId).filter((id): id is string => Boolean(id))),
+  ];
   const tags = watchSeedTerms(seed?.tags ?? null);
   const matches: SQL[] = [];
-  if (topics.length)
-    matches.push(
-      sql`case when ${arrayOverlaps(posts.classificationTopics, topics)} then 2 else 0 end`,
+  if (topics.length || topicIds.length) {
+    const refOverlap = exists(
+      db
+        .select({ postId: postClassificationTopicRefs.postId })
+        .from(postClassificationTopicRefs)
+        .where(
+          and(
+            eq(postClassificationTopicRefs.postId, posts.id),
+            or(
+              topics.length ? inArray(postClassificationTopicRefs.name, topics) : undefined,
+              topicIds.length ? inArray(postClassificationTopicRefs.topicId, topicIds) : undefined,
+            ),
+          ),
+        ),
     );
+    const topicCond = topics.length
+      ? or(arrayOverlaps(posts.classificationTopics, topics), refOverlap)
+      : refOverlap;
+    matches.push(sql`case when ${topicCond} then 2 else 0 end`);
+  }
   if (tags.length)
     matches.push(sql`case when ${arrayOverlaps(posts.hashtags, tags)} then 3 else 0 end`);
   if (seed?.authorId)
@@ -320,14 +466,7 @@ async function selectWatchCandidates(
   const where = and(
     FeedQueryBuilder.videoPostConditions(),
     discoveryGuardsSql(context),
-    authorNotInSql([
-      ...new Set([
-        ...(ctx.excludedAuthorIds ?? []),
-        ...(ctx.userBehavior?.hiddenAuthors ?? []),
-        ...(ctx.userBehavior?.mutedAuthors ?? []),
-        ...(ctx.userBehavior?.blockedAuthors ?? []),
-      ]),
-    ]),
+    excludedVideoAuthors(ctx),
   );
   const relevance = matches.length ? sql<number>`(${sql.join(matches, sql` + `)})` : undefined;
   const watchRelatedness = (relevance ?? sql<null>`null`).as('watch_relatedness');
@@ -348,10 +487,140 @@ async function selectWatchCandidates(
     logger.warn('[videos] Watch scan ran out of budget; ranking a smaller recent window');
     return scan(WATCH_RECENT_FALLBACK_ROWS, WATCH_RECENT_SCAN_MS);
   });
-  const candidates: CandidatePost[] = await assemblePostRecords(rows, db);
+
+  const windowById = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) windowById.set(row.id, row);
+
+  // Pull supplemental candidates outside the 5,000-newest-videos window:
+  // 1) playlist / co-watch ids by PK, and
+  // 2) older topic/tag/author matches when the recent window yielded fewer than `cap` related items.
+  const supplementalIds = [
+    ...new Set([...playlistNeighbors.keys(), ...coWatchScores.keys()]),
+  ].filter((id) => !windowById.has(id) && !(context.seenPostIds ?? []).includes(id));
+
+  const relatedInWindow = rows.filter((row) => (row.watchRelatedness ?? 0) > 0).length;
+  const supplementalQueries: Array<Promise<Array<(typeof rows)[number]>>> = [];
+
+  const hasQualifyingVideo = exists(
+    db
+      .select({ postId: postMedia.postId })
+      .from(postMedia)
+      .where(
+        and(
+          eq(postMedia.postId, posts.id),
+          FeedQueryBuilder.videoMediaConditions({
+            orientation: ctx.videoFilters?.orientation,
+            minDurationSec: ctx.videoFilters?.minDurationSec,
+          }),
+        ),
+      ),
+  );
+
+  if (supplementalIds.length > 0) {
+    supplementalQueries.push(
+      db
+        .select({ ...getTableColumns(posts), watchRelatedness })
+        .from(posts)
+        .where(and(inArray(posts.id, supplementalIds), hasQualifyingVideo, where))
+        .limit(cap)
+        .catch(() => []),
+    );
+  }
+
+  if (
+    relevance &&
+    relatedInWindow < cap &&
+    (topics.length || topicIds.length || tags.length || seed?.authorId)
+  ) {
+    const deepConditions: SQL[] = [];
+    if (topics.length || topicIds.length) {
+      deepConditions.push(
+        exists(
+          db
+            .select({ postId: postClassificationTopicRefs.postId })
+            .from(postClassificationTopicRefs)
+            .where(
+              and(
+                eq(postClassificationTopicRefs.postId, posts.id),
+                or(
+                  topics.length ? inArray(postClassificationTopicRefs.name, topics) : undefined,
+                  topicIds.length
+                    ? inArray(postClassificationTopicRefs.topicId, topicIds)
+                    : undefined,
+                ),
+              ),
+            ),
+        ),
+      );
+      if (topics.length) deepConditions.push(arrayOverlaps(posts.classificationTopics, topics));
+    }
+    if (tags.length) deepConditions.push(arrayOverlaps(posts.hashtags, tags));
+    if (seed?.authorId) deepConditions.push(eq(posts.oxyUserId, seed.authorId));
+
+    const excludeWindowIds = [...windowById.keys(), ...(context.seenPostIds ?? [])];
+    // This one reads the whole corpus, not the media window, and runs on most
+    // Watch pages, so it gets the same kind of budget as the window scan.
+    supplementalQueries.push(
+      withStatementTimeout(WATCH_DEEP_SCAN_MS, (tx) =>
+        tx
+          .select({ ...getTableColumns(posts), watchRelatedness })
+          .from(posts)
+          .where(
+            and(or(...deepConditions), excludeSeenSql(excludeWindowIds), hasQualifyingVideo, where),
+          )
+          .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
+          .limit(Math.max(1, cap - relatedInWindow)),
+      ).catch((error: unknown) => {
+        logger.debug('[videos] Watch deep match skipped', {
+          reason: isStatementTimeout(error)
+            ? 'statement timeout'
+            : error instanceof Error
+              ? error.message
+              : 'unknown',
+        });
+        return [];
+      }),
+    );
+  }
+
+  const supplementalBatches = supplementalQueries.length
+    ? await Promise.all(supplementalQueries)
+    : [];
+
+  const combinedRows = [...rows];
+  for (const batch of supplementalBatches) {
+    for (const row of batch) {
+      if (!windowById.has(row.id)) {
+        windowById.set(row.id, row);
+        combinedRows.push(row);
+      }
+    }
+  }
+
+  // Recompute total relatedness (base match + playlist + co-watch) and sort cleanly.
+  const scoredRows = combinedRows
+    .map((row) => {
+      const base = row.watchRelatedness ?? null;
+      const playlistBonus = playlistNeighbors.get(row.id) ?? 0;
+      const coWatchRaw = coWatchScores.get(row.id) ?? 0;
+      const coWatchBonus = coWatchRaw > 0 ? Math.min(4, Math.round(coWatchRaw * 1.5 * 10) / 10) : 0;
+      const total =
+        base === null && playlistBonus === 0 && coWatchBonus === 0
+          ? null
+          : (base ?? 0) + playlistBonus + coWatchBonus;
+      return { row, total };
+    })
+    .sort((a, b) => (b.total ?? 0) - (a.total ?? 0))
+    .slice(0, cap);
+
+  const candidates: CandidatePost[] = await assemblePostRecords(
+    scoredRows.map((entry) => entry.row),
+    db,
+  );
   candidates.forEach((post, index) => {
-    const relatedness = rows[index].watchRelatedness;
+    const relatedness = scoredRows[index]?.total ?? null;
     if (relatedness !== null) post._watchRelatedness = relatedness;
+    if (anchorDurationBand) post._watchAnchorDurationBand = anchorDurationBand;
   });
   return candidates;
 }
@@ -361,10 +630,25 @@ export const videosSource: SourceModule = {
   id: 'videos',
   kind: 'source',
   userComposable: false,
-  gather: async (ctx, _params, cap) =>
-    ctx.videoFilters?.relatedTo
-      ? selectWatchCandidates(ctx, ctx.videoFilters.relatedTo, cap)
-      : selectVideoCandidatesByMediaChrono(ctx, cap),
+  gather: async (ctx, params, cap) => {
+    if (ctx.videoFilters?.relatedTo) {
+      return selectWatchCandidates(ctx, ctx.videoFilters.relatedTo, cap);
+    }
+    if (params.includeTrending === true && cap >= 6) {
+      const engagedCap = Math.max(2, Math.floor(cap / 3));
+      const [chrono, engaged] = await Promise.all([
+        selectVideoCandidatesByMediaChrono(ctx, cap),
+        selectRecentEngagedVideoCandidates(ctx, engagedCap),
+      ]);
+      // The chrono scan alone fills `cap`, so the engaged videos it did not
+      // already return take the place of its oldest rows. Those rows are not
+      // lost: they are unseen, so the next page's scan finds them again.
+      const chronoIds = new Set(chrono.map((post) => post.id));
+      const extraEngaged = engaged.filter((post) => post?.id && !chronoIds.has(post.id));
+      return [...chrono.slice(0, Math.max(0, cap - extraEngaged.length)), ...extraEngaged];
+    }
+    return selectVideoCandidatesByMediaChrono(ctx, cap);
+  },
 };
 
 const VIDEO_AFFINITY_STATEMENT_BUDGET_MS = 750;
@@ -376,14 +660,24 @@ function strongestVideoAffinities(weights: ReadonlyMap<string, number>): string[
     .map(([value]) => value);
 }
 
-/** Supplement the chronological pool with eligible videos matching established interests. */
+/** Supplement the chronological pool with eligible videos matching established interests and co-watch. */
 export const videoAffinitySource: SourceModule = {
   id: 'videoAffinity',
   kind: 'source',
   userComposable: false,
   gather: async (ctx, _params, cap) => {
-    const preferredTopics = ctx.userBehavior?.preferredTopics;
-    if (!ctx.currentUserId || ctx.videoFilters?.relatedTo || !preferredTopics?.length) return [];
+    const preferredTopics = ctx.userBehavior?.preferredTopics ?? [];
+    const watchedTopics = ctx.watchedVideoTopics;
+    const coWatchSeeds = ctx.coWatchSeedIds ?? [];
+    if (
+      !ctx.currentUserId ||
+      ctx.videoFilters?.relatedTo ||
+      (preferredTopics.length === 0 &&
+        (!watchedTopics || watchedTopics.size === 0) &&
+        coWatchSeeds.length === 0)
+    ) {
+      return [];
+    }
     // A small sample supplements page one. Its short result also exhausts the
     // source in a ranked session, where the normal video source keeps paging.
     // Stateless pages reuse the score cursor and seen state to refill the pool.
@@ -391,42 +685,101 @@ export const videoAffinitySource: SourceModule = {
     if (sampleSize < 1) return [];
 
     const topicWeights = buildPreferredTopicWeights(preferredTopics);
-    if (topicWeights.byName.size === 0 && topicWeights.byId.size === 0) return [];
+    const mergedByName = new Map(topicWeights.byName);
+    if (watchedTopics && watchedTopics.size > 0) {
+      for (const [topic, watchWeight] of watchedTopics) {
+        const key = topic.trim().toLowerCase().replace(/^#/, '');
+        if (!key) continue;
+        mergedByName.set(key, Math.max(mergedByName.get(key) ?? 0, watchWeight));
+      }
+    }
 
-    const names = strongestVideoAffinities(topicWeights.byName);
+    const names = strongestVideoAffinities(mergedByName);
     const ids = strongestVideoAffinities(topicWeights.byId);
+    const coWatchScores =
+      coWatchSeeds.length > 0 ? await getCoWatchScores(coWatchSeeds, 15) : new Map();
+    const coWatchIds = [...coWatchScores.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => id)
+      .filter((id) => !(ctx.seenPostIds ?? []).includes(id))
+      .slice(0, sampleSize);
+
+    if (names.length === 0 && ids.length === 0 && coWatchIds.length === 0) return [];
+
     try {
       const db = getDb();
-      const referenceMatch = exists(
+      let topicCandidates: CandidatePost[] = [];
+      if (names.length > 0 || ids.length > 0) {
+        const referenceMatch = exists(
+          db
+            .select({ postId: postClassificationTopicRefs.postId })
+            .from(postClassificationTopicRefs)
+            .where(
+              and(
+                eq(postClassificationTopicRefs.postId, posts.id),
+                or(
+                  names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
+                  ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+                ),
+              ),
+            ),
+        );
+        const interestMatch = names.length
+          ? or(
+              referenceMatch,
+              arrayOverlaps(posts.classificationTopics, names),
+              arrayOverlaps(posts.hashtags, names),
+            )
+          : referenceMatch;
+        const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
+          tx
+            .select()
+            .from(posts)
+            .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx), interestMatch))
+            .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
+            .limit(sampleSize),
+        );
+        topicCandidates = await assemblePostRecords(rows, db);
+      }
+
+      if (coWatchIds.length === 0 || topicCandidates.length >= sampleSize) {
+        return topicCandidates;
+      }
+
+      const existingIds = new Set(topicCandidates.map((p) => p.id));
+      const missingCoWatchIds = coWatchIds.filter((id) => !existingIds.has(id));
+      if (missingCoWatchIds.length === 0) return topicCandidates;
+
+      const hasQualifyingVideo = exists(
         db
-          .select({ postId: postClassificationTopicRefs.postId })
-          .from(postClassificationTopicRefs)
+          .select({ postId: postMedia.postId })
+          .from(postMedia)
           .where(
             and(
-              eq(postClassificationTopicRefs.postId, posts.id),
-              or(
-                names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
-                ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
-              ),
+              eq(postMedia.postId, posts.id),
+              FeedQueryBuilder.videoMediaConditions({
+                orientation: ctx.videoFilters?.orientation,
+                minDurationSec: ctx.videoFilters?.minDurationSec,
+              }),
             ),
           ),
       );
-      const interestMatch = names.length
-        ? or(
-            referenceMatch,
-            arrayOverlaps(posts.classificationTopics, names),
-            arrayOverlaps(posts.hashtags, names),
-          )
-        : referenceMatch;
-      const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
-        tx
-          .select()
-          .from(posts)
-          .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx), interestMatch))
-          .orderBy(...chronoOrderBy())
-          .limit(sampleSize),
-      );
-      return await assemblePostRecords(rows, db);
+
+      const coWatchRows = await db
+        .select()
+        .from(posts)
+        .where(
+          and(
+            inArray(posts.id, missingCoWatchIds),
+            FeedQueryBuilder.videoPostConditions(),
+            discoveryGuardsSql(ctx),
+            excludedVideoAuthors(ctx),
+            hasQualifyingVideo,
+          ),
+        )
+        .limit(sampleSize - topicCandidates.length);
+      const coWatchCandidates = await assemblePostRecords(coWatchRows, db);
+      return [...topicCandidates, ...coWatchCandidates].slice(0, sampleSize);
     } catch (error) {
       // The affinity pool is supplemental, including on the stateless path
       // where a rejected source would otherwise fail the entire page.
