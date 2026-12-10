@@ -49,7 +49,7 @@ test("a video page is noindex,follow without a canonical, titled like the backen
 
 test("a hashtag, home and explore carry the backend's titles and canonicals") {
   let tag = hashtagPageHead("#Mention")
-  #expect(tag.title == "#Mention on Mention")
+  #expect(tag.title == "#mention on Mention")
   #expect(tag.canonical == "https://mention.org/hashtag/mention")
   #expect(explorePageHead().canonical == "https://mention.org/explore")
   #expect(homePageHead().canonical == "https://mention.org/")
@@ -71,8 +71,8 @@ test("an indexed page carries the backend's structured data; a page that is not 
   #expect(explore.contains("\"@type\":\"CollectionPage\""))
   #expect(explore.contains("\"url\":\"https://mention.org/explore\""))
   #expect(explore.contains("\"@type\":\"BreadcrumbList\""))
-  let tag = hashtagPageHead("News").structuredData ?? ""
-  #expect(tag.contains("\"name\":\"#News\""))
+  let tag = hashtagPageHead("News", indexing: "indexed").structuredData ?? ""
+  #expect(tag.contains("\"name\":\"#news\""))
   #expect(tag.contains("\"url\":\"https://mention.org/hashtag/news\""))
   let profile = profilePageHead(handle: "nate", name: "Nate", bio: "Builds \"Mention\".", visibility: "public", searchEngineIndexing: true).structuredData ?? ""
   #expect(profile.contains("\"@type\":\"ProfilePage\""))
@@ -85,4 +85,15 @@ test("an indexed page carries the backend's structured data; a page that is not 
   #expect(profilePageHead(handle: "b", name: "B", bio: "x", visibility: "followers_only", searchEngineIndexing: true).structuredData == none)
   #expect(postPageHead(author: "Nate").structuredData == none)
   #expect(appPageHead("Lists").structuredData == none)
+}
+
+test("a hashtag's robots are the backend's verdict on it; without it the app says noindex,follow") {
+  #expect(hashtagPageHead("news", indexing: "indexed").robots == "index,follow")
+  #expect(hashtagPageHead("news", indexing: "empty").robots == "noindex,follow")
+  #expect(hashtagPageHead("news", indexing: "empty").structuredData != none)
+  #expect(hashtagPageHead("nsfw", indexing: "adult").robots == "noindex,nofollow")
+  #expect(hashtagPageHead("nsfw", indexing: "adult").structuredData == none)
+  #expect(hashtagPageHead("news").robots == "noindex,follow")
+  #expect(hashtagPageHead("news").structuredData == none)
+  #expect(hashtagPageHead("news").canonical == "https://mention.org/hashtag/news")
 }

@@ -31,6 +31,9 @@ public struct ProfileFeedPage: Equatable {
   /// A page of replies: the one the post's author pinned (`ReplyFeedItem.pinned`) and the ones they hearted (`creatorHeart`).
   public var pinnedId: String? = none
   public var hearted: [String] = []
+  /// A hashtag feed's first page: whether search engines may show the tag's page (`indexed`, `empty`, `adult`), the backend's
+  /// verdict that `hashtagPageHead` follows.
+  public var indexing: String? = none
 
   static func == (a: Self, b: Self) -> Bool {
     a.posts == b.posts &&
@@ -276,6 +279,7 @@ public func hashtagFeedPage(
   }
   let more = body.object?["hasMore"]?.bool ?? false
   page.nextCursor = more ? body.object?["nextCursor"]?.string : none
+  page.indexing = body.object?["indexing"]?.string
   return page
 }
 

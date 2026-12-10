@@ -16,6 +16,8 @@ public struct HashtagScreen: View {
   let onOpen: (MentionLink) -> Unit
 
   @Environment(\.profileClient) private var client
+  /// The backend's verdict on the tag, from the feed's first page: what the head's robots say (`hashtagPageHead`).
+  @State private var indexing: String? = none
 
   func hashtag() -> String { tag.hasPrefix("#") ? String(tag.dropFirst()) : tag }
 
@@ -52,7 +54,9 @@ public struct HashtagScreen: View {
       type: FeedType.hashtag,
       read: {
         cursor in
-        feedPageContent(try await hashtagFeedPage(client, hashtag(), after: cursor))
+        let page = try await hashtagFeedPage(client, hashtag(), after: cursor)
+        if cursor == none { indexing = page.indexing }
+        return feedPageContent(page)
       },
       actions: feedLinkActions(onOpen),
       header: header(),
@@ -64,10 +68,10 @@ public struct HashtagScreen: View {
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .inPage(),
     )
-    .documentTitle(hashtagPageHead(hashtag()).title)
-    .documentMeta("description", hashtagPageHead(hashtag()).description)
-    .documentMeta("robots", hashtagPageHead(hashtag()).robots)
-    .documentLink("canonical", hashtagPageHead(hashtag()).canonical)
-    .documentStructuredData(hashtagPageHead(hashtag()).structuredData)
+    .documentTitle(hashtagPageHead(hashtag(), indexing: indexing).title)
+    .documentMeta("description", hashtagPageHead(hashtag(), indexing: indexing).description)
+    .documentMeta("robots", hashtagPageHead(hashtag(), indexing: indexing).robots)
+    .documentLink("canonical", hashtagPageHead(hashtag(), indexing: indexing).canonical)
+    .documentStructuredData(hashtagPageHead(hashtag(), indexing: indexing).structuredData)
   }
 }

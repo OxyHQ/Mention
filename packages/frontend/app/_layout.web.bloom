@@ -54,6 +54,10 @@ private struct AppStack: View {
     Group {
       NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
       .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
+      // A page of the app is `noindex` unless its screen says its own robots (`PageHead.bloom`), as the backend's `X-Robots-Tag` says for
+      // every app route with no page of its own (`appRoutePolicy`). A claim outside every screen ranks under every screen's (Bloom's
+      // document head), so Home's `index,follow` stays; on the first address the backend's head holds it.
+      .documentMeta("robots", "noindex")
       // The settings (`MentionSettingsModal`): a dialog over the page, opened by `mentionSettings` from the sidebar, a settings link or a page.
       if settings { MentionSettingsDialog() }
       // The keyboard's shortcuts and their `?` help (`KeyboardShortcutsHost`), once for the app: no room taken.

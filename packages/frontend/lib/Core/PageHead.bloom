@@ -221,18 +221,24 @@ public func videoPageHead(words: String?, author: String?) -> DocumentHead {
   return DocumentHead(title: title, description: (words ?? "").trimmed().isEmpty ? none : cutAtWord((words ?? "").trimmed(), 200), robots: "noindex,follow")
 }
 
-/// `/hashtag/<tag>`: `#tag on Mention`, indexed with its canonical spelling (lowercase, no `#`), as the original's screen.
-public func hashtagPageHead(_ tag: String) -> DocumentHead {
+/// `/hashtag/<tag>`: the backend's `mapHashtagOg`, by its verdict on the tag (`indexing` on the hashtag feed's first page,
+/// `hashtagVerdict.ts`): `indexed` is `index,follow`, `empty` (no post Mention would list carries it) `noindex,follow`, `adult`
+/// `noindex,nofollow` and no structured data. Without the verdict (not read yet, a backend that does not say it) the app cannot
+/// know: `noindex,follow` and no structured data. The tag is lowercase, as the backend normalizes it; the canonical is the page's.
+public func hashtagPageHead(_ tag: String, indexing: String? = none) -> DocumentHead {
   var name = tag.trimmed()
   while name.hasPrefix("#") { name = String(name.dropFirst()) }
+  name = name.lowercased()
   if name.isEmpty { return DocumentHead(title: pageBrand, robots: "noindex,follow") }
-  let url = "\(mentionWebBase)/hashtag/\(percentEncoded(name.lowercased()))"
+  let url = "\(mentionWebBase)/hashtag/\(percentEncoded(name))"
+  let robots = indexing == "indexed" ? "index,follow" : indexing == "adult" ? "noindex,nofollow" : "noindex,follow"
+  let described = indexing == "indexed" || indexing == "empty"
   return DocumentHead(
     title: "#\(name) on \(pageBrand)",
     description: "The latest posts about #\(name) on \(pageBrand).",
-    robots: "index,follow",
+    robots: robots,
     canonical: url,
-    structuredData: collectionPageData("#\(name)", url),
+    structuredData: described ? collectionPageData("#\(name)", url) : none,
   )
 }
 
