@@ -279,8 +279,8 @@ works and counts readable posts from the start.
 
 ## Stories
 
-A story is a picture, a video or words on a colour that a person shares for 24
-hours. Every route is signed in (`401` otherwise); the types are in
+A story is a picture, a video, words on a colour, or a post or clip of Mention that a
+person shares for 24 hours. Every route is signed in (`401` otherwise); the types are in
 `@mention/shared-types` (`story.ts`). A story is made only by the native app; every
 client reads, replies and reacts.
 
@@ -293,7 +293,7 @@ A story the reader may not see answers `404`, like one that does not exist.
 | --- | --- | --- |
 | GET | `/stories/tray` | The reader's own stories first, then the people they follow, unseen first, newest first; muted authors (story mutes and account mutes) are left out |
 | GET | `/stories/users/:userId` | That person's stories the reader may see, or `{ stories: null }` |
-| POST | `/stories` | Make one: `{ kind: 'image' \| 'video', mediaId }` (an Oxy file the author uploaded) or `{ kind: 'text', text, background: '#RRGGBB' }`, with `audience`, `fit` and up to 20 `overlays` (`text`, `sticker`, `link`, `mention`, placed by `x`/`y` fractions of the frame) |
+| POST | `/stories` | Make one: `{ kind: 'image' \| 'video', mediaId }` (an Oxy file the author uploaded), `{ kind: 'text', text, background: '#RRGGBB' }` or `{ kind: 'post', sharedPostId, card?, background? }` (a public post the author may read; `404` for one they may not, `400 STORY_POST_NOT_SHAREABLE` for one that is not public), with `audience`, `fit` and up to 20 `overlays` (`text`, `sticker`, `link`, `mention`, placed by `x`/`y` fractions of the frame) |
 | DELETE | `/stories/:id` | The author's own |
 | POST | `/stories/seen` | `{ ids }`, up to 100; stories the reader may not see are ignored |
 | GET | `/stories/:id/viewers` | "Seen by", the author's own story only, with each viewer's like and emoji |
@@ -302,6 +302,14 @@ A story the reader may not see answers `404`, like one that does not exist.
 | POST | `/stories/:id/replies` | `{ text }`; becomes a private mention to the author (see Private mentions), who gets a `story_reply` about that post |
 | GET, POST / DELETE | `/stories/close-friends[/:userId]` | The reader's close friends (up to 500) |
 | GET, POST / DELETE | `/stories/mutes[/:userId]` | Authors whose stories leave the reader's tray; their posts stay |
+
+A `post` story carries `sharedPost`, resolved for each reader at each read through
+the post's own read gate (the post detail's): its author, its first video (else its first
+picture) and its words, or `{ id, available: false }` and nothing else once the reader may no
+longer read it (deleted, made private, a block either way), which a client draws as "This clip
+isn't available". Its `card` is where the post's card sits (`x`, `y` its centre as fractions,
+`scale` its width as a share of the frame's, 0.3 to 1, `rotation` in degrees; absent: centred),
+and a shared clip shows for its own length, up to 60 seconds.
 
 A mention overlay notifies the person it names (`story_mention`); on a
 close-friends story only when they are a close friend. The notifications about a

@@ -157,9 +157,12 @@ async function publishCover(reader: StoryReader, mediaId: string | null | undefi
   if (mediaId) await ensurePostMediaPublic(reader.req, { media: [{ id: mediaId, type: 'image' }] });
 }
 
-/** A story's picture for a cover: its image, or its video's still; none for words on a colour. */
+/**
+ * A story's picture for a cover: its image, or its video's still; none for words on a colour, nor
+ * for a shared post (whose picture is the post's, resolved per reader, never a cover's).
+ */
 function storyPicture(row: StoryRow): string | undefined {
-  if (row.kind === 'text' || !row.mediaId) return undefined;
+  if ((row.kind !== 'image' && row.kind !== 'video') || !row.mediaId) return undefined;
   const [media] = resolveMediaItems([{ id: row.mediaId, type: row.kind }]);
   return row.kind === 'video' ? (media?.posterUrl ?? media?.url) : media?.url;
 }

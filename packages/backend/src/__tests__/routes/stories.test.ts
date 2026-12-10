@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   /** The authors Oxy lets the reader see. `undefined` = all of them. */
   hiddenProfiles: new Set<string>(),
   createPost: vi.fn(),
+  /** The posts each reader may read, as `loadReadablePosts` would hydrate them, by id. */
+  readablePosts: new Map<string, { id: string; visibility: string; readers?: Set<string> }>(),
 }));
 
 vi.mock('../../utils/oxyHelpers', async () => ({
@@ -59,6 +61,27 @@ vi.mock('../../utils/mediaResolver', () => ({
 
 vi.mock('../../services/posts/access/postMediaVisibility', () => ({
   ensurePostMediaPublic: vi.fn(async () => undefined),
+}));
+
+vi.mock('../../services/posts/postBatchReads', () => ({
+  loadReadablePosts: async (req: { user?: { id: string } }, ids: readonly string[]) =>
+    ids.flatMap((id) => {
+      const post = mocks.readablePosts.get(id);
+      if (!post || (post.readers && !post.readers.has(req.user?.id ?? ''))) return [];
+      return [
+        {
+          id,
+          user: { id: 'clip-author', name: { displayName: 'Clip author' } },
+          content: {
+            text: 'A clip',
+            media: [
+              { id: `${id}-video`, type: 'video', durationSec: 95, url: 'https://cdn.test/v' },
+            ],
+          },
+          metadata: { visibility: post.visibility },
+        },
+      ];
+    }),
 }));
 
 vi.mock('../../services/posts/PostCreationService', () => ({
@@ -108,6 +131,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.hiddenProfiles.clear();
+  mocks.readablePosts.clear();
   mocks.getUsersByIds.mockImplementation(async (ids: string[]) =>
     ids.map((id) => ({ id, username: id.slice(4, 12), name: { displayName: id } })),
   );
@@ -180,6 +204,71 @@ describe('POST /stories', () => {
         entityType: 'story',
       });
     });
+  });
+});
+
+describe('a shared post or clip', () => {
+  it('goes up when the sharer may read it and it is public, with its card and the clip resolved', async () => {
+    const author = userId('author');
+    mocks.readablePosts.set('clip-1', { id: 'clip-1', visibility: 'public' });
+    const res = await request(makeApp(author))
+      .post('/')
+      .send({
+        kind: 'post',
+        sharedPostId: 'clip-1',
+        card: { x: 0.5, y: 0.5, scale: 0.8, rotation: 0 },
+      })
+      .expect(201);
+    expect(res.body.story).toMatchObject({
+      kind: 'post',
+      duration: 60,
+      card: { x: 0.5, y: 0.5, scale: 0.8, rotation: 0 },
+      sharedPost: { id: 'clip-1', available: true, user: { id: 'clip-author' } },
+    });
+    expect(res.body.story.sharedPost.media.id).toBe('clip-1-video');
+  });
+
+  it('refuses a post the sharer may not read as missing, and one that is not public', async () => {
+    const author = userId('author');
+    mocks.readablePosts.set('hidden', { id: 'hidden', visibility: 'public', readers: new Set() });
+    mocks.readablePosts.set('followers', { id: 'followers', visibility: 'followers_only' });
+    const missing = await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'post', sharedPostId: 'hidden' })
+      .expect(404);
+    expect(missing.body.code).toBe('POST_NOT_FOUND');
+    const closed = await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'post', sharedPostId: 'followers' })
+      .expect(400);
+    expect(closed.body.code).toBe('STORY_POST_NOT_SHAREABLE');
+    expect(await db.select().from(stories).where(eq(stories.oxyUserId, author))).toEqual([]);
+  });
+
+  it('reads as not available, with nothing of it, once a reader may no longer read the post', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    mocks.following.mockResolvedValue([author]);
+    mocks.readablePosts.set('clip-2', { id: 'clip-2', visibility: 'public' });
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'post', sharedPostId: 'clip-2' })
+      .expect(201);
+
+    const before = await request(makeApp(reader)).get('/tray').expect(200);
+    expect(before.body.users[0].items[0].sharedPost.available).toBe(true);
+
+    // The clip was deleted, made private, or its author blocked the reader.
+    mocks.readablePosts.set('clip-2', {
+      id: 'clip-2',
+      visibility: 'public',
+      readers: new Set([author]),
+    });
+    const after = await request(makeApp(reader)).get('/tray').expect(200);
+    expect(after.body.users[0].items[0].sharedPost).toEqual({ id: 'clip-2', available: false });
+    expect(after.body.users[0].items[0].duration).toBeUndefined();
+    const own = await request(makeApp(author)).get('/tray').expect(200);
+    expect(own.body.users[0].items[0].sharedPost.available).toBe(true);
   });
 });
 

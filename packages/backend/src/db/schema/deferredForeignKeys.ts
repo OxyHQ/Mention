@@ -578,6 +578,14 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
       'and the author uploaded it to their own.',
   },
   {
+    table: stories,
+    column: stories.sharedPostId,
+    reason:
+      'The post a story shares must not take the story with it: a post deleted later leaves ' +
+      'the story up, drawn as "This clip isn\'t available", until it comes down (and CASCADE ' +
+      'would erase it, SET NULL break its content check).',
+  },
+  {
     table: storyHighlights,
     column: storyHighlights.coverMediaId,
     reason:
