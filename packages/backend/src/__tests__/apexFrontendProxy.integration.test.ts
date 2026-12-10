@@ -444,6 +444,74 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  describe('the Bloom document origin (X-Bloom-Document: parts)', () => {
+    it("answers an app route's search policy as JSON without asking the shell origin", async () => {
+      const cdn = stubCdn();
+
+      const res = await request(makeApp())
+        .get('/settings')
+        .set('X-Forwarded-Host', ALIAS_APEX)
+        .set('X-Bloom-Document', 'parts');
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe(
+        'application/vnd.bloom.document+json; charset=utf-8',
+      );
+      expect(res.headers['x-robots-tag']).toBe('noindex');
+      expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=300');
+      expect(res.headers.vary).toContain('X-Bloom-Document');
+      expect(JSON.parse(res.text)).toEqual({ document: 'app' });
+      expect(cdn).not.toHaveBeenCalled();
+    });
+
+    it('leaves the status to the Worker: a segment the Expo app lacks is still an app document', async () => {
+      const cdn = stubCdn();
+
+      const res = await request(makeApp())
+        .get('/clips')
+        .set('X-Forwarded-Host', APEX)
+        .set('X-Bloom-Document', 'parts');
+
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.text)).toEqual({ document: 'app' });
+      expect(res.headers['x-robots-tag']).toBe('noindex');
+      expect(cdn).not.toHaveBeenCalled();
+    });
+
+    it('says nothing against indexing a route the app indexes', async () => {
+      stubCdn();
+
+      const res = await request(makeApp())
+        .get('/')
+        .set('X-Forwarded-Host', APEX)
+        .set('X-Bloom-Document', 'parts');
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-robots-tag']).toBeUndefined();
+    });
+
+    it('still asks the shell origin for a file, and answers its absence with a 404', async () => {
+      const cdn = stubCdn({ contentType: 'text/html; charset=utf-8' });
+
+      const res = await request(makeApp())
+        .get('/humans.txt')
+        .set('X-Forwarded-Host', APEX)
+        .set('X-Bloom-Document', 'parts');
+
+      expect(res.status).toBe(404);
+      expect(cdn).toHaveBeenCalledTimes(1);
+    });
+
+    it('is ignored on the API host', async () => {
+      const res = await request(makeApp())
+        .get('/feed')
+        .set('X-Forwarded-Host', API)
+        .set('X-Bloom-Document', 'parts');
+
+      expect(res.body.who).toBe('api-feed');
+    });
+  });
+
   it('fails soft with a 502 bootable shell when the CDN is unreachable', async () => {
     stubCdn({ fail: true });
 

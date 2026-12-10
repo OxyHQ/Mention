@@ -69,6 +69,7 @@ import {
   mapPostOg,
   mapProfileOg,
   renderShellWithOg,
+  buildDocumentHeadHtml,
   buildShellBootstrapHtml,
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
@@ -158,10 +159,13 @@ import {
   drawProfileRead,
 } from '../services/webshell/profileReadBudget';
 import {
+  BLOOM_DOCUMENT_CONTENT_TYPE,
+  BLOOM_DOCUMENT_HEADER,
   authorizeInlineScripts,
   getProfilePalettes,
   getShell,
   inlineScriptHashes,
+  wantsDocumentParts,
 } from '../services/webshell/webShellDocument';
 import {
   SITEMAP_KINDS,
@@ -470,7 +474,9 @@ function originPageUrl(post: PostRecord): string | undefined {
  * single-flight and cached, so this only matters when the process cache is
  * cold, where the shell download would otherwise wait for the entity reads.
  */
-function warmShell(): void {
+function warmShell(req: Request): void {
+  // A Bloom document origin request is answered without the shell.
+  if (wantsDocumentParts(req)) return;
   void getShell();
 }
 
@@ -756,6 +762,10 @@ async function serveShell(
   cacheControl: string = ENTITY_PREVIEW_CACHE,
   layer: FirstFrame | null = null,
 ): Promise<void> {
+  if (wantsDocumentParts(res.req)) {
+    serveDocumentParts(res, og, status, bootstrap, cacheControl, layer);
+    return;
+  }
   const shell = (await getShell()) ?? FALLBACK_SHELL;
   // The first frame goes only on a page served as a success, in a release
   // that removes it.
@@ -777,6 +787,46 @@ async function serveShell(
     frame?.html ?? '',
   );
   res.send(frame?.imageFirst ? deprioritizeAppBoot(html) : html);
+}
+
+/**
+ * The Bloom document origin's answer (`X-Bloom-Document: parts`): what
+ * {@link serveShell} would put into the shell, as JSON, for Bloom's edge Worker
+ * to merge into the shell of its own release. The status, `Cache-Control` and
+ * every header the route set are the page's own. Nothing here reads the shell:
+ * the first frame goes on every success that has one (its gate style hides it
+ * from a browser that runs scripts, as in the HTML document), the font is the
+ * system's, and the CSP of the merged page is the Worker's, not this one's.
+ */
+function serveDocumentParts(
+  res: Response,
+  og: OgData | null,
+  status: number,
+  bootstrap: ShellBootstrap | undefined,
+  cacheControl: string,
+  layer: FirstFrame | null,
+): void {
+  const frame = status === 200 ? layer : null;
+  res.status(status);
+  res.setHeader('Content-Type', BLOOM_DOCUMENT_CONTENT_TYPE);
+  res.setHeader('Cache-Control', status === 200 ? cacheControl : 'no-store');
+  res.vary(BLOOM_DOCUMENT_HEADER);
+  const head =
+    HEAD_HINTS +
+    lcpPreloadHtml(og) +
+    (frame ? frameGateHtml() + prerenderStyle(undefined, frame.css) : '') +
+    (bootstrap ? buildShellBootstrapHtml(bootstrap) : '') +
+    (og ? buildDocumentHeadHtml(og) : '');
+  const noscript = status === 200 ? layer?.noscript : undefined;
+  res.send(
+    JSON.stringify({
+      document: 'page',
+      head,
+      body: frame?.html ?? '',
+      ...(noscript ? { noscript } : {}),
+      ...(og?.lang ? { lang: og.lang } : {}),
+    }),
+  );
 }
 
 function noindexPage(url: string, title: string, description: string): OgData {
@@ -837,8 +887,9 @@ function serveStaticPage(
       return;
     }
     // Unlike an entity preview, these must not cache an empty app as a success.
-    // getShell still returns a stale usable shell when a refresh fails.
-    if (!(await getShell())) {
+    // getShell still returns a stale usable shell when a refresh fails. A Bloom
+    // document origin request needs no shell: the Worker holds its own.
+    if (!wantsDocumentParts(req) && !(await getShell())) {
       res.status(502).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       res.type('text/plain').send('Application temporarily unavailable');
       return;
@@ -1156,7 +1207,7 @@ router.get(
   namedRoutePattern(/^\/@([^/]+)(?:\/.*)?$/, '/@:handle'),
   webShellRateLimiter,
   async (req: Request, res: Response) => {
-    warmShell();
+    warmShell(req);
     // Express 5 has already decoded the captured segment; decoding it again
     // threw on any handle with a literal `%`, so a bad link was a 500, not a 404.
     const handle = req.params[0];
@@ -1308,7 +1359,7 @@ router.get(
   namedRoutePattern(/^\/c\/([^/]+)\/?$/, '/c/:handle'),
   webShellRateLimiter,
   async (req: Request, res: Response) => {
-    warmShell();
+    warmShell(req);
     // Express 5 has already decoded the captured segment; decoding it again
     // threw on any handle with a literal `%`, so a bad link was a 500, not a 404.
     const handle = req.params[0];
@@ -1376,7 +1427,7 @@ router.get(
       next();
       return;
     }
-    warmShell();
+    warmShell(req);
     let raw = '';
     try {
       raw = decodeURIComponent(req.params[0]);
@@ -1559,7 +1610,7 @@ router.get(
       }
       return;
     }
-    warmShell();
+    warmShell(req);
     try {
       // No id-shape guard: `posts.id` is `text`, so an arbitrary path segment
       // matches no row and yields `null`, while an ObjectId test would refuse to
@@ -1778,7 +1829,7 @@ for (const kind of ['watch', 'clips'] as const) {
         next();
         return;
       }
-      warmShell();
+      warmShell(req);
       const id = req.params[0];
       const path = videoPagePath(kind, id);
       try {
@@ -1928,7 +1979,7 @@ router.get(
       next();
       return;
     }
-    warmShell();
+    warmShell(req);
     try {
       const og = await loadJobPageOg(req.params[0]);
       if (!og) {

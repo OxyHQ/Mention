@@ -84,6 +84,36 @@ The #1211 lesson stands: the frame must look like the app's screen, or the
 handover is the flash #1211 removed. Change the post screen's layout, and change
 `prerenderStyle` with it.
 
+## The Bloom document origin
+
+The Bloom web app is static files behind an edge Worker that Bloom generates.
+The Worker keeps the shell of its own release and asks this backend, for every
+page request that is no file of the build, for that page's document parts: it
+sends the request to the API host with `X-Bloom-Document: parts` and
+`X-Forwarded-Host` set to the web host (so the request is an apex one). The
+policy stays here, because it reads signals the public API never exposes.
+
+- A page the web shell renders (home, explore, a post, a profile, a hashtag, a
+  channel, a video page, a job) answers its own status (200, 404, 503 with
+  `Retry-After`…), its own `Cache-Control` and `X-Robots-Tag`, `Vary:
+  X-Bloom-Document`, and `application/vnd.bloom.document+json`:
+  `{ "document": "page", "head", "body", "noscript"?, "lang"? }`. `head` is what
+  the HTML document gets before `</head>` plus its `<title>`; the title and every
+  tag marked `data-mention-seo` also carry `data-bloom-head="server"`, which
+  Bloom's runtime keeps authoritative until the first client-side navigation and
+  then retires. `body` is the first frame (hidden from a browser that runs
+  scripts by its own gate style), inserted ahead of the app's root.
+- Any other path (an app route) answers `{ "document": "app" }` without asking
+  the shell origin, with `X-Robots-Tag: noindex` where `appRoutePolicy` says so.
+  The Worker decides 200 or 404 from its release's own route table.
+- Redirects, `robots.txt`, sitemaps, `llms.txt`, oEmbed, the player, ActivityPub
+  and `.well-known` answer as they always do, and the Worker relays them.
+
+Such a request never fetches the shell, needs none (home and explore do not
+502 without one), and carries no CSP authorization for inline scripts: the
+merged page's headers are the Worker's. A request without the header is
+answered exactly as before.
+
 ## Theme before JavaScript
 
 The exported `index.html` starts with Bloom's theme bootstrap
