@@ -620,6 +620,9 @@ public struct MentionShell: View {
       // Never on a full-screen route. The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to
       // resolve (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel.
       footer: fullScreen ? none : dock ?? (session.signedIn || immersive ? none : signedOutBar),
+      // The invitation is the panel's bottom bar (the original's `bottomBar` slot): it reserves its fade and the page's clearance, so a centred state sits where the
+      // original's does. The live room's mini bar is a strip in its place, which keeps only its own height.
+      footerBar: dock == none,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
       // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available).
       bar: (session.signedIn || immersive) && !fullScreen ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
