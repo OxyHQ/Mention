@@ -21,7 +21,7 @@ import Profile
 import Session
 import MentionTypes
 
-/// The comments sheet's share of the window on a phone: the player stays in sight above it.
+/// The comments sheet's detent on a phone, a share of the window: the player stays in sight above it.
 let WATCH_COMMENTS_HEIGHT = 0.7
 
 public struct WatchVideoDetails: View {
@@ -343,8 +343,7 @@ public struct WatchVideoDetails: View {
       showComments && !viewport.wide,
       {
         BottomSheet { comments(inline: false) }
-        .sizing(.fill)
-        .maxHeightRatio(WATCH_COMMENTS_HEIGHT)
+        .presentationDetents([.fraction(WATCH_COMMENTS_HEIGHT)])
         .scrollable(false)
         .label(String(localized: "videos.replies", defaultValue: "Replies"))
       },

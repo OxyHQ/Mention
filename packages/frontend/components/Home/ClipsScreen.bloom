@@ -35,7 +35,7 @@ let CLIPS_PAGE = 20
 let CLIPS_CAPTION_EXPAND = 80
 /// The play disc over a paused reel (`reel.space.pauseDisc`), its glyph 44.
 let CLIPS_PLAY_DISC = 88.0
-/// The replies sheet's share of the window's height on a phone.
+/// The replies sheet's detent on a phone: its share of the window's height.
 let CLIPS_REPLIES_HEIGHT = 0.7
 /// The skeleton's avatar, name and caption lines (`VideoSkeleton`: 40, 16, 14).
 let CLIPS_SKELETON_AVATAR = 40.0
@@ -402,9 +402,8 @@ public struct ClipsScreen: View {
         BottomSheet {
           if let post = replies.post { ClipReplies(post: post, onOpen: onOpen, onLink: { path in push(href: path) }) }
         }
-        // Seven tenths of the window (TikTok's comments): the reel stays in sight above it, dimmed, and keeps playing.
-        .sizing(.fill)
-        .maxHeightRatio(CLIPS_REPLIES_HEIGHT)
+        // Seven tenths of the window (TikTok's comments), its one detent: the reel stays in sight above it, dimmed, and keeps playing.
+        .presentationDetents([.fraction(CLIPS_REPLIES_HEIGHT)])
         .scrollable(false)
         .label(String(localized: "videos.replies", defaultValue: "Replies"))
       },
