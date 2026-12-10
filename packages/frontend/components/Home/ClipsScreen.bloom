@@ -852,7 +852,6 @@ struct ClipVideo: View {
           .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
           .textAlign(.center)
           .padding(.horizontal, .xxl)
-          .frame(width: .full)
           .allowsHitTesting(false)
           .testID("clip-caption")
         }

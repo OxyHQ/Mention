@@ -191,7 +191,7 @@ public struct WatchTranscript: View {
           // A line pressed moves the player to it.
           ListItem()
           .content(Text(cue.text).font(.sm).leading("20px").foregroundStyle(.foreground))
-          .prefix(Text(mediaDuration(cue.start)).font(.sm).weight(.semibold).foregroundStyle(.accent).monospacedDigit())
+          .prefix(Text(mediaDuration(cue.start)).font(.sm).weight(.semibold).foregroundStyle(.muted).monospacedDigit())
           .density(.compact)
           .onPress { state.seek(postId, to: cue.start) }
           .label(String(localized: "watch.transcript.seek", args: ["time": mediaDuration(cue.start)], defaultValue: "Play from {time}"))
