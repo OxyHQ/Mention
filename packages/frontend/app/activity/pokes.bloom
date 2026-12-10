@@ -1,0 +1,8 @@
+import Activity
+
+/// Pokes (`app/(app)/activity/pokes.tsx`), at `/activity/pokes`: a person opens their profile.
+struct Pokes: View {
+  var body: some View {
+    PokesScreen(onPlace: { path in push(href: path) })
+  }
+}

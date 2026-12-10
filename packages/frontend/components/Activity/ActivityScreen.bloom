@@ -1,0 +1,373 @@
+// Activity (`app/(app)/(tabs)/activity.tsx`, `NotificationsScreen`): the top toolbar ("Activity", and at its end mark all read while
+// something is unread, private mentions, activity notifications and notification settings), the filter tabs with their unread
+// counts (All, Mentions, Follows, Likes, Posts, Pokes), on the Pokes tab the row into Pokes, and the inbox: its groups under
+// Today / This week / Earlier, a page at a time (the next one half a viewport before the end). The rows' skeleton while the first
+// page is read, an error with Try again when it fails, the tab's own empty state when it has nothing.
+//
+// It needs the session (`SessionGate`): while the session is read, this toolbar over the rows' skeleton; signed out, the toolbar
+// over the sign-in prompt ("Sign in to see your notifications"). One source for the web and Android.
+
+import ActionMenu
+import Core
+import Home
+import Illustrations
+import Profile
+import Session
+import Settings
+import SettingsDialog
+
+/// The screen.
+public struct ActivityScreen: View {
+  /// A place the screen opens (a post, a profile, an event, Pokes, private mentions).
+  let onPlace: (String) -> Void
+
+  var body: some View {
+    SessionGate(
+      title: activityTitle(),
+      label: String(localized: "notification.signInRequired", defaultValue: "Sign in to see your notifications"),
+      description: String(
+        localized: "notification.signInRequiredDesc",
+        defaultValue: "Mentions, follows, likes, and more will appear here once you sign in.",
+      ),
+      illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+      pending: ScrollView { NotificationSkeleton() }.topToolbar(activityToolbar(controls: false)),
+    ) {
+      ActivityInbox(onPlace: onPlace)
+    }
+  }
+}
+
+/// "Activity" (`notifications.title`).
+func activityTitle() -> String {
+  String(localized: "notifications.title", defaultValue: "Activity")
+}
+
+/// A round control of the toolbar (`appearance="subtle" tone="neutral" iconOnly`).
+func activityToolbarButton(_ glyph: Glyph, _ label: String, tint: Bool = false, disabled: Bool = false, _ action: () -> Void) -> View {
+  Button(tint ? Icon(glyph).foregroundStyle(.primary) : Icon(glyph))
+  .shape(.circle)
+  .style(.subtle)
+  .tint(.neutral)
+  .disabled(disabled)
+  .label(label)
+  .onPress { action() }
+}
+
+/// The toolbar: "Activity", and its controls once the inbox is the reader's (none while the session is read).
+func activityToolbar(controls: Bool, unread: Int = 0, markingAll: Bool = false, onMarkAll: () -> Void = {}, onPrivate: () -> Void = {}) -> View {
+  if !controls { return TopToolbar(activityTitle()).presentation(.floating).inPage() }
+  if unread > 0 {
+    return TopToolbar(activityTitle()).presentation(.floating).inPage().toolbar(
+      activityToolbarButton(.checkDouble, String(localized: "notification.mark_all_read", defaultValue: "Mark All as Read"), tint: true, disabled: markingAll) { onMarkAll() },
+      activityToolbarButton(.lock, String(localized: "privateMentions.title", defaultValue: "Private mentions")) { onPrivate() },
+      activityToolbarButton(.notification3Fill, String(localized: "subscription.list.title", defaultValue: "Activity notifications")) {
+        mentionSettings.open("notifications/subscriptions")
+      },
+      activityToolbarButton(.settings3, String(localized: "notification.settings", defaultValue: "Notification settings")) {
+        mentionSettings.open("notifications")
+      },
+    )
+  }
+  return TopToolbar(activityTitle()).presentation(.floating).inPage().toolbar(
+    activityToolbarButton(.lock, String(localized: "privateMentions.title", defaultValue: "Private mentions")) { onPrivate() },
+    activityToolbarButton(.notification3Fill, String(localized: "subscription.list.title", defaultValue: "Activity notifications")) {
+      mentionSettings.open("notifications/subscriptions")
+    },
+    activityToolbarButton(.settings3, String(localized: "notification.settings", defaultValue: "Notification settings")) {
+      mentionSettings.open("notifications")
+    },
+  )
+}
+
+/// A tab's label (`notifications.tabs.*`).
+func activityTabLabel(_ id: String) -> String {
+  switch id {
+  case "mentions":
+    return String(localized: "notifications.tabs.mentions", defaultValue: "Mentions")
+  case "follows":
+    return String(localized: "notifications.tabs.follows", defaultValue: "Follows")
+  case "likes":
+    return String(localized: "notifications.tabs.likes", defaultValue: "Likes")
+  case "posts":
+    return String(localized: "notifications.tabs.posts", defaultValue: "Posts")
+  case "pokes":
+    return String(localized: "notifications.tabs.pokes", defaultValue: "Pokes")
+  default:
+    return String(localized: "notifications.tabs.all", defaultValue: "All")
+  }
+}
+
+/// A tab with nothing in it (`emptyStateConfig`): its title and line.
+func activityEmptyTitle(_ tab: String) -> String {
+  switch tab {
+  case "mentions":
+    return String(localized: "notification.empty.mentions.title", defaultValue: "No mentions yet")
+  case "follows":
+    return String(localized: "notification.empty.follows.title", defaultValue: "No new followers")
+  case "likes":
+    return String(localized: "notification.empty.likes.title", defaultValue: "No likes yet")
+  case "posts":
+    return String(localized: "notification.empty.posts.title", defaultValue: "No post updates")
+  case "pokes":
+    return String(localized: "notification.empty.pokes.title", defaultValue: "No pokes yet")
+  default:
+    return String(localized: "notification.empty.title", defaultValue: "You're all caught up")
+  }
+}
+
+func activityEmptySubtitle(_ tab: String) -> String {
+  switch tab {
+  case "mentions":
+    return String(localized: "notification.empty.mentions.subtitle", defaultValue: "When someone mentions you, it will appear here.")
+  case "follows":
+    return String(localized: "notification.empty.follows.subtitle", defaultValue: "When someone follows you, it will appear here.")
+  case "likes":
+    return String(localized: "notification.empty.likes.subtitle", defaultValue: "When someone likes or boosts your content, it will appear here.")
+  case "posts":
+    return String(localized: "notification.empty.posts.subtitle", defaultValue: "When people you follow post something new, it will appear here.")
+  case "pokes":
+    return String(
+      localized: "notification.empty.pokes.subtitle",
+      defaultValue: "When someone pokes you, it will appear here. Poke your followers to get started!",
+    )
+  default:
+    return String(localized: "notification.empty.subtitle", defaultValue: "We will let you know when something new happens.")
+  }
+}
+
+/// The list's header, which scrolls with it: the filter tabs with their unread counts, and on the Pokes tab the row into Pokes.
+struct ActivityHeader: View {
+  let store: ActivityStore
+  let onPokes: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Tabs(Binding(get: store.tab, set: { id in store.tab = id })) {
+        for id in ACTIVITY_TABS {
+          TabItem(id, activityTabLabel(id)).count(store.tabUnread(id))
+        }
+      }
+      .style(.underline)
+      .pressOpenTab(.reselect)
+      if store.tab == "pokes" {
+        HStack(alignment: .center, spacing: .md) {
+          ZStack { Icon(.hand).size(.sm).foregroundStyle(.white) }
+          .frame(width: "4xl", height: "4xl")
+          .background(.primary)
+          .corner(.full)
+          VStack(alignment: .leading, spacing: .none) {
+            Text(String(localized: "pokes.seeAllPokes", defaultValue: "Poke back & discover people")).font(.md).leading("24px").weight(.semibold)
+            Text(String(localized: "pokes.seeAllPokesSubtitle", defaultValue: "Suggested follows, poke history & more"))
+            .font(.sm)
+            .leading("24px")
+            .foregroundStyle(.muted)
+          }
+          .grow()
+          Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, "14")
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+        .role(.button)
+        .onPress { onPokes() }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The signed-in inbox.
+struct ActivityInbox: View {
+  let onPlace: (String) -> Void
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  private let store = ActivityStore.shared
+  /// The invite whose Accept sheet is open, with its inviter.
+  @State private var accepting: NotificationGroup? = none
+  @State private var inviter: NotificationActor? = none
+
+  func viewer() -> String { session.accountId ?? "" }
+
+  func reload(pulled: Bool = false) async { await store.load(client, oxy: oxy, viewer: viewer(), pulled: pulled) }
+
+  /// A press: the row's notifications are read, and its subject opens.
+  func open(_ group: NotificationGroup, _ actor: NotificationActor) {
+    if group.hasUnread { Task { await store.markRead(client, viewer: viewer(), ids: group.ids) } }
+    if let address = notificationAddress(group, actor: store.resolved(actor)) { onPlace(address) }
+  }
+
+  /// A long press: mark read (while unread) and delete (`showCancelableActionMenu`).
+  func menu(_ group: NotificationGroup) {
+    let read = ActionMenuItem(id: "read", label: String(localized: "notification.mark_read", defaultValue: "Mark as read"), icon: .checkDouble)
+    let delete = ActionMenuItem(id: "delete", label: String(localized: "notification.delete", defaultValue: "Delete"), icon: .deleteBin, destructive: true)
+    showActionMenu(
+      label: String(localized: "common.options", defaultValue: "Options"),
+      groups: [group.hasUnread ? [read] : [], [delete]],
+      onSelect: { id in
+        if id == "read" { Task { await store.markRead(client, viewer: viewer(), ids: group.ids) } }
+        if id == "delete" { Task { await store.delete(client, viewer: viewer(), ids: group.ids) } }
+      },
+    )
+  }
+
+  /// Mark all read, once confirmed; with nothing unread it only says so.
+  func markAll() {
+    if store.unread == 0 {
+      toast(String(localized: "notification.all_already_read", defaultValue: "All notifications are already read"), type: "info")
+      return
+    }
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "notification.mark_all_read", defaultValue: "Mark All as Read"),
+        message: String(localized: "notification.mark_all_read_confirm", defaultValue: "Are you sure you want to mark all notifications as read?"),
+        confirmLabel: String(localized: "notification.mark_all_read", defaultValue: "Mark All as Read"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      )
+      if confirmed { await store.markAllRead(client, viewer: viewer()) }
+    }
+  }
+
+  func time(_ iso: String, now: Date) -> String {
+    guard let date = Date.parse(iso8601: iso) else { return "" }
+    return date.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now)
+  }
+
+  func row(_ item: ActivityListItem, now: Date) -> View {
+    if let label = item.header {
+      NotificationSectionHeader(label: label)
+    } else if let group = item.group {
+      NotificationRow(
+        group: group,
+        actors: group.actors.map { store.resolved($0) },
+        time: time(group.createdAt, now: now),
+        expanded: store.expanded.contains(group.key),
+        invite: store.invites[group.entityId] ?? "",
+        answering: store.answering.contains(group.entityId),
+        actions: NotificationRowActions(
+          onOpen: { g, a in open(g, a) },
+          onMenu: { g in menu(g) },
+          onActor: { a in
+            if let address = notificationProfileAddress(a) { onPlace(address) }
+          },
+          onToggle: { key in store.toggle(key) },
+          onAccept: { g, a in
+            inviter = store.resolved(a)
+            accepting = g
+          },
+          onDecline: { g in
+            Task {
+              let _ = await store.answerInvite(client, viewer: viewer(), postId: g.entityId, accept: false, ids: g.ids)
+            }
+          },
+          onInvite: { postId in Task { await store.readInvite(client, postId: postId) } },
+        ),
+      )
+    } else {
+      VStack(spacing: .none) {}
+    }
+  }
+
+  func empty() -> View {
+    if store.loading {
+      NotificationSkeleton()
+    } else if store.failed {
+      EmptyState(String(localized: "notification.error.load", defaultValue: "Failed to load notifications"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "notification.error.message", defaultValue: "Unable to fetch your notifications. Please try again."))
+      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await reload() } })
+    } else {
+      EmptyState(activityEmptyTitle(store.tab))
+      .illustration(ActivityIllustration(size: EMPTY_STATE_ART))
+      .description(activityEmptySubtitle(store.tab))
+    }
+  }
+
+  var body: some View {
+    let now = Date.now
+    VirtualList(store.loading || store.failed ? [] : store.items(now: now), { entry in row(entry.item, now: now) })
+    .itemKey { item, _ in item.id }
+    .itemType { item, _ in item.header != none ? "header" : (item.group?.isGroup == true ? "group" : "row") }
+    .estimatedItemSize(96)
+    .headerContent(ActivityHeader(store: store, onPokes: { onPlace("/activity/pokes") }))
+    .headerFitsContent()
+    .onEndReached(store.hasMore ? { Task { await store.loadMore(client, oxy: oxy, viewer: viewer()) } } : none, 0.5)
+    .footerContent(store.loadingMore ? NotificationSkeleton(count: 2) : VStack(spacing: .none) {})
+    .emptyState(empty())
+    .refreshable({ refreshing: store.refreshing, onRefresh: { Task { await reload(pulled: true) } } })
+    .frame(width: .full)
+    .topToolbar(
+      activityToolbar(
+        controls: true,
+        unread: store.unread,
+        markingAll: store.markingAll,
+        onMarkAll: { markAll() },
+        onPrivate: { onPlace("/activity/private-mentions") },
+      ),
+    )
+    .sheet(
+      accepting != none,
+      {
+        BottomSheet {
+          CollabAcceptSheet(
+            inviter: inviter ?? NotificationActor(),
+            busy: accepting.map { store.answering.contains($0.entityId) } ?? false,
+            onAnswer: { accept in
+              guard let g = accepting else { return }
+              Task {
+                let done = await store.answerInvite(client, viewer: viewer(), postId: g.entityId, accept: accept, ids: g.ids)
+                if done { accepting = none }
+              }
+            },
+            onClose: { accepting = none },
+          )
+        }
+      },
+      { onDismiss: { accepting = none } },
+    )
+    .task(id: viewer()) { await reload() }
+  }
+}
+
+/// The invite's sheet (`CollabAcceptSheet`): what accepting means, then Accept, Decline and Cancel, disabled while the answer is sent.
+struct CollabAcceptSheet: View {
+  let inviter: NotificationActor
+  let busy: Bool
+  let onAnswer: (Bool) -> Void
+  let onClose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      Text(String(localized: "collab.acceptTitle", defaultValue: "Accept invite?")).font(.xl).leading("28px").weight(.bold).textAlign(.center)
+      Text(
+        String(
+          localized: "collab.acceptSubtitle",
+          args: ["name": notificationActorLabel(inviter)],
+          defaultValue: "{name} invited you to collaborate on their post.",
+        ),
+      )
+      .font(.md)
+      .foregroundStyle(.muted)
+      .textAlign(.center)
+      VStack(alignment: .leading, spacing: .md) {
+        Text(String(localized: "collab.acceptAttribution", defaultValue: "Your username will be added to this post as a co-author.")).font(.md)
+        Text(
+          String(localized: "collab.acceptDistribution", defaultValue: "The post will be shared with your followers and appear on your profile."),
+        )
+        .font(.md)
+        Text(String(localized: "collab.acceptVisibility", defaultValue: "If any collaborator has a public account, the post is public.")).font(.md)
+      }
+      VStack(spacing: .sm) {
+        Button(String(localized: "collab.accept", defaultValue: "Accept")).disabled(busy).onPress { onAnswer(true) }
+        Button(String(localized: "collab.decline", defaultValue: "Decline")).style(.subtle).tint(.neutral).disabled(busy).onPress { onAnswer(false) }
+        Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.plain).tint(.neutral).disabled(busy).onPress { onClose() }
+      }
+      .padding(.top, .sm)
+      .frame(width: .full)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxxl)
+    .padding(.top, .sm)
+  }
+}

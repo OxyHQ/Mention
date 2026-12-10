@@ -1,0 +1,8 @@
+import Activity
+
+/// Private mentions (`app/(app)/activity/private-mentions.bloom`), at `/activity/private-mentions`: a conversation opens its thread.
+struct PrivateMentions: View {
+  var body: some View {
+    PrivateMentionsScreen(onPlace: { path in push(href: path) })
+  }
+}

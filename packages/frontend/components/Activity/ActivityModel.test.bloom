@@ -1,0 +1,160 @@
+import Activity
+import Core
+
+func activityNote(_ id: String, type: String, actor: String, entity: String = "e1", at: String, read: Bool = false, recipient: String = "me") -> NotificationRecord {
+  NotificationRecord(
+    id: id,
+    recipientId: recipient,
+    actorId: actor,
+    type: type,
+    entityId: entity,
+    entityType: "post",
+    read: read,
+    createdAt: at,
+    actor: NotificationActor(id: actor, name: "Name \(actor)", username: actor),
+  )
+}
+
+test("a notification missing a required field is dropped, the rest are read") {
+  let body = try JSON.parse(
+    "{\"notifications\":[{\"_id\":\"n1\",\"recipientId\":\"me\",\"actorId\":\"a1\",\"type\":\"like\",\"entityId\":\"p1\",\"entityType\":\"post\",\"createdAt\":\"2026-12-10T10:00:00.000Z\",\"actorId_populated\":{\"username\":\"ana\",\"name\":{\"displayName\":\"Ana\"}},\"post\":{\"content\":{\"text\":\"hi\",\"media\":[{\"type\":\"video\",\"url\":\"v.mp4\"},{\"type\":\"image\",\"url\":\"i.jpg\"}]}}},{\"_id\":\"n2\",\"type\":\"like\"}],\"unreadCount\":4,\"hasMore\":true,\"nextCursor\":\"c2\"}",
+  )
+  let page = notificationsPage(body)
+  #expect(page.notifications.count == 1)
+  #expect(page.unreadCount == 4)
+  #expect(page.nextCursor == "c2")
+  let n = page.notifications[0]
+  #expect(n.read == false)
+  #expect(n.actor?.name == "Ana")
+  #expect(n.actor?.id == "a1")
+  #expect(n.postText == "hi")
+  // A video gives its still only; with none, the next picture's url.
+  #expect(n.postThumbnail == "i.jpg")
+  #expect(nextNotificationCursor(page, visited: []) == "c2")
+  #expect(nextNotificationCursor(page, visited: ["c2"]) == none)
+}
+
+test("likes of one post within a day group; a mention stays alone; newest first") {
+  let rows = groupNotifications([
+    activityNote("1", type: "like", actor: "a", at: "2026-12-10T10:00:00.000Z"),
+    activityNote("2", type: "like", actor: "b", at: "2026-12-10T09:00:00.000Z", read: true),
+    activityNote("3", type: "mention", actor: "c", at: "2026-12-10T11:00:00.000Z", read: true),
+    activityNote("4", type: "like", actor: "a", at: "2026-12-10T08:00:00.000Z", read: true),
+  ])
+  #expect(rows.count == 2)
+  #expect(rows[0].key == "3")
+  let group = rows[1]
+  #expect(group.key == "group:me:like:e1#0")
+  #expect(group.isGroup == true)
+  #expect(group.totalActors == 2)
+  #expect(group.ids == ["1", "2", "4"])
+  #expect(group.hasUnread == true)
+  #expect(group.expandable == true)
+  #expect(group.lead.id == "1")
+}
+
+test("a group's key holds its recipient, and a later window opens a second group") {
+  let rows = groupNotifications([
+    activityNote("1", type: "follow", actor: "a", at: "2026-12-10T10:00:00.000Z"),
+    activityNote("2", type: "follow", actor: "a", at: "2026-12-10T10:00:00.000Z", recipient: "channel"),
+    activityNote("3", type: "follow", actor: "b", at: "2026-12-07T10:00:00.000Z"),
+  ])
+  #expect(rows.count == 3)
+  #expect(rows.map { $0.key }.contains("group:me:follow:e1#1"))
+}
+
+test("tabs filter by type and count their unread; all is the server's total") {
+  let notes = [
+    activityNote("1", type: "reply", actor: "a", at: "2026-12-10T10:00:00.000Z"),
+    activityNote("2", type: "follow", actor: "b", at: "2026-12-10T09:00:00.000Z"),
+    activityNote("3", type: "boost", actor: "c", at: "2026-12-10T08:00:00.000Z", read: true),
+  ]
+  #expect(activityFiltered(notes, tab: "likes").map { $0.id } == ["3"])
+  #expect(activityTabUnread(notes, tab: "mentions", total: 9) == 1)
+  #expect(activityTabUnread(notes, tab: "likes", total: 9) == 0)
+  #expect(activityTabUnread(notes, tab: "all", total: 9) == 9)
+}
+
+test("sections head the list where the time bucket changes") {
+  let now = Date.parse(iso8601: "2026-12-10T12:00:00.000Z") ?? Date.now
+  let today = Calendar.current.startOfDay(now)
+  let iso = { (offset: Double) -> String in Date(timeIntervalSince1970: today.timeIntervalSince1970 + offset).formatted(.iso8601) }
+  let items = activityListItems(
+    [
+      activityNote("1", type: "mention", actor: "a", at: iso(60.0)),
+      activityNote("2", type: "mention", actor: "b", at: iso(-3600.0)),
+      activityNote("3", type: "mention", actor: "c", at: iso(-10.0 * 86400.0)),
+    ],
+    tab: "all",
+    now: now,
+  )
+  #expect(items.map { $0.id } == ["section:today", "1", "section:this_week", "2", "section:earlier", "3"])
+  #expect(activityTimeBucket("not a date", now: now) == "earlier")
+}
+
+test("a group's byline names two actors, then the count of the rest") {
+  let a = NotificationActor(id: "a", name: "Ana")
+  let b = NotificationActor(id: "b", username: "bo")
+  let c = NotificationActor(id: "c")
+  #expect(notificationActorsLine([a], total: 1) == "Ana")
+  #expect(notificationActorsLine([a, b], total: 2) == "Ana and @bo")
+  // The original counts the rest past every actor it holds (`totalActors - names.length`), not past the two it names.
+  #expect(notificationActorsLine([a, b, c], total: 5) == "Ana, @bo and 2 more")
+  #expect(notificationActorsLine([a, b], total: 5) == "Ana, @bo and 3 more")
+  #expect(notificationActorLabel(c) == "Someone")
+}
+
+test("a row leads to its event, its post, or its actor's profile") {
+  let rows = groupNotifications([activityNote("1", type: "like", actor: "a", entity: "p9", at: "2026-12-10T10:00:00.000Z")])
+  #expect(notificationAddress(rows[0], actor: rows[0].actors[0]) == "/p/p9")
+  let follow = NotificationGroup(
+    key: "f",
+    type: "follow",
+    entityId: "a",
+    entityType: "profile",
+    hasUnread: false,
+    createdAt: "",
+    actors: [],
+    totalActors: 1,
+    ids: ["f"],
+    lead: activityNote("f", type: "follow", actor: "a", at: ""),
+  )
+  #expect(notificationAddress(follow, actor: NotificationActor(id: "a", username: "ana")) == "/@ana")
+  #expect(notificationAddress(follow, actor: NotificationActor(id: "c", username: "news", kind: "channel")) == "/c/news")
+  #expect(notificationAddress(follow, actor: NotificationActor(id: "x")) == none)
+}
+
+test("actors the server did not populate are looked up once, never the system actor") {
+  var bare = activityNote("1", type: "like", actor: "a", at: "2026-12-10T10:00:00.000Z")
+  bare.actor = NotificationActor(id: "a")
+  let system = NotificationRecord(id: "2", recipientId: "me", actorId: SYSTEM_NOTIFICATION_ACTOR_ID, type: "welcome", entityId: "", entityType: "system", createdAt: "")
+  let named = activityNote("3", type: "like", actor: "b", at: "2026-12-10T10:00:00.000Z")
+  #expect(unpopulatedActorIds([bare, bare, system, named]) == ["a"])
+  #expect(notificationActorIds([bare, bare, system, named]) == ["a", "b"])
+}
+
+test("marking read turns only the given rows read, and counts what the badge loses") {
+  let notes = [
+    activityNote("1", type: "like", actor: "a", at: ""),
+    activityNote("2", type: "like", actor: "b", at: "", read: true),
+    activityNote("3", type: "like", actor: "c", at: ""),
+  ]
+  #expect(notificationsUnreadAmong(notes, ["1", "2"]) == 1)
+  let marked = notificationsMarkedRead(notes, ["1", "2"])
+  #expect(marked.map { $0.read } == [true, true, false])
+}
+
+test("a warned post shows no still; a type without a preview shows no words") {
+  var note = activityNote("1", type: "like", actor: "a", at: "")
+  note.postThumbnail = "i.jpg"
+  note.postText = "words"
+  note.postWarned = true
+  let rows = groupNotifications([note])
+  #expect(notificationThumbnail(rows[0]) == none)
+  #expect(notificationPreviewText(rows[0]) == "words")
+  let follow = groupNotifications([activityNote("2", type: "follow", actor: "a", at: "")])
+  #expect(notificationPreviewText(follow[0]) == none)
+  #expect(notificationBadgeRole("boost") == "success")
+  #expect(notificationBadgeRole("poke") == "warning")
+  #expect(notificationBadgeRole("follow") == "primary")
+}

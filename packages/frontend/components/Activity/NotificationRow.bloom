@@ -1,0 +1,329 @@
+// A notification (`components/notifications/NotificationItem.tsx`), laid out like a post's byline: the actor's avatar with the
+// type's badge on its corner, then the column: a group's avatar strip, the byline (the bold name, the muted `@handle`, "· time"),
+// the channel it arrived for, the action phrase, the post's words; a group's "Show all" and its actors; an invite's Accept and
+// Decline or its answer; the post's still at the end and the unread dot. An unread row is tinted (primary at 5%), a read one is
+// the column's surface; a hairline under every row. A press opens it (and reads it), a long press its menu.
+//
+// Its geometry is the original's (`POST_ITEM_SPACING`): 12 in and down, the 40 avatar 12 from the text, the badge 20 across hanging
+// 2 past the avatar's corner, the strip's avatars 24, the still 48 and 12 from the text, the dot 8.
+
+import Core
+
+/// The avatar (`AVATAR_SIZE`).
+let NOTIFICATION_AVATAR = 40.0
+/// The badge on its corner: 20 across, its glyph 12, hanging 2 (`2xs`) past the corner (`-bottom-0.5 -right-0.5`).
+let NOTIFICATION_BADGE = 20.0
+/// The still at the row's end (`THUMBNAIL_SIZE`).
+let NOTIFICATION_THUMBNAIL = 48.0
+/// The unread dot.
+let NOTIFICATION_DOT = 8.0
+
+/// A face of a group's strip, as Bloom's AvatarGroup reads it.
+struct NotificationFace {
+  let id: String
+  var uri: String? = none
+  var name: String? = none
+}
+
+/// The type's badge (`notificationDescriptors`): its glyph, 12 in white, on its colour role, in a thick ring of the page.
+struct NotificationBadge: View, Equatable {
+  let type: String
+
+  func glyph() -> Glyph {
+    switch type {
+    case "like":
+      return .heartFill
+    case "repost", "boost":
+      return .repeat2
+    case "reply":
+      return .chat3
+    case "mention":
+      return .at
+    case "private_mention":
+      return .lock
+    case "quote":
+      return .doubleQuotesL
+    case "follow":
+      return .userAddFill
+    case "post":
+      return .editBox
+    case "poke":
+      return .hand
+    case "event_updated", "event_cancelled":
+      return .calendar
+    case "collab_invite", "collab_accepted", "collab_declined":
+      return .groupFill
+    default:
+      return .notification3Fill
+    }
+  }
+
+  var body: some View {
+    let role = notificationBadgeRole(type)
+    ZStack {
+      Icon(glyph()).size(.xs).foregroundStyle(.white)
+    }
+    .frame(width: NOTIFICATION_BADGE, height: NOTIFICATION_BADGE)
+    .background(role == "success" ? .success : (role == "warning" ? .warning : .primary))
+    .border(.background, .thick)
+    .corner(.full)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.type == b.type }
+}
+
+/// What a row does, the screen's.
+public struct NotificationRowActions {
+  /// A press: the row's notifications are read and its subject opens.
+  let onOpen: (NotificationGroup, NotificationActor) -> Void
+  /// A long press: its menu (mark read, delete).
+  let onMenu: (NotificationGroup) -> Void
+  /// An actor of an opened group: their profile.
+  let onActor: (NotificationActor) -> Void
+  /// "Show all" / "Show less".
+  let onToggle: (String) -> Void
+  /// An invite's Accept (the sheet) and Decline.
+  let onAccept: (NotificationGroup, NotificationActor) -> Void
+  let onDecline: (NotificationGroup) -> Void
+  /// A collaboration invite's row asks whether the invite still stands.
+  let onInvite: (String) -> Void
+}
+
+/// One notification row.
+public struct NotificationRow: View {
+  let group: NotificationGroup
+  /// The group's actors with what Oxy holds for them.
+  let actors: [NotificationActor]
+  /// "15 hr. ago" (`formatRelativeTime`, short).
+  let time: String
+  var expanded: Bool = false
+  /// An invite's state (`pending`, `accepted`, `declined`, empty) and whether its answer is in flight.
+  var invite: String = ""
+  var answering: Bool = false
+  let actions: NotificationRowActions
+
+  func primary() -> NotificationActor { actors.first ?? NotificationActor() }
+
+  func welcome() -> Bool { group.type == "welcome" }
+
+  func single() -> Bool { !group.isGroup && !welcome() }
+
+  /// The bold byline (`bylineName`): a group's actors, the welcome's title, else the actor.
+  func byline() -> String {
+    if welcome() { return String(localized: "notification.welcome.title", defaultValue: "Welcome to Mention") }
+    if group.isGroup { return notificationActorsLine(actors, total: group.totalActors) }
+    return notificationActorLabel(primary())
+  }
+
+  /// The muted `@handle` after a single actor's real name.
+  func handleLine() -> String? {
+    if !single() || primary().name == none { return none }
+    return notificationActorHandle(primary())
+  }
+
+  func label() -> String {
+    let action = notificationActionPhrase(group.type)
+    let head = welcome() ? "\(byline()). \(action)" : "\(byline()) \(action)"
+    if let channel = notificationChannelLine(group.lead) { return "\(head). \(channel)" }
+    return head
+  }
+
+  /// An actor's avatar: the row's 40 (Bloom's own), or a group's 24 (`.sm`).
+  func avatar(_ actor: NotificationActor, small: Bool = false) -> View {
+    if small {
+      Avatar(oxyImageURL(actor.avatar, variant: "thumb") ?? "", { name: notificationActorLabel(actor) }).size(.sm)
+    } else {
+      Avatar(oxyImageURL(actor.avatar, variant: "thumb") ?? "", { name: notificationActorLabel(actor) })
+    }
+  }
+
+  var body: some View {
+    let me = primary()
+    let preview = notificationPreviewText(group)
+    let thumbnail = notificationThumbnail(group)
+    let channel = notificationChannelLine(group.lead)
+    let handle = handleLine()
+    // The avatar's column is 2 wider and taller than the avatar, the badge at its corner: the badge hangs 2 past the avatar by the
+    // flow, and the text starts 12 after the avatar (10 after the column).
+    HStack(alignment: .top, spacing: "10") {
+      ZStack {
+        ProfileHoverCard(username: notificationActorHandle(me)) { avatar(me) }
+        .padding(.trailing, "2xs")
+        .padding(.bottom, "2xs")
+        NotificationBadge(type: group.type)
+      }
+      .alignment(.bottomTrailing)
+      VStack(alignment: .leading, spacing: .xs) {
+        if group.isGroup && actors.count > 1 && !expanded {
+          AvatarGroup(actors.enumerated().map { (i, a) in
+            NotificationFace(id: "\(i)", uri: oxyImageURL(a.avatar, variant: "thumb"), name: notificationActorLabel(a))
+          })
+          .size(.sm)
+          .max(NOTIFICATION_STRIP_ACTORS)
+          .total(group.totalActors)
+          .ringColor(.background)
+        }
+        HStack(alignment: .bottom, spacing: .sm) {
+          ProfileHoverCard(username: single() ? notificationActorHandle(me) : none) {
+            HStack(alignment: .bottom, spacing: .none) {
+              Text(byline()).font(.md).leading("20px").weight(.bold).lineLimit(1).shrink(.normal)
+              if single() {
+                AccountMarks(trustScore: me.trustScore, accountId: me.isFederated ? none : me.id, isFederated: me.isFederated, kind: me.kind)
+              }
+              if let h = handle {
+                Text("\u{00A0}@\(h)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.first)
+              }
+            }
+          }
+          .shrink(.normal)
+          if !time.isEmpty {
+            Text("· \(time)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.never)
+          }
+        }
+        if let line = channel {
+          Text(line).font(.sm).leading("16px").foregroundStyle(.muted).lineLimit(1)
+        }
+        let action = notificationActionPhrase(group.type)
+        if !action.isEmpty {
+          Text(action).font(.md).leading("20px").foregroundStyle(.muted).lineLimit(2)
+        }
+        if let words = preview {
+          Text(words).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
+        }
+        if group.isGroup && group.expandable {
+          VStack(alignment: .leading, spacing: .sm) {
+            if expanded {
+              VStack(alignment: .leading, spacing: .sm) {
+                for (i, a) in actors.enumerated() {
+                  ProfileHoverCard(username: notificationActorHandle(a)) {
+                    HStack(alignment: .center, spacing: .sm) {
+                      avatar(a, small: true)
+                      Text(notificationActorLabel(a)).font("14").weight(.bold).lineLimit(1)
+                    }
+                    .role(.button)
+                    .onPress { actions.onActor(a) }
+                  }
+                  .id(a.id ?? "slot-\(i)")
+                }
+              }
+            }
+            Text(
+              expanded
+                ? String(localized: "notification.group.showLess", defaultValue: "Show less")
+                : String(localized: "notification.group.showAll", defaultValue: "Show all"),
+            )
+            .font("14")
+            .leading("20px")
+            .weight(.semibold)
+            .foregroundStyle(.primary)
+            .role(.button)
+            .onPress { actions.onToggle(group.key) }
+          }
+          .padding(.top, .xs)
+        }
+        if group.type == "collab_invite" {
+          if invite == "pending" {
+            HStack(spacing: .sm) {
+              Button(String(localized: "collab.accept", defaultValue: "Accept"))
+              .disabled(answering)
+              .onPress { actions.onAccept(group, me) }
+              .grow()
+              Button(String(localized: "collab.decline", defaultValue: "Decline"))
+              .style(.subtle)
+              .tint(.neutral)
+              .disabled(answering)
+              .onPress { actions.onDecline(group) }
+              .grow()
+            }
+            .padding(.top, .sm)
+          } else if invite == "accepted" {
+            HStack(alignment: .center, spacing: "6") {
+              Icon(.checkboxCircleFill).size(.sm).foregroundStyle(.success)
+              Text(String(localized: "collab.youAccepted", defaultValue: "You accepted")).font(.md).leading("20px").foregroundStyle(.muted)
+            }
+            .padding(.top, .xs)
+          } else if invite == "declined" {
+            HStack(alignment: .center, spacing: "6") {
+              Icon(.closeCircle).size(.sm).foregroundStyle(.muted)
+              Text(String(localized: "collab.youDeclined", defaultValue: "You declined")).font(.md).leading("20px").foregroundStyle(.muted)
+            }
+            .padding(.top, .xs)
+          }
+        }
+      }
+      .grow()
+      if let still = thumbnail {
+        Image(still)
+        .contentFit(.cover)
+        .frame(width: NOTIFICATION_THUMBNAIL, height: NOTIFICATION_THUMBNAIL)
+        .background(.muted)
+        .corner(.md)
+        .alignSelf(.center)
+        .accessibilityHidden()
+      }
+      if group.hasUnread {
+        VStack(spacing: .none) {}
+        .frame(width: NOTIFICATION_DOT, height: NOTIFICATION_DOT)
+        .background(.primary)
+        .corner(.full)
+        .alignSelf(.center)
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(group.hasUnread ? .primary.opacity(0.05) : .surfaceFill)
+    .border(.border, .thin, .bottom)
+    .role(.button)
+    .label(label())
+    .onPress { actions.onOpen(group, me) }
+    .onLongPress { actions.onMenu(group) }
+    .task(id: group.type == "collab_invite" ? group.entityId : "") {
+      if group.type == "collab_invite" { actions.onInvite(group.entityId) }
+    }
+  }
+}
+
+/// A time section's heading ("THIS WEEK"): 13 semibold, muted, upper case, 12 in, 12 above and 4 under.
+public struct NotificationSectionHeader: View, Equatable {
+  let label: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(label.uppercased()).font(.sm).leading("24px").weight(.semibold).foregroundStyle(.muted)
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.top, .md)
+    .padding(.bottom, .xs)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.label == b.label }
+}
+
+/// The rows while the inbox is read (`NotificationSkeleton`): a 40 disc and two lines (55% and 35%), the row's padding and hairline.
+public struct NotificationSkeleton: View {
+  var count: Int = 6
+
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .none) {
+        for index in 0..<count {
+          HStack(alignment: .top, spacing: .md) {
+            Skeleton("circle").frame(width: NOTIFICATION_AVATAR, height: NOTIFICATION_AVATAR)
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("text").frame(width: "55%").leading("20px")
+              Skeleton("text").frame(width: "35%").leading("20px")
+            }
+            .padding(.top, .xxs)
+            .grow()
+          }
+          .padding(.all, .md)
+          .frame(width: .full)
+          .border(.border, .thin, .bottom)
+          .id(index)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+}

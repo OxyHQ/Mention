@@ -1,0 +1,256 @@
+// The reader's inbox (`NotificationsScreen`'s queries and mutations): the pages read so far, the server's unread total, the
+// accounts Oxy resolved for actors the server did not populate, the chosen filter tab and the groups the reader opened. One for
+// the app, held per account: a sign-in as someone else starts it again, so one account's notifications are never shown to another.
+//
+// Every read and write goes through the session's clients the screen hands it (`\.profileClient`, `\.profileOxyClient`), each bound
+// to the viewer (`X-Mention-Expected-Viewer`). A write is painted at once and put back when the server refuses it (the original's
+// projected optimism over confirmed patches). The realtime socket that pushes new notifications is the app's, not this screen's;
+// a pull, a reselect or a return here reads the first page again.
+
+import Core
+
+@Observable
+@MainActor
+public final class ActivityStore {
+  public static let shared = ActivityStore()
+
+  /// The account the store holds; another one starts it again.
+  public private(set) var account: String? = none
+  public private(set) var notifications: [NotificationRecord] = []
+  /// The server's unread total (`useUnreadCount`): the All tab's count and the mark-all control.
+  public private(set) var unread: Int = 0
+  /// The first page is being read: the list is on its skeleton.
+  public private(set) var loading: Bool = true
+  public private(set) var loadingMore: Bool = false
+  public private(set) var refreshing: Bool = false
+  /// The first page failed: the error with Try again, never an empty inbox.
+  public private(set) var failed: Bool = false
+  public private(set) var hasMore: Bool = false
+  /// The accounts Oxy resolved, by id (`prewarmUsersByIds`).
+  public private(set) var held: [String: NotificationActor] = [:]
+  /// The filter tab (`useNotificationFilter`): kept while the reader opens a post and comes back.
+  public var tab: String = "all"
+  /// The groups whose actors the reader opened ("Show all"), by key (`readerKeys.notificationGroup`).
+  public private(set) var expanded: [String] = []
+  /// A collaboration invite's state by post (`pending`, `accepted`, `declined`, empty when nothing says), read fresh from the post.
+  public private(set) var invites: [String: String] = [:]
+  /// The invites whose answer is in flight.
+  public private(set) var answering: [String] = []
+  public private(set) var markingAll: Bool = false
+  @ObservationIgnored private var cursor: String? = none
+  @ObservationIgnored private var visited: [String] = []
+
+  public init() {}
+
+  /// The rows of the chosen tab, sectioned.
+  public func items(now: Date) -> [ActivityListItem] {
+    activityListItems(notifications, tab: tab, now: now)
+  }
+
+  /// A tab's unread count.
+  public func tabUnread(_ id: String) -> Int {
+    activityTabUnread(notifications, tab: id, total: unread)
+  }
+
+  /// An actor with what Oxy holds for it.
+  public func resolved(_ actor: NotificationActor) -> NotificationActor {
+    notificationResolvedActor(actor, actor.id.flatMap { held[$0] })
+  }
+
+  /// Starts again for `viewer` when it is not the account held.
+  func hold(_ viewer: String) {
+    if account == viewer { return }
+    account = viewer
+    notifications = []
+    unread = 0
+    loading = true
+    failed = false
+    hasMore = false
+    held = [:]
+    tab = "all"
+    expanded = []
+    invites = [:]
+    answering = []
+    cursor = none
+    visited = []
+  }
+
+  /// The first page (again): on the skeleton the first time, under the rows already shown after that; `pulled` is a pull to refresh,
+  /// whose indicator shows while it is read.
+  public func load(_ client: HTTPClient, oxy: HTTPClient, viewer: String, pulled: Bool = false) async {
+    hold(viewer)
+    if pulled { refreshing = true }
+    do {
+      let response = try await sendActivity(client, notificationsInboxRequest(viewer))
+      if account != viewer { return }
+      let page = notificationsPage(try response.json())
+      notifications = page.notifications
+      unread = page.unreadCount
+      visited = []
+      cursor = nextNotificationCursor(page, visited: visited)
+      hasMore = cursor != none
+      failed = false
+    } catch {
+      if isCancelled(error) || account != viewer { return }
+      if notifications.isEmpty { failed = true }
+    }
+    loading = false
+    refreshing = false
+    await readUnread(client, viewer: viewer)
+    await resolveActors(oxy, viewer: viewer)
+  }
+
+  /// The next page, once, while there is one.
+  public func loadMore(_ client: HTTPClient, oxy: HTTPClient, viewer: String) async {
+    if loading || loadingMore || account != viewer { return }
+    guard let next = cursor else { return }
+    loadingMore = true
+    do {
+      let response = try await sendActivity(client, notificationsInboxRequest(viewer, cursor: next))
+      if account != viewer { return }
+      let page = notificationsPage(try response.json())
+      visited.append(next)
+      let known = notifications.map { $0.id }
+      notifications = notifications + page.notifications.filter { !known.contains($0.id) }
+      cursor = nextNotificationCursor(page, visited: visited)
+      hasMore = cursor != none
+    } catch {}
+    loadingMore = false
+    await resolveActors(oxy, viewer: viewer)
+  }
+
+  /// The badge's total (`GET /notifications/_viewer/unread-count`); a failed read keeps the page's.
+  func readUnread(_ client: HTTPClient, viewer: String) async {
+    guard let response = try? await sendActivity(client, notificationsUnreadRequest(viewer)) else { return }
+    if account != viewer { return }
+    if let count = (try? response.json())?.object?["count"]?.number { unread = Int(count) }
+  }
+
+  /// The rows' actors not held yet, in one Oxy lookup (`prewarmUsersByIds`, then each row's `useUserById`); a chunk that fails adds nothing.
+  func resolveActors(_ oxy: HTTPClient, viewer: String) async {
+    let missing = notificationActorIds(notifications).filter { held[$0] == none }
+    for request in activityUsersRequests(missing) {
+      guard let response = try? await sendActivity(oxy, request) else { continue }
+      if account != viewer { return }
+      let list = oxyPayload(try? response.json())?.array ?? []
+      for item in list {
+        if let actor = notificationHeldActor(item), let id = actor.id { held = held.setting(id, actor) }
+      }
+    }
+  }
+
+  /// Opens or closes a group's actors.
+  public func toggle(_ key: String) {
+    expanded = expanded.contains(key) ? expanded.filter { $0 != key } : expanded + [key]
+  }
+
+  /// Marks `ids` read (a group passes all of its ids): painted at once, put back when the server refuses.
+  public func markRead(_ client: HTTPClient, viewer: String, ids: [String]) async {
+    let unique = ids.filter { id in notifications.contains { $0.id == id && !$0.read } }
+    if unique.isEmpty || account != viewer { return }
+    let before = notifications
+    let beforeUnread = unread
+    unread = max(0, unread - notificationsUnreadAmong(notifications, unique))
+    notifications = notificationsMarkedRead(notifications, unique)
+    var refused: [String] = []
+    for id in unique {
+      do { let _ = try await sendActivity(client, notificationReadRequest(id, viewerId: viewer)) } catch { refused.append(id) }
+    }
+    if account != viewer || refused.isEmpty { return }
+    // Put back only what the server refused.
+    notifications = notifications.map { n in refused.contains(n.id) ? (before.first { $0.id == n.id } ?? n) : n }
+    unread = beforeUnread - notificationsUnreadAmong(before, unique.filter { !refused.contains($0) })
+    toast(String(localized: "notification.mark_read_error", defaultValue: "Failed to mark notification as read"), type: "error")
+  }
+
+  /// Marks everything read (`markAllAsRead`).
+  public func markAllRead(_ client: HTTPClient, viewer: String) async {
+    if markingAll || account != viewer { return }
+    let before = notifications
+    let beforeUnread = unread
+    markingAll = true
+    notifications = notificationsMarkedRead(notifications, notifications.map { $0.id })
+    unread = 0
+    do {
+      let _ = try await sendActivity(client, notificationsReadAllRequest(viewer))
+      if account == viewer {
+        toast(String(localized: "notification.mark_all_read_success", defaultValue: "All notifications marked as read"), type: "success")
+      }
+    } catch {
+      if account == viewer {
+        notifications = before
+        unread = beforeUnread
+        toast(String(localized: "notification.mark_all_read_error", defaultValue: "Failed to mark all notifications as read"), type: "error")
+      }
+    }
+    markingAll = false
+  }
+
+  /// Deletes `ids` (a group passes all of its ids): taken off at once, put back when the server refuses.
+  public func delete(_ client: HTTPClient, viewer: String, ids: [String]) async {
+    if account != viewer { return }
+    let before = notifications
+    let beforeUnread = unread
+    unread = max(0, unread - notificationsUnreadAmong(notifications, ids))
+    notifications = notifications.filter { !ids.contains($0.id) }
+    var failedOne = false
+    for id in ids {
+      do { let _ = try await sendActivity(client, notificationDeleteRequest(id, viewerId: viewer)) } catch { failedOne = true }
+    }
+    if account != viewer { return }
+    if failedOne {
+      notifications = before
+      unread = beforeUnread
+      toast(String(localized: "notification.delete_error", defaultValue: "Failed to delete notification"), type: "error")
+    } else {
+      toast(String(localized: "notification.deleted", defaultValue: "Notification deleted"), type: "success")
+    }
+  }
+
+  /// Whether the reader's invite on `postId` still stands (`viewerState`), read fresh from the post.
+  public func readInvite(_ client: HTTPClient, postId: String) async {
+    if postId.isEmpty { return }
+    guard let response = try? await sendActivity(client, collabPostRequest(postId)) else { return }
+    let state = (try? response.json())?.object?["viewerState"]?.object
+    invites = invites.setting(postId, collabInviteState(state) ?? "")
+  }
+
+  /// Accepts or declines an invite; the row then shows the answer and is read.
+  public func answerInvite(_ client: HTTPClient, viewer: String, postId: String, accept: Bool, ids: [String]) async -> Bool {
+    if postId.isEmpty || answering.contains(postId) || account != viewer { return false }
+    answering = answering + [postId]
+    var done = false
+    do {
+      let response = try await sendActivity(client, collabAnswerRequest(postId, accept: accept, viewerId: viewer))
+      if (try? response.json())?.object?["success"]?.bool == true {
+        invites = invites.setting(postId, accept ? "accepted" : "declined")
+        done = true
+        if accept {
+          toast(String(localized: "collab.acceptedToast", defaultValue: "You're now a collaborator on this post"), type: "success")
+        }
+      }
+    } catch {}
+    answering = answering.filter { $0 != postId }
+    if done {
+      await markRead(client, viewer: viewer, ids: ids)
+    } else if account == viewer {
+      toast(
+        accept
+          ? String(localized: "collab.acceptFailed", defaultValue: "Failed to accept invite")
+          : String(localized: "collab.declineFailed", defaultValue: "Failed to decline invite"),
+        type: "error",
+      )
+    }
+    return done
+  }
+}
+
+/// An invite's state from the post's `viewerState`: `pending` while it stands, `accepted` once a collaborator, `declined` when the
+/// reader holds a collaborator entry that is neither; none while nothing says (no access to a declined private post).
+public func collabInviteState(_ state: [String: JSONValue]?) -> String? {
+  guard let s = state else { return none }
+  if s["collabInvitePending"]?.bool == true { return "pending" }
+  if s["isCollaborator"]?.bool == true { return "accepted" }
+  if s["viewerRole"]?.string == "collaborator" { return "declined" }
+  return none
+}
