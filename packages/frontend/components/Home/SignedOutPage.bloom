@@ -12,6 +12,8 @@ public struct SignedOutPage: View {
   var illustration: View? = none
   /// What Back says to a screen reader (`common.back`; the composer's "Close composer").
   var backLabel: String? = none
+  /// No Back on the toolbar (`SessionGate`'s `hidesBack`).
+  var hidesBack: Bool = false
   let onSignIn: () -> Void
 
   var body: some View {
@@ -22,6 +24,7 @@ public struct SignedOutPage: View {
       TopToolbar(title)
         .presentation(.floating)
         .backLabel(backLabel ?? String(localized: "common.back", defaultValue: "Back"))
+        .navigationBarBackButtonHidden(hidesBack)
         .inPage(),
     )
   }

@@ -26,6 +26,8 @@ public struct SessionGate: View {
   var illustration: View? = none
   /// What Back says to a screen reader (`common.back` when none).
   var backLabel: String? = none
+  /// No Back on the toolbar: a page that is a place, with nothing to go back to (`/write`, the original's `onBack` left undefined).
+  var hidesBack: Bool = false
   /// The whole page while the session is read: the screen's own skeleton page (its toolbar as it will be, so nothing moves when
   /// the content comes), else the title's toolbar over the form's skeleton (the original's `FormSkeleton`).
   var pending: View? = none
@@ -44,6 +46,7 @@ public struct SessionGate: View {
         TopToolbar(title)
           .presentation(.floating)
           .backLabel(backLabel ?? String(localized: "common.back", defaultValue: "Back"))
+          .navigationBarBackButtonHidden(hidesBack)
           .inPage(),
       )
     } else {
@@ -53,6 +56,7 @@ public struct SessionGate: View {
         description: description,
         illustration: illustration,
         backLabel: backLabel,
+        hidesBack: hidesBack,
         onSignIn: { MentionSession.shared.signIn() },
       )
     }

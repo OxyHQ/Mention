@@ -152,6 +152,13 @@ struct RootLayout: View {
     if href(route) != pathname { push(route) }
   }
 
+  /// The compose action (`composeAction` of `app/(app)/_layout.tsx`: `selectTab('write')`): the composer as a place, `/write`, a
+  /// visit as any destination's is; pressed while it is in front, nothing.
+  func write() {
+    let route = Route.writeRoute
+    if href(route) != pathname { push(route) }
+  }
+
   /// The right rail's presses: a person's profile, a topic, an Explore tab; the places with no screen yet open on mention.org.
   func open(_ link: MentionLink) {
     switch link {
@@ -204,7 +211,7 @@ struct RootLayout: View {
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
             dock: LiveRoomSession.shared.docked ? LiveRoomDock() : none,
             onGo: { id in go(id) },
-            onCompose: { push(Route.compose) },
+            onCompose: { write() },
             onSignIn: { MentionSession.shared.signIn() },
             onOpen: { link in open(link) },
             onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },

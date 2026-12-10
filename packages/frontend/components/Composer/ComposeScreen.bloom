@@ -29,8 +29,8 @@ public struct ComposeScreen: View {
   var presentation: ComposePresentation = .pushed
 
   var body: some View {
-    // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing the composer; while the
-    // session is read, the composer's own skeleton under its toolbar.
+    // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing a pushed composer
+    // (`onBack` only for `pushed`: `/write` has nothing to go back to); while the session is read, the composer's own skeleton under its toolbar.
     SessionGate(
       title: String(localized: "compose.newPost", defaultValue: "New post"),
       label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
@@ -40,7 +40,8 @@ public struct ComposeScreen: View {
       ),
       illustration: JournalIllustration(size: EMPTY_STATE_ART),
       backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
-      pending: ComposeSkeleton(),
+      hidesBack: presentation == .tab,
+      pending: ComposeSkeleton(hidesBack: presentation == .tab),
     ) {
       ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation)
     }
@@ -66,6 +67,7 @@ let COMPOSE_SKELETON_AREA = 96.0
 
 /// The composer while the session is read (`FormSkeleton` under the toolbar): never the signed-out page flashing.
 struct ComposeSkeleton: View {
+  var hidesBack: Bool = false
   var body: some View {
     ScrollView {
       SkeletonGroup {
@@ -86,6 +88,7 @@ struct ComposeSkeleton: View {
         .presentation(.floating)
         .titleAlign(.center)
         .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+        .navigationBarBackButtonHidden(hidesBack)
         .inPage(),
     )
     .replacesBottomBar()

@@ -71,6 +71,12 @@ struct RootLayout: View {
     }
   }
 
+  /// The compose action (`composeAction` of `app/(app)/_layout.tsx`: `selectTab('write')`): the composer as a place, `/write`.
+  func write() {
+    shell.closeDrawer()
+    push(Route.writeRoute)
+  }
+
   /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
   func liveClient() -> HTTPClient? {
     session.signedIn ? session.syraClient(language: locale.identifier) : none
@@ -86,7 +92,7 @@ struct RootLayout: View {
           sidebar: MentionSidebar(
             state: sidebarState,
             onGo: { id in go(id) },
-            onCompose: { push(Route.compose) },
+            onCompose: { write() },
             onSignIn: { MentionSession.shared.signIn() },
             form: .docked,
           ),
@@ -94,10 +100,7 @@ struct RootLayout: View {
           mobileSidebar: MentionSidebar(
             state: sidebarState,
             onGo: { id in go(id) },
-            onCompose: {
-              shell.closeDrawer()
-              push(Route.compose)
-            },
+            onCompose: { write() },
             onSignIn: {
               shell.closeDrawer()
               MentionSession.shared.signIn()
