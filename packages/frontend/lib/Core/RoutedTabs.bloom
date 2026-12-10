@@ -6,10 +6,11 @@
 
 /// What a screen kept around its routed tabs hands the tab in front.
 public struct RoutedTabs {
-  /// The head of each tab's list (a profile's banner and summary; none for a screen whose list has none).
-  public let head: View
-  /// The strip, marking the tab shown (a press pushes the tab's address).
-  public let strip: View
+  /// The head of each tab's list (a profile's banner and summary; none for a screen whose list has none), built where it is drawn:
+  /// a view is never built at a module's load (the default below is read before any screen exists).
+  public let head: () -> View
+  /// The strip, marking the tab shown (a press pushes the tab's address), built where it is drawn.
+  public let strip: () -> View
   /// The list of a tab (its key) under the head and the strip.
   public let list: (String, View, View) -> View
   /// The tab in front is this one.
@@ -23,7 +24,7 @@ private struct NoRoutedTab: View {
 
 public let routedTabs = EnvironmentKey(
   "routedTabs",
-  default: RoutedTabs(head: NoRoutedTab(), strip: NoRoutedTab(), list: { _, _, _ in NoRoutedTab() }, show: { _ in }),
+  default: RoutedTabs(head: { NoRoutedTab() }, strip: { NoRoutedTab() }, list: { _, _, _ in NoRoutedTab() }, show: { _ in }),
 )
 
 /// A tab as its route draws it (`app/@[username]/(tabs)/media.bloom` is `RoutedTab(key: "media")`): the screen's list for
@@ -34,6 +35,6 @@ public struct RoutedTab: View {
   @Environment(\.routedTabs) private var tabs
 
   public var body: some View {
-    ZStack { tabs.list(key, tabs.head, tabs.strip) }.onScreenFocus { tabs.show(key) }
+    ZStack { tabs.list(key, tabs.head(), tabs.strip()) }.onScreenFocus { tabs.show(key) }
   }
 }

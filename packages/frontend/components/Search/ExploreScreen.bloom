@@ -104,8 +104,8 @@ public struct ExploreScreen: View {
     .environment(
       routedTabs,
       RoutedTabs(
-        head: EmptyView(),
-        strip: strip(),
+        head: { EmptyView() },
+        strip: { strip() },
         list: { key, _, tabBar in list(key, tabBar) },
         show: { key in routed = key },
       ),

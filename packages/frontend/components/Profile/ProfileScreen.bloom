@@ -775,8 +775,8 @@ public struct ProfileScreen: View {
     .environment(
       routedTabs,
       RoutedTabs(
-        head: shownHead,
-        strip: shownStrip,
+        head: { shownHead },
+        strip: { shownStrip },
         list: { key, head, strip in tabList(key, head, strip) },
         show: { key in showRouted(key) },
       ),

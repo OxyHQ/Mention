@@ -240,8 +240,8 @@ public struct ConnectionsScreen: View {
     .environment(
       routedTabs,
       RoutedTabs(
-        head: EmptyView(),
-        strip: strip(),
+        head: { EmptyView() },
+        strip: { strip() },
         list: { key, _, strip in list(key, strip) },
         show: { key in showRouted(key) },
       ),
