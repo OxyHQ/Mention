@@ -8,7 +8,7 @@
 // state read half a second after the profile is drawn, `useDeferredToggle`), the mute is sent as pressed, the block asks first
 // (destructive) and then tells Mention to drop its held lists, and Report opens the report sheet (`ReportSheet`, the post's,
 // as the original's `ReportModal` is one for both); each says how it went with the original's toast. "Add/remove from lists" opens
-// the app's lists sheet; "Add/remove from starter packs" has no sheet in the app yet. An account the reader operates (an
+// the app's lists sheet and "Add/remove from starter packs" its starter packs sheet. An account the reader operates (an
 // organization, project, bot or channel they may speak as, `useOperatesAccount`) gets no mute or block and a disabled Report.
 // The rows draw no glyphs yet: `Item.icon` takes an icon value (Bloom's `Glyph`, #1205) once Mention's
 // compiler has it, and Android's menu draws none today.
@@ -155,8 +155,8 @@ public struct ProfileMenu: View {
     }
   }
 
-  /// "Add/remove from lists" (`AddToListSheet`, the app's one, at the root): the person as a post's author, once the menu has closed.
-  func openLists() {
+  /// A curation sheet for the person, once the menu has closed: the account as a post's author, which the sheets take.
+  func openCuration(_ open: (PostUser) -> Void) {
     let name = profileDisplayName(account.name, account.username)
     let json = jsonObject([
       "id": String.encode(account.id),
@@ -166,9 +166,15 @@ public struct ProfileMenu: View {
     guard let person = try? JSON.decode(PostUser.self, from: JSON.stringify(json)) else { return }
     Task {
       try? await sleep(for: .milliseconds(80.0))
-      PostMenuState.shared.openLists(person)
+      open(person)
     }
   }
+
+  /// "Add/remove from lists" (`AddToListSheet`, the app's one, at the root): the person as a post's author, once the menu has closed.
+  func openLists() { openCuration({ person in PostMenuState.shared.openLists(person) }) }
+
+  /// "Add/remove from starter packs" (`AddToStarterPackSheet`, the app's one, at the root), the same way.
+  func openStarterPacks() { openCuration({ person in PostMenuState.shared.openStarterPacks(person) }) }
 
   /// The report sheet, once the menu that was pressed has closed (opened in the same press, the menu's own closing dismissed it).
   func openReport() {
@@ -260,6 +266,7 @@ public struct ProfileMenu: View {
       // Curation (`canShowAccountActions`): a signed-in reader on someone else's profile.
       if session.signedIn && !isOwnProfile {
         Item(String(localized: "lists.addTo.menuItem", defaultValue: "Add/remove from lists")).onPress { openLists() }
+        Item(String(localized: "starterPacks.addTo.menuItem", defaultValue: "Add/remove from starter packs")).onPress { openStarterPacks() }
       }
       Divider()
       if !viewerOperatesAccount {

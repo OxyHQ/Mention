@@ -24,6 +24,7 @@ import Settings
 import SettingsDialog
 import Shell
 import Sidebar
+import StarterPacks
 import Stories
 import StoryMaker
 import ViewerSettings
@@ -134,6 +135,7 @@ struct RootLayout: View {
       .sheet(PostMenuState.shared.postInfo != none, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
       .sheet(PostMenuState.shared.insightsPost != none, { PostInsightsSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
       .sheet(PostMenuState.shared.listsPerson != none, { AddToListSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+      .sheet(PostMenuState.shared.starterPacksPerson != none, { AddToStarterPackSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
       // A post's share sheet (the send plane and Share of its bar): "Send to" Allo's grid of people, then the actions.
       .sheet(PostSend.shared.open, { PostSendSheetHost() }, { onDismiss: { PostSend.shared.close() } })
       // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.

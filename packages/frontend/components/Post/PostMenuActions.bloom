@@ -21,6 +21,8 @@ public final class PostMenuState {
   public private(set) var insightsPost: HydratedPost? = none
   /// The person being added to or removed from the reader's lists (`AddToListSheet`).
   public private(set) var listsPerson: PostUser? = none
+  /// The person being added to or removed from the reader's starter packs (`AddToStarterPackSheet`, a profile's menu).
+  public private(set) var starterPacksPerson: PostUser? = none
   /// The promoted post whose "Post info" is open.
   public private(set) var postInfo: PaidPromotion? = none
   /// The reader's lanes (`usePublisherLanes`: `GET /lanes/mine`).
@@ -52,12 +54,19 @@ public final class PostMenuState {
     listsPerson = person
   }
 
+  /// Opens "Add/remove from starter packs" for `person`.
+  public func openStarterPacks(_ person: PostUser) {
+    if person.id.isEmpty { return }
+    starterPacksPerson = person
+  }
+
   /// Closes whichever sheet is open.
   public func dismiss() {
     reporting = none
     postInfo = none
     insightsPost = none
     listsPerson = none
+    starterPacksPerson = none
   }
 
   /// What the rows read for the signed-in reader, once per account; signed out, nothing.

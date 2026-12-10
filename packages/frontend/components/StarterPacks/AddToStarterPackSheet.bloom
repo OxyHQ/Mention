@@ -1,0 +1,221 @@
+// "Add/remove from starter packs" (`components/AddToStarterPackSheet.tsx`), opened from another person's profile menu: the reader's own
+// packs (`GET /starter-packs?mine=true`), each with a box saying whether the person is in it; a press puts them in or takes them out at once
+// (`POST`/`DELETE /starter-packs/:id/members {userIds}`), the row waiting while the request is out and going back if the server refuses, with
+// the original's toasts (the server's own words when it says why, the 150-account cap among them). With no pack yet, the empty state offers to
+// create one; New starter pack under the rows does too. The sheet is the app's root's (`AddToStarterPackSheetHost`).
+
+import Core
+import Illustrations
+import MentionTypes
+import Post
+import Session
+
+/// A pack as the sheet lists it: its id, its name (or "Untitled Pack") and whether the person was in it when it was read.
+public struct AddToStarterPackRow: Equatable {
+  public let id: String
+  public let name: String
+  public let hasPerson: Bool
+}
+
+/// The rows of `GET /starter-packs?mine=true` for `person`.
+public func addToStarterPackRows(_ body: JSONValue, person: String) -> [AddToStarterPackRow] {
+  starterPacks(body).map {
+    pack in
+    AddToStarterPackRow(
+      id: pack.id,
+      name: pack.name.isEmpty ? String(localized: "starterPacks.addTo.untitled", defaultValue: "Untitled Pack") : pack.name,
+      hasPerson: pack.memberIds.contains(person),
+    )
+  }
+}
+
+/// What a refused membership change says (`readServerError`): the server's `error`, else none.
+public func addToStarterPackError(_ error: Error) -> String? {
+  guard let failure = error as? HTTPError else { return none }
+  guard let body = try? JSON.parse(failure.body), let text = body.object?["error"]?.string else { return none }
+  let trimmed = text.trimmed()
+  return trimmed.isEmpty ? none : trimmed
+}
+
+/// The sheet's body: the title and Close, then the skeleton, the error with Try again, the empty state, or the rows and New starter pack.
+public struct AddToStarterPackSheet: View {
+  let person: PostUser
+  let onClose: () -> Void
+
+  @Environment(\.locale) private var locale
+  @State private var rows: [AddToStarterPackRow] = []
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  /// What the reader changed here, by pack: in or out, drawn over the row until the sheet reads the packs again.
+  @State private var members: [String: Bool] = [:]
+  /// The changes on their way, by pack: their rows wait.
+  @State private var pending: [String: Bool] = [:]
+
+  func client() -> HTTPClient { MentionSession.shared.client(language: locale.identifier) }
+
+  func label() -> String {
+    let handle = postHandle(person)
+    return handle.isEmpty ? String(localized: "starterPacks.addTo.thisUser", defaultValue: "this user") : "@\(handle)"
+  }
+
+  func load() async {
+    loading = true
+    failed = false
+    do {
+      rows = addToStarterPackRows(try await starterPackSend(ownStarterPacksRequest(), client()), person: person.id)
+      members = [:]
+    } catch { failed = true }
+    loading = false
+  }
+
+  func isMember(_ row: AddToStarterPackRow) -> Bool { members[row.id] ?? row.hasPerson }
+
+  /// One press (`toggle`): the box flips at once and waits; the server's refusal puts it back and says why.
+  func toggle(_ row: AddToStarterPackRow) {
+    if pending[row.id] ?? false { return }
+    let before = members[row.id]
+    let add = !isMember(row)
+    members = members.setting(row.id, add)
+    pending = pending.setting(row.id, true)
+    let request = starterPackMembersRequest(row.id, [person.id], remove: !add)
+    let client = client()
+    Task {
+      do {
+        let _ = try await starterPackSend(request, client)
+        toast(
+          add ? String(localized: "starterPacks.addTo.added", args: ["pack": row.name], defaultValue: "Added to {pack}")
+            : String(localized: "starterPacks.addTo.removed", args: ["pack": row.name], defaultValue: "Removed from {pack}"),
+          type: "success",
+        )
+      } catch {
+        var back = members
+        if let was = before { back[row.id] = was } else { back.removeValue(forKey: row.id) }
+        members = back
+        toast(addToStarterPackError(error) ?? String(localized: "starterPacks.addTo.toggleFailed", defaultValue: "Something went wrong"), type: "error")
+      }
+      pending = pending.setting(row.id, false)
+    }
+  }
+
+  func create() {
+    onClose()
+    push(href: "/starter-packs/create")
+  }
+
+  func header() -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Text(String(localized: "starterPacks.addTo.title", args: ["user": label()], defaultValue: "Add {user} to starter pack"))
+      .font(.lg)
+      .weight(.bold)
+      .lineLimit(1)
+      .headingLevel(2)
+      .grow()
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "common.close", defaultValue: "Close"))
+      .onPress { onClose() }
+    }
+    .frame(width: .full)
+  }
+
+  func row(_ row: AddToStarterPackRow) -> View {
+    let checked = isMember(row)
+    let waiting = pending[row.id] ?? false
+    // The label and the box are siblings, never one inside the other (a button in a button on the web toggled twice); the box carries the name.
+    return HStack(alignment: .center, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        VStack { Icon(.rocket2).size("18").foregroundStyle(.foreground) }
+        .align(.center)
+        .justify(.center)
+        .frame(width: "36", height: "36")
+        .background(.muted)
+        .corner(.md)
+        Text(row.name).font(.body).weight(.medium).lineLimit(1).grow()
+      }
+      .grow()
+      .cursor(.pointer)
+      .onPress { toggle(row) }
+      if waiting {
+        Loading().style(.inline).size(.sm)
+      } else {
+        Checkbox(Binding(get: checked, set: { _ in toggle(row) }), row.name).size(.lg)
+      }
+    }
+    .padding(.vertical, .md)
+    .border(.border, .hairline, .bottom)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      header()
+      if loading {
+        SkeletonGroup {
+          VStack(alignment: .leading, spacing: .md) {
+            for i in 0..<3 {
+              HStack(spacing: .md) {
+                Skeleton("box").frame(width: "36", height: "36")
+                Skeleton("text").frame(width: "1/2")
+              }
+              .id("\(i)")
+            }
+          }
+          .padding(.vertical, .md)
+        }
+      } else if failed {
+        EmptyState(String(localized: "starterPacks.addTo.loadError", defaultValue: "Could not load your starter packs"))
+        .style(.compact)
+        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await load() } })
+      } else if rows.isEmpty {
+        EmptyState(String(localized: "starterPacks.addTo.empty", defaultValue: "You have no starter packs yet"))
+        .style(.compact)
+        .illustration(CollectionsIllustration(size: EMPTY_STATE_ART_COMPACT))
+        .action(Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { create() })
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: .none) {
+            for item in rows { row(item).id(item.id) }
+            Card {
+              HStack(alignment: .center, spacing: .md) {
+                VStack { Icon(.add).size(.md).foregroundStyle(.white) }
+                .align(.center)
+                .justify(.center)
+                .frame(width: "36", height: "36")
+                .background(.primary)
+                .corner(.md)
+                Text(String(localized: "starterPacks.addTo.newPack", defaultValue: "New starter pack"))
+                .font(.body)
+                .weight(.semibold)
+                .foregroundStyle(.primary)
+              }
+              .padding(.vertical, "14")
+            }
+            .style(.plain)
+            .onPress { create() }
+          }
+        }
+        .frame(maxHeight: "360")
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .frame(width: .full)
+    .task(id: person.id) { await load() }
+  }
+}
+
+/// The sheet at the app's root, for the person a profile's menu named (`PostMenuState.openStarterPacks`).
+public struct AddToStarterPackSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let person = state.starterPacksPerson {
+        AddToStarterPackSheet(person: person, onClose: { state.dismiss() })
+      }
+    }
+    .label(String(localized: "starterPacks.addTo.menuItem", defaultValue: "Add/remove from starter packs"))
+  }
+}
