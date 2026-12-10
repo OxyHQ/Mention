@@ -545,14 +545,17 @@ export async function gatherAffinityLane(
   }
   const recentCap = Math.ceil(cap / 2);
   const engagedCap = Math.max(1, cap - recentCap);
+  // The recent scan reads the full `cap`: when the most engaged posts are also
+  // the newest (or engagement is flat) the two halves overlap, and the extra
+  // recent rows refill what the overlap took instead of shrinking the lane.
   const [recent, engaged] = await Promise.all([
-    runSource('affinity', conditions, recentCap, failOnError),
+    runSource('affinity', conditions, cap, failOnError),
     runSource('affinity-engaged', conditions, engagedCap, false, [
       desc(engagementRankSql(posts)),
       ...chronoOrderBy(),
     ]),
   ]);
-  return mergeCandidateSlices(recent, engaged, cap);
+  return mergeCandidateSlices([...recent.slice(0, recentCap), ...engaged], recent, cap);
 }
 
 /**
@@ -602,13 +605,14 @@ export async function gatherTopicsLane(
     return runSource('topics', conditions, cap, failOnError);
   }
   const engagedCap = Math.ceil(cap / 2);
-  const recentCap = Math.max(1, cap - engagedCap);
+  // Full `cap` for the recent scan, for the overlap reason given in the
+  // affinity lane: the merge fills what the engaged half did not bring.
   const [engaged, recent] = await Promise.all([
     runSource('topics-engaged', conditions, engagedCap, false, [
       desc(engagementRankSql(posts)),
       ...chronoOrderBy(),
     ]),
-    runSource('topics', conditions, recentCap, failOnError),
+    runSource('topics', conditions, cap, failOnError),
   ]);
   return mergeCandidateSlices(engaged, recent, cap);
 }
