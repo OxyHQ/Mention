@@ -490,6 +490,7 @@ public struct MentionTabBar: View {
   var onCompose: () -> Unit = {}
   @Environment(\.pathname) private var pathname
   private let session = MentionSession.shared
+  private let actionSlot = ShellActionSlot.shared
 
   var body: some View {
     BottomBar(
@@ -500,10 +501,12 @@ public struct MentionTabBar: View {
         .avatar(session.destinationAvatar),
     )
     .selection(Binding(get: destinationOf(pathname, me: session.profile?.username), set: { id in onGo(id) }))
+    // The bar's action slot (`AppShell` `primaryAction`): compose, unless the screen in front declares its own (Saved's New folder), which
+    // takes the slot while it is in front (`ScreenPrimaryAction`).
     .action(
-      FAB(Icon(.quillPen))
-        .label(String(localized: "sidebar.compose", defaultValue: "New Post"))
-        .onPress { onCompose() },
+      FAB(Icon(actionSlot.icon(.quillPen)))
+        .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
+        .onPress { actionSlot.press { onCompose() } },
     )
   }
 }

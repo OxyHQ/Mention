@@ -29,6 +29,8 @@ public struct FeedActions {
   /// The "Liked by" / "Reposted by" line pressed: the post's likes or reposts.
   public var onSocial: (HydratedPost, FeedPostSliceSocialContext) -> Void = { _, _ in }
   public var onMute: () -> Void = {}
+  /// A row held down (500 ms; a right click on the web), by its post's id: Saved's "Move to folder". None: a hold does nothing of the list's.
+  public var onLongPress: ((String) -> Void)? = none
 }
 
 /// What the list's rows are: the strip pinned first and the row under it, then the empty state when there
@@ -181,7 +183,13 @@ public struct FeedRowView: View {
     case let .interstitial(slot, ordinal):
       if let card { card(slot, ordinal) }
     case let .post(post):
-      FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor, onSeen: onSeen)
+      // A list that acts on a hold (Saved's "Move to folder", the original's `onLongPress` of 500 ms) holds the whole row; any other list adds nothing.
+      if let hold = actions.onLongPress {
+        FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor, onSeen: onSeen)
+        .onLongPress { hold(post.item.id) }
+      } else {
+        FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor, onSeen: onSeen)
+      }
     }
   }
 }
