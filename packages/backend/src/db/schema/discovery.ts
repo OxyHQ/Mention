@@ -133,6 +133,12 @@ export const NOTIFICATION_TYPES = [
   'story_like',
   'story_reaction',
   'story_mention',
+  // Story stickers: a countdown the recipient asked to hear about ended (the actor is the story's
+  // author), someone answered the recipient's question sticker, someone added theirs to the
+  // recipient's "Add yours" (its entity is the story that answered).
+  'story_countdown',
+  'story_answer',
+  'story_add_yours',
   // `'channel_invite'` was here and is gone, and it needed no production
   // reading to remove — which is worth stating, because the sibling column
   // below DID.

@@ -1,0 +1,5 @@
+// Generated from `src/realtime.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// Server → the author's own `user:<id>` room on `/notifications`: one of their story stickers
+/// changed (a vote, a slide, an answer). The payload is `StoryStickerEvent` (`story.ts`).
+public let STORY_STICKER_EVENT = "story:sticker"

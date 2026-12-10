@@ -121,6 +121,15 @@ export function startSchedulers(): void {
     logger.warn('Failed to start expiry sweep job', error);
   }
 
+  // Story countdown reminders (leader-gated): every minute, tells the readers who asked when a
+  // countdown sticker ended.
+  try {
+    const { storyCountdownJob } = require('../services/stories/StoryCountdownJob');
+    storyCountdownJob.start();
+  } catch (error) {
+    logger.warn('Failed to start story countdown job', error);
+  }
+
   // Quality account notes (leader-gated, quiet hours only): reads again the
   // notes that weigh against an account, a few per minute. A no-op while
   // `QUALITY_STORE` is off.
@@ -318,6 +327,13 @@ export async function stopSchedulers(): Promise<void> {
     expirySweepJob.stop();
   } catch (error) {
     logger.warn('Failed to stop expiry sweep job', error);
+  }
+
+  try {
+    const { storyCountdownJob } = require('../services/stories/StoryCountdownJob');
+    storyCountdownJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop story countdown job', error);
   }
 
   try {
