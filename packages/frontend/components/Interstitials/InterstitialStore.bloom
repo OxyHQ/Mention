@@ -162,7 +162,7 @@ public final class InterstitialStore {
     var next = InterstitialPool<RecommendedProfile>(viewer: viewer, at: now, settled: true)
     do {
       let response = try await oxy.send(.get, "/profiles/\(percentEncoded(subject))/similar")
-      for item in try response.json().array ?? [] {
+      for item in oxyPayload(try response.json())?.array ?? [] {
         if let profile = try? RecommendedProfile.decode(item, "RecommendedProfile") {
           if !profile.id.isEmpty && profile.id != subject { next.items.append(profile) }
         }

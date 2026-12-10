@@ -698,7 +698,7 @@ public func composeFileURLs(_ oxy: HTTPClient, _ media: [ComposeMedia]) async ->
   ])
   guard let response = try? await oxy.send(.post, "/assets/batch-access", json: request) else { return [:] }
   guard let payload = try? response.json() else { return [:] }
-  return readOxyFileURLs(payload["data"] ?? payload)
+  return readOxyFileURLs(oxyPayload(payload) ?? payload)
 }
 
 /// A device draft as the feed would draw it (`draftToPreviewPost`): the reader is its author, its first post's text, files, poll

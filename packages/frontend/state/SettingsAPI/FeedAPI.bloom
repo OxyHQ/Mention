@@ -3,6 +3,8 @@
 // preference, `stores/externalEmbedsStore.ts` and the topic picker's `services/topicService.ts` and `services/followGraph.ts`):
 // pure builders and readers the pages send and the tests read, none of them sending anything.
 
+import Core
+
 /// One request a feed preferences page sends, as data.
 public struct FeedPrefsRequest: Equatable {
   public let method: HTTPMethod
@@ -558,7 +560,7 @@ public struct FollowedTopicsPage: Equatable {
 
 /// A page of `GET /v2/me/follows` read.
 public func followedTopicsPageFrom(_ body: JSONValue) -> FollowedTopicsPage {
-  let o = feedPrefsEnvelope(body)
+  let o = oxyPayload(body)?.object ?? [:]
   var page = FollowedTopicsPage()
   for item in o["follows"]?.array ?? [] {
     guard let r = item.object, let target = r["target"]?.object else { continue }
@@ -579,6 +581,6 @@ public func followedTopicsPageFrom(_ body: JSONValue) -> FollowedTopicsPage {
 
 /// A follow target's id out of `POST /topics/:slug/follow-target`'s answer.
 public func topicFollowTargetFrom(_ body: JSONValue) -> String? {
-  let id = feedPrefsEnvelope(body)["id"]?.string ?? ""
+  let id = oxyPayload(body)?.object?["id"]?.string ?? ""
   return id.isEmpty ? none : id
 }

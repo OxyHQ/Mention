@@ -56,8 +56,7 @@ func liveRoomHostName(_ userId: String, language: String) async -> String {
   do {
     let response = try await oxyPublicClient(language: language).send(.get, "/users/\(percentEncoded(userId))")
     if response.status < 400 {
-      let body = try response.json()
-      let user = body.object?["data"]?.object ?? body.object
+      let user = oxyPayload(try response.json())?.object
       let username = user?["username"]?.string ?? ""
       if !username.isEmpty { return "@\(username)" }
       let name = user?["name"]?.object?["displayName"]?.string ?? ""

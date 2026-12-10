@@ -340,8 +340,7 @@ func jobEmployerHandle(_ userId: String, language: String) async -> String? {
     let client = oxyPublicClient(language: language)
     let response = try await client.send(.get, "/users/\(percentEncoded(userId))")
     if response.status >= 400 { return none }
-    let body = try response.json()
-    let user = body.object?["data"]?.object ?? body.object
+    let user = oxyPayload(try response.json())?.object
     let handle = user?["username"]?.string ?? ""
     return handle.isEmpty ? none : handle
   } catch { return none }

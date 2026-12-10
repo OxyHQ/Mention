@@ -163,15 +163,6 @@ public func plusAccessRequest(_ accountId: String) -> AccountSettingsRequest {
   )
 }
 
-/// An Oxy answer's payload (`HttpService.unwrapResponse`): the body of its `{ data }` success envelope, unless `data` sits beside a page's
-/// `pagination` or `nextCursor`; any other body as it is.
-public func oxyPayload(_ body: JSONValue?) -> JSONValue? {
-  guard let doc = body, let keys = doc.object?.keys, keys.contains("data") else { return body }
-  // A page's envelope is told by its keys, never their values: the last page sends `nextCursor: null`.
-  if keys.contains("pagination") || keys.contains("nextCursor") { return body }
-  return doc["data"]
-}
-
 /// Whether an access answer for `accountId` grants Plus (`includesPlus`): none when it is another account's or product's ("Account changed").
 public func plusAccessGranted(_ body: JSONValue?, accountId: String) -> Bool? {
   guard let doc = oxyPayload(body) else { return none }

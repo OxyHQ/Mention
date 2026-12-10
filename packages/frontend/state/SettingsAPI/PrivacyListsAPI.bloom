@@ -8,6 +8,8 @@
 // muted lanes (`lanesService`: `GET /lanes/muted`, `DELETE /lanes/:id/mute`) and muted words (`muteWordsService`: `GET /mute-words`,
 // `POST /mute-words`, `DELETE /mute-words/:id`) are Mention's.
 
+import Core
+
 /// One request a privacy list page sends, as data: which API (`oxy`: Oxy's, else Mention's), the method, the path and the body.
 public struct PrivacyListRequest: Equatable {
   public let oxy: Bool
@@ -78,7 +80,7 @@ public func privacyLookup(_ ids: [String], oxy: HTTPClient) async -> [PrivacyAcc
   var accounts: [PrivacyAccount] = []
   for request in privacyUsersRequests(ids) {
     if let response = try? await oxy.send(request.method, request.path, json: request.body) {
-      if let body = try? response.json() { accounts.append(contentsOf: privacyAccounts(body)) }
+      if let body = oxyPayload(try? response.json()) { accounts.append(contentsOf: privacyAccounts(body)) }
     }
   }
   return accounts
@@ -133,7 +135,9 @@ public func privacyListSend(_ request: PrivacyListRequest, mention: HTTPClient, 
   let client = request.oxy ? oxy : mention
   let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
   if response.status == 204 { return JSONValue.null }
-  return (try? response.json()) ?? JSONValue.null
+  let body = (try? response.json()) ?? JSONValue.null
+  // Oxy's answers come in its `{ data }` envelope (`oxyPayload`); Mention's are read as they are.
+  return request.oxy ? (oxyPayload(body) ?? body) : body
 }
 
 /// The rows an answer carries: the array itself, or the API's `{ data }` envelope's.

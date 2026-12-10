@@ -33,6 +33,15 @@ public func withReaderLanguage(_ client: HTTPClient, _ language: String) -> HTTP
   )
 }
 
+/// An Oxy answer's payload, as every Oxy reader of the app opens it (oxy's `HttpService.unwrapResponse`): the body of its `{ data }`
+/// success envelope, unless `data` sits beside a page's `pagination` or `nextCursor` (a page travels whole); any other body as it is.
+public func oxyPayload(_ body: JSONValue?) -> JSONValue? {
+  guard let doc = body, let keys = doc.object?.keys, keys.contains("data") else { return body }
+  // A page's envelope is told by its keys, never their values: the last page sends `nextCursor: null`.
+  if keys.contains("pagination") || keys.contains("nextCursor") { return body }
+  return doc["data"] ?? JSONValue.null
+}
+
 /// The base URL of Oxy's API (`EXPO_PUBLIC_OXY_BASE_URL`, `config.ts`'s `OXY_BASE_URL`): production in every
 /// build, debug too, since Oxy owns the account and a local port would read as a signed-out app.
 public let oxyAPIBase = "https://api.oxy.so"
