@@ -165,14 +165,11 @@ public struct PostScreen: View {
         ) {
           AccordionItem("continuations") {
             AccordionTrigger(
-              Text(
-                String(
-                  localized: "post.threadContinuation",
-                  args: ["count": "\(continuations.count)"],
-                  defaultValue: "Thread continuation ({count})",
-                ),
-              )
-              .font(.sm),
+              String(
+                localized: "post.threadContinuation",
+                args: ["count": "\(continuations.count)"],
+                defaultValue: "Thread continuation ({count})",
+              ),
             )
             AccordionContent {
               for (index, part) in continuations.enumerated() {
