@@ -10,7 +10,7 @@ import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { loadPublicReputationTotal } from '../services/accounts/publicReputationTotal';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
-import { countHighlights } from '../db/stories/highlightRepository';
+import { highlightsCountOf } from '../services/stories/highlightCount';
 
 const router = Router();
 
@@ -76,7 +76,7 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     const factsRead = loadPublicProfileFacts(userId);
     factsRead.catch(() => undefined);
     const reputationRead = loadPublicReputationTotal(userId);
-    const highlightsRead = countHighlights(userId);
+    const highlightsRead = highlightsCountOf(userId);
     highlightsRead.catch(() => undefined);
     const [erased, doc] = await Promise.all([isAccountErased(userId), loadUserSettings(userId)]);
 
