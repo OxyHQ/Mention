@@ -423,10 +423,15 @@ public struct SearchScreen: View {
 
   // MARK: rows
 
-  func sectionHeader(_ title: String, action: String? = none, onAction: () -> Unit = {}) -> View {
+  func sectionHeader(_ title: String, action: String? = none, heading: Bool = false, onAction: () -> Unit = {}) -> View {
     HStack {
       // `text-lg font-bold`, the action `text-sm font-semibold`: the original's type scale (18/28, 14/20), not Bloom's tokens.
-      Text(title).font("18").leading("28px").weight(.bold)
+      // A heading (Trending: TrendsWidget's `title-3-bold` header) is in Bloom's display face; the recents' title is a plain text, as there.
+      if heading {
+        Text(title).font("18").leading("28px").weight(.bold).headingLevel(2)
+      } else {
+        Text(title).font("18").leading("28px").weight(.bold)
+      }
       if let action {
         Text(action)
         .font("14")
@@ -586,7 +591,7 @@ public struct SearchScreen: View {
     let shown = Array(trends.prefix(maxIdleTrends))
     return VStack {
       if !shown.isEmpty || !trendsSettled || trendsFailed {
-        sectionHeader(String(localized: "discovery.trending", defaultValue: "Trending"))
+        sectionHeader(String(localized: "discovery.trending", defaultValue: "Trending"), heading: true)
         if !shown.isEmpty {
           for (index, trend) in shown.enumerated() {
             TrendItemRow(
