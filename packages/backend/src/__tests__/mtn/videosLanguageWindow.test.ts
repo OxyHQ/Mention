@@ -416,6 +416,7 @@ describe('Watch contextual video candidates', () => {
 
     expect(mine(page)).toEqual([related, recent, newest]);
     expect(page.map((post) => post._watchRelatedness)).toEqual([5, 1, 0]);
-    expect(budget.runs).toBe(2);
+    // The timed-out window, its smaller fallback, and the budgeted deep match.
+    expect(budget.runs).toBe(3);
   });
 });
