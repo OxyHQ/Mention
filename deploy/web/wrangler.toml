@@ -26,6 +26,13 @@ compatibility_date = "2026-09-09"
 workers_dev = false
 preview_urls = false
 
+# Who is asking (Bloom ADR 0013, "Edge identity"): the zone's verified-bot header (a transform rule on `cf.client.bot`,
+# docs/federation-behaviors.md), which the Worker passes to the backend as `X-Bloom-Verified-Bot` beside the reader's address, both
+# with the secret `BLOOM_EDGE_KEY` (`wrangler secret`, pushed by the deploy from the GitHub secret `MENTION_BLOOM_EDGE_KEY`; the
+# backend's copy is SSM `/oxy/mention/BLOOM_EDGE_KEY`). Without the secret the Worker sends neither, and nothing changes.
+[vars]
+BLOOM_EDGE_BOT_HEADER = "x-verified-bot"
+
 # The build's output: one `index.html` (`<base href="/">`, absolute `/entry.js` and `/chunk-*.js`). No single-page
 # fallback here: an address that is no file is the Worker's to answer (its document, and a real 404 for an address no
 # route of the app matches).
