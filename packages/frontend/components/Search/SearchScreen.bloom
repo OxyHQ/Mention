@@ -235,14 +235,23 @@ public struct SearchScreen: View {
     run(text)
   }
 
+  /// The address forgets its query (`router.setParams({ q: '' })`) once the box is emptied, so Back or a reload does not bring it back.
+  func forgetAddressQuery() {
+    if !initialQuery.trimmed().isEmpty { replace(href: "/search") }
+  }
+
   func clear() {
     query = ""
     committed = ""
+    forgetAddressQuery()
   }
 
   func change(_ text: String) {
     query = text
-    if text.trimmed().isEmpty { committed = "" }
+    if text.trimmed().isEmpty {
+      committed = ""
+      forgetAddressQuery()
+    }
   }
 
   /// Switching tabs searches straight away instead of waiting out the pause: a tab already read swaps in at once.
@@ -1123,7 +1132,9 @@ public struct SearchScreen: View {
       VStack { if loadingMore { ListSkeleton(count: 2) } }.padding(.bottom, "64"),
     )
     .task(id: session.accountId ?? "") { history = readSearchHistory(session.accountId) }
-    .task {
+    // The address's query (`?q=`) fills the box and searches, and again whenever the address names another (a hashtag or a link
+    // opened while Search is in front: `syncedUrlQuery`).
+    .task(id: initialQuery) {
       if !initialQuery.trimmed().isEmpty {
         query = initialQuery
         committed = initialQuery.trimmed()
