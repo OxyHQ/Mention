@@ -11,6 +11,11 @@ import MentionTypes
 /// A playlist's page (`app/playlist/[id].bloom`): `/playlist/<id>`, the reader's "Watch later" `/playlist/watch-later`.
 public func playlistAddress(_ id: String) -> String { "/playlist/\(percentEncoded(id))" }
 
+/// The reader's own playlists as their profile's Playlists tab lists them: Watch later first (YouTube's), then the rest as read.
+public func profileOwnPlaylists(_ playlists: [Playlist]) -> [Playlist] {
+  playlists.filter { $0.kind == .watchLater } + playlists.filter { $0.kind != .watchLater }
+}
+
 /// The playlists in rows of `columns`, the last row as long as what is left.
 public func playlistRows(_ playlists: [Playlist], columns: Int) -> [[Playlist]] {
   var rows: [[Playlist]] = []

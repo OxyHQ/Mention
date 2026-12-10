@@ -51,6 +51,8 @@ struct ProfileRow: Identifiable, Equatable {
   var upload: Bool = false
   /// A row of the Playlists tab's cards.
   var playlists: [Playlist]? = none
+  /// They are the reader's own (their own profile): each says its visibility, Watch later among them.
+  var playlistsOwned: Bool = false
   /// The Watch tab's orders (YouTube's Latest, Popular, Oldest), marking this one.
   var sorts: String? = none
   /// The Watch tab's featured video: the pinned post's wide video, across the column above the others.
@@ -72,6 +74,7 @@ struct ProfileRow: Identifiable, Equatable {
       a.divider == b.divider &&
       a.upload == b.upload &&
       a.playlists?.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } == b.playlists?.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } &&
+      a.playlistsOwned == b.playlistsOwned &&
       a.sorts == b.sorts &&
       a.featured == b.featured
   }
@@ -394,14 +397,16 @@ public struct ProfileScreen: View {
     tabReads.setCards(key, found)
   }
 
-  /// The Playlists tab's playlists (`GET /playlists/users/:userId`, the account's public ones), and the Watch tab's featured video (the
-  /// pinned post, `GET /feed/user/:id/pinned`), each read once the tab is first shown.
+  /// The Playlists tab's playlists (`GET /playlists/users/:userId`, the account's public ones; on the reader's own profile all of
+  /// theirs, `GET /playlists`, Watch later first: the one place their private playlists and Watch later are listed), and the Watch tab's
+  /// featured video (the pinned post, `GET /feed/user/:id/pinned`), each read once the tab is first shown.
   func readExtras(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
     if hidden ?? withholds(account, design?.privacy) { return }
     if key == "playlists" && tabReads.playlists == none {
-      let found = (try? await readUserPlaylists(reader(), account.id))?.playlists ?? []
+      let found = owns(account) ? profileOwnPlaylists((try? await readMyPlaylists(reader()))?.playlists ?? [])
+        : (try? await readUserPlaylists(reader(), account.id))?.playlists ?? []
       tabReads.setPlaylists(found)
     }
     if key == "watch" && !tabReads.pinnedRead {
@@ -625,7 +630,7 @@ public struct ProfileScreen: View {
           out.append(ProfileRow(id: "\u{0}empty", empty: profilePlaylistsEmpty()))
         } else {
           for (i, row) in playlistRows(found, columns: PROFILE_VIDEO_COLUMNS).enumerated() {
-            out.append(ProfileRow(id: "playlists:\(i)", playlists: row))
+            out.append(ProfileRow(id: "playlists:\(i)", playlists: row, playlistsOwned: isOwn()))
           }
         }
       } else {
@@ -898,7 +903,7 @@ struct ProfileListCell: View {
   var body: some View {
     if let row = item.playlists {
       // The Playlists tab: two cards to a row, 12 under the strip on the first.
-      PlaylistRow(playlists: row, onPlace: onPlace, columns: PROFILE_VIDEO_COLUMNS)
+      PlaylistRow(playlists: row, onPlace: onPlace, columns: PROFILE_VIDEO_COLUMNS, owned: item.playlistsOwned)
       .padding(.top, item.id == "playlists:0" ? .md : .none)
     } else if let order = item.sorts {
       // The Watch tab's orders (YouTube's chips), 12 under what is above them.
