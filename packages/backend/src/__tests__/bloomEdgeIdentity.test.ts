@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'bun:test';
+import express, { type Request } from 'express';
+import request from 'supertest';
+import { oxyTrustProxy } from '@oxy.so/core/server';
+import { bloomEdgeIdentity, sameKey } from '../middleware/bloomEdgeIdentity';
+import { hashedIpKey } from '../utils/ipKey';
+
+const KEY = 'k'.repeat(40);
+const CRAWLER = 'x-verified-bot';
+
+/** An app shaped like `createApp`'s head: trust proxy, then the edge identity, then a reader of what it set. */
+function appWith(key: string | undefined) {
+  const app = express();
+  app.set('trust proxy', oxyTrustProxy);
+  app.use(bloomEdgeIdentity(key, CRAWLER));
+  app.get('/probe', (req: Request, res) => {
+    res.json({
+      ip: req.ip,
+      ips: req.ips,
+      crawler: req.get(CRAWLER) ?? null,
+      edgeKey: req.get('x-bloom-edge-key') ?? null,
+      clientIp: req.get('x-bloom-client-ip') ?? null,
+      verifiedBot: req.get('x-bloom-verified-bot') ?? null,
+      limiterKey: hashedIpKey(req),
+    });
+  });
+  return app;
+}
+
+async function probe(key: string | undefined, headers: Record<string, string>) {
+  let call = request(appWith(key)).get('/probe');
+  for (const [name, value] of Object.entries(headers)) call = call.set(name, value);
+  const response = await call.expect(200);
+  return response.body as Record<string, unknown>;
+}
+
+describe('the Bloom edge identity', () => {
+  it('trusts the reader address and verdict when the Worker presents the key', async () => {
+    const baseline = await probe(KEY, {});
+    const body = await probe(KEY, {
+      'X-Bloom-Edge-Key': KEY,
+      'X-Bloom-Client-IP': '203.0.113.7',
+      'X-Bloom-Verified-Bot': '1',
+      [CRAWLER]: '0',
+    });
+    expect(body.ip).toBe('203.0.113.7');
+    expect(body.ips).toEqual(['203.0.113.7']);
+    expect(body.crawler).toBe('1');
+    // Per-address limiters key on the reader, not on the Worker.
+    expect(body.limiterKey).not.toBe(baseline.limiterKey);
+    expect(
+      (await probe(KEY, { 'X-Bloom-Edge-Key': KEY, 'X-Bloom-Client-IP': '203.0.113.7' }))
+        .limiterKey,
+    ).toBe(body.limiterKey);
+    // The proof never travels further than this middleware.
+    expect(body.edgeKey).toBeNull();
+    expect(body.clientIp).toBeNull();
+    expect(body.verifiedBot).toBeNull();
+  });
+
+  it('takes an IPv6 reader and a 0 verdict', async () => {
+    const body = await probe(KEY, {
+      'X-Bloom-Edge-Key': KEY,
+      'X-Bloom-Client-IP': '2001:db8::42',
+      'X-Bloom-Verified-Bot': '0',
+      [CRAWLER]: '1',
+    });
+    expect(body.ip).toBe('2001:db8::42');
+    expect(body.crawler).toBe('0');
+  });
+
+  it('drops the Worker subrequest verdict when the Worker sends none', async () => {
+    const body = await probe(KEY, { 'X-Bloom-Edge-Key': KEY, [CRAWLER]: '1' });
+    expect(body.crawler).toBeNull();
+  });
+
+  it('ignores a client address that is not an IP literal', async () => {
+    const plain = await probe(KEY, {});
+    const body = await probe(KEY, {
+      'X-Bloom-Edge-Key': KEY,
+      'X-Bloom-Client-IP': 'not-an-ip, 203.0.113.7',
+    });
+    expect(body.ip).toBe(plain.ip);
+    expect(body.clientIp).toBeNull();
+  });
+
+  it('strips the headers and changes nothing with a wrong or missing key', async () => {
+    const plain = await probe(KEY, { [CRAWLER]: '0' });
+    for (const headers of [
+      {
+        'X-Bloom-Edge-Key': 'wrong',
+        'X-Bloom-Client-IP': '203.0.113.7',
+        'X-Bloom-Verified-Bot': '1',
+      },
+      {
+        'X-Bloom-Edge-Key': `${KEY}x`,
+        'X-Bloom-Client-IP': '203.0.113.7',
+        'X-Bloom-Verified-Bot': '1',
+      },
+      { 'X-Bloom-Client-IP': '203.0.113.7', 'X-Bloom-Verified-Bot': '1' },
+    ]) {
+      const body = await probe(KEY, { ...headers, [CRAWLER]: '0' });
+      expect(body.ip).toBe(plain.ip);
+      expect(body.limiterKey).toBe(plain.limiterKey);
+      expect(body.crawler).toBe('0');
+      expect(body.edgeKey).toBeNull();
+      expect(body.clientIp).toBeNull();
+      expect(body.verifiedBot).toBeNull();
+    }
+  });
+
+  it('always strips them when no key is configured', async () => {
+    const plain = await probe(undefined, {});
+    const body = await probe(undefined, {
+      'X-Bloom-Edge-Key': KEY,
+      'X-Bloom-Client-IP': '203.0.113.7',
+      'X-Bloom-Verified-Bot': '1',
+    });
+    expect(body.ip).toBe(plain.ip);
+    expect(body.crawler).toBeNull();
+    expect(body.edgeKey).toBeNull();
+    expect(body.clientIp).toBeNull();
+  });
+
+  it('compares keys of different lengths without throwing', () => {
+    expect(sameKey('short', KEY)).toBe(false);
+    expect(sameKey('', KEY)).toBe(false);
+    expect(sameKey(KEY, KEY)).toBe(true);
+    expect(sameKey(`${KEY.slice(1)}j`, KEY)).toBe(false);
+  });
+});
