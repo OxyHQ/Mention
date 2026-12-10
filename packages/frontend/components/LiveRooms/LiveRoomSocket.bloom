@@ -1,0 +1,179 @@
+// Syra's room socket (`@syra.fm/sdk`'s `RoomSocketService`, socket.io-client on `wss://api.syra.fm/rooms`) as Bloom speaks it: the
+// Socket.IO protocol (v5) over Engine.IO (v4) on Bloom's `WebSocket`, no library. Engine.IO frames a text message with one digit (`0`
+// the server's open, `2` its ping, answered `3`, `4` a message, `1` a close); a Socket.IO message is its own digit (`0` connect, `1`
+// disconnect, `2` an event, `3` an ack, `4` a refused connect), the namespace when it is not `/` (`/rooms,`), the ack's id, and a JSON
+// payload: `40/rooms,{"token":"…"}` connects the namespace with the session's bearer (the handshake's `auth`, as the SDK's
+// `connectWithOxy` sends it), `42/rooms,1["room:join",{"roomId":"r"}]` emits an event that asks for an answer, `43/rooms,1[{…}]` answers
+// it. Each frame is built and read by a pure function, so the tests read the wire without a server.
+
+import Core
+
+/// Syra's socket server (`SYRA_SOCKET_URL`).
+public let syraSocketBase = "wss://api.syra.fm"
+
+/// The namespace of the rooms' control plane (roles, speaker requests, mute state).
+public let LIVE_ROOM_NAMESPACE = "/rooms"
+
+/// The Engine.IO WebSocket of `base` (`wss://host`): `/socket.io/?EIO=4&transport=websocket`, as socket.io-client opens it with
+/// `transports: ['websocket']`.
+public func engineSocketURL(_ base: String) -> String {
+  "\(base.droppingSuffix("/"))/socket.io/?EIO=4&transport=websocket"
+}
+
+/// One Engine.IO frame: its kind (`open`, `close`, `ping`, `pong`, `message`, `upgrade`, `noop`, or `unknown`) and what follows the digit.
+public struct EngineFrame: Equatable {
+  public let kind: String
+  public var body: String = ""
+}
+
+/// Reads a text frame.
+public func parseEngineFrame(_ text: String) -> EngineFrame {
+  guard let digit = text.first else { return EngineFrame(kind: "unknown") }
+  let body = text.dropFirst()
+  switch digit {
+  case "0":
+    return EngineFrame(kind: "open", body: body)
+  case "1":
+    return EngineFrame(kind: "close", body: body)
+  case "2":
+    return EngineFrame(kind: "ping", body: body)
+  case "3":
+    return EngineFrame(kind: "pong", body: body)
+  case "4":
+    return EngineFrame(kind: "message", body: body)
+  case "5":
+    return EngineFrame(kind: "upgrade", body: body)
+  case "6":
+    return EngineFrame(kind: "noop", body: body)
+  default:
+    return EngineFrame(kind: "unknown", body: body)
+  }
+}
+
+/// The answer to the server's ping (Engine.IO v4: the server pings, the client answers with the same body).
+public func enginePong(_ ping: EngineFrame) -> String { "3\(ping.body)" }
+
+/// One Socket.IO packet: its type (0 connect, 1 disconnect, 2 event, 3 ack, 4 connect error), its namespace, the ack's id and the payload.
+public struct SocketIOPacket: Equatable {
+  public let type: Int
+  public var namespace: String = "/"
+  public var ack: Int? = none
+  public var data: JSONValue? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.type == b.type &&
+      a.namespace == b.namespace &&
+      a.ack == b.ack &&
+      JSON.stringify(a.data ?? JSONValue.null) == JSON.stringify(b.data ?? JSONValue.null)
+  }
+}
+
+/// Writes `packet` as the body of an Engine.IO message (the `4` in front included).
+public func encodeSocketIO(_ packet: SocketIOPacket) -> String {
+  var out = "4\(packet.type)"
+  if packet.namespace != "/" { out += "\(packet.namespace)," }
+  if let id = packet.ack { out += "\(id)" }
+  if let data = packet.data { out += JSON.stringify(data) }
+  return out
+}
+
+/// Reads the body of an Engine.IO message (what follows its `4`); none when it is not a Socket.IO packet.
+public func parseSocketIO(_ body: String) -> SocketIOPacket? {
+  guard let digit = body.first, digit.isNumber, let type = Int(digit), type >= 0 && type <= 6 else { return none }
+  var rest = body.dropFirst()
+  var namespace = "/"
+  if rest.hasPrefix("/") {
+    if let comma = rest.firstIndex(of: ",") {
+      namespace = rest.prefix(comma)
+      rest = rest.dropFirst(comma + 1)
+    } else {
+      namespace = rest
+      rest = ""
+    }
+  }
+  var digits = ""
+  for character in rest.characters {
+    if !character.isNumber { break }
+    digits += character
+  }
+  let ack = digits.isEmpty ? none : Int(digits)
+  rest = rest.dropFirst(digits.count)
+  var data: JSONValue? = none
+  if !rest.isEmpty {
+    guard let parsed = try? JSON.parse(rest) else { return none }
+    data = parsed
+  }
+  return SocketIOPacket(type: type, namespace: namespace, ack: ack, data: data)
+}
+
+/// Connects the rooms namespace with the session's bearer (`auth: { token }`).
+public func liveRoomConnectFrame(token: String) -> String {
+  encodeSocketIO(
+    SocketIOPacket(type: 0, namespace: LIVE_ROOM_NAMESPACE, data: jsonObject(["token": String.encode(token)])),
+  )
+}
+
+/// Emits `event` with `payload` on the rooms namespace, asking for an answer when `ack` names one.
+public func liveRoomEventFrame(_ event: String, _ payload: JSONValue, ack: Int? = none) -> String {
+  encodeSocketIO(
+    SocketIOPacket(
+      type: 2,
+      namespace: LIVE_ROOM_NAMESPACE,
+      ack: ack,
+      data: Array.encode([String.encode(event), payload], { $0 }),
+    ),
+  )
+}
+
+/// An event the server emitted: its name and its first argument.
+public struct LiveRoomSocketEvent: Equatable {
+  public let name: String
+  public var payload: JSONValue? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.name == b.name && JSON.stringify(a.payload ?? JSONValue.null) == JSON.stringify(b.payload ?? JSONValue.null)
+  }
+}
+
+/// The event an event packet carries (`["name", payload]`); none for any other packet.
+public func liveRoomSocketEvent(_ packet: SocketIOPacket) -> LiveRoomSocketEvent? {
+  guard packet.type == 2, let items = packet.data?.array, let name = items.first?.string else { return none }
+  return LiveRoomSocketEvent(name: name, payload: items.count > 1 ? items[1] : none)
+}
+
+/// A person in a room as the control plane knows them (`RoomParticipant`): their id, their role (`host`, `speaker` or `listener`) and
+/// whether they are muted.
+public struct LiveRoomParticipant: Equatable {
+  public let userId: String
+  public var role: String = "listener"
+  public var isMuted: Bool = true
+}
+
+/// The participants of `room:participants:update` or of the join's answer; one that does not parse is left out.
+public func parseLiveRoomParticipants(_ value: JSONValue?) -> [LiveRoomParticipant] {
+  (value?.array ?? []).compactMap { row in
+    guard let person = row.object, let id = person["userId"]?.string else { return none }
+    let role = person["role"]?.string ?? "listener"
+    return LiveRoomParticipant(
+      userId: id,
+      role: role == "host" || role == "speaker" ? role : "listener",
+      isMuted: person["isMuted"]?.bool ?? true,
+    )
+  }
+}
+
+/// The LiveKit grant `POST /rooms/:id/token` answers (`{ token, url }`); none when either is missing.
+public struct LiveRoomAudioGrant: Equatable {
+  public let token: String
+  public let url: String
+}
+
+public func parseLiveRoomAudioGrant(_ body: JSONValue?) -> LiveRoomAudioGrant? {
+  guard let token = body?["token"]?.string, !token.isEmpty, let url = body?["url"]?.string, !url.isEmpty else { return none }
+  return LiveRoomAudioGrant(token: token, url: url)
+}
+
+/// `getRoomToken`: `POST /rooms/:id/token` on Syra, the participant's LiveKit token and the server's URL.
+public func liveRoomTokenRequest(_ id: String) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/token")
+}

@@ -5,8 +5,10 @@
 // (peak listeners, total joined) on an outlined card. At its foot the room's actions: Start Room and End Room for the host, "Room not started
 // yet" for anyone else while it waits, "This room has ended" once it has.
 //
-// Join Live needs the room's audio (Syra's LiveKit room, the original's live room sheet): Bloom has no WebRTC audio node yet, so it is drawn and
-// says it cannot be pressed rather than pretending. Start Room starts the room (Syra's `POST /rooms/:id/start`) and reads it again.
+// Join Live joins the room (`joinLiveRoom`): Syra's room socket and its LiveKit audio (`LiveRoomConnection`, Bloom's `LiveAudioRoom`), drawn
+// as the original's live room sheet (`LiveRoomSheet`) and, collapsed, its mini bar at the page's foot. Signed out it asks to sign in.
+// Start Room starts the room (Syra's `POST /rooms/:id/start`) and reads it again. The room is left when the page goes (the original's
+// runtime kept it across the app with its dock).
 
 import Core
 import Illustrations
@@ -128,6 +130,9 @@ struct LiveRoomPage: View {
   @State private var acting = false
   @State private var reporting = false
   @State private var users: [String: LiveRoomUser] = [:]
+  /// The room the reader joined from this page, and whether its sheet is open (else its mini bar).
+  @State private var live = LiveRoomConnection()
+  @State private var expanded = false
   @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxy
@@ -153,13 +158,31 @@ struct LiveRoomPage: View {
     return shown.host == me
   }
 
-  /// `handleStartRoom`: start it; the original then joined its audio, which waits on Bloom (see the file's head): the page reads it again.
+  /// `joinLiveRoom`: the room's sheet, joining it; signed out, the sign-in.
+  func joinLive() {
+    guard let me = session.accountId else {
+      session.signIn()
+      return
+    }
+    expanded = true
+    Task { await live.join(id, me: me, syra: syra()) }
+  }
+
+  /// Out of the room's audio and control plane (the sheet's Leave, the bar's close).
+  func leaveLive() {
+    live.leave()
+    expanded = false
+    Task { await load() }
+  }
+
+  /// `handleStartRoom`: start it, then join it, as the original's host did.
   func start() {
     if room == none || acting { return }
     acting = true
     Task {
       if await runLiveRoomCommand(syra(), id, "start") {
         await load()
+        joinLive()
       } else {
         toast.error("Failed to start room")
       }
@@ -174,6 +197,7 @@ struct LiveRoomPage: View {
     Task {
       if await runLiveRoomCommand(syra(), id, "end") {
         acting = false
+        live.leave()
         dismiss()
       } else {
         toast.error("Failed to end room")
@@ -210,6 +234,8 @@ struct LiveRoomPage: View {
     guard let shown = room else { return }
     Task { await shareLink(title: shown.title, url: "\(mentionWebBase)/live-rooms/\(percentEncoded(id))") }
   }
+
+  func sheetLabel() -> String { room?.title ?? String(localized: "agora.room", defaultValue: "Room") }
 
   func report(_ categories: [String], _ details: String?) {
     Task {
@@ -262,8 +288,7 @@ struct LiveRoomPage: View {
           Icon(.broadcast)
           Text("Join Live")
         }
-        .disabled(true)
-        .hint("Live audio isn't available in this version of Mention yet.")
+        .onPress { joinLive() }
         .grow()
         .shrink(.normal)
       }
@@ -435,12 +460,53 @@ struct LiveRoomPage: View {
   var body: some View {
     Group {
       if !loading, let shown = room {
-        page().bottomToolbar(footer(shown))
+        if live.isActive && !expanded {
+          page().bottomToolbar(LiveMiniRoomBar(connection: live, title: shown.title, onExpand: { expanded = true }, onLeave: { leaveLive() }))
+        } else {
+          page().bottomToolbar(footer(shown))
+        }
       } else {
         page()
       }
     }
     .task(id: "\(id)|\(session.accountId ?? "")") { await load() }
+    // Who the room's people are, as they join.
+    .task(id: live.participants.map { $0.userId }.joined(separator: ",")) {
+      let missing = live.participants.map { $0.userId }.filter { users[$0] == none }
+      if missing.isEmpty { return }
+      var known = users
+      for (key, user) in await lookupLiveRoomUsers(oxy, missing) { known[key] = user }
+      users = known
+    }
+    // The server ended the room: the original said so and left.
+    .onChange(of: live.ended) { _, ended in
+      if ended {
+        toast("Room ended")
+        leaveLive()
+      }
+    }
+    .sheet(
+      expanded && room != none,
+      {
+        BottomSheet {
+          if let shown = room {
+            LiveRoomSheet(
+              connection: live,
+              room: shown,
+              users: users,
+              me: session.accountId ?? "",
+              isHost: isHost(),
+              onCollapse: { expanded = false },
+              onEnd: { end() },
+              onLeave: { leaveLive() },
+            )
+          }
+        }
+        .presentationDetents([.large])
+        .label(sheetLabel())
+      },
+      { onDismiss: { expanded = false } },
+    )
     .sheet(
       reporting,
       {
@@ -451,6 +517,8 @@ struct LiveRoomPage: View {
       },
       { onDismiss: { reporting = false } },
     )
+    // Leaving the page leaves the room (the original's runtime kept it, with its dock, across the app).
+    .onDisappear { live.leave() }
   }
 }
 

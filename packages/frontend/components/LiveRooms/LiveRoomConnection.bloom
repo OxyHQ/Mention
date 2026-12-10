@@ -1,0 +1,250 @@
+// Being in a live room (`@syra.fm/sdk`'s `useRoomConnection`, `useRoomAudio` and `useActiveSpeakers`, the hooks of its `LiveRoomSheet`):
+// the control plane on Syra's room socket (`LiveRoomSocket.bloom`: who is in the room and in which role, who is muted, who asked to
+// speak, the room ending) and the audio on LiveKit (Bloom's `LiveAudioRoom`, with the token Syra mints, `POST /rooms/:id/token`). One
+// connection per joined room: `join` connects the socket with the session's bearer and joins the room, then the audio; a speaker or
+// the host publishes the microphone only while unmuted; `leave` leaves both. The socket's events and the audio's arrive on the event
+// loop and are written here, which the room's sheet draws.
+
+import Core
+import OxyHost
+import Session
+
+/// The reader in one live room: its control plane and its audio.
+@Observable
+public final class LiveRoomConnection {
+  public private(set) var roomId: String = ""
+  /// Where the connection is: `idle`, `connecting`, `live` (joined), `failed` (the socket or the join was refused) or `ended`.
+  public private(set) var phase: String = "idle"
+  /// The people in the room, by role (`room:participants:update`, the join's answer).
+  public private(set) var participants: [LiveRoomParticipant] = []
+  /// The reader's role in it (`host`, `speaker` or `listener`), once joined.
+  public private(set) var myRole: String? = none
+  /// Everyone starts muted (Syra adds a participant muted).
+  public private(set) var isMuted: Bool = true
+  /// Who asked to speak (the host's queue), oldest first.
+  public private(set) var speakerRequests: [String] = []
+  /// Who is speaking now (LiveKit's active speakers, their ids).
+  public private(set) var speaking: [String] = []
+  /// The room's audio: `connecting`, `connected`, `reconnecting` or `disconnected`.
+  public private(set) var audioState: String = "disconnected"
+  /// The person refused the microphone.
+  public private(set) var micDenied: Bool = false
+  /// The server ended the room (`room:ended`).
+  public private(set) var ended: Bool = false
+  @ObservationIgnored private var socket: WebSocket? = none
+  @ObservationIgnored private var audio: LiveAudioRoom? = none
+  @ObservationIgnored private var bearer: String = ""
+  @ObservationIgnored private var me: String = ""
+  @ObservationIgnored private var syra: HTTPClient? = none
+  @ObservationIgnored private var acks: Int = 0
+  @ObservationIgnored private var joinAck: Int = -1
+
+  public init() {}
+
+  /// Whether the reader can speak (`host` or `speaker`).
+  public var canSpeak: Bool { myRole == "host" || myRole == "speaker" }
+
+  /// Whether the connection holds a room (joining or in it).
+  public var isActive: Bool { phase == "connecting" || phase == "live" }
+
+  /// Joins room `id` as `me` (the signed-in reader's id), reading Syra with `syra` (the session's client).
+  public func join(_ id: String, me: String, syra: HTTPClient) async {
+    if isActive && roomId == id { return }
+    leave()
+    roomId = id
+    self.me = me
+    self.syra = syra
+    phase = "connecting"
+    ended = false
+    micDenied = false
+    guard let authorization = await MentionSession.shared.account.authorization() else {
+      phase = "failed"
+      return
+    }
+    bearer = authorization.droppingPrefix("Bearer ")
+    socket = WebSocket.connect(
+      engineSocketURL(syraSocketBase),
+      onOpen: {},
+      onMessage: { text in self.receive(text) },
+      onBinary: { _ in },
+      onClose: { _, _ in self.closed() },
+      onError: { message in print("BLOOM_NATIVE live room socket: \(message)") },
+    )
+  }
+
+  func send(_ frame: String) {
+    let _ = socket?.send(frame)
+  }
+
+  func emit(_ event: String, _ fields: [String: JSONValue], ack: Int? = none) {
+    var payload = fields
+    payload["roomId"] = String.encode(roomId)
+    send(liveRoomEventFrame(event, jsonObject(payload), ack: ack))
+  }
+
+  func receive(_ text: String) {
+    let frame = parseEngineFrame(text)
+    if frame.kind == "open" {
+      send(liveRoomConnectFrame(token: bearer))
+    } else if frame.kind == "ping" {
+      send(enginePong(frame))
+    } else if frame.kind == "message" {
+      guard let packet = parseSocketIO(frame.body), packet.namespace == LIVE_ROOM_NAMESPACE else { return }
+      if packet.type == 0 {
+        // The namespace is connected: join the room, asking for its answer (`room:join`'s ack).
+        acks += 1
+        joinAck = acks
+        emit("room:join", [:], ack: joinAck)
+      } else if packet.type == 4 || packet.type == 1 {
+        phase = "failed"
+        close()
+      } else if packet.type == 3 && packet.ack == joinAck {
+        joined(packet.data?.array?.first)
+      } else if let event = liveRoomSocketEvent(packet) {
+        handle(event)
+      }
+    }
+  }
+
+  /// The join's answer: the room as it is, then its audio.
+  func joined(_ answer: JSONValue?) {
+    if answer?["success"]?.bool != true {
+      phase = "failed"
+      close()
+      return
+    }
+    participants = parseLiveRoomParticipants(answer?["participants"])
+    myRole = answer?["myRole"]?.string ?? participants.first(where: { $0.userId == me })?.role
+    phase = "live"
+    Task { await startAudio() }
+  }
+
+  func handle(_ event: LiveRoomSocketEvent) {
+    let payload = event.payload
+    let forThisRoom = payload?["roomId"]?.string == roomId
+    switch event.name {
+    case "room:participants:update":
+      if !forThisRoom { return }
+      participants = parseLiveRoomParticipants(payload?["participants"])
+      if let mine = participants.first(where: { $0.userId == me }) {
+        let was = canSpeak
+        myRole = mine.role
+        if was != canSpeak { applyMicrophone() }
+      }
+    case "room:participant:mute":
+      guard let userId = payload?["userId"]?.string else { return }
+      let muted = payload?["isMuted"]?.bool ?? true
+      participants = participants.map { person in
+        person.userId == userId ? LiveRoomParticipant(userId: person.userId, role: person.role, isMuted: muted) : person
+      }
+      if userId == me {
+        isMuted = muted
+        applyMicrophone()
+      }
+    case "speaker:request:received":
+      guard forThisRoom, let userId = payload?["userId"]?.string else { return }
+      if !speakerRequests.contains(userId) { speakerRequests.append(userId) }
+    case "room:ended":
+      if !forThisRoom { return }
+      ended = true
+      close()
+      phase = "ended"
+    case "speaker:removed":
+      if !forThisRoom { return }
+      isMuted = true
+      applyMicrophone()
+    default:
+      return
+    }
+  }
+
+  /// The room's audio: Syra's LiveKit grant, then the room, its speakers and the microphone as the reader's role and mute say.
+  func startAudio() async {
+    guard let client = syra, phase == "live" else { return }
+    let id = roomId
+    guard let response = try? await sendLiveRoom(client, liveRoomTokenRequest(id)),
+      let grant = parseLiveRoomAudioGrant(try? response.json()) else {
+      print("BLOOM_NATIVE live room audio: no grant for \(id)")
+      return
+    }
+    if phase != "live" || roomId != id { return }
+    audioState = "connecting"
+    audio = LiveAudioRoom.join(
+      grant.url,
+      token: grant.token,
+      onState: { state in
+        self.audioState = state.rawValue
+        if state == .connected { self.applyMicrophone() }
+        if state == .disconnected { self.speaking = [] }
+      },
+      onSpeakers: { ids in self.speaking = ids },
+      onError: { message in print("BLOOM_NATIVE live room audio: \(message)") },
+    )
+  }
+
+  /// Publishes the microphone while the reader can speak and is unmuted, and closes it otherwise.
+  func applyMicrophone() {
+    guard let room = audio, audioState == "connected" else { return }
+    let publish = canSpeak && !isMuted
+    Task {
+      let answer = await room.setMicrophone(publish)
+      micDenied = answer == .denied || answer == .blocked
+    }
+  }
+
+  /// `toggleMute`: the reader's own mute, told to the room (`audio:mute`) and to the microphone.
+  public func toggleMute() {
+    isMuted = !isMuted
+    emit("audio:mute", ["isMuted": Bool.encode(isMuted)])
+    applyMicrophone()
+  }
+
+  /// `requestToSpeak`: a listener asks the host.
+  public func requestToSpeak() {
+    if canSpeak { return }
+    emit("speaker:request", [:])
+  }
+
+  /// The host lets a listener speak, or not; either way they leave the queue.
+  public func approveSpeaker(_ userId: String) {
+    emit("speaker:approve", ["targetUserId": String.encode(userId)])
+    speakerRequests = speakerRequests.filter { $0 != userId }
+  }
+
+  public func denySpeaker(_ userId: String) {
+    emit("speaker:deny", ["targetUserId": String.encode(userId)])
+    speakerRequests = speakerRequests.filter { $0 != userId }
+  }
+
+  /// The socket closed under the connection (not by `leave`).
+  func closed() {
+    socket = none
+    if phase == "connecting" || phase == "live" {
+      phase = "failed"
+      close()
+    }
+  }
+
+  /// Closes the socket and the audio, keeping what the sheet says (`failed`, `ended`).
+  func close() {
+    let open = socket
+    socket = none
+    open?.close()
+    audio?.leave()
+    audio = none
+    audioState = "disconnected"
+    speaking = []
+  }
+
+  /// `leave`: out of the room (`room:leave`), the socket and the audio closed.
+  public func leave() {
+    if phase == "live" { emit("room:leave", [:]) }
+    close()
+    phase = "idle"
+    participants = []
+    myRole = none
+    isMuted = true
+    speakerRequests = []
+    roomId = ""
+  }
+}

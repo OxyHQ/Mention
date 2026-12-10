@@ -1,0 +1,68 @@
+import LiveRooms
+
+test("live room socket: the engine's socket is its WebSocket transport") {
+  #expect(engineSocketURL("wss://api.syra.fm") == "wss://api.syra.fm/socket.io/?EIO=4&transport=websocket")
+  #expect(engineSocketURL("wss://api.syra.fm/") == "wss://api.syra.fm/socket.io/?EIO=4&transport=websocket")
+}
+
+test("live room socket: an Engine.IO frame is read by its digit, a ping answered with its body") {
+  #expect(parseEngineFrame("0{\"sid\":\"a\"}") == EngineFrame(kind: "open", body: "{\"sid\":\"a\"}"))
+  #expect(parseEngineFrame("2") == EngineFrame(kind: "ping"))
+  #expect(enginePong(parseEngineFrame("2probe")) == "3probe")
+  #expect(parseEngineFrame("40/rooms,").kind == "message")
+  #expect(parseEngineFrame("").kind == "unknown")
+}
+
+test("live room socket: the rooms namespace connects with the session's bearer") {
+  #expect(liveRoomConnectFrame(token: "t1") == "40/rooms,{\"token\":\"t1\"}")
+}
+
+test("live room socket: an event carries its name, its payload and its ack") {
+  let join = liveRoomEventFrame("room:join", jsonObject(["roomId": String.encode("r1")]), ack: 3)
+  #expect(join == "42/rooms,3[\"room:join\",{\"roomId\":\"r1\"}]")
+  let mute = liveRoomEventFrame("audio:mute", jsonObject(["roomId": String.encode("r1"), "isMuted": Bool.encode(false)]))
+  #expect(mute.hasPrefix("42/rooms,[\"audio:mute\","))
+}
+
+test("live room socket: a packet reads back with its namespace, its ack and its data") {
+  let ack = parseSocketIO("3/rooms,3[{\"success\":true,\"myRole\":\"listener\"}]")
+  #expect(ack?.type == 3)
+  #expect(ack?.namespace == "/rooms")
+  #expect(ack?.ack == 3)
+  #expect(ack?.data?.array?.first?["myRole"]?.string == "listener")
+  let connected = parseSocketIO("0/rooms,{\"sid\":\"x\"}")
+  #expect(connected?.type == 0 && connected?.data?["sid"]?.string == "x")
+  let bare = parseSocketIO("1/rooms,")
+  #expect(bare?.type == 1 && bare?.namespace == "/rooms" && bare?.ack == none && bare?.data == none)
+  #expect(parseSocketIO("2[\"hello\"]")?.namespace == "/")
+  #expect(parseSocketIO("x") == none)
+  #expect(parseSocketIO("2/rooms,[not json") == none)
+  // An encoded packet reads back as itself.
+  let event = SocketIOPacket(type: 2, namespace: "/rooms", ack: 12, data: Array.encode(["speaker:request"], { String.encode($0) }))
+  #expect(parseSocketIO(encodeSocketIO(event).dropFirst()) == event)
+}
+
+test("live room socket: an event packet names its event; the participants parse field by field") {
+  let packet = parseSocketIO(
+    "2/rooms,[\"room:participants:update\",{\"roomId\":\"r1\",\"participants\":[{\"userId\":\"u1\",\"role\":\"host\",\"isMuted\":false},{\"userId\":\"u2\",\"role\":\"odd\"},{\"role\":\"speaker\"}]}]",
+  )
+  let event = packet.flatMap { liveRoomSocketEvent($0) }
+  #expect(event?.name == "room:participants:update")
+  #expect(
+    parseLiveRoomParticipants(event?.payload?["participants"]) == [
+      LiveRoomParticipant(userId: "u1", role: "host", isMuted: false),
+      LiveRoomParticipant(userId: "u2", role: "listener", isMuted: true),
+    ],
+  )
+  #expect(liveRoomSocketEvent(SocketIOPacket(type: 3, namespace: "/rooms", ack: 1)) == none)
+}
+
+test("live room socket: the audio grant is POST /rooms/:id/token and needs its token and its URL") {
+  #expect(liveRoomTokenRequest("r 1").path == "/rooms/r%201/token")
+  #expect(liveRoomTokenRequest("r1").method == HTTPMethod.post)
+  #expect(
+    parseLiveRoomAudioGrant(try JSON.parse("{\"token\":\"jwt\",\"url\":\"wss://lk.syra.fm\"}")) ==
+      LiveRoomAudioGrant(token: "jwt", url: "wss://lk.syra.fm"),
+  )
+  #expect(parseLiveRoomAudioGrant(try JSON.parse("{\"token\":\"jwt\",\"url\":\"\"}")) == none)
+}
