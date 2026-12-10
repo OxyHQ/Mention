@@ -28,23 +28,12 @@ private struct TrendFilterRow: View {
 
   var body: some View {
     if !values.isEmpty {
-      // `FilterRow`: not the kit's chips but pills of its own, 8 apart, 16 in and 12 above what follows: `px-3 py-1.5`, `bg-primary`
-      // with the primary's text once chosen and `bg-muted` otherwise, the label 13 on 24, medium.
+      // `FilterRow`: the filters as Bloom's chips, 8 apart, 16 in and 12 above what follows, the chosen one selected.
       ScrollArea {
         HStack(spacing: .sm) {
           for value in options() {
-            Text(value ?? String(localized: "trendGraph.filters.all", defaultValue: "All"))
-            .font(.sm)
-            .leading("24px")
-            .weight(.medium)
-            .foreground(value == selected ? .onPrimary : .foreground)
-            .padding(.horizontal, .md)
-            .padding(.vertical, "6")
-            .background(value == selected ? .primary : .muted)
-            .corner(.full)
-            .role(.button)
-            .pressFade("70")
-            .cursor(.pointer)
+            Chip(Text(value ?? String(localized: "trendGraph.filters.all", defaultValue: "All")))
+            .selected(value == selected)
             .onPress { onSelect(value) }
             .id(value ?? "\u{0}all")
           }

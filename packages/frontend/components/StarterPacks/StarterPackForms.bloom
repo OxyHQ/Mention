@@ -177,7 +177,7 @@ struct StarterPackCreateForm: View {
             for member in members {
               HStack(spacing: "10") {
                 Text("@\(member.username)")
-                Text("Remove").foreground(.destructive).role(.button).onPress { remove(member.id) }
+                Button("Remove").style(.plain).tint(.danger).size(.compact).onPress { remove(member.id) }
               }
               .align(.center)
               .padding(.vertical, "6")
@@ -489,11 +489,10 @@ struct StarterPackEditForm: View {
     VStack(alignment: .center, spacing: .md) {
       Icon(.closeCircle).size("3xl").foregroundStyle(.muted)
       Text(message).font(.body).foreground(.muted).textAlign(.center)
-      Text(String(localized: "common.retry", defaultValue: "Try again"))
-      .font("14")
-      .weight(.semibold)
-      .foreground(.primary)
-      .role(.button)
+      Button(String(localized: "common.retry", defaultValue: "Try again"))
+      .style(.plain)
+      .tint(.accent)
+      .size(.compact)
       .onPress { Task { await load() } }
     }
     .align(.center)

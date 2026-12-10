@@ -121,10 +121,12 @@ struct FeedStarsInput: View {
   var body: some View {
     HStack(spacing: .xs) {
       for index in 1...5 {
-        Icon((rating ?? 0) >= index ? .starFill : .star)
-        .size("2xl")
-        .foregroundStyle((rating ?? 0) >= index ? .primary : .muted)
-        .role(.button)
+        Button(Icon((rating ?? 0) >= index ? .starFill : .star))
+        .iconOnly()
+        .style(.plain)
+        .tint((rating ?? 0) >= index ? .accent : .neutral)
+        .shape(.circle)
+        .pressed((rating ?? 0) >= index)
         .label(index == 1 ? "1 star" : "\(index) stars")
         .onPress { rating = index }
         .id(index)

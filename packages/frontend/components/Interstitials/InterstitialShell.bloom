@@ -129,18 +129,15 @@ public struct InterstitialDismiss: View {
   let onPress: () -> Void
 
   var body: some View {
-    let button = VStack(spacing: .none) { Icon(.close).size("14").foreground(.muted) }
-      .frame(width: .xxl, height: .xxl)
-      .corner(.full)
-      .align(.center)
-      .justify(.center)
-      .when(overlay) { v in v.background("background/80") }
-      .onPress { onPress() }
-      .hitSlop(.md)
-      .role(.button)
+    let button = Button(Icon(.close))
+      .iconOnly()
+      .style(overlay ? .glass : .plain)
+      .tint(.neutral)
+      .shape(.circle)
+      .size(.compact)
       .label(label)
       .hint(String(localized: "feed.interstitial.dismissHint", defaultValue: "Removes this suggestion until the feed refreshes"))
-      .pressFade("60")
+      .onPress { onPress() }
     if overlay {
       VStack(alignment: .trailing, spacing: .none) { button }
       .frame(maxWidth: .full, maxHeight: .full)

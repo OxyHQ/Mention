@@ -191,11 +191,10 @@ struct PokesList: View {
       }
       .grow()
       if let toggle = onToggle {
-        Text(all ? String(localized: "pokes.showLess", defaultValue: "Show less") : String(localized: "pokes.seeAll", defaultValue: "See all"))
-        .font(.sm)
-        .weight(.semibold)
-        .foregroundStyle(.primary)
-        .role(.button)
+        Button(all ? String(localized: "pokes.showLess", defaultValue: "Show less") : String(localized: "pokes.seeAll", defaultValue: "See all"))
+        .style(.plain)
+        .tint(.accent)
+        .size(.compact)
         .onPress { toggle() }
       }
     }

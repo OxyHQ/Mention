@@ -380,10 +380,12 @@ struct FeedBuilder: View {
             Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)
           }
           .flex("1")
-          Icon(.closeCircle)
-          .size("22")
-          .foregroundStyle(.muted)
-          .role(.button)
+          Button(Icon(.closeCircle))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .shape(.circle)
+          .size(.compact)
           .label("Remove \(person.username)")
           .onPress { store.accounts = store.accounts.filter { $0.id != person.id } }
         }
@@ -455,19 +457,9 @@ struct FeedBuilder: View {
         if !values.isEmpty {
           HStack(spacing: .xs) {
             for tag in values {
-              HStack(alignment: .center, spacing: .xs) {
-                Text(tag).font(.sm)
-                Icon(.close)
-                .size(.xs)
-                .foregroundStyle(.muted)
-                .role(.button)
-                .label("Remove \(tag)")
-                .onPress { store.param(kind, module, param, Array.encode(values.filter { $0 != tag }, { String.encode($0) })) }
-              }
-              .padding(.horizontal, .sm)
-              .padding(.vertical, .xs)
-              .background(.mutedFill)
-              .corner(.full)
+              Chip(Text(tag))
+              .size(.sm)
+              .onClose { store.param(kind, module, param, Array.encode(values.filter { $0 != tag }, { String.encode($0) })) }
               .id(tag)
             }
           }
@@ -548,15 +540,9 @@ struct FeedBuilder: View {
           HStack(spacing: "6") {
             for option in descriptor.options {
               let on = chosen.contains(option.value)
-              Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label))
-              .font(.sm)
-              .foreground(on ? .white : .foreground)
-              .padding(.horizontal, .md)
-              .padding(.vertical, .xs)
-              .background(on ? .primary : .background)
-              .border(on ? .primary : .border, .thin)
-              .corner(.full)
-              .role(.button)
+              Chip(Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label)))
+              .style(.outline)
+              .selected(on)
               .onPress {
                 if on {
                   store.param(kind, entry.id, descriptor.key, Array.encode(chosen.filter { $0 != option.value }, { String.encode($0) }))

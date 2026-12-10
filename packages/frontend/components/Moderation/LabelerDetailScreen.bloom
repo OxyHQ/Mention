@@ -149,16 +149,10 @@ public struct LabelerDetailScreen: View {
   func actionChips(_ slug: String, _ current: String) -> View {
     HStack(spacing: "6") {
       for action in LABEL_ACTIONS {
-        Text(labelActionName(action))
-        .font(.xs)
-        .weight(.semibold)
-        .foregroundStyle(current == action ? .primary : .muted)
-        .padding(.horizontal, .md)
-        .padding(.vertical, "6")
-        .background(current == action ? "primary/10" : .transparent)
-        .border(current == action ? .primary : .border, .thin)
-        .corner(.full)
-        .role(.button)
+        Chip(Text(labelActionName(action)))
+        .style(.outline)
+        .size(.sm)
+        .selected(current == action)
         .onPress { choose(slug, action) }
         .id(action)
       }

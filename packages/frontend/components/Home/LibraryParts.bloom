@@ -67,12 +67,13 @@ public struct LibraryVideoRow: View, Equatable {
       WatchSuggestionCard(item: item, row: true, onPlace: { path in onPlace(path == profileVideoPath(item.video) ? address : path) }).grow().shrink(.normal)
       if !actions.isEmpty {
         Menu(
-          VStack { Icon(.moreVertical).size("18").foregroundStyle(.muted) }
-          .padding(.all, .sm)
-          .role(.button)
-          .label(menuLabel)
-          .cursor(.pointer)
-          .onPress {},
+          Button(Icon(.moreVertical))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .shape(.circle)
+          .size(.compact)
+          .label(menuLabel),
         ) {
           for action in actions {
             if action.destructive {

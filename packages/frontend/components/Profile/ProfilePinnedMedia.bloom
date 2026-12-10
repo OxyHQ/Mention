@@ -47,13 +47,14 @@ struct ProfileMediaEdit: View {
   let onEdit: () -> Void
 
   var body: some View {
-    Icon(.edit)
-    .size(.sm)
-    .foreground(.muted)
-    .padding(.xs)
-    .onPress { onEdit() }
-    .role(.button)
+    Button(Icon(.edit))
+    .iconOnly()
+    .style(.plain)
+    .tint(.neutral)
+    .shape(.circle)
+    .size(.compact)
     .label(String(localized: "profile.media.edit", defaultValue: "Edit pinned media"))
+    .onPress { onEdit() }
   }
 }
 

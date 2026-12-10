@@ -219,16 +219,14 @@ public struct NotificationRow: View {
                 }
               }
             }
-            Text(
+            Button(
               expanded
                 ? String(localized: "notification.group.showLess", defaultValue: "Show less")
                 : String(localized: "notification.group.showAll", defaultValue: "Show all"),
             )
-            .font("14")
-            .leading("20px")
-            .weight(.semibold)
-            .foregroundStyle(.primary)
-            .role(.button)
+            .style(.plain)
+            .tint(.accent)
+            .size(.compact)
             .onPress { actions.onToggle(group.key) }
           }
           .padding(.top, .xs)

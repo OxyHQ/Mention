@@ -259,16 +259,14 @@ struct ComposeVariantBox: View {
           .axis(.horizontal)
           .scrollbar(.never)
           .alignSelf(.stretch)
-          Text(
+          Button(
             item.ownMedia != none
               ? String(localized: "compose.languages.useSharedMedia", defaultValue: "Use the original images")
               : String(localized: "compose.languages.useOwnMedia", args: ["language": language], defaultValue: "Use different images for {language}"),
           )
-          .font(.sm)
-          .weight(.semibold)
-          .foregroundStyle(.primary)
-          .padding(.vertical, .sm)
-          .role(.button)
+          .style(.plain)
+          .tint(.accent)
+          .size(.compact)
           .onPress { if item.ownMedia != none { store.useSharedMedia(box.id) } else { onPickMedia() } }
         }
         if composeHasArticle(box.article) {
@@ -280,19 +278,16 @@ struct ComposeVariantBox: View {
               onOpen: onArticle,
               onRemove: { store.setVariantArticle(box.id, none) },
             )
-            Text(String(localized: "compose.languages.useSharedArticle", defaultValue: "Use the original article"))
-              .font(.sm)
-              .weight(.semibold)
-              .foregroundStyle(.primary)
-              .role(.button)
+            Button(String(localized: "compose.languages.useSharedArticle", defaultValue: "Use the original article"))
+              .style(.plain)
+              .tint(.accent)
+              .size(.compact)
               .onPress { store.setVariantArticle(box.id, none) }
           } else {
-            Text(String(localized: "compose.languages.localizeArticle", args: ["language": language], defaultValue: "Write the article in {language}"))
-              .font(.sm)
-              .weight(.semibold)
-              .foregroundStyle(.primary)
-              .padding(.vertical, .sm)
-              .role(.button)
+            Button(String(localized: "compose.languages.localizeArticle", args: ["language": language], defaultValue: "Write the article in {language}"))
+              .style(.plain)
+              .tint(.accent)
+              .size(.compact)
               .onPress { onArticle() }
           }
         }

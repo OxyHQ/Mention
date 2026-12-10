@@ -208,7 +208,7 @@ public struct LiveInsightsPanel: View {
   }
 }
 
-/// A mode of Stream Setup (`modeTab`): the glyph and its name, filled with the accent while chosen.
+/// A mode of Stream Setup (`modeTab`): the glyph and its name on an outline Button, selected while chosen.
 struct LiveModeTab: View {
   let glyph: Glyph
   let label: String
@@ -216,23 +216,13 @@ struct LiveModeTab: View {
   let onPress: () -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: "6") {
-      if chosen {
-        Icon(glyph).size(.sm).foreground(.onPrimary)
-        Text(label).font(.sm).weight(.semibold).foreground(.onPrimary)
-      } else {
-        Icon(glyph).size(.sm).foreground(.foreground)
-        Text(label).font(.sm).weight(.semibold).foreground(.foreground)
-      }
-    }
-    .justify(.center)
-    .padding(.vertical, "10")
-    .background(chosen ? .primary : .transparent)
-    .border(chosen ? .primary : .border, .thin)
-    .corner("10")
+    Button(Icon(glyph), Text(label))
+    .style(.outline)
+    .tint(.neutral)
+    .shape(.rounded)
+    .pressed(chosen)
     .grow()
     .shrink(.normal)
-    .role(.button)
     .label(label)
     .onPress { onPress() }
   }

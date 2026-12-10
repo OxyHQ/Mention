@@ -130,18 +130,9 @@ public struct CreateRoomSheet: View {
 
   func topicChip(_ topic: String) -> View {
     let selected = draft.topic == topic
-    Text(topic)
-    .font(.sm)
-    .weight(.medium)
-    .foreground(selected ? .onPrimary : .foreground)
-    .padding(.horizontal, "14")
-    .padding(.vertical, .sm)
-    .background(selected ? .primary : .muted)
-    .corner(.full)
-    .role(.radio)
-    .accessibilityState({ checked: selected })
+    Chip(Text(topic))
+    .selected(selected)
     .label(topic)
-    .cursor(.pointer)
     .onPress { draft.topic = selected ? "" : topic }
   }
 

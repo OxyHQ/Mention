@@ -186,10 +186,10 @@ public struct JobDetailScreen: View {
       }
       .padding(.top, "2xl")
       HStack(spacing: .none) {
-        Text(String(localized: "jobs.detail.report", defaultValue: "Report this listing"))
-        .font(.xs)
-        .foregroundStyle(.muted)
-        .role(.button)
+        Button(String(localized: "jobs.detail.report", defaultValue: "Report this listing"))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
         .onPress { reporting = true }
       }
       .justify(.center)

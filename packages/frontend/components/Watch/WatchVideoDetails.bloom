@@ -232,13 +232,11 @@ public struct WatchVideoDetails: View {
         if !publication.absolute.isEmpty && publication.absolute != publication.relative {
           Text(publication.absolute).font(.xs).leading("16px").foregroundStyle(.muted)
         }
-        Text(String(localized: "common.showLess", defaultValue: "Show less"))
-        .font(.sm)
-        .leading("20px")
-        .weight(.semibold)
-        .foregroundStyle(.foreground)
+        Button(String(localized: "common.showLess", defaultValue: "Show less"))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
         .onPress { expanded = false }
-        .role(.button)
       }
     }
     .padding(.all, .md)

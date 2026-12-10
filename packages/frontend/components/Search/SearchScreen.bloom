@@ -433,12 +433,10 @@ public struct SearchScreen: View {
         Text(title).font("18").leading("28px").weight(.bold)
       }
       if let action {
-        Text(action)
-        .font("14")
-        .leading("20px")
-        .weight(.semibold)
-        .foreground(.primary)
-        .role(.button)
+        Button(action)
+        .style(.plain)
+        .tint(.accent)
+        .size(.compact)
         .label("\(action): \(title)")
         .onPress { onAction() }
       }
@@ -474,15 +472,8 @@ public struct SearchScreen: View {
   }
 
   func chip(_ label: String, onPress: () -> Unit) -> View {
-    Text(label)
-    .font(.xs)
-    .weight(.medium)
-    .foreground(.muted)
-    .padding(.horizontal, .md)
-    .padding(.vertical, "6")
-    .background(.mutedFill)
-    .corner(.full)
-    .role(.button)
+    Chip(Text(label))
+    .size(.sm)
     .onPress { onPress() }
   }
 
