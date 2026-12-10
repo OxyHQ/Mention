@@ -84,7 +84,7 @@ public struct NotificationSettingsPage: View {
           .description(String(localized: "subscription.list.entryDesc", defaultValue: "Accounts that notify you when they post"))
           .trailing(
             Button(String(localized: "common.open", defaultValue: "Open"))
-              .size(.sm)
+              .size(.compact)
               .style(.subtle)
               .tint(.neutral)
               .label(String(localized: "subscription.list.title", defaultValue: "Activity notifications"))
@@ -323,11 +323,13 @@ public struct ActivitySubscriptionsSettingsPage: View {
             // The foot (`listFooter`): the next page's rows while it is read, else 32 of room above "Load more" (or at the end).
             if loadingMore { ListSkeleton(count: 2) }
             if hasMore() {
-              Button(String(localized: "common.loadMore", defaultValue: "Load more"))
-              .style(.subtle)
-              .tint(.neutral)
-              .loading(loadingMore)
-              .onPress { loadMore() }
+              VStack(spacing: .none) {
+                Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+                .style(.subtle)
+                .tint(.neutral)
+                .loading(loadingMore)
+                .onPress { loadMore() }
+              }
               .padding(.top, loadingMore ? .none : .xxl)
             }
           }

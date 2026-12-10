@@ -70,7 +70,7 @@ public struct ExploreStarterPacks: View {
           VStack(spacing: .none) {
             Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack"))
               .style(.solid)
-              .size(.lg)
+              .size(.large)
               .frame(width: .full)
               .onPress { create() }
           }

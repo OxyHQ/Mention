@@ -34,7 +34,7 @@ func membershipKindLabel(_ kind: String) -> String {
 
 /// A small plain action of a card's foot (`size="sm" appearance="plain"`).
 func membershipPlainAction(_ label: String, disabled: Bool = false, _ press: () -> Void) -> View {
-  Button(label).size(.sm).style(.plain).disabled(disabled).onPress { press() }
+  Button(label).size(.compact).style(.plain).disabled(disabled).onPress { press() }
 }
 
 /// The retry of a read that failed (`EmptyState`'s `error.onRetry`): the refresh mark before "Try again".
@@ -253,7 +253,7 @@ public struct MembershipComposer: View {
         if top {
           HStack(spacing: .sm) {
             for kind in MEMBERSHIP_KINDS {
-              Button(membershipKindLabel(kind)).size(.sm).style(draft.kind == kind ? .solid : .outline).onPress { draft.kind = kind }.id(kind)
+              Button(membershipKindLabel(kind)).size(.compact).style(draft.kind == kind ? .solid : .outline).onPress { draft.kind = kind }.id(kind)
             }
           }
           .wrap()
@@ -348,7 +348,7 @@ public struct MembershipTierEditor: View {
         TextEditor($description).label(String(localized: "memberships.description", defaultValue: "Description")).maxLength(5000).rows(3)
         for benefit in MEMBERSHIP_BENEFITS {
           Button(membershipBenefitLabel(benefit))
-          .size(.sm)
+          .size(.compact)
           .style(benefits.contains(benefit) ? .solid : .outline)
           .frame(width: .full)
           .onPress { benefits = benefits.contains(benefit) ? benefits.filter { $0 != benefit } : benefits + [benefit] }

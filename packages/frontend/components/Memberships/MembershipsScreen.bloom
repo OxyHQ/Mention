@@ -60,7 +60,7 @@ func membershipCard(_ content: View) -> View {
 /// "Create community" in the toolbar (`memberships.create`).
 func membershipsCreateButton() -> View {
   Button(String(localized: "memberships.create", defaultValue: "Create community"))
-  .size(.sm)
+  .size(.compact)
   .onPress { push(href: "/memberships/create") }
 }
 

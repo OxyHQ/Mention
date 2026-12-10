@@ -133,7 +133,7 @@ struct ComposeLanguagePickerSheet: View {
             Button(Text(String(localized: "compose.languages.makeMain", defaultValue: "Make main language")))
               .style(.subtle)
               .tint(.neutral)
-              .size(.lg)
+              .size(.large)
               .frame(width: .full)
               .onPress {
                 makeMain()
@@ -143,7 +143,7 @@ struct ComposeLanguagePickerSheet: View {
           if let remove = onRemove {
             Button(Text(String(localized: "compose.languages.remove", defaultValue: "Remove this language")))
               .tint(.danger)
-              .size(.lg)
+              .size(.large)
               .frame(width: .full)
               .onPress {
                 remove()

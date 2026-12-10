@@ -158,7 +158,7 @@ struct ComposeRoomSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).size(.sm).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
+        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).size(.compact).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
         Text(String(localized: "compose.room.title", defaultValue: "Create Room")).font(.md).weight(.semibold).textAlign(.center).grow()
       }
       .padding(.horizontal, .md)

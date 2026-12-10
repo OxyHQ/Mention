@@ -101,7 +101,7 @@ struct ComposeScheduleSheet: View {
           Button(Text(String(localized: "compose.schedule.clear", defaultValue: "Clear")))
             .style(.subtle)
             .tint(.danger)
-            .size(.sm)
+            .size(.compact)
             .onPress { onClear() }
         }
         .padding(.vertical, .md)
@@ -150,8 +150,8 @@ struct ComposeScheduleSheet: View {
       }
       .padding(.bottom, .xl)
       HStack(alignment: .center, spacing: .md) {
-        Button(Text(String(localized: "compose.schedule.cancel", defaultValue: "Close"))).style(.outline).tint(.neutral).size(.lg).grow().onPress { onClose() }
-        Button(Text(String(localized: "compose.schedule.apply", defaultValue: "Schedule"))).tint(.action).size(.lg).grow().onPress { apply() }
+        Button(Text(String(localized: "compose.schedule.cancel", defaultValue: "Close"))).style(.outline).tint(.neutral).size(.large).grow().onPress { onClose() }
+        Button(Text(String(localized: "compose.schedule.apply", defaultValue: "Schedule"))).tint(.action).size(.large).grow().onPress { apply() }
       }
       .padding(.vertical, .md)
     }
@@ -201,7 +201,7 @@ struct ComposeAltSheet: View {
         .rows(5)
         .autoResize(12)
         .autoFocus()
-      Button(Text(String(localized: "common.done", defaultValue: "Done"))).size(.lg).onPress { onSave(text.trimmed()) }
+      Button(Text(String(localized: "common.done", defaultValue: "Done"))).size(.large).onPress { onSave(text.trimmed()) }
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .xxl)

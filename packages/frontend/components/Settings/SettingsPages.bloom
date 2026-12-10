@@ -146,7 +146,7 @@ public struct AccountSettingsPage: View {
           .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
           .trailing(
             Button(String(localized: "common.manage", defaultValue: "Manage"))
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.neutral)
             .onPress { session.account.showScreen("ManageAccount") },
@@ -159,7 +159,7 @@ public struct AccountSettingsPage: View {
           .wrapControl()
           .trailing(
             Button(String(localized: "settings.signOut", defaultValue: "Sign out"))
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.danger)
             .disabled(session.pending)
@@ -203,7 +203,7 @@ struct DataExportButton: View {
 
   var body: some View {
     Button(String(localized: "settings.account.exportAction", defaultValue: "Export"))
-    .size(.sm)
+    .size(.compact)
     .style(.subtle)
     .tint(.neutral)
     .loading(exporting)
@@ -470,7 +470,7 @@ public struct LanguageSettingsPage: View {
         .description(languageDescription())
         .trailing(
           Button(String(localized: "common.open", defaultValue: "Open"))
-          .size(.sm)
+          .size(.compact)
           .style(.subtle)
           .tint(.neutral)
           .label(String(localized: "settings.language.title", defaultValue: "Language"))
@@ -503,7 +503,7 @@ struct VoteStyleRow: View {
     // The original's small subtle button holding its radio mark (`RadioIndicator`).
     .trailing(
       Button(RadioIndicator(selected))
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.neutral)
       .label(label())
@@ -593,7 +593,7 @@ public struct AboutSettingsPage: View {
   /// A row's subtle button: "Open" unless it names something else (the Oxy SDK's version).
   func rowButton(_ title: String, label: String, action: () -> Void, tint: Tone = .neutral) -> View {
     Button(title)
-    .size(.sm)
+    .size(.compact)
     .style(.subtle)
     .tint(tint)
     .label(label)

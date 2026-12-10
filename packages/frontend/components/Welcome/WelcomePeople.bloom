@@ -181,7 +181,7 @@ struct WelcomePeopleStep: View {
     HStack(alignment: .center, spacing: .md) {
       Text(message).font(.body).foregroundStyle(.muted).flex("1")
       Button(String(localized: "common.retry", defaultValue: "Try again"))
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.neutral)
       .onPress { attempt += 1 }
@@ -234,7 +234,7 @@ struct WelcomePeopleStep: View {
         action: peoplePhase == "ready" && !ids.isEmpty ? Button(
           all ? String(localized: "welcome.people.followingAll", defaultValue: "Following all") : String(localized: "welcome.people.followAll", defaultValue: "Follow all"),
         )
-        .size(.sm)
+        .size(.compact)
         .style(all ? .subtle : .solid)
         .tint(.neutral)
         .onPress { onSetAll(ids, !all) } : none,

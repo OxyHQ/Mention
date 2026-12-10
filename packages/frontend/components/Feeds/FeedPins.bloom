@@ -69,7 +69,7 @@ public struct FeedPinButton: View {
       .shape(.circle)
       .style(pinned ? .subtle : .solid)
       .tint(pinned ? .neutral : .accent)
-      .size(.sm)
+      .size(.compact)
       .label(label)
       .onPress { onPress() }
   }

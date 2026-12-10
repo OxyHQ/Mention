@@ -116,7 +116,7 @@ public struct ReplyComposer: View {
           .iconOnly()
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .label(String(localized: "common.cancel", defaultValue: "Cancel"))
           .onPress { onCancelReplyingTo() }
         }

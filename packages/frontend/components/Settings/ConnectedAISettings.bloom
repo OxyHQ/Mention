@@ -87,7 +87,7 @@ public struct ConnectedAISettingsPage: View {
       Loading().style(.inline).size(.sm)
     } else {
       Button(String(localized: "mcp.connections.revoke", defaultValue: "Revoke"))
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.neutral)
       .disabled(revoking != none)

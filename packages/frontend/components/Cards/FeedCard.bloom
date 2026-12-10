@@ -154,7 +154,7 @@ public struct FeedSubscribeButton: View {
       // `FollowLabel`: the label semibold.
       .weight(.semibold),
     )
-    .size(.sm)
+    .size(.compact)
     .style(.subtle)
     .tint(.support)
     .pressed(isSubscribed)

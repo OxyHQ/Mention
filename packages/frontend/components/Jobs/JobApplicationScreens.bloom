@@ -142,14 +142,14 @@ struct JobApplyForm: View {
         .frame(width: .full)
         HStack(spacing: .md) {
           Button(String(localized: "jobs.apply.backToEdit", defaultValue: "Edit"))
-          .size(.lg)
+          .size(.large)
           .style(.subtle)
           .tint(.neutral)
           .disabled(submitting)
           .onPress { reviewing = false }
           .grow()
           Button(String(localized: "jobs.apply.submit", defaultValue: "Submit application"))
-          .size(.lg)
+          .size(.large)
           .loading(submitting)
           .onPress { Task { await submit() } }
           .grow()
@@ -205,7 +205,7 @@ struct JobApplyForm: View {
               }
               .grow()
               Button(String(localized: "common.add", defaultValue: "Add"))
-              .size(.sm)
+              .size(.compact)
               .style(.plain)
               .tint(.neutral)
               .disabled(linkDraft.trimmed().isEmpty)
@@ -236,7 +236,7 @@ struct JobApplyForm: View {
             if let name = draft.resumeFileName {
               HStack(alignment: .center, spacing: .md) {
                 Text(name).font("14").lineLimit(1).foregroundStyle(.foreground).grow()
-                Button(String(localized: "common.remove", defaultValue: "Remove")).size(.sm).style(.plain).tint(.neutral).onPress {
+                Button(String(localized: "common.remove", defaultValue: "Remove")).size(.compact).style(.plain).tint(.neutral).onPress {
                   draft.resumeFileId = none
                   draft.resumeFileName = none
                 }
@@ -255,10 +255,12 @@ struct JobApplyForm: View {
           },
         )
         .padding(.top, .lg)
-        Button(String(localized: "jobs.apply.review", defaultValue: "Review and submit"))
-        .size(.lg)
-        .disabled(!canContinue)
-        .onPress { reviewing = true }
+        VStack(spacing: .none) {
+          Button(String(localized: "jobs.apply.review", defaultValue: "Review and submit"))
+          .size(.large)
+          .disabled(!canContinue)
+          .onPress { reviewing = true }
+        }
         .padding(.top, "2xl")
       },
     )
@@ -594,11 +596,13 @@ struct JobApplicationDetailSheet: View {
         )
       }
       if let resume = application.resumeFileId {
-        Button(String(localized: "jobs.applications.viewResume", defaultValue: "View resume"))
-        .size(.sm)
-        .style(.subtle)
-        .tint(.neutral)
-        .onPress { if let url = URL(string: "\(oxyCloudBase)/\(percentEncoded(resume))") { openURL(url) } }
+        VStack(spacing: .none) {
+          Button(String(localized: "jobs.applications.viewResume", defaultValue: "View resume"))
+          .size(.compact)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { if let url = URL(string: "\(oxyCloudBase)/\(percentEncoded(resume))") { openURL(url) } }
+        }
         .padding(.bottom, .md)
       }
       if let answers = application.answers, !answers.isEmpty {
@@ -656,7 +660,7 @@ struct JobApplicationDetailSheet: View {
         TextEditor($noteDraft, String(localized: "jobs.applications.addNote", defaultValue: "Add a note")).rows(2).autoResize(6)
         HStack(spacing: .none) {
           Button(String(localized: "common.add", defaultValue: "Add"))
-          .size(.sm)
+          .size(.compact)
           .style(.subtle)
           .tint(.neutral)
           .loading(adding)

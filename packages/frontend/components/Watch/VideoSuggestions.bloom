@@ -348,9 +348,11 @@ public struct WatchSuggestions: View {
         }
         .padding(.horizontal, .lg)
       } else if failed {
-        Button(String(localized: "common.retry", defaultValue: "Try again"))
-        .style(.subtle)
-        .onPress { Task { await read() } }
+        VStack(spacing: .none) {
+          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          .style(.subtle)
+          .onPress { Task { await read() } }
+        }
         .padding(.horizontal, .lg)
       } else if list.isEmpty {
         EmptyState(String(localized: "videos.noSuggestions", defaultValue: "No horizontal videos to suggest yet.")).style(.compact)

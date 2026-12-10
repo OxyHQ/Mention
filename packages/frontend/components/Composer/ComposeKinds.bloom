@@ -21,7 +21,7 @@ struct ComposeArticleSheet: View {
         Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
         Text(String(localized: "compose.article.editorTitle", defaultValue: "Write article")).font(.lg).weight(.bold).grow()
         Button(Text(String(localized: "common.save", defaultValue: "Save")))
-          .size(.sm)
+          .size(.compact)
           .testID("article-save")
           .onPress {
             // `saveArticle`: both empty is no article.
@@ -87,7 +87,7 @@ public struct ComposeEventSheet: View {
         Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
         Text(String(localized: "compose.event.editorTitle", defaultValue: "Create event")).font(.lg).weight(.bold).grow()
         Button(Text(String(localized: "common.save", defaultValue: "Save")))
-          .size(.sm)
+          .size(.compact)
           .disabled(missingName || when == none || !capacityOk)
           .testID("event-save")
           .onPress {

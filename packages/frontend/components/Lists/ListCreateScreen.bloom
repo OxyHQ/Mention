@@ -197,17 +197,20 @@ struct ListCreateForm: View {
           }
           .padding(.top, "10")
         }
-        Button(
-          saving ? String(localized: "lists.create.saving", defaultValue: "Creating…") : String(
-            localized: "lists.create.createButton",
-            defaultValue: "Create list",
-          ),
-        )
-        .disabled(saving || title.trimmed().isEmpty)
-        .loading(saving)
+        VStack(spacing: .none) {
+          Button(
+            saving ? String(localized: "lists.create.saving", defaultValue: "Creating…") : String(
+              localized: "lists.create.createButton",
+              defaultValue: "Create list",
+            ),
+          )
+          .disabled(saving || title.trimmed().isEmpty)
+          .loading(saving)
+          .frame(width: .full)
+          .onPress { Task { await create() } }
+        }
         .frame(width: .full)
         .padding(.top, .xl)
-        .onPress { Task { await create() } }
       }.frame(width: .full),
     )
     .task(id: search.key) { await search.run(mention: client, oxy: oxy) }

@@ -112,13 +112,13 @@ public struct SavedScreen: View {
           Button(String(localized: "common.cancel", defaultValue: "Cancel"))
           .style(.subtle)
           .tint(.neutral)
-          .size(.lg)
+          .size(.large)
           .onPress {
             naming = false
             folderName = ""
           }
           Button(String(localized: "common.create", defaultValue: "Create"))
-          .size(.lg)
+          .size(.large)
           .disabled(folderName.trimmed().isEmpty || creating)
           .loading(creating)
           .onPress { createFolder() }

@@ -117,7 +117,7 @@ public struct ProfileJobs: View {
         Button(String(localized: "profile.jobs.manage", defaultValue: "Manage jobs"))
         .style(.subtle)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .onPress { push(href: "/jobs/mine") }
       }
       .padding(.horizontal, .lg)

@@ -460,7 +460,7 @@ public struct SearchScreen: View {
       .flex("1")
       Button(Icon(.close))
       .style(.plain)
-      .size(.sm)
+      .size(.compact)
       .label(String(localized: "search.removeRecent", defaultValue: "Remove from recent searches"))
       .onPress { removeRecent(term) }
     }
@@ -706,7 +706,7 @@ public struct SearchScreen: View {
     HStack(alignment: .center, spacing: .none) {
       Menu(
         Button(Icon(.filter3), Text(title))
-        .size(.sm)
+        .size(.compact)
         .style(videoFilters.isActive ? .subtle : .outline)
         .tint(.neutral)
         .label(title),
@@ -746,11 +746,13 @@ public struct SearchScreen: View {
         )
         .grow()
         .shrink(.normal)
-        Button(String(localized: "common.clearAll", defaultValue: "Clear all"))
-        .size(.sm)
-        .style(.plain)
-        .tint(.neutral)
-        .onPress { videoFilters = VideoSearchFilters() }
+        VStack(spacing: .none) {
+          Button(String(localized: "common.clearAll", defaultValue: "Clear all"))
+          .size(.compact)
+          .style(.plain)
+          .tint(.neutral)
+          .onPress { videoFilters = VideoSearchFilters() }
+        }
         .padding(.trailing, .sm)
       }
     }

@@ -249,7 +249,7 @@ struct LiveCredential: View {
       Text(label.uppercased()).font(.xs).weight(.semibold).tracking(0.5).foreground(.muted)
       HStack(alignment: .center, spacing: .none) {
         Text(value).font(.sm).font(.mono).lineLimit(1).grow().shrink(.normal)
-        Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.sm).label("Copy \(label)").onPress { onCopy() }
+        Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.compact).label("Copy \(label)").onPress { onCopy() }
       }
       .padding(.leading, "14")
       .padding(.trailing, .xs)
@@ -578,7 +578,7 @@ public struct LiveSettingsPanel: View {
             .grow()
             .shrink(.normal)
             Button(recording ? "Stop" : "Start")
-            .size(.sm)
+            .size(.compact)
             .tint(recording ? .danger : .accent)
             .onPress { record(!recording) }
           }

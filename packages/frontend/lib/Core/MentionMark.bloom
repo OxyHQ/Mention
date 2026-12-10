@@ -2,7 +2,7 @@
 // (`MentionNavigationLogo`'s `useMentionNavigationColors().background`).
 
 /// The mark at a side, in the navigation's colour: the text colour in the light scheme, the action tone's solid fill (`tertiary`, Mention's yellow)
-/// in the dark one. The scheme is the stylesheet's (`.when(.dark)`), as the compose action's is.
+/// in the dark one: one colour with a value for each scheme (`Color(light:dark:)`), as the compose action's is.
 public struct MentionMark: View {
   var size: Double = 28.0
 
@@ -12,7 +12,6 @@ public struct MentionMark: View {
       "0 0 67.65 74.16",
     )
     .frame(width: size, height: size)
-    .foregroundStyle(.foreground)
-    .when(.dark) { v in v.foregroundStyle(.tertiary) }
+    .foregroundStyle(Color(light: .foreground, dark: .tertiary))
   }
 }

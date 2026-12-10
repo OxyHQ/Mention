@@ -16,10 +16,10 @@ import Illustrations
 
 // MARK: - Shared pieces
 
-/// A row's "Open" button (`Button(Text(t("common.open"))).size(.sm).style(.subtle).tint(.neutral)`): goes to `page`.
+/// A row's "Open" button (`Button(Text(t("common.open"))).size(.compact).style(.subtle).tint(.neutral)`): goes to `page`.
 func privacyOpenButton(_ label: String, _ page: String, title: String? = none) -> View {
   Button(title ?? String(localized: "common.open", defaultValue: "Open"))
-  .size(.sm)
+  .size(.compact)
   .style(.subtle)
   .tint(.neutral)
   .label(label)

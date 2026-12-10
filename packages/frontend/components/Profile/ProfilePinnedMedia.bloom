@@ -30,7 +30,7 @@ struct ProfileSongButton: View {
       .iconOnly()
       .style(.solid)
       .shape(.circle)
-      .size(.md)
+      .size(.regular)
       .loading(loading)
       .onPress { onPress() }
       .label(

@@ -141,7 +141,7 @@ public struct FeedSettingsPage: View {
                     .description(String(localized: "settings.feed.presets.\(key)Desc"))
                     .trailing(
                       Button(String(localized: "common.open", defaultValue: "Open"))
-                        .size(.sm)
+                        .size(.compact)
                         .style(.subtle)
                         .tint(.neutral)
                         .label(feedPresetName(key))
@@ -265,7 +265,7 @@ public struct FeedSettingsPage: View {
                   .wrapControl()
                   .trailing(
                     Button(String(localized: "common.open", defaultValue: "Open"))
-                      .size(.sm)
+                      .size(.compact)
                       .style(.subtle)
                       .tint(.danger)
                       .label(String(localized: "settings.feed.resetToDefaults"))
@@ -526,7 +526,7 @@ struct LessLikeThisSection: View {
                 .description(excerpt(entry))
                 .trailing(
                   Button(String(localized: "postActions.lessLikeThisUndo"))
-                    .size(.sm)
+                    .size(.compact)
                     .style(.subtle)
                     .tint(.neutral)
                     .disabled(undoing)
@@ -540,7 +540,7 @@ struct LessLikeThisSection: View {
           if nextCursor != none {
             VStack(alignment: .center) {
               Button(String(localized: "common.loadMore"))
-              .size(.sm)
+              .size(.compact)
               .style(.subtle)
               .tint(.neutral)
               .disabled(loadingMore)

@@ -292,7 +292,7 @@ public struct PlusCheckoutSheet: View {
         .font(.sm)
         .foregroundStyle(.muted)
         Button(String(localized: "plus.payment.continue", defaultValue: "Continue to payment"))
-        .size(.lg)
+        .size(.large)
         .disabled(!canContinue || pending)
         .loading(pending)
         .onPress { Task { await purchase(prepare: true) } }

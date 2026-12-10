@@ -251,9 +251,9 @@ public struct WelcomeScreen: View {
         .liveRegion(.polite)
       }
       if done {
-        Button(primaryLabel()).size(.lg).tint(.neutral).inverted().frame(width: .full).onPress { leave() }
+        Button(primaryLabel()).size(.large).tint(.neutral).inverted().frame(width: .full).onPress { leave() }
       } else {
-        Button(primaryLabel()).size(.lg).tint(.neutral).inverted().onPress { goForward() }
+        Button(primaryLabel()).size(.large).tint(.neutral).inverted().onPress { goForward() }
       }
     }
     .frame(width: .full, maxWidth: WELCOME_COLUMN)
@@ -270,7 +270,7 @@ public struct WelcomeScreen: View {
         if preview { Chip(Text(String(localized: "welcome.preview", defaultValue: "Preview"))).size(.sm).style(.outline) }
         if step() != WelcomeStep.done {
           Button(String(localized: "welcome.notNow", defaultValue: "Not now"))
-          .size(.sm)
+          .size(.compact)
           .style(.subtle)
           .tint(.neutral)
           .onPress { leave() }

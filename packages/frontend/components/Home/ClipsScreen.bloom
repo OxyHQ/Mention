@@ -580,7 +580,7 @@ struct ClipOverlay: View {
             .iconOnly()
             .style(.plain)
             .tint(.neutral)
-            .size(.lg)
+            .size(.large)
             .label(String(localized: "videos.more", defaultValue: "More")),
             link: "\(mentionWebBase)\(clipAddress(post.id))",
             lessLikeThisAvailable: menu.lessLikeThis,

@@ -50,7 +50,7 @@ struct PostMuteButton: View, Equatable {
         .iconOnly()
         .style(.glass)
         .shape(.circle)
-        .size(.sm)
+        .size(.compact)
         .label(muted
           ? String(localized: "videos.unmute", defaultValue: "Unmute")
           : String(localized: "videos.mute", defaultValue: "Mute"))

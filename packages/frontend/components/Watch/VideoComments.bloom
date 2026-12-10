@@ -148,7 +148,7 @@ public struct VideoComments: View {
       }
       .grow()
       Menu(
-        Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.sm).label(order),
+        Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.compact).label(order),
       ) {
         Section {
           for sort in VIDEO_COMMENT_ORDERS { Item(sort.label).tag(sort.rawValue) }
@@ -167,7 +167,7 @@ public struct VideoComments: View {
         .iconOnly()
         .style(.plain)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .label(String(localized: "common.close", defaultValue: "Close"))
         .onPress { close() }
       }

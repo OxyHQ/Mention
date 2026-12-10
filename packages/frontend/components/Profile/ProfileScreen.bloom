@@ -969,7 +969,7 @@ struct ProfileListCell: View {
         Button(String(localized: "videos.upload", defaultValue: "Upload video"))
           .style(.outline)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .testID("profile-upload-video")
           .onPress { onPlace("/video-upload") }
       }

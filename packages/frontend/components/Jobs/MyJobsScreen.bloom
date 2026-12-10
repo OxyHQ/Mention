@@ -23,7 +23,7 @@ func myJobsPage(_ content: View) -> View {
       .presentation(.floating)
       .backLabel(String(localized: "common.back", defaultValue: "Back"))
       .toolbar(
-        Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).size(.sm).onPress { push(href: "/jobs/create") },
+        Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).size(.compact).onPress { push(href: "/jobs/create") },
       )
       .inPage(),
   )
@@ -107,11 +107,11 @@ struct MyJobsDashboard: View {
   /// One move of a card: `solid` (the accent), `plain` or `subtle`, busy while it runs.
   func action(_ label: String, kind: String, busy: Bool, press: () -> Void) -> View {
     if kind == "solid" {
-      Button(label).size(.sm).loading(busy).onPress { press() }
+      Button(label).size(.compact).loading(busy).onPress { press() }
     } else if kind == "plain" {
-      Button(label).size(.sm).style(.plain).tint(.neutral).loading(busy).onPress { press() }
+      Button(label).size(.compact).style(.plain).tint(.neutral).loading(busy).onPress { press() }
     } else {
-      Button(label).size(.sm).style(.subtle).tint(.neutral).loading(busy).onPress { press() }
+      Button(label).size(.compact).style(.subtle).tint(.neutral).loading(busy).onPress { press() }
     }
   }
 
@@ -183,7 +183,7 @@ struct MyJobsDashboard: View {
         .font(.md)
         .textAlign(.center)
         .foregroundStyle(.muted)
-        Button(String(localized: "common.tryAgain", defaultValue: "Try again")).size(.sm).style(.subtle).tint(.neutral).onPress {
+        Button(String(localized: "common.tryAgain", defaultValue: "Try again")).size(.compact).style(.subtle).tint(.neutral).onPress {
           attempt += 1
         }
       }

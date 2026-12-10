@@ -423,15 +423,18 @@ struct FeedDetailPage: View {
       if !reviewsLoaded {
         ListSkeleton()
       } else {
-        Button {
-          Icon(.editBox)
-          Text(String(localized: "emptyStates.feedReviews.write", defaultValue: "Write a review"))
+        VStack(spacing: .none) {
+          Button {
+            Icon(.editBox)
+            Text(String(localized: "emptyStates.feedReviews.write", defaultValue: "Write a review"))
+          }
+          .style(.outline)
+          .tint(.neutral)
+          .frame(width: .full)
+          .onPress { openWriter() }
         }
-        .style(.outline)
-        .tint(.neutral)
         .frame(width: .full)
         .padding(.bottom, .sm)
-        .onPress { openWriter() }
         if reviewsFailed && reviews.isEmpty {
           EmptyState(String(localized: "emptyStates.feedReviews.failed", defaultValue: "Couldn’t load reviews"))
           .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
@@ -452,17 +455,20 @@ struct FeedDetailPage: View {
           for review in reviews { reviewRow(review).id(review.id) }
         }
         if let next = reviewsNext {
-          Button("Load more reviews")
-          .style(.plain)
-          .tint(.accent)
-          .loading(reviewsMore)
+          VStack(spacing: .none) {
+            Button("Load more reviews")
+            .style(.plain)
+            .tint(.accent)
+            .loading(reviewsMore)
+            .frame(width: .full)
+            .onPress {
+              if reviewsMore { return }
+              reviewsMore = true
+              Task { await loadReviews(page: next) }
+            }
+          }
           .frame(width: .full)
           .padding(.vertical, .md)
-          .onPress {
-            if reviewsMore { return }
-            reviewsMore = true
-            Task { await loadReviews(page: next) }
-          }
         }
       }
     }
@@ -571,7 +577,7 @@ struct FeedDetailPage: View {
         Button("Report feed")
         .style(.subtle)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .onPress {
           toast("Report submitted", type: "info")
           infoOpen = false

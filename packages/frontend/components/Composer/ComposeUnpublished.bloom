@@ -605,10 +605,10 @@ struct ComposePreviewSurface: View {
           notice: none,
           actions: strip(
             HStack(alignment: .center, spacing: .sm) {
-              Button(Text(String(localized: "compose.serverDrafts.edit", defaultValue: "Edit draft"))).style(.outline).tint(.neutral).size(.lg).grow().onPress { onEdit(post) }
+              Button(Text(String(localized: "compose.serverDrafts.edit", defaultValue: "Edit draft"))).style(.outline).tint(.neutral).size(.large).grow().onPress { onEdit(post) }
               Button(Text(String(localized: "compose.serverDrafts.publish", defaultValue: "Publish")))
                 .tint(.action)
-                .size(.lg)
+                .size(.large)
                 .grow()
                 .loading(busy == post.id)
                 .onPress { onPublishServer(post) }
@@ -641,10 +641,10 @@ struct ComposePreviewSurface: View {
             : none,
           actions: strip(
             HStack(alignment: .center, spacing: .sm) {
-              Button(Text(String(localized: "compose.scheduled.edit", defaultValue: "Edit scheduled post"))).style(.outline).tint(.neutral).size(.lg).grow().onPress { onEdit(post) }
+              Button(Text(String(localized: "compose.scheduled.edit", defaultValue: "Edit scheduled post"))).style(.outline).tint(.neutral).size(.large).grow().onPress { onEdit(post) }
               Button(Text(String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")))
                 .tint(.action)
-                .size(.lg)
+                .size(.large)
                 .grow()
                 .loading(busy == post.id)
                 .onPress { onPublishScheduled(post) }

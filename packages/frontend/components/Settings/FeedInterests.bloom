@@ -167,7 +167,7 @@ struct TopicPicker: View {
       defaultValue: "Unfollow {{topic}}",
     ) : String(localized: "settings.interests.chipFollow", args: ["topic": label], defaultValue: "Follow {{topic}}"))
     return Button(label)
-    .size(.sm)
+    .size(.compact)
     .style(following && !offHere ? .solid : .subtle)
     .tint(.neutral)
     .disabled(!followsReady || busy || unavailable.contains(topic.slug))
@@ -185,7 +185,7 @@ struct TopicPicker: View {
         VStack(alignment: .leading, spacing: .md) {
           Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
           Button(String(localized: "common.retry", defaultValue: "Try again"))
-          .size(.sm)
+          .size(.compact)
           .style(.subtle)
           .tint(.neutral)
           .onPress { await loadCatalogue() }

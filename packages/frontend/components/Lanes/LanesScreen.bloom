@@ -307,7 +307,7 @@ struct LanesManager: View {
         .shrink(.normal)
         Button(String(localized: "common.save", defaultValue: "Save"))
         .style(.plain)
-        .size(.sm)
+        .size(.compact)
         .onPress { saveRename(lane) }
       }
       .padding(.horizontal, .lg)

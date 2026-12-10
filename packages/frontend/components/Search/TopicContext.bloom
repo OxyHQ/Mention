@@ -73,7 +73,7 @@ public struct TopicContextCard: View {
         for statement in statements {
           Button(Text(statement.source.label))
           .style(.plain)
-          .size(.sm)
+          .size(.compact)
           .onPress { onOpen(.place(path: statement.source.url)) }
           .id(statement.source.url)
         }
@@ -185,7 +185,7 @@ private struct TopicStatReports: View {
             VStack(alignment: .leading, spacing: .xxs) {
               Button(Text(report.title))
               .style(.plain)
-              .size(.sm)
+              .size(.compact)
               .onPress { onOpen(.place(path: report.url)) }
               Text(line(report)).font(.xs).foreground(.muted).padding(.horizontal, .md)
             }
@@ -240,7 +240,7 @@ public struct TopicStatScreen: View {
         .foreground(.muted)
         Button(Text(info.sourceName))
         .style(.plain)
-        .size(.sm)
+        .size(.compact)
         .onPress { onOpen(.place(path: info.sourceUrl)) }
         Text(
           String(

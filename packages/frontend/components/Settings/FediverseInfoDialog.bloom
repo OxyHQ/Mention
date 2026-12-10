@@ -70,8 +70,8 @@ struct FediverseInfoSteps: View {
       .padding(.vertical, .lg)
       // The secondary takes only its label's width and gives way first; the primary, with the longest label, takes the rest.
       HStack(spacing: .md) {
-        Button(secondaryLabel()).style(.plain).tint(.neutral).size(.lg).shrink(.normal).onPress { onSecondary() }
-        Button(primaryLabel()).style(.solid).tint(.accent).size(.lg).grow().onPress { onPrimary() }
+        Button(secondaryLabel()).style(.plain).tint(.neutral).size(.large).shrink(.normal).onPress { onSecondary() }
+        Button(primaryLabel()).style(.solid).tint(.accent).size(.large).grow().onPress { onPrimary() }
       }
       .align(.center)
     }

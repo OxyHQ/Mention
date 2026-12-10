@@ -178,7 +178,7 @@ public struct LiveRoomsWidget: View {
                 }
                 Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
                 .style(.plain)
-                .size(.sm)
+                .size(.compact)
                 .alignSelf(.start)
                 .onPress { onOpen(.place(path: "/live-rooms")) }
               }

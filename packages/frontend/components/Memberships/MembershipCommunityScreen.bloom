@@ -133,7 +133,7 @@ public struct MembershipCommunityScreen: View {
 
   func manageButton() -> View? {
     guard landing?.canManage == true else { return none }
-    return Button(String(localized: "memberships.manage", defaultValue: "Manage")).size(.sm).style(.plain).onPress { manage = !manage }
+    return Button(String(localized: "memberships.manage", defaultValue: "Manage")).size(.compact).style(.plain).onPress { manage = !manage }
   }
 
   /// The free tiers that are open (`kind === 'free' && status === 'active'`).

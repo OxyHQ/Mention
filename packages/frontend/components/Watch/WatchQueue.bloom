@@ -188,7 +188,7 @@ public struct WatchQueuePanel: View {
         .iconOnly()
         .style(.plain)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .disabled(previous == none)
         .label(String(localized: "videos.previous", defaultValue: "Previous video"))
         .onPress { if let item = previous { onPlace(queue.address(item)) } }
@@ -196,7 +196,7 @@ public struct WatchQueuePanel: View {
         .iconOnly()
         .style(.plain)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .disabled(next == none)
         .label(String(localized: "videos.next", defaultValue: "Next video"))
         .onPress { if let item = next { onPlace(queue.address(item)) } }
@@ -205,7 +205,7 @@ public struct WatchQueuePanel: View {
           .iconOnly()
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .label(String(localized: "watch.playlist.title", defaultValue: "Playlist"))
           .accessibilityState(expanded: open)
           .onPress { open = !open }

@@ -165,7 +165,7 @@ public struct JobDiscoveryCard: View {
         Button(Icon(saved ? .bookmarkFill : .bookmark))
         .style(.plain)
         .tint(saved ? .accent : .neutral)
-        .size(.sm)
+        .size(.compact)
         .shape(.circle)
         .label(
           saved
@@ -199,7 +199,7 @@ public struct JobDiscoveryCard: View {
         Button(Icon(.shareForward))
         .style(.plain)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .shape(.circle)
         .label(String(localized: "jobs.detail.share", defaultValue: "Share"))
         .onPress { share() }
@@ -207,7 +207,7 @@ public struct JobDiscoveryCard: View {
           Button(Icon(.flag))
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .shape(.circle)
           .label(String(localized: "jobs.discovery.report", defaultValue: "Report"))
           .onPress { onReport() }
@@ -325,7 +325,7 @@ public struct JobDiscoveryScreen: View {
           ? String(localized: "jobs.discovery.hideFilters", defaultValue: "Hide filters")
           : String(localized: "jobs.discovery.moreFilters", defaultValue: "More filters"),
       )
-      .size(.sm)
+      .size(.compact)
       .style(.plain)
       .tint(.accent)
       .onPress { moreFilters = !moreFilters }

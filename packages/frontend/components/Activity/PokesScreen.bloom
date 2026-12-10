@@ -154,7 +154,7 @@ struct PokesList: View {
       .shape(.circle)
       .style(variant == "poke" ? .outline : .solid)
       .tint(variant == "poke" ? .neutral : .accent)
-      .size(.md)
+      .size(.regular)
       .disabled(poking)
       .label(undo ? "Unpoke" : "Poke")
       .onPress { poke(userId, undo: undo) }

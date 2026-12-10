@@ -221,7 +221,7 @@ struct LiveStreamCard: View {
               Button(Icon(.skipForwardFill).foreground(.primary))
               .shape(.circle)
               .style(.plain)
-              .size(.sm)
+              .size(.compact)
               .disabled(skipping)
               .label("Skip to next episode")
               .onPress { skip() }
@@ -229,7 +229,7 @@ struct LiveStreamCard: View {
             Button(Icon(.closeCircleFill).foreground(liveStreamTokens.color.stop))
             .shape(.circle)
             .style(.plain)
-            .size(.sm)
+            .size(.compact)
             .disabled(stopping)
             .label("Stop stream")
             .onPress { stop() }
@@ -322,9 +322,9 @@ public struct LiveRoomSheet: View {
       .grow()
       .justify(.center)
       if session.isHost && isLive() {
-        Button("End").size(.sm).style(.subtle).tint(.danger).onPress { stopRoom() }
+        Button("End").size(.compact).style(.subtle).tint(.danger).onPress { stopRoom() }
       } else if session.isHost && session.room?.status == "scheduled" {
-        Button(starting ? "Starting..." : "Go Live").size(.sm).disabled(starting).onPress { goLive() }
+        Button(starting ? "Starting..." : "Go Live").size(.compact).disabled(starting).onPress { goLive() }
       }
     }
     .padding(.horizontal, .lg)
@@ -402,8 +402,8 @@ public struct LiveRoomSheet: View {
               .frame(width: LIVE_REQUEST_AVATAR, height: LIVE_REQUEST_AVATAR)
               .shape(.squircle)
               Text(liveRoomUserName(users[userId], userId)).font(.sm).weight(.medium).lineLimit(1).grow().shrink(.normal)
-              Button(Icon(.check)).shape(.circle).size(.sm).label("Approve").onPress { connection().approveSpeaker(userId) }
-              Button(Icon(.close)).shape(.circle).size(.sm).style(.subtle).tint(.neutral).label("Deny").onPress {
+              Button(Icon(.check)).shape(.circle).size(.compact).label("Approve").onPress { connection().approveSpeaker(userId) }
+              Button(Icon(.close)).shape(.circle).size(.compact).style(.subtle).tint(.neutral).label("Deny").onPress {
                 connection().denySpeaker(userId)
               }
             }
@@ -505,13 +505,13 @@ public struct LiveMiniRoomBar: View {
         if connection.canSpeak {
           Button(connection.isMuted ? Icon(.micOff) : Icon(.mic))
           .shape(.circle)
-          .size(.sm)
+          .size(.compact)
           .style(connection.isMuted ? .subtle : .solid)
           .tint(connection.isMuted ? .neutral : .accent)
           .label(connection.isMuted ? "Unmute" : "Mute")
           .onPress { connection.toggleMute() }
         }
-        Button(Icon(.close)).shape(.circle).size(.sm).tint(.danger).label("Leave").onPress { session.leave() }
+        Button(Icon(.close)).shape(.circle).size(.compact).tint(.danger).label("Leave").onPress { session.leave() }
       }
     }
     .padding(.horizontal, .lg)

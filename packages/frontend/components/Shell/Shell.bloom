@@ -324,14 +324,14 @@ struct SignedOutSidebarAccount: View {
           .shape(.circle)
           .style(.solid)
           .tint(.accent)
-          .size(.sm)
+          .size(.compact)
           .label(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
           .onPress { onSignIn() }
         Button(Icon(.loginBox))
           .shape(.circle)
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .label(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
           .onPress { onSignIn() }
       }
@@ -354,22 +354,20 @@ struct SignedOutSidebarAccount: View {
 }
 
 /// The compose action (`MentionSidebar`'s `Fab` of `useMentionSidebar`, `colors` of `useMentionNavigationColors`): in the light scheme the text colour as the fill with the page's colour as the
-/// label, in the dark one the action tone's solid pair (`tertiary` and its label). The scheme is the stylesheet's (`.when(.dark)`), so the two are drawn and one is shown.
+/// label, in the dark one the action tone's solid pair (`tertiary` and its label): one action whose colours have a value for each scheme (`Color(light:dark:)`).
 struct MentionComposeButton: View {
   let collapsed: Bool
   let onCompose: () -> Unit
 
   var body: some View {
     let label = String(localized: "sidebar.compose", defaultValue: "New Post")
-    VStack(alignment: collapsed ? .center : .leading, spacing: .none) {
-      SidebarFab(icon: { side in Icon(.quillPen).frame(width: side, height: side) }, label: label, collapsed: collapsed, onPress: onCompose, colors: SidebarFabColors(background: "foreground", foreground: "background"))
-        .when(.dark) { v in v.hidden() }
-        .frame(width: .full)
-      SidebarFab(icon: { side in Icon(.quillPen).frame(width: side, height: side) }, label: label, collapsed: collapsed, onPress: onCompose, colors: SidebarFabColors(background: "tertiary", foreground: "onTertiary"))
-        .hidden()
-        .when(.dark) { v in v.hidden(false) }
-        .frame(width: .full)
-    }
+    SidebarFab(
+      icon: { side in Icon(.quillPen).frame(width: side, height: side) },
+      label: label,
+      collapsed: collapsed,
+      onPress: onCompose,
+      colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
+    )
     .frame(width: .full)
   }
 }

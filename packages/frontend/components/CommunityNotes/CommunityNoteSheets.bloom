@@ -70,8 +70,8 @@ struct NoteTipList: View {
 /// A sheet's large buttons, 8 apart: the accent's solid one over the neutral outline one.
 func noteSheetButtons(_ primary: String, _ onPrimary: () -> Void, _ secondary: String, _ onSecondary: () -> Void) -> View {
   VStack(spacing: .sm) {
-    Button(Text(primary)).style(.solid).tint(.accent).size(.lg).onPress { onPrimary() }
-    Button(Text(secondary)).style(.outline).tint(.neutral).size(.lg).onPress { onSecondary() }
+    Button(Text(primary)).style(.solid).tint(.accent).size(.large).onPress { onPrimary() }
+    Button(Text(secondary)).style(.outline).tint(.neutral).size(.large).onPress { onSecondary() }
   }
   .frame(width: .full)
 }
@@ -202,7 +202,7 @@ struct WriteNoteSheet: View {
         Button(Text(String(localized: "communityNotes.write.submit", defaultValue: "Submit")))
         .style(.solid)
         .tint(.accent)
-        .size(.lg)
+        .size(.large)
         .disabled(!canSubmit)
         .loading(sending)
         .onPress {
@@ -337,7 +337,7 @@ struct RateNoteSheet: View {
         Button(Text(String(localized: "communityNotes.rate.submit", defaultValue: "Rate")))
         .style(.solid)
         .tint(.accent)
-        .size(.lg)
+        .size(.large)
         .disabled(selected.isEmpty || sending)
         .loading(sending)
         .onPress {

@@ -203,7 +203,7 @@ public struct PlaylistScreen: View {
           Icon(.playFill),
           Text(String(localized: "watch.playlist.playAll", defaultValue: "Play all")),
         )
-        .size(.sm)
+        .size(.compact)
         .disabled(list.isEmpty)
         .testID("playlist-play-all")
         .onPress {
@@ -213,7 +213,7 @@ public struct PlaylistScreen: View {
           Icon(.shuffle),
           Text(String(localized: "watch.playlist.shuffle", defaultValue: "Shuffle")),
         )
-        .size(.sm)
+        .size(.compact)
         .style(.outline)
         .tint(.neutral)
         .disabled(list.isEmpty)
@@ -227,7 +227,7 @@ public struct PlaylistScreen: View {
         if mine && shown.kind != .watchLater {
           Button(Icon(.edit))
           .iconOnly()
-          .size(.sm)
+          .size(.compact)
           .style(.outline)
           .tint(.neutral)
           .label(String(localized: "watch.playlist.edit", defaultValue: "Edit playlist"))
@@ -235,7 +235,7 @@ public struct PlaylistScreen: View {
           .onPress { startEditing() }
           Button(Icon(.deleteBin))
           .iconOnly()
-          .size(.sm)
+          .size(.compact)
           .style(.outline)
           .tint(.neutral)
           .label(String(localized: "watch.playlist.delete", defaultValue: "Delete playlist"))

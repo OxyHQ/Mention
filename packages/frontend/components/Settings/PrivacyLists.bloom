@@ -248,7 +248,7 @@ struct PrivacyRelationPage: View {
           ? String(localized: "settings.privacy.unblock", defaultValue: "Unblock")
           : String(localized: "settings.privacy.unrestrict", defaultValue: "Unrestrict"),
       )
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.danger)
       .onPress { remove(user) },
@@ -430,7 +430,7 @@ public struct MutedAccountsSettingsPage: View {
     .description(handle.map { "@\($0)" } ?? "")
     .trailing(
       Button(unmuteLabel)
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.neutral)
       .disabled(unmuting)
@@ -541,7 +541,7 @@ public struct MutedLanesSettingsPage: View {
     .description(lane.ownerHandle.map { "@\($0)" } ?? "")
     .trailing(
       Button(unmuteLabel)
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.danger)
       .label(unmuteLabel)
@@ -694,7 +694,7 @@ public struct HiddenWordsSettingsPage: View {
     )
     .trailing(
       Button(String(localized: "common.remove", defaultValue: "Remove"))
-      .size(.sm)
+      .size(.compact)
       .style(.subtle)
       .tint(.danger)
       .label(removeLabel)

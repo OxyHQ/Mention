@@ -31,7 +31,7 @@ func listsPage(_ inner: View) -> View {
       .backLabel(String(localized: "common.back", defaultValue: "Back"))
       .toolbar(
         Button(String(localized: "lists.new", defaultValue: "New"))
-          .size(.sm)
+          .size(.compact)
           .onPress { push(href: "/lists/create") },
       )
       .inPage(),

@@ -69,7 +69,7 @@ public struct WhoToFollowWidget: View {
             }
             Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
             .style(.plain)
-            .size(.sm)
+            .size(.compact)
             .alignSelf(.start)
             .onPress { onOpen(.explore(tab: "who-to-follow")) }
           },

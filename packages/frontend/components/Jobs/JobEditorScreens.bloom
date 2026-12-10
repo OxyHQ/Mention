@@ -169,7 +169,7 @@ struct JobCreateForm: View {
           JobFormFields(form: form)
           HStack(spacing: .md) {
             Button(String(localized: "jobs.create.saveDraft", defaultValue: "Save draft"))
-            .size(.lg)
+            .size(.large)
             .style(.subtle)
             .tint(.neutral)
             .loading(saving == "draft")
@@ -177,7 +177,7 @@ struct JobCreateForm: View {
             .onPress { Task { await submit(false) } }
             .grow()
             Button(String(localized: "jobs.create.publish", defaultValue: "Publish"))
-            .size(.lg)
+            .size(.large)
             .loading(saving == "publish")
             .disabled(!complete || !jobFormApplyReady(form.values) || busy)
             .onPress { Task { await submit(true) } }
@@ -299,11 +299,13 @@ struct JobEditForm: View {
             .padding(.bottom, .lg)
           }
           JobFormFields(form: form)
-          Button(String(localized: "jobs.edit.save", defaultValue: "Save changes"))
-          .size(.lg)
-          .loading(saving)
-          .disabled(!jobFormComplete(form.values) || !jobFormApplyReady(form.values) || saving)
-          .onPress { Task { await save() } }
+          VStack(spacing: .none) {
+            Button(String(localized: "jobs.edit.save", defaultValue: "Save changes"))
+            .size(.large)
+            .loading(saving)
+            .disabled(!jobFormComplete(form.values) || !jobFormApplyReady(form.values) || saving)
+            .onPress { Task { await save() } }
+          }
           .padding(.top, "2xl")
         },
       )

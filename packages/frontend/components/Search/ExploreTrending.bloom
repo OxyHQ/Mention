@@ -274,7 +274,7 @@ public struct ExploreTrending: View {
               VStack(alignment: .center) {
                 Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
                 .style(.plain)
-                .size(.sm)
+                .size(.compact)
                 .onPress { Task { await loadMore() } }
               }
               .frame(width: .full)

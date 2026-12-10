@@ -197,7 +197,7 @@ struct ComposeBoxView: View {
               .iconOnly()
               .style(.plain)
               .tint(.neutral)
-              .size(.sm)
+              .size(.compact)
               .label(String(localized: "common.remove", defaultValue: "Remove"))
               .onPress { store.removeBox(box.id) }
           }
@@ -565,7 +565,7 @@ struct ComposeCardButton: View {
       .iconOnly()
       .shape(.circle)
       .style(.glass)
-      .size(.xs)
+      .size(.compact)
       .disabled(disabled)
       .label(label)
       .onPress { onPress() }
@@ -656,7 +656,7 @@ struct ComposePollCreator: View {
           .iconOnly()
           .style(.plain)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .label(String(localized: "common.remove", defaultValue: "Remove"))
           .onPress { store.removePoll(box.id) }
       }
@@ -692,7 +692,7 @@ struct ComposePollCreator: View {
                 .iconOnly()
                 .style(.plain)
                 .tint(.neutral)
-                .size(.sm)
+                .size(.compact)
                 .label(String(localized: "common.remove", defaultValue: "Remove"))
                 .onPress { store.removePollOption(box.id, index) }
             }

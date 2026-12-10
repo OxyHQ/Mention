@@ -167,19 +167,19 @@ public struct JobDetailScreen: View {
       HStack(spacing: .md) {
         if shown.applicationMode == .externalCase {
           Button(String(localized: "jobs.detail.apply", defaultValue: "Apply"))
-          .size(.lg)
+          .size(.large)
           .disabled(shown.externalApplyUrl == none)
           .onPress { applyExternally(shown) }
           .grow()
         } else {
           Button(String(localized: "jobs.detail.applyOnMention", defaultValue: "Apply on Mention"))
-          .size(.lg)
+          .size(.large)
           .disabled(!published)
           .onPress { push(href: "/jobs/\(percentEncoded(shown.id))/apply") }
           .grow()
         }
         Button(String(localized: "jobs.detail.share", defaultValue: "Share"))
-        .size(.lg)
+        .size(.large)
         .style(.subtle)
         .tint(.neutral)
         .onPress { Task { await shareLink(title: shown.title, url: shown.canonicalUrl) } }

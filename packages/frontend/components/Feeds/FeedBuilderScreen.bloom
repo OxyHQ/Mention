@@ -310,7 +310,7 @@ struct FeedBuilder: View {
         ? String(localized: "feeds.builder.saveChanges", defaultValue: "Save changes")
         : String(localized: "feeds.builder.create", defaultValue: "Create"),
     )
-    .size(.sm)
+    .size(.compact)
     .disabled(!store.canSave)
     .loading(store.saving)
     .onPress { Task { await store.save(client) } }

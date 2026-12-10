@@ -119,7 +119,7 @@ struct WelcomeTopicsStep: View {
         VStack(alignment: .leading, spacing: .md) {
           Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
           Button(String(localized: "common.retry", defaultValue: "Try again"))
-          .size(.sm)
+          .size(.compact)
           .style(.subtle)
           .tint(.neutral)
           .onPress { attempt += 1 }

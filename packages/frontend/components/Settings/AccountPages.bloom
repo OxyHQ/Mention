@@ -70,7 +70,7 @@ public struct EditProfileSettingsPage: View {
           .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
           .trailing(
             Button(String(localized: "settings.account.manageYourAccount", defaultValue: "Manage your account"))
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.neutral)
             .onPress { session.account.showScreen("ManageAccount") },
@@ -164,7 +164,7 @@ struct ProfileHeaderSection: View {
             .grow()
             Button(Icon(.deleteBin))
             .iconOnly()
-            .size(.sm)
+            .size(.compact)
             .style(.subtle)
             .tint(.neutral)
             .label("\(String(localized: "common.remove", defaultValue: "Remove")) \(headerLabel)")

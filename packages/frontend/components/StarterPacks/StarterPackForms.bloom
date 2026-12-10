@@ -39,12 +39,15 @@ func starterPackSignInDescription() -> String {
 
 /// The form's primary action (the original's full-width `bg-primary` press: 12 tall padding, corner 10, its label bold).
 func starterPackPrimaryButton(_ label: String, disabled: Bool, busy: Bool, onPress: () -> Void) -> View {
-  Button(label)
-  .disabled(disabled)
-  .loading(busy)
+  VStack(spacing: .none) {
+    Button(label)
+    .disabled(disabled)
+    .loading(busy)
+    .frame(width: .full)
+    .onPress { onPress() }
+  }
   .frame(width: .full)
   .padding(.top, .xl)
-  .onPress { onPress() }
 }
 
 /// A labelled control (Bloom's `Field`: the label above, the description or the error under it), drawn in flow while the DOM renderer
@@ -398,7 +401,7 @@ struct StarterPackEditForm: View {
         .iconOnly()
         .style(.plain)
         .tint(.neutral)
-        .size(.sm)
+        .size(.compact)
         .loading(pending.contains(person.id))
         .label("Remove \(shown)")
         .onPress { Task { await remove(person) } },
@@ -469,13 +472,15 @@ struct StarterPackEditForm: View {
         busy: saving,
         onPress: { Task { await save() } },
       )
-      Button(Text("Delete starter pack").foreground(.destructive).weight(.semibold))
-      .style(.outline)
-      .tint(.neutral)
-      .label("Delete starter pack")
+      VStack(spacing: .none) {
+        Button("Delete starter pack")
+        .style(.outline)
+        .tint(.danger)
+        .frame(width: .full)
+        .onPress { Task { await deletePack() } }
+      }
       .frame(width: .full)
       .padding(.top, .md)
-      .onPress { Task { await deletePack() } }
     }
     .frame(width: .full)
   }

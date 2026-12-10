@@ -244,7 +244,7 @@ struct VideoUploadCard: View {
             .iconOnly()
             .style(.subtle)
             .tint(.neutral)
-            .size(.sm)
+            .size(.compact)
             .label(String(localized: "videoUpload.cancel", defaultValue: "Cancel upload"))
             .testID("video-upload-cancel")
             .onPress { onCancel() }
@@ -259,13 +259,13 @@ struct VideoUploadCard: View {
             Button(Text(String(localized: "videoUpload.retry", defaultValue: "Try again")))
             .style(.outline)
             .tint(.neutral)
-            .size(.sm)
+            .size(.compact)
             .testID("video-upload-retry")
             .onPress { onRetry() }
             Button(Text(String(localized: "common.cancel", defaultValue: "Cancel")))
             .style(.subtle)
             .tint(.neutral)
-            .size(.sm)
+            .size(.compact)
             .onPress { onCancel() }
           }
         }
@@ -273,7 +273,7 @@ struct VideoUploadCard: View {
           Button(Text(String(localized: "videos.replaceFile", defaultValue: "Change video file")))
           .style(.outline)
           .tint(.neutral)
-          .size(.sm)
+          .size(.compact)
           .disabled(store.posting)
           .onPress { onReplace() }
         }
@@ -446,19 +446,21 @@ struct VideoUploadFooter: View {
       .grow()
       .shrink(.normal)
       .label(String(localized: "compose.batchSettings.a11y", defaultValue: "Post settings"))
-      Button(
-        Text(
-          draft.scheduledAt != none ? String(
-            localized: "compose.schedule.apply",
-            defaultValue: "Schedule",
-          ) : String(localized: "videos.publish", defaultValue: "Publish video"),
-        ),
-      )
-      .tint(.action)
-      .disabled(!store.canPublish)
-      .loading(store.posting)
-      .testID("video-upload-publish")
-      .onPress { onPublish() }
+      VStack(spacing: .none) {
+        Button(
+          Text(
+            draft.scheduledAt != none ? String(
+              localized: "compose.schedule.apply",
+              defaultValue: "Schedule",
+            ) : String(localized: "videos.publish", defaultValue: "Publish video"),
+          ),
+        )
+        .tint(.action)
+        .disabled(!store.canPublish)
+        .loading(store.posting)
+        .testID("video-upload-publish")
+        .onPress { onPublish() }
+      }
       .shrink(.never)
       .padding(.trailing, .lg)
     }

@@ -101,7 +101,7 @@ struct FediverseSharingBody: View {
 
   func openButton(_ label: String, action: () -> Void) -> View {
     Button(String(localized: "common.open", defaultValue: "Open"))
-    .size(.sm)
+    .size(.compact)
     .style(.subtle)
     .tint(.neutral)
     .label(label)

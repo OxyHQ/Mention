@@ -49,7 +49,7 @@ public struct InterstitialShell: View {
       HStack(spacing: .md) {
         Text(title).weight(.bold).font("16").leading("24px").lines(1).shrink(.normal)
         Spacer()
-        Button(Text(seeMoreLabel)).style(.subtle).tint(.neutral).size(.sm).onPress { seeMore() }.label(seeMoreLabel)
+        Button(Text(seeMoreLabel)).style(.subtle).tint(.neutral).size(.compact).onPress { seeMore() }.label(seeMoreLabel)
       }
       .padding(.horizontal, .md)
       // Placeholders sit in the same row as the cards they stand in for, so nothing shifts when the

@@ -177,7 +177,7 @@ public struct CreateRoomSheet: View {
     VStack(spacing: .none) {
       // The bar: Close, the title in the middle, and the room Close takes on the other side.
       HStack(alignment: .center, spacing: .none) {
-        Button(Icon(.close)).shape(.circle).style(.plain).tint(.neutral).size(.xs).label("Close").onPress { onClose() }
+        Button(Icon(.close)).shape(.circle).style(.plain).tint(.neutral).size(.compact).label("Close").onPress { onClose() }
         Text("Create Room").font("16").weight(.semibold).textAlign(.center).grow().role(.header)
         VStack {}.frame(width: CREATE_ROOM_CLOSE)
       }
