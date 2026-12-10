@@ -239,6 +239,14 @@ const environmentSchema = z
     // hostname. Required in production — see `validateEnvironment`; optional
     // elsewhere so a local `expo export` can be served without one.
     MENTION_SHELL_ACCESS_KEY: optionalString(32),
+    /**
+     * Shared with the Bloom web's edge Worker (its secret `BLOOM_EDGE_KEY`). A
+     * request that presents it (`X-Bloom-Edge-Key`) is the Worker's, so its
+     * `X-Bloom-Client-IP` and `X-Bloom-Verified-Bot` are the reader's address and
+     * the edge's verdict for the reader (`middleware/bloomEdgeIdentity.ts`).
+     * Unset, those headers are always dropped and nothing else changes.
+     */
+    BLOOM_EDGE_KEY: optionalString(32),
     /** Root secret for the HMAC subkeys that sign HLS segments and GIF proxy URLs. */
     MENTION_PRIVATE_KEY: optionalString(),
     /**
@@ -921,6 +929,8 @@ export const config = {
     hosts: webHostsOf(environment.MENTION_WEB_ORIGIN, webAliasOrigins),
     shellOrigin: environment.WEB_SHELL_ORIGIN,
     shellAccessKey: environment.MENTION_SHELL_ACCESS_KEY,
+    /** The Bloom edge Worker's key (`BLOOM_EDGE_KEY`); see `middleware/bloomEdgeIdentity.ts`. */
+    bloomEdgeKey: environment.BLOOM_EDGE_KEY,
     apiOrigin: environment.MENTION_API_ORIGIN,
     /** More origins of this same API (`MENTION_API_ALIAS_ORIGINS`), for the CSP. */
     apiAliasOrigins: aliasOriginsOf(

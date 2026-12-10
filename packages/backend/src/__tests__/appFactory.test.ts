@@ -170,6 +170,27 @@ describe('createApp', () => {
     expect(deps.getNodeinfoStatistics).not.toHaveBeenCalled();
   });
 
+  it('runs the edge identity before every other middleware', async () => {
+    const { createApp } = await import('../app');
+    const deps = createDependencies();
+    const order: string[] = [];
+    deps.middleware.edgeIdentity = (req, _res, next) => {
+      order.push('edgeIdentity');
+      req.headers['x-edge-seen'] = '1';
+      next();
+    };
+    deps.middleware.activity = (req, _res, next) => {
+      order.push(`activity:${req.headers['x-edge-seen'] ?? ''}`);
+      next();
+    };
+    deps.middleware.requestObservability = (_req, _res, next) => {
+      order.push('requestObservability');
+      next();
+    };
+    await request(createApp(deps)).get('/health/live').expect(200, 'live');
+    expect(order).toEqual(['edgeIdentity', 'activity:1', 'requestObservability']);
+  });
+
   it('serves health without runtime bootstrap', async () => {
     const { createApp } = await import('../app');
     await request(createApp(createDependencies())).get('/health/live').expect(200, 'live');
