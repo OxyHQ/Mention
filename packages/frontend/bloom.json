@@ -26,6 +26,8 @@
       "android.permission.SYSTEM_ALERT_WINDOW",
       "vibrate",
       "camera",
+      // The story camera's gallery tile and its in-app "Add to story" grid read the newest photos in place (PhotoLibrary).
+      "photos",
       "microphone",
       "android.permission.MODIFY_AUDIO_SETTINGS",
       "location",
