@@ -1,0 +1,96 @@
+// What a draft's layer draws: BloomSocial's overlay (the editor and the viewer draw the same sticker), and the story's ground
+// without its layers. Kept apart from the wire's types (`MentionTypes`), whose sticker settings share BloomSocial's names.
+
+import Core
+import Stories
+
+/// What a layer draws, as BloomSocial draws an overlay (the editor and the viewer draw the same sticker).
+public func storyDraftOverlay(_ layer: StoryDraftLayer) -> StoryOverlay {
+  var sticker = StorySticker()
+  if let style = layer.style {
+    var look = StoryTextStyle()
+    look.face = StoryTextFace(rawValue: style.font) ?? .classic
+    look.color = style.color
+    look.background = style.background == "solid" ? .solid : style.background == "translucent" ? .translucent : .clear
+    let align: TextAlign = style.align == "start" ? "start" : style.align == "end" ? "end" : "center"
+    look.align = align
+    look.size = style.size
+    sticker.style = look
+  }
+  sticker.options = layer.options
+  sticker.emoji = layer.emoji
+  sticker.endsAt = layer.endsAt
+  sticker.variant = StoryAddYoursVariant(rawValue: layer.variant ?? "prompt") ?? .prompt
+  sticker.frame = layer.frame == "polaroid" ? .polaroid : .plain
+  sticker.caption = layer.caption
+  sticker.takenAt = layer.takenAt
+  sticker.answer = layer.answer
+  sticker.previewUrl = layer.previewUrl
+  sticker.strokes = layer.strokes.map { stroke in
+    var drawn = StoryStroke()
+    drawn.brush = StoryBrush(rawValue: stroke.tool) ?? .pen
+    drawn.color = stroke.color
+    drawn.width = stroke.width
+    drawn.points = stroke.points
+    return drawn
+  }
+  let song = layer.type == .addYours && layer.trackId != none ? [layer.caption ?? "", layer.subtitle ?? ""].filter { !$0.isEmpty }.joined(
+    separator: " · ",
+  ) : (layer.subtitle ?? "")
+  return StoryOverlay(
+    id: layer.id,
+    kind: storyOverlayKindOf(layer.type),
+    x: layer.x,
+    y: layer.y,
+    text: layer.type == .hashtag ? layer.text.map { "#\($0)" } : layer.text,
+    image: layer.image,
+    subtitle: song.isEmpty ? none : song,
+    url: layer.url,
+    rotation: layer.rotation,
+    scale: layer.scale,
+    video: layer.video,
+    sticker: sticker,
+  )
+}
+
+/// BloomSocial's overlay kind for a layer type.
+public func storyOverlayKindOf(_ type: StoryLayerType) -> StoryOverlayKind {
+  if type == .drawing { return .drawing }
+  if type == .mention { return .mention }
+  if type == .hashtag { return .hashtag }
+  if type == .location { return .location }
+  if type == .link { return .link }
+  if type == .music { return .music }
+  if type == .photo { return .photo }
+  if type == .gif { return .gif }
+  if type == .sticker { return .sticker }
+  if type == .emoji { return .emoji }
+  if type == .avatar { return .avatar }
+  if type == .poll { return .poll }
+  if type == .question { return .question }
+  if type == .slider { return .slider }
+  if type == .countdown { return .countdown }
+  if type == .addYours { return .addYours }
+  if type == .reveal { return .reveal }
+  return .text
+}
+
+/// The story's ground as the viewer draws it, without its layers (the editor draws those itself, each with its gestures).
+public func storyDraftGround(_ draft: StoryDraft) -> StoryItem {
+  let kind = storyDraftKind(draft)
+  let top = Color(hex: draft.ground[0])
+  let foot = draft.ground.count > 1 && draft.ground[1] != draft.ground[0] ? Color(hex: draft.ground[1]) : none
+  if kind == .post {
+    return StoryItem(id: "draft", kind: .shared, background: top, shared: draft.shared, backgroundEnd: foot)
+  }
+  if kind == .text {
+    return StoryItem(id: "draft", kind: .text, text: "", background: top, backgroundEnd: foot)
+  }
+  return StoryItem(
+    id: "draft",
+    kind: kind == .video ? .video : .image,
+    url: draft.media?.url.absoluteString ?? "",
+    fit: .contain,
+  )
+}
+

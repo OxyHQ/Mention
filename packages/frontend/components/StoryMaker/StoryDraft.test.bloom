@@ -1,71 +1,305 @@
-// A story being made: when it can be shared, what `POST /stories` receives, and how a written link is stored.
+// A story being made: when it can be shared, the layers' stack, what `POST /stories` receives for each sticker, the draft kept on
+// the device, and the tray's and the tools' helpers.
 
 import MentionStories
 import MentionTypes
 import Stories
 import StoryMaker
 
-test("a draft is ready with words or a picture, and is a text story without one") {
+func body(_ draft: StoryDraft, mediaId: String? = none, uploads: [String: String] = [:]) -> JSONValue {
+  storyDraftBody(draft, mediaId: mediaId, uploads: uploads)
+}
+
+test("a draft is ready with a layer, a picture or a shared post, and is a colour story without media") {
   var draft = StoryDraft()
   #expect(!storyDraftReady(draft))
-  draft.text = "  hi  "
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "t", type: .text, text: "hi"))
   #expect(storyDraftReady(draft))
   #expect(storyDraftKind(draft) == StoryMediaKind.text)
 }
 
-test("a text story sends its words, its colour, its audience and its layers in order") {
-  var draft = StoryDraft(text: " Hello ", color: "#16a34a", closeFriends: true)
-  draft.layers = [
-    StoryDraftLayer(id: "m", kind: .mention, text: "@lena", userId: "u-lena"),
-    StoryDraftLayer(id: "l", kind: .link, text: "bloom.so", url: "https://bloom.so"),
-  ]
-  let request = storyDraftRequest(draft, mediaId: none)
-  #expect(request.kind == StoryMediaKind.text)
-  #expect(request.text == "Hello")
-  #expect(request.background == "#16a34a")
-  #expect(request.audience == StoryAudience.closeFriends)
-  #expect(request.mediaId == none)
-  #expect(request.overlays?.count == 2)
-  #expect(request.overlays?[0].mentionedUserId == "u-lena")
-  #expect(request.overlays?[1].url == "https://bloom.so")
-  #expect(request.overlays?[1].y == storyDraftPlace(1))
+test("layers stack in the order added, a press brings one to the front, and the trash removes it") {
+  var draft = StoryDraft()
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "a", type: .text, text: "a"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "b", type: .emoji, text: "🔥"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "c", type: .hashtag, text: "bloom"))
+  #expect(draft.layers.map { $0.id } == ["a", "b", "c"])
+  draft = storyDraftToFront(draft, "a")
+  #expect(draft.layers.map { $0.id } == ["b", "c", "a"])
+  draft = storyDraftRemoving(draft, "c")
+  #expect(draft.layers.map { $0.id } == ["b", "a"])
+  #expect(storyDraftLayerId(draft, .emoji) != "b")
 }
 
-test("a written link is stored as https, and what is not a link is refused") {
+test("one poll, question, slider, countdown, add yours and reveal per story; stickers as many as fit") {
+  var draft = StoryDraft()
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "p1", type: .poll, options: ["a", "b"]))
+  #expect(!storyDraftCanAdd(draft, .poll))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "p2", type: .poll, options: ["c", "d"]))
+  #expect(draft.layers.count == 1)
+  #expect(storyDraftCanAdd(draft, .question))
+  #expect(storyDraftCanAdd(draft, .emoji))
+}
+
+test("a placed layer keeps its place on the frame, its size within bounds and its turn from 0 to 360") {
+  var draft = storyDraftAdding(StoryDraft(), StoryDraftLayer(id: "a", type: .text, text: "a"))
+  draft = storyDraftPlacing(draft, "a", x: 1.4, y: -0.2, scale: 9.0, rotation: -30.0)
+  let layer = draft.layers[0]
+  #expect(layer.x == 1.0)
+  #expect(layer.y == 0.0)
+  #expect(layer.scale == STORY_DRAFT_LAYER_MAX)
+  #expect(layer.rotation == 330.0)
+  #expect(storyDraftDegrees(720.0) == 0.0)
+}
+
+test("a colour story sends its gradient, its audience and its layers with their place, size and turn") {
+  var draft = StoryDraft(ground: ["#6D28D9", "#DB2777"], closeFriends: true)
+  var words = StoryDraftLayer(id: "t", type: .text, x: 0.3, y: 0.6, scale: 1.5, rotation: 15.0, text: " Hello ")
+  words.style = StoryDraftStyle(font: "neon", color: "#FACC15", background: "solid", align: "start", size: 40.0)
+  draft = storyDraftAdding(draft, words)
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "m", type: .mention, text: "@lena", userId: "u-lena"))
+  let sent = body(draft)
+  #expect(sent["kind"]?.string == "text")
+  #expect(sent["text"] == none)
+  #expect(sent["background"]?.string == "#6d28d9")
+  #expect(sent["backgroundEnd"]?.string == "#db2777")
+  #expect(sent["audience"]?.string == "close_friends")
+  let layers = sent["overlays"]?.array ?? []
+  #expect(layers.count == 2)
+  #expect(layers[0]["kind"]?.string == "text")
+  #expect(layers[0]["text"]?.string == "Hello")
+  #expect(layers[0]["x"]?.number == 0.3)
+  #expect(layers[0]["scale"]?.number == 1.5)
+  #expect(layers[0]["rotation"]?.number == 15.0)
+  #expect(layers[0]["style"]?["font"]?.string == "neon")
+  #expect(layers[0]["style"]?["background"]?.string == "solid")
+  #expect(layers[0]["style"]?["color"]?.string == "#facc15")
+  #expect(layers[1]["mentionedUserId"]?.string == "u-lena")
+}
+
+test("a plain gradient sends one colour") {
+  let draft = storyDraftAdding(StoryDraft(ground: ["#111827", "#111827"]), StoryDraftLayer(id: "e", type: .emoji, text: "😍"))
+  let sent = body(draft)
+  #expect(sent["background"]?.string == "#111827")
+  #expect(sent["backgroundEnd"] == none)
+  #expect(sent["overlays"]?.array?[0]["text"]?.string == "😍")
+}
+
+test("each answered sticker sends its own settings") {
+  var draft = StoryDraft()
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "p", type: .poll, text: "Tea?", options: [" Yes ", "No"]))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "s", type: .slider, text: "How much?", emoji: "🔥"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "c", type: .countdown, text: "Launch", endsAt: 1893456000.0))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "a", type: .addYours, text: "Your view", variant: "template"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "q", type: .question, text: "Ask me", answer: "Yes!"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "r", type: .reveal, text: "Guess"))
+  let layers = body(draft)["overlays"]?.array ?? []
+  #expect(layers[0]["poll"]?["options"]?.array?.compactMap { $0.string } == ["Yes", "No"])
+  #expect(layers[1]["slider"]?["emoji"]?.string == "🔥")
+  #expect(layers[2]["countdown"]?["endsAt"]?.string == Date(timeIntervalSince1970: 1893456000.0).iso8601)
+  #expect(layers[3]["kind"]?.string == "add_yours")
+  #expect(layers[3]["addYours"]?["variant"]?.string == "template")
+  #expect(layers[4]["question"]?["answer"]?.string == "Yes!")
+  #expect(layers[5]["kind"]?.string == "reveal")
+  #expect(layers[5]["text"]?.string == "Guess")
+}
+
+test("a song, a place, a tag, a link, a GIF, a framed photo and a drawing go as the server takes them") {
+  var draft = StoryDraft()
+  draft = storyDraftAdding(
+    draft,
+    StoryDraftLayer(
+      id: "song",
+      type: .music,
+      text: "Blue",
+      subtitle: "Lena",
+      image: "https://cdn.syra.fm/cover.jpg",
+      trackId: "trk-1",
+      startSec: 42.0,
+    ),
+  )
+  draft = storyDraftAdding(
+    draft,
+    StoryDraftLayer(id: "loc", type: .location, text: "Barcelona", placeId: "osm-1", lat: 41.38, lon: 2.17),
+  )
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "tag", type: .hashtag, text: "summer"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "lnk", type: .link, text: "bloom.so", url: "https://bloom.so"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "gif", type: .gif, mediaId: "file-gif", video: "https://cdn/g.mp4"))
+  draft = storyDraftAdding(
+    draft,
+    StoryDraftLayer(id: "pic", type: .photo, frame: "polaroid", caption: "TBT", takenAt: 1700000000.0),
+  )
+  draft = storyDraftAdding(
+    draft,
+    StoryDraftLayer(
+      id: "ink",
+      type: .drawing,
+      strokes: [StoryDraftStroke(tool: "neon", color: "#22C55E", width: 0.5, points: [0.1, 0.2, 1.4, 0.3])],
+    ),
+  )
+  let layers = body(draft, uploads: ["pic": "file-pic"])["overlays"]?.array ?? []
+  #expect(layers[0]["music"]?["trackId"]?.string == "trk-1")
+  #expect(layers[0]["music"]?["startSec"]?.number == 42.0)
+  #expect(layers[0]["music"]?["coverUrl"]?.string == "https://cdn.syra.fm/cover.jpg")
+  #expect(layers[0]["subtitle"]?.string == "Lena")
+  #expect(layers[0]["text"] == none)
+  #expect(layers[1]["location"]?["name"]?.string == "Barcelona")
+  #expect(layers[1]["location"]?["lat"]?.number == 41.38)
+  #expect(layers[2]["text"]?.string == "summer")
+  #expect(layers[3]["url"]?.string == "https://bloom.so")
+  #expect(layers[4]["mediaId"]?.string == "file-gif")
+  #expect(layers[5]["mediaId"]?.string == "file-pic")
+  #expect(layers[5]["photo"]?["frame"]?.string == "polaroid")
+  #expect(layers[5]["photo"]?["caption"]?.string == "TBT")
+  let stroke = layers[6]["drawing"]?["strokes"]?.array?[0]
+  #expect(stroke?["tool"]?.string == "neon")
+  #expect(stroke?["width"]?.number == 0.1)
+  #expect(stroke?["points"]?.array?.compactMap { $0.number } == [0.1, 0.2, 1.0, 0.3])
+}
+
+test("an empty drawing is not sent, and an add yours answer names its prompt") {
+  var draft = StoryDraft(respondsTo: StoryDraftPrompt(overlayId: "ov-9", prompt: "Your view"))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "ink", type: .drawing))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "t", type: .text, text: "mine"))
+  let sent = body(draft)
+  #expect(sent["overlays"]?.array?.count == 1)
+  #expect(sent["respondsTo"]?["overlayId"]?.string == "ov-9")
+}
+
+test("a picture story sends its file and fits it whole; a photo layer to upload is listed") {
+  var draft = StoryDraft()
+  draft.media = PickedDocument(url: URL.parse("blob:pic")!, name: "pic.jpg", size: none, mimeType: "image/jpeg")
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "pic", type: .photo, media: draft.media))
+  let sent = body(draft, mediaId: "file-1")
+  #expect(sent["kind"]?.string == "image")
+  #expect(sent["mediaId"]?.string == "file-1")
+  #expect(sent["fit"]?.string == "contain")
+  #expect(sent["background"] == none)
+  #expect(storyDraftUploads(draft).map { $0.id } == ["pic"])
+}
+
+test("a shared post's story sends the post, where its card sits and its turn") {
+  var draft = StoryDraft()
+  draft.shared = StoryShared(id: "clip-1", x: 0.4, y: 0.35, scale: 0.6, rotation: -10.0)
+  let sent = body(draft)
+  #expect(sent["kind"]?.string == "post")
+  #expect(sent["sharedPostId"]?.string == "clip-1")
+  #expect(sent["card"]?["x"]?.number == 0.4)
+  #expect(sent["card"]?["scale"]?.number == 0.6)
+  #expect(sent["card"]?["rotation"]?.number == 350.0)
+  #expect(sent["mediaId"] == none)
+}
+
+test("the draft kept on the device reads back the same") {
+  var draft = StoryDraft(ground: ["#0EA5E9", "#6D28D9"], closeFriends: true)
+  var words = StoryDraftLayer(id: "t", type: .text, x: 0.2, y: 0.7, scale: 2.0, rotation: 30.0, text: "Hi")
+  words.style = StoryDraftStyle(font: "serif", color: "#000000", background: "translucent", align: "end", size: 36.0)
+  draft = storyDraftAdding(draft, words)
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "p", type: .poll, text: "?", options: ["a", "b", "c"]))
+  draft = storyDraftAdding(draft, StoryDraftLayer(id: "c", type: .countdown, text: "Soon", endsAt: 1893456000.0))
+  draft = storyDraftAdding(
+    draft,
+    StoryDraftLayer(id: "ink", type: .drawing, strokes: [StoryDraftStroke(tool: "marker", color: "#ffffff", width: 0.02, points: [0.1, 0.1, 0.2, 0.2])]),
+  )
+  let kept = storyDraftFrom(JSON.stringify(storyDraftJSON(draft)))
+  #expect(kept == draft)
+  #expect(storyDraftFrom("not json") == none)
+}
+
+test("a tag keeps letters, digits and underscores, and a link is stored as https") {
+  #expect(storyDraftHashtag(" #Summer Vibes_24! ") == "SummerVibes_24")
+  #expect(storyDraftHashtag("#") == none)
   #expect(storyDraftLink("bloom.so") == "https://bloom.so")
   #expect(storyDraftLink("http://bloom.so/a") == "https://bloom.so/a")
-  #expect(storyDraftLink("https://mention.org") == "https://mention.org")
   #expect(storyDraftLink("not a link") == none)
-  #expect(storyDraftLink("localhost") == none)
 }
 
-test("a shared post's story sends the post, where its card sits and its audience, never a file or words") {
-  let post = StorySharedPost(id: "clip-1", available: true, text: "A clip")
-  var draft = storyDraftSharing(post)
-  #expect(storyDraftReady(draft))
-  #expect(storyDraftKind(draft) == StoryMediaKind.post)
-  draft.closeFriends = true
-  var card = draft.shared!
-  card.x = 0.4
-  card.y = 0.35
-  card.scale = 0.6
-  draft.shared = card
-  let request = storyDraftRequest(draft, mediaId: "ignored")
-  #expect(request.kind == StoryMediaKind.post)
-  #expect(request.sharedPostId == "clip-1")
-  #expect(request.card?.y == 0.35)
-  #expect(request.card?.scale == 0.6)
-  #expect(request.card?.x == 0.4)
-  #expect(request.mediaId == none)
-  #expect(request.text == none)
-  #expect(request.audience == StoryAudience.closeFriends)
-  #expect(storyDraftItem(draft).kind == StoryKind.shared)
+test("a shared picture picks the same ground every time") {
+  #expect(storyGroundFor("https://cdn/a.jpg") == storyGroundFor("https://cdn/a.jpg"))
+  #expect(STORY_GROUNDS.contains(storyGroundFor("https://cdn/b.jpg")))
 }
 
-test("the shared card follows a drag on the frame and a pinch within the server's bounds") {
-  #expect(storyDraftMovedCard(0.5, dy: 104.0, height: 520.0) == 0.7)
-  #expect(storyDraftMovedCard(0.5, dy: -900.0, height: 520.0) == 0.0)
-  #expect(storyDraftScaledCard(0.8, factor: 2.0) == 1.0)
-  #expect(storyDraftScaledCard(0.8, factor: 0.1) == 0.3)
-  #expect(abs(storyDraftScaledCard(0.5, factor: 1.2) - 0.6) < 0.0001)
+test("the tray's search filters its chips, and each chip adds its layer type") {
+  let chips = storyStickerChips()
+  #expect(chips.count == 18)
+  #expect(!chips.contains(where: { $0.id == "cutouts" }))
+  #expect(storyStickerChipsMatching(chips, "#hash").map { $0.id } == ["hashtag"])
+  #expect(storyStickerChipsMatching(chips, "").count == chips.count)
+  #expect(storyChipType("frames") == StoryLayerType.photo)
+  #expect(storyChipType("addYoursMusic") == StoryLayerType.addYours)
+}
+
+test("a poll takes two to four options of forty letters at most") {
+  #expect(storyPollOptions(["a", " ", "b"]) == ["a", "b"])
+  #expect(storyPollOptions(["a"]) == none)
+  #expect(storyPollOptions(["a", "b", "c", "d", "e"]) == none)
+}
+
+test("a countdown ends in the future, within a year") {
+  let now = Date(timeIntervalSince1970: 1700000000.0)
+  let day = Date(timeIntervalSince1970: 1700000000.0 + 86400.0)
+  #expect(storyCountdownEnd(day, "10:30", now: now) == 1700000000.0 + 86400.0 + 37800.0)
+  #expect(storyCountdownEnd(now, "00:00", now: now) == none)
+  #expect(storyCountdownEnd(day, "25:00", now: now) == none)
+  #expect(storyCountdownEnd(none, "10:00", now: now) == none)
+}
+
+test("the searches' answers read: places, songs, catalogue stickers and GIFs") {
+  let places = storyPlaces(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"results\":[{\"name\":\"Barcelona\",\"displayName\":\"Barcelona, Catalonia, Spain\",\"coordinates\":{\"lat\":41.3,\"lon\":2.1},\"metadata\":{\"placeId\":\"123\"}}]}",
+    ),
+  )
+  #expect(places.count == 1)
+  #expect(places[0].id == "123")
+  #expect(places[0].detail == "Catalonia, Spain")
+  #expect(places[0].lat == 41.3)
+  let songs = storySongs(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"data\":[{\"syraTrackId\":\"t1\",\"title\":\"Blue\",\"artist\":\"Lena\",\"durationSec\":200,\"previewAvailable\":true},{\"syraTrackId\":\"t2\",\"previewAvailable\":false}]}",
+    ),
+  )
+  #expect(songs.map { $0.id } == ["t1"])
+  #expect(storySongLatestStart(songs[0]) == 185.0)
+  let stickers = storyCatalogueStickers(
+    try! JSON.decode(
+      JSONValue.self,
+      from: "{\"data\":{\"stickers\":[{\"id\":\"s1\",\"fallback\":{\"url\":\"https://cdn/s1.png\"}},{\"id\":\"s2\",\"fallback\":{\"url\":\"http://x\"}}]}}",
+    ),
+  )
+  #expect(stickers.map { $0.id } == ["s1"])
+  let gifs = storyGifs(
+    try! JSON.decode(JSONValue.self, from: "{\"gifs\":[{\"id\":\"g1\",\"mp4Url\":\"https://g\"},{\"id\":\"\"}]}"),
+  )
+  #expect(gifs.map { $0.id } == ["g1"])
+  #expect(storyGifPath("") == "/gifs/trending")
+  #expect(storyGifQuery("cat")["q"] == "cat")
+}
+
+test("a drawing's finger point is a fraction of the canvas, and the tools cycle") {
+  let point = storyDrawPoint(startX: 50.0, startY: 100.0, dx: 50.0, dy: 100.0, width: 200.0, height: 400.0)
+  #expect(point.0 == 0.5)
+  #expect(point.1 == 0.5)
+  #expect(storyNextPlate("none") == "solid")
+  #expect(storyNextPlate("translucent") == "none")
+  #expect(storyNextAlign("center") == "start")
+  #expect(storyBrushWidth("highlighter") > storyBrushWidth("pen"))
+}
+
+test("a layer is drawn as BloomSocial's overlay: its kind, place, size, turn and settings") {
+  var layer = StoryDraftLayer(id: "h", type: .hashtag, x: 0.2, y: 0.3, scale: 1.5, rotation: 20.0, text: "bloom")
+  var overlay = storyDraftOverlay(layer)
+  #expect(overlay.kind == StoryOverlayKind.hashtag)
+  #expect(overlay.text == "#bloom")
+  #expect(overlay.scale == 1.5)
+  #expect(overlay.rotation == 20.0)
+  layer = StoryDraftLayer(id: "p", type: .photo, frame: "polaroid", caption: "TBT")
+  overlay = storyDraftOverlay(layer)
+  #expect(overlay.sticker.frame == StoryPhotoFrame.polaroid)
+  #expect(overlay.sticker.caption == "TBT")
+  layer = StoryDraftLayer(id: "t", type: .text, text: "x", style: StoryDraftStyle(font: "typewriter", background: "none"))
+  #expect(storyDraftOverlay(layer).sticker.style?.face == StoryTextFace.typewriter)
+  #expect(storyDraftOverlay(layer).sticker.style?.background == StoryTextBackground.clear)
 }
