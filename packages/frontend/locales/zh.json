@@ -1459,7 +1459,9 @@
         "section": "使用统计",
         "title": "分享匿名使用统计",
         "description": "以匿名方式统计此设备上的个人资料访问和链接点击。只保存每日总数，绝不保存你是谁。除非你开启，否则保持关闭。"
-      }
+      },
+      "watchHistory": "观看记录",
+      "watchHistoryDesc": "查看、暂停或清除你看过的视频"
     },
     "livePresence": {
       "title": "直播状态",
@@ -4706,6 +4708,27 @@
       "unavailable": "此视频不可用。",
       "watchOnMention": "在 Mention 上观看",
       "openOnMention": "在 Mention 上打开"
+    },
+    "captions": {
+      "auto": "{{language}}（自动）"
+    },
+    "library": {
+      "failed": "无法更改你的记录，请重试。",
+      "pausedNote": "你的观看记录已暂停。观看的视频不会被加入，也不会从上次停下的位置继续。",
+      "resume": "开启观看记录",
+      "pause": "暂停观看记录",
+      "clearAll": "清除所有观看记录",
+      "historyEmptyTitle": "还没有观看记录",
+      "historyEmpty": "你观看的视频会显示在这里。",
+      "remove": "从观看记录中移除",
+      "history": "历史记录",
+      "clearMessage": "你看过的所有视频都会被移除，也不会再从上次停下的位置继续播放。",
+      "clear": "清除",
+      "clearTitle": "要清除所有观看记录吗？",
+      "pauseMessage": "暂停期间观看的视频不会加入历史记录，也不会从上次停下的位置继续。",
+      "pauseConfirm": "暂停",
+      "signedOut": "记录你观看的内容",
+      "pauseTitle": "要暂停观看记录吗？"
     }
   },
   "colorPreset": {

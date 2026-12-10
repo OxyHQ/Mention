@@ -1459,7 +1459,9 @@
         "section": "Kullanım istatistikleri",
         "title": "Anonim kullanım istatistiklerini paylaş",
         "description": "Bu cihazdan yapılan profil ziyaretlerini ve bağlantı tıklamalarını anonim olarak sayar. Yalnızca günlük toplamlar tutulur, kim olduğunuz asla. Siz açmadıkça kapalıdır."
-      }
+      },
+      "watchHistory": "İzleme geçmişi",
+      "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle"
     },
     "livePresence": {
       "title": "Canlı durumu",
@@ -4706,6 +4708,27 @@
       "unavailable": "Bu video kullanılamıyor.",
       "watchOnMention": "Mention’da izle",
       "openOnMention": "Mention’da aç"
+    },
+    "captions": {
+      "auto": "{{language}} (otomatik)"
+    },
+    "library": {
+      "failed": "Geçmişin değiştirilemedi. Tekrar dene.",
+      "pausedNote": "İzleme geçmişin duraklatıldı. İzlediğin videolar eklenmez ve kaldığın yerden devam etmez.",
+      "resume": "İzleme geçmişini aç",
+      "pause": "İzleme geçmişini duraklat",
+      "clearAll": "Tüm izleme geçmişini temizle",
+      "historyEmptyTitle": "Henüz izleme geçmişi yok",
+      "historyEmpty": "İzlediğin videolar burada görünür.",
+      "remove": "İzleme geçmişinden kaldır",
+      "history": "Geçmiş",
+      "clearMessage": "İzlediğin tüm videolar kaldırılır ve hiçbiri kaldığın yerden devam etmez.",
+      "clear": "Temizle",
+      "clearTitle": "Tüm izleme geçmişi temizlensin mi?",
+      "pauseMessage": "Duraklatılmışken izlediğin videolar geçmişe eklenmez ve kaldığın yerden devam etmez.",
+      "pauseConfirm": "Duraklat",
+      "signedOut": "İzlediklerini takip et",
+      "pauseTitle": "İzleme geçmişi duraklatılsın mı?"
     }
   },
   "colorPreset": {

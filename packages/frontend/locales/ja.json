@@ -1459,7 +1459,9 @@
         "section": "利用統計",
         "title": "匿名の利用統計を共有",
         "description": "このデバイスからのプロフィール訪問とリンクのクリックを匿名で数えます。保存されるのは日ごとの合計だけで、あなたが誰かは保存されません。オンにしない限りオフです。"
-      }
+      },
+      "watchHistory": "再生履歴",
+      "watchHistoryDesc": "視聴した動画の確認、履歴の一時停止や削除"
     },
     "livePresence": {
       "title": "ライブ表示",
@@ -4706,6 +4708,27 @@
       "unavailable": "この動画は利用できません。",
       "watchOnMention": "Mentionで見る",
       "openOnMention": "Mentionで開く"
+    },
+    "captions": {
+      "auto": "{{language}}（自動）"
+    },
+    "library": {
+      "failed": "履歴を変更できませんでした。もう一度お試しください。",
+      "pausedNote": "視聴履歴は一時停止中です。視聴した動画は追加されず、続きから再生されません。",
+      "resume": "視聴履歴をオンにする",
+      "pause": "視聴履歴を一時停止",
+      "clearAll": "すべての視聴履歴を削除",
+      "historyEmptyTitle": "視聴履歴はまだありません",
+      "historyEmpty": "視聴した動画がここに表示されます。",
+      "remove": "視聴履歴から削除",
+      "history": "履歴",
+      "clearMessage": "視聴したすべての動画が削除され、続きから再生されなくなります。",
+      "clear": "削除",
+      "clearTitle": "すべての視聴履歴を削除しますか？",
+      "pauseMessage": "一時停止中に視聴した動画は履歴に追加されず、続きから再生されません。",
+      "pauseConfirm": "一時停止",
+      "signedOut": "視聴した動画をまとめて管理",
+      "pauseTitle": "視聴履歴を一時停止しますか？"
     }
   },
   "colorPreset": {

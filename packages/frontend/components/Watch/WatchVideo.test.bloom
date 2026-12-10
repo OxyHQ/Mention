@@ -73,7 +73,9 @@ test("a video's caption tracks are the player's: each one served with its file, 
   let tracks = mediaCaptions(item)
   #expect(tracks.map { $0.url } == ["https://cloud.oxy.so/v1?variant=captions_es", "https://cloud.oxy.so/v1?variant=captions_en"])
   #expect(tracks.map { $0.lang } == ["es", "en"])
-  #expect(tracks.map { $0.label ?? "-" } == ["Español", "-"])
+  #expect(tracks.map { $0.label ?? "-" } == ["Español", "English (auto)"])
+  #expect(captionLanguageName("es") == "Español")
+  #expect(captionLanguageName("xx") == "xx")
 }
 
 test("the suggestions of a video are its end screen's, the first also its next; another video's are not") {

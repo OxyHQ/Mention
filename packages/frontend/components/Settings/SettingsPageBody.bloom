@@ -66,6 +66,8 @@ struct SettingsPageBody: View {
       MutedAccountsSettingsPage()
     case "privacy/muted-lanes":
       MutedLanesSettingsPage()
+    case "privacy/watch-history":
+      WatchHistorySettingsPage()
     case "privacy/hidden-words":
       HiddenWordsSettingsPage()
     case "privacy/hide-counts":

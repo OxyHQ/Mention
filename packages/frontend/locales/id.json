@@ -1459,7 +1459,9 @@
         "section": "Statistik penggunaan",
         "title": "Bagikan statistik penggunaan anonim",
         "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
-      }
+      },
+      "watchHistory": "Riwayat tontonan",
+      "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton"
     },
     "livePresence": {
       "title": "Kehadiran live",
@@ -4706,6 +4708,27 @@
       "unavailable": "Video ini tidak tersedia.",
       "watchOnMention": "Tonton di Mention",
       "openOnMention": "Buka di Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (otomatis)"
+    },
+    "library": {
+      "failed": "Tidak dapat mengubah histori. Coba lagi.",
+      "pausedNote": "Histori tontonan dijeda. Video yang ditonton tidak ditambahkan dan tidak dilanjutkan dari posisi terakhir.",
+      "resume": "Aktifkan histori tontonan",
+      "pause": "Jeda histori tontonan",
+      "clearAll": "Hapus semua histori tontonan",
+      "historyEmptyTitle": "Belum ada histori tontonan",
+      "historyEmpty": "Video yang kamu tonton akan muncul di sini.",
+      "remove": "Hapus dari histori tontonan",
+      "history": "Histori",
+      "clearMessage": "Semua video yang kamu tonton dihapus, dan tidak ada yang dilanjutkan dari posisi terakhir.",
+      "clear": "Hapus",
+      "clearTitle": "Hapus semua histori tontonan?",
+      "pauseMessage": "Video yang ditonton saat dijeda tidak ditambahkan ke histori dan tidak dilanjutkan dari posisi terakhir.",
+      "pauseConfirm": "Jeda",
+      "signedOut": "Pantau apa yang kamu tonton",
+      "pauseTitle": "Jeda histori tontonan?"
     }
   },
   "colorPreset": {

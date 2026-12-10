@@ -1459,7 +1459,9 @@
         "section": "Nutzungsstatistiken",
         "title": "Anonyme Nutzungsstatistiken teilen",
         "description": "Profilbesuche und Link-Klicks von diesem Gerät werden anonym gezählt. Gespeichert werden nur Tagessummen, nie wer du bist. Aus, bis du es einschaltest."
-      }
+      },
+      "watchHistory": "Wiedergabeverlauf",
+      "watchHistoryDesc": "Angesehene Videos ansehen, pausieren oder löschen"
     },
     "livePresence": {
       "title": "Live-Präsenz",
@@ -4706,6 +4708,27 @@
       "unavailable": "Dieses Video ist nicht verfügbar.",
       "watchOnMention": "Auf Mention ansehen",
       "openOnMention": "Auf Mention öffnen"
+    },
+    "captions": {
+      "auto": "{{language}} (automatisch)"
+    },
+    "library": {
+      "failed": "Dein Verlauf konnte nicht geändert werden. Versuche es erneut.",
+      "pausedNote": "Dein Wiedergabeverlauf ist pausiert. Angesehene Videos werden nicht gespeichert und nicht fortgesetzt.",
+      "resume": "Wiedergabeverlauf aktivieren",
+      "pause": "Wiedergabeverlauf pausieren",
+      "clearAll": "Gesamten Verlauf löschen",
+      "historyEmptyTitle": "Noch kein Wiedergabeverlauf",
+      "historyEmpty": "Videos, die du ansiehst, erscheinen hier.",
+      "remove": "Aus dem Verlauf entfernen",
+      "history": "Verlauf",
+      "clearMessage": "Alle angesehenen Videos werden entfernt und keines wird dort fortgesetzt, wo du aufgehört hast.",
+      "clear": "Löschen",
+      "clearTitle": "Gesamten Verlauf löschen?",
+      "pauseMessage": "Videos, die du während der Pause ansiehst, werden nicht gespeichert und nicht dort fortgesetzt, wo du aufgehört hast.",
+      "pauseConfirm": "Pausieren",
+      "signedOut": "Behalte im Blick, was du schaust",
+      "pauseTitle": "Wiedergabeverlauf pausieren?"
     }
   },
   "colorPreset": {

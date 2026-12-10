@@ -1,0 +1,212 @@
+// Watch history, in Settings › Privacy (`privacy/watch-history`): the videos the reader watched, newest first, a page at a time
+// (`GET /watch/history`), each a row with the red line of how far they got and its menu's "Remove from watch history"
+// (`DELETE /watch/history/:postId`); above them "Pause watch history" (`PUT /watch/history/settings`, asked first: while paused
+// nothing new is recorded and nothing picks up where it was left) or "Turn on watch history", and "Clear all watch history"
+// (`DELETE /watch/history`, asked first). Each write changes the page at once and puts it back if the server refuses; once the server
+// took it, every card in the app agrees (`WatchProgress`). Signed out, the sign-in prompt. The removed Library's history, moved here.
+
+import Core
+import Home
+import Illustrations
+import Media
+import MentionTypes
+import Session
+import SettingsDialog
+
+public struct WatchHistorySettingsPage: View {
+  private let session = MentionSession.shared
+  @State private var items: [WatchHistoryItem] = []
+  @State private var next: String? = none
+  @State private var loaded: Bool = false
+  @State private var loading: Bool = false
+  @State private var failed: Bool = false
+  @State private var paused: Bool = false
+
+  func client() -> HTTPClient { session.client(language: "") }
+
+  func failedToast() {
+    toast(String(localized: "watch.library.failed", defaultValue: "Couldn’t change your history. Try again."), type: "error")
+  }
+
+  /// The first page (`fresh`) or the next, and whether the history is paused.
+  func read(fresh: Bool) async {
+    if !session.signedIn || loading || (!fresh && next == none) { return }
+    loading = true
+    failed = false
+    do {
+      let page = try await readWatchHistory(client(), after: fresh ? none : next)
+      let shown = page.items.filter { $0.post != none }
+      items = fresh ? shown : items + shown.filter { item in !items.contains(where: { $0.id == item.id }) }
+      next = page.next
+    } catch { failed = true }
+    loaded = true
+    loading = false
+    if fresh, let isPaused = await readWatchHistoryPaused(client()) {
+      paused = isPaused
+      WatchProgress.shared.setPaused(isPaused)
+    }
+  }
+
+  /// One video out of the history: gone at once, back if the server refuses.
+  func remove(_ item: WatchHistoryItem) async {
+    let before = items
+    items = items.filter { $0.id != item.id }
+    if await sendWatchWrite(client(), watchHistoryRemoveRequest(item.id)) {
+      WatchProgress.shared.forget(item.id)
+    } else {
+      items = before
+      failedToast()
+    }
+  }
+
+  /// The whole history cleared, once asked.
+  func clearAll() async {
+    let sure = await confirm(
+      title: String(localized: "watch.library.clearTitle", defaultValue: "Clear all watch history?"),
+      message: String(localized: "watch.library.clearMessage", defaultValue: "Every video you watched is removed, and none picks up where you left off."),
+      confirmLabel: String(localized: "watch.library.clear", defaultValue: "Clear"),
+      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      destructive: true,
+    )
+    if !sure { return }
+    let before = items
+    let cursor = next
+    items = []
+    next = none
+    if await sendWatchWrite(client(), watchHistoryRemoveRequest()) {
+      WatchProgress.shared.forgetAll()
+    } else {
+      items = before
+      next = cursor
+      failedToast()
+    }
+  }
+
+  /// The history paused (once asked) or recording again.
+  func setPaused(_ on: Bool) async {
+    if on {
+      let sure = await confirm(
+        title: String(localized: "watch.library.pauseTitle", defaultValue: "Pause watch history?"),
+        message: String(
+          localized: "watch.library.pauseMessage",
+          defaultValue: "Videos you watch while it’s paused aren’t added to your history and don’t pick up where you left off.",
+        ),
+        confirmLabel: String(localized: "watch.library.pauseConfirm", defaultValue: "Pause"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      )
+      if !sure { return }
+    }
+    paused = on
+    if await sendWatchWrite(client(), watchHistoryPauseRequest(on)) {
+      WatchProgress.shared.setPaused(on)
+    } else {
+      paused = !on
+      failedToast()
+    }
+  }
+
+  /// A video opened from the history: the settings close first, then its watch page.
+  func open(_ path: String) {
+    mentionSettings.close()
+    push(href: path)
+  }
+
+  func controls() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      if paused {
+        Admonition {
+          Text(
+            String(
+              localized: "watch.library.pausedNote",
+              defaultValue: "Your watch history is paused. Videos you watch aren’t added and don’t pick up where you left off.",
+            ),
+          )
+        }
+        .style(.info)
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        Button(
+          Icon(paused ? .play : .pause),
+          Text(
+            paused ? String(localized: "watch.library.resume", defaultValue: "Turn on watch history")
+              : String(localized: "watch.library.pause", defaultValue: "Pause watch history"),
+          ),
+        )
+        .size(.compact)
+        .style(.outline)
+        .tint(.neutral)
+        .onPress { Task { await setPaused(!paused) } }
+        if !items.isEmpty {
+          Button(Icon(.deleteBin), Text(String(localized: "watch.library.clearAll", defaultValue: "Clear all watch history")))
+          .size(.compact)
+          .style(.outline)
+          .tint(.neutral)
+          .onPress { Task { await clearAll() } }
+        }
+      }
+      .wrap()
+    }
+    .frame(width: .full)
+  }
+
+  func row(_ item: WatchHistoryItem) -> View {
+    if let post = item.post, let entry = libraryEntry(post, mediaIndex: item.mediaIndex, position: item.position) {
+      LibraryVideoRow(
+        item: librarySuggestion(post, entry),
+        address: libraryVideoAddress(entry),
+        onPlace: { path in open(path) },
+        actions: [
+          LibraryRowAction(
+            id: "remove",
+            label: String(localized: "watch.library.remove", defaultValue: "Remove from watch history"),
+            icon: .deleteBin,
+            destructive: true,
+          ),
+        ],
+        onAction: { _ in Task { await remove(item) } },
+      )
+    } else {
+      EmptyView()
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "watch.library.signedOut", defaultValue: "Keep track of what you watch"),
+        illustration: MediaIllustration(size: EMPTY_STATE_ART),
+        skeleton: LibraryListSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        VStack(alignment: .leading, spacing: .lg) {
+          controls()
+          VStack(alignment: .leading, spacing: .sm) {
+            if !loaded && items.isEmpty {
+              LibraryListSkeleton()
+            } else if failed && items.isEmpty {
+              EmptyState(String(localized: "watch.library.failed", defaultValue: "Couldn’t change your history. Try again."))
+              .style(.compact)
+              .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read(fresh: true) } })
+            } else if items.isEmpty {
+              EmptyState(String(localized: "watch.library.historyEmptyTitle", defaultValue: "No watch history yet"))
+              .illustration(MediaIllustration(size: EMPTY_STATE_ART))
+              .description(String(localized: "watch.library.historyEmpty", defaultValue: "Videos you watch will show up here."))
+            } else {
+              for item in items { row(item).id(item.id) }
+              if next != none {
+                Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+                .size(.compact)
+                .style(.subtle)
+                .tint(.neutral)
+                .disabled(loading)
+                .onPress { Task { await read(fresh: false) } }
+              }
+            }
+          }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await read(fresh: true) }
+  }
+}

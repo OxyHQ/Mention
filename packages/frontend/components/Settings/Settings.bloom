@@ -125,6 +125,8 @@ public func settingsPageTitle(_ page: String) -> String? {
     return String(localized: "settings.privacy.mutedAccounts.title", defaultValue: "Muted accounts")
   case "privacy/muted-lanes":
     return String(localized: "lanes.muted.title", defaultValue: "Muted lanes")
+  case "privacy/watch-history":
+    return String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history")
   case "privacy/online-status":
     return String(localized: "settings.privacy.onlineStatus.title", defaultValue: "Online status")
   case "privacy/profile-visibility":

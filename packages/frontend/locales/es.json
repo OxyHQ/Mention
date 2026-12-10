@@ -1480,7 +1480,9 @@
         "section": "Estadísticas de uso",
         "title": "Compartir estadísticas de uso anónimas",
         "description": "Cuenta de forma anónima las visitas a perfiles y los clics en enlaces desde este dispositivo. Solo se guardan totales diarios, nunca quién eres. Desactivado salvo que lo actives."
-      }
+      },
+      "watchHistory": "Historial de reproducciones",
+      "watchHistoryDesc": "Ve, pausa o borra los vídeos que has visto"
     },
     "livePresence": {
       "title": "Presencia en directo",
@@ -4761,6 +4763,27 @@
       "unavailable": "Este video no está disponible.",
       "watchOnMention": "Ver en Mention",
       "openOnMention": "Abrir en Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (automáticos)"
+    },
+    "library": {
+      "failed": "No se pudo cambiar tu historial. Inténtalo de nuevo.",
+      "pausedNote": "Tu historial está en pausa. Los vídeos que ves no se añaden ni se reanudan donde los dejaste.",
+      "resume": "Activar historial",
+      "pause": "Pausar historial",
+      "clearAll": "Borrar todo el historial",
+      "historyEmptyTitle": "Aún no hay historial",
+      "historyEmpty": "Los vídeos que veas aparecerán aquí.",
+      "remove": "Quitar del historial",
+      "history": "Historial",
+      "clearMessage": "Se quitan todos los vídeos que viste y ninguno se reanudará donde lo dejaste.",
+      "clear": "Borrar",
+      "clearTitle": "¿Borrar todo el historial?",
+      "pauseMessage": "Los vídeos que veas mientras esté en pausa no se añaden al historial ni se reanudan donde los dejaste.",
+      "pauseConfirm": "Pausar",
+      "signedOut": "Sigue lo que ves",
+      "pauseTitle": "¿Pausar el historial?"
     }
   },
   "colorPreset": {

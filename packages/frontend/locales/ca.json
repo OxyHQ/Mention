@@ -1480,7 +1480,9 @@
         "section": "Estadístiques d'ús",
         "title": "Comparteix estadístiques d'ús anònimes",
         "description": "Compta de manera anònima les visites a perfils i els clics en enllaços des d'aquest dispositiu. Només es desen totals diaris, mai qui ets. Desactivat tret que l'activis."
-      }
+      },
+      "watchHistory": "Historial de reproduccions",
+      "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist"
     },
     "livePresence": {
       "title": "Presència en directe",
@@ -4761,6 +4763,27 @@
       "unavailable": "Aquest vídeo no està disponible.",
       "watchOnMention": "Mira-ho a Mention",
       "openOnMention": "Obre a Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (automàtics)"
+    },
+    "library": {
+      "failed": "No s’ha pogut canviar l’historial. Torna-ho a provar.",
+      "pausedNote": "L’historial està en pausa. Els vídeos que mires no s’hi afegeixen ni es reprenen on els vas deixar.",
+      "resume": "Activa l’historial",
+      "pause": "Posa en pausa l’historial",
+      "clearAll": "Esborra tot l’historial",
+      "historyEmptyTitle": "Encara no hi ha historial",
+      "historyEmpty": "Els vídeos que miris apareixeran aquí.",
+      "remove": "Treu de l’historial",
+      "history": "Historial",
+      "clearMessage": "S’eliminen tots els vídeos que has mirat i cap no es reprendrà on el vas deixar.",
+      "clear": "Esborra",
+      "clearTitle": "Vols esborrar tot l’historial?",
+      "pauseMessage": "Els vídeos que miris amb la pausa activada no s’afegeixen a l’historial ni es reprenen on els vas deixar.",
+      "pauseConfirm": "Posa en pausa",
+      "signedOut": "Segueix el que mires",
+      "pauseTitle": "Vols posar en pausa l’historial?"
     }
   },
   "colorPreset": {

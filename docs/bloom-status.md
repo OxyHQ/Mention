@@ -42,7 +42,9 @@ Avisos:
   de stories.
 - ✅ Tirar para refrescar (nativo), impresiones y teclas j/k.
 - 🟡 Falta:
-  - volver a pulsar la pestaña Home no refresca: el renderizador web de Bloom aún no dibuja `.onReselect`;
+  - (hecho) volver a pulsar Home: en la web sube al principio si estabas abajo y, arriba, vuelve a leer la pestaña
+    del feed que tienes delante; en Android vuelve a leerla (`Tab.onReselect` de Bloom), pero aún no sube sola al
+    principio;
   - no hay error boundaries por post;
   - no hay `FeedUpdatePolicy` (pausar actualizaciones mientras lees, por columna del Deck);
   - no hay resaltado del hilo al pasar el ratón.
@@ -175,13 +177,13 @@ Avisos:
   - guardar en una playlist funciona, y la página de cada playlist también;
   - en tu propio perfil, la pestaña Playlists lista todas las tuyas, «Ver más tarde» primero, con su
     visibilidad (la Library se quitó en [`d0bd62034`](https://github.com/OxyHQ/Mention/commit/d0bd62034)).
-- 🟡 **Historial:**
-  - solo hay retomar y «Seguir viendo»;
-  - no hay pantalla para verlo, pausarlo o borrarlo; la API ya existe. La original no tenía historial y
-    `/library/history` se quitó a propósito: hace falta tu sí para una pantalla o ruta nueva (o decir en
-    qué pantalla existente va, por ejemplo Ajustes › Privacidad).
-- 🟡 **Clips:** faltan la burbuja de repost y el PiP en Android.
-- 🟡 Las pistas automáticas no llevan su etiqueta «auto».
+- ✅ **Historial:** retomar, «Seguir viendo» y, en Ajustes › Privacidad › Historial de reproducciones, la lista
+  con «Quitar del historial», pausar (pregunta antes) y borrarlo todo (pregunta antes)
+  (`WatchHistorySettings.bloom`).
+- 🟡 **Clips:**
+  - (hecho) la burbuja de repost: tu avatar con la marca y «Add a thought…» (traducido), que abre la cita;
+  - falta el PiP en Android: el runtime Android de Bloom aún no tiene imagen en imagen (en la web sí funciona).
+- ✅ Las pistas automáticas dicen «(automáticos)» tras su idioma, como el «generados automáticamente» de YouTube.
 - ❌ **Subtítulos automáticos (Kaana):** no están conectados; es una decisión pendiente (ver
   [Antes del lanzamiento](#lo-que-tienes-que-hacer-antes-del-lanzamiento)).
 - Commits:
@@ -204,11 +206,13 @@ Avisos:
 - ✅ **Temas y tendencias:** `/t/<nombre>`, hashtags con Suscribirse, `/trend-graph` y contexto de
   tema.
 - 🟡 Falta:
-  - la caja de búsqueda no escribe `?q=` en la URL;
+  - (hecho) `?q=` en la dirección: rellena la caja y busca, también si cambia con Búsqueda delante; al vaciar la caja
+    se quita, como la original;
   - no está el bloqueo para cuentas supervisadas;
   - (hecho) «No me interesa» oculta la tendencia en todas las superficies durante la visita, como la
     original, que tampoco lo guardaba (`HiddenTrends.bloom`);
-  - la página de tema no tiene «Denunciar» ni el menú «…».
+  - (hecho) la página de tema tiene «Denunciar» (la hoja de denuncia, `reportedType: trend`) junto a Compartir;
+    falta el menú «…», que la original solo mostraba si el tema está en la tanda en vivo.
 - Commits:
   [`e1a8c84dc`](https://github.com/OxyHQ/Mention/commit/e1a8c84dc),
   [`b01c4109c`](https://github.com/OxyHQ/Mention/commit/b01c4109c).

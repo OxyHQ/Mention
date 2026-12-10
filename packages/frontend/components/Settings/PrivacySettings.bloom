@@ -311,6 +311,11 @@ public struct PrivacySettingsPage: View {
               .wrapControl()
               .description(String(localized: "lanes.muted.settingsDesc", defaultValue: "Hide one track of an account you follow"))
               .trailing(privacyOpenButton(String(localized: "lanes.muted.title", defaultValue: "Muted lanes"), "privacy/muted-lanes"))
+              // The videos the reader watched (Watch's history): the list, its pause and its clear, on a page of its own.
+              GroupedSectionItem(String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.watchHistoryDesc", defaultValue: "See, pause or clear the videos you watched"))
+              .trailing(privacyOpenButton(String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history"), "privacy/watch-history"))
               GroupedSectionItem(String(localized: "settings.privacy.hideLikeShareCounts", defaultValue: "Hide like and share counts"))
               .wrapControl()
               .description(String(localized: "settings.privacy.hideLikeShareCountsDesc", defaultValue: "Hide engagement counts on posts"))

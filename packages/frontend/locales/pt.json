@@ -1480,7 +1480,9 @@
         "section": "Estatísticas de uso",
         "title": "Compartilhar estatísticas de uso anônimas",
         "description": "Conta de forma anônima as visitas a perfis e os cliques em links deste dispositivo. Só são guardados totais diários, nunca quem você é. Desativado, a menos que você ative."
-      }
+      },
+      "watchHistory": "Histórico de exibição",
+      "watchHistoryDesc": "Veja, pause ou limpe os vídeos que você assistiu"
     },
     "livePresence": {
       "title": "Presença em direto",
@@ -4761,6 +4763,27 @@
       "unavailable": "Este vídeo não está disponível.",
       "watchOnMention": "Assistir no Mention",
       "openOnMention": "Abrir no Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (automáticas)"
+    },
+    "library": {
+      "failed": "Não foi possível alterar seu histórico. Tente de novo.",
+      "pausedNote": "Seu histórico está pausado. Os vídeos assistidos não são adicionados nem continuam de onde você parou.",
+      "resume": "Ativar histórico",
+      "pause": "Pausar histórico",
+      "clearAll": "Limpar todo o histórico",
+      "historyEmptyTitle": "Ainda não há histórico",
+      "historyEmpty": "Os vídeos que você assistir aparecerão aqui.",
+      "remove": "Remover do histórico",
+      "history": "Histórico",
+      "clearMessage": "Todos os vídeos assistidos são removidos e nenhum continuará de onde você parou.",
+      "clear": "Limpar",
+      "clearTitle": "Limpar todo o histórico?",
+      "pauseMessage": "Os vídeos assistidos durante a pausa não entram no histórico e não continuam de onde você parou.",
+      "pauseConfirm": "Pausar",
+      "signedOut": "Acompanhe o que você assiste",
+      "pauseTitle": "Pausar o histórico?"
     }
   },
   "colorPreset": {

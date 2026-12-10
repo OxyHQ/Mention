@@ -1480,7 +1480,9 @@
         "section": "Statistiques d'utilisation",
         "title": "Partager des statistiques d'utilisation anonymes",
         "description": "Compte anonymement les visites de profils et les clics sur les liens depuis cet appareil. Seuls des totaux quotidiens sont conservés, jamais votre identité. Désactivé sauf si vous l'activez."
-      }
+      },
+      "watchHistory": "Historique des vidéos",
+      "watchHistoryDesc": "Consulte, mets en pause ou efface les vidéos regardées"
     },
     "livePresence": {
       "title": "Présence en direct",
@@ -4761,6 +4763,27 @@
       "unavailable": "Cette vidéo n’est pas disponible.",
       "watchOnMention": "Regarder sur Mention",
       "openOnMention": "Ouvrir sur Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (automatiques)"
+    },
+    "library": {
+      "failed": "Impossible de modifier votre historique. Réessayez.",
+      "pausedNote": "Votre historique est suspendu. Les vidéos regardées ne sont pas ajoutées et ne reprennent pas là où vous vous étiez arrêté.",
+      "resume": "Activer l’historique",
+      "pause": "Suspendre l’historique",
+      "clearAll": "Effacer tout l’historique",
+      "historyEmptyTitle": "Aucun historique pour l’instant",
+      "historyEmpty": "Les vidéos que vous regardez apparaîtront ici.",
+      "remove": "Retirer de l’historique",
+      "history": "Historique",
+      "clearMessage": "Toutes les vidéos regardées sont retirées et aucune ne reprendra là où vous vous étiez arrêté.",
+      "clear": "Effacer",
+      "clearTitle": "Effacer tout l’historique ?",
+      "pauseMessage": "Les vidéos regardées pendant la pause ne sont pas ajoutées à l’historique et ne reprennent pas là où vous vous étiez arrêté.",
+      "pauseConfirm": "Suspendre",
+      "signedOut": "Retrouvez ce que vous regardez",
+      "pauseTitle": "Suspendre l’historique ?"
     }
   },
   "colorPreset": {

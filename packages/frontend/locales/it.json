@@ -1480,7 +1480,9 @@
         "section": "Statistiche di utilizzo",
         "title": "Condividi statistiche di utilizzo anonime",
         "description": "Conta in modo anonimo le visite ai profili e i clic sui link da questo dispositivo. Vengono conservati solo i totali giornalieri, mai chi sei. Disattivato finché non lo attivi."
-      }
+      },
+      "watchHistory": "Cronologia visualizzazioni",
+      "watchHistoryDesc": "Vedi, metti in pausa o cancella i video che hai guardato"
     },
     "livePresence": {
       "title": "Presenza live",
@@ -4761,6 +4763,27 @@
       "unavailable": "Questo video non è disponibile.",
       "watchOnMention": "Guarda su Mention",
       "openOnMention": "Apri su Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (automatici)"
+    },
+    "library": {
+      "failed": "Impossibile modificare la cronologia. Riprova.",
+      "pausedNote": "La cronologia è in pausa. I video guardati non vengono aggiunti e non riprendono da dove li avevi lasciati.",
+      "resume": "Attiva cronologia",
+      "pause": "Sospendi cronologia",
+      "clearAll": "Cancella tutta la cronologia",
+      "historyEmptyTitle": "Ancora nessuna cronologia",
+      "historyEmpty": "I video che guardi appariranno qui.",
+      "remove": "Rimuovi dalla cronologia",
+      "history": "Cronologia",
+      "clearMessage": "Tutti i video guardati vengono rimossi e nessuno riprenderà da dove l’avevi lasciato.",
+      "clear": "Cancella",
+      "clearTitle": "Cancellare tutta la cronologia?",
+      "pauseMessage": "I video guardati durante la pausa non vengono aggiunti alla cronologia e non riprendono da dove li avevi lasciati.",
+      "pauseConfirm": "Sospendi",
+      "signedOut": "Tieni traccia di ciò che guardi",
+      "pauseTitle": "Sospendere la cronologia?"
     }
   },
   "colorPreset": {

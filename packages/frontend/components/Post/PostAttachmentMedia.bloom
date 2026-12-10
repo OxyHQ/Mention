@@ -195,14 +195,30 @@ struct PostStripVideo: View {
   }
 }
 
+/// A caption language's own name (`composeLanguage`): the tag's entry, else its base language's name without the region (`es`:
+/// "Español"), else the tag itself.
+public func captionLanguageName(_ lang: String) -> String {
+  let exact = composeLanguage(lang)
+  if exact.nativeName != lang { return exact.nativeName }
+  let base = lang.components(separatedBy: "-").first ?? lang
+  guard let entry = COMPOSE_LANGUAGES.first(where: { ($0.tag.components(separatedBy: "-").first ?? $0.tag) == base }) else { return lang }
+  return entry.nativeName.components(separatedBy: " (").first ?? entry.nativeName
+}
+
 /// A video's caption tracks as Bloom's player takes them (`Video(…).captions`): each one the server served with its WebVTT file's address
 /// (`MediaItem.captions`, Oxy's: uploaded by the owner, or written by speech-to-text), named by its label (the language's own name unless
-/// the owner named it), else its language.
+/// the owner named it), else its language. A track speech-to-text wrote (`auto`) says so after its name, "English (auto)", as YouTube's
+/// "English (auto-generated)": the reader tells it from the owner's own.
 public func mediaCaptions(_ item: MediaItem) -> [VideoCaption] {
   var out: [VideoCaption] = []
   for caption in item.captions ?? [] {
     guard let url = caption.url, !url.isEmpty, !caption.lang.isEmpty else { continue }
-    out.append(VideoCaption(url: url, lang: caption.lang, label: caption.label.isEmpty ? none : caption.label))
+    var label: String? = caption.label.isEmpty ? none : caption.label
+    if caption.auto {
+      let name = label ?? captionLanguageName(caption.lang)
+      label = String(localized: "watch.captions.auto", args: ["language": name], defaultValue: "{language} (auto)")
+    }
+    out.append(VideoCaption(url: url, lang: caption.lang, label: label))
   }
   return out
 }
