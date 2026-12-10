@@ -23,6 +23,7 @@ import { eventAttendance } from '../../../db/schema/events';
 import {
   stories,
   storyCloseFriends,
+  storyHighlights,
   storyLikes,
   storyMutes,
   storyOverlays,
@@ -754,6 +755,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   'mutes.mutedId': deleteRows('account', mutes, mutes.id, accountIs(mutes.mutedId)),
   'mute_words.userId': deleteRows('account', muteWords, muteWords.id, accountIs(muteWords.userId)),
   'stories.oxyUserId': deleteRows('account', stories, stories.id, accountIs(stories.oxyUserId)),
+  'story_highlights.oxyUserId': deleteRows(
+    'account',
+    storyHighlights,
+    storyHighlights.id,
+    accountIs(storyHighlights.oxyUserId),
+  ),
   'story_overlays.mentionedOxyUserId': deleteRows(
     'account',
     storyOverlays,

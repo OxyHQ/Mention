@@ -306,7 +306,31 @@ A story the reader may not see answers `404`, like one that does not exist.
 A mention overlay notifies the person it names (`story_mention`); on a
 close-friends story only when they are a close friend. The notifications about a
 story carry `entityType: 'story'`; a reply's carries the private mention's post. A
-story is deleted, with its views, likes and reactions, a week after it came down.
+story that came down stays in its author's archive until they delete it (`DELETE
+/stories/:id`, which also takes it out of every highlight) or the account is erased.
+
+### Highlights
+
+A highlight is a titled, ordered set of a person's own stories, kept on their profile
+after the stories came down, with a cover: one of its stories, or an image the author
+uploaded to their Oxy files (made public, as a story's media is), else its first story.
+Every client reads and edits them. Another reader sees the stories of a highlight they
+could see were the stories up — the profile's own rules, and each story's audience — and
+a highlight none of whose stories they may see answers `404` and is left out of the list.
+Its author sees every one of theirs, an emptied one too. Up to 100 highlights of up to 100
+stories each, a title of 1 to 30 characters.
+
+| Method | Path | Meaning |
+| --- | --- | --- |
+| GET | `/stories/archive?cursor=` | The reader's own stories, up now or down, newest first, 30 a page, with `nextCursor` while more follow |
+| GET | `/stories/highlights/users/:userId` | That person's highlights the reader may see, newest first: `title`, `coverUrl` (or `coverBackground` for words on a colour), `itemCount`; the author also gets their `coverStoryId` / `coverMediaId` |
+| GET | `/stories/highlights/:id` | `{ highlight, user, isOwn, items }`, the items the stories' own shape |
+| POST | `/stories/highlights` | `{ title, storyIds, coverStoryId? \| coverMediaId? }`, the author's own stories in order; `201` with the highlight as `GET` answers it |
+| PATCH | `/stories/highlights/:id` | Any of `title`, `storyIds` (replaces the stories and their order), `coverStoryId` or `coverMediaId` (one replaces the other; `null` for both: the first story); a cover story no longer in it is let go |
+| DELETE | `/stories/highlights/:id` | The author's own; its stories stay in the archive |
+
+`GET /profile/design/:userId` carries `highlightsCount` while the account keeps some, so a
+client can hold the highlights row's room from the first frame.
 
 ## Search and statistics
 

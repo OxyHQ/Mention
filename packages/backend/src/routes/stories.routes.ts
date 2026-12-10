@@ -1,13 +1,17 @@
 /**
  * `/stories` (authenticated): the tray, a person's stories, making and deleting one, seen state,
- * "Seen by", likes, reactions, replies, close friends and story mutes. docs/api.mdx "Stories";
- * the rules are in `services/stories/storyService.ts`.
+ * "Seen by", likes, reactions, replies, close friends and story mutes; the reader's archive and
+ * everyone's highlights. docs/api.mdx "Stories" and "Highlights"; the rules are in
+ * `services/stories/storyService.ts` and `services/stories/highlightService.ts`.
  */
 
 import { Router, type Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import type {
   CreateStoryResponse,
+  StoryArchiveResponse,
+  StoryHighlightResponse,
+  StoryHighlightsResponse,
   StoryPeopleResponse,
   StoryReplyResponse,
   StoryTrayResponse,
@@ -33,6 +37,14 @@ import {
   unmuteStories,
   type StoryReader,
 } from '../services/stories/storyService';
+import {
+  createHighlight,
+  deleteHighlight,
+  highlightFor,
+  highlightsOfUser,
+  storyArchive,
+  updateHighlight,
+} from '../services/stories/highlightService';
 import { ApiError } from '../utils/error';
 import { logger } from '../utils/logger';
 
@@ -88,6 +100,60 @@ router.get(
       stories: await storiesOfUser(reader, requiredParam(req, 'userId')),
     };
     res.json(body);
+  }),
+);
+
+router.get(
+  '/archive',
+  handle('reading the archive', async (reader, req, res) => {
+    const body: StoryArchiveResponse = await storyArchive(reader, req.query.cursor);
+    res.json(body);
+  }),
+);
+
+router.get(
+  '/highlights/users/:userId',
+  handle("reading a person's highlights", async (reader, req, res) => {
+    const body: StoryHighlightsResponse = {
+      highlights: await highlightsOfUser(reader, requiredParam(req, 'userId')),
+    };
+    res.json(body);
+  }),
+);
+
+router.post(
+  '/highlights',
+  handle('creating a highlight', async (reader, req, res) => {
+    const body: StoryHighlightResponse = await createHighlight(reader, req.body ?? {});
+    res.status(201).json(body);
+  }),
+);
+
+router.get(
+  '/highlights/:id',
+  handle('reading a highlight', async (reader, req, res) => {
+    const body: StoryHighlightResponse = await highlightFor(reader, requiredParam(req, 'id'));
+    res.json(body);
+  }),
+);
+
+router.patch(
+  '/highlights/:id',
+  handle('editing a highlight', async (reader, req, res) => {
+    const body: StoryHighlightResponse = await updateHighlight(
+      reader,
+      requiredParam(req, 'id'),
+      req.body ?? {},
+    );
+    res.json(body);
+  }),
+);
+
+router.delete(
+  '/highlights/:id',
+  handle('deleting a highlight', async (reader, req, res) => {
+    await deleteHighlight(reader, requiredParam(req, 'id'));
+    res.status(204).end();
   }),
 );
 

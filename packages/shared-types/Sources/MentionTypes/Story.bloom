@@ -53,6 +53,54 @@ public let MAX_STORY_TEXT_LENGTH = 500
 /// Overlays one story may carry.
 public let MAX_STORY_OVERLAYS = 20
 
+/// `GET /stories/archive`: the reader's own stories, up now or down, newest first.
+public struct StoryArchiveResponse: Codable {
+    public var items: [HydratedStory]
+  /// Pass back as `?cursor=` for the next page; absent on the last.
+    public var nextCursor: String? = none
+}
+
+/// `GET /stories/highlights/users/:userId`: that person's highlights the reader may see, newest first.
+public struct StoryHighlightsResponse: Codable {
+    public var highlights: [HydratedStoryHighlight]
+}
+
+/// `GET /stories/highlights/:id`, and what a create or an edit answers.
+public struct StoryHighlightResponse: Codable {
+    public var highlight: HydratedStoryHighlight
+  /// Its author.
+    public var user: PostUser
+  /// The reader is its author.
+    public var isOwn: Bool
+  /// Its stories the reader may see, in the author's order.
+    public var items: [HydratedStory]
+}
+
+/// `POST /stories/highlights`.
+public struct CreateStoryHighlightRequest: Codable {
+    public var title: String
+  /// Stories of the author's own (up now or in the archive), in the order the highlight shows them.
+    public var storyIds: [String]
+  /// The cover: one of `storyIds`, or an image the author uploaded to their Oxy files; neither: the first story.
+    public var coverStoryId: String? = none
+    public var coverMediaId: String? = none
+}
+
+/// `PATCH /stories/highlights/:id`: only what changes. `storyIds` replaces the stories and their
+/// order; a cover replaces the other kind; `null` for both puts the first story back as the cover.
+public struct UpdateStoryHighlightRequest: Codable {
+    public var title: String? = none
+    public var storyIds: [String]? = none
+    @jsNull public var coverStoryId: String? = none
+    @jsNull public var coverMediaId: String? = none
+}
+
+/// Stories one highlight may hold.
+public let MAX_STORY_HIGHLIGHT_ITEMS = 100
+
+/// Characters a highlight's title may hold.
+public let MAX_STORY_HIGHLIGHT_TITLE_LENGTH = 30
+
 /// A person and their stories up now, oldest first, as the tray and the viewer show them.
 public struct StoryTrayUser: Codable {
     public var user: PostUser
@@ -136,6 +184,26 @@ public struct StoryViewerEntry: Codable {
     public var liked: Bool
   /// The emoji they reacted with, if any.
     public var reaction: String? = none
+}
+
+/// A highlight as a reader receives it (a profile lists them).
+public struct HydratedStoryHighlight: Codable, Identifiable {
+    public var id: String
+    public var title: String
+  /// The cover's picture: the image the author uploaded, else the cover story's picture or video
+  /// still. Absent when the cover is words on a colour (`coverBackground`).
+    public var coverUrl: String? = none
+  /// The cover story's colour, `#RRGGBB`, when it is words on a colour.
+    public var coverBackground: String? = none
+  /// How many of its stories the reader may see.
+    public var itemCount: Int
+  /// ISO times.
+    public var createdAt: String
+    public var updatedAt: String
+  /// The author's own choice of cover, sent to the author only: a story of the highlight, or an
+  /// image they uploaded. Neither: the first story is the cover.
+    public var coverStoryId: String? = none
+    public var coverMediaId: String? = none
 }
 
 @unknownCase(other) public enum StoryLayerKind: String, Codable, CaseIterable {

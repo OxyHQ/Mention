@@ -86,6 +86,14 @@ const ROOTS = [
   'StoryPeopleResponse',
   'MAX_STORY_TEXT_LENGTH',
   'MAX_STORY_OVERLAYS',
+  // A person's story archive and highlights.
+  'StoryArchiveResponse',
+  'StoryHighlightsResponse',
+  'StoryHighlightResponse',
+  'CreateStoryHighlightRequest',
+  'UpdateStoryHighlightRequest',
+  'MAX_STORY_HIGHLIGHT_ITEMS',
+  'MAX_STORY_HIGHLIGHT_TITLE_LENGTH',
   'UpdateMentionJobRequest',
   // Watch history and playlists (`watch.ts`).
   'AddPlaylistItemRequest',
