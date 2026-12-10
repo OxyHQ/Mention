@@ -62,12 +62,12 @@ public struct StoryArchiveResponse: Codable {
 
 /// `GET /stories/highlights/users/:userId`: that person's highlights the reader may see, newest first.
 public struct StoryHighlightsResponse: Codable {
-    public var highlights: [StoryHighlight]
+    public var highlights: [HydratedStoryHighlight]
 }
 
 /// `GET /stories/highlights/:id`, and what a create or an edit answers.
 public struct StoryHighlightResponse: Codable {
-    public var highlight: StoryHighlight
+    public var highlight: HydratedStoryHighlight
   /// Its author.
     public var user: PostUser
   /// The reader is its author.
@@ -186,8 +186,8 @@ public struct StoryViewerEntry: Codable {
     public var reaction: String? = none
 }
 
-/// A highlight as a profile lists it.
-public struct StoryHighlight: Codable, Identifiable {
+/// A highlight as a reader receives it (a profile lists them).
+public struct HydratedStoryHighlight: Codable, Identifiable {
     public var id: String
     public var title: String
   /// The cover's picture: the image the author uploaded, else the cover story's picture or video

@@ -195,8 +195,8 @@ export interface StoryArchiveResponse {
   nextCursor?: string;
 }
 
-/** A highlight as a profile lists it. */
-export interface StoryHighlight {
+/** A highlight as a reader receives it (a profile lists them). */
+export interface HydratedStoryHighlight {
   id: string;
   title: string;
   /**
@@ -221,12 +221,12 @@ export interface StoryHighlight {
 
 /** `GET /stories/highlights/users/:userId`: that person's highlights the reader may see, newest first. */
 export interface StoryHighlightsResponse {
-  highlights: StoryHighlight[];
+  highlights: HydratedStoryHighlight[];
 }
 
 /** `GET /stories/highlights/:id`, and what a create or an edit answers. */
 export interface StoryHighlightResponse {
-  highlight: StoryHighlight;
+  highlight: HydratedStoryHighlight;
   /** Its author. */
   user: PostUser;
   /** The reader is its author. */

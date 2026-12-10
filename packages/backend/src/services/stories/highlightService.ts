@@ -27,7 +27,7 @@ import {
   STORY_ARCHIVE_PAGE_SIZE,
   type CreateStoryHighlightRequest,
   type StoryArchiveResponse,
-  type StoryHighlight,
+  type HydratedStoryHighlight,
   type StoryHighlightResponse,
   type UpdateStoryHighlightRequest,
 } from '@mention/shared-types';
@@ -172,7 +172,7 @@ export function toHighlight(
   reader: StoryReader,
   highlight: StoryHighlightRow,
   visible: readonly StoryRow[],
-): StoryHighlight {
+): HydratedStoryHighlight {
   const isOwn = highlight.oxyUserId === reader.viewerId;
   const chosen = highlight.coverStoryId
     ? visible.find((row) => row.id === highlight.coverStoryId)
@@ -217,7 +217,7 @@ async function visibleItems(
 export async function highlightsOfUser(
   reader: StoryReader,
   authorId: string,
-): Promise<StoryHighlight[]> {
+): Promise<HydratedStoryHighlight[]> {
   const highlights = await highlightsOf(authorId);
   if (highlights.length === 0) return [];
   const items = await visibleItems(reader, highlights);
