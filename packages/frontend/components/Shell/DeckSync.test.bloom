@@ -19,3 +19,64 @@ test("a change of the reader's is sent until the account holds it") {
   #expect(deckStaysDirty(wasDirty: true, sent: false, remote: workspace(["a"]), next: workspace(["a"], sync: false)))
   #expect(!deckStaysDirty(wasDirty: true, sent: false, remote: workspace(["a"], sync: false), next: workspace(["a"], sync: false)))
 }
+
+/// A column with a history and its scroll places, as the wire holds it.
+func column(_ entries: [(String, String)], index: Int, offsets: [String: Double]) -> WirePanel {
+  var panel = WirePanel(source: "following", width: 458.0, resizable: true, appearance: "solid")
+  panel.navigation = WireNavigation(entries: entries.map { e in WireRoute(key: e.0, name: e.1) }, index: index)
+  panel.scrollOffsets = offsets.isEmpty ? none : offsets
+  return panel
+}
+
+test("the Deck drawn says the account's copy in its own words, which is no change to send (PUT /deck on every load, in a loop)") {
+  // The account's copy, as GET /deck answered it on the Pixel.
+  let held = WireWorkspace(
+    syncEnabled: true,
+    panels: [
+      "deck-2": column(
+        [("root", "/feeds/view?descriptor=following"), ("deck-2-1", "/feeds/view?descriptor=following"), ("deck-2-4", "/p/1")],
+        index: 1,
+        offsets: [scrollWireKey("deck-2", "deck-2-1"): 0.0, scrollWireKey("deck-2", "root"): 640.0],
+      ),
+    ],
+    order: ["deck-2", "deck-0"],
+  )
+  // The same workspace once drawn: an entry renumbered, a feed's address rewritten, the top dropped and the live place unmeasured (-1), the leading column first.
+  let drawn = WireWorkspace(
+    homeScreen: none,
+    syncEnabled: true,
+    panels: [
+      "deck-2": column(
+        [("root", "/feeds/view?descriptor=following"), ("deck-2#0-2", "/feeds/view/following"), ("deck-2-4", "/p/1")],
+        index: 1,
+        offsets: [scrollWireKey("deck-2", "deck-2#0-2"): -1.0, scrollWireKey("deck-2", "root"): 640.0],
+      ),
+    ],
+    order: ["deck-0", "deck-2"],
+  )
+  #expect(deckSameForSync(held, drawn))
+  #expect(!deckStaysDirty(wasDirty: false, sent: true, remote: held, next: drawn))
+  #expect(!deckStaysDirty(wasDirty: true, sent: false, remote: held, next: drawn))
+}
+
+test("a change the reader made is still one: another page, another place, another column") {
+  let base = WireWorkspace(
+    syncEnabled: true,
+    panels: ["deck-2": column([("root", "/explore"), ("a", "/p/1")], index: 1, offsets: [scrollWireKey("deck-2", "root"): 300.0])],
+    order: ["deck-2"],
+  )
+  var moved = base
+  moved.panels["deck-2"] = column([("root", "/explore"), ("a", "/p/2")], index: 1, offsets: [scrollWireKey("deck-2", "root"): 300.0])
+  #expect(!deckSameForSync(base, moved))
+  var scrolled = base
+  scrolled.panels["deck-2"] = column([("root", "/explore"), ("a", "/p/1")], index: 1, offsets: [scrollWireKey("deck-2", "root"): 900.0])
+  #expect(!deckSameForSync(base, scrolled))
+  var back = base
+  back.panels["deck-2"] = column([("root", "/explore"), ("a", "/p/1")], index: 0, offsets: [scrollWireKey("deck-2", "root"): 300.0])
+  #expect(!deckSameForSync(base, back))
+  var added = base
+  added.panels["deck-3"] = WirePanel(source: "saved", width: 390.0, resizable: true, appearance: "solid")
+  added.order = ["deck-2", "deck-3"]
+  #expect(!deckSameForSync(base, added))
+  #expect(deckStaysDirty(wasDirty: true, sent: false, remote: base, next: moved))
+}

@@ -34,13 +34,18 @@ public final class DeckSync {
   private var busy: Bool = false
   private var loaded: Bool = false
   private var retries: Int = 0
+  /// The workspace here as it stood once the account last answered: what a change is told from while the account holds no copy.
+  private var settled: WireWorkspace? = none
 
   public init() {}
 
   /// The workspace changes here (`DeckState.onSave`): the copy of it the account holds is out of date, and is sent shortly.
   public func changed() {
     if deck == none { return }
-    record.dirty = local() != remoteBase()
+    // The Deck saves when it is drawn too (a column's navigator renumbering the history it was given, its scroller reporting where it is): that says the
+    // account's copy in this device's words, not a change of the reader's, so only a difference the reader can have made is sent.
+    // With the account holding nothing, the workspace as it stood once the account was read is the reference.
+    if let base = remoteBase() ?? settled { record.dirty = !deckSameForSync(local(), base) } else { record.dirty = true }
     keep()
     if record.dirty { schedule(400) }
   }
@@ -53,6 +58,7 @@ public final class DeckSync {
     deck = state
     client = http
     record = store.value(SyncRecord.self, for: next) ?? SyncRecord()
+    settled = none
     loaded = false
     retries = 0
     generation = generation + 1
@@ -154,6 +160,7 @@ public final class DeckSync {
     record.revision = remote.revision
     record.base = remoteState.map { s in JSON.encode(WireWorkspace.self, s) }
     record.dirty = deckStaysDirty(wasDirty: wasDirty, sent: sent != none, remote: remoteState, next: next)
+    settled = local()
     keep()
   }
 
@@ -223,7 +230,7 @@ public final class DeckSync {
 public func deckStaysDirty(wasDirty: Bool, sent: Bool, remote: WireWorkspace?, next: WireWorkspace) -> Bool {
   if !sent && !wasDirty { return false }
   guard let held = remote else { return true }
-  return next.syncEnabled ? next != held : held.syncEnabled != false
+  return next.syncEnabled ? !deckSameForSync(next, held) : held.syncEnabled != false
 }
 
 /// `PUT /deck`'s body (`DeckWorkspaceUpdate`).

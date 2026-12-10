@@ -81,7 +81,7 @@ func sourcePath(_ name: String) -> String? {
 }
 
 /// The key of a screen's offset on the wire (`<panel id>:<entry key>`, percent-encoded, then a NUL as the original's scroll scope writes it).
-func scrollWireKey(_ panel: String, _ entry: String) -> String {
+public func scrollWireKey(_ panel: String, _ entry: String) -> String {
   percentEncoded("\(panel):\(entry)") + "%00"
 }
 
@@ -159,6 +159,50 @@ func deckToWire(_ snapshot: DeckSnapshot, homeScreen: Bool?, syncEnabled: Bool) 
     activePanel: snapshot.active,
   )
 }
+
+/// An address as this app writes it: a feed's `/feeds/view?descriptor=<d>` (the original's) is `/feeds/view/<d>` (`feedAddress`), what a column's navigator
+/// reports once it is drawn.
+func deckSyncRoute(_ name: String) -> String {
+  let prefix = "/feeds/view?descriptor="
+  if name.hasPrefix(prefix) && !name.contains("&") { return feedAddress(percentDecoded(String(name.dropFirst(prefix.count)))) }
+  return name
+}
+
+/// A workspace as far as the reader can have changed it, for telling a change of theirs from the Deck saying the same workspace in its own words once it is
+/// drawn: a column's history by its addresses (an entry's key is renumbered as its navigator restores it, a feed's address rewritten), its scroll places by the
+/// entry's place in that history and only where it is scrolled (the top, 0, is no place, and an unmeasured one is -1, which the wire refuses), and the columns' order
+/// without the leading one, which this app always draws first.
+public func deckSyncForm(_ state: WireWorkspace) -> WireWorkspace {
+  var panels: [String: WirePanel] = [:]
+  for id in state.panels.keys {
+    guard let found = state.panels[id] else { continue }
+    var panel = found
+    var places: [String: Double] = [:]
+    if let navigation = panel.navigation {
+      for key in (panel.scrollOffsets ?? [:]).keys {
+        guard let parts = scrollWireParts(key), let top = panel.scrollOffsets?[key], top > 0.0 else { continue }
+        if let at = navigation.entries.firstIndex(where: { e in e.key == parts.entry }) { places["\(at)"] = top }
+      }
+      var entries: [WireRoute] = []
+      for (at, entry) in navigation.entries.enumerated() { entries.append(WireRoute(key: "\(at)", name: deckSyncRoute(entry.name))) }
+      panel.navigation = WireNavigation(entries: entries, index: navigation.index)
+    }
+    panel.scrollOffsets = places.isEmpty ? none : places
+    panels[id] = panel
+  }
+  var order: [String] = []
+  for id in state.order { if id != "deck-0" && !order.contains(id) { order.append(id) } }
+  return WireWorkspace(
+    homeScreen: state.homeScreen,
+    syncEnabled: state.syncEnabled,
+    panels: panels,
+    order: order,
+    activePanel: state.activePanel,
+  )
+}
+
+/// Whether two workspaces are the same as far as the reader can have changed them (`deckSyncForm`).
+public func deckSameForSync(_ a: WireWorkspace, _ b: WireWorkspace) -> Bool { deckSyncForm(a) == deckSyncForm(b) }
 
 /// A wire workspace as the Deck takes it (`DeckState.apply`): the original's untouched first column is the main panel, not a saved column.
 func deckFromWire(_ state: WireWorkspace) -> DeckSnapshot {
