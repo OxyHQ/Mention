@@ -158,3 +158,28 @@ test("a warned post shows no still; a type without a preview shows no words") {
   #expect(notificationBadgeRole("poke") == "warning")
   #expect(notificationBadgeRole("follow") == "primary")
 }
+
+test("the realtime events keep the inbox and its total: once each, flips only, deletions and all read") {
+  let start = ActivityLive(notifications: [activityNote("n1", type: "like", actor: "a1", at: "2026-12-10T10:00:00.000Z")], unread: 1)
+  let incoming = JSON.parse("{\"_id\":\"n2\",\"recipientId\":\"me\",\"actorId\":\"a2\",\"type\":\"follow\",\"entityId\":\"me\",\"entityType\":\"user\",\"read\":false,\"createdAt\":\"2026-12-10T11:00:00.000Z\"}")
+  let added = activityLiveApplied(start, "notification", incoming)
+  #expect(added.notifications.map { $0.id } == ["n2", "n1"])
+  #expect(added.unread == 2)
+  // The same notification again (a replay): once.
+  #expect(activityLiveApplied(added, "notification", incoming) == added)
+  // n1 read elsewhere: flipped and counted down once; told again, nothing changes.
+  let readOne = JSON.parse("{\"_id\":\"n1\",\"recipientId\":\"me\",\"actorId\":\"a1\",\"type\":\"like\",\"entityId\":\"e1\",\"entityType\":\"post\",\"read\":true,\"createdAt\":\"2026-12-10T10:00:00.000Z\"}")
+  let updated = activityLiveApplied(added, "notificationUpdated", readOne)
+  #expect(updated.unread == 1)
+  #expect(updated.notifications.first { $0.id == "n1" }?.read == true)
+  #expect(activityLiveApplied(updated, "notificationUpdated", readOne) == updated)
+  // n2 deleted while unread: out, and off the total.
+  let deleted = activityLiveApplied(updated, "notificationDeleted", String.encode("n2"))
+  #expect(deleted.notifications.map { $0.id } == ["n1"])
+  #expect(deleted.unread == 0)
+  let all = activityLiveApplied(added, "allNotificationsRead", JSONValue.null)
+  #expect(all.unread == 0 && all.notifications.allSatisfy { $0.read })
+  // An event nothing knows, or a notification missing its fields, changes nothing.
+  #expect(activityLiveApplied(added, "notificationArchived", String.encode("n1")) == added)
+  #expect(activityLiveApplied(added, "notification", JSON.parse("{\"_id\":\"n9\"}")) == added)
+}

@@ -4,10 +4,12 @@
 //
 // Every read and write goes through the session's clients the screen hands it (`\.profileClient`, `\.profileOxyClient`), each bound
 // to the viewer (`X-Mention-Expected-Viewer`). A write is painted at once and put back when the server refuses it (the original's
-// projected optimism over confirmed patches). The realtime socket that pushes new notifications is the app's, not this screen's;
-// a pull, a reselect or a return here reads the first page again.
+// projected optimism over confirmed patches). The realtime socket's `/notifications` namespace (`follow`, the app's for the signed-in
+// account, `useRealtimeNotifications`) pushes new notifications, read states and deletions, and the badge's total follows them; a
+// pull, a reselect or a return here reads the first page again.
 
 import Core
+import LiveUpdates
 
 @Observable
 @MainActor
@@ -73,6 +75,33 @@ public final class ActivityStore {
     answering = []
     cursor = none
     visited = []
+  }
+
+  /// The signed-in `viewer`'s inbox kept live until the call it returns (the root's task, per account): the `/notifications`
+  /// namespace's events applied in their order (`activityLiveApplied`), and the badge's total read on every connection (the first, and
+  /// each one after a drop or a pause, which may have missed some).
+  public func follow(_ client: HTTPClient, viewer: String) -> () -> Void {
+    hold(viewer)
+    let live = MentionLive.shared
+    live.configure()
+    var stops: [() -> Void] = []
+    for event in ["notification", "notificationUpdated", "notificationDeleted", "allNotificationsRead"] {
+      stops.append(live.socket.on(event, namespace: "/notifications") { data in self.received(event, data, viewer: viewer) })
+    }
+    stops.append(live.socket.onConnection(namespace: "/notifications", connected: { _ in
+      Task { await self.readUnread(client, viewer: viewer) }
+    }))
+    return {
+      for stop in stops { stop() }
+    }
+  }
+
+  /// One `/notifications` event for `viewer`.
+  func received(_ event: String, _ data: JSONValue, viewer: String) {
+    if account != viewer { return }
+    let next = activityLiveApplied(ActivityLive(notifications: notifications, unread: unread), event, data)
+    notifications = next.notifications
+    unread = next.unread
   }
 
   /// The first page (again): on the skeleton the first time, under the rows already shown after that; `pulled` is a pull to refresh,

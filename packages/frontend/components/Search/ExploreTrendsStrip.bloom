@@ -5,6 +5,7 @@
 
 import Cards
 import Core
+import LiveUpdates
 import Profile
 import Trends
 
@@ -25,6 +26,8 @@ public struct ExploreTrendsStrip: View {
   @State private var summary = ""
   @State private var settled = false
   @State private var hidden: [String] = []
+  /// Mention's realtime: the `trends:updated` signals.
+  private let live = MentionLive.shared
 
   /// The widget's press: a person opens their profile, anything else its topic; the press is
   /// counted (surface `widget`) and never blocks the navigation.
@@ -125,9 +128,16 @@ public struct ExploreTrendsStrip: View {
         }
       }
     }
-    // Read now and every five minutes while shown (the store's poll), in the reader's language
+    // While shown, the server's `trends:updated` (`/public`, anyone; the original's `PublicRealtimeBridge`): each one, and each
+    // connection after a drop or a pause, reads the trends again, silently, under what is shown.
+    .task {
+      let stop = live.watchTrends()
+      defer { stop() }
+      await Task.cancellation
+    }
+    // Read now, again on each live signal, and every five minutes while shown (the store's poll), in the reader's language
     // (RN's store sends it as `lang`); a failed refresh keeps what is shown.
-    .task(id: locale.identifier) {
+    .task(id: "\(locale.identifier)|\(live.trendsGeneration)") {
       while true {
         do {
           let page = try await fetchTrends(

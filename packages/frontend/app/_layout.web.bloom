@@ -2,6 +2,7 @@
 // colour and the session, as BloomUI's `AppShell` draws it. Android's root is `_layout.native.bloom`.
 
 import ActionMenu
+import Activity
 import AskAlia
 import CommunityNotes
 import Core
@@ -10,6 +11,7 @@ import Follows
 import Home
 import Live
 import LiveRooms
+import LiveUpdates
 import OxyAccountSheet
 import Post
 import Profile
@@ -258,6 +260,20 @@ struct RootLayout: View {
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
+    }
+    // The signed-in reader's realtime, once per account (the original's `RealtimePostsBridge` and `RealtimeNotificationsBridge`): the
+    // post rooms' counters and the feed signals on Mention's one connection, and the inbox with its badge on `/notifications`. A framed
+    // player connects nothing.
+    .task(id: session.accountId ?? "") {
+      guard let viewer = session.accountId else { return }
+      if embedded() { return }
+      let stopLive = MentionLive.shared.follow(viewer: viewer)
+      let stopInbox = ActivityStore.shared.follow(session.client(language: locale.identifier), viewer: viewer)
+      defer {
+        stopLive()
+        stopInbox()
+      }
+      await Task.cancellation
     }
     // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
     .task(id: session.accountId ?? "") {

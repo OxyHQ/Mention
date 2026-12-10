@@ -555,3 +555,43 @@ public func notificationsMarkedRead(_ notifications: [NotificationRecord], _ ids
 public func notificationsUnreadAmong(_ notifications: [NotificationRecord], _ ids: [String]) -> Int {
   notifications.filter { ids.contains($0.id) && !$0.read }.count
 }
+
+/// The inbox and its unread total as the realtime events leave them.
+public struct ActivityLive: Equatable {
+  public var notifications: [NotificationRecord] = []
+  public var unread: Int = 0
+}
+
+/// One event of the reader's `/notifications` namespace applied (`useRealtimeNotifications`): a new notification goes first, once
+/// (by id), and counts when unread; an update flips a held one's read state and the total with it, only when it changed; a deletion
+/// takes it out (and off the total when unread); "all read" marks every row read and the total 0. Anything else changes nothing.
+public func activityLiveApplied(_ state: ActivityLive, _ event: String, _ data: JSONValue) -> ActivityLive {
+  var next = state
+  switch event {
+  case "notification":
+    guard let record = notificationRecord(data) else { return state }
+    if state.notifications.contains(where: { $0.id == record.id }) { return state }
+    next.notifications = [record] + state.notifications
+    if !record.read { next.unread = state.unread + 1 }
+  case "notificationUpdated":
+    guard let record = notificationRecord(data), let held = state.notifications.first(where: { $0.id == record.id }) else { return state }
+    if held.read == record.read { return state }
+    next.notifications = state.notifications.map { n in
+      if n.id != record.id { return n }
+      var changed = n
+      changed.read = record.read
+      return changed
+    }
+    next.unread = max(0, state.unread + (record.read ? -1 : 1))
+  case "notificationDeleted":
+    guard let id = data.string ?? data["_id"]?.string, let held = state.notifications.first(where: { $0.id == id }) else { return state }
+    next.notifications = state.notifications.filter { $0.id != id }
+    if !held.read { next.unread = max(0, state.unread - 1) }
+  case "allNotificationsRead":
+    next.notifications = notificationsMarkedRead(state.notifications, state.notifications.map { $0.id })
+    next.unread = 0
+  default:
+    return state
+  }
+  return next
+}

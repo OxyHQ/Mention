@@ -1,7 +1,10 @@
 // A post's action bar (components/Post/PostActions.tsx over Bloom's EngagementBar): like, reply, repost, send and share, then
-// save, translate and the owner's insights at the far end.
+// save, translate and the owner's insights at the far end. Its counts are live: while the bar is on screen the post's room is
+// joined (`MentionLive.watchPost`, after a second there), and each count drawn is the newest the room said over the post the row
+// holds (`MentionLive.count`).
 
 import Core
+import LiveUpdates
 import MentionTypes
 import Payments
 
@@ -27,12 +30,20 @@ struct PostActionRow: View, Equatable {
   var onTranslateHold: (() -> Void)? = none
   /// The owner's insights on their focal post (PostActions' `onInsightsPress`), after the translate.
   var onInsights: (() -> Void)? = none
+  /// At least half of the bar is on screen: the post's room is joined while it is.
+  @State private var onScreen = false
+  /// Mention's realtime: the counters the post's room said.
+  private let live = MentionLive.shared
 
   var body: some View {
+    let likes = live.count(row.id, "likes", shown: row.likes)
+    let replies = live.count(row.id, "replies", shown: row.replies)
+    let reposts = live.count(row.id, "reposts", shown: row.reposts)
+    let saves = live.count(row.id, "saves", shown: row.saves)
     ActionBar {
       // Only the like pops as a press turns it on and rolls its count (`popOnActivate`, `rollCount`).
       Action(.like, String(localized: "videos.like", defaultValue: "Like"))
-      .count(row.likes)
+      .count(likes)
       .active(row.isLiked)
       .tint(.error)
       .popOnActivate()
@@ -41,11 +52,11 @@ struct PostActionRow: View, Equatable {
       if let promotion = boost { BoostAction(boost: promotion) }
       if row.canReply {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
-        .count(row.replies)
+        .count(replies)
         .onPress { onReply() }
       }
       Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
-      .count(row.reposts)
+      .count(reposts)
       .active(row.isReposted)
       .tint(.success)
       .onPress { onRepost() }
@@ -55,7 +66,7 @@ struct PostActionRow: View, Equatable {
     }
     .trailing {
       Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
-      .count(row.saves)
+      .count(saves)
       .active(row.isSaved)
       .onPress { onSave() }
       if canTranslate {
@@ -77,10 +88,19 @@ struct PostActionRow: View, Equatable {
     // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
     // and translate sit at its end.
     .alignSelf(.stretch)
+    .onVisible { visible in onScreen = visible }
+    // The post's room while the bar is on screen (its counters' events), left when it goes or the row draws another post.
+    .task(id: onScreen ? row.id : "") {
+      if !onScreen { return }
+      let stop = live.watchPost(row.id)
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.row.likes == b.row.likes &&
+    a.row.id == b.row.id &&
+      a.row.likes == b.row.likes &&
       a.row.replies == b.row.replies &&
       a.row.reposts == b.row.reposts &&
       a.row.saves == b.row.saves &&

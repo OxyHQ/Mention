@@ -1,0 +1,30 @@
+import LiveUpdates
+
+test("an engagement event's counters: each whole, a hidden one left out, reposts from boostsCount on an older server") {
+  let liked = JSON.parse("{\"postId\":\"p1\",\"likesCount\":12,\"downvotesCount\":1,\"actorId\":\"u\",\"timestamp\":\"2026-12-10T08:00:00.000Z\"}")
+  #expect(mentionEngagementCounts(liked) == ["likes": 12, "downvotes": 1])
+  let boosted = JSON.parse("{\"postId\":\"p1\",\"boostsCount\":4,\"timestamp\":\"2026-12-10T08:00:00.000Z\"}")
+  #expect(mentionEngagementCounts(boosted) == ["reposts": 4])
+  let both = JSON.parse("{\"postId\":\"p1\",\"repostsCount\":5,\"boostsCount\":5}")
+  #expect(mentionEngagementCounts(both) == ["reposts": 5])
+  #expect(mentionEngagementCounts(JSON.parse("{\"postId\":\"p1\",\"savesCount\":0}")) == ["saves": 0])
+  #expect(mentionEngagementCounts(JSON.parse("{\"postId\":\"p1\"}")).isEmpty)
+}
+
+test("a post's room is joined with joinPost and left with leavePost, by its id") {
+  let room = mentionPostRoom("p1")
+  #expect(room.key == "post:p1")
+  #expect(room.namespace == "/")
+  #expect(room.join == "joinPost")
+  #expect(room.leave == "leavePost")
+  #expect(JSON.stringify(room.payload) == "\"p1\"")
+}
+
+test("the live counters a row draws: the newest event over the post it holds, until a newer read") {
+  let live = MentionLive()
+  await live.engaged(JSON.parse("{\"postId\":\"p1\",\"likesCount\":12,\"timestamp\":\"2026-12-10T08:00:01.000Z\"}"))
+  await live.engaged(JSON.parse("{\"postId\":\"p1\",\"likesCount\":11,\"timestamp\":\"2026-12-10T08:00:00.000Z\"}"))
+  #expect(await live.count("p1", "likes", shown: 10) == 12)
+  #expect(await live.count("p1", "replies", shown: 3) == 3)
+  #expect(await live.count("p1", "likes", shown: 15) == 15)
+}

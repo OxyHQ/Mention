@@ -9,6 +9,7 @@
 // and You. Deck mode (columns, one per panel) is the `main` slot being several columns; it comes with the Deck
 // screens.
 
+import Activity
 import AppShell
 import Deck
 import Core
@@ -491,12 +492,16 @@ public struct MentionTabBar: View {
   @Environment(\.pathname) private var pathname
   private let session = MentionSession.shared
   private let actionSlot = ShellActionSlot.shared
+  /// The inbox, whose unread total is Activity's badge (a member, so the bar reads it again as it changes).
+  private let inbox = ActivityStore.shared
 
   var body: some View {
     BottomBar(
       Tab(route: "index", title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5"),
       Tab(route: "clips", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
-      Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3"),
+      // The unread total, live (`useUnreadCount` over the `/notifications` events), as the original's destination `badge`.
+      Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3")
+        .badge(inbox.unread > 0 ? TabBadge.count(inbox.unread) : none),
       Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle")
         .avatar(session.destinationAvatar),
     )

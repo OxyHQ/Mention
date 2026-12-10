@@ -1,9 +1,10 @@
 // Being in a live room (`@syra.fm/sdk`'s `useRoomConnection`, `useRoomAudio` and `useActiveSpeakers`, the hooks of its `LiveRoomSheet`):
-// the control plane on Syra's room socket (`LiveRoomSocket.bloom`: who is in the room and in which role, who is muted, who asked to
-// speak, the room ending) and the audio on LiveKit (Bloom's `LiveAudioRoom`, with the token Syra mints, `POST /rooms/:id/token`). One
-// connection per joined room: `join` connects the socket with the session's bearer and joins the room, then the audio; a speaker or
-// the host publishes the microphone only while unmuted; `leave` leaves both. The socket's events and the audio's arrive on the event
-// loop and are written here, which the room's sheet draws: the people, the speaker requests, what the room streams now
+// the control plane on Syra's room socket (the `/rooms` namespace of Bloom's one connection to Syra, `SocketIOClient.shared`: who is in
+// the room and in which role, who is muted, who asked to speak, the room ending) and the audio on LiveKit (Bloom's `LiveAudioRoom`, with
+// the token Syra mints, `POST /rooms/:id/token`). `join` listens to the room's events and joins it on every connection the namespace
+// accepts (the first, and each after a drop or a pause, which the shared connection makes by itself), then starts the audio once; a
+// speaker or the host publishes the microphone only while unmuted; `leave` leaves both. The socket's events and the audio's arrive on
+// the event loop and are written here, which the room's sheet draws: the people, the speaker requests, what the room streams now
 // (`room:stream:started`/`stopped`) and whether it is recording (`room:recording:started`/`stopped`). It belongs to the app's
 // `LiveRoomSession`, never to a screen.
 
@@ -65,13 +66,13 @@ public final class LiveRoomConnection {
   @ObservationIgnored private var onEnded: () -> Void = {}
   /// The people changed: the session looks up who they are (`useRoomUsers`).
   @ObservationIgnored private var onPeople: () -> Void = {}
-  @ObservationIgnored private var socket: WebSocket? = none
+  /// Bloom's one connection to Syra, shared with anything else of the app that listens there.
+  @ObservationIgnored private let socket = SocketIOClient.shared(syraSocketBase)
+  /// What stops the room's listeners and its connection hook.
+  @ObservationIgnored private var stops: [() -> Void] = []
   @ObservationIgnored private var audio: LiveAudioRoom? = none
-  @ObservationIgnored private var bearer: String = ""
   @ObservationIgnored private var me: String = ""
   @ObservationIgnored private var syra: HTTPClient? = none
-  @ObservationIgnored private var acks: Int = 0
-  @ObservationIgnored private var joinAck: Int = -1
 
   public init() {}
 
@@ -97,53 +98,34 @@ public final class LiveRoomConnection {
     phase = "connecting"
     ended = false
     micDenied = false
-    guard let authorization = await MentionSession.shared.account.authorization() else {
+    if await MentionSession.shared.account.authorization() == none {
       phase = "failed"
       return
     }
-    bearer = authorization.droppingPrefix("Bearer ")
-    socket = WebSocket.connect(
-      engineSocketURL(syraSocketBase),
-      onOpen: {},
-      onMessage: { text in self.receive(text) },
-      onBinary: { _ in },
-      onClose: { _, _ in self.closed() },
-      onError: { message in print("BLOOM_NATIVE live room socket: \(message)") },
-    )
+    // The session's bearer as the namespace's `auth`, read anew on each connection (a bearer refreshed since is the one sent).
+    let client = socket
+    client.auth = {
+      guard let authorization = await MentionSession.shared.account.authorization() else { return none }
+      return jsonObject(["token": String.encode(authorization.droppingPrefix("Bearer "))])
+    }
+    for event in LIVE_ROOM_EVENTS {
+      stops.append(socket.on(event, namespace: LIVE_ROOM_NAMESPACE) { data in self.handle(LiveRoomSocketEvent(name: event, payload: data)) })
+    }
+    // Every connection the namespace accepts joins the room again (a server keeps no room across connections), asking for its answer.
+    stops.append(socket.onConnection(namespace: LIVE_ROOM_NAMESPACE, connected: { _ in self.requestJoin() }))
   }
 
-  func send(_ frame: String) {
-    let _ = socket?.send(frame)
-  }
-
-  func emit(_ event: String, _ fields: [String: JSONValue], ack: Int? = none) {
+  func emit(_ event: String, _ fields: [String: JSONValue], ack: ((JSONValue) -> Void)? = none) {
     var payload = fields
     payload["roomId"] = String.encode(roomId)
-    send(liveRoomEventFrame(event, jsonObject(payload), ack: ack))
+    socket.emit(event, jsonObject(payload), namespace: LIVE_ROOM_NAMESPACE, ack: ack)
   }
 
-  func receive(_ text: String) {
-    let frame = parseEngineFrame(text)
-    if frame.kind == "open" {
-      send(liveRoomConnectFrame(token: bearer))
-    } else if frame.kind == "ping" {
-      send(enginePong(frame))
-    } else if frame.kind == "message" {
-      guard let packet = parseSocketIO(frame.body), packet.namespace == LIVE_ROOM_NAMESPACE else { return }
-      if packet.type == 0 {
-        // The namespace is connected: join the room, asking for its answer (`room:join`'s ack).
-        acks += 1
-        joinAck = acks
-        emit("room:join", [:], ack: joinAck)
-      } else if packet.type == 4 || packet.type == 1 {
-        phase = "failed"
-        close()
-      } else if packet.type == 3 && packet.ack == joinAck {
-        joined(packet.data?.array?.first)
-      } else if let event = liveRoomSocketEvent(packet) {
-        handle(event)
-      }
-    }
+  /// `room:join`, answered with the room as it is.
+  func requestJoin() {
+    if roomId.isEmpty { return }
+    let id = roomId
+    emit("room:join", [:], ack: { answer in if self.roomId == id { self.joined(answer) } })
   }
 
   /// The join's answer: the room as it is, then its audio.
@@ -157,7 +139,8 @@ public final class LiveRoomConnection {
     myRole = answer?["myRole"]?.string ?? participants.first(where: { $0.userId == me })?.role
     phase = "live"
     onPeople()
-    Task { await startAudio() }
+    // A join again after a drop finds the audio already there.
+    if audio == none { Task { await startAudio() } }
   }
 
   /// An event of the room's socket: what it changes of the room (the socket's messages arrive here, and so do the tests').
@@ -276,20 +259,12 @@ public final class LiveRoomConnection {
     speakerRequests = speakerRequests.filter { $0 != userId }
   }
 
-  /// The socket closed under the connection (not by `leave`).
-  func closed() {
-    socket = none
-    if phase == "connecting" || phase == "live" {
-      phase = "failed"
-      close()
-    }
-  }
-
-  /// Closes the socket and the audio, keeping what the sheet says (`failed`, `ended`).
+  /// Stops listening to the room and closes the audio, keeping what the sheet says (`failed`, `ended`); the shared connection closes
+  /// by itself once nothing listens there.
   func close() {
-    let open = socket
-    socket = none
-    open?.close()
+    let listening = stops
+    stops = []
+    for stop in listening { stop() }
     audio?.leave()
     audio = none
     audioState = "disconnected"
