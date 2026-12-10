@@ -1,7 +1,8 @@
 // A post's action bar (components/Post/PostActions.tsx over Bloom's EngagementBar): like, reply, repost, send and share, then
 // save, translate and the owner's insights at the far end. Its counts are live: while the bar is on screen the post's room is
 // joined (`MentionLive.watchPost`, after a second there), and each count drawn is the newest the room said over the post the row
-// holds (`MentionLive.count`).
+// holds (`MentionLive.count`). The reader's own state (liked, reposted, saved) is drawn with their writes over it (`PostEngagement`),
+// which change it the moment a press lands and put it back if the server refuses.
 
 import Core
 import LiveUpdates
@@ -34,17 +35,22 @@ struct PostActionRow: View, Equatable {
   @State private var onScreen = false
   /// Mention's realtime: the counters the post's room said.
   private let live = MentionLive.shared
+  /// The reader's writes: their state on the post as of the last press.
+  private let engagement = PostEngagement.shared
 
   var body: some View {
     let likes = live.count(row.id, "likes", shown: row.likes)
     let replies = live.count(row.id, "replies", shown: row.replies)
     let reposts = live.count(row.id, "reposts", shown: row.reposts)
     let saves = live.count(row.id, "saves", shown: row.saves)
+    let liked = engagement.state(row.id, "liked", shown: row.isLiked)
+    let reposted = engagement.state(row.id, "reposted", shown: row.isReposted)
+    let saved = engagement.state(row.id, "saved", shown: row.isSaved)
     ActionBar {
       // Only the like pops as a press turns it on and rolls its count (`popOnActivate`, `rollCount`).
       Action(.like, String(localized: "videos.like", defaultValue: "Like"))
       .count(likes)
-      .active(row.isLiked)
+      .active(liked)
       .tint(.error)
       .popOnActivate()
       .rollCount()
@@ -57,7 +63,7 @@ struct PostActionRow: View, Equatable {
       }
       Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
       .count(reposts)
-      .active(row.isReposted)
+      .active(reposted)
       .tint(.success)
       .onPress { onRepost() }
       Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo"))
@@ -67,7 +73,7 @@ struct PostActionRow: View, Equatable {
     .trailing {
       Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
       .count(saves)
-      .active(row.isSaved)
+      .active(saved)
       .onPress { onSave() }
       if canTranslate {
         Action(
@@ -121,18 +127,20 @@ struct PostActionRow: View, Equatable {
 public struct PostActionsBar: View {
   let post: HydratedPost
   var onReply: () -> Void = {}
+  /// The feed the bar is in, the attribution `source` of a like, a repost or a save.
+  var feedDescriptor: String? = none
 
   @Environment(\.openURL) private var openURL
 
   var body: some View {
     PostActionRow(
       row: itemData(post, now: Date.now, full: false, more: ""),
-      onLike: { postToggleLike(post) },
+      onLike: { postToggleLike(post, source: feedDescriptor) },
       onReply: { onReply() },
-      onRepost: { postOpenRepostMenu(post) },
+      onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
       onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
       onShare: { postShare(post) },
-      onSave: { postToggleSave(post) },
+      onSave: { postToggleSave(post, source: feedDescriptor) },
     )
   }
 }

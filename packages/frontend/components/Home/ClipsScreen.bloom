@@ -501,7 +501,12 @@ struct ClipPage: View, Equatable {
           playbackFeed: playbackFeed,
           muted: muted,
           onMute: onMute,
-          onDoubleTap: { if !reel.isLiked { postToggleLike(post) } },
+          // A double tap only likes (`handleDoubleTapLike`), never takes a like back.
+          onDoubleTap: {
+            if !PostEngagement.shared.state(reel.id, "liked", shown: reel.isLiked) {
+              postToggleLike(post, source: menu.feedDescriptor)
+            }
+          },
           overlay: overlay(),
         )
       }
@@ -534,9 +539,12 @@ struct ClipOverlay: View {
   let menu: ClipMenu
 
   @Environment(\.openURL) private var openURL
+  /// The reader's writes over the reel's post (its likes, reposts and saves the moment a press lands).
+  private let engagement = PostEngagement.shared
 
   var body: some View {
     let post = reel.post
+    let source = menu.feedDescriptor
     ZStack {
       // `VideoItem`'s shade (`GRADIENT_COLORS` at `GRADIENT_LOCATIONS`), as tall as the overlay.
       LinearGradient(
@@ -560,23 +568,23 @@ struct ClipOverlay: View {
         .grow()
         ActionBar {
           Action(.like, String(localized: "videos.like", defaultValue: "Like"))
-          .count(reel.likes)
-          .active(reel.isLiked)
+          .count(engagement.count(reel.id, "likes", shown: reel.likes))
+          .active(engagement.state(reel.id, "liked", shown: reel.isLiked))
           .tint(.error)
-          .onPress { postToggleLike(post) }
+          .onPress { postToggleLike(post, source: source) }
           // Shown while the post takes replies, or has some to read (`postAcceptsReplies(post) || replies > 0`).
           if reel.canReply || reel.replies > 0 {
             Action(.reply, String(localized: "common.reply", defaultValue: "Reply")).count(reel.replies).onPress { onReplies() }
           }
           Action(.repost, String(localized: "videos.repost", defaultValue: "Repost"))
-          .count(reel.reposts)
-          .active(reel.isReposted)
+          .count(engagement.count(reel.id, "reposts", shown: reel.reposts))
+          .active(engagement.state(reel.id, "reposted", shown: reel.isReposted))
           .tint(.success)
-          .onPress { postOpenRepostMenu(post) }
+          .onPress { postOpenRepostMenu(post, source: source) }
           Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo")).onPress { onSend() }
           Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
-          .active(reel.isSaved)
-          .onPress { postToggleSave(post) }
+          .active(engagement.state(reel.id, "saved", shown: reel.isSaved))
+          .onPress { postToggleSave(post, source: source) }
           Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
         }
         // `PostActions`' video `trailing`: "More" (a plain large button, its glyph 28), the post's own menu (`PostMenu`): Save, Show

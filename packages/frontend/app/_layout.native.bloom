@@ -120,8 +120,8 @@ struct RootLayout: View {
       // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.
       .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
     }
-    // What the post menu's rows do, as the app binds them: "Add community note" while notes are available here.
-    .environment(postMenuHandlers, communityNoteMenuHandlers())
+    // What the post menu's rows do, as the app binds them: Save, and "Add community note" while notes are available here.
+    .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))
     // "About this note" under a post opens the community-note sheet.
     .environment(postNoteAbout, PostNoteAbout(open: { note in CommunityNotes.shared.openAbout(note) }))
     .environment(profileClient, session.client(language: locale.identifier))
@@ -135,6 +135,8 @@ struct RootLayout: View {
     .task {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
       EntityFollowStore.shared.connect(session.client(language: locale.identifier))
+      // The reader's likes, reposts and saves (`PostEngagement`): Mention's API as the reader.
+      PostEngagement.shared.connect(session.client(language: locale.identifier))
       // Whether an account wears the gold reputation check, read as the reader.
       ReputationChecks.shared.connect(session.client(language: locale.identifier))
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
@@ -162,7 +164,12 @@ struct RootLayout: View {
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
     // Another account in front leaves the other reader's live room (`resetViewerState`).
-    .onChange(of: session.accountId ?? "") { _, now in LiveRoomSession.shared.viewerChanged(now) }
+    .onChange(of: session.accountId ?? "") {
+      _, now in
+      LiveRoomSession.shared.viewerChanged(now)
+      // The previous reader's writes still on the wire change nothing when they answer.
+      PostEngagement.shared.viewerChanged()
+    }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
   }

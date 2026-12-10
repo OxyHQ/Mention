@@ -1,0 +1,394 @@
+// The reader's own writes on a post (`postsStore`'s likePost, unlikePost, downvotePost, savePost, unsavePost, repostPost and
+// unrepostPost over `feedService`): each changes the post at once wherever it is drawn, sends the original's request, takes the
+// counts the server answers with, and puts the post back as it was when the server refuses.
+//
+// What the rows draw is the post they hold with this store over it: the reader's state (liked, downvoted, saved, reposted) in
+// `flags`, and the counts in MentionLive's counters, the ones the post's room updates (`MentionLive.count`), so a write and the
+// room's events land in the same place. A second press of the same action on the same post while the first is on the wire is
+// ignored (`inFlightEngagements`), and a write answered after the account changed is dropped (`viewerStateEpoch`).
+
+import Core
+import LiveUpdates
+import MentionTypes
+
+/// One write as the server takes it.
+public struct PostEngagementRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// A like (`value` 1) or a downvote (-1): `POST /posts/:id/like {value, source?}` (`feedService.voteItem`). `source`, the feed it
+/// was pressed in, is the server's engagement attribution, sent only on the positive actions.
+public func postVoteRequest(
+  _ postId: String,
+  value: Int,
+  source: String? = none,
+) -> PostEngagementRequest {
+  var fields: [String: JSONValue] = ["value": Int.encode(value)]
+  if let feed = source, !feed.isEmpty { fields["source"] = String.encode(feed) }
+  return PostEngagementRequest(
+    method: .post,
+    path: "/posts/\(percentEncoded(postId))/like",
+    body: jsonObject(fields),
+  )
+}
+
+/// The vote taken back, a like or a downvote: `DELETE /posts/:id/like` (`feedService.removeVote`).
+public func postUnvoteRequest(_ postId: String) -> PostEngagementRequest {
+  PostEngagementRequest(method: .delete, path: "/posts/\(percentEncoded(postId))/like")
+}
+
+/// `POST /posts/:id/save`, its body `{source}` only when there is one (`feedService.saveItem`).
+public func postSaveRequest(_ postId: String, source: String? = none) -> PostEngagementRequest {
+  var fields: JSONValue? = none
+  if let feed = source, !feed.isEmpty { fields = jsonObject(["source": String.encode(feed)]) }
+  return PostEngagementRequest(
+    method: .post,
+    path: "/posts/\(percentEncoded(postId))/save",
+    body: fields,
+  )
+}
+
+/// `DELETE /posts/:id/save` (`feedService.unsaveItem`).
+public func postUnsaveRequest(_ postId: String) -> PostEngagementRequest {
+  PostEngagementRequest(method: .delete, path: "/posts/\(percentEncoded(postId))/save")
+}
+
+/// A plain repost: `POST /feed/repost {originalPostId, content: "", mentions: [], hashtags: [], source?}` (`feedService.createRepost`).
+public func postRepostRequest(_ postId: String, source: String? = none) -> PostEngagementRequest {
+  var fields: [String: JSONValue] = [
+    "originalPostId": String.encode(postId),
+    "content": String.encode(""),
+    "mentions": Array.encode([String](), { String.encode($0) }),
+    "hashtags": Array.encode([String](), { String.encode($0) }),
+  ]
+  if let feed = source, !feed.isEmpty { fields["source"] = String.encode(feed) }
+  return PostEngagementRequest(method: .post, path: "/feed/repost", body: jsonObject(fields))
+}
+
+/// `DELETE /feed/:id/repost` (`feedService.unrepostItem`).
+public func postUnrepostRequest(_ postId: String) -> PostEngagementRequest {
+  PostEngagementRequest(method: .delete, path: "/feed/\(percentEncoded(postId))/repost")
+}
+
+/// The reader's state and counts of a post as a row holds them: what a write starts from.
+public struct PostEngagementShown: Equatable {
+  public let id: String
+  public var liked: Bool = false
+  public var downvoted: Bool = false
+  public var saved: Bool = false
+  public var reposted: Bool = false
+  public var likes: Int = 0
+  public var downvotes: Int = 0
+  public var saves: Int = 0
+  public var reposts: Int = 0
+
+  public init(id: String) { self.id = id }
+}
+
+/// The post a row's actions act on (PostItem.tsx's `viewPost`): a repost acts on its original, as its row draws it.
+public func postViewPost(_ post: HydratedPost) -> HydratedPost {
+  if let repost = post.repost ?? post.boost {
+    if let original = repost.originalPost ?? post.originalPost { return itemPostOf(original) }
+  }
+  return post
+}
+
+/// What a write starts from: the reader's state and the counts of the post the row draws (`postViewPost`).
+public func postEngagementShown(_ post: HydratedPost) -> PostEngagementShown {
+  let p = postViewPost(post)
+  var shown = PostEngagementShown(id: p.id)
+  shown.liked = p.viewerState.isLiked
+  shown.downvoted = p.viewerState.isDownvoted
+  shown.saved = p.viewerState.isSaved
+  shown.reposted = p.viewerState.isReposted
+  shown.likes = itemCount(p.engagement.likes)
+  shown.downvotes = itemCount(p.engagement.downvotes)
+  shown.saves = itemCount(p.engagement.saves)
+  shown.reposts = itemCount(p.engagement.reposts)
+  return shown
+}
+
+/// The reader's writes a post's actions make: every one the action bar, a reel's column and the menu's Save draw goes through
+/// `postWrite`, whose switch has a write for each.
+public enum PostWriteAction: String {
+  case like
+  case downvote
+  case save
+  case repost
+}
+
+/// Every write, for the tests that hold each to its request.
+public let POST_WRITE_ACTIONS: [PostWriteAction] = [.like, .downvote, .save, .repost]
+
+/// The write behind `action` on the post a row draws (`postViewPost`), on `store`. Whether the server kept it.
+@MainActor
+public func postWrite(
+  _ action: PostWriteAction,
+  _ post: HydratedPost,
+  store: PostEngagement,
+  source: String? = none,
+) async -> Bool {
+  let shown = postEngagementShown(post)
+  switch action {
+  case .like:
+    return await store.toggleLike(shown, source: source)
+  case .downvote:
+    return await store.toggleDownvote(shown)
+  case .save:
+    return await store.toggleSave(shown, source: source)
+  case .repost:
+    return await store.toggleRepost(shown, source: source)
+  }
+}
+
+@Observable
+@MainActor
+public final class PostEngagement {
+  /// The app's one store, its counts MentionLive's.
+  public static let shared = PostEngagement(counts: MentionLive.shared.counters)
+
+  /// The reader's own state by post and flag (`liked`, `downvoted`, `saved`, `reposted`), 1 or 0, over the post a row holds.
+  public let flags = LiveCounters()
+  /// The counts (`likes`, `downvotes`, `saves`, `reposts`): the realtime's, so the room's events and the writes are one number.
+  @ObservationIgnored public let counts: LiveCounters
+  /// The server, set once as the app starts (`connect`): sends a write and answers its body, throwing when it is refused.
+  @ObservationIgnored public var send: ((PostEngagementRequest) async throws -> JSONValue?)? = none
+  /// A write the server refused (or that never reached it): what, and why. The post is already back as it was.
+  @ObservationIgnored public var failed: ((String, Error) -> Void)? = none
+  @ObservationIgnored private var inFlight: [String: Bool] = [:]
+  @ObservationIgnored private var epoch: Int = 0
+  @ObservationIgnored private var clock: Double = 0.0
+
+  public init(counts: LiveCounters) { self.counts = counts }
+
+  /// Hands the store the server: Mention's API as the reader (the session's bearer on every request).
+  public func connect(_ client: HTTPClient) {
+    send = { request in
+      let response = try await client.send(request.method, request.path, json: request.body)
+      if response.text.isEmpty { return none }
+      return try? response.json()
+    }
+  }
+
+  /// Another account in front: its writes start afresh, and the previous reader's still in flight change nothing when they answer.
+  public func viewerChanged() {
+    epoch += 1
+    inFlight = [:]
+  }
+
+  /// The reader's `flag` on post `id` to draw, over `shown`, the state the row holds.
+  public func state(_ id: String, _ flag: String, shown: Bool) -> Bool {
+    flags.count(id, flag, shown: shown ? 1 : 0) == 1
+  }
+
+  /// The `field` count of post `id` to draw over `shown`.
+  public func count(_ id: String, _ field: String, shown: Int) -> Int {
+    counts.count(id, field, shown: shown)
+  }
+
+  /// The post as drawn now: the row's copy with this store over it.
+  public func current(_ shown: PostEngagementShown) -> PostEngagementShown {
+    var now = shown
+    now.liked = state(shown.id, "liked", shown: shown.liked)
+    now.downvoted = state(shown.id, "downvoted", shown: shown.downvoted)
+    now.saved = state(shown.id, "saved", shown: shown.saved)
+    now.reposted = state(shown.id, "reposted", shown: shown.reposted)
+    now.likes = count(shown.id, "likes", shown: shown.likes)
+    now.downvotes = count(shown.id, "downvotes", shown: shown.downvotes)
+    now.saves = count(shown.id, "saves", shown: shown.saves)
+    now.reposts = count(shown.id, "reposts", shown: shown.reposts)
+    return now
+  }
+
+  /// Each write after the last one, by this device's clock: the newest is the one drawn.
+  private func version() -> Double {
+    let now = Date.now.millisecondsSince1970
+    clock = now > clock ? now : clock + 1.0
+    return clock
+  }
+
+  /// Draws `next` for the post: every flag and count that differs from `from`.
+  private func draw(_ next: PostEngagementShown, from: PostEngagementShown) {
+    let v = version()
+    let id = next.id
+    if next.liked != from.liked { _ = flags.set(id, "liked", next.liked ? 1 : 0, version: v) }
+    if next.downvoted != from.downvoted {
+      _ = flags.set(id, "downvoted", next.downvoted ? 1 : 0, version: v)
+    }
+    if next.saved != from.saved { _ = flags.set(id, "saved", next.saved ? 1 : 0, version: v) }
+    if next.reposted != from.reposted {
+      _ = flags.set(id, "reposted", next.reposted ? 1 : 0, version: v)
+    }
+    if next.likes != from.likes { _ = counts.set(id, "likes", next.likes, version: v) }
+    if next.downvotes != from.downvotes {
+      _ = counts.set(id, "downvotes", next.downvotes, version: v)
+    }
+    if next.saves != from.saves { _ = counts.set(id, "saves", next.saves, version: v) }
+    if next.reposts != from.reposts { _ = counts.set(id, "reposts", next.reposts, version: v) }
+  }
+
+  /// One write: `optimistic` drawn at once, `request` sent, `settle` (what the server answered) drawn over it; refused, the post as
+  /// it was. Whether the server kept it; false too when a write of the same `family` (a like or its undo) is already on the wire for
+  /// the post, or there is no server.
+  private func write(
+    _ family: PostWriteAction,
+    _ key: String,
+    _ shown: PostEngagementShown,
+    _ optimistic: PostEngagementShown,
+    _ request: PostEngagementRequest,
+    settle: (PostEngagementShown, JSONValue?) -> PostEngagementShown,
+  ) async -> Bool {
+    guard let deliver = send else { return false }
+    let guardKey = "\(shown.id):\(family.rawValue)"
+    if inFlight[guardKey] ?? false { return false }
+    inFlight[guardKey] = true
+    let started = epoch
+    draw(optimistic, from: shown)
+    do {
+      let answer = try await deliver(request)
+      if started != epoch { return false }
+      inFlight[guardKey] = false
+      let settled = settle(optimistic, answer)
+      draw(settled, from: optimistic)
+      return true
+    } catch {
+      if started != epoch { return false }
+      inFlight[guardKey] = false
+      draw(shown, from: optimistic)
+      if let report = failed { report("Failed to \(key)", error) }
+      return false
+    }
+  }
+
+  /// Like or unlike (`toggleLike`): a like clears a downvote, as the server does; the counts and state the server answers win.
+  public func toggleLike(_ post: PostEngagementShown, source: String? = none) async -> Bool {
+    let shown = current(post)
+    var next = shown
+    if shown.liked {
+      next.liked = false
+      next.likes = shown.likes > 0 ? shown.likes - 1 : 0
+      return await write(
+        .like,
+        "unlike",
+        shown,
+        next,
+        postUnvoteRequest(shown.id),
+        settle: postVoteSettled,
+      )
+    }
+    next.liked = true
+    next.likes = shown.likes + 1
+    if shown.downvoted {
+      next.downvoted = false
+      next.downvotes = shown.downvotes > 0 ? shown.downvotes - 1 : 0
+    }
+    return await write(
+      .like,
+      "like",
+      shown,
+      next,
+      postVoteRequest(shown.id, value: 1, source: source),
+      settle: postVoteSettled,
+    )
+  }
+
+  /// Downvote or take it back (`toggleDownvote`): a downvote clears the like.
+  public func toggleDownvote(_ post: PostEngagementShown) async -> Bool {
+    let shown = current(post)
+    var next = shown
+    if shown.downvoted {
+      next.downvoted = false
+      next.downvotes = shown.downvotes > 0 ? shown.downvotes - 1 : 0
+      return await write(
+        .downvote,
+        "undownvote",
+        shown,
+        next,
+        postUnvoteRequest(shown.id),
+        settle: postVoteSettled,
+      )
+    }
+    next.downvoted = true
+    next.downvotes = shown.downvotes + 1
+    if shown.liked {
+      next.liked = false
+      next.likes = shown.likes > 0 ? shown.likes - 1 : 0
+    }
+    return await write(
+      .downvote,
+      "downvote",
+      shown,
+      next,
+      postVoteRequest(shown.id, value: -1),
+      settle: postVoteSettled,
+    )
+  }
+
+  /// Save or unsave (`toggleSave`): the saves the server counts win (`syncSaveStateFromServer`).
+  public func toggleSave(_ post: PostEngagementShown, source: String? = none) async -> Bool {
+    let shown = current(post)
+    var next = shown
+    next.saved = !shown.saved
+    next.saves = shown.saved ? (shown.saves > 0 ? shown.saves - 1 : 0) : shown.saves + 1
+    let request = shown.saved ? postUnsaveRequest(shown.id) : postSaveRequest(
+      shown.id,
+      source: source,
+    )
+    return await write(
+      .save,
+      shown.saved ? "unsave" : "save",
+      shown,
+      next,
+      request,
+      settle: postSaveSettled,
+    )
+  }
+
+  /// Repost or undo it (`toggleRepost`); the server's answer carries no counts, so the drawn ones stay.
+  public func toggleRepost(_ post: PostEngagementShown, source: String? = none) async -> Bool {
+    let shown = current(post)
+    var next = shown
+    next.reposted = !shown.reposted
+    next.reposts = shown.reposted ? (shown.reposts > 0 ? shown.reposts - 1 : 0) : shown.reposts + 1
+    let request = shown.reposted ? postUnrepostRequest(shown.id) : postRepostRequest(
+      shown.id,
+      source: source,
+    )
+    return await write(
+      .repost,
+      shown.reposted ? "unrepost" : "repost",
+      shown,
+      next,
+      request,
+      settle: { drawn, _ in drawn },
+    )
+  }
+}
+
+/// A vote's answer over what was drawn (`syncVoteStateFromServer`): `liked`, `downvoted` and the counts the server holds, when it says
+/// the likes (a count hidden by its owner, `null`, leaves the drawn one).
+public func postVoteSettled(
+  _ drawn: PostEngagementShown,
+  _ answer: JSONValue?,
+) -> PostEngagementShown {
+  guard let body = answer, let likes = body["likesCount"]?.int else { return drawn }
+  var next = drawn
+  next.likes = likes
+  next.liked = body["liked"]?.bool == true
+  next.downvoted = body["downvoted"]?.bool == true
+  if let downvotes = body["downvotesCount"]?.int { next.downvotes = downvotes }
+  return next
+}
+
+/// A save's answer over what was drawn (`syncSaveStateFromServer`): the saves the server counts; the state is the call's.
+public func postSaveSettled(
+  _ drawn: PostEngagementShown,
+  _ answer: JSONValue?,
+) -> PostEngagementShown {
+  guard let saves = answer?["savesCount"]?.int else { return drawn }
+  var next = drawn
+  next.saves = saves
+  return next
+}

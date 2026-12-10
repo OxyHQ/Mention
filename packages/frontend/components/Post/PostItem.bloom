@@ -525,12 +525,12 @@ public struct PostItem: View, Equatable {
         }
         PostActionRow(
           row: row,
-          onLike: { postToggleLike(post) },
+          onLike: { postToggleLike(post, source: feedDescriptor) },
           onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(post.id)) } } },
-          onRepost: { postOpenRepostMenu(post) },
+          onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
           onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
           onShare: { postShare(post) },
-          onSave: { postToggleSave(post) },
+          onSave: { postToggleSave(post, source: feedDescriptor) },
           boost: postBoost(post),
           canTranslate: language.canTranslate,
           isTranslated: language.isTranslated,

@@ -212,7 +212,7 @@ public struct PostMenuHandlers {
 }
 
 /// The menu's writes the app binds (`PostInteractionsBinder`): provided at the app's root, so every PostItem finds
-/// them. None are bound yet.
+/// them (`postMenuEngagementHandlers`, then the community note's).
 public let postMenuHandlers = EnvironmentKey("postMenuHandlers", default: PostMenuHandlers())
 
 /// The text a post's own row reads as the author's name in a menu label ("Mute @name").
@@ -240,7 +240,7 @@ func postMenuLabel(_ row: PostMenuRow, _ post: HydratedPost) -> String {
   case .insights:
     return String(localized: "postActions.insights", defaultValue: "Insights")
   case .save:
-    if post.viewerState.isSaved {
+    if postIsSaved(post) {
       return String(localized: "postActions.unsave", defaultValue: "Unsave")
     }
     return String(localized: "postActions.save", defaultValue: "Save")
@@ -323,7 +323,7 @@ func postMenuGlyph(_ row: PostMenuRow, _ post: HydratedPost) -> Glyph {
   case .insights:
     return .barChartBox
   case .save:
-    return post.viewerState.isSaved ? .bookmarkFill : .bookmark
+    return postIsSaved(post) ? .bookmarkFill : .bookmark
   case .edit:
     return .editBox
   case .pin:

@@ -3,10 +3,10 @@
 // every list that draws PostItem (Home, a profile, Post detail, the Deck's panels) gets the same behaviour.
 //
 // Signed out, the reader's writes (like, reply, repost, save) are refused (`requireSession`) and send nothing.
-// Sharing and copying a link are public and work either way. The writes themselves (`postsStore.likePost` and the
-// others: an optimistic update with a rollback, the feed descriptor as the attribution `source`) are each
-// action's own item (act-like, act-save, act-repost); until one lands its command stops after the session
-// check, and sends nothing.
+// Sharing and copying a link are public and work either way. Signed in, like, downvote, save and repost are
+// `PostEngagement`'s (`postsStore.likePost` and the others): the post changes at once wherever it is drawn, the
+// write carries the feed descriptor as the attribution `source` on the positive actions, and a refused write puts
+// the post back. They act on the post the row draws: a repost's original (`postEngagementShown`).
 //
 // The original answers a refused write, and a share that fell back to the clipboard, with a toast. The web
 // runtime of the Bloom this app builds on has no `toast` (`toast(...)` compiles to an import the DOM runtime does
@@ -37,37 +37,66 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
   return false
 }
 
-/// Like or unlike: the session check; the write is act-like's.
-@MainActor public func postToggleLike(_ post: HydratedPost) { if !postRequireSession() { return } }
+/// A write of the reader's (`postWrite`) once the session check lets it through; signed out it sends nothing.
+@MainActor public func postToggle(_ action: PostWriteAction, _ post: HydratedPost, source: String? = none) {
+  if !postRequireSession() { return }
+  Task { _ = await postWrite(action, post, store: PostEngagement.shared, source: source) }
+}
 
-/// Downvote or take it back (`toggleDownvote`, the watch page's split pill beside the like): the session check; the write is
-/// act-like's, with the like's.
-@MainActor public func postToggleDownvote(_ post: HydratedPost) { if !postRequireSession() { return } }
+/// Like or unlike (`toggleLike`).
+@MainActor public func postToggleLike(_ post: HydratedPost, source: String? = none) { postToggle(.like, post, source: source) }
 
-/// Save or unsave: the session check; the write is act-save's.
-@MainActor public func postToggleSave(_ post: HydratedPost) { if !postRequireSession() { return } }
+/// Downvote or take it back (`toggleDownvote`, the watch page's split pill beside the like).
+@MainActor public func postToggleDownvote(_ post: HydratedPost) { postToggle(.downvote, post) }
+
+/// Save or unsave (`toggleSave`).
+@MainActor public func postToggleSave(_ post: HydratedPost, source: String? = none) { postToggle(.save, post, source: source) }
+
+/// Repost or undo it (`toggleRepost`).
+@MainActor public func postToggleRepost(_ post: HydratedPost, source: String? = none) { postToggle(.repost, post, source: source) }
+
+/// Whether the reader has reposted the post, as drawn now.
+@MainActor public func postIsReposted(_ post: HydratedPost) -> Bool {
+  PostEngagement.shared.current(postEngagementShown(post)).reposted
+}
+
+/// Whether the reader has saved the post, as drawn now (the menu's Save or Unsave).
+@MainActor public func postIsSaved(_ post: HydratedPost) -> Bool {
+  PostEngagement.shared.current(postEngagementShown(post)).saved
+}
+
+/// The menu's writes on the reader's own engagement, bound at the app's root: Save (Unsave once saved), as the action bar's.
+@MainActor public func postMenuEngagementHandlers() -> PostMenuHandlers {
+  PostMenuHandlers().binding(.save) { post in postToggleSave(post) }
+}
 
 /// The repost options (`showRepostMenu`), after the session check: Repost (Undo repost once reposted) and Quote, which opens the
-/// composer quoting the post (`/compose/quote/<id>`); a post whose quotes are off offers only the repost. The repost's write is
-/// act-repost's: until it lands, Repost sends nothing.
-@MainActor public func postOpenRepostMenu(_ post: HydratedPost) {
+/// composer quoting the post (`/compose/quote/<id>`); a post whose quotes are off offers only the repost. Both act on the post the
+/// row draws (a repost's original).
+@MainActor public func postOpenRepostMenu(_ post: HydratedPost, source: String? = none) {
   if !postRequireSession() { return }
-  if post.metadata.quotesDisabled ?? false { return }
-  // The original's `showRepostMenu`: the app's action menu (BloomUI's `ActionMenu`), Repost (Undo repost once reposted) and Quote,
-  // each its glyph, dismissed by its backdrop.
+  let shown = postViewPost(post)
+  var items = [
+    ActionMenuItem(
+      id: "repost",
+      label: postIsReposted(post)
+        ? String(localized: "post.undoRepost", defaultValue: "Undo repost")
+        : String(localized: "post.repost", defaultValue: "Repost"),
+      icon: .repeat2,
+    ),
+  ]
+  if !(shown.metadata.quotesDisabled ?? false) {
+    items.append(ActionMenuItem(id: "quote", label: String(localized: "post.quote", defaultValue: "Quote"), icon: .doubleQuotesL))
+  }
+  // The original's `showRepostMenu`: the app's action menu (BloomUI's `ActionMenu`), each item its glyph, dismissed by its backdrop.
   showActionMenu(
     label: String(localized: "post.repostOptions", defaultValue: "Repost options"),
-    groups: [[
-      ActionMenuItem(
-        id: "repost",
-        label: post.viewerState.isReposted
-          ? String(localized: "post.undoRepost", defaultValue: "Undo repost")
-          : String(localized: "post.repost", defaultValue: "Repost"),
-        icon: .repeat2,
-      ),
-      ActionMenuItem(id: "quote", label: String(localized: "post.quote", defaultValue: "Quote"), icon: .doubleQuotesL),
-    ]],
-    onSelect: { id in if id == "quote" && postRequireSession() { push(href: postQuoteAddress(post.id)) } },
+    groups: [items],
+    onSelect: {
+      id in
+      if id == "repost" { postToggleRepost(post, source: source) }
+      if id == "quote" && postRequireSession() { push(href: postQuoteAddress(shown.id)) }
+    },
   )
 }
 
