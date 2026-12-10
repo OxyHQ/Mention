@@ -1,11 +1,11 @@
-// Making a story, on Android and iOS, as Instagram's editor: the story's 9:16 canvas on black, its ground a picture or a video from
+// Making a story, on every platform, as Instagram's editor: the story's 9:16 canvas on black, its ground a picture or a video from
 // the gallery or the camera, a shared post's card ("Add to your story"), or a gradient; over it the layers placed by hand. Every
 // layer is dragged (it snaps to the middle, the guides drawn while it does), pinched to size and turned with two fingers, brought to
 // the front with a press (words open the text tool again) and deleted by dropping it on the trash at the canvas's foot. Off the
 // layers, a drag moves the shared card and a pinch sizes it. The toolbar above adds words, a drawing, stickers and music, and keeps
 // the draft on the device; the one below picks the audience and shares: the picture or the video and each photo layer are
-// uploaded to the reader's Oxy files, public (stories are served from the CDN), then `POST /stories`. The web never makes a story
-// (`StoryComposer.web.bloom`).
+// uploaded to the reader's Oxy files, public (stories are served from the CDN), then `POST /stories`. On the web the picture or the video
+// comes from the device's files (no camera page) and a picture is baked on a canvas; a video is shared as its parts there.
 
 import Core
 import MentionStories
@@ -127,6 +127,14 @@ public struct StoryComposer: View {
   @State private var dragBaseY: Double = 0.0
   /// The filter's name, big in the middle for a moment after a swipe changes it (Instagram's).
   @State private var filterShown: String? = none
+  /// The editor's room, for a card that fits a wide window's height (a desktop browser) as well as a phone's width.
+  @State private var windowWidth: Double = 0.0
+  @State private var windowHeight: Double = 0.0
+
+  /// The card's width: the window's, or less where a 9:16 card that wide would not fit above the audience strip (a wide window).
+  func canvasFit() -> Double {
+    storyEditorCardWidth(windowWidth, windowHeight, top: insets.top)
+  }
 
   // MARK: The ground
 
@@ -490,12 +498,13 @@ public struct StoryComposer: View {
   /// The story's file made on the device, as Instagram's: the media placed and filtered over its gradient (or a colour story's), the
   /// still layers drawn over it at 1080 × 1920 (a JPEG; a video re-encoded with them, its sound kept). None when it cannot be made:
   /// the story is then shared as its parts.
-  func bake() async -> PickedDocument? {
+  func bake() async -> StoryBaked? {
     var overlay: URL? = none
     if draft.layers.contains(where: { storyLayerBaked($0) }) {
-      guard let drawn = await snapshot.image(width: STORY_BAKE_WIDTH, height: STORY_BAKE_HEIGHT) else { return none }
-      overlay = drawn.url
+      // Where the layers cannot be recorded (the web), the media alone is baked and the layers go as they are.
+      if let drawn = await snapshot.image(width: STORY_BAKE_WIDTH, height: STORY_BAKE_HEIGHT) { overlay = drawn.url }
     }
+    if draft.media == none && overlay == none { return none }
     guard let made = await MediaRender.compose(
       draft.media?.url,
       video: storyDraftKind(draft) == .video,
@@ -507,7 +516,10 @@ public struct StoryComposer: View {
       overlay: overlay,
       onProgress: { share in progress = share * 0.5 },
     ) else { return none }
-    return PickedDocument(url: made.url, name: made.name, size: made.size, mimeType: made.mimeType)
+    return StoryBaked(
+      media: PickedDocument(url: made.url, name: made.name, size: made.size, mimeType: made.mimeType),
+      drawnIn: overlay != none,
+    )
   }
 
   func send() {
@@ -520,7 +532,7 @@ public struct StoryComposer: View {
         var story = draft
         var baked = false
         if storyDraftBakes(draft), let made = await bake() {
-          story = storyDraftBaked(draft, made)
+          story = storyDraftBaked(draft, made.media, drawnIn: made.drawnIn)
           baked = true
         }
         let base = baked ? 0.5 : 0.0
@@ -868,11 +880,19 @@ public struct StoryComposer: View {
     ZStack {
       VStack(alignment: .center, spacing: .none) {
         // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
-        canvas().padding(.top, insets.top)
+        if windowWidth > 0.0 && canvasFit() < windowWidth {
+          canvas().frame(width: canvasFit()).padding(.top, insets.top)
+        } else {
+          canvas().padding(.top, insets.top)
+        }
         bottomBar()
         Spacer()
       }
       .frame(width: .full, height: .full)
+      .onLayout { size in
+        windowWidth = size.width
+        windowHeight = size.height
+      }
       // Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool). On an
       // inner view: on the root it would also draw a screen's back arrow.
       .onBack { close() }

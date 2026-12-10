@@ -137,3 +137,18 @@ test("a part is trimmed within its recording, at least half a second, and parts 
   #expect(clipMoving(parts, "a", by: -1).map { $0.id } == ["a", "b", "c"])
   #expect(clipMediaClips([cut])[0].start == 2.0)
 }
+
+test("where the layers cannot be recorded the media alone is baked and every layer goes as it is") {
+  var draft = StoryDraft()
+  draft.media = picture()
+  draft.layers = [StoryDraftLayer(id: "t", type: .text, text: "hi"), StoryDraftLayer(id: "q", type: .question, text: "Ask")]
+  let made = PickedDocument(url: URL.parse("blob:story")!, name: "story.jpg", size: 10, mimeType: "image/jpeg")
+  #expect(storyDraftBaked(draft, made, drawnIn: false).layers.map { $0.id } == ["t", "q"])
+  #expect(storyDraftBaked(draft, made).layers.map { $0.id } == ["q"])
+}
+
+test("the editor's card is the window's width on a phone and fits a wide window's height") {
+  #expect(storyEditorCardWidth(400.0, 900.0, top: 24.0) == 400.0)
+  #expect(storyEditorCardWidth(1400.0, 900.0, top: 0.0) == (900.0 - STORY_EDITOR_STRIP_ROOM) * STORY_RATIO)
+  #expect(storyEditorCardWidth(0.0, 0.0, top: 0.0) == 0.0)
+}

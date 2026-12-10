@@ -1,7 +1,9 @@
 # Story editor and stickers
 
-Mention's story maker works as Instagram's: a canvas where every item is placed by hand, and the full sticker tray. Native only
-(Android, iOS later); the web views, answers and votes but never makes a story (`STORY_CREATION`).
+Mention's story maker works as Instagram's: a canvas where every item is placed by hand, and the full sticker tray. One editor on
+every platform (`StoryComposer.bloom`): Android and iOS start from the camera page, the web from the reader's "+" with a picture or a
+video from the device's files (the editor's More, Gallery). The web bakes a picture on a canvas with its placement and filter; its
+layers go as they are there (the page cannot record them), and a video is shared as its parts.
 
 ## Who owns what
 

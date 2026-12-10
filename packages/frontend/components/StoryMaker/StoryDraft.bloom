@@ -490,12 +490,19 @@ public func storyDraftBakedGround(_ draft: StoryDraft) -> [String] {
   return draft.ground
 }
 
-/// The draft once its file is made (`made`): that file filling the frame, and only the layers the viewer draws.
-public func storyDraftBaked(_ draft: StoryDraft, _ made: PickedDocument) -> StoryDraft {
+/// A story's file made on the device, and whether its still layers were drawn into it (not where they cannot be recorded: the web).
+public struct StoryBaked: Equatable {
+  public let media: PickedDocument
+  public var drawnIn: Bool = true
+}
+
+/// The draft once its file is made (`made`): that file filling the frame, and only the layers the viewer draws (every layer when they
+/// were not drawn in).
+public func storyDraftBaked(_ draft: StoryDraft, _ made: PickedDocument, drawnIn: Bool = true) -> StoryDraft {
   var next = draft
   next.media = made
   next.cover = true
-  next.layers = draft.layers.filter { !storyLayerBaked($0) }
+  next.layers = drawnIn ? draft.layers.filter { !storyLayerBaked($0) } : draft.layers
   next.mediaX = 0.5
   next.mediaY = 0.5
   next.mediaScale = 1.0
@@ -512,6 +519,16 @@ public func storyDraftPlacingMedia(_ draft: StoryDraft, _ placed: StoryCanvasPla
   next.mediaScale = min(STORY_DRAFT_LAYER_MAX, max(STORY_DRAFT_LAYER_MIN, placed.scale))
   next.mediaRotation = storyDraftDegrees(placed.rotation)
   return next
+}
+
+/// The audience strip's room under the card: its 32 above the pills, the pills' 44 and a little under them.
+public let STORY_EDITOR_STRIP_ROOM = 96.0
+
+/// The editor card's width in a window `width` × `height` (its top inset `top`): the window's width, or the width of a 9:16 card as
+/// tall as what is left above the strip, whichever is narrower; the window's width before it is measured.
+public func storyEditorCardWidth(_ width: Double, _ height: Double, top: Double) -> Double {
+  if width <= 0.0 || height <= 0.0 { return width }
+  return min(width, max(0.0, height - top - STORY_EDITOR_STRIP_ROOM) * STORY_RATIO)
 }
 
 // MARK: Saved on the device
