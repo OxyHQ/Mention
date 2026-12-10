@@ -26,11 +26,16 @@ public struct CreateStoryRequest: Codable {
   /// A video's length, in seconds.
     public var duration: Double? = none
     public var alt: String? = none
+  /// A text story's words; a story made on the canvas may carry layers instead.
     public var text: String? = none
     public var background: String? = none
+  /// With `background`, the second colour of a top-to-bottom gradient (text and post stories).
+    public var backgroundEnd: String? = none
     public var fit: StoryMediaFit? = none
     public var audience: StoryAudience? = none
     public var overlays: [CreateStoryLayer]? = none
+  /// The "Add yours" sticker this story answers: one on a story the author may see.
+    public var respondsTo: CreateStoryRespondsTo? = none
 }
 
 public struct CreateStoryResponse: Codable {
@@ -107,6 +112,72 @@ public let MAX_STORY_HIGHLIGHT_ITEMS = 100
 /// Characters a highlight's title may hold.
 public let MAX_STORY_HIGHLIGHT_TITLE_LENGTH = 30
 
+/// `GET /stories/:id`: one story the reader may see.
+public struct StoryResponse: Codable {
+    public var story: HydratedStory
+}
+
+/// `POST /stories/:id/stickers/:overlayId/vote`.
+public struct StoryVoteRequest: Codable {
+    public var option: Double
+}
+
+/// `POST /stories/:id/stickers/:overlayId/slide`: 0 to 1.
+public struct StorySlideRequest: Codable {
+    public var value: Double
+}
+
+/// `POST /stories/:id/stickers/:overlayId/answers`.
+public struct StoryAnswerRequest: Codable {
+    public var text: String
+}
+
+/// What a vote, a slide, an answer or a reminder answers: the sticker as the reader now knows it.
+public struct StoryStickerStateResponse: Codable {
+    public var state: StoryStickerState
+}
+
+/// `GET /stories/:id/stickers/:overlayId/responses`: the author's own sticker, newest first.
+public struct StoryStickerResponsesResponse: Codable {
+    public var responses: [StoryStickerResponseEntry]
+    public var total: Int
+}
+
+/// `GET /stories/stickers/:overlayId/add-yours`: the prompt and the stories up now that answer it.
+public struct StoryAddYoursResponse: Codable {
+    public var prompt: StoryAddYoursPrompt
+    public var responses: [StoryAddYoursEntry]
+    public var total: Int
+}
+
+/// `story:sticker` on `/notifications`, to the author only: a sticker of theirs changed (a vote, a
+/// slide, an answer), with its state as the author sees it.
+public struct StoryStickerEvent: Codable {
+    public var storyId: String
+    public var overlayId: String
+    public var state: StoryStickerState
+}
+
+/// The smallest and largest a layer may be scaled.
+public let STORY_LAYER_MIN_SCALE = 0.2
+
+public let STORY_LAYER_MAX_SCALE = 5
+
+/// A poll's fewest and most options, and the characters one option may hold.
+public let STORY_POLL_MIN_OPTIONS = 2
+
+public let STORY_POLL_MAX_OPTIONS = 4
+
+public let MAX_STORY_POLL_OPTION_LENGTH = 40
+
+/// Characters a question sticker's answer may hold, and answers one reader may send to one sticker.
+public let MAX_STORY_ANSWER_LENGTH = 200
+
+/// A drawing's most strokes, and its most points across them.
+public let MAX_STORY_DRAWING_STROKES = 200
+
+public let MAX_STORY_DRAWING_POINTS = 4000
+
 /// A person and their stories up now, oldest first, as the tray and the viewer show them.
 public struct StoryTrayUser: Codable {
     public var user: PostUser
@@ -157,6 +228,23 @@ public struct CreateStoryLayer: Codable {
     public var url: String? = none
     public var mentionedUserId: String? = none
     public var rotation: Double? = none
+    public var scale: Double? = none
+    public var mediaId: String? = none
+    public var subtitle: String? = none
+    public var style: StoryTextStyle? = none
+    public var poll: StoryPollConfig? = none
+    public var question: StoryQuestionConfig? = none
+    public var slider: StorySliderConfig? = none
+    public var countdown: StoryCountdownConfig? = none
+    public var addYours: StoryAddYoursConfig? = none
+    public var music: StoryMusicConfig? = none
+    public var location: StoryLocationConfig? = none
+    public var photo: StoryPhotoConfig? = none
+    public var drawing: StoryDrawingConfig? = none
+}
+
+public struct CreateStoryRespondsTo: Codable {
+    public var overlayId: String
 }
 
 /// One story as a reader receives it.
@@ -176,6 +264,8 @@ public struct HydratedStory: Codable, Identifiable {
     public var text: String? = none
   /// A text story's colour, `#RRGGBB`.
     public var background: String? = none
+  /// The second colour of a top-to-bottom gradient from `background`, `#RRGGBB`.
+    public var backgroundEnd: String? = none
     public var fit: StoryMediaFit
     public var audience: StoryAudience
     public var overlays: [StoryLayer]
@@ -193,6 +283,15 @@ public struct HydratedStory: Codable, Identifiable {
     public var sharedPost: StorySharedPost? = none
   /// Where a `post` story's card sits; absent: centred at 80% of the width.
     public var card: StoryCardPlacement? = none
+  /// Present only on a story with a reveal sticker: false until the reader replied or reacted, and
+  /// then the picture, the video and a shared post's media are left out (`blurUrl` stands in).
+    public var revealed: Bool? = none
+  /// A small picture of a story not yet revealed, drawn blurred.
+    public var blurUrl: String? = none
+  /// The "Add yours" prompt this story answers.
+    public var respondsTo: StoryRespondsTo? = none
+  /// The song its music layer plays, when it has one.
+    public var music: StoryMusicSummary? = none
 }
 
 /// One person who saw the author's story.
@@ -224,12 +323,137 @@ public struct HydratedStoryHighlight: Codable, Identifiable {
     public var coverMediaId: String? = none
 }
 
+/// What the reader may know of an interactive sticker's responses. Tallies and averages go to the
+/// author, and to a reader once they voted or slid; counts of responders to the author only, but an
+/// "Add yours" count is public.
+public struct StoryStickerState: Codable {
+  /// A poll's votes per option.
+    public var counts: [Int]? = none
+  /// The option the reader voted for.
+    public var voted: Double? = none
+  /// A slider's average, 0 to 1.
+    public var average: Double? = none
+  /// Where the reader left the slider, 0 to 1.
+    public var value: Double? = none
+  /// How many people responded.
+    public var responders: Double? = none
+  /// The reader asked to be reminded when the countdown ends.
+    public var reminded: Bool? = none
+  /// The reader answered the question at least once.
+    public var answered: Bool? = none
+}
+
+/// One response to the author's sticker: a vote, a slide or an answer.
+public struct StoryStickerResponseEntry: Codable, Identifiable {
+    public var id: String
+    public var user: PostUser
+    public var option: Double? = none
+    public var value: Double? = none
+    public var text: String? = none
+    public var createdAt: String
+}
+
+/// An "Add yours" prompt, as its chain shows it.
+public struct StoryAddYoursPrompt: Codable {
+    public var storyId: String
+    public var overlayId: String
+    public var text: String
+    public var variant: StoryAddYoursVariant
+    public var user: PostUser
+}
+
+/// One story that answered a prompt.
+public struct StoryAddYoursEntry: Codable {
+    public var story: HydratedStory
+    public var user: PostUser
+}
+
 @unknownCase(other) public enum StoryLayerKind: String, Codable, CaseIterable {
+  case avatar
+  case hashtag
   case mention
+  case location
+  case poll
   case text
+  case question
   case sticker
   case link
+  case music
+  case photo
+  case gif
+  case emoji
+  case slider
+  case countdown
+  case addYours = "add_yours"
+  case reveal
+  case drawing
   case other
+}
+
+/// How a text layer is drawn: its face, colour (`#RRGGBB`), plate, alignment and size (12–96).
+public struct StoryTextStyle: Codable {
+    public var font: StoryTextFont
+    public var color: String
+    public var background: StoryTextBackground
+    public var align: StoryTextAlign
+    public var size: Double? = none
+}
+
+/// A poll sticker's options (its question is the layer's `text`).
+public struct StoryPollConfig: Codable {
+    public var options: [String]
+}
+
+/// A question sticker that carries `answer` is one response the author shared as a new story: it
+/// shows the question and that answer, and takes no answers of its own.
+public struct StoryQuestionConfig: Codable {
+    public var answer: String? = none
+}
+
+/// An emoji slider's emoji (its question is the layer's `text`).
+public struct StorySliderConfig: Codable {
+    public var emoji: String
+}
+
+/// A countdown's end, an ISO time (its title is the layer's `text`).
+public struct StoryCountdownConfig: Codable {
+    public var endsAt: String
+}
+
+/// An "Add yours" sticker (its prompt is the layer's `text`; the `music` variant carries `music`).
+public struct StoryAddYoursConfig: Codable {
+    public var variant: StoryAddYoursVariant
+}
+
+/// A song from Syra's catalogue. `previewUrl` (its snippet from `startSec`) is the server's, on a
+/// hydrated layer only.
+public struct StoryMusicConfig: Codable {
+    public var trackId: String
+    public var title: String
+    public var artist: String
+    public var coverUrl: String? = none
+    public var startSec: Double
+    public var previewUrl: String? = none
+}
+
+/// A place: its name, and the place id and coordinates of the search that found it.
+public struct StoryLocationConfig: Codable {
+    public var name: String
+    public var placeId: String? = none
+    public var lat: Double? = none
+    public var lon: Double? = none
+}
+
+/// A photo's frame; a polaroid prints its `caption` and the time it was taken (`takenAt`, ISO; none:
+/// the story's own time) under the picture.
+public struct StoryPhotoConfig: Codable {
+    public var frame: StoryPhotoFrame
+    public var caption: String? = none
+    public var takenAt: String? = none
+}
+
+public struct StoryDrawingConfig: Codable {
+    public var strokes: [StoryDrawingStroke]
 }
 
 /// A layer over a story, placed by a fraction of the frame: `x` 0 at the leading edge to 1 at the
@@ -249,6 +473,25 @@ public struct StoryLayer: Codable, Identifiable {
     public var mentionedUserId: String? = none
   /// Its turn, in degrees.
     public var rotation: Double
+    public var scale: Double? = none
+  /// A photo's or a GIF's Oxy file (resolved into `image`, and a GIF's `videoUrl`).
+    public var mediaId: String? = none
+  /// A GIF's looping video.
+    public var videoUrl: String? = none
+  /// The line under the words: a song's artist.
+    public var subtitle: String? = none
+    public var style: StoryTextStyle? = none
+    public var poll: StoryPollConfig? = none
+    public var question: StoryQuestionConfig? = none
+    public var slider: StorySliderConfig? = none
+    public var countdown: StoryCountdownConfig? = none
+    public var addYours: StoryAddYoursConfig? = none
+    public var music: StoryMusicConfig? = none
+    public var location: StoryLocationConfig? = none
+    public var photo: StoryPhotoConfig? = none
+    public var drawing: StoryDrawingConfig? = none
+  /// An interactive sticker's responses, as the reader may know them.
+    public var state: StoryStickerState? = none
 }
 
 /// The post or clip a `post` story shares, as the reader may see it NOW: resolved at every read
@@ -263,4 +506,74 @@ public struct StorySharedPost: Codable, Identifiable {
     public var text: String? = none
   /// Its first video, else its first picture: a clip plays inside the card (available only).
     public var media: MediaItem? = none
+}
+
+/// The story an "Add yours" response answers: its prompt and whose it is.
+public struct StoryRespondsTo: Codable {
+    public var storyId: String
+    public var overlayId: String
+    public var prompt: String
+    public var authorUsername: String? = none
+}
+
+/// The song a story plays, from its music layer: the author row's line and the snippet it plays.
+public struct StoryMusicSummary: Codable {
+    public var title: String
+    public var artist: String
+    public var coverUrl: String? = none
+    public var previewUrl: String
+}
+
+@unknownCase(other) public enum StoryAddYoursVariant: String, Codable, CaseIterable {
+  case music
+  case prompt
+  case template
+  case other
+}
+
+@unknownCase(other) public enum StoryTextFont: String, Codable, CaseIterable {
+  case classic
+  case modern
+  case neon
+  case typewriter
+  case strong
+  case serif
+  case other
+}
+
+@unknownCase(other) public enum StoryTextBackground: String, Codable, CaseIterable {
+  case noneCase = "none"
+  case solid
+  case translucent
+  case other
+}
+
+@unknownCase(other) public enum StoryTextAlign: String, Codable, CaseIterable {
+  case start
+  case center
+  case end
+  case other
+}
+
+@unknownCase(other) public enum StoryPhotoFrame: String, Codable, CaseIterable {
+  case noneCase = "none"
+  case polaroid
+  case other
+}
+
+/// One stroke of a drawing: its pen, colour (`#RRGGBB`), width as a share of the frame's width
+/// (0.002–0.1), and its points as flat `x, y` pairs, fractions of the frame.
+public struct StoryDrawingStroke: Codable {
+    public var tool: StoryDrawingTool
+    public var color: String
+    public var width: Double
+    public var points: [Double]
+}
+
+@unknownCase(other) public enum StoryDrawingTool: String, Codable, CaseIterable {
+  case neon
+  case pen
+  case marker
+  case highlighter
+  case other
 }
