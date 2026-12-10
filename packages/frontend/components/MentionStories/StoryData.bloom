@@ -76,7 +76,24 @@ public func storyItem(_ item: HydratedStory) -> StoryItem {
     alt: item.alt,
     liked: item.liked,
     viewers: item.viewerCount,
+    aspect: storyAspect(item),
   )
+}
+
+/// A picture's or a video's width over its height, when the story says both (the viewer draws one far from 9:16 whole over its
+/// blurred copy).
+public func storyAspect(_ item: HydratedStory) -> Double? {
+  guard let width = item.width, let height = item.height, height > 0.0 else { return none }
+  return width / height
+}
+
+/// What the viewer draws after a person's name: Mention's marks (the trust seal, or Mention+'s gold check), from what the store
+/// knows of them; nothing for a highlight (its reel is named by the highlight).
+@MainActor
+public func storyMarks() -> StoryNameMarks {
+  StoryNameMarks(draw: { id in
+    AccountMarks(trustScore: asTrustScore(StoryStore.shared.author(id)?.trustScore), accountId: id, size: 14)
+  })
 }
 
 /// A person and their stories as the tray and the viewer draw them.
@@ -216,6 +233,12 @@ public final class StoryStore {
       people = next
       noteStoried()
     } catch { return }
+  }
+
+  /// A person the store has stories of (the tray's, or read for a profile), as the API named them.
+  public func author(_ id: String) -> PostUser? {
+    if let entry = tray.first(where: { $0.user.id == id }) { return entry.user }
+    return people[id]?.user
   }
 
   /// The tray's people other than the reader, as BloomSocial draws them.

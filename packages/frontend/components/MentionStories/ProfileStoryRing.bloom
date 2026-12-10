@@ -66,5 +66,7 @@ public struct ProfileStoryRing: View {
       client: client,
       onLink: onLink,
     )
+    // Mention's seal after the name in the viewer.
+    .environment(storyNameMarks, storyMarks())
   }
 }
