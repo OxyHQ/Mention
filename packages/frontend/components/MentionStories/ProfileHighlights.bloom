@@ -76,16 +76,16 @@ public struct ProfileHighlights: View {
       reel = none
       return
     }
-    if let found = await store.read(client, id) {
-      if open != id { return }
-      // Nothing of it the reader may see any more: no viewer to open (the row's cover stops waiting).
-      if found.items.isEmpty {
-        open = ""
-        return
-      }
-      reel = HighlightReel(id: id, items: found.items.map { storyItem($0) })
-    } else if open == id {
-      open = ""
+    let found = await store.read(client, id)
+    // Another press (or a close) came while it read: this answer is for nobody.
+    if open != id { return }
+    if let read = found, !read.items.isEmpty {
+      reel = HighlightReel(id: id, items: read.items.map { storyItem($0) })
+      return
+    }
+    // Unread, or nothing of it the reader may see any more: no viewer to open, and the cover stops waiting.
+    open = ""
+    if found == none {
       toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
     }
   }
