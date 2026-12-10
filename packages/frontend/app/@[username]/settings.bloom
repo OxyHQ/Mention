@@ -1,0 +1,12 @@
+import OperatedAccounts
+
+/// A community's settings, for its moderators (`/@<handle>/settings`, the original's `[username]/settings.bloom`). A community is a
+/// person-family page (`/@<handle>`), so its settings live under that family; the screen is a channel's (`/c/<handle>/settings`)
+/// with the community's words, and any other account here gets its operator-only answer. Only the preview's accounts have the page.
+struct CommunitySettings: View {
+  let username: String
+
+  var body: some View {
+    CommunitiesPreviewGate { OperatedAccountSettingsScreen(kind: "community", handle: username) }
+  }
+}

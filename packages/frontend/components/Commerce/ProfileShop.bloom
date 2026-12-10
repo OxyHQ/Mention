@@ -1,0 +1,643 @@
+// An account's shop (`components/Commerce/ProfileShop.tsx`, `FeaturedCollectionObserver.bloom`, `useFeaturedCollectionObserver.ts`,
+// `hooks/useCommerceStorefront.ts`, `services/commerceService.ts`): the Mercaria store connected to the account, read with the reader's
+// session. Its name, its description and "Visit store on Mercaria"; the product search (300 ms after the last key), the order and
+// "In stock only"; untouched, the featured collections' shelves, each six products at a time; the products; untouched, the collections.
+// Each item is Mercaria's own card (`PostCommerceCell`, which reads its price and availability while drawn), in as many columns of at
+// least 240 as fit, at most three. The store and the shelves are read again every 30 seconds while shown, as the original's queries
+// refetch; a failed refresh takes the shelves away, never keeps stale ones buyable. One source for the web and Android.
+
+import Core
+import Illustrations
+import Post
+import Profile
+import SettingsDialog
+
+// MARK: What the API answers
+
+/// A Mercaria reference (`MercariaRef`): a product's or a collection's kind and id.
+public struct ShopRef: Codable, Equatable {
+  public let kind: String
+  public let id: String
+}
+
+/// A product of a page (`MercariaProductSummary`): the card reads the rest itself.
+struct ShopProduct: Codable, Equatable {
+  let ref: ShopRef
+}
+
+/// A collection of a page (`MercariaCollection`).
+struct ShopCollection: Codable, Equatable {
+  let ref: ShopRef
+  var title: String = ""
+}
+
+/// A page of products (`MercariaPage<MercariaProductSummary>`).
+struct ShopProductPage: Codable {
+  var items: [ShopProduct] = []
+  var nextCursor: String? = none
+}
+
+/// A page of collections (`MercariaPage<MercariaCollection>`).
+struct ShopCollectionPage: Codable {
+  var items: [ShopCollection] = []
+  var nextCursor: String? = none
+}
+
+/// The store `GET /commerce/accounts/:id` names when it is available (`MercariaStore`).
+public struct ShopStore: Codable, Equatable {
+  public var name: String = ""
+  public var description: String? = none
+  public var url: String = ""
+}
+
+public struct ShopStoreRef: Codable, Equatable {
+  public let id: String
+}
+
+/// `StorefrontState`: `available` with the store and its ref, else why not (`disconnected`, `gone`, `not_found`, `invalid`,
+/// `unavailable`).
+public struct ShopStorefront: Codable, Equatable {
+  public let state: String
+  public var store: ShopStore? = none
+  public var ref: ShopStoreRef? = none
+
+  public var available: Bool { state == "available" && store != none }
+}
+
+/// `GET /commerce/accounts/:id` as the reader (`commerceService.storefront`); none when it cannot be read (a 404 is "no store").
+public func readShopStorefront(_ client: HTTPClient, _ accountId: String) async -> ShopStorefront? {
+  try? await client.get("commerce/accounts/\(percentEncoded(accountId))", as: ShopStorefront.self)
+}
+
+/// The key a card reads its item by (`commerceReferenceKey`, Mercaria's `formatMercariaRef`): `mercaria:<kind>:<id>`.
+public func shopReferenceKey(_ ref: ShopRef) -> String { "mercaria:\(ref.kind):\(percentEncoded(ref.id))" }
+
+/// Each reference's key once, in order (`appendCards`' `seen`).
+public func shopReferenceKeys(_ refs: [ShopRef]) -> [String] {
+  var keys: [String] = []
+  for ref in refs {
+    let key = shopReferenceKey(ref)
+    if !keys.contains(key) { keys.append(key) }
+  }
+  return keys
+}
+
+/// The orders the sort offers (`sorts`): Relevance only while searching (Mercaria refuses it without a query).
+public func shopSorts(searching: Bool) -> [String] {
+  searching ? ["relevance", "newest", "price_asc", "price_desc"] : ["newest", "price_asc", "price_desc"]
+}
+
+func shopSortLabel(_ sort: String) -> String {
+  switch sort {
+  case "relevance":
+    return String(localized: "commerce.sortRelevance", defaultValue: "Relevance")
+  case "price_asc":
+    return String(localized: "commerce.sortPriceAsc", defaultValue: "Price: low to high")
+  case "price_desc":
+    return String(localized: "commerce.sortPriceDesc", defaultValue: "Price: high to low")
+  default:
+    return String(localized: "commerce.sortNewest", defaultValue: "Newest")
+  }
+}
+
+// MARK: What the shop has read
+
+/// One featured collection's shelf: its products' pages, the next cursor, and whether it is read, failed or missing.
+struct ShopShelf: Equatable {
+  var refs: [ShopRef] = []
+  var next: String? = none
+  var visited: [String] = []
+  var loaded: Bool = false
+  var failed: Bool = false
+  /// The collection answered 404: it is left out, as the original skips a not-found shelf.
+  var missing: Bool = false
+  var reading: Bool = false
+}
+
+/// A paged list (the products, the collections): its references, the next cursor, and whether it is read or failed.
+struct ShopListRead: Equatable {
+  var refs: [ShopRef] = []
+  var next: String? = none
+  var visited: [String] = []
+  var loaded: Bool = false
+  var failed: Bool = false
+  var reading: Bool = false
+}
+
+/// The next cursor unless it was already read (`nextUnvisitedCursor`): a server looping its cursor ends the paging.
+public func shopNextCursor(_ next: String?, _ visited: [String]) -> String? {
+  guard let cursor = next, !cursor.isEmpty, !visited.contains(cursor) else { return none }
+  return cursor
+}
+
+/// What one shop has read, kept across draws (each read writes into what is there now).
+@Observable
+final class ShopCatalog {
+  private(set) var storefront: ShopStorefront? = none
+  private(set) var storeRead: Bool = false
+  private(set) var featured: [ShopCollection] = []
+  private(set) var featuredFailed: Bool = false
+  private(set) var shelves: [String: ShopShelf] = [:]
+  private(set) var products: ShopListRead = ShopListRead()
+  private(set) var collections: ShopListRead = ShopListRead()
+
+  func setStorefront(_ found: ShopStorefront?) {
+    storefront = found
+    storeRead = true
+  }
+  func setFeatured(_ found: [ShopCollection], failed: Bool) {
+    featured = found
+    featuredFailed = failed
+  }
+  func shelf(_ id: String) -> ShopShelf? { shelves[id] }
+  func setShelf(_ id: String, _ shelf: ShopShelf) { shelves[id] = shelf }
+  func forgetShelves() { shelves = [:] }
+  func setProducts(_ read: ShopListRead) { products = read }
+  func setCollections(_ read: ShopListRead) { collections = read }
+}
+
+// MARK: The rows
+
+/// A row of the shop's list: the strip (a profile's), the store, the controls, a heading, a line of cards, a skeleton, an empty or
+/// failed state, or a "Load more".
+struct ShopRow: Identifiable, Equatable {
+  let id: String
+  /// `strip`, `store`, `controls`, `heading`, `cards`, `skeleton`, `empty`, `more`.
+  let kind: String
+  var text: String = ""
+  var subtitle: String = ""
+  /// The empty state's art: `commerce`, `search`, `collections` or `unavailable`.
+  var art: String = ""
+  var keys: [String] = []
+  /// What "Load more" reads: `products`, `collections` or a shelf's collection id.
+  var more: String = ""
+  var label: String = ""
+  var busy: Bool = false
+}
+
+func shopEmptyRow(_ id: String, _ subtitleKey: String, art: String = "commerce") -> ShopRow {
+  let subtitle = subtitleKey == "shelf"
+    ? String(localized: "emptyStates.shopShelf", defaultValue: "This collection will show products when the seller adds them.")
+    : subtitleKey == "search"
+      ? String(
+        localized: "emptyStates.shopSearch",
+        defaultValue: "Try a shorter search or clear the filters to see everything in this shop.",
+      )
+      : subtitleKey == "collections"
+        ? String(localized: "emptyStates.shopCollections", defaultValue: "Collections will appear here when the shop publishes them.")
+        : String(localized: "emptyStates.shopProducts", defaultValue: "Products will appear here when the shop adds them.")
+  return ShopRow(
+    id: id,
+    kind: "empty",
+    text: String(localized: "commerce.empty", defaultValue: "No items found"),
+    subtitle: subtitle,
+    art: art,
+  )
+}
+
+func shopFailedRow(_ id: String) -> ShopRow {
+  ShopRow(
+    id: id,
+    kind: "empty",
+    text: String(localized: "commerce.catalogUnavailable", defaultValue: "The catalog is temporarily unavailable. Try again shortly."),
+    art: "unavailable",
+  )
+}
+
+/// The shop of `accountId` (`ProfileShop`). In a profile its list starts under the profile's head, with the strip pinned as its first
+/// row (`listContentHeaderComponent`, `listStickyHeaderComponent`); alone (`/c/<handle>/shop`) it is the page's whole list.
+public struct ProfileShop: View {
+  let accountId: String
+  var head: View? = none
+  var strip: View? = none
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
+  @State private var catalog = ShopCatalog()
+  @State private var searchText: String = ""
+  @State private var query: String = ""
+  @State private var sort: String = "newest"
+  @State private var inStock: Bool = false
+
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  /// Relevance needs a query: cleared, the order is Newest again (`effectiveSort`).
+  func effectiveSort() -> String { sort == "relevance" && query.isEmpty ? "newest" : sort }
+
+  /// The shop untouched: no search, the newest first, every item (`showCuration`).
+  func curating() -> Bool { query.isEmpty && effectiveSort() == "newest" && !inStock }
+
+  func available() -> Bool { catalog.storefront?.available ?? false }
+
+  func base() -> String { "commerce/accounts/\(percentEncoded(accountId))" }
+
+  /// `POST /commerce/metrics/stores/:id` `{ event }`: an open of the shop or a hand-off to Mercaria; a failure is nobody's concern.
+  func record(_ event: String) {
+    let client = reader()
+    let path = "/commerce/metrics/stores/\(percentEncoded(accountId))"
+    Task { _ = try? await client.send(.post, path, json: jsonObject(["event": String.encode(event)])) }
+  }
+
+  func readStore() async {
+    let before = available()
+    catalog.setStorefront(await readShopStorefront(reader(), accountId))
+    if available() && !before { record("open") }
+  }
+
+  /// The featured collections (`GET …/featured-collections?limit=20`), while untouched; a failure takes the shelves away.
+  func readFeatured() async {
+    if !available() || !curating() {
+      catalog.setFeatured([], failed: false)
+      return
+    }
+    do {
+      let page = try await reader().get("\(base())/featured-collections", as: ShopCollectionPage.self, query: ["limit": "20"])
+      catalog.setFeatured(page.items, failed: false)
+    } catch {
+      if isCancelled(error) { return }
+      catalog.setFeatured([], failed: true)
+    }
+  }
+
+  /// A shelf's products (`GET …/featured-collections/:cid/products?limit=6`): its first page, or the next.
+  func readShelf(_ collectionId: String, more: Bool = false) async {
+    var shelf = catalog.shelf(collectionId) ?? ShopShelf()
+    if shelf.reading { return }
+    let cursor = more ? shopNextCursor(shelf.next, shelf.visited) : none
+    if more && cursor == none { return }
+    shelf.reading = true
+    catalog.setShelf(collectionId, shelf)
+    var params = ["limit": "6"]
+    if let after = cursor { params["cursor"] = after }
+    do {
+      let page = try await reader().get(
+        "\(base())/featured-collections/\(percentEncoded(collectionId))/products",
+        as: ShopProductPage.self,
+        query: params,
+      )
+      shelf.refs = more ? shelf.refs + page.items.map { $0.ref } : page.items.map { $0.ref }
+      shelf.visited = more ? shelf.visited + [cursor ?? ""] : []
+      shelf.next = page.nextCursor
+      shelf.failed = false
+      shelf.missing = false
+    } catch {
+      if isCancelled(error) { return }
+      shelf.failed = true
+      shelf.missing = HTTPError.cast(error)?.status == 404
+    }
+    shelf.loaded = true
+    shelf.reading = false
+    catalog.setShelf(collectionId, shelf)
+  }
+
+  func readShelves() async {
+    for collection in catalog.featured { await readShelf(collection.ref.id) }
+  }
+
+  /// The products (`GET …/products`, the query, the order and the stock filter): the first page, or the next.
+  func readProducts(more: Bool = false) async {
+    if !available() { return }
+    var read = more ? catalog.products : ShopListRead()
+    if read.reading { return }
+    let cursor = more ? shopNextCursor(read.next, read.visited) : none
+    if more && cursor == none { return }
+    read.reading = true
+    catalog.setProducts(read)
+    var params = ["sort": effectiveSort()]
+    if !query.isEmpty { params["query"] = query }
+    if inStock { params["inStock"] = "true" }
+    if let after = cursor { params["cursor"] = after }
+    do {
+      let page = try await reader().get("\(base())/products", as: ShopProductPage.self, query: params)
+      read.refs = read.refs + page.items.map { $0.ref }
+      if let after = cursor { read.visited = read.visited + [after] }
+      read.next = page.nextCursor
+      read.failed = false
+    } catch {
+      if isCancelled(error) { return }
+      read.failed = true
+    }
+    read.loaded = true
+    read.reading = false
+    catalog.setProducts(read)
+  }
+
+  /// The collections (`GET …/collections`), while untouched: the first page, or the next.
+  func readCollections(more: Bool = false) async {
+    if !available() || !curating() { return }
+    var read = more ? catalog.collections : ShopListRead()
+    if read.reading { return }
+    let cursor = more ? shopNextCursor(read.next, read.visited) : none
+    if more && cursor == none { return }
+    read.reading = true
+    catalog.setCollections(read)
+    var params: [String: String] = [:]
+    if let after = cursor { params["cursor"] = after }
+    do {
+      let page = try await reader().get("\(base())/collections", as: ShopCollectionPage.self, query: params)
+      read.refs = read.refs + page.items.map { $0.ref }
+      if let after = cursor { read.visited = read.visited + [after] }
+      read.next = page.nextCursor
+      read.failed = false
+    } catch {
+      if isCancelled(error) { return }
+      read.failed = true
+    }
+    read.loaded = true
+    read.reading = false
+    catalog.setCollections(read)
+  }
+
+  /// The catalog for the current search, order and filter: the products, and untouched the shelves and the collections.
+  func readCatalog() async {
+    if !available() { return }
+    await readProducts()
+    if curating() {
+      if !catalog.collections.loaded { await readCollections() }
+      await readFeatured()
+      await readShelves()
+    } else {
+      catalog.setFeatured([], failed: false)
+    }
+  }
+
+  func loadMore(_ target: String) {
+    Task {
+      if target == "products" {
+        await readProducts(more: true)
+      } else if target == "collections" {
+        await readCollections(more: true)
+      } else {
+        await readShelf(target, more: true)
+      }
+    }
+  }
+
+  func moreRow(_ id: String, target: String, busy: Bool, label: String = "") -> ShopRow {
+    ShopRow(id: id, kind: "more", more: target, label: label, busy: busy)
+  }
+
+  func cardRows(_ prefix: String, _ refs: [ShopRef]) -> [ShopRow] {
+    let keys = shopReferenceKeys(refs)
+    return keys.isEmpty ? [] : [ShopRow(id: "\(prefix)cards", kind: "cards", keys: keys)]
+  }
+
+  func heading(_ id: String, _ text: String) -> ShopRow { ShopRow(id: id, kind: "heading", text: text) }
+
+  func rows() -> [ShopRow] {
+    var out: [ShopRow] = []
+    if strip != none { out.append(ShopRow(id: "\u{0}strip", kind: "strip")) }
+    if !catalog.storeRead {
+      out.append(ShopRow(id: "\u{0}loading", kind: "skeleton"))
+      return out
+    }
+    guard let store = catalog.storefront?.store, available() else {
+      out.append(
+        ShopRow(
+          id: "\u{0}unavailable",
+          kind: "empty",
+          text: String(localized: "commerce.shopUnavailable", defaultValue: "This shop is unavailable"),
+          art: "unavailable",
+        ),
+      )
+      return out
+    }
+    out.append(ShopRow(id: "\u{0}store", kind: "store", text: store.name, subtitle: store.description ?? ""))
+    out.append(ShopRow(id: "\u{0}controls", kind: "controls"))
+    let curated = curating()
+    if curated && catalog.featuredFailed { out.append(shopFailedRow("featured-error")) }
+    let shelves = curated ? catalog.featured.filter { !(catalog.shelf($0.ref.id)?.missing ?? false) } : []
+    if !shelves.isEmpty {
+      out.append(heading("featured-heading", String(localized: "commerce.featuredCollections", defaultValue: "Featured collections")))
+    }
+    for collection in shelves {
+      let id = collection.ref.id
+      out.append(heading("featured-\(id)-heading", collection.title))
+      guard let shelf = catalog.shelf(id), shelf.loaded else {
+        out.append(ShopRow(id: "featured-\(id)-loading", kind: "skeleton"))
+        continue
+      }
+      if shelf.failed {
+        out.append(shopFailedRow("featured-\(id)-error"))
+        continue
+      }
+      let cards = cardRows("featured-\(id)-", shelf.refs)
+      if cards.isEmpty { out.append(shopEmptyRow("featured-\(id)-empty", "shelf")) } else { out = out + cards }
+      if shopNextCursor(shelf.next, shelf.visited) != none {
+        out
+        .append(
+          moreRow(
+            "featured-\(id)-more",
+            target: id,
+            busy: shelf.reading,
+            label: String(
+              localized: "commerce.moreCollectionProducts",
+              args: ["title": collection.title],
+              defaultValue: "Load more · {title}",
+            ),
+          ),
+        )
+      }
+    }
+    out.append(heading("products-heading", String(localized: "commerce.products", defaultValue: "Products")))
+    let products = catalog.products
+    if !products.loaded {
+      out.append(ShopRow(id: "products-loading", kind: "skeleton"))
+    } else if products.failed && products.refs.isEmpty {
+      out.append(shopFailedRow("products-error"))
+    } else {
+      let cards = cardRows("products-", products.refs)
+      if cards.isEmpty {
+        out.append(shopEmptyRow("products-empty", curated ? "products" : "search", art: curated ? "commerce" : "search"))
+      } else {
+        out = out + cards
+      }
+    }
+    if products.loaded && shopNextCursor(products.next, products.visited) != none {
+      out.append(moreRow("products-more", target: "products", busy: products.reading))
+    }
+    if curated {
+      out.append(heading("collections-heading", String(localized: "commerce.collections", defaultValue: "Collections")))
+      let collections = catalog.collections
+      if !collections.loaded {
+        out.append(ShopRow(id: "collections-loading", kind: "skeleton"))
+      } else if collections.failed && collections.refs.isEmpty {
+        out.append(shopFailedRow("collections-error"))
+      } else {
+        let cards = cardRows("collections-", collections.refs)
+        if cards.isEmpty { out.append(shopEmptyRow("collections-empty", "collections", art: "collections")) } else { out = out + cards }
+      }
+      if collections.loaded && shopNextCursor(collections.next, collections.visited) != none {
+        out.append(moreRow("collections-more", target: "collections", busy: collections.reading))
+      }
+    }
+    return out
+  }
+
+  func art(_ name: String) -> View {
+    if name == "search" {
+      SearchIllustration(size: EMPTY_STATE_ART)
+    } else if name == "collections" {
+      CollectionsIllustration(size: EMPTY_STATE_ART)
+    } else if name == "unavailable" {
+      UnavailableIllustration(size: EMPTY_STATE_ART)
+    } else {
+      CommerceIllustration(size: EMPTY_STATE_ART)
+    }
+  }
+
+  func open(_ href: String) { if let url = URL(string: href) { openURL(url) } }
+
+  func cell(_ row: ShopRow) -> View {
+    if row.kind == "strip" {
+      if let shown = strip { shown } else { EmptyView() }
+    } else if row.kind == "store" {
+      // The store (`p-4 gap-3`): its name 20 bold, its description muted, and the hand-off.
+      VStack(alignment: .leading, spacing: .md) {
+        Text(row.text).font(.xl).weight(.bold)
+        if !row.subtitle.isEmpty { Text(row.subtitle).foregroundStyle(.muted) }
+        Button(String(localized: "commerce.visitStore", defaultValue: "Visit store on Mercaria")).onPress {
+          record("handoff")
+          if let url = catalog.storefront?.store?.url { open(url) }
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    } else if row.kind == "controls" {
+      // The search, the order and the stock filter (`px-4 py-2 gap-3`).
+      VStack(alignment: .leading, spacing: .md) {
+        Search($searchText)
+        .placeholder(String(localized: "commerce.searchProducts", defaultValue: "Search products"))
+        .label(String(localized: "commerce.searchProducts", defaultValue: "Search products"))
+        .autocapitalize(.none)
+        .autocorrect(false)
+        .maxLength(200)
+        .onClearText { searchText = "" }
+        SettingsSelect(
+          String(localized: "commerce.sortProducts", defaultValue: "Sort products"),
+          Binding(get: effectiveSort(), set: { value in sort = value }),
+          shopSorts(searching: !query.isEmpty).map { value in ({ value: value, label: shopSortLabel(value) }) },
+        )
+        HStack(alignment: .center, spacing: .md) {
+          Text(String(localized: "commerce.inStockOnly", defaultValue: "In stock only")).grow()
+          Toggle($inStock).label(String(localized: "commerce.inStockOnly", defaultValue: "In stock only"))
+        }
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+    } else if row.kind == "heading" {
+      Text(row.text).font(.lg).weight(.semibold).role(.header).padding(.horizontal, .lg).padding(.vertical, .sm)
+    } else if row.kind == "cards" {
+      // The cards in as many columns of at least 240 as fit, at most three (`columns`), 6 around each (`p-1.5`).
+      Grid {
+        for key in row.keys {
+          PostCommerceCell(referenceId: key, onOpen: { href in open(href) }).id(key)
+        }
+      }
+      .columns(3)
+      .minCellWidth("240")
+      .spacing(.md)
+      .padding(.all, "6")
+      .frame(width: .full)
+    } else if row.kind == "skeleton" {
+      ListSkeleton()
+    } else if row.kind == "empty" {
+      if row.subtitle.isEmpty {
+        EmptyState(row.text).illustration(art(row.art))
+      } else {
+        EmptyState(row.text).illustration(art(row.art)).description(row.subtitle)
+      }
+    } else if row.kind == "more" {
+      VStack(spacing: .none) {
+        Button(String(localized: "commerce.more", defaultValue: "Load more"))
+        .label(row.label.isEmpty ? String(localized: "commerce.more", defaultValue: "Load more") : row.label)
+        .disabled(row.busy)
+        .onPress { loadMore(row.more) }
+      }
+      .padding(.all, .lg)
+    } else {
+      EmptyView()
+    }
+  }
+
+  var body: some View {
+    Group {
+      if let top = head {
+        VirtualList(rows(), { r in cell(r.item) }).headerContent(top).stickyIndices(strip == none ? [] : [0]).frame(width: .full)
+      } else {
+        VirtualList(rows(), { r in cell(r.item) }).stickyIndices(strip == none ? [] : [0]).frame(width: .full)
+      }
+    }
+    .task(id: accountId) {
+      await readStore()
+      await readCatalog()
+    }
+    // The search waits 300 ms after the last key.
+    .task(id: searchText) {
+      do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+      let next = searchText.trimmed()
+      if next != query { query = next }
+    }
+    // A new search, order or filter reads the catalog again from its first page.
+    .task(id: "\(query)|\(sort)|\(inStock)") {
+      if !catalog.storeRead { return }
+      if sort == "relevance" && query.isEmpty { sort = "newest" }
+      await readCatalog()
+    }
+    // The store and the shelves again every 30 seconds while shown (`refetchInterval`).
+    .task(id: "refresh:\(accountId)") {
+      while true {
+        do { try await sleep(for: .milliseconds(30000.0)) } catch { return }
+        await readStore()
+        if available() && curating() {
+          await readFeatured()
+          await readShelves()
+        }
+      }
+    }
+  }
+}
+
+/// A channel's shop on its own page (`/c/<handle>/shop`, `ChannelShopRoute`): "Shop" and Back over the skeleton while the account is
+/// read, then the channel's shop, or "This shop is unavailable" for an account that is no channel.
+public struct ChannelShopScreen: View {
+  let handle: String
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var account: ProfileUser? = none
+  @State private var loading: Bool = true
+
+  func content() -> View {
+    if loading {
+      ListSkeleton()
+    } else if let found = account, found.kind == "channel" {
+      ProfileShop(accountId: found.id)
+    } else {
+      VStack(alignment: .center, spacing: .none) {
+        EmptyState(String(localized: "commerce.shopUnavailable", defaultValue: "This shop is unavailable"))
+        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .none) { content() }
+    .frame(width: .full)
+    .grow()
+    .topToolbar(
+      TopToolbar(String(localized: "commerce.shop", defaultValue: "Shop"))
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+    .task(id: handle) {
+      loading = true
+      do { account = try await profileByHandle(withReaderLanguage(client, locale.identifier), handle) } catch { account = none }
+      loading = false
+    }
+  }
+}

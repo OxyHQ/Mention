@@ -45,6 +45,8 @@ public func profileTabLabel(_ key: String) -> String {
     return String(localized: "profile.tabs.jobs", defaultValue: "Jobs")
   case "experience":
     return String(localized: "profile.tabs.experience", defaultValue: "Experience")
+  case "shop":
+    return String(localized: "commerce.shop", defaultValue: "Shop")
   default:
     return key
   }
@@ -94,13 +96,14 @@ public let PROFILE_MANAGE_LANES = "manage-lanes"
 /// The strip's tabs (`buildProfileTabDescriptors`): Likes only on the reader's own profile or when
 /// the account shows its likes, Writers only for a channel that names them. The publisher's lanes
 /// that have a tab follow Posts, each labelled with its name; `manageLanes` (the reader's own
-/// profile) ends the strip with Lanes. The shop comes with its source.
+/// profile) ends the strip with Lanes. `shop` (the account's store is available) puts Shop after the static tabs.
 public func profileTabs(
   kind: String?,
   showsLikes: Bool,
   disclosesWriters: Bool = false,
   lanes: [ProfileLane] = [],
   manageLanes: Bool = false,
+  shop: Bool = false,
 ) -> [ProfileTabItem] {
   var tabs: [ProfileTabItem] = []
   for key in profileTabKeys(kind) {
@@ -113,6 +116,7 @@ public func profileTabs(
       }
     }
   }
+  if shop { tabs.append(ProfileTabItem(key: "shop", label: profileTabLabel("shop"))) }
   if manageLanes {
     tabs
     .append(

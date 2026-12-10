@@ -1,0 +1,13 @@
+import Profile
+
+test("an available shop ends the static tabs, before Lanes") {
+  let tabs = profileTabs(kind: "personal", showsLikes: true, manageLanes: true, shop: true).map { $0.key }
+  #expect(tabs[tabs.count - 2] == "shop")
+  #expect(tabs.last == PROFILE_MANAGE_LANES)
+  #expect(!profileTabs(kind: "personal", showsLikes: true).map { $0.key }.contains("shop"))
+}
+
+test("an organization has Jobs, a person Experience") {
+  #expect(profileTabKeys("organization").contains("jobs"))
+  #expect(!profileTabKeys("personal").contains("jobs"))
+}

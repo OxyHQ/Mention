@@ -1,3 +1,4 @@
+import Commerce
 import Core
 import Feed
 import Profile
@@ -20,6 +21,8 @@ struct ChannelScreen: View {
       onPlace: { path in push(href: path) },
       channel: true,
       onRedirect: { path in replace(href: path) },
+      // A channel's Shop, chosen in place as its other tabs.
+      hostedTab: { tab in ProfileShop(accountId: tab.account.id, head: tab.head, strip: tab.strip) },
     )
   }
 }

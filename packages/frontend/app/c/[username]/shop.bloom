@@ -1,0 +1,8 @@
+import Commerce
+
+/// A channel's shop (`/c/<handle>/shop`, the original's `ChannelShopRoute`).
+struct ChannelShop: View {
+  let username: String
+
+  var body: some View { ChannelShopScreen(handle: username) }
+}

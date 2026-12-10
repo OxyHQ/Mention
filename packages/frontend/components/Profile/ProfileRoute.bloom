@@ -12,6 +12,8 @@ public struct ProfileRoute: View {
   let username: String
   /// The tab in front (`TabContent` of `app/@[username]/(tabs)/_tabs.bloom`).
   var page: View? = none
+  /// Draws the tabs the modules above this one own (Jobs, the Shop): `ProfileScreen`'s `hostedTab`.
+  var hostedTab: ((ProfileHostedTab) -> View)? = none
 
   public var body: some View {
     ProfileScreen(
@@ -30,6 +32,7 @@ public struct ProfileRoute: View {
       onPlace: { path in push(href: path) },
       page: page,
       onRedirect: { path in replace(href: path) },
+      hostedTab: hostedTab,
     )
   }
 }

@@ -119,6 +119,24 @@ final class ProfileTabReads {
   }
 }
 
+/// A tab whose list another module draws, handed what it draws it under (the host's `hostedTab`: the Jobs tab, the Shop): its key,
+/// the account, whether it is the reader's own, the summary and the strip.
+public struct ProfileHostedTab {
+  public let key: String
+  public let account: ProfileUser
+  public let owns: Bool
+  public let head: View
+  public let strip: View
+}
+
+/// The tabs a host draws (`ProfileHostedTab`): the organization's Jobs and the account's Shop.
+public let profileHostedTabs: [String] = ["jobs", "shop"]
+
+/// What `GET /commerce/accounts/:id` says of an account's store: the strip has a Shop only while it is `available`.
+struct ProfileStorefrontState: Codable {
+  let state: String
+}
+
 /// What the screen has read of the account.
 enum ProfileLoad: Equatable {
   case loading
@@ -173,6 +191,8 @@ public struct ProfileScreen: View {
   /// Where this reader belongs instead (the account's family is not the route's, or a federated account moved): the
   /// host replaces its entry with the path.
   var onRedirect: ((String) -> Void)? = none
+  /// Draws a tab of `profileHostedTabs` (Jobs, the Shop) from the modules above this one; none: the tab's "Coming soon" line.
+  var hostedTab: ((ProfileHostedTab) -> View)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxy
@@ -202,6 +222,8 @@ public struct ProfileScreen: View {
   @State private var writersReading: Bool = false
   /// The Watch tab's order (`PROFILE_VIDEO_SORTS`).
   @State private var videoSort: String = "recent"
+  /// The account has a Mercaria store to show (`useCommerceStorefront`): the strip ends with Shop.
+  @State private var shop: Bool = false
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
@@ -295,6 +317,7 @@ public struct ProfileScreen: View {
       disclosesWriters: writersDisclosed,
       lanes: lanes,
       manageLanes: isOwn() && onManageLanes != none,
+      shop: shop,
     )
   }
 
@@ -485,6 +508,9 @@ public struct ProfileScreen: View {
       await readExtras(read: found, tab: active(), hidden: hidden)
       // The lanes' tabs, after the tab's first page: a federated account has none here.
       lanes = profileIsFederated(found) ? [] : await profileLanes(reader(), found.id)
+      // The Shop, for a local account whose store is available (the original reads it as the reader).
+      shop = !profileIsFederated(found) &&
+        (try? await reader().get("commerce/accounts/\(percentEncoded(found.id))", as: ProfileStorefrontState.self))?.state == "available"
       // A channel names its writers, or not at all: the tab exists only once the read succeeds.
       if channel && !profileIsFederated(found) { await readWriters(found) }
       // The social proof of a signed-in reader (the row draws nothing for nobody, or for no mutual).
@@ -727,6 +753,9 @@ public struct ProfileScreen: View {
       )
       .frame(width: .full)
       .id("list:\(key)")
+    } else if let account = user, let host = hostedTab, profileHostedTabs.contains(key) && !withholds(account, design?.privacy) {
+      // A tab another module draws (Jobs, the Shop), under the same summary and strip.
+      host(ProfileHostedTab(key: key, account: account, owns: isOwn(), head: head, strip: strip)).frame(width: .full).id("list:\(key)")
     } else if let account = user {
       VirtualList(
         rows(key),
