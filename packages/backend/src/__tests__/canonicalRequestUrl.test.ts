@@ -21,9 +21,9 @@ describe('canonicalRequestUrl', () => {
     ['/hashtag/Mediatek', '/hashtag/mediatek'],
     ['/hashtag/Mediatek/', '/hashtag/mediatek'],
     ['/hashtag/%23Foo', '/hashtag/foo'],
-    ['/notifications', '/activity'],
-    ['/notifications/', '/activity'],
-    ['/notifications?utm_source=x', '/activity'],
+    // No page answers `/notifications` (a real 404): only the generic rules touch it.
+    ['/notifications/', '/notifications'],
+    ['/notifications?utm_source=x', '/notifications'],
     ['/watch/abc?mediaIndex=0', '/watch/abc'],
     ['/watch/abc?mediaIndex=0&t=5', '/watch/abc?t=5'],
     ['/@nate?utm_source=x&tab=media&fbclid=abc', '/@nate?tab=media'],
@@ -50,6 +50,7 @@ describe('canonicalRequestUrl', () => {
     '/watch/abc',
     '/watch/abc?t=5',
     '/activity',
+    '/notifications',
     '/search?q=a%20b',
     '/p/abc?x=a+b',
   ])('leaves %s alone', (url) => {
