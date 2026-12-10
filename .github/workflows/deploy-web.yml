@@ -42,7 +42,7 @@ env:
   # version, so the compiler and the `bloom-ui` package the app reads by path are the same release. It must
   # be the first version with `build web --renderer dom`, the DOM app needs, and `bloom-ui`
   # with AppShell, Deck and Sidebar (1.23.0 on npm predates both).
-  BLOOM_COMPILER_VERSION: PIN-ME-the-compiler-version-bloom-publishes
+  BLOOM_COMPILER_VERSION: 2.0.0
   # The oxy checkout `bloom.json` reads by path (`../../../oxy`: OxyCore and OxyHost), as a commit of
   # OxyHQ/oxy's main that has `packages/core/bloom-android`.
   OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-android

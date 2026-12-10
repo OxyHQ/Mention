@@ -128,7 +128,7 @@
     "notFound": ["/clips", "/clips/[postId]/[mediaIndex]"],
   },
   "dependencies": {
-    "Bloom": "23.13.0",
+    "Bloom": "3.0.0",
     // BloomUI (AppShell, Deck, Sidebar, SettingsDialog) and the Oxy account (oxy's core package: OxyCore, OxyClient, OxyHost) from the
     // checkouts beside this one: OxyHQ/Bloom and OxyHQ/oxy.
     "BloomUI": { "path": "../../../../../Bloom/ui" },
