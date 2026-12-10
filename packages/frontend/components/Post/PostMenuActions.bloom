@@ -15,18 +15,14 @@ import Session
 public final class PostMenuState {
   public static let shared = PostMenuState()
 
-  /// The post being reported, and whether its Report sheet is open (a flag of its own: the sheet's condition is a plain Bool).
+  /// The post being reported: its Report sheet is open while there is one.
   public private(set) var reporting: HydratedPost? = none
-  public private(set) var reportOpen: Bool = false
   /// The reader's own post whose Insights are open (`PostInsightsSheet`).
   public private(set) var insightsPost: HydratedPost? = none
-  public private(set) var insightsOpen: Bool = false
   /// The person being added to or removed from the reader's lists (`AddToListSheet`).
   public private(set) var listsPerson: PostUser? = none
-  public private(set) var listsOpen: Bool = false
   /// The promoted post whose "Post info" is open.
   public private(set) var postInfo: PaidPromotion? = none
-  public private(set) var postInfoOpen: Bool = false
   /// The reader's lanes (`usePublisherLanes`: `GET /lanes/mine`).
   public private(set) var lanes: [LaneSummary] = []
   /// `GET /posts/less-like-this/availability` for this reader.
@@ -37,35 +33,27 @@ public final class PostMenuState {
   /// Opens the Report sheet on `post`.
   public func report(_ post: HydratedPost) {
     reporting = post
-    reportOpen = true
   }
 
   /// Opens a promoted post's Post info.
   public func showInfo(_ promotion: PaidPromotion?) {
     guard let shown = promotion else { return }
     postInfo = shown
-    postInfoOpen = true
   }
 
   /// Opens the Insights of the reader's own post (the menu's Insights, the focal post's action).
   public func openInsights(_ post: HydratedPost) {
     insightsPost = post
-    insightsOpen = true
   }
 
   /// Opens "Add/remove from lists" for `person`.
   public func openLists(_ person: PostUser) {
     if person.id.isEmpty { return }
     listsPerson = person
-    listsOpen = true
   }
 
   /// Closes whichever sheet is open.
   public func dismiss() {
-    reportOpen = false
-    postInfoOpen = false
-    insightsOpen = false
-    listsOpen = false
     reporting = none
     postInfo = none
     insightsPost = none
