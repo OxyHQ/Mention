@@ -2615,3 +2615,195 @@ describe('webShell post ActivityPub negotiation', () => {
     });
   });
 });
+
+/**
+ * The Bloom document origin (`X-Bloom-Document: parts`, docs/seo.md): Bloom's
+ * edge Worker asks for a page's document parts and merges them into the shell
+ * of its own release. The verdicts are the HTML document's; only the envelope
+ * differs, and the shell is never fetched.
+ */
+describe('webShell document parts for the Bloom Worker', () => {
+  const PARTS_TYPE = 'application/vnd.bloom.document+json; charset=utf-8';
+  const OPTED_OUT = scope.user('parts-opt-out');
+
+  interface Parts {
+    document: string;
+    head: string;
+    body: string;
+    noscript?: string;
+    lang?: string;
+  }
+
+  function parts(path: string) {
+    return request(makeApp())
+      .get(path)
+      .set('X-Bloom-Document', 'parts')
+      .set('X-Forwarded-Host', new URL(config.web.origin).hostname)
+      .set(
+        'User-Agent',
+        'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      );
+  }
+
+  /** Whether any fetch went to the shell origin (anything that is not Oxy's profile read). */
+  function fetchedShell(): boolean {
+    return vi
+      .mocked(globalThis.fetch)
+      .mock.calls.some(([url]) => !String(url).includes('/profiles/username/'));
+  }
+
+  function jsonLdOf(head: string): Array<Record<string, unknown>> {
+    return [
+      ...head.matchAll(/<script[^>]*type="application\/ld\+json">([\s\S]*?)<\/script\s*>/gi),
+    ].map((match) => JSON.parse(match[1]) as Record<string, unknown>);
+  }
+
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it("answers a public post's head and first frame as JSON, with no shell fetch", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId, {
+      content: { text: 'plain words for everyone' },
+    } as Partial<HydratedPost>);
+
+    const res = await parts(`/p/${postId}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe(PARTS_TYPE);
+    expect(res.headers.vary).toContain('X-Bloom-Document');
+    expect(res.headers['cache-control']).toBe(
+      'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+    );
+    const body = JSON.parse(res.text) as Parts;
+    expect(body.document).toBe('page');
+    expect(body.head).toContain(
+      '<title data-mention-seo="true" data-bloom-head="server">Nate on Mention: &quot;plain words for everyone&quot;</title>',
+    );
+    expect(body.head).toContain(
+      `<link data-mention-seo="true" data-bloom-head="server" rel="canonical" href="${config.web.origin}/p/${postId}">`,
+    );
+    expect(body.head).toContain(
+      '<meta data-mention-seo="true" data-bloom-head="server" name="robots" content="index,follow">',
+    );
+    const [posting] = jsonLdOf(body.head);
+    expect(posting['@type']).toBe('SocialMediaPosting');
+    // The frame's gate is the document's, not a tag that describes the URL.
+    expect(body.head).toContain('<script data-mention-frame-gate>');
+    expect(body.head).not.toMatch(/<script data-bloom-head="server" data-mention-frame-gate/);
+    expect(body.body).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(body.body).toContain('plain words for everyone');
+    expect(res.text).not.toContain('<div id="root">');
+    expect(fetchedShell()).toBe(false);
+  });
+
+  it('answers a sensitive post noindex,nofollow with no structured data and no frame', async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost({
+      postClassification: { sensitive: true, status: 'classified' },
+    });
+    mockHydrated(postId, {
+      content: { text: 'graphic words', media: [{ url: 'https://cdn/sensitive.jpg' }] },
+    } as unknown as Partial<HydratedPost>);
+
+    const res = await parts(`/p/${postId}`);
+
+    expect(res.status).toBe(200);
+    const body = JSON.parse(res.text) as Parts;
+    expect(body.head).toContain(
+      '<meta data-mention-seo="true" data-bloom-head="server" name="robots" content="noindex,nofollow">',
+    );
+    expect(jsonLdOf(body.head)).toEqual([]);
+    expect(body.body).toBe('');
+    expect(res.text).not.toContain('graphic words');
+    expect(res.text).not.toContain('https://cdn/sensitive.jpg');
+  });
+
+  it('answers a missing post with a real 404 that is not cached', async () => {
+    stubPublicAuthor();
+
+    const res = await parts(`/p/${ABSENT_POST_ID}`);
+
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toBe(PARTS_TYPE);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = JSON.parse(res.text) as Parts;
+    expect(body.document).toBe('page');
+    expect(body.head).toContain(
+      '<title data-mention-seo="true" data-bloom-head="server">Post not found</title>',
+    );
+    expect(body.head).toContain('name="robots" content="noindex,nofollow"');
+    expect(body.body).toBe('');
+  });
+
+  describe('an author who opted out of search engines', () => {
+    beforeEach(async () => {
+      await getDb()
+        .insert(userSettings)
+        .values({ oxyUserId: OPTED_OUT, privacySearchEngineIndexing: false });
+    });
+    afterEach(async () => {
+      await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, OPTED_OUT));
+    });
+
+    it('answers their profile noindex,follow, still described', async () => {
+      stubFetch({
+        ok: true,
+        body: {
+          data: {
+            id: OPTED_OUT,
+            username: 'quietparts',
+            name: { displayName: 'Quiet' },
+            bio: 'still public',
+          },
+        },
+      });
+
+      const res = await parts('/@quietparts');
+
+      expect(res.status).toBe(200);
+      expect(res.headers.vary).toContain('Accept');
+      expect(res.headers.vary).toContain('X-Bloom-Document');
+      const body = JSON.parse(res.text) as Parts;
+      expect(body.head).toContain(
+        '<meta data-mention-seo="true" data-bloom-head="server" name="robots" content="noindex,follow">',
+      );
+      expect(body.head).toContain('property="og:description" content="still public"');
+      // The profile bootstrap the app reads is in the head, as in the HTML document.
+      expect(body.head).toContain('<script type="application/json" id="mention-bootstrap">');
+      expect(fetchedShell()).toBe(false);
+    });
+  });
+
+  it('answers the homepage without a shell, where the HTML document would 502', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 503 })),
+    );
+
+    const res = await parts('/');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-cache');
+    const body = JSON.parse(res.text) as Parts;
+    expect(body.head).toContain(
+      `<link data-mention-seo="true" data-bloom-head="server" rel="canonical" href="${config.web.origin}/">`,
+    );
+    expect(jsonLdOf(body.head).length).toBeGreaterThan(0);
+  });
+
+  it('leaves redirects and robots.txt as they are', async () => {
+    stubFetch({ ok: true });
+    const redirect = await parts('/explore/?utm_source=x');
+    expect(redirect.status).toBe(301);
+    expect(redirect.headers.location).toBe('/explore');
+
+    const robots = await parts('/robots.txt');
+    expect(robots.status).toBe(200);
+    expect(robots.headers['content-type']).toContain('text/plain');
+    expect(robots.text).toContain('Sitemap:');
+  });
+});

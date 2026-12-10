@@ -293,6 +293,21 @@ export function buildOgMetaHtml(og: OgData): string {
   return html.replace(/<(meta|link|script)\b/g, '<$1 data-mention-seo="true"');
 }
 
+/**
+ * The page's own head for a Bloom document origin request (`X-Bloom-Document:
+ * parts`): its `<title>` and the {@link buildOgMetaHtml} block. Every tag also
+ * carries `data-bloom-head="server"`, the mark Bloom's runtime reads as "this
+ * describes the URL the document was served for": it stays authoritative until
+ * the first client-side navigation, which retires it.
+ */
+export function buildDocumentHeadHtml(og: OgData): string {
+  const head = `<title data-mention-seo="true">${escapeHtml(og.title)}</title>${buildOgMetaHtml(og)}`;
+  return head.replace(
+    /data-mention-seo="true"/g,
+    'data-mention-seo="true" data-bloom-head="server"',
+  );
+}
+
 const TITLE_RE = /<title\b[^>]*>[\s\S]*?<\/title>/i;
 const HEAD_CLOSE_RE = /<\/head>/i;
 
