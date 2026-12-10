@@ -85,14 +85,14 @@ public func mcpConnectionTimeLine(_ client: ConnectedMcpClient, now: Date = Date
   if let used = client.lastUsedAt.flatMap({ Date.parse(iso8601: $0) }) {
     return String(
       localized: "mcp.connections.lastUsed",
-      args: ["time": used.formatted(.relative, now: now)],
+      args: ["time": used.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now)],
       defaultValue: "Last used {time}",
     )
   }
   if let created = client.createdAt.flatMap({ Date.parse(iso8601: $0) }) {
     return String(
       localized: "mcp.connections.connected",
-      args: ["time": created.formatted(.relative, now: now)],
+      args: ["time": created.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now)],
       defaultValue: "Connected {time}",
     )
   }

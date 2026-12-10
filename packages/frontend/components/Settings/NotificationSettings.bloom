@@ -141,37 +141,6 @@ public struct NotificationSettingsPage: View {
   }
 }
 
-let LIST_SKELETON_DISC = 40.0
-let LIST_SKELETON_TITLE = 16.0
-let LIST_SKELETON_LINE = 12.0
-
-/// The skeleton rows of a list (`ListSkeleton`): `count` rows, 16 around, a hairline under each, a 40 disc and two lines.
-struct SettingsListSkeleton: View {
-  var count: Int = 5
-
-  var body: some View {
-    SkeletonGroup {
-      VStack(spacing: .none) {
-        for index in 0..<count {
-          HStack(spacing: .md) {
-            Skeleton("circle").frame(width: LIST_SKELETON_DISC, height: LIST_SKELETON_DISC)
-            VStack(alignment: .leading, spacing: .sm) {
-              Skeleton("box").frame(width: "55%", height: LIST_SKELETON_TITLE).corner("6")
-              Skeleton("box").frame(width: "4/5", height: LIST_SKELETON_LINE).corner("6")
-            }
-            .grow()
-          }
-          .align(.center)
-          .padding(.all, .lg)
-          .border(.border, "0.5", .bottom)
-          .id(index)
-        }
-      }
-      .frame(width: .full)
-    }
-  }
-}
-
 /// Activity notifications (`pages/notifications/subscriptions.tsx`): the accounts that notify the viewer when they post
 /// (`GET /subscriptions`, 50 a page, "Load more" for the next), under the explanation row. A bell turns one off
 /// (`DELETE /subscriptions/:authorId`): its row leaves at once and comes back where it was if the server refuses; the list is read
@@ -317,7 +286,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
   var body: some View {
     VStack(spacing: .lg) {
       if session.resolving {
-        SettingsListSkeleton()
+        ListSkeleton()
       } else if !session.signedIn {
         SignInEmptyState(
           label: String(localized: "subscription.list.signInRequired", defaultValue: "Sign in to manage activity notifications"),
@@ -361,7 +330,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
             for author in authors { row(author).id(author.id) }
           }
           // The foot (`listFooter`): the next page's rows while it is read, else 32 of room above "Load more" (or at the end).
-          if loadingMore { SettingsListSkeleton(count: 2) }
+          if loadingMore { ListSkeleton(count: 2) }
           if hasMore() {
             Button(String(localized: "common.loadMore", defaultValue: "Load more"))
             .buttonStyle(.subtle)

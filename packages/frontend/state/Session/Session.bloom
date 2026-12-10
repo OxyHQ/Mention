@@ -97,6 +97,12 @@ public final class MentionSession {
     return user.color ?? user.raw.object?["themePreference"]?.object?["colorPreset"]?.string
   }
 
+  /// The account's portable colour mode (`themePreference.mode`: `light`, `dark` or `system`), once read: what the app wears while this
+  /// device follows the account's theme (Settings' "Sync theme with account").
+  public var accountThemeMode: String? {
+    account.user?.raw.object?["themePreference"]?.object?["mode"]?.string
+  }
+
   /// The colour the app wears (`useAccountThemeSync`): the account's own once read, else the one last worn, when the reader may wear it;
   /// else Mention's baseline. The root paints with it (`.colorPreset`), so it changes everywhere at once.
   public var colorPreset: ColorPreset {

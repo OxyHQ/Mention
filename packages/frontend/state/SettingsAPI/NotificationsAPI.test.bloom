@@ -111,4 +111,8 @@ test("a connector's time line is its last use, else when it was connected") {
   let fresh = ConnectedMcpClient(id: "b", createdAt: "2026-10-01T10:00:00.000Z")
   #expect(mcpConnectionTimeLine(fresh, now: now)?.hasPrefix("Connected ") == true)
   #expect(mcpConnectionTimeLine(ConnectedMcpClient(id: "c"), now: now) == none)
+  // The original's short words by its steps (`formatRelativeTime`, `style: "short"`): days up to 26, never "last week".
+  let week = Date.parse(iso8601: "2026-10-10T10:00:00.000Z") ?? Date.now
+  #expect(mcpConnectionTimeLine(fresh, now: week) == "Connected 9 days ago")
+  #expect(mcpConnectionTimeLine(used, now: week) == "Last used 8 days ago")
 }

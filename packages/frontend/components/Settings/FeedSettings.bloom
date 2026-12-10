@@ -34,9 +34,9 @@ public struct FeedSignInPrompt: View {
   }
 }
 
-/// A ranking slider of the original (`pages/feed.bloom`'s slider blocks) as a choice of its values, its line under it. Bloom's
-/// DOM renderer draws no `Slider` yet (nor `.onCommit`, `.valueFormat`: B0960), so the value is chosen from the slider's steps
-/// (`feedSliderChoices`), each in the slider's words, and saved as it is chosen (the original's `onSlidingComplete`).
+/// A ranking slider of the original (`pages/feed.bloom`'s slider blocks): Bloom's `Slider` with its title over the track and its
+/// value over the thumb, its line under it. A drag shows the value it is at (`previewChange`) and saves where it comes to rest
+/// (`onSlidingComplete`), as a key does at once.
 struct FeedRankingSlider: View {
   let title: String
   let detail: String
@@ -46,24 +46,18 @@ struct FeedRankingSlider: View {
   let step: Double
   let format: (Double) -> String
   let onCommit: (Double) -> Void
+  /// The value a drag is at, until it comes to rest and is saved.
+  @State private var preview: Double? = none
 
   var body: some View {
-    let choices = feedSliderChoices(min: min, max: max, step: step, current: value, format: format)
     VStack(alignment: .leading, spacing: .xs) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(title).grow()
-        SettingsSelect(
-          title,
-          Binding(
-            get: "\(feedSliderChoiceIndex(choices, value))",
-            set: { key in
-              for (i, choice) in choices.enumerated() {
-                if "\(i)" == key { onCommit(choice.value) }
-              }
-            },
-          ),
-          choices.enumerated().map { pair in { value: "\(pair.offset)", label: pair.element.label } },
-        )
+      Slider(Binding(get: preview ?? value, set: { v in preview = v }), title)
+      .bounds(min, max)
+      .step(step)
+      .valueFormat { v in format(v) }
+      .onCommit { v in
+        preview = none
+        onCommit(v)
       }
       if !detail.isEmpty { Text(detail).font(.xs).leading("16px").foregroundStyle(.muted) }
     }
@@ -309,8 +303,8 @@ public struct FeedSettingsPage: View {
   }
 }
 
-/// One tunable module of For You (`TuningModuleRow`): its toggle, and its threshold while it is on, as a choice of the
-/// threshold's steps (Bloom's DOM renderer draws no `Slider` yet: B0960), saved as it is chosen.
+/// One tunable module of For You (`TuningModuleRow`): its toggle, and its threshold's slider while it is on, saved where a drag
+/// comes to rest.
 struct ForYouTuningRows: View {
   let module: ForYouTuningModule
   let tuning: [String: JSONValue]

@@ -119,7 +119,7 @@ public struct ConnectedAISettingsPage: View {
           },
         )
       } else if loading {
-        SettingsListSkeleton()
+        ListSkeleton()
       } else if failed {
         EmptyState(String(localized: "mcp.connections.loadError", defaultValue: "Couldn't load connected apps"))
         .illustration(OfflineIllustration(size: EMPTY_STATE_ART))

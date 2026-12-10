@@ -199,20 +199,3 @@ test("related topics add their scores, strongest first, the excluded never offer
   #expect(merged.map { $0.slug } == ["x", "y"])
   #expect(mergeRelatedTopics([a, b], exclude: Set(["jazz"]), limit: 5).map { $0.slug } == ["x", "y", "z"])
 }
-
-// Slider choices
-
-test("a slider's values become choices by its step, a wider stride past the limit, the current value kept") {
-  let hours = feedSliderChoices(min: 24.0, max: 336.0, step: 24.0, current: 168.0, format: { v in "\(v / 24.0)" })
-  #expect(hours.count == 14)
-  #expect(hours[0].value == 24.0)
-  #expect(hours[13].value == 336.0)
-  let penalty = feedSliderChoices(min: 0.5, max: 1.0, step: 0.01, current: 0.95, format: { v in v.formatted(digits: 2) })
-  #expect(penalty.count == 51)
-  #expect(penalty.map { $0.value }.contains(0.95))
-  let length = feedSliderChoices(min: 0.0, max: 500.0, step: 1.0, current: 3.0, format: { v in "\(v)" })
-  #expect(length.count <= 53)
-  #expect(length.map { $0.value }.contains(3.0))
-  #expect(length.last?.value == 500.0)
-  #expect(feedSliderChoiceIndex(hours, 170.0) == 6)
-}

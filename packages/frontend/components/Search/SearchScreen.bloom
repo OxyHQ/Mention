@@ -27,6 +27,7 @@ import Feed
 import Post
 import Profile
 import Session
+import SettingsDialog
 import Trends
 import MentionTypes
 
@@ -140,8 +141,8 @@ private let maxOperatorValueSuggestions = 6
 /// Placeholder rows painted while a tab that has a skeleton fetches its first page (`SKELETON_ROW_COUNT`).
 private let searchSkeletonRows = 8
 
-/// The list skeleton's avatar (40).
-private let searchSkeletonSizes = defineTokens({ avatarSize: { row: 40 }, space: { hashtagBadge: 40 } })
+/// The hashtag skeleton's badge (40).
+private let searchSkeletonSizes = defineTokens({ space: { hashtagBadge: 40 } })
 
 /// One row of Search's list. `kind` doubles as the list's recycle bucket, so a post card is never recycled into a profile row.
 /// Module-internal: a private row type leaks into the emitted list row's type.
@@ -637,7 +638,7 @@ public struct SearchScreen: View {
       } else if activeTab == "posts" || activeTab == "saved" {
         FeedSkeleton()
       } else {
-        SearchListSkeleton(count: 5)
+        ListSkeleton(count: 5)
       }
     }
     .frame(width: .full)
@@ -1125,7 +1126,7 @@ public struct SearchScreen: View {
     .stickyIndices([1])
     .onEndReached({ Task { await loadMore() } }, 0.5)
     .footerContent(
-      VStack { if loadingMore { SearchListSkeleton(count: 2) } }.padding(.bottom, "64"),
+      VStack { if loadingMore { ListSkeleton(count: 2) } }.padding(.bottom, "64"),
     )
     .task(id: session.accountId ?? "") { history = readSearchHistory(session.accountId) }
     .task {
@@ -1272,36 +1273,6 @@ private func savedLane(
   do {
     return try await searchSavedPage(client, term, limit: searchOverviewLaneLimit).posts
   } catch { return none }
-}
-
-/// `ListSkeleton` (`components/loading/ContentSkeleton.tsx`): a row per placeholder, a circle and two lines, each with its hairline.
-struct SearchListSkeleton: View {
-  var count: Int = 5
-
-  var body: some View {
-    SkeletonGroup {
-      for index in 0..<count {
-        HStack(spacing: .md) {
-          Skeleton("circle")
-          .frame(
-            width: searchSkeletonSizes.avatarSize.row,
-            height: searchSkeletonSizes.avatarSize.row,
-          )
-          VStack(spacing: .sm) {
-            Skeleton("text").frame(width: "1/2").leading("16px")
-            Skeleton("text").frame(width: "3/4").leading("16px")
-          }
-          .flex("1")
-        }
-        .align(.center)
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .lg)
-        .border(.border, "0.5", .bottom)
-        .id(index)
-      }
-    }
-    .frame(width: .full)
-  }
 }
 
 /// A cross-network account as a people row: its handle is its IDENTITY as Oxy stores it (`local@domain`), so it carries no `instance` and opens as

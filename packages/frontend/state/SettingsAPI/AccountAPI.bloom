@@ -358,67 +358,6 @@ public func accountThemeUpdate(mode: String, colorPreset: String) -> JSONValue {
   jsonObject(["themePreference": jsonObject(["mode": String.encode(portableThemeMode(mode)), "colorPreset": String.encode(colorPreset)])])
 }
 
-/// The presets whose name as people read it is not their capitalised id (`COLOR_PRESET_REGISTRY`'s `displayName`). Bloom's `ColorPresets`
-/// lists the ids but not these names yet: kept here until it does, then this table goes.
-let COLOR_PRESET_DISPLAY_NAMES: [String: String] = [
-  "faircoin": "FairCoin",
-  "gray": "Slate",
-  "mono": "Monochrome",
-  "grove": "Grove + Marigold",
-  "ember": "Terracotta + Saffron",
-  "merlot": "Oxblood + Coral",
-  "cobalt": "Cobalt + Signal Yellow",
-  "jade": "Jade + Tangerine",
-  "pine": "Pine + Rose",
-  "olive": "Olive + Lilac",
-  "lagoon": "Teal + Coral",
-  "navy": "Navy + Apricot",
-  "azure": "Sky + Vermilion",
-  "violet": "Violet + Lime",
-  "lavender": "Lavender + Brass",
-  "plum": "Plum + Aqua",
-  "cherry": "Cherry + Powder Blue",
-  "chocolate": "Chocolate + Cyan",
-  "graphite": "Graphite + Acid",
-  "forest-fire": "Forest + Crimson + Marigold",
-  "malachite-rush": "Malachite + Copper + Cobalt",
-  "moss-voltage": "Moss + Petrol + Electric Purple",
-  "viridian-orbit": "Viridian + Purple + Safety Orange",
-  "acid-canopy": "Acid Canopy + Cobalt + Magenta",
-  "pacific-flare": "Pacific + Ochre + Blue Violet",
-  "reef-pulse": "Reef + Burnt Orange + Raspberry",
-  "electric-tide": "Electric Blue + Violet + Acid Lime",
-  "arctic-signal": "Arctic Cyan + Navy + Fuchsia",
-  "ultramarine-gold": "Ultramarine + Rust + Gold",
-  "midnight-citrus": "Midnight Indigo + Teal + Citrus",
-  "persimmon-wave": "Persimmon + Marine + Sun Yellow",
-  "solar-flux": "Solar Orange + Magenta + Deep Cyan",
-  "paprika-current": "Paprika + Olive + Turquoise",
-  "crimson-spark": "Crimson + Teal + Electric Lime",
-  "flamenco-sun": "Flamenco Red + Emerald + Sunbeam",
-  "saffron-depth": "Saffron + Aubergine + Royal Blue",
-  "clay-current": "Clay + Gold + Fuchsia",
-  "bronze-neon": "Bronze + Emerald + Neon Berry",
-  "copper-field": "Copper + Emerald + Royal Blue",
-  "umber-signal": "Umber + Ocean Cyan + Signal Gold",
-  "amethyst-current": "Amethyst + Ochre + Emerald",
-  "ruby-current": "Ruby + Violet + Turquoise",
-  "orchid-flare": "Orchid + Burnt Orange + Cyan",
-  "garnet-acid": "Garnet + Indigo + Acid Lime",
-  "indigo-ember": "Indigo + Ember + Turquoise",
-  "raspberry-gold": "Raspberry + Antique Gold + Cobalt",
-  "ink-orange": "Ink + Purple + Safety Orange",
-  "charcoal-lime": "Charcoal + Cobalt + Electric Lime",
-  "pewter-current": "Pewter + Purple + Turquoise",
-]
-
-/// A preset's name as people read it (`COLOR_PRESET_REGISTRY`'s `displayName`): `amethyst-current` is "Amethyst + Ochre + Emerald",
-/// `blue` "Blue".
-public func colorPresetLabel(_ name: String) -> String {
-  if let shown = COLOR_PRESET_DISPLAY_NAMES[name] { return shown }
-  return name.components(separatedBy: "-").map { word in word.prefix(1).uppercased() + word.dropFirst() }.joined(separator: " ")
-}
-
 // MARK: - Profile header
 
 /// `PUT /profile/settings` `{ profileHeaderImage }` (`updateMySettings`): the banner's file id, `""` removing it.

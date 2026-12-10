@@ -26,36 +26,6 @@ struct PrivacyListSignIn: View {
   }
 }
 
-let PRIVACY_LIST_AVATAR = 40.0
-let PRIVACY_LIST_TITLE = 16.0
-let PRIVACY_LIST_LINE = 12.0
-
-/// `ListSkeleton` (`components/loading/ContentSkeleton.tsx`): a row per placeholder, a 40 circle and two lines (55% and 80%, 16
-/// and 12 tall), 16 in, each row with its hairline.
-struct PrivacyListSkeleton: View {
-  var count: Int = 5
-
-  var body: some View {
-    SkeletonGroup {
-      for index in 0..<count {
-        HStack(spacing: .md) {
-          Skeleton("circle").frame(width: PRIVACY_LIST_AVATAR, height: PRIVACY_LIST_AVATAR)
-          VStack(alignment: .leading, spacing: .sm) {
-            Skeleton("box").frame(width: "55%", height: PRIVACY_LIST_TITLE).corner("6")
-            Skeleton("box").frame(width: "80%", height: PRIVACY_LIST_LINE).corner("6")
-          }
-          .grow()
-        }
-        .align(.center)
-        .padding(.lg)
-        .border(.border, "0.5", .bottom)
-        .id(index)
-      }
-    }
-    .frame(width: .full)
-  }
-}
-
 /// Mention's empty state as these lists draw it (`EmptyState.bloom`): the art (smaller when `compact`), the title and its line,
 /// and for a failed read, the retry (`common.retry`).
 struct PrivacyListEmpty: View {
@@ -301,7 +271,7 @@ struct PrivacyRelationPage: View {
   func list() -> View {
     GroupedSection {
       if loading {
-        PrivacyListSkeleton()
+        ListSkeleton()
       } else if loadFailed {
         PrivacyListEmpty(
           title: isBlocked()
@@ -384,7 +354,7 @@ struct PrivacyRelationPage: View {
               .autocorrect(false)
               .onClearText { query = "" }
               .grow()
-              if searching { PrivacyListSkeleton(count: 2) }
+              if searching { ListSkeleton(count: 2) }
             }
             .align(.center)
             .padding(.horizontal, .lg)
@@ -518,7 +488,7 @@ public struct MutedAccountsSettingsPage: View {
               )
               .padding(.vertical, .lg)
             } else if !loaded {
-              PrivacyListSkeleton()
+              ListSkeleton()
             } else if entries.isEmpty {
               PrivacyListEmpty(
                 title: String(localized: "settings.privacy.mutedAccounts.empty", defaultValue: "No muted accounts"),
@@ -632,7 +602,7 @@ public struct MutedLanesSettingsPage: View {
               )
               .padding(.vertical, .lg)
             } else if !loaded {
-              PrivacyListSkeleton()
+              ListSkeleton()
             } else if lanes.isEmpty {
               PrivacyListEmpty(
                 title: String(localized: "lanes.muted.empty", defaultValue: "No muted lanes"),
@@ -811,7 +781,7 @@ public struct HiddenWordsSettingsPage: View {
               )
               .padding(.vertical, .lg)
             } else if !loaded {
-              PrivacyListSkeleton()
+              ListSkeleton()
             } else if words.isEmpty {
               PrivacyListEmpty(
                 title: String(localized: "settings.privacy.mutedWordsEmpty", defaultValue: "No muted words yet"),
