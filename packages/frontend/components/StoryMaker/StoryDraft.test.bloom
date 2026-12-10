@@ -328,3 +328,23 @@ test("a re-shared answer starts the story with its question sticker and the answ
   #expect(seed[0].answer == "Yes")
   #expect(storyAnswerSeed(none, answer: "x").isEmpty)
 }
+
+
+test("a layer's edge near a safe zone's line is caught on it, and an axis the middle holds is left alone") {
+  // A 100 × 50 layer on a 400 × 700 canvas, unscaled: its top edge 3 under the top's line (0.13 × 700 = 91) is caught at 91.
+  let near = StoryCanvasPlacement(x: 0.5, y: (94.0 + 25.0 - 25.0) / 650.0)
+  let caught = storyCanvasEdgeSnap(near, width: 100.0, height: 50.0, grown: 1.0, canvasWidth: 400.0, canvasHeight: 700.0, middleX: true, middleY: false)
+  #expect(caught.top)
+  #expect(!caught.bottom && !caught.left && !caught.right)
+  #expect(abs(caught.y * 650.0 - 91.0) < 0.001)
+  #expect(caught.x == 0.5)
+  // Far from every line: where it was.
+  let far = StoryCanvasPlacement(x: 0.3, y: 0.4)
+  let free = storyCanvasEdgeSnap(far, width: 100.0, height: 50.0, grown: 1.0, canvasWidth: 400.0, canvasHeight: 700.0, middleX: false, middleY: false)
+  #expect(free == StoryEdgeSnap(x: 0.3, y: 0.4))
+  // Its leading edge near the side's margin (0.06 × 400 = 24): caught there.
+  let side = StoryCanvasPlacement(x: 20.0 / 300.0, y: 0.4)
+  let held = storyCanvasEdgeSnap(side, width: 100.0, height: 50.0, grown: 1.0, canvasWidth: 400.0, canvasHeight: 700.0, middleX: false, middleY: false)
+  #expect(held.left)
+  #expect(abs(held.x * 300.0 - 24.0) < 0.001)
+}

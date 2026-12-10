@@ -593,3 +593,70 @@ public final class StoryDraftShelf {
 
   public func clear() { store.remove("draft") }
 }
+
+
+/// The safe zone of a story, as fractions of its frame: the top's room the viewer's header and progress cover, the foot's its reply
+/// bar does, and the sides' margins (Instagram's: 250 of 1920 at the top and the foot).
+public let STORY_SAFE_TOP = 0.13
+public let STORY_SAFE_BOTTOM = 0.87
+public let STORY_SAFE_SIDE = 0.06
+/// How near a layer's edge comes to a safe zone's line before it is caught, in points.
+public let STORY_SAFE_CATCH = 6.0
+
+/// Where a moved layer stands once its edges are caught by the safe zone's lines, and which lines caught it.
+public struct StoryEdgeSnap: Equatable {
+  public var x: Double
+  public var y: Double
+  public var top: Bool = false
+  public var bottom: Bool = false
+  public var left: Bool = false
+  public var right: Bool = false
+}
+
+/// `placed` (the layer's alignment fractions, `.layerAlignment(x:y:)`'s) with an edge near a safe zone's line caught on it: the layer
+/// `width` × `height` points as laid out, grown `grown` times about its middle, on a canvas `canvasWidth` × `canvasHeight`. An axis the
+/// middle's guide already holds (`middleX`, `middleY`) stays where it is.
+public func storyCanvasEdgeSnap(
+  _ placed: StoryCanvasPlacement,
+  width: Double,
+  height: Double,
+  grown: Double,
+  canvasWidth: Double,
+  canvasHeight: Double,
+  middleX: Bool,
+  middleY: Bool,
+) -> StoryEdgeSnap {
+  var out = StoryEdgeSnap(x: placed.x, y: placed.y)
+  if width <= 0.0 || height <= 0.0 || canvasWidth <= width || canvasHeight <= height { return out }
+  let halfW = width * grown / 2.0
+  let halfH = height * grown / 2.0
+  if !middleX {
+    let cx = placed.x * (canvasWidth - width) + width / 2.0
+    let left = canvasWidth * STORY_SAFE_SIDE
+    let right = canvasWidth * (1.0 - STORY_SAFE_SIDE)
+    var caught = cx
+    if abs(cx - halfW - left) <= STORY_SAFE_CATCH {
+      caught = left + halfW
+      out.left = true
+    } else if abs(cx + halfW - right) <= STORY_SAFE_CATCH {
+      caught = right - halfW
+      out.right = true
+    }
+    out.x = (caught - width / 2.0) / (canvasWidth - width)
+  }
+  if !middleY {
+    let cy = placed.y * (canvasHeight - height) + height / 2.0
+    let top = canvasHeight * STORY_SAFE_TOP
+    let bottom = canvasHeight * STORY_SAFE_BOTTOM
+    var caught = cy
+    if abs(cy - halfH - top) <= STORY_SAFE_CATCH {
+      caught = top + halfH
+      out.top = true
+    } else if abs(cy + halfH - bottom) <= STORY_SAFE_CATCH {
+      caught = bottom - halfH
+      out.bottom = true
+    }
+    out.y = (caught - height / 2.0) / (canvasHeight - height)
+  }
+  return out
+}

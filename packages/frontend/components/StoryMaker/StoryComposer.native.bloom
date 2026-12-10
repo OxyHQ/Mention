@@ -88,6 +88,12 @@ public struct StoryComposer: View {
   @State private var heights: [String: Double] = [:]
   @State private var guideX: Bool = false
   @State private var guideY: Bool = false
+  /// The safe zone's lines a held layer's edge is caught by (the top's room for the viewer's header, the foot's for its reply bar,
+  /// the sides' margins), shown while it is.
+  @State private var guideTop: Bool = false
+  @State private var guideBottom: Bool = false
+  @State private var guideLeft: Bool = false
+  @State private var guideRight: Bool = false
   @State private var overTrash: Bool = false
   /// Where the shared card was, and how wide, when the finger (or the pinch) went down off the layers.
   @State private var cardFrom: StoryCanvasPlacement = StoryCanvasPlacement(scale: 0.8)
@@ -235,16 +241,32 @@ public struct StoryComposer: View {
       from = began
     }
     let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
-    // A tap of the phone as a guide catches the layer, and as the finger comes over the trash.
-    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
+    let edges = storyCanvasEdgeSnap(
+      moved.placement,
+      width: widths[id] ?? 0.0,
+      height: heights[id] ?? 0.0,
+      grown: storyStickerScale(storyDraftOverlay(current), frameWidth: canvasWidth),
+      canvasWidth: canvasWidth,
+      canvasHeight: canvasHeight,
+      middleX: moved.guideX,
+      middleY: moved.guideY,
+    )
+    // A tap of the phone as a guide catches the layer (the middle's, a safe zone's edge), and as the finger comes over the trash.
+    let caught = (moved.guideX && !guideX) || (moved.guideY && !guideY) || (edges.top && !guideTop) || (edges.bottom && !guideBottom) ||
+      (edges.left && !guideLeft) || (edges.right && !guideRight)
+    if caught { Haptics.selection() }
     guideX = moved.guideX
     guideY = moved.guideY
+    guideTop = edges.top
+    guideBottom = edges.bottom
+    guideLeft = edges.left
+    guideRight = edges.right
     let fingerX = canvasWidth > 0.0 ? (sx + dx) / canvasWidth : 0.5
     let fingerY = canvasHeight > 0.0 ? (sy + dy) / canvasHeight : 0.5
     let trash = storyCanvasOverTrash(fingerX: fingerX, fingerY: fingerY)
     if trash && !overTrash { Haptics.impact(.medium) }
     overTrash = trash
-    draft = storyDraftPlacing(base, id, x: moved.placement.x, y: moved.placement.y, scale: current.scale, rotation: current.rotation)
+    draft = storyDraftPlacing(base, id, x: edges.x, y: edges.y, scale: current.scale, rotation: current.rotation)
   }
 
   /// Two fingers pinching and turning on the canvas: the layer they hold (the dragged one, else the one touched last) grows and
@@ -278,6 +300,10 @@ public struct StoryComposer: View {
     held = none
     guideX = false
     guideY = false
+    guideTop = false
+    guideBottom = false
+    guideLeft = false
+    guideRight = false
     overTrash = false
     settleCard()
   }
@@ -570,6 +596,15 @@ public struct StoryComposer: View {
     .layerAlignment(x: layer.x, y: layer.y)
   }
 
+  /// A guide's line across the canvas at a fraction of it.
+  func guideLine(horizontal: Bool, at: Double) -> View {
+    ZStack {}
+    .frame(width: horizontal ? .full : STORY_EDITOR_GUIDE, height: horizontal ? STORY_EDITOR_GUIDE : .full)
+    .background(.white.opacity(0.8))
+    .allowsHitTesting(false)
+    .layerAlignment(x: horizontal ? 0.5 : at, y: horizontal ? at : 0.5)
+  }
+
   /// The canvas: the ground, the drawing, the layers, and while a layer moves its guides and the trash.
   func canvas() -> View {
     ZStack {
@@ -609,6 +644,11 @@ public struct StoryComposer: View {
           y: 0.5,
         )
       }
+      // The safe zone's lines a layer's edge is caught by.
+      if guideTop { guideLine(horizontal: true, at: STORY_SAFE_TOP) }
+      if guideBottom { guideLine(horizontal: true, at: STORY_SAFE_BOTTOM) }
+      if guideLeft { guideLine(horizontal: false, at: STORY_SAFE_SIDE) }
+      if guideRight { guideLine(horizontal: false, at: 1.0 - STORY_SAFE_SIDE) }
       if moving != none {
         ZStack { Icon(.deleteBin).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
         .frame(width: STORY_EDITOR_TRASH, height: STORY_EDITOR_TRASH)
