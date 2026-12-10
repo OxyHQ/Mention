@@ -1,0 +1,83 @@
+// Every settings page's view by its id (`SettingsPageBody`), in a file of its own so `SettingsPageView` loads it lazily (`import lazy`): the
+// shell draws the settings dialog from the first frame, closed, and the pages, most of the settings' code, load when it first draws one
+// or once the page is idle, never with the page's first screen.
+
+import Core
+import Home
+import Routes
+import Session
+import SettingsDialog
+
+/// A page's view by its id, every page's view (what `SettingsPageView` loads lazily). `onOpenPage` opens another page from inside one (About's
+/// Transparency). An id that is no settings page draws nothing.
+struct SettingsPageBody: View {
+  let id: String
+  var onOpenPage: (String) -> Void = { _ in }
+
+  var body: some View {
+    switch id {
+    case "account":
+      AccountSettingsPage()
+    case "commerce":
+      CommerceSettingsPage()
+    case "plus":
+      PlusSettingsPage()
+    case "appearance":
+      AppearanceSettingsPage()
+    case "accessibility":
+      AccessibilitySettingsPage()
+    case "deck":
+      DeckSettingsPage()
+    case "language":
+      LanguageSettingsPage()
+    case "thread-preferences":
+      ThreadPreferencesSettingsPage()
+    case "about":
+      AboutSettingsPage(onOpenPage: onOpenPage)
+    case "fediverse/transparency":
+      TransparencySettingsPage()
+    case "edit-profile":
+      EditProfileSettingsPage()
+    case "privacy":
+      PrivacySettingsPage()
+    case "notifications":
+      NotificationSettingsPage()
+    case "notifications/subscriptions":
+      ActivitySubscriptionsSettingsPage()
+    case "fediverse":
+      FediverseSettingsPage()
+    case "connected-ai":
+      ConnectedAISettingsPage()
+    case "feed":
+      FeedSettingsPage()
+    case "for-you":
+      ForYouSettingsPage()
+    case "live-presence":
+      LivePresenceSettingsPage()
+    case "interests":
+      InterestsSettingsPage()
+    case "external-media":
+      ExternalMediaSettingsPage()
+    case "privacy/blocked":
+      BlockedSettingsPage()
+    case "privacy/restricted":
+      RestrictedSettingsPage()
+    case "privacy/muted-accounts":
+      MutedAccountsSettingsPage()
+    case "privacy/muted-lanes":
+      MutedLanesSettingsPage()
+    case "privacy/hidden-words":
+      HiddenWordsSettingsPage()
+    case "privacy/hide-counts":
+      HideCountsSettingsPage()
+    case "privacy/online-status":
+      OnlineStatusSettingsPage()
+    case "privacy/profile-visibility":
+      ProfileVisibilitySettingsPage()
+    case "privacy/tags-mentions":
+      TagsMentionsSettingsPage()
+    default:
+      EmptyView()
+    }
+  }
+}

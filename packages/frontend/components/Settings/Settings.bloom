@@ -7,6 +7,7 @@ import Home
 import Routes
 import Session
 import SettingsDialog
+import lazy { SettingsPageBody } from "./SettingsPageBody"
 
 /// Mention's settings (BloomUI's `SettingsDialog`): whether the web's dialog is open and at which page, and the route the native stack shows them at (`/settings`,
 /// `/settings/<page>`).
@@ -142,76 +143,14 @@ public func settingsPageTitle(_ page: String) -> String? {
 }
 
 /// A page's view by its id: what the dialog shows for a page. `onOpenPage` opens another page from inside one (About's
-/// Transparency). An id that is no settings page draws nothing.
+/// Transparency). An id that is no settings page draws nothing. The pages load with their own file (`SettingsPageBody.bloom`), Bloom's
+/// settings skeleton in the moment they are not there.
 public struct SettingsPageView: View {
   let id: String
   var onOpenPage: (String) -> Void = { _ in }
 
   var body: some View {
-    switch id {
-    case "account":
-      AccountSettingsPage()
-    case "commerce":
-      CommerceSettingsPage()
-    case "plus":
-      PlusSettingsPage()
-    case "appearance":
-      AppearanceSettingsPage()
-    case "accessibility":
-      AccessibilitySettingsPage()
-    case "deck":
-      DeckSettingsPage()
-    case "language":
-      LanguageSettingsPage()
-    case "thread-preferences":
-      ThreadPreferencesSettingsPage()
-    case "about":
-      AboutSettingsPage(onOpenPage: onOpenPage)
-    case "fediverse/transparency":
-      TransparencySettingsPage()
-    case "edit-profile":
-      EditProfileSettingsPage()
-    case "privacy":
-      PrivacySettingsPage()
-    case "notifications":
-      NotificationSettingsPage()
-    case "notifications/subscriptions":
-      ActivitySubscriptionsSettingsPage()
-    case "fediverse":
-      FediverseSettingsPage()
-    case "connected-ai":
-      ConnectedAISettingsPage()
-    case "feed":
-      FeedSettingsPage()
-    case "for-you":
-      ForYouSettingsPage()
-    case "live-presence":
-      LivePresenceSettingsPage()
-    case "interests":
-      InterestsSettingsPage()
-    case "external-media":
-      ExternalMediaSettingsPage()
-    case "privacy/blocked":
-      BlockedSettingsPage()
-    case "privacy/restricted":
-      RestrictedSettingsPage()
-    case "privacy/muted-accounts":
-      MutedAccountsSettingsPage()
-    case "privacy/muted-lanes":
-      MutedLanesSettingsPage()
-    case "privacy/hidden-words":
-      HiddenWordsSettingsPage()
-    case "privacy/hide-counts":
-      HideCountsSettingsPage()
-    case "privacy/online-status":
-      OnlineStatusSettingsPage()
-    case "privacy/profile-visibility":
-      ProfileVisibilitySettingsPage()
-    case "privacy/tags-mentions":
-      TagsMentionsSettingsPage()
-    default:
-      EmptyView()
-    }
+    Deferred { SettingsPageBody(id: id, onOpenPage: onOpenPage) } placeholder: { SettingsSkeleton() }
   }
 }
 
