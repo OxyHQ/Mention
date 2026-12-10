@@ -1,0 +1,27 @@
+import Core
+import StoryMaker
+
+test("the camera sleeps while its page is peeked at or away") {
+  #expect(storyCameraStage(open: false, permission: .granted, composing: false) == StoryCameraStage.asleep)
+}
+
+test("the camera waits for the permission to be read") {
+  #expect(storyCameraStage(open: true, permission: none, composing: false) == StoryCameraStage.asleep)
+}
+
+test("the camera runs only on an open page with the permission granted") {
+  #expect(storyCameraStage(open: true, permission: .granted, composing: false) == StoryCameraStage.live)
+}
+
+test("the composer over the page lets the camera go") {
+  #expect(storyCameraStage(open: true, permission: .granted, composing: true) == StoryCameraStage.asleep)
+}
+
+test("an unasked or refused camera is explained before it is asked for") {
+  #expect(storyCameraStage(open: true, permission: .undetermined, composing: false) == StoryCameraStage.explain)
+  #expect(storyCameraStage(open: true, permission: .denied, composing: false) == StoryCameraStage.explain)
+}
+
+test("a camera refused for good points to the settings") {
+  #expect(storyCameraStage(open: true, permission: .blocked, composing: false) == StoryCameraStage.blocked)
+}

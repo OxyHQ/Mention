@@ -36,7 +36,8 @@ struct RootLayout: View {
   private let appearance = Appearance.shared
   /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
   private let preferences = BloomPreferences.shared
-  /// The Home toolbar's menu button opens and closes the drawer (`ShellState.toggleDrawer`); an edge swipe and the scrim do too.
+  /// The Home toolbar's menu button opens and closes the drawer (`ShellState.toggleDrawer`); the scrim closes it. A swipe towards the start
+  /// on Home uncovers the story camera instead (`AppStack`'s leading page).
   private let shell = ShellState.shared
   @State private var sidebarState = SidebarState()
   @Environment(\.pathname) private var pathname
@@ -95,7 +96,7 @@ struct RootLayout: View {
       AiChatShell(
         AppStack(),
         {
-          // From 768 the docked sidebar; below it the reveal drawer's, which the Home toolbar's menu button and an edge swipe open.
+          // From 768 the docked sidebar; below it the reveal drawer's, which the Home toolbar's menu button opens.
           sidebar: MentionSidebar(
             state: sidebarState,
             onGo: { id in go(id) },
@@ -227,6 +228,9 @@ private struct AppStack: View {
         Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
         profileTab(),
       ],
+      // The story camera before Home, as Instagram's: a swipe towards the start on Home uncovers it (the drawer is the menu button's).
+      leading: StoryCameraPage(),
+      leadingOpen: Binding(get: StoryCamera.shared.open, set: { on in StoryCamera.shared.open = on }),
     ) { route in
       RouteScreen(route: route)
       // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom

@@ -9,6 +9,7 @@ public struct StoryComposer: View {
   var shared: StorySharedPost? = none
   var respondsTo: StoryDraftPrompt? = none
   var seed: [StoryDraftLayer] = []
+  var media: PickedDocument? = none
 
   public var body: some View {
     VStack {}.onAppear { onDone() }

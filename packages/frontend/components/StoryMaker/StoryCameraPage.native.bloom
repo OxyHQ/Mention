@@ -1,0 +1,219 @@
+// The story camera before Home on Android and iOS, as Instagram's: the stack's leading page (`NavigationStack(leading:)`), which a swipe
+// towards the start on Home uncovers and Back, or a swipe towards the end, puts away. The camera runs only while the page is settled open
+// (`StoryCamera.open`, the stack's `leadingOpen`): a peek past Home starts nothing, and leaving lets it go. The first time, it says why the
+// camera is asked for before asking; refused, it says where to allow it and offers the gallery. A photo taken (or picked) opens the story
+// composer with it; closing the composer comes back to the camera. The web has no camera page (`StoryCameraPage.web.bloom`).
+
+import Core
+import Session
+
+/// The camera's shutter: 76 across.
+let STORY_SHUTTER = 76.0
+/// The shutter's inner disc: 62.
+let STORY_SHUTTER_FACE = 62.0
+
+public struct StoryCameraPage: View {
+  private let camera = StoryCamera.shared
+  private let session = MentionSession.shared
+  @Environment(\.locale) private var locale
+  /// The camera's permission, read each time the page settles open.
+  @State private var permission: PermissionStatus? = none
+
+  func allow() { Task { permission = await Permissions.request(.camera) } }
+
+  func gallery() {
+    Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { camera.compose(picked) } }
+  }
+
+  /// Words over the dark page, with what the reader can do.
+  func notice(_ title: String, _ message: String, _ actions: View) -> View {
+    VStack(alignment: .center, spacing: .md) {
+      Icon(.camera).size(.xl).foregroundStyle(.white).accessibilityHidden(true)
+      Text(title).font(.xl).weight(.bold).foregroundStyle(.white).textAlign(.center)
+      Text(message).font(.md).foregroundStyle(.white.opacity(0.75)).textAlign(.center)
+      actions
+    }
+    .padding(.all, .xl)
+    .frame(width: .full)
+    .layerAlignment(x: 0.5, y: 0.5)
+  }
+
+  func explainer() -> View {
+    notice(
+      String(localized: "stories.camera.explainTitle", defaultValue: "Share a moment in your story"),
+      String(
+        localized: "stories.camera.explainMessage",
+        defaultValue: "Mention uses your camera to take photos for your story. Nothing is recorded until you press the shutter.",
+      ),
+      VStack(alignment: .center, spacing: .sm) {
+        Button(String(localized: "stories.camera.allow", defaultValue: "Allow camera")).onPress { allow() }
+        Button(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+        .style(.plain)
+        .tint(.neutral)
+        .onPress { gallery() }
+      },
+    )
+  }
+
+  func blockedNotice() -> View {
+    notice(
+      String(localized: "stories.camera.blockedTitle", defaultValue: "Camera access is off"),
+      String(
+        localized: "stories.camera.blockedMessage",
+        defaultValue: "Allow Mention to use the camera in your phone's settings, or choose a photo from your gallery.",
+      ),
+      VStack(alignment: .center, spacing: .sm) {
+        Button(String(localized: "stories.camera.openSettings", defaultValue: "Open settings")).onPress {
+          Task { await Permissions.openSettings() }
+        }
+        Button(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+        .style(.plain)
+        .tint(.neutral)
+        .onPress { gallery() }
+      },
+    )
+  }
+
+  func signedOut() -> View {
+    notice(
+      String(localized: "stories.camera.signInTitle", defaultValue: "Sign in to share stories"),
+      String(localized: "stories.camera.signInMessage", defaultValue: "Your stories go to the people who follow you."),
+      Button(String(localized: "stories.camera.signIn", defaultValue: "Sign in")).onPress { session.signIn() },
+    )
+  }
+
+  public var body: some View {
+    let stage = storyCameraStage(open: camera.open, permission: permission, composing: camera.composing)
+    ZStack {
+      if !session.signedIn {
+        if camera.open { signedOut() }
+      } else if stage == StoryCameraStage.live {
+        StoryCameraLive(
+          onShot: { photo in camera.compose(photo) },
+          onGallery: { gallery() },
+          onClose: { camera.close() },
+        )
+      } else if stage == StoryCameraStage.explain {
+        explainer()
+      } else if stage == StoryCameraStage.blocked {
+        blockedNotice()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    .label(String(localized: "stories.camera.title", defaultValue: "Story camera"))
+    .task(id: camera.open) { if camera.open { permission = await Permissions.status(.camera) } }
+    .sheet(
+      camera.composing,
+      {
+        BottomSheet(
+          StoryComposer(
+            client: session.client(language: locale.identifier),
+            onDone: { camera.composed() },
+            media: camera.shot,
+          ),
+        )
+        .sizing(.fullScreen)
+        .scrollable(false)
+      },
+      { onDismiss: { camera.composed() } },
+    )
+  }
+}
+
+/// The live camera: its preview filling the page, close and the torch at its top, the gallery, the shutter and the flip at its foot. It
+/// holds the camera while it is drawn and lets it go when it leaves.
+struct StoryCameraLive: View {
+  let onShot: (PickedDocument) -> Void
+  let onGallery: () -> Void
+  let onClose: () -> Void
+
+  @Environment(\.safeAreaInsets) private var insets
+  @State private var controller = CameraController()
+  @State private var taking: Bool = false
+
+  func shoot() {
+    if taking { return }
+    taking = true
+    Task {
+      if let photo = await controller.capture() { onShot(storyCameraDocument(photo)) }
+      taking = false
+    }
+  }
+
+  func top() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.close).foregroundStyle(.white))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
+      .label(String(localized: "stories.camera.close", defaultValue: "Close camera"))
+      .onPress { onClose() }
+      Text(String(localized: "stories.camera.title", defaultValue: "Story camera"))
+      .font(.md)
+      .weight(.semibold)
+      .foregroundStyle(.white)
+      .textAlign(.center)
+      .grow()
+      Button(Icon(.flashlight).foregroundStyle(.white))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
+      .pressed(controller.torch)
+      .label(String(localized: "stories.camera.torch", defaultValue: "Torch"))
+      .onPress { controller.torch = !controller.torch }
+    }
+    .padding(.horizontal, .md)
+    .padding(.top, insets.top)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .layerAlignment(x: 0.5, y: 0.0)
+  }
+
+  func foot() -> View {
+    HStack(alignment: .center, spacing: .xl) {
+      Button(Icon(.image).size(.lg).foregroundStyle(.white))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
+      .label(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+      .onPress { onGallery() }
+      ZStack {
+        ZStack {}.frame(width: STORY_SHUTTER_FACE, height: STORY_SHUTTER_FACE).background(.white).corner(.full).layerAlignment(x: 0.5, y: 0.5)
+      }
+      .frame(width: STORY_SHUTTER, height: STORY_SHUTTER)
+      .border(.white, .thick)
+      .corner(.full)
+      .opacity(taking ? "60" : "opaque")
+      .role(.button)
+      .label(String(localized: "stories.camera.shutter", defaultValue: "Take photo"))
+      .onPress { shoot() }
+      Button(Icon(.cameraSwitch).size(.lg).foregroundStyle(.white))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
+      .label(String(localized: "stories.camera.flip", defaultValue: "Switch camera"))
+      .onPress { controller.flip() }
+    }
+    .justify(.center)
+    .padding(.bottom, insets.bottom)
+    .padding(.vertical, .xl)
+    .frame(width: .full)
+    .layerAlignment(x: 0.5, y: 1.0)
+  }
+
+  var body: some View {
+    ZStack {
+      CameraPreview(camera: controller).frame(width: .full, height: .full)
+      top()
+      foot()
+    }
+    .frame(width: .full, height: .full)
+    .onDisappear { controller.release() }
+  }
+}

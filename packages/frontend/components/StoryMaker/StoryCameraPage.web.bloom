@@ -1,0 +1,8 @@
+// The web has no story camera page: its stack draws no leading page (`NavigationStack(leading:)` is Android's and iOS's) and nothing opens
+// this. It exists so the module names the same page on every platform; `StoryCameraPage.native.bloom` is the real one.
+
+public struct StoryCameraPage: View {
+  public var body: some View {
+    VStack {}
+  }
+}

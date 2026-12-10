@@ -41,12 +41,14 @@ public struct StoryComposer: View {
   var respondsTo: StoryDraftPrompt? = none
   /// Layers the story starts with (a question's answer the author re-shares, an "Add yours" template's layout).
   var seed: [StoryDraftLayer] = []
+  /// A photo the story starts from (the camera page's shot).
+  var media: PickedDocument? = none
 
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
   private let store = StoryStore.shared
   private let shelf = StoryDraftShelf.shared
-  @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft(layers: seed, respondsTo: respondsTo)
+  @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft(media: media, layers: seed, respondsTo: respondsTo)
   /// The canvas's size in points, for turning a drag into fractions of it.
   @State private var canvasWidth: Double = 0.0
   @State private var canvasHeight: Double = 0.0
@@ -492,7 +494,7 @@ public struct StoryComposer: View {
     )
     .task {
       // A plain story picks up the draft kept on this device.
-      if restored || shared != none || respondsTo != none || !seed.isEmpty { return }
+      if restored || shared != none || respondsTo != none || !seed.isEmpty || media != none { return }
       restored = true
       if let kept = shelf.load(), storyDraftReady(kept) {
         draft = kept

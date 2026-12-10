@@ -1,0 +1,59 @@
+// The story camera's state and its rules, on every platform (the page itself is Android's and iOS's, `StoryCameraPage.native.bloom`):
+// whether the stack's leading page is settled open, the photo going into the composer, and when the camera may run.
+
+import Core
+
+/// The camera page's state, the stack's `leadingOpen` among it.
+@Observable
+@MainActor
+public final class StoryCamera {
+  public static let shared = StoryCamera()
+
+  /// The page is settled open: the camera may run.
+  public var open: Bool = false
+  /// The photo the composer starts from, while it is open.
+  public private(set) var shot: PickedDocument? = none
+  /// The composer is open (a sheet's condition is a Bool of its own).
+  public private(set) var composing: Bool = false
+
+  public func compose(_ photo: PickedDocument) {
+    shot = photo
+    composing = true
+  }
+
+  /// The composer closed: shared, or given up; the camera is in front again.
+  public func composed() {
+    composing = false
+    shot = none
+  }
+
+  /// Back to Home.
+  public func close() { open = false }
+}
+
+/// What the camera page shows.
+public enum StoryCameraStage: Equatable {
+  /// Nothing runs: the page is peeked at or away, the composer is over it, or the permission is still being read.
+  case asleep
+  /// Why the camera is asked for, and Allow.
+  case explain
+  /// Refused for good: the system's settings, and the gallery.
+  case blocked
+  /// The live camera.
+  case live
+}
+
+/// The stage for the page settled `open` or not, the camera's `permission` (none until read) and whether the composer is open over it.
+/// The camera is live only on an open page, with the permission granted and nothing over it.
+public func storyCameraStage(open: Bool, permission: PermissionStatus?, composing: Bool) -> StoryCameraStage {
+  if !open || composing { return .asleep }
+  guard let status = permission else { return .asleep }
+  if status == .granted { return .live }
+  if status == .blocked { return .blocked }
+  return .explain
+}
+
+/// A photo the camera took, as the composer's media.
+public func storyCameraDocument(_ photo: CapturedPhoto) -> PickedDocument {
+  PickedDocument(url: photo.url, name: photo.name, size: photo.size, mimeType: photo.mimeType)
+}
