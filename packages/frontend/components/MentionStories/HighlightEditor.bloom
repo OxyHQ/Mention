@@ -1,0 +1,297 @@
+// Making or editing a highlight, in a sheet, on every platform: first the reader's stories from their archive (BloomSocial's
+// `StoryPicker`, newest first, more read as its end comes into view; a highlight being edited opens with its own chosen), then its
+// title and its cover (one of the chosen stories, or an image from the reader's Oxy files), and Done. The chosen stories go into
+// the highlight oldest first (`storyChosenInOrder`).
+
+import Core
+import MentionTypes
+import OxyAccountCenter
+import Session
+import Stories
+
+/// The editor's two steps.
+enum HighlightEditorStep {
+  case stories
+  case details
+}
+
+/// The cover the highlight is saved with: the chosen one, but a chosen story the highlight no longer holds is let go (its first
+/// story is the cover again).
+public func highlightCoverFor(_ cover: HighlightCoverChoice, storyIds: [String]) -> HighlightCoverChoice {
+  if let story = cover.storyId, !storyIds.contains(story) { return HighlightCoverChoice() }
+  return cover
+}
+
+/// `known` and `more` as one list, each story once (the first seen kept).
+public func storiesMerging(_ known: [StoryItem], _ more: [StoryItem]) -> [StoryItem] {
+  var out = known
+  for item in more { if !out.contains(where: { $0.id == item.id }) { out.append(item) } }
+  return out
+}
+
+/// A story's picture for a cover: its picture, or its video's still.
+func highlightCoverPicture(_ item: StoryItem) -> String? {
+  if item.kind == .text { return none }
+  return item.kind == .video ? item.poster : item.url
+}
+
+struct HighlightEditor: View {
+  let client: HTTPClient
+  /// The reader's highlight being edited; none: a new one.
+  let highlight: HydratedStoryHighlight?
+  /// Its stories, chosen when the editor opens.
+  let current: [StoryItem]
+  let onDone: () -> Void
+
+  private let session = MentionSession.shared
+  private let store = HighlightStore.shared
+  @State private var step: HighlightEditorStep = .stories
+  /// The archive as read so far, newest first.
+  @State private var archive: [StoryItem] = []
+  @State private var cursor: String? = none
+  @State private var loaded: Bool = false
+  @State private var reading: Bool = false
+  @State private var failed: Bool = false
+  @State private var selected: [String] = current.map { $0.id }
+  @State private var title: String = highlight?.title ?? String(
+    localized: "stories.highlights",
+    defaultValue: "Highlights",
+  )
+  @State private var cover: HighlightCoverChoice = highlight.map { highlightCoverChoice($0) } ?? HighlightCoverChoice()
+  /// The uploaded cover's picture, when one is chosen here or the highlight has one.
+  @State private var coverImage: String? = highlight?.coverMediaId != none ? highlight?.coverUrl : none
+  @State private var picking: Bool = false
+  @State private var saving: Bool = false
+
+  func heading() -> String {
+    highlight == none ? String(localized: "stories.highlight.newTitle", defaultValue: "New highlight") : String(
+      localized: "stories.highlight.edit",
+      defaultValue: "Edit highlight",
+    )
+  }
+
+  /// Every story the editor knows: the highlight's own, then the archive's.
+  func known() -> [StoryItem] { storiesMerging(current, archive) }
+
+  /// The chosen stories in the highlight's order, oldest first.
+  func ordered() -> [String] { storyChosenInOrder(known(), chosen: selected) }
+
+  func orderedItems() -> [StoryItem] {
+    let all = known()
+    return ordered().compactMap { id in all.first(where: { $0.id == id }) }
+  }
+
+  /// The archive's next page (the first when none is read).
+  func readMore() async {
+    if reading || (loaded && cursor == none) { return }
+    reading = true
+    defer { reading = false }
+    do {
+      let page = try await store.archive(client, cursor: cursor)
+      archive = storiesMerging(archive, page.items.map { storyItem($0) })
+      cursor = page.nextCursor
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  /// The cover as the preview draws it: the uploaded image, the chosen story's picture, else the first story's.
+  func preview() -> StoryHighlight {
+    let items = orderedItems()
+    let chosen = highlightCoverFor(cover, storyIds: ordered())
+    let shown = chosen.storyId.flatMap { id in items.first(where: { $0.id == id }) } ?? items.first
+    let name = title.trimmed().isEmpty ? heading() : title.trimmed()
+    if chosen.mediaId != none, let picture = coverImage {
+      return StoryHighlight(id: "preview", title: name, cover: picture)
+    }
+    return StoryHighlight(
+      id: "preview",
+      title: name,
+      cover: shown.flatMap { highlightCoverPicture($0) },
+      background: shown?.background,
+    )
+  }
+
+  func save() async {
+    let ids = ordered()
+    if ids.isEmpty || title.trimmed().isEmpty || saving { return }
+    saving = true
+    defer { saving = false }
+    let chosen = highlightCoverFor(cover, storyIds: ids)
+    let request = highlight.map { updateHighlightRequest($0.id, title: title, storyIds: ids, cover: chosen) } ?? createHighlightRequest(
+      title: title,
+      storyIds: ids,
+      cover: chosen,
+    )
+    if await store.save(client, request) != none { onDone() }
+  }
+
+  func picked(_ files: [OxyFile]) {
+    picking = false
+    guard let file = files.first else { return }
+    cover = HighlightCoverChoice(mediaId: file.id)
+    coverImage = oxyImageURL(file.id, variant: "thumb")
+  }
+
+  func storiesStep() -> View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        if loaded && archive.isEmpty && current.isEmpty {
+          if failed {
+            EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+            .action(
+              Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+                loaded = false
+                Task { await readMore() }
+              },
+            )
+          } else {
+            EmptyState(String(localized: "stories.highlight.archiveEmpty", defaultValue: "No stories yet"))
+            .description(
+              String(
+                localized: "stories.highlight.archiveEmptyDesc",
+                defaultValue: "The stories you share stay here after they come down, ready to keep as highlights.",
+              ),
+            )
+          }
+        } else {
+          StoryPicker(
+            items: known(),
+            selected: $selected,
+            loading: !loaded,
+            more: cursor != none,
+            limit: MAX_STORY_HIGHLIGHT_ITEMS,
+            onMore: { Task { await readMore() } },
+          )
+        }
+      }
+      .padding(.all, .xxs)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(heading())
+        .subtitle(
+          String(
+            localized: "stories.highlight.selected",
+            args: ["count": "\(selected.count)"],
+            defaultValue: "{count} selected",
+          ),
+        )
+        .onBack(none)
+        .toolbar(
+          Button(String(localized: "stories.highlight.next", defaultValue: "Next"))
+            .disabled(selected.isEmpty)
+            .onPress { step = .details },
+        )
+        .inPage(),
+    )
+  }
+
+  /// A cover choice: one of the chosen stories, framed while it is the cover.
+  func coverTile(_ item: StoryItem, chosen: Bool) -> View {
+    StoryThumbnail(item: item)
+    .frame(width: STORY_AVATAR)
+    .corner(.xs)
+    .border(chosen ? .primary : .transparent, .thick)
+    .role(.button)
+    .accessibilityState(selected: chosen)
+    .label(item.createdAt.map { storyDay($0) } ?? String(localized: "stories.story", defaultValue: "Story"))
+    .onPress { cover = HighlightCoverChoice(storyId: item.id) }
+  }
+
+  func uploadTile(chosen: Bool) -> View {
+    ZStack {
+      if chosen, let picture = coverImage {
+        Image(picture).contentFit(.cover).frame(width: .full, height: .full)
+      } else {
+        Icon(.imageAdd).size(.lg).foregroundStyle(.muted)
+      }
+    }
+    .frame(width: STORY_AVATAR)
+    .aspectRatio(STORY_RATIO)
+    .background(.mutedFill)
+    .corner(.xs)
+    .border(chosen ? .primary : .transparent, .thick)
+    .clipped()
+    .role(.button)
+    .accessibilityState(selected: chosen)
+    .label(String(localized: "stories.highlight.coverUpload", defaultValue: "Choose an image"))
+    .onPress { picking = true }
+  }
+
+  func detailsStep() -> View {
+    let ids = ordered()
+    let chosen = highlightCoverFor(cover, storyIds: ids)
+    let first = ids.first
+    ScrollView {
+      VStack(alignment: .center, spacing: .lg) {
+        StoryHighlightCover(highlight: preview(), size: 96.0)
+        TextField($title, String(localized: "stories.highlight.titleLabel", defaultValue: "Title"))
+        .maxLength(MAX_STORY_HIGHLIGHT_TITLE_LENGTH)
+        .submitLabel(.done)
+        .onSubmit { Task { await save() } }
+        .frame(width: .full)
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(String(localized: "stories.highlight.cover", defaultValue: "Cover"))
+          .font(.sm)
+          .weight(.semibold)
+          .foregroundStyle(.muted)
+          ScrollArea {
+            HStack(alignment: .top, spacing: .xs) {
+              uploadTile(chosen: chosen.mediaId != none).id("upload")
+              for item in orderedItems() {
+                coverTile(
+                  item,
+                  chosen: chosen.mediaId == none && (chosen.storyId ?? first) == item.id,
+                )
+                .id(item.id)
+              }
+            }
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .alignSelf(.stretch)
+        }
+        .frame(width: .full)
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(heading())
+        .onBack({ step = .stories })
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .toolbar(
+          Button(String(localized: "common.done", defaultValue: "Done"))
+            .disabled(saving || title.trimmed().isEmpty || ids.isEmpty)
+            .onPress { Task { await save() } },
+        )
+        .inPage(),
+    )
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if step == .stories { storiesStep() } else { detailsStep() }
+    }
+    .frame(width: .full)
+    .task { await readMore() }
+    .sheet(
+      picking,
+      {
+        BottomSheet {
+          FileManagementScreen(
+            account: session.account,
+            use: .pick,
+            options: OXY_AVATAR_PICK,
+            close: { picking = false },
+            picked: { files in picked(files) },
+          )
+        }
+      },
+      { onDismiss: { picking = false } },
+    )
+  }
+}

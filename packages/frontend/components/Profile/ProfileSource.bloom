@@ -177,6 +177,8 @@ public struct ProfileDesign: Codable, Equatable {
   public var boostsCount: Int? = none
   public var repliesCount: Int? = none
   public var reputationTotal: Int? = none
+  /// How many story highlights the account keeps, while it keeps some: the highlights row holds its room until they are read.
+  public var highlightsCount: Int? = none
   /// A bare Oxy file id, or an absolute URL already at its rendition.
   public var profileHeaderImage: String? = none
   public var privacy: ProfilePrivacy? = none

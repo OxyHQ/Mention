@@ -1,0 +1,100 @@
+// Highlights as Mention asks for and writes them: the requests (nothing here is sent: the owner's account is never written to by
+// a test), the row's place on a profile, the cover an edit saves, and a highlight as BloomSocial's row draws it.
+
+import MentionStories
+import MentionTypes
+import Stories
+
+func highlightEntry(_ id: String, count: Int = 2, words: Bool = false) -> HydratedStoryHighlight {
+  let picture = words ? "\"coverBackground\": \"#112233\"," : "\"coverUrl\": \"https://cdn.test/c\","
+  let json = """
+  {"id": "\(id)", "title": "Trips \(id)", \(picture) "itemCount": \(count),
+   "createdAt": "2026-12-09T10:00:00.000Z", "updatedAt": "2026-12-09T10:00:00.000Z", "coverStoryId": "s2"}
+  """
+  return try! JSON.decode(HydratedStoryHighlight.self, from: json)
+}
+
+func strings(_ value: JSONValue?) -> [String]? { value?.array?.compactMap { $0.string } }
+
+test("highlights: a person's are read by their encoded id, a highlight by its own, the archive a page after its cursor") {
+  let people = highlightsRequest("u 1")
+  #expect(people.method == HTTPMethod.get)
+  #expect(people.path == "/stories/highlights/users/u%201")
+  #expect(highlightRequest("h1").path == "/stories/highlights/h1")
+  #expect(storyArchiveRequest().path == "/stories/archive")
+  #expect(storyArchiveRequest().query.isEmpty)
+  #expect(storyArchiveRequest(cursor: "abc").query["cursor"] == "abc")
+}
+
+test("highlights: a new one sends its trimmed title, its stories in order, and only the cover chosen") {
+  let plain = createHighlightRequest(title: "  Trips ", storyIds: ["a", "b"], cover: HighlightCoverChoice())
+  #expect(plain.method == HTTPMethod.post)
+  #expect(plain.path == "/stories/highlights")
+  #expect(plain.body?.object?["title"]?.string == "Trips")
+  #expect(strings(plain.body?.object?["storyIds"]) == ["a", "b"])
+  #expect(plain.body?.object?["coverStoryId"] == none)
+  #expect(plain.body?.object?["coverMediaId"] == none)
+  let story = createHighlightRequest(title: "T", storyIds: ["a"], cover: HighlightCoverChoice(storyId: "a"))
+  #expect(story.body?.object?["coverStoryId"]?.string == "a")
+  let image = createHighlightRequest(title: "T", storyIds: ["a"], cover: HighlightCoverChoice(mediaId: "f1"))
+  #expect(image.body?.object?["coverMediaId"]?.string == "f1")
+}
+
+test("highlights: an edit writes everything it shows, the cover kind not chosen as null") {
+  let edit = updateHighlightRequest("h 1", title: " New ", storyIds: ["b", "a"], cover: HighlightCoverChoice(mediaId: "f1"))
+  #expect(edit.method == HTTPMethod.patch)
+  #expect(edit.path == "/stories/highlights/h%201")
+  #expect(edit.body?.object?["title"]?.string == "New")
+  #expect(strings(edit.body?.object?["storyIds"]) == ["b", "a"])
+  #expect(edit.body?.object?["coverMediaId"]?.string == "f1")
+  #expect(edit.body.map { JSON.stringify($0) }?.contains("\"coverStoryId\":null") == true)
+}
+
+test("highlights: removing a story sends the rest alone, and none for its only story; a delete is DELETE") {
+  let remove = removeFromHighlightRequest("h1", storyIds: ["a", "b", "c"], removing: "b")
+  #expect(remove?.method == HTTPMethod.patch)
+  #expect(strings(remove?.body?.object?["storyIds"]) == ["a", "c"])
+  #expect(remove?.body?.object?["title"] == none)
+  #expect(remove?.body?.object?["coverStoryId"] == none)
+  #expect(removeFromHighlightRequest("h1", storyIds: ["a"], removing: "a") == none)
+  let delete = deleteHighlightRequest("h1")
+  #expect(delete.method == HTTPMethod.delete)
+  #expect(delete.path == "/stories/highlights/h1")
+}
+
+test("highlights: the row is drawn signed in, on the reader's own profile always, else while there are some to show") {
+  #expect(!highlightsRowShown(own: true, signedIn: false, read: none, expected: true))
+  #expect(highlightsRowShown(own: true, signedIn: true, read: [], expected: false))
+  // Not read yet: held while the profile says it keeps some (its skeleton), away otherwise.
+  #expect(highlightsRowShown(own: false, signedIn: true, read: none, expected: true))
+  #expect(!highlightsRowShown(own: false, signedIn: true, read: none, expected: false))
+  #expect(!highlightsRowShown(own: false, signedIn: true, read: [], expected: true))
+  #expect(highlightsRowShown(own: false, signedIn: true, read: [highlightEntry("h1")], expected: false))
+}
+
+test("highlights: a cover story the highlight no longer holds is let go; an image stays") {
+  #expect(highlightCoverFor(HighlightCoverChoice(storyId: "x"), storyIds: ["a"]) == HighlightCoverChoice())
+  #expect(highlightCoverFor(HighlightCoverChoice(storyId: "a"), storyIds: ["a"]) == HighlightCoverChoice(storyId: "a"))
+  #expect(highlightCoverFor(HighlightCoverChoice(mediaId: "f"), storyIds: ["a"]) == HighlightCoverChoice(mediaId: "f"))
+}
+
+test("highlights: one becomes BloomSocial's with its cover or its colour and its count; an edit's comes first when new") {
+  let drawn = storyHighlight(highlightEntry("h1", count: 3))
+  #expect(drawn.id == "h1")
+  #expect(drawn.title == "Trips h1")
+  #expect(drawn.cover == "https://cdn.test/c")
+  #expect(drawn.count == 3)
+  let words = storyHighlight(highlightEntry("h2", words: true))
+  #expect(words.cover == none)
+  #expect(words.background != none)
+  let chosen = highlightCoverChoice(highlightEntry("h1"))
+  #expect(chosen.storyId == "s2")
+  #expect(chosen.mediaId == none)
+
+  let list = [highlightEntry("h1"), highlightEntry("h2")]
+  #expect(highlightsPutting(list, highlightEntry("h3")).map { $0.id } == ["h3", "h1", "h2"])
+  let renamed = highlightsPutting(list, highlightEntry("h2", count: 9))
+  #expect(renamed.map { $0.id } == ["h1", "h2"])
+  #expect(renamed[1].itemCount == 9)
+  #expect(storiesMerging([StoryItem(id: "a")], [StoryItem(id: "a"), StoryItem(id: "b")]).map { $0.id } == ["a", "b"])
+}

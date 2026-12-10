@@ -1089,6 +1089,14 @@ struct ProfileSummary: View {
           mutuals: mutuals,
           onMutualsPress: { onConnections(.inCommon) },
         )
+        // The highlights under the bio, above the tabs (Instagram's place for them).
+        ProfileHighlights(
+          client: client,
+          userId: user.id,
+          readerId: session.accountId ?? "",
+          expected: (design?.highlightsCount ?? 0) > 0,
+          onLink: onLink,
+        )
       }
       if let more = below { more(user) }
     }

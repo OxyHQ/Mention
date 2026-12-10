@@ -1,0 +1,181 @@
+// A profile's highlights, under its bio and above its tabs, as Instagram's: BloomSocial's `StoryHighlights` row over the person's
+// highlights the reader may see, a press opening one in the stories viewer. On the reader's own profile the row leads with "New"
+// (pick stories from the archive, then a title and a cover: `HighlightEditor`, on every platform, since it is no camera), and the
+// viewer's "…" menu edits the highlight, removes the story in front from it, or deletes it.
+//
+// The row's room is held from the first frame: on the reader's own profile always (its "New" is there whatever they keep), on
+// another's while the profile says it keeps highlights (`highlightsCount`) and they are not read yet, as their skeleton. Signed out
+// there is no row (highlights are read signed in, as stories are).
+
+import Core
+import MentionTypes
+import Stories
+
+/// What the editor is open for: a new highlight, or one of the reader's own with its stories.
+public struct HighlightEditing: Equatable {
+  /// The highlight edited; none: a new one.
+  public var highlight: HydratedStoryHighlight? = none
+  /// Its stories (chosen when the editor opens).
+  public var items: [StoryItem] = []
+}
+
+/// The owner's "…" menu on their highlight in the viewer.
+public func highlightOwnMenu() -> [StoryMenuAction] {
+  [
+    StoryMenuAction(id: "edit", label: String(localized: "stories.highlight.edit", defaultValue: "Edit highlight")),
+    StoryMenuAction(id: "remove", label: String(localized: "stories.highlight.remove", defaultValue: "Remove from highlight")),
+    StoryMenuAction(
+      id: "delete",
+      label: String(localized: "stories.highlight.delete", defaultValue: "Delete highlight"),
+      destructive: true,
+    ),
+  ]
+}
+
+/// Whether a profile's row is drawn: signed in, and on the reader's own profile, or when the person has highlights the reader may
+/// see, or (not read yet) when the profile says they keep some.
+public func highlightsRowShown(own: Bool, signedIn: Bool, read: [HydratedStoryHighlight]?, expected: Bool) -> Bool {
+  if !signedIn { return false }
+  if own { return true }
+  if let list = read { return !list.isEmpty }
+  return expected
+}
+
+public struct ProfileHighlights: View {
+  /// Mention's API as the reader (the profile's `profileClient`).
+  let client: HTTPClient
+  /// The person whose highlights these are.
+  let userId: String
+  /// The signed-in reader ("" signed out: no row).
+  let readerId: String
+  /// The profile says the person keeps highlights (`GET /profile/design`'s `highlightsCount`): the row's room is held until read.
+  let expected: Bool
+  /// A link's address, or the app's path a mention opens.
+  var onLink: (String) -> Void = { _ in }
+
+  private let store = HighlightStore.shared
+  /// The highlight the viewer shows ("" while none).
+  @State private var open: String = ""
+  /// Its stories once read.
+  @State private var reel: HighlightReel? = none
+  /// The editor, while it is open.
+  @State private var editing: HighlightEditing? = none
+
+  func own() -> Bool { !readerId.isEmpty && readerId == userId }
+
+  func highlights() -> [HydratedStoryHighlight] { store.highlights(userId) ?? [] }
+
+  func rowItems() -> [StoryItem]? {
+    guard let shown = reel, shown.id == open else { return none }
+    return shown.items
+  }
+
+  /// The open highlight's stories, read for the viewer; a read that fails says so and closes it.
+  func readReel(_ id: String) async {
+    if id.isEmpty {
+      reel = none
+      return
+    }
+    if let found = await store.read(client, id) {
+      if open == id { reel = HighlightReel(id: id, items: found.items.map { storyItem($0) }) }
+    } else if open == id {
+      open = ""
+      toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
+    }
+  }
+
+  func edit(_ id: String, items: [StoryItem]) {
+    guard let highlight = highlights().first(where: { $0.id == id }) else { return }
+    editing = HighlightEditing(highlight: highlight, items: items)
+  }
+
+  /// Delete `id`, once the reader confirms it (`last`: it goes because its only story was removed).
+  func askDelete(_ id: String, last: Bool) async {
+    let confirmed = await confirm(
+      title: String(localized: "stories.highlight.deleteTitle", defaultValue: "Delete this highlight?"),
+      message: last ? String(
+        localized: "stories.highlight.deleteLastMessage",
+        defaultValue: "It's the highlight's only story, so the highlight goes. The story stays in your archive.",
+      ) : String(localized: "stories.highlight.deleteMessage", defaultValue: "Its stories stay in your archive."),
+      confirmLabel: String(localized: "common.delete", defaultValue: "Delete"),
+      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      destructive: true,
+    )
+    if confirmed { let _ = await store.delete(client, id) }
+  }
+
+  /// An action of the owner's menu: the viewer closes first, then the editor opens or the confirmation asks.
+  func act(_ id: String, item: String, action: String) async {
+    let items = rowItems() ?? []
+    open = ""
+    if action == "edit" {
+      edit(id, items: items)
+    } else if action == "delete" {
+      await askDelete(id, last: false)
+    } else if action == "remove" {
+      if let request = removeFromHighlightRequest(id, storyIds: items.map { $0.id }, removing: item) {
+        let confirmed = await confirm(
+          title: String(localized: "stories.highlight.removeTitle", defaultValue: "Remove this story from the highlight?"),
+          message: String(localized: "stories.highlight.removeMessage", defaultValue: "It stays in your archive."),
+          confirmLabel: String(localized: "common.remove", defaultValue: "Remove"),
+          cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+          destructive: true,
+        )
+        if confirmed { let _ = await store.save(client, request) }
+      } else {
+        // Its only story: removing it is deleting the highlight.
+        await askDelete(id, last: true)
+      }
+    }
+  }
+
+  func overlay(_ id: String, item: String, overlay: String) {
+    guard let highlight = highlights().first(where: { $0.id == id }), let items = rowItems() else { return }
+    let people = [storyHighlightReel(storyHighlight(highlight), items: items, own: own())]
+    if let target = storyOverlayTarget(people, user: id, item: item, overlay: overlay) { onLink(target) }
+  }
+
+  public var body: some View {
+    // A yes or no, the row's values handed in as its arguments, so a store change never draws the row (and its open viewer) anew.
+    VStack(spacing: .none) {
+      if highlightsRowShown(own: own(), signedIn: !readerId.isEmpty, read: store.highlights(userId), expected: expected) {
+        StoryHighlights(
+          highlights: highlights().map { storyHighlight($0) },
+          open: $open,
+          items: rowItems(),
+          own: own(),
+          loading: store.highlights(userId) == none,
+          ownMenu: highlightOwnMenu(),
+          onNew: { editing = HighlightEditing() },
+          onEmpty: { id in edit(id, items: []) },
+          onMenu: { id, item, action in Task { await act(id, item: item, action: action) } },
+          onOverlay: { id, item, layer in overlay(id, item: item, overlay: layer) },
+        )
+      }
+    }
+    .frame(width: .full)
+    .task(id: "\(readerId):\(userId)") { await store.load(client, userId, reader: readerId) }
+    .task(id: open) { await readReel(open) }
+    .sheet(
+      editing != none,
+      {
+        BottomSheet(
+          HighlightEditor(
+            client: client,
+            highlight: editing?.highlight,
+            current: editing?.items ?? [],
+            onDone: { editing = none },
+          ),
+        )
+        .sizing(.fill)
+      },
+      { onDismiss: { editing = none } },
+    )
+  }
+}
+
+/// A highlight's stories as read for the viewer.
+struct HighlightReel: Equatable {
+  let id: String
+  let items: [StoryItem]
+}
