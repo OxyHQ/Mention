@@ -480,7 +480,7 @@ struct ClipPage: View, Equatable {
 
   /// What lies over the reel: the author and caption, the actions.
   func overlay() -> View {
-    ClipOverlay(reel: reel, onReplies: onReplies, onProfile: onProfile, onSend: onSend, menu: menu)
+    ClipOverlay(reel: reel, active: active, onReplies: onReplies, onProfile: onProfile, onSend: onSend, menu: menu)
   }
 
   var body: some View {
@@ -530,6 +530,8 @@ struct ClipMenu: Equatable {
 /// at the start and `PostActions`' video column at the end.
 struct ClipOverlay: View {
   let reel: ClipReel
+  /// The reel in front: only it shows the reader's repost (`isActive && viewerState.isReposted`).
+  var active: Bool = false
   let onReplies: () -> Void
   let onProfile: () -> Void
   let onSend: () -> Void
@@ -556,13 +558,20 @@ struct ClipOverlay: View {
         endPoint: .bottom
       )
       HStack(alignment: .bottom, spacing: .lg) {
-        ClipCaption(
-          reel: reel,
-          onProfile: onProfile,
-          onLink: { address in
-            if address.hasPrefix("/") { push(href: address) } else if let url = URL(string: address) { openURL(url) }
-          },
-        )
+        VStack(alignment: .leading, spacing: .sm) {
+          // The reader's repost of the reel in front, over the author (`VideoRepostBubble`): their avatar with the repost mark, and "Add a
+          // thought…" to quote it while quotes are open.
+          if active && engagement.state(reel.id, "reposted", shown: reel.isReposted) {
+            ClipRepostBubble(onAddThought: (post.metadata.quotesDisabled ?? false) ? none : { push(href: "/compose/quote/\(percentEncoded(post.id))") })
+          }
+          ClipCaption(
+            reel: reel,
+            onProfile: onProfile,
+            onLink: { address in
+              if address.hasPrefix("/") { push(href: address) } else if let url = URL(string: address) { openURL(url) }
+            },
+          )
+        }
         .grow()
         ActionBar {
           Action(.like, String(localized: "videos.like", defaultValue: "Like"))
@@ -651,6 +660,56 @@ struct ClipCover: View {
     .style(.plain)
     .frame(width: .full)
     .onPress { onReveal() }
+  }
+}
+
+/// The active reel's repost acknowledgement (`components/videos/VideoRepostBubble.bloom`): the reader's own avatar (32) with the repost mark
+/// at its corner, and, while the reel can be quoted, "Add a thought…" in a bubble over it, the whole a press that quotes the reel.
+/// The repost mark at the avatar's corner (`h-4 w-4`).
+let CLIP_REPOST_MARK = 16.0
+
+struct ClipRepostBubble: View {
+  /// Quote the reel; none while quotes are off (the avatar alone, not pressable).
+  var onAddThought: (() -> Void)? = none
+  private let session = MentionSession.shared
+
+  func avatar() -> View {
+    let me = session.profile
+    return ZStack {
+      Avatar(me?.avatar ?? "", { name: me?.displayName ?? me?.username ?? "" }).size(.sm)
+      VStack { Icon(.repeat2).size("10").foregroundStyle(.white) }
+      .align(.center)
+      .justify(.center)
+      .frame(width: CLIP_REPOST_MARK, height: CLIP_REPOST_MARK)
+      .background(.primary)
+      .corner(.full)
+    }
+    .alignment(.bottomTrailing)
+    .accessibilityHidden(true)
+  }
+
+  var body: some View {
+    if session.signedIn {
+      if let quote = onAddThought {
+        let label = String(localized: "videos.addThought", defaultValue: "Add a thought…")
+        Card {
+          VStack(alignment: .center, spacing: .xs) {
+            Text(label).font("2xs").foregroundStyle(.muted).textAlign(.center)
+            .padding(.all, .sm)
+            .frame(width: "64")
+            .background(.mutedFill)
+            .corner(.lg)
+            avatar()
+          }
+          .frame(width: "64")
+        }
+        .style(.plain)
+        .label(label)
+        .onPress { quote() }
+      } else {
+        VStack(alignment: .center) { avatar() }.frame(width: "64")
+      }
+    }
   }
 }
 
