@@ -646,15 +646,16 @@ export const videoAffinitySource: SourceModule = {
     if (sampleSize < 1) return [];
 
     const topicWeights = buildPreferredTopicWeights(preferredTopics);
+    const mergedByName = new Map(topicWeights.byName);
     if (watchedTopics && watchedTopics.size > 0) {
       for (const [topic, watchWeight] of watchedTopics) {
         const key = topic.trim().toLowerCase().replace(/^#/, '');
         if (!key) continue;
-        topicWeights.byName.set(key, Math.max(topicWeights.byName.get(key) ?? 0, watchWeight));
+        mergedByName.set(key, Math.max(mergedByName.get(key) ?? 0, watchWeight));
       }
     }
 
-    const names = strongestVideoAffinities(topicWeights.byName);
+    const names = strongestVideoAffinities(mergedByName);
     const ids = strongestVideoAffinities(topicWeights.byId);
     const coWatchScores = coWatchSeeds.length > 0 ? await getCoWatchScores(coWatchSeeds, 15) : new Map();
     const coWatchIds = [...coWatchScores.entries()]
