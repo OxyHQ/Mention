@@ -123,6 +123,9 @@
   // `noindex` as a beta).
   "web": {
     "documents": { "origin": "https://api.mention.org", "host": "mention.org" },
+    // Clips' addresses that are no page, as main's backend answers them (`appRoutePolicy`: only `/clips/<postId>` is one): the bare
+    // `/clips`, which the app sends on to the first clip, and a clip's media index. 404 with `noindex`, the body still the app.
+    "notFound": ["/clips", "/clips/[postId]/[mediaIndex]"],
   },
   "dependencies": {
     "Bloom": "23.13.0",

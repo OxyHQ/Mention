@@ -129,6 +129,7 @@ public struct ExploreScreen: View {
     .documentMeta("description", documentHead().description)
     .documentMeta("robots", documentHead().robots)
     .documentLink("canonical", documentHead().canonical)
+    .documentStructuredData(documentHead().structuredData)
   }
 
   func documentHead() -> DocumentHead {

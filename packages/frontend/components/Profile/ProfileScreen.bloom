@@ -875,6 +875,7 @@ public struct ProfileScreen: View {
     .documentMeta("description", pageHead.description)
     .documentMeta("robots", pageHead.robots)
     .documentLink("canonical", pageHead.canonical)
+    .documentStructuredData(pageHead.structuredData)
     .task(id: username) { await readProfile() }
     // A video just uploaded shows "Processing…" on the creator's own tab, which is read again every 15 seconds until the server
     // says it is ready (its adaptive stream made).

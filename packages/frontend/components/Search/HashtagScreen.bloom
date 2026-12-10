@@ -68,5 +68,6 @@ public struct HashtagScreen: View {
     .documentMeta("description", hashtagPageHead(hashtag()).description)
     .documentMeta("robots", hashtagPageHead(hashtag()).robots)
     .documentLink("canonical", hashtagPageHead(hashtag()).canonical)
+    .documentStructuredData(hashtagPageHead(hashtag()).structuredData)
   }
 }

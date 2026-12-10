@@ -8,9 +8,15 @@
 // page MORE indexable than the backend would; when the app cannot know, it says `noindex`.
 //
 // One module for every screen: a screen asks for its page's head here (`profilePageHead`, `postPageHead`, …) and applies its
-// four fields as they are, `.documentTitle(head.title).documentMeta("description", head.description)
-// .documentMeta("robots", head.robots).documentLink("canonical", head.canonical)`; no screen spells a title, a robots value
-// or a canonical of its own. (A `ViewModifier` would apply them in one call; the DOM renderer draws none yet.)
+// five fields as they are, `.documentTitle(head.title).documentMeta("description", head.description)
+// .documentMeta("robots", head.robots).documentLink("canonical", head.canonical)
+// .documentStructuredData(head.structuredData)`; no screen spells a title, a robots value, a canonical or structured data of
+// its own. (A `ViewModifier` would apply them in one call; the DOM renderer draws none yet.) A screen covered by another
+// claims nothing (Bloom's runtime), so what a field leaves none is the build's own head, never the screen underneath's.
+//
+// Structured data is the backend's JSON-LD for the same page (`webShellRenderer.ts`, `siteStructuredData` on main), only on
+// a page the app says is indexed: the site's graph on the homepage, a `CollectionPage` on Explore and a hashtag, a
+// `ProfilePage` on a public profile's root.
 
 /// The brand every title names.
 public let pageBrand = "Mention"
@@ -21,6 +27,111 @@ public struct DocumentHead: Equatable {
   public var description: String? = none
   public var robots: String? = none
   public var canonical: String? = none
+  /// The page's JSON-LD (`application/ld+json`), as the backend writes it for that address.
+  public var structuredData: String? = none
+}
+
+/// The site's root, the first crumb of every trail.
+func homeCrumb() -> JSONValue { crumb(1, pageBrand, "\(mentionWebBase)/") }
+
+func crumb(_ position: Int, _ name: String, _ url: String) -> JSONValue {
+  jsonObject([
+    "@type": String.encode("ListItem"),
+    "position": Int.encode(position),
+    "name": String.encode(name),
+    "item": String.encode(url),
+  ])
+}
+
+/// A schema.org `BreadcrumbList` from the site's root to `name` at `url` (the backend's `breadcrumbList`).
+func breadcrumbTo(_ name: String, _ url: String) -> JSONValue {
+  jsonObject([
+    "@type": String.encode("BreadcrumbList"),
+    "itemListElement": Array.encode([homeCrumb(), crumb(2, name, url)], { $0 }),
+  ])
+}
+
+/// A list page of the site (Explore, a hashtag): the backend's `CollectionPage`.
+public func collectionPageData(_ name: String, _ url: String) -> String {
+  JSON.stringify(jsonObject([
+    "@context": String.encode("https://schema.org"),
+    "@type": String.encode("CollectionPage"),
+    "name": String.encode(name),
+    "url": String.encode(url),
+    "breadcrumb": breadcrumbTo(name, url),
+    "isPartOf": jsonObject(["@id": String.encode("\(mentionWebBase)/#website")]),
+  ]))
+}
+
+/// The homepage's graph: the organization, the website (how it is searched) and the web app (`siteStructuredData`).
+public func siteStructuredData() -> String {
+  let url = "\(mentionWebBase)/"
+  let organization = "\(mentionWebBase)/#organization"
+  return JSON.stringify(jsonObject([
+    "@context": String.encode("https://schema.org"),
+    "@graph": Array.encode([
+      jsonObject([
+        "@type": String.encode("Organization"),
+        "@id": String.encode(organization),
+        "name": String.encode(pageBrand),
+        "url": String.encode(url),
+        "logo": jsonObject([
+          "@type": String.encode("ImageObject"),
+          "url": String.encode("\(mentionWebBase)/icons/mention-512.png"),
+          "width": Int.encode(512),
+          "height": Int.encode(512),
+        ]),
+      ]),
+      jsonObject([
+        "@type": String.encode("WebSite"),
+        "@id": String.encode("\(mentionWebBase)/#website"),
+        "name": String.encode(pageBrand),
+        "alternateName": String.encode("mention.org"),
+        "url": String.encode(url),
+        "publisher": jsonObject(["@id": String.encode(organization)]),
+        "potentialAction": jsonObject([
+          "@type": String.encode("SearchAction"),
+          "target": jsonObject([
+            "@type": String.encode("EntryPoint"),
+            "urlTemplate": String.encode("\(mentionWebBase)/search?q={search_term_string}"),
+          ]),
+          "query-input": String.encode("required name=search_term_string"),
+        ]),
+      ]),
+      jsonObject([
+        "@type": String.encode("WebApplication"),
+        "name": String.encode(pageBrand),
+        "url": String.encode(url),
+        "operatingSystem": String.encode("Web"),
+        "applicationCategory": String.encode("SocialNetworkingApplication"),
+        "offers": jsonObject(["@type": String.encode("Offer"), "price": String.encode("0"), "priceCurrency": String.encode("USD")]),
+        "publisher": jsonObject(["@id": String.encode(organization)]),
+      ]),
+    ], { $0 }),
+  ]))
+}
+
+/// The brands Oxy runs, by handle: an `Organization` (the backend's `schemaOrgProfileType`).
+let brandHandles: Set<String> = ["oxy", "mention", "faircoin", "oxyos", "syra", "peable", "homiio"]
+
+/// A public profile's root: the backend's `ProfilePage`, the person (or the organization: a channel, a brand) as its main entity.
+public func profilePageData(username: String, name: String, bio: String, url: String, channel: Bool) -> String {
+  let federated = username.contains("@")
+  let organization = !federated && (channel || brandHandles.contains(username.lowercased()))
+  var entity: [String: JSONValue] = [
+    "@type": String.encode(organization ? "Organization" : "Person"),
+    "name": String.encode(name),
+    "alternateName": String.encode("@\(username)"),
+    "url": String.encode(url),
+  ]
+  if !bio.isEmpty { entity["description"] = String.encode(bio) }
+  return JSON.stringify(jsonObject([
+    "@context": String.encode("https://schema.org"),
+    "@type": String.encode("ProfilePage"),
+    "url": String.encode(url),
+    "breadcrumb": breadcrumbTo(name, url),
+    "mainEntity": jsonObject(entity),
+  ]))
 }
 
 /// A profile's address as every canonical spells it: `@` literal, also in a federated `user@host` (docs/seo.md, URLs).
@@ -69,11 +180,16 @@ public func profilePageHead(
     ? "@\(username) is on \(pageBrand). See their posts, replies and media."
     : "\(shown) (@\(username)) is on \(pageBrand). See their posts, replies and media."
   let description = visibility == "public" && !words.isEmpty ? words : generated
+  let indexed = root && robots == "index,follow"
+  let canonical = profileCanonical(username, channel: channel)
   return DocumentHead(
     title: title,
     description: description,
     robots: robots,
-    canonical: root && robots == "index,follow" ? profileCanonical(username, channel: channel) : none,
+    canonical: indexed ? canonical : none,
+    structuredData: indexed
+      ? profilePageData(username: username, name: shown.isEmpty ? "@\(username)" : shown, bio: words, url: canonical, channel: channel)
+      : none,
   )
 }
 
@@ -110,11 +226,13 @@ public func hashtagPageHead(_ tag: String) -> DocumentHead {
   var name = tag.trimmed()
   while name.hasPrefix("#") { name = String(name.dropFirst()) }
   if name.isEmpty { return DocumentHead(title: pageBrand, robots: "noindex,follow") }
+  let url = "\(mentionWebBase)/hashtag/\(percentEncoded(name.lowercased()))"
   return DocumentHead(
     title: "#\(name) on \(pageBrand)",
     description: "The latest posts about #\(name) on \(pageBrand).",
     robots: "index,follow",
-    canonical: "\(mentionWebBase)/hashtag/\(percentEncoded(name.lowercased()))",
+    canonical: url,
+    structuredData: collectionPageData("#\(name)", url),
   )
 }
 
@@ -125,6 +243,7 @@ public func homePageHead() -> DocumentHead {
     description: "\(pageBrand) is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
     robots: "index,follow",
     canonical: "\(mentionWebBase)/",
+    structuredData: siteStructuredData(),
   )
 }
 
@@ -135,6 +254,7 @@ public func explorePageHead() -> DocumentHead {
     description: "Discover trending topics, popular posts, and interesting people on \(pageBrand).",
     robots: "index,follow",
     canonical: "\(mentionWebBase)/explore",
+    structuredData: collectionPageData("Explore", "\(mentionWebBase)/explore"),
   )
 }
 

@@ -188,5 +188,6 @@ public struct HomeScreen: View {
     .documentMeta("description", homePageHead().description)
     .documentMeta("robots", homePageHead().robots)
     .documentLink("canonical", homePageHead().canonical)
+    .documentStructuredData(homePageHead().structuredData)
   }
 }

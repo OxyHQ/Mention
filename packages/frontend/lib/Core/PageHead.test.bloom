@@ -61,3 +61,28 @@ test("a long text is cut at a word") {
   #expect(cutAtWord("short", 10) == "short")
   #expect(cutAtWord("one two three four", 10) == "one two…")
 }
+
+test("an indexed page carries the backend's structured data; a page that is not indexed carries none") {
+  let home = homePageHead().structuredData ?? ""
+  #expect(home.contains("\"@graph\""))
+  #expect(home.contains("\"@id\":\"https://mention.org/#website\""))
+  #expect(home.contains("search?q={search_term_string}"))
+  let explore = explorePageHead().structuredData ?? ""
+  #expect(explore.contains("\"@type\":\"CollectionPage\""))
+  #expect(explore.contains("\"url\":\"https://mention.org/explore\""))
+  #expect(explore.contains("\"@type\":\"BreadcrumbList\""))
+  let tag = hashtagPageHead("News").structuredData ?? ""
+  #expect(tag.contains("\"name\":\"#News\""))
+  #expect(tag.contains("\"url\":\"https://mention.org/hashtag/news\""))
+  let profile = profilePageHead(handle: "nate", name: "Nate", bio: "Builds \"Mention\".", visibility: "public", searchEngineIndexing: true).structuredData ?? ""
+  #expect(profile.contains("\"@type\":\"ProfilePage\""))
+  #expect(profile.contains("\"@type\":\"Person\""))
+  #expect(profile.contains("\"alternateName\":\"@nate\""))
+  #expect(profile.contains("\"description\":\"Builds \\\"Mention\\\".\""))
+  #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, channel: true).structuredData?.contains("\"@type\":\"Organization\"") == true)
+  // Not indexed: a tab, a profile kept to followers, a post, an app page.
+  #expect(profilePageHead(handle: "nate", name: "Nate", bio: none, visibility: "public", searchEngineIndexing: true, tab: "media").structuredData == none)
+  #expect(profilePageHead(handle: "b", name: "B", bio: "x", visibility: "followers_only", searchEngineIndexing: true).structuredData == none)
+  #expect(postPageHead(author: "Nate").structuredData == none)
+  #expect(appPageHead("Lists").structuredData == none)
+}
