@@ -4893,5 +4893,11 @@
     "closeModal": "Cerrar el diálogo",
     "title": "Atajos de teclado",
     "label": "Atajos de teclado"
+  },
+  "termsNotice": {
+    "message": "Estamos actualizando nuestros Términos y la Política de privacidad. Los cambios entran en vigor el {{date}}.",
+    "terms": "Términos",
+    "privacy": "Política de privacidad",
+    "dismiss": "Cerrar"
   }
 }

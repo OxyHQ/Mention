@@ -4858,5 +4858,11 @@
     "closeModal": "Chiudi la finestra",
     "title": "Scorciatoie da tastiera",
     "label": "Scorciatoie da tastiera"
+  },
+  "termsNotice": {
+    "message": "Stiamo aggiornando i nostri Termini e l’Informativa sulla privacy. Le modifiche entrano in vigore il {{date}}.",
+    "terms": "Termini",
+    "privacy": "Informativa sulla privacy",
+    "dismiss": "Chiudi"
   }
 }

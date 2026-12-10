@@ -4858,5 +4858,11 @@
     "closeModal": "Fermer la fenêtre",
     "title": "Raccourcis clavier",
     "label": "Raccourcis clavier"
+  },
+  "termsNotice": {
+    "message": "Nous mettons à jour nos Conditions et notre Politique de confidentialité. Les changements prennent effet le {{date}}.",
+    "terms": "Conditions",
+    "privacy": "Politique de confidentialité",
+    "dismiss": "Fermer"
   }
 }

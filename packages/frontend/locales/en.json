@@ -4838,5 +4838,11 @@
     "closeModal": "Close modal",
     "title": "Keyboard Shortcuts",
     "label": "Keyboard shortcuts"
+  },
+  "termsNotice": {
+    "message": "We’re updating our Terms and Privacy Policy. Changes take effect on {{date}}.",
+    "terms": "Terms",
+    "privacy": "Privacy Policy",
+    "dismiss": "Dismiss"
   }
 }

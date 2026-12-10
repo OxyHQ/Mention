@@ -4803,5 +4803,11 @@
     "closeModal": "Dialog schließen",
     "title": "Tastenkürzel",
     "label": "Tastenkürzel"
+  },
+  "termsNotice": {
+    "message": "Wir aktualisieren unsere Nutzungsbedingungen und Datenschutzrichtlinie. Die Änderungen gelten ab dem {{date}}.",
+    "terms": "Nutzungsbedingungen",
+    "privacy": "Datenschutzrichtlinie",
+    "dismiss": "Schließen"
   }
 }

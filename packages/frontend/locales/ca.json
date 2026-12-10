@@ -4858,5 +4858,11 @@
     "closeModal": "Tanca el diàleg",
     "title": "Dreceres de teclat",
     "label": "Dreceres de teclat"
+  },
+  "termsNotice": {
+    "message": "Estem actualitzant les nostres Condicions i la Política de privadesa. Els canvis entren en vigor el {{date}}.",
+    "terms": "Condicions",
+    "privacy": "Política de privadesa",
+    "dismiss": "Tanca"
   }
 }

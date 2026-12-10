@@ -4803,5 +4803,11 @@
     "closeModal": "Tutup dialog",
     "title": "Pintasan Keyboard",
     "label": "Pintasan keyboard"
+  },
+  "termsNotice": {
+    "message": "Kami memperbarui Ketentuan dan Kebijakan Privasi kami. Perubahan berlaku mulai {{date}}.",
+    "terms": "Ketentuan",
+    "privacy": "Kebijakan Privasi",
+    "dismiss": "Tutup"
   }
 }

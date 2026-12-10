@@ -223,6 +223,8 @@ struct RootLayout: View {
             onOpen: { link in open(link) },
             onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
           )
+          // Oxy's terms-change notice, floating over the top of every page (`MentionTermsNotice`), after the app so it draws above it.
+          .overlay(MentionTermsNotice(), .top)
           // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
           .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
           // The community-note flows (write, rate, about), one sheet for the app.

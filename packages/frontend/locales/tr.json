@@ -4803,5 +4803,11 @@
     "closeModal": "Pencereyi kapat",
     "title": "Klavye Kısayolları",
     "label": "Klavye kısayolları"
+  },
+  "termsNotice": {
+    "message": "Koşullarımızı ve Gizlilik Politikamızı güncelliyoruz. Değişiklikler {{date}} tarihinde yürürlüğe girer.",
+    "terms": "Koşullar",
+    "privacy": "Gizlilik Politikası",
+    "dismiss": "Kapat"
   }
 }

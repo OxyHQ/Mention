@@ -4858,5 +4858,11 @@
     "closeModal": "Fechar a janela",
     "title": "Atalhos de teclado",
     "label": "Atalhos de teclado"
+  },
+  "termsNotice": {
+    "message": "Estamos atualizando nossos Termos e a Política de Privacidade. As mudanças entram em vigor em {{date}}.",
+    "terms": "Termos",
+    "privacy": "Política de Privacidade",
+    "dismiss": "Fechar"
   }
 }

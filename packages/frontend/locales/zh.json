@@ -4803,5 +4803,11 @@
     "closeModal": "关闭对话框",
     "title": "键盘快捷键",
     "label": "键盘快捷键"
+  },
+  "termsNotice": {
+    "message": "我们正在更新条款和隐私政策。变更将于 {{date}} 生效。",
+    "terms": "条款",
+    "privacy": "隐私政策",
+    "dismiss": "关闭"
   }
 }
