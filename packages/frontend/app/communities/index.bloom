@@ -1,0 +1,7 @@
+import OperatedAccounts
+
+/// `/communities`: the communities the reader moderates, and the one place to create another (`CommunitiesScreen`), for the accounts in
+/// the communities preview.
+struct Communities: View {
+  var body: some View { CommunitiesScreen() }
+}

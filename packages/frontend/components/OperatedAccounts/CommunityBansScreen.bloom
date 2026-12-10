@@ -1,0 +1,165 @@
+// Who a community's moderators banned from posting in it, and the way to lift a ban (`app/(app)/communities/[id]/bans.tsx`). Bans are
+// made from a post's menu; the server decides who may read or change this list (`assertCanModerateCommunity`), so a reader who is not a
+// moderator sees its refusal ("Only the moderators…") rather than a list. The list's skeleton while read, the compact empty state with the
+// privacy art when nobody is banned, else a row per ban: the person's avatar (36), name and the reason (else the handle), and Lift ban.
+
+import Core
+import Home
+import Illustrations
+import OxyCore
+import Profile
+import Session
+import SettingsDialog
+
+/// The bans of a community (`CommunityBansRoute`): the preview's gate, then the session's.
+public struct CommunityBansScreen: View {
+  let communityId: String
+
+  var body: some View {
+    CommunitiesPreviewGate {
+      SessionGate(
+        title: String(localized: "communities.bansTitle", defaultValue: "Banned from this community"),
+        label: String(localized: "communities.signInRequired", defaultValue: "Sign in to manage your communities"),
+      ) {
+        CommunityBansContent(communityId: communityId)
+      }
+    }
+  }
+}
+
+/// What the read says: not yet, refused, or the bans.
+enum CommunityBansState {
+  case loading
+  case refused
+  case loaded([CommunityBanRow])
+}
+
+/// One ban as the row draws it (`CommunityBan`: the banned account, the canonical Oxy user, and the reason).
+public struct CommunityBanRow: Equatable {
+  public let userId: String
+  public var username: String = ""
+  public var displayName: String? = none
+  public var avatar: String? = none
+  public var reason: String? = none
+}
+
+/// The bans `GET /communities/:id/bans` answers (`data.bans`), in its order; a ban naming no account is dropped.
+public func communityBans(_ body: JSONValue?) -> [CommunityBanRow] {
+  let list = body?["data"]?["bans"]?.array ?? body?["bans"]?.array ?? []
+  return list.compactMap { node in
+    guard let id = node["user"]?["id"]?.string else { return none }
+    return CommunityBanRow(
+      userId: id,
+      username: node["user"]?["username"]?.string ?? "",
+      displayName: node["user"]?["name"]?["displayName"]?.string,
+      avatar: node["user"]?["avatar"]?.string,
+      reason: node["reason"]?.string,
+    )
+  }
+}
+
+struct CommunityBansContent: View {
+  let communityId: String
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var state: CommunityBansState = .loading
+  @State private var lifting = false
+
+  func load() async {
+    if communityId.isEmpty { return }
+    let request = communityBansRequest(communityId)
+    do {
+      let response = try await client.send(request.method, request.path)
+      state = .loaded(communityBans(try? response.json()))
+    } catch {
+      state = .refused
+    }
+  }
+
+  /// `communityService.unban`, then the list again; said as a toast either way.
+  func lift(_ userId: String) {
+    if lifting { return }
+    let request = communityUnbanRequest(communityId, userId: userId)
+    lifting = true
+    Task {
+      do {
+        _ = try await client.send(request.method, request.path)
+        await load()
+        toast(String(localized: "communities.unbanned", defaultValue: "Ban lifted"), type: "success")
+      } catch {
+        toast(String(localized: "communities.unbanFailed", defaultValue: "Could not lift the ban"), type: "error")
+      }
+      lifting = false
+    }
+  }
+
+  func row(_ ban: CommunityBanRow) -> View {
+    let at = ban.username.isEmpty ? "" : "@\(ban.username)"
+    let name = displayNameOrHandle(ban.displayName, at)
+    return ListItem(name)
+    .density(.compact)
+    .content(
+      VStack(alignment: .leading, spacing: .none) {
+        Text(name).font(.body).lineLimit(1)
+        if !(ban.reason ?? at).isEmpty { Text(ban.reason ?? at).font(.body2).foregroundStyle(.muted).lineLimit(1) }
+      },
+    )
+    .prefix(Avatar(oxyImageURL(ban.avatar, variant: "thumb") ?? "", { name: name }).size(.lg))
+    .trailing(
+      Button(String(localized: "communities.unban", defaultValue: "Lift ban"))
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .disabled(lifting)
+      .onPress { lift(ban.userId) },
+    )
+    .padding(.horizontal, .md)
+  .padding(.vertical, .sm)
+  }
+
+  func content() -> View {
+    switch state {
+    case .loading:
+      ListSkeleton().padding(.vertical, "3xl")
+    case .refused:
+      VStack(alignment: .leading, spacing: .none) {
+        Text(
+          String(
+            localized: "communities.bansUnavailable",
+            defaultValue: "Only the moderators of this community can see who is banned.",
+          ),
+        )
+        .font(.body)
+        .leading(.close)
+        .foregroundStyle(.muted)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, "2xl")
+      .frame(width: .full)
+    case let .loaded(bans):
+      if bans.isEmpty {
+        EmptyState(String(localized: "communities.noBans", defaultValue: "Nobody is banned from this community."))
+        .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+        .style(.compact)
+      } else {
+        VStack(spacing: .none) {
+          for ban in bans { row(ban).id(ban.userId) }
+        }
+        .frame(width: .full)
+      }
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      content().frame(width: .full).padding(.bottom, "4xl")
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "communities.bansTitle", defaultValue: "Banned from this community"))
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+    .task(id: "\(communityId)|\(session.accountId ?? "")") { await load() }
+  }
+}

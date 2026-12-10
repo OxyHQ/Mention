@@ -1,17 +1,7 @@
-import Home
-import Session
+import OperatedAccounts
 
-/// The reader's channels: they need a signed-in reader.
+/// `/channels`: the channels the reader operates, and the one place to create another (`ChannelsScreen`). A channel is an account people
+/// follow without following the people who write for it.
 struct Channels: View {
-  var body: some View {
-    SignedOutPage(
-      title: String(localized: "channels.title", defaultValue: "Channels"),
-      label: String(localized: "channels.signInRequired", defaultValue: "Sign in to manage your channels"),
-      description: String(
-        localized: "channels.signInRequiredDesc",
-        defaultValue: "A channel is an account people follow without following the people who write for it.",
-      ),
-      onSignIn: { MentionSession.shared.signIn() },
-    )
-  }
+  var body: some View { ChannelsScreen() }
 }

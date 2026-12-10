@@ -109,37 +109,49 @@ func operatedAccountArchive(_ kind: String) -> AccountArchiveOptions {
   return options
 }
 
-/// The screen (`OperatedAccountSettingsScreen`): signed out the sign-in prompt; while the session and the account list are read the form's skeleton;
-/// an account the reader does not operate the operator-only answer; else Oxy's settings with Mention's sections.
+/// The screen (`OperatedAccountSettingsScreen`): the session decides through `SessionGate` (the form's skeleton under the toolbar while it
+/// is read, the sign-in prompt signed out); signed in, the form's skeleton while the account list is read, an account the reader does not
+/// operate the operator-only answer, else Oxy's settings with Mention's sections.
 public struct OperatedAccountSettingsScreen: View {
   /// `channel` (or `community`).
+  let kind: String
+  let handle: String
+
+  var body: some View {
+    SessionGate(
+      title: operatedSettingsTitle(kind),
+      label: kind == "channel" ? String(localized: "channels.signInRequired") : String(localized: "communities.signInRequired"),
+      description: kind == "channel" ? String(localized: "channels.signInRequiredDesc") : String(localized: "communities.signInRequiredDesc"),
+      illustration: PeopleIllustration(size: EMPTY_STATE_ART),
+    ) {
+      OperatedAccountSettingsContent(kind: kind, handle: handle)
+    }
+  }
+}
+
+/// The settings page's title by kind.
+func operatedSettingsTitle(_ kind: String) -> String {
+  kind == "channel"
+    ? String(localized: "channels.settings.title", defaultValue: "Channel settings")
+    : String(localized: "communities.settings.title", defaultValue: "Community settings")
+}
+
+/// The signed-in settings of the account `handle` names.
+struct OperatedAccountSettingsContent: View {
   let kind: String
   let handle: String
   private let session = MentionSession.shared
   @State private var accounts: [OperatedAccount]? = none
 
-  /// `accounts.list()`, once the session has settled: an anonymous answer would call an operator a stranger.
+  /// `accounts.list()` as the reader.
   func load() async {
-    if session.resolving || !session.signedIn || handle.isEmpty { return }
+    if handle.isEmpty { return }
     let payload = try? authPayload(await session.account.send(.get, "/accounts"))
     accounts = operatedAccounts(payload ?? none)
   }
 
-  func title() -> String {
-    kind == "channel"
-      ? String(localized: "channels.settings.title", defaultValue: "Channel settings")
-      : String(localized: "communities.settings.title", defaultValue: "Community settings")
-  }
-
   func content() -> View {
-    if !session.signedIn && !session.resolving {
-      SignInEmptyState(
-        label: kind == "channel" ? String(localized: "channels.signInRequired") : String(localized: "communities.signInRequired"),
-        description: kind == "channel" ? String(localized: "channels.signInRequiredDesc") : String(localized: "communities.signInRequiredDesc"),
-        illustration: PeopleIllustration(size: EMPTY_STATE_ART),
-        onSignIn: { session.signIn() },
-      )
-    } else if let list = accounts {
+    if let list = accounts {
       if let node = operatedAccount(list, kind: kind, handle: handle) {
         AccountSettings(account: session.account, accountId: node.accountId, archiveOptions: operatedAccountArchive(kind)) {
           StorefrontSettings(accountId: node.accountId)
@@ -161,7 +173,7 @@ public struct OperatedAccountSettingsScreen: View {
     ScrollView {
       content().frame(width: .full)
     }
-    .topToolbar(TopToolbar(title()).presentation(.floating).inPage())
-    .task(id: "\(session.accountId ?? "")|\(session.resolving)|\(handle)") { await load() }
+    .topToolbar(TopToolbar(operatedSettingsTitle(kind)).presentation(.floating).inPage())
+    .task(id: "\(session.accountId ?? "")|\(handle)") { await load() }
   }
 }

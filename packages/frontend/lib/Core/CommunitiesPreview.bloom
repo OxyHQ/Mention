@@ -1,0 +1,12 @@
+// Who may use communities while they are a preview (`canUseCommunities` of `@mention/shared-types/community`): the sidebar's Communities row and
+// the communities screens ask the same question.
+
+/// The accounts in the communities preview (`COMMUNITY_PREVIEW_HANDLES` of `@mention/shared-types/community`): one list for the app and
+/// the server, which answers the same question for what it serves, so hiding a page here is not what keeps anyone out.
+public let COMMUNITY_PREVIEW_HANDLES: [String] = ["oxy", "nate"]
+
+/// Whether the account with this handle is in the communities preview (`canUseCommunities`): compared lower-cased, without spacing.
+public func canUseCommunities(_ username: String?) -> Bool {
+  let handle = (username ?? "").trimmed().lowercased()
+  return !handle.isEmpty && COMMUNITY_PREVIEW_HANDLES.contains(handle)
+}

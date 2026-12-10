@@ -25,8 +25,9 @@ struct NavDestination: Identifiable, Equatable {
   var inSidebar: Bool = true
 }
 
-/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second).
-func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
+/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second); Communities after Channels for an account in
+/// the communities preview (`communitiesPreview`).
+func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDestination] {
   var rows = [
     NavDestination(id: "index", label: String(localized: "sidebar.home", defaultValue: "Home")),
   ]
@@ -75,6 +76,15 @@ func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
       label: String(localized: "sidebar.channels", defaultValue: "Channels"),
     ),
   )
+  if communities {
+    rows
+    .append(
+      NavDestination(
+        id: "communities",
+        label: String(localized: "sidebar.communities", defaultValue: "Communities"),
+      ),
+    )
+  }
   rows
   .append(
     NavDestination(id: "saved", label: String(localized: "sidebar.saved", defaultValue: "Saved")),
@@ -119,6 +129,8 @@ struct DestinationIcon: View {
       Icon(.broadcast).size(size)
     } else if id == "channels" {
       if active { Icon(.megaphoneFill).size(size) } else { Icon(.megaphone).size(size) }
+    } else if id == "communities" {
+      if active { Icon(.groupFill).size(size) } else { Icon(.group).size(size) }
     } else if id == "saved" {
       if active { Icon(.bookmarkFill).size(size) } else { Icon(.bookmark).size(size) }
     } else if id == "feeds" {
@@ -151,6 +163,7 @@ func destinationOf(_ path: String, me: String? = none) -> String {
   if path.hasPrefix("/activity") { return "activity" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
   if path.hasPrefix("/channels") { return "channels" }
+  if path.hasPrefix("/communities") { return "communities" }
   if path.hasPrefix("/saved") { return "saved" }
   if path.hasPrefix("/feeds") { return "feeds" }
   if path.hasPrefix("/lists") { return "lists" }
@@ -285,8 +298,8 @@ let mentionSidebarState = SidebarState()
 /// The sidebar's destinations (`useMentionDestinations`): each row with its line glyph, also on the row in front (the kit's sidebar marks that row with its fill, not
 /// with the destination's `activeIcon`, which is the bar's).
 /// Profile's row is the reader's own picture (`avatar`, the session's `destinationAvatar`), as the original's `ProfileAvatar`.
-func mentionSidebarItems(_ signedIn: Bool, avatar: DestinationAvatar? = none) -> [SidebarNavItem] {
-  mentionSidebarRows(signedIn).map { row in
+func mentionSidebarItems(_ signedIn: Bool, communities: Bool = false, avatar: DestinationAvatar? = none) -> [SidebarNavItem] {
+  mentionSidebarRows(signedIn, communities: communities).map { row in
     SidebarNavItem(
       id: row.id,
       label: row.label,
@@ -441,7 +454,11 @@ public struct MentionSidebar: View {
   var body: some View {
     Sidebar(
       state: state,
-      items: mentionSidebarItems(session.signedIn, avatar: session.destinationAvatar),
+      items: mentionSidebarItems(
+        session.signedIn,
+        communities: canUseCommunities(session.profile?.username),
+        avatar: session.destinationAvatar,
+      ),
       selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,
       size: .md,
