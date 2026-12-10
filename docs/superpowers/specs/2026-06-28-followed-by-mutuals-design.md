@@ -32,6 +32,7 @@ needs a thin new endpoint that reuses that logic, surfaced through the SDK.
 ### 1. `@oxy.so/api` (Oxy API) — new endpoint
 
 `GET /users/:userId/mutuals?limit=&offset=` (authed/optional-auth).
+
 - **Viewer derived from the auth token server-side** (`getRequiredOxyUserId`/optional auth) — NOT a client-supplied `viewerId` (avoids IDOR/spoofing). No session → empty result.
 - Reuse the mutual aggregation from `profiles.ts:~870` (intersection of _viewer's following_ ∩ _:userId's followers_, `Follow` collection, `followType: USER`), bounded window.
 - Returns `{ data: PublicUserProfile[], total }` paginated — each item with `id`, `username`, `name.displayName`, `avatar` (file id), `color` (the same `select` the followers endpoint uses). Ordered by relevance/mutualCount then recency.

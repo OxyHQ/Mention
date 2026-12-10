@@ -59,6 +59,7 @@ reserved S3 namespace, CDN-served).
 
 Response (unchanged shape): `{ gifs, hasNext, page }` where
 `GifItem = { id, klipyId, slug, title, mp4Url, previewUrl, width, height }`:
+
 - `id` = our `Gif._id` when imported, else `''`.
 - `mp4Url` / `previewUrl` = `cloud.oxy.so/<fileId>` when imported, else the Klipy
   mp4 / small-mp4 passthrough (so the first-ever search still renders).

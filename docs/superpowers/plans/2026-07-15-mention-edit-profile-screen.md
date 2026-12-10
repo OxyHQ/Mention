@@ -22,9 +22,11 @@
 ### Task 1: `BannerSection` component
 
 **Files:**
+
 - Create: `packages/frontend/components/Profile/EditProfile/BannerSection.tsx`
 
 **Interfaces:**
+
 - Consumes: `useAuth()` from `@oxy.so/services` (`showBottomSheet`, `oxyServices`), `useAppearanceStore` from `@/store/appearanceStore` (`mySettings`, `updateMySettings`), `useTheme` from `@oxy.so/bloom/theme`, `Icon` from `@/lib/icons`, `useTranslation` from `react-i18next`.
 - Produces: `export const BannerSection: React.FC` — a self-contained, no-props section (reads/writes the store directly, exactly like the screen it's extracted from). Later tasks render `<BannerSection />` with no props.
 
@@ -158,9 +160,11 @@ git commit -m "feat(frontend): add BannerSection for the new Edit Profile screen
 ### Task 2: `ProfileStyleSection` component
 
 **Files:**
+
 - Create: `packages/frontend/components/Profile/EditProfile/ProfileStyleSection.tsx`
 
 **Interfaces:**
+
 - Consumes: `useAppearanceStore` (`mySettings`, `updateMySettings`), `useTheme`, `Icon`, `useTranslation`, `logger` from `@/lib/logger`.
 - Produces: `export const ProfileStyleSection: React.FC` — self-contained, no props.
 
@@ -387,9 +391,11 @@ git commit -m "feat(frontend): add ProfileStyleSection for the new Edit Profile 
 ### Task 3: `PinnedMediaSection` component
 
 **Files:**
+
 - Create: `packages/frontend/components/Profile/EditProfile/PinnedMediaSection.tsx`
 
 **Interfaces:**
+
 - Consumes: `useAppearanceStore` (`mySettings.profileMedia: ProfileMedia | null`), `BottomSheetContext` from `@/context/BottomSheetContext` (`setBottomSheetContent`, `openBottomSheet`), `MediaPickerSheet` from `./MediaPickerSheet` (`components/Profile/MediaPickerSheet.tsx` — unchanged, reused as-is), `ProfileSong` from `./ProfileSong`, `PodcastCard` from `@/components/Podcast/PodcastCard`, `useTheme`, icons `RiMusic2Line`/`RiAddLine` from `@oxy.so/bloom/icons`, `useTranslation`.
 - Produces: `export const PinnedMediaSection: React.FC` — self-contained, no props.
 
@@ -492,10 +498,12 @@ git commit -m "feat(frontend): add PinnedMediaSection for the new Edit Profile s
 ### Task 4: `app/(app)/edit-profile.tsx` screen + i18n keys
 
 **Files:**
+
 - Create: `packages/frontend/app/(app)/edit-profile.tsx`
 - Modify: `packages/frontend/locales/en.json`, `packages/frontend/locales/es.json`, `packages/frontend/locales/it.json`
 
 **Interfaces:**
+
 - Consumes: `BannerSection` (Task 1), `ProfileStyleSection` (Task 2), `PinnedMediaSection` (Task 3), `ColorSwatchPicker` from `@/components/settings/ColorSwatchPicker`, `useAppColorSave` from `@/hooks/useAppColorSave`, `useAuth`/`OxyAuthPrompt` from `@oxy.so/services`, `Header`/`IconButton`/`BackArrowIcon`/`ThemedView`/`useSafeBack` (same imports as `profile-customization.tsx`), `SettingsListGroup`/`SettingsListItem`/`SettingsListDivider` from `@oxy.so/bloom/settings-list`, `RowIcon` from `@/components/settings/RowIcon`.
 - Produces: default-exported route component at `/edit-profile`. Later tasks (5) navigate to this route by string path — no typed params needed (it's a static route, no `[id]`).
 
@@ -504,18 +512,21 @@ git commit -m "feat(frontend): add PinnedMediaSection for the new Edit Profile s
 The screen title reuses the existing `profile.editProfile` key. One new key set is needed for the "Oxy account" footer row. Add to all three locale files (flat key format, alphabetically near the existing `settings.editProfile.*`/`settings.preferences.*` neighborhood — exact insertion point doesn't matter, these are flat maps).
 
 `packages/frontend/locales/en.json` — add:
+
 ```json
   "settings.editProfile.oxyAccount": "Oxy account",
   "settings.editProfile.oxyAccountDesc": "Name, bio, avatar, and security",
 ```
 
 `packages/frontend/locales/es.json` — add:
+
 ```json
   "settings.editProfile.oxyAccount": "Cuenta de Oxy",
   "settings.editProfile.oxyAccountDesc": "Nombre, biografía, avatar y seguridad",
 ```
 
 `packages/frontend/locales/it.json` — add:
+
 ```json
   "settings.editProfile.oxyAccount": "Account Oxy",
   "settings.editProfile.oxyAccountDesc": "Nome, biografia, avatar e sicurezza",
@@ -664,15 +675,18 @@ git commit -m "feat(frontend): add the consolidated Mention Edit Profile screen"
 ### Task 5: Point "Editar perfil" at the new screen
 
 **Files:**
+
 - Modify: `packages/frontend/components/Profile/ProfileHeader.tsx:121` and `:303`
 
 **Interfaces:**
+
 - Consumes: `router` from `expo-router` (already imported at the top of this file, line 3).
 - Produces: no change to this file's exports/props — internal `onPress` behavior only.
 
 - [ ] **Step 1: Change `ProfileHeaderDefault`'s button**
 
 In `ProfileHeaderDefault` (around line 119-126), change:
+
 ```tsx
             <TouchableOpacity
               className="border border-border bg-background rounded-full px-6 py-2"
@@ -682,6 +696,7 @@ In `ProfileHeaderDefault` (around line 119-126), change:
             >
 ```
 to:
+
 ```tsx
             <TouchableOpacity
               className="border border-border bg-background rounded-full px-6 py-2"
@@ -694,6 +709,7 @@ to:
 - [ ] **Step 2: Change `ProfileActions`'s button**
 
 In `ProfileActions` (around line 301-308), change:
+
 ```tsx
       <TouchableOpacity
         className="border border-border bg-background rounded-full px-6 py-2"
@@ -703,6 +719,7 @@ In `ProfileActions` (around line 301-308), change:
       >
 ```
 to:
+
 ```tsx
       <TouchableOpacity
         className="border border-border bg-background rounded-full px-6 py-2"
@@ -734,15 +751,18 @@ git commit -m "feat(frontend): Editar perfil opens the new Mention Edit Profile 
 ### Task 6: Remove the owner-empty branch from `ProfileMedia`
 
 **Files:**
+
 - Modify: `packages/frontend/components/Profile/ProfileMedia.tsx`
 
 **Interfaces:**
+
 - Consumes: unchanged.
 - Produces: unchanged public shape (`ProfileMediaProps { media, isOwnProfile }`), but the `!media && isOwnProfile` render branch is removed — `ProfileMedia` now returns `null` whenever `media` is falsy, for every viewer including the owner. Task 3's `PinnedMediaSection` is what now gives the owner an "add" affordance, on the Edit Profile screen only.
 
 - [ ] **Step 1: Edit the component**
 
 Change:
+
 ```tsx
   if (!media) {
     // No media: owners get an "Add song or podcast" entry; other viewers see nothing.
@@ -768,6 +788,7 @@ Change:
   }
 ```
 to:
+
 ```tsx
   if (!media) {
     // Nothing pinned: management now lives on the Edit Profile screen
@@ -799,9 +820,11 @@ git commit -m "fix(frontend): public profile no longer shows the inline add-medi
 ### Task 7: Trim `settings/appearance.tsx` to personal display preferences only
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/settings/appearance.tsx`
 
 **Interfaces:**
+
 - Consumes: unchanged for what remains (theme mode, post-text-length, read-more action, collapse-long-bio).
 - Produces: this screen no longer reads/writes `profileHeaderImage` or the accent-color preset. `saveSettings`'s payload shrinks accordingly.
 
@@ -816,6 +839,7 @@ Delete: the `Icon name="color-palette"` "Accent color" `View` block (current lin
 - [ ] **Step 3: Update `saveSettings`'s signature and payload**
 
 Change:
+
 ```tsx
 const saveSettings = useCallback(
   async (updates: {
@@ -857,6 +881,7 @@ const saveSettings = useCallback(
 );
 ```
 to:
+
 ```tsx
 const saveSettings = useCallback(
   async (updates: {
@@ -908,6 +933,7 @@ git commit -m "refactor(frontend): appearance settings keep only personal displa
 ### Task 8: Delete `profile-customization.tsx`, update the Settings menu, clean up unused locale keys
 
 **Files:**
+
 - Delete: `packages/frontend/app/(app)/settings/profile-customization.tsx`
 - Modify: `packages/frontend/app/(app)/settings/index.tsx:251-258` (the `profile-customization` `SettingsListItem`), `:220-224` (the `appearance` `SettingsListItem` description)
 - Modify: `packages/frontend/locales/en.json`, `packages/frontend/locales/es.json`, `packages/frontend/locales/it.json`
@@ -923,6 +949,7 @@ git rm packages/frontend/app/\(app\)/settings/profile-customization.tsx
 - [ ] **Step 2: Remove its Settings menu row**
 
 In `packages/frontend/app/(app)/settings/index.tsx`, delete:
+
 ```tsx
 <SettingsListItem
   icon={<RowIcon name="person-outline" />}
@@ -938,6 +965,7 @@ Leave the surrounding `SettingsListGroup`/`isAuthenticated &&` wrapper and the s
 - [ ] **Step 3: Update the `appearance` row's description**
 
 Change:
+
 ```tsx
 <SettingsListItem
   icon={<RowIcon name="color-palette-outline" />}
@@ -947,6 +975,7 @@ Change:
 />;
 ```
 to:
+
 ```tsx
 <SettingsListItem
   icon={<RowIcon name="color-palette-outline" />}

@@ -6,6 +6,7 @@ This document is the inventory, the plan and the record of what was done. Every 
 and reversible, and its rollback is next to it.
 
 Status (2026-11-28, 20:00 UTC):
+
 - **Phase 0 (inventory):** done.
 - **Phase 2:** live. mention.org is canonical, and the mention.earth 301 has been live since 19:27 UTC.
 - **Phase 1 (dual-host):** live on 2026-11-28 through a temporary bridge, with the final routing in
@@ -16,6 +17,7 @@ Status (2026-11-28, 20:00 UTC):
 
 mention.org becomes the domain people see: the web app, share links, canonical URLs, search
 results and new app links. mention.earth remains Mention's **federation identity**, permanently:
+
 - ActivityPub actor IDs, object IDs, inboxes, key IDs and `@user@mention.earth` stay on
   mention.earth. They are served there and never redirected.
 - `api.mention.earth`, `mcp.mention.earth` and `cloud.mention.earth` keep answering forever.
@@ -99,6 +101,7 @@ Cloudflare's API and with `curl`.
 
 Measured: from `https://mention.org`, `api.syra.fm/api/rooms/live-users` was blocked by CORS. The
 same single-origin allowlists are in:
+
 - Syra `OxyHQ/Syra:packages/backend/src/middleware/apiCors.ts`
 - Homiio `OxyHQ/Homiio:packages/backend/middlewares/publicCaseCors.ts`
 - Peable `OxyHQ/Peable:packages/backend/src/config.ts` (Mention+ payments)
@@ -116,6 +119,7 @@ second registrable domain breaks no session. Each origin keeps its own device cr
 through the browser bridge on first sign-in, so a person is not signed out of Oxy. What gates
 mention.org is **data on Mention's application row** (`6a2f851751b784a86fd0e916`,
 `OxyHQ/oxy:packages/api/src/scripts/seedOxyApplicationsSpecs.ts`):
+
 - **`redirectUris`.** It feeds credentialed CORS and Socket.IO CORS on `api.oxy.so`, the CSRF
   origin guard, `requireOfficialOrigin` on every sign-in route, the OAuth `redirect_uri` exact
   match, the browser bridge, the Commons QR `originVerified`, linked-account `returnTo` and app
@@ -156,6 +160,7 @@ mention.org is **data on Mention's application row** (`6a2f851751b784a86fd0e916`
 ### Federation (the big risk)
 
 How it is built (measured in code):
+
 - Every outward identifier comes from `FEDERATION_DOMAIN` and `ACTOR_DOMAIN` (both default to
   `mention.earth`, `config/index.ts:346-347, 855`) through `@oxy.so/federation`'s URL builders,
   computed per request:
@@ -178,6 +183,7 @@ How it is built (measured in code):
 - `Move`: inbound only. Mention has no outbound `Move`/`movedTo` for local users.
 
 How the ecosystem handles a domain change (research, sources below):
+
 - **Mastodon says `LOCAL_DOMAIN` "cannot be safely changed later".** Remote servers treat changed
   actor IDs as new accounts. Redirects do not move followers.
 - **A whole-server move means a `Move` per account.** Only followers move, and only on software
@@ -195,6 +201,7 @@ How the ecosystem handles a domain change (research, sources below):
   in place (`process_account_service.rb`, `rename_account!`), and follows and history stay.
 
 **Recommendation (the owner's default, confirmed):**
+
 1. **Actor and object IDs stay on `https://mention.earth/ap/...` permanently.** They are served
    there and never redirected. `FEDERATION_DOMAIN` and `ACTOR_DOMAIN` stay `mention.earth`, and the
    `ACTOR_DOMAIN` ≠ `FEDERATION_DOMAIN` split is not used.
@@ -216,6 +223,7 @@ How the ecosystem handles a domain change (research, sources below):
    301s.
 
 **A real move is feasible, at this cost:**
+
 - a `Move` for every account, in batches under the 7-day/30-day limits;
 - our people's follows re-sent by hand;
 - followers on Lemmy, PeerTube and Threads lost;
@@ -225,6 +233,7 @@ How the ecosystem handles a domain change (research, sources below):
 It loses data for a cosmetic gain. **Not recommended.**
 
 Sources:
+
 - <https://docs.joinmastodon.org/admin/config/>
 - <https://docs.joinmastodon.org/spec/webfinger/>
 - <https://docs.joinmastodon.org/user/moving/>
@@ -285,6 +294,7 @@ Sources:
 
 mention.org serves the same app and API as mention.earth. The canonical stays mention.earth
 everywhere. Verified on 2026-11-28 before the final routing:
+
 - mention.org pages carry `<link rel="canonical" href="https://mention.earth/...">` and `og:url`
   on mention.earth;
 - `robots.txt` names `Sitemap: https://mention.earth/sitemap.xml`;
@@ -293,6 +303,7 @@ everywhere. Verified on 2026-11-28 before the final routing:
 ### 1a. Cloudflare zone mention.org (applied with the API, logged)
 
 All of these are additions to a zone that served nothing.
+
 1. Settings: `ssl=strict`, `min_tls_version=1.2`, `http3=on`, `opportunistic_encryption=off`,
    `replace_insecure_js=on`, `brotli=off`, Smart Tiered Cache on, managed `robots.txt` and the AI
    training block, all as on mention.earth.
@@ -316,6 +327,7 @@ All of these are additions to a zone that served nothing.
 
 Cloudflare refused a Host-header Origin Rule on the Pro zone, and the ALB did not route mention.org
 yet. So mention.org went live through:
+
 - **Worker `mention-org-bridge`**, routes `mention.org/*` and `www.mention.org/*`, DNS AAAA `100::`
   proxied for both.
   - It proxies every request to `https://mention.earth` (same path, method, headers and body) and
@@ -333,6 +345,7 @@ yet. So mention.org went live through:
   - mention.earth is not affected by either.
 
 Measured through the bridge:
+
 - `/`, `/@nate` and a post page: 200, the app;
 - the feed loads in Chromium: `api.mention.earth/feed/mtn` 200, `/trending` 200, media 302;
 - `/.well-known/assetlinks.json` 200;
@@ -377,7 +390,7 @@ Before the Oxy registration, sign-in from mention.org was blocked by CORS on `ap
 - [ ] notifications and the socket;
 - [ ] a push notification's link;
 - [ ] Android: `adb shell pm verify-app-links --re-verify`, then `pm get-app-links` on a build
-  carrying both hosts (Pixel 10 Pro through hangar, install only; the Pixel 8a is on hold);
+      carrying both hosts (Pixel 10 Pro through hangar, install only; the Pixel 8a is on hold);
 - [ ] WebFinger for `acct:<qa>@mention.org` and `@mention.earth`;
 - [ ] a follow from a Mastodon QA account to `@<qa>@mention.org`;
 - [ ] `smoke-mention.sh` with `WEB_ORIGIN=https://mention.org`.
@@ -588,6 +601,7 @@ only through a quick tunnel inside the VM. A sandbox account `mastoqa` and the O
 used. The VM is kept until the QA switch after 03:00 UTC, then deleted.
 
 Measured (all directions work, unlike GoToSocial):
+
 - Mastodon follows `@qa@mention.earth`: accepted within 5 s, and Mention's followers count is 1.
 - Mention's QA account follows `@mastoqa`: delivered within seconds.
 - A Mention post reaches the Mastodon home timeline within 15 s. Mastodon's like and boost reach
@@ -627,6 +641,7 @@ relationship mutual.
 still had both variables and the QA account still answered `@mention.org`.
 
 To roll the handle back:
+
 1. Remove `FEDERATION_HANDLE_DOMAIN*` from `TASK_ENV_OVERRIDES_JSON` **and add both names to
    `TASK_ENV_REMOVALS`**, in `deploy-aws.yml` and `deploy-backend-config.yml` (#2153).
 2. A change to workflow files only skips the backend rollout, so dispatch `deploy-backend-config.yml`.
@@ -671,6 +686,7 @@ change that sets them. A name cannot be both set and removed; the deploy refuses
 ## Owner steps (en castellano claro)
 
 Hazlos cuando puedas. Los que dicen "ya" se pueden hacer ahora mismo.
+
 1. **Google Search Console (ya).** Añade la propiedad de dominio `mention.org`. Google te da un
    texto `google-site-verification=...`: pásamelo y lo pongo en Cloudflare, o añádelo tú en
    Cloudflare > mention.org > DNS como registro TXT en `mention.org`. Todavía no uses "Cambio de
