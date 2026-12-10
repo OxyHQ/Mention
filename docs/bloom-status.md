@@ -29,12 +29,8 @@ Avisos:
   - falta la clave del edge (`BLOOM_EDGE_KEY`);
   - falta configurar el cobro de Boost;
   - falta el cambio de mention.org a la app Bloom.
-- **Fallos visibles que hay que arreglar antes:**
-  - el menú «…» del perfil no hace nada (Poke, Silenciar, Bloquear, Denunciar);
-  - los artículos no se pueden abrir desde el feed;
-  - «Vote style: Pill» se guarda pero no cambia nada.
-
-  Detalle en [Fallos conocidos](#fallos-conocidos).
+- **Fallos visibles:** los cuatro de la revisión (menú «…» del perfil, artículos, «Vote style: Pill», entrada a playlists y
+  «Ver más tarde») están arreglados desde el 2026-12-10. Detalle en [Fallos conocidos](#fallos-conocidos).
 
 ## Por áreas
 
@@ -66,7 +62,8 @@ Avisos:
 - ✅ Detalle del post: ancestros, árbol de respuestas, preferencias de hilo, barra de respuesta,
   contadores en vivo y páginas de likes, reposts y citas.
 - 🟡 «Thread continuation (n)» no se pliega (falta un Accordion en el renderizador web).
-- Fallo: «Vote style: Pill» se guarda, pero `PostActions.bloom` nunca dibuja la píldora.
+- ✅ «Vote style: Pill» dibuja la píldora de votos (arriba con la puntuación, abajo en rojo) en lugar del corazón, en todas
+  las filas al momento. Es un `ButtonGroup` de Bloom: el `ActionGroup` de Bloom aún no lo dibujan ni la web ni Android.
 - Commits:
   [`66a65238d`](https://github.com/OxyHQ/Mention/commit/66a65238d),
   [`b988e7142`](https://github.com/OxyHQ/Mention/commit/b988e7142),
@@ -107,8 +104,12 @@ Avisos:
 - ❌ La pestaña Experiencia dice «Coming soon» (`ProfileScreen.bloom`).
 - 🟡 Editar perfil funciona, salvo el selector de canción o programa fijado, que abre mention.org
   (`AccountPages.bloom`).
-- Fallo: en el menú «…» del perfil, Poke, Silenciar, Bloquear y Denunciar llaman a un `onSignIn`
-  vacío, así que no hacen nada con o sin sesión. Ver [Fallos conocidos](#fallos-conocidos).
+- ✅ Menú «…» del perfil: Poke (pasa a «Unpoke» al momento y vuelve si el servidor falla), Silenciar,
+  Bloquear (pregunta antes) y Denunciar (la hoja de denuncia) hacen lo de la original; sin sesión abren
+  el inicio de sesión (`ProfileModeration.bloom`).
+- ✅ Tu propio perfil vuelve a ser tuyo: Editar perfil, Analíticas, Ajustes y Lanes (la ruta no le pasaba
+  quién lee desde que se fue la app Expo).
+- 🟡 El menú no tiene aún «Añadir/quitar de listas» ni «de starter packs» de la original.
 - Commits:
   [`404b369c0`](https://github.com/OxyHQ/Mention/commit/404b369c0),
   [`9b22ebf8c`](https://github.com/OxyHQ/Mention/commit/9b22ebf8c),
@@ -166,10 +167,10 @@ Avisos:
 - ✅ **`/video-upload` y `/embed/<id>`.**
 - ✅ **Clips `/clips`:** visor de reels, rail del autor, doble toque para like y comentarios con
   respuesta fijada y corazón del creador. `/videos` lleva a `/clips`.
-- 🟡 **Playlists:**
+- ✅ **Playlists:**
   - guardar en una playlist funciona, y la página de cada playlist también;
-  - no queda ningún sitio para ver tus playlists ni «Ver más tarde»: la Library se quitó en
-    [`d0bd62034`](https://github.com/OxyHQ/Mention/commit/d0bd62034).
+  - en tu propio perfil, la pestaña Playlists lista todas las tuyas, «Ver más tarde» primero, con su
+    visibilidad (la Library se quitó en [`d0bd62034`](https://github.com/OxyHQ/Mention/commit/d0bd62034)).
 - 🟡 **Historial:**
   - solo hay retomar y «Seguir viendo»;
   - no hay pantalla para verlo, pausarlo o borrarlo; la API ya existe.
@@ -199,7 +200,6 @@ Avisos:
 - 🟡 Falta:
   - la caja de búsqueda no escribe `?q=` en la URL;
   - no está el bloqueo para cuentas supervisadas;
-  - «Compartir» en una tendencia no hace nada;
   - «No me interesa» solo dura la visita;
   - la página de tema no tiene «Denunciar» ni el menú «…».
 - Commits:
@@ -238,7 +238,7 @@ Avisos:
 | Notas de la comunidad, correcciones, lanes | ✅ | [`6dbc6f73f`](https://github.com/OxyHQ/Mention/commit/6dbc6f73f) |
 | Guardados (con carpetas) | ✅ | [`0d22605ad`](https://github.com/OxyHQ/Mention/commit/0d22605ad) |
 | Deck | 🟡 | Funciona dentro del shell, pero `/deck` solo redirige a `/` y no activa el Deck. [`edf71e4ab`](https://github.com/OxyHQ/Mention/commit/edf71e4ab) |
-| Artículos | 🟡 | Se adjuntan desde el composer, pero no hay lector: pulsar un artículo en el feed o en el detalle no hace nada. [`c3c47caa9`](https://github.com/OxyHQ/Mention/commit/c3c47caa9) |
+| Artículos | ✅ | Se adjuntan desde el composer, y la tarjeta (o «Abrir artículo» del menú) abre el lector a pantalla completa de la original (`PostArticleReader.bloom`), que pide el artículo si el post no trae su cuerpo. [`c3c47caa9`](https://github.com/OxyHQ/Mention/commit/c3c47caa9) |
 
 ### Ajustes — ✅ 30/30
 
@@ -363,25 +363,21 @@ Avisos:
 
 ## Fallos conocidos
 
-1. **El menú «…» del perfil no hace nada.**
-   - Poke, Silenciar, Bloquear y Denunciar llaman a `onSignIn`, que por defecto está vacío.
-   - Ni `ProfileRoute.bloom` ni `app/c/[username]/index.bloom` pasan `onSignIn` ni `moreMenu`.
-   - Ficheros: `components/Profile/ProfileMenu.bloom` y `ProfileScreen.bloom`.
-2. **Los artículos no se abren.**
-   - `PostItem.onArticle` por defecto no hace nada, y `FeedList.bloom` y `PostScreen.bloom` no le
-     pasan nada.
-   - Solo Clips lo conecta.
-3. **«Vote style: Pill» no tiene efecto.**
-4. **Playlists y «Ver más tarde» no se pueden abrir:** no queda ninguna entrada en la UI.
-5. **«Compartir» en una tendencia no hace nada.**
-6. **Navegador dentro de la app:** no filtra esquemas (ver la tabla de App nativa).
-7. **Comentarios desactualizados que confunden:**
-   - salas «sin audio WebRTC», cuando el audio ya va por LiveKit;
-   - «Upload abre mention.org» en `app/watch/index.bloom`;
-   - el header de `FeedList.bloom` y el de `PostInteractions.bloom`;
-   - `bloom.json` todavía nombra `deploy/web/worker.js`.
+Arreglados el 2026-12-10:
 
-   No afectan a lo que ve el usuario.
+- ~~El menú «…» del perfil no hace nada~~: Poke, Silenciar, Bloquear y Denunciar escriben como la original
+  (`ProfileModeration.bloom`, con sus pruebas); la ruta del perfil pasa además quién lee.
+- ~~Los artículos no se abren~~: `PostItem` abre su lector cuando nadie le da otro `onArticle`.
+- ~~«Vote style: Pill» no tiene efecto~~: `PostActions.bloom` dibuja la píldora.
+- ~~Playlists y «Ver más tarde» no se pueden abrir~~: la pestaña Playlists de tu perfil.
+- ~~«Compartir» en una tendencia no hace nada~~: comparte su dirección (`shareTrend`).
+- ~~Comentarios desactualizados~~ de `app/watch/index.bloom`, `PostInteractions.bloom` y `bloom.json`.
+
+Quedan:
+
+1. **Navegador dentro de la app:** no filtra esquemas (ver la tabla de App nativa).
+2. **Comentarios desactualizados:** salas «sin audio WebRTC» (`LiveRoomsScreen.bloom`, que otro trabajo
+   está tocando) y el header de `FeedList.bloom`. No afectan a lo que ve el usuario.
 
 ## Cambios de backend ya en producción
 

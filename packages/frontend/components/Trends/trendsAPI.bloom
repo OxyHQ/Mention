@@ -109,6 +109,32 @@ public func trendURL(_ trend: Trend) -> String {
   return "\(mentionWebBase)/t/\(percentEncoded(trend.text))"
 }
 
+/// The name a trend is shared by (`useTrendItemMenu`'s `trendName`): a person by name, a hashtag with its `#`, else its term.
+public func trendShareName(_ trend: Trend) -> String {
+  if trend.type == .person { return trend.displayName }
+  if trend.type == .hashtag {
+    var tag = trend.hashtag.isEmpty ? trend.text : trend.hashtag
+    while tag.hasPrefix("#") { tag = String(tag.dropFirst()) }
+    return "#\(tag)"
+  }
+  return trend.text
+}
+
+/// A trend's ⋯ Share (`useTrendItemMenu`'s `onShare`, `shareLink`): its address through the system's sheet (Web Share), else copied,
+/// with `shareLink`'s toasts: "Link copied" when it went to the clipboard, an error when it failed.
+public func shareTrend(_ trend: Trend) {
+  let url = trendURL(trend)
+  let title = trendShareName(trend)
+  Task {
+    let outcome = await share(url: url, title: title, text: none)
+    if outcome == .copied {
+      toast(String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied to clipboard"), type: "success")
+    } else if outcome == .failed {
+      toast(String(localized: "widgetMenu.shareFailed", defaultValue: "Couldn't share. Please try again."), type: "error")
+    }
+  }
+}
+
 /// A press on a trend (`POST /trending/events`).
 private struct TrendPressInput: Codable {
   let event: String

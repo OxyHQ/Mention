@@ -82,7 +82,7 @@ public struct ExploreTrendsStrip: View {
                   item in
                   WidgetItemMenuActions(
                     onNotInterested: { hidden = hidden + [item.id] },
-                    onShare: {},
+                    onShare: { shareTrend(item) },
                   )
                 },
                 showBorder: index < shown.count - 1,

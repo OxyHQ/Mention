@@ -8,10 +8,8 @@
 // write carries the feed descriptor as the attribution `source` on the positive actions, and a refused write puts
 // the post back. They act on the post the row draws: a repost's original (`postEngagementShown`).
 //
-// The original answers a refused write, and a share that fell back to the clipboard, with a toast. The web
-// runtime of the Bloom this app builds on has no `toast` (`toast(...)` compiles to an import the DOM runtime does
-// not export, which would stop the whole app from loading); Bloom's web toasts (#1706) are on Bloom's main line,
-// not on this one. Each place that needs one says which text it waits for.
+// The original answers a refused write, and a share that fell back to the clipboard, with a toast: so do these
+// (Bloom's `toast`, on the web and Android).
 
 import AlloLinks
 import Core

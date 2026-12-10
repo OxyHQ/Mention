@@ -165,9 +165,9 @@ public struct ExploreTrending: View {
   }
 
   /// A row's ⋯ menu (`useTrendItemMenu`): "Not interested" hides the trend from the live section;
-  /// Share waits on a share sheet and toast in the standard library, as the rail's does.
+  /// Share hands its address to the system's sheet, else copies it (`shareTrend`).
   func menuActions(_ trend: Trend) -> WidgetItemMenuActions {
-    WidgetItemMenuActions(onNotInterested: { hidden = hidden + [trend.id] }, onShare: {})
+    WidgetItemMenuActions(onNotInterested: { hidden = hidden + [trend.id] }, onShare: { shareTrend(trend) })
   }
 
   func sections() -> [TrendSection] {
