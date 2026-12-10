@@ -1,0 +1,516 @@
+# Estado de la app Bloom de Mention (rama `bloom`)
+
+Foto del 2026-12-10, `origin/bloom` en
+[`52d88474b`](https://github.com/OxyHQ/Mention/commit/52d88474b). La rama lleva 526 commits por
+delante de `main`, casi todos del 6 al 10 de diciembre. Este documento compara la app Bloom
+(`packages/frontend`: `app/`, `components/`, `lib/`, `state/`, `widgets/`) con la app original
+(Expo/React Native) de `main`. Sale del código y del historial de git, no de la memoria.
+
+Leyenda: ✅ hecho · 🟡 parcial (se dice qué falta) · ❌ no existe.
+
+Avisos:
+
+- "Hecho" quiere decir que el código está en la rama y compila para web y Android. La mayoría de
+  las pantallas no se han probado con una sesión iniciada en un dispositivo.
+- [`docs/bloom-parity.md`](bloom-parity.md) es una matriz del 6 de diciembre, con la estructura
+  antigua `Sources/`. Ya no está al día; este documento la sustituye como resumen.
+- Los commits enlazan a `https://github.com/OxyHQ/Mention/commit/<hash>`.
+
+## Resumen
+
+- **Web (beta.mention.org):** cada push a `bloom` se compila, se prueba y se despliega solo. Tiene
+  casi todas las pantallas de la original, y además Stories, Watch y Clips con más funciones que
+  `main`.
+- **Android:** CI compila el Kotlin en cada push. Nunca se ha publicado un build en Play.
+- **iOS:** no existe ningún build.
+- **Bloquean el lanzamiento, fuera del código de la app:**
+  - no hay notificaciones push;
+  - no hay builds en las tiendas;
+  - falta la clave del edge (`BLOOM_EDGE_KEY`);
+  - falta configurar el cobro de Boost;
+  - falta el cambio de mention.org a la app Bloom.
+- **Fallos visibles que hay que arreglar antes:**
+  - el menú «…» del perfil no hace nada (Poke, Silenciar, Bloquear, Denunciar);
+  - los artículos no se pueden abrir desde el feed;
+  - «Vote style: Pill» se guarda pero no cambia nada.
+
+  Detalle en [Fallos conocidos](#fallos-conocidos).
+
+## Por áreas
+
+### Feed / Home — 🟡 casi completo
+
+- ✅ Pestañas de feeds fijados (Para ti cuando no hay sesión), con el estado de cada una guardado.
+- ✅ Esqueleto, vacío, error y sin conexión.
+- ✅ Paginado, hilos con sus líneas, los cinco tipos de intersticial, el «What's new?» y la bandeja
+  de stories.
+- ✅ Tirar para refrescar (nativo), impresiones y teclas j/k.
+- 🟡 Falta:
+  - volver a pulsar la pestaña Home no refresca;
+  - no hay error boundaries por post;
+  - no hay `FeedUpdatePolicy` (pausar actualizaciones mientras lees, por columna del Deck);
+  - no hay resaltado del hilo al pasar el ratón.
+- Commits:
+  [`4e242f0e6`](https://github.com/OxyHQ/Mention/commit/4e242f0e6),
+  [`9dbb5f482`](https://github.com/OxyHQ/Mention/commit/9dbb5f482),
+  [`673a97017`](https://github.com/OxyHQ/Mention/commit/673a97017).
+
+### Detalle del post, acciones y menú — 🟡 casi completo
+
+- ✅ Like, voto negativo, guardar y repost: se actualizan al momento y se deshacen si el servidor
+  falla.
+- ✅ Repost o cita, responder y traducir.
+- ✅ Compartir: «Enviar a» (cuadrícula de Allo), «Añadir a tu story», copiar enlace y compartir del
+  sistema.
+- ✅ Todas las filas del menú «…» de la original.
+- ✅ Detalle del post: ancestros, árbol de respuestas, preferencias de hilo, barra de respuesta,
+  contadores en vivo y páginas de likes, reposts y citas.
+- 🟡 «Thread continuation (n)» no se pliega (falta un Accordion en el renderizador web).
+- Fallo: «Vote style: Pill» se guarda, pero `PostActions.bloom` nunca dibuja la píldora.
+- Commits:
+  [`66a65238d`](https://github.com/OxyHQ/Mention/commit/66a65238d),
+  [`b988e7142`](https://github.com/OxyHQ/Mention/commit/b988e7142),
+  [`52d88474b`](https://github.com/OxyHQ/Mention/commit/52d88474b).
+
+### Composer — 🟡 el editor está completo; faltan las entradas desde fuera
+
+- ✅ `/write` y `/compose`, con respuesta, cita y edición.
+- ✅ Hilos y modo Beast.
+- ✅ Sugerencias de @menciones y #hashtags.
+- ✅ Adjuntos:
+  - fotos y vídeos de Oxy con texto alternativo;
+  - GIF y emoji;
+  - encuesta, fuentes, artículo, evento, sala en vivo, podcast;
+  - Mercaria, empleo, colaboradores, lane, ubicación, comunidad.
+- ✅ «Publicar como», audiencia, mención privada, ajustes de respuesta y aviso de contenido.
+- ✅ Programar, borradores en el dispositivo y en la cuenta, varios idiomas con «Translate with
+  AI» y vistas previas de enlaces.
+- ✅ `/video-upload` funciona entero dentro de la app.
+- ❌ No lee los enlaces con intención de publicar (`?text=&url=&hashtags=`,
+  [`INTENT_URL.md`](../packages/frontend/docs/INTENT_URL.md)).
+- ❌ No recibe texto ni medios desde el menú Compartir del sistema operativo.
+- ❌ No tiene el bloqueo para cuentas supervisadas (`composeEligibility` de la original).
+- Commits:
+  [`8e4e4bce5`](https://github.com/OxyHQ/Mention/commit/8e4e4bce5),
+  [`425460303`](https://github.com/OxyHQ/Mention/commit/425460303),
+  [`19c3fdffb`](https://github.com/OxyHQ/Mention/commit/19c3fdffb),
+  [`ec57cf982`](https://github.com/OxyHQ/Mention/commit/ec57cf982).
+
+### Perfil, pestañas y highlights — 🟡
+
+- ✅ Cabecera con banner, anillo de story, avatar en vivo, Seguir (Oxy) y campana.
+- ✅ Highlights.
+- ✅ Cada pestaña tiene su propia ruta: posts, respuestas, medios, Watch, Clips, playlists, likes,
+  reposts, menciones, feeds, starter packs, listas, writers, lanes, jobs y tienda.
+- ✅ Seguidores y seguidos.
+- ✅ Canales `/c/<handle>`: index, about, ajustes, insights y tienda.
+- ❌ La pestaña Experiencia dice «Coming soon» (`ProfileScreen.bloom`).
+- 🟡 Editar perfil funciona, salvo el selector de canción o programa fijado, que abre mention.org
+  (`AccountPages.bloom`).
+- Fallo: en el menú «…» del perfil, Poke, Silenciar, Bloquear y Denunciar llaman a un `onSignIn`
+  vacío, así que no hacen nada con o sin sesión. Ver [Fallos conocidos](#fallos-conocidos).
+- Commits:
+  [`404b369c0`](https://github.com/OxyHQ/Mention/commit/404b369c0),
+  [`9b22ebf8c`](https://github.com/OxyHQ/Mention/commit/9b22ebf8c),
+  [`c70f77a98`](https://github.com/OxyHQ/Mention/commit/c70f77a98),
+  [`2e99d28af`](https://github.com/OxyHQ/Mention/commit/2e99d28af).
+
+### Stories (nuevo en Bloom: la original no las tenía) — 🟡, solo en el móvil
+
+- ✅ **Bandeja y visor:**
+  - visto, likes, reacciones con emoji, respuestas, lista de quién lo vio;
+  - borrar la tuya y silenciar las de otros.
+- ✅ **Stickers interactivos en el visor:** votar, deslizar, responder, recordatorio, «Add yours»,
+  respuestas y volver a compartir una respuesta.
+- ✅ **Editor (Android):**
+  - lienzo 9:16, con capas que se mueven, escalan y giran y se ajustan a la zona segura;
+  - texto y dibujo (5 pinceles y deshacer);
+  - los 18 tipos de capa;
+  - stickers animados con Lottie, música, GIF y marcos;
+  - borrador en el dispositivo;
+  - audiencia: Tu story o Mejores amigos.
+- ✅ **Publicar y compartir:** «Añadir a tu story» desde un post o un clip, «Add yours» y volver a
+  compartir respuestas.
+- 🟡 **Cámara:**
+  - tiene visor, flash, zoom, vídeo de hasta 15 s, manos libres y galería;
+  - el modo «clip» manda a `/video-upload` y «live» a crear una sala, en lugar de grabar dentro de
+    la cámara.
+- 🟡 **Highlights y archivo:**
+  - crear y editar funciona;
+  - falta una página de archivo propia;
+  - falta «Añadir a highlight» desde tu story;
+  - falta «Denunciar» en las stories de otros.
+- ❌ Filtros. Están en curso, sin push todavía.
+- ❌ Pantalla para gestionar Mejores amigos (el backend ya tiene `/close-friends`).
+- La web, a propósito, no crea stories: solo las ve y deja votar y responder.
+- Backend en producción: #2613, #2627, #2629 y #2630 (ver [Backend](#cambios-de-backend-ya-en-producción)).
+- Commits:
+  [`829f7d14a`](https://github.com/OxyHQ/Mention/commit/829f7d14a),
+  [`81ce73224`](https://github.com/OxyHQ/Mention/commit/81ce73224),
+  [`91aeb96bd`](https://github.com/OxyHQ/Mention/commit/91aeb96bd),
+  [`c909f058e`](https://github.com/OxyHQ/Mention/commit/c909f058e),
+  [`71434c7f3`](https://github.com/OxyHQ/Mention/commit/71434c7f3),
+  [`ef96b7996`](https://github.com/OxyHQ/Mention/commit/ef96b7996).
+  Guía del editor: [`packages/frontend/docs/story-editor.md`](../packages/frontend/docs/story-editor.md).
+
+### Watch y Clips — 🟡 (más completo que `main`, que no tiene estas pantallas)
+
+- ✅ **Catálogo `/watch`:** chips de temas, «Seguir viendo», Siguiendo y una fila de clips.
+- ✅ **Reproductor `/watch/<id>`:**
+  - HLS, con el archivo original si falla;
+  - siguiente automático, pantalla final y capítulos;
+  - calidad, velocidad, bucle, temporizador y PiP;
+  - retoma donde lo dejaste.
+- ✅ **Subtítulos (pistas de Oxy) y transcripción.**
+- ✅ **Mini reproductor (dock)** al salir de la página.
+- ✅ **`/video-upload` y `/embed/<id>`.**
+- ✅ **Clips `/clips`:** visor de reels, rail del autor, doble toque para like y comentarios con
+  respuesta fijada y corazón del creador. `/videos` lleva a `/clips`.
+- 🟡 **Playlists:**
+  - guardar en una playlist funciona, y la página de cada playlist también;
+  - no queda ningún sitio para ver tus playlists ni «Ver más tarde»: la Library se quitó en
+    [`d0bd62034`](https://github.com/OxyHQ/Mention/commit/d0bd62034).
+- 🟡 **Historial:**
+  - solo hay retomar y «Seguir viendo»;
+  - no hay pantalla para verlo, pausarlo o borrarlo; la API ya existe.
+- 🟡 **Clips:** faltan la burbuja de repost y el PiP en Android.
+- 🟡 Las pistas automáticas no llevan su etiqueta «auto».
+- ❌ **Subtítulos automáticos (Kaana):** no están conectados; es una decisión pendiente (ver
+  [Antes del lanzamiento](#lo-que-tienes-que-hacer-antes-del-lanzamiento)).
+- Commits:
+  [`7a675016b`](https://github.com/OxyHQ/Mention/commit/7a675016b),
+  [`3bdf2a38b`](https://github.com/OxyHQ/Mention/commit/3bdf2a38b),
+  [`729745484`](https://github.com/OxyHQ/Mention/commit/729745484),
+  [`f6045c996`](https://github.com/OxyHQ/Mention/commit/f6045c996),
+  [`449add950`](https://github.com/OxyHQ/Mention/commit/449add950),
+  [`05aa512c7`](https://github.com/OxyHQ/Mention/commit/05aa512c7).
+
+### Explorar y búsqueda — 🟡
+
+- ✅ **Pestañas de Explorar, cada una con su ruta:** Todo, Medios, Tendencias con historial, A quién
+  seguir y starter packs.
+- ✅ **Búsqueda:**
+  - pestañas: Todo, Posts, Usuarios, Feeds, Hashtags, Listas, Packs, Guardados y una nueva de
+    Vídeos con filtros;
+  - recientes, operadores y filtros;
+  - resuelve handles del fediverso.
+- ✅ **Temas y tendencias:** `/t/<nombre>`, hashtags con Suscribirse, `/trend-graph` y contexto de
+  tema.
+- 🟡 Falta:
+  - la caja de búsqueda no escribe `?q=` en la URL;
+  - no está el bloqueo para cuentas supervisadas;
+  - «Compartir» en una tendencia no hace nada;
+  - «No me interesa» solo dura la visita;
+  - la página de tema no tiene «Denunciar» ni el menú «…».
+- Commits:
+  [`e1a8c84dc`](https://github.com/OxyHQ/Mention/commit/e1a8c84dc),
+  [`b01c4109c`](https://github.com/OxyHQ/Mention/commit/b01c4109c).
+
+### Actividad y notificaciones — 🟡 la pantalla está hecha; push ❌
+
+- ✅ Todos los tipos de notificación, agrupados por Hoy, Esta semana y Antes.
+- ✅ Pestañas con contador.
+- ✅ Marcar leída, marcar todas, borrar y aceptar o rechazar invitaciones de colaboración.
+- ✅ Pokes y menciones privadas.
+- ✅ En vivo por socket, con el contador en la barra lateral y en las pestañas.
+- ❌ **Notificaciones push:**
+  - nada registra el token del dispositivo ni recibe FCM, y no hay badge en el icono;
+  - la librería estándar de Bloom aún no tiene un módulo de notificaciones;
+  - el interruptor de Ajustes solo guarda la preferencia.
+- 🟡 Sin conexión no se ponen en cola «marcar leída» ni «borrar».
+- Commits:
+  [`cea4af71f`](https://github.com/OxyHQ/Mention/commit/cea4af71f),
+  [`8141bc74f`](https://github.com/OxyHQ/Mention/commit/8141bc74f).
+
+### Listas, feeds, starter packs, comunidades, canales, salas, jobs y demás
+
+| Área | Estado | Qué falta / commits |
+| --- | --- | --- |
+| Listas | ✅ | [`1a21d81d9`](https://github.com/OxyHQ/Mention/commit/1a21d81d9) |
+| Feeds personalizados y mercado | 🟡 | Regla de sin ranking para menores, búsqueda que ignore acentos, tirar para refrescar, aviso si falla una suscripción, las estrellas en la web. [`75d37fe7a`](https://github.com/OxyHQ/Mention/commit/75d37fe7a) |
+| Starter packs | ✅ | [`c59579f9f`](https://github.com/OxyHQ/Mention/commit/c59579f9f) |
+| Comunidades | 🟡 | Falta el panel «Moderado por / Publicar en la comunidad». [`2e99d28af`](https://github.com/OxyHQ/Mention/commit/2e99d28af) |
+| Canales `/channels`, `/c/*` | 🟡 | Falta el diálogo que explica qué es un canal. [`cdc126934`](https://github.com/OxyHQ/Mention/commit/cdc126934) |
+| Salas en vivo | 🟡 | El audio va por LiveKit. Las tarjetas abren la página de la sala en lugar de entrar directamente, como en la original. [`3c2488cdf`](https://github.com/OxyHQ/Mention/commit/3c2488cdf), [`165a52f48`](https://github.com/OxyHQ/Mention/commit/165a52f48), [`97d1cc7f0`](https://github.com/OxyHQ/Mention/commit/97d1cc7f0) |
+| Jobs | ✅ | [`58fdb32ec`](https://github.com/OxyHQ/Mention/commit/58fdb32ec) |
+| Memberships, eventos, labelers | ✅ | [`9c0ede6ac`](https://github.com/OxyHQ/Mention/commit/9c0ede6ac) |
+| Insights | ✅ | [`b43e2f01d`](https://github.com/OxyHQ/Mention/commit/b43e2f01d) |
+| Notas de la comunidad, correcciones, lanes | ✅ | [`6dbc6f73f`](https://github.com/OxyHQ/Mention/commit/6dbc6f73f) |
+| Guardados (con carpetas) | ✅ | [`0d22605ad`](https://github.com/OxyHQ/Mention/commit/0d22605ad) |
+| Deck | 🟡 | Funciona dentro del shell, pero `/deck` solo redirige a `/` y no activa el Deck. [`edf71e4ab`](https://github.com/OxyHQ/Mention/commit/edf71e4ab) |
+| Artículos | 🟡 | Se adjuntan desde el composer, pero no hay lector: pulsar un artículo en el feed o en el detalle no hace nada. [`c3c47caa9`](https://github.com/OxyHQ/Mention/commit/c3c47caa9) |
+
+### Ajustes — ✅ 30/30
+
+- Están las 28 páginas de la original, más Cuenta y Editar perfil, más los ajustes de perfil y de
+  canal (`components/Settings/SettingsPageBody.bloom`).
+- 🟡 Plus no muestra el precio estimado en la moneda del lector.
+- Commits:
+  [`5d021df0a`](https://github.com/OxyHQ/Mention/commit/5d021df0a),
+  [`51ad227a7`](https://github.com/OxyHQ/Mention/commit/51ad227a7),
+  [`18c2cf780`](https://github.com/OxyHQ/Mention/commit/18c2cf780),
+  [`465e8d8b6`](https://github.com/OxyHQ/Mention/commit/465e8d8b6).
+
+### Pagos (Plus y Boost) — 🟡
+
+- ✅ `/plus`, la hoja de pago y la de Boost
+  ([`95fee5a47`](https://github.com/OxyHQ/Mention/commit/95fee5a47)).
+- ✅ El pago se hace en la página segura de Peable (`checkout.peable.to`). Apple Pay y Google Pay
+  salen ahí, no en un formulario dentro de la app.
+- 🟡 **Plus:**
+  - el checkout está activo en Oxy (`MENTION_PLUS_CHECKOUT_ENABLED`);
+  - solo se puede comprar si el catálogo de Oxy dice `purchase: available`.
+- ❌ **Boost no puede cobrar:**
+  - `BOOST_PEABLE_MERCHANT_ID`, `_MODE`, `_RETURN_URL`, `_TAX_CODE` y `BOOST_TERMS_VERSION` están
+    vacíos (`packages/backend/src/config/index.ts`);
+  - el secreto del webhook no está enlazado;
+  - por eso todo intento de pago devuelve `503 payment_unavailable`.
+- Detalle: [`docs/mention-plus-payments.md`](mention-plus-payments.md) (todavía describe la hoja de
+  Expo y `mention.earth`) y [`docs/boost.md`](boost.md).
+
+### Bienvenida y sesión — ✅ (no probado en un dispositivo)
+
+- ✅ **Bienvenida nueva:**
+  - tres pasos (temas, packs y personas, perfil) y un final;
+  - `?preview=1` permite verla otra vez.
+
+  Ver [`welcome.md`](../packages/frontend/docs/welcome.md) y
+  [`e8732776f`](https://github.com/OxyHQ/Mention/commit/e8732776f).
+- ✅ **Sesión de Oxy:**
+  - en Android usa el host nativo (Keystore y la sesión compartida del dispositivo);
+  - en la web usa el host web;
+  - el inicio de sesión es la hoja de Oxy;
+  - las pantallas privadas pasan por `SessionGate`
+    ([`5d8a695ae`](https://github.com/OxyHQ/Mention/commit/5d8a695ae)).
+- ⚠️ La app depende de la rama `bloom` de `oxy` (OxyCore y OxyServices), que aún no está en `main`
+  de oxy.
+
+### SEO y el Worker del edge — 🟡 la beta funciona; falta el cambio de mention.org
+
+- ✅ **Bloom genera el Worker:**
+  - `bloom build web` lo crea a partir de `bloom.json` → `web.documents` (ADR 0013 de Bloom);
+  - `deploy/web/wrangler.toml` lo sirve como `mention-web` en `beta.mention.org`;
+  - el `worker.js` hecho a mano se quitó en
+    [`f66d2cf99`](https://github.com/OxyHQ/Mention/commit/f66d2cf99).
+- ✅ **Cómo responde una página:**
+  - toda dirección que no es un archivo pide al backend sus partes (`X-Bloom-Document: parts`):
+    head, JSON-LD, primer frame y status;
+  - robots.txt, sitemaps, oEmbed, `/.well-known` y ActivityPub se reenvían tal cual;
+  - la beta usa los canónicos de mention.org y se queda en `noindex`.
+- ✅ **Backend:**
+  - #2622: SEO de vídeo, `/embed` y `/oembed`;
+  - #2623: partes del documento;
+  - #2624: identidad del edge;
+  - #2625: se quita la redirección `/notifications`;
+  - #2610: CORS en local.
+
+  Detalle en [`docs/seo.md`](seo.md).
+- ❌ **`BLOOM_EDGE_KEY` sin configurar.**
+  - El último deploy dice «No MENTION_BLOOM_EDGE_KEY».
+  - Sin la clave, el backend ve a todos los lectores con la IP de Cloudflare (un solo cubo de
+    rate limit) y no sabe qué es un bot verificado.
+- ❌ **El cambio de mention.org (apex) está pendiente.** Ver
+  [Antes del lanzamiento](#lo-que-tienes-que-hacer-antes-del-lanzamiento).
+- Nota: Cloudflare pone un desafío a curl en todo menos `/`. Un navegador lo pasa, y el smoke test
+  del deploy lo tiene en cuenta.
+
+### Tiempo real — ✅ casi todo
+
+- ✅ **Un solo socket** ([`b437eb9ce`](https://github.com/OxyHQ/Mention/commit/b437eb9ce)):
+  - contadores en vivo de los posts;
+  - la píldora «N nuevos posts» en Siguiendo;
+  - la bandeja de actividad, las tendencias, las salas y los stickers de story;
+  - se pausa en segundo plano y se reconecta al cambiar de cuenta.
+- 🟡 Falta:
+  - la presencia de usuarios (`user:presence`);
+  - las salas en vivo se consultan cada cierto tiempo, sin evento;
+  - la píldora no sale en las columnas del Deck.
+
+### Widgets de Android — ✅ (no probados en un dispositivo)
+
+- Los cinco de la original: TrendsList, TrendsChips, TrendsCard, TrendingPosts y Following.
+- Se generan con Glance y WorkManager desde `widgets/`
+  ([`d27596711`](https://github.com/OxyHQ/Mention/commit/d27596711)).
+- En iOS no hay widgets.
+
+### App nativa (Android)
+
+| Pieza | Estado | Notas |
+| --- | --- | --- |
+| Deslizar a la cámara de stories desde Home | ✅ | [`42f3b9440`](https://github.com/OxyHQ/Mention/commit/42f3b9440). Cambia respecto a la original, que abría la cámara de posts. |
+| Pestañas (Home, Clips, Notificaciones, Perfil) con cajón lateral | ✅ | El deslizamiento entre pestañas lo da el runtime Android de Bloom. [`a02953c50`](https://github.com/OxyHQ/Mention/commit/a02953c50) |
+| `/camera` (cámara de posts) | 🟡 | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`. |
+| Navegador dentro de la app | ✅ | Custom Tab (`Links.kt` de Bloom). ⚠️ La original solo abría http(s), mailto, tel y sms; ahora cualquier otro esquema va al sistema. Revisar. |
+| App Links (mention.org, beta.mention.org) | 🟡 | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). `ANDROID_APP_SIGNING_SHA256` está vacío: vale solo si Play firma `org.mention.app` con la clave de Oxy. |
+| Push | ❌ | Ver Actividad. Además falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`. |
+| Build en Play | ❌ | `android-release.yml` existe (solo se lanza a mano, pista `beta`), pero nunca se ha ejecutado. |
+
+### iOS — ❌
+
+- `bloom.json` declara `ios: 17`, pero no hay workflow, build ni publicación.
+- El runtime iOS de Bloom aún no tiene la página de cámara a la izquierda ni el navegador dentro de
+  la app.
+- `APPLE_TEAM_ID` no está puesto, así que no hay Universal Links.
+- Los commits que dicen «Android e iOS» solo se probaron en el Pixel.
+
+### Idiomas, tema, accesibilidad y atajos
+
+- ✅ Los 15 idiomas de la original. A `id`, `ja` y `zh` les faltan 4 claves cada uno. Quedan
+  algunos textos en inglés fijos (sala en vivo, FeedCard, StarterPack y los atajos).
+- ✅ Tema claro, oscuro o del sistema, con el color de la cuenta.
+- 🟡 Accesibilidad: unas 400 etiquetas, sin auditoría.
+- ✅ Atajos de teclado en la web: n, /, j/k, g h/n/e/s/p, ? y Esc.
+
+## Fallos conocidos
+
+1. **El menú «…» del perfil no hace nada.**
+   - Poke, Silenciar, Bloquear y Denunciar llaman a `onSignIn`, que por defecto está vacío.
+   - Ni `ProfileRoute.bloom` ni `app/c/[username]/index.bloom` pasan `onSignIn` ni `moreMenu`.
+   - Ficheros: `components/Profile/ProfileMenu.bloom` y `ProfileScreen.bloom`.
+2. **Los artículos no se abren.**
+   - `PostItem.onArticle` por defecto no hace nada, y `FeedList.bloom` y `PostScreen.bloom` no le
+     pasan nada.
+   - Solo Clips lo conecta.
+3. **«Vote style: Pill» no tiene efecto.**
+4. **Playlists y «Ver más tarde» no se pueden abrir:** no queda ninguna entrada en la UI.
+5. **«Compartir» en una tendencia no hace nada.**
+6. **Navegador dentro de la app:** no filtra esquemas (ver la tabla de App nativa).
+7. **Comentarios desactualizados que confunden:**
+   - salas «sin audio WebRTC», cuando el audio ya va por LiveKit;
+   - «Upload abre mention.org» en `app/watch/index.bloom`;
+   - el header de `FeedList.bloom` y el de `PostInteractions.bloom`;
+   - `bloom.json` todavía nombra `deploy/web/worker.js`.
+
+   No afectan a lo que ve el usuario.
+
+## Cambios de backend ya en producción
+
+El backend se despliega desde `main`; el último deploy es el de #2630, todo en verde. Estos cambios
+se hicieron para la app Bloom y ya están en `main` y en `bloom`:
+
+| PR | Qué |
+| --- | --- |
+| [#2610](https://github.com/OxyHQ/Mention/pull/2610) | CORS para la web Bloom en local (`localhost:4350`) |
+| [#2612](https://github.com/OxyHQ/Mention/pull/2612) | Páginas de Watch y Clips con SEO, `/embed/:id` y `/oembed` |
+| [#2613](https://github.com/OxyHQ/Mention/pull/2613) | Stories: fotos, vídeos y textos de 24 h |
+| [#2614](https://github.com/OxyHQ/Mention/pull/2614) | Un vídeo recién subido dice `processing: true` hasta tener HLS |
+| [#2615](https://github.com/OxyHQ/Mention/pull/2615) | Historial de Watch con posición, playlists y «Ver más tarde» |
+| [#2616](https://github.com/OxyHQ/Mention/pull/2616) | Feed de suscripciones, orden de vídeos del canal y filtros de búsqueda de vídeo |
+| [#2617](https://github.com/OxyHQ/Mention/pull/2617) | Pistas de subtítulos y póster personalizado desde Oxy |
+| [#2618](https://github.com/OxyHQ/Mention/pull/2618) | Respuesta fijada y corazón del creador |
+| [#2620](https://github.com/OxyHQ/Mention/pull/2620) | Vídeos ordenados de un canal por índices |
+| [#2621](https://github.com/OxyHQ/Mention/pull/2621) | Base de CI de bloom |
+| [#2622](https://github.com/OxyHQ/Mention/pull/2622) | SEO de vídeo, sitemap, `/embed` y `/oembed` portados a bloom |
+| [#2623](https://github.com/OxyHQ/Mention/pull/2623) | El shell web responde al Worker de Bloom con las partes del documento |
+| [#2624](https://github.com/OxyHQ/Mention/pull/2624) | Identidad del edge (IP y bot) solo con la clave compartida |
+| [#2625](https://github.com/OxyHQ/Mention/pull/2625) | Fuera la redirección `/notifications` → `/activity` |
+| [#2627](https://github.com/OxyHQ/Mention/pull/2627) | Highlights y archivo de stories |
+| [#2629](https://github.com/OxyHQ/Mention/pull/2629) | Una story puede compartir un post o un clip |
+| [#2630](https://github.com/OxyHQ/Mention/pull/2630) | Stickers de story: capas interactivas, respuestas y recordatorios |
+
+Pendiente: [#2628](https://github.com/OxyHQ/Mention/pull/2628) (señales de interacción con vídeo
+para Videos, Watch y Para ti) está abierto con CI en verde, a la espera de tu decisión. Hay una
+versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bloom`.
+
+## Lo que tienes que hacer antes del lanzamiento
+
+1. **Clave del edge (`BLOOM_EDGE_KEY`).**
+   - Genera un valor aleatorio de al menos 32 caracteres.
+   - Guárdalo en SSM `/oxy/mention/BLOOM_EDGE_KEY`.
+   - Añade su ARN a `TASK_SECRET_OVERRIDES_JSON` en `deploy-aws.yml` y `deploy-backend-config.yml`
+     de `main`. Hoy esa línea no existe, así que el backend no la leería.
+   - Crea el secreto de GitHub `MENTION_BLOOM_EDGE_KEY`. El deploy de la beta lo sube al Worker.
+   - Comprueba que la regla `x-verified-bot` existe en la zona mention.org de Cloudflare.
+2. **Pagos.**
+   - Plus:
+     - publica los términos en Legalus;
+     - confirma los registros fiscales;
+     - haz un ensayo completo de Peable a Stripe;
+     - pon el catálogo de Oxy en `purchase: available`.
+   - Apple Pay: registra **mention.org** como dominio de wallet en Peable. Hoy solo está
+     `mention.earth`. El backend ya sirve el archivo de Apple en todos los hosts.
+   - Boost:
+     - consigue el merchant aprobado en Peable;
+     - rellena `BOOST_PEABLE_*` y `BOOST_TERMS_VERSION`;
+     - enlaza el secreto del webhook;
+     - pruébalo en modo test.
+3. **Subtítulos automáticos con Kaana (decisión tuya).**
+   - Hoy `AUTO_CAPTION_TRANSCRIBER = null` (oxy, `autoCaptions.ts`).
+   - Para activarlos hacen falta dos cosas: una transcripción de Kaana con tiempos (segmentos con
+     inicio y fin), y una relación medida para el worker de assets con un precio y un límite de
+     audio que apruebes.
+   - Hasta entonces solo se ven las pistas subidas; el reproductor ya está listo.
+4. **Android (Play).**
+   - Ficha de `org.mention.app` en Play Console.
+   - `ANDROID_APP_SIGNING_SHA256`.
+   - Firebase para `org.mention.app` (`google-services.json` nuevo).
+   - Lanzar a mano `android-release.yml` (pista `beta`) para el primer build de prueba abierta.
+5. **Push.** Necesita antes el módulo de notificaciones (FCM) en Bloom y el registro del token en
+   Mention. Es trabajo, no configuración.
+6. **iOS.**
+   - `APPLE_TEAM_ID` (Universal Links).
+   - Workflow de build y publicación.
+   - No existe nada todavía.
+7. **Cambio de mention.org a la app Bloom.**
+   - Fusionar `bloom` en `main`.
+   - Publicar el compilador de Bloom y rellenar los `PIN-ME` de `deploy-web.yml` (hoy es un
+     borrador que falla a propósito).
+   - Llevar los paquetes de oxy a `main`.
+   - Cambiar la ruta de `wrangler.toml` a `mention.org`. Antes hay que quitar o reemplazar el CNAME
+     actual, porque Cloudflare rechaza un custom domain con DNS existente (error 100117).
+   - Retirar `apexFrontendProxy` y el Worker `mention-frontend`.
+   - Quitar `TEMPORARY_BETA_ORIGINS`.
+8. **Ramas de las dependencias.**
+   - Los workflows de Mention (`deploy-web-beta.yml` y `android-kotlin-bloom.yml`) hacen checkout
+     de Bloom, oxy, Gemies y Allo en la rama `bloom`.
+   - Cuando Bloom pase a solo `main`, hay que cambiar ese `ref: bloom` a `main`; si no, la beta y
+     el check de Android dejan de compilar.
+   - También hay que revisar que la ruta `Bloom/ui` de `bloom.json` siga existiendo en el `main` de
+     Bloom. Hoy `main` de Bloom aún tiene la estructura antigua, sin `ui/`.
+
+## Cómo probarlo en otro PC
+
+Las dependencias son rutas relativas (`packages/frontend/bloom.json`). La app espera vivir en un
+worktree `Mention/.worktrees/<nombre>`, con Bloom, oxy, Gemies y Allo como hermanos de `Mention`.
+Es la misma estructura que monta CI.
+
+```bash
+mkdir OxyHQ && cd OxyHQ
+git clone https://github.com/OxyHQ/Mention.git
+git clone https://github.com/OxyHQ/Bloom.git        # main, cuando salga la release de Bloom (hoy: -b bloom)
+git clone -b bloom https://github.com/OxyHQ/oxy.git
+git clone -b bloom https://github.com/OxyHQ/Gemies.git
+git clone -b bloom https://github.com/OxyHQ/Allo.git
+
+# la app en un worktree de la rama bloom, y el enlace que espera para oxy
+cd Mention
+git worktree add .worktrees/app bloom
+ln -s ../../oxy .worktrees/oxy
+cd ..
+
+# el comando bloom (necesita Rust y Bun), desde la checkout de Bloom
+cd Bloom && cargo install --locked --path compiler/crates/bloomc --bin bloom && cd ..
+#   (en el main antiguo de Bloom la ruta era packages/bloom-language-compiler/crates/bloomc; mira su README)
+
+cd Mention/.worktrees/app/packages/frontend
+bloom check          # tipos de todos los módulos
+bloom test           # las pruebas *.test.bloom
+bloom dev web        # la web en local, recompila al guardar; habla con api.mention.org (CORS admite localhost:4350)
+```
+
+- **Android:**
+  - Hace falta el Android SDK 37, JDK 17 o superior y Gradle 9.4.1.
+  - `bloom build android` genera y compila el proyecto Compose; `bloom run android` lo instala en
+    el dispositivo conectado por adb.
+  - En CI se compila con `bloom build android --check-only`.
+- **Sin compilar nada:**
+  - la web está en https://beta.mention.org (cada push a `bloom`);
+  - el resumen de cada deploy (Actions → «Deploy Web Beta (Bloom)») dice qué commit de cada repo
+    se usó.
+- **Ramas:** en Mention solo deben quedar `main` (producción, app Expo y backend) y `bloom` (la app
+  nueva).
+
+## Estado de CI (2026-12-10)
+
+- «Deploy Web Beta (Bloom)» y «Android Kotlin (Bloom)» están en verde en `52d88474b`.
+- El backend en `main` está en verde y desplegado (#2630).
