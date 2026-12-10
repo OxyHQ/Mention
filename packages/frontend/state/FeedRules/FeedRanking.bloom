@@ -1,0 +1,36 @@
+// The viewer's feed ranking as a rule the server applies to their feeds (`stores/feedRankingInvalidation.ts`): two signals, the
+// feed settings (Settings → Feed: every feed) and the For You tuning (Settings → For You: the For You discovery feed alone). A
+// save the server accepted moves one; a feed on screen under the settings reads its first page again.
+
+@Observable
+public final class FeedRanking {
+  /// The app's one record.
+  public static let shared = FeedRanking()
+
+  /// The feed settings (`notifyFeedRankingChanged(viewerId, false)`).
+  public let settings = FeedRuleSignal()
+  /// The For You tuning (`notifyFeedRankingChanged(viewerId, true)`).
+  public let tuning = FeedRuleSignal()
+
+  /// A save the server accepted: the tuning's alone, or the feed settings'.
+  public func changed(tuningOnly: Bool) {
+    if tuningOnly { tuning.changed() } else { settings.changed() }
+  }
+
+  /// What a feed watches to read again (`subscribeToFeedRankingChanges`): the settings' generation, plus the tuning's for the
+  /// viewer's For You feed (`feed.type === 'for_you' && !feed.userId`).
+  public func generation(forYou: Bool) -> String {
+    forYou ? "\(settings.generation)|\(tuning.generation)" : "\(settings.generation)"
+  }
+
+  /// Whether a feed read at `readAt` predates a ranking change that reaches it (`isFeedCacheStaleForRanking`).
+  public func isStale(_ readAt: Double, forYou: Bool) -> Bool {
+    settings.isStale(readAt) || (forYou && tuning.isStale(readAt))
+  }
+
+  /// A new viewer: nothing it read predates a change of its own.
+  public func reset() {
+    settings.reset()
+    tuning.reset()
+  }
+}

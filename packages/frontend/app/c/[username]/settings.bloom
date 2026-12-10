@@ -1,0 +1,8 @@
+import OperatedAccounts
+
+/// A channel's settings, for its operators (`/c/<handle>/settings`): the screen a community's shares in the original (`OperatedAccountSettingsScreen`).
+struct ChannelSettings: View {
+  let username: String
+
+  var body: some View { OperatedAccountSettingsScreen(kind: "channel", handle: username) }
+}

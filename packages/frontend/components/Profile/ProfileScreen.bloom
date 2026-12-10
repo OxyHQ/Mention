@@ -15,9 +15,11 @@ import Core
 import CoverHeader
 import Feed
 import Live
+import Media
 import MentionStories
 import MentionTypes
 import Session
+import Telemetry
 
 /// A row of a profile tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line
 /// (loading, empty, private, a tab still to come).
@@ -47,6 +49,12 @@ struct ProfileRow: Identifiable, Equatable {
   var divider: Bool = true
   /// The reader's own Watch or Clips tab: Upload video above the cards (VideosGrid's `gridHeader`).
   var upload: Bool = false
+  /// A row of the Playlists tab's cards.
+  var playlists: [Playlist]? = none
+  /// The Watch tab's orders (YouTube's Latest, Popular, Oldest), marking this one.
+  var sorts: String? = none
+  /// The Watch tab's featured video: the pinned post's wide video, across the column above the others.
+  var featured: ProfileVideoEntry? = none
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
@@ -62,7 +70,10 @@ struct ProfileRow: Identifiable, Equatable {
       a.caption == b.caption &&
       a.more == b.more &&
       a.divider == b.divider &&
-      a.upload == b.upload
+      a.upload == b.upload &&
+      a.playlists?.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } == b.playlists?.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } &&
+      a.sorts == b.sorts &&
+      a.featured == b.featured
   }
 }
 
@@ -85,13 +96,26 @@ struct ProfileTabRead: Equatable {
 final class ProfileTabReads {
   private(set) var reads: [String: ProfileTabRead] = [:]
   private(set) var cards: [String: [ProfileCollectionCard]] = [:]
+  /// The Playlists tab's playlists, none until read.
+  private(set) var playlists: [Playlist]? = none
+  /// The pinned post, for the Watch tab's featured video, once read.
+  private(set) var pinned: ProfilePost? = none
+  private(set) var pinnedRead: Bool = false
 
   func read(_ key: String) -> ProfileTabRead? { reads[key] }
   func setRead(_ key: String, _ read: ProfileTabRead) { reads[key] = read }
   func setCards(_ key: String, _ found: [ProfileCollectionCard]) { cards[key] = found }
+  func setPlaylists(_ found: [Playlist]) { playlists = found }
+  func setPinned(_ post: ProfilePost?) {
+    pinned = post
+    pinnedRead = true
+  }
   func forget() {
     reads = [:]
     cards = [:]
+    playlists = none
+    pinned = none
+    pinnedRead = false
   }
 }
 
@@ -176,6 +200,8 @@ public struct ProfileScreen: View {
   @State private var writersSettled: Bool = false
   @State private var writersNext: String? = none
   @State private var writersReading: Bool = false
+  /// The Watch tab's order (`PROFILE_VIDEO_SORTS`).
+  @State private var videoSort: String = "recent"
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
@@ -291,6 +317,7 @@ public struct ProfileScreen: View {
         account.id,
         source,
         after: fresh ? none : held.next,
+        sort: filter == "watch" ? profileVideoSortQuery(videoSort) : none,
       )
       var paged = source
       if fresh && page.posts.isEmpty && page.nextCursor == none {
@@ -326,14 +353,39 @@ public struct ProfileScreen: View {
     tabReads.setCards(key, found)
   }
 
+  /// The Playlists tab's playlists (`GET /playlists/users/:userId`, the account's public ones), and the Watch tab's featured video (the
+  /// pinned post, `GET /feed/user/:id/pinned`), each read once the tab is first shown.
+  func readExtras(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+    guard let account = read ?? user else { return }
+    let key = tab ?? active()
+    if hidden ?? withholds(account, design?.privacy) { return }
+    if key == "playlists" && tabReads.playlists == none {
+      let found = (try? await readUserPlaylists(reader(), account.id))?.playlists ?? []
+      tabReads.setPlaylists(found)
+    }
+    if key == "watch" && !tabReads.pinnedRead {
+      tabReads.setPinned(await profilePinnedPost(reader(), account.id))
+    }
+  }
+
+  /// The Watch tab in another order: read again from its first page, the chips kept above the skeleton.
+  func sortVideos(_ order: String) {
+    if order == videoSort { return }
+    videoSort = order
+    tabReads.setRead("watch", ProfileTabRead())
+    Task { await readPosts(fresh: true, tab: "watch") }
+  }
+
   /// Reads `key`'s rows the first time it is shown; a tab shown again has them (each tab keeps its own).
   func readTab(_ key: String) {
     let posts = profileGridTabs.contains(key) && tabReads.read(key) == none
     let collection = profileCollectionTabs.contains(key) && tabReads.cards[key] == none
-    if !posts && !collection { return }
+    let extras = (key == "playlists" && tabReads.playlists == none) || (key == "watch" && !tabReads.pinnedRead)
+    if !posts && !collection && !extras { return }
     Task {
       if posts { await readPosts(fresh: true, tab: key) }
       if collection { await readCards(tab: key) }
+      if extras { await readExtras(tab: key) }
     }
   }
 
@@ -406,9 +458,13 @@ public struct ProfileScreen: View {
       user = found
       design = read
       load = .loaded
+      // One anonymous visit of a local profile that is not the reader's own (`useReportProfileVisit`); whether anything is sent at all
+      // is the device's consent, in the reporter.
+      if !owns(found) && !profileIsFederated(found) { TrafficReports.shared.reportProfileVisit(found.id) }
       let hidden = withholds(found, read?.privacy)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
+      await readExtras(read: found, tab: active(), hidden: hidden)
       // The lanes' tabs, after the tab's first page: a federated account has none here.
       lanes = profileIsFederated(found) ? [] : await profileLanes(reader(), found.id)
       // A channel names its writers, or not at all: the tab exists only once the read succeeds.
@@ -519,6 +575,18 @@ public struct ProfileScreen: View {
       } else {
         out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
       }
+    } else if key == "playlists" {
+      if let found = tabReads.playlists {
+        if found.isEmpty {
+          out.append(ProfileRow(id: "\u{0}empty", empty: profilePlaylistsEmpty()))
+        } else {
+          for (i, row) in playlistRows(found, columns: PROFILE_VIDEO_COLUMNS).enumerated() {
+            out.append(ProfileRow(id: "playlists:\(i)", playlists: row))
+          }
+        }
+      } else {
+        out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
+      }
     } else if key == "writers" {
       if !writersSettled {
         out.append(ProfileRow(id: "\u{0}writers-loading"))
@@ -584,6 +652,8 @@ public struct ProfileScreen: View {
       // starts with Upload video.
       if isOwn() { out.append(ProfileRow(id: "\u{0}upload", upload: true)) }
       let videos = profileVideoEntries(held.posts).filter { $0.landscape }
+      if let featured = profileFeaturedVideo(tabReads.pinned) { out.append(ProfileRow(id: "\u{0}featured", featured: featured)) }
+      if !videos.isEmpty || videoSort != "recent" { out.append(ProfileRow(id: "\u{0}sorts", sorts: videoSort)) }
       for (i, row) in profileVideoRows(videos).enumerated() {
         out.append(ProfileRow(id: "videos:\(i * PROFILE_VIDEO_COLUMNS)", videos: row))
       }
@@ -608,7 +678,9 @@ public struct ProfileScreen: View {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileMediaEmpty()))
       }
     } else {
-      // A grid tab's first page paints its cells' or cards' skeleton; any other tab the feed's rows'.
+      // A grid tab's first page paints its cells' or cards' skeleton; any other tab the feed's rows'. The Watch tab read again in
+      // another order keeps its chips above it.
+      if key == "watch" && videoSort != "recent" { out.append(ProfileRow(id: "\u{0}sorts", sorts: videoSort)) }
       out.append(ProfileRow(id: "\u{0}loading", skeleton: profileGridTabs.contains(key) ? key : none))
     }
     return out
@@ -649,6 +721,7 @@ public struct ProfileScreen: View {
             onWeb: { href in if let url = URL(string: href) { openURL(url) } },
             onPlace: { path in open(path) },
             onMore: { Task { await readWriters(account, more: true) } },
+            onSort: { order in sortVideos(order) },
           )
         },
       )
@@ -713,6 +786,9 @@ public struct ProfileScreen: View {
         },
       )
         .titleReveal(.onDock)
+        // Over the banner (ProfilePageHeader's `overMedia`): its glyphs alone, light, and the band runs under the status bar, from the
+        // window's top, while the toolbar keeps the status bar's room; it takes its own look as the tab strip docks under it.
+        .tone(load == .loading || user != nil ? .onImage : .default)
         .toolbar {
           // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
           // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
@@ -764,9 +840,27 @@ struct ProfileListCell: View {
   let onPlace: (String) -> Void
   /// The Writers tab's "Load more".
   var onMore: () -> Void = {}
+  /// The Watch tab's order chosen.
+  var onSort: (String) -> Void = { _ in }
 
   var body: some View {
-    if let entry = item.writer {
+    if let row = item.playlists {
+      // The Playlists tab: two cards to a row, 12 under the strip on the first.
+      PlaylistRow(playlists: row, onPlace: onPlace, columns: PROFILE_VIDEO_COLUMNS)
+      .padding(.top, item.id == "playlists:0" ? .md : .none)
+    } else if let order = item.sorts {
+      // The Watch tab's orders (YouTube's chips), 12 under what is above them.
+      FilterChips(
+        chips: PROFILE_VIDEO_SORTS.map { sort in FilterChip(id: sort, label: profileVideoSortLabel(sort), isOn: sort == order) },
+        onToggle: { sort in onSort(sort) },
+        label: String(localized: "profile.videoSort.label", defaultValue: "Sort videos"),
+      )
+      .padding(.top, .md)
+    } else if let featured = item.featured {
+      // The featured video across the column (YouTube's channel trailer), 12 under the strip.
+      ProfileVideoRow(videos: [featured], onPlace: onPlace, columns: 1, kind: .watch)
+      .padding(.top, .md)
+    } else if let entry = item.writer {
       ProfileWriterRow(
         entry: entry,
         showDivider: item.divider,
@@ -792,7 +886,13 @@ struct ProfileListCell: View {
     } else if let card = item.card {
       ProfileCollectionRow(card: card, onPlace: onPlace)
     } else if let tab = item.skeleton {
-      if profileGridTabs.contains(tab) { ProfileGridSkeleton(tab: tab) } else { ProfileCollectionSkeleton(tab: tab) }
+      if profileGridTabs.contains(tab) {
+        ProfileGridSkeleton(tab: tab)
+      } else if tab == "playlists" {
+        PlaylistGridSkeleton(columns: PROFILE_VIDEO_COLUMNS, rows: 2).padding(.top, .md)
+      } else {
+        ProfileCollectionSkeleton(tab: tab)
+      }
     } else if let cells = item.cells {
       ProfileMediaRow(cells: cells, onOpen: onOpen, onPlace: onPlace)
     } else if let videos = item.videos {

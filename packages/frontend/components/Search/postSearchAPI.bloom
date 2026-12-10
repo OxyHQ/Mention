@@ -63,6 +63,26 @@ public func searchPostsPage(
   }
 }
 
+/// A page of the posts with a video matching `query` (the Videos tab): `GET /search` as the Posts tab reads it, with `mediaType=video` and the
+/// tab's filters (`videoSearchParams`).
+public func searchVideosPage(
+  _ client: HTTPClient,
+  _ query: String,
+  cursor: String? = none,
+  filters: VideoSearchFilters = VideoSearchFilters(),
+) async throws -> SearchPostsPage {
+  var params = videoSearchParams(filters)
+  params["query"] = query
+  params["type"] = "posts"
+  if let cursor { params["cursor"] = cursor }
+  do {
+    return searchPostsPage(from: try await client.send(.get, "/search", query: params).json())
+  } catch {
+    if isUnauthorized(error) { return SearchPostsPage() }
+    throw error
+  }
+}
+
 /// A page of the reader's saved posts matching `query` (`searchService.searchSavedPage`): by cursor, or page 1 of `limit` for a lane.
 public func searchSavedPage(
   _ client: HTTPClient,

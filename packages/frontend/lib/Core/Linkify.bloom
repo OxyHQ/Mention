@@ -6,6 +6,8 @@
 // the leftmost match wins, and scanning resumes after it. A bare `@name` stays prose on purpose
 // (`linkifyPattern.ts`: it would name whoever holds that name here).
 
+import MediaParts
+
 /// A run of text: plain (`kind` empty), an address (`url`, `href` the address to open), a place of
 /// the app (`route`, `href` its path: `/@name`, `/hashtag/tag`, `/search/%24TAG`,
 /// `/mention?uri=…`), or a caller's own kind (`more`, a "Read more" at the end).
@@ -314,6 +316,29 @@ public func linkifyRuns(_ text: String) -> [LinkRun] {
     }
   }
   if !plain.isEmpty { out.append(LinkRun(text: plain)) }
+  return out
+}
+
+/// `runs` with the times their plain text names as runs of their own (kind `time`, `href` the seconds), each pressed to move the
+/// player there (YouTube's linked timestamps in a description and its comments); a time past the video's end (`duration`, when
+/// known) stays prose, and so does every time inside a link, a mention or a tag.
+public func linkTimeRuns(_ runs: [LinkRun], duration: Double = 0) -> [LinkRun] {
+  var out: [LinkRun] = []
+  for run in runs {
+    let times = run.kind.isEmpty ? mediaTimestamps(in: run.text, duration: duration) : []
+    if times.isEmpty {
+      out.append(run)
+      continue
+    }
+    var at = 0
+    for time in times {
+      if time.start > at { out.append(LinkRun(text: String(run.text.dropFirst(at).prefix(time.start - at)))) }
+      out.append(LinkRun(text: String(run.text.dropFirst(time.start).prefix(time.end - time.start)), kind: "time", href: "\(Int(time.seconds))"))
+      at = time.end
+    }
+    let rest = String(run.text.dropFirst(at))
+    if !rest.isEmpty { out.append(LinkRun(text: rest)) }
+  }
   return out
 }
 

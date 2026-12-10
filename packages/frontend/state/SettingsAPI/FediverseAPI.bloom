@@ -1,0 +1,43 @@
+// What the fediverse settings send and read, as data (the tests read them): the account's sharing flag, which is the Oxy
+// account's (`oxyServices.privacy.updateSettings({ fediverseSharing })`: `PATCH /privacy/:id/privacy` on Oxy's API), Mention's
+// notice that it changed (`POST /federation/sharing-changed`), and the account's handle on the fediverse
+// (`utils/localFederatedHandle.ts`).
+
+import Core
+
+/// The fediverse handles' domain (`FEDERATION_HANDLE_DOMAIN`, `FEDERATION_DOMAIN`'s default): never the web host, so the handle
+/// stays `@user@mention.earth` when the web moves to mention.org.
+public let mentionFederationHandleDomain = "mention.earth"
+
+/// One of this instance's accounts on the fediverse (`localFederatedHandle`): `@<username>@mention.earth`.
+public func localFederatedHandle(_ username: String) -> String {
+  "@\(username)@\(mentionFederationHandleDomain)"
+}
+
+/// One request of the fediverse settings, as data.
+public struct FediverseRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// `PATCH /privacy/:id/privacy` `{ fediverseSharing }` on Oxy's API (`privacy.updateSettings`, the account's id percent-encoded):
+/// whether the account's profile and posts are shared across the fediverse.
+public func fediverseSharingRequest(_ userId: String, _ on: Bool) -> FediverseRequest {
+  FediverseRequest(
+    method: HTTPMethod.patch,
+    path: "/privacy/\(percentEncoded(userId))/privacy",
+    body: jsonObject(["fediverseSharing": Bool.encode(on)]),
+  )
+}
+
+/// `POST /federation/sharing-changed` on Mention's API: no body, the server reads the flag from Oxy itself and, turned off, queues
+/// the remote cleanup.
+public func fediverseSharingChangedRequest() -> FediverseRequest {
+  FediverseRequest(method: HTTPMethod.post, path: "/federation/sharing-changed")
+}
+
+/// Whether the account shares to the fediverse (`user?.fediverseSharing !== false`): on unless the account says it is off.
+public func fediverseSharingOf(_ user: JSONValue?) -> Bool {
+  user?.object?["fediverseSharing"]?.bool != false
+}

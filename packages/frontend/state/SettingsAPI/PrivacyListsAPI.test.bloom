@@ -1,0 +1,137 @@
+import SettingsAPI
+
+test("privacy lists: blocks and restrictions are read and written on Oxy") {
+  let read = privacyRelationReadRequest(.blocked)
+  #expect(read.oxy)
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/privacy/blocked")
+  let restrict = privacyRelationWriteRequest(.restricted, "u1", on: true)
+  #expect(restrict.oxy)
+  #expect(restrict.method == HTTPMethod.post)
+  #expect(restrict.path == "/privacy/restricted/u1")
+  #expect(restrict.body == none)
+  let unblock = privacyRelationWriteRequest(.blocked, "u2", on: false)
+  #expect(unblock.method == HTTPMethod.delete)
+  #expect(unblock.path == "/privacy/blocked/u2")
+}
+
+test("privacy lists: a write is followed by Mention's POST /privacy/refresh, with no body") {
+  let refresh = privacyRefreshRequest()
+  #expect(!refresh.oxy)
+  #expect(refresh.method == HTTPMethod.post)
+  #expect(refresh.path == "/privacy/refresh")
+  #expect(refresh.body == none)
+}
+
+test("privacy lists: the accounts are one POST /users/by-ids per 100 ids, deduplicated") {
+  var ids: [String] = []
+  for index in 0..<150 { ids.append("id\(index)") }
+  ids.append("id3")
+  ids.append(" ")
+  let requests = privacyUsersRequests(ids)
+  #expect(requests.count == 2)
+  #expect(requests[0].oxy)
+  #expect(requests[0].method == HTTPMethod.post)
+  #expect(requests[0].path == "/users/by-ids")
+  #expect(requests[0].body?.object?["ids"]?.array?.count == 100)
+  #expect(requests[1].body?.object?["ids"]?.array?.count == 50)
+  #expect(privacyUsersRequests([]).isEmpty)
+}
+
+test("privacy lists: people are searched on Oxy, 20 at most") {
+  let search = privacyPeopleSearchRequest("ada")
+  #expect(search.oxy)
+  #expect(search.path == "/profiles/search")
+  #expect(search.query["query"] == "ada")
+  #expect(search.query["limit"] == "20")
+}
+
+test("privacy lists: a relation's ids come from its key, an embedded account or the row") {
+  let body = try JSON.parse(
+    "[{\"_id\":\"r1\",\"blockedId\":{\"_id\":\"a\",\"username\":\"ada\"}},{\"blockedId\":\"b\"},{\"userId\":\"c\"},{}]",
+  )
+  #expect(privacyRelationIds(body, .blocked) == ["a", "b", "c"])
+  let wrapped = try JSON.parse("{\"data\":[{\"restrictedId\":{\"_id\":\"z\"}}]}")
+  #expect(privacyRelationIds(wrapped, .restricted) == ["z"])
+}
+
+test("privacy lists: resolved accounts keep the list's order and drop the unresolved") {
+  let found = privacyAccounts(
+    try JSON.parse("{\"data\":[{\"id\":\"b\",\"username\":\"bo\",\"name\":{\"displayName\":\"Bo\"}},{\"id\":\"a\",\"handle\":\"ada\"}]}"),
+  )
+  let resolved = privacyResolved(["a", "gone", "b"], found)
+  #expect(resolved.map { $0.id } == ["a", "b"])
+  #expect(resolved[1].displayName == "Bo")
+  #expect(privacyPlainHandle(resolved[0]) == "ada")
+  #expect(privacyPlainHandle(resolved[1]) == "bo")
+}
+
+test("privacy lists: a normalized handle qualifies a federated account and refuses a route") {
+  #expect(privacyNormalizedHandle(PrivacyAccount(id: "1", username: "@ada")) == "ada")
+  #expect(
+    privacyNormalizedHandle(PrivacyAccount(id: "2", username: "bo", isFederated: true, domain: "mastodon.social")) == "bo@mastodon.social",
+  )
+  #expect(privacyNormalizedHandle(PrivacyAccount(id: "3", username: "x/y")) == none)
+  #expect(privacyNormalizedHandle(PrivacyAccount(id: "4")) == none)
+}
+
+test("muted accounts: GET /mute, DELETE /mute/:id, and every mute listed even when Oxy no longer resolves it") {
+  let read = mutedAccountsReadRequest()
+  #expect(!read.oxy)
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/mute")
+  let unmute = unmuteAccountRequest("a")
+  #expect(!unmute.oxy)
+  #expect(unmute.method == HTTPMethod.delete)
+  #expect(unmute.path == "/mute/a")
+  let ids = mutedAccountIds(try JSON.parse("{\"mutes\":[{\"mutedId\":\"a\"},{\"mutedId\":\"gone\"}],\"count\":2}"))
+  #expect(ids == ["a", "gone"])
+  let entries = mutedAccountEntries(ids, [PrivacyAccount(id: "a", username: "ada", displayName: "Ada")])
+  #expect(entries.count == 2)
+  #expect(entries[0].account?.displayName == "Ada")
+  #expect(entries[1].account == none)
+}
+
+test("muted lanes: GET /lanes/muted and DELETE /lanes/:id/mute, each lane with its owner's handle") {
+  #expect(mutedLanesReadRequest().path == "/lanes/muted")
+  let unmute = unmuteLaneRequest("l1")
+  #expect(!unmute.oxy)
+  #expect(unmute.method == HTTPMethod.delete)
+  #expect(unmute.path == "/lanes/l1/mute")
+  let lanes = mutedLaneEntries(
+    try JSON.parse(
+      "{\"data\":[{\"lane\":{\"id\":\"l1\",\"name\":\"Cats\"},\"owner\":{\"id\":\"o\",\"username\":\"ada\",\"name\":{\"displayName\":\"Ada\"}},\"createdAt\":\"x\"}]}",
+    ),
+  )
+  #expect(lanes == [MutedLaneEntry(id: "l1", name: "Cats", ownerHandle: "ada")])
+}
+
+test("hidden words: a hashtag is sent tag-only, a word with the server's default targets") {
+  let tag = muteWordCreateRequest("  #Cats ")
+  #expect(!tag.oxy)
+  #expect(tag.method == HTTPMethod.post)
+  #expect(tag.path == "/mute-words")
+  #expect(tag.body?.object?["value"]?.string == "#Cats")
+  #expect(tag.body?.object?["targets"]?.array?.first?.string == "tag")
+  let word = muteWordCreateRequest("spoiler")
+  #expect(word.body?.object?["value"]?.string == "spoiler")
+  #expect(word.body?.object?["targets"] == none)
+  #expect(word.body?.object?.count == 1)
+  let remove = muteWordRemoveRequest("w1")
+  #expect(remove.method == HTTPMethod.delete)
+  #expect(remove.path == "/mute-words/w1")
+  #expect(muteWordsReadRequest().path == "/mute-words")
+}
+
+test("hidden words: a tag-only entry shows as #value, anything else as written") {
+  let words = muteWordEntries(
+    try JSON.parse(
+      "{\"data\":[{\"id\":\"1\",\"value\":\"cats\",\"targets\":[\"tag\"]},{\"id\":\"2\",\"value\":\"spoiler\",\"targets\":[\"content\",\"tag\"]}]}",
+    ),
+  )
+  #expect(words.count == 2)
+  #expect(words[0].isHashtag)
+  #expect(words[0].displayValue == "#cats")
+  #expect(!words[1].isHashtag)
+  #expect(words[1].displayValue == "spoiler")
+}

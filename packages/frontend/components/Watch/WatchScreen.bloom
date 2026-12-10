@@ -2,15 +2,56 @@
 // cards (`VideoPreviewCard`, here MentionProfile's `ProfileVideoCard` in its Watch form) read page by page from
 // `GET /feed/mtn?descriptor=videos&orientation=landscape`, and the shelf of clips (the tall ones) after the first row.
 // One source for the web and Android; a card opens where its address leads (`onPlace`).
+//
+// YouTube's home on top of it: a chip per topic after All / Videos / Clips (`GET /topics/categories`; a topic's grid is its feed,
+// `topic|<slug>`, its wide videos), and under All, for a signed-in reader, "Continue watching" (their watch history, each card with
+// its red line) above the first row and "Following" (the wide videos of the people they follow, `following_videos`) under it,
+// each shelf on its skeleton while it is read and gone when it has nothing. The page is the shell's main panel beside its right rail,
+// as every other page.
 
+import Core
+import Media
+import MediaParts
+import MentionTypes
 import Profile
 import Search
+import Session
 
-/// The chips (`FILTER_KEYS`): everything, the wide videos alone, or the clips alone.
+/// The chips (`FILTER_KEYS`): everything, the wide videos alone, the clips alone, or a topic's wide videos.
 enum WatchFilter: String {
   case all
   case videos
   case clips
+  case topic
+}
+
+/// A topic's chip: the slug its feed is read by (`topic|<slug>`) and its name in the reader's language.
+public struct WatchTopic: Equatable {
+  public let slug: String
+  public let name: String
+}
+
+/// The topic categories (`GET /topics/categories`), each named in `language` when it has a translation; none when they cannot be read.
+public func watchTopics(_ client: HTTPClient, language: String) async -> [WatchTopic] {
+  guard let body = try? await client.send(.get, "/topics/categories").json() else { return [] }
+  var out: [WatchTopic] = []
+  for item in body.object?["topics"]?.array ?? [] {
+    guard let fields = item.object, let slug = fields["slug"]?.string, !slug.isEmpty else { continue }
+    let own = fields["translations"]?.object?[language]?.object?["displayName"]?.string
+    out.append(WatchTopic(slug: slug, name: own ?? fields["displayName"]?.string ?? slug))
+  }
+  return out
+}
+
+/// The videos of a history page, each its own video (the one the reader watched) as a card draws it, the posts no longer readable left out.
+public func watchHistoryEntries(_ items: [WatchHistoryItem]) -> [ProfileVideoEntry] {
+  var out: [ProfileVideoEntry] = []
+  for item in items {
+    guard let post = item.post else { continue }
+    let videos = profileVideoEntries([ProfilePost(id: post.id, post: post)])
+    if let video = videos.first(where: { $0.index == item.mediaIndex }) ?? videos.first { out.append(video) }
+  }
+  return out
 }
 
 /// A row of the grid: its key and its cards.
@@ -31,6 +72,13 @@ let WATCH_CLIP_INSET = 13.0
 /// The skeleton's two lines (`height: 16`, `height: 12`).
 let WATCH_SKELETON_TITLE = VIDEO_SKELETON_TITLE
 let WATCH_SKELETON_META = VIDEO_SKELETON_META
+/// A video card's width on a shelf (Continue watching, Following): a phone's, then a wider window's.
+let WATCH_SHELF_CARD = 240.0
+let WATCH_SHELF_CARD_WIDE = 280.0
+/// How many videos a shelf reads.
+let WATCH_SHELF_PAGE = 16
+/// How many more pages a topic's grid reads at most while they bring too few wide videos.
+let WATCH_TOPIC_PAGES = 4
 
 public struct WatchScreen: View {
   /// A card's address: `/watch/<id>` for a video, `/clips/<postId>` for a clip.
@@ -51,12 +99,43 @@ public struct WatchScreen: View {
   @State private var clips: [ProfileVideoEntry] = []
   @State private var clipsLoading: Bool = true
   @State private var clipsFailed: Bool = false
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  /// The chosen topic's slug, while the topic chip is on.
+  @State private var topic: String = ""
+  @State private var topics: [WatchTopic] = []
+  /// Continue watching and Following, and whether each is still being read.
+  @State private var watched: [ProfileVideoEntry] = []
+  @State private var watchedLoading: Bool = true
+  @State private var followed: [ProfileVideoEntry] = []
+  @State private var followedLoading: Bool = true
 
   /// The grid's columns: the original measures the page less its 16 sides (4 from 1120, 3 from 720, 2 from 460, else 1). The page is
   /// the shell's 620 main panel from `lg` and about a tablet's width below it (2), a phone's under 460 (1); here by the window's size class.
   func columns() -> Int {
     if viewport.wide || viewport.regular { return 2 }
     return 1
+  }
+
+  /// The grid's feed: the chosen topic's, else the videos.
+  func descriptor() -> String { filter == .topic && !topic.isEmpty ? "topic|\(topic)" : "videos" }
+
+  /// Continue watching: the reader's history, newest first (`GET /watch/history`).
+  func readWatched() async {
+    watchedLoading = true
+    if session.signedIn, let page = try? await readWatchHistory(client) { watched = watchHistoryEntries(page.items) } else { watched = [] }
+    watchedLoading = false
+  }
+
+  /// Following: the wide videos of the people the reader follows (`following_videos`).
+  func readFollowed() async {
+    followedLoading = true
+    if session.signedIn, let page = try? await descriptorFeedPage(client, "following_videos", limit: WATCH_SHELF_PAGE) {
+      followed = firstVideoEntries(page.posts, landscape: true)
+    } else {
+      followed = []
+    }
+    followedLoading = false
   }
 
   /// The next page of wide videos (`useInfiniteQuery`): appended, each post once.
@@ -67,7 +146,7 @@ public struct WatchScreen: View {
     do {
       let page = try await descriptorFeedPage(
         client,
-        "videos",
+        descriptor(),
         after: first ? none : cursor,
         limit: WATCH_PAGE,
         orientation: "landscape",
@@ -102,7 +181,58 @@ public struct WatchScreen: View {
       FilterChip(id: "all", label: String(localized: "videos.browseAll", defaultValue: "All"), isOn: filter == .all),
       FilterChip(id: "videos", label: String(localized: "sidebar.videos", defaultValue: "Videos"), isOn: filter == .videos),
       FilterChip(id: "clips", label: String(localized: "videos.clips", defaultValue: "Clips"), isOn: filter == .clips),
-    ]
+    ] + topics.map { t in FilterChip(id: "topic:\(t.slug)", label: t.name, isOn: filter == .topic && topic == t.slug) }
+  }
+
+  /// A topic's grid: its feed carries every kind of post, so a few more pages are read while they bring too few wide videos for a row.
+  func readTopic() async {
+    await readVideos(first: true)
+    var tries = 0
+    while filter == .topic && hasMore && !videosFailed && tries < WATCH_TOPIC_PAGES && firstVideoEntries(posts, landscape: true).count < columns() {
+      tries += 1
+      await readVideos(first: false)
+    }
+  }
+
+  /// A chip pressed: a topic reads its own grid from the first page, and leaving one reads the videos again.
+  func choose(_ id: String) {
+    let wasTopic = filter == .topic ? topic : ""
+    let nextTopic = id.hasPrefix("topic:") ? String(id.dropFirst(6)) : ""
+    filter = id.hasPrefix("topic:") ? .topic : (WatchFilter(rawValue: id) ?? .all)
+    topic = nextTopic
+    if wasTopic != nextTopic {
+      posts = []
+      cursor = none
+      hasMore = true
+      Task { await readTopic() }
+    }
+  }
+
+  /// A shelf card's width: 280 from `sm`, 240 on a phone.
+  func shelfCard() -> Double { viewport.regular || viewport.wide ? WATCH_SHELF_CARD_WIDE : WATCH_SHELF_CARD }
+
+  /// A shelf of video cards (Continue watching, Following): its skeleton while it is read, nothing when it is empty.
+  func videoShelf(_ heading: String, _ glyph: Glyph, _ videos: [ProfileVideoEntry], loading: Bool) -> View {
+    VStack(spacing: .none) {
+      if loading && videos.isEmpty {
+        MediaShelf(
+          title: heading,
+          icon: glyph,
+          cardInset: WATCH_CLIP_INSET,
+        ) {
+          for key in 0..<4 { VideoCardSkeleton(kind: .watch).frame(width: shelfCard()).id(key) }
+        }
+      } else if !videos.isEmpty {
+        MediaShelf(
+          title: heading,
+          icon: glyph,
+          cardInset: WATCH_CLIP_INSET,
+        ) {
+          for video in videos { ProfileVideoCard(video: video, onPlace: onPlace, kind: .watch).frame(width: shelfCard()).id(video.postId) }
+        }
+      }
+    }
+    .frame(width: .full)
   }
 
   /// The grid's rows; with the shelf showing under "All", the first row goes above it (`featuredCount`).
@@ -116,7 +246,7 @@ public struct WatchScreen: View {
   /// The shelf's card width: 164 from `sm`, the window's size class here.
   func clipWidth() -> Double { viewport.regular || viewport.wide ? WATCH_CLIP_WIDTH_WIDE : WATCH_CLIP_WIDTH }
 
-  func hasShelf() -> Bool { !clips.isEmpty && filter != .videos }
+  func hasShelf() -> Bool { !clips.isEmpty && filter != .videos && filter != .topic }
 
   /// Above the grid: the chips, the first row under "All" when the shelf shows, and the shelf (or the clips' skeleton or
   /// empty state under "Clips").
@@ -126,45 +256,30 @@ public struct WatchScreen: View {
     VStack(alignment: .leading, spacing: .lg) {
       FilterChips(
         chips: chips(),
-        onToggle: { id in filter = WatchFilter(rawValue: id) ?? .all },
+        onToggle: { id in choose(id) },
         label: String(localized: "search.filters.label", defaultValue: "Filter posts"),
       )
+      if filter == .all && session.signedIn {
+        videoShelf(String(localized: "watch.home.continue", defaultValue: "Continue watching"), .history, watched, loading: watchedLoading)
+      }
       if featured, let row = first {
         ProfileVideoRow(videos: row, onPlace: onPlace, columns: columns(), kind: .watch, alone: true)
       }
+      if filter == .all && session.signedIn {
+        videoShelf(String(localized: "videos.tabs.following", defaultValue: "Following"), .userFollow, followed, loading: followedLoading)
+      }
       if hasShelf() {
-        VStack(alignment: .leading, spacing: .sm) {
-          HStack(alignment: .center, spacing: .md) {
-            HStack(alignment: .center, spacing: .sm) {
-              Icon(.video).size(.lg).foregroundStyle(.primary)
-              // `text-lg font-bold`: 18 on 28.
-              Text(String(localized: "videos.clips", defaultValue: "Clips")).font("18").leading("28px").weight(.bold).headingLevel(2)
-            }
-            .grow()
-            Button(String(localized: "videos.openClips", defaultValue: "Open clips"))
-            .size(.sm)
-            .style(.subtle)
-            .onPress { onClips() }
+        // `styles.clipTrack`: the cards 4 apart, 13 in from the sides (`WATCH_INSET - 3`), each its 3 round its poster.
+        MediaShelf(
+          title: String(localized: "videos.clips", defaultValue: "Clips"),
+          icon: .video,
+          action: MediaShelfAction(label: String(localized: "videos.openClips", defaultValue: "Open clips"), onPress: { onClips() }),
+          cardInset: WATCH_CLIP_INSET,
+        ) {
+          for clip in clips {
+            ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId)
           }
-          // Across the shelf (`flex-row justify-between`): "Open clips" at the far end.
-          .frame(width: .full)
-          .padding(.horizontal, .lg)
-          ScrollArea {
-            // `styles.clipTrack`: the cards 4 apart, 13 in from the sides (`WATCH_INSET - 3`), each its 3 round its poster.
-            HStack(alignment: .top, spacing: .xs) {
-              for clip in clips {
-                ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId)
-              }
-            }
-            .padding(.horizontal, WATCH_CLIP_INSET)
-          }
-          .axis(.horizontal)
-          .scrollbar(.never)
-          .alignSelf(.stretch)
-          .label(String(localized: "videos.clips", defaultValue: "Clips"))
         }
-        // The page's width (`min-w-0`, the track `w-full min-w-0`): the clips scroll inside it, they never widen it.
-        .frame(width: .full)
       } else if filter == .clips && clipsLoading {
         HStack(alignment: .top, spacing: .xs) {
           for key in 0..<4 { VideoCardSkeleton(kind: .clip).frame(width: clipWidth()).id(key) }
@@ -232,6 +347,8 @@ public struct WatchScreen: View {
     let featured = filter == .all && hasShelf()
     let list = rows(featured: featured)
     let empty = firstVideoEntries(posts, landscape: true).isEmpty
+    // The grid's rows take the list's whole width (Bloom's `VirtualList`: the main panel), and the next page is read as its end
+    // comes near.
     VirtualList(list, { row in ProfileVideoRow(videos: row.item.videos, onPlace: onPlace, columns: columns(), kind: .watch) })
     .itemKey { row, _ in row.id }
     .onEndReached(filter != .clips && hasMore && !videosFailed ? { Task { await readVideos(first: false) } } : none, 2)
@@ -249,8 +366,16 @@ public struct WatchScreen: View {
     )
     .task {
       Task { await readClips() }
+      Task { topics = await watchTopics(client, language: locale.identifier) }
       await readVideos(first: true)
     }
+    // The shelves are the reader's: read again when the session says who it is, and when the page comes back in front (a video
+    // watched since moves to the front of Continue watching).
+    .task(id: "\(session.signedIn)|\(session.accountId ?? "")") {
+      Task { await readFollowed() }
+      await readWatched()
+    }
+    .onScreenFocus { if session.signedIn { Task { await readWatched() } } }
   }
 }
 

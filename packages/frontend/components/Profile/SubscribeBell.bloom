@@ -1,0 +1,56 @@
+// The bell beside Follow (YouTube's, on a video's channel row and on a channel's header): rung, the reader is told about every new
+// post of the author (`POST /subscriptions/:authorId`), and pressed again, no longer (`DELETE`). The API has one level, on or off,
+// so the bell is a toggle, never a menu of levels it cannot keep. Read once per author (`GET /subscriptions/:authorId/status`),
+// painted at once on a press and put back with a toast when the server refuses. Drawn only for a signed-in reader, never on their
+// own account. One source for the web and Android.
+
+import Media
+import Session
+
+public struct SubscribeBell: View {
+  let authorId: String
+  /// The author's name, for what the toast says.
+  var name: String = ""
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  /// Whether the bell is rung; none until the status is read.
+  @State private var subscribed: Bool? = none
+  @State private var busy: Bool = false
+
+  func toggle() async {
+    guard let was = subscribed, !busy else { return }
+    busy = true
+    subscribed = !was
+    let ok = await sendWatchWrite(client, subscriptionRequest(authorId, on: !was))
+    busy = false
+    if !ok {
+      subscribed = was
+      toast(String(localized: "watch.bell.failed", defaultValue: "Couldn’t change notifications. Try again."), type: "error")
+      return
+    }
+    toast(
+      !was ? String(localized: "watch.bell.on", args: ["name": name], defaultValue: "You’ll be notified of new posts from {name}")
+        : String(localized: "watch.bell.off", args: ["name": name], defaultValue: "Notifications from {name} are off"),
+      type: "info",
+    )
+  }
+
+  public var body: some View {
+    if session.signedIn && !authorId.isEmpty && authorId != session.accountId {
+      let on = subscribed ?? false
+      Button(Icon(on ? .notification3Fill : .notification3))
+      .iconOnly()
+      .style(.subtle)
+      .tint(.neutral)
+      .pressed(on)
+      .disabled(subscribed == none)
+      .label(
+        on ? String(localized: "watch.bell.turnOff", defaultValue: "Turn off notifications for new posts")
+          : String(localized: "watch.bell.turnOn", defaultValue: "Get notified of new posts"),
+      )
+      .onPress { Task { await toggle() } }
+      .task(id: "\(authorId)|\(session.accountId ?? "")") { subscribed = await readSubscribed(client, authorId) }
+    }
+  }
+}

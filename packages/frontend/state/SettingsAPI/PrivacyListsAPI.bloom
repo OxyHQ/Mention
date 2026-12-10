@@ -1,0 +1,296 @@
+// What the privacy list pages (`pages/privacy/blocked.tsx`, `restricted.tsx`, `muted-accounts.tsx`, `muted-lanes.tsx`,
+// `hidden-words.tsx`) send and read, as data: the requests each one makes (the tests read them) and the answers' parsers.
+//
+// Blocks and restrictions belong to Oxy (`oxyServices.privacy`: `GET /privacy/blocked`, `POST|DELETE /privacy/blocked/:id`, the same
+// for `restricted`), and the accounts are read from Oxy in one bulk lookup (`users.getMany`: `POST /users/by-ids`, 100 ids a request)
+// and searched there (`users.search`: `GET /profiles/search`). Mention only holds each viewer's lists for a short window, so a write
+// there is followed by `POST /privacy/refresh` (`refreshPrivacyLists`). Muted accounts (`muteService`: `GET /mute`, `DELETE /mute/:id`),
+// muted lanes (`lanesService`: `GET /lanes/muted`, `DELETE /lanes/:id/mute`) and muted words (`muteWordsService`: `GET /mute-words`,
+// `POST /mute-words`, `DELETE /mute-words/:id`) are Mention's.
+
+/// One request a privacy list page sends, as data: which API (`oxy`: Oxy's, else Mention's), the method, the path and the body.
+public struct PrivacyListRequest: Equatable {
+  public let oxy: Bool
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// Oxy's list of a relation the viewer holds on others: `blocked` or `restricted`.
+public enum PrivacyRelation: String {
+  case blocked
+  case restricted
+
+  /// The key each row of `GET /privacy/<relation>` names the other account under (`blockedId`, `restrictedId`).
+  public var responseKey: String { self == .blocked ? "blockedId" : "restrictedId" }
+}
+
+/// `GET /privacy/blocked` or `/privacy/restricted` on Oxy (`oxyServices.privacy.blocked()`/`restricted()`).
+public func privacyRelationReadRequest(_ relation: PrivacyRelation) -> PrivacyListRequest {
+  PrivacyListRequest(oxy: true, method: HTTPMethod.get, path: "/privacy/\(relation.rawValue)")
+}
+
+/// `POST /privacy/<relation>/:id` (block, restrict) or, `on` false, `DELETE` (unblock, unrestrict) on Oxy.
+public func privacyRelationWriteRequest(_ relation: PrivacyRelation, _ userId: String, on: Bool) -> PrivacyListRequest {
+  PrivacyListRequest(
+    oxy: true,
+    method: on ? HTTPMethod.post : HTTPMethod.delete,
+    path: "/privacy/\(relation.rawValue)/\(percentEncoded(userId))",
+  )
+}
+
+/// `POST /privacy/refresh` on Mention (`refreshPrivacyLists`): drops the viewer's held Oxy lists so the feed acts on a write now.
+public func privacyRefreshRequest() -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.post, path: "/privacy/refresh")
+}
+
+/// How many ids one `POST /users/by-ids` takes (`USERS_BY_IDS_CHUNK_SIZE`).
+public let privacyUsersChunk = 100
+
+/// `users.getMany(ids)`: `POST /users/by-ids` on Oxy, `{ ids }`, one request per 100 ids (deduplicated, blank ones dropped).
+public func privacyUsersRequests(_ ids: [String]) -> [PrivacyListRequest] {
+  var unique: [String] = []
+  for id in ids {
+    if !id.trimmed().isEmpty && !unique.contains(id) { unique.append(id) }
+  }
+  var requests: [PrivacyListRequest] = []
+  var start = 0
+  while start < unique.count {
+    let end = min(start + privacyUsersChunk, unique.count)
+    let chunk = Array(unique[start..<end])
+    requests
+    .append(
+      PrivacyListRequest(
+        oxy: true,
+        method: HTTPMethod.post,
+        path: "/users/by-ids",
+        body: jsonObject(["ids": Array.encode(chunk, { String.encode($0) })]),
+      ),
+    )
+    start = end
+  }
+  return requests
+}
+
+/// `users.getMany(ids)`: the accounts Oxy resolves, chunk by chunk. Like the SDK's it never throws: a chunk that fails adds nothing.
+public func privacyLookup(_ ids: [String], oxy: HTTPClient) async -> [PrivacyAccount] {
+  var accounts: [PrivacyAccount] = []
+  for request in privacyUsersRequests(ids) {
+    if let response = try? await oxy.send(request.method, request.path, json: request.body) {
+      if let body = try? response.json() { accounts.append(contentsOf: privacyAccounts(body)) }
+    }
+  }
+  return accounts
+}
+
+/// `users.search(query, { limit: 20 })`: `GET /profiles/search` on Oxy.
+public func privacyPeopleSearchRequest(_ query: String) -> PrivacyListRequest {
+  PrivacyListRequest(oxy: true, method: HTTPMethod.get, path: "/profiles/search", query: ["query": query, "limit": "20"])
+}
+
+/// `muteService.getMutedUsers()`: `GET /mute` on Mention.
+public func mutedAccountsReadRequest() -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.get, path: "/mute")
+}
+
+/// `muteService.unmuteUser(id)`: `DELETE /mute/:id` on Mention.
+public func unmuteAccountRequest(_ userId: String) -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.delete, path: "/mute/\(percentEncoded(userId))")
+}
+
+/// `lanesService.listMuted()`: `GET /lanes/muted` on Mention.
+public func mutedLanesReadRequest() -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.get, path: "/lanes/muted")
+}
+
+/// `lanesService.unmute(id)`: `DELETE /lanes/:id/mute` on Mention.
+public func unmuteLaneRequest(_ laneId: String) -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.delete, path: "/lanes/\(percentEncoded(laneId))/mute")
+}
+
+/// `muteWordsService.list()`: `GET /mute-words` on Mention.
+public func muteWordsReadRequest() -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.get, path: "/mute-words")
+}
+
+/// `muteWordsService.create(raw)`: `POST /mute-words`. An entry starting with `#` is sent tag-only (`{ value, targets: ["tag"] }`);
+/// a word is sent as `{ value }`, the server's default targets.
+public func muteWordCreateRequest(_ raw: String) -> PrivacyListRequest {
+  let value = raw.trimmed()
+  var fields: [String: JSONValue] = ["value": String.encode(value)]
+  if value.hasPrefix("#") { fields["targets"] = Array.encode(["tag"], { String.encode($0) }) }
+  return PrivacyListRequest(oxy: false, method: HTTPMethod.post, path: "/mute-words", body: jsonObject(fields))
+}
+
+/// `muteWordsService.remove(id)`: `DELETE /mute-words/:id`.
+public func muteWordRemoveRequest(_ id: String) -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.delete, path: "/mute-words/\(percentEncoded(id))")
+}
+
+/// Sends `request` on Oxy's client or Mention's, and gives the answer's JSON (`null` for an empty body, as `POST /privacy/refresh`'s 204).
+public func privacyListSend(_ request: PrivacyListRequest, mention: HTTPClient, oxy: HTTPClient) async throws -> JSONValue {
+  let client = request.oxy ? oxy : mention
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status == 204 { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+/// The rows an answer carries: the array itself, or the API's `{ data }` envelope's.
+public func privacyListRows(_ body: JSONValue) -> [JSONValue] {
+  if let rows = body.array { return rows }
+  return body.object?["data"]?.array ?? []
+}
+
+/// The other accounts' ids of `GET /privacy/<relation>`: the row's `blockedId`/`restrictedId` (an id, or the account with its `_id`),
+/// else its own `id`, `_id` or `userId`, as the original reads them.
+public func privacyRelationIds(_ body: JSONValue, _ relation: PrivacyRelation) -> [String] {
+  var ids: [String] = []
+  for row in privacyListRows(body) {
+    guard let entry = row.object else { continue }
+    var id: String? = none
+    if let target = entry[relation.responseKey] {
+      id = target.string ?? target.object?["_id"]?.string
+    }
+    if id == none { id = entry["id"]?.string ?? entry["_id"]?.string ?? entry["userId"]?.string }
+    if let found = id, !found.isEmpty { ids.append(found) }
+  }
+  return ids
+}
+
+/// An Oxy account as these lists draw it: its id, name and the fields its handle is made from.
+public struct PrivacyAccount: Equatable {
+  public let id: String
+  public var username: String? = none
+  public var handle: String? = none
+  public var displayName: String? = none
+  public var isFederated: Bool = false
+  public var type: String? = none
+  public var instance: String? = none
+  public var domain: String? = none
+}
+
+/// One account object (Oxy's `User`, a search result, a lane's owner); none without an id.
+public func privacyAccount(_ value: JSONValue) -> PrivacyAccount? {
+  guard let user = value.object else { return none }
+  guard let id = user["id"]?.string ?? user["_id"]?.string, !id.isEmpty else { return none }
+  let name = user["name"]
+  return PrivacyAccount(
+    id: id,
+    username: user["username"]?.string,
+    handle: user["handle"]?.string,
+    displayName: name?.object?["displayName"]?.string ?? user["displayName"]?.string,
+    isFederated: user["isFederated"]?.bool ?? false,
+    type: user["type"]?.string,
+    instance: user["instance"]?.string,
+    domain: user["federation"]?.object?["domain"]?.string,
+  )
+}
+
+/// The accounts of `POST /users/by-ids` or `GET /profiles/search` (an array, or `{ data }`).
+public func privacyAccounts(_ body: JSONValue) -> [PrivacyAccount] {
+  privacyListRows(body).compactMap { privacyAccount($0) }
+}
+
+/// `ids` in their order with the account each resolved to, dropping those the lookup did not return (blocked, restricted).
+public func privacyResolved(_ ids: [String], _ accounts: [PrivacyAccount]) -> [PrivacyAccount] {
+  var byId: [String: PrivacyAccount] = [:]
+  for account in accounts { byId[account.id] = account }
+  return ids.compactMap { byId[$0] }
+}
+
+/// The handle the blocked and restricted rows show (`user.username || user.handle || ''`).
+public func privacyPlainHandle(_ account: PrivacyAccount) -> String {
+  if let username = account.username, !username.isEmpty { return username }
+  return account.handle ?? ""
+}
+
+/// `getNormalizedUserHandle`: the username (else the handle) without its `@`, `user@instance` for a federated account whose
+/// username names no instance; none when it is empty or route-like.
+public func privacyNormalizedHandle(_ account: PrivacyAccount) -> String? {
+  func part(_ value: String?) -> String? {
+    guard let value else { return none }
+    var trimmed = value.trimmed()
+    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
+    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") { return none }
+    return trimmed
+  }
+  guard let username = part(account.username ?? account.handle) else { return none }
+  let federated = account.isFederated || account.type == "federated"
+  if federated, let instance = part(account.instance ?? account.domain), !username.contains("@") {
+    return "\(username)@\(instance)"
+  }
+  return username
+}
+
+/// The muted ids of `GET /mute` (`{ mutes: [{ mutedId }] }`), newest first.
+public func mutedAccountIds(_ body: JSONValue) -> [String] {
+  let mutes = body.object?["mutes"]?.array ?? body.object?["data"]?.object?["mutes"]?.array ?? []
+  return mutes.compactMap { $0.object?["mutedId"]?.string }
+}
+
+/// One muted account: its id, and the account when Oxy still resolves it (else it shows as unavailable and can still be unmuted).
+public struct MutedAccountEntry: Equatable {
+  public let id: String
+  public var account: PrivacyAccount? = none
+}
+
+/// Every muted id with the account it resolved to, if any (`ids.map((id) => ({ id, user: byId.get(id) }))`).
+public func mutedAccountEntries(_ ids: [String], _ accounts: [PrivacyAccount]) -> [MutedAccountEntry] {
+  var byId: [String: PrivacyAccount] = [:]
+  for account in accounts { byId[account.id] = account }
+  return ids.map { MutedAccountEntry(id: $0, account: byId[$0]) }
+}
+
+/// One muted lane (`MutedLane`): the lane's id and name and its owner's handle.
+public struct MutedLaneEntry: Equatable {
+  public let id: String
+  public let name: String
+  public var ownerHandle: String? = none
+}
+
+/// The lanes of `GET /lanes/muted` (`{ data: MutedLane[] }`).
+public func mutedLaneEntries(_ body: JSONValue) -> [MutedLaneEntry] {
+  var lanes: [MutedLaneEntry] = []
+  for row in privacyListRows(body) {
+    guard let lane = row.object?["lane"]?.object, let id = lane["id"]?.string else { continue }
+    let owner = row.object?["owner"].flatMap { privacyAccount($0) }
+    lanes.append(MutedLaneEntry(id: id, name: lane["name"]?.string ?? "", ownerHandle: owner.flatMap { privacyNormalizedHandle($0) }))
+  }
+  return lanes
+}
+
+/// One muted word or hashtag (`SerializedMuteWord`): a hashtag is stored tag-only (`targets == ["tag"]`), without its `#`.
+public struct MuteWordEntry: Equatable {
+  public let id: String
+  public let value: String
+  public var targets: [String] = []
+
+  /// `isHashtagMuteWord`.
+  public var isHashtag: Bool { targets.count == 1 && targets[0] == "tag" }
+  /// `muteWordDisplayValue`: `#value` for a hashtag, the value for a word.
+  public var displayValue: String { isHashtag ? "#\(value)" : value }
+}
+
+/// The entries of `GET /mute-words` (`{ data: SerializedMuteWord[] }`), newest first.
+public func muteWordEntries(_ body: JSONValue) -> [MuteWordEntry] {
+  var words: [MuteWordEntry] = []
+  for row in privacyListRows(body) {
+    guard let word = row.object, let id = word["id"]?.string else { continue }
+    words
+    .append(
+      MuteWordEntry(id: id, value: word["value"]?.string ?? "", targets: (word["targets"]?.array ?? []).compactMap { $0.string }),
+    )
+  }
+  return words
+}
+
+/// `getErrorMessage(error, fallback)` and the blocked page's `err.response?.data?.error || fallback`: the server's `error`, else its
+/// `message` (with `messageToo`), else `fallback`.
+public func privacyErrorMessage(_ error: Error, _ fallback: String, messageToo: Bool = true) -> String {
+  guard let failure = error as? HTTPError else { return fallback }
+  guard let body = try? JSON.parse(failure.body), let object = body.object else { return fallback }
+  if let text = object["error"]?.string, !text.isEmpty { return text }
+  if messageToo, let text = object["message"]?.string, !text.isEmpty { return text }
+  return fallback
+}

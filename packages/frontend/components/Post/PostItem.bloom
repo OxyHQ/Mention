@@ -9,6 +9,7 @@
 
 import Core
 import MentionTypes
+import Telemetry
 
 /// A row's place in a thread (PostItem's thread props).
 public struct PostThread: Equatable {
@@ -215,6 +216,8 @@ public struct PostItem: View, Equatable {
 
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
+  /// What the post's author marked on the replies drawn here (a reply pinned, the ones hearted): context rows of their own.
+  @Environment(\.postReplyHighlights) private var highlights
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
@@ -232,10 +235,16 @@ public struct PostItem: View, Equatable {
     PostLanguageStore.shared.reading(post, readerLanguages: [locale.identifier])
   }
 
+  /// The author opened from this post (its avatar or its name): the profile's anonymous visit credits the post (`noteProfileVisitOrigin`).
+  func visitAuthor(_ row: ItemData) {
+    TrafficReports.shared.noteProfileVisitOrigin(row.user.id, postId: post.id)
+    onProfile(row.user)
+  }
+
   /// The avatar's press: a collaborative byline's cluster stands for the group (the authors list);
   /// a solo avatar or an author's pair with their reposter opens the author.
   func pressAvatar(_ row: ItemData) {
-    if row.byline.count > 1 { onCollaborators() } else { onProfile(row.user) }
+    if row.byline.count > 1 { onCollaborators() } else { visitAuthor(row) }
   }
 
   /// The context rows (PostItem's `contextRows`): the reasons the post is in front of the reader first (Reposted by, Liked by,
@@ -256,6 +265,9 @@ public struct PostItem: View, Equatable {
       if row.pinned {
         PostContextLine(glyph: "pin", text: String(localized: "post.pinned", defaultValue: "Pinned"))
       }
+      // A reply the author pinned or hearted (YouTube's pinned comment and creator heart).
+      if highlights.isPinned(post.id) { PostContextLine(glyph: "pin", text: postPinnedByLabel(highlights.author)) }
+      if highlights.isHearted(post.id) { PostContextLine(glyph: "heart", text: postHeartedByLabel(highlights.author)) }
       if let community = row.community {
         PostContextLine(
           glyph: "community",
@@ -300,7 +312,7 @@ public struct PostItem: View, Equatable {
       onLane: { onLink("/@\(row.author.handle)/lane/\(head.chip?.id ?? "")") },
       boost: row.isBoost && !compact,
       nameOpens: !compact,
-      onName: { onProfile(row.user) },
+      onName: { visitAuthor(row) },
       compact: compact,
       detail: detail,
       byline: row.byline,
@@ -321,9 +333,20 @@ public struct PostItem: View, Equatable {
     VStack(spacing: .none) {
       if !row.title.isEmpty { PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) }) }
       if !row.runs.isEmpty || threadPosition != none {
+        // Under a video playing above its replies, a time a reply names moves the player (`PostReplyHighlights.onTime`).
         PostBody(
-          runs: shownRuns,
-          onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+          runs: highlights.onTime == none ? shownRuns : linkTimeRuns(shownRuns, duration: highlights.duration),
+          onRun: { r in
+            if r.kind == "more" {
+              onOpen(row.id)
+            } else if r.kind == "time" {
+              highlights.onTime?(Double(r.href) ?? 0)
+            } else {
+              // A web link in the text is counted (anonymously, with the device's consent) without delaying the open.
+              if r.kind == "url" { TrafficReports.shared.reportLinkClick(post.id) }
+              onLink(r.href)
+            }
+          },
           large: large,
           position: nested ? none : threadPosition,
         )
@@ -566,6 +589,8 @@ public struct PostItem: View, Equatable {
     let lines = (repostLine ? 1 : 0) +
       (socialLabel == none ? 0 : 1) +
       (row.pinned ? 1 : 0) +
+      (highlights.isPinned(post.id) ? 1 : 0) +
+      (highlights.isHearted(post.id) ? 1 : 0) +
       (row.community == none ? 0 : 1) +
       (row.crosspost.count < 2 ? 0 : 1) +
       (row.replyTo == none && !row.replyUnknown ? 0 : 1)

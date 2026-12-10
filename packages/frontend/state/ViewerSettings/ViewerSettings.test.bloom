@@ -1,0 +1,34 @@
+import ViewerSettings
+
+test("a save is a PUT of one section's changed fields") {
+  let request = viewerSettingsSaveRequest("privacy", ["showLikes": Bool.encode(true)])
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/profile/settings")
+  #expect(request.body?.object?["privacy"]?.object?["showLikes"]?.bool == true)
+  #expect(request.body?.object?["privacy"]?.object?.count == 1)
+  #expect(request.body?.object?.count == 1)
+}
+
+test("the read is GET /profile/settings/me") {
+  let request = viewerSettingsReadRequest()
+  #expect(request.method == HTTPMethod.get)
+  #expect(request.path == "/profile/settings/me")
+  #expect(request.body == none)
+}
+
+test("an answer's document is its data envelope or the body itself") {
+  let wrapped = try JSON.parse("{\"data\":{\"privacy\":{\"showLikes\":true}}}")
+  #expect(viewerSettingsDocument(wrapped)?["privacy"]?.object?["showLikes"]?.bool == true)
+  let bare = try JSON.parse("{\"privacy\":{\"showLikes\":false}}")
+  #expect(viewerSettingsDocument(bare)?["privacy"]?.object?["showLikes"]?.bool == false)
+}
+
+test("a patch merges into its section field by field, the others kept") {
+  let doc = viewerSettingsDocument(try JSON.parse("{\"privacy\":{\"showLikes\":true,\"allowTags\":false},\"appearance\":{\"x\":1}}")) ?? [:]
+  let next = viewerSettingsMerged(doc, "privacy", ["allowTags": Bool.encode(true)])
+  #expect(next["privacy"]?.object?["showLikes"]?.bool == true)
+  #expect(next["privacy"]?.object?["allowTags"]?.bool == true)
+  #expect(next["appearance"]?.object?["x"]?.int == 1)
+  let fresh = viewerSettingsMerged([:], "notificationPreferences", ["likes": Bool.encode(false)])
+  #expect(fresh["notificationPreferences"]?.object?["likes"]?.bool == false)
+}

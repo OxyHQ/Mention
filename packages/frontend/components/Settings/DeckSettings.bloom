@@ -5,6 +5,8 @@
 import Core
 import Session
 
+/// Deck (`pages/deck.bloom`): "Open Deck as the home screen" where Deck is available, "Sync across devices" (signed in only) and the line
+/// saying where the workspace is kept and how its sync stands, announced as it changes.
 public struct DeckSettingsPage: View {
   private let shell = ShellState.shared
   private let viewport = Viewport.shared
@@ -60,6 +62,8 @@ public struct DeckSettingsPage: View {
         .padding(.horizontal, .lg)
         .foregroundStyle(.muted)
         .font("14")
+        .leading("20px")
+        .liveRegion(.polite)
     }
   }
 }

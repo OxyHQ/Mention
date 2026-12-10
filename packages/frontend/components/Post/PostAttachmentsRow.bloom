@@ -4,6 +4,7 @@
 
 import Core
 import MentionTypes
+import Telemetry
 
 /// A strip's cells: 200 tall, 264 when a poll is among them (`TALL_ROW_HEIGHT`); a link's, a poll's, a shop item's and a
 /// job's cell 280 wide.
@@ -79,6 +80,12 @@ struct PostAttachmentsRow: View {
 
   /// `handleImagePress`: the viewer on the row's pictures from the one pressed. Swiping must not reveal what a tap did not:
   /// behind the sensitive cover, it opens on the pictures the reader uncovered.
+  /// A link card opened: counted for the post (`reportLinkClick`), then opened.
+  func openLink(_ url: String) {
+    TrafficReports.shared.reportLinkClick(row.id)
+    onLink(url)
+  }
+
   func press(_ i: Int) {
     if !opensGallery || !isPicture(row.media[i]) {
       onTap(i)
@@ -114,26 +121,22 @@ struct PostAttachmentsRow: View {
       let i = cell.media
       let covered = i < concealed.count && concealed[i]
       if isSingleItem {
-        if row.media[i].video != none && row.media[i].kind == "gif" {
-          // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
-          PostMediaBox(
-            media: row.media[i],
-            concealed: covered,
-            muted: muted,
-            mutable: true,
-            onMute: { onMute() },
-            onReveal: { onReveal(i) },
-          )
+        let stream = row.media[i].video.flatMap { URL.parse($0) }
+        if !covered, let url = stream {
+          // A video alone: its own width under the ceiling (`PostVideoBox`), the same box in a post, its page and a quote.
+          if row.media[i].kind == "gif" {
+            // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
+            PostVideoBox(media: row.media[i], url: url, muted: muted, mutable: true, onMute: { onMute() })
+          } else {
+            PostVideoBox(media: row.media[i], url: url, muted: muted, mutable: true, onMute: { onMute() })
+            .onPress { press(i) }
+          }
+        } else if stream != none && row.media[i].kind == "gif" {
+          // A covered native gif: its cover's press reveals it, and it has none of its own.
+          PostMediaBox(media: row.media[i], concealed: covered, onReveal: { onReveal(i) })
           .alignSelf(.stretch)
         } else {
-          PostMediaBox(
-            media: row.media[i],
-            concealed: covered,
-            muted: muted,
-            mutable: true,
-            onMute: { onMute() },
-            onReveal: { onReveal(i) },
-          )
+          PostMediaBox(media: row.media[i], concealed: covered, onReveal: { onReveal(i) })
           .onPress { press(i) }
           // The press wraps the box: across the column, so the box's own cap is what narrows it.
           .alignSelf(.stretch)
@@ -169,15 +172,16 @@ struct PostAttachmentsRow: View {
     } else if cell.kind == "link" {
       if cell.link < row.links.count {
         let link = row.links[cell.link]
+        // A link card's open is counted (anonymously, with the device's consent) without delaying it (`reportLinkClick`).
         if isSingleItem {
           if let embed = row.embed {
             // A link a provider plays (`primaryEmbedIndex`): its player's frame.
-            PostEmbedCard(link: link, embed: embed, onOpen: { onLink(link.url) })
+            PostEmbedCard(link: link, embed: embed, onOpen: { openLink(link.url) })
           } else {
-            PostLinkCard(link: link, onPress: { onLink(link.url) })
+            PostLinkCard(link: link, onPress: { openLink(link.url) })
           }
         } else {
-          PostLinkCard(link: link, fill: true, onPress: { onLink(link.url) })
+          PostLinkCard(link: link, fill: true, onPress: { openLink(link.url) })
           .frame(width: width, height: rowHeight)
         }
       }

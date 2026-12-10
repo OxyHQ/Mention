@@ -75,6 +75,10 @@ private struct RouteContext: View {
 /// The app: the shell (sidebar, main, context, bar) around the routed screens, Mention's colour, and the session.
 struct RootLayout: View {
   private let session = MentionSession.shared
+  /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
+  private let appearance = Appearance.shared
+  /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
+  private let preferences = BloomPreferences.shared
   private let viewport = Viewport.shared
   @Environment(\.pathname) private var pathname
 
@@ -204,6 +208,8 @@ struct RootLayout: View {
         // Mention's colour (`useAccountThemeSync`): the account's own once it is read, when the reader may wear it, else
         // the one last worn, else `APP_DEFAULT_COLOR_PRESET` (`lib/colorEntitlement.ts`); the same recipe for Android and the web.
         .colorPreset(session.colorPreset)
+        .colorScope(appearance.scheme)
+        .haptics(preferences.haptics)
         // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with
         // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
         .sheet(
@@ -221,6 +227,8 @@ struct RootLayout: View {
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
     }
+    // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
+    .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") {
       if !embedded() { await pollLivePresence(liveClient()) }

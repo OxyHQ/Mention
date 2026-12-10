@@ -1000,7 +1000,8 @@
       "lists": "列表",
       "starter_packs": "入门合集",
       "jobs": "Jobs",
-      "experience": "工作经历"
+      "experience": "工作经历",
+      "playlists": "播放列表"
     },
     "stats": {
       "posts_one": "帖子",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "你可能认识的人"
+    },
+    "playlists": {
+      "empty": {
+        "title": "还没有播放列表",
+        "subtitle": "此账号的公开播放列表会显示在这里。"
+      }
+    },
+    "videoSort": {
+      "label": "视频排序",
+      "recent": "最新",
+      "popular": "热门",
+      "oldest": "最早"
     }
   },
   "podcast": {
@@ -1327,6 +1340,12 @@
       "content": "内容",
       "showSensitiveContent": "显示敏感内容",
       "showSensitiveContentDesc": "敏感内容和成人内容帖子不会出现在你的信息流中，但仍会显示在作者的个人主页上。",
+      "showFediverse": "在推荐中显示联邦宇宙账号",
+      "showFediverseDesc": "显示来自 Mastodon 和其他联邦宇宙实例的账号",
+      "showAgents": "在推荐中显示 AI 智能体",
+      "showAgentsDesc": "显示由 AI 驱动的机器人账号",
+      "showAutomated": "在推荐中显示自动化账号",
+      "showAutomatedDesc": "显示定时发布和基于订阅源的账号",
       "searchEngines": "在搜索引擎中显示",
       "searchEnginesDesc": "允许 Google 等搜索引擎在搜索结果中显示你的个人主页和帖子。关闭后，它们在 Mention 上仍然公开。",
       "showLikes": "在我的主页显示我的点赞",
@@ -1568,7 +1587,15 @@
     "accessibility": {
       "interaction": "交互",
       "title": "无障碍",
-      "media": "媒体"
+      "media": "媒体",
+      "haptics": "触感反馈",
+      "hapticsDescription": "交互时振动",
+      "hapticsUnavailable": "可在移动应用中使用。",
+      "videoAutoplay": "自动播放视频",
+      "videoAutoplayDescription": "你自己开始播放的视频始终会播放。",
+      "autoplayAlways": "始终",
+      "autoplayWifi": "仅限 Wi-Fi",
+      "autoplayNever": "从不"
     },
     "debug": "调试",
     "interests": {
@@ -1618,7 +1645,9 @@
       "sortReplies": "回复排序",
       "title": "串文偏好",
       "treeView": "树状串联视图",
-      "treeViewDesc": "以树状串联结构展示回复"
+      "treeViewDesc": "以树状串联结构展示回复",
+      "voteStyleHeart": "爱心",
+      "voteStylePill": "赞成/反对投票"
     },
     "uploadHeader": "上传头图",
     "uploadHeaderHint": "建议尺寸：1500x500 像素",
@@ -2363,7 +2392,19 @@
   "report": {
     "contextPlaceholder": "补充更多说明…",
     "failed": "提交举报失败。",
-    "thankYou": "感谢你帮助维护社区安全。"
+    "thankYou": "感谢你帮助维护社区安全。",
+    "chooseReason": "请至少选择一个举报原因：",
+    "details": "补充说明（可选）",
+    "submit": "提交举报",
+    "categories": {
+      "spam": "垃圾内容",
+      "hate_speech": "仇恨言论",
+      "harassment": "骚扰或欺凌",
+      "misinformation": "虚假信息",
+      "explicit_content": "露骨内容",
+      "child_safety": "儿童安全",
+      "other": "其他"
+    }
   },
   "widgets": {
     "emptyTrends": "暂时没有热门话题",
@@ -3156,7 +3197,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "sections": {
       "posts": "帖子",
@@ -3165,7 +3207,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "external": {
       "follow": "关注",
@@ -3181,6 +3224,30 @@
     "suggestions": {
       "goToProfile": "前往 @{{handle}}",
       "completeOperator": "补全 {{prefix}}："
+    },
+    "videoFilters": {
+      "title": "筛选",
+      "active": "已应用的筛选",
+      "uploadDate": "上传日期",
+      "duration": "时长",
+      "orientation": "方向",
+      "sortBy": "排序方式",
+      "anyTime": "任何时间",
+      "anyDuration": "任何时长",
+      "anyOrientation": "任何方向",
+      "short": "4 分钟以下",
+      "medium": "4-20 分钟",
+      "long": "20 分钟以上",
+      "hour": "过去 1 小时",
+      "today": "今天",
+      "week": "本周",
+      "month": "本月",
+      "year": "今年",
+      "relevance": "相关度",
+      "date": "上传日期",
+      "views": "观看次数",
+      "landscape": "横屏",
+      "vertical": "竖屏"
     }
   },
   "connections": {
@@ -3972,5 +4039,173 @@
     "unseenLabel": "{name}的快拍，未看",
     "viewer": "快拍",
     "yours": "你的快拍"
+  },
+  "videoUpload": {
+    "signIn": "登录后即可上传视频",
+    "signInDesc": "你需要登录才能上传和发布视频。",
+    "pickTitle": "上传视频",
+    "pickDescription": "竖屏视频会显示在“短片”中，横屏视频会显示在“观看”中。视频在你发布之前保持私密。",
+    "pickFailed": "无法打开文件选择器",
+    "notVideo": "请选择视频文件",
+    "preview": "你的视频",
+    "preparing": "正在准备… {{percent}}",
+    "sending": "正在上传… {{percent}}",
+    "checking": "正在检查上传…",
+    "done": "上传完成",
+    "progress": "上传进度",
+    "cancel": "取消上传",
+    "retry": "重试",
+    "failed": "上传已中断。请重试以继续上传。",
+    "quotaExceeded": "你的 Oxy 存储空间已满。请释放一些空间后重试。",
+    "tooLarge": "此视频太大，无法上传。",
+    "blocked": "此视频无法上传。",
+    "unreadable": "无法读取此文件。请选择其他视频。",
+    "titlePlaceholder": "添加一个描述视频内容的标题",
+    "descriptionPlaceholder": "向观众介绍你的视频",
+    "chaptersHint": "每行添加一个时间戳，从 0:00 开始（“0:00 开场”），即可将视频分成多个章节。",
+    "toClips": "竖屏视频：将显示在“短片”中。",
+    "toWatch": "横屏视频：将显示在“观看”中。",
+    "visibility": "谁可以观看",
+    "followers": "粉丝",
+    "onlyMe": "仅自己",
+    "thumbnail": "缩略图是 Oxy 从你的视频中截取的一帧画面。",
+    "discardTitle": "要放弃这个视频吗？",
+    "discardMessage": "上传将停止，你填写的内容也会丢失。",
+    "keepEditing": "继续编辑",
+    "published": "视频已发布。正在处理中，稍后即可以最高画质播放。",
+    "processing": "处理中…",
+    "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。"
+  },
+  "watch": {
+    "watchLater": "稍后观看",
+    "playlists": {
+      "public": "公开",
+      "unlisted": "不公开列出",
+      "private": "私享",
+      "noVideos": "没有视频",
+      "videoCount_one": "{{count}} 个视频",
+      "videoCount_other": "{{count}} 个视频"
+    },
+    "resumingAt": "从 {{time}} 继续播放",
+    "startOver": "从头开始",
+    "bell": {
+      "failed": "无法更改通知。请重试。",
+      "on": "{{name}} 发布新帖子时会通知你",
+      "off": "已关闭 {{name}} 的通知",
+      "turnOff": "关闭新帖子通知",
+      "turnOn": "接收新帖子通知"
+    },
+    "copyLinkAt": "复制 {{time}} 处的链接",
+    "replies": {
+      "pinnedBy": "由 {{name}} 置顶",
+      "heartedBy": "{{name}} 点了爱心",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "heart": "点亮爱心",
+      "removeHeart": "取消爱心",
+      "pinFailed": "无法置顶回复。请重试。",
+      "heartFailed": "无法更改爱心。请重试。"
+    },
+    "save": {
+      "title": "将视频保存到…",
+      "added": "已保存到 {{name}}",
+      "removed": "已从 {{name}} 移除",
+      "failed": "无法保存视频。请重试。",
+      "loadFailed": "无法加载你的播放列表",
+      "newPlaylist": "新建播放列表",
+      "create": "创建",
+      "createFailed": "无法创建播放列表。请重试。"
+    },
+    "queue": {
+      "next": "下一个：{{title}}"
+    },
+    "playlist": {
+      "title": "播放列表",
+      "playAll": "全部播放",
+      "shuffle": "随机播放",
+      "edit": "编辑播放列表",
+      "delete": "删除播放列表",
+      "deleteTitle": "要删除此播放列表吗？",
+      "deleteMessage": "播放列表将对所有人删除，视频会保留。",
+      "empty": "此播放列表中还没有视频",
+      "failed": "无法更改此播放列表，请重试。",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "remove": "从 {{name}} 中移除",
+      "titleField": "标题",
+      "visibility": "可见性",
+      "unavailable": "此播放列表不可用",
+      "unavailableDetail": "它可能是私享的，或已被删除。"
+    },
+    "home": {
+      "continue": "继续观看"
+    }
+  },
+  "colorPreset": {
+    "teal": "蓝绿色",
+    "blue": "蓝色",
+    "green": "绿色",
+    "yellow": "黄色",
+    "red": "红色",
+    "purple": "紫色",
+    "pink": "粉色",
+    "sky": "天蓝色",
+    "orange": "橙色",
+    "mint": "薄荷绿",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "南瓜色",
+    "gray": "石板灰",
+    "brown": "棕色",
+    "peach": "桃色",
+    "rose": "玫瑰色",
+    "mono": "单色",
+    "grove": "林荫绿 + 金盏花",
+    "ember": "赤陶色 + 藏红花",
+    "merlot": "牛血红 + 珊瑚色",
+    "cobalt": "钴蓝 + 信号黄",
+    "jade": "翡翠 + 橘色",
+    "pine": "松绿 + 玫瑰色",
+    "olive": "橄榄色 + 丁香紫",
+    "lagoon": "蓝绿色 + 珊瑚色",
+    "navy": "藏青色 + 杏色",
+    "azure": "天蓝色 + 朱红",
+    "violet": "紫罗兰 + 青柠色",
+    "lavender": "薰衣草紫 + 黄铜色",
+    "plum": "梅紫 + 水蓝",
+    "cherry": "樱桃红 + 粉蓝",
+    "chocolate": "巧克力色 + 青色",
+    "graphite": "石墨灰 + 酸性绿",
+    "forest-fire": "森林绿 + 绯红 + 金盏花",
+    "malachite-rush": "孔雀石绿 + 铜色 + 钴蓝",
+    "moss-voltage": "苔藓绿 + 石油蓝 + 电光紫",
+    "viridian-orbit": "铬绿 + 紫色 + 安全橙",
+    "acid-canopy": "酸性树冠 + 钴蓝 + 品红",
+    "pacific-flare": "太平洋蓝 + 赭石 + 蓝紫色",
+    "reef-pulse": "珊瑚礁 + 焦橙 + 覆盆子红",
+    "electric-tide": "电光蓝 + 紫罗兰 + 酸性青柠",
+    "arctic-signal": "极地青 + 藏青色 + 紫红",
+    "ultramarine-gold": "群青 + 铁锈红 + 金色",
+    "midnight-citrus": "午夜靛蓝 + 蓝绿色 + 柑橘色",
+    "persimmon-wave": "柿子橙 + 海军蓝 + 阳光黄",
+    "solar-flux": "太阳橙 + 品红 + 深青",
+    "paprika-current": "红椒色 + 橄榄色 + 绿松石",
+    "crimson-spark": "绯红 + 蓝绿色 + 电光青柠",
+    "flamenco-sun": "弗拉门戈红 + 祖母绿 + 阳光",
+    "saffron-depth": "藏红花 + 茄紫 + 宝蓝",
+    "clay-current": "陶土色 + 金色 + 紫红",
+    "bronze-neon": "青铜色 + 祖母绿 + 霓虹莓",
+    "copper-field": "铜色 + 祖母绿 + 宝蓝",
+    "umber-signal": "赭褐 + 海洋青 + 信号金",
+    "amethyst-current": "紫水晶 + 赭石 + 祖母绿",
+    "ruby-current": "红宝石 + 紫罗兰 + 绿松石",
+    "orchid-flare": "兰花紫 + 焦橙 + 青色",
+    "garnet-acid": "石榴红 + 靛蓝 + 酸性青柠",
+    "indigo-ember": "靛蓝 + 余烬红 + 绿松石",
+    "raspberry-gold": "覆盆子红 + 古金色 + 钴蓝",
+    "ink-orange": "墨色 + 紫色 + 安全橙",
+    "charcoal-lime": "炭灰 + 钴蓝 + 电光青柠",
+    "pewter-current": "锡灰 + 紫色 + 绿松石",
+    "gemies": "Gemies"
   }
 }

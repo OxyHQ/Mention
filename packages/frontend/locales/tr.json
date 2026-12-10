@@ -1000,7 +1000,8 @@
       "lists": "Listeler",
       "starter_packs": "Başlangıç paketleri",
       "jobs": "Jobs",
-      "experience": "Deneyim"
+      "experience": "Deneyim",
+      "playlists": "Oynatma listeleri"
     },
     "stats": {
       "posts_one": "Gönderi",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Henüz oynatma listesi yok",
+        "subtitle": "Bu hesabın herkese açık oynatma listeleri burada görünür."
+      }
+    },
+    "videoSort": {
+      "label": "Videoları sırala",
+      "recent": "En yeni",
+      "popular": "Popüler",
+      "oldest": "En eski"
     }
   },
   "podcast": {
@@ -1327,6 +1340,12 @@
       "content": "İçerik",
       "showSensitiveContent": "Hassas içeriği göster",
       "showSensitiveContentDesc": "Hassas ve müstehcen gönderiler akışlarında hiçbir zaman görünmez. Yazarın profilinde görünmeye devam eder.",
+      "showFediverse": "Önerilerde Fediverse hesapları",
+      "showFediverseDesc": "Mastodon ve diğer fediverse sunucularındaki hesapları göster",
+      "showAgents": "Önerilerde yapay zekâ ajanları",
+      "showAgentsDesc": "Yapay zekâ destekli bot hesaplarını göster",
+      "showAutomated": "Önerilerde otomatik hesaplar",
+      "showAutomatedDesc": "Zamanlanmış ve akış tabanlı hesapları göster",
       "searchEngines": "Arama motorlarında göster",
       "searchEnginesDesc": "Google gibi arama motorlarının profilini ve gönderilerini sonuçlarında göstermesine izin ver. Kapalıyken Mention'da herkese açık kalmaya devam eder.",
       "showLikes": "Beğenilerimi profilimde göster",
@@ -1568,7 +1587,15 @@
     "accessibility": {
       "interaction": "Etkileşim",
       "title": "Erişilebilirlik",
-      "media": "Medya"
+      "media": "Medya",
+      "haptics": "Dokunsal geri bildirim",
+      "hapticsDescription": "Etkileşimlerde titreşim",
+      "hapticsUnavailable": "Mobil uygulamada kullanılabilir.",
+      "videoAutoplay": "Videoları otomatik oynat",
+      "videoAutoplayDescription": "Kendi başlattığın videolar her zaman oynar.",
+      "autoplayAlways": "Her zaman",
+      "autoplayWifi": "Yalnızca Wi-Fi'da",
+      "autoplayNever": "Asla"
     },
     "debug": "Hata ayıklama",
     "interests": {
@@ -1618,7 +1645,9 @@
       "sortReplies": "Yanıtları sırala",
       "title": "Konu dizisi tercihleri",
       "treeView": "İç içe ağaç görünümü",
-      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster"
+      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster",
+      "voteStyleHeart": "Kalp",
+      "voteStylePill": "Yukarı/aşağı oy"
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",
@@ -2363,7 +2392,19 @@
   "report": {
     "contextPlaceholder": "Daha fazla ayrıntı ekle...",
     "failed": "Bildirim gönderilemedi.",
-    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
+    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
+    "chooseReason": "Bildirmek için en az bir neden seç:",
+    "details": "Ek ayrıntılar (isteğe bağlı)",
+    "submit": "Bildirimi gönder",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Nefret söylemi",
+      "harassment": "Taciz veya zorbalık",
+      "misinformation": "Yanlış bilgi",
+      "explicit_content": "Müstehcen içerik",
+      "child_safety": "Çocuk güvenliği",
+      "other": "Diğer"
+    }
   },
   "widgets": {
     "emptyTrends": "Şu anda gündemde konu yok",
@@ -3156,7 +3197,8 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri"
+      "starterPacks": "Başlangıç paketleri",
+      "videos": "Videolar"
     },
     "sections": {
       "posts": "Gönderiler",
@@ -3165,7 +3207,8 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri"
+      "starterPacks": "Başlangıç paketleri",
+      "videos": "Videolar"
     },
     "external": {
       "follow": "Takip et",
@@ -3181,6 +3224,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}} profiline git",
       "completeOperator": "{{prefix}}: işlecini tamamla"
+    },
+    "videoFilters": {
+      "title": "Filtreler",
+      "active": "Uygulanan filtreler",
+      "uploadDate": "Yükleme tarihi",
+      "duration": "Süre",
+      "orientation": "Yön",
+      "sortBy": "Sıralama ölçütü",
+      "anyTime": "Her zaman",
+      "anyDuration": "Her süre",
+      "anyOrientation": "Her yön",
+      "short": "4 dakikadan kısa",
+      "medium": "4-20 dakika",
+      "long": "20 dakikadan uzun",
+      "hour": "Son bir saat",
+      "today": "Bugün",
+      "week": "Bu hafta",
+      "month": "Bu ay",
+      "year": "Bu yıl",
+      "relevance": "Alaka düzeyi",
+      "date": "Yükleme tarihi",
+      "views": "Görüntülenme sayısı",
+      "landscape": "Yatay",
+      "vertical": "Dikey"
     }
   },
   "connections": {
@@ -3972,5 +4039,173 @@
     "unseenLabel": "{name} hikayesi, görülmedi",
     "viewer": "Hikayeler",
     "yours": "Hikayen"
+  },
+  "videoUpload": {
+    "signIn": "Video yüklemek için giriş yap",
+    "signInDesc": "Video yükleyip yayınlamak için giriş yapman gerekiyor.",
+    "pickTitle": "Video yükle",
+    "pickDescription": "Dikey videolar Klipler sekmesinde, yatay videolar İzle sekmesinde görünür. Videon, yayınlayana kadar gizli kalır.",
+    "pickFailed": "Dosya seçici açılamadı",
+    "notVideo": "Bir video dosyası seç",
+    "preview": "Videon",
+    "preparing": "Hazırlanıyor… {{percent}}",
+    "sending": "Yükleniyor… {{percent}}",
+    "checking": "Yükleme kontrol ediliyor…",
+    "done": "Yükleme tamamlandı",
+    "progress": "Yükleme ilerlemesi",
+    "cancel": "Yüklemeyi iptal et",
+    "retry": "Tekrar dene",
+    "failed": "Yükleme durdu. Devam ettirmek için tekrar dene.",
+    "quotaExceeded": "Oxy depolama alanın dolu. Biraz yer aç ve tekrar dene.",
+    "tooLarge": "Bu video yüklenemeyecek kadar büyük.",
+    "blocked": "Bu video yüklenemez.",
+    "unreadable": "Bu dosya okunamıyor. Başka bir video seç.",
+    "titlePlaceholder": "Videonu anlatan bir başlık ekle",
+    "descriptionPlaceholder": "İzleyicilere videonu anlat",
+    "chaptersHint": "Videoyu bölümlere ayırmak için zaman damgalarını 0:00’dan başlayarak (“0:00 Giriş”) her biri ayrı bir satırda olacak şekilde ekle.",
+    "toClips": "Dikey video: Klipler sekmesinde görünecek.",
+    "toWatch": "Yatay video: İzle sekmesinde görünecek.",
+    "visibility": "Kimler izleyebilir",
+    "followers": "Takipçiler",
+    "onlyMe": "Yalnızca ben",
+    "thumbnail": "Küçük resim, Oxy’nin videondan aldığı bir karedir.",
+    "discardTitle": "Bu videodan vazgeçilsin mi?",
+    "discardMessage": "Yükleme durur ve yazdıkların kaybolur.",
+    "keepEditing": "Düzenlemeye devam et",
+    "published": "Video yayınlandı. İşleniyor; kısa süre içinde tam kalitede oynatılacak.",
+    "processing": "İşleniyor…",
+    "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak."
+  },
+  "watch": {
+    "watchLater": "Daha sonra izle",
+    "playlists": {
+      "public": "Herkese açık",
+      "unlisted": "Liste dışı",
+      "private": "Gizli",
+      "noVideos": "Video yok",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
+    },
+    "resumingAt": "{{time}} noktasından devam ediliyor",
+    "startOver": "Baştan başla",
+    "bell": {
+      "failed": "Bildirimler değiştirilemedi. Tekrar deneyin.",
+      "on": "{{name}} yeni gönderi paylaştığında bildirim alacaksınız",
+      "off": "{{name}} bildirimleri kapalı",
+      "turnOff": "Yeni gönderi bildirimlerini kapat",
+      "turnOn": "Yeni gönderilerden haberdar ol"
+    },
+    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala",
+    "replies": {
+      "pinnedBy": "{{name}} tarafından sabitlendi",
+      "heartedBy": "{{name}} kalp verdi",
+      "pin": "Sabitle",
+      "unpin": "Sabitlemeyi kaldır",
+      "heart": "Kalp ver",
+      "removeHeart": "Kalbi kaldır",
+      "pinFailed": "Yanıt sabitlenemedi. Tekrar deneyin.",
+      "heartFailed": "Kalp değiştirilemedi. Tekrar deneyin."
+    },
+    "save": {
+      "title": "Videoyu şuraya kaydet…",
+      "added": "{{name}} listesine kaydedildi",
+      "removed": "{{name}} listesinden kaldırıldı",
+      "failed": "Video kaydedilemedi. Tekrar deneyin.",
+      "loadFailed": "Oynatma listeleriniz yüklenemedi",
+      "newPlaylist": "Yeni oynatma listesi",
+      "create": "Oluştur",
+      "createFailed": "Oynatma listesi oluşturulamadı. Tekrar deneyin."
+    },
+    "queue": {
+      "next": "Sıradaki: {{title}}"
+    },
+    "playlist": {
+      "title": "Oynatma listesi",
+      "playAll": "Tümünü oynat",
+      "shuffle": "Karıştır",
+      "edit": "Oynatma listesini düzenle",
+      "delete": "Oynatma listesini sil",
+      "deleteTitle": "Bu oynatma listesi silinsin mi?",
+      "deleteMessage": "Oynatma listesi herkes için silinir. Videolar kalır.",
+      "empty": "Bu oynatma listesinde henüz video yok",
+      "failed": "Bu oynatma listesi değiştirilemedi. Tekrar dene.",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "remove": "{{name}} listesinden kaldır",
+      "titleField": "Başlık",
+      "visibility": "Görünürlük",
+      "unavailable": "Bu oynatma listesi kullanılamıyor",
+      "unavailableDetail": "Gizli olabilir ya da silinmiş."
+    },
+    "home": {
+      "continue": "İzlemeye devam et"
+    }
+  },
+  "colorPreset": {
+    "teal": "Deniz yeşili",
+    "blue": "Mavi",
+    "green": "Yeşil",
+    "yellow": "Sarı",
+    "red": "Kırmızı",
+    "purple": "Mor",
+    "pink": "Pembe",
+    "sky": "Gök mavisi",
+    "orange": "Turuncu",
+    "mint": "Nane",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Bal kabağı",
+    "gray": "Arduvaz",
+    "brown": "Kahverengi",
+    "peach": "Şeftali",
+    "rose": "Gül",
+    "mono": "Tek renk",
+    "grove": "Koru + Kadife çiçeği",
+    "ember": "Terakota + Safran",
+    "merlot": "Bordo + Mercan",
+    "cobalt": "Kobalt + Sinyal sarısı",
+    "jade": "Yeşim + Mandalina",
+    "pine": "Çam + Gül",
+    "olive": "Zeytin + Leylak",
+    "lagoon": "Deniz yeşili + Mercan",
+    "navy": "Lacivert + Kayısı",
+    "azure": "Gök mavisi + Zinober",
+    "violet": "Menekşe + Misket limonu",
+    "lavender": "Lavanta + Pirinç",
+    "plum": "Erik + Su mavisi",
+    "cherry": "Kiraz + Pudra mavisi",
+    "chocolate": "Çikolata + Camgöbeği",
+    "graphite": "Grafit + Asit",
+    "forest-fire": "Orman + Koyu kırmızı + Kadife çiçeği",
+    "malachite-rush": "Malakit + Bakır + Kobalt",
+    "moss-voltage": "Yosun + Petrol mavisi + Elektrik moru",
+    "viridian-orbit": "Viridyan + Mor + Güvenlik turuncusu",
+    "acid-canopy": "Asit kanopi + Kobalt + Macenta",
+    "pacific-flare": "Pasifik + Toprak sarısı + Mavi menekşe",
+    "reef-pulse": "Resif + Yanık turuncu + Ahududu",
+    "electric-tide": "Elektrik mavisi + Menekşe + Asit limon",
+    "arctic-signal": "Arktik camgöbeği + Lacivert + Fuşya",
+    "ultramarine-gold": "Lahivert + Pas + Altın",
+    "midnight-citrus": "Gece indigosu + Deniz yeşili + Narenciye",
+    "persimmon-wave": "Trabzon hurması + Deniz + Güneş sarısı",
+    "solar-flux": "Güneş turuncusu + Macenta + Koyu camgöbeği",
+    "paprika-current": "Kırmızı biber + Zeytin + Turkuaz",
+    "crimson-spark": "Koyu kırmızı + Deniz yeşili + Elektrik limonu",
+    "flamenco-sun": "Flamenko kırmızısı + Zümrüt + Güneş ışını",
+    "saffron-depth": "Safran + Patlıcan + Kraliyet mavisi",
+    "clay-current": "Kil + Altın + Fuşya",
+    "bronze-neon": "Bronz + Zümrüt + Neon böğürtlen",
+    "copper-field": "Bakır + Zümrüt + Kraliyet mavisi",
+    "umber-signal": "Kahverengi toprak + Okyanus camgöbeği + Sinyal altını",
+    "amethyst-current": "Ametist + Toprak sarısı + Zümrüt",
+    "ruby-current": "Yakut + Menekşe + Turkuaz",
+    "orchid-flare": "Orkide + Yanık turuncu + Camgöbeği",
+    "garnet-acid": "Lal + Çivit + Asit limon",
+    "indigo-ember": "Çivit + Kor + Turkuaz",
+    "raspberry-gold": "Ahududu + Antik altın + Kobalt",
+    "ink-orange": "Mürekkep + Mor + Güvenlik turuncusu",
+    "charcoal-lime": "Kömür + Kobalt + Elektrik limonu",
+    "pewter-current": "Kalay + Mor + Turkuaz",
+    "gemies": "Gemies"
   }
 }

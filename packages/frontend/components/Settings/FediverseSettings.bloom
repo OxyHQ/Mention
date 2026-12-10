@@ -1,0 +1,188 @@
+// Fediverse sharing (`pages/fediverse/index.bloom`).
+
+import Core
+import Home
+import OxyCore
+import OxyHost
+import Session
+import SettingsAPI
+import SettingsDialog
+
+/// The fediverse page once the account is read (`FediverseSharingBody`): sharing (the Oxy account's flag, its fediverse handle
+/// under it), what the fediverse is (the explainer) and Transparency. Turning sharing off asks first; both ways paint at once and
+/// go back with a toast when Oxy refuses, then tell Mention (`POST /federation/sharing-changed`, retried once, best effort).
+struct FediverseSharingBody: View {
+  private let session = MentionSession.shared
+  @State private var sharing: Bool = fediverseSharingOf(MentionSession.shared.account.user?.raw)
+  @State private var pending = false
+  @State private var showingInfo = false
+  @State private var infoStep = 0
+
+  /// The account's handle on the fediverse, on the federation domain, never the web host.
+  func federatedHandle() -> String {
+    guard let username = session.profile?.username, !username.isEmpty else { return "" }
+    return localFederatedHandle(username)
+  }
+
+  /// Saves the flag on Oxy (`privacy.updateSettings`), then tells Mention.
+  func applyChange(_ value: Bool) async {
+    sharing = value
+    pending = true
+    guard let id = session.accountId else {
+      sharing = !value
+      pending = false
+      return
+    }
+    let request = fediverseSharingRequest(id, value)
+    do {
+      let _ = try authPayload(await session.account.send(request.method, request.path, json: request.body))
+    } catch {
+      sharing = !value
+      pending = false
+      toast(
+        String(localized: "fediverse.settings.updateFailed", defaultValue: "Couldn't update fediverse sharing. Please try again."),
+        type: "error",
+      )
+      return
+    }
+    // Best effort: the server re-reads the flag from Oxy and, turned off, queues the remote cleanup. One retry.
+    let notice = fediverseSharingChangedRequest()
+    do {
+      let _ = try await session.client(language: "").send(notice.method, notice.path)
+    } catch {
+      do { let _ = try await session.client(language: "").send(notice.method, notice.path) } catch {}
+    }
+    pending = false
+    // The account's own read carries the flag: read it again, as the SDK's identity cache is cleared.
+    await session.account.reloadUser()
+  }
+
+  /// The toggle (`onToggle`): off asks first.
+  func onToggle(_ value: Bool) {
+    Task {
+      if !value {
+        let confirmed = await confirm(
+          title: String(localized: "fediverse.settings.disableConfirm.title", defaultValue: "Turn off fediverse sharing?"),
+          message: String(localized: "fediverse.settings.disableConfirm.message"),
+          confirmLabel: String(localized: "fediverse.settings.disableConfirm.confirm", defaultValue: "Turn off"),
+          cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+          destructive: true,
+        )
+        if !confirmed { return }
+      }
+      await applyChange(value)
+    }
+  }
+
+  /// The explainer (`showFediverseInfo`), from its first step; with sharing off its last step turns it on.
+  func openInfoSheet() {
+    infoStep = 0
+    showingInfo = true
+  }
+
+  /// The explainer's forward button: the next step, or on the last one close (turning sharing on first when it offered to).
+  func infoPrimary(_ enable: Bool) {
+    if infoStep < 2 {
+      infoStep = infoStep + 1
+      return
+    }
+    showingInfo = false
+    if enable { Task { await applyChange(true) } }
+  }
+
+  /// The explainer's back button: the step before, or on the first one close.
+  func infoSecondary() {
+    if infoStep == 0 {
+      showingInfo = false
+      return
+    }
+    infoStep = infoStep - 1
+  }
+
+  func openButton(_ label: String, action: () -> Void) -> View {
+    Button(String(localized: "common.open", defaultValue: "Open"))
+    .size(.sm)
+    .buttonStyle(.subtle)
+    .tint(.neutral)
+    .label(label)
+    .onPress { action() }
+  }
+
+  var body: some View {
+    let enable = !sharing
+    VStack(spacing: .none) {
+      sections()
+      Dialog(
+        FediverseInfoSteps(
+          step: infoStep,
+          showEnableCta: enable,
+          onPrimary: { infoPrimary(enable) },
+          onSecondary: { infoSecondary() },
+        ),
+      )
+      .label(String(localized: "fediverse.badge.a11yLabel", defaultValue: "About fediverse sharing"))
+      .presented(Binding(get: showingInfo, set: { on in showingInfo = on }))
+    }
+    .frame(width: .full)
+  }
+
+  func sections() -> View {
+    VStack(spacing: .lg) {
+      SettingsSection(none) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "fediverse.settings.share", defaultValue: "Share to the fediverse"))
+          .wrapControl()
+          .description(federatedHandle())
+          .trailing(
+            Toggle(Binding(get: sharing, set: { value in onToggle(value) }))
+              .disabled(pending)
+              .label(String(localized: "fediverse.settings.share", defaultValue: "Share to the fediverse")),
+          )
+        }
+      }
+      .description(String(localized: "fediverse.settings.description", defaultValue: "Share your profile and posts across the fediverse"))
+      SettingsSection(none) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "fediverse.settings.whatIs", defaultValue: "What is the fediverse?"))
+          .wrapControl()
+          .trailing(openButton(String(localized: "fediverse.settings.whatIs", defaultValue: "What is the fediverse?"), action: { openInfoSheet() }))
+          GroupedSectionItem(String(localized: "transparency.title", defaultValue: "Transparency"))
+          .wrapControl()
+          .description(String(localized: "transparency.list.title", defaultValue: "Instances we do not federate with"))
+          .trailing(
+            openButton(String(localized: "transparency.title", defaultValue: "Transparency"), action: { mentionSettings.show("fediverse/transparency") }),
+          )
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Fediverse (`pages/fediverse/index.bloom`): the one door to everything fediverse in settings. A skeleton while the session
+/// (or the account) is read, the sign-in prompt signed out, the sharing page signed in.
+public struct FediverseSettingsPage: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      if session.resolving || (session.signedIn && session.account.user == none) {
+        SettingsSkeleton()
+      } else if !session.signedIn {
+        SignInEmptyState(
+          label: String(localized: "fediverse.settings.signInRequired", defaultValue: "Sign in to manage fediverse sharing"),
+          description: String(
+            localized: "fediverse.settings.signInRequiredDesc",
+            defaultValue: "Control whether your profile and posts are shared across the fediverse.",
+          ),
+          onSignIn: {
+            mentionSettings.close()
+            session.signIn()
+          },
+        )
+      } else {
+        FediverseSharingBody().id(session.accountId ?? "")
+      }
+    }
+  }
+}

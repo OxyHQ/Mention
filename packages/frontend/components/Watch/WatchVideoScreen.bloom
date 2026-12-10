@@ -6,14 +6,24 @@
 // follow the details. The post is read as the reader is served it (`GET /posts/:id`); `mediaIndex` picks which of its videos plays
 // (none: its first wide one). While it is read, the skeleton; a post with no playable video, or none at all, says "Video
 // unavailable". One source for the web and Android.
+//
+// The video picks up where the reader stopped (`viewerState.resumePosition`, or what they watched since, `WatchProgress`), saying
+// so under the player with "Start over"; a link's time (`/watch/<id>?t=192`, YouTube's) starts it there instead.
 
 import Core
+import Media
+import MediaParts
 import Profile
 import MentionTypes
 
 public struct WatchVideoScreen: View {
   let id: String
   var mediaIndex: Int? = none
+  /// Where it starts, in seconds (a link's `?t=`): none, where the reader stopped.
+  var startAt: Int? = none
+  /// The playlist played as the page's queue (`?list=`), shuffled once (`&shuffle=1`); none: no queue.
+  var queueId: String? = none
+  var shuffle: Bool = false
   /// A post (a reply) opens its page; an address (a link, a profile, a suggested video) opens where it leads.
   var onOpen: (String) -> Void = { _ in }
   var onPlace: (String) -> Void = { _ in }
@@ -22,6 +32,7 @@ public struct WatchVideoScreen: View {
   private let viewport = Viewport.shared
   private let shell = ShellState.shared
   private let state = WatchState.shared
+  private let queue = WatchQueue.shared
   @State private var post: HydratedPost? = none
   @State private var loaded: Bool = false
   /// How many times a video still processing was read again.
@@ -30,12 +41,49 @@ public struct WatchVideoScreen: View {
   /// The suggestions are the context panel's: a wide window outside Deck mode.
   func hasSidebar() -> Bool { viewport.wide && !shell.deck }
 
+  /// Where the player starts: the link's time, else where the reader stopped (`mediaResumePoint`: never a few seconds in, never
+  /// at the end), else the beginning.
+  func startPlayer(_ shown: HydratedPost, _ source: WatchVideoSource) {
+    if let at = startAt, at > 0 {
+      state.begin(shown.id, at: Double(at), resumed: false)
+      return
+    }
+    let stopped = WatchProgress.shared.resumeSeconds(
+      shown.id,
+      mediaIndex: source.mediaIndex,
+      hydrated: shown.viewerState.resumePosition,
+      hydratedIndex: shown.viewerState.resumeMediaIndex,
+    )
+    let from = stopped.flatMap { mediaResumePoint($0, duration: source.durationSec ?? 0) } ?? 0
+    state.begin(shown.id, at: from, resumed: from > 0)
+  }
+
   func readPost() async {
     // The next video on the same page (autoplay, a suggestion, when the router keeps the screen) shows the one before until it is
     // read, so the player, in full screen or not, stays and only changes source.
     loaded = false
-    post = (await postByID(client, id))?.post
+    let read = (await postByID(client, id))?.post
+    if let shown = read, let source = watchVideoSource(shown, index: mediaIndex) { startPlayer(shown, source) }
+    post = read
     loaded = true
+  }
+
+  /// The video the player offers when this one ends with autoplay on: the queue's next (none at its end), else the first suggestion.
+  func upNext(_ shown: HydratedPost) -> VideoUpNext? {
+    if queueId != none {
+      guard let coming = queue.next(after: shown.id) else { return none }
+      return VideoUpNext(title: coming.video.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: coming.video.posterUri)
+    }
+    return watchUpNext(state.nextAfter(shown.id))
+  }
+
+  /// Autoplay's next video: the queue's, else the suggestion's.
+  func playNext(_ shown: HydratedPost) {
+    if queueId != none {
+      if let coming = queue.next(after: shown.id) { onPlace(queue.address(coming)) }
+      return
+    }
+    if let next = state.nextAfter(shown.id) { onPlace(profileVideoPath(next.video)) }
   }
 
   /// A video of the post is just uploaded, its adaptive stream still being made (`MediaItem.processing`).
@@ -64,11 +112,14 @@ public struct WatchVideoScreen: View {
             warning: watchWarning(shown),
             onReveal: { state.reveal(shown.id) },
             rounded: false,
-            upNext: watchUpNext(state.nextAfter(shown.id)),
-            onAutoplayNext: {
-              if let next = state.nextAfter(shown.id) { onPlace(profileVideoPath(next.video)) }
-            },
+            upNext: upNext(shown),
+            onAutoplayNext: { playNext(shown) },
           )
+          if state.resumed(shown.id) > 0 { WatchResumeNote(postId: shown.id, seconds: state.resumed(shown.id)) }
+          // The playlist played, folded to its next video under the player; a wide window draws it in the context panel.
+          if !sidebar && queueId != none && queue.position(shown.id) >= 0 {
+            WatchQueuePanel(postId: shown.id, onPlace: onPlace, folded: true).padding(.horizontal, .md)
+          }
           if processing() {
             // Just uploaded: it plays as uploaded until its adaptive stream is ready, then the page swaps to it.
             HStack(alignment: .center, spacing: .sm) {
@@ -87,7 +138,7 @@ public struct WatchVideoScreen: View {
             .padding(.horizontal, .lg)
             .testID("watch-processing")
           }
-          WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id)
+          WatchVideoDetails(post: shown, mediaIndex: mediaIndex, onOpen: onOpen, onLink: onPlace).id(shown.id)
           if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
         }
         .padding(.bottom, "3xl")
@@ -111,6 +162,10 @@ public struct WatchVideoScreen: View {
         .backLabel(String(localized: "common.back", defaultValue: "Back")),
     )
     .task(id: id) { await readPost() }
+    // The queue follows the address: a playlist read once and kept while the reader moves through it, gone without `list`.
+    .task(id: "\(id)|\(queueId ?? "")|\(shuffle)") {
+      if let list = queueId { await queue.open(client, list, shuffle: shuffle, from: id) } else { queue.close() }
+    }
     // A video still processing is read again every 10 seconds; once the server says it is ready the player takes its adaptive stream.
     .task(id: processing() ? "\(id):\(processingReads)" : "") {
       if !processing() { return }
@@ -125,6 +180,29 @@ public struct WatchVideoScreen: View {
     .onScreenBlur { state.withdraw(id) }
     // Consent lasts as long as this page.
     .onDisappear { state.conceal(id) }
+  }
+}
+
+/// "Resuming at 3:12" under the player (YouTube's resume), with "Start over", which moves the player to the beginning and goes.
+struct WatchResumeNote: View {
+  let postId: String
+  let seconds: Double
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.history).size(.sm).foregroundStyle(.muted)
+      Text(String(localized: "watch.resumingAt", args: ["time": mediaDuration(seconds)], defaultValue: "Resuming at {time}"))
+      .font(.sm)
+      .foregroundStyle(.muted)
+      .grow()
+      .shrink(.normal)
+      Button(String(localized: "watch.startOver", defaultValue: "Start over"))
+      .size(.sm)
+      .style(.subtle)
+      .onPress { WatchState.shared.seek(postId, to: 0) }
+    }
+    .padding(.horizontal, .lg)
+    .testID("watch-resume")
   }
 }
 

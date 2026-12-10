@@ -1,0 +1,37 @@
+import Search
+
+test("the Videos tab asks for posts with a video, and nothing else with no filter") {
+  #expect(videoSearchParams(VideoSearchFilters()) == ["mediaType": "video"])
+  #expect(!VideoSearchFilters().isActive)
+}
+
+test("each filter is the parameter GET /search takes; relevance sends no sort") {
+  let all = VideoSearchFilters(duration: .long, uploadDate: .week, sort: .views, orientation: .vertical)
+  #expect(
+    videoSearchParams(all) == ["mediaType": "video", "duration": "long", "uploadDate": "week", "sort": "views", "orientation": "vertical"],
+  )
+  #expect(videoSearchParams(VideoSearchFilters(sort: .date))["sort"] == "date")
+  #expect(all.isActive)
+}
+
+test("a group set from the menu, cleared by its chip, an unknown value ignored") {
+  var filters = videoSearchFiltersSetting(VideoSearchFilters(), "duration", "short")
+  #expect(filters.duration == VideoSearchDuration.short)
+  filters = videoSearchFiltersSetting(filters, "sort", "views")
+  #expect(filters.sort == VideoSearchSort.views)
+  filters = videoSearchFiltersSetting(filters, "duration", "")
+  #expect(filters.duration == none)
+  filters = videoSearchFiltersSetting(filters, "sort", "")
+  #expect(filters.sort == VideoSearchSort.relevance)
+  #expect(videoSearchFiltersSetting(filters, "uploadDate", "decade").uploadDate == none)
+}
+
+test("the chips are the filters in force, in the menu's order, the order last") {
+  let filters = VideoSearchFilters(duration: .medium, uploadDate: .today, sort: .date, orientation: .landscape)
+  #expect(videoSearchActiveFilters(filters).map { $0.group } == ["uploadDate", "duration", "orientation", "sort"])
+  #expect(videoSearchActiveFilters(VideoSearchFilters()).isEmpty)
+}
+
+test("each filter keys its own cache of results") {
+  #expect(VideoSearchFilters(duration: .short).key != VideoSearchFilters(orientation: .landscape).key)
+}

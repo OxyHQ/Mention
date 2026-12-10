@@ -1,0 +1,94 @@
+// What the notification settings send and read, as data (the tests read them): the notification types of the viewer's
+// settings (`pages/notifications.bloom`'s `notificationPreferences`) and the activity subscriptions
+// (`services/subscriptionService.ts`: `GET /subscriptions`; turning one off is Media's `subscriptionRequest(id, on: false)`,
+// `DELETE /subscriptions/:authorId`, the bell's own request).
+
+import Core
+import Media
+import MentionTypes
+
+/// The section of the viewer's settings document the notification types live in.
+public let NOTIFICATION_PREFERENCES_SECTION = "notificationPreferences"
+
+/// The notification types (`NotificationPreferences`), every one on unless the viewer turned it off (`DEFAULT_PREFS`).
+public struct NotificationPreferences: Equatable {
+  public var pushEnabled: Bool = true
+  public var likes: Bool = true
+  public var boosts: Bool = true
+  public var follows: Bool = true
+  public var mentions: Bool = true
+  public var replies: Bool = true
+  public var quotes: Bool = true
+}
+
+/// The stored section over the defaults (`{ ...DEFAULT_PREFS, ...storedPrefs }`): a field not stored, or not a Boolean, is on.
+public func notificationPreferences(_ section: [String: JSONValue]) -> NotificationPreferences {
+  var prefs = NotificationPreferences()
+  prefs.pushEnabled = section["pushEnabled"]?.bool ?? true
+  prefs.likes = section["likes"]?.bool ?? true
+  prefs.boosts = section["boosts"]?.bool ?? true
+  prefs.follows = section["follows"]?.bool ?? true
+  prefs.mentions = section["mentions"]?.bool ?? true
+  prefs.replies = section["replies"]?.bool ?? true
+  prefs.quotes = section["quotes"]?.bool ?? true
+  return prefs
+}
+
+/// What one toggle saves (`update({ [key]: value })`): only that field of the section.
+public func notificationPreferencePatch(_ key: String, _ on: Bool) -> [String: JSONValue] {
+  [key: Bool.encode(on)]
+}
+
+/// The activity subscriptions' page size (`PAGE_LIMIT`).
+public let SUBSCRIPTIONS_PAGE_LIMIT = 50
+
+/// `GET /subscriptions?limit=50[&cursor=]` (`subscriptionService.list`): the first page without a cursor, the next one with the
+/// previous page's `nextCursor`.
+public func subscriptionsListRequest(cursor: String? = none, limit: Int = SUBSCRIPTIONS_PAGE_LIMIT) -> WatchRequest {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let next = cursor, !next.isEmpty { query = query.setting("cursor", next) }
+  return WatchRequest(method: HTTPMethod.get, path: "/subscriptions", query: query)
+}
+
+/// One page of `GET /subscriptions` (`PostSubscriptionListResponse`): the authors, newest first, and the cursor of the next
+/// page (none at the end).
+public struct SubscriptionsPage {
+  public var authors: [PostUser] = []
+  public var nextCursor: String? = none
+}
+
+/// An answer read as a page; an item whose author does not decode is left out.
+public func subscriptionsPage(_ body: JSONValue) -> SubscriptionsPage {
+  var page = SubscriptionsPage()
+  for item in body.object?["subscriptions"]?.array ?? [] {
+    guard let author = item.object?["author"] else { continue }
+    do { page.authors.append(try PostUser.decode(author, "PostUser")) } catch {}
+  }
+  if let next = body.object?["nextCursor"]?.string, !next.isEmpty { page.nextCursor = next }
+  return page
+}
+
+/// The next page's cursor unless it was already read (`nextUnvisitedCursor`): a server that hands back a cursor it gave before
+/// (a cycle) ends the list instead of reading the same pages forever.
+public func nextUnvisitedSubscriptionsCursor(_ next: String?, visited: [String]) -> String? {
+  guard let cursor = next, !cursor.isEmpty else { return none }
+  return visited.contains(cursor) ? none : cursor
+}
+
+/// The list without one author (the optimistic removal of `onMutate`): the others keep their places.
+public func subscriptionsWithout(_ authors: [PostUser], _ authorId: String) -> [PostUser] {
+  authors.filter { $0.id != authorId }
+}
+
+/// The bell's accessible name (`subscription.list.turnOffFor`): with the author's handle, or without one for an author Oxy
+/// could not resolve (the degraded summary's empty username).
+public func unsubscribeLabel(_ handle: String) -> String {
+  if handle.isEmpty {
+    return String(localized: "subscription.list.turnOff", defaultValue: "Turn off notifications")
+  }
+  return String(
+    localized: "subscription.list.turnOffFor",
+    args: ["handle": handle],
+    defaultValue: "Turn off notifications for @{handle}",
+  )
+}

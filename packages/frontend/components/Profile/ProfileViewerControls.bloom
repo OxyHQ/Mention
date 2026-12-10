@@ -1,6 +1,7 @@
 // The reader's controls on another's profile (`components/Profile/ProfileViewerControls.bloom`): Oxy's follow button
 // (`OxyFollowButton`, oxy's services package, the original's `FollowButton`), painted right at once from the profile's
-// own word on the reader's follow, and joined rather than followed for a community (`followVerbForAccountKind`). It draws
+// own word on the reader's follow, and joined rather than followed for a community (`followVerbForAccountKind`), then the bell
+// (`SubscribeBell`: every new post of the author notified). It draws
 // nothing signed out or on the reader's own account. Not drawn yet: the bridge that keeps a federated account's follow
 // in step with its network (`useFederatedFollowSync`).
 
@@ -11,12 +12,16 @@ public struct ProfileViewerControls: View {
   let user: ProfileUser
 
   public var body: some View {
-    OxyFollowButton(
-      account: MentionSession.shared.account,
-      userId: user.id,
-      initiallyFollowing: user.relationship?.isFollowing,
-      username: user.username,
-      verb: user.kind == "community" ? "join" : "follow",
-    )
+    // Follow, then the bell (YouTube's beside Subscribe): the reader told about every new post (`SubscribeBell`).
+    HStack(alignment: .center, spacing: .sm) {
+      OxyFollowButton(
+        account: MentionSession.shared.account,
+        userId: user.id,
+        initiallyFollowing: user.relationship?.isFollowing,
+        username: user.username,
+        verb: user.kind == "community" ? "join" : "follow",
+      )
+      SubscribeBell(authorId: user.id, name: user.name?.displayName ?? "@\(user.username)")
+    }
   }
 }

@@ -1,0 +1,6 @@
+import Settings
+
+/// The old Edit profile address (`/edit-profile`): the same Settings page as `/settings/edit-profile`.
+struct EditProfile: View {
+  var body: some View { SettingsScreen(page: "edit-profile") }
+}

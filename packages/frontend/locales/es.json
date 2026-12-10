@@ -1014,7 +1014,8 @@
       "lists": "Listas",
       "starter_packs": "Packs de inicio",
       "jobs": "Jobs",
-      "experience": "Experiencia"
+      "experience": "Experiencia",
+      "playlists": "Listas"
     },
     "stats": {
       "posts_one": "Publicación",
@@ -1250,6 +1251,18 @@
     },
     "connections": {
       "whoMayKnow": "Quizás conozcas"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Aún no hay listas",
+        "subtitle": "Las listas públicas de esta cuenta aparecerán aquí."
+      }
+    },
+    "videoSort": {
+      "label": "Ordenar vídeos",
+      "recent": "Más recientes",
+      "popular": "Populares",
+      "oldest": "Más antiguos"
     }
   },
   "podcast": {
@@ -1347,6 +1360,12 @@
       "content": "Contenido",
       "showSensitiveContent": "Mostrar contenido sensible",
       "showSensitiveContentDesc": "Las publicaciones sensibles y NSFW nunca aparecen en tus feeds. Permanecen visibles en el perfil del autor.",
+      "showFediverse": "Cuentas del fediverso en sugerencias",
+      "showFediverseDesc": "Mostrar cuentas de Mastodon y otras instancias del fediverso",
+      "showAgents": "Agentes de IA en sugerencias",
+      "showAgentsDesc": "Mostrar cuentas de bots con IA",
+      "showAutomated": "Cuentas automatizadas en sugerencias",
+      "showAutomatedDesc": "Mostrar cuentas programadas y basadas en feeds",
       "searchEngines": "Mostrar en buscadores",
       "searchEnginesDesc": "Permite que buscadores como Google muestren tu perfil y tus publicaciones en sus resultados. Si lo desactivas, siguen siendo públicos en Mention.",
       "showLikes": "Mostrar mis likes en mi perfil",
@@ -1588,7 +1607,15 @@
     "accessibility": {
       "interaction": "Interacción",
       "title": "Accesibilidad",
-      "media": "Multimedia"
+      "media": "Multimedia",
+      "haptics": "Respuesta háptica",
+      "hapticsDescription": "Vibración al interactuar",
+      "hapticsUnavailable": "Disponible en la app móvil.",
+      "videoAutoplay": "Reproducir vídeos automáticamente",
+      "videoAutoplayDescription": "Los vídeos que inicias tú siempre se reproducen.",
+      "autoplayAlways": "Siempre",
+      "autoplayWifi": "Solo con Wi-Fi",
+      "autoplayNever": "Nunca"
     },
     "debug": "Depuración",
     "interests": {
@@ -1638,7 +1665,9 @@
       "sortReplies": "Ordenar las respuestas",
       "title": "Preferencias de los hilos",
       "treeView": "Vista en árbol",
-      "treeViewDesc": "Mostrar las respuestas en una estructura de árbol"
+      "treeViewDesc": "Mostrar las respuestas en una estructura de árbol",
+      "voteStyleHeart": "Corazón",
+      "voteStylePill": "Votar arriba/abajo"
     },
     "uploadHeader": "Subir imagen de cabecera",
     "uploadHeaderHint": "Recomendado: 1500x500 px",
@@ -3198,7 +3227,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Packs de inicio"
+      "starterPacks": "Packs de inicio",
+      "videos": "Vídeos"
     },
     "sections": {
       "posts": "Publicaciones",
@@ -3207,7 +3237,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Packs de inicio"
+      "starterPacks": "Packs de inicio",
+      "videos": "Vídeos"
     },
     "external": {
       "follow": "Seguir",
@@ -3223,6 +3254,30 @@
     "suggestions": {
       "goToProfile": "Ir a @{{handle}}",
       "completeOperator": "Completar {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtros",
+      "active": "Filtros aplicados",
+      "uploadDate": "Fecha de subida",
+      "duration": "Duración",
+      "orientation": "Orientación",
+      "sortBy": "Ordenar por",
+      "anyTime": "Cualquier momento",
+      "anyDuration": "Cualquier duración",
+      "anyOrientation": "Cualquier orientación",
+      "short": "Menos de 4 minutos",
+      "medium": "De 4 a 20 minutos",
+      "long": "Más de 20 minutos",
+      "hour": "Última hora",
+      "today": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes",
+      "year": "Este año",
+      "relevance": "Relevancia",
+      "date": "Fecha de subida",
+      "views": "Número de visualizaciones",
+      "landscape": "Horizontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {
@@ -4056,5 +4111,138 @@
     "published": "Vídeo publicado. Se está procesando y pronto se verá en máxima calidad.",
     "processing": "Procesando…",
     "processingNotice": "Procesando… Por ahora se reproduce tal como se subió y en máxima calidad cuando esté listo."
+  },
+  "watch": {
+    "watchLater": "Ver más tarde",
+    "playlists": {
+      "public": "Pública",
+      "unlisted": "Oculta",
+      "private": "Privada",
+      "noVideos": "Sin vídeos",
+      "videoCount_one": "{{count}} vídeo",
+      "videoCount_many": "{{count}} vídeos",
+      "videoCount_other": "{{count}} vídeos"
+    },
+    "resumingAt": "Se reanuda en {{time}}",
+    "startOver": "Empezar de nuevo",
+    "bell": {
+      "failed": "No se pudieron cambiar las notificaciones. Inténtalo de nuevo.",
+      "on": "Recibirás avisos de las publicaciones nuevas de {{name}}",
+      "off": "Las notificaciones de {{name}} están desactivadas",
+      "turnOff": "Desactivar avisos de publicaciones nuevas",
+      "turnOn": "Recibir avisos de publicaciones nuevas"
+    },
+    "copyLinkAt": "Copiar enlace en {{time}}",
+    "replies": {
+      "pinnedBy": "Fijado por {{name}}",
+      "heartedBy": "Con el corazón de {{name}}",
+      "pin": "Fijar",
+      "unpin": "Dejar de fijar",
+      "heart": "Dar corazón",
+      "removeHeart": "Quitar corazón",
+      "pinFailed": "No se pudo fijar la respuesta. Inténtalo de nuevo.",
+      "heartFailed": "No se pudo cambiar el corazón. Inténtalo de nuevo."
+    },
+    "save": {
+      "title": "Guardar vídeo en…",
+      "added": "Guardado en {{name}}",
+      "removed": "Quitado de {{name}}",
+      "failed": "No se pudo guardar el vídeo. Inténtalo de nuevo.",
+      "loadFailed": "No se pudieron cargar tus listas",
+      "newPlaylist": "Nueva lista",
+      "create": "Crear",
+      "createFailed": "No se pudo crear la lista. Inténtalo de nuevo."
+    },
+    "queue": {
+      "next": "Siguiente: {{title}}"
+    },
+    "playlist": {
+      "title": "Lista",
+      "playAll": "Reproducir todo",
+      "shuffle": "Aleatorio",
+      "edit": "Editar lista",
+      "delete": "Eliminar lista",
+      "deleteTitle": "¿Eliminar esta lista?",
+      "deleteMessage": "La lista se elimina para todos. Los vídeos se quedan.",
+      "empty": "Aún no hay vídeos en esta lista",
+      "failed": "No se pudo cambiar esta lista. Inténtalo de nuevo.",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "remove": "Quitar de {{name}}",
+      "titleField": "Título",
+      "visibility": "Visibilidad",
+      "unavailable": "Esta lista no está disponible",
+      "unavailableDetail": "Puede ser privada o se eliminó."
+    },
+    "home": {
+      "continue": "Seguir viendo"
+    }
+  },
+  "colorPreset": {
+    "teal": "Verde azulado",
+    "blue": "Azul",
+    "green": "Verde",
+    "yellow": "Amarillo",
+    "red": "Rojo",
+    "purple": "Morado",
+    "pink": "Rosa",
+    "sky": "Celeste",
+    "orange": "Naranja",
+    "mint": "Menta",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Calabaza",
+    "gray": "Pizarra",
+    "brown": "Marrón",
+    "peach": "Melocotón",
+    "rose": "Rosa palo",
+    "mono": "Monocromo",
+    "grove": "Arboleda + Caléndula",
+    "ember": "Terracota + Azafrán",
+    "merlot": "Sangre de buey + Coral",
+    "cobalt": "Cobalto + Amarillo señal",
+    "jade": "Jade + Mandarina",
+    "pine": "Pino + Rosa palo",
+    "olive": "Oliva + Lila",
+    "lagoon": "Verde azulado + Coral",
+    "navy": "Azul marino + Albaricoque",
+    "azure": "Celeste + Bermellón",
+    "violet": "Violeta + Lima",
+    "lavender": "Lavanda + Latón",
+    "plum": "Ciruela + Aguamarina",
+    "cherry": "Cereza + Azul empolvado",
+    "chocolate": "Chocolate + Cian",
+    "graphite": "Grafito + Ácido",
+    "forest-fire": "Bosque + Carmesí + Caléndula",
+    "malachite-rush": "Malaquita + Cobre + Cobalto",
+    "moss-voltage": "Musgo + Petróleo + Morado eléctrico",
+    "viridian-orbit": "Viridián + Morado + Naranja de seguridad",
+    "acid-canopy": "Dosel ácido + Cobalto + Magenta",
+    "pacific-flare": "Pacífico + Ocre + Azul violeta",
+    "reef-pulse": "Arrecife + Naranja tostado + Frambuesa",
+    "electric-tide": "Azul eléctrico + Violeta + Lima ácida",
+    "arctic-signal": "Cian ártico + Azul marino + Fucsia",
+    "ultramarine-gold": "Ultramar + Óxido + Oro",
+    "midnight-citrus": "Índigo medianoche + Verde azulado + Cítrico",
+    "persimmon-wave": "Caqui + Marino + Amarillo sol",
+    "solar-flux": "Naranja solar + Magenta + Cian profundo",
+    "paprika-current": "Pimentón + Oliva + Turquesa",
+    "crimson-spark": "Carmesí + Verde azulado + Lima eléctrica",
+    "flamenco-sun": "Rojo flamenco + Esmeralda + Rayo de sol",
+    "saffron-depth": "Azafrán + Berenjena + Azul real",
+    "clay-current": "Arcilla + Oro + Fucsia",
+    "bronze-neon": "Bronce + Esmeralda + Baya neón",
+    "copper-field": "Cobre + Esmeralda + Azul real",
+    "umber-signal": "Sombra + Cian océano + Oro señal",
+    "amethyst-current": "Amatista + Ocre + Esmeralda",
+    "ruby-current": "Rubí + Violeta + Turquesa",
+    "orchid-flare": "Orquídea + Naranja tostado + Cian",
+    "garnet-acid": "Granate + Índigo + Lima ácida",
+    "indigo-ember": "Índigo + Brasa + Turquesa",
+    "raspberry-gold": "Frambuesa + Oro viejo + Cobalto",
+    "ink-orange": "Tinta + Morado + Naranja de seguridad",
+    "charcoal-lime": "Carbón + Cobalto + Lima eléctrica",
+    "pewter-current": "Peltre + Morado + Turquesa",
+    "gemies": "Gemies"
   }
 }

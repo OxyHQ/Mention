@@ -1000,7 +1000,8 @@
       "lists": "リスト",
       "starter_packs": "スターターパック",
       "jobs": "Jobs",
-      "experience": "職歴"
+      "experience": "職歴",
+      "playlists": "再生リスト"
     },
     "stats": {
       "posts_one": "投稿",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "知り合いかも"
+    },
+    "playlists": {
+      "empty": {
+        "title": "再生リストはまだありません",
+        "subtitle": "このアカウントの公開再生リストがここに表示されます。"
+      }
+    },
+    "videoSort": {
+      "label": "動画の並べ替え",
+      "recent": "最新",
+      "popular": "人気",
+      "oldest": "古い順"
     }
   },
   "podcast": {
@@ -1327,6 +1340,12 @@
       "content": "コンテンツ",
       "showSensitiveContent": "センシティブなコンテンツを表示する",
       "showSensitiveContentDesc": "センシティブな投稿やNSFWの投稿はフィードに表示されません。投稿者のプロフィールでは引き続き閲覧できます。",
+      "showFediverse": "おすすめに Fediverse のアカウントを表示",
+      "showFediverseDesc": "Mastodon などの Fediverse インスタンスのアカウントを表示します",
+      "showAgents": "おすすめに AI エージェントを表示",
+      "showAgentsDesc": "AI を使ったボットアカウントを表示します",
+      "showAutomated": "おすすめに自動アカウントを表示",
+      "showAutomatedDesc": "予約投稿やフィードに基づくアカウントを表示します",
       "searchEngines": "検索エンジンに表示する",
       "searchEnginesDesc": "Google などの検索エンジンが、あなたのプロフィールと投稿を検索結果に表示できるようにします。オフにしても、Mention 上では引き続き公開されます。",
       "showLikes": "プロフィールにいいねを表示する",
@@ -1568,7 +1587,15 @@
     "accessibility": {
       "interaction": "操作",
       "title": "アクセシビリティ",
-      "media": "メディア"
+      "media": "メディア",
+      "haptics": "触覚フィードバック",
+      "hapticsDescription": "操作時の振動",
+      "hapticsUnavailable": "モバイルアプリで利用できます。",
+      "videoAutoplay": "動画の自動再生",
+      "videoAutoplayDescription": "自分で再生した動画は常に再生されます。",
+      "autoplayAlways": "常に",
+      "autoplayWifi": "Wi-Fi 接続時のみ",
+      "autoplayNever": "しない"
     },
     "debug": "デバッグ",
     "interests": {
@@ -1618,7 +1645,9 @@
       "sortReplies": "返信を並べ替える",
       "title": "スレッドの設定",
       "treeView": "ツリー表示",
-      "treeViewDesc": "返信をツリー構造で表示します"
+      "treeViewDesc": "返信をツリー構造で表示します",
+      "voteStyleHeart": "ハート",
+      "voteStylePill": "アップ/ダウン投票"
     },
     "uploadHeader": "ヘッダー画像をアップロード",
     "uploadHeaderHint": "推奨サイズ: 1500x500px",
@@ -2363,7 +2392,19 @@
   "report": {
     "contextPlaceholder": "詳しい状況を入力してください...",
     "failed": "報告を送信できませんでした。",
-    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
+    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
+    "chooseReason": "報告する理由を1つ以上選択してください：",
+    "details": "詳細（任意）",
+    "submit": "報告を送信",
+    "categories": {
+      "spam": "スパム",
+      "hate_speech": "ヘイトスピーチ",
+      "harassment": "嫌がらせ・いじめ",
+      "misinformation": "誤情報",
+      "explicit_content": "露骨なコンテンツ",
+      "child_safety": "児童の安全",
+      "other": "その他"
+    }
   },
   "widgets": {
     "emptyTrends": "現在トレンドのトピックはありません",
@@ -3156,7 +3197,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "sections": {
       "posts": "投稿",
@@ -3165,7 +3207,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "external": {
       "follow": "フォロー",
@@ -3181,6 +3224,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}}へ移動",
       "completeOperator": "{{prefix}}: を補完"
+    },
+    "videoFilters": {
+      "title": "フィルタ",
+      "active": "適用中のフィルタ",
+      "uploadDate": "アップロード日",
+      "duration": "長さ",
+      "orientation": "向き",
+      "sortBy": "並べ替え",
+      "anyTime": "指定なし",
+      "anyDuration": "指定なし",
+      "anyOrientation": "指定なし",
+      "short": "4 分未満",
+      "medium": "4～20 分",
+      "long": "20 分以上",
+      "hour": "1 時間以内",
+      "today": "今日",
+      "week": "今週",
+      "month": "今月",
+      "year": "今年",
+      "relevance": "関連度順",
+      "date": "アップロード日",
+      "views": "視聴回数",
+      "landscape": "横長",
+      "vertical": "縦長"
     }
   },
   "connections": {
@@ -3972,5 +4039,173 @@
     "unseenLabel": "{name}のストーリー（未読）",
     "viewer": "ストーリー",
     "yours": "あなたのストーリー"
+  },
+  "videoUpload": {
+    "signIn": "動画をアップロードするにはサインインしてください",
+    "signInDesc": "動画をアップロードして公開するには、サインインが必要です。",
+    "pickTitle": "動画をアップロード",
+    "pickDescription": "縦長の動画は「クリップ」に、横長の動画は「動画を見る」に表示されます。動画は公開するまで非公開のままです。",
+    "pickFailed": "ファイル選択画面を開けませんでした",
+    "notVideo": "動画ファイルを選択してください",
+    "preview": "あなたの動画",
+    "preparing": "準備中… {{percent}}",
+    "sending": "アップロード中… {{percent}}",
+    "checking": "アップロードを確認しています…",
+    "done": "アップロード完了",
+    "progress": "アップロードの進行状況",
+    "cancel": "アップロードをキャンセル",
+    "retry": "再試行",
+    "failed": "アップロードが停止しました。再試行すると再開できます。",
+    "quotaExceeded": "Oxyのストレージがいっぱいです。空き容量を増やしてから、もう一度お試しください。",
+    "tooLarge": "この動画はサイズが大きすぎるため、アップロードできません。",
+    "blocked": "この動画はアップロードできません。",
+    "unreadable": "このファイルを読み込めません。別の動画を選択してください。",
+    "titlePlaceholder": "動画の内容がわかるタイトルを追加",
+    "descriptionPlaceholder": "視聴者に動画の内容を伝えましょう",
+    "chaptersHint": "0:00から始まるタイムスタンプを1行ずつ追加すると（「0:00 イントロ」）、動画をチャプターに分割できます。",
+    "toClips": "縦長の動画：「クリップ」に表示されます。",
+    "toWatch": "横長の動画：「動画を見る」に表示されます。",
+    "visibility": "視聴できる人",
+    "followers": "フォロワー",
+    "onlyMe": "自分のみ",
+    "thumbnail": "サムネイルは、Oxyが動画から取得したフレームです。",
+    "discardTitle": "この動画を破棄しますか？",
+    "discardMessage": "アップロードが停止し、入力した内容は失われます。",
+    "keepEditing": "編集を続ける",
+    "published": "動画を公開しました。現在処理中で、まもなく最高画質で再生できるようになります。",
+    "processing": "処理中…",
+    "processingNotice": "処理中… 現在はアップロードされたままの画質で再生されます。準備ができると最高画質で再生されます。"
+  },
+  "watch": {
+    "watchLater": "後で見る",
+    "playlists": {
+      "public": "公開",
+      "unlisted": "限定公開",
+      "private": "非公開",
+      "noVideos": "動画はありません",
+      "videoCount_one": "{{count}} 本の動画",
+      "videoCount_other": "{{count}} 本の動画"
+    },
+    "resumingAt": "{{time}} から再開",
+    "startOver": "最初から",
+    "bell": {
+      "failed": "通知を変更できませんでした。もう一度お試しください。",
+      "on": "{{name}} の新しい投稿を通知します",
+      "off": "{{name}} の通知をオフにしました",
+      "turnOff": "新しい投稿の通知をオフにする",
+      "turnOn": "新しい投稿の通知を受け取る"
+    },
+    "copyLinkAt": "{{time}} からのリンクをコピー",
+    "replies": {
+      "pinnedBy": "{{name}} が固定",
+      "heartedBy": "{{name}} がハートを付けました",
+      "pin": "固定",
+      "unpin": "固定を解除",
+      "heart": "ハートを付ける",
+      "removeHeart": "ハートを外す",
+      "pinFailed": "返信を固定できませんでした。もう一度お試しください。",
+      "heartFailed": "ハートを変更できませんでした。もう一度お試しください。"
+    },
+    "save": {
+      "title": "動画の保存先…",
+      "added": "{{name}} に保存しました",
+      "removed": "{{name}} から削除しました",
+      "failed": "動画を保存できませんでした。もう一度お試しください。",
+      "loadFailed": "再生リストを読み込めませんでした",
+      "newPlaylist": "新しい再生リスト",
+      "create": "作成",
+      "createFailed": "再生リストを作成できませんでした。もう一度お試しください。"
+    },
+    "queue": {
+      "next": "次: {{title}}"
+    },
+    "playlist": {
+      "title": "再生リスト",
+      "playAll": "すべて再生",
+      "shuffle": "シャッフル",
+      "edit": "再生リストを編集",
+      "delete": "再生リストを削除",
+      "deleteTitle": "この再生リストを削除しますか？",
+      "deleteMessage": "再生リストは全員に対して削除されます。動画は残ります。",
+      "empty": "この再生リストにはまだ動画がありません",
+      "failed": "この再生リストを変更できませんでした。もう一度お試しください。",
+      "moveUp": "上へ移動",
+      "moveDown": "下へ移動",
+      "remove": "{{name}} から削除",
+      "titleField": "タイトル",
+      "visibility": "公開設定",
+      "unavailable": "この再生リストは利用できません",
+      "unavailableDetail": "非公開か、削除された可能性があります。"
+    },
+    "home": {
+      "continue": "続きを見る"
+    }
+  },
+  "colorPreset": {
+    "teal": "ティール",
+    "blue": "ブルー",
+    "green": "グリーン",
+    "yellow": "イエロー",
+    "red": "レッド",
+    "purple": "パープル",
+    "pink": "ピンク",
+    "sky": "スカイ",
+    "orange": "オレンジ",
+    "mint": "ミント",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "パンプキン",
+    "gray": "スレート",
+    "brown": "ブラウン",
+    "peach": "ピーチ",
+    "rose": "ローズ",
+    "mono": "モノクローム",
+    "grove": "グローブ + マリーゴールド",
+    "ember": "テラコッタ + サフラン",
+    "merlot": "オックスブラッド + コーラル",
+    "cobalt": "コバルト + シグナルイエロー",
+    "jade": "ジェード + タンジェリン",
+    "pine": "パイン + ローズ",
+    "olive": "オリーブ + ライラック",
+    "lagoon": "ティール + コーラル",
+    "navy": "ネイビー + アプリコット",
+    "azure": "スカイ + バーミリオン",
+    "violet": "バイオレット + ライム",
+    "lavender": "ラベンダー + ブラス",
+    "plum": "プラム + アクア",
+    "cherry": "チェリー + パウダーブルー",
+    "chocolate": "チョコレート + シアン",
+    "graphite": "グラファイト + アシッド",
+    "forest-fire": "フォレスト + クリムゾン + マリーゴールド",
+    "malachite-rush": "マラカイト + カッパー + コバルト",
+    "moss-voltage": "モス + ペトロール + エレクトリックパープル",
+    "viridian-orbit": "ビリジアン + パープル + セーフティオレンジ",
+    "acid-canopy": "アシッドキャノピー + コバルト + マゼンタ",
+    "pacific-flare": "パシフィック + オーカー + ブルーバイオレット",
+    "reef-pulse": "リーフ + バーントオレンジ + ラズベリー",
+    "electric-tide": "エレクトリックブルー + バイオレット + アシッドライム",
+    "arctic-signal": "アークティックシアン + ネイビー + フューシャ",
+    "ultramarine-gold": "ウルトラマリン + ラスト + ゴールド",
+    "midnight-citrus": "ミッドナイトインディゴ + ティール + シトラス",
+    "persimmon-wave": "パーシモン + マリン + サンイエロー",
+    "solar-flux": "ソーラーオレンジ + マゼンタ + ディープシアン",
+    "paprika-current": "パプリカ + オリーブ + ターコイズ",
+    "crimson-spark": "クリムゾン + ティール + エレクトリックライム",
+    "flamenco-sun": "フラメンコレッド + エメラルド + サンビーム",
+    "saffron-depth": "サフラン + オーベルジーヌ + ロイヤルブルー",
+    "clay-current": "クレイ + ゴールド + フューシャ",
+    "bronze-neon": "ブロンズ + エメラルド + ネオンベリー",
+    "copper-field": "カッパー + エメラルド + ロイヤルブルー",
+    "umber-signal": "アンバー + オーシャンシアン + シグナルゴールド",
+    "amethyst-current": "アメジスト + オーカー + エメラルド",
+    "ruby-current": "ルビー + バイオレット + ターコイズ",
+    "orchid-flare": "オーキッド + バーントオレンジ + シアン",
+    "garnet-acid": "ガーネット + インディゴ + アシッドライム",
+    "indigo-ember": "インディゴ + エンバー + ターコイズ",
+    "raspberry-gold": "ラズベリー + アンティークゴールド + コバルト",
+    "ink-orange": "インク + パープル + セーフティオレンジ",
+    "charcoal-lime": "チャコール + コバルト + エレクトリックライム",
+    "pewter-current": "ピューター + パープル + ターコイズ",
+    "gemies": "Gemies"
   }
 }

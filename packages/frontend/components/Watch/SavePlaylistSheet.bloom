@@ -1,0 +1,182 @@
+// Save, YouTube's "Save video to…": the watch page's Save opens it, a sheet on a phone and Bloom's centred card on a wide window. Watch
+// later first, then the reader's playlists, each a checkbox that says whether the video is in it (`GET /playlists`,
+// `GET /playlists/containing/:postId`) and puts it in or takes it out at once (`POST|DELETE /playlists/:id/items`; Watch later by its
+// path id, `watch-later`, made the first time it is used), painted at once, a toast saying where it went and putting it back when the
+// server refuses. "New playlist" opens the form (`PlaylistFields`: the title and who can open it) and Create makes the playlist
+// (`POST /playlists`) with the video in it. One source for the web and Android.
+
+import Core
+import Media
+import Profile
+import MentionTypes
+
+/// What the sheet knows of the reader's playlists and of the video's place in them.
+@Observable
+public final class SavePlaylistModel {
+  public private(set) var playlists: [Playlist] = []
+  /// The playlists holding the video (Watch later by its own id once it exists).
+  public private(set) var holding: [String] = []
+  public private(set) var loaded: Bool = false
+  public private(set) var failed: Bool = false
+
+  public init() {}
+
+  /// The reader's "Watch later", once it exists.
+  public func watchLater() -> Playlist? { playlists.first(where: { $0.kind == .watchLater }) }
+
+  /// The playlists the reader made, Watch later left out (it is the first row).
+  public func made() -> [Playlist] { playlists.filter { $0.kind != .watchLater } }
+
+  /// Whether the playlist `id` holds the video; `WATCH_LATER_PLAYLIST_ID` asks about Watch later.
+  public func holds(_ id: String) -> Bool {
+    if id == WATCH_LATER_PLAYLIST_ID { return holding.contains(id) || (watchLater().map { holding.contains($0.id) } ?? false) }
+    return holding.contains(id)
+  }
+
+  /// The video in at least one playlist: Save is drawn pressed.
+  public func saved() -> Bool { !holding.isEmpty }
+
+  public func read(_ client: HTTPClient, _ postId: String) async {
+    failed = false
+    do {
+      let list = try await readMyPlaylists(client)
+      playlists = list.playlists
+      holding = (await readPlaylistsContaining(client, postId)) ?? []
+    } catch {
+      failed = true
+    }
+    loaded = true
+  }
+
+  /// The video put in `id` (or taken out), as the server answered: `on` the new state.
+  func mark(_ id: String, _ on: Bool) {
+    let real = id == WATCH_LATER_PLAYLIST_ID ? (watchLater()?.id ?? id) : id
+    holding = on ? (holding.contains(real) ? holding : holding + [real]) : holding.filter { $0 != real }
+  }
+
+  /// Puts the video in the playlist `id` or takes it out; answers whether the server kept it.
+  public func toggle(_ client: HTTPClient, _ id: String, postId: String) async -> Bool {
+    let on = !holds(id)
+    mark(id, on)
+    let request = on ? playlistAddRequest(id, postId: postId) : playlistRemoveRequest(id, postId: postId)
+    if await sendWatchWrite(client, request) {
+      // Watch later is made the first time it is used: its row needs its id.
+      if id == WATCH_LATER_PLAYLIST_ID && watchLater() == none { await read(client, postId) }
+      return true
+    }
+    mark(id, !on)
+    return false
+  }
+
+  /// A playlist made here, the video in it when the server took it.
+  public func added(_ playlist: Playlist, holding postIn: Bool) {
+    playlists = playlists + [playlist]
+    if postIn { holding = holding + [playlist.id] }
+  }
+}
+
+/// A playlist row's skeleton bar, a checkbox row's height.
+let SAVE_SKELETON_ROW = 20.0
+
+public struct SavePlaylistSheet: View {
+  let post: HydratedPost
+  let model: SavePlaylistModel
+  let onClose: () -> Void
+
+  @Environment(\.profileClient) private var client
+  @State private var creating: Bool = false
+  @State private var title: String = ""
+  @State private var visibility: PlaylistVisibility = .privateCase
+  @State private var busy: Bool = false
+
+  /// The toast after a row's press: where the video went, or that it could not.
+  func toggle(_ id: String, _ name: String) async {
+    let adding = !model.holds(id)
+    if await model.toggle(client, id, postId: post.id) {
+      toast(
+        adding ? String(localized: "watch.save.added", args: ["name": name], defaultValue: "Saved to {name}")
+          : String(localized: "watch.save.removed", args: ["name": name], defaultValue: "Removed from {name}"),
+        type: "info",
+        id: "watch-save",
+      )
+    } else {
+      toast(String(localized: "watch.save.failed", defaultValue: "Couldn’t save the video. Try again."), type: "error", id: "watch-save")
+    }
+  }
+
+  /// Create: the playlist, then the video in it.
+  func create() async {
+    let name = title.trimmed()
+    if name.isEmpty || busy { return }
+    busy = true
+    if let playlist = await createPlaylist(client, title: name, visibility: visibility) {
+      let added = await sendWatchWrite(client, playlistAddRequest(playlist.id, postId: post.id))
+      model.added(playlist, holding: added)
+      creating = false
+      title = ""
+      toast(String(localized: "watch.save.added", args: ["name": playlist.title], defaultValue: "Saved to {name}"), type: "info", id: "watch-save")
+    } else {
+      toast(String(localized: "watch.save.createFailed", defaultValue: "Couldn’t create the playlist. Try again."), type: "error", id: "watch-save")
+    }
+    busy = false
+  }
+
+  /// A row: the checkbox with the playlist's name, and the glyph of who can open it.
+  func row(_ id: String, _ name: String, _ visibility: PlaylistVisibility?) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Checkbox(Binding(get: model.holds(id), set: { _ in Task { await toggle(id, name) } }), name).grow().shrink(.normal)
+      if let v = visibility {
+        Icon(v == .publicCase ? .global : v == .unlisted ? .link : .lock).size(.sm).foregroundStyle(.muted).label(playlistVisibilityLabel(v))
+      }
+    }
+    .frame(width: .full)
+    .id(id)
+  }
+
+  var body: some View {
+    let later = String(localized: "watch.watchLater", defaultValue: "Watch later")
+    VStack(alignment: .leading, spacing: .lg) {
+      Text(String(localized: "watch.save.title", defaultValue: "Save video to…")).font(.lg).weight(.bold).foregroundStyle(.foreground).headingLevel(2)
+      if !model.loaded {
+        SkeletonGroup {
+          VStack(alignment: .leading, spacing: .md) {
+            for key in 0..<3 { Skeleton("box").frame(width: "2/3", height: SAVE_SKELETON_ROW).id(key) }
+          }
+        }
+      } else if model.failed {
+        EmptyState(String(localized: "watch.save.loadFailed", defaultValue: "Couldn’t load your playlists")).style(.compact)
+        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).tint(.neutral).onPress { Task { await model.read(client, post.id) } })
+      } else {
+        VStack(alignment: .leading, spacing: .md) {
+          row(WATCH_LATER_PLAYLIST_ID, later, model.watchLater()?.visibility ?? .privateCase)
+          for playlist in model.made() { row(playlist.id, playlist.title, playlist.visibility) }
+        }
+      }
+      Divider()
+      if creating {
+        VStack(alignment: .leading, spacing: .md) {
+          PlaylistFields(title: $title, visibility: $visibility)
+          HStack(alignment: .center, spacing: .sm) {
+            Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.subtle).tint(.neutral).onPress { creating = false }.grow()
+            Button(String(localized: "watch.save.create", defaultValue: "Create"))
+            .disabled(title.trimmed().isEmpty || busy)
+            .onPress { Task { await create() } }
+            .grow()
+            .testID("save-create")
+          }
+        }
+      } else {
+        Button(Icon(.add), Text(String(localized: "watch.save.newPlaylist", defaultValue: "New playlist")))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { creating = true }
+        .testID("save-new-playlist")
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .sm)
+    .padding(.bottom, .xl)
+    .frame(width: .full)
+    .testID("save-playlist-sheet")
+  }
+}

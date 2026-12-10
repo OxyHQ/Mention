@@ -1000,7 +1000,8 @@
       "lists": "Daftar",
       "starter_packs": "Paket Awal",
       "jobs": "Jobs",
-      "experience": "Pengalaman"
+      "experience": "Pengalaman",
+      "playlists": "Playlist"
     },
     "stats": {
       "posts_one": "Postingan",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Belum ada playlist",
+        "subtitle": "Playlist publik dari akun ini akan muncul di sini."
+      }
+    },
+    "videoSort": {
+      "label": "Urutkan video",
+      "recent": "Terbaru",
+      "popular": "Populer",
+      "oldest": "Terlama"
     }
   },
   "podcast": {
@@ -1327,6 +1340,12 @@
       "content": "Konten",
       "showSensitiveContent": "Tampilkan konten sensitif",
       "showSensitiveContentDesc": "Postingan sensitif dan NSFW tidak pernah muncul di feed-mu. Postingan itu tetap terlihat di profil penulisnya.",
+      "showFediverse": "Akun fediverse dalam saran",
+      "showFediverseDesc": "Tampilkan akun dari Mastodon dan instans fediverse lainnya",
+      "showAgents": "Agen AI dalam saran",
+      "showAgentsDesc": "Tampilkan akun bot bertenaga AI",
+      "showAutomated": "Akun otomatis dalam saran",
+      "showAutomatedDesc": "Tampilkan akun terjadwal dan berbasis feed",
       "searchEngines": "Tampilkan di mesin pencari",
       "searchEnginesDesc": "Izinkan mesin pencari seperti Google menampilkan profil dan postinganmu di hasil pencariannya. Jika dimatikan, semuanya tetap publik di Mention.",
       "showLikes": "Tampilkan suka saya di profil",
@@ -1568,7 +1587,15 @@
     "accessibility": {
       "interaction": "Interaksi",
       "title": "Aksesibilitas",
-      "media": "Media"
+      "media": "Media",
+      "haptics": "Umpan balik haptik",
+      "hapticsDescription": "Getaran saat berinteraksi",
+      "hapticsUnavailable": "Tersedia di aplikasi seluler.",
+      "videoAutoplay": "Putar video otomatis",
+      "videoAutoplayDescription": "Video yang kamu mulai sendiri selalu diputar.",
+      "autoplayAlways": "Selalu",
+      "autoplayWifi": "Hanya di Wi-Fi",
+      "autoplayNever": "Tidak pernah"
     },
     "debug": "Debug",
     "interests": {
@@ -1618,7 +1645,9 @@
       "sortReplies": "Urutkan balasan",
       "title": "Preferensi utas",
       "treeView": "Tampilan pohon berutas",
-      "treeViewDesc": "Tampilkan balasan dalam struktur pohon berutas"
+      "treeViewDesc": "Tampilkan balasan dalam struktur pohon berutas",
+      "voteStyleHeart": "Hati",
+      "voteStylePill": "Suara naik/turun"
     },
     "uploadHeader": "Unggah gambar header",
     "uploadHeaderHint": "Disarankan: 1500x500px",
@@ -2363,7 +2392,19 @@
   "report": {
     "contextPlaceholder": "Berikan konteks tambahan...",
     "failed": "Gagal mengirim laporan.",
-    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
+    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
+    "chooseReason": "Pilih setidaknya satu alasan pelaporan:",
+    "details": "Detail tambahan (opsional)",
+    "submit": "Kirim laporan",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Ujaran kebencian",
+      "harassment": "Pelecehan atau perundungan",
+      "misinformation": "Misinformasi",
+      "explicit_content": "Konten eksplisit",
+      "child_safety": "Keselamatan anak",
+      "other": "Lainnya"
+    }
   },
   "widgets": {
     "emptyTrends": "Belum ada topik yang sedang tren",
@@ -3156,7 +3197,8 @@
       "hashtags": "Tagar",
       "lists": "Daftar",
       "saved": "Tersimpan",
-      "starterPacks": "Paket Awal"
+      "starterPacks": "Paket Awal",
+      "videos": "Video"
     },
     "sections": {
       "posts": "Postingan",
@@ -3165,7 +3207,8 @@
       "hashtags": "Tagar",
       "lists": "Daftar",
       "saved": "Tersimpan",
-      "starterPacks": "Paket Awal"
+      "starterPacks": "Paket Awal",
+      "videos": "Video"
     },
     "external": {
       "follow": "Ikuti",
@@ -3181,6 +3224,30 @@
     "suggestions": {
       "goToProfile": "Buka @{{handle}}",
       "completeOperator": "Lengkapi {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filter",
+      "active": "Filter aktif",
+      "uploadDate": "Tanggal upload",
+      "duration": "Durasi",
+      "orientation": "Orientasi",
+      "sortBy": "Urutkan menurut",
+      "anyTime": "Kapan saja",
+      "anyDuration": "Durasi apa pun",
+      "anyOrientation": "Orientasi apa pun",
+      "short": "Kurang dari 4 menit",
+      "medium": "4–20 menit",
+      "long": "Lebih dari 20 menit",
+      "hour": "Satu jam terakhir",
+      "today": "Hari ini",
+      "week": "Minggu ini",
+      "month": "Bulan ini",
+      "year": "Tahun ini",
+      "relevance": "Relevansi",
+      "date": "Tanggal upload",
+      "views": "Jumlah penayangan",
+      "landscape": "Horizontal",
+      "vertical": "Vertikal"
     }
   },
   "connections": {
@@ -3972,5 +4039,173 @@
     "unseenLabel": "Story {name}, belum dilihat",
     "viewer": "Story",
     "yours": "Story kamu"
+  },
+  "videoUpload": {
+    "signIn": "Masuk untuk mengunggah video",
+    "signInDesc": "Kamu harus masuk untuk mengunggah dan menerbitkan video.",
+    "pickTitle": "Unggah video",
+    "pickDescription": "Video vertikal muncul di Klip, video lebar di Tonton. Videomu tetap privat sampai kamu menerbitkannya.",
+    "pickFailed": "Tidak dapat membuka pemilih file",
+    "notVideo": "Pilih file video",
+    "preview": "Videomu",
+    "preparing": "Menyiapkan… {{percent}}",
+    "sending": "Mengunggah… {{percent}}",
+    "checking": "Memeriksa unggahan…",
+    "done": "Unggahan selesai",
+    "progress": "Progres unggahan",
+    "cancel": "Batalkan unggahan",
+    "retry": "Coba lagi",
+    "failed": "Unggahan terhenti. Coba lagi untuk melanjutkannya.",
+    "quotaExceeded": "Penyimpanan Oxy-mu penuh. Kosongkan sebagian ruang lalu coba lagi.",
+    "tooLarge": "Video ini terlalu besar untuk diunggah.",
+    "blocked": "Video ini tidak dapat diunggah.",
+    "unreadable": "File ini tidak dapat dibaca. Pilih video lain.",
+    "titlePlaceholder": "Tambahkan judul yang menggambarkan videomu",
+    "descriptionPlaceholder": "Ceritakan tentang videomu kepada penonton",
+    "chaptersHint": "Tambahkan stempel waktu di baris tersendiri, mulai dari 0:00 (“0:00 Intro”), untuk membagi video menjadi beberapa bab.",
+    "toClips": "Video vertikal: akan muncul di Klip.",
+    "toWatch": "Video lebar: akan muncul di Tonton.",
+    "visibility": "Siapa yang bisa menonton",
+    "followers": "Pengikut",
+    "onlyMe": "Hanya saya",
+    "thumbnail": "Thumbnail adalah bingkai yang diambil Oxy dari videomu.",
+    "discardTitle": "Buang video ini?",
+    "discardMessage": "Unggahan akan berhenti dan yang sudah kamu tulis akan hilang.",
+    "keepEditing": "Lanjut mengedit",
+    "published": "Video diterbitkan. Video sedang diproses dan sebentar lagi bisa diputar dalam kualitas penuh.",
+    "processing": "Memproses…",
+    "processingNotice": "Memproses… Untuk sementara diputar seperti saat diunggah, dan dalam kualitas penuh setelah siap."
+  },
+  "watch": {
+    "watchLater": "Tonton nanti",
+    "playlists": {
+      "public": "Publik",
+      "unlisted": "Tidak publik",
+      "private": "Pribadi",
+      "noVideos": "Tidak ada video",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
+    },
+    "resumingAt": "Melanjutkan dari {{time}}",
+    "startOver": "Mulai dari awal",
+    "bell": {
+      "failed": "Tidak dapat mengubah notifikasi. Coba lagi.",
+      "on": "Anda akan diberi tahu tentang postingan baru dari {{name}}",
+      "off": "Notifikasi dari {{name}} dimatikan",
+      "turnOff": "Matikan notifikasi postingan baru",
+      "turnOn": "Dapatkan notifikasi postingan baru"
+    },
+    "copyLinkAt": "Salin tautan di {{time}}",
+    "replies": {
+      "pinnedBy": "Disematkan oleh {{name}}",
+      "heartedBy": "Diberi hati oleh {{name}}",
+      "pin": "Sematkan",
+      "unpin": "Lepas sematan",
+      "heart": "Beri hati",
+      "removeHeart": "Hapus hati",
+      "pinFailed": "Tidak dapat menyematkan balasan. Coba lagi.",
+      "heartFailed": "Tidak dapat mengubah hati. Coba lagi."
+    },
+    "save": {
+      "title": "Simpan video ke…",
+      "added": "Disimpan ke {{name}}",
+      "removed": "Dihapus dari {{name}}",
+      "failed": "Tidak dapat menyimpan video. Coba lagi.",
+      "loadFailed": "Tidak dapat memuat playlist Anda",
+      "newPlaylist": "Playlist baru",
+      "create": "Buat",
+      "createFailed": "Tidak dapat membuat playlist. Coba lagi."
+    },
+    "queue": {
+      "next": "Berikutnya: {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Putar semua",
+      "shuffle": "Acak",
+      "edit": "Edit playlist",
+      "delete": "Hapus playlist",
+      "deleteTitle": "Hapus playlist ini?",
+      "deleteMessage": "Playlist dihapus untuk semua orang. Videonya tetap ada.",
+      "empty": "Belum ada video di playlist ini",
+      "failed": "Tidak dapat mengubah playlist ini. Coba lagi.",
+      "moveUp": "Pindahkan ke atas",
+      "moveDown": "Pindahkan ke bawah",
+      "remove": "Hapus dari {{name}}",
+      "titleField": "Judul",
+      "visibility": "Visibilitas",
+      "unavailable": "Playlist ini tidak tersedia",
+      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
+    },
+    "home": {
+      "continue": "Lanjutkan menonton"
+    }
+  },
+  "colorPreset": {
+    "teal": "Hijau toska",
+    "blue": "Biru",
+    "green": "Hijau",
+    "yellow": "Kuning",
+    "red": "Merah",
+    "purple": "Ungu",
+    "pink": "Merah muda",
+    "sky": "Biru langit",
+    "orange": "Oranye",
+    "mint": "Mint",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Labu",
+    "gray": "Batu tulis",
+    "brown": "Cokelat",
+    "peach": "Persik",
+    "rose": "Mawar",
+    "mono": "Monokrom",
+    "grove": "Rimba + Marigold",
+    "ember": "Terakota + Kunyit",
+    "merlot": "Merah darah + Koral",
+    "cobalt": "Kobalt + Kuning sinyal",
+    "jade": "Giok + Jeruk keprok",
+    "pine": "Pinus + Mawar",
+    "olive": "Zaitun + Lila",
+    "lagoon": "Hijau toska + Koral",
+    "navy": "Biru dongker + Aprikot",
+    "azure": "Biru langit + Merah terang",
+    "violet": "Violet + Limau",
+    "lavender": "Lavender + Kuningan",
+    "plum": "Plum + Aqua",
+    "cherry": "Ceri + Biru pucat",
+    "chocolate": "Cokelat tua + Sian",
+    "graphite": "Grafit + Asam",
+    "forest-fire": "Hutan + Merah tua + Marigold",
+    "malachite-rush": "Malakit + Tembaga + Kobalt",
+    "moss-voltage": "Lumut + Petrol + Ungu listrik",
+    "viridian-orbit": "Viridian + Ungu + Oranye keselamatan",
+    "acid-canopy": "Kanopi asam + Kobalt + Magenta",
+    "pacific-flare": "Pasifik + Oker + Biru violet",
+    "reef-pulse": "Karang + Oranye bakar + Raspberi",
+    "electric-tide": "Biru listrik + Violet + Limau asam",
+    "arctic-signal": "Sian arktik + Biru dongker + Fuchsia",
+    "ultramarine-gold": "Ultramarin + Karat + Emas",
+    "midnight-citrus": "Indigo tengah malam + Hijau toska + Sitrus",
+    "persimmon-wave": "Kesemek + Laut + Kuning matahari",
+    "solar-flux": "Oranye surya + Magenta + Sian tua",
+    "paprika-current": "Paprika + Zaitun + Pirus",
+    "crimson-spark": "Merah tua + Hijau toska + Limau listrik",
+    "flamenco-sun": "Merah flamenco + Zamrud + Sinar mentari",
+    "saffron-depth": "Kunyit + Terong + Biru royal",
+    "clay-current": "Tanah liat + Emas + Fuchsia",
+    "bronze-neon": "Perunggu + Zamrud + Beri neon",
+    "copper-field": "Tembaga + Zamrud + Biru royal",
+    "umber-signal": "Umber + Sian samudra + Emas sinyal",
+    "amethyst-current": "Kecubung + Oker + Zamrud",
+    "ruby-current": "Rubi + Violet + Pirus",
+    "orchid-flare": "Anggrek + Oranye bakar + Sian",
+    "garnet-acid": "Garnet + Nila + Limau asam",
+    "indigo-ember": "Nila + Bara + Pirus",
+    "raspberry-gold": "Raspberi + Emas antik + Kobalt",
+    "ink-orange": "Tinta + Ungu + Oranye keselamatan",
+    "charcoal-lime": "Arang + Kobalt + Limau listrik",
+    "pewter-current": "Timah + Ungu + Pirus",
+    "gemies": "Gemies"
   }
 }

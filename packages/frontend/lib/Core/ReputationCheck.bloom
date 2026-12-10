@@ -52,4 +52,10 @@ public final class ReputationChecks {
       set(accountId, answer.data?.gold ?? false)
     } catch { set(accountId, false) }
   }
+
+  /// Reads the account's check again now (`invalidateQueries` after the gold switch is saved).
+  public func refresh(_ accountId: String, language: String) async {
+    asked.removeValue(forKey: accountId)
+    await read(accountId, language: language)
+  }
 }

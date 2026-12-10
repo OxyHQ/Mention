@@ -1,0 +1,167 @@
+// A member-operated account's settings (`OperatedAccountSettingsScreen.tsx`, `ChannelBylineSettings.bloom`, `useOperatedAccountArchive.ts`): a channel at
+// `/c/<handle>/settings`. Everything an Oxy account has (its picture, name, description, categories, members, archive) is Oxy's own `AccountSettings`,
+// embedded (oxy services' Bloom screen); Oxy alone decides who may change what. Mention adds what is Mention's: the channel's storefront, its byline,
+// and the posts a channel takes with it when it is deleted. It refuses early, rather than showing a form whose every write 403s: the account list
+// already says whether the reader operates this account.
+
+import Core
+import Home
+import Illustrations
+import OxyAccountCenter
+import OxyCore
+import OxyHost
+import Routes
+import Session
+import Settings
+import SettingsAPI
+import SettingsDialog
+
+/// A channel's byline (`ChannelBylineSettings`): whether a post names the person who wrote it, the one channel setting Oxy has no concept of, saved
+/// through the account's settings document. Drawn inside Oxy's `AccountSettings` as one of its sections.
+struct ChannelBylineSettings: View {
+  let accountId: String
+  private let session = MentionSession.shared
+  @State private var signPosts: Bool? = none
+  @State private var saving = false
+
+  func load() async {
+    let request = channelSettingsReadRequest(accountId)
+    guard let response = try? await session.client(language: "").send(request.method, request.path) else { return }
+    signPosts = channelSignPosts(try? response.json(), fallback: false)
+  }
+
+  /// The server answers with what it applied, written straight into the switch (a refetch would repaint the screen for one Boolean); a failure says so.
+  func save(_ value: Bool) {
+    let request = channelSignPostsRequest(accountId, value)
+    saving = true
+    Task {
+      do {
+        let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+        signPosts = channelSignPosts(try? response.json(), fallback: value)
+      } catch {
+        toast(String(localized: "channels.settings.saveFailed", defaultValue: "Failed to update the channel"), type: "error")
+      }
+      saving = false
+    }
+  }
+
+  var body: some View {
+    GroupedSection {
+      GroupedSectionItem(String(localized: "channels.settings.signPosts", defaultValue: "Name the writer"))
+      .leadingView(Icon(.user).size(.md).foregroundStyle(.muted))
+      .wrapControl()
+      .trailing(
+        Toggle(Binding(get: signPosts == true, set: { value in save(value) }))
+          .label(String(localized: "channels.settings.signPosts", defaultValue: "Name the writer"))
+          .disabled(signPosts == none || saving),
+      )
+    }
+    .title(String(localized: "channels.settings.byline", defaultValue: "Byline"))
+    .caption(String(localized: "channels.settings.signPostsFooter"))
+    .task(id: accountId) { await load() }
+  }
+}
+
+/// A channel's deletion, confirmed COUNTED (`confirmChannelDeletion`): the body says how many posts go, the button repeats it, and the rest names what a
+/// person could otherwise be surprised by. The preview is read here, its only reader.
+func confirmChannelDeletion(_ accountId: String, name: String) async throws -> Bool {
+  let request = channelDeletionPreviewRequest(accountId)
+  let response = try await MentionSession.shared.client(language: "").send(request.method, request.path)
+  let counts = channelDeletionCounts(try? response.json())
+  var sentences: [String] = []
+  if counts.posts > 0 {
+    sentences.append(String(localized: "channels.settings.deleteConfirmPosts", count: counts.posts))
+  } else {
+    sentences.append(String(localized: "channels.settings.deleteConfirmEmpty"))
+  }
+  if counts.boostsByOthers > 0 {
+    sentences.append(String(localized: "channels.settings.deleteConfirmReposts", count: counts.boostsByOthers))
+  }
+  sentences.append(String(localized: "channels.settings.deleteConfirmFediverse"))
+  sentences.append(String(localized: "channels.settings.deleteConfirmAccount"))
+  return await confirm(
+    title: String(localized: "channels.settings.deleteConfirmTitle", args: ["name": name]),
+    message: sentences.joined(separator: " "),
+    confirmLabel: counts.posts > 0
+      ? String(localized: "channels.settings.deleteConfirmAction", count: counts.posts)
+      : String(localized: "channels.settings.deleteConfirmActionEmpty"),
+    cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+    destructive: true,
+  )
+}
+
+/// What ending a member-operated account means in Mention (`useOperatedAccountArchive`), handed to Oxy's `AccountSettings`, which owns the row, the
+/// archive and who may. A community is Oxy's archive alone; a channel takes its published posts with it, deleted before the archive (Mention's
+/// cascade resolves the channel through the account reads an archive ends), a failure there stopping the archive.
+func operatedAccountArchive(_ kind: String) -> AccountArchiveOptions {
+  var options = AccountArchiveOptions()
+  // Home rather than back: back is the account's own page, which no longer resolves.
+  options.onArchived = { _ in replace(Route.home) }
+  if kind != "channel" { return options }
+  options.title = String(localized: "channels.settings.delete", defaultValue: "Delete this channel")
+  options.footer = String(localized: "channels.settings.deleteFooter")
+  options.successMessage = String(localized: "channels.settings.deleted", defaultValue: "Channel deleted")
+  options.confirm = { node in try await confirmChannelDeletion(node.accountId, name: managedAccountName(node)) }
+  options.beforeArchive = { node in
+    let request = channelDeleteContentRequest(node.accountId)
+    _ = try await MentionSession.shared.client(language: "").send(request.method, request.path)
+  }
+  return options
+}
+
+/// The screen (`OperatedAccountSettingsScreen`): signed out the sign-in prompt; while the session and the account list are read the form's skeleton;
+/// an account the reader does not operate the operator-only answer; else Oxy's settings with Mention's sections.
+public struct OperatedAccountSettingsScreen: View {
+  /// `channel` (or `community`).
+  let kind: String
+  let handle: String
+  private let session = MentionSession.shared
+  @State private var accounts: [OperatedAccount]? = none
+
+  /// `accounts.list()`, once the session has settled: an anonymous answer would call an operator a stranger.
+  func load() async {
+    if session.resolving || !session.signedIn || handle.isEmpty { return }
+    let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+    accounts = operatedAccounts(payload ?? none)
+  }
+
+  func title() -> String {
+    kind == "channel"
+      ? String(localized: "channels.settings.title", defaultValue: "Channel settings")
+      : String(localized: "communities.settings.title", defaultValue: "Community settings")
+  }
+
+  func content() -> View {
+    if !session.signedIn && !session.resolving {
+      SignInEmptyState(
+        label: kind == "channel" ? String(localized: "channels.signInRequired") : String(localized: "communities.signInRequired"),
+        description: kind == "channel" ? String(localized: "channels.signInRequiredDesc") : String(localized: "communities.signInRequiredDesc"),
+        illustration: PeopleIllustration(size: EMPTY_STATE_ART),
+        onSignIn: { session.signIn() },
+      )
+    } else if let list = accounts {
+      if let node = operatedAccount(list, kind: kind, handle: handle) {
+        AccountSettings(account: session.account, accountId: node.accountId, archiveOptions: operatedAccountArchive(kind)) {
+          StorefrontSettings(accountId: node.accountId)
+          if kind == "channel" { ChannelBylineSettings(accountId: node.accountId) }
+        }
+        .padding(.lg)
+      } else {
+        EmptyState(
+          kind == "channel" ? String(localized: "channels.settings.operatorOnly") : String(localized: "communities.settings.operatorOnly"),
+        )
+        .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+      }
+    } else {
+      FormSkeleton()
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      content().frame(width: .full)
+    }
+    .topToolbar(TopToolbar(title()).presentation(.floating).inPage())
+    .task(id: "\(session.accountId ?? "")|\(session.resolving)|\(handle)") { await load() }
+  }
+}

@@ -1,0 +1,508 @@
+// The account's own pages: Edit profile (`pages/edit-profile.bloom` with `Profile/EditProfile/BannerSection.bloom` and
+// `PinnedMediaSection.bloom`), Plus (`pages/plus.bloom`), the shop (`pages/commerce.bloom`, `StorefrontSettings` beside this file)
+// and Accessibility (`pages/accessibility.bloom`).
+
+import Core
+import Home
+import Illustrations
+import Profile
+import Session
+import SettingsAPI
+import SettingsDialog
+import ViewerSettings
+import OxyHost
+import OxyCore
+import OxyAccountCenter
+
+/// Edit profile (`pages/edit-profile.bloom`): signed out, its sign-in prompt; signed in, the identity rows (`useOxyIdentityRows(full: true)`,
+/// each opening Oxy's editor of that field) and the Oxy account, the accent colour (the Oxy account's colour, offered as Mention offers it:
+/// `isColorEntitled`), the profile header and the pinned song or show.
+public struct EditProfileSettingsPage: View {
+  private let session = MentionSession.shared
+  /// The colour just chosen, worn at once until the account answers (`useAccountColorSave` sets the theme first and puts it back on failure).
+  @State private var chosen: String? = none
+
+  /// The presets the viewer may wear, in Bloom's order (`entitledAccountColors` filtered by `isColorEntitled`).
+  func colors() -> [String] {
+    colorPresets().filter { name in isColorEntitled(name, username: session.profile?.username) }
+  }
+
+  /// The colour worn: the one just chosen, else the account's when the viewer may wear it, else Mention's baseline.
+  func currentColor() -> String {
+    if let name = chosen ?? session.accountColor {
+      if isColorEntitled(name, username: session.profile?.username) { return name }
+    }
+    return APP_DEFAULT_COLOR_PRESET
+  }
+
+  /// `chooseColor`: `color` and the portable theme in one `PUT /users/me`, the account's mode kept.
+  func chooseColor(_ name: String) {
+    if !colors().contains(name) { return }
+    chosen = name
+    let mode = session.account.user?.raw.object?["themePreference"]?.object?["mode"]?.string ?? Appearance.shared.mode.rawValue
+    Task {
+      do {
+        _ = try await session.account.updateProfile(accountColorUpdate(name, mode: mode))
+      } catch {}
+      chosen = none
+    }
+  }
+
+  var body: some View {
+    Group {
+    if !session.signedIn {
+      SignInEmptyState(
+        label: String(localized: "settings.editProfile.signInRequired", defaultValue: "Sign in to customize your profile"),
+        description: String(localized: "settings.editProfile.signInRequiredDesc", defaultValue: "Choose your profile layout and accent color."),
+        illustration: PeopleIllustration(size: EMPTY_STATE_ART),
+        onSignIn: {
+          mentionSettings.close()
+          MentionSession.shared.signIn()
+        },
+      )
+    } else {
+      VStack(spacing: .lg) {
+        GroupedSection {
+          OxyIdentityRow(field: "avatar")
+          OxyIdentityRow(field: "displayName")
+          OxyIdentityRow(field: "username")
+          OxyIdentityRow(field: "bio")
+          OxyIdentityRow(field: "location")
+          OxyIdentityRow(field: "links")
+          GroupedSectionItem(String(localized: "settings.editProfile.oxyAccount", defaultValue: "Oxy account"))
+          .wrapControl()
+          .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
+          .trailing(
+            Button(String(localized: "settings.account.manageYourAccount", defaultValue: "Manage your account"))
+            .size(.sm)
+            .buttonStyle(.subtle)
+            .tint(.neutral)
+            .onPress { session.account.showScreen("ManageAccount") },
+          )
+        }
+        SettingsSection(String(localized: "settings.editProfile.look", defaultValue: "Look")) {
+          GroupedSection {
+            GroupedSectionItem(String(localized: "settings.accentColor", defaultValue: "Accent color"))
+            .wrapControl()
+            .trailing(
+              SettingsSelect(
+                String(localized: "settings.accentColor", defaultValue: "Accent color"),
+                Binding(get: currentColor(), set: { value in chooseColor(value) }),
+                colors().map { name in ({ value: name, label: colorPresetLabel(name) }) },
+              ),
+            )
+          }
+        }
+        ProfileHeaderSection()
+        PinnedMediaSection()
+      }
+    }
+    }
+    .task(id: session.accountId ?? "") { await ViewerSettings.shared.load() }
+  }
+}
+
+/// The profile header (`BannerSection.bloom`): its title and hint, then the banner (the viewer's settings' `profileHeaderImage`, Oxy's
+/// `banner` rendition) with Edit and its remove button, or the dashed "Upload header image" box. A removal is painted at once and put back
+/// with a toast when the save fails. Upload and Edit open Oxy's file picker in a sheet (`showBottomSheet({ screen: "FileManagement",
+/// props: { selectMode, defaultVisibility: "public" } })`): an image picked is saved as the banner, anything else is ignored.
+struct ProfileHeaderSection: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  /// The banner just changed, shown until the save answers.
+  @State private var override: String? = none
+  @State private var pickerOpen = false
+
+  func headerImage() -> String {
+    override ?? settings.document["profileHeaderImage"]?.string ?? ""
+  }
+
+  func openPicker() { pickerOpen = true }
+
+  func save(_ fileId: String) {
+    override = fileId
+    let request = profileHeaderImageRequest(fileId)
+    Task {
+      do {
+        _ = try await session.client(language: "").send(request.method, request.path, json: request.body)
+        await settings.load(force: true)
+      } catch {
+        toast(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."), type: "error")
+      }
+      override = none
+    }
+  }
+
+  /// `onSelect`: one file, kept only when it is an image (a banner is public-facing: the picker makes it public).
+  func picked(_ files: [OxyFile]) {
+    pickerOpen = false
+    guard let file = files.first else { return }
+    if file.contentType.hasPrefix("image/") { save(file.id) }
+  }
+
+  var body: some View {
+    let image = headerImage()
+    let headerLabel = String(localized: "settings.profileHeader", defaultValue: "Profile header")
+    VStack(alignment: .leading, spacing: .md) {
+      // The hint under the title, past the glyph (`pl-[34px]`).
+      HStack(alignment: .top, spacing: .md) {
+        Icon(.image).size(.md).foreground(.foreground)
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(headerLabel).font("16").weight(.semibold)
+          Text(String(localized: "settings.uploadHeaderHint", defaultValue: "Recommended: 1500x500px"))
+          .font(.sm)
+          .foregroundStyle(.muted)
+        }
+      }
+      if !image.isEmpty {
+        VStack(spacing: .none) {
+          Image(oxyImageURL(image, variant: "banner") ?? "")
+          .contentFit(.cover)
+          .frame(width: .full)
+          .aspectRatio(3.0)
+          HStack(alignment: .center, spacing: .sm) {
+            HStack(alignment: .center, spacing: .sm) {
+              Icon(.camera).size(.sm).foreground(.foreground)
+              Text(String(localized: "common.edit", defaultValue: "Edit")).font(.sm).weight(.semibold)
+            }
+            .grow()
+            Button(Icon(.deleteBin))
+            .iconOnly()
+            .size(.sm)
+            .buttonStyle(.subtle)
+            .tint(.neutral)
+            .label("\(String(localized: "common.remove", defaultValue: "Remove")) \(headerLabel)")
+            .onPress { save("") }
+          }
+          .padding(.horizontal, .md)
+          .padding(.vertical, .sm)
+        }
+        .background(.mutedFill)
+        .border(.border, .thin)
+        .corner(.xl)
+        .onPress { openPicker() }
+        .role(.button)
+        .label("\(String(localized: "common.edit", defaultValue: "Edit")) \(headerLabel)")
+      } else {
+        VStack(alignment: .center, spacing: .sm) {
+          ZStack { Icon(.camera).size(.md).foreground(.primary) }
+          .frame(width: "44", height: "44")
+          .background("primary/10")
+          .corner(.full)
+          Text(String(localized: "settings.uploadHeader", defaultValue: "Upload header image")).font(.sm).weight(.semibold)
+        }
+        .frame(width: .full)
+        .aspectRatio(3.0)
+        .justify(.center)
+        .background(.mutedFill)
+        .border(.border, .thin)
+        .corner(.xl)
+        .onPress { openPicker() }
+        .role(.button)
+        .label(String(localized: "settings.uploadHeader", defaultValue: "Upload header image"))
+      }
+    }
+    .padding(.horizontal, .xl)
+    .padding(.vertical, .lg)
+    .sheet(
+      pickerOpen,
+      {
+        BottomSheet {
+          FileManagementScreen(
+            account: session.account,
+            use: .pick,
+            options: OxyFilePickOptions(disabledMimeTypes: ["video/", "audio/", "application/pdf"], defaultVisibility: "public"),
+            close: { pickerOpen = false },
+            picked: { files in picked(files) },
+          )
+        }
+      },
+      { onDismiss: { pickerOpen = false } },
+    )
+  }
+}
+
+/// The pinned song or show (`PinnedMediaSection.bloom`): the current pick as the profile draws it for its owner, or "Add" when there is
+/// none. The picker (`MediaPickerSheet`) is the profile's and is not in this app yet: it is mention.org's Edit profile meanwhile.
+struct PinnedMediaSection: View {
+  private let settings = ViewerSettings.shared
+  @Environment(\.openURL) private var openURL
+
+  /// The viewer's settings' `profileMedia`, none when nothing is pinned.
+  func media() -> ProfilePinnedMedia? {
+    guard let raw = settings.document["profileMedia"]?.object, let type = raw["type"]?.string else { return none }
+    return ProfilePinnedMedia(
+      type: type,
+      title: raw["title"]?.string ?? "",
+      artist: raw["artist"]?.string,
+      author: raw["author"]?.string,
+      artworkUrl: raw["artworkUrl"]?.string,
+      previewUrl: raw["previewUrl"]?.string,
+      showUrl: raw["showUrl"]?.string,
+    )
+  }
+
+  func openPicker() { webOpener(openURL)("/settings/edit-profile") }
+
+  var body: some View {
+    VStack {
+      if let pinned = media() {
+        ProfilePinnedMediaView(media: pinned, kind: pinned.type, isOwnProfile: true, onEdit: { openPicker() })
+      } else {
+        HStack(alignment: .center, spacing: .sm) {
+          ZStack { Icon(.add).size(.sm).foreground(.primary) }
+          .frame(width: .xxxl, height: .xxxl)
+          .background(.mutedFill)
+          .corner(.full)
+          Text(String(localized: "profile.media.add", defaultValue: "Add a song or podcast")).foregroundStyle(.primary).font(.md)
+        }
+        .onPress { openPicker() }
+        .role(.button)
+        .label(String(localized: "profile.media.add", defaultValue: "Add a song or podcast"))
+      }
+    }
+    .padding(.horizontal, .xl)
+    .padding(.vertical, .md)
+  }
+}
+
+/// Plus (`pages/plus.bloom`): the viewer's own Mention Plus subscriptions, with cancel and withdrawal; the skeleton while the session is
+/// read, and its one line signed out.
+public struct PlusSettingsPage: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.resolving {
+      SettingsSkeleton()
+    } else if let accountId = session.accountId {
+      // A new account starts over: nothing in flight carries across.
+      PlusSubscriptions(accountId: accountId).id(accountId)
+    } else {
+      Text(String(localized: "plus.payment.signInRequired", defaultValue: "Sign in to subscribe or check whether you already have Mention Plus."))
+    }
+  }
+}
+
+/// Sends one of these pages' requests to its API (Oxy's or Mention's) as the viewer.
+@MainActor
+func sendAccountRequest(_ request: AccountSettingsRequest) async throws -> HTTPResponse {
+  let session = MentionSession.shared
+  let client = request.oxy ? session.oxyClient(language: "") : session.client(language: "")
+  return try await client.send(request.method, request.path, query: request.query, json: request.body)
+}
+
+/// The subscriptions (`Subscriptions`): Oxy's named sources that are Mention Plus (`GET /billing/product-subscriptions`) and the open
+/// withdrawals (`GET /billing/mention-plus/withdrawals`); the skeleton while read, the error line and Try again, "No standalone Plus
+/// subscription", or a group per subscription.
+struct PlusSubscriptions: View {
+  let accountId: String
+  @State private var sources: [PlusSubscription]? = none
+  @State private var withdrawals: [PlusWithdrawal] = []
+  @State private var failed = false
+
+  func load() async {
+    failed = false
+    sources = none
+    do {
+      let response = try await sendAccountRequest(plusSubscriptionsRequest(accountId))
+      let read = plusSubscriptions(try response.json())
+      if let answer = try? await sendAccountRequest(plusWithdrawalsRequest(accountId)) {
+        withdrawals = plusWithdrawals(try? answer.json())
+      }
+      sources = read
+    } catch {
+      failed = true
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      if failed {
+        Text(String(localized: "plus.settings.loadFailed", defaultValue: "Could not load your Plus subscription."))
+        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await load() } }
+      } else if let all = sources {
+        let shown = visiblePlusSources(all, withdrawals)
+        if shown.isEmpty {
+          Text(String(localized: "plus.settings.noSubscription", defaultValue: "No standalone Plus subscription."))
+        } else {
+          for source in shown {
+            PlusSubscriptionGroup(
+              source: source,
+              accountId: accountId,
+              withdrawal: withdrawals.first { $0.sourceId == source.sourceId },
+            )
+            .id(source.sourceId)
+          }
+        }
+      } else {
+        SettingsSkeleton()
+      }
+    }
+    .task { await load() }
+  }
+}
+
+/// One subscription (`Subscription`): its offer's name and how it stands (renews on, ends on, withdrawn, needs attention), Cancel
+/// subscription while it can be (`POST /billing/product-subscriptions/cancel`, its request id kept across retries), and, while a
+/// withdrawal is open, "Withdraw from contract here" then its confirmation (`POST /billing/mention-plus/withdrawals`).
+struct PlusSubscriptionGroup: View {
+  let source: PlusSubscription
+  let accountId: String
+  var withdrawal: PlusWithdrawal? = none
+  /// `idle`, `saving`, `scheduled` or `failed`.
+  @State private var status = "idle"
+  /// `idle`, `confirm`, `saving`, `received` or `failed`.
+  @State private var withdrawalStep = "idle"
+  @State private var actionId: String? = none
+  @State private var pending = false
+
+  func cancel() {
+    if pending || !source.canCancel || source.cancelAtPeriodEnd { return }
+    pending = true
+    status = "saving"
+    let requestId = actionId ?? SecureRandom.hex(byteCount: 16)
+    actionId = requestId
+    Task {
+      do {
+        _ = try await sendAccountRequest(plusCancelRequest(source.sourceId, accountId: accountId, actionId: requestId))
+        status = "scheduled"
+      } catch {
+        status = "failed"
+      }
+      pending = false
+    }
+  }
+
+  func confirmWithdrawal() {
+    guard let open = withdrawal else { return }
+    if open.requestedAt != none || pending { return }
+    pending = true
+    withdrawalStep = "saving"
+    Task {
+      do {
+        _ = try await sendAccountRequest(plusWithdrawRequest(accountId, sourceId: source.sourceId))
+        withdrawalStep = "received"
+      } catch {
+        withdrawalStep = "failed"
+      }
+      pending = false
+    }
+  }
+
+  func description(scheduled: Bool, withdrawn: Bool) -> String {
+    if status == "failed" {
+      return String(localized: "plus.settings.cancelFailed", defaultValue: "Could not cancel your subscription. Try again.")
+    }
+    let date = (Date.parse(iso8601: source.periodEnd) ?? Date.now).formatted(date: .long, timeZone: "UTC")
+    switch plusDescriptionKey(source, scheduled: scheduled, withdrawn: withdrawn) {
+    case "withdrawalReceived":
+      return String(
+        localized: "plus.settings.withdrawalReceived",
+        defaultValue: "Withdrawal received. Check your email for the acknowledgement.",
+      )
+    case "canceled":
+      return String(localized: "plus.settings.canceled", args: ["date": date], defaultValue: "Cancellation scheduled. Plus ends on {date}.")
+    case "renews":
+      return String(localized: "plus.settings.renews", args: ["date": date], defaultValue: "Renews on {date}")
+    default:
+      return String(localized: "plus.settings.status", defaultValue: "Payment needs attention.")
+    }
+  }
+
+  var body: some View {
+    let scheduled = source.cancelAtPeriodEnd || status == "scheduled"
+    let withdrawn = withdrawalStep == "received" || withdrawal?.requestedAt != none
+    let withdrawLabel = String(localized: "plus.settings.withdraw", defaultValue: "Withdraw from contract here")
+    GroupedSection {
+      if source.canCancel && !scheduled && !withdrawn {
+        GroupedSectionItem(source.offerName ?? "Mention Plus")
+        .wrapControl()
+        .description(description(scheduled: scheduled, withdrawn: withdrawn))
+        .trailing(
+          Button(String(localized: "plus.settings.cancel", defaultValue: "Cancel subscription"))
+          .buttonStyle(.subtle)
+          .tint(.danger)
+          .loading(status == "saving")
+          .disabled(status == "saving" || withdrawalStep == "saving")
+          .onPress { cancel() },
+        )
+      } else {
+        GroupedSectionItem(source.offerName ?? "Mention Plus")
+        .wrapControl()
+        .description(description(scheduled: scheduled, withdrawn: withdrawn))
+      }
+      if withdrawal != none && !withdrawn {
+        if withdrawalStep == "idle" {
+          Button(withdrawLabel).buttonStyle(.subtle).onPress { withdrawalStep = "confirm" }
+        } else {
+          GroupedSectionItem(withdrawLabel)
+          .wrapControl()
+          .description(
+            withdrawalStep == "failed" ? String(
+              localized: "plus.settings.withdrawalFailed",
+              defaultValue: "Could not submit your withdrawal. Try again.",
+            ) : "",
+          )
+          .trailing(
+            HStack(spacing: .sm) {
+              Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+              .buttonStyle(.subtle)
+              .disabled(withdrawalStep == "saving")
+              .onPress { withdrawalStep = "idle" }
+              Button(String(localized: "plus.settings.confirmWithdrawal", defaultValue: "Confirm withdrawal"))
+              .tint(.danger)
+              .loading(withdrawalStep == "saving")
+              .disabled(status == "saving" || withdrawalStep == "saving")
+              .onPress { confirmWithdrawal() }
+            },
+          )
+        }
+      }
+    }
+  }
+}
+
+/// The shop (`pages/commerce.bloom`): the signed-in account's storefront (`StorefrontSettings`); signed out the original draws nothing.
+public struct CommerceSettingsPage: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if let id = session.accountId { StorefrontSettings(accountId: id).id(id) }
+  }
+}
+
+/// The preference rows' words (the kit's `PREFERENCES_MESSAGES`) in the reader's language.
+func preferenceLabels() -> BloomPreferencesLabels {
+  var labels = BloomPreferencesLabels()
+  labels.haptics = String(localized: "settings.accessibility.haptics", defaultValue: "Haptic feedback")
+  labels.hapticsDescription = String(localized: "settings.accessibility.hapticsDescription", defaultValue: "Vibration feedback on interactions")
+  labels.hapticsUnavailable = String(localized: "settings.accessibility.hapticsUnavailable", defaultValue: "Available in the mobile app.")
+  labels.videoAutoplay = String(localized: "settings.accessibility.videoAutoplay", defaultValue: "Autoplay videos")
+  labels.videoAutoplayDescription = String(
+    localized: "settings.accessibility.videoAutoplayDescription",
+    defaultValue: "Videos you start yourself always play.",
+  )
+  labels.autoplayAlways = String(localized: "settings.accessibility.autoplayAlways", defaultValue: "Always")
+  labels.autoplayWifi = String(localized: "settings.accessibility.autoplayWifi", defaultValue: "On Wi-Fi only")
+  labels.autoplayNever = String(localized: "settings.accessibility.autoplayNever", defaultValue: "Never")
+  return labels
+}
+
+/// Accessibility (`pages/accessibility.bloom`): Interaction (haptics) and Media (video autoplay), the viewer's preferences, which are Bloom's
+/// (`BloomPreferences`, kept on the device; the roots give `.haptics` its value and a post's video reads `autoplaysMedia`): this page only places
+/// the rows.
+public struct AccessibilitySettingsPage: View {
+  var body: some View {
+    let labels = preferenceLabels()
+    // The kit's `SettingsGeneralPage`: its sections 24 apart.
+    VStack(spacing: "2xl") {
+      SettingsSection(String(localized: "settings.accessibility.interaction", defaultValue: "Interaction")) {
+        GroupedSection { HapticsSettingRow(labels: labels) }
+      }
+      SettingsSection(String(localized: "settings.accessibility.media", defaultValue: "Media")) {
+        GroupedSection { VideoAutoplaySettingRow(labels: labels) }
+      }
+    }
+    .frame(width: .full)
+  }
+}

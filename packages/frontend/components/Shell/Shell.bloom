@@ -147,7 +147,7 @@ func destinationOf(_ path: String, me: String? = none) -> String {
   if path == "/" || path == "" || path.hasPrefix("/deck") { return "index" }
   if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
   if path == "/clips" || path.hasPrefix("/clips/") { return "clips" }
-  if path.hasPrefix("/watch") { return "watch" }
+  if path.hasPrefix("/watch") || path.hasPrefix("/playlist/") { return "watch" }
   if path.hasPrefix("/activity") { return "activity" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
   if path.hasPrefix("/channels") { return "channels" }
@@ -585,6 +585,7 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
+      mainWidth: 620.0,
       main: main,
       context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       // Mention's right rail is a column on the page's own fill, not a card (`contextFramed` is false by default).

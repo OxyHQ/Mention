@@ -9,8 +9,10 @@
 // 6b342f61b/92ef1528b). Reaching the end of a results tab reads its next page.
 //
 // What each reader gets: people (Oxy), and the overview's hashtags, feeds, lists and starter packs, signed
-// out too. Posts and Saved are behind the authenticated API: a signed-out reader gets "No results" there,
-// quietly, as on React (`canUsePrivateApi`). A pasted fediverse handle resolves to its account (signed in).
+// out too. Posts, Videos and Saved are behind the authenticated API: a signed-out reader gets "No results" there,
+// quietly, as on React (`canUsePrivateApi`). The Videos tab is YouTube's search: the posts with a video, drawn as video cards (a row,
+// the poster beside the words, on a wide window), narrowed by its Filters menu (upload date, duration, orientation, order;
+// `videoSearchFilters.bloom`), the filters in force as chips under the tabs, each clearing its own. A pasted fediverse handle resolves to its account (signed in).
 //
 // The caret is the end of the box: the DOM renderer does not draw `.onSelectionChange` yet (Bloom gap), so an operator completes the LAST token, the
 // original's own degraded reading (`findActiveOperatorToken` clamps a stale caret to it).
@@ -25,6 +27,7 @@ import Feed
 import Post
 import Profile
 import Session
+import SettingsDialog
 import Trends
 import MentionTypes
 
@@ -138,8 +141,8 @@ private let maxOperatorValueSuggestions = 6
 /// Placeholder rows painted while a tab that has a skeleton fetches its first page (`SKELETON_ROW_COUNT`).
 private let searchSkeletonRows = 8
 
-/// The list skeleton's avatar (40).
-private let searchSkeletonSizes = defineTokens({ avatarSize: { row: 40 }, space: { hashtagBadge: 40 } })
+/// The hashtag skeleton's badge (40).
+private let searchSkeletonSizes = defineTokens({ space: { hashtagBadge: 40 } })
 
 /// One row of Search's list. `kind` doubles as the list's recycle bucket, so a post card is never recycled into a profile row.
 /// Module-internal: a private row type leaks into the emitted list row's type.
@@ -167,6 +170,7 @@ struct SearchRow: Identifiable, Equatable {
 private let searchTabs: [String] = [
   "all",
   "posts",
+  "videos",
   "users",
   "feeds",
   "hashtags",
@@ -174,6 +178,9 @@ private let searchTabs: [String] = [
   "starterPacks",
   "saved",
 ]
+
+/// A Videos result's poster on a wide window (YouTube's search rows keep theirs beside the words).
+let SEARCH_VIDEO_POSTER = 240.0
 
 public struct SearchScreen: View {
   /// The query the address carries; the field starts with it and a new one replaces it.
@@ -184,11 +191,13 @@ public struct SearchScreen: View {
   @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
+  private let viewport = Viewport.shared
 
   @State private var query = ""
   @State private var committed = ""
   @State private var activeTab = "all"
   @State private var postFilters = PostSearchFilters()
+  @State private var videoFilters = VideoSearchFilters()
   @State private var history: [String] = []
   @State private var trends: [Trend] = []
   @State private var trendsSettled = false
@@ -355,6 +364,11 @@ public struct SearchScreen: View {
       )
       return SearchPage(results: SearchResults(posts: found.posts), cursor: found.next)
     }
+    if tab == "videos" {
+      if !privateApi() { return SearchPage(results: SearchResults()) }
+      let found = try await searchVideosPage(viewerClient(), term, cursor: cursor, filters: videoFilters)
+      return SearchPage(results: SearchResults(videos: found.posts), cursor: found.next)
+    }
     if tab == "saved" {
       if !privateApi() { return SearchPage(results: SearchResults()) }
       let found = try await searchSavedPage(viewerClient(), term, cursor: cursor)
@@ -386,6 +400,7 @@ public struct SearchScreen: View {
       let more = try await fetchPage(committed, tab: activeTab, page: nextPage, cursor: nextCursor)
       results = SearchResults(
         posts: results.posts + more.results.posts,
+        videos: results.videos + more.results.videos,
         saved: results.saved + more.results.saved,
         users: results.users + more.results.users,
         hashtags: results.hashtags + more.results.hashtags,
@@ -623,7 +638,7 @@ public struct SearchScreen: View {
       } else if activeTab == "posts" || activeTab == "saved" {
         FeedSkeleton()
       } else {
-        SearchListSkeleton(count: 5)
+        ListSkeleton(count: 5)
       }
     }
     .frame(width: .full)
@@ -678,6 +693,108 @@ public struct SearchScreen: View {
     .padding(.vertical, .sm)
   }
 
+  /// The Videos tab's filters (YouTube's): the Filters menu, a group per section (upload date, duration, orientation, order), each a
+  /// choice that keeps the menu open so several are set in one visit; then a chip per filter in force, which clears it, and Clear all.
+  func videoFiltersRow() -> View {
+    let active = videoSearchActiveFilters(videoFilters)
+    let title = String(localized: "search.videoFilters.title", defaultValue: "Filters")
+    HStack(alignment: .center, spacing: .none) {
+      Menu(
+        Button(Icon(.filter3), Text(title))
+        .size(.sm)
+        .style(videoFilters.isActive ? .subtle : .outline)
+        .tint(.neutral)
+        .label(title),
+      ) {
+        Section {
+          Item(String(localized: "search.videoFilters.anyTime", defaultValue: "Any time")).tag("").keepOpen()
+          for date in VideoSearchUploadDate.allCases { Item(videoUploadDateLabel(date)).tag(date.rawValue).keepOpen() }
+        }
+        .title(String(localized: "search.videoFilters.uploadDate", defaultValue: "Upload date"))
+        .selection(Binding(get: videoFilters.uploadDate?.rawValue ?? "", set: { value in videoFilters = videoSearchFiltersSetting(videoFilters, "uploadDate", value) }))
+        Section {
+          Item(String(localized: "search.videoFilters.anyDuration", defaultValue: "Any duration")).tag("").keepOpen()
+          for length in VideoSearchDuration.allCases { Item(videoDurationLabel(length)).tag(length.rawValue).keepOpen() }
+        }
+        .title(String(localized: "search.videoFilters.duration", defaultValue: "Duration"))
+        .selection(Binding(get: videoFilters.duration?.rawValue ?? "", set: { value in videoFilters = videoSearchFiltersSetting(videoFilters, "duration", value) }))
+        Section {
+          Item(String(localized: "search.videoFilters.anyOrientation", defaultValue: "Any orientation")).tag("").keepOpen()
+          for shape in VideoSearchOrientation.allCases { Item(videoOrientationLabel(shape)).tag(shape.rawValue).keepOpen() }
+        }
+        .title(String(localized: "search.videoFilters.orientation", defaultValue: "Orientation"))
+        .selection(Binding(get: videoFilters.orientation?.rawValue ?? "", set: { value in videoFilters = videoSearchFiltersSetting(videoFilters, "orientation", value) }))
+        Section {
+          for order in VideoSearchSort.allCases { Item(videoSortLabel(order)).tag(order.rawValue).keepOpen() }
+        }
+        .title(String(localized: "search.videoFilters.sortBy", defaultValue: "Sort by"))
+        .selection(Binding(get: videoFilters.sort.rawValue, set: { value in videoFilters = videoSearchFiltersSetting(videoFilters, "sort", value) }))
+      }
+      .menuStyle(.dropdown)
+      .label(title)
+      .padding(.leading, .lg)
+      if !active.isEmpty {
+        FilterChips(
+          chips: active.map { FilterChip(id: $0.group, label: $0.label, isOn: true) },
+          onToggle: { group in videoFilters = videoSearchFiltersSetting(videoFilters, group, "") },
+          label: String(localized: "search.videoFilters.active", defaultValue: "Filters in force"),
+        )
+        .grow()
+        .shrink(.normal)
+        Button(String(localized: "common.clearAll", defaultValue: "Clear all"))
+        .size(.sm)
+        .style(.plain)
+        .tint(.neutral)
+        .onPress { videoFilters = VideoSearchFilters() }
+        .padding(.trailing, .sm)
+      }
+    }
+    .frame(width: .full)
+    .padding(.vertical, .sm)
+  }
+
+  /// A result of the Videos tab: Watch's card across the column on a phone, a row on a wide window (the poster, 240 wide, beside the
+  /// title, the author and "views · when"); it opens where its card opens (the watch page, a clip's reel).
+  func videoRow(_ entry: SearchPost) -> View {
+    VStack(spacing: .none) {
+      if let video = profileVideoEntries([ProfilePost(id: entry.id, post: entry.post)]).first {
+        let open = { remember(committed); onOpen(.place(path: profileVideoPath(video))) }
+        if viewport.wide || viewport.regular {
+          HStack(alignment: .top, spacing: .md) {
+            VideoThumbnail(video: video, tall: false).frame(width: SEARCH_VIDEO_POSTER)
+            VStack(alignment: .leading, spacing: .xs) {
+              Text(video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video"))
+              .font("16")
+              .leading("22px")
+              .weight(.semibold)
+              .foregroundStyle(.foreground)
+              .lineLimit(2)
+              let meta = profileVideoMeta(video)
+              if !meta.isEmpty { Text(meta).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1) }
+              if let author = video.author {
+                HStack(alignment: .center, spacing: .xs) {
+                  Avatar(video.avatar ?? "", { name: author }).size(.xs)
+                  Text(author).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+                }
+              }
+            }
+            .grow()
+            .shrink(.normal)
+          }
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .sm)
+          .onPress { open() }
+          .role(.link)
+          .label(video.title ?? video.author ?? "")
+        } else {
+          ProfileVideoCard(video: video, onPlace: { _ in open() }, kind: .watch).padding(.horizontal, .sm).padding(.vertical, .xs)
+        }
+      } else {
+        postRow(entry)
+      }
+    }
+  }
+
   /// The tabs: the list's second row, which docks under the header and stays there while the page scrolls under it (RN's `StickySection` in
   /// `HeaderDockProvider`: `searchTabs`, with the Posts filters and the thin refreshing bar inside it).
   func band() -> View {
@@ -685,6 +802,7 @@ public struct SearchScreen: View {
       Tabs(Binding(get: activeTab, set: { id in selectTab(id) })) {
         TabItem("all", String(localized: "search.tabs.all", defaultValue: "All"))
         TabItem("posts", String(localized: "search.tabs.posts", defaultValue: "Posts"))
+        TabItem("videos", String(localized: "search.tabs.videos", defaultValue: "Videos"))
         TabItem("users", String(localized: "search.tabs.users", defaultValue: "Users"))
         TabItem("feeds", String(localized: "search.tabs.feeds", defaultValue: "Feeds"))
         TabItem("hashtags", String(localized: "search.tabs.hashtags", defaultValue: "Hashtags"))
@@ -728,6 +846,8 @@ public struct SearchScreen: View {
         )
         .padding(.vertical, .sm)
       }
+      // The Videos tab's narrowing: the Filters menu, then the filters in force.
+      if activeTab == "videos" { videoFiltersRow() }
       // The thin bar while a refinement is out and the results stay on screen: its room is always there, so nothing shifts.
       VStack(spacing: .none) {}
       .frame(width: .full, height: .xxs)
@@ -788,6 +908,8 @@ public struct SearchScreen: View {
         }
       } else if row.kind == "post" {
         if let entry = row.post { postRow(entry) }
+      } else if row.kind == "video" {
+        if let entry = row.post { videoRow(entry) }
       } else if row.kind == "feed" {
         if let feed = row.feed, let data = feedCardData(feed) {
           // Search's rows draw no topic and profile counts (the original's `toFeedCardData`).
@@ -915,6 +1037,11 @@ public struct SearchScreen: View {
       results.posts.map { SearchRow(id: "post-\($0.id)", kind: "post", post: $0) },
     )
     out += section(
+      "videos",
+      String(localized: "search.sections.videos", defaultValue: "Videos"),
+      results.videos.map { SearchRow(id: "video-\($0.id)", kind: "video", post: $0) },
+    )
+    out += section(
       "feeds",
       String(localized: "search.sections.feeds", defaultValue: "Feeds"),
       results.feeds.compactMap { feed in
@@ -969,6 +1096,7 @@ public struct SearchScreen: View {
   func hasResults() -> Bool {
     !results.users.isEmpty ||
       !results.posts.isEmpty ||
+      !results.videos.isEmpty ||
       !results.feeds.isEmpty ||
       !results.hashtags.isEmpty ||
       !results.lists.isEmpty ||
@@ -998,7 +1126,7 @@ public struct SearchScreen: View {
     .stickyIndices([1])
     .onEndReached({ Task { await loadMore() } }, 0.5)
     .footerContent(
-      VStack { if loadingMore { SearchListSkeleton(count: 2) } }.padding(.bottom, "64"),
+      VStack { if loadingMore { ListSkeleton(count: 2) } }.padding(.bottom, "64"),
     )
     .task(id: session.accountId ?? "") { history = readSearchHistory(session.accountId) }
     .task {
@@ -1043,7 +1171,7 @@ public struct SearchScreen: View {
     }
     // The committed query's results for the tab: the "all" tab is people plus the lanes, each section drawn as it lands; a single-category tab is
     // its first page. Refining keeps the rows of the same tab on screen (the thin bar), another tab shows its skeleton.
-    .task(id: "\(committed)|\(activeTab)|\(attempt)|\(postFilters.key)|\(session.signedIn)") {
+    .task(id: "\(committed)|\(activeTab)|\(attempt)|\(postFilters.key)|\(videoFilters.key)|\(session.signedIn)") {
       // Read before anything is written: refining keeps the rows of the same tab on screen.
       let hasRows = shownTab == activeTab && hasResults()
       nextPage = none
@@ -1145,36 +1273,6 @@ private func savedLane(
   do {
     return try await searchSavedPage(client, term, limit: searchOverviewLaneLimit).posts
   } catch { return none }
-}
-
-/// `ListSkeleton` (`components/loading/ContentSkeleton.tsx`): a row per placeholder, a circle and two lines, each with its hairline.
-struct SearchListSkeleton: View {
-  var count: Int = 5
-
-  var body: some View {
-    SkeletonGroup {
-      for index in 0..<count {
-        HStack(spacing: .md) {
-          Skeleton("circle")
-          .frame(
-            width: searchSkeletonSizes.avatarSize.row,
-            height: searchSkeletonSizes.avatarSize.row,
-          )
-          VStack(spacing: .sm) {
-            Skeleton("text").frame(width: "1/2").leading("16px")
-            Skeleton("text").frame(width: "3/4").leading("16px")
-          }
-          .flex("1")
-        }
-        .align(.center)
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .lg)
-        .border(.border, "0.5", .bottom)
-        .id(index)
-      }
-    }
-    .frame(width: .full)
-  }
 }
 
 /// A cross-network account as a people row: its handle is its IDENTITY as Oxy stores it (`local@domain`), so it carries no `instance` and opens as

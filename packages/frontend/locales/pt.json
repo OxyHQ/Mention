@@ -1014,7 +1014,8 @@
       "lists": "Listas",
       "starter_packs": "Pacotes iniciais",
       "jobs": "Jobs",
-      "experience": "Experiência"
+      "experience": "Experiência",
+      "playlists": "Playlists"
     },
     "stats": {
       "posts_one": "Publicação",
@@ -1250,6 +1251,18 @@
     },
     "connections": {
       "whoMayKnow": "Quem podes conhecer"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Ainda não há playlists",
+        "subtitle": "As playlists públicas desta conta aparecerão aqui."
+      }
+    },
+    "videoSort": {
+      "label": "Ordenar vídeos",
+      "recent": "Mais recentes",
+      "popular": "Populares",
+      "oldest": "Mais antigos"
     }
   },
   "podcast": {
@@ -1347,6 +1360,12 @@
       "content": "Conteúdo",
       "showSensitiveContent": "Mostrar conteúdo sensível",
       "showSensitiveContentDesc": "As publicações sensíveis e NSFW nunca aparecem nos teus feeds. Continuam visíveis no perfil do autor.",
+      "showFediverse": "Contas do fediverso nas sugestões",
+      "showFediverseDesc": "Mostrar contas do Mastodon e de outras instâncias do fediverso",
+      "showAgents": "Agentes de IA nas sugestões",
+      "showAgentsDesc": "Mostrar contas de bots com IA",
+      "showAutomated": "Contas automatizadas nas sugestões",
+      "showAutomatedDesc": "Mostrar contas agendadas e baseadas em feeds",
       "searchEngines": "Mostrar nos motores de pesquisa",
       "searchEnginesDesc": "Permite que motores de pesquisa como o Google mostrem o teu perfil e as tuas publicações nos resultados. Se desativares, continuam públicos no Mention.",
       "showLikes": "Mostrar as minhas curtidas no perfil",
@@ -1588,7 +1607,15 @@
     "accessibility": {
       "interaction": "Interação",
       "title": "Acessibilidade",
-      "media": "Mídia"
+      "media": "Mídia",
+      "haptics": "Resposta tátil",
+      "hapticsDescription": "Vibração ao interagir",
+      "hapticsUnavailable": "Disponível no app para celular.",
+      "videoAutoplay": "Reproduzir vídeos automaticamente",
+      "videoAutoplayDescription": "Os vídeos que você inicia sempre são reproduzidos.",
+      "autoplayAlways": "Sempre",
+      "autoplayWifi": "Só no Wi-Fi",
+      "autoplayNever": "Nunca"
     },
     "debug": "Depuração",
     "interests": {
@@ -1638,7 +1665,9 @@
       "sortReplies": "Ordenar as respostas",
       "title": "Preferências dos tópicos",
       "treeView": "Vista em árvore",
-      "treeViewDesc": "Mostra as respostas numa estrutura em árvore"
+      "treeViewDesc": "Mostra as respostas numa estrutura em árvore",
+      "voteStyleHeart": "Coração",
+      "voteStylePill": "Voto positivo/negativo"
     },
     "uploadHeader": "Carregar imagem de cabeçalho",
     "uploadHeaderHint": "Recomendado: 1500x500px",
@@ -2386,7 +2415,19 @@
   "report": {
     "contextPlaceholder": "Dá mais contexto...",
     "failed": "Falha ao enviar a denúncia.",
-    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura."
+    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura.",
+    "chooseReason": "Seleciona pelo menos um motivo para a denúncia:",
+    "details": "Detalhes adicionais (opcional)",
+    "submit": "Enviar denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurso de ódio",
+      "harassment": "Assédio ou bullying",
+      "misinformation": "Desinformação",
+      "explicit_content": "Conteúdo explícito",
+      "child_safety": "Segurança infantil",
+      "other": "Outro"
+    }
   },
   "widgets": {
     "emptyTrends": "Não há assuntos em alta agora",
@@ -3186,7 +3227,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Pacotes iniciais"
+      "starterPacks": "Pacotes iniciais",
+      "videos": "Vídeos"
     },
     "sections": {
       "posts": "Publicações",
@@ -3195,7 +3237,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Pacotes iniciais"
+      "starterPacks": "Pacotes iniciais",
+      "videos": "Vídeos"
     },
     "external": {
       "follow": "Seguir",
@@ -3211,6 +3254,30 @@
     "suggestions": {
       "goToProfile": "Ir para @{{handle}}",
       "completeOperator": "Completar {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtros",
+      "active": "Filtros aplicados",
+      "uploadDate": "Data de envio",
+      "duration": "Duração",
+      "orientation": "Orientação",
+      "sortBy": "Ordenar por",
+      "anyTime": "Qualquer data",
+      "anyDuration": "Qualquer duração",
+      "anyOrientation": "Qualquer orientação",
+      "short": "Menos de 4 minutos",
+      "medium": "De 4 a 20 minutos",
+      "long": "Mais de 20 minutos",
+      "hour": "Última hora",
+      "today": "Hoje",
+      "week": "Esta semana",
+      "month": "Este mês",
+      "year": "Este ano",
+      "relevance": "Relevância",
+      "date": "Data de envio",
+      "views": "Visualizações",
+      "landscape": "Horizontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {
@@ -4008,5 +4075,174 @@
     "unseenLabel": "Story de {name}, não visto",
     "viewer": "Stories",
     "yours": "Seu story"
+  },
+  "videoUpload": {
+    "signIn": "Inicia sessão para carregar vídeos",
+    "signInDesc": "Tens de iniciar sessão para carregar e publicar um vídeo.",
+    "pickTitle": "Carregar um vídeo",
+    "pickDescription": "Os vídeos verticais aparecem em Clipes e os horizontais em Assistir. O teu vídeo fica privado até o publicares.",
+    "pickFailed": "Não foi possível abrir o seletor de ficheiros",
+    "notVideo": "Escolhe um ficheiro de vídeo",
+    "preview": "O teu vídeo",
+    "preparing": "A preparar… {{percent}}",
+    "sending": "A carregar… {{percent}}",
+    "checking": "A verificar o carregamento…",
+    "done": "Carregamento concluído",
+    "progress": "Progresso do carregamento",
+    "cancel": "Cancelar carregamento",
+    "retry": "Tentar novamente",
+    "failed": "O carregamento parou. Tenta novamente para o retomar.",
+    "quotaExceeded": "O teu armazenamento Oxy está cheio. Liberta algum espaço e tenta novamente.",
+    "tooLarge": "Este vídeo é demasiado grande para ser carregado.",
+    "blocked": "Este vídeo não pode ser carregado.",
+    "unreadable": "Não é possível ler este ficheiro. Escolhe outro vídeo.",
+    "titlePlaceholder": "Adiciona um título que descreva o teu vídeo",
+    "descriptionPlaceholder": "Conta aos espectadores do que trata o teu vídeo",
+    "chaptersHint": "Adiciona marcas de tempo em linhas próprias, a começar em 0:00 («0:00 Intro»), para dividir o vídeo em capítulos.",
+    "toClips": "Vídeo vertical: vai aparecer em Clipes.",
+    "toWatch": "Vídeo horizontal: vai aparecer em Assistir.",
+    "visibility": "Quem pode ver",
+    "followers": "Seguidores",
+    "onlyMe": "Só eu",
+    "thumbnail": "A miniatura é um fotograma que o Oxy retira do teu vídeo.",
+    "discardTitle": "Descartar este vídeo?",
+    "discardMessage": "O carregamento para e o que escreveste perde-se.",
+    "keepEditing": "Continuar a editar",
+    "published": "Vídeo publicado. Está a ser processado e em breve será reproduzido com a qualidade máxima.",
+    "processing": "A processar…",
+    "processingNotice": "A processar… Por agora é reproduzido tal como foi carregado, e com a qualidade máxima quando estiver pronto."
+  },
+  "watch": {
+    "watchLater": "Assistir mais tarde",
+    "playlists": {
+      "public": "Pública",
+      "unlisted": "Não listada",
+      "private": "Privada",
+      "noVideos": "Nenhum vídeo",
+      "videoCount_one": "{{count}} vídeo",
+      "videoCount_many": "{{count}} vídeos",
+      "videoCount_other": "{{count}} vídeos"
+    },
+    "resumingAt": "Retomando em {{time}}",
+    "startOver": "Recomeçar",
+    "bell": {
+      "failed": "Não foi possível alterar as notificações. Tente novamente.",
+      "on": "Você será avisado das novas publicações de {{name}}",
+      "off": "As notificações de {{name}} estão desativadas",
+      "turnOff": "Desativar avisos de novas publicações",
+      "turnOn": "Receber avisos de novas publicações"
+    },
+    "copyLinkAt": "Copiar link em {{time}}",
+    "replies": {
+      "pinnedBy": "Fixado por {{name}}",
+      "heartedBy": "Com o coração de {{name}}",
+      "pin": "Fixar",
+      "unpin": "Desafixar",
+      "heart": "Dar coração",
+      "removeHeart": "Remover coração",
+      "pinFailed": "Não foi possível fixar a resposta. Tente novamente.",
+      "heartFailed": "Não foi possível alterar o coração. Tente novamente."
+    },
+    "save": {
+      "title": "Salvar vídeo em…",
+      "added": "Salvo em {{name}}",
+      "removed": "Removido de {{name}}",
+      "failed": "Não foi possível salvar o vídeo. Tente novamente.",
+      "loadFailed": "Não foi possível carregar suas playlists",
+      "newPlaylist": "Nova playlist",
+      "create": "Criar",
+      "createFailed": "Não foi possível criar a playlist. Tente novamente."
+    },
+    "queue": {
+      "next": "Próximo: {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Reproduzir tudo",
+      "shuffle": "Aleatório",
+      "edit": "Editar playlist",
+      "delete": "Excluir playlist",
+      "deleteTitle": "Excluir esta playlist?",
+      "deleteMessage": "A playlist é excluída para todos. Os vídeos continuam.",
+      "empty": "Ainda não há vídeos nesta playlist",
+      "failed": "Não foi possível alterar esta playlist. Tente de novo.",
+      "moveUp": "Mover para cima",
+      "moveDown": "Mover para baixo",
+      "remove": "Remover de {{name}}",
+      "titleField": "Título",
+      "visibility": "Visibilidade",
+      "unavailable": "Esta playlist não está disponível",
+      "unavailableDetail": "Ela pode ser privada ou foi excluída."
+    },
+    "home": {
+      "continue": "Continuar assistindo"
+    }
+  },
+  "colorPreset": {
+    "teal": "Verde-azulado",
+    "blue": "Azul",
+    "green": "Verde",
+    "yellow": "Amarelo",
+    "red": "Vermelho",
+    "purple": "Roxo",
+    "pink": "Rosa",
+    "sky": "Céu",
+    "orange": "Laranja",
+    "mint": "Menta",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Abóbora",
+    "gray": "Ardósia",
+    "brown": "Marrom",
+    "peach": "Pêssego",
+    "rose": "Rosé",
+    "mono": "Monocromático",
+    "grove": "Bosque + Calêndula",
+    "ember": "Terracota + Açafrão",
+    "merlot": "Sangue de boi + Coral",
+    "cobalt": "Cobalto + Amarelo sinal",
+    "jade": "Jade + Tangerina",
+    "pine": "Pinho + Rosé",
+    "olive": "Oliva + Lilás",
+    "lagoon": "Verde-azulado + Coral",
+    "navy": "Azul-marinho + Damasco",
+    "azure": "Céu + Vermelhão",
+    "violet": "Violeta + Lima",
+    "lavender": "Lavanda + Latão",
+    "plum": "Ameixa + Água",
+    "cherry": "Cereja + Azul-pó",
+    "chocolate": "Chocolate + Ciano",
+    "graphite": "Grafite + Ácido",
+    "forest-fire": "Floresta + Carmesim + Calêndula",
+    "malachite-rush": "Malaquita + Cobre + Cobalto",
+    "moss-voltage": "Musgo + Petróleo + Roxo elétrico",
+    "viridian-orbit": "Viridiano + Roxo + Laranja de segurança",
+    "acid-canopy": "Dossel ácido + Cobalto + Magenta",
+    "pacific-flare": "Pacífico + Ocre + Azul-violeta",
+    "reef-pulse": "Recife + Laranja queimado + Framboesa",
+    "electric-tide": "Azul elétrico + Violeta + Lima ácida",
+    "arctic-signal": "Ciano ártico + Azul-marinho + Fúcsia",
+    "ultramarine-gold": "Ultramarino + Ferrugem + Ouro",
+    "midnight-citrus": "Índigo meia-noite + Verde-azulado + Cítrico",
+    "persimmon-wave": "Caqui + Marinho + Amarelo sol",
+    "solar-flux": "Laranja solar + Magenta + Ciano profundo",
+    "paprika-current": "Páprica + Oliva + Turquesa",
+    "crimson-spark": "Carmesim + Verde-azulado + Lima elétrica",
+    "flamenco-sun": "Vermelho flamenco + Esmeralda + Raio de sol",
+    "saffron-depth": "Açafrão + Berinjela + Azul-real",
+    "clay-current": "Argila + Ouro + Fúcsia",
+    "bronze-neon": "Bronze + Esmeralda + Baga neon",
+    "copper-field": "Cobre + Esmeralda + Azul-real",
+    "umber-signal": "Úmbria + Ciano oceano + Ouro sinal",
+    "amethyst-current": "Ametista + Ocre + Esmeralda",
+    "ruby-current": "Rubi + Violeta + Turquesa",
+    "orchid-flare": "Orquídea + Laranja queimado + Ciano",
+    "garnet-acid": "Granada + Índigo + Lima ácida",
+    "indigo-ember": "Índigo + Brasa + Turquesa",
+    "raspberry-gold": "Framboesa + Ouro velho + Cobalto",
+    "ink-orange": "Tinta + Roxo + Laranja de segurança",
+    "charcoal-lime": "Carvão + Cobalto + Lima elétrica",
+    "pewter-current": "Estanho + Roxo + Turquesa",
+    "gemies": "Gemies"
   }
 }

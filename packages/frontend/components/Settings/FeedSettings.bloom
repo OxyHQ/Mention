@@ -1,0 +1,728 @@
+// The feed preferences: feed ranking (`pages/feed.bloom`), For You tuning (`pages/for-you.bloom`) with the posts the reader asked
+// to see less of (`LessLikeThisSection`), live presence (`pages/live-presence.bloom`) and external media
+// (`pages/external-media.bloom`). Interests (`pages/interests.bloom`) and its topic picker are `FeedInterests.bloom`. What each
+// page reads and writes, as data, is `state/SettingsAPI/FeedAPI.bloom`.
+
+import Core
+import Home
+import Post
+import Session
+import SettingsAPI
+import SettingsDialog
+import ViewerSettings
+import FeedRules
+import Illustrations
+
+/// The signed-out prompt of a feed preferences page (`SignInEmptyState`): the original's art (`access` unless it names one).
+public struct FeedSignInPrompt: View {
+  let label: String
+  let description: String
+  var discovery: Bool = false
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SignInEmptyState(
+        label: label,
+        description: description,
+        illustration: discovery ? DiscoveryIllustration(size: EMPTY_STATE_ART) : none,
+        onSignIn: {
+          mentionSettings.close()
+          MentionSession.shared.signIn()
+        },
+      )
+    }
+  }
+}
+
+/// A ranking slider of the original (`pages/feed.bloom`'s slider blocks): Bloom's `Slider` with its title over the track and its
+/// value over the thumb, its line under it. A drag shows the value it is at (`previewChange`) and saves where it comes to rest
+/// (`onSlidingComplete`), as a key does at once.
+struct FeedRankingSlider: View {
+  let title: String
+  let detail: String
+  let value: Double
+  let min: Double
+  let max: Double
+  let step: Double
+  let format: (Double) -> String
+  let onCommit: (Double) -> Void
+  /// The value a drag is at, until it comes to rest and is saved.
+  @State private var preview: Double? = none
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Slider(Binding(get: preview ?? value, set: { v in preview = v }), title)
+      .bounds(min, max)
+      .step(step)
+      .valueFormat { v in format(v) }
+      .onCommit { v in
+        preview = none
+        onCommit(v)
+      }
+      if !detail.isEmpty { Text(detail).font(.xs).leading("16px").foregroundStyle(.muted) }
+    }
+  }
+}
+
+/// Feed (`pages/feed.bloom`, `hooks/useFeedSettings.ts`): Following's order, the presets, diversity, recency, quality and Reset.
+/// The server's settings are the only state: every control saves at once (`ViewerSettings.update("feedSettings", …)`: the whole
+/// section, painted at once and put back with a toast when refused), a slider shows its value while dragged and saves on
+/// release, and a save the server accepted reads the feeds again (`FeedRanking`).
+public struct FeedSettingsPage: View {
+  private let session = MentionSession.shared
+  private let viewer = ViewerSettings.shared
+  /// Saves in flight (`isSaving`).
+  @State private var saving: Int = 0
+
+  func settings() -> FeedRankingSettings { feedRankingFrom(viewer.section("feedSettings")) }
+
+  /// Saves at once (`save`); `fresh` starts from the defaults (a preset, Reset).
+  func save(_ next: FeedRankingSettings, fresh: Bool = false) {
+    if !session.signedIn { return }
+    let patch = feedRankingPatch(next, current: viewer.section("feedSettings"), fresh: fresh)
+    saving = saving + 1
+    Task {
+      do {
+        try await viewer.update("feedSettings", patch)
+        FeedRanking.shared.changed(tuningOnly: false)
+      } catch {
+        toast(
+          String(localized: "settings.feed.saveError", defaultValue: "Couldn't save that setting. Please try again."),
+          type: "error",
+        )
+      }
+      saving = saving - 1
+    }
+  }
+
+  func resetToDefaults() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.feed.resetToDefaults", defaultValue: "Reset to defaults"),
+        message: String(localized: "settings.feed.resetToDefaultsMessage"),
+        confirmLabel: String(localized: "common.reset", defaultValue: "Reset"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if confirmed { save(DEFAULT_FEED_RANKING, fresh: true) }
+    }
+  }
+
+  func hours() -> String { String(localized: "settings.feed.recency.hours", defaultValue: "hours") }
+  func days() -> String { String(localized: "settings.feed.recency.days", defaultValue: "days") }
+
+  var body: some View {
+    Group {
+      if session.resolving {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else if !session.signedIn {
+        FeedSignInPrompt(
+          label: String(localized: "settings.feed.signInRequired", defaultValue: "Sign in to customize your feed"),
+          description: String(
+            localized: "settings.feed.signInRequiredDesc",
+            defaultValue: "Tune the algorithm, diversity, and recency to your taste.",
+          ),
+          discovery: true,
+        )
+      } else if viewer.isLoading {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else {
+        let current = settings()
+        VStack(spacing: .lg) {
+          if saving > 0 { Loading().style(.inline).size(.sm) }
+          VStack(spacing: .lg) {
+            SettingsSection(String(localized: "settings.feed.following.title")) {
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.feed.following.order"))
+                .wrapControl()
+                .description(String(localized: "settings.feed.following.description"))
+                .trailing(
+                  SettingsSelect(
+                    String(localized: "settings.feed.following.order"),
+                    Binding(
+                      get: current.followingSort,
+                      set: { sort in
+                        var next = current
+                        next.followingSort = sort
+                        save(next)
+                      },
+                    ),
+                    [
+                      { value: "chronological", label: String(localized: "settings.feed.following.chronological") },
+                      { value: "relevance", label: String(localized: "settings.feed.following.relevance") },
+                    ],
+                  ),
+                )
+              }
+            }
+            SettingsSection(String(localized: "settings.feed.presets.title")) {
+              GroupedSection {
+                for key in FEED_PRESET_KEYS {
+                  GroupedSectionItem(feedPresetName(key))
+                  .wrapControl()
+                  .description(String(localized: "settings.feed.presets.\(key)Desc"))
+                  .trailing(
+                    Button(String(localized: "common.open", defaultValue: "Open"))
+                      .size(.sm)
+                      .buttonStyle(.subtle)
+                      .tint(.neutral)
+                      .label(feedPresetName(key))
+                      .onPress { save(feedPresetSettings(key, keeping: current), fresh: true) },
+                  )
+                  .id(key)
+                }
+              }
+            }
+            SettingsSection(String(localized: "settings.feed.diversity.title")) {
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.feed.diversity.enabled"))
+                .wrapControl()
+                .description(String(localized: "settings.feed.diversity.enabledDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: current.diversityEnabled,
+                      set: { on in
+                        var next = current
+                        next.diversityEnabled = on
+                        save(next)
+                      },
+                    ),
+                  )
+                  .label(String(localized: "settings.feed.diversity.enabled")),
+                )
+              }
+            }
+            if current.diversityEnabled {
+              VStack(spacing: .lg) {
+                FeedRankingSlider(
+                  title: String(localized: "settings.feed.diversity.sameAuthorPenalty"),
+                  detail: String(localized: "settings.feed.diversity.sameAuthorPenaltyDesc"),
+                  value: current.sameAuthorPenalty,
+                  min: 0.5,
+                  max: 1.0,
+                  step: 0.01,
+                  format: { v in v.formatted(digits: 2) },
+                  onCommit: { v in
+                    var next = current
+                    next.sameAuthorPenalty = v
+                    save(next)
+                  },
+                )
+                FeedRankingSlider(
+                  title: String(localized: "settings.feed.diversity.sameTopicPenalty"),
+                  detail: String(localized: "settings.feed.diversity.sameTopicPenaltyDesc"),
+                  value: current.sameTopicPenalty,
+                  min: 0.5,
+                  max: 1.0,
+                  step: 0.01,
+                  format: { v in v.formatted(digits: 2) },
+                  onCommit: { v in
+                    var next = current
+                    next.sameTopicPenalty = v
+                    save(next)
+                  },
+                )
+              }
+              .padding(.vertical, .md)
+            }
+            SettingsSection(String(localized: "settings.feed.recency.title")) {
+              GroupedSection {
+                VStack(spacing: .lg) {
+                  FeedRankingSlider(
+                    title: String(localized: "settings.feed.recency.halfLifeHours"),
+                    detail: String(localized: "settings.feed.recency.halfLifeHoursDesc"),
+                    value: current.halfLifeHours,
+                    min: 6.0,
+                    max: 72.0,
+                    step: 1.0,
+                    format: { v in "\(v.rounded().formatted()) \(hours())" },
+                    onCommit: { v in
+                      var next = current
+                      next.halfLifeHours = v.rounded()
+                      save(next)
+                    },
+                  )
+                  FeedRankingSlider(
+                    title: String(localized: "settings.feed.recency.maxAgeHours"),
+                    detail: String(localized: "settings.feed.recency.maxAgeHoursDesc"),
+                    value: current.maxAgeHours,
+                    min: 24.0,
+                    max: 336.0,
+                    step: 24.0,
+                    format: { v in "\((v / 24.0).rounded().formatted()) \(days())" },
+                    onCommit: { v in
+                      var next = current
+                      next.maxAgeHours = v.rounded()
+                      save(next)
+                    },
+                  )
+                }
+                .padding(.vertical, .md)
+              }
+            }
+            SettingsSection(String(localized: "settings.feed.quality.title")) {
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.feed.quality.boostHighQuality"))
+                .wrapControl()
+                .description(String(localized: "settings.feed.quality.boostHighQualityDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: current.boostHighQuality,
+                      set: { on in
+                        var next = current
+                        next.boostHighQuality = on
+                        save(next)
+                      },
+                    ),
+                  )
+                  .label(String(localized: "settings.feed.quality.boostHighQuality")),
+                )
+              }
+            }
+            SettingsSection(none) {
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.feed.resetToDefaults"))
+                .wrapControl()
+                .trailing(
+                  Button(String(localized: "common.open", defaultValue: "Open"))
+                    .size(.sm)
+                    .buttonStyle(.subtle)
+                    .tint(.danger)
+                    .label(String(localized: "settings.feed.resetToDefaults"))
+                    .onPress { resetToDefaults() },
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await viewer.load() }
+  }
+}
+
+/// One tunable module of For You (`TuningModuleRow`): its toggle, and its threshold's slider while it is on, saved where a drag
+/// comes to rest.
+struct ForYouTuningRows: View {
+  let module: ForYouTuningModule
+  let tuning: [String: JSONValue]
+  let onSave: ([String: JSONValue]) -> Void
+
+  /// A threshold in words: two decimals for a fractional step, else a whole number.
+  func words(_ value: Double) -> String { module.step < 1.0 ? value.formatted(digits: 2) : value.rounded().formatted() }
+
+  /// A value as the module keeps it: a whole number unless its step is a fraction.
+  func kept(_ value: Double) -> Double { module.step < 1.0 ? value : value.rounded() }
+
+  var body: some View {
+    let state = forYouTuningResolve(tuning, module)
+    // One row of the group (the original's `TuningModuleRow` element): its toggle and its threshold together, no separator between them.
+    VStack(spacing: .none) {
+      GroupedSectionItem(String(localized: module.labelKey))
+      .wrapControl()
+      .description(String(localized: module.descriptionKey))
+      .trailing(
+        Toggle(
+          Binding(
+            get: state.enabled,
+            set: { on in onSave(forYouTuningUpdated(tuning, module, ForYouTuningState(enabled: on, threshold: state.threshold))) },
+          ),
+        )
+        .label(String(localized: module.labelKey)),
+      )
+      if state.enabled && module.hasThreshold {
+        if let threshold = state.threshold {
+          FeedRankingSlider(
+            title: String(localized: "feed.tuning.threshold", defaultValue: "Threshold"),
+            detail: "",
+            value: threshold,
+            min: module.min,
+            max: module.max,
+            step: module.step,
+            format: { v in words(v) },
+            onCommit: { v in onSave(forYouTuningUpdated(tuning, module, ForYouTuningState(enabled: true, threshold: kept(v)))) },
+          )
+          .padding(.horizontal, .xl)
+          .padding(.bottom, .md)
+        }
+      }
+    }
+    .id(module.moduleId)
+  }
+}
+
+/// For You (`pages/for-you.bloom`, `hooks/useForYouTuning.ts`): the viewer's overrides of the For You discovery gate, grouped by
+/// category from the shared spec (`FOR_YOU_TUNING_MODULES`); a toggle turns a module on or off, a slider tunes its threshold.
+/// A change is shown at once and saved as the whole tuning (`PUT /feed/tuning`), put back if refused, then read again; a save the
+/// server accepted reads the For You feed again (`FeedRanking`). Under them, the posts the reader asked to see less of.
+public struct ForYouSettingsPage: View {
+  private let session = MentionSession.shared
+  @State private var tuning: [String: JSONValue] = [:]
+  @State private var loaded: Bool = false
+
+  /// `GET /feed/tuning`; a failed read shows the config-default gate (`query.data ?? {}`).
+  func load() async {
+    if !session.signedIn { return }
+    let request = forYouTuningReadRequest()
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path)
+      tuning = forYouTuningFrom(try response.json())
+    } catch {}
+    loaded = true
+  }
+
+  /// `save`: optimistic, put back if refused, then read again (`onSettled: invalidateQueries`).
+  func save(_ next: [String: JSONValue], previous: [String: JSONValue]) {
+    if !session.signedIn { return }
+    tuning = next
+    let request = forYouTuningSaveRequest(next)
+    Task {
+      do {
+        let _ = try await session.client(language: "").send(request.method, request.path, json: request.body)
+        FeedRanking.shared.changed(tuningOnly: true)
+      } catch {
+        tuning = previous
+      }
+      await load()
+    }
+  }
+
+  var body: some View {
+    Group {
+      if session.resolving {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else if !session.signedIn {
+        FeedSignInPrompt(
+          label: String(localized: "feed.tuning.signInRequired", defaultValue: "Sign in to tune your For You feed"),
+          description: String(
+            localized: "feed.tuning.signInRequiredDesc",
+            defaultValue: "Adjust which quality, engagement, and content filters shape your discovery feed.",
+          ),
+          discovery: true,
+        )
+      } else if !loaded {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else {
+        // What a drag started from: a release that is refused goes back to it.
+        let stored = tuning
+        VStack(spacing: .lg) {
+          VStack(spacing: .lg) {
+            VStack {
+              Text(
+                String(
+                  localized: "feed.tuning.intro",
+                  defaultValue: "These filters shape only your For You discovery feed. Accounts you follow are never filtered.",
+                ),
+              )
+              .font(.sm)
+              .leading("18px")
+              .foregroundStyle(.muted)
+            }
+            .padding(.top, .sm)
+            .padding(.bottom, .xs)
+            for category in FOR_YOU_TUNING_CATEGORIES {
+              SettingsSection(String(localized: "feed.tuning.categories.\(category)")) {
+                GroupedSection {
+                  for module in forYouTuningModules(in: category) {
+                    ForYouTuningRows(
+                      module: module,
+                      tuning: stored,
+                      onSave: { next in save(next, previous: stored) },
+                    )
+                  }
+                }
+              }
+              .id(category)
+            }
+            LessLikeThisSection()
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}
+
+/// Settings → For You: the posts the reader asked to see less of, each with an undo (`LessLikeThisSection`). Nothing is drawn
+/// for a reader who never said it; a failed read says so with a retry only where the feature is offered.
+struct LessLikeThisSection: View {
+  private let session = MentionSession.shared
+  @State private var entries: [LessLikeThisEntry] = []
+  @State private var nextCursor: String? = none
+  @State private var failed: Bool = false
+  /// The server offers it to this reader (asked only after a failed read: `useLessLikeThisAvailable(isError)`).
+  @State private var offered: Bool = false
+  @State private var undoing: Bool = false
+  @State private var loadingMore: Bool = false
+
+  func client() -> HTTPClient { session.client(language: "") }
+
+  /// The first page (`lessLikeThisService.list()`), again after an undo kept or a retry.
+  func load() async {
+    if !session.signedIn { return }
+    let request = lessLikeThisListRequest()
+    do {
+      let response = try await client().send(request.method, request.path, query: request.query)
+      let page = lessLikeThisPageFrom(try response.json())
+      entries = page.items
+      nextCursor = page.nextCursor
+      failed = false
+    } catch {
+      failed = true
+      offered = await lessLikeThisAvailable(client())
+    }
+  }
+
+  /// The next page (`fetchNextPage`).
+  func more() {
+    guard let cursor = nextCursor, !loadingMore else { return }
+    loadingMore = true
+    Task {
+      let request = lessLikeThisListRequest(cursor)
+      do {
+        let response = try await client().send(request.method, request.path, query: request.query)
+        let page = lessLikeThisPageFrom(try response.json())
+        entries = entries + page.items
+        nextCursor = page.nextCursor
+      } catch {}
+      loadingMore = false
+    }
+  }
+
+  /// Takes one back (`DELETE /posts/:id/less-like-this`), said as a toast; kept, the list is read again.
+  func undo(_ postId: String) {
+    if undoing { return }
+    undoing = true
+    Task {
+      let request = lessLikeThisTakeBackRequest(postId)
+      var undone = false
+      do {
+        let _ = try await client().send(request.method, request.path)
+        undone = true
+      } catch {}
+      if undone {
+        toast(String(localized: "postActions.lessLikeThisUndone"), type: "success")
+        await load()
+      } else {
+        toast(String(localized: "postActions.lessLikeThisUndoFailed"), type: "error")
+      }
+      undoing = false
+    }
+  }
+
+  func title(_ entry: LessLikeThisEntry) -> String {
+    entry.author ?? String(localized: "feed.tuning.lessLikeThis.unavailable")
+  }
+
+  func excerpt(_ entry: LessLikeThisEntry) -> String {
+    if entry.sensitive { return String(localized: "post.sensitiveContent") }
+    return entry.excerpt ?? ""
+  }
+
+  var body: some View {
+    Group {
+      if (failed && offered) || !entries.isEmpty {
+        SettingsSection(String(localized: "feed.tuning.lessLikeThis.title")) {
+          GroupedSection {
+            if failed && offered && entries.isEmpty {
+              VStack {
+                EmptyState(String(localized: "feed.tuning.lessLikeThis.loadFailed"))
+                .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+                .description(String(localized: "common.tryAgain"))
+                .action(
+                  Button {
+                    Icon(.refresh)
+                    Text(String(localized: "common.retry", defaultValue: "Try again"))
+                  }
+                  .onPress { await load() },
+                )
+              }
+              .padding(.vertical, .lg)
+            } else {
+              for entry in entries {
+                GroupedSectionItem(title(entry))
+                .wrapControl()
+                .description(excerpt(entry))
+                .trailing(
+                  Button(String(localized: "postActions.lessLikeThisUndo"))
+                    .size(.sm)
+                    .buttonStyle(.subtle)
+                    .tint(.neutral)
+                    .disabled(undoing)
+                    .label("\(String(localized: "postActions.lessLikeThisUndo")) \(title(entry))")
+                    .onPress { undo(entry.postId) },
+                )
+                .id(entry.postId)
+              }
+            }
+          }
+          if nextCursor != none {
+            VStack(alignment: .center) {
+              Button(String(localized: "common.loadMore"))
+              .size(.sm)
+              .buttonStyle(.subtle)
+              .tint(.neutral)
+              .disabled(loadingMore)
+              .label(String(localized: "common.loadMore"))
+              .onPress { more() }
+            }
+            .frame(width: .full)
+            .padding(.vertical, .sm)
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}
+
+/// Live presence (`pages/live-presence.bloom`): when others see the viewer live in a room, on Syra
+/// (`GET` / `PUT /rooms/me/presence-preference`): shown at once, put back if refused, then read again; a choice made while one is
+/// saving is ignored.
+public struct LivePresenceSettingsPage: View {
+  private let session = MentionSession.shared
+  @State private var selected: String = "active"
+  @State private var loaded: Bool = false
+  @State private var pending: Bool = false
+
+  func load() async {
+    if !session.signedIn { return }
+    let request = livePresenceReadRequest()
+    do {
+      let response = try await session.syraClient(language: "").send(request.method, request.path)
+      selected = livePresenceFrom(try response.json())
+    } catch {}
+    loaded = true
+  }
+
+  func choose(_ value: String) {
+    if pending || value == selected { return }
+    let previous = selected
+    selected = value
+    pending = true
+    let request = livePresenceSaveRequest(value)
+    Task {
+      do {
+        let _ = try await session.syraClient(language: "").send(request.method, request.path, json: request.body)
+      } catch {
+        selected = previous
+      }
+      pending = false
+      await load()
+    }
+  }
+
+  func choiceLabel(_ value: String) -> String {
+    value == "speaking" ? String(localized: "settings.livePresence.speaking", defaultValue: "Only when I'm speaking") : String(
+      localized: "settings.livePresence.active",
+      defaultValue: "When I'm in a live room",
+    )
+  }
+
+  var body: some View {
+    Group {
+      if session.resolving {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else if !session.signedIn {
+        FeedSignInPrompt(
+          label: String(localized: "settings.livePresence.signInRequired", defaultValue: "Sign in to manage your live presence"),
+          description: String(
+            localized: "settings.livePresence.signInRequiredDesc",
+            defaultValue: "Choose when others see you live in a room.",
+          ),
+        )
+      } else if !loaded {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else {
+        SettingsSection(none) {
+          GroupedSection {
+            GroupedSectionItem(String(localized: "settings.livePresence.title", defaultValue: "Live presence"))
+            .wrapControl()
+            .description(
+              String(
+                localized: "settings.livePresence.footer",
+                defaultValue: "This controls when your avatar shows a live badge across Mention.",
+              ),
+            )
+            .trailing(
+              SettingsSelect(
+                String(localized: "settings.livePresence.title", defaultValue: "Live presence"),
+                Binding(get: selected, set: { value in choose(value) }),
+                LIVE_PRESENCE_CHOICES.map { value in { value: value, label: choiceLabel(value) } },
+              ),
+            )
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}
+
+/// External media (`pages/external-media.bloom`, `stores/externalEmbedsStore.ts`): whether each provider's player may load
+/// inline, kept in the viewer's settings (`externalEmbeds`, one provider a save, painted at once and put back if refused).
+public struct ExternalMediaSettingsPage: View {
+  private let session = MentionSession.shared
+  private let viewer = ViewerSettings.shared
+
+  func toggle(_ source: String) {
+    if !session.signedIn { return }
+    let patch = externalEmbedTogglePatch(viewer.section("externalEmbeds"), source)
+    Task {
+      do { try await viewer.update("externalEmbeds", patch) } catch {}
+    }
+  }
+
+  var body: some View {
+    Group {
+      if session.resolving {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else if !session.signedIn {
+        FeedSignInPrompt(
+          label: String(localized: "settings.externalMedia.signInRequired", defaultValue: "Sign in to manage external media"),
+          description: String(
+            localized: "settings.externalMedia.signInRequiredDesc",
+            defaultValue: "Choose which third-party media players can load inline.",
+          ),
+        )
+      } else if viewer.isLoading {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else {
+        let prefs = viewer.section("externalEmbeds")
+        VStack(spacing: .lg) {
+          VStack(spacing: .lg) {
+            VStack {
+              Admonition(
+                Text(
+                  String(
+                    localized: "settings.externalMedia.banner",
+                    defaultValue: "External media may allow websites to collect information about you and your device. No information is sent or requested until you press the \"play\" button.",
+                  ),
+                ),
+              )
+              .style(.info)
+            }
+            .padding(.bottom, .xs)
+            .padding(.top, .sm)
+            SettingsSection(String(localized: "settings.externalMedia.enableFor", defaultValue: "Enable media players for")) {
+              GroupedSection {
+                for source in EXTERNAL_EMBED_SOURCES {
+                  GroupedSectionItem(externalEmbedLabel(source))
+                  .wrapControl()
+                  .trailing(
+                    Toggle(Binding(get: prefs[source]?.string == "show", set: { _ in toggle(source) }))
+                    .label(externalEmbedLabel(source)),
+                  )
+                  .id(source)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await viewer.load() }
+  }
+}

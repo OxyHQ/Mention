@@ -1,0 +1,161 @@
+// A playlist's card, as a profile's Playlists tab draws it (YouTube's): its cover (the picture of the post
+// the owner chose, else its first video's, read once the card is drawn: a playlist names its cover post, never its picture), the
+// count on a dark tab at the cover's corner with the playlist glyph, then the title on up to two lines and "Public · 12 videos".
+// A press opens the playlist's page (`/playlist/<id>`). The cards go in rows of `columns`, a short last row keeping their width.
+// The same file on the web and on Android.
+
+import Core
+import Media
+import MentionTypes
+
+/// A playlist's page (`app/playlist/[id].bloom`): `/playlist/<id>`, the reader's "Watch later" `/playlist/watch-later`.
+public func playlistAddress(_ id: String) -> String { "/playlist/\(percentEncoded(id))" }
+
+/// The playlists in rows of `columns`, the last row as long as what is left.
+public func playlistRows(_ playlists: [Playlist], columns: Int) -> [[Playlist]] {
+  var rows: [[Playlist]] = []
+  var i = 0
+  while i < playlists.count {
+    let end = min(i + columns, playlists.count)
+    rows.append(Array(playlists[i..<end]))
+    i = end
+  }
+  return rows
+}
+
+/// The line under a playlist's title: its visibility (on the owner's own cards only) and its count.
+public func playlistMeta(_ playlist: Playlist, owned: Bool) -> String {
+  let count = playlistVideoCount(playlist.itemCount)
+  if !owned || playlist.kind == .watchLater { return count }
+  return "\(playlistVisibilityLabel(playlist.visibility)) · \(count)"
+}
+
+/// A playlist's cover picture: the poster of its cover post's first video, else none (the playlist glyph stands in).
+public func playlistCoverURI(_ post: HydratedPost?) -> String? {
+  guard let shown = post else { return none }
+  return profileVideoEntries([ProfilePost(id: shown.id, post: shown)]).first?.posterUri
+}
+
+/// A playlist's card: the cover with its count, then the title and the line under it.
+public struct PlaylistCard: View, Equatable {
+  let playlist: Playlist
+  let onPlace: (String) -> Void
+  /// The reader's own playlist: the line says its visibility.
+  var owned: Bool = false
+
+  @Environment(\.profileClient) private var client
+  @State private var cover: String? = none
+
+  func readCover() async {
+    guard let id = playlist.coverPostId else {
+      cover = none
+      return
+    }
+    cover = playlistCoverURI((await postByID(client, id))?.post)
+  }
+
+  var body: some View {
+    let title = playlistTitle(playlist)
+    VStack(alignment: .leading, spacing: "10") {
+      ZStack {
+        if let uri = cover {
+          Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)
+        } else {
+          ZStack { Icon(.playList).size(.lg).foregroundStyle(.muted) }
+          .frame(width: .full, height: .full)
+        }
+        // The count on its dark tab at the corner, with the playlist glyph (YouTube's).
+        ZStack {
+          HStack(alignment: .center, spacing: "2xs") {
+            Icon(.playList).size(.xs).foregroundStyle(.white)
+            Text("\(playlist.itemCount)").font(.xs).weight(.semibold).foregroundStyle(.white)
+          }
+          .padding(.horizontal, .xs)
+          .padding(.vertical, "2xs")
+          .background("black/80")
+          .corner(.xs)
+        }
+        .alignment(.bottomTrailing)
+        .frame(width: .full, height: .full)
+        .padding(.all, .xs)
+      }
+      .frame(width: .full)
+      .aspectRatio(16.0 / 9.0)
+      .background(.mutedFill)
+      .corner(.lg)
+      .clipped()
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(title).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(2)
+        Text(playlistMeta(playlist, owned: owned)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+      }
+      .padding(.horizontal, "2xs")
+    }
+    .padding(.all, .xs)
+    .onPress { onPlace(playlistAddress(playlist.id)) }
+    .role(.link)
+    .label(title)
+    .task(id: playlist.coverPostId ?? "") { await readCover() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.playlist.id == b.playlist.id &&
+      a.playlist.updatedAt == b.playlist.updatedAt &&
+      a.playlist.itemCount == b.playlist.itemCount &&
+      a.playlist.coverPostId == b.playlist.coverPostId &&
+      a.owned == b.owned
+  }
+}
+
+/// A row of playlist cards: `columns` of them, equal shares, a short last row keeping their width.
+public struct PlaylistRow: View, Equatable {
+  let playlists: [Playlist]
+  let onPlace: (String) -> Void
+  var columns: Int = 2
+  var owned: Bool = false
+
+  var body: some View {
+    HStack(alignment: .top, spacing: "2xs") {
+      for playlist in playlists {
+        PlaylistCard(playlist: playlist, onPlace: onPlace, owned: owned).flex("1").id(playlist.id)
+      }
+      if playlists.count < columns {
+        for i in playlists.count..<columns { VStack(spacing: .none) {}.flex("1").id("pad:\(i)") }
+      }
+    }
+    .padding(.horizontal, .md)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.columns == b.columns && a.owned == b.owned && a.playlists.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } == b.playlists.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" }
+  }
+}
+
+/// Playlist cards while they are read, in their rows' own measures: `rows` rows of `columns` covers and their two lines.
+public struct PlaylistGridSkeleton: View {
+  var columns: Int = 2
+  var rows: Int = 1
+
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .xs) {
+        for row in 0..<rows {
+          HStack(alignment: .top, spacing: "2xs") {
+            for card in 0..<columns { VideoCardSkeleton(kind: .watch).flex("1").id(card) }
+          }
+          .padding(.horizontal, .md)
+          .id(row)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The Playlists tab's empty state: the account has no public playlist.
+public func profilePlaylistsEmpty() -> ProfileEmpty {
+  ProfileEmpty(
+    title: String(localized: "profile.playlists.empty.title", defaultValue: "No playlists yet"),
+    subtitle: String(localized: "profile.playlists.empty.subtitle", defaultValue: "Public playlists made by this account will appear here."),
+    art: .collections,
+  )
+}

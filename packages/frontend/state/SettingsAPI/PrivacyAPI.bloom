@@ -1,0 +1,225 @@
+// What Settings → Privacy reads and writes, as pure data (`components/settings/pages/privacy.bloom` and its pages
+// `privacy/profile-visibility`, `privacy/tags-mentions`, `privacy/online-status`, `privacy/hide-counts`): the `privacy` section's
+// defaults and the patches each control saves through `ViewerSettings` (`PUT /profile/settings`), and the two choices kept on the
+// device instead: the recommendation filters (`lib/recommendationFilters.ts`, per account) and the consent to share anonymous usage
+// statistics (`lib/analyticsConsent.ts`, per device).
+
+import ViewerSettings
+
+// MARK: - The `privacy` section
+
+/// What a privacy switch reads while the account never set it (each row's `?? default` in the original).
+public func privacyDefault(_ field: String) -> Bool {
+  switch field {
+  case "searchEngineIndexing", "showInTrends", "allowBoostsFromOthers", "allowTags", "allowMentions", "showOnlineStatus":
+    return true
+  default:
+    // showLikes, hideBoostedPosts, showSensitiveContent, hideLikeCounts, hideShareCounts, hideReplyCounts, hideSaveCounts
+    return false
+  }
+}
+
+/// A privacy switch as the page shows it: the stored answer, or its default.
+public func privacyValue(_ privacy: [String: JSONValue], _ field: String) -> Bool {
+  privacy[field]?.bool ?? privacyDefault(field)
+}
+
+/// One switch's change, as `update(section: "privacy", …)` takes it: `{ field: value }`.
+public func privacyPatch(_ field: String, _ value: Bool) -> [String: JSONValue] {
+  [field: Bool.encode(value)]
+}
+
+/// The four count switches of Hide counts (`CountField`), in the page's order.
+public let PRIVACY_COUNT_FIELDS = ["hideLikeCounts", "hideShareCounts", "hideReplyCounts", "hideSaveCounts"]
+
+/// "Hide all counts" on or off (`updateAllSettings`): the four count fields in one save.
+public func hideAllCountsPatch(_ value: Bool) -> [String: JSONValue] {
+  var patch: [String: JSONValue] = [:]
+  for field in PRIVACY_COUNT_FIELDS { patch[field] = Bool.encode(value) }
+  return patch
+}
+
+/// Whether every count is hidden (`allHidden`): what "Hide all counts" shows.
+public func privacyAllCountsHidden(_ privacy: [String: JSONValue]) -> Bool {
+  PRIVACY_COUNT_FIELDS.allSatisfy { privacy[$0]?.bool == true }
+}
+
+/// Who can see the profile (`profileVisibility`): `public` (the default), `followers_only` or `private`.
+public func profileVisibilityValue(_ privacy: [String: JSONValue]) -> String {
+  let stored = privacy["profileVisibility"]?.string ?? ""
+  return stored.isEmpty ? "public" : stored
+}
+
+/// The choice saved (`update(profileVisibility:)`).
+public func profileVisibilityPatch(_ visibility: String) -> [String: JSONValue] {
+  ["profileVisibility": String.encode(visibility)]
+}
+
+/// The request a privacy change sends: `PUT /profile/settings` with `{ "privacy": patch }`.
+public func privacySaveRequest(_ patch: [String: JSONValue]) -> ViewerSettingsRequest {
+  viewerSettingsSaveRequest("privacy", patch)
+}
+
+/// The server's own words for a refused save (`response.data.error`), none when it gave none.
+public func privacySaveError(_ body: JSONValue?) -> String? {
+  guard let text = body?.object?["error"]?.string, !text.isEmpty else { return none }
+  return text
+}
+
+// MARK: - Recommendation filters (per account, on the device)
+
+/// Which kinds of account the "who to follow" suggestions may show (`RecommendationFilters`); all of them by default.
+public struct RecommendationFilters: Equatable {
+  public var showFederated: Bool = true
+  public var showAgents: Bool = true
+  public var showAutomated: Bool = true
+
+  /// One filter by its key (`showFederated`, `showAgents`, `showAutomated`).
+  public func value(_ key: String) -> Bool {
+    switch key {
+    case "showFederated":
+      return showFederated
+    case "showAgents":
+      return showAgents
+    default:
+      return showAutomated
+    }
+  }
+
+  /// The filters with one changed.
+  public func with(_ key: String, _ on: Bool) -> RecommendationFilters {
+    var next = self
+    switch key {
+    case "showFederated":
+      next.showFederated = on
+    case "showAgents":
+      next.showAgents = on
+    default:
+      next.showAutomated = on
+    }
+    return next
+  }
+}
+
+/// What is kept: each filter, absent until chosen (`Partial<RecommendationFilters>`, merged over the defaults when read).
+public struct StoredRecommendationFilters: Codable, Equatable {
+  var showFederated: Bool? = none
+  var showAgents: Bool? = none
+  var showAutomated: Bool? = none
+}
+
+/// The kept filters over the defaults (`{ ...DEFAULT_RECOMMENDATION_FILTERS, ...stored }`).
+public func recommendationFiltersRead(_ stored: StoredRecommendationFilters?) -> RecommendationFilters {
+  RecommendationFilters(
+    showFederated: stored?.showFederated ?? true,
+    showAgents: stored?.showAgents ?? true,
+    showAutomated: stored?.showAutomated ?? true,
+  )
+}
+
+/// The `excludeTypes` the recommendations endpoint takes for these filters (`deriveExcludeTypes`).
+public func recommendationExcludeTypes(_ filters: RecommendationFilters) -> [String] {
+  var types: [String] = []
+  if !filters.showFederated { types.append("federated") }
+  if !filters.showAgents { types.append("agent") }
+  if !filters.showAutomated { types.append("automated") }
+  return types
+}
+
+/// The account a value is kept for (`normalizePrivateViewerId`): none for no account or a blank id.
+func recommendationViewer(_ viewerId: String?) -> String? {
+  let id = (viewerId ?? "").trimmingStart().trimmingEnd()
+  return id.isEmpty ? none : id
+}
+
+/// The viewer's recommendation filters (`getRecommendationFilters` / `saveRecommendationFilters` and the shared filters query):
+/// kept on the device per account, so a shared device never hands one account's choice to another. `generation` moves on every
+/// change, so each recommendation surface reads again with the new `excludeTypes`.
+@Observable
+public final class RecommendationFilterStore {
+  public static let shared = RecommendationFilterStore()
+
+  /// The filters of the account last read; the defaults before.
+  public private(set) var filters = RecommendationFilters()
+  /// Moves on every change.
+  public private(set) var generation: Int = 0
+
+  private let store = KeyValueStore(name: "mention.recommendationFilters")
+
+  public init() {}
+
+  /// The filters as the endpoint takes them.
+  public var excludeTypes: [String] { recommendationExcludeTypes(filters) }
+
+  /// Reads the account's filters (the defaults for none).
+  public func load(_ viewerId: String?) {
+    guard let id = recommendationViewer(viewerId) else {
+      filters = RecommendationFilters()
+      return
+    }
+    filters = recommendationFiltersRead(store.value(StoredRecommendationFilters.self, for: id))
+  }
+
+  /// Shows `next` at once and keeps it for the account (with none it is shown and not kept, as the original).
+  public func set(_ next: RecommendationFilters, viewerId: String?) {
+    filters = next
+    generation = generation + 1
+    guard let id = recommendationViewer(viewerId) else { return }
+    store
+    .setValue(
+      StoredRecommendationFilters.self,
+      StoredRecommendationFilters(showFederated: next.showFederated, showAgents: next.showAgents, showAutomated: next.showAutomated),
+      for: id,
+    )
+  }
+
+  /// A signed-out account's filters go (`resetRecommendationFiltersViewer`).
+  public func forget(_ viewerId: String?) {
+    guard let id = recommendationViewer(viewerId) else { return }
+    store.remove(id)
+  }
+}
+
+// MARK: - Usage statistics consent (per device)
+
+/// Where the answer is kept (`ANALYTICS_CONSENT_STORAGE_KEY`): no account in it, on purpose.
+public let ANALYTICS_CONSENT_KEY = "analyticsConsent:v1"
+
+/// What is kept (`StoredConsent`): the answer and when it was given.
+public struct StoredAnalyticsConsent: Codable, Equatable {
+  let granted: Bool
+  let decidedAt: String
+}
+
+/// The record a choice keeps.
+public func analyticsConsentRecord(_ granted: Bool, at date: Date) -> StoredAnalyticsConsent {
+  StoredAnalyticsConsent(granted: granted, decidedAt: date.iso8601)
+}
+
+/// The consent to share anonymous usage statistics (`useAnalyticsConsent`): off until the person turns it on, kept on this device
+/// (signed in or out), never following an account. Every reporter asks `granted` before it sends anything.
+@Observable
+public final class AnalyticsConsent {
+  public static let shared = AnalyticsConsent()
+
+  /// Whether statistics may be sent.
+  public private(set) var granted: Bool = false
+  /// Whether the person has answered either way (`analyticsConsentDecided`, for a future prompt).
+  public private(set) var decided: Bool = false
+
+  private let store = KeyValueStore(name: "mention.device")
+
+  public init() {
+    if let stored = store.value(StoredAnalyticsConsent.self, for: ANALYTICS_CONSENT_KEY) {
+      granted = stored.granted
+      decided = true
+    }
+  }
+
+  /// Records the choice on this device (`setAnalyticsConsent`); it takes effect at once.
+  public func set(_ on: Bool) {
+    granted = on
+    decided = true
+    store.setValue(StoredAnalyticsConsent.self, analyticsConsentRecord(on, at: Date.now), for: ANALYTICS_CONSENT_KEY)
+  }
+}

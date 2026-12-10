@@ -6,6 +6,7 @@
 
 import Session
 import MentionTypes
+import FeedRules
 
 public struct Feed: View {
   /// What the feed is: another key reads it again from its first page.
@@ -28,6 +29,8 @@ public struct Feed: View {
   var after: View? = none
 
   private let session = MentionSession.shared
+  /// The viewer's feed ranking (Settings → Feed, Settings → For You): a save the server accepted reads the first page again.
+  private let ranking = FeedRanking.shared
   @State private var model = FeedModel(feedType: type)
 
   func loadMore() { Task { await model.more(read) } }
@@ -63,5 +66,8 @@ public struct Feed: View {
       onRefresh: { Task { await model.reload(read, keepRows: true) } },
     )
     .task(id: feedKey) { await model.reload(read) }
+    // `subscribeToFeedRankingChanges`: the feed settings reach every feed, the For You tuning only For You; the rows stay until
+    // the new first page lands.
+    .onChange(of: ranking.generation(forYou: descriptor == "for_you")) { _, _ in Task { await model.reload(read, keepRows: true) } }
   }
 }

@@ -5,6 +5,8 @@
 
 import Cards
 import Core
+import Session
+import SettingsAPI
 
 /// The structured name Oxy sends with a profile; render `displayName`.
 public struct RecommendedName: Codable, Equatable {
@@ -38,18 +40,30 @@ private struct RecommendationsResponse: Codable {
   var hasMore: Bool? = none
 }
 
+/// The kinds of account the reader's recommendation filters leave out (`useRecommendationParams`' `deriveExcludeTypes` over the
+/// filters kept for the account in front; Settings → Privacy's "… in suggestions"): none signed out or with every kind shown. Read in a
+/// task, never in a body (it reads the account's filters from the device).
+@MainActor
+public func recommendationExclusions() -> [String] {
+  let filters = RecommendationFilterStore.shared
+  filters.load(MentionSession.shared.accountId)
+  return filters.excludeTypes
+}
+
 /// One page of "who to follow" (`fetchRecommendationsPage`), or with `newest` of the newest people in sign-up order
-/// (`fetchNewestUsersPage`, `GET /recommendations/newest`: the same page and cursor): the page size and the previous page's
-/// cursor. A reader with no stored filters (signed out) excludes no kind, so no `excludeTypes` is
-/// sent (the newest list is local people only and takes none). Items with no id are dropped, as the hook does.
+/// (`fetchNewestUsersPage`, `GET /recommendations/newest`: the same page and cursor): the page size, the previous page's
+/// cursor and the kinds the reader's filters leave out (`excludeTypes`, a CSV; none is sent when it leaves out none, and the newest
+/// list is local people only and takes none). Items with no id are dropped, as the hook does.
 public func fetchRecommendations(
   client: HTTPClient,
   limit: Int,
   cursor: String? = none,
   newest: Bool = false,
+  excludeTypes: [String] = [],
 ) async throws -> RecommendationsPage {
   var query: [String: String] = ["limit": "\(limit)"]
   if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
+  if !newest && !excludeTypes.isEmpty { query["excludeTypes"] = excludeTypes.joined(separator: ",") }
   let response = try await client.get(
     newest ? "recommendations/newest" : "recommendations",
     as: RecommendationsResponse.self,

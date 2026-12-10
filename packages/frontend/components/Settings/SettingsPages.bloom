@@ -5,13 +5,87 @@ import Core
 import Home
 import Session
 import Routes
+import SettingsAPI
 import SettingsDialog
+import ViewerSettings
 import OxyHost
+import OxyCore
+import OxyAccountCenter
 
-/// Account (`pages/account.bloom`): signed out, the line and "Sign in to Mention"; signed in, the account's name and
-/// handle and Sign out.
+/// The identity rows (`useOxyIdentityRows`): the photo, the name, the username and, with `full`, the bio, the location and the links.
+/// They belong to the shared Oxy account, so each row opens Oxy's editor of that field (`showBottomSheet({ screen: "EditProfileField" })`)
+/// rather than editing a copy here; the photo opens Oxy's avatar picker.
+struct OxyIdentityRow: View {
+  /// `avatar`, `displayName`, `username`, `bio`, `location` or `links`.
+  let field: String
+  private let session = MentionSession.shared
+
+  func label() -> String {
+    switch field {
+    case "avatar":
+      return String(localized: "settings.profile.photo", defaultValue: "Profile photo")
+    case "displayName":
+      return String(localized: "settings.profile.name", defaultValue: "Name")
+    case "username":
+      return String(localized: "settings.profile.username", defaultValue: "Username")
+    case "bio":
+      return String(localized: "settings.profile.bio", defaultValue: "Bio")
+    case "location":
+      return String(localized: "settings.profile.location", defaultValue: "Location")
+    default:
+      return String(localized: "settings.profile.links", defaultValue: "Links")
+    }
+  }
+
+  /// The field's value, none when it is not set.
+  func value() -> String? {
+    let user = session.account.user
+    switch field {
+    case "displayName":
+      return session.profile?.displayName
+    case "username":
+      return session.profile?.username.map { "@\($0)" }
+    case "bio":
+      return user?.bio
+    case "location":
+      return firstProfileLocation(user)
+    default:
+      let count = initialProfileLinks(user).count
+      if count == 0 { return none }
+      return String(localized: "settings.editProfile.linksCount", count: count, defaultValue: "{count} links")
+    }
+  }
+
+  var body: some View {
+    if field == "avatar" {
+      GroupedSectionItem(label())
+      .wrapControl()
+      .trailing(
+        Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? session.profile?.username })
+        .label(label()),
+      )
+      .chevron(false)
+      .onPress { session.account.showScreen("ChangeAvatar") }
+    } else {
+      let shown = value() ?? ""
+      // The value in its field (`SettingsValue`), muted while not set; the field opens the editor (`EditProfileField`).
+      GroupedSectionItem(label())
+      .trailing(
+        SettingsValue(shown.isEmpty ? String(localized: "settings.editProfile.notSet", defaultValue: "Not set") : shown)
+        .muted(shown.isEmpty),
+      )
+      .chevron(false)
+      .onPress { session.account.showScreen("EditProfileField", props: ["fieldType": field]) }
+    }
+  }
+}
+
+/// Account (`pages/account.bloom`): signed out, the line and "Sign in to Mention"; while the account is read, the skeleton; when it
+/// could not be read, its retry row; signed in, the identity rows (`useOxyIdentityRows`), then Manage account (Oxy's account center),
+/// the data export and Sign out, and the boost contributions that can still be withdrawn.
 public struct AccountSettingsPage: View {
   private let session = MentionSession.shared
+  @Environment(\.openURL) private var openURL
 
   func signOut() {
     Task {
@@ -24,52 +98,28 @@ public struct AccountSettingsPage: View {
       )
       if !confirmed { return }
       await session.signOut()
-      // Signed out, the settings close (the web's dialog) and home is in front.
-      if !session.signedIn {
-        mentionSettings.close()
-        replace(Route.home)
-      }
+      // The local appearance goes with the account (`resetAppearance`, `resetTheme`), and home is in front (`navigate("/")`).
+      Appearance.shared.reset()
+      mentionSettings.close()
+      replace(Route.home)
     }
   }
 
   var body: some View {
-    if let profile = session.profile {
+    if session.signedIn && session.profile == none && session.account.error != none {
       GroupedSection {
-        // The name and the username are the shared Oxy account's (`useOxyIdentityRows`): each row opens Oxy's editor of that field.
-        GroupedSectionItem(String(localized: "settings.profile.name", defaultValue: "Name"))
-        .value(profile.displayName ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
-        .onPress { session.account.showScreen("EditProfileField", props: ["fieldType": "displayName"]) }
-        GroupedSectionItem(String(localized: "settings.profile.username", defaultValue: "Username"))
-        .value(profile.username.map { "@\($0)" } ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
-        .onPress { session.account.showScreen("EditProfileField", props: ["fieldType": "username"]) }
-        // Manage account (`showBottomSheet("ManageAccount")`): Oxy's account center, over the settings.
-        GroupedSectionItem(String(localized: "settings.account.manageAccount", defaultValue: "Manage account"))
-        .wrapControl()
-        .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
-        .trailing(
-          Button(String(localized: "common.manage", defaultValue: "Manage"))
-            .size(.sm)
-            .buttonStyle(.subtle)
-            .tint(.neutral)
-            .onPress { session.account.showScreen("ManageAccount") },
-        )
-        GroupedSectionItem(String(localized: "settings.signOut", defaultValue: "Sign out"))
+        GroupedSectionItem(String(localized: "settings.account.loadFailed", defaultValue: "Could not load your account"))
         .wrapControl()
         .trailing(
-          Button(String(localized: "settings.signOut", defaultValue: "Sign out"))
-            .size(.sm)
-            .buttonStyle(.subtle)
-            .tint(.danger)
-            .disabled(session.pending)
-            .onPress { signOut() },
+          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          .buttonStyle(.subtle)
+          .tint(.neutral)
+          .onPress { Task { await session.account.reloadUser() } },
         )
       }
-    } else if session.resolving {
-      VStack(spacing: .sm) {
-        Skeleton("box").frame(width: .full, height: "48")
-        Skeleton("box").frame(width: .full, height: "48")
-      }
-    } else {
+    } else if session.resolving || (session.signedIn && session.profile == none) {
+      SettingsSkeleton()
+    } else if !session.signedIn {
       VStack(alignment: .leading, spacing: .lg) {
         Text(
           String(
@@ -83,74 +133,167 @@ public struct AccountSettingsPage: View {
           MentionSession.shared.signIn()
         }
       }
+    } else {
+      VStack(spacing: .lg) {
+        GroupedSection {
+          OxyIdentityRow(field: "avatar")
+          OxyIdentityRow(field: "displayName")
+          OxyIdentityRow(field: "username")
+        }
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.account.manageAccount", defaultValue: "Manage account"))
+          .wrapControl()
+          .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
+          .trailing(
+            Button(String(localized: "common.manage", defaultValue: "Manage"))
+            .size(.sm)
+            .buttonStyle(.subtle)
+            .tint(.neutral)
+            .onPress { session.account.showScreen("ManageAccount") },
+          )
+          GroupedSectionItem(String(localized: "settings.account.exportData", defaultValue: "Export your data"))
+          .wrapControl()
+          .description(String(localized: "settings.account.exportDescription"))
+          .trailing(DataExportButton())
+          GroupedSectionItem(String(localized: "settings.signOut", defaultValue: "Sign out"))
+          .wrapControl()
+          .trailing(
+            Button(String(localized: "settings.signOut", defaultValue: "Sign out"))
+            .size(.sm)
+            .buttonStyle(.subtle)
+            .tint(.danger)
+            .disabled(session.pending)
+            .onPress { signOut() },
+          )
+        }
+        BoostWithdrawalSettings()
+      }
     }
   }
 }
 
-/// The reading preferences of Appearance (`appearanceStore`'s `mySettings.appearance`), with the original's defaults.
-struct AppearanceReading: Codable, Equatable {
-  var postTextExpand: String = "default"
-  var postReadMoreAction: String = "openPost"
-  var collapseLongBio: Bool = true
-}
-
-/// What `PUT /profile/settings` takes for them.
-struct AppearanceUpdate: Codable {
-  let appearance: AppearanceReading
-}
-
-/// Appearance (`pages/appearance.bloom`): how posts and bios read. These are the account's settings (`PUT /profile/settings`):
-/// signed out they show the defaults, and a change does not save, as in the original. The colour mode rows are left out: the
-/// DOM renderer does not draw Bloom's theme control (`ThemeToggle`, B0960) and Oxy's account theme has no pure form yet.
-public struct AppearanceSettingsPage: View {
+/// The data export's button (`DataExportButton.bloom`): `POST /profile/export` (five minutes for a large account's history), the whole
+/// export checked (its settings record last), then saved as `mention-export-<time>.ndjson` (`saveTextFile`: the web downloads it,
+/// Android asks where); "Your data was saved" once it is, "Could not export your data" when the export or the save fails, nothing when
+/// the person backs out of the system's dialog.
+struct DataExportButton: View {
   private let session = MentionSession.shared
-  @State private var reading = AppearanceReading()
-  @State private var saving = false
-  @State private var failed = false
+  @State private var exporting = false
 
-  /// `GET /profile/settings/me`: the stored appearance, or the defaults when there is none yet.
-  func load() async {
-    if !session.signedIn { return }
-    do {
-      let response = try await session.client(language: "").send(.get, "/profile/settings/me")
-      if response.status >= 400 { return }
-      let body = try response.json()
-      let doc = body.object?["data"]?.object ?? body.object
-      if let stored = doc?["appearance"]?.object {
-        var next = AppearanceReading()
-        next.postTextExpand = stored["postTextExpand"]?.string ?? next.postTextExpand
-        next.postReadMoreAction = stored["postReadMoreAction"]?.string ?? next.postReadMoreAction
-        next.collapseLongBio = stored["collapseLongBio"]?.bool ?? next.collapseLongBio
-        reading = next
-      }
-    } catch {}
+  func run() async throws {
+    let request = dataExportRequest()
+    let response = try await session.client(language: "").timeout(.minutes(5.0)).send(request.method, request.path)
+    let data = response.text
+    if !dataExportComplete(data) { throw DataExportIncomplete() }
+    let stamp = String(Date.now.iso8601.prefix(19)).replacingOccurrences(of: ":", with: "-")
+    if try await saveFile(data: data, name: "mention-export-\(stamp).ndjson", type: "application/x-ndjson") {
+      toast(String(localized: "settings.account.exportSaved", defaultValue: "Your data was saved"), type: "success")
+    }
   }
 
-  /// Shows the choice at once and saves it; a save that fails (or has no account to save to) puts the stored value back.
-  func save(_ next: AppearanceReading) {
-    let previous = reading
-    reading = next
-    failed = false
-    saving = true
+  func start() {
+    exporting = true
     Task {
-      var saved = false
-      if session.signedIn {
-        do {
-          let response = try await session.client(language: "")
-          .send(.put, "/profile/settings", json: AppearanceUpdate.encode(AppearanceUpdate(appearance: next)))
-          saved = response.status < 400
-        } catch {}
+      do { try await run() } catch {
+        toast(String(localized: "settings.account.exportFailed", defaultValue: "Could not export your data"), type: "error")
       }
-      if !saved {
-        reading = previous
-        failed = true
-      }
-      saving = false
+      exporting = false
     }
   }
 
   var body: some View {
+    Button(String(localized: "settings.account.exportAction", defaultValue: "Export"))
+    .size(.sm)
+    .buttonStyle(.subtle)
+    .tint(.neutral)
+    .loading(exporting)
+    .disabled(exporting)
+    .onPress { start() }
+  }
+}
+
+/// An export whose last record is not the settings record: cut off, so not saved as if it were whole.
+struct DataExportIncomplete: Error {}
+
+/// Appearance (`pages/appearance.bloom`): the colour mode (Bloom's appearance, kept on the device, and the Oxy account's portable theme
+/// while "Sync theme with account" is on), how posts and bios read (the viewer's settings, `appearance`: painted at once, put back with a
+/// toast when the save fails), and the gold reputation check (`GoldCheckSettings`).
+public struct AppearanceSettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  private let appearance = Appearance.shared
+  @State private var source: String = AccountThemeSource.stored()
+
+  /// `useAccountThemeControls`' effective source: `app` whenever no session can reach the account.
+  func effectiveSource() -> String { session.signedIn ? source : "app" }
+
+  /// The colour the account wears now, for its portable theme.
+  func colorName() -> String { session.accountColor ?? APP_DEFAULT_COLOR_PRESET }
+
+  /// `changeThemeSource`: this device's source; turning `account` on seeds an account with no theme yet from what is shown now.
+  func changeSource(_ on: Bool) {
+    let next = on ? "account" : "app"
+    source = next
+    AccountThemeSource.set(next)
+    let hasTheme = session.account.user?.raw.object?["themePreference"]?.object?["colorPreset"]?.string != none
+    if next != "account" || !session.signedIn || hasTheme { return }
+    Task {
+      _ = try? await session.account.updateProfile(accountThemeUpdate(mode: appearance.mode.rawValue, colorPreset: colorName()))
+    }
+  }
+
+  /// `changeThemeMode`: the mode now, and on the `account` source the account's too.
+  func changeMode(_ mode: String) {
+    let next: AppearanceMode = mode == "light" ? .light : mode == "dark" ? .dark : .system
+    appearance.setMode(next)
+    if effectiveSource() != "account" { return }
+    Task {
+      do {
+        _ = try await session.account.updateProfile(accountThemeUpdate(mode: mode, colorPreset: colorName()))
+      } catch {
+        toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings."))
+      }
+    }
+  }
+
+  /// `saveSettings`: the three reading fields together, a refusal said in a toast (the store puts the old ones back).
+  func save(_ next: AppearanceReading) {
+    Task {
+      do {
+        try await settings.update(APPEARANCE_SECTION, appearanceReadingPatch(next))
+      } catch {
+        toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
+      }
+    }
+  }
+
+  var body: some View {
+    let reading = appearanceReading(settings.section(APPEARANCE_SECTION))
     VStack(spacing: .lg) {
+      SettingsSection(String(localized: "settings.theme.title", defaultValue: "Color mode")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.theme.source.useAccount", defaultValue: "Sync theme with account"))
+          .wrapControl()
+          .description(String(localized: "settings.theme.source.useAccountDesc", defaultValue: "Use your Oxy account theme on this device"))
+          .trailing(
+            Toggle(Binding(get: effectiveSource() == "account", set: { on in changeSource(on) }))
+            .label(String(localized: "settings.theme.source.useAccount", defaultValue: "Sync theme with account")),
+          )
+          GroupedSectionItem(String(localized: "settings.theme.title", defaultValue: "Color mode"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.theme.title", defaultValue: "Color mode"),
+              Binding(get: appearance.mode.rawValue, set: { value in changeMode(value) }),
+              [
+                { value: "system", label: String(localized: "settings.theme.system", defaultValue: "System") },
+                { value: "light", label: String(localized: "settings.theme.light", defaultValue: "Light") },
+                { value: "dark", label: String(localized: "settings.theme.dark", defaultValue: "Dark") },
+              ],
+            ),
+          )
+        }
+      }
       SettingsSection(String(localized: "settings.appearance.title", defaultValue: "Appearance")) {
         GroupedSection {
           GroupedSectionItem(String(localized: "settings.appearance.postTextLength.title", defaultValue: "Post text length"))
@@ -213,39 +356,180 @@ public struct AppearanceSettingsPage: View {
             ),
           )
         }
-        if failed {
-          Text(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
-          .font("14")
-          .foregroundStyle(.destructive)
-          .padding(.horizontal, .lg)
-        }
       }
+      GoldCheckSettings()
     }
-    .task(id: session.accountId ?? "") { await load() }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await settings.load() }
   }
 }
 
-/// Language (`pages/language.bloom`): the language the app is shown in. Choosing another is Oxy's language selector,
-/// which has no pure screen yet.
+/// `useAccountTheme`: the account's colour mode worn while this device follows the account's theme (`AccountThemeSource` is `account`,
+/// "Sync theme with account" on) and someone is signed in; on `app` the mode chosen here stays. The roots call it once the account is
+/// read and each time its mode changes (the colour is the session's, always: `MentionSession.colorPreset`).
+@MainActor
+public func followAccountThemeMode() {
+  let session = MentionSession.shared
+  guard session.signedIn, AccountThemeSource.stored() == "account", let mode = session.accountThemeMode else { return }
+  Appearance.shared.setMode(mode == "light" ? .light : mode == "dark" ? .dark : .system)
+}
+
+/// This device's theme source (oxy's `oxy.theme.source`): `account` (the account's theme followed and written) until the person
+/// chooses `app`.
+enum AccountThemeSource {
+  static let store = KeyValueStore(name: "oxy.theme")
+
+  static func stored() -> String { store.string("source") == "app" ? "app" : "account" }
+
+  static func set(_ source: String) { store.set(source, for: "source") }
+}
+
+/// The gold reputation check switch (`GoldCheckSettings.bloom`): shown only to a viewer whose trust score is 100, whose check the server
+/// shows (`GET /profile/badge/:id`'s `enabled`) and who holds Mention Plus; saved in the viewer's settings (`appearance.goldReputationCheck`,
+/// on until turned off), the badge read again after.
+struct GoldCheckSettings: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  @State private var enabled = false
+  @State private var hasPlus = false
+  @State private var saving = false
+
+  /// The viewer's id when their trust score is 100.
+  func accountId() -> String? {
+    trustScoreOf(session.account.user?.raw) == 100 ? session.accountId : none
+  }
+
+  func read() async {
+    enabled = false
+    hasPlus = false
+    guard let id = accountId() else { return }
+    let badge = reputationBadgeRequest(id)
+    if let response = try? await mentionPublicClient(language: "").send(badge.method, badge.path) {
+      enabled = reputationCheckEnabled(try? response.json())
+    }
+    let access = plusAccessRequest(id)
+    if let response = try? await session.oxyClient(language: "").send(access.method, access.path) {
+      hasPlus = plusAccessGranted(try? response.json(), accountId: id) == true
+    }
+  }
+
+  func setGold(_ on: Bool) {
+    guard let id = accountId() else { return }
+    saving = true
+    Task {
+      do {
+        try await settings.update(APPEARANCE_SECTION, goldReputationCheckPatch(on))
+        await ReputationChecks.shared.refresh(id, language: "")
+      } catch {
+        toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
+      }
+      saving = false
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if accountId() != none && enabled && hasPlus {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.appearance.goldReputationCheck.description",
+              defaultValue: "Show your reputation check in gold while you have Mention Plus.",
+            ),
+          )
+          .trailing(
+            Toggle(Binding(get: settings.bool(APPEARANCE_SECTION, "goldReputationCheck", true), set: { on in setGold(on) }))
+            .label(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
+            .disabled(settings.isLoading || saving),
+          )
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await read() }
+  }
+}
+
+/// Language (`pages/language.bloom`): the app's language is the Oxy account's (its locales signed in, the device's otherwise), shown by
+/// their own names; Open closes the settings and opens Oxy's language selector (`showBottomSheet("LanguageSelector")`).
 public struct LanguageSettingsPage: View {
+  private let session = MentionSession.shared
+
+  func languageDescription() -> String {
+    chosenLanguages(session.account.user, current: Locale.current.identifier)
+    .map { code in nativeLanguageName(code) }
+    .joined(separator: ", ")
+  }
+
   var body: some View {
     SettingsSection(String(localized: "settings.language.selectLanguage", defaultValue: "Select Language")) {
       GroupedSection {
         GroupedSectionItem(String(localized: "settings.language.title", defaultValue: "Language"))
-        .description(Locale.current.identifier)
+        .wrapControl()
+        .description(languageDescription())
+        .trailing(
+          Button(String(localized: "common.open", defaultValue: "Open"))
+          .size(.sm)
+          .buttonStyle(.subtle)
+          .tint(.neutral)
+          .label(String(localized: "settings.language.title", defaultValue: "Language"))
+          .onPress {
+            mentionSettings.close()
+            session.account.showScreen("LanguageSelector")
+          },
+        )
       }
     }
   }
 }
 
-/// Thread preferences (`pages/thread-preferences.bloom`): reply sorting (the row Post detail's sheet shares) and the
-/// threaded tree, kept on the device (`ThreadPreferences`).
+/// One like style of Thread preferences (`VOTE_STYLE_OPTIONS`): its name and a radio mark, the one in use marked.
+struct VoteStyleRow: View {
+  let style: VoteStyle
+  private let preferences = ThreadPreferences.shared
+
+  func label() -> String {
+    style == .heart ? String(localized: "settings.threadPreferences.voteStyleHeart", defaultValue: "Heart") : String(
+      localized: "settings.threadPreferences.voteStylePill",
+      defaultValue: "Up/down vote",
+    )
+  }
+
+  var body: some View {
+    let selected = preferences.voteStyle == style
+    GroupedSectionItem(label())
+    .wrapControl()
+    // The original's small subtle button holding its radio mark (`RadioIndicator`).
+    .trailing(
+      Button(RadioIndicator(selected))
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .label(label())
+      .onPress { preferences.setVoteStyle(style) },
+    )
+    .chevron(false)
+  }
+}
+
+/// Thread preferences (`pages/thread-preferences.bloom`): reply sorting (the row Post detail's sheet shares), the like style (a heart
+/// or an up/down vote) and the threaded tree, all kept on the device (`ThreadPreferences`).
 public struct ThreadPreferencesSettingsPage: View {
   private let preferences = ThreadPreferences.shared
 
   var body: some View {
     VStack(spacing: .lg) {
-      ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
+      // In an untitled section, as the kit's GroupedSection keeps its own 16 under it there (in a spaced stack the stack's spacing replaces it).
+      SettingsSection(none) {
+        ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
+      }
+      SettingsSection(String(localized: "settings.threadPreferences.likeStyle", defaultValue: "Like style")) {
+        GroupedSection {
+          VoteStyleRow(style: .heart).id("heart")
+          VoteStyleRow(style: .pill).id("pill")
+        }
+      }
       SettingsSection(String(localized: "settings.threadPreferences.display", defaultValue: "Display")) {
         GroupedSection {
           GroupedSectionItem(String(localized: "settings.threadPreferences.treeView", defaultValue: "Threaded tree view"))
@@ -260,11 +544,14 @@ public struct ThreadPreferencesSettingsPage: View {
         }
       }
     }
+    // As wide as the page, as the other pages' columns.
+    .frame(width: .full)
   }
 }
 
-/// About (`pages/about.bloom`): the mark, name and version, the legal pages, the system information, the transparency
-/// page, support and the cache.
+/// About (`pages/about.bloom`): the mark, name and version, the legal pages, the system information (build, platform, the SDKs, the
+/// API), the transparency page, support and the cache. The instance rows (`INSTANCE_SOURCE_URL`) are drawn only by a self-hosted
+/// instance that names its source; mention.org names none.
 public struct AboutSettingsPage: View {
   /// Opens another settings page (Transparency), as the dialog navigates.
   var onOpenPage: (String) -> Void = { _ in }
@@ -298,16 +585,14 @@ public struct AboutSettingsPage: View {
         cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
       )
       if confirmed {
-        await alert(
-          title: String(localized: "settings.supportFeedback.sendFeedbackThankYou", defaultValue: "Thanks for your feedback!"),
-        )
+        toast(String(localized: "settings.supportFeedback.sendFeedbackThankYou", defaultValue: "Thanks for your feedback!"), type: "success")
       }
     }
   }
 
-  /// A row's "Open" button.
-  func openButton(_ label: String, action: () -> Void, tint: Tone = .neutral) -> View {
-    Button(String(localized: "common.open", defaultValue: "Open"))
+  /// A row's subtle button: "Open" unless it names something else (the Oxy SDK's version).
+  func rowButton(_ title: String, label: String, action: () -> Void, tint: Tone = .neutral) -> View {
+    Button(title)
     .size(.sm)
     .buttonStyle(.subtle)
     .tint(tint)
@@ -316,14 +601,15 @@ public struct AboutSettingsPage: View {
   }
 
   var body: some View {
+    let openTitle = String(localized: "common.open", defaultValue: "Open")
     VStack(spacing: .lg) {
-      VStack(spacing: .xs) {
+      VStack(alignment: .center, spacing: .xs) {
         ZStack { MentionMark(size: 32.0).foregroundStyle(.primary) }
         .frame(width: "64", height: "64")
         .background("primary/10")
         .corner(.lg)
         .padding(.bottom, .sm)
-        Text("Mention").font(.xl).weight(.bold)
+        Text("Mention").font(.xl).leading("28px").weight(.bold)
         Text(
           String(
             localized: "settings.aboutMention.version",
@@ -332,10 +618,13 @@ public struct AboutSettingsPage: View {
           ),
         )
         .font("14")
+        .leading("20px")
         .foregroundStyle(.muted)
       }
       .frame(width: .full)
-      .padding(.vertical, .xxl)
+      // 24 above and below (`padding(.vertical, .xxl)`), and the block's own 16 under it (its `margin(.bottom, .lg)`) on top of the page's spacing.
+      .padding(.top, .xxl)
+      .padding(.bottom, "4xl")
       SettingsSection(String(localized: "settings.aboutMention.legal", defaultValue: "Legal")) {
         GroupedSection {
           GroupedSectionItem(String(localized: "common.legal.terms", defaultValue: "Terms of Service"))
@@ -350,17 +639,23 @@ public struct AboutSettingsPage: View {
         GroupedSection {
           GroupedSectionItem(String(localized: "settings.aboutMention.build", defaultValue: "Build"))
           .value("\(Bundle.main.build)")
-          GroupedSectionItem(String(localized: "settings.aboutMention.apiUrl", defaultValue: "API URL"))
-          .value(mentionAPIBase)
-          // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first.
+          GroupedSectionItem(String(localized: "settings.aboutMention.platform", defaultValue: "Platform"))
+          .value(aboutPlatformName)
+          // The original's Expo SDK row: this app runs on no Expo SDK and has no runtime version, the original's fallback.
+          GroupedSectionItem(String(localized: "settings.aboutMention.expoSDK", defaultValue: "Expo SDK"))
+          .value("Unknown")
+          // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first. Its version is
+          // the build's `oxyVersion`, which this app does not carry: the original's fallback.
           GroupedSectionItem(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"))
           .wrapControl()
           .trailing(
-            openButton(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
+            rowButton("Unknown", label: String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
               mentionSettings.close()
               MentionSession.shared.account.showScreen("AppInfo")
             }),
           )
+          GroupedSectionItem(String(localized: "settings.aboutMention.apiUrl", defaultValue: "API URL"))
+          .value(mentionAPIBase)
         }
       }
       SettingsSection(none) {
@@ -369,7 +664,9 @@ public struct AboutSettingsPage: View {
           .wrapControl()
           .description(String(localized: "transparency.list.title", defaultValue: "Instances we do not federate with"))
           .trailing(
-            openButton(String(localized: "transparency.title", defaultValue: "Transparency"), action: { onOpenPage("fediverse/transparency") }),
+            rowButton(openTitle, label: String(localized: "transparency.title", defaultValue: "Transparency"), action: {
+              onOpenPage("fediverse/transparency")
+            }),
           )
         }
       }
@@ -384,15 +681,14 @@ public struct AboutSettingsPage: View {
             ),
           )
           .trailing(
-            openButton(
-              String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
+            rowButton(
+              openTitle,
+              label: String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
               action: {
-                Task {
-                  await alert(
-                    title: String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
-                    message: String(localized: "settings.supportFeedback.helpSupportMessage", defaultValue: "Get help and support for the app."),
-                  )
-                }
+                toast(
+                  String(localized: "settings.supportFeedback.helpSupportMessage", defaultValue: "Get help and support for the app."),
+                  type: "info",
+                )
               },
             ),
           )
@@ -405,7 +701,9 @@ public struct AboutSettingsPage: View {
             ),
           )
           .trailing(
-            openButton(String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"), action: { sendFeedback() }),
+            rowButton(openTitle, label: String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"), action: {
+              sendFeedback()
+            }),
           )
         }
       }
@@ -415,7 +713,7 @@ public struct AboutSettingsPage: View {
           .wrapControl()
           .description(String(localized: "settings.data.clearCacheDesc", defaultValue: "Clear cached data to free space."))
           .trailing(
-            openButton(String(localized: "settings.data.clearCache", defaultValue: "Clear cache"), action: { clearCache() }, tint: .danger),
+            rowButton(openTitle, label: String(localized: "settings.data.clearCache", defaultValue: "Clear cache"), action: { clearCache() }, tint: .danger),
           )
         }
       }

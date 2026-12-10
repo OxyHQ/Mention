@@ -1,0 +1,201 @@
+import SettingsAPI
+import ViewerSettings
+
+// Feed
+
+test("feed settings read the stored section, the defaults for what is missing") {
+  let section = try JSON.parse("{\"following\":{\"sort\":\"relevance\"},\"diversity\":{\"enabled\":false},\"recency\":{\"maxAgeHours\":48}}").object ?? [:]
+  let settings = feedRankingFrom(section)
+  #expect(settings.followingSort == "relevance")
+  #expect(settings.diversityEnabled == false)
+  #expect(settings.sameAuthorPenalty == 0.95)
+  #expect(settings.sameTopicPenalty == 0.92)
+  #expect(settings.halfLifeHours == 24.0)
+  #expect(settings.maxAgeHours == 48.0)
+  #expect(settings.boostHighQuality == true)
+  #expect(feedRankingFrom([:]) == DEFAULT_FEED_RANKING)
+}
+
+test("a feed save is PUT /profile/settings with the whole feedSettings, a field the page does not draw kept") {
+  let section = try JSON.parse("{\"diversity\":{\"enabled\":true,\"maxConsecutiveSameAuthor\":3},\"quality\":{\"minEngagementRate\":0.1}}").object ?? [:]
+  var next = feedRankingFrom(section)
+  next.boostHighQuality = false
+  let request = viewerSettingsSaveRequest("feedSettings", feedRankingPatch(next, current: section))
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/profile/settings")
+  let feed = request.body?.object?["feedSettings"]?.object ?? [:]
+  #expect(feed.count == 4)
+  #expect(feed["following"]?.object?["sort"]?.string == "chronological")
+  #expect(feed["diversity"]?.object?["maxConsecutiveSameAuthor"]?.int == 3)
+  #expect(feed["diversity"]?.object?["sameAuthorPenalty"]?.number == 0.95)
+  #expect(feed["recency"]?.object?["halfLifeHours"]?.number == 24.0)
+  #expect(feed["quality"]?.object?["boostHighQuality"]?.bool == false)
+  #expect(feed["quality"]?.object?["minEngagementRate"]?.number == 0.1)
+}
+
+test("a preset starts from the defaults and keeps the reader's Following order; Balanced is the defaults") {
+  var current = DEFAULT_FEED_RANKING
+  current.followingSort = "relevance"
+  let recent = feedPresetSettings("mostRecent", keeping: current)
+  #expect(recent.followingSort == "relevance")
+  #expect(recent.diversityEnabled == false)
+  #expect(recent.sameAuthorPenalty == 1.0)
+  #expect(recent.halfLifeHours == 72.0)
+  #expect(recent.maxAgeHours == 336.0)
+  #expect(recent.boostHighQuality == false)
+  let diverse = feedPresetSettings("diverse", keeping: current)
+  #expect(diverse.sameAuthorPenalty == 0.85)
+  #expect(diverse.sameTopicPenalty == 0.8)
+  #expect(feedPresetSettings("balanced", keeping: current) == DEFAULT_FEED_RANKING)
+  let section = try JSON.parse("{\"diversity\":{\"maxConsecutiveSameAuthor\":3}}").object ?? [:]
+  let fresh = feedRankingPatch(recent, current: section, fresh: true)
+  #expect(fresh["diversity"]?.object?["maxConsecutiveSameAuthor"] == none)
+  #expect(FEED_PRESET_KEYS == ["mostRecent", "mostEngaged", "balanced", "diverse"])
+  #expect(feedPresetName("mostEngaged") == "Most Engaged")
+}
+
+// For You
+
+test("For You's modules group by category in the original's order") {
+  #expect(forYouTuningModules(in: "safety").map { $0.moduleId } == ["noContentWarning"])
+  #expect(forYouTuningModules(in: "quality").map { $0.moduleId } == ["lowEffortGate", "minQuality"])
+  #expect(forYouTuningModules(in: "engagement").map { $0.moduleId } == ["nativeEngagement"])
+  #expect(forYouTuningModules(in: "content").map { $0.moduleId } == ["minLength"])
+  #expect(FOR_YOU_TUNING_CATEGORIES == ["safety", "quality", "engagement", "content"])
+}
+
+test("a module resolves from the stored tuning, else its defaults") {
+  let tuning = try JSON.parse("{\"minLength\":{\"enabled\":false,\"minLength\":40}}").object ?? [:]
+  let minLength = FOR_YOU_TUNING_MODULES[0]
+  let quality = FOR_YOU_TUNING_MODULES[3]
+  let warning = FOR_YOU_TUNING_MODULES[4]
+  #expect(forYouTuningResolve(tuning, minLength) == ForYouTuningState(enabled: false, threshold: 40.0))
+  #expect(forYouTuningResolve(tuning, quality) == ForYouTuningState(enabled: false, threshold: 0.3))
+  #expect(forYouTuningResolve(tuning, warning) == ForYouTuningState(enabled: true))
+}
+
+test("a tuning save is PUT /feed/tuning with the whole forYou, one module replaced") {
+  let tuning = try JSON.parse("{\"minLength\":{\"enabled\":false,\"minLength\":40}}").object ?? [:]
+  let low = FOR_YOU_TUNING_MODULES[1]
+  let warning = FOR_YOU_TUNING_MODULES[4]
+  var next = forYouTuningUpdated(tuning, low, ForYouTuningState(enabled: true, threshold: 20.0))
+  next = forYouTuningUpdated(next, warning, ForYouTuningState(enabled: false))
+  let request = forYouTuningSaveRequest(next)
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/feed/tuning")
+  let forYou = request.body?.object?["forYou"]?.object ?? [:]
+  #expect(forYou["minLength"]?.object?["minLength"]?.int == 40)
+  #expect(forYou["lowEffortGate"]?.object?["minMeaningfulTextLength"]?.int == 20)
+  #expect(forYou["lowEffortGate"]?.object?["enabled"]?.bool == true)
+  #expect(forYou["noContentWarning"]?.object?.count == 1)
+  #expect(forYouTuningReadRequest().path == "/feed/tuning")
+  #expect(forYouTuningFrom(try JSON.parse("{\"data\":{\"forYou\":{\"minQuality\":{\"enabled\":true}}}}"))["minQuality"]?.object?["enabled"]?.bool == true)
+}
+
+// Show less like this
+
+test("less like this lists by cursor and takes one back with a DELETE") {
+  #expect(lessLikeThisListRequest().path == "/posts/less-like-this/mine")
+  #expect(lessLikeThisListRequest().query.isEmpty)
+  #expect(lessLikeThisListRequest("c1").query["cursor"] == "c1")
+  let undo = lessLikeThisTakeBackRequest("p 1")
+  #expect(undo.method == HTTPMethod.delete)
+  #expect(undo.path == "/posts/p%201/less-like-this")
+}
+
+test("an entry is its author and excerpt; a gone post is unavailable; a warned one stays covered") {
+  let body = try JSON.parse(
+    "{\"items\":[{\"postId\":\"p1\",\"post\":{\"user\":{\"username\":\"ana\",\"name\":{\"displayName\":\"Ana\"}},\"content\":{\"text\":\"hi\"}}},{\"postId\":\"p2\"},{\"postId\":\"p3\",\"post\":{\"user\":{\"username\":\"bo\"},\"content\":{\"text\":\"hidden\"},\"metadata\":{\"spoilerText\":\" Spoilers \"}}},{\"postId\":\"p4\",\"post\":{\"content\":{\"text\":\"x\"},\"metadata\":{\"isSensitive\":true}}}],\"nextCursor\":\"c1\"}",
+  )
+  let page = lessLikeThisPageFrom(body)
+  #expect(page.nextCursor == "c1")
+  #expect(page.items.count == 4)
+  #expect(page.items[0] == LessLikeThisEntry(postId: "p1", author: "Ana", excerpt: "hi"))
+  #expect(page.items[1] == LessLikeThisEntry(postId: "p2"))
+  #expect(page.items[2].author == "@bo")
+  #expect(page.items[2].excerpt == "Spoilers")
+  #expect(page.items[3].sensitive == true)
+  #expect(page.items[3].excerpt == none)
+}
+
+// Live presence
+
+test("live presence reads and saves Syra's preference") {
+  #expect(livePresenceReadRequest().path == "/rooms/me/presence-preference")
+  let save = livePresenceSaveRequest("speaking")
+  #expect(save.method == HTTPMethod.put)
+  #expect(save.body?.object?["liveVisibility"]?.string == "speaking")
+  #expect(livePresenceFrom(try JSON.parse("{\"liveVisibility\":\"speaking\"}")) == "speaking")
+  #expect(livePresenceFrom(try JSON.parse("{}")) == "active")
+}
+
+// External media
+
+test("a provider's toggle saves only that provider, show and hide in turn") {
+  let prefs = try JSON.parse("{\"youtube\":\"show\"}").object ?? [:]
+  #expect(externalEmbedTogglePatch(prefs, "youtube")["youtube"]?.string == "hide")
+  #expect(externalEmbedTogglePatch(prefs, "vimeo")["vimeo"]?.string == "show")
+  let request = viewerSettingsSaveRequest("externalEmbeds", externalEmbedTogglePatch(prefs, "vimeo"))
+  #expect(request.body?.object?["externalEmbeds"]?.object?.count == 1)
+  #expect(EXTERNAL_EMBED_SOURCES.count == 10)
+  #expect(externalEmbedLabel("appleMusic") == "Apple Music")
+}
+
+// Interests
+
+test("the catalogue is the categories without a query and a search of 40 with one") {
+  #expect(topicCatalogueRequest("  ").path == "/topics/categories")
+  let search = topicCatalogueRequest(" jazz ")
+  #expect(search.path == "/topics/search")
+  #expect(search.query["q"] == "jazz")
+  #expect(search.query["limit"] == "40")
+  #expect(topicRelatedRequest("jazz").path == "/topics/jazz/related")
+  #expect(topicRelatedRequest("jazz").query["limit"] == "12")
+}
+
+test("the follows sweep asks Oxy for topics a hundred at a time and resolves a target by POST") {
+  let first = topicFollowsRequest()
+  #expect(first.path == "/v2/me/follows")
+  #expect(first.query["kind"] == "oxy.topic")
+  #expect(first.query["limit"] == "100")
+  #expect(first.query["cursor"] == none)
+  #expect(topicFollowsRequest("n").query["cursor"] == "n")
+  let target = topicFollowTargetRequest("jazz")
+  #expect(target.method == HTTPMethod.post)
+  #expect(target.path == "/topics/jazz/follow-target")
+  #expect(topicFollowTargetFrom(try JSON.parse("{\"id\":\"t1\",\"uri\":\"u\"}")) == "t1")
+}
+
+test("a topic's follow URI is Oxy's identity, and reads back to its slug") {
+  #expect(topicFollowUri(" Jazz ") == "https://oxy.so/topics/jazz")
+  #expect(topicSlugFromFollowUri("https://oxy.so/topics/jazz") == "jazz")
+  #expect(topicSlugFromFollowUri("https://oxy.so/users/jazz") == none)
+  #expect(topicSlugFromFollowUri("https://oxy.so/topics/a/b") == none)
+}
+
+test("a follow record's status is composed as the server composes it") {
+  let body = try JSON.parse(
+    "{\"follows\":[{\"relationshipId\":\"r1\",\"globalState\":\"active\",\"applicationMode\":\"disabled\",\"target\":{\"id\":\"t1\",\"uri\":\"https://oxy.so/topics/jazz\"}},{\"relationshipId\":\"r2\",\"globalState\":\"active\",\"applicationMode\":\"inherit\",\"target\":{\"id\":\"t2\",\"uri\":\"https://oxy.so/topics/rock\"}}],\"nextCursor\":\"n\"}",
+  )
+  let page = followedTopicsPageFrom(body)
+  #expect(page.nextCursor == "n")
+  #expect(page.records[0].effectiveState == "not_following")
+  #expect(page.records[0].relationshipId == "r1")
+  #expect(page.records[1].effectiveState == "following")
+  #expect(page.records[1].targetId == "t2")
+}
+
+test("related topics add their scores, strongest first, the excluded never offered") {
+  let a = [
+    RelatedPickerTopic(topic: PickerTopic(slug: "x"), score: 1.0),
+    RelatedPickerTopic(topic: PickerTopic(slug: "y"), score: 2.0),
+  ]
+  let b = [
+    RelatedPickerTopic(topic: PickerTopic(slug: "x"), score: 1.5),
+    RelatedPickerTopic(topic: PickerTopic(slug: "z"), score: 2.0),
+    RelatedPickerTopic(topic: PickerTopic(slug: "jazz"), score: 9.0),
+  ]
+  let merged = mergeRelatedTopics([a, b], exclude: Set(["jazz"]), limit: 2)
+  #expect(merged.map { $0.slug } == ["x", "y"])
+  #expect(mergeRelatedTopics([a, b], exclude: Set(["jazz"]), limit: 5).map { $0.slug } == ["x", "y", "z"])
+}

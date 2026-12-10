@@ -1014,7 +1014,8 @@
       "lists": "Llistes",
       "starter_packs": "Paquets d'inici",
       "jobs": "Jobs",
-      "experience": "Experiència"
+      "experience": "Experiència",
+      "playlists": "Llistes"
     },
     "stats": {
       "posts_one": "Publicació",
@@ -1250,6 +1251,18 @@
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Encara no hi ha llistes",
+        "subtitle": "Les llistes públiques d’aquest compte apareixeran aquí."
+      }
+    },
+    "videoSort": {
+      "label": "Ordena els vídeos",
+      "recent": "Més recents",
+      "popular": "Populars",
+      "oldest": "Més antics"
     }
   },
   "podcast": {
@@ -1347,6 +1360,12 @@
       "content": "Contingut",
       "showSensitiveContent": "Mostra el contingut sensible",
       "showSensitiveContentDesc": "Les publicacions sensibles i NSFW no apareixen mai als teus fluxos. Continuen sent visibles al perfil de l'autor.",
+      "showFediverse": "Comptes del fedivers als suggeriments",
+      "showFediverseDesc": "Mostra comptes de Mastodon i altres instàncies del fedivers",
+      "showAgents": "Agents d'IA als suggeriments",
+      "showAgentsDesc": "Mostra comptes de bots amb IA",
+      "showAutomated": "Comptes automatitzats als suggeriments",
+      "showAutomatedDesc": "Mostra comptes programats i basats en feeds",
       "searchEngines": "Mostra als cercadors",
       "searchEnginesDesc": "Permet que cercadors com Google mostrin el teu perfil i les teves publicacions als seus resultats. Si ho desactives, continuen sent públics a Mention.",
       "showLikes": "Mostra els meus m'agrada al perfil",
@@ -1588,7 +1607,15 @@
     "accessibility": {
       "interaction": "Interacció",
       "title": "Accessibilitat",
-      "media": "Multimèdia"
+      "media": "Multimèdia",
+      "haptics": "Resposta hàptica",
+      "hapticsDescription": "Vibració en interactuar",
+      "hapticsUnavailable": "Disponible a l'app mòbil.",
+      "videoAutoplay": "Reprodueix vídeos automàticament",
+      "videoAutoplayDescription": "Els vídeos que inicies tu sempre es reprodueixen.",
+      "autoplayAlways": "Sempre",
+      "autoplayWifi": "Només amb Wi-Fi",
+      "autoplayNever": "Mai"
     },
     "debug": "Depuració",
     "interests": {
@@ -1638,7 +1665,9 @@
       "sortReplies": "Ordena les respostes",
       "title": "Preferències dels fils",
       "treeView": "Vista d'arbre enfilada",
-      "treeViewDesc": "Mostra les respostes en una estructura d'arbre enfilada"
+      "treeViewDesc": "Mostra les respostes en una estructura d'arbre enfilada",
+      "voteStyleHeart": "Cor",
+      "voteStylePill": "Vot amunt/avall"
     },
     "uploadHeader": "Puja una imatge de capçalera",
     "uploadHeaderHint": "Recomanat: 1500x500 px",
@@ -2386,7 +2415,19 @@
   "report": {
     "contextPlaceholder": "Aporta més context...",
     "failed": "No s'ha pogut enviar la denúncia.",
-    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura."
+    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
+    "chooseReason": "Selecciona com a mínim un motiu per a la denúncia:",
+    "details": "Detalls addicionals (opcional)",
+    "submit": "Envia la denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurs d’odi",
+      "harassment": "Assetjament o intimidació",
+      "misinformation": "Desinformació",
+      "explicit_content": "Contingut explícit",
+      "child_safety": "Seguretat infantil",
+      "other": "Altres"
+    }
   },
   "widgets": {
     "emptyTrends": "Ara no hi ha temes en tendència",
@@ -3186,7 +3227,8 @@
       "hashtags": "Etiquetes",
       "lists": "Llistes",
       "saved": "Desats",
-      "starterPacks": "Paquets d'inici"
+      "starterPacks": "Paquets d'inici",
+      "videos": "Vídeos"
     },
     "sections": {
       "posts": "Publicacions",
@@ -3195,7 +3237,8 @@
       "hashtags": "Etiquetes",
       "lists": "Llistes",
       "saved": "Desats",
-      "starterPacks": "Paquets d'inici"
+      "starterPacks": "Paquets d'inici",
+      "videos": "Vídeos"
     },
     "external": {
       "follow": "Segueix",
@@ -3211,6 +3254,30 @@
     "suggestions": {
       "goToProfile": "Ves a @{{handle}}",
       "completeOperator": "Completa {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtres",
+      "active": "Filtres aplicats",
+      "uploadDate": "Data de pujada",
+      "duration": "Durada",
+      "orientation": "Orientació",
+      "sortBy": "Ordena per",
+      "anyTime": "Qualsevol moment",
+      "anyDuration": "Qualsevol durada",
+      "anyOrientation": "Qualsevol orientació",
+      "short": "Menys de 4 minuts",
+      "medium": "De 4 a 20 minuts",
+      "long": "Més de 20 minuts",
+      "hour": "Última hora",
+      "today": "Avui",
+      "week": "Aquesta setmana",
+      "month": "Aquest mes",
+      "year": "Aquest any",
+      "relevance": "Rellevància",
+      "date": "Data de pujada",
+      "views": "Nombre de visualitzacions",
+      "landscape": "Horitzontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {
@@ -4008,5 +4075,174 @@
     "unseenLabel": "Història de {name}, no vista",
     "viewer": "Històries",
     "yours": "La teva història"
+  },
+  "videoUpload": {
+    "signIn": "Inicia la sessió per pujar vídeos",
+    "signInDesc": "Has d’iniciar la sessió per pujar i publicar un vídeo.",
+    "pickTitle": "Puja un vídeo",
+    "pickDescription": "Els vídeos verticals apareixen a Clips i els horitzontals a Mira vídeos. El teu vídeo és privat fins que el publiquis.",
+    "pickFailed": "No s’ha pogut obrir el selector de fitxers",
+    "notVideo": "Tria un fitxer de vídeo",
+    "preview": "El teu vídeo",
+    "preparing": "S’està preparant… {{percent}}",
+    "sending": "S’està pujant… {{percent}}",
+    "checking": "S’està comprovant la pujada…",
+    "done": "Pujada completada",
+    "progress": "Progrés de la pujada",
+    "cancel": "Cancel·la la pujada",
+    "retry": "Torna-ho a provar",
+    "failed": "La pujada s’ha aturat. Torna-ho a provar per reprendre-la.",
+    "quotaExceeded": "El teu emmagatzematge d’Oxy és ple. Allibera espai i torna-ho a provar.",
+    "tooLarge": "Aquest vídeo és massa gran per pujar-lo.",
+    "blocked": "Aquest vídeo no es pot pujar.",
+    "unreadable": "No es pot llegir aquest fitxer. Tria un altre vídeo.",
+    "titlePlaceholder": "Afegeix un títol que descrigui el teu vídeo",
+    "descriptionPlaceholder": "Explica als espectadors de què tracta el teu vídeo",
+    "chaptersHint": "Afegeix marques de temps en línies pròpies, començant per 0:00 («0:00 Intro»), per dividir el vídeo en capítols.",
+    "toClips": "Vídeo vertical: apareixerà a Clips.",
+    "toWatch": "Vídeo horitzontal: apareixerà a Mira vídeos.",
+    "visibility": "Qui el pot veure",
+    "followers": "Seguidors",
+    "onlyMe": "Només jo",
+    "thumbnail": "La miniatura és un fotograma que Oxy agafa del teu vídeo.",
+    "discardTitle": "Vols descartar aquest vídeo?",
+    "discardMessage": "La pujada s’atura i es perd el que has escrit.",
+    "keepEditing": "Continua editant",
+    "published": "Vídeo publicat. S’està processant i aviat es veurà amb la màxima qualitat.",
+    "processing": "S’està processant…",
+    "processingNotice": "S’està processant… De moment es reprodueix tal com s’ha pujat, i amb la màxima qualitat quan estigui a punt."
+  },
+  "watch": {
+    "watchLater": "Mira-ho més tard",
+    "playlists": {
+      "public": "Pública",
+      "unlisted": "No llistada",
+      "private": "Privada",
+      "noVideos": "Cap vídeo",
+      "videoCount_one": "{{count}} vídeo",
+      "videoCount_many": "{{count}} vídeos",
+      "videoCount_other": "{{count}} vídeos"
+    },
+    "resumingAt": "Es reprèn a {{time}}",
+    "startOver": "Torna a començar",
+    "bell": {
+      "failed": "No s’han pogut canviar les notificacions. Torna-ho a provar.",
+      "on": "Rebràs avisos de les publicacions noves de {{name}}",
+      "off": "Les notificacions de {{name}} estan desactivades",
+      "turnOff": "Desactiva els avisos de publicacions noves",
+      "turnOn": "Rep avisos de publicacions noves"
+    },
+    "copyLinkAt": "Copia l’enllaç a {{time}}",
+    "replies": {
+      "pinnedBy": "Fixat per {{name}}",
+      "heartedBy": "Amb el cor de {{name}}",
+      "pin": "Fixa",
+      "unpin": "Deixa de fixar",
+      "heart": "Dona un cor",
+      "removeHeart": "Treu el cor",
+      "pinFailed": "No s’ha pogut fixar la resposta. Torna-ho a provar.",
+      "heartFailed": "No s’ha pogut canviar el cor. Torna-ho a provar."
+    },
+    "save": {
+      "title": "Desa el vídeo a…",
+      "added": "S’ha desat a {{name}}",
+      "removed": "S’ha tret de {{name}}",
+      "failed": "No s’ha pogut desar el vídeo. Torna-ho a provar.",
+      "loadFailed": "No s’han pogut carregar les teves llistes",
+      "newPlaylist": "Llista nova",
+      "create": "Crea",
+      "createFailed": "No s’ha pogut crear la llista. Torna-ho a provar."
+    },
+    "queue": {
+      "next": "Següent: {{title}}"
+    },
+    "playlist": {
+      "title": "Llista",
+      "playAll": "Reprodueix-ho tot",
+      "shuffle": "Aleatori",
+      "edit": "Edita la llista",
+      "delete": "Suprimeix la llista",
+      "deleteTitle": "Vols suprimir aquesta llista?",
+      "deleteMessage": "La llista se suprimeix per a tothom. Els vídeos es queden.",
+      "empty": "Encara no hi ha vídeos en aquesta llista",
+      "failed": "No s’ha pogut canviar aquesta llista. Torna-ho a provar.",
+      "moveUp": "Mou amunt",
+      "moveDown": "Mou avall",
+      "remove": "Treu de {{name}}",
+      "titleField": "Títol",
+      "visibility": "Visibilitat",
+      "unavailable": "Aquesta llista no està disponible",
+      "unavailableDetail": "Pot ser privada o s’ha suprimit."
+    },
+    "home": {
+      "continue": "Continua mirant"
+    }
+  },
+  "colorPreset": {
+    "teal": "Verd blavós",
+    "blue": "Blau",
+    "green": "Verd",
+    "yellow": "Groc",
+    "red": "Vermell",
+    "purple": "Morat",
+    "pink": "Rosa",
+    "sky": "Cel",
+    "orange": "Taronja",
+    "mint": "Menta",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Carabassa",
+    "gray": "Pissarra",
+    "brown": "Marró",
+    "peach": "Préssec",
+    "rose": "Rosa pàl·lid",
+    "mono": "Monocrom",
+    "grove": "Arbreda + Calèndula",
+    "ember": "Terracota + Safrà",
+    "merlot": "Sang de bou + Corall",
+    "cobalt": "Cobalt + Groc senyal",
+    "jade": "Jade + Mandarina",
+    "pine": "Pi + Rosa pàl·lid",
+    "olive": "Oliva + Lila",
+    "lagoon": "Verd blavós + Corall",
+    "navy": "Blau marí + Albercoc",
+    "azure": "Cel + Vermelló",
+    "violet": "Violeta + Llima",
+    "lavender": "Lavanda + Llautó",
+    "plum": "Pruna + Aiguamarina",
+    "cherry": "Cirera + Blau empolvat",
+    "chocolate": "Xocolata + Cian",
+    "graphite": "Grafit + Àcid",
+    "forest-fire": "Bosc + Carmesí + Calèndula",
+    "malachite-rush": "Malaquita + Coure + Cobalt",
+    "moss-voltage": "Molsa + Petroli + Morat elèctric",
+    "viridian-orbit": "Viridià + Morat + Taronja de seguretat",
+    "acid-canopy": "Dosser àcid + Cobalt + Magenta",
+    "pacific-flare": "Pacífic + Ocre + Blau violeta",
+    "reef-pulse": "Escull + Taronja torrat + Gerd",
+    "electric-tide": "Blau elèctric + Violeta + Llima àcida",
+    "arctic-signal": "Cian àrtic + Blau marí + Fúcsia",
+    "ultramarine-gold": "Ultramar + Rovell + Or",
+    "midnight-citrus": "Índigo mitjanit + Verd blavós + Cítric",
+    "persimmon-wave": "Caqui + Marí + Groc sol",
+    "solar-flux": "Taronja solar + Magenta + Cian profund",
+    "paprika-current": "Pebre vermell + Oliva + Turquesa",
+    "crimson-spark": "Carmesí + Verd blavós + Llima elèctrica",
+    "flamenco-sun": "Vermell flamenc + Maragda + Raig de sol",
+    "saffron-depth": "Safrà + Albergínia + Blau reial",
+    "clay-current": "Argila + Or + Fúcsia",
+    "bronze-neon": "Bronze + Maragda + Baia neó",
+    "copper-field": "Coure + Maragda + Blau reial",
+    "umber-signal": "Ombra + Cian oceà + Or senyal",
+    "amethyst-current": "Ametista + Ocre + Maragda",
+    "ruby-current": "Robí + Violeta + Turquesa",
+    "orchid-flare": "Orquídia + Taronja torrat + Cian",
+    "garnet-acid": "Granat + Índigo + Llima àcida",
+    "indigo-ember": "Índigo + Brasa + Turquesa",
+    "raspberry-gold": "Gerd + Or vell + Cobalt",
+    "ink-orange": "Tinta + Morat + Taronja de seguretat",
+    "charcoal-lime": "Carbó + Cobalt + Llima elèctrica",
+    "pewter-current": "Peltre + Morat + Turquesa",
+    "gemies": "Gemies"
   }
 }

@@ -1000,7 +1000,8 @@
       "lists": "Lists",
       "starter_packs": "Starter Packs",
       "jobs": "Jobs",
-      "experience": "Experience"
+      "experience": "Experience",
+      "playlists": "Playlists"
     },
     "stats": {
       "posts_one": "Post",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "Who May Know"
+    },
+    "playlists": {
+      "empty": {
+        "title": "No playlists yet",
+        "subtitle": "Public playlists made by this account will appear here."
+      }
+    },
+    "videoSort": {
+      "label": "Sort videos",
+      "recent": "Latest",
+      "popular": "Popular",
+      "oldest": "Oldest"
     }
   },
   "podcast": {
@@ -1327,6 +1340,12 @@
       "content": "Content",
       "showSensitiveContent": "Show sensitive content",
       "showSensitiveContentDesc": "Sensitive and NSFW posts never appear in your feeds. They remain visible on the author's profile.",
+      "showFediverse": "Fediverse accounts in suggestions",
+      "showFediverseDesc": "Show accounts from Mastodon and other fediverse instances",
+      "showAgents": "AI agents in suggestions",
+      "showAgentsDesc": "Show AI-powered bot accounts",
+      "showAutomated": "Automated accounts in suggestions",
+      "showAutomatedDesc": "Show scheduled and feed-based accounts",
       "searchEngines": "Show in search engines",
       "searchEnginesDesc": "Let search engines like Google show your profile and posts in their results. When this is off, they stay public on Mention.",
       "showLikes": "Show my likes on my profile",
@@ -1568,7 +1587,15 @@
     "accessibility": {
       "interaction": "Interaction",
       "title": "Accessibility",
-      "media": "Media"
+      "media": "Media",
+      "haptics": "Haptic feedback",
+      "hapticsDescription": "Vibration feedback on interactions",
+      "hapticsUnavailable": "Available in the mobile app.",
+      "videoAutoplay": "Autoplay videos",
+      "videoAutoplayDescription": "Videos you start yourself always play.",
+      "autoplayAlways": "Always",
+      "autoplayWifi": "On Wi-Fi only",
+      "autoplayNever": "Never"
     },
     "debug": "Debug",
     "interests": {
@@ -1618,7 +1645,9 @@
       "sortReplies": "Sort replies",
       "title": "Thread preferences",
       "treeView": "Threaded tree view",
-      "treeViewDesc": "Show replies in a threaded tree structure"
+      "treeViewDesc": "Show replies in a threaded tree structure",
+      "voteStyleHeart": "Heart",
+      "voteStylePill": "Up/down vote"
     },
     "uploadHeader": "Upload header image",
     "uploadHeaderHint": "Recommended: 1500x500px",
@@ -3168,7 +3197,8 @@
       "hashtags": "Hashtags",
       "lists": "Lists",
       "saved": "Saved",
-      "starterPacks": "Starter Packs"
+      "starterPacks": "Starter Packs",
+      "videos": "Videos"
     },
     "sections": {
       "posts": "Posts",
@@ -3177,7 +3207,8 @@
       "hashtags": "Hashtags",
       "lists": "Lists",
       "saved": "Saved",
-      "starterPacks": "Starter Packs"
+      "starterPacks": "Starter Packs",
+      "videos": "Videos"
     },
     "external": {
       "follow": "Follow",
@@ -3193,6 +3224,30 @@
     "suggestions": {
       "goToProfile": "Go to @{{handle}}",
       "completeOperator": "Complete {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filters",
+      "active": "Filters in force",
+      "uploadDate": "Upload date",
+      "duration": "Duration",
+      "orientation": "Orientation",
+      "sortBy": "Sort by",
+      "anyTime": "Any time",
+      "anyDuration": "Any duration",
+      "anyOrientation": "Any orientation",
+      "short": "Under 4 minutes",
+      "medium": "4–20 minutes",
+      "long": "Over 20 minutes",
+      "hour": "Last hour",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "year": "This year",
+      "relevance": "Relevance",
+      "date": "Upload date",
+      "views": "View count",
+      "landscape": "Horizontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {
@@ -4020,5 +4075,137 @@
     "published": "Video published. It’s processing and will play in full quality shortly.",
     "processing": "Processing…",
     "processingNotice": "Processing… It plays as uploaded for now and in full quality once it’s ready."
+  },
+  "watch": {
+    "watchLater": "Watch later",
+    "playlists": {
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "private": "Private",
+      "noVideos": "No videos",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} videos"
+    },
+    "resumingAt": "Resuming at {{time}}",
+    "startOver": "Start over",
+    "bell": {
+      "failed": "Couldn’t change notifications. Try again.",
+      "on": "You’ll be notified of new posts from {{name}}",
+      "off": "Notifications from {{name}} are off",
+      "turnOff": "Turn off notifications for new posts",
+      "turnOn": "Get notified of new posts"
+    },
+    "copyLinkAt": "Copy link at {{time}}",
+    "replies": {
+      "pinnedBy": "Pinned by {{name}}",
+      "heartedBy": "Hearted by {{name}}",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "heart": "Heart",
+      "removeHeart": "Remove heart",
+      "pinFailed": "Couldn’t pin the reply. Try again.",
+      "heartFailed": "Couldn’t change the heart. Try again."
+    },
+    "save": {
+      "title": "Save video to…",
+      "added": "Saved to {{name}}",
+      "removed": "Removed from {{name}}",
+      "failed": "Couldn’t save the video. Try again.",
+      "loadFailed": "Couldn’t load your playlists",
+      "newPlaylist": "New playlist",
+      "create": "Create",
+      "createFailed": "Couldn’t create the playlist. Try again."
+    },
+    "queue": {
+      "next": "Next: {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Play all",
+      "shuffle": "Shuffle",
+      "edit": "Edit playlist",
+      "delete": "Delete playlist",
+      "deleteTitle": "Delete this playlist?",
+      "deleteMessage": "The playlist is deleted for everyone. The videos stay.",
+      "empty": "No videos in this playlist yet",
+      "failed": "Couldn’t change this playlist. Try again.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove from {{name}}",
+      "titleField": "Title",
+      "visibility": "Visibility",
+      "unavailable": "This playlist isn’t available",
+      "unavailableDetail": "It may be private, or it was deleted."
+    },
+    "home": {
+      "continue": "Continue watching"
+    }
+  },
+  "colorPreset": {
+    "teal": "Teal",
+    "blue": "Blue",
+    "green": "Green",
+    "yellow": "Yellow",
+    "red": "Red",
+    "purple": "Purple",
+    "pink": "Pink",
+    "sky": "Sky",
+    "orange": "Orange",
+    "mint": "Mint",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Pumpkin",
+    "gray": "Slate",
+    "brown": "Brown",
+    "peach": "Peach",
+    "rose": "Rose",
+    "mono": "Monochrome",
+    "grove": "Grove + Marigold",
+    "ember": "Terracotta + Saffron",
+    "merlot": "Oxblood + Coral",
+    "cobalt": "Cobalt + Signal Yellow",
+    "jade": "Jade + Tangerine",
+    "pine": "Pine + Rose",
+    "olive": "Olive + Lilac",
+    "lagoon": "Teal + Coral",
+    "navy": "Navy + Apricot",
+    "azure": "Sky + Vermilion",
+    "violet": "Violet + Lime",
+    "lavender": "Lavender + Brass",
+    "plum": "Plum + Aqua",
+    "cherry": "Cherry + Powder Blue",
+    "chocolate": "Chocolate + Cyan",
+    "graphite": "Graphite + Acid",
+    "forest-fire": "Forest + Crimson + Marigold",
+    "malachite-rush": "Malachite + Copper + Cobalt",
+    "moss-voltage": "Moss + Petrol + Electric Purple",
+    "viridian-orbit": "Viridian + Purple + Safety Orange",
+    "acid-canopy": "Acid Canopy + Cobalt + Magenta",
+    "pacific-flare": "Pacific + Ochre + Blue Violet",
+    "reef-pulse": "Reef + Burnt Orange + Raspberry",
+    "electric-tide": "Electric Blue + Violet + Acid Lime",
+    "arctic-signal": "Arctic Cyan + Navy + Fuchsia",
+    "ultramarine-gold": "Ultramarine + Rust + Gold",
+    "midnight-citrus": "Midnight Indigo + Teal + Citrus",
+    "persimmon-wave": "Persimmon + Marine + Sun Yellow",
+    "solar-flux": "Solar Orange + Magenta + Deep Cyan",
+    "paprika-current": "Paprika + Olive + Turquoise",
+    "crimson-spark": "Crimson + Teal + Electric Lime",
+    "flamenco-sun": "Flamenco Red + Emerald + Sunbeam",
+    "saffron-depth": "Saffron + Aubergine + Royal Blue",
+    "clay-current": "Clay + Gold + Fuchsia",
+    "bronze-neon": "Bronze + Emerald + Neon Berry",
+    "copper-field": "Copper + Emerald + Royal Blue",
+    "umber-signal": "Umber + Ocean Cyan + Signal Gold",
+    "amethyst-current": "Amethyst + Ochre + Emerald",
+    "ruby-current": "Ruby + Violet + Turquoise",
+    "orchid-flare": "Orchid + Burnt Orange + Cyan",
+    "garnet-acid": "Garnet + Indigo + Acid Lime",
+    "indigo-ember": "Indigo + Ember + Turquoise",
+    "raspberry-gold": "Raspberry + Antique Gold + Cobalt",
+    "ink-orange": "Ink + Purple + Safety Orange",
+    "charcoal-lime": "Charcoal + Cobalt + Electric Lime",
+    "pewter-current": "Pewter + Purple + Turquoise",
+    "gemies": "Gemies"
   }
 }
