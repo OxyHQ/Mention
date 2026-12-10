@@ -421,40 +421,46 @@ public struct StoryStickerTray: View {
     let type = storyChipType(chip.id)
     let fits = storyDraftCanAdd(draft, type)
     if chip.id == "emoji" {
-      return ZStack { Text("😍").font("28") }
+      return Card {
+        ZStack { Text("😍").font("28") }
         .padding(.all, .sm)
         .background(.white)
         .corner(.full)
         .opacity(fits ? "opaque" : "40")
-        .role(.button)
+      }
+        .style(.plain)
         .label(chip.label)
         .onPress { open(chip) }
     }
     if chip.id == "slider" {
-      return HStack(alignment: .center, spacing: .none) {
-        ZStack {}.frame(width: STORY_CHIP_FILL, height: STORY_CHIP_TRACK).background(Color(hex: chip.tint)).corner(.full)
-        Text("😍").font("24")
-        ZStack {}.frame(width: STORY_CHIP_REST, height: STORY_CHIP_TRACK).background(.black.opacity(0.1)).corner(.full)
+      return Card {
+        HStack(alignment: .center, spacing: .none) {
+          ZStack {}.frame(width: STORY_CHIP_FILL, height: STORY_CHIP_TRACK).background(Color(hex: chip.tint)).corner(.full)
+          Text("😍").font("24")
+          ZStack {}.frame(width: STORY_CHIP_REST, height: STORY_CHIP_TRACK).background(.black.opacity(0.1)).corner(.full)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .sm)
+        .background(.white)
+        .corner(.md)
+        .opacity(fits ? "opaque" : "40")
+      }
+      .style(.plain)
+      .label(chip.label)
+      .onPress { open(chip) }
+    }
+    return Card {
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(chip.glyph).size(.md).foregroundStyle(Color(hex: chip.tint)).accessibilityHidden(true)
+        Text(chip.label).font(.lg).weight(.medium).foregroundStyle(.black).lineLimit(1)
       }
       .padding(.horizontal, .md)
       .padding(.vertical, .sm)
       .background(.white)
       .corner(.md)
       .opacity(fits ? "opaque" : "40")
-      .role(.button)
-      .label(chip.label)
-      .onPress { open(chip) }
     }
-    return HStack(alignment: .center, spacing: .xs) {
-      Icon(chip.glyph).size(.md).foregroundStyle(Color(hex: chip.tint)).accessibilityHidden(true)
-      Text(chip.label).font(.lg).weight(.medium).foregroundStyle(.black).lineLimit(1)
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .background(.white)
-    .corner(.md)
-    .opacity(fits ? "opaque" : "40")
-    .role(.button)
+    .style(.plain)
     .label(chip.label)
     .onPress { open(chip) }
   }
@@ -474,18 +480,20 @@ public struct StoryStickerTray: View {
           Text(String(localized: "stories.create.gifs", defaultValue: "GIFs")).font(.sm).weight(.semibold).foregroundStyle(.muted)
           Grid {
             for gif in gifs {
-              ZStack {
-                if let preview = URL.parse(gif.previewUrl) {
-                  Video(url: preview).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+              Card {
+                ZStack {
+                  if let preview = URL.parse(gif.previewUrl) {
+                    Video(url: preview).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+                  }
                 }
+                .aspectRatio(1.0)
+                .frame(width: .full)
+                .background(.mutedFill)
+                .corner(.md)
+                .opacity(choosing == gif.id ? "half" : "opaque")
+                .clipped()
               }
-              .aspectRatio(1.0)
-              .frame(width: .full)
-              .background(.mutedFill)
-              .corner(.md)
-              .opacity(choosing == gif.id ? "half" : "opaque")
-              .clipped()
-              .role(.button)
+              .style(.plain)
               .label(gif.title.isEmpty ? String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF") : gif.title)
               .disabled(choosing != none)
               .onPress { chooseGif(gif) }
@@ -534,19 +542,21 @@ public struct StoryStickerTray: View {
 
   /// One of the two cards under the chips: four of its pictures two by two on a dark tile, its name under it; a press opens its grid.
   func card(_ id: String, _ title: String) -> View {
-    VStack(alignment: .center, spacing: .sm) {
-      Grid {
-        for index in 0..<4 { preview(id, index).id(index) }
+    Card {
+      VStack(alignment: .center, spacing: .sm) {
+        Grid {
+          for index in 0..<4 { preview(id, index).id(index) }
+        }
+        .columns(2)
+        .spacing(.xs)
+        .padding(.all, .sm)
+        .background(.white.opacity(0.1))
+        .corner(.xl)
+        Text(title).font(.md).weight(.medium)
       }
-      .columns(2)
-      .spacing(.xs)
-      .padding(.all, .sm)
-      .background(.white.opacity(0.1))
-      .corner(.xl)
-      Text(title).font(.md).weight(.medium)
     }
+    .style(.plain)
     .frame(width: STORY_TRAY_CARD)
-    .role(.button)
     .label(title)
     .onPress { opened = id }
   }

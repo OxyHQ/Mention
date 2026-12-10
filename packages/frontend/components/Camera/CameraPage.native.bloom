@@ -144,33 +144,37 @@ public struct CameraPage: View {
   /// The shutter and, under it, the modes (`Photo`, `Video`).
   func shutterBar() -> View {
     VStack(alignment: .center, spacing: .lg) {
-      VStack(alignment: .center, spacing: .none) {
-        VStack {}
-        .frame(
-          width: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
-          height: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
-        )
-        .background(mode == "video" ? .destructive : .white)
+      Card {
+        VStack(alignment: .center, spacing: .none) {
+          VStack {}
+          .frame(
+            width: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
+            height: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
+          )
+          .background(mode == "video" ? .destructive : .white)
+          .corner(.full)
+        }
+        .align(.center)
+        .justify(.center)
+        .frame(width: CAMERA_SHUTTER, height: CAMERA_SHUTTER)
+        .border(.white, "4", .all)
         .corner(.full)
       }
-      .align(.center)
-      .justify(.center)
-      .frame(width: CAMERA_SHUTTER, height: CAMERA_SHUTTER)
-      .border(.white, "4", .all)
-      .corner(.full)
-      .role(.button)
+      .style(.plain)
       .label(mode == "video" ? String(localized: "camera.record", defaultValue: "Start recording") : String(localized: "camera.shutter", defaultValue: "Take a photo"))
       .onPress { shoot() }
       HStack(alignment: .center, spacing: .xs) {
         for option in ["photo", "video"] {
-          Text(option == "video" ? String(localized: "camera.modeVideo", defaultValue: "Video") : String(localized: "camera.modePhoto", defaultValue: "Photo"))
-          .font(.xs)
-          .leading("16px")
-          .weight(option == mode ? .bold : .regular)
-          .foregroundStyle(option == mode ? .white : .muted)
-          .padding(.horizontal, "14")
-          .padding(.vertical, "6")
-          .role(.button)
+          Card {
+            Text(option == "video" ? String(localized: "camera.modeVideo", defaultValue: "Video") : String(localized: "camera.modePhoto", defaultValue: "Photo"))
+            .font(.xs)
+            .leading("16px")
+            .weight(option == mode ? .bold : .regular)
+            .foregroundStyle(option == mode ? .white : .muted)
+            .padding(.horizontal, "14")
+            .padding(.vertical, "6")
+          }
+          .style(.plain)
           .accessibilityState(selected: option == mode)
           .onPress { mode = option }
           .id(option)

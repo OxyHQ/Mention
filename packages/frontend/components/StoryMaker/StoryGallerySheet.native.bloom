@@ -23,10 +23,13 @@ struct StoryGallerySheet: View {
   func tile(_ index: Int) -> View {
     // The first cell is the camera's; the rest the library's, newest first.
     if index == 0 {
-      return ZStack { Icon(.cameraLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
-      .aspectRatio(0.5625)
-      .background(.white.opacity(0.1))
-      .role(.button)
+      return Card {
+        ZStack { Icon(.cameraLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
+        .frame(width: .full)
+        .aspectRatio(0.5625)
+        .background(.white.opacity(0.1))
+      }
+      .style(.plain)
       .label(String(localized: "stories.camera.backToCamera", defaultValue: "Camera"))
       .onPress { onCamera() }
     }
@@ -35,18 +38,21 @@ struct StoryGallerySheet: View {
     }
     let item = items[index - 1]
     let video = (item.mimeType ?? "").hasPrefix("video/")
-    return ZStack {
-      if video {
-        ZStack { Icon(.videoLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
-        .frame(width: .full, height: .full)
-        .background(.white.opacity(0.1))
-      } else {
-        Image(item.url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
+    return Card {
+      ZStack {
+        if video {
+          ZStack { Icon(.videoLine).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
+          .frame(width: .full, height: .full)
+          .background(.white.opacity(0.1))
+        } else {
+          Image(item.url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
+        }
       }
+      .frame(width: .full)
+      .aspectRatio(0.5625)
+      .clipped()
     }
-    .aspectRatio(0.5625)
-    .clipped()
-    .role(.button)
+    .style(.plain)
     .label(item.name)
     .onPress { onPick(item) }
   }
@@ -68,9 +74,11 @@ struct StoryGallerySheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       HStack(alignment: .center, spacing: .none) {
-        ZStack { Icon(.close).size(.lg).foregroundStyle(.white) }
-        .frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
-        .role(.button)
+        Card {
+          ZStack { Icon(.close).size(.lg).foregroundStyle(.white) }
+          .frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
+        }
+        .style(.plain)
         .label(String(localized: "common.close", defaultValue: "Close"))
         .onPress { onClose() }
         Text(String(localized: "stories.camera.addToStory", defaultValue: "Add to story"))

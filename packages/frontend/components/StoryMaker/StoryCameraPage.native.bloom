@@ -337,17 +337,19 @@ struct StoryCameraLive: View {
   /// A rail row, Instagram's: a plain white glyph (a white disc only while switched on) and its name beside it; the chevron's name is
   /// said, not drawn.
   func railItem(_ glyph: View, _ label: String, on: Bool, showsLabel: Bool = true, _ action: () -> Void) -> View {
-    HStack(alignment: .center, spacing: .md) {
-      ZStack { glyph }
-      .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
-      .background(on ? .white : .transparent)
-      .corner(.full)
-      if showsLabel {
-        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { glyph }
+        .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
+        .background(on ? .white : .transparent)
+        .corner(.full)
+        if showsLabel {
+          Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+        }
       }
+      .frame(height: STORY_CAMERA_RAIL_ROW)
     }
-    .frame(height: STORY_CAMERA_RAIL_ROW)
-    .role(.button)
+    .style(.plain)
     .label(label)
     .onPress { action() }
   }
@@ -435,19 +437,21 @@ struct StoryCameraLive: View {
   }
 
   func galleryTile() -> View {
-    ZStack {
-      if let thumb = lastThumb {
-        Image(thumb).contentFit(.cover).frame(width: .full, height: .full)
-      } else {
-        Icon(.galleryLine).foregroundStyle(.white)
+    Card {
+      ZStack {
+        if let thumb = lastThumb {
+          Image(thumb).contentFit(.cover).frame(width: .full, height: .full)
+        } else {
+          Icon(.galleryLine).foregroundStyle(.white)
+        }
       }
+      .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
+      .background(.white.opacity(0.1))
+      .border(.white, .thick)
+      .corner(.sm)
+      .clipped()
     }
-    .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
-    .background(.white.opacity(0.1))
-    .border(.white, .thick)
-    .corner(.sm)
-    .clipped()
-    .role(.button)
+    .style(.plain)
     .label(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
     .onPress { onGallery() }
   }
@@ -480,12 +484,14 @@ struct StoryCameraLive: View {
       HStack(spacing: .none) { galleryTile() }.grow()
       HStack(alignment: .center, spacing: .lg) {
         for mode in STORY_CAMERA_CAROUSEL {
-          Text(modeName(mode))
-          .font(.md)
-          .weight(mode == .story ? .bold : .medium)
-          .tracking("wider")
-          .foregroundStyle(mode == .story ? .white : .white.opacity(0.6))
-          .role(.button)
+          Card {
+            Text(modeName(mode))
+            .font(.md)
+            .weight(mode == .story ? .bold : .medium)
+            .tracking("wider")
+            .foregroundStyle(mode == .story ? .white : .white.opacity(0.6))
+          }
+          .style(.plain)
           .label(modeName(mode))
           .onPress { if mode != .story { onMode(mode) } }
           .id(mode.rawValue)

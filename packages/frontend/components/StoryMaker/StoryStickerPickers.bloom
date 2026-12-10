@@ -642,12 +642,14 @@ struct StoryEmojiGrid: View {
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
       for one in STORY_STICKER_EMOJI {
-        Text(one)
-        .font("30")
-        .padding(.all, .xs)
-        .background(selected == one ? .mutedFill : .transparent)
-        .corner(.md)
-        .role(.button)
+        Card {
+          Text(one)
+          .font("30")
+          .padding(.all, .xs)
+          .background(selected == one ? .mutedFill : .transparent)
+          .corner(.md)
+        }
+        .style(.plain)
         .label(one)
         .onPress { onPick(one) }
         .id(one)

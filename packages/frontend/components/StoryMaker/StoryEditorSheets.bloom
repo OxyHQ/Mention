@@ -162,13 +162,16 @@ struct StoryShareSheet: View {
       .frame(width: .full)
       // Share across the foot under its line, a rounded rectangle (Instagram's).
       Divider()
-      Button(String(localized: "stories.create.share", defaultValue: "Share"))
-      .size(.large)
-      .shape(.rounded)
-      .fullWidth()
-      .onPress { onShare(friends) }
+      VStack(alignment: .center, spacing: .none) {
+        Button(String(localized: "stories.create.share", defaultValue: "Share"))
+        .size(.large)
+        .shape(.rounded)
+        .fullWidth()
+        .onPress { onShare(friends) }
+      }
       .padding(.horizontal, .lg)
       .padding(.vertical, .md)
+      .frame(width: .full)
     }
     // Under the sheet's handle (the sheet bleeds: its rows and lines run edge to edge).
     .padding(.top, .xl)
@@ -189,13 +192,15 @@ struct StoryMoreSheet: View {
   let onClose: () -> Void
 
   func item(_ glyph: Glyph, _ title: String, _ action: () -> Void) -> View {
-    HStack(alignment: .center, spacing: .md) {
-      Icon(glyph).size(.lg).accessibilityHidden(true)
-      Text(title).font(.md).grow()
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        Icon(glyph).size(.lg).accessibilityHidden(true)
+        Text(title).font(.md).grow()
+      }
+      .padding(.vertical, .sm)
+      .frame(width: .full)
     }
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-    .role(.button)
+    .style(.plain)
     .label(title)
     .onPress { action() }
   }

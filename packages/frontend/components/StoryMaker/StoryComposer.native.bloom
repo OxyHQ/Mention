@@ -454,11 +454,13 @@ public struct StoryComposer: View {
   /// A tool of the column at the canvas's top trailing corner, and back: its white glyph on a dark see-through disc (44, Instagram's),
   /// over any picture.
   func toolButton(_ glyph: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
-    ZStack { glyph }
-    .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
-    .background(.black.opacity(0.4))
-    .corner(.full)
-    .role(.button)
+    Card {
+      ZStack { glyph }
+      .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+      .background(.black.opacity(0.4))
+      .corner(.full)
+    }
+    .style(.plain)
     .label(label)
     .onPress { action() }
   }
@@ -471,16 +473,18 @@ public struct StoryComposer: View {
   /// One tool of the column: its glyph on a dark disc, its name to its leading side while the column shows every tool; the whole row
   /// takes the press (Instagram's).
   func toolRow(_ glyph: View, _ label: String, height: Double = STORY_EDITOR_TOOL, _ action: () -> Void) -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      if allTools {
-        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        if allTools {
+          Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+        }
+        ZStack { glyph }
+        .frame(width: STORY_EDITOR_TOOL, height: height)
+        .background(.black.opacity(0.4))
+        .corner(.full)
       }
-      ZStack { glyph }
-      .frame(width: STORY_EDITOR_TOOL, height: height)
-      .background(.black.opacity(0.4))
-      .corner(.full)
     }
-    .role(.button)
+    .style(.plain)
     .label(label)
     .onPress { action() }
   }
@@ -532,17 +536,19 @@ public struct StoryComposer: View {
 
   /// One of the bar's two pills, Instagram's: a dark grey pill 44 high, its picture and its name.
   func audiencePill(_ picture: View, _ title: String, _ action: () -> Void) -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      picture
-      Text(title).font("14").weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        picture
+        Text(title).font("14").weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+      }
+      .justify(.center)
+      .padding(.horizontal, .md)
+      .frame(width: .full, height: STORY_EDITOR_TOOL)
+      .background(.white.opacity(0.2))
+      .corner(.full)
+      .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
     }
-    .justify(.center)
-    .padding(.horizontal, .md)
-    .frame(width: .full, height: STORY_EDITOR_TOOL)
-    .background(.white.opacity(0.2))
-    .corner(.full)
-    .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
-    .role(.button)
+    .style(.plain)
     .label(title)
     .onPress { if storyDraftReady(draft) && !sharing { action() } }
   }
@@ -569,12 +575,14 @@ public struct StoryComposer: View {
           String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends"),
         ) { publish(closeFriends: true) }
         .flex(1)
-        ZStack { Icon(.arrowRightLine).size(.lg).foregroundStyle(.white) }
-        .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
-        .background(.accent)
-        .corner(.full)
-        .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
-        .role(.button)
+        Card {
+          ZStack { Icon(.arrowRightLine).size(.lg).foregroundStyle(.white) }
+          .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+          .background(.accent)
+          .corner(.full)
+          .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
+        }
+        .style(.plain)
         .label(String(localized: "stories.create.share", defaultValue: "Share"))
         .onPress { if storyDraftReady(draft) && !sharing { sharingSheet = true } }
       }

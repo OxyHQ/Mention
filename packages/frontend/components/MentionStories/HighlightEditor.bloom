@@ -190,31 +190,35 @@ struct HighlightEditor: View {
 
   /// A cover choice: one of the chosen stories, framed while it is the cover.
   func coverTile(_ item: StoryItem, chosen: Bool) -> View {
-    StoryThumbnail(item: item)
-    .frame(width: STORY_AVATAR)
-    .corner(.xs)
-    .border(chosen ? .primary : .transparent, .thick)
-    .role(.button)
+    Card {
+      StoryThumbnail(item: item)
+      .frame(width: STORY_AVATAR)
+      .corner(.xs)
+      .border(chosen ? .primary : .transparent, .thick)
+    }
+    .style(.plain)
     .accessibilityState(selected: chosen)
     .label(item.createdAt.map { storyDay($0) } ?? String(localized: "stories.story", defaultValue: "Story"))
     .onPress { cover = HighlightCoverChoice(storyId: item.id) }
   }
 
   func uploadTile(chosen: Bool) -> View {
-    ZStack {
-      if chosen, let picture = coverImage {
-        Image(picture).contentFit(.cover).frame(width: .full, height: .full)
-      } else {
-        Icon(.imageAdd).size(.lg).foregroundStyle(.muted)
+    Card {
+      ZStack {
+        if chosen, let picture = coverImage {
+          Image(picture).contentFit(.cover).frame(width: .full, height: .full)
+        } else {
+          Icon(.imageAdd).size(.lg).foregroundStyle(.muted)
+        }
       }
+      .frame(width: STORY_AVATAR)
+      .aspectRatio(STORY_RATIO)
+      .background(.mutedFill)
+      .corner(.xs)
+      .border(chosen ? .primary : .transparent, .thick)
+      .clipped()
     }
-    .frame(width: STORY_AVATAR)
-    .aspectRatio(STORY_RATIO)
-    .background(.mutedFill)
-    .corner(.xs)
-    .border(chosen ? .primary : .transparent, .thick)
-    .clipped()
-    .role(.button)
+    .style(.plain)
     .accessibilityState(selected: chosen)
     .label(String(localized: "stories.highlight.coverUpload", defaultValue: "Choose an image"))
     .onPress { picking = true }

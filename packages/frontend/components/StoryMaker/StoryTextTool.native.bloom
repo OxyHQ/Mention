@@ -118,12 +118,14 @@ struct StoryTextTool: View {
 
   /// A tool of the row above the keyboard: its glyph on a dark disc (white while it is the one open), Instagram's.
   func topButton(_ content: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
-    ZStack { content }
-    .frame(width: STORY_TEXT_TOOL, height: STORY_TEXT_TOOL)
-    .background(.white.opacity(0.1))
-    .border(pressed ? .white : .transparent, .thin)
-    .corner(.full)
-    .role(.button)
+    Card {
+      ZStack { content }
+      .frame(width: STORY_TEXT_TOOL, height: STORY_TEXT_TOOL)
+      .background(.white.opacity(0.1))
+      .border(pressed ? .white : .transparent, .thin)
+      .corner(.full)
+    }
+    .style(.plain)
     .label(label)
     .onPress { action() }
   }
@@ -149,13 +151,16 @@ struct StoryTextTool: View {
   func top() -> View {
     HStack(alignment: .center, spacing: .sm) {
       Spacer()
-      Text(String(localized: "stories.create.done", defaultValue: "Done"))
-      .font(.lg)
-      .weight(.bold)
-      .foregroundStyle(.white)
-      .padding(.horizontal, .md)
-      .frame(height: STORY_TEXT_DONE)
-      .role(.button)
+      Card {
+        Text(String(localized: "stories.create.done", defaultValue: "Done"))
+        .font(.lg)
+        .weight(.bold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, .md)
+        .frame(height: STORY_TEXT_DONE)
+      }
+      .style(.plain)
+      .label(String(localized: "stories.create.done", defaultValue: "Done"))
       .onPress { handBack() }
     }
     .padding(.horizontal, .xs)
@@ -203,13 +208,15 @@ struct StoryTextTool: View {
 
   /// A mention's and a place's stickers, added beside the words: two halves of a row, each its glyph and its name (Instagram's).
   func quickItem(_ glyph: Glyph, _ title: String, _ action: () -> Void) -> View {
-    HStack(alignment: .center, spacing: .xs) {
-      Icon(glyph).size(.md).foregroundStyle(.white).accessibilityHidden(true)
-      Text(title).font(.md).weight(.semibold).foregroundStyle(.white)
+    Card {
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(glyph).size(.md).foregroundStyle(.white).accessibilityHidden(true)
+        Text(title).font(.md).weight(.semibold).foregroundStyle(.white)
+      }
+      .justify(.center)
+      .frame(width: .full, height: STORY_TEXT_CHIP)
     }
-    .justify(.center)
-    .frame(height: STORY_TEXT_CHIP)
-    .role(.button)
+    .style(.plain)
     .label(title)
     .onPress { action() }
   }
@@ -258,12 +265,14 @@ struct StoryTextTool: View {
       HStack(alignment: .center, spacing: .sm) {
         if colours {
           for colour in STORY_PALETTE {
-            ZStack {}
-            .frame(width: STORY_TEXT_SWATCH, height: STORY_TEXT_SWATCH)
-            .background(Color(hex: colour))
-            .corner(.full)
-            .border(look.color.lowercased() == colour.lowercased() ? .white : .white.opacity(0.4), look.color.lowercased() == colour.lowercased() ? .thick : .thin)
-            .role(.button)
+            Card {
+              ZStack {}
+              .frame(width: STORY_TEXT_SWATCH, height: STORY_TEXT_SWATCH)
+              .background(Color(hex: colour))
+              .corner(.full)
+              .border(look.color.lowercased() == colour.lowercased() ? .white : .white.opacity(0.4), look.color.lowercased() == colour.lowercased() ? .thick : .thin)
+            }
+            .style(.plain)
             .label(colour)
             .onPress {
               Haptics.selection()
@@ -274,13 +283,15 @@ struct StoryTextTool: View {
         } else {
           for face in STORY_TEXT_FACES {
             // Each face's name in that face, the chosen one white with black words (Instagram's).
-            faceName(face, chosen: look.font == face.rawValue)
-            .padding(.horizontal, .lg)
-            .frame(height: STORY_TEXT_CHIP)
-            .background(look.font == face.rawValue ? .white : .black.opacity(0.4))
-            .border(look.font == face.rawValue ? .transparent : .white.opacity(0.3), .thin)
-            .corner(.full)
-            .role(.button)
+            Card {
+              faceName(face, chosen: look.font == face.rawValue)
+              .padding(.horizontal, .lg)
+              .frame(height: STORY_TEXT_CHIP)
+              .background(look.font == face.rawValue ? .white : .black.opacity(0.4))
+              .border(look.font == face.rawValue ? .transparent : .white.opacity(0.3), .thin)
+              .corner(.full)
+            }
+            .style(.plain)
             .label(storyFaceName(face))
             .onPress {
               Haptics.selection()

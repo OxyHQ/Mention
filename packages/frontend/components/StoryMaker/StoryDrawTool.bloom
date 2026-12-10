@@ -121,15 +121,17 @@ struct StoryDrawTool: View {
 
   /// A plain white glyph over the story (Instagram's draw toolbar); the chosen brush on a white disc.
   func glyphButton(_ glyph: Glyph, _ label: String, on: Bool = false, dim: Bool = false, _ action: () -> Void) -> View {
-    ZStack {
-      ZStack { Icon(glyph).size(.lg).foregroundStyle(on ? .black : .white) }
-      .frame(width: STORY_DRAW_DISC, height: STORY_DRAW_DISC)
-      .background(on ? .white : .transparent)
-      .corner(.full)
+    Card {
+      ZStack {
+        ZStack { Icon(glyph).size(.lg).foregroundStyle(on ? .black : .white) }
+        .frame(width: STORY_DRAW_DISC, height: STORY_DRAW_DISC)
+        .background(on ? .white : .transparent)
+        .corner(.full)
+      }
+      .frame(width: STORY_DRAW_HIT, height: STORY_DRAW_HIT)
+      .opacity(dim ? "half" : "opaque")
     }
-    .frame(width: STORY_DRAW_HIT, height: STORY_DRAW_HIT)
-    .opacity(dim ? "half" : "opaque")
-    .role(.button)
+    .style(.plain)
     .label(label)
     .onPress { action() }
   }
@@ -196,12 +198,14 @@ struct StoryDrawTool: View {
     ScrollArea {
       HStack(alignment: .center, spacing: .sm) {
         for one in STORY_PALETTE {
-          ZStack {}
-          .frame(width: STORY_DRAW_SWATCH, height: STORY_DRAW_SWATCH)
-          .background(Color(hex: one))
-          .corner(.full)
-          .border(colour.lowercased() == one.lowercased() ? .white : .white.opacity(0.4), colour.lowercased() == one.lowercased() ? .thick : .thin)
-          .role(.button)
+          Card {
+            ZStack {}
+            .frame(width: STORY_DRAW_SWATCH, height: STORY_DRAW_SWATCH)
+            .background(Color(hex: one))
+            .corner(.full)
+            .border(colour.lowercased() == one.lowercased() ? .white : .white.opacity(0.4), colour.lowercased() == one.lowercased() ? .thick : .thin)
+          }
+          .style(.plain)
           .label(one)
           .onPress {
             Haptics.selection()
