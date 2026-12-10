@@ -254,7 +254,7 @@ public func listPerson(_ value: JSONValue) -> ListPerson? {
     displayName: shown?.isEmpty == true ? none : shown,
     avatar: user["avatar"]?.string,
     color: user["color"]?.string,
-    trustScore: user["trustScore"]?.double,
+    trustScore: user["trustScore"]?.number,
     isFederated: user["isFederated"]?.bool,
     kind: user["kind"]?.string,
     instance: user["instance"]?.string,
