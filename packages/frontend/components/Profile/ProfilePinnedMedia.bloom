@@ -18,33 +18,27 @@ public struct ProfilePinnedMedia: Codable, Equatable {
   public var showUrl: String? = none
 }
 
-/// The preview's play and pause disc (`SongPreviewButton`, `md`: 36 points), a spinner while it
-/// loads.
+/// The preview's play and pause disc (`SongPreviewButton`, `md`: 36 points): Bloom's Button, solid in the accent and round, its own
+/// spinner while it loads.
 struct ProfileSongButton: View {
   let playing: Bool
   let loading: Bool
   let onPress: () -> Void
 
   var body: some View {
-    ZStack {
-      if loading {
-        // `SpinnerIcon(size: 20, color: colors.primaryForeground)`: the icon scale's md.
-        SpinnerIcon().size(.md).foreground(.onPrimary)
-      } else {
-        Icon(playing ? .pauseFill : .playFill).size(.sm).foreground(.onPrimary)
-      }
-    }
-    .frame(width: "36", height: "36")
-    .background(.primary)
-    .corner(.full)
-    .onPress { onPress() }
-    .role(.button)
-    .label(
-      playing ? String(
-        localized: "profile.media.song.pause",
-        defaultValue: "Pause preview",
-      ) : String(localized: "profile.media.song.play", defaultValue: "Play preview"),
-    )
+    Button(Icon(playing ? .pauseFill : .playFill).size(.sm))
+      .iconOnly()
+      .style(.solid)
+      .shape(.circle)
+      .size(.md)
+      .loading(loading)
+      .onPress { onPress() }
+      .label(
+        playing ? String(
+          localized: "profile.media.song.pause",
+          defaultValue: "Pause preview",
+        ) : String(localized: "profile.media.song.play", defaultValue: "Play preview"),
+      )
   }
 }
 

@@ -8,8 +8,7 @@ import SettingsDialog
 /// PostAttachmentMedia's box: at most 420 tall, at least 100 wide.
 let ITEM_MEDIA_MAX = 420.0
 let ITEM_MEDIA_MIN = 100.0
-/// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
-let ITEM_MUTE_SIZE = 32.0
+/// VideoPlayer's preview mute button: its inset from the video's corner.
 let ITEM_MUTE_INSET = 10.0
 
 /// `SensitiveMediaCover` as Android draws it (no blur: opaque #191919), the media's own size: the
@@ -39,19 +38,24 @@ public struct PostMediaCover: View {
   }
 }
 
-/// VideoPlayer's preview mute button: a 32 circle of black at 55% with a 20% white rim, its glyph
-/// 18 in white, 10 in from the video's bottom and trailing edges. Its press is its own.
+/// VideoPlayer's preview mute button: Bloom's Button, glass and round, its glyph 18, 10 in from the video's bottom and trailing edges.
+/// Its press is its own.
 struct PostMuteButton: View, Equatable {
   let muted: Bool
   let onPress: () -> Void
 
   var body: some View {
-    ZStack { Icon(muted ? .volumeMute : .volumeUp).size("18").foregroundStyle(.white) }
-    .frame(width: ITEM_MUTE_SIZE, height: ITEM_MUTE_SIZE)
-    .background(.black.opacity(0.55))
-    .border(.white.opacity(0.2), .thin)
-    .corner(.full)
-    .onPress { onPress() }
+    VStack(spacing: .none) {
+      Button(Icon(muted ? .volumeMute : .volumeUp).size("18"))
+        .iconOnly()
+        .style(.glass)
+        .shape(.circle)
+        .size(.sm)
+        .label(muted
+          ? String(localized: "videos.unmute", defaultValue: "Unmute")
+          : String(localized: "videos.mute", defaultValue: "Mute"))
+        .onPress { onPress() }
+    }
     .padding(.all, ITEM_MUTE_INSET)
   }
 
