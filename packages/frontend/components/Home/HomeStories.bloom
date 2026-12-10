@@ -60,13 +60,12 @@ public struct HomeStories: View {
       }
     }
     .frame(width: .full)
+    // The reader's tray, then their own stickers' results kept moving while they watch (the author's `story:sticker`), while
+    // signed in, in the tray's one task.
     .task(id: reader?.id ?? "") {
       store.switchReader(reader?.id ?? "")
       StoryStickerStore.shared.reset()
       await store.loadTray(client)
-    }
-    // The reader's own stickers' results move while they watch (the author's `story:sticker`), while signed in.
-    .task(id: reader?.id ?? "") {
       if reader == none { return }
       let stop = StoryStickerStore.shared.follow()
       defer { stop() }
