@@ -4611,7 +4611,12 @@
     "keepEditing": "Weiter bearbeiten",
     "published": "Video veröffentlicht. Es wird verarbeitet und ist in Kürze in voller Qualität abspielbar.",
     "processing": "Wird verarbeitet …",
-    "processingNotice": "Wird verarbeitet … Vorerst wird es so abgespielt, wie es hochgeladen wurde, und in voller Qualität, sobald es fertig ist."
+    "processingNotice": "Wird verarbeitet … Vorerst wird es so abgespielt, wie es hochgeladen wurde, und in voller Qualität, sobald es fertig ist.",
+    "coverFailed": "Das Titelbild konnte nicht gesetzt werden: Das Video behält das automatische",
+    "cover": "Titelbild",
+    "coverFrame": "Titelbild-Frame",
+    "coverAutomatic": "Automatisch, bis du einen Frame wählst",
+    "coverChosen": "Dieser Frame ist das Titelbild"
   },
   "watch": {
     "watchLater": "Später ansehen",

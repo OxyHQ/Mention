@@ -4611,7 +4611,12 @@
     "keepEditing": "Düzenlemeye devam et",
     "published": "Video yayınlandı. İşleniyor; kısa süre içinde tam kalitede oynatılacak.",
     "processing": "İşleniyor…",
-    "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak."
+    "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak.",
+    "coverFailed": "Kapak ayarlanamadı: video otomatik kapağını korur",
+    "cover": "Kapak",
+    "coverFrame": "Kapak karesi",
+    "coverAutomatic": "Bir kare seçene kadar otomatik",
+    "coverChosen": "Bu kare kapak"
   },
   "watch": {
     "watchLater": "Daha sonra izle",

@@ -4665,7 +4665,12 @@
     "keepEditing": "Continua a modificare",
     "published": "Video pubblicato. È in elaborazione e a breve sarà riproducibile in qualità piena.",
     "processing": "Elaborazione…",
-    "processingNotice": "Elaborazione… Per ora viene riprodotto così come è stato caricato, e in qualità piena appena sarà pronto."
+    "processingNotice": "Elaborazione… Per ora viene riprodotto così come è stato caricato, e in qualità piena appena sarà pronto.",
+    "coverFailed": "Impossibile impostare la copertina: il video mantiene quella automatica",
+    "cover": "Copertina",
+    "coverFrame": "Fotogramma di copertina",
+    "coverAutomatic": "Automatica finché non scegli un fotogramma",
+    "coverChosen": "Questo fotogramma è la copertina"
   },
   "watch": {
     "watchLater": "Guarda più tardi",

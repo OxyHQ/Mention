@@ -4665,7 +4665,12 @@
     "keepEditing": "Continuar a editar",
     "published": "Vídeo publicado. Está a ser processado e em breve será reproduzido com a qualidade máxima.",
     "processing": "A processar…",
-    "processingNotice": "A processar… Por agora é reproduzido tal como foi carregado, e com a qualidade máxima quando estiver pronto."
+    "processingNotice": "A processar… Por agora é reproduzido tal como foi carregado, e com a qualidade máxima quando estiver pronto.",
+    "coverFailed": "Não foi possível definir a capa: o vídeo mantém a automática",
+    "cover": "Capa",
+    "coverFrame": "Quadro da capa",
+    "coverAutomatic": "Automática até você escolher um quadro",
+    "coverChosen": "Este quadro é a capa"
   },
   "watch": {
     "watchLater": "Assistir mais tarde",

@@ -4611,7 +4611,12 @@
     "keepEditing": "继续编辑",
     "published": "视频已发布。正在处理中，稍后即可以最高画质播放。",
     "processing": "处理中…",
-    "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。"
+    "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。",
+    "coverFailed": "无法设置封面：视频保留自动封面",
+    "cover": "封面",
+    "coverFrame": "封面画面",
+    "coverAutomatic": "选择画面前为自动",
+    "coverChosen": "此画面为封面"
   },
   "watch": {
     "watchLater": "稍后观看",

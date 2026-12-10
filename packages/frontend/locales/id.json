@@ -4611,7 +4611,12 @@
     "keepEditing": "Lanjut mengedit",
     "published": "Video diterbitkan. Video sedang diproses dan sebentar lagi bisa diputar dalam kualitas penuh.",
     "processing": "Memproses…",
-    "processingNotice": "Memproses… Untuk sementara diputar seperti saat diunggah, dan dalam kualitas penuh setelah siap."
+    "processingNotice": "Memproses… Untuk sementara diputar seperti saat diunggah, dan dalam kualitas penuh setelah siap.",
+    "coverFailed": "Sampul tidak bisa diatur: video tetap memakai sampul otomatis",
+    "cover": "Sampul",
+    "coverFrame": "Bingkai sampul",
+    "coverAutomatic": "Otomatis sampai kamu memilih bingkai",
+    "coverChosen": "Bingkai ini adalah sampul"
   },
   "watch": {
     "watchLater": "Tonton nanti",

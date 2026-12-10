@@ -4665,7 +4665,12 @@
     "keepEditing": "Seguir editando",
     "published": "Vídeo publicado. Se está procesando y pronto se verá en máxima calidad.",
     "processing": "Procesando…",
-    "processingNotice": "Procesando… Por ahora se reproduce tal como se subió y en máxima calidad cuando esté listo."
+    "processingNotice": "Procesando… Por ahora se reproduce tal como se subió y en máxima calidad cuando esté listo.",
+    "coverFailed": "No se pudo poner la portada: el vídeo mantiene la automática",
+    "cover": "Portada",
+    "coverFrame": "Fotograma de portada",
+    "coverAutomatic": "Automática hasta que elijas un fotograma",
+    "coverChosen": "Este fotograma es la portada"
   },
   "watch": {
     "watchLater": "Ver más tarde",

@@ -4611,7 +4611,12 @@
     "keepEditing": "Keep editing",
     "published": "Video published. It’s processing and will play in full quality shortly.",
     "processing": "Processing…",
-    "processingNotice": "Processing… It plays as uploaded for now and in full quality once it’s ready."
+    "processingNotice": "Processing… It plays as uploaded for now and in full quality once it’s ready.",
+    "coverFailed": "The cover couldn't be set: the video keeps its automatic one",
+    "cover": "Cover",
+    "coverFrame": "Cover frame",
+    "coverAutomatic": "Automatic until you choose a frame",
+    "coverChosen": "This frame is the cover"
   },
   "watch": {
     "watchLater": "Watch later",

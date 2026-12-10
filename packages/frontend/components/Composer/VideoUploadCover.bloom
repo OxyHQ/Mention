@@ -1,0 +1,56 @@
+// The cover of a video being uploaded, as Instagram's cover picker: the video's frame at the second chosen, beside a slider along the
+// video; untouched, Oxy's automatic poster stays. The second is set on the uploaded file when the post is published
+// (`VideoUploadStore.applyCover`).
+
+import Core
+
+/// The cover's frame: 72 by 128 (9:16).
+let VIDEO_UPLOAD_COVER_WIDTH = 72.0
+let VIDEO_UPLOAD_COVER_HEIGHT = 128.0
+
+struct VideoUploadCover: View {
+  let store: VideoUploadStore
+  let document: PickedDocument
+
+  @State private var player = VideoPlayer(url: document.url)
+
+  func length() -> Double { store.video?.duration ?? 0.0 }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(String(localized: "videoUpload.cover", defaultValue: "Cover")).font(.sm).weight(.semibold).foregroundStyle(.foreground)
+      HStack(alignment: .center, spacing: .md) {
+        ZStack {
+          Video(player: player).videoGravity(.fill).frame(width: .full, height: .full)
+        }
+        .frame(width: VIDEO_UPLOAD_COVER_WIDTH, height: VIDEO_UPLOAD_COVER_HEIGHT)
+        .corner(.md)
+        .clipped()
+        VStack(alignment: .leading, spacing: .xs) {
+          Slider(
+            Binding(get: store.coverAt ?? 0.0, set: { v in store.coverAt = v }),
+            String(localized: "videoUpload.coverFrame", defaultValue: "Cover frame"),
+          )
+          .bounds(0.0, length())
+          .step(0.1)
+          Text(
+            store.coverAt == none ? String(localized: "videoUpload.coverAutomatic", defaultValue: "Automatic until you choose a frame") : String(
+              localized: "videoUpload.coverChosen",
+              defaultValue: "This frame is the cover",
+            ),
+          )
+          .font(.xs)
+          .foregroundStyle(.muted)
+        }
+        .grow()
+      }
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .onChange(of: store.coverAt) { _, at in player.seek(to: at ?? 0.0) }
+    .onAppear {
+      player.isMuted = true
+      player.seek(to: store.coverAt ?? 0.0)
+    }
+  }
+}

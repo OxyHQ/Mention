@@ -4665,7 +4665,12 @@
     "keepEditing": "Continuer à modifier",
     "published": "Vidéo publiée. Elle est en cours de traitement et sera bientôt lisible en qualité maximale.",
     "processing": "Traitement…",
-    "processingNotice": "Traitement… Pour l’instant, elle est lue telle qu’importée, puis en qualité maximale une fois prête."
+    "processingNotice": "Traitement… Pour l’instant, elle est lue telle qu’importée, puis en qualité maximale une fois prête.",
+    "coverFailed": "Impossible de définir la couverture : la vidéo garde celle automatique",
+    "cover": "Couverture",
+    "coverFrame": "Image de couverture",
+    "coverAutomatic": "Automatique jusqu'à ce que tu choisisses une image",
+    "coverChosen": "Cette image est la couverture"
   },
   "watch": {
     "watchLater": "À regarder plus tard",

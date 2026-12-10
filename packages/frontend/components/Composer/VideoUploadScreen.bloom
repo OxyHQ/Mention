@@ -74,7 +74,12 @@ struct VideoUploadEditor: View {
   }
 
   func publish() {
-    Task { if let address = await store.publish(client) { replace(href: address) } }
+    Task {
+      if let address = await store.publish(client) {
+        await store.applyCover(session.account)
+        replace(href: address)
+      }
+    }
   }
 
   /// The plan's limits (`videos.freeUploadLimits`, `videos.plusUploadLimits`) where Mention+ is enforced; none elsewhere.
@@ -108,6 +113,8 @@ struct VideoUploadEditor: View {
             onRetry: { store.upload(session.account) },
             onReplace: { Task { await store.choose(session.account) } },
           )
+          // The cover, a frame of the video (Instagram's cover picker), once its length is known.
+          if (store.video?.duration ?? 0.0) > 0.0 { VideoUploadCover(store: store, document: picked) }
           VideoUploadDetails(store: store)
         } else {
           VideoUploadPrompt(

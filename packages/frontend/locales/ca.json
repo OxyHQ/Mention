@@ -4665,7 +4665,12 @@
     "keepEditing": "Continua editant",
     "published": "Vídeo publicat. S’està processant i aviat es veurà amb la màxima qualitat.",
     "processing": "S’està processant…",
-    "processingNotice": "S’està processant… De moment es reprodueix tal com s’ha pujat, i amb la màxima qualitat quan estigui a punt."
+    "processingNotice": "S’està processant… De moment es reprodueix tal com s’ha pujat, i amb la màxima qualitat quan estigui a punt.",
+    "coverFailed": "No s'ha pogut posar la portada: el vídeo manté l'automàtica",
+    "cover": "Portada",
+    "coverFrame": "Fotograma de portada",
+    "coverAutomatic": "Automàtica fins que triïs un fotograma",
+    "coverChosen": "Aquest fotograma és la portada"
   },
   "watch": {
     "watchLater": "Mira-ho més tard",

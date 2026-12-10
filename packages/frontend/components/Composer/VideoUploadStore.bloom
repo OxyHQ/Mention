@@ -35,6 +35,8 @@ public final class VideoUploadStore {
   /// The system's picker is open.
   public private(set) var choosing: Bool = false
   public var draft: VideoUploadDraft = VideoUploadDraft()
+  /// The second the clip's cover is taken from (Instagram's cover picker); none: Oxy's automatic poster.
+  public var coverAt: Double? = none
   private var running: Task<Unit>? = none
 
   public init() {}
@@ -115,6 +117,18 @@ public final class VideoUploadStore {
   }
 
   /// Cancel (the card's ×): the upload stops and Oxy discards what it received; the file is let go and the form is empty of it.
+  /// The cover chosen, set on the uploaded file as its poster (Oxy's `PUT /assets/:id/poster`, a frame at `coverAt`), which Mention's
+  /// posts read; a failure keeps the automatic poster and says so.
+  public func applyCover(_ account: OxyAccount) async {
+    guard let at = coverAt, let file = fileId, let base = URL.parse(account.apiURL) else { return }
+    let client = account.client(HTTPClient(baseURL: base))
+    do {
+      let _ = try await client.send(.put, "/assets/\(file)/poster", json: jsonObject(["timeSec": Double.encode(max(0.0, at))]))
+    } catch {
+      toast(String(localized: "videoUpload.coverFailed", defaultValue: "The cover couldn't be set: the video keeps its automatic one"), type: "error")
+    }
+  }
+
   public func discard() {
     running?.cancel()
     running = none
