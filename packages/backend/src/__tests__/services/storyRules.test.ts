@@ -113,9 +113,12 @@ describe('parseOverlay', () => {
       x: 0.25,
       y: 1,
       rotation: 270,
+      scale: 1,
       text: '@friend',
       image: null,
       url: null,
+      mediaId: null,
+      data: null,
       mentionedOxyUserId: 'friend',
     });
   });

@@ -17,6 +17,12 @@
  * - `story_highlights` — a person's highlights: a titled, ordered set of their stories kept on their
  *   profile after the stories came down, with a cover.
  * - `story_highlight_items` — one story in one highlight, at its place.
+ * - `story_poll_votes`, `story_slider_values`, `story_question_answers`,
+ *   `story_countdown_reminders` — readers' responses to a story's interactive stickers, each keyed
+ *   by the sticker's overlay (so they go with it). Only the story's author reads who answered.
+ * - `story_add_yours` — a story that answers another's "Add yours" sticker.
+ * - `story_reveal_unlocks` — a reader who replied or reacted to a story with a reveal sticker, and
+ *   so sees it unblurred.
  *
  * A story that came down stays as its author's ARCHIVE: only its author reads it there
  * (`GET /stories/archive`), and other people see it again only through a highlight it is in. So a
@@ -27,23 +33,53 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   unique,
 } from 'drizzle-orm/pg-core';
 import { createdAt, generatedId, inList, timestamptz, updatedAt } from '@oxy.so/db';
 import {
+  MAX_STORY_ANSWER_LENGTH,
   MAX_STORY_HIGHLIGHT_TITLE_LENGTH,
   STORY_AUDIENCES,
   STORY_FITS,
   STORY_KINDS,
   STORY_OVERLAY_KINDS,
+  STORY_LAYER_MAX_SCALE,
+  STORY_LAYER_MIN_SCALE,
+  STORY_POLL_MAX_OPTIONS,
 } from '@mention/shared-types/story';
+import type { StoryLayer } from '@mention/shared-types/story';
+
+/**
+ * A layer's kind-specific settings, validated by `storyService.parseOverlay` before they are
+ * stored: the text style, a poll's options, a slider's emoji, a countdown's end, an "Add yours"
+ * variant, a song, a place, a photo's frame, a drawing's strokes.
+ */
+export type StoryOverlayData = Partial<
+  Pick<
+    StoryLayer,
+    | 'style'
+    | 'poll'
+    | 'question'
+    | 'slider'
+    | 'countdown'
+    | 'addYours'
+    | 'music'
+    | 'location'
+    | 'photo'
+    | 'drawing'
+    | 'subtitle'
+  >
+>;
 
 /** `stories` — one story of one person. */
 export const stories = pgTable(
@@ -63,6 +99,8 @@ export const stories = pgTable(
     text: text(),
     /** A text story's colour, `#RRGGBB`, or the colour behind a shared post's card. */
     background: text(),
+    /** The second colour of a top-to-bottom gradient behind a text story or a shared post's card. */
+    backgroundEnd: text(),
     /**
      * The post or clip a `post` story shares — no foreign key: a post deleted later leaves the
      * story up, drawn as "This clip isn't available" (`storyService.hydrateStories`).
@@ -83,10 +121,11 @@ export const stories = pgTable(
     check('stories_kind_check', sql`${t.kind} in (${sql.raw(inList(STORY_KINDS))})`),
     check('stories_fit_check', sql`${t.fit} in (${sql.raw(inList(STORY_FITS))})`),
     check('stories_audience_check', sql`${t.audience} in (${sql.raw(inList(STORY_AUDIENCES))})`),
-    // A picture or a video names its file; words on a colour carry their words; a shared post names it.
+    // A picture or a video names its file; a shared post names it. Words on a colour carry their
+    // words or, made on the canvas, their layers instead (`parseCreateStory` holds that one).
     check(
       'stories_content_check',
-      sql`(${t.kind} = 'text' and ${t.text} is not null) or (${t.kind} in ('image', 'video') and ${t.mediaId} is not null) or (${t.kind} = 'post' and ${t.sharedPostId} is not null)`,
+      sql`(${t.kind} = 'text') or (${t.kind} in ('image', 'video') and ${t.mediaId} is not null) or (${t.kind} = 'post' and ${t.sharedPostId} is not null)`,
     ),
     // One author's stories up now, newest last: the tray, a profile ring, the author's own; and
     // their archive, newest first (`expires_at` is `created_at` + 24 h, so it orders the same).
@@ -117,8 +156,18 @@ export const storyOverlays = pgTable(
     /** The account a mention names — no foreign key. */
     mentionedOxyUserId: text(),
     rotation: doublePrecision().notNull().default(0),
+    /** Its size, 1 as placed. */
+    scale: doublePrecision().notNull().default(1),
+    /** A photo's or a GIF's Oxy file id, the author's own (made public when the story is made). */
+    mediaId: text(),
+    /** Its kind's settings ({@link StoryOverlayData}); NULL for a kind with none. */
+    data: jsonb().$type<StoryOverlayData>(),
   },
   (t) => [
+    check(
+      'story_overlays_scale_check',
+      sql`${t.scale} >= ${sql.raw(String(STORY_LAYER_MIN_SCALE))} and ${t.scale} <= ${sql.raw(String(STORY_LAYER_MAX_SCALE))}`,
+    ),
     check('story_overlays_kind_check', sql`${t.kind} in (${sql.raw(inList(STORY_OVERLAY_KINDS))})`),
     check(
       'story_overlays_position_check',
@@ -261,5 +310,133 @@ export const storyHighlightItems = pgTable(
     check('story_highlight_items_position_check', sql`${t.position} >= 0`),
     // The cascade from a deleted story.
     index('story_highlight_items_story_idx').on(t.storyId),
+  ],
+);
+
+/** `story_poll_votes` — a reader's vote on a poll sticker, one each, never changed. */
+export const storyPollVotes = pgTable(
+  'story_poll_votes',
+  {
+    overlayId: text()
+      .notNull()
+      .references(() => storyOverlays.id, { onDelete: 'cascade' }),
+    /** An Oxy account id — no foreign key. */
+    oxyUserId: text().notNull(),
+    /** The option's place, from 0. */
+    option: smallint().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'story_poll_votes_pkey', columns: [t.overlayId, t.oxyUserId] }),
+    check(
+      'story_poll_votes_option_check',
+      sql`${t.option} >= 0 and ${t.option} < ${sql.raw(String(STORY_POLL_MAX_OPTIONS))}`,
+    ),
+    // Erasure's batch key.
+    index('story_poll_votes_user_idx').on(t.oxyUserId),
+  ],
+);
+
+/** `story_slider_values` — where a reader left an emoji slider, one each. */
+export const storySliderValues = pgTable(
+  'story_slider_values',
+  {
+    overlayId: text()
+      .notNull()
+      .references(() => storyOverlays.id, { onDelete: 'cascade' }),
+    /** An Oxy account id — no foreign key. */
+    oxyUserId: text().notNull(),
+    value: doublePrecision().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'story_slider_values_pkey', columns: [t.overlayId, t.oxyUserId] }),
+    check('story_slider_values_value_check', sql`${t.value} >= 0 and ${t.value} <= 1`),
+    index('story_slider_values_user_idx').on(t.oxyUserId),
+  ],
+);
+
+/** `story_question_answers` — a reader's answer to a question sticker; a reader may send several. */
+export const storyQuestionAnswers = pgTable(
+  'story_question_answers',
+  {
+    id: generatedId(),
+    overlayId: text()
+      .notNull()
+      .references(() => storyOverlays.id, { onDelete: 'cascade' }),
+    /** An Oxy account id — no foreign key. */
+    oxyUserId: text().notNull(),
+    text: text().notNull(),
+    /** The author put it away: no longer listed. */
+    hidden: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      'story_question_answers_text_check',
+      sql`char_length(${t.text}) between 1 and ${sql.raw(String(MAX_STORY_ANSWER_LENGTH))}`,
+    ),
+    // The author's list, newest first.
+    index('story_question_answers_overlay_recent_idx').on(t.overlayId, t.createdAt.desc()),
+    index('story_question_answers_user_idx').on(t.oxyUserId),
+  ],
+);
+
+/**
+ * `story_countdown_reminders` — a reader asked to hear when a countdown ends. `ends_at` is the
+ * countdown's, copied so the reminder job reads one index; `notified_at` is set once told.
+ */
+export const storyCountdownReminders = pgTable(
+  'story_countdown_reminders',
+  {
+    overlayId: text()
+      .notNull()
+      .references(() => storyOverlays.id, { onDelete: 'cascade' }),
+    /** An Oxy account id — no foreign key. */
+    oxyUserId: text().notNull(),
+    endsAt: timestamptz().notNull(),
+    notifiedAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'story_countdown_reminders_pkey', columns: [t.overlayId, t.oxyUserId] }),
+    // The reminder job's: the ones due and not told yet.
+    index('story_countdown_reminders_due_idx').on(t.endsAt).where(sql`${t.notifiedAt} is null`),
+    index('story_countdown_reminders_user_idx').on(t.oxyUserId),
+  ],
+);
+
+/** `story_add_yours` — a story that answers an "Add yours" sticker. */
+export const storyAddYours = pgTable(
+  'story_add_yours',
+  {
+    responseStoryId: text()
+      .primaryKey()
+      .references(() => stories.id, { onDelete: 'cascade' }),
+    overlayId: text()
+      .notNull()
+      .references(() => storyOverlays.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The chain of one prompt, newest first.
+    index('story_add_yours_overlay_recent_idx').on(t.overlayId, t.createdAt.desc()),
+  ],
+);
+
+/** `story_reveal_unlocks` — a reader who replied or reacted to a story with a reveal sticker. */
+export const storyRevealUnlocks = pgTable(
+  'story_reveal_unlocks',
+  {
+    storyId: text()
+      .notNull()
+      .references(() => stories.id, { onDelete: 'cascade' }),
+    /** An Oxy account id — no foreign key. */
+    oxyUserId: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'story_reveal_unlocks_pkey', columns: [t.storyId, t.oxyUserId] }),
+    index('story_reveal_unlocks_user_idx').on(t.oxyUserId),
   ],
 );

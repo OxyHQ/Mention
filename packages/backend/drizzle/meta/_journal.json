@@ -1310,6 +1310,27 @@
       "when": 1796895484463,
       "tag": "0186_story_shared_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796900630939,
+      "tag": "0187_story_stickers",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796900632229,
+      "tag": "0188_notifications_accept_story_stickers",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796900633509,
+      "tag": "0189_validate_story_sticker_notification_check",
+      "breakpoints": true
     }
   ]
 }

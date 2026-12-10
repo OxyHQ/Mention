@@ -11,6 +11,7 @@ import { getDb } from '../postgres';
 import { mutes } from '../schema/engagement';
 import {
   stories,
+  storyAddYours,
   storyCloseFriends,
   storyLikes,
   storyMutes,
@@ -38,13 +39,22 @@ export async function countActiveStories(authorId: string): Promise<number> {
   return row?.value ?? 0;
 }
 
-/** Store a story and its overlays, in their order, as one write. */
+/**
+ * Store a story and its overlays, in their order, as one write; with `respondsToOverlayId`, as the
+ * answer to that "Add yours" sticker.
+ */
 export async function insertStory(
   story: NewStory,
   overlays: readonly NewStoryOverlay[],
+  respondsToOverlayId?: string,
 ): Promise<{ story: StoryRow; overlays: StoryOverlayRow[] }> {
   return getDb().transaction(async (tx) => {
     const [row] = await tx.insert(stories).values(story).returning();
+    if (respondsToOverlayId) {
+      await tx
+        .insert(storyAddYours)
+        .values({ responseStoryId: row.id, overlayId: respondsToOverlayId });
+    }
     const layers =
       overlays.length > 0
         ? await tx

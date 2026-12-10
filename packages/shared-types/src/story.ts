@@ -58,9 +58,205 @@ export type StoryMediaFit = (typeof STORY_FITS)[number];
 export const STORY_AUDIENCES = ['everyone', 'followers', 'close_friends'] as const;
 export type StoryAudience = (typeof STORY_AUDIENCES)[number];
 
-/** A layer over a story: words, a sticker, a link or a person named on it. */
-export const STORY_OVERLAY_KINDS = ['text', 'sticker', 'link', 'mention'] as const;
+/**
+ * A layer over a story: words, a sticker, a link or a person named on it; a hashtag, a place, a
+ * song, a photo or a GIF of the author's, an emoji, the author's avatar; and the interactive
+ * stickers (a poll, a question, an emoji slider, a countdown, "Add yours", a reveal), a drawing,
+ * and a reply the story answers (its words, its author's name and picture).
+ */
+export const STORY_OVERLAY_KINDS = [
+  'text',
+  'sticker',
+  'link',
+  'mention',
+  'hashtag',
+  'location',
+  'music',
+  'photo',
+  'gif',
+  'emoji',
+  'avatar',
+  'poll',
+  'question',
+  'slider',
+  'countdown',
+  'add_yours',
+  'reveal',
+  'drawing',
+  'reply',
+] as const;
 export type StoryLayerKind = (typeof STORY_OVERLAY_KINDS)[number];
+
+/** The stickers a reader acts on, each at most once per story. */
+export const STORY_INTERACTIVE_KINDS = [
+  'poll',
+  'question',
+  'slider',
+  'countdown',
+  'add_yours',
+  'reveal',
+] as const satisfies readonly StoryLayerKind[];
+
+/** The smallest and largest a layer may be scaled. */
+export const STORY_LAYER_MIN_SCALE = 0.2;
+export const STORY_LAYER_MAX_SCALE = 5;
+
+/** A poll's fewest and most options, and the characters one option may hold. */
+export const STORY_POLL_MIN_OPTIONS = 2;
+export const STORY_POLL_MAX_OPTIONS = 4;
+export const MAX_STORY_POLL_OPTION_LENGTH = 40;
+
+/** Characters a question sticker's answer may hold, and answers one reader may send to one sticker. */
+export const MAX_STORY_ANSWER_LENGTH = 200;
+export const MAX_STORY_ANSWERS_PER_READER = 10;
+
+/** A drawing's most strokes, and its most points across them. */
+export const MAX_STORY_DRAWING_STROKES = 200;
+export const MAX_STORY_DRAWING_POINTS = 4000;
+
+/** The faces a text layer is set in. */
+export const STORY_TEXT_FONTS = [
+  'classic',
+  'modern',
+  'neon',
+  'typewriter',
+  'strong',
+  'serif',
+] as const;
+export type StoryLayerFont = (typeof STORY_TEXT_FONTS)[number];
+
+/** What sits behind a text layer's words: nothing, a solid plate, or a see-through one. */
+export const STORY_TEXT_BACKGROUNDS = ['none', 'solid', 'translucent'] as const;
+export type StoryLayerBackground = (typeof STORY_TEXT_BACKGROUNDS)[number];
+
+/** How a text layer's lines line up. */
+export const STORY_TEXT_ALIGNS = ['start', 'center', 'end'] as const;
+export type StoryLayerAlign = (typeof STORY_TEXT_ALIGNS)[number];
+
+/** How a text layer is drawn: its face, colour (`#RRGGBB`), plate, alignment and size (12–96). */
+export interface StoryLayerStyle {
+  font: StoryLayerFont;
+  color: string;
+  background: StoryLayerBackground;
+  align: StoryLayerAlign;
+  size?: number;
+}
+
+/** A poll sticker's options (its question is the layer's `text`). */
+export interface StoryPollConfig {
+  options: string[];
+}
+
+/** An emoji slider's emoji (its question is the layer's `text`). */
+export interface StorySliderConfig {
+  emoji: string;
+}
+
+/** A countdown's end, an ISO time (its title is the layer's `text`). */
+export interface StoryCountdownConfig {
+  endsAt: string;
+}
+
+/** What an "Add yours" sticker asks for: words, a song, or a template others fill in. */
+export const STORY_ADD_YOURS_VARIANTS = ['prompt', 'music', 'template'] as const;
+export type StoryLayerAddYoursVariant = (typeof STORY_ADD_YOURS_VARIANTS)[number];
+
+/** An "Add yours" sticker (its prompt is the layer's `text`; the `music` variant carries `music`). */
+export interface StoryAddYoursConfig {
+  variant: StoryLayerAddYoursVariant;
+}
+
+/**
+ * A song from Syra's catalogue. `previewUrl` (its snippet from `startSec`) is the server's, on a
+ * hydrated layer only.
+ */
+export interface StoryMusicConfig {
+  trackId: string;
+  title: string;
+  artist: string;
+  coverUrl?: string;
+  startSec: number;
+  previewUrl?: string;
+}
+
+/** A place: its name, and the place id and coordinates of the search that found it. */
+export interface StoryLocationConfig {
+  name: string;
+  placeId?: string;
+  lat?: number;
+  lon?: number;
+}
+
+/** How a photo layer is framed: bare, or as a polaroid with an optional caption. */
+export const STORY_PHOTO_FRAMES = ['none', 'polaroid'] as const;
+export type StoryLayerPhotoFrame = (typeof STORY_PHOTO_FRAMES)[number];
+
+/**
+ * A photo's frame; a polaroid prints its `caption` and the time it was taken (`takenAt`, ISO; none:
+ * the story's own time) under the picture.
+ */
+export interface StoryPhotoConfig {
+  frame: StoryLayerPhotoFrame;
+  caption?: string;
+  takenAt?: string;
+}
+
+/**
+ * A question sticker that carries `answer` is one response the author shared as a new story: it
+ * shows the question and that answer, and takes no answers of its own.
+ */
+export interface StoryQuestionConfig {
+  answer?: string;
+}
+
+/** The song a story plays, from its music layer: the author row's line and the snippet it plays. */
+export interface StoryMusicSummary {
+  title: string;
+  artist: string;
+  coverUrl?: string;
+  previewUrl: string;
+}
+
+/** The pens a drawing is made with. */
+export const STORY_DRAWING_TOOLS = ['pen', 'marker', 'highlighter', 'neon'] as const;
+export type StoryDrawingTool = (typeof STORY_DRAWING_TOOLS)[number];
+
+/**
+ * One stroke of a drawing: its pen, colour (`#RRGGBB`), width as a share of the frame's width
+ * (0.002–0.1), and its points as flat `x, y` pairs, fractions of the frame.
+ */
+export interface StoryDrawingStroke {
+  tool: StoryDrawingTool;
+  color: string;
+  width: number;
+  points: number[];
+}
+
+export interface StoryDrawingConfig {
+  strokes: StoryDrawingStroke[];
+}
+
+/**
+ * What the reader may know of an interactive sticker's responses. Tallies and averages go to the
+ * author, and to a reader once they voted or slid; counts of responders to the author only, but an
+ * "Add yours" count is public.
+ */
+export interface StoryLayerState {
+  /** A poll's votes per option. */
+  counts?: number[];
+  /** The option the reader voted for. */
+  voted?: number;
+  /** A slider's average, 0 to 1. */
+  average?: number;
+  /** Where the reader left the slider, 0 to 1. */
+  value?: number;
+  /** How many people responded. */
+  responders?: number;
+  /** The reader asked to be reminded when the countdown ends. */
+  reminded?: boolean;
+  /** The reader answered the question at least once. */
+  answered?: boolean;
+}
 
 /**
  * A layer over a story, placed by a fraction of the frame: `x` 0 at the leading edge to 1 at the
@@ -81,6 +277,34 @@ export interface StoryLayer {
   mentionedUserId?: string;
   /** Its turn, in degrees. */
   rotation: number;
+  /** Its size, 1 as placed ({@link STORY_LAYER_MIN_SCALE} to {@link STORY_LAYER_MAX_SCALE}). */
+  scale?: number;
+  /** A photo's or a GIF's Oxy file (resolved into `image`, and a GIF's `videoUrl`). */
+  mediaId?: string;
+  /** A GIF's looping video. */
+  videoUrl?: string;
+  /** The line under the words: a song's artist, a reply's author's name. */
+  subtitle?: string;
+  style?: StoryLayerStyle;
+  poll?: StoryPollConfig;
+  question?: StoryQuestionConfig;
+  slider?: StorySliderConfig;
+  countdown?: StoryCountdownConfig;
+  addYours?: StoryAddYoursConfig;
+  music?: StoryMusicConfig;
+  location?: StoryLocationConfig;
+  photo?: StoryPhotoConfig;
+  drawing?: StoryDrawingConfig;
+  /** An interactive sticker's responses, as the reader may know them. */
+  state?: StoryLayerState;
+}
+
+/** The story an "Add yours" response answers: its prompt and whose it is. */
+export interface StoryRespondsTo {
+  storyId: string;
+  overlayId: string;
+  prompt: string;
+  authorUsername?: string;
 }
 
 /**
@@ -128,6 +352,8 @@ export interface HydratedStory {
   text?: string;
   /** A text story's colour, `#RRGGBB`. */
   background?: string;
+  /** The second colour of a top-to-bottom gradient from `background`, `#RRGGBB`. */
+  backgroundEnd?: string;
   fit: StoryMediaFit;
   audience: StoryAudience;
   overlays: StoryLayer[];
@@ -145,6 +371,17 @@ export interface HydratedStory {
   sharedPost?: StorySharedPost;
   /** Where a `post` story's card sits; absent: centred at 80% of the width. */
   card?: StoryCardPlacement;
+  /**
+   * Present only on a story with a reveal sticker: false until the reader replied or reacted, and
+   * then the picture, the video and a shared post's media are left out (`blurUrl` stands in).
+   */
+  revealed?: boolean;
+  /** A small picture of a story not yet revealed, drawn blurred. */
+  blurUrl?: string;
+  /** The "Add yours" prompt this story answers. */
+  respondsTo?: StoryRespondsTo;
+  /** The song its music layer plays, when it has one. */
+  music?: StoryMusicSummary;
 }
 
 /** A person and their stories up now, oldest first, as the tray and the viewer show them. */
@@ -179,6 +416,19 @@ export interface CreateStoryLayer {
   url?: string;
   mentionedUserId?: string;
   rotation?: number;
+  scale?: number;
+  mediaId?: string;
+  subtitle?: string;
+  style?: StoryLayerStyle;
+  poll?: StoryPollConfig;
+  question?: StoryQuestionConfig;
+  slider?: StorySliderConfig;
+  countdown?: StoryCountdownConfig;
+  addYours?: StoryAddYoursConfig;
+  music?: StoryMusicConfig;
+  location?: StoryLocationConfig;
+  photo?: StoryPhotoConfig;
+  drawing?: StoryDrawingConfig;
 }
 
 /**
@@ -199,11 +449,20 @@ export interface CreateStoryRequest {
   /** A video's length, in seconds. */
   duration?: number;
   alt?: string;
+  /** A text story's words; a story made on the canvas may carry layers instead. */
   text?: string;
   background?: string;
+  /** With `background`, the second colour of a top-to-bottom gradient (text and post stories). */
+  backgroundEnd?: string;
   fit?: StoryMediaFit;
   audience?: StoryAudience;
   overlays?: CreateStoryLayer[];
+  /** The "Add yours" sticker this story answers: one on a story the author may see. */
+  respondsTo?: CreateStoryRespondsTo;
+}
+
+export interface CreateStoryRespondsTo {
+  overlayId: string;
 }
 
 export interface CreateStoryResponse {
@@ -223,6 +482,79 @@ export interface StoryViewerEntry {
 export interface StoryViewersResponse {
   viewers: StoryViewerEntry[];
   total: number;
+}
+
+/** `GET /stories/:id`: one story the reader may see. */
+export interface StoryResponse {
+  story: HydratedStory;
+}
+
+/** `POST /stories/:id/stickers/:overlayId/vote`. */
+export interface StoryVoteRequest {
+  option: number;
+}
+
+/** `POST /stories/:id/stickers/:overlayId/slide`: 0 to 1. */
+export interface StorySlideRequest {
+  value: number;
+}
+
+/** `POST /stories/:id/stickers/:overlayId/answers`. */
+export interface StoryAnswerRequest {
+  text: string;
+}
+
+/** What a vote, a slide, an answer or a reminder answers: the sticker as the reader now knows it. */
+export interface StoryStickerStateResponse {
+  state: StoryLayerState;
+}
+
+/** One response to the author's sticker: a vote, a slide or an answer. */
+export interface StoryStickerResponseEntry {
+  id: string;
+  user: PostUser;
+  option?: number;
+  value?: number;
+  text?: string;
+  createdAt: string;
+}
+
+/** `GET /stories/:id/stickers/:overlayId/responses`: the author's own sticker, newest first. */
+export interface StoryStickerResponsesResponse {
+  responses: StoryStickerResponseEntry[];
+  total: number;
+}
+
+/** An "Add yours" prompt, as its chain shows it. */
+export interface StoryAddYoursPrompt {
+  storyId: string;
+  overlayId: string;
+  text: string;
+  variant: StoryLayerAddYoursVariant;
+  user: PostUser;
+}
+
+/** One story that answered a prompt. */
+export interface StoryAddYoursEntry {
+  story: HydratedStory;
+  user: PostUser;
+}
+
+/** `GET /stories/stickers/:overlayId/add-yours`: the prompt and the stories up now that answer it. */
+export interface StoryAddYoursResponse {
+  prompt: StoryAddYoursPrompt;
+  responses: StoryAddYoursEntry[];
+  total: number;
+}
+
+/**
+ * `story:sticker` on `/notifications`, to the author only: a sticker of theirs changed (a vote, a
+ * slide, an answer), with its state as the author sees it.
+ */
+export interface StoryStickerEvent {
+  storyId: string;
+  overlayId: string;
+  state: StoryLayerState;
 }
 
 /** `POST /stories/:id/replies`: the private mention the reply became. */

@@ -152,6 +152,8 @@ const PUSH_PREFERENCE_COLUMN = {
   story_like: userSettings.notifyLikes,
   story_reaction: userSettings.notifyLikes,
   story_mention: userSettings.notifyMentions,
+  story_answer: userSettings.notifyReplies,
+  story_add_yours: userSettings.notifyMentions,
   quote: userSettings.notifyQuotes,
   follow: userSettings.notifyFollows,
 } as const satisfies Partial<Record<NotificationType, unknown>>;
@@ -277,6 +279,12 @@ export async function formatPushForNotification(n: PushNotificationSource, looku
       title: 'You were mentioned',
       body: `${actorName} mentioned you in their story`,
     },
+    story_countdown: {
+      title: 'Countdown ended',
+      body: `${actorName}'s countdown has ended`,
+    },
+    story_answer: { title: 'Story answer', body: `${actorName} answered your question` },
+    story_add_yours: { title: 'Add yours', body: `${actorName} added theirs to your story` },
     boost: { title: 'Post boosted', body: `${actorName} boosted your post` },
     quote: { title: 'Post quoted', body: `${actorName} quoted your post` },
     follow: { title: 'New follower', body: `${actorName} followed you` },

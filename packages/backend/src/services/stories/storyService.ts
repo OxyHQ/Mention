@@ -40,6 +40,9 @@ import {
   type StorySharedPost,
   type HydratedStory,
   type StoryLayer,
+  type StoryLayerKind,
+  type StoryMusicSummary,
+  type StoryRespondsTo,
   type StoryTrayUser,
   type StoryViewersResponse,
 } from '@mention/shared-types';
@@ -70,6 +73,14 @@ import {
   type StoryOverlayRow,
   type StoryRow,
 } from '../../db/stories/storyRepository';
+import {
+  findOverlay,
+  insertUnlock,
+  promptsAnsweredBy,
+  stickerAggregatesOf,
+  unlockedBy,
+} from '../../db/stories/stickerRepository';
+import { config } from '../../config';
 import { ApiError } from '../../utils/error';
 import { resolveKnownUsers } from '../../utils/knownUsers';
 import { logger } from '../../utils/logger';
@@ -81,6 +92,13 @@ import { safetyRequesterFor, type RequestSafetyContext } from '../../utils/safet
 import { ensurePostMediaPublic } from '../posts/access/postMediaVisibility';
 import { loadReadablePosts } from '../posts/postBatchReads';
 import { postCreationService } from '../posts/PostCreationService';
+import {
+  assertStickerLimits,
+  musicPreviewUrl,
+  parseScale,
+  parseStickerContent,
+  stickerStateFor,
+} from './stickerRules';
 
 /** The signed-in reader of a story request. */
 export interface StoryReader {
@@ -153,23 +171,94 @@ export async function visibleStories(
 }
 
 /** One story the reader may see, or a 404 (a story they may not see does not exist for them). */
-async function visibleStory(reader: StoryReader, storyId: string): Promise<StoryRow> {
+export async function visibleStory(reader: StoryReader, storyId: string): Promise<StoryRow> {
   const [row] = await visibleStories(reader, await findActiveStories([storyId]));
   if (!row) throw new ApiError(404, 'Story not found', 'STORY_NOT_FOUND');
   return row;
 }
 
-function toOverlay(row: StoryOverlayRow): StoryLayer {
+/** A layer's photo or GIF, resolved from its Oxy file. */
+interface LayerMedia {
+  image?: string;
+  videoUrl?: string;
+}
+
+/** The pictures of every photo and GIF layer among `rows`, by layer id. */
+function layerMediaOf(rows: readonly StoryOverlayRow[]): Map<string, LayerMedia> {
+  const media = new Map<string, LayerMedia>();
+  for (const row of rows) {
+    if (!row.mediaId || (row.kind !== 'photo' && row.kind !== 'gif')) continue;
+    const [item] = resolveMediaItems([
+      { id: row.mediaId, type: row.kind === 'gif' ? 'video' : 'image' },
+    ]);
+    if (!item) continue;
+    media.set(
+      row.id,
+      row.kind === 'gif'
+        ? {
+            ...(item.url ? { videoUrl: item.url } : {}),
+            ...(item.posterUrl ? { image: item.posterUrl } : {}),
+          }
+        : { ...((item.fullUrl ?? item.url) ? { image: item.fullUrl ?? item.url } : {}) },
+    );
+  }
+  return media;
+}
+
+/** A song's settings as hydrated: with the snippet's address. */
+function hydratedMusic(music: NonNullable<StoryOverlayRow['data']>['music']) {
+  if (!music) return undefined;
+  return {
+    ...music,
+    previewUrl: musicPreviewUrl(config.syra.apiUrl, music.trackId, music.startSec),
+  };
+}
+
+export function toOverlay(
+  row: StoryOverlayRow,
+  extras: { media?: LayerMedia; state?: StoryLayer['state'] } = {},
+): StoryLayer {
+  const data = row.data ?? {};
+  const music = hydratedMusic(data.music);
   return {
     id: row.id,
     kind: row.kind,
     x: row.x,
     y: row.y,
     rotation: row.rotation,
+    ...(row.scale !== 1 ? { scale: row.scale } : {}),
     ...(row.text != null ? { text: row.text } : {}),
     ...(row.image != null ? { image: row.image } : {}),
     ...(row.url != null ? { url: row.url } : {}),
     ...(row.mentionedOxyUserId != null ? { mentionedUserId: row.mentionedOxyUserId } : {}),
+    ...(row.mediaId != null ? { mediaId: row.mediaId } : {}),
+    ...(extras.media?.image ? { image: extras.media.image } : {}),
+    ...(extras.media?.videoUrl ? { videoUrl: extras.media.videoUrl } : {}),
+    ...(data.subtitle ? { subtitle: data.subtitle } : {}),
+    ...(data.style ? { style: data.style } : {}),
+    ...(data.poll ? { poll: data.poll } : {}),
+    ...(data.question ? { question: data.question } : {}),
+    ...(data.slider ? { slider: data.slider } : {}),
+    ...(data.countdown ? { countdown: data.countdown } : {}),
+    ...(data.addYours ? { addYours: data.addYours } : {}),
+    ...(music ? { music } : {}),
+    ...(data.location ? { location: data.location } : {}),
+    ...(data.photo ? { photo: data.photo } : {}),
+    ...(data.drawing ? { drawing: data.drawing } : {}),
+    ...(extras.state ? { state: extras.state } : {}),
+  };
+}
+
+/** The song a story's music layer plays, for its author row and its sound. */
+function storyMusicOf(layers: readonly StoryLayer[]): StoryMusicSummary | undefined {
+  const layer = layers.find((overlay) => overlay.kind === 'music' && overlay.music?.previewUrl);
+  const music = layer?.music;
+  if (!music?.previewUrl) return undefined;
+  return {
+    title: music.title,
+    artist: music.artist,
+    ...(music.coverUrl ? { coverUrl: music.coverUrl } : {}),
+    previewUrl: music.previewUrl,
   };
 }
 
@@ -206,10 +295,19 @@ function cardOf(row: StoryRow): StoryCardPlacement | undefined {
 
 function toItem(
   row: StoryRow,
-  overlays: StoryOverlayRow[],
-  state: { seen: boolean; liked: boolean; viewerCount?: number },
+  layers: StoryLayer[],
+  state: {
+    seen: boolean;
+    liked: boolean;
+    viewerCount?: number;
+    revealed?: boolean;
+    respondsTo?: StoryRespondsTo;
+  },
   shared?: StorySharedPost,
 ): HydratedStory {
+  // A story with a reveal sticker the reader has not unlocked: its picture, video, words and
+  // layers (but the reveal's own) stay out; a small still stands in, drawn blurred.
+  const hidden = state.revealed === false;
   const [media] =
     (row.kind === 'image' || row.kind === 'video') && row.mediaId
       ? resolveMediaItems([
@@ -224,11 +322,16 @@ function toItem(
   // A shared clip shows for its own length, under a story's longest.
   const sharedSeconds = shared?.media?.type === 'video' ? shared.media.durationSec : undefined;
   const card = row.kind === 'post' ? cardOf(row) : undefined;
+  const blurUrl = hidden ? (media?.thumbUrl ?? media?.posterUrl) : undefined;
+  const shown = hidden ? layers.filter((layer) => layer.kind === 'reveal') : layers;
+  const sharedShown: StorySharedPost | undefined =
+    shared && hidden ? { id: shared.id, available: shared.available } : shared;
+  const music = hidden ? undefined : storyMusicOf(layers);
   return {
     id: row.id,
     kind: row.kind,
-    ...(media?.url ? { url: media.url } : {}),
-    ...(media?.posterUrl ? { posterUrl: media.posterUrl } : {}),
+    ...(!hidden && media?.url ? { url: media.url } : {}),
+    ...(!hidden && media?.posterUrl ? { posterUrl: media.posterUrl } : {}),
     ...(row.durationSec != null ? { duration: row.durationSec } : {}),
     ...(sharedSeconds != null && sharedSeconds > 0
       ? { duration: Math.min(sharedSeconds, STORY_SHARED_CLIP_MAX_SECONDS) }
@@ -236,18 +339,23 @@ function toItem(
     ...(row.width != null ? { width: row.width } : {}),
     ...(row.height != null ? { height: row.height } : {}),
     ...(row.alt != null ? { alt: row.alt } : {}),
-    ...(row.text != null ? { text: row.text } : {}),
+    ...(row.text != null && !hidden ? { text: row.text } : {}),
     ...(row.background != null ? { background: row.background } : {}),
+    ...(row.backgroundEnd != null ? { backgroundEnd: row.backgroundEnd } : {}),
     fit: row.fit,
     audience: row.audience,
-    overlays: overlays.map(toOverlay),
+    overlays: shown,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
     seen: state.seen,
     liked: state.liked,
     ...(state.viewerCount !== undefined ? { viewerCount: state.viewerCount } : {}),
-    ...(shared ? { sharedPost: shared } : {}),
+    ...(sharedShown ? { sharedPost: sharedShown } : {}),
     ...(card ? { card } : {}),
+    ...(state.revealed !== undefined ? { revealed: state.revealed } : {}),
+    ...(blurUrl ? { blurUrl } : {}),
+    ...(state.respondsTo ? { respondsTo: state.respondsTo } : {}),
+    ...(music ? { music } : {}),
   };
 }
 
@@ -267,19 +375,38 @@ export async function hydrateStories(
       rows.flatMap((row) => (row.kind === 'post' && row.sharedPostId ? [row.sharedPostId] : [])),
     ),
   ];
-  const [overlays, state, viewCounts, readable] = await Promise.all([
+  const [overlays, state, viewCounts, readable, unlocked, prompts] = await Promise.all([
     overlaysOf(ids),
     viewerStateOf(reader.viewerId, ids),
     viewCountsOf(ownIds),
     // Each shared post through its own read gate, for this reader, at this read.
     sharedIds.length > 0 ? loadReadablePosts(reader.req, sharedIds) : Promise.resolve([]),
+    unlockedBy(
+      reader.viewerId,
+      rows.filter((row) => row.oxyUserId !== reader.viewerId).map((row) => row.id),
+    ),
+    promptsAnsweredBy(ids),
   ]);
+  const ownStoryIds = new Set(ownIds);
+  const [aggregates, promptAuthors] = await Promise.all([
+    stickerAggregatesOf(reader.viewerId, overlays),
+    prompts.size > 0
+      ? resolveKnownUsers([...new Set([...prompts.values()].map((prompt) => prompt.authorId))])
+      : Promise.resolve(new Map<string, PostUser>()),
+  ]);
+  const media = layerMediaOf(overlays);
   const readableById = new Map(readable.map((post) => [String(post.id), post]));
-  const overlaysByStory = new Map<string, StoryOverlayRow[]>();
+  const overlaysByStory = new Map<string, StoryLayer[]>();
+  const revealStories = new Set<string>();
   for (const overlay of overlays) {
+    if (overlay.kind === 'reveal') revealStories.add(overlay.storyId);
+    const layer = toOverlay(overlay, {
+      media: media.get(overlay.id),
+      state: stickerStateFor(overlay, ownStoryIds.has(overlay.storyId), aggregates),
+    });
     const list = overlaysByStory.get(overlay.storyId);
-    if (list) list.push(overlay);
-    else overlaysByStory.set(overlay.storyId, [overlay]);
+    if (list) list.push(layer);
+    else overlaysByStory.set(overlay.storyId, [layer]);
   }
   return rows.map((row) => {
     const isOwn = row.oxyUserId === reader.viewerId;
@@ -287,6 +414,8 @@ export async function hydrateStories(
       row.kind === 'post' && row.sharedPostId
         ? sharedPostFor(row.sharedPostId, readableById.get(row.sharedPostId))
         : undefined;
+    const prompt = prompts.get(row.id);
+    const promptAuthor = prompt ? promptAuthors.get(prompt.authorId) : undefined;
     return toItem(
       row,
       overlaysByStory.get(row.id) ?? [],
@@ -294,6 +423,17 @@ export async function hydrateStories(
         seen: isOwn || state.seen.has(row.id),
         liked: state.liked.has(row.id),
         ...(isOwn ? { viewerCount: viewCounts.get(row.id) ?? 0 } : {}),
+        ...(revealStories.has(row.id) ? { revealed: isOwn || unlocked.has(row.id) } : {}),
+        ...(prompt
+          ? {
+              respondsTo: {
+                storyId: prompt.storyId,
+                overlayId: prompt.overlayId,
+                prompt: prompt.prompt,
+                ...(promptAuthor?.username ? { authorUsername: promptAuthor.username } : {}),
+              },
+            }
+          : {}),
       },
       shared,
     );
@@ -390,19 +530,6 @@ function optionalText(value: unknown, field: string): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-function optionalHttps(value: unknown, field: string): string | undefined {
-  const text = optionalText(value, field);
-  if (text === undefined) return undefined;
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    badRequest(`${field} must be an https address`);
-  }
-  if (url.protocol !== 'https:') badRequest(`${field} must be an https address`);
-  return url.toString();
-}
-
 function optionalPositiveInt(value: unknown, field: string): number | undefined {
   if (value == null) return undefined;
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
@@ -426,29 +553,32 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: s
 }
 
 /** One overlay of a create request, checked and normalized. */
-export function parseOverlay(input: CreateStoryLayer, index: number): NewStoryOverlay {
+export function parseOverlay(
+  input: CreateStoryLayer,
+  index: number,
+  now = new Date(),
+): NewStoryOverlay {
   const field = `overlays[${index}]`;
-  const kind = oneOf(input?.kind, STORY_OVERLAY_KINDS, `${field}.kind`);
+  if (input == null || typeof input !== 'object') badRequest(`${field} must be an object`);
+  const kind = oneOf(input.kind, STORY_OVERLAY_KINDS, `${field}.kind`);
   const rotation = input.rotation ?? 0;
   if (typeof rotation !== 'number' || !Number.isFinite(rotation)) {
     badRequest(`${field}.rotation must be a number`);
   }
-  const text = optionalText(input.text, `${field}.text`);
-  const image = optionalHttps(input.image, `${field}.image`);
-  const url = optionalHttps(input.url, `${field}.url`);
   const mentioned = optionalText(input.mentionedUserId, `${field}.mentionedUserId`);
   if (kind === 'mention' && !mentioned) badRequest(`${field} names nobody`);
-  if (kind === 'link' && !url) badRequest(`${field} has no url`);
-  if (kind === 'sticker' && !image) badRequest(`${field} has no image`);
-  if (kind === 'text' && !text) badRequest(`${field} has no text`);
+  const content = parseStickerContent(kind, input, field, now);
   return {
     kind,
     x: fraction(input.x, `${field}.x`),
     y: fraction(input.y, `${field}.y`),
     rotation: ((rotation % 360) + 360) % 360,
-    text: text ?? null,
-    image: kind === 'sticker' ? (image ?? null) : null,
-    url: kind === 'link' ? (url ?? null) : null,
+    scale: parseScale(input.scale, `${field}.scale`),
+    text: content.text,
+    image: content.image,
+    url: content.url,
+    mediaId: content.mediaId,
+    data: content.data,
     mentionedOxyUserId: kind === 'mention' ? (mentioned ?? null) : null,
   };
 }
@@ -484,7 +614,11 @@ export function parseCreateStory(
   authorId: string,
   input: CreateStoryRequest,
   now = new Date(),
-): { story: Parameters<typeof insertStory>[0]; overlays: NewStoryOverlay[] } {
+): {
+  story: Parameters<typeof insertStory>[0];
+  overlays: NewStoryOverlay[];
+  respondsToOverlayId?: string;
+} {
   const kind = oneOf(input?.kind, STORY_KINDS, 'kind');
   const fit = input.fit === undefined ? 'cover' : oneOf(input.fit, STORY_FITS, 'fit');
   const audience =
@@ -495,10 +629,16 @@ export function parseCreateStory(
   if (background !== undefined && !HEX_COLOR.test(background)) {
     badRequest('background must be a #RRGGBB colour');
   }
+  const backgroundEnd = optionalText(input.backgroundEnd, 'backgroundEnd');
+  if (backgroundEnd !== undefined && !HEX_COLOR.test(backgroundEnd)) {
+    badRequest('backgroundEnd must be a #RRGGBB colour');
+  }
+  if (backgroundEnd !== undefined && background === undefined) {
+    badRequest('backgroundEnd needs a background');
+  }
   const media = kind === 'image' || kind === 'video';
   const sharedPostId =
     kind === 'post' ? optionalText(input.sharedPostId, 'sharedPostId') : undefined;
-  if (kind === 'text' && !text) badRequest('A text story needs its text');
   if (media && !mediaId) badRequest('A picture or a video story needs its mediaId');
   if (media && /^https?:\/\//i.test(mediaId ?? '')) {
     badRequest('mediaId must be an Oxy file id');
@@ -508,6 +648,18 @@ export function parseCreateStory(
   const overlaysInput = input.overlays ?? [];
   if (!Array.isArray(overlaysInput)) badRequest('overlays must be a list');
   if (overlaysInput.length > MAX_STORY_OVERLAYS) badRequest('Too many overlays');
+  const overlays = overlaysInput.map((layer, index) => parseOverlay(layer, index, now));
+  assertStickerLimits(overlays.map((overlay) => overlay.kind as StoryLayerKind));
+  // Words on a colour carry their words, or (made on the canvas) layers placed by hand.
+  if (kind === 'text' && !text && overlays.length === 0) {
+    badRequest('A text story needs its text or a layer');
+  }
+  let respondsToOverlayId: string | undefined;
+  if (input.respondsTo != null) {
+    if (typeof input.respondsTo !== 'object') badRequest('respondsTo must be an object');
+    respondsToOverlayId = optionalText(input.respondsTo.overlayId, 'respondsTo.overlayId');
+    if (!respondsToOverlayId) badRequest('respondsTo names no sticker');
+  }
   const duration = input.duration;
   if (
     duration != null &&
@@ -526,6 +678,7 @@ export function parseCreateStory(
       alt: optionalText(input.alt, 'alt') ?? null,
       text: kind === 'text' ? (text ?? null) : null,
       background: kind === 'text' || kind === 'post' ? (background ?? null) : null,
+      backgroundEnd: kind === 'text' || kind === 'post' ? (backgroundEnd ?? null) : null,
       sharedPostId: sharedPostId ?? null,
       cardX: card?.x ?? null,
       cardY: card?.y ?? null,
@@ -535,7 +688,8 @@ export function parseCreateStory(
       audience,
       expiresAt: new Date(now.getTime() + STORY_LIFETIME_SECONDS * 1000),
     },
-    overlays: overlaysInput.map(parseOverlay),
+    overlays,
+    ...(respondsToOverlayId ? { respondsToOverlayId } : {}),
   };
 }
 
@@ -563,15 +717,79 @@ export async function createStory(
     throw new ApiError(429, 'Too many stories up at once', 'STORY_LIMIT');
   }
   const { kind, mediaId, sharedPostId } = parsed.story;
-  if (mediaId && (kind === 'image' || kind === 'video')) {
-    // Stories render from the public CDN, like a private mention's media.
-    await ensurePostMediaPublic(reader.req, { media: [{ id: mediaId, type: kind }] });
-  }
+  // Stories render from the public CDN, like a private mention's media: the story's own file and
+  // each photo layer's (a GIF's file is the application's library, public already).
+  const publicMedia: { id: string; type: 'image' | 'video' }[] = [
+    ...(mediaId && (kind === 'image' || kind === 'video') ? [{ id: mediaId, type: kind }] : []),
+    ...parsed.overlays.flatMap((overlay) =>
+      overlay.kind === 'photo' && overlay.mediaId
+        ? [{ id: overlay.mediaId, type: 'image' as const }]
+        : [],
+    ),
+  ];
+  if (publicMedia.length > 0) await ensurePostMediaPublic(reader.req, { media: publicMedia });
   if (kind === 'post' && sharedPostId) await assertShareable(reader, sharedPostId);
-  const { story, overlays } = await insertStory(parsed.story, parsed.overlays);
+  const prompt = parsed.respondsToOverlayId
+    ? await assertAnswerable(reader, parsed.respondsToOverlayId)
+    : undefined;
+  const { story, overlays } = await insertStory(
+    parsed.story,
+    parsed.overlays,
+    parsed.respondsToOverlayId,
+  );
   const [created] = await groupByAuthor(reader, [story]);
   void notifyMentioned(reader, story, overlays);
-  return created?.items[0] ?? toItem(story, overlays, { seen: true, liked: false, viewerCount: 0 });
+  if (prompt && prompt.authorId !== reader.viewerId) {
+    void createNotification({
+      recipientId: prompt.authorId,
+      actorId: reader.viewerId,
+      type: 'story_add_yours',
+      entityId: story.id,
+      entityType: 'story',
+    }).catch((error) => logger.error('[Stories] Add yours notification failed', { error }));
+  }
+  return (
+    created?.items[0] ??
+    toItem(
+      story,
+      overlays.map((overlay) => toOverlay(overlay)),
+      { seen: true, liked: false, viewerCount: 0 },
+    )
+  );
+}
+
+/**
+ * The "Add yours" sticker a new story answers: one on a story the reader may see (up now or in its
+ * author's archive, as its chain is: the audience and the author's profile still decide). A sticker
+ * the reader may not see answers as one that does not exist.
+ */
+async function assertAnswerable(
+  reader: StoryReader,
+  overlayId: string,
+): Promise<{ authorId: string }> {
+  const found = await findOverlay(overlayId);
+  if (found?.overlay.kind !== 'add_yours') {
+    throw new ApiError(404, 'Sticker not found', 'STICKER_NOT_FOUND');
+  }
+  const [visible] = await visibleStories(reader, [found.story]);
+  if (!visible) throw new ApiError(404, 'Sticker not found', 'STICKER_NOT_FOUND');
+  return { authorId: found.story.oxyUserId };
+}
+
+/** `GET /stories/:id`: one story up now that the reader may see. */
+export async function storyFor(reader: StoryReader, storyId: string): Promise<HydratedStory> {
+  const row = await visibleStory(reader, storyId);
+  const [item] = await hydrateStories(reader, [row]);
+  if (!item) throw new ApiError(404, 'Story not found', 'STORY_NOT_FOUND');
+  return item;
+}
+
+/** A reply or a reaction to a story with a reveal sticker unlocks it for the reader. */
+async function unlockReveal(reader: StoryReader, story: StoryRow): Promise<void> {
+  const layers = await overlaysOf([story.id]);
+  if (layers.some((layer) => layer.kind === 'reveal')) {
+    await insertUnlock(story.id, reader.viewerId);
+  }
 }
 
 /** A `story_mention` for each person a new story names who may see it. Never throws. */
@@ -698,6 +916,7 @@ export async function reactToStory(
   const story = await visibleStory(reader, storyId);
   if (story.oxyUserId === reader.viewerId) badRequest('You cannot react to your own story');
   await upsertReaction(story.id, reader.viewerId, emoji.trim());
+  await unlockReveal(reader, story);
   await createNotification({
     recipientId: story.oxyUserId,
     actorId: reader.viewerId,
@@ -729,6 +948,7 @@ export async function replyToStory(
     skipNotifications: true,
     skipFederationDelivery: true,
   });
+  await unlockReveal(reader, story);
   await createNotification({
     recipientId: story.oxyUserId,
     actorId: reader.viewerId,

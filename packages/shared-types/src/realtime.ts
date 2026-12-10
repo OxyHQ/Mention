@@ -95,6 +95,12 @@ export type PostEngagementEvent =
   (typeof POST_ENGAGEMENT_EVENTS)[keyof typeof POST_ENGAGEMENT_EVENTS];
 
 /**
+ * Server → the author's own `user:<id>` room on `/notifications`: one of their story stickers
+ * changed (a vote, a slide, an answer). The payload is `StoryStickerEvent` (`story.ts`).
+ */
+export const STORY_STICKER_EVENT = 'story:sticker';
+
+/**
  * One post's counters after a write that changed them.
  *
  * ## Every number is the value the database holds, never a delta

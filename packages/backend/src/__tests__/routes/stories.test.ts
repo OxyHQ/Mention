@@ -464,3 +464,383 @@ describe('DELETE /stories/:id', () => {
     expect(await db.select().from(stories).where(eq(stories.id, story.id))).toEqual([]);
   });
 });
+
+/** Wait for a fire-and-forget write (a notification after the response) to land. */
+async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const value = await read();
+    if (done(value)) return value;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return read();
+}
+
+type Layer = { id: string; kind: string; state?: Record<string, unknown> } & Record<
+  string,
+  unknown
+>;
+
+async function stickerStory(author: string, overlays: Record<string, unknown>[]) {
+  const res = await request(makeApp(author))
+    .post('/')
+    .send({ kind: 'text', text: 'stickers', background: '#112233', overlays })
+    .expect(201);
+  return res.body.story as { id: string; overlays: Layer[] } & Record<string, unknown>;
+}
+
+const IN_A_DAY = () => new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+
+describe('stickers', () => {
+  it('reads one story, and none the reader may not see', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await postStory(author, { audience: 'close_friends' });
+    await request(makeApp(author)).get(`/${story.id}`).expect(200);
+    await request(makeApp(reader)).get(`/${story.id}`).expect(404);
+    const open = await postStory(author);
+    const res = await request(makeApp(reader)).get(`/${open.id}`).expect(200);
+    expect(res.body.story).toMatchObject({ id: open.id, kind: 'text' });
+    mocks.hiddenProfiles.add(author);
+    await request(makeApp(reader)).get(`/${open.id}`).expect(404);
+  });
+
+  it('stores and hydrates every new layer kind, with a song for the story', async () => {
+    const author = userId('author');
+    const story = await stickerStory(author, [
+      { kind: 'hashtag', x: 0.5, y: 0.1, text: '#bloom' },
+      {
+        kind: 'music',
+        x: 0.5,
+        y: 0.2,
+        music: { trackId: 'trk', title: 'Song', artist: 'Band', startSec: 15 },
+      },
+      {
+        kind: 'photo',
+        x: 0.5,
+        y: 0.3,
+        mediaId: 'photo-file',
+        scale: 0.8,
+        photo: { frame: 'polaroid', caption: 'Hi' },
+      },
+      { kind: 'gif', x: 0.5, y: 0.4, mediaId: 'gif-file' },
+      {
+        kind: 'reply',
+        x: 0.5,
+        y: 0.45,
+        text: 'Love it',
+        subtitle: 'Ana',
+        image: 'https://cdn.test/ana.jpg',
+      },
+      { kind: 'poll', x: 0.5, y: 0.5, text: 'Which?', poll: { options: ['A', 'B'] } },
+      {
+        kind: 'drawing',
+        x: 0.5,
+        y: 0.5,
+        drawing: {
+          strokes: [{ tool: 'pen', color: '#ffffff', width: 0.01, points: [0.1, 0.1, 0.4, 0.4] }],
+        },
+      },
+    ]);
+    const byKind = new Map(story.overlays.map((layer) => [layer.kind, layer]));
+    expect(byKind.get('hashtag')).toMatchObject({ text: 'bloom' });
+    expect(byKind.get('music')).toMatchObject({
+      text: 'Song',
+      subtitle: 'Band',
+      music: {
+        trackId: 'trk',
+        previewUrl: expect.stringContaining('/api/preview/trk.mp3?start=15'),
+      },
+    });
+    expect(byKind.get('photo')).toMatchObject({
+      image: 'https://cdn.test/photo-file',
+      scale: 0.8,
+      photo: { frame: 'polaroid', caption: 'Hi' },
+    });
+    expect(byKind.get('gif')).toMatchObject({ videoUrl: 'https://cdn.test/gif-file' });
+    expect(byKind.get('reply')).toMatchObject({
+      text: 'Love it',
+      subtitle: 'Ana',
+      image: 'https://cdn.test/ana.jpg',
+    });
+    expect(byKind.get('poll')).toMatchObject({
+      poll: { options: ['A', 'B'] },
+      state: { counts: [0, 0], responders: 0 },
+    });
+    expect(byKind.get('drawing')?.drawing).toBeDefined();
+    expect(story.music).toMatchObject({ title: 'Song', artist: 'Band' });
+  });
+
+  it('refuses a second poll on one story', async () => {
+    const author = userId('author');
+    const poll = { kind: 'poll', x: 0.5, y: 0.5, poll: { options: ['A', 'B'] } };
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'text', text: 'x', overlays: [poll, poll] })
+      .expect(400);
+  });
+
+  it('counts a vote once, shows the tallies only after voting, and the voters to the author', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const other = userId('other');
+    const story = await stickerStory(author, [
+      { kind: 'poll', x: 0.5, y: 0.5, text: 'Which?', poll: { options: ['A', 'B', 'C'] } },
+    ]);
+    const poll = story.overlays[0];
+    const before = await request(makeApp(reader)).get(`/${story.id}`).expect(200);
+    expect(before.body.story.overlays[0].state).toEqual({});
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${poll.id}/vote`)
+      .send({ option: 3 })
+      .expect(400);
+    const voted = await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${poll.id}/vote`)
+      .send({ option: 1 })
+      .expect(200);
+    expect(voted.body.state).toEqual({ counts: [0, 1, 0], voted: 1 });
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${poll.id}/vote`)
+      .send({ option: 1 })
+      .expect(200);
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${poll.id}/vote`)
+      .send({ option: 2 })
+      .expect(409);
+    await request(makeApp(author))
+      .post(`/${story.id}/stickers/${poll.id}/vote`)
+      .send({ option: 0 })
+      .expect(400);
+    await request(makeApp(other))
+      .post(`/${story.id}/stickers/${poll.id}/vote`)
+      .send({ option: 0 })
+      .expect(200);
+
+    await request(makeApp(reader)).get(`/${story.id}/stickers/${poll.id}/responses`).expect(404);
+    const responses = await request(makeApp(author))
+      .get(`/${story.id}/stickers/${poll.id}/responses`)
+      .expect(200);
+    expect(responses.body.total).toBe(2);
+    expect(
+      responses.body.responses.map((entry: { option: number }) => entry.option).sort(),
+    ).toEqual([0, 1]);
+    // Someone the author can no longer see is left out of the list.
+    mocks.hiddenProfiles.add(other);
+    const hidden = await request(makeApp(author))
+      .get(`/${story.id}/stickers/${poll.id}/responses`)
+      .expect(200);
+    expect(hidden.body.responses).toHaveLength(1);
+    const own = await request(makeApp(author)).get(`/${story.id}`).expect(200);
+    expect(own.body.story.overlays[0].state).toEqual({ counts: [1, 1, 0], responders: 2 });
+  });
+
+  it('keeps a reader out of a sticker on a story they may not see', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await stickerStory(author, [
+      { kind: 'slider', x: 0.5, y: 0.5, slider: { emoji: '🔥' } },
+    ]);
+    mocks.hiddenProfiles.add(author);
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${story.overlays[0].id}/slide`)
+      .send({ value: 0.5 })
+      .expect(404);
+  });
+
+  it('averages a slider once each reader slid', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await stickerStory(author, [
+      { kind: 'slider', x: 0.5, y: 0.5, text: 'How much?', slider: { emoji: '😍' } },
+    ]);
+    const slider = story.overlays[0];
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${slider.id}/slide`)
+      .send({ value: 2 })
+      .expect(400);
+    const res = await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${slider.id}/slide`)
+      .send({ value: 0.75 })
+      .expect(200);
+    expect(res.body.state).toEqual({ value: 0.75, average: 0.75 });
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${slider.id}/slide`)
+      .send({ value: 0.1 })
+      .expect(409);
+  });
+
+  it('takes answers to a question, tells the author, and lets the author put one away', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await stickerStory(author, [
+      { kind: 'question', x: 0.5, y: 0.5, text: 'Ask me' },
+    ]);
+    const question = story.overlays[0];
+    const res = await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${question.id}/answers`)
+      .send({ text: '  Pizza?  ' })
+      .expect(201);
+    expect(res.body.state).toEqual({ answered: true });
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${question.id}/answers`)
+      .send({ text: '' })
+      .expect(400);
+    const rows = await eventually(
+      () => db.select().from(notifications).where(eq(notifications.recipientId, author)),
+      (found) => found.length > 0,
+    );
+    expect(rows[0]).toMatchObject({
+      type: 'story_answer',
+      entityType: 'story',
+      entityId: story.id,
+    });
+
+    const list = await request(makeApp(author))
+      .get(`/${story.id}/stickers/${question.id}/responses`)
+      .expect(200);
+    expect(list.body.responses).toEqual([
+      expect.objectContaining({ text: 'Pizza?', user: expect.objectContaining({ id: reader }) }),
+    ]);
+    const answerId = list.body.responses[0].id;
+    await request(makeApp(reader))
+      .delete(`/${story.id}/stickers/${question.id}/responses/${answerId}`)
+      .expect(404);
+    await request(makeApp(author))
+      .delete(`/${story.id}/stickers/${question.id}/responses/${answerId}`)
+      .expect(204);
+    const after = await request(makeApp(author))
+      .get(`/${story.id}/stickers/${question.id}/responses`)
+      .expect(200);
+    expect(after.body.total).toBe(0);
+  });
+
+  it('refuses answers to a shared answer', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await stickerStory(author, [
+      { kind: 'question', x: 0.5, y: 0.5, text: 'Ask me', question: { answer: 'Pizza' } },
+    ]);
+    await request(makeApp(reader))
+      .post(`/${story.id}/stickers/${story.overlays[0].id}/answers`)
+      .send({ text: 'Me too' })
+      .expect(400);
+  });
+
+  it('keeps and drops a countdown reminder', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await stickerStory(author, [
+      { kind: 'countdown', x: 0.5, y: 0.5, text: 'Launch', countdown: { endsAt: IN_A_DAY() } },
+    ]);
+    const countdown = story.overlays[0];
+    const on = await request(makeApp(reader))
+      .put(`/${story.id}/stickers/${countdown.id}/reminder`)
+      .expect(200);
+    expect(on.body.state).toEqual({ reminded: true });
+    const own = await request(makeApp(author)).get(`/${story.id}`).expect(200);
+    expect(own.body.story.overlays[0].state).toEqual({ responders: 1 });
+    const off = await request(makeApp(reader))
+      .delete(`/${story.id}/stickers/${countdown.id}/reminder`)
+      .expect(200);
+    expect(off.body.state).toEqual({ reminded: false });
+  });
+
+  it('chains the stories that answer an "Add yours", and tells its author', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const outsider = userId('outsider');
+    const prompt = await stickerStory(author, [
+      { kind: 'add_yours', x: 0.5, y: 0.5, text: 'Your pet' },
+    ]);
+    const sticker = prompt.overlays[0];
+    const answer = await request(makeApp(reader))
+      .post('/')
+      .send({ kind: 'text', text: 'my cat', respondsTo: { overlayId: sticker.id } })
+      .expect(201);
+    expect(answer.body.story.respondsTo).toMatchObject({
+      storyId: prompt.id,
+      overlayId: sticker.id,
+      prompt: 'Your pet',
+    });
+    await request(makeApp(reader))
+      .post('/')
+      .send({ kind: 'text', text: 'x', respondsTo: { overlayId: 'nope' } })
+      .expect(404);
+
+    const chain = await request(makeApp(outsider))
+      .get(`/stickers/${sticker.id}/add-yours`)
+      .expect(200);
+    expect(chain.body.prompt).toMatchObject({
+      storyId: prompt.id,
+      text: 'Your pet',
+      variant: 'prompt',
+    });
+    expect(chain.body.total).toBe(1);
+    expect(chain.body.responses).toHaveLength(1);
+    expect(chain.body.responses[0].story.id).toBe(answer.body.story.id);
+    const seen = await request(makeApp(outsider)).get(`/${prompt.id}`).expect(200);
+    expect(seen.body.story.overlays[0].state).toEqual({ responders: 1 });
+
+    const rows = await eventually(
+      () => db.select().from(notifications).where(eq(notifications.recipientId, author)),
+      (found) => found.length > 0,
+    );
+    expect(rows[0]).toMatchObject({ type: 'story_add_yours', entityId: answer.body.story.id });
+
+    mocks.hiddenProfiles.add(author);
+    await request(makeApp(outsider)).get(`/stickers/${sticker.id}/add-yours`).expect(404);
+  });
+
+  it('blurs a reveal story until the reader replies or reacts', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const reactor = userId('reactor');
+    const res = await request(makeApp(author))
+      .post('/')
+      .send({
+        kind: 'image',
+        mediaId: 'secret-file',
+        overlays: [
+          { kind: 'reveal', x: 0.5, y: 0.5, text: 'Reply to see' },
+          { kind: 'hashtag', x: 0.5, y: 0.2, text: 'hidden' },
+        ],
+      })
+      .expect(201);
+    const story = res.body.story;
+    expect(story).toMatchObject({ revealed: true, url: 'https://cdn.test/secret-file' });
+
+    const locked = await request(makeApp(reader)).get(`/${story.id}`).expect(200);
+    expect(locked.body.story.revealed).toBe(false);
+    expect(locked.body.story.url).toBeUndefined();
+    expect(locked.body.story.overlays.map((layer: Layer) => layer.kind)).toEqual(['reveal']);
+
+    await request(makeApp(reader))
+      .post(`/${story.id}/replies`)
+      .send({ text: 'Show me' })
+      .expect(201);
+    const open = await request(makeApp(reader)).get(`/${story.id}`).expect(200);
+    expect(open.body.story).toMatchObject({ revealed: true, url: 'https://cdn.test/secret-file' });
+    expect(open.body.story.overlays).toHaveLength(2);
+
+    await request(makeApp(reactor))
+      .post(`/${story.id}/reactions`)
+      .send({ emoji: '🔥' })
+      .expect(204);
+    const reacted = await request(makeApp(reactor)).get(`/${story.id}`).expect(200);
+    expect(reacted.body.story.revealed).toBe(true);
+  });
+
+  it('takes a canvas story of layers alone with its gradient', async () => {
+    const author = userId('author');
+    const res = await request(makeApp(author))
+      .post('/')
+      .send({
+        kind: 'text',
+        background: '#112233',
+        backgroundEnd: '#445566',
+        overlays: [{ kind: 'emoji', x: 0.5, y: 0.5, text: '🎉' }],
+      })
+      .expect(201);
+    expect(res.body.story).toMatchObject({ background: '#112233', backgroundEnd: '#445566' });
+    expect(res.body.story.text).toBeUndefined();
+  });
+});
