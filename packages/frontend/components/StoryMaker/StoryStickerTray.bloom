@@ -544,7 +544,6 @@ public struct StoryStickerTray: View {
       Text(title).font(.sm).weight(.semibold)
     }
     .padding(.horizontal, .sm)
-    .flex(1)
     .role(.button)
     .label(title)
     .onPress { opened = id }
@@ -552,8 +551,8 @@ public struct StoryStickerTray: View {
 
   func cards() -> View {
     HStack(alignment: .start, spacing: .none) {
-      card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs"))
-      card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers"))
+      card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs")).flex(1)
+      card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers")).flex(1)
     }
     .frame(width: .full)
   }

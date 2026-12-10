@@ -122,7 +122,6 @@ struct StoryTextTool: View {
     }
     .justify(.center)
     .frame(height: STORY_TEXT_CHIP)
-    .flex(1)
     .role(.button)
     .label(title)
     .onPress { action() }
@@ -131,7 +130,9 @@ struct StoryTextTool: View {
   func quick() -> View {
     HStack(alignment: .center, spacing: .none) {
       quickItem(.at, String(localized: "stories.create.mentionShort", defaultValue: "Mention")) { onMention(text, look) }
+      .flex(1)
       quickItem(.mapPinLine, String(localized: "stories.create.sticker.location", defaultValue: "Location")) { onLocation(text, look) }
+      .flex(1)
     }
     .frame(width: .full)
   }
