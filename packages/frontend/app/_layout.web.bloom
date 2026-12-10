@@ -27,6 +27,7 @@ import Shell
 import Shortcuts
 import StarterPacks
 import Stories
+import StoryMaker
 import ViewerSettings
 import Watch
 
@@ -250,6 +251,19 @@ struct RootLayout: View {
           .sheet(PostSend.shared.open, { PostSendSheetHost() }, { onDismiss: { PostSend.shared.close() } })
           // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the pages change; folded, its dock.
           .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
+          // "Add to your story" from a post's or a clip's Share (the web makes stories too): the story editor full screen.
+          .sheet(
+            StoryShare.shared.open,
+            {
+              BottomSheet { StoryShareSheetHost() }
+              .sizing(.fullScreen)
+              .keyboardAvoiding(false)
+              .scrollable(false)
+              .dragIndicator(.hidden)
+              .bleed()
+            },
+            { onDismiss: { StoryShare.shared.close() } },
+          )
         }
         // What the post menu's rows do, as the app binds them: Save, and "Add community note" while notes are available here.
         .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))

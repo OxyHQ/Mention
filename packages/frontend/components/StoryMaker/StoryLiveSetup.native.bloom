@@ -88,15 +88,27 @@ struct StoryLiveSetup: View {
           .layerAlignment(x: 0.5, y: 1.0)
         }
         .frame(width: LIVE_SETUP_AVATAR, height: LIVE_SETUP_AVATAR)
-        // The title typed in place over the card, as Instagram's "Add a title" (Bloom's editor in the words' size and ink).
-        TextEditor($title, String(localized: "stories.liveSetup.addTitle", defaultValue: "Add a title…"))
-        .rows(1)
-        .maxLength(100)
-        .font(.lg)
-        .weight(.semibold)
-        .foregroundStyle(.white)
-        .textAlign("center")
-        .background(.transparent)
+        // The title typed in place over the card, as Instagram's "Add a title": the whole row takes the finger, its hint drawn under
+        // the words while there are none.
+        ZStack {
+          if title.isEmpty {
+            Text(String(localized: "stories.liveSetup.addTitle", defaultValue: "Add a title…"))
+            .font(.lg)
+            .weight(.semibold)
+            .foregroundStyle(.white.opacity(0.6))
+            .allowsHitTesting(false)
+          }
+          TextEditor($title, String(localized: "stories.liveSetup.addTitle", defaultValue: "Add a title…"))
+          .rows(1)
+          .maxLength(100)
+          .font(.lg)
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .textAlign("center")
+          .background(.transparent)
+          .frame(width: .full)
+        }
+        .frame(width: .full)
         VStack(alignment: .center, spacing: .xs) {
           Text(String(localized: "stories.liveSetup.whoSpeaks", defaultValue: "Who can speak")).font(.sm).foregroundStyle(.white.opacity(0.7))
           HStack(alignment: .center, spacing: .xs) {

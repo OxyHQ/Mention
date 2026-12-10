@@ -1,6 +1,7 @@
-// The root's one sheet for the story composer opened from elsewhere (`StoryShare`): "Add to your story" with the post as its card,
-// "Add yours" answering a story's prompt, or a question's answer the author re-shares as a new story. Full screen; made afresh
-// each time it opens (the composer reads what it starts with once).
+// The root's one sheet's content for the story composer opened from elsewhere (`StoryShare`): "Add to your story" with the post as
+// its card, "Add yours" answering a story's prompt, or a question's answer the author re-shares as a new story. Made afresh each time
+// it opens (the composer reads what it starts with once). The sheet itself, full screen, is the root's (`_layout.native.bloom`): a
+// sheet's options are read where `.sheet` names its BottomSheet, never through a view of the app's.
 
 import Core
 import MentionStories
@@ -13,7 +14,7 @@ public struct StoryShareSheetHost: View {
   @Environment(\.locale) private var locale
 
   var body: some View {
-    BottomSheet {
+    ZStack {
       if share.open {
         StoryComposer(
           client: session.client(language: locale.identifier),
@@ -24,13 +25,7 @@ public struct StoryShareSheetHost: View {
         )
       }
     }
-    .sizing(.fullScreen)
-    // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
-    .keyboardAvoiding(false)
-    .scrollable(false)
-    // The editor full screen to its edges, as Instagram's: no handle, no inset panel.
-    .dragIndicator(.hidden)
-    .bleed()
+    .frame(width: .full, height: .full)
   }
 }
 

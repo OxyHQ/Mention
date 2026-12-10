@@ -491,6 +491,7 @@ struct StoryClipCamera: View {
             },
             onClose: { picking = false },
             start: .music,
+            formOnly: true,
           ),
         )
         .presentationDetents([.fraction(0.82), .large])

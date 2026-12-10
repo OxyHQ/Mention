@@ -141,7 +141,19 @@ struct RootLayout: View {
       // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.
       .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
       // "Add to your story" from a post's or a clip's Share: the story composer with the post as its card.
-      .sheet(StoryShare.shared.open, { StoryShareSheetHost() }, { onDismiss: { StoryShare.shared.close() } })
+      // Full screen to its edges as Instagram's (no handle, no inset panel), the keyboard rising over it (its text tool pads itself).
+      .sheet(
+        StoryShare.shared.open,
+        {
+          BottomSheet { StoryShareSheetHost() }
+          .sizing(.fullScreen)
+          .keyboardAvoiding(false)
+          .scrollable(false)
+          .dragIndicator(.hidden)
+          .bleed()
+        },
+        { onDismiss: { StoryShare.shared.close() } },
+      )
     }
     // What the post menu's rows do, as the app binds them: Save, and "Add community note" while notes are available here.
     .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))

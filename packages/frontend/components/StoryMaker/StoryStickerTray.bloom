@@ -295,6 +295,8 @@ public struct StoryStickerTray: View {
   let onClose: () -> Void
   /// The page it opens on: its chips, or one sticker's form (music, a mention, a link, from the editor's tools).
   var start: StoryTrayPage = .chips
+  /// The form it opens on is all it is (the CLIP camera's song): its back closes the tray instead of showing the chips.
+  var formOnly: Bool = false
 
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
@@ -630,7 +632,7 @@ public struct StoryStickerTray: View {
           page: page,
           draft: draft,
           onAdd: { layer in add(layer) },
-          onBack: { page = .chips },
+          onBack: { if formOnly { onClose() } else { page = .chips } },
         )
       }
     }
