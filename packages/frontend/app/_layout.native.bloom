@@ -9,6 +9,7 @@ import Core
 import Follows
 import Home
 import Live
+import LiveRooms
 import OxyAccountSheet
 import Post
 import Profile
@@ -111,6 +112,8 @@ struct RootLayout: View {
       .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
       // The community-note flows (write, rate, about), one sheet for the app.
       .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
+      // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.
+      .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
     }
     // What the post menu's rows do, as the app binds them: "Add community note" while notes are available here.
     .environment(postMenuHandlers, communityNoteMenuHandlers())
@@ -141,8 +144,24 @@ struct RootLayout: View {
     .task(id: "\(ViewerSettings.shared.needsWelcome)|\(pathname)") { welcomeGate(pathname) }
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
+    // Another account in front leaves the other reader's live room (`resetViewerState`).
+    .onChange(of: session.accountId ?? "") { _, now in LiveRoomSession.shared.viewerChanged(now) }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
+  }
+}
+
+/// What a screen's foot holds: the live room's dock while the reader is in a room with its sheet folded, over the tab bar; else the
+/// sign-in invitation of a signed-out reader (nothing for a signed-in one).
+private struct AppFoot: View {
+  private let live = LiveRoomSession.shared
+
+  var body: some View {
+    if live.docked {
+      LiveRoomDock()
+    } else {
+      SignedOutFooter()
+    }
   }
 }
 
@@ -172,7 +191,7 @@ private struct AppStack: View {
       RouteScreen(route: route)
       // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
       // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
-      .bottomToolbar(SignedOutFooter(), { placement: "overlay", foot: "bleed" })
+      .bottomToolbar(AppFoot(), { placement: "overlay", foot: "bleed" })
       // The invitation takes the tab bar's place while nobody is signed in (the web's `footer` in place of its `bar`); signed in, the tabs.
       .replacesBottomBar(!session.signedIn)
     }

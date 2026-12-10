@@ -31,6 +31,21 @@ public struct LiveRoomInfo: Equatable {
   public var participants: [String] = []
   public var speakers: [String] = []
   public var stats: LiveRoomStats? = none
+  /// When it went live (ISO), its tags: the Insights panel's.
+  public var startedAt: String? = none
+  public var tags: [String] = []
+  /// What it streams now (the room's persisted stream fields): the URL, the info the host gave, and a podcast episode's start and length.
+  public var activeStreamUrl: String? = none
+  public var streamTitle: String? = none
+  public var streamImage: String? = none
+  public var streamDescription: String? = none
+  public var streamStartedAt: String? = none
+  public var streamDurationSec: Double? = none
+  /// The host's RTMP ingest (External App), once a key was made.
+  public var rtmpUrl: String? = none
+  public var rtmpStreamKey: String? = none
+  /// How many podcast episodes wait behind the one playing.
+  public var podcastQueueCount: Int = 0
 }
 
 /// `parseRoom`: a room needs its id (`_id`, or the SDK's `id`), title, host and a known status; the people lists keep only their string ids.
@@ -60,6 +75,17 @@ public func parseLiveRoom(_ value: JSONValue?) -> LiveRoomInfo? {
     participants: (room["participants"]?.array ?? []).compactMap { $0.string },
     speakers: (room["speakers"]?.array ?? []).compactMap { $0.string },
     stats: stats,
+    startedAt: room["startedAt"]?.string,
+    tags: (room["tags"]?.array ?? []).compactMap { $0.string },
+    activeStreamUrl: room["activeStreamUrl"]?.string,
+    streamTitle: room["streamTitle"]?.string,
+    streamImage: room["streamImage"]?.string,
+    streamDescription: room["streamDescription"]?.string,
+    streamStartedAt: room["streamStartedAt"]?.string,
+    streamDurationSec: room["streamDurationSec"]?.number,
+    rtmpUrl: room["rtmpUrl"]?.string,
+    rtmpStreamKey: room["rtmpStreamKey"]?.string,
+    podcastQueueCount: room["podcastQueue"]?.array?.count ?? 0,
   )
 }
 
@@ -127,9 +153,84 @@ public func liveRoomCreateRequest(_ draft: LiveRoomDraft, schedule: Bool = false
   return LiveRoomRequest(method: HTTPMethod.post, path: "/rooms", body: jsonObject(fields))
 }
 
-/// `runRoomCommand`: `POST /rooms/:id/start`, `/end` or `/leave` on Syra.
+/// `runRoomCommand`: `POST /rooms/:id/start`, `/end` or `/leave` on Syra; the live sheet's End is `stopRoom` (`/stop`).
 public func liveRoomCommandRequest(_ id: String, _ command: String) -> LiveRoomRequest {
   LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/\(command)")
+}
+
+/// `deleteRoom`: `DELETE /rooms/:id` on Syra (the live sheet's Room Settings › Delete Room).
+public func liveRoomDeleteRequest(_ id: String) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.delete, path: "/rooms/\(percentEncoded(id))")
+}
+
+/// `startRecording`, `stopRecording`: `POST /rooms/:id/recording/start` or `/stop` on Syra.
+public func liveRoomRecordingRequest(_ id: String, start: Bool) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/recording/\(start ? "start" : "stop")")
+}
+
+/// What the host says of a stream (`Stream Info (optional)`): the title, the cover's address and the description, trimmed, an empty one left out.
+public struct LiveRoomStreamInfo: Equatable {
+  public var title: String = ""
+  public var image: String = ""
+  public var description: String = ""
+
+  public init() {}
+}
+
+func liveRoomStreamFields(_ info: LiveRoomStreamInfo) -> [String: JSONValue] {
+  var fields: [String: JSONValue] = [:]
+  let title = info.title.trimmed()
+  if !title.isEmpty { fields["title"] = String.encode(title) }
+  if !info.image.isEmpty { fields["image"] = String.encode(info.image) }
+  let description = info.description.trimmed()
+  if !description.isEmpty { fields["description"] = String.encode(description) }
+  return fields
+}
+
+/// `startStream`: `POST /rooms/:id/stream` on Syra with the stream's URL (m3u8, Icecast…) and its info.
+public func liveRoomStreamStartRequest(_ id: String, url: String, _ info: LiveRoomStreamInfo) -> LiveRoomRequest {
+  var fields = liveRoomStreamFields(info)
+  fields["url"] = String.encode(url.trimmed())
+  return LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/stream", body: jsonObject(fields))
+}
+
+/// `generateStreamKey`: `POST /rooms/:id/stream/rtmp` on Syra, the RTMP URL and the key an external app (OBS) streams to.
+public func liveRoomStreamKeyRequest(_ id: String, _ info: LiveRoomStreamInfo) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/stream/rtmp", body: jsonObject(liveRoomStreamFields(info)))
+}
+
+/// `updateStreamMetadata`: `PATCH /rooms/:id/stream` on Syra, the info (and the URL of a URL stream).
+public func liveRoomStreamUpdateRequest(_ id: String, url: String?, _ info: LiveRoomStreamInfo) -> LiveRoomRequest {
+  var fields = liveRoomStreamFields(info)
+  if let url { fields["url"] = String.encode(url.trimmed()) }
+  return LiveRoomRequest(method: HTTPMethod.patch, path: "/rooms/\(percentEncoded(id))/stream", body: jsonObject(fields))
+}
+
+/// `stopStream`: `DELETE /rooms/:id/stream` on Syra.
+public func liveRoomStreamStopRequest(_ id: String) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.delete, path: "/rooms/\(percentEncoded(id))/stream")
+}
+
+/// `skipPodcastNext`: `POST /rooms/:id/stream/podcast/next` on Syra.
+public func liveRoomPodcastNextRequest(_ id: String) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/stream/podcast/next")
+}
+
+/// The RTMP ingest `generateStreamKey` answers (`{ rtmpUrl, streamKey }`); none without its key.
+public struct LiveRoomStreamKey: Equatable {
+  public let rtmpUrl: String
+  public let streamKey: String
+}
+
+public func parseLiveRoomStreamKey(_ body: JSONValue?) -> LiveRoomStreamKey? {
+  guard let key = body?["streamKey"]?.string, !key.isEmpty else { return none }
+  return LiveRoomStreamKey(rtmpUrl: body?["rtmpUrl"]?.string ?? "", streamKey: key)
+}
+
+/// `skipPodcastNext`'s answer: `ended` when the queue is done, `skipped` when the next episode plays, none when it failed.
+public func parseLiveRoomPodcastSkip(_ body: JSONValue?) -> String? {
+  if body?["ended"]?.bool == true { return "ended" }
+  return body?.object != none ? "skipped" : none
 }
 
 /// `reportService.reportRoom`: `POST /reports` on Mention, `{ reportedType: "room", reportedId, categories, details }`.
@@ -221,6 +322,35 @@ public func createLiveRoom(_ syra: HTTPClient, _ draft: LiveRoomDraft, schedule:
 public func runLiveRoomCommand(_ syra: HTTPClient, _ id: String, _ command: String) async -> Bool {
   if id.isEmpty { return false }
   return (try? await sendLiveRoom(syra, liveRoomCommandRequest(id, command))) != none
+}
+
+/// One of the host's requests (stop, delete, recording, the stream): whether Syra took it.
+public func runLiveRoomRequest(_ syra: HTTPClient, _ request: LiveRoomRequest) async -> Bool {
+  (try? await sendLiveRoom(syra, request)) != none
+}
+
+/// `generateStreamKey`: the ingest Syra made, none when it refused.
+public func generateLiveRoomStreamKey(_ syra: HTTPClient, _ id: String, _ info: LiveRoomStreamInfo) async -> LiveRoomStreamKey? {
+  guard let response = try? await sendLiveRoom(syra, liveRoomStreamKeyRequest(id, info)) else { return none }
+  return parseLiveRoomStreamKey(try? response.json())
+}
+
+/// `skipPodcastNext`: `ended`, `skipped`, or none when it failed.
+public func skipLiveRoomPodcast(_ syra: HTTPClient, _ id: String) async -> String? {
+  guard let response = try? await sendLiveRoom(syra, liveRoomPodcastNextRequest(id)) else { return none }
+  return parseLiveRoomPodcastSkip(try? response.json())
+}
+
+/// `uploadRoomImage`: `POST /rooms/:id/image` on Syra, the picked image as the form's `file`; the cover's address (`streamImage`), none when it failed.
+public func uploadLiveRoomImage(_ syra: HTTPClient, _ id: String, _ file: PickedDocument) async -> String? {
+  guard let response = try? await syra.upload(
+    HTTPMethod.post,
+    "/rooms/\(percentEncoded(id))/image",
+    file: file.url,
+    name: "stream-cover.jpg",
+    mimeType: file.mimeType ?? "image/jpeg",
+  ) else { return none }
+  return (try? response.json())?["streamImage"]?.string
 }
 
 /// `reportRoom`: whether the report is filed; one the reader already filed (409) counts as filed.

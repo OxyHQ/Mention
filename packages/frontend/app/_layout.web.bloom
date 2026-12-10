@@ -9,6 +9,7 @@ import Deck
 import Follows
 import Home
 import Live
+import LiveRooms
 import OxyAccountSheet
 import Post
 import Profile
@@ -200,6 +201,8 @@ struct RootLayout: View {
             fullScreen: ["/compose", "/welcome", "/video-upload"].contains(
               where: { route in pathname == route || pathname.hasPrefix("\(route)/") },
             ),
+            // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
+            dock: LiveRoomSession.shared.docked ? LiveRoomDock() : none,
             onGo: { id in go(id) },
             onCompose: { push(Route.compose) },
             onSignIn: { MentionSession.shared.signIn() },
@@ -210,6 +213,8 @@ struct RootLayout: View {
           .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
           // The community-note flows (write, rate, about), one sheet for the app.
           .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
+          // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the pages change; folded, its dock.
+          .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
         }
         // What the post menu's rows do, as the app binds them: "Add community note" while notes are available here.
         .environment(postMenuHandlers, communityNoteMenuHandlers())
@@ -256,6 +261,8 @@ struct RootLayout: View {
     .task(id: "\(ViewerSettings.shared.needsWelcome)|\(pathname)") { if !embedded() { welcomeGate(pathname) } }
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
+    // Another account in front leaves the other reader's live room (`resetViewerState`).
+    .onChange(of: session.accountId ?? "") { _, now in LiveRoomSession.shared.viewerChanged(now) }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") {
       if !embedded() { await pollLivePresence(liveClient()) }

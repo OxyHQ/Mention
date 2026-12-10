@@ -1,0 +1,135 @@
+// The live room the reader is in, owned by the app, not by a screen (the original's `LiveRoomRuntimeController` and `@syra.fm/sdk`'s
+// `LiveRoomProvider`, mounted once at the root and never following a route): joining a room from its page opens its sheet; collapsing it
+// leaves the room's mini bar at the foot of every page while the reader goes elsewhere in the app, its audio and its socket still on;
+// only an explicit Leave (the sheet's, the bar's ✕), the server ending the room or another account in front leaves it. The sheet's panel
+// (Insights, Stream, Settings) is the session's too, so a collapsed and reopened sheet is where it was left only until it is left.
+
+import Core
+import OxyHost
+import Session
+
+/// The reader's live room, app-wide.
+@Observable
+public final class LiveRoomSession {
+  public static let shared = LiveRoomSession()
+
+  /// The room's control plane and audio.
+  public let connection = LiveRoomConnection()
+  /// The room joined (`activeRoomId`), empty for none: the mini bar or the sheet shows while it is set.
+  public private(set) var roomId: String = ""
+  /// The room as Syra read it (title, topic, host, its stream fields), read again after the host changes it.
+  public private(set) var room: LiveRoomInfo? = none
+  /// Who the room's people are, as they arrive.
+  public private(set) var users: [String: LiveRoomUser] = [:]
+  /// The sheet is open (`isExpanded`); collapsed, the mini bar.
+  public private(set) var expanded: Bool = false
+  /// The sheet's panel: none (the room), `insights`, `stream` or `settings` (`ActivePanel`).
+  public var panel: String = ""
+  /// The reader who joined (their account id).
+  public private(set) var me: String = ""
+  @ObservationIgnored private var syra: HTTPClient? = none
+  @ObservationIgnored private var oxy: HTTPClient? = none
+
+  public init() {}
+
+  /// Whether a room is joined (the bar or the sheet shows).
+  public var isActive: Bool { !roomId.isEmpty }
+
+  /// Whether the mini bar shows: a room joined, its sheet collapsed.
+  public var docked: Bool { isActive && !expanded }
+
+  /// Whether the reader is the room's host (`myRole == 'host'`, or the room names them its host).
+  public var isHost: Bool {
+    if connection.myRole == "host" { return true }
+    guard let host = room?.host else { return false }
+    return !me.isEmpty && host == me
+  }
+
+  /// The room's id becomes the app's room and its sheet opens (`joinLiveRoom`): the same room only opens its sheet again.
+  /// Returns whether a new room was taken (the caller then connects it).
+  public func open(_ id: String, me: String) -> Bool {
+    if id.isEmpty { return false }
+    expanded = true
+    if roomId == id { return false }
+    leave()
+    roomId = id
+    self.me = me
+    expanded = true
+    panel = ""
+    return true
+  }
+
+  /// `joinLiveRoom(id)`: the sheet, and the room's control plane, audio and people, read with Syra (`syra`) and Oxy (`oxy`) as the reader.
+  public func join(_ id: String, me: String, syra: HTTPClient, oxy: HTTPClient) {
+    if !open(id, me: me) { return }
+    self.syra = syra
+    self.oxy = oxy
+    connection.listen(
+      onEnded: {
+        toast("Room ended")
+        self.leave()
+      },
+      onPeople: { Task { await self.knowPeople() } },
+    )
+    Task {
+      await refresh()
+      await connection.join(id, me: me, syra: syra)
+    }
+  }
+
+  /// The room as Syra has it now (after Go Live, a stream started or stopped, a podcast skipped).
+  public func refresh() async {
+    guard let client = syra, isActive else { return }
+    let id = roomId
+    let read = await fetchLiveRoom(client, id)
+    if roomId != id { return }
+    if let read { room = read }
+    await knowPeople()
+  }
+
+  /// Looks up the people of the room nobody has named yet (the host, the participants).
+  func knowPeople() async {
+    guard let client = oxy, isActive else { return }
+    var ids = connection.participants.map { $0.userId }
+    if let host = room?.host { ids.append(host) }
+    let missing = ids.filter { users[$0] == none }
+    if missing.isEmpty { return }
+    let id = roomId
+    let found = await lookupLiveRoomUsers(client, missing)
+    if roomId != id || found.isEmpty { return }
+    var known = users
+    for (key, user) in found { known[key] = user }
+    users = known
+  }
+
+  /// The client the host's requests go through, while a room is joined.
+  public func client() -> HTTPClient? { isActive ? syra : none }
+
+  /// The sheet folds to the mini bar (`handleCollapse`); its panel closes.
+  public func collapse() {
+    expanded = false
+    panel = ""
+  }
+
+  /// The mini bar opens the sheet (`handleExpand`).
+  public func expand() {
+    if isActive { expanded = true }
+  }
+
+  /// Out of the room (`leaveLiveRoom`): its socket and audio closed, the bar and the sheet gone.
+  public func leave() {
+    connection.listen(onEnded: {}, onPeople: {})
+    connection.leave()
+    roomId = ""
+    room = none
+    users = [:]
+    expanded = false
+    panel = ""
+    me = ""
+  }
+
+  /// Another account is in front (`resetViewerState`): the room was the other reader's, so it is left.
+  public func viewerChanged(_ accountId: String) {
+    if isActive && accountId != me { leave() }
+  }
+}

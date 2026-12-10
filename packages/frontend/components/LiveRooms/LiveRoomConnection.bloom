@@ -3,11 +3,37 @@
 // speak, the room ending) and the audio on LiveKit (Bloom's `LiveAudioRoom`, with the token Syra mints, `POST /rooms/:id/token`). One
 // connection per joined room: `join` connects the socket with the session's bearer and joins the room, then the audio; a speaker or
 // the host publishes the microphone only while unmuted; `leave` leaves both. The socket's events and the audio's arrive on the event
-// loop and are written here, which the room's sheet draws.
+// loop and are written here, which the room's sheet draws: the people, the speaker requests, what the room streams now
+// (`room:stream:started`/`stopped`) and whether it is recording (`room:recording:started`/`stopped`). It belongs to the app's
+// `LiveRoomSession`, never to a screen.
 
 import Core
 import OxyHost
 import Session
+
+/// What a room streams now (`StreamInfo`, from `room:stream:started` or the room's persisted stream fields): a podcast episode carries
+/// its start and length, which draw its progress.
+public struct LiveRoomStream: Equatable {
+  public var title: String? = none
+  public var image: String? = none
+  public var description: String? = none
+  public var startedAt: String? = none
+  public var durationSec: Double = 0.0
+}
+
+/// The stream the sheet shows (`effectiveStream`): the socket's, else the room's own when it names a stream title or URL.
+public func liveRoomStreamOf(_ live: LiveRoomStream?, _ room: LiveRoomInfo?) -> LiveRoomStream? {
+  if let live { return live }
+  guard let room else { return none }
+  if (room.streamTitle ?? "").isEmpty && (room.activeStreamUrl ?? "").isEmpty { return none }
+  return LiveRoomStream(
+    title: room.streamTitle,
+    image: room.streamImage,
+    description: room.streamDescription,
+    startedAt: room.streamStartedAt,
+    durationSec: room.streamDurationSec ?? 0.0,
+  )
+}
 
 /// The reader in one live room: its control plane and its audio.
 @Observable
@@ -31,6 +57,14 @@ public final class LiveRoomConnection {
   public private(set) var micDenied: Bool = false
   /// The server ended the room (`room:ended`).
   public private(set) var ended: Bool = false
+  /// What the room streams now, as the socket told it (`room:stream:started`), none once it stopped.
+  public private(set) var activeStream: LiveRoomStream? = none
+  /// The room is being recorded (`room:recording:started`, until `room:recording:stopped`).
+  public private(set) var isRecording: Bool = false
+  /// The server ended the room: the session says so and leaves (the original sheet's `isRoomEnded` effect).
+  @ObservationIgnored private var onEnded: () -> Void = {}
+  /// The people changed: the session looks up who they are (`useRoomUsers`).
+  @ObservationIgnored private var onPeople: () -> Void = {}
   @ObservationIgnored private var socket: WebSocket? = none
   @ObservationIgnored private var audio: LiveAudioRoom? = none
   @ObservationIgnored private var bearer: String = ""
@@ -40,6 +74,12 @@ public final class LiveRoomConnection {
   @ObservationIgnored private var joinAck: Int = -1
 
   public init() {}
+
+  /// What the session hears of the room: the server ending it and its people changing.
+  public func listen(onEnded: () -> Void, onPeople: () -> Void) {
+    self.onEnded = onEnded
+    self.onPeople = onPeople
+  }
 
   /// Whether the reader can speak (`host` or `speaker`).
   public var canSpeak: Bool { myRole == "host" || myRole == "speaker" }
@@ -116,10 +156,12 @@ public final class LiveRoomConnection {
     participants = parseLiveRoomParticipants(answer?["participants"])
     myRole = answer?["myRole"]?.string ?? participants.first(where: { $0.userId == me })?.role
     phase = "live"
+    onPeople()
     Task { await startAudio() }
   }
 
-  func handle(_ event: LiveRoomSocketEvent) {
+  /// An event of the room's socket: what it changes of the room (the socket's messages arrive here, and so do the tests').
+  public func handle(_ event: LiveRoomSocketEvent) {
     let payload = event.payload
     let forThisRoom = payload?["roomId"]?.string == roomId
     switch event.name {
@@ -131,6 +173,7 @@ public final class LiveRoomConnection {
         myRole = mine.role
         if was != canSpeak { applyMicrophone() }
       }
+      onPeople()
     case "room:participant:mute":
       guard let userId = payload?["userId"]?.string else { return }
       let muted = payload?["isMuted"]?.bool ?? true
@@ -147,8 +190,25 @@ public final class LiveRoomConnection {
     case "room:ended":
       if !forThisRoom { return }
       ended = true
+      activeStream = none
       close()
       phase = "ended"
+      onEnded()
+    case "room:stream:started":
+      if !forThisRoom { return }
+      activeStream = LiveRoomStream(
+        title: payload?["title"]?.string,
+        image: payload?["image"]?.string,
+        description: payload?["description"]?.string,
+        startedAt: payload?["startedAt"]?.string,
+        durationSec: payload?["durationSec"]?.number ?? 0.0,
+      )
+    case "room:stream:stopped":
+      if forThisRoom { activeStream = none }
+    case "room:recording:started":
+      if forThisRoom { isRecording = true }
+    case "room:recording:stopped":
+      if forThisRoom { isRecording = false }
     case "speaker:removed":
       if !forThisRoom { return }
       isMuted = true
@@ -199,7 +259,7 @@ public final class LiveRoomConnection {
     applyMicrophone()
   }
 
-  /// `requestToSpeak`: a listener asks the host.
+  /// `requestToSpeak`: a listener raises their hand, asking the host on the room's socket (`speaker:request`).
   public func requestToSpeak() {
     if canSpeak { return }
     emit("speaker:request", [:])
@@ -245,6 +305,8 @@ public final class LiveRoomConnection {
     myRole = none
     isMuted = true
     speakerRequests = []
+    activeStream = none
+    isRecording = false
     roomId = ""
   }
 }

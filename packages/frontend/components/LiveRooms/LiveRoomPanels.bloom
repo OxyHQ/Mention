@@ -1,0 +1,607 @@
+// The live sheet's panels (`@syra.fm/sdk`'s `InsightsPanel`, `StreamConfigPanel` and the sheet's Room Settings), each under its
+// `PanelHeader` (back, the title centred). Insights: the room's four numbers (Current, Peak, Total Joined, Duration) on cards two to a row,
+// the speakers and listeners, its tags, when it started and its topic. Stream Setup (the host's): a stream's URL (m3u8, Icecast…) or an
+// external app's RTMP ingest (its URL and key, copied with a press, made again with Regenerate key), the optional title, cover image and
+// description, and Start Stream, or Save Stream Info for a stream already running. The original's Podcast and Music sources (Syra's
+// catalogue pickers) are not drawn here yet. Room Settings (the host's): recording while the room is live (Start, Stop) and Delete Room.
+
+import Core
+
+/// The cards' icon discs (36), the breakdown's (32), the cover's height (100).
+let LIVE_STAT_DISC = 36.0
+let LIVE_BREAKDOWN_DISC = 32.0
+let LIVE_COVER_HEIGHT = 100.0
+let LIVE_PANEL_SIDE = 40.0
+
+/// The Insights numbers' colours (`#FF9800` Peak, `#4CAF50` Total Joined, `#9C27B0` Duration) and their 10% discs.
+public let liveInsightsTokens = defineTokens(
+  {
+    color: {
+      peak: "#FF9800",
+      peakFill: "#FF98001A",
+      joined: "#4CAF50",
+      joinedFill: "#4CAF501A",
+      duration: "#9C27B0",
+      durationFill: "#9C27B01A",
+    },
+  },
+)
+
+/// `formatDuration`: how long the room has been live at `now` (`1h 5m`, `5m 3s`, `42s`), `—` before it started.
+public func liveRoomDuration(_ startedAt: String?, now: Date) -> String {
+  guard let iso = startedAt, let start = Date.parse(iso8601: iso) else { return "—" }
+  let diff = now.timeIntervalSince(start)
+  if diff < 0.0 { return "—" }
+  let total = Int(diff)
+  let hours = total / 3600
+  let mins = (total % 3600) / 60
+  let secs = total % 60
+  if hours > 0 { return "\(hours)h \(mins)m" }
+  if mins > 0 { return "\(mins)m \(secs)s" }
+  return "\(secs)s"
+}
+
+/// A panel's header (`PanelHeader`): back at the leading side, the title centred, a side as wide at the trailing one.
+struct LivePanelHeader: View {
+  let title: String
+  let onBack: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      HStack(alignment: .center, spacing: .none) {
+        Button(Icon(.arrowLeft)).shape(.circle).style(.plain).tint(.neutral).label("Back").onPress { onBack() }
+      }
+      .justify(.center)
+      .frame(width: LIVE_PANEL_SIDE)
+      Text(title).font(.lg).weight(.semibold).textAlign(.center).grow().shrink(.normal)
+      VStack {}.frame(width: LIVE_PANEL_SIDE)
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .md)
+    .border(.border, .hairline, .bottom)
+    .frame(width: .full)
+  }
+}
+
+/// A section's title in a panel (13, semibold, uppercase).
+func livePanelSection(_ text: String) -> some View {
+  Text(text.uppercased()).font(.sm).weight(.semibold).tracking(0.5).foreground(.muted).padding(.bottom, .xs)
+}
+
+/// One of Insights' numbers (`statCard`): the icon on its disc, the value (22, bold) and its label.
+struct LiveStatCard: View {
+  let glyph: Glyph
+  let label: String
+  let value: String
+  let tone: Color
+  let fill: Color
+
+  var body: some View {
+    VStack(alignment: .center, spacing: "6") {
+      ZStack { Icon(glyph).size(.md).foreground(tone) }
+      .alignment(.center)
+      .frame(width: LIVE_STAT_DISC, height: LIVE_STAT_DISC)
+      .background(fill)
+      .corner(.full)
+      Text(value).font("2xl").weight(.bold)
+      Text(label).font(.xs).weight(.medium).foreground(.muted)
+    }
+    .padding(.all, .lg)
+    .background(.card)
+    .border(.border, .thin)
+    .corner("14")
+    .frame(width: .full)
+  }
+}
+
+/// A row of Insights' breakdown (`breakdownRow`): the icon on its disc, the label and the count.
+struct LiveBreakdownRow: View {
+  let glyph: Glyph
+  let label: String
+  let value: Int
+  let tone: Color
+  let fill: Color
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      ZStack { Icon(glyph).size("18").foreground(tone) }
+      .alignment(.center)
+      .frame(width: LIVE_BREAKDOWN_DISC, height: LIVE_BREAKDOWN_DISC)
+      .background(fill)
+      .corner(.full)
+      Text(label).font(.md).weight(.medium).grow().shrink(.normal)
+      Text("\(value)").font(.lg).weight(.bold)
+    }
+    .padding(.all, "14")
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+}
+
+/// A row of Insights' details (`metaRow`): the label and its value at either end.
+struct LiveMetaRow: View {
+  let label: String
+  let value: String
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Text(label).font(.sm).weight(.medium).foreground(.muted)
+      Text(value).font(.sm).weight(.semibold).lineLimit(1).textAlign(.end).grow().shrink(.normal)
+    }
+    .padding(.all, "14")
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+}
+
+/// Insights (`InsightsPanel`).
+public struct LiveInsightsPanel: View {
+  let session: LiveRoomSession
+
+  public var body: some View {
+    let room = session.room
+    let people = session.connection.participants
+    let speakers = people.filter { $0.role == "host" || $0.role == "speaker" }.count
+    let listeners = people.filter { $0.role == "listener" }.count
+    let peak = room?.stats.map { "\($0.peakListeners)" } ?? "—"
+    let joined = room?.stats.map { "\($0.totalJoined)" } ?? "—"
+    VStack(alignment: .leading, spacing: .none) {
+      LivePanelHeader(title: "Insights", onBack: { session.panel = "" })
+      ScrollView {
+        VStack(alignment: .leading, spacing: .none) {
+          VStack(alignment: .leading, spacing: "10") {
+            HStack(alignment: .start, spacing: "10") {
+              LiveStatCard(glyph: .group, label: "Current", value: "\(people.count)", tone: .primary, fill: .primarySubtle).grow().shrink(.normal)
+              LiveStatCard(glyph: .lineChart, label: "Peak", value: peak, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill).grow().shrink(.normal)
+            }
+            HStack(alignment: .start, spacing: "10") {
+              LiveStatCard(glyph: .userAdd, label: "Total Joined", value: joined, tone: liveInsightsTokens.color.joined, fill: liveInsightsTokens.color.joinedFill)
+              .grow()
+              .shrink(.normal)
+              LiveStatCard(
+                glyph: .time,
+                label: "Duration",
+                value: liveRoomDuration(room?.startedAt, now: Date.now),
+                tone: liveInsightsTokens.color.duration,
+                fill: liveInsightsTokens.color.durationFill,
+              )
+              .grow()
+              .shrink(.normal)
+            }
+          }
+          VStack(alignment: .leading, spacing: .sm) {
+            livePanelSection("Breakdown")
+            LiveBreakdownRow(glyph: .mic, label: "Speakers", value: speakers, tone: .primary, fill: .primarySubtle)
+            LiveBreakdownRow(glyph: .headphone, label: "Listeners", value: listeners, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill)
+          }
+          .padding(.top, .xl)
+          if let tags = room?.tags, !tags.isEmpty {
+            VStack(alignment: .leading, spacing: .none) {
+              livePanelSection("Tags")
+              HStack(alignment: .center, spacing: .sm) {
+                for tag in tags {
+                  Text("#\(tag)").font(.sm).weight(.semibold).foreground(.primary).padding(.horizontal, .md).padding(.vertical, "6").background(.primarySubtle).corner(.full).id(tag)
+                }
+              }
+              .wrap()
+            }
+            .padding(.top, .xl)
+          }
+          if let started = room?.startedAt, let date = Date.parse(iso8601: started) {
+            VStack(alignment: .leading, spacing: .sm) {
+              livePanelSection("Details")
+              LiveMetaRow(label: "Started", value: date.formatted(DateFormat.dateTime.hour().minute(.twoDigits)))
+              if let topic = room?.topic, !topic.isEmpty { LiveMetaRow(label: "Topic", value: topic) }
+            }
+            .padding(.top, .xl)
+          }
+        }
+        .padding(.all, .lg)
+        .padding(.bottom, .lg)
+        .frame(width: .full)
+      }
+      .grow()
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A mode of Stream Setup (`modeTab`): the glyph and its name, filled with the accent while chosen.
+struct LiveModeTab: View {
+  let glyph: Glyph
+  let label: String
+  let chosen: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: "6") {
+      if chosen {
+        Icon(glyph).size(.sm).foreground(.onPrimary)
+        Text(label).font(.sm).weight(.semibold).foreground(.onPrimary)
+      } else {
+        Icon(glyph).size(.sm).foreground(.foreground)
+        Text(label).font(.sm).weight(.semibold).foreground(.foreground)
+      }
+    }
+    .justify(.center)
+    .padding(.vertical, "10")
+    .background(chosen ? .primary : .transparent)
+    .border(chosen ? .primary : .border, .thin)
+    .corner("10")
+    .grow()
+    .shrink(.normal)
+    .role(.button)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// A credential of the RTMP ingest (`credRow`): its label, the value in a mono face on one line, and its copy.
+struct LiveCredential: View {
+  let label: String
+  let value: String
+  let onCopy: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(label.uppercased()).font(.xs).weight(.semibold).tracking(0.5).foreground(.muted)
+      HStack(alignment: .center, spacing: .none) {
+        Text(value).font(.sm).font(.mono).lineLimit(1).grow().shrink(.normal)
+        Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.sm).label("Copy \(label)").onPress { onCopy() }
+      }
+      .padding(.leading, "14")
+      .padding(.trailing, .xs)
+      .padding(.vertical, .xs)
+      .background(.card)
+      .border(.border, .thin)
+      .corner("10")
+    }
+  }
+}
+
+/// Stream Setup (`StreamConfigPanel`): a URL stream or an external app's ingest, and the stream's info.
+public struct LiveStreamPanel: View {
+  let session: LiveRoomSession
+  /// `url` or `rtmp` (External App).
+  @State private var mode = ""
+  @State private var streamUrl = ""
+  @State private var key: LiveRoomStreamKey? = none
+  @State private var generating = false
+  @State private var title = ""
+  @State private var details = ""
+  @State private var cover = ""
+  @State private var preview = ""
+  @State private var uploading = false
+  @State private var loading = false
+
+  func info() -> LiveRoomStreamInfo {
+    var info = LiveRoomStreamInfo()
+    info.title = title
+    info.image = cover
+    info.description = details
+    return info
+  }
+
+  /// The mode the room's stream says (`hasExistingKey ? 'rtmp' : 'url'`), its URL and its key.
+  func setUp() {
+    let room = session.room
+    streamUrl = (room?.activeStreamUrl ?? "").trimmed()
+    if let streamKey = room?.rtmpStreamKey, !streamKey.isEmpty {
+      key = LiveRoomStreamKey(rtmpUrl: room?.rtmpUrl ?? "", streamKey: streamKey)
+      mode = "rtmp"
+    } else {
+      mode = "url"
+    }
+  }
+
+  /// A URL stream of a live room is edited, not started again (`isEditingUrlStream`).
+  func editingUrlStream() -> Bool { session.room?.status == "live" && !(session.room?.activeStreamUrl ?? "").trimmed().isEmpty }
+
+  /// `ensureRoomLive`: a scheduled room goes live first.
+  func ensureLive(_ client: HTTPClient) async -> Bool {
+    let status = session.room?.status ?? ""
+    if status == "live" { return true }
+    if status == "scheduled" {
+      if await runLiveRoomCommand(client, session.roomId, "start") { return true }
+      toast.error("Failed to start room")
+      return false
+    }
+    toast.error("Room cannot be started")
+    return false
+  }
+
+  func startUrlStream() {
+    guard let client = session.client(), !streamUrl.trimmed().isEmpty, !loading else { return }
+    loading = true
+    let id = session.roomId
+    Task {
+      if await ensureLive(client) {
+        if await runLiveRoomRequest(client, liveRoomStreamStartRequest(id, url: streamUrl, info())) {
+          toast.success("Stream started")
+          await session.refresh()
+          session.panel = ""
+        } else {
+          toast.error("Failed to start stream")
+        }
+      }
+      loading = false
+    }
+  }
+
+  func generateKey() {
+    guard let client = session.client(), !generating else { return }
+    generating = true
+    let id = session.roomId
+    Task {
+      if await ensureLive(client) {
+        if let made = await generateLiveRoomStreamKey(client, id, info()) {
+          key = made
+        } else {
+          toast.error("Failed to generate stream key")
+        }
+      }
+      generating = false
+    }
+  }
+
+  func updateInfo() {
+    guard let client = session.client(), !loading else { return }
+    if mode == "url" && streamUrl.trimmed().isEmpty {
+      toast.error("Stream URL is required")
+      return
+    }
+    loading = true
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomStreamUpdateRequest(id, url: mode == "url" ? streamUrl : none, info())) {
+        toast.success("Stream info updated")
+        await session.refresh()
+      } else {
+        toast.error("Failed to update stream info")
+      }
+      loading = false
+    }
+  }
+
+  func pickCover() {
+    guard let client = session.client(), !uploading else { return }
+    let id = session.roomId
+    Task {
+      guard let picked = await PhotoPicker.pick(limit: 1).first else { return }
+      preview = picked.url.absoluteString
+      uploading = true
+      if let address = await uploadLiveRoomImage(client, id, picked) {
+        cover = address
+      } else {
+        toast.error("Failed to upload image")
+        preview = ""
+      }
+      uploading = false
+    }
+  }
+
+  func copy(_ text: String, _ label: String) {
+    Task {
+      await Pasteboard.general.setString(text)
+      toast.success("\(label) copied")
+    }
+  }
+
+  func choose(_ next: String) {
+    mode = next
+    // The External App tab makes its ingest as it opens (`useEffect` on `mode`).
+    if next == "rtmp" && key == none { generateKey() }
+  }
+
+  func urlSection() -> View {
+    VStack(alignment: .leading, spacing: "10") {
+      TextField($streamUrl, "Stream URL (m3u8, Icecast, etc.)").keyboard(.url).autocapitalize(.none).autocorrect(false)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+
+  func rtmpSection() -> View {
+    VStack(alignment: .leading, spacing: "10") {
+      if let made = key {
+        VStack(alignment: .leading, spacing: .md) {
+          LiveCredential(label: "RTMP URL", value: made.rtmpUrl, onCopy: { copy(made.rtmpUrl, "RTMP URL") })
+          LiveCredential(label: "Stream Key", value: made.streamKey, onCopy: { copy(made.streamKey, "Stream key") })
+          HStack(alignment: .start, spacing: "6") {
+            Icon(.informationFill).size(.sm).foreground(.muted)
+            Text("Use these in OBS or your streaming app. Audio will play in the room once you start streaming.")
+            .font(.sm)
+            .leading("18px")
+            .foreground(.muted)
+            .grow()
+            .shrink(.normal)
+          }
+          Button {
+            Icon(.refresh)
+            Text("Regenerate key")
+          }
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .disabled(generating)
+          .onPress {
+            key = none
+            generateKey()
+          }
+          .alignSelf(.center)
+        }
+      } else {
+        VStack(alignment: .center, spacing: "10") {
+          ProgressView()
+          Text("Generating stream key...").font(.sm).foreground(.muted)
+        }
+        .padding(.vertical, .xl)
+        .frame(width: .full)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+
+  func infoSection() -> View {
+    VStack(alignment: .leading, spacing: "10") {
+      livePanelSection("Stream Info (optional)")
+      TextField($title, "Title").maxLength(200)
+      ZStack {
+        if !preview.isEmpty {
+          Image(preview).contentFit(.cover).frame(width: .full, height: LIVE_COVER_HEIGHT)
+        } else {
+          VStack(alignment: .center, spacing: .xs) {
+            Icon(.image).size(.lg).foreground(.muted)
+            Text("Cover image").font(.sm).weight(.medium).foreground(.muted)
+          }
+        }
+        if uploading { ProgressView() }
+      }
+      .alignment(.center)
+      .frame(width: .full, height: LIVE_COVER_HEIGHT)
+      .background(.card)
+      .border(.border, .thin)
+      .corner("10")
+      .clipped()
+      .role(.button)
+      .label("Cover image")
+      .onPress { pickCover() }
+      TextEditor($details).placeholder("Description").maxLength(500).rows(2)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+
+  func footer() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if mode == "url" {
+        Button {
+          Icon(editingUrlStream() ? .saveLine : .playFill)
+          Text(editingUrlStream() ? "Save Stream Info" : "Start Stream")
+        }
+        .size(.lg)
+        .loading(loading)
+        .disabled(streamUrl.trimmed().isEmpty)
+        .onPress { if editingUrlStream() { updateInfo() } else { startUrlStream() } }
+        .frame(width: .full)
+      } else if key != none {
+        Button {
+          Icon(.saveLine)
+          Text("Save Stream Info")
+        }
+        .size(.lg)
+        .loading(loading)
+        .onPress { updateInfo() }
+        .frame(width: .full)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .xl)
+    .padding(.bottom, "4xl")
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      LivePanelHeader(title: "Stream Setup", onBack: { session.panel = "" })
+      HStack(alignment: .center, spacing: "10") {
+        LiveModeTab(glyph: .link, label: "Stream URL", chosen: mode == "url", onPress: { choose("url") })
+        LiveModeTab(glyph: .key2, label: "External App", chosen: mode == "rtmp", onPress: { choose("rtmp") })
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, .sm)
+      ScrollView {
+        VStack(alignment: .leading, spacing: .none) {
+          if mode == "url" { urlSection() }
+          if mode == "rtmp" { rtmpSection() }
+          infoSection()
+          footer()
+        }
+        .frame(width: .full)
+      }
+      .grow()
+    }
+    .frame(width: .full)
+    .task { if mode.isEmpty { setUp() } }
+  }
+}
+
+/// Room Settings (the sheet's `settings` panel): recording while the room is live, and Delete Room.
+public struct LiveSettingsPanel: View {
+  let session: LiveRoomSession
+
+  func record(_ start: Bool) {
+    guard let client = session.client() else { return }
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomRecordingRequest(id, start: start)) {
+        toast.success(start ? "Recording started" : "Recording saved")
+      } else {
+        toast.error(start ? "Failed to start recording" : "Failed to stop recording")
+      }
+    }
+  }
+
+  /// `handleDeleteRoom`: the room goes, and the reader with it.
+  func delete() {
+    guard let client = session.client() else { return }
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomDeleteRequest(id)) {
+        session.leave()
+        toast.success("Room deleted")
+      } else {
+        toast.error("Failed to delete room")
+      }
+    }
+  }
+
+  public var body: some View {
+    let recording = session.connection.isRecording
+    VStack(alignment: .leading, spacing: .none) {
+      LivePanelHeader(title: "Room Settings", onBack: { session.panel = "" })
+      VStack(alignment: .leading, spacing: .none) {
+        if session.room?.status == "live" {
+          HStack(alignment: .center, spacing: "14") {
+            if recording {
+              Icon(.checkboxBlankCircle).size("22").foreground(liveStreamTokens.color.rec)
+            } else {
+              Icon(.checkboxBlankCircleLine).size("22").foreground(.foreground)
+            }
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text("Recording").font("16").weight(.semibold)
+              Text(recording ? "Currently recording (max 1h)" : "Record room audio for replay").font(.sm).foreground(.muted)
+            }
+            .grow()
+            .shrink(.normal)
+            Button(recording ? "Stop" : "Start")
+            .size(.sm)
+            .tint(recording ? .danger : .accent)
+            .onPress { record(!recording) }
+          }
+          .padding(.vertical, "14")
+        }
+        HStack(alignment: .center, spacing: "14") {
+          Icon(.deleteBinLine).size("22").foreground(liveRoomTokens.color.live)
+          VStack(alignment: .leading, spacing: "2xs") {
+            Text("Delete Room").font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
+            Text("Permanently remove this room").font(.sm).foreground(.muted)
+          }
+          .grow()
+          .shrink(.normal)
+        }
+        .padding(.vertical, "14")
+        .role(.button)
+        .label("Delete Room")
+        .onPress { delete() }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .grow()
+    }
+    .frame(width: .full)
+  }
+}

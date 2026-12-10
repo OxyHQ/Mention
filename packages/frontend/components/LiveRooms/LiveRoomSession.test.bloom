@@ -1,0 +1,100 @@
+import Core
+import LiveRooms
+
+func roomEvent(_ name: String, _ fields: String) -> LiveRoomSocketEvent {
+  LiveRoomSocketEvent(name: name, payload: try? JSON.parse(fields))
+}
+
+test("live room session: joining opens the sheet, folding docks the bar, and only Leave ends the room") {
+  let session = LiveRoomSession()
+  #expect(!session.isActive && !session.docked)
+  #expect(session.open("r1", me: "u1"))
+  #expect(session.isActive && session.expanded && !session.docked && session.roomId == "r1" && session.me == "u1")
+  session.panel = "insights"
+  session.collapse()
+  // Folded, the room stays the app's: its bar is at the foot of every page.
+  #expect(session.isActive && session.docked && session.panel == "")
+  session.expand()
+  #expect(session.expanded && !session.docked)
+  session.leave()
+  #expect(!session.isActive && !session.expanded && !session.docked && session.roomId == "" && session.room == none)
+  // Nothing to open while no room is joined.
+  session.expand()
+  #expect(!session.expanded)
+}
+
+test("live room session: the same room opens its sheet again, another room replaces it") {
+  let session = LiveRoomSession()
+  #expect(session.open("r1", me: "u1"))
+  session.collapse()
+  #expect(!session.open("r1", me: "u1"))
+  #expect(session.expanded && session.roomId == "r1")
+  #expect(session.open("r2", me: "u1"))
+  #expect(session.roomId == "r2" && session.expanded)
+  #expect(!session.open("", me: "u1"))
+  #expect(session.roomId == "r2")
+}
+
+test("live room session: another account in front leaves the other reader's room") {
+  let session = LiveRoomSession()
+  let _ = session.open("r1", me: "u1")
+  session.viewerChanged("u1")
+  #expect(session.isActive)
+  session.viewerChanged("u2")
+  #expect(!session.isActive)
+}
+
+test("live room session: the host is the room's host role, else the room's own host") {
+  let session = LiveRoomSession()
+  let _ = session.open("r1", me: "u1")
+  #expect(!session.isHost)
+}
+
+test("live room connection: the room's stream and recording follow the socket, for this room only") {
+  let connection = LiveRoomConnection()
+  connection.handle(roomEvent("room:stream:started", "{\"roomId\":\"\",\"title\":\"Ep 1\",\"startedAt\":\"2026-12-10T10:00:00Z\",\"durationSec\":3600}"))
+  #expect(connection.activeStream?.title == "Ep 1" && connection.activeStream?.image == none)
+  #expect(connection.activeStream?.startedAt == "2026-12-10T10:00:00Z" && connection.activeStream?.durationSec == 3600.0)
+  connection.handle(roomEvent("room:recording:started", "{\"roomId\":\"\",\"recordingId\":\"x\"}"))
+  #expect(connection.isRecording)
+  connection.handle(roomEvent("room:recording:stopped", "{\"roomId\":\"other\"}"))
+  #expect(connection.isRecording)
+  connection.handle(roomEvent("room:recording:stopped", "{\"roomId\":\"\"}"))
+  #expect(!connection.isRecording)
+  connection.handle(roomEvent("room:stream:stopped", "{\"roomId\":\"\"}"))
+  #expect(connection.activeStream == none)
+}
+
+test("live room connection: the server ending the room tells the session once") {
+  let connection = LiveRoomConnection()
+  var ended = 0
+  connection.listen(onEnded: { ended += 1 }, onPeople: {})
+  connection.handle(roomEvent("room:ended", "{\"roomId\":\"other\"}"))
+  #expect(ended == 0 && !connection.ended)
+  connection.handle(roomEvent("room:ended", "{\"roomId\":\"\"}"))
+  #expect(ended == 1 && connection.ended && connection.phase == "ended")
+}
+
+test("live room: the stream shown is the socket's, else the room's own") {
+  let room = LiveRoomInfo(id: "r", title: "T", host: "h", status: "live", streamTitle: "Radio", streamDurationSec: 60.0)
+  #expect(liveRoomStreamOf(none, room)?.title == "Radio" && liveRoomStreamOf(none, room)?.durationSec == 60.0)
+  #expect(liveRoomStreamOf(LiveRoomStream(title: "Live"), room)?.title == "Live")
+  #expect(liveRoomStreamOf(none, LiveRoomInfo(id: "r", title: "T", host: "h", status: "live")) == none)
+  #expect(liveRoomStreamOf(none, LiveRoomInfo(id: "r", title: "T", host: "h", status: "live", activeStreamUrl: "https://s/x.m3u8"))?.title == none)
+}
+
+test("live room: the stream's clock and the room's duration read as the original's") {
+  #expect(liveRoomClock(65.0, withHours: false) == "1:05")
+  #expect(liveRoomClock(3725.0, withHours: true) == "1:02:05")
+  #expect(liveRoomClock(-3.0, withHours: false) == "0:00")
+  let start = Date.parse(iso8601: "2026-12-10T10:00:00Z") ?? Date.now
+  #expect(liveRoomDuration("2026-12-10T10:00:00Z", now: start.addingTimeInterval(42.0)) == "42s")
+  #expect(liveRoomDuration("2026-12-10T10:00:00Z", now: start.addingTimeInterval(303.0)) == "5m 3s")
+  #expect(liveRoomDuration("2026-12-10T10:00:00Z", now: start.addingTimeInterval(3900.0)) == "1h 5m")
+  #expect(liveRoomDuration("2026-12-10T10:00:00Z", now: start.addingTimeInterval(-5.0)) == "—")
+  #expect(liveRoomDuration(none, now: start) == "—")
+  let episode = LiveRoomStream(startedAt: "2026-12-10T10:00:00Z", durationSec: 100.0)
+  #expect(liveRoomStreamElapsed(episode, now: start.addingTimeInterval(30.5)) == 30.0)
+  #expect(liveRoomStreamElapsed(episode, now: start.addingTimeInterval(500.0)) == 100.0)
+  #expect(liveRoomStreamElapsed(LiveRoomStream(startedAt: "2026-12-10T10:00:00Z"), now: start) == 0.0)
+}
