@@ -74,6 +74,15 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
     });
   }
+  // The Bloom app against Bloom's, oxy's and Gemies' origin/bloom, as the beta deploy builds it
+  // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules.
+  if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/frontend/bloom.json')) {
+    checks.push({
+      name: 'Bloom app against origin/bloom',
+      when: (files) => files.some((f) => f.startsWith('packages/frontend/')),
+      command: () => ['bash', ['scripts/check-bloom-against-origin.sh', '--hook']],
+    });
+  }
   const only = (re) => (files) => files.filter((f) => re.test(f));
   // Other languages: each runs only when its files changed and its tool is installed.
   checks.push(

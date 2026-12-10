@@ -48,6 +48,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 ## Testing
 
 - Run the suite of the package you changed (`bun run test:backend`, `test:mcp`, `test:shared-types`; `bloom check` and `bloom test` in `packages/frontend`); run backend tests from `packages/backend`, not the root.
+- Before pushing `packages/frontend` to `bloom`, run `scripts/check-bloom-against-origin.sh` (the pre-push hook runs it when the push touches the app). Why: the beta deploy builds the app against Bloom's, oxy's and Gemies' `origin/bloom` with no node_modules, not against the shared checkouts beside this one, so a name that only exists there (unpushed Bloom work, a TS declaration in node_modules) passes `bloom check` here and fails every beta deploy.
 - Done means `bun run lint` and `bun run check` pass and the tests for the changed behaviour exist.
 - CI runs only on PRs based on `main`; test a stack locally before retargeting.
 
