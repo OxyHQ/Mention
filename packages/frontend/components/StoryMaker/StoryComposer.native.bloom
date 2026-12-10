@@ -23,6 +23,8 @@ let STORY_EDITOR_TRASH = 56.0
 let STORY_EDITOR_AVATAR = 22.0
 /// A tool's disc, back's, the audience pills' height and the arrow's: 44 (Instagram's).
 let STORY_EDITOR_TOOL = 44.0
+/// The margin round a layer a finger still takes it by: 12.
+let STORY_EDITOR_GRAB = 12.0
 /// The "more tools" chevron's pill: 44 by 28.
 let STORY_EDITOR_CHEVRON = 28.0
 /// The audience strip's room above its pills, under the card: 32 (Instagram's).
@@ -71,9 +73,19 @@ public struct StoryComposer: View {
   /// The canvas's size in points, for turning a drag into fractions of it.
   @State private var canvasWidth: Double = 0.0
   @State private var canvasHeight: Double = 0.0
-  /// The layer under the finger and where it was when the gesture began.
+  /// The layer the fingers hold (shown with the guides and the trash), and where it was when the drag and the pinch began.
   @State private var moving: String? = none
   @State private var from: StoryCanvasPlacement = StoryCanvasPlacement()
+  @State private var pinchFrom: StoryCanvasPlacement = StoryCanvasPlacement()
+  /// A drag and a pinch of the canvas are under way, and the layer they hold (none: the shared card, or nothing).
+  @State private var dragging: Bool = false
+  @State private var pinching: Bool = false
+  @State private var held: String? = none
+  /// The layer touched last: a pinch that starts with no drag holds it.
+  @State private var touched: String? = none
+  /// Each layer's size as laid out (before its own scale), for finding the one under a finger.
+  @State private var widths: [String: Double] = [:]
+  @State private var heights: [String: Double] = [:]
   @State private var guideX: Bool = false
   @State private var guideY: Bool = false
   @State private var overTrash: Bool = false
@@ -126,88 +138,6 @@ public struct StoryComposer: View {
     StoryCanvasPlacement(x: layer.x, y: layer.y, scale: layer.scale, rotation: layer.rotation)
   }
 
-  func move(_ layer: StoryDraftLayer, _ dx: Double, _ dy: Double) {
-    // The first move of a gesture keeps where the layer was and brings it to the top.
-    let first = moving != layer.id
-    let began = first ? placement(layer) : from
-    let base = first ? storyDraftToFront(draft, layer.id) : draft
-    if first {
-      moving = layer.id
-      from = began
-    }
-    let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
-    // A tap of the phone as a guide catches the layer, and as it comes over the trash.
-    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
-    guideX = moved.guideX
-    guideY = moved.guideY
-    let place = moved.placement
-    let trash = storyCanvasOverTrash(fingerX: place.x, fingerY: place.y)
-    if trash && !overTrash { Haptics.impact(.medium) }
-    overTrash = trash
-    draft = storyDraftPlacing(base, layer.id, x: place.x, y: place.y, scale: place.scale, rotation: place.rotation)
-  }
-
-  func pinch(_ layer: StoryDraftLayer, _ scale: Double, _ turn: Double) {
-    let first = moving != layer.id
-    let began = first ? placement(layer) : from
-    let base = first ? storyDraftToFront(draft, layer.id) : draft
-    if first {
-      moving = layer.id
-      from = began
-    }
-    let pinched = storyCanvasPinched(began, scale: scale, rotation: turn)
-    // A turn caught square to the frame taps the phone once.
-    if storyRotationSnapped(pinched.rotation) && pinched.rotation != layer.rotation { Haptics.selection() }
-    draft = storyDraftPlacing(base, layer.id, x: pinched.x, y: pinched.y, scale: pinched.scale, rotation: pinched.rotation)
-  }
-
-  /// The finger lifted: a layer let go over the trash is deleted; the next gesture starts from where it is now.
-  func settle() {
-    if let id = moving, overTrash { draft = storyDraftRemoving(draft, id) }
-    moving = none
-    guideX = false
-    guideY = false
-    overTrash = false
-  }
-
-  func press(_ layer: StoryDraftLayer) {
-    draft = storyDraftToFront(draft, layer.id)
-    if layer.type == .text {
-      editing = layer
-      tool = .text
-    }
-  }
-
-  /// Words the text tool finished: a new text layer, or the one edited; emptied words remove it.
-  func wrote(_ words: String, _ style: StoryDraftStyle) {
-    let said = words.trimmed()
-    let current = draft
-    var next = current
-    if let old = editing {
-      if said.isEmpty {
-        next = storyDraftRemoving(current, old.id)
-      } else {
-        var changed = old
-        changed.text = said
-        changed.style = style
-        next = storyDraftReplacing(current, changed)
-      }
-    } else if !said.isEmpty {
-      next = storyDraftAdding(
-        current,
-        StoryDraftLayer(id: storyDraftLayerId(current, .text), type: .text, text: said, style: style),
-      )
-    }
-    draft = next
-    editing = none
-    tool = .closed
-  }
-
-  func drew(_ strokes: [StoryDraftStroke]) {
-    draft = storyDraftDrawing(draft, strokes)
-    tool = .closed
-  }
-
   // MARK: The shared card
 
   func cardPlace(_ current: StoryShared) -> StoryCanvasPlacement {
@@ -249,6 +179,157 @@ public struct StoryComposer: View {
     cardHeld = false
     guideX = false
     guideY = false
+  }
+
+  func layer(_ id: String) -> StoryDraftLayer? { draft.layers.first(where: { $0.id == id }) }
+
+  /// A layer's size as laid out, kept when it changes.
+  func sized(_ id: String, _ width: Double, _ height: Double) {
+    if widths[id] != width {
+      var w = widths
+      w[id] = width
+      widths = w
+    }
+    if heights[id] != height {
+      var h = heights
+      h[id] = height
+      heights = h
+    }
+  }
+
+  /// The layer under a point of the canvas (from its top leading corner), the topmost first, with a margin round each for the
+  /// finger; none off every layer (a drawing is never held: it lies under the rest).
+  func layerAt(_ px: Double, _ py: Double) -> String? {
+    for one in draft.layers.reversed() {
+      if one.type == .drawing { continue }
+      let w = widths[one.id] ?? 0.0
+      let h = heights[one.id] ?? 0.0
+      if w <= 0.0 || h <= 0.0 { continue }
+      let grown = storyStickerScale(storyDraftOverlay(one), frameWidth: canvasWidth)
+      // `.layerAlignment(x:y:)` puts the layer's own point at x, y of it on the canvas's x, y; its scale grows it about its middle.
+      let cx = one.x * (canvasWidth - w) + w / 2.0
+      let cy = one.y * (canvasHeight - h) + h / 2.0
+      if abs(px - cx) <= w * grown / 2.0 + STORY_EDITOR_GRAB && abs(py - cy) <= h * grown / 2.0 + STORY_EDITOR_GRAB { return one.id }
+    }
+    return none
+  }
+
+  /// A finger moving on the canvas: the layer it went down on follows it (brought to the front, caught by the middle's guides,
+  /// deleted when let go over the trash), or off the layers the shared card does.
+  func dragged(_ dx: Double, _ dy: Double, _ sx: Double, _ sy: Double) {
+    let starting = !dragging
+    let found = starting && !pinching ? layerAt(sx, sy) : held
+    if starting {
+      dragging = true
+      if !pinching { held = found }
+    }
+    guard let id = found, let current = layer(id) else {
+      moveCard(dx, dy)
+      return
+    }
+    let began = starting ? placement(current) : from
+    let base = starting ? storyDraftToFront(draft, id) : draft
+    if starting {
+      moving = id
+      touched = id
+      from = began
+    }
+    let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
+    // A tap of the phone as a guide catches the layer, and as the finger comes over the trash.
+    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
+    guideX = moved.guideX
+    guideY = moved.guideY
+    let fingerX = canvasWidth > 0.0 ? (sx + dx) / canvasWidth : 0.5
+    let fingerY = canvasHeight > 0.0 ? (sy + dy) / canvasHeight : 0.5
+    let trash = storyCanvasOverTrash(fingerX: fingerX, fingerY: fingerY)
+    if trash && !overTrash { Haptics.impact(.medium) }
+    overTrash = trash
+    draft = storyDraftPlacing(base, id, x: moved.placement.x, y: moved.placement.y, scale: current.scale, rotation: current.rotation)
+  }
+
+  /// Two fingers pinching and turning on the canvas: the layer they hold (the dragged one, else the one touched last) grows and
+  /// turns about where it is, snapping square to the frame; off the layers the shared card does.
+  func pinched(_ scale: Double, _ turn: Double) {
+    let starting = !pinching
+    let found = starting && !dragging ? touched : held
+    if starting {
+      pinching = true
+      if !dragging { held = found }
+    }
+    guard let id = found, let current = layer(id) else {
+      pinchCard(scale, turn)
+      return
+    }
+    let began = starting ? placement(current) : pinchFrom
+    if starting {
+      moving = id
+      pinchFrom = began
+    }
+    let grown = storyCanvasPinched(began, scale: scale, rotation: turn)
+    // A turn caught square to the frame taps the phone once.
+    if storyRotationSnapped(grown.rotation) && grown.rotation != current.rotation { Haptics.selection() }
+    draft = storyDraftPlacing(draft, id, x: current.x, y: current.y, scale: grown.scale, rotation: grown.rotation)
+  }
+
+  /// The fingers lifted: a layer let go over the trash is deleted; the next gesture starts from where things are now.
+  func settle() {
+    if let id = moving, overTrash { draft = storyDraftRemoving(draft, id) }
+    moving = none
+    held = none
+    guideX = false
+    guideY = false
+    overTrash = false
+    settleCard()
+  }
+  func dragEnded() {
+    dragging = false
+    if !pinching { settle() }
+  }
+
+  func pinchEnded() {
+    pinching = false
+    if !dragging { settle() }
+  }
+
+
+
+  func press(_ layer: StoryDraftLayer) {
+    touched = layer.id
+    draft = storyDraftToFront(draft, layer.id)
+    if layer.type == .text {
+      editing = layer
+      tool = .text
+    }
+  }
+
+  /// Words the text tool finished: a new text layer, or the one edited; emptied words remove it.
+  func wrote(_ words: String, _ style: StoryDraftStyle) {
+    let said = words.trimmed()
+    let current = draft
+    var next = current
+    if let old = editing {
+      if said.isEmpty {
+        next = storyDraftRemoving(current, old.id)
+      } else {
+        var changed = old
+        changed.text = said
+        changed.style = style
+        next = storyDraftReplacing(current, changed)
+      }
+    } else if !said.isEmpty {
+      next = storyDraftAdding(
+        current,
+        StoryDraftLayer(id: storyDraftLayerId(current, .text), type: .text, text: said, style: style),
+      )
+    }
+    draft = next
+    editing = none
+    tool = .closed
+  }
+
+  func drew(_ strokes: [StoryDraftStroke]) {
+    draft = storyDraftDrawing(draft, strokes)
+    tool = .closed
   }
 
   // MARK: Keeping and sharing
@@ -478,15 +559,15 @@ public struct StoryComposer: View {
     .frame(width: .full)
   }
 
+  /// A layer where it lies: a press brings it to the front (words open the text tool). Its drag and pinch are the canvas's, which
+  /// finds the layer under the fingers: a gesture of the layer's own would get no second finger off it. Its size and press are its
+  /// own, before `.layerAlignment` makes it a layer of the whole canvas.
   func layerView(_ layer: StoryDraftLayer) -> View {
     StoryOverlayContent(overlay: storyDraftOverlay(layer), frameWidth: canvasWidth)
-    .layerAlignment(x: layer.x, y: layer.y)
-    .drag { d in move(layer, d.x, d.y) }
-    .onDragEnded { _ in settle() }
-    .pinch { p in pinch(layer, p.scale, p.rotation) }
-    .onPinchEnded { _ in settle() }
+    .onLayout { size in sized(layer.id, size.width, size.height) }
     .onPress { press(layer) }
     .label(storyOverlayLabel(storyDraftOverlay(layer)))
+    .layerAlignment(x: layer.x, y: layer.y)
   }
 
   /// The canvas: the ground, the drawing, the layers, and while a layer moves its guides and the trash.
@@ -494,10 +575,6 @@ public struct StoryComposer: View {
     ZStack {
       StoryPreview(item: storyDraftGround(draft))
       .frame(width: .full, height: .full)
-      .drag { d in moveCard(d.x, d.y) }
-      .onDragEnded { _ in settleCard() }
-      .pinch { p in pinchCard(p.scale, p.rotation) }
-      .onPinchEnded { _ in settleCard() }
       .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
       if let prompt = draft.respondsTo {
         HStack(alignment: .center, spacing: .xs) {
@@ -548,6 +625,12 @@ public struct StoryComposer: View {
         toolColumn()
       }
     }
+    // Every gesture on the story is the canvas's (Instagram's): one finger moves the layer it went down on, two pinch and turn it
+    // wherever they are, and off the layers they move and size the shared card.
+    .drag { d in dragged(d.x, d.y, d.startX, d.startY) }
+    .onDragEnded { _ in dragEnded() }
+    .pinch { p in pinched(p.scale, p.rotation) }
+    .onPinchEnded { _ in pinchEnded() }
     .frame(width: .full)
     .aspectRatio(STORY_RATIO)
     .background(.black)
