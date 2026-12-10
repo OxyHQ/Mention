@@ -1,0 +1,117 @@
+// The reader's starter packs (`app/(app)/starter-packs/index.bloom`): the toolbar's "Starter Packs" with New, then the packs the reader
+// made, each a `StarterPackCard` opening `/starter-packs/<id>`; none is the empty state with "Create Starter Pack". Signed out it is the
+// sign-in prompt (`SessionGate`). The packs are read again whenever the screen comes back in front (a pack made, edited or deleted
+// elsewhere shows) and when the account changes. One source for the web and Android.
+
+import Cards
+import Core
+import Home
+import Illustrations
+import Profile
+import Session
+
+/// The toolbar's title.
+func starterPacksTitle() -> String { String(localized: "starterPacks.title", defaultValue: "Starter Packs") }
+
+/// The directory's page: its scroller (12 at the sides, 10 on top) under the toolbar's "Starter Packs", Back, and New
+/// (`/starter-packs/create`) once the reader can make one.
+func starterPacksPage(_ inner: View, canCreate: Bool) -> View {
+  ScrollView {
+    VStack(spacing: .none) { inner }
+    .padding(.horizontal, .md)
+    .padding(.top, "10")
+    .frame(width: .full)
+  }
+  .frame(width: .full)
+  .topToolbar(
+    TopToolbar(starterPacksTitle())
+      .presentation(.floating)
+      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .toolbar(
+        Group {
+          if canCreate { Button("New").onPress { push(href: "/starter-packs/create") } }
+        },
+      )
+      .inPage(),
+  )
+  .documentTitle("Starter Packs")
+}
+
+/// Three cards' skeleton (`StarterPackCardSkeleton`), while the packs are read.
+struct StarterPacksSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .none) {
+        for index in 0..<3 { StarterPackCardSkeleton().id(index) }
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The directory's skeleton page while the session is read: no New yet, as the original before `canUsePrivateApi`.
+struct StarterPacksSkeletonPage: View {
+  var body: some View { starterPacksPage(StarterPacksSkeleton(), canCreate: false) }
+}
+
+public struct StarterPacksScreen: View {
+  var body: some View {
+    SessionGate(
+      title: starterPacksTitle(),
+      label: String(localized: "starterPacks.signInRequired", defaultValue: "Sign in to use starter packs"),
+      description: String(
+        localized: "starterPacks.signInRequiredDesc",
+        defaultValue: "A starter pack is a set of accounts you recommend following together.",
+      ),
+      pending: StarterPacksSkeletonPage(),
+    ) {
+      StarterPacksDirectory()
+    }
+  }
+}
+
+/// The signed-in directory.
+struct StarterPacksDirectory: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var packs: [StarterPack] = []
+  @State private var loaded: Bool = false
+
+  /// `starterPacksService.list({ mine: true })`; a failed read keeps what was shown (the original only logs it).
+  func read() async {
+    if let body = try? await starterPackSend(ownStarterPacksRequest(), client) {
+      packs = starterPacks(body)
+    }
+    loaded = true
+  }
+
+  func content() -> View {
+    if !loaded {
+      StarterPacksSkeleton()
+    } else if packs.isEmpty {
+      // `illustration: 'collections'`, 36 above and below, 20 at the sides; the strings are the original's own.
+      EmptyState("No starter packs yet")
+      .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
+      .description("Create a starter pack to help others discover great accounts")
+      .action(
+        Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { push(href: "/starter-packs/create") },
+      )
+      .padding(.vertical, "36")
+      .padding(.horizontal, .xl)
+    } else {
+      VStack(spacing: .none) {
+        for pack in packs {
+          StarterPackCard(pack: starterPackCard(pack), onPress: { push(href: "/starter-packs/\(percentEncoded(pack.id))") })
+          .id(pack.id)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    starterPacksPage(content(), canCreate: true)
+    .task(id: session.accountId ?? "") { await read() }
+    .onScreenFocus { if loaded { Task { await read() } } }
+  }
+}

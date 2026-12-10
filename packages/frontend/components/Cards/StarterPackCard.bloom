@@ -1,15 +1,12 @@
-// A starter pack as a card (`components/StarterPackCard.tsx` with no TS), Bluesky's layout: the
-// members' faces (or the pack's rocket mark), the name, "Starter pack by @handle", the description
-// and the counts, on Bloom's outlined card.
-//
-// The `.bloom` screens and Android draw this; the TSX stays the TS callers' until this keeps
-// their contract (the corpus lane owns it once gated). Gaps against React, with their
-// owners: "by you" for the reader's own pack (the session, de-ts-1: signed out nothing is yours)
-// and the press scale (`PressableScale`).
+// A starter pack as a row (`components/StarterPackCard.tsx`, the one every list of packs draws: the directory, a profile's tab,
+// Search, the feed's suggestions): the pack's picture or its members' faces (40, the conversation cluster, four at most), then the
+// name, "Starter pack by @handle" (by you on the reader's own), the description and the counts, over the row's bottom hairline; an
+// action (a Follow all) sits under the details, in line with them.
 import Core
+import Session
 
-/// The most faces in the row before the `+N` chip.
-private let maxRowAvatars = 6
+/// The most faces in the cluster before the count (`MAX_ROW_AVATARS`).
+private let maxRowAvatars = 4
 
 /// A member face, as Bloom's `AvatarGroup` reads one.
 public struct StarterPackFace {
@@ -30,6 +27,8 @@ public struct StarterPackCardData: Equatable {
   public let id: String
   public let name: String
   public var description: String? = none
+  /// The picture assigned to the pack, drawn in place of the faces.
+  public var avatar: String? = none
   public var creator: StarterPackCreator? = none
   public var memberCount: Int = 0
   public var useCount: Int = 0
@@ -44,103 +43,132 @@ public struct StarterPackCardData: Equatable {
 public struct StarterPackCard: View {
   let pack: StarterPackCardData
   var onPress: (() -> Unit)? = none
-  /// A press on the byline, with the creator's username; the byline is plain text without it.
+  /// A press on the byline, with the creator's username; their profile when none.
   var onCreatorPress: ((String) -> Unit)? = none
-  /// The reader made this pack: the byline reads "Starter pack by you" and is not pressable.
+  /// The reader made this pack (also known from the creator's id and the session): the byline reads "Starter pack by you" and is not pressable.
   var isOwner: Bool = false
-  /// The member faces, in place of the URI facepile. The web's adapter passes the faces drawn from
-  /// `memberProfiles` (each face's kind and character) until `AvatarGroup` takes identities.
+  /// The member faces, in place of the URI cluster. The web's adapter passes the faces drawn from `memberProfiles` (each face's
+  /// kind and character) until `AvatarGroup` takes identities.
   var faces: View? = none
   /// Hides the description (the compact variant notifications use).
   var noDescription: Bool = false
-  /// An action inside the card, under its stats (a Follow all).
+  /// An action under the details (a Follow all).
   var footer: View? = none
 
-  var body: some View {
+  func own() -> Bool {
+    if isOwner { return true }
+    guard let id = pack.creator?.id, !id.isEmpty else { return false }
+    return id == MentionSession.shared.accountId
+  }
+
+  func byline() -> String? {
+    guard let creator = pack.creator else { return none }
+    return own() ? "Starter pack by you" : "Starter pack by @\(creator.username)"
+  }
+
+  /// What a screen reader hears (`accessibilityLabel`): the name, the byline, the accounts and the uses.
+  func spoken() -> String {
+    var parts = [pack.name]
+    if let creator = pack.creator { parts.append(own() ? "starter pack by you" : "starter pack by @\(creator.username)") }
+    parts.append("\(pack.memberCount) \(pack.memberCount == 1 ? "account" : "accounts")")
+    if pack.useCount > 0 { parts.append("used by \(pack.useCount) \(pack.useCount == 1 ? "person" : "people")") }
+    return parts.joined(separator: ", ")
+  }
+
+  func picture() -> View? {
+    if let avatar = pack.avatar, !avatar.isEmpty {
+      return Avatar(avatar).size(.xl)
+    }
+    if let faces { return faces }
+    if pack.memberAvatars.isEmpty { return none }
     let memberFaces = pack.memberAvatars
       .enumerated()
       .map { (index, uri) in StarterPackFace(id: "\(pack.id)-avatar-\(index)", uri: uri) }
-    let accounts = "\(pack.memberCount) \(pack.memberCount == 1 ? "account" : "accounts")"
+    return AvatarGroup(memberFaces)
+    .layout(.conversation)
+    .overflow(.count)
+    .size(.xl)
+    .max(maxRowAvatars)
+    .total(pack.totalMembers ?? pack.memberCount)
+    .initials()
+  }
+
+  var body: some View {
+    let members = "\(formatCompactNumber(Double(pack.memberCount))) \(pack.memberCount == 1 ? "account" : "accounts")"
     let used = pack.useCount
       > 0 ? " · Used by \(formatCompactNumber(Double(pack.useCount))) \(pack.useCount == 1 ? "person" : "people")" : ""
-    VStack(spacing: "10") {
-      if let faces {
-        faces
-      } else if !memberFaces.isEmpty {
-        AvatarGroup(memberFaces)
-        .size(.md)
-        .max(maxRowAvatars)
-        .total(pack.totalMembers ?? pack.memberCount)
-        .ringColor(.card)
-      } else {
-        IconCircle(.rocket2).frame(width: "4xl", height: "4xl").corner("10")
-      }
-      VStack(spacing: .xxs) {
-        Text(pack.name).font(.headline).weight(.semibold).leading("20px").lines(2)
-        if isOwner, pack.creator != none {
-          Text("Starter pack by you").font(.body).leading("18px").foreground(.muted).lines(1)
-        } else if let creator = pack.creator {
-          // The byline previews its creator on hover (`ProfileHoverCard`); the reader's own pack has none.
-          ProfileHoverCard(username: creator.username) {
-            Text("Starter pack by @\(creator.username)")
-            .font(.body)
-            .leading("18px")
-            .foreground(.muted)
-            .lines(1)
-            .role(.button)
-            .onPress { if let onCreatorPress { onCreatorPress(creator.username) } }
-            .pressFade("60")
+    VStack(spacing: .none) {
+      HStack(alignment: .top, spacing: .md) {
+        if let picture = picture() { picture }
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(pack.name).font("16").leading("20px").weight(.semibold).lines(2)
+          if let byline = byline() {
+            if own() {
+              Text(byline).font(.body).foreground(.muted).lines(1)
+            } else if let creator = pack.creator {
+              // The byline previews its creator on hover (`ProfileHoverCard`) and opens their profile.
+              ProfileHoverCard(username: creator.username) {
+                Text(byline)
+                .font(.body)
+                .foreground(.muted)
+                .lines(1)
+                .role(.button)
+                .onPress {
+                  if let onCreatorPress { onCreatorPress(creator.username) } else { push(href: "/@\(creator.username)") }
+                }
+                .pressFade("60")
+              }
+            }
           }
+          if !noDescription, let description = pack.description, !description.isEmpty {
+            Text(description).font(.body).foreground(.muted).lines(2)
+          }
+          Text("\(members)\(used)").font(.body2).weight(.medium).foreground(.muted)
         }
+        .flex("1")
       }
-      if !noDescription, let description = pack.description, !description.isEmpty {
-        Text(description).font(.body).lines(3)
+      .padding(.all, .md)
+      .frame(width: .full)
+      .role(.button)
+      .label(spoken())
+      .testID("starterpack-\(pack.id)")
+      .onPress { if let onPress { onPress() } }
+      // The footer lines up with the details: 64 in (12 + the 40 picture + 12), 12 at the end and under it.
+      if let footer {
+        VStack(alignment: .leading, spacing: .none) { footer }
+        .padding(.leading, "64")
+        .padding(.trailing, .md)
+        .padding(.bottom, .md)
+        .frame(width: .full)
       }
-      Text("\(accounts)\(used)").font(.sm).weight(.medium).leading("24px").foreground(.muted)
-      if pack.useCount >= 50 {
-        Text("\(formatCompactNumber(Double(pack.useCount))) users have joined!")
-        .font(.sm)
-        .weight(.semibold)
-        .leading("24px")
-        .foreground(.muted)
-      }
-      if let footer { footer }
     }
     .frame(width: .full)
-    .padding(.all, .lg)
-    .background(.card)
-    .corner(.md)
-    .border(.border, .hairline, .all)
-    .role(.button)
-    .testID("starterpack-\(pack.id)")
-    .onPress { if let onPress { onPress() } }
+    .border(.border, .thin, .bottom)
   }
 }
 
-/// The loading placeholder in the card's geometry: six faces, the title, the byline, a line.
+/// The skeleton's disc (`PACK_AVATAR_SIZE`) and its lines' heights.
+let STARTER_PACK_SKELETON_DISC = 40.0
+let STARTER_PACK_SKELETON_TITLE = 16.0
+let STARTER_PACK_SKELETON_LINE = 12.0
+let STARTER_PACK_SKELETON_TEXT = 14.0
+let STARTER_PACK_SKELETON_COUNT = 90.0
+
+/// The loading placeholder in the row's geometry: the 40 disc and four lines, over the same hairline.
 public struct StarterPackCardSkeleton: View {
   var body: some View {
-    VStack(spacing: "10") {
-      // Six faces, each 8 under the next (32 wide, 24 apart): one cell, each face's slot padded to its place.
-      ZStack {
-        for index in 0..<6 {
-          VStack(spacing: .none) { Skeleton("circle").frame(width: .xxxl, height: .xxxl) }
-          .padding(.leading, Double(index) * 24.0)
-          .id(index)
-        }
+    HStack(alignment: .top, spacing: .md) {
+      Skeleton("circle").frame(width: STARTER_PACK_SKELETON_DISC, height: STARTER_PACK_SKELETON_DISC)
+      VStack(alignment: .leading, spacing: "6") {
+        Skeleton("box").frame(width: "65%", height: STARTER_PACK_SKELETON_TITLE).corner(.xs)
+        Skeleton("box").frame(width: "45%", height: STARTER_PACK_SKELETON_LINE).corner(.xs)
+        Skeleton("box").frame(width: "80%", height: STARTER_PACK_SKELETON_TEXT).corner(.xs)
+        Skeleton("box").frame(width: STARTER_PACK_SKELETON_COUNT, height: STARTER_PACK_SKELETON_LINE).corner(.xs)
       }
-      .alignment(.topLeading)
-      .padding(.vertical, .xs)
-      VStack(spacing: "6") {
-        Skeleton("text").frame(width: "160")
-        Skeleton("text").frame(width: "120")
-      }
-      Skeleton("text").frame(width: "2/3")
+      .flex("1")
     }
+    .padding(.all, .md)
     .frame(width: .full)
-    .padding(.all, .lg)
-    .background(.card)
-    .corner(.md)
-    .border(.border, .hairline, .all)
+    .border(.border, .thin, .bottom)
   }
 }

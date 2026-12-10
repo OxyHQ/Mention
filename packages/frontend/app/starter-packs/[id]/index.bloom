@@ -1,0 +1,8 @@
+import StarterPacks
+
+/// A starter pack (`app/(app)/starter-packs/[id].tsx`, StarterPacks' `StarterPackDetailScreen`): anyone may read it; its owner edits it.
+struct StarterPackPage: View {
+  let id: String
+
+  var body: some View { StarterPackDetailScreen(id: id) }
+}

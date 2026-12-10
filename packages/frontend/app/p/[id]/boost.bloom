@@ -1,0 +1,7 @@
+/// The old address of a post's reposts (`/p/<id>/boost`, the original's `boost.bloom`): links already out there keep working, its entry
+/// replaced by `/p/<id>/reposts`.
+struct PostBoost: View {
+  let id: String
+
+  var body: some View { Redirect(to: "/p/\(id)/reposts") }
+}

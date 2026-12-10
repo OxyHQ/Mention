@@ -1,0 +1,8 @@
+import StarterPacks
+
+/// Editing a starter pack (`app/(app)/starter-packs/[id]/edit.tsx`, StarterPacks' `StarterPackEditScreen`): its owner's.
+struct StarterPackEditPage: View {
+  let id: String
+
+  var body: some View { StarterPackEditScreen(id: id) }
+}

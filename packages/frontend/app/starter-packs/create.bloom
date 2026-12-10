@@ -1,0 +1,6 @@
+import StarterPacks
+
+/// A new starter pack (`app/(app)/starter-packs/create.tsx`, StarterPacks' `StarterPackCreateScreen`).
+struct StarterPackCreatePage: View {
+  var body: some View { StarterPackCreateScreen() }
+}
