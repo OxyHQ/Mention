@@ -315,6 +315,7 @@ async function selectRecentEngagedVideoCandidates(
 const WATCH_TERM_LIMIT = 16;
 const WATCH_RELATED_SCAN_MS = 2_000;
 const WATCH_RECENT_SCAN_MS = 1_000;
+const WATCH_DEEP_SCAN_MS = 750;
 const WATCH_RECENT_FALLBACK_ROWS = 500;
 
 function watchSeedTerms(terms: string[] | null): string[] {
@@ -381,7 +382,7 @@ async function selectWatchCandidates(
   const db = getDb();
   // The controller authorized the anchor. Use public, published metadata only,
   // including when a readable private anchor or a concurrent edit reaches here.
-  const [[seed], anchorTopicRefs, anchorMediaRows, playlistNeighbors, coWatchScores] =
+  const [[seed], anchorTopicRefRows, anchorMediaRows, anchorPlaylistNeighbors, anchorCoWatch] =
     await Promise.all([
       db
         .select({
@@ -415,9 +416,16 @@ async function selectWatchCandidates(
       getCoWatchScores([anchorId], 20),
     ]);
 
-  const anchorDurationBand: VideoDurationBand | undefined = durationBandOf(
-    anchorMediaRows[0]?.durationSec,
-  );
+  // The other reads run beside the public/published one for speed, so they are
+  // used only when it found the anchor: a private or unpublished anchor seeds
+  // nothing from its topics, duration, playlists or co-watch.
+  const anchorIsPublic = seed !== undefined;
+  const anchorTopicRefs = anchorIsPublic ? anchorTopicRefRows : [];
+  const playlistNeighbors = anchorIsPublic ? anchorPlaylistNeighbors : new Map<string, number>();
+  const coWatchScores = anchorIsPublic ? anchorCoWatch : new Map<string, number>();
+  const anchorDurationBand: VideoDurationBand | undefined = anchorIsPublic
+    ? durationBandOf(anchorMediaRows[0]?.durationSec)
+    : undefined;
 
   const topics = watchSeedTerms([
     ...(seed?.topics ?? []),
@@ -550,16 +558,28 @@ async function selectWatchCandidates(
     if (seed?.authorId) deepConditions.push(eq(posts.oxyUserId, seed.authorId));
 
     const excludeWindowIds = [...windowById.keys(), ...(context.seenPostIds ?? [])];
+    // This one reads the whole corpus, not the media window, and runs on most
+    // Watch pages, so it gets the same kind of budget as the window scan.
     supplementalQueries.push(
-      db
-        .select({ ...getTableColumns(posts), watchRelatedness })
-        .from(posts)
-        .where(
-          and(or(...deepConditions), excludeSeenSql(excludeWindowIds), hasQualifyingVideo, where),
-        )
-        .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
-        .limit(Math.max(1, cap - relatedInWindow))
-        .catch(() => []),
+      withStatementTimeout(WATCH_DEEP_SCAN_MS, (tx) =>
+        tx
+          .select({ ...getTableColumns(posts), watchRelatedness })
+          .from(posts)
+          .where(
+            and(or(...deepConditions), excludeSeenSql(excludeWindowIds), hasQualifyingVideo, where),
+          )
+          .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
+          .limit(Math.max(1, cap - relatedInWindow)),
+      ).catch((error: unknown) => {
+        logger.debug('[videos] Watch deep match skipped', {
+          reason: isStatementTimeout(error)
+            ? 'statement timeout'
+            : error instanceof Error
+              ? error.message
+              : 'unknown',
+        });
+        return [];
+      }),
     );
   }
 
