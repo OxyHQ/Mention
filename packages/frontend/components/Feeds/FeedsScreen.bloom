@@ -5,15 +5,16 @@
 // above and below and a hairline under, in the page's 16 inset. A row opens the feed: a built-in feed or a trend by its descriptor
 // (`/feeds/view/<descriptor>`), a custom feed at `/feeds/<id>`.
 //
-// Signed in only, so not here until the session carries them: the pin buttons and the create button (`canEdit`: the
-// reader's feed preferences, `GET /feed/preferences`). The original hides both from a signed-out reader. Also not here:
-// a minor's account being offered no ranked feed (`useAgeProtections`), the trends the reader hid on another screen
+// Signed in, every row has its pin button beside it (`canEdit`: the reader's saved feeds, `FeedPins`), and the toolbar has Create
+// feed (`/feeds/new`; the original's page FAB, which the shell has no slot for). A signed-out reader gets neither, as in the original.
+// Not here yet: a minor's account being offered no ranked feed (`useAgeProtections`), the trends the reader hid on another screen
 // (the trends store), the accent folding of the search (`foldSearchText`: it compares lowercased), pull to refresh.
 
 import Cards
 import Core
 import Feed
 import Profile
+import Search
 import Session
 import Trends
 
@@ -48,16 +49,21 @@ func presetFeedIcon(_ id: String) -> View {
   .corner(.full)
 }
 
-/// A row of the directory (`styles.feedRow`): the leading 36, 12 from the text, 12 above and below, a hairline under.
-func feedsRow(_ leading: View, _ text: View, onPress: () -> Unit) -> View {
+/// A row of the directory (`styles.feedRow`): the leading 36, 12 from the text, 12 above and below, a hairline under; the row's body
+/// opens the feed and the pin button, when there is one, is its own press beside it.
+func feedsRow(_ leading: View, _ text: View, onPress: () -> Unit, pin: View? = none) -> View {
   HStack(alignment: .center, spacing: .md) {
-    leading
-    text.flex("1")
+    HStack(alignment: .center, spacing: .md) {
+      leading
+      text.flex("1")
+    }
+    .flex("1")
+    .role(.button)
+    .onPress { onPress() }
+    if let pin { pin }
   }
   .padding(.vertical, .md)
   .border(.border, "0.5", .bottom)
-  .role(.button)
-  .onPress { onPress() }
 }
 
 /// A row's title (`text-[15px] font-semibold`, one line).
@@ -77,6 +83,7 @@ public struct FeedsScreen: View {
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
+  private let pins = FeedPins.shared
 
   @State private var publicFeeds: [ProfileCollectionCard] = []
   @State private var myFeeds: [ProfileCollectionCard] = []
@@ -104,6 +111,17 @@ public struct FeedsScreen: View {
     }
   }
 
+  /// The pin button of a row (`PinButton`), signed in only (`canEdit`).
+  func pin(_ key: String, _ descriptor: String, _ name: String) -> View? {
+    if !pins.canEdit { return none }
+    let pinned = pins.isPinned(key)
+    return FeedPinButton(
+      pinned: pinned,
+      label: pinned ? "Unpin \(name)" : "Pin \(name)",
+      onPress: { pins.toggle(key, descriptor: descriptor, client) },
+    )
+  }
+
   /// A feed by its descriptor (`/feeds/view/<descriptor>`): the viewer reads it without pinning it.
   func openDescriptor(_ descriptor: String) {
     onOpen(.place(path: feedAddress(descriptor)))
@@ -112,7 +130,7 @@ public struct FeedsScreen: View {
   /// A trend opens as the feed of its term (`trend|<term>`), the press counted on the feeds surface.
   func openTrend(_ trend: Trend, rank: Int) {
     reportTrendPress(
-      client: mentionPublicClient(language: locale.identifier),
+      client: client,
       type: trend.type.rawValue,
       surface: "feeds",
       rank: rank,
@@ -168,6 +186,7 @@ public struct FeedsScreen: View {
             if let description = feed.description, !description.isEmpty { feedsRowLine(description, lines: 2) }
           },
           onPress: { onOpen(.place(path: card.path)) },
+          pin: pin(customFeedPinKey(feed.id), customFeedDescriptor(feed.id), feed.displayName),
         )
       }
     }
@@ -225,6 +244,7 @@ public struct FeedsScreen: View {
               feedsRowLine(preset.description, lines: 2)
             },
             onPress: { openDescriptor(preset.id) },
+            pin: pin(preset.id, preset.id, preset.label),
           )
           .id(preset.id)
         }
@@ -239,6 +259,7 @@ public struct FeedsScreen: View {
                 feedsRowLine(trendLine(trend))
               },
               onPress: { openTrend(trend, rank: index + 1) },
+              pin: pin("trend:\(trend.text)", "trend|\(trend.text)", trend.displayName),
             )
             .id(trend.id)
           }
@@ -260,12 +281,22 @@ public struct FeedsScreen: View {
         .presentation(.floating)
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
-          Button(Icon(.settings3))
+          HStack(spacing: .none) {
+            if pins.canEdit {
+              Button(Icon(.add))
+              .shape(.circle)
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { onOpen(.place(path: "/feeds/new")) }
+              .label(String(localized: "feeds.create.title", defaultValue: "Create feed"))
+            }
+            Button(Icon(.settings3))
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
             .onPress { onOpen(.place(path: "/settings/feed")) }
-            .label(String(localized: "sidebar.settings", defaultValue: "Settings")),
+            .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
+          },
         )
         .inPage(),
     )
@@ -283,11 +314,13 @@ public struct FeedsScreen: View {
       }
       loading = false
     }
+    // The reader's saved feeds, for the pins (`useFeedPreferences`), read once per account.
+    .task(id: session.accountId ?? "") { await pins.load(client) }
     // The live trends in the reader's language (the trends store's read); a failed read leaves the section out.
     .task(id: locale.identifier) {
       do {
         let page = try await fetchTrends(
-          client: mentionPublicClient(language: locale.identifier),
+          client: client,
           languages: locale.identifier == "" ? [] : [locale.identifier],
         )
         trends = Array(page.trends.prefix(feedsTrendLimit))

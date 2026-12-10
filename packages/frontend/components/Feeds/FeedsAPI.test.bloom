@@ -1,0 +1,170 @@
+import Feeds
+
+test("feeds: a feed, its reviews and the catalog are read by their encoded paths") {
+  let detail = feedDetailRequest("f 1")
+  #expect(detail.method == HTTPMethod.get)
+  #expect(detail.path == "/feeds/f%201")
+  let reviews = feedReviewsRequest("f1", page: 2)
+  #expect(reviews.path == "/feeds/f1/reviews")
+  #expect(reviews.query["page"] == "2")
+  #expect(reviews.query["limit"] == "20")
+  #expect(feedModulesRequest().path == "/feed/modules")
+  #expect(feedPreferencesRequest().path == "/feed/preferences")
+}
+
+test("feeds: subscribing is POST /feeds/:id/like, ending it DELETE") {
+  let on = feedSubscriptionRequest("f1", subscribe: true)
+  #expect(on.method == HTTPMethod.post)
+  #expect(on.path == "/feeds/f1/like")
+  let off = feedSubscriptionRequest("f1", subscribe: false)
+  #expect(off.method == HTTPMethod.delete)
+  #expect(off.path == "/feeds/f1/like")
+}
+
+test("feeds: a review sends the rating and the trimmed text, no text when empty") {
+  let written = submitFeedReviewRequest("f1", rating: 4, text: "  Good feed ")
+  #expect(written.method == HTTPMethod.post)
+  #expect(written.path == "/feeds/f1/reviews")
+  #expect(written.body?.object?["rating"]?.int == 4)
+  #expect(written.body?.object?["reviewText"]?.string == "Good feed")
+  let bare = submitFeedReviewRequest("f1", rating: 5, text: "   ")
+  #expect(bare.body?.object?["reviewText"] == none)
+}
+
+test("feeds: create is POST /feeds, edit PUT /feeds/:id, both with the payload") {
+  let payload = feedSavePayload(
+    title: "  News ",
+    description: " ",
+    isPublic: false,
+    mode: "chronological",
+    sources: [jsonObject(["module": String.encode("news"), "enabled": Bool.encode(true)])],
+    signals: [jsonObject(["module": String.encode("recency"), "enabled": Bool.encode(true)])],
+    filters: [],
+  )
+  let create = createFeedRequest(payload)
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/feeds")
+  #expect(create.body?.object?["title"]?.string == "News")
+  #expect(create.body?.object?["visibility"]?.string == "private")
+  #expect(create.body?.object?["description"] == none)
+  // Signals only in ranked mode.
+  #expect(create.body?.object?["definition"]?.object?["signals"]?.array?.count == 0)
+  #expect(create.body?.object?["definition"]?.object?["sources"]?.array?.count == 1)
+  let update = updateFeedRequest("f1", payload)
+  #expect(update.method == HTTPMethod.put)
+  #expect(update.path == "/feeds/f1")
+  let ranked = feedSavePayload(
+    title: "R",
+    description: " About ",
+    isPublic: true,
+    mode: "ranked",
+    sources: [],
+    signals: [jsonObject(["module": String.encode("recency"), "enabled": Bool.encode(true)])],
+    filters: [],
+  )
+  #expect(ranked.object?["definition"]?.object?["signals"]?.array?.count == 1)
+  #expect(ranked.object?["description"]?.string == "About")
+  #expect(ranked.object?["visibility"]?.string == "public")
+}
+
+test("feeds: a feed's page reads its owner, members, subscription and definition") {
+  let body = try JSON.parse(
+    "{\"_id\":\"f1\",\"title\":\"News\",\"ownerOxyUserId\":\"u1\",\"isLiked\":true,\"likeCount\":3,\"keywords\":[\"a\"],\"owner\":{\"id\":\"u1\",\"username\":\"nate\",\"name\":{\"displayName\":\"Nate\"}},\"members\":[{\"id\":\"u2\",\"username\":\"b\"}],\"definition\":{\"mode\":\"ranked\",\"sources\":[{\"module\":\"accounts\",\"enabled\":true,\"params\":{\"authorIds\":[\"u2\"]}}],\"signals\":[],\"filters\":[{\"module\":\"minFollowers\",\"enabled\":false}]}}",
+  )
+  let feed = feedDetail(body)
+  #expect(feed?.id == "f1")
+  #expect(feed?.owner?.username == "nate")
+  #expect(feedPersonHandle(feed?.owner) == "@nate")
+  #expect(feed?.members.count == 1)
+  #expect(feed?.isLiked == true)
+  #expect(feed?.likeCount == 3)
+  #expect(feed?.mode == "ranked")
+  #expect(feed?.sources.first?.module == "accounts")
+  #expect(feedStrings(feed?.sources.first?.params["authorIds"]) == ["u2"])
+  let states = feedModuleStates(feed?.filters ?? [])
+  #expect(states["minFollowers"]?.enabled == false)
+  #expect(feedDetail(try JSON.parse("{\"title\":\"x\"}")) == none)
+}
+
+test("feeds: reviews page on while there are more, the reviewer named or Anonymous") {
+  let page = feedReviewsPage(
+    try JSON.parse("{\"reviews\":[{\"id\":\"r1\",\"rating\":4,\"reviewText\":\"ok\",\"reviewer\":{\"id\":\"u\",\"username\":\"x\"}},{\"_id\":\"r2\",\"rating\":5}],\"page\":1,\"totalPages\":2}"),
+  )
+  #expect(page.reviews.count == 2)
+  #expect(page.next == 2)
+  #expect(feedReviewerName(page.reviews[0].reviewer) == "@x")
+  #expect(feedReviewerName(page.reviews[1].reviewer) == "Anonymous")
+  let last = feedReviewsPage(try JSON.parse("{\"reviews\":[],\"page\":2,\"totalPages\":2}"))
+  #expect(last.next == none)
+}
+
+test("feeds: pinning keeps the layout, adding a new feed at its end; unpinning keeps it saved") {
+  let saved = savedFeeds(
+    try JSON.parse("{\"data\":{\"savedFeeds\":[{\"key\":\"for_you\",\"descriptor\":\"for_you\",\"pinned\":true,\"order\":0}]}}"),
+  )
+  #expect(saved.count == 1)
+  let pinned = savedFeedsPinning(saved, key: customFeedPinKey("f1"), descriptor: customFeedDescriptor("f1"))
+  #expect(pinned.count == 2)
+  #expect(pinned[1].key == "custom:f1")
+  #expect(pinned[1].descriptor == "custom|f1")
+  #expect(pinned[1].pinned)
+  #expect(pinned[1].order == 1)
+  let unpinned = savedFeedsUnpinning(pinned, key: "custom:f1")
+  #expect(unpinned.count == 2)
+  #expect(!unpinned[1].pinned)
+  let put = saveFeedPreferencesRequest(unpinned)
+  #expect(put.method == HTTPMethod.put)
+  #expect(put.path == "/feed/preferences")
+  #expect(put.body?.object?["savedFeeds"]?.array?.count == 2)
+}
+
+test("feeds: the catalog groups modules in the builder's category order") {
+  let catalog = feedModuleCatalog(
+    try JSON.parse(
+      "{\"data\":{\"sources\":[{\"id\":\"keywords\",\"category\":\"source\",\"label\":\"Keywords\",\"params\":[{\"key\":\"keywords\",\"control\":\"multiselect\",\"labelKey\":\"k\",\"label\":\"Keywords\",\"maxItems\":2}],\"paramsSchema\":{\"properties\":{\"keywords\":{\"type\":\"array\"},\"slug\":{\"type\":\"string\"}}}}],\"signals\":[],\"filters\":[{\"id\":\"b\",\"category\":\"safety\"},{\"id\":\"a\",\"category\":\"quality\"},{\"id\":\"c\",\"category\":\"weird\"}]}}",
+    ),
+  )
+  #expect(catalog?.sources.count == 1)
+  #expect(catalog?.sources.first?.schemaOnly.map { $0.name } == ["slug"])
+  let groups = feedModuleGroups(catalog?.filters ?? [])
+  #expect(groups.map { $0.category } == ["quality", "safety", "weird"])
+  #expect(feedHumanize("minFollowers") == "Min Followers")
+  #expect(feedHumanize("apply_to_federated") == "Apply to federated")
+}
+
+test("feeds: params are cleaned, drafts folded in by the tag rule, and refs built in catalog order") {
+  let cleaned = feedCleanParams([
+    "empty": String.encode(""),
+    "list": Array.encode(["a", ""], { String.encode($0) }),
+    "none": Array.encode([""], { String.encode($0) }),
+    "n": Int.encode(3),
+  ])
+  #expect(cleaned["empty"] == none)
+  #expect(feedStrings(cleaned["list"]) == ["a"])
+  #expect(cleaned["none"] == none)
+  #expect(cleaned["n"]?.int == 3)
+
+  #expect(feedCommitTag(["Rust"], " rust ") == none)
+  #expect(feedCommitTag(["a", "b"], "c", max: 2) == none)
+  #expect(feedCommitTag(["a"], "  ") == none)
+  #expect(feedCommitTag(["a"], " b ") == ["a", "b"])
+
+  let catalog = feedModuleCatalog(
+    try JSON.parse(
+      "{\"sources\":[{\"id\":\"keywords\",\"category\":\"source\",\"params\":[{\"key\":\"keywords\",\"control\":\"multiselect\",\"maxItems\":5}],\"paramsSchema\":{\"properties\":{\"keywords\":{\"type\":\"array\"}}}},{\"id\":\"accounts\",\"category\":\"source\"},{\"id\":\"news\",\"category\":\"source\"}],\"signals\":[],\"filters\":[]}",
+    ),
+  )
+  let entries = catalog?.sources ?? []
+  var states: [String: FeedModuleState] = [:]
+  states["keywords"] = FeedModuleState(enabled: true, params: ["keywords": Array.encode(["ai"], { String.encode($0) })])
+  states["accounts"] = FeedModuleState(enabled: true)
+  states["news"] = FeedModuleState(enabled: false)
+  let merged = feedMergeDrafts("sources", entries, states, [feedDraftKey("sources", "keywords", "keywords"): " ml "])
+  #expect(feedStrings(merged["keywords"]?.params["keywords"]) == ["ai", "ml"])
+  let refs = feedModuleRefsJSON(entries, merged, authorIds: ["u1"])
+  #expect(refs.count == 2)
+  #expect(refs[0].object?["module"]?.string == "keywords")
+  #expect(refs[1].object?["module"]?.string == "accounts")
+  #expect(feedStrings(refs[1].object?["params"]?.object?["authorIds"]) == ["u1"])
+  #expect(createdFeedId(try JSON.parse("{\"_id\":\"n1\"}")) == "n1")
+}

@@ -1,0 +1,10 @@
+import Feeds
+
+/// A custom feed edited by its owner (`/feeds/<id>/edit`, `app/(app)/feeds/[id]/edit.tsx`): the builder with the stored definition.
+struct FeedEdit: View {
+  let id: String
+
+  var body: some View {
+    FeedEditScreen(id: id)
+  }
+}

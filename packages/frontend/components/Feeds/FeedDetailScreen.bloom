@@ -1,0 +1,701 @@
+// A custom feed's page (`app/(app)/feeds/[id].tsx`, `/feeds/<id>`). The toolbar is the feed: its 36 cover, its title (two lines)
+// over the owner's handle and the subscribers, which opens the feed's info; Subscribe (subscribing IS liking: `POST /feeds/:id/like`,
+// the one subscription every list of feeds reads) and the pin beside it. Under it the Recent, Profiles, Topics and Reviews tabs:
+// Recent is the feed itself (`custom|<id>`, the engine timeline) as every list of posts is drawn, the topic notices and the tabs
+// scrolling away with it; the others are the feed's members, its keywords and its reviews in the page's own scroller.
+//
+// The info (`FeedInfoContent`): the cover, the title, "By @owner", Share, the description, the subscribers, Subscribe and Pin,
+// Edit feed on the reader's own, and the report line. Reviews page by 20 with "Load more reviews"; "Write a review" opens the
+// dialog with the stars and the text.
+//
+// Anyone may read a feed. Subscribe, Pin and reviewing are the account's: signed out they open Oxy's sign-in in place. Signed in the
+// page sits in the supervised-account gate (`SupervisedFeatureGate`).
+
+import Cards
+import Core
+import Feed
+import Home
+import Illustrations
+import Lists
+import Profile
+import Search
+import Session
+import SettingsDialog
+
+/// The toolbar's title before the feed is read.
+func feedDetailTitle() -> String { "Feed" }
+
+let feedDetailSizes = defineTokens(
+  {
+    space: { cover: 36, infoCover: 48, reviewer: 36, topic: 40, block: 180, gutter: 20 },
+  },
+)
+
+/// The page's skeleton (`DetailSkeleton` under the plain toolbar): a title, a line, a block and five lines.
+struct FeedDetailSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "3/4", height: "28").corner(.sm)
+        Skeleton("box").frame(width: "45%", height: "14").corner("6")
+        Skeleton("box").frame(width: .full, height: feedDetailSizes.space.block).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: "14").corner("6").id(index)
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+struct FeedDetailSkeletonPage: View {
+  var body: some View {
+    ScrollView { FeedDetailSkeleton() }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(feedDetailTitle())
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+  }
+}
+
+public struct FeedDetailScreen: View {
+  let id: String
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.signedIn {
+      ListsFeatureGate(title: feedDetailTitle(), pending: FeedDetailSkeletonPage()) { FeedDetailPage(id: id) }
+    } else if session.resolving {
+      FeedDetailSkeletonPage()
+    } else {
+      FeedDetailPage(id: id)
+    }
+  }
+}
+
+/// Subscribe (`FeedSubscribeButton`): the shared follow toggle, Subscribe and Subscribed. The DOM does not draw Bloom's `FollowButton`
+/// yet, so it is Bloom's `Button` painted as that one is (as `EntityFollowButton` does).
+struct FeedSubscribeButton: View {
+  let subscribed: Bool
+  let busy: Bool
+  var grows: Bool = false
+  let onPress: () -> Void
+
+  func label() -> String {
+    subscribed
+      ? String(localized: "feeds.subscribed", defaultValue: "Subscribed")
+      : String(localized: "feeds.subscribe", defaultValue: "Subscribe")
+  }
+
+  var body: some View {
+    // A flex token per branch: every renderer takes a token, not a choice between two.
+    if grows {
+      Button(Text(label()).weight(.semibold)).style(.subtle).tint(.support).disabled(busy).flex("1").onPress { onPress() }
+    } else {
+      Button(Text(label()).weight(.semibold)).style(.subtle).tint(.support).disabled(busy).flex("none").onPress { onPress() }
+    }
+  }
+}
+
+/// A review's five stars filled to its rating (Bloom's `Rating` `stars`, which the DOM does not draw yet).
+struct FeedStars: View {
+  let value: Double
+
+  var body: some View {
+    HStack(spacing: "2xs") {
+      for index in 1...5 {
+        Icon(Double(index) <= value + 0.25 ? .starFill : .star).size("14").foregroundStyle(.primary).id(index)
+      }
+    }
+    .align(.center)
+    .label("\(Int(value)) of 5 stars")
+  }
+}
+
+/// The review dialog's stars (`RatingInput`): five 32 presses, the chosen one and those before it filled.
+struct FeedStarsInput: View {
+  @Binding var rating: Int?
+
+  var body: some View {
+    HStack(spacing: .xs) {
+      for index in 1...5 {
+        Icon((rating ?? 0) >= index ? .starFill : .star)
+        .size("2xl")
+        .foregroundStyle((rating ?? 0) >= index ? .primary : .muted)
+        .role(.button)
+        .label(index == 1 ? "1 star" : "\(index) stars")
+        .onPress { rating = index }
+        .id(index)
+      }
+    }
+    .align(.center)
+    .label("Rating")
+  }
+}
+
+/// The signed-in or signed-out page, once the session has said.
+struct FeedDetailPage: View {
+  let id: String
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let pins = FeedPins.shared
+  @State private var feed: FeedDetail? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var tab: String = "recent"
+  @State private var subscribing: Bool = false
+  @State private var infoOpen: Bool = false
+  // Reviews.
+  @State private var reviews: [FeedReview] = []
+  @State private var reviewsNext: Int? = none
+  @State private var reviewsLoaded: Bool = false
+  @State private var reviewsFailed: Bool = false
+  @State private var reviewsMore: Bool = false
+  @State private var writing: Bool = false
+  @State private var draftRating: Int? = none
+  @State private var draftText: String = ""
+  @State private var submitting: Bool = false
+
+  func load() async {
+    if id.isEmpty {
+      failed = true
+      loading = false
+      return
+    }
+    do {
+      let read = feedDetail(try await feedsSend(feedDetailRequest(id), client))
+      feed = read
+      failed = read == none
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  func own(_ shown: FeedDetail) -> Bool {
+    if let me = session.accountId, let owner = shown.ownerOxyUserId { return me == owner }
+    return false
+  }
+
+  func pinned() -> Bool { pins.isPinned(customFeedPinKey(id)) }
+
+  /// Pin or unpin (`onTogglePin`); signed out, Oxy's sign-in.
+  func togglePin() {
+    if !session.signedIn {
+      session.signIn()
+      return
+    }
+    pins.toggle(customFeedPinKey(id), descriptor: customFeedDescriptor(id), client)
+  }
+
+  /// Subscribe or unsubscribe (`subscription`): painted at once, the server's answer kept, put back with a toast if refused.
+  func toggleSubscribe() {
+    if !session.signedIn {
+      session.signIn()
+      return
+    }
+    guard let current = feed, !subscribing else { return }
+    let previous = current
+    var shown = current
+    let next = !shown.isLiked
+    shown.isLiked = next
+    shown.likeCount = max(0, shown.likeCount + (next ? 1 : -1))
+    feed = shown
+    subscribing = true
+    Task {
+      do {
+        let body = try await feedsSend(feedSubscriptionRequest(id, subscribe: next), client)
+        if let answer = feedSubscriptionAnswer(body) {
+          var settled = shown
+          settled.isLiked = answer.0
+          settled.likeCount = answer.1
+          feed = settled
+        }
+      } catch {
+        feed = previous
+        toast(String(localized: "feeds.subscribeError", defaultValue: "Couldn't update your subscription"), type: "error")
+      }
+      subscribing = false
+    }
+  }
+
+  /// Share (`onShare`): the feed's address on the web.
+  func share(_ shown: FeedDetail) {
+    Task {
+      await shareLink(
+        title: "\(shown.title) on Mention",
+        url: feedWebAddress(shown.id),
+        message: "Check out \"\(shown.title)\" on Mention!",
+      )
+      if feedShareCopies {
+        toast(String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied"), type: "success")
+      }
+    }
+  }
+
+  // MARK: Reviews
+
+  func loadReviews(page: Int) async {
+    do {
+      let read = feedReviewsPage(try await feedsSend(feedReviewsRequest(id, page: page), client))
+      reviews = page == 1 ? read.reviews : reviews + read.reviews
+      reviewsNext = read.next
+      reviewsFailed = false
+    } catch {
+      if isCancelled(error) { return }
+      reviewsFailed = true
+    }
+    reviewsLoaded = true
+    reviewsMore = false
+  }
+
+  func openWriter() {
+    if !session.signedIn {
+      session.signIn()
+      return
+    }
+    writing = true
+  }
+
+  func closeWriter() {
+    writing = false
+    draftRating = none
+    draftText = ""
+  }
+
+  /// Submit (`submitReview`): the dialog closes and the reviews are read again; a refusal keeps it open and says so.
+  func submitReview() {
+    guard let rating = draftRating, !submitting else { return }
+    submitting = true
+    Task {
+      do {
+        let _ = try await feedsSend(submitFeedReviewRequest(id, rating: rating, text: draftText), client)
+        closeWriter()
+        toast("Review submitted", type: "success")
+        await loadReviews(page: 1)
+      } catch {
+        toast("Failed to submit review", type: "error")
+      }
+      submitting = false
+    }
+  }
+
+  // MARK: Pieces
+
+  /// The toolbar's title (`FeedHeaderBar`): the cover, the title over the handle and the subscribers, and ⋯; it opens the info.
+  func headerTitle(_ shown: FeedDetail) -> View {
+    let handle = feedPersonHandle(shown.owner)
+    return HStack(alignment: .center, spacing: "10") {
+      Avatar(oxyImageURL(shown.coverImage, variant: "thumb") ?? "").size(feedDetailSizes.space.cover)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(shown.title).font(.md).weight(.bold).leading("20px").lines(2)
+        HStack(alignment: .center, spacing: "6") {
+          if !handle.isEmpty {
+            ProfileHoverCard(username: shown.owner?.username ?? "") {
+              Text(handle).font("14").leading("20px").foreground(.muted).lines(1)
+            }
+          }
+          HStack(alignment: .center, spacing: "2xs") {
+            Icon(.group).size(.xs).foregroundStyle(.muted)
+            Text(formatCompactNumber(Double(shown.likeCount))).font("14").leading("20px").foreground(.muted).lines(1)
+          }
+        }
+      }
+      .flex("1")
+      Icon(.more).size("18").foregroundStyle(.muted)
+    }
+    .padding(.all, .xs)
+    .corner(.sm)
+    .role(.button)
+    .label("Open feed info")
+    .onPress { infoOpen = true }
+  }
+
+  func pinButton() -> View {
+    let on = pinned()
+    return Button(Icon(on ? .pushpinFill : .pushpin).foregroundStyle(on ? .primary : .foreground))
+    .shape(.circle)
+    .style(.subtle)
+    .tint(.neutral)
+    .label(on ? "Unpin feed" : "Pin feed")
+    .onPress { togglePin() }
+  }
+
+  func tabs() -> View {
+    Tabs($tab) {
+      TabItem("recent", String(localized: "feeds.detail.tabs.recent", defaultValue: "Recent"))
+      TabItem("profiles", String(localized: "feeds.detail.tabs.profiles", defaultValue: "Profiles"))
+      TabItem("topics", String(localized: "feeds.detail.tabs.topics", defaultValue: "Topics"))
+      TabItem("reviews", String(localized: "feeds.detail.tabs.reviews", defaultValue: "Reviews"))
+    }
+    .style(.underline)
+  }
+
+  /// Profiles (`ProfilesTab`): the feed's members as the shared row with Follow, or the empty state.
+  func profilesTab(_ shown: FeedDetail) -> View {
+    VStack(spacing: .xs) {
+      if shown.members.isEmpty {
+        EmptyState(String(localized: "emptyStates.feedProfiles.title", defaultValue: "No profiles in this feed"))
+        .illustration(PeopleIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(
+            localized: "emptyStates.feedProfiles.body",
+            defaultValue: "Profiles will appear here when the feed’s creator adds them.",
+          ),
+        )
+      } else {
+        for member in shown.members {
+          ProfileCard(
+            profile: listPersonCard(member),
+            onPress: { if !member.username.isEmpty { push(href: "/@\(member.username)") } },
+            showFollowButton: true,
+          )
+          .id(member.id)
+        }
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+
+  /// Topics (`TopicsTab`): each keyword after its 40 hashtag disc, a hairline under each.
+  func topicsTab(_ shown: FeedDetail) -> View {
+    VStack(spacing: .none) {
+      if shown.keywords.isEmpty {
+        EmptyState(String(localized: "emptyStates.feedTopics.title", defaultValue: "No topics in this feed"))
+        .illustration(DiscoveryIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(
+            localized: "emptyStates.feedTopics.body",
+            defaultValue: "Any topics the feed’s creator adds will appear here.",
+          ),
+        )
+      } else {
+        for keyword in shown.keywords {
+          HStack(alignment: .center, spacing: "14") {
+            ZStack { Icon(.hashtag).size("18").foregroundStyle(.muted) }
+            .frame(width: feedDetailSizes.space.topic, height: feedDetailSizes.space.topic)
+            .background(.mutedFill)
+            .corner(.full)
+            Text(keyword).font(.md).weight(.medium)
+          }
+          .padding(.vertical, "14")
+          .border(.border, "0.5", .bottom)
+          .frame(width: .full)
+          .id(keyword)
+        }
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+
+  func reviewRow(_ review: FeedReview) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .top, spacing: "10") {
+        Avatar(oxyImageURL(review.reviewer?.avatar, variant: "thumb") ?? "", { name: feedReviewerName(review.reviewer) })
+        .size(feedDetailSizes.space.reviewer)
+        VStack(alignment: .leading, spacing: "3") {
+          Text(feedReviewerName(review.reviewer)).font(.md).weight(.semibold).lines(1)
+          HStack(alignment: .center, spacing: .sm) {
+            FeedStars(value: review.rating)
+            if let date = review.createdAt.flatMap({ feedReviewDate($0) }) {
+              Text(date).font(.xs).foreground(.muted)
+            }
+          }
+        }
+        .flex("1")
+      }
+      if let text = review.text { Text(text).font("14").leading("20px") }
+    }
+    .padding(.vertical, .lg)
+    .border(.border, "0.5", .bottom)
+    .frame(width: .full)
+  }
+
+  /// Reviews (`ReviewsTab`): Write a review, then the reviews (or the error, or the empty state) and Load more reviews.
+  func reviewsTab() -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      if !reviewsLoaded {
+        ListSkeleton()
+      } else {
+        Button {
+          Icon(.editBox)
+          Text(String(localized: "emptyStates.feedReviews.write", defaultValue: "Write a review"))
+        }
+        .style(.outline)
+        .tint(.neutral)
+        .frame(width: .full)
+        .padding(.bottom, .sm)
+        .onPress { openWriter() }
+        if reviewsFailed && reviews.isEmpty {
+          EmptyState(String(localized: "emptyStates.feedReviews.failed", defaultValue: "Couldn’t load reviews"))
+          .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+          .description(String(localized: "emptyStates.tryAgain", defaultValue: "Check your connection and try again."))
+          .action(
+            Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+              reviewsLoaded = false
+              Task { await loadReviews(page: 1) }
+            },
+          )
+        } else if reviews.isEmpty {
+          EmptyState(String(localized: "emptyStates.feedReviews.title", defaultValue: "No reviews yet"))
+          .illustration(WritingIllustration(size: EMPTY_STATE_ART))
+          .description(
+            String(localized: "emptyStates.feedReviews.body", defaultValue: "Tried this feed? Share what you found helpful."),
+          )
+        } else {
+          for review in reviews { reviewRow(review).id(review.id) }
+        }
+        if let next = reviewsNext {
+          Button("Load more reviews")
+          .style(.plain)
+          .tint(.accent)
+          .loading(reviewsMore)
+          .frame(width: .full)
+          .padding(.vertical, .md)
+          .onPress {
+            if reviewsMore { return }
+            reviewsMore = true
+            Task { await loadReviews(page: next) }
+          }
+        }
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+
+  /// The write-review dialog (`WriteReviewDialog`): the stars, the text, Cancel and Submit (only once a rating is chosen).
+  func writer() -> View {
+    VStack(alignment: .leading, spacing: .lg) {
+      HStack(spacing: .none) {
+        Spacer()
+        FeedStarsInput(rating: $draftRating)
+        Spacer()
+      }
+      .padding(.vertical, .xs)
+      TextEditor($draftText)
+      .placeholder(
+        String(localized: "feeds.detail.reviewPlaceholder", defaultValue: "Share what you think about this feed (optional)"),
+      )
+      .maxLength(500)
+      .rows(4)
+      HStack(alignment: .center, spacing: .sm) {
+        Spacer()
+        Button("Cancel").style(.subtle).tint(.neutral).onPress { closeWriter() }
+        Button("Submit").disabled(draftRating == none).loading(submitting).onPress { submitReview() }
+      }
+      .frame(width: .full)
+    }
+    .padding(.all, .xl)
+  }
+
+  /// The feed's info (`FeedInfoContent`).
+  func info(_ shown: FeedDetail) -> View {
+    let handle = feedPersonHandle(shown.owner)
+    let on = pinned()
+    return VStack(alignment: .leading, spacing: .lg) {
+      HStack(alignment: .center, spacing: "14") {
+        Avatar(oxyImageURL(shown.coverImage, variant: "thumb") ?? "").size(feedDetailSizes.space.infoCover)
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(shown.title).font("2xl").weight(.bold).leading(.close).lines(2)
+          if !handle.isEmpty {
+            HStack(spacing: .xs) {
+              Text("By").font("14").foreground(.muted)
+              Text(handle)
+              .font("14")
+              .foreground(.muted)
+              .underline()
+              .role(.link)
+              .onPress {
+                infoOpen = false
+                push(href: "/\(handle)")
+              }
+            }
+          }
+        }
+        .flex("1")
+        Button(Icon(.share2))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(String(localized: "videos.share", defaultValue: "Share"))
+        .onPress { share(shown) }
+      }
+      if let description = shown.description { Text(description).font(.md).leading("24px") }
+      if shown.likeCount > 0 {
+        Text(
+          String(
+            localized: "feeds.subscriberCount",
+            count: shown.likeCount,
+            args: ["count": "\(shown.likeCount)"],
+            defaultValue: "{count} subscribers",
+          ),
+        )
+        .font("14")
+        .foreground(.muted)
+      }
+      HStack(alignment: .center, spacing: "10") {
+        FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, grows: true, onPress: { toggleSubscribe() })
+        Button {
+          Icon(on ? .pushpinFill : .pushpin)
+          Text(on ? "Unpin feed" : "Pin feed")
+        }
+        .style(on ? .solid : .subtle)
+        .tint(on ? .accent : .neutral)
+        .flex("1")
+        .onPress { togglePin() }
+      }
+      .padding(.top, .xs)
+      if own(shown) {
+        Button {
+          Icon(.editBox)
+          Text("Edit feed")
+        }
+        .style(.subtle)
+        .tint(.neutral)
+        .frame(width: .full)
+        .onPress {
+          infoOpen = false
+          push(href: "/feeds/\(percentEncoded(shown.id))/edit")
+        }
+      }
+      Divider()
+      HStack(alignment: .center, spacing: .md) {
+        Text("Something wrong? Let us know.").font("14").italic().foreground(.muted).flex("1")
+        Button("Report feed")
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.sm)
+        .onPress {
+          toast("Report submitted", type: "info")
+          infoOpen = false
+        }
+      }
+    }
+    .padding(.horizontal, .xl)
+    .padding(.top, .sm)
+    .padding(.bottom, "2xl")
+  }
+
+  func openActions() -> FeedActions {
+    FeedActions(
+      onOpen: { post in push(href: "/p/\(post)") },
+      onProfile: { user in push(href: personAddress(user)) },
+      onLink: { href in push(href: href) },
+    )
+  }
+
+  /// The page under the feed's toolbar.
+  func page(_ inner: View, _ shown: FeedDetail) -> View {
+    ZStack { inner }
+    .topToolbar(
+      TopToolbar(headerTitle(shown))
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .toolbar(
+          HStack(alignment: .center, spacing: .xs) {
+            FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, onPress: { toggleSubscribe() })
+            pinButton()
+          },
+        )
+        .inPage(),
+    )
+  }
+
+  func failedPage() -> View {
+    ScrollView {
+      EmptyState(String(localized: "feeds.loadError", defaultValue: "Failed to load feed"))
+      .illustration(id.isEmpty ? NotFoundIllustration(size: EMPTY_STATE_ART) : UnavailableIllustration(size: EMPTY_STATE_ART))
+      .action(
+        id.isEmpty ? none : Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+          loading = true
+          Task { await load() }
+        },
+      )
+    }
+    .contentGrows()
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(feedDetailTitle())
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+  }
+
+  var body: some View {
+    Group {
+      if loading {
+        FeedDetailSkeletonPage()
+      } else if let shown = feed, !failed {
+        Group {
+          if tab == "recent" {
+            // The feed itself (`custom|<id>`): the topic notices and the tabs scroll away with its posts.
+            page(
+              Feed(
+                feedKey: customFeedDescriptor(shown.id),
+                descriptor: customFeedDescriptor(shown.id),
+                read: descriptorFeedRead(client, customFeedDescriptor(shown.id)),
+                actions: openActions(),
+                header: VStack(spacing: .none) {
+                  TopicContextNotices(surface: .feed, query: shown.title, onOpen: { link in push(href: mentionLinkPath(link)) }, inset: true)
+                  tabs()
+                }
+                .frame(width: .full),
+              )
+              .frame(width: .full),
+              shown,
+            )
+          } else {
+            page(
+              ScrollView {
+                VStack(spacing: .none) {
+                  tabs()
+                  if tab == "profiles" {
+                    profilesTab(shown)
+                  } else if tab == "topics" {
+                    topicsTab(shown)
+                  } else {
+                    reviewsTab()
+                  }
+                }
+                .frame(width: .full)
+              }
+              .frame(width: .full),
+              shown,
+            )
+          }
+          Dialog(info(shown))
+          .label(shown.title)
+          .padding(.none)
+          .presented(Binding(get: infoOpen, set: { on in infoOpen = on }))
+          Dialog(writer())
+          .title("Write a Review")
+          .frame(maxWidth: "480")
+          .presented(Binding(get: writing, set: { on in if !on { closeWriter() } }))
+        }
+      } else {
+        failedPage()
+      }
+    }
+    .task(id: "\(id)|\(session.accountId ?? "")") { await load() }
+    .task(id: session.accountId ?? "") { await pins.load(client) }
+    .task(id: "\(tab)|\(id)") {
+      if tab == "reviews" && !reviewsLoaded { await loadReviews(page: 1) }
+    }
+  }
+}
+
+/// A review's date as the original shows it (`toLocaleDateString` with the short month, the day and the year), none when unreadable.
+func feedReviewDate(_ iso: String) -> String? {
+  guard let date = Date.parse(iso8601: iso) else { return none }
+  return date.formatted(.dateTime.month(.abbreviated).day().year())
+}

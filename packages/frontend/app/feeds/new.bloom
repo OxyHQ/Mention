@@ -1,0 +1,8 @@
+import Feeds
+
+/// A new custom feed (`/feeds/new`, `app/(app)/feeds/new.bloom`): the builder.
+struct FeedNew: View {
+  var body: some View {
+    FeedNewScreen()
+  }
+}
