@@ -3,6 +3,7 @@
 
 import Core
 import MentionTypes
+import Payments
 
 /// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
 /// save at the end.
@@ -14,6 +15,8 @@ struct PostActionRow: View, Equatable {
   let onSend: () -> Void
   let onShare: () -> Void
   let onSave: () -> Void
+  /// The post's Boost (PostActions' `promotionAction`, `BoostAction`): the money behind it, after the like, when the post carries a balance.
+  var boost: PostBoost? = none
   /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate; active while the body is the
   /// reader's translation, and spinning without a press while one is being asked for (`busy`).
   var canTranslate: Bool = false
@@ -35,6 +38,7 @@ struct PostActionRow: View, Equatable {
       .popOnActivate()
       .rollCount()
       .onPress { onLike() }
+      if let promotion = boost { BoostAction(boost: promotion) }
       if row.canReply {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
         .count(row.replies)
@@ -86,6 +90,7 @@ struct PostActionRow: View, Equatable {
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       a.translating == b.translating &&
+      a.boost == b.boost &&
       (a.onTranslateHold == none) == (b.onTranslateHold == none) &&
       (a.onInsights == none) == (b.onInsights == none)
   }

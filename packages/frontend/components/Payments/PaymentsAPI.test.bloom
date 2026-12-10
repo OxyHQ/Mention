@@ -1,0 +1,218 @@
+// Buying Mention Plus and a Boost, held to the original's request builders and checks (`plusCheckout.ts`, `plusBilling.ts`,
+// `checkoutProviderError.ts`, `billingCountry.ts`, `BoostSheet.tsx`, Peable's `sheetSourceFromUrl`/`hostedUrlFor`). None of these
+// requests is sent here: what a purchase would send is read as data.
+
+import Payments
+import SettingsAPI
+
+let SECRET = "cs_0123456789abcdef01234567_secret_0123456789abcdef"
+
+func catalogue(_ annual: Int = 4790, purchase: String = "available", currency: String = "USD") -> PlusCatalogue? {
+  plusCatalogue(
+    try? JSON.parse(
+      "{\"schemaVersion\":1,\"productId\":\"mention\",\"purchase\":\"\(purchase)\",\"plans\":["
+        + "{\"productId\":\"mention\",\"offerId\":\"mention_plus_monthly\",\"offerVersion\":1,\"displayName\":\"Mention Plus\",\"price\":{\"currency\":\"USD\",\"amountMinorUnits\":499,\"interval\":\"month\",\"trial\":\"none\",\"taxTreatment\":\"inclusive\",\"merchantTotal\":\"final\"}},"
+        + "{\"productId\":\"mention\",\"offerId\":\"mention_plus_annual\",\"offerVersion\":1,\"displayName\":\"Mention Plus annual\",\"price\":{\"currency\":\"\(currency)\",\"amountMinorUnits\":\(annual),\"interval\":\"year\",\"trial\":\"none\",\"taxTreatment\":\"inclusive\",\"merchantTotal\":\"final\"}}"
+        + "]}",
+    ),
+  )
+}
+
+test("Peable's hosted checkout: only its own /c/<session>#cs=<secret> is opened, the secret naming that session") {
+  #expect(peableSessionId(SECRET) == "cs_0123456789abcdef01234567")
+  #expect(peableSessionId("cs_short_secret_0123456789abcdef") == none)
+  let hosted = peableHostedCheckoutURL(clientSecret: SECRET)
+  #expect(hosted == "https://checkout.peable.to/c/cs_0123456789abcdef01234567#cs=\(SECRET)")
+  #expect(peableCheckoutURL(hosted ?? "") == hosted)
+  // Another origin, a user, a query, another session's secret or no secret are never opened.
+  #expect(peableCheckoutURL("https://evil.example/c/cs_0123456789abcdef01234567#cs=\(SECRET)") == none)
+  #expect(peableCheckoutURL("https://checkout.peable.to@evil.example/c/cs_0123456789abcdef01234567#cs=\(SECRET)") == none)
+  #expect(peableCheckoutURL("https://checkout.peable.to/c/cs_0123456789abcdef01234567?x=1#cs=\(SECRET)") == none)
+  #expect(peableCheckoutURL("https://checkout.peable.to/c/cs_ffffffffffffffffffffffff#cs=\(SECRET)") == none)
+  #expect(peableCheckoutURL("https://checkout.peable.to/c/cs_0123456789abcdef01234567") == none)
+  #expect(peableCheckoutURL("http://checkout.peable.to/c/cs_0123456789abcdef01234567#cs=\(SECRET)") == none)
+}
+
+test("a request id is a version 4 UUID") {
+  let id = paymentRequestId()
+  #expect(id.count == 36)
+  #expect(id[14..<15] == "4")
+  #expect(["8", "9", "a", "b"].contains(id[19..<20]))
+  #expect(id != paymentRequestId())
+}
+
+test("money: an ISO currency's minor units") {
+  #expect(currencyDigits("USD") == 2)
+  #expect(currencyDigits("jpy") == 0)
+  #expect(currencyDigits("KWD") == 3)
+  #expect(majorUnits(499, currency: "USD") == 4.99)
+  #expect(majorUnits(500, currency: "JPY") == 500.0)
+}
+
+test("plus: the public catalogue is read from Oxy and only the bound offers are sold") {
+  let read = plusCatalogueRequest()
+  #expect(read.oxy)
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/billing/product-plans/mention")
+  guard let all = catalogue() else { #expect(false); return }
+  let monthly = plusOfferState(all, cadence: "month")
+  #expect(monthly.offer?.offerId == "mention_plus_monthly")
+  #expect(monthly.purchaseAvailable)
+  // Twelve months of 4.99 less 20% is 47.90: the annual offer is sold only at exactly that total, in the same currency.
+  #expect(annualPlusTotal(499) == 4790)
+  #expect(plusOfferState(all, cadence: "year").offer?.offerId == "mention_plus_annual")
+  #expect(plusOfferState(catalogue(4800) ?? all, cadence: "year").offer == none)
+  #expect(plusOfferState(catalogue(currency: "EUR") ?? all, cadence: "year").offer == none)
+  // A catalogue that is not on sale offers the price but no purchase.
+  let closed = plusOfferState(catalogue(purchase: "unavailable") ?? all, cadence: "month")
+  #expect(closed.offer != none)
+  #expect(!closed.purchaseAvailable)
+}
+
+test("plus: the checkout review and the checkout go to Oxy's billing for the account, with what the payer accepted") {
+  let review = plusReviewRequest()
+  #expect(review.oxy)
+  #expect(review.path == "/billing/mention-plus/checkout")
+  #expect(plusCheckoutReview(try? JSON.parse("{\"termsVersion\":\"\",\"renewalDates\":{\"month\":\"2027-01-10T00:00:00Z\",\"year\":\"2027-12-10T00:00:00Z\"}}")) == none)
+  guard let reviewed = plusCheckoutReview(
+    try? JSON.parse("{\"termsVersion\":\"2026-11\",\"renewalDates\":{\"month\":\"2027-01-10T00:00:00Z\",\"year\":\"2027-12-10T00:00:00Z\"}}"),
+  ) else { #expect(false); return }
+  #expect(reviewed.renewal("year") == "2027-12-10T00:00:00Z")
+  guard let offer = plusOfferState(catalogue() ?? PlusCatalogue(productId: ""), cadence: "month").offer, let price = offer.price else {
+    #expect(false)
+    return
+  }
+  let start = plusCheckoutRequest(
+    accountId: "acc",
+    offer: offer,
+    price: price,
+    idempotencyKey: "key-1",
+    country: "es",
+    review: reviewed,
+    cadence: "month",
+  )
+  #expect(start.oxy)
+  #expect(start.method == HTTPMethod.post)
+  #expect(start.path == "/billing/mention-plus/checkout")
+  #expect(start.body?["expectedSubjectAccountId"]?.string == "acc")
+  #expect(start.body?["offerId"]?.string == "mention_plus_monthly")
+  #expect(start.body?["offerVersion"]?.number == 1.0)
+  #expect(start.body?["idempotencyKey"]?.string == "key-1")
+  #expect(start.body?["country"]?.string == "ES")
+  #expect(start.body?["review"]?["immediateStart"]?.bool == true)
+  #expect(start.body?["review"]?["termsVersion"]?.string == "2026-11")
+  #expect(start.body?["review"]?["amountMinorUnits"]?.number == 499.0)
+  #expect(start.body?["review"]?["currency"]?.string == "USD")
+  #expect(start.body?["review"]?["renewalDate"]?.string == "2027-01-10T00:00:00Z")
+}
+
+test("plus: the checkout's answers and refusals") {
+  #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"pending\",\"intentId\":\"i\",\"checkoutUrl\":\"https://checkout.peable.to/c/x\"}"))?.checkoutUrl
+    == "https://checkout.peable.to/c/x")
+  #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"fulfilled\",\"intentId\":\"i\"}"))?.state == "fulfilled")
+  #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"paid\"}")) == none)
+  #expect(plusCheckoutFailureKey(status: 403, codes: ["PURCHASES_UNAVAILABLE_IN_COUNTRY"]) == "unavailableInCountry")
+  #expect(plusCheckoutFailureKey(status: 409, codes: ["PAYMENT_REVIEW_REQUIRED"]) == "review")
+  #expect(plusCheckoutFailureKey(status: 502, codes: ["CHECKOUT_PROVIDER_UNAVAILABLE"]) == "providerUnavailable")
+  #expect(plusCheckoutFailureKey(status: 429, codes: []) == "rateLimited")
+  #expect(plusCheckoutFailureKey(status: 500, codes: []) == "failed")
+  #expect(paymentErrorCodes("{\"error\":{\"code\":\"CHECKOUT_PROVIDER_RATE_LIMITED\"}}") == ["CHECKOUT_PROVIDER_RATE_LIMITED"])
+}
+
+test("plus: an operation keeps its key until it ends, per account and offer") {
+  let binding = PLUS_MONTHLY_BINDING
+  #expect(plusCheckoutStorageKey(accountId: "a b", binding: binding) == "mention.plus.checkout.a%20b.mention.mention_plus_monthly.1")
+  let first = plusCheckoutKey(accountId: "test-acc", binding: binding)
+  #expect(plusCheckoutKey(accountId: "test-acc", binding: binding) == first)
+  // A delayed answer of an older operation never erases a newer key.
+  clearPlusCheckoutKey(accountId: "test-acc", binding: binding, completed: "older")
+  #expect(plusCheckoutKey(accountId: "test-acc", binding: binding) == first)
+  clearPlusCheckoutKey(accountId: "test-acc", binding: binding, completed: first)
+  #expect(plusCheckoutKey(accountId: "test-acc", binding: binding) != first)
+}
+
+test("plus: the billing country a locale suggests") {
+  #expect(defaultBillingCountry("es-ES") == "ES")
+  #expect(defaultBillingCountry("zh-Hant-TW") == "TW")
+  #expect(defaultBillingCountry("es_MX") == "MX")
+  #expect(defaultBillingCountry("es") == none)
+  #expect(defaultBillingCountry("en-Latn-US") == "US")
+}
+
+test("plus: the features are the reader's own") {
+  let body = try? JSON.parse("{\"accountId\":\"acc\",\"enforced\":true,\"hasPlus\":false,\"goldCheckEnabled\":true}")
+  #expect(plusFeatures(body, viewer: "acc")?.enforced == true)
+  #expect(plusFeatures(body, viewer: "other") == none)
+  #expect(plusFeaturesRequest().path == "/plus/features")
+}
+
+test("boost: the details, the review, a contribution and the removal go to the post's Boost on Mention") {
+  let read = boostDetailsRequest("p 1", currency: "EUR", cursor: "c2")
+  #expect(!read.oxy)
+  #expect(read.path == "/posts/p%201/boost")
+  #expect(read.query["currency"] == "EUR")
+  #expect(read.query["cursor"] == "c2")
+  #expect(boostReviewRequest("p1").path == "/posts/p1/boost/checkout")
+  let pay = boostContributionRequest("p1", amount: 5.5, currency: "EUR", termsVersion: "t1", requestId: "r1")
+  #expect(pay.method == HTTPMethod.post)
+  #expect(pay.path == "/posts/p1/boost/contributions")
+  #expect(pay.body?["amount"]?.number == 5.5)
+  #expect(pay.body?["currency"]?.string == "EUR")
+  #expect(pay.body?["political"]?.bool == false)
+  #expect(pay.body?["immediateStartAcknowledged"]?.bool == true)
+  #expect(pay.body?["termsVersion"]?.string == "t1")
+  #expect(pay.body?["requestId"]?.string == "r1")
+  #expect(boostRemoveRequest("p1").path == "/posts/p1/boost/remove")
+}
+
+test("boost: what the details and the checkout answer") {
+  let details = boostDetails(
+    try? JSON.parse(
+      "{\"enabled\":true,\"eligible\":false,\"ineligibleReasons\":[\"not-public\",\"political\",\"political-content\"],\"minimum\":{\"currency\":\"EUR\",\"amount\":1},\"remaining\":{\"currency\":\"EUR\",\"amount\":0.004},\"boosters\":[{\"oxyUserId\":\"u1\",\"handle\":\"ana\",\"contributedAt\":\"2026-12-01T00:00:00Z\"}],\"boostersNextCursor\":\"n\",\"withdrawableContributions\":[{\"id\":\"c1\",\"amount\":2,\"currency\":\"EUR\",\"contributedAt\":\"2026-12-01T00:00:00Z\"}]}",
+    ),
+  )
+  #expect(details?.enabled == true)
+  #expect(details?.boosters.map { $0.handle } == ["ana"])
+  #expect(details?.withdrawable.map { $0.id } == ["c1"])
+  #expect(boostReasonKeys(details?.ineligibleReasons ?? []) == ["public", "political"])
+  #expect(boostReasonKeys([]) == ["unavailable"])
+  #expect(boostReasonKeys(["mystery"]) == ["unavailable"])
+  // Under a cent still reads as money.
+  #expect(boostShownAmount(details?.remaining ?? PromotionAmount(currency: "EUR", amount: 0.0)) == 0.01)
+  let answer = boostCheckout(
+    try? JSON.parse(
+      "{\"contribution\":{\"id\":\"k1\",\"status\":\"pending_payment\"},\"checkout\":{\"clientSecret\":\"\(SECRET)\",\"checkoutAmountMinorUnits\":500,\"currency\":\"EUR\",\"livemode\":false}}",
+    ),
+  )
+  guard let pending = answer else { #expect(false); return }
+  #expect(boostCheckoutURL(pending, currency: "EUR", minorUnits: 500) == peableHostedCheckoutURL(clientSecret: SECRET))
+  // A checkout for more than was reviewed, or in another currency, is never opened.
+  #expect(boostCheckoutURL(pending, currency: "EUR", minorUnits: 499) == none)
+  #expect(boostCheckoutURL(pending, currency: "USD", minorUnits: 500) == none)
+}
+
+test("boost: an amount is paid only within its limits and the currency's precision") {
+  #expect(boostAmount("5", currency: "EUR", minimum: 1.0, maximumMinorUnits: none) == 5.0)
+  #expect(boostAmount(" 5,50 ", currency: "EUR", minimum: 1.0, maximumMinorUnits: none) == 5.5)
+  #expect(boostAmount("0.5", currency: "EUR", minimum: 1.0, maximumMinorUnits: none) == none)
+  #expect(boostAmount("5.555", currency: "EUR", minimum: 1.0, maximumMinorUnits: none) == none)
+  #expect(boostAmount("60", currency: "EUR", minimum: 1.0, maximumMinorUnits: 5000) == none)
+  #expect(boostAmount("-1", currency: "EUR", minimum: 0.0, maximumMinorUnits: none) == none)
+  #expect(boostAmount("abc", currency: "EUR", minimum: 0.0, maximumMinorUnits: none) == none)
+  #expect(boostMinorUnits(5.5, currency: "EUR") == 550)
+  let details = BoostDetails(minimum: PromotionAmount(currency: "EUR", amount: 1.0))
+  #expect(boostMinimum(details, BoostReview(termsVersion: "t", minAmountMinorUnits: 200)) == 2.0)
+  #expect(boostMinimum(details, none) == 1.0)
+}
+
+test("boost: what a refused contribution means") {
+  #expect(boostFailure(status: 404, code: none) == "hide")
+  #expect(boostFailure(status: 503, code: none) == "checkoutUnavailable")
+  #expect(boostFailure(status: 400, code: "payment_unavailable") == "checkoutUnavailable")
+  #expect(boostFailure(status: 409, code: "CHECKOUT_REVIEW_CHANGED") == "reviewChanged")
+  #expect(boostFailure(status: 409, code: "OTHER") == "checkoutFailed")
+  #expect(boostFailure(status: 422, code: "not-public") == "rejected")
+  let rejection = boostRejection("{\"code\":\"not-public\",\"details\":{\"reasons\":[\"not-public\"],\"decisionId\":\"d1\"}}")
+  #expect(rejection.reasons == ["not-public"])
+  #expect(rejection.decisionId == "d1")
+}

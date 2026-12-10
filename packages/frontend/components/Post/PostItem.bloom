@@ -9,6 +9,7 @@
 
 import Core
 import MentionTypes
+import Payments
 import Telemetry
 
 /// A row's place in a thread (PostItem's thread props).
@@ -528,6 +529,7 @@ public struct PostItem: View, Equatable {
           onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
           onShare: { postShare(post) },
           onSave: { postToggleSave(post) },
+          boost: postBoost(post),
           canTranslate: language.canTranslate,
           isTranslated: language.isTranslated,
           translating: language.translating,

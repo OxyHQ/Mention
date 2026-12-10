@@ -1,0 +1,507 @@
+// A post's Boost sheet (`components/Post/Boost/BoostSheet.tsx` with `BoostControls.tsx`): who boosted it, the author's removal and the
+// payer's withdrawals, and the top-up.
+//
+// A top-up is reviewed before it is paid: the amount within the review's limits, the payer's declaration that the post is not political
+// or issue advertising, and their acknowledgement that the Boost starts at once under the Boost terms, losing the right to withdraw once
+// it has been applied. Under it, who sells it (Oxy Platforms, Inc.; the author receives no payout) and the payer's own duty to disclose a
+// commercial Boost. Continue opens the contribution (`POST /posts/:id/boost/contributions`, the same request id while the amount and
+// terms stay the same) and Peable's hosted checkout of the session it answers, where the payer pays. The balance is read again when the
+// app comes back to the front; the payment itself is Oxy's to confirm.
+//
+// The original pays inside Peable's own sheet (`PeableSheetCheckout`, React); a Bloom app pays on the same session's hosted page.
+
+import Core
+import Session
+import SettingsAPI
+
+public struct BoostSheet: View {
+  let postId: String
+  let initial: BoostDetails
+  let ownPost: Bool
+  /// The balance read again, for the button.
+  let onBalance: (PromotionAmount) -> Void
+  /// The post stopped taking Boosts.
+  let onUnavailable: () -> Void
+  let onClose: () -> Void
+
+  @State private var details: BoostDetails? = none
+  @State private var amount = ""
+  @State private var politicalDeclaration = false
+  @State private var immediateStartAcknowledged = false
+  @State private var review: BoostReview? = none
+  @State private var reviewFailed = false
+  @State private var submitting = false
+  /// `promotion.<key>` of the last outcome: `checkoutUnavailable`, `checkoutFailed`, `paymentSubmitted`, `reviewChanged`.
+  @State private var status: String? = none
+  @State private var rejection: BoostRejection? = none
+  /// Peable's page of the contribution opened last, reopened by Continue until its payment settles.
+  @State private var checkoutURL: String? = none
+  /// The request's id and the amount and terms it was made for.
+  @State private var requestId: String? = none
+  @State private var requestFor: String = ""
+  /// `boosters` or `withdrawals` while a next page is read, and whether it failed.
+  @State private var paging: String? = none
+  @State private var pageFailed: String? = none
+  /// BoostControls' state: a change in flight and its outcome (`removed`, `withdrawn`, `removeFailed`, `withdrawFailed`,
+  /// `withdrawUnavailable`).
+  @State private var changing = false
+  @State private var feedback: String? = none
+
+  @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
+  private let session = MentionSession.shared
+
+  func shown() -> BoostDetails { details ?? initial }
+
+  func money(_ value: Double, _ currency: String) -> String { value.formatted(currency: currency, locale: locale.identifier) }
+
+  func hide() {
+    onUnavailable()
+    onClose()
+  }
+
+  /// `GET /posts/:id/boost/checkout`: bound to the payer's acknowledgement, which a new review clears.
+  func readReview() async {
+    if !shown().eligible { return }
+    do {
+      let response = try await sendPaymentRequest(boostReviewRequest(postId))
+      let next = boostReview(try response.json())
+      review = next
+      reviewFailed = next == none
+    } catch {
+      reviewFailed = true
+    }
+  }
+
+  func reloadReview() {
+    review = none
+    reviewFailed = false
+    immediateStartAcknowledged = false
+    Task { await readReview() }
+  }
+
+  /// The post's Boost read again (`refreshDetails`): a disabled one closes the sheet.
+  func refreshDetails() async {
+    guard let response = try? await sendPaymentRequest(boostDetailsRequest(postId, currency: shown().minimum.currency)) else { return }
+    guard let read = boostDetails(try? response.json()) else { return }
+    if !read.enabled {
+      hide()
+      return
+    }
+    details = read
+    onBalance(read.remaining)
+  }
+
+  /// "Show more boosters" or "Show more Boosts": the next page, added after what is shown.
+  func loadMore(_ list: String) async {
+    let current = shown()
+    let boosters = list == "boosters"
+    guard let cursor = boosters ? current.boostersNextCursor : current.withdrawalsNextCursor else { return }
+    if paging != none { return }
+    paging = list
+    pageFailed = none
+    do {
+      let response = try await sendPaymentRequest(
+        boostDetailsRequest(postId, currency: current.minimum.currency, cursor: boosters ? cursor : none, withdrawalsCursor: boosters ? none : cursor),
+      )
+      guard let read = boostDetails(try response.json()) else {
+        pageFailed = list
+        paging = none
+        return
+      }
+      if !read.enabled {
+        paging = none
+        hide()
+        return
+      }
+      var next = read
+      next.boosters = boosters ? appendNewBoosters(current.boosters, read.boosters) : current.boosters
+      next.boostersNextCursor = boosters ? read.boostersNextCursor : current.boostersNextCursor
+      next.withdrawable = boosters ? current.withdrawable : appendNewWithdrawals(current.withdrawable, read.withdrawable)
+      next.withdrawalsNextCursor = boosters ? current.withdrawalsNextCursor : read.withdrawalsNextCursor
+      details = next
+      onBalance(read.remaining)
+    } catch {
+      if error.httpStatus == 404 {
+        paging = none
+        hide()
+        return
+      }
+      pageFailed = list
+    }
+    paging = none
+  }
+
+  /// BoostControls' change (`change`): the author removes the Boost, or the payer withdraws a contribution, each asked first.
+  func change(_ contribution: WithdrawableContribution?) async {
+    if changing { return }
+    changing = true
+    feedback = none
+    let confirmed = await confirm(
+      title: contribution == none
+        ? String(localized: "promotion.remove", defaultValue: "Remove Boost from this post")
+        : String(localized: "promotion.withdraw", defaultValue: "Withdraw from contract here"),
+      message: contribution == none
+        ? String(
+          localized: "promotion.removeDescription",
+          defaultValue: "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+        )
+        : none,
+      confirmLabel: contribution == none
+        ? String(localized: "common.remove", defaultValue: "Remove")
+        : String(localized: "promotion.confirmWithdrawal", defaultValue: "Confirm withdrawal"),
+      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      destructive: true,
+    )
+    if !confirmed {
+      changing = false
+      return
+    }
+    do {
+      if let item = contribution {
+        let request = boostWithdrawRequest(item.id)
+        _ = try await sendPaymentRequest(request)
+        var next = shown()
+        next.withdrawable = next.withdrawable.filter { $0.id != item.id }
+        details = next
+        feedback = "withdrawn"
+        Task { await refreshDetails() }
+      } else {
+        _ = try await sendPaymentRequest(boostRemoveRequest(postId))
+        var next = shown()
+        next.canRemove = false
+        next.remaining = PromotionAmount(currency: next.remaining.currency, amount: 0.0)
+        details = next
+        onBalance(next.remaining)
+        feedback = "removed"
+      }
+    } catch {
+      if contribution != none {
+        let code = paymentErrorCodes(error.httpBody ?? "").first
+        feedback = boostWithdrawFailureKey(status: error.httpStatus ?? 0, code: code)
+      } else {
+        feedback = "removeFailed"
+      }
+    }
+    changing = false
+  }
+
+  /// A paid contribution (`finishCheckout`): the form starts over and the balance is read again.
+  func finishCheckout() {
+    requestId = none
+    checkoutURL = none
+    status = "paymentSubmitted"
+    amount = ""
+    politicalDeclaration = false
+    immediateStartAcknowledged = false
+    Task { await refreshDetails() }
+  }
+
+  /// Continue (`startCheckout`): the contribution reviewed, then Peable's page of its checkout.
+  func startCheckout() async {
+    let current = shown()
+    if submitting || !current.eligible { return }
+    if let opened = checkoutURL, let url = URL(string: opened) {
+      openURL(url)
+      return
+    }
+    let currency = current.minimum.currency
+    guard let reviewed = review else { return }
+    guard let paid = boostAmount(amount, currency: currency, minimum: boostMinimum(current, reviewed), maximumMinorUnits: reviewed.maxAmountMinorUnits) else {
+      return
+    }
+    if !politicalDeclaration || !immediateStartAcknowledged { return }
+    submitting = true
+    status = none
+    rejection = none
+    let minor = boostMinorUnits(paid, currency: currency)
+    let reviewedFor = "\(minor)|\(currency)|\(reviewed.termsVersion)"
+    let id = requestFor == reviewedFor ? (requestId ?? paymentRequestId()) : paymentRequestId()
+    requestId = id
+    requestFor = reviewedFor
+    do {
+      let response = try await sendPaymentRequest(
+        boostContributionRequest(postId, amount: paid, currency: currency, termsVersion: reviewed.termsVersion, requestId: id),
+      )
+      submitting = false
+      guard let answer = boostCheckout(try response.json()) else {
+        status = "checkoutUnavailable"
+        return
+      }
+      if answer.status == "paid" && answer.clientSecret == none {
+        finishCheckout()
+        return
+      }
+      guard let address = boostCheckoutURL(answer, currency: currency, minorUnits: minor), let url = URL(string: address) else {
+        status = "checkoutUnavailable"
+        return
+      }
+      checkoutURL = address
+      openURL(url)
+    } catch {
+      submitting = false
+      let code = paymentErrorCodes(error.httpBody ?? "").first
+      let failure = boostFailure(status: error.httpStatus, code: code)
+      if failure == "hide" {
+        hide()
+      } else if failure == "reviewChanged" {
+        requestId = none
+        reloadReview()
+        status = "reviewChanged"
+      } else if failure == "rejected" {
+        let refused = boostRejection(error.httpBody ?? "")
+        if refused.reasons.isEmpty { status = "checkoutFailed" } else { rejection = refused }
+        await refreshDetails()
+      } else {
+        status = failure
+      }
+    }
+  }
+
+  func statusLine(_ key: String) -> String {
+    switch key {
+    case "checkoutUnavailable":
+      return String(localized: "promotion.checkoutUnavailable", defaultValue: "Boost payments are currently unavailable.")
+    case "paymentSubmitted":
+      return String(localized: "promotion.paymentSubmitted", defaultValue: "Payment submitted. The balance updates after Oxy confirms it.")
+    case "reviewChanged":
+      return String(localized: "promotion.reviewChanged", defaultValue: "The checkout terms changed. Review them and confirm the immediate start again.")
+    default:
+      return String(localized: "promotion.checkoutFailed", defaultValue: "Could not start payment. Try again.")
+    }
+  }
+
+  func feedbackLine(_ key: String) -> String {
+    switch key {
+    case "removed":
+      return String(localized: "promotion.removed", defaultValue: "Boost removed from this post.")
+    case "removeFailed":
+      return String(localized: "promotion.removeFailed", defaultValue: "Could not remove Boost. Try again.")
+    case "withdrawn":
+      return String(localized: "promotion.withdrawn", defaultValue: "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.")
+    case "withdrawUnavailable":
+      return String(localized: "promotion.withdrawUnavailable", defaultValue: "Withdrawals are currently unavailable.")
+    default:
+      return String(localized: "promotion.withdrawFailed", defaultValue: "Could not submit your withdrawal. Try again.")
+    }
+  }
+
+  func reasonLine(_ key: String) -> String {
+    switch key {
+    case "political":
+      return String(localized: "promotion.ineligible.political", defaultValue: "Political content cannot be boosted.")
+    case "protected":
+      return String(localized: "promotion.ineligible.protected", defaultValue: "Only accounts with a confirmed adult age can boost posts.")
+    case "original":
+      return String(localized: "promotion.ineligible.original", defaultValue: "Only original posts can be boosted.")
+    case "public":
+      return String(localized: "promotion.ineligible.public", defaultValue: "Only public posts can be boosted.")
+    case "published":
+      return String(localized: "promotion.ineligible.published", defaultValue: "Only published posts can be boosted.")
+    case "audience":
+      return String(localized: "promotion.ineligible.audience", defaultValue: "The author limits who can see their posts.")
+    case "restricted":
+      return String(localized: "promotion.ineligible.restricted", defaultValue: "Posts with restricted content cannot be boosted.")
+    case "category":
+      return String(localized: "promotion.ineligible.category", defaultValue: "Content in this category cannot be boosted.")
+    case "pending":
+      return String(localized: "promotion.ineligible.pending", defaultValue: "This post is still being reviewed for eligibility.")
+    case "reported":
+      return String(localized: "promotion.ineligible.reported", defaultValue: "This post has been reported and cannot be boosted.")
+    case "othersDisabled":
+      return String(localized: "promotion.ineligible.othersDisabled", defaultValue: "The author has turned off Boosts from other accounts.")
+    default:
+      return String(localized: "promotion.ineligible.unavailable", defaultValue: "This post cannot be boosted.")
+    }
+  }
+
+  /// "I accept the {terms} and want the boost to start now; …" cut at its `{terms}`.
+  func consentParts() -> [String] {
+    let line = String(
+      localized: "promotion.immediateStart",
+      defaultValue: "I accept the {terms} and want the boost to start now; I understand that, once it has been applied, I lose the right to withdraw.",
+    )
+    if let at = line.firstIndex(of: "{terms}") { return [line.prefix(at), line.dropFirst(at + 7)] }
+    return ["I accept the ", " and want the boost to start now; I understand that, once it has been applied, I lose the right to withdraw."]
+  }
+
+  var body: some View {
+    let current = shown()
+    let currency = current.minimum.currency
+    let minimum = boostMinimum(current, review)
+    let maximum = review?.maxAmountMinorUnits
+    let valid = boostAmount(amount, currency: currency, minimum: minimum, maximumMinorUnits: maximum)
+    let eligible = current.eligible && rejection == none
+    let canRemove = ownPost && (current.canRemove ?? (current.remaining.amount > 0))
+    let locked = submitting || checkoutURL != none
+    let termsLabel = String(localized: "promotion.termsLink", defaultValue: "Terms")
+    let consent = consentParts()
+    VStack(alignment: .leading, spacing: .none) {
+    VStack(alignment: .leading, spacing: .xl) {
+      Text(String(localized: "promotion.title", defaultValue: "Boost")).font(.lg).weight(.semibold).role(.header)
+      // Who boosted it.
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(String(localized: "promotion.boostedBy", defaultValue: "Boosted by")).weight(.semibold).role(.header)
+        if current.boosters.isEmpty {
+          Text(String(localized: "promotion.noBoosters", defaultValue: "No boosters to show.")).foregroundStyle(.muted)
+        } else {
+          for booster in current.boosters {
+            let handle = "@\(booster.handle.hasPrefix("@") ? String(booster.handle.dropFirst()) : booster.handle)"
+            ListItem((booster.displayName ?? "").isEmpty ? handle : (booster.displayName ?? handle))
+            .supporting((booster.displayName ?? "").isEmpty ? "" : handle)
+            .prefix(Avatar(booster.avatar ?? "", { name: booster.displayName ?? booster.handle }).size(.sm))
+            .id(booster.oxyUserId)
+          }
+        }
+        if pageFailed == "boosters" {
+          Text(String(localized: "promotion.boostersLoadFailed", defaultValue: "Could not load more boosters.")).role(.alert)
+        }
+        if current.boostersNextCursor != none {
+          Button(
+            pageFailed == "boosters"
+              ? String(localized: "common.retry", defaultValue: "Retry")
+              : String(localized: "promotion.moreBoosters", defaultValue: "Show more boosters"),
+          )
+          .style(.plain)
+          .loading(paging == "boosters")
+          .onPress { Task { await loadMore("boosters") } }
+        }
+      }
+      // BoostControls: the author's removal and the payer's withdrawals.
+      if canRemove || !current.withdrawable.isEmpty || current.withdrawalsNextCursor != none || feedback != none {
+        VStack(alignment: .leading, spacing: .sm) {
+          if canRemove {
+            Button(String(localized: "promotion.remove", defaultValue: "Remove Boost from this post"))
+            .style(.subtle)
+            .tint(.danger)
+            .disabled(changing)
+            .onPress { Task { await change(none) } }
+          }
+          for contribution in current.withdrawable {
+            VStack(alignment: .leading, spacing: .xs) {
+              Text(
+                "\(money(contribution.amount, contribution.currency)) · \((Date.parse(iso8601: contribution.contributedAt) ?? Date.now).formatted(date: .abbreviated, locale: locale.identifier))",
+              )
+              .foregroundStyle(.muted)
+              Button(String(localized: "promotion.withdraw", defaultValue: "Withdraw from contract here"))
+              .style(.subtle)
+              .disabled(changing)
+              .onPress { Task { await change(contribution) } }
+            }
+            .id(contribution.id)
+          }
+          if current.withdrawalsNextCursor != none {
+            if pageFailed == "withdrawals" {
+              Text(String(localized: "promotion.withdrawalsLoadFailed", defaultValue: "Could not load more Boosts eligible for withdrawal.")).role(.alert)
+            }
+            Button(
+              pageFailed == "withdrawals"
+                ? String(localized: "common.retry", defaultValue: "Retry")
+                : String(localized: "promotion.moreWithdrawals", defaultValue: "Show more Boosts"),
+            )
+            .style(.plain)
+            .loading(paging == "withdrawals")
+            .onPress { Task { await loadMore("withdrawals") } }
+          }
+          if let key = feedback { Text(feedbackLine(key)).role(.alert) }
+        }
+      }
+      if eligible {
+        // The top-up.
+        VStack(alignment: .leading, spacing: .md) {
+          Text(String(localized: "promotion.topUp", defaultValue: "Top up the boost balance")).weight(.semibold).role(.header)
+          let amountLabel = String(localized: "promotion.amount", args: ["currency": currency], defaultValue: "Amount ({currency})")
+          // The amount's field (`Field`, required): its label above, its limits under it.
+          VStack(alignment: .leading, spacing: .xs) {
+            Text("\(amountLabel) *").font(.sm).weight(.medium)
+            TextField(
+              Binding(get: amount, set: { value in
+                amount = value
+                immediateStartAcknowledged = false
+              }),
+              amountLabel,
+            )
+            .placeholder(none)
+            .keyboard(.decimalPad)
+            .disabled(locked)
+            Text(
+              maximum == none
+                ? String(localized: "promotion.minimum", args: ["amount": money(minimum, currency)], defaultValue: "Minimum {amount}")
+                : String(
+                  localized: "promotion.amountRange",
+                  args: ["minimum": money(minimum, currency), "maximum": money(majorUnits(maximum, currency: currency), currency)],
+                  defaultValue: "Minimum {minimum} · Maximum {maximum}",
+                ),
+            )
+            .font(.sm)
+            .foregroundStyle(.muted)
+          }
+          if let paid = valid {
+            Text(
+              String(
+                localized: "promotion.totalWithTax",
+                args: ["amount": money(paid, currency)],
+                defaultValue: "Total including VAT and other applicable taxes · {amount}",
+              ),
+            )
+            .weight(.semibold)
+          }
+          Checkbox(
+            $politicalDeclaration,
+            String(
+              localized: "promotion.declaration",
+              defaultValue: "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+            ),
+          )
+          .disabled(locked)
+          HStack(alignment: .top, spacing: .sm) {
+            Checkbox($immediateStartAcknowledged)
+            .disabled(locked || review == none)
+            .label("\(consent[0])\(termsLabel)\(consent[1])")
+            Text(
+              Text(consent[0]),
+              Text(termsLabel).underline().foregroundStyle(.primary).onPress { if let url = URL(string: OXY_BOOST_TERMS_URL) { openURL(url) } },
+              Text(consent[1]),
+            )
+            .grow()
+          }
+          Text(String(localized: "promotion.recipient", defaultValue: "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.")).foregroundStyle(.muted)
+          Text(String(localized: "promotion.commercialNotice")).foregroundStyle(.muted)
+          if reviewFailed {
+            VStack(alignment: .leading, spacing: .sm) {
+              Text(String(localized: "promotion.checkoutUnavailable", defaultValue: "Boost payments are currently unavailable.")).role(.alert)
+              Button(String(localized: "common.retry", defaultValue: "Retry")).style(.plain).onPress { reloadReview() }
+            }
+          } else {
+            Button(String(localized: "promotion.continue", defaultValue: "Continue to payment"))
+            .loading(submitting || review == none)
+            .disabled(checkoutURL == none && (review == none || !politicalDeclaration || !immediateStartAcknowledged || valid == none))
+            .onPress { Task { await startCheckout() } }
+          }
+        }
+      } else {
+        VStack(alignment: .leading, spacing: .sm) {
+          for key in boostReasonKeys(rejection?.reasons ?? current.ineligibleReasons) {
+            Text(reasonLine(key)).id(key)
+          }
+          if let reference = rejection?.decisionId {
+            Text(String(localized: "promotion.decisionReference", args: ["reference": reference], defaultValue: "Decision reference {reference}"))
+          }
+        }
+      }
+      if let key = status { Text(statusLine(key)).role(.alert) }
+    }
+    .padding(.bottom, .md)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .task { await readReview() }
+    // Back from Peable's page: the balance is read again (the payment is Oxy's to confirm).
+    .task(id: checkoutURL ?? "") {
+      if checkoutURL == none { return }
+      let stop = AppLifecycle.onForeground { Task { await refreshDetails() } }
+      defer { stop() }
+      await Task.cancellation
+    }
+  }
+}
