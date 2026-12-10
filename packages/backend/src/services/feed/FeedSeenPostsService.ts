@@ -15,13 +15,19 @@ export class FeedSeenPostsService {
   private readonly TTL_SECONDS = 30 * 60; // 30 minutes session TTL
   private readonly TTL_MS = this.TTL_SECONDS * 1000;
   private readonly MAX_SEEN_POSTS = 1000; // Limit to last 1000 seen posts
+  /** Longer suppression horizon (24h) for posts the viewer genuinely consumed or engaged with. */
+  private readonly CONSUMED_TTL_SECONDS = 24 * 60 * 60;
+  private readonly CONSUMED_TTL_MS = this.CONSUMED_TTL_SECONDS * 1000;
+  private readonly MAX_CONSUMED_POSTS = 2000;
   private readonly KEY_PREFIX = 'user:';
   private readonly KEY_SUFFIX = ':feed:for_you:seen';
+  private readonly CONSUMED_KEY_SUFFIX = ':feed:consumed';
   private redis: ReturnType<typeof getRedisClient>;
 
   // In-memory fallback when Redis is unavailable
   // Structure: Map<userId, { posts: Set<postId>, lastUpdated: timestamp }>
   private memoryCache: Map<string, { posts: Set<string>; lastUpdated: number }> = new Map();
+  private memoryConsumedCache: Map<string, { posts: Set<string>; lastUpdated: number }> = new Map();
   private memoryCacheCleanupInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -41,6 +47,11 @@ export class FeedSeenPostsService {
         for (const [userId, data] of this.memoryCache.entries()) {
           if (now - data.lastUpdated > this.TTL_MS) {
             this.memoryCache.delete(userId);
+          }
+        }
+        for (const [userId, data] of this.memoryConsumedCache.entries()) {
+          if (now - data.lastUpdated > this.CONSUMED_TTL_MS) {
+            this.memoryConsumedCache.delete(userId);
           }
         }
       },
@@ -73,6 +84,15 @@ export class FeedSeenPostsService {
     }
   }
 
+  private getMemoryConsumedEntry(userId: string): Set<string> {
+    let entry = this.memoryConsumedCache.get(userId);
+    if (!entry || Date.now() - entry.lastUpdated > this.CONSUMED_TTL_MS) {
+      entry = { posts: new Set(), lastUpdated: Date.now() };
+      this.memoryConsumedCache.set(userId, entry);
+    }
+    return entry.posts;
+  }
+
   /**
    * Get Redis key for user's seen posts
    */
@@ -80,20 +100,27 @@ export class FeedSeenPostsService {
     return `${this.KEY_PREFIX}${userId}${this.KEY_SUFFIX}`;
   }
 
+  private getConsumedKey(userId: string): string {
+    return `${this.KEY_PREFIX}${userId}${this.CONSUMED_KEY_SUFFIX}`;
+  }
+
   /**
-   * Get all seen post IDs for a user
-   * Uses Redis if available, falls back to in-memory cache
+   * Get all seen post IDs for a user (short-horizon delivered + 24h consumed).
+   * Uses Redis if available, falls back to in-memory cache.
    */
   async getSeenPostIds(userId: string): Promise<string[]> {
     return withRedisFallback(
       this.redis,
       async () => {
-        const key = this.getKey(userId);
-        const members = await this.redis.zRange(key, 0, -1);
-        return members || [];
+        const [seen, consumed] = await Promise.all([
+          this.redis.zRange(this.getKey(userId), 0, -1),
+          this.redis.zRange(this.getConsumedKey(userId), 0, -1),
+        ]);
+        if (!consumed || consumed.length === 0) return seen || [];
+        return Array.from(new Set([...(seen || []), ...consumed]));
       },
       // Fallback to in-memory cache if Redis throws
-      Array.from(this.getMemoryEntry(userId)),
+      Array.from(new Set([...this.getMemoryEntry(userId), ...this.getMemoryConsumedEntry(userId)])),
       'getSeenPostIds',
     );
   }
@@ -171,18 +198,67 @@ export class FeedSeenPostsService {
   }
 
   /**
+   * Mark post IDs as genuinely consumed / interacted with (24-hour suppression
+   * window, bounded to {@link MAX_CONSUMED_POSTS}). Keeps rendered-but-unseen
+   * posts expiring in 30 minutes while preventing actually-viewed posts from
+   * re-appearing across sessions the same day.
+   */
+  async markPostsConsumed(userId: string, postIds: string[]): Promise<void> {
+    if (!postIds || postIds.length === 0) {
+      return;
+    }
+
+    const memoryConsumed = this.getMemoryConsumedEntry(userId);
+    for (const postId of postIds) {
+      memoryConsumed.add(postId);
+    }
+    if (memoryConsumed.size > this.MAX_CONSUMED_POSTS) {
+      const excess = memoryConsumed.size - this.MAX_CONSUMED_POSTS;
+      const iterator = memoryConsumed.values();
+      for (let i = 0; i < excess; i++) {
+        const next = iterator.next();
+        if (!next.done) memoryConsumed.delete(next.value);
+      }
+    }
+    const consumedEntry = this.memoryConsumedCache.get(userId);
+    if (consumedEntry) consumedEntry.lastUpdated = Date.now();
+
+    await withRedisFallback(
+      this.redis,
+      async () => {
+        const key = this.getConsumedKey(userId);
+        const now = Date.now();
+        await this.redis
+          .multi()
+          .zAdd(
+            key,
+            postIds.map((postId) => ({ score: now, value: postId })),
+          )
+          .zRemRangeByRank(key, 0, -(this.MAX_CONSUMED_POSTS + 1))
+          .expire(key, this.CONSUMED_TTL_SECONDS)
+          .execAsPipeline();
+      },
+      undefined,
+      'markPostsConsumed',
+    );
+  }
+
+  /**
    * Clear seen posts for a user (useful for testing or manual refresh)
    */
   async clearSeenPosts(userId: string): Promise<void> {
     // Clear in-memory cache
     this.memoryCache.delete(userId);
+    this.memoryConsumedCache.delete(userId);
 
     // Try to clear Redis as well
     await withRedisFallback(
       this.redis,
       async () => {
-        const key = this.getKey(userId);
-        await this.redis.del(key);
+        await Promise.all([
+          this.redis.del(this.getKey(userId)),
+          this.redis.del(this.getConsumedKey(userId)),
+        ]);
       },
       undefined,
       'clearSeenPosts',

@@ -14,6 +14,7 @@ import type { FeedContext } from '../FeedAPI';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import type { OxyClient } from '../../../utils/privacyHelpers';
 import type { CachedUserSummary } from '../../../services/accounts/userSummaryCache';
+import type { VideoDurationBand } from '../../../services/watch/videoSignals';
 
 /**
  * A candidate post as returned by a source, before hydration.
@@ -61,6 +62,8 @@ export type CandidatePost = PostRecord & {
   _qualityWeight?: number;
   /** Relevance to the currently opened Watch video, available only in its suggestions. */
   _watchRelatedness?: number;
+  /** Duration band of the Watch anchor video when `relatedTo` is active. */
+  _watchAnchorDurationBand?: VideoDurationBand;
   /**
    * SHELL marker. Stamped `true` by a source (today, only For You's lanes —
    * see `assembleShellRecords` / `forYouCandidateSources.ts`) whose `posts` row
@@ -180,6 +183,14 @@ export interface FeedEngineContext extends FeedContext {
    * accounts that follow the most people.
    */
   followingIdSet?: ReadonlySet<string>;
+  /** Dominant video duration band inferred from `watch_history` for `videoDurationMatch`. */
+  preferredVideoDurationBand?: VideoDurationBand;
+  /** Duration band of the active Watch `relatedTo` anchor video. */
+  watchAnchorDurationBand?: VideoDurationBand;
+  /** Topic slugs/names inferred from the viewer's `watch_history`. */
+  watchedVideoTopics?: ReadonlyMap<string, number>;
+  /** Recent engaged video IDs from `watch_history` used as co-watch seeds. */
+  coWatchSeedIds?: readonly string[];
 }
 
 export interface SourceModule {

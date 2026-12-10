@@ -1010,14 +1010,23 @@ export function passesLowEffortGate(
     minRealTextLength: cfg.minMeaningfulTextLength,
   });
   const noRealText = lowEffort.isNoRealText || lowEffort.shortcodeOnly || lowEffort.emojiOnly;
-  if (noRealText && !hasMediaOrPoll(post)) {
+  const hasAttachment = hasMediaOrPoll(post);
+  if (noRealText && !hasAttachment) {
     return false;
   }
 
   const scores = readTrustedScores(post);
   if (scores) {
     if (scores.spam >= cfg.spamRejectThreshold) return false;
-    if (scores.quality <= cfg.qualityRejectThreshold) return false;
+    // Stage-A baseline scores captionless media (drawings, photos, clips) at
+    // quality 0 because there is no prose to score. Only enforce the quality
+    // floor on media-carrying posts without real prose when Stage-B AI
+    // explicitly classified them.
+    const isCaptionlessMediaBaseline =
+      hasAttachment && noRealText && post.postClassification?.status !== 'classified';
+    if (!isCaptionlessMediaBaseline && scores.quality <= cfg.qualityRejectThreshold) {
+      return false;
+    }
   }
 
   return true;

@@ -17,6 +17,12 @@
 
 import { MtnConfig } from '@mention/shared-types';
 import { readableInViewerLanguages } from '../../../../mtn/feed/feedLanguage';
+import {
+  durationBandOf,
+  MIN_RETENTION_SAMPLES,
+  type VideoDurationBand,
+  type VideoRetentionStats,
+} from '../../../watch/videoSignals';
 import type { RankablePost, RankingUserBehavior, SignalContext } from '../signalContext';
 import { getCanonicalTopics, getClassifiedConstructiveness } from './classification';
 import type { RankingSignal } from './types';
@@ -424,7 +430,72 @@ export const OPT_IN_SIGNALS: readonly OptInScorer[] = [
   // Standing signal — appended at the END for the same reason as the two above:
   // an existing feed's opt-in product is byte-identical unless it enables this.
   { id: 'trustTierBoost', score: (post, ctx) => trustTierBoost(post, ctx.authorTrustTiers) },
+  // Video-surface opt-in signals — appended at the END so non-video feeds and
+  // golden-master baselines are untouched.
+  { id: 'videoRetention', score: (post, ctx) => videoRetentionBoost(post, ctx.videoRetentionStats) },
+  {
+    id: 'videoDurationMatch',
+    score: (post, ctx) =>
+      videoDurationMatchBoost(post, ctx.preferredVideoDurationBand, ctx.watchAnchorDurationBand),
+  },
 ];
+
+/**
+ * `videoRetention` — lifts videos with strong completion / watch-ratio signals
+ * from `watch_history` and gently downranks high early-drop videos once
+ * `MIN_RETENTION_SAMPLES` have been observed. Neutral (`1.0`) below threshold.
+ */
+export function videoRetentionBoost(
+  post: RankablePost,
+  retentionStats: Map<string, VideoRetentionStats> | undefined,
+): number {
+  if (!retentionStats || retentionStats.size === 0) return 1.0;
+  const stats = post?.id ? retentionStats.get(post.id) : undefined;
+  if (!stats || stats.sampleCount < MIN_RETENTION_SAMPLES) return 1.0;
+
+  const { avgCompletionRatio, completionRate } = stats;
+  if (avgCompletionRatio < 0.25) {
+    // Low average watch ratio -> gentle downrank without burying completely.
+    return 0.75 + (avgCompletionRatio / 0.25) * 0.2;
+  }
+  if (avgCompletionRatio >= 0.55) {
+    const ratioLift = ((avgCompletionRatio - 0.55) / 0.45) * 0.3;
+    const completionBonus = completionRate >= 0.5 ? (completionRate - 0.5) * 0.2 : 0;
+    return Math.min(1.4, 1.05 + ratioLift + completionBonus);
+  }
+  return 1.0;
+}
+
+/**
+ * `videoDurationMatch` — nudges videos whose duration band (`short` < 60s,
+ * `medium` 1–10m, `long` >= 10m) matches either the Watch anchor video or the
+ * viewer's inferred duration preference from `watch_history`.
+ */
+export function videoDurationMatchBoost(
+  post: RankablePost,
+  preferredBand: VideoDurationBand | undefined,
+  anchorBand: VideoDurationBand | undefined,
+): number {
+  const targetBand = anchorBand ?? preferredBand;
+  if (!targetBand) return 1.0;
+
+  const media = post?.content?.media;
+  if (!Array.isArray(media)) return 1.0;
+  let postBand: VideoDurationBand | undefined;
+  for (const item of media) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as { type?: unknown; durationSec?: unknown };
+    if (entry.type === 'video' && typeof entry.durationSec === 'number') {
+      postBand = durationBandOf(entry.durationSec);
+      if (postBand) break;
+    }
+  }
+  if (!postBand) return 1.0;
+  if (postBand === targetBand) return 1.18;
+  // On Watch (`anchorBand` set), gently avoid jumping from a long-form video into a short clip.
+  if (anchorBand === 'long' && postBand === 'short') return 0.9;
+  return 1.0;
+}
 
 /**
  * Compose the enabled opt-in signal multipliers for a post. Returns exactly
