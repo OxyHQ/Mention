@@ -17,6 +17,8 @@ struct Home: View {
       onLink: { href in push(href: href) },
       onSearch: { push(Route.search(query: none, q: none)) },
       onNotifications: { push(Route.notifications) },
+      onCompose: { push(href: "/compose") },
+      onCamera: { push(href: "/camera") },
       viewerId: session.accountId,
       reader: session.profile.map { me in
         SessionReader(id: me.id, name: me.displayName ?? me.username ?? "", avatar: me.avatar)

@@ -3,6 +3,8 @@
 // the reader's pinned feeds (`Tabs`, underline, 38 high, scrolling away with the posts) and the feed under it, a page at a time, each post
 // MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
 //
+// Signed in, each tab's feed opens with the compose prompt ("What's new?", `FeedComposerPrompt`) under the strip.
+//
 // The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
 // above the posts and its recommendation cards. Each tab of the strip is its own feed, kept once it is shown (Bloom's
 // `TabContent`): a tab chosen is in place in the frame after the press, its skeleton the first time and the posts it left
@@ -73,6 +75,10 @@ public struct HomeScreen: View {
   var onSearch: () -> Void = {}
   /// The toolbar's Notifications.
   var onNotifications: () -> Void = {}
+  /// The compose prompt's avatar, "What's new?" and media button: the composer.
+  var onCompose: () -> Void = {}
+  /// The compose prompt's camera (Android and iOS).
+  var onCamera: () -> Void = {}
 
   /// The signed-in reader's id (the host's session), none signed out: "You're all caught up" and the
   /// recommendation bands between the rows are for them.
@@ -106,6 +112,10 @@ public struct HomeScreen: View {
           .padding(.horizontal, .md)
         }
       }.style(.underline).frame(height: "38")
+      // Under the strip, the compose prompt for a signed-in reader (`composeProps`: each tab's feed shows `FeedHeader` above its posts).
+      if let me = reader {
+        FeedComposerPrompt(reader: me, onCompose: onCompose, onCamera: onCamera)
+      }
     }
     ZStack {
       TabContent(of: feed) { key in

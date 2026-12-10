@@ -1,0 +1,65 @@
+// Home's compose prompt (the original's `components/Feed/FeedHeader.bloom`, the feed's list header on Home's tabs while signed in):
+// a capsule of the surface colour 12 in from the column, at least 56 tall, with the reader's avatar and "What's new?" (the
+// composer's own placeholder, `compose.placeholder`) opening the composer, then the camera (Android and iOS only) and the media
+// button, which opens the composer too. Pure: what each press does is the host's.
+
+import Core
+import MentionStories
+
+public struct FeedComposerPrompt: View {
+  /// The signed-in reader: their avatar, and their name for its initials.
+  let reader: SessionReader
+  /// The avatar and the prompt, and the media button (`router.push('/compose')`).
+  var onCompose: () -> Void = {}
+  /// The camera (`router.navigate('/camera')`), never on the web.
+  var onCamera: () -> Void = {}
+
+  public var body: some View {
+    // `m-3`: the capsule's 12 around it, as the column's padding (no margins in Bloom's flow).
+    VStack(spacing: .none) {
+      // `min-h-14 flex-row items-center gap-3 rounded-full bg-surface px-3 py-3`.
+      HStack(alignment: .center, spacing: .md) {
+        // The original's `PressableScale` over the avatar and the prompt (`minWidth: 0, flex: 1`, a 12 gap): the row opens the composer.
+        HStack(alignment: .center, spacing: .md) {
+          // `AccountAvatar(size: 32, variant: MEDIA_VARIANT_AVATAR)`: the reader's picture at Oxy's `w96`, else their initials.
+          Avatar(oxyImageURL(reader.avatar, variant: "w96"), { name: reader.name }).size(.md)
+          // `prompt`: 16/20 in the muted ink, taking the rest of the row.
+          Text(String(localized: "compose.placeholder", defaultValue: "What's new?"))
+          .font("16")
+          .leading("20px")
+          .foregroundStyle(.muted)
+          .grow()
+        }
+        .grow()
+        .shrink(.normal)
+        .onPress { onCompose() }
+        .label(String(localized: "settings.quickActions.createPost", defaultValue: "Create Post"))
+        .testID("feed-compose-prompt")
+        // `Button(appearance: "plain", tone: "neutral", size: "xs", iconOnly: true, icon: RiCameraLine)`, never on the web.
+        if feedComposerCamera {
+          Button(Icon(.camera))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .size(.xs)
+          .label(String(localized: "camera.open", defaultValue: "Open camera"))
+          .onPress { onCamera() }
+        }
+        // The same button with `MediaAttachmentIcon` at 20 in the secondary text's colour.
+        Button(Icon(.mediaAttachment).size(.md))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .size(.xs)
+        .foreground(.muted)
+        .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
+        .onPress { onCompose() }
+      }
+      .padding(.md)
+      .frame(width: .full, minHeight: "56")
+      .background(.surface)
+      .corner(.full)
+    }
+    .padding(.md)
+  }
+}
