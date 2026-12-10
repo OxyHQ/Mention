@@ -4638,7 +4638,12 @@
       "moreTools": "عرض أدوات أكثر",
       "mentionShort": "إشارة",
       "closeFriendsShort": "الأصدقاء المقربون",
-      "dropOnlyMedia": "أفلت صورة أو فيديو"
+      "dropOnlyMedia": "أفلت صورة أو فيديو",
+      "effects": "المؤثرات",
+      "saveToPhotos": "حفظ",
+      "saveFailed": "تعذّر حفظ قصتك",
+      "savedToPhotos": "حُفظت في صورك",
+      "addCaption": "أضف تعليقًا…"
     },
     "delete": {
       "message": "ستتم إزالتها للجميع.",
@@ -5059,7 +5064,8 @@
       "timer": "المؤقت",
       "undo": "تجاهل آخر مقطع",
       "next": "التالي",
-      "gallery": "إضافة فيديو من المعرض"
+      "gallery": "إضافة فيديو من المعرض",
+      "audio": "الصوت"
     },
     "review": {
       "part": "مقطع",

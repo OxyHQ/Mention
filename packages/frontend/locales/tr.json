@@ -4423,7 +4423,12 @@
       "moreTools": "Daha fazla araç göster",
       "mentionShort": "Bahset",
       "closeFriendsShort": "Yakın arkadaşlar",
-      "dropOnlyMedia": "Bir fotoğraf veya video bırak"
+      "dropOnlyMedia": "Bir fotoğraf veya video bırak",
+      "effects": "Efektler",
+      "saveToPhotos": "Kaydet",
+      "saveFailed": "Hikayen kaydedilemedi",
+      "savedToPhotos": "Fotoğraflarına kaydedildi",
+      "addCaption": "Açıklama ekle…"
     },
     "delete": {
       "message": "Herkes için kaldırılacak.",
@@ -4840,7 +4845,8 @@
       "timer": "Zamanlayıcı",
       "undo": "Son klibi sil",
       "next": "İleri",
-      "gallery": "Galerinden video ekle"
+      "gallery": "Galerinden video ekle",
+      "audio": "Ses"
     },
     "review": {
       "part": "Klip",

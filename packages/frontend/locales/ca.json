@@ -4477,7 +4477,12 @@
       "moreTools": "Mostra més eines",
       "mentionShort": "Esmenta",
       "closeFriendsShort": "Millors amics",
-      "dropOnlyMedia": "Deixa anar una foto o un vídeo"
+      "dropOnlyMedia": "Deixa anar una foto o un vídeo",
+      "effects": "Efectes",
+      "saveToPhotos": "Desa",
+      "saveFailed": "No s'ha pogut desar la teva història",
+      "savedToPhotos": "Desada a les teves fotos",
+      "addCaption": "Afegeix un peu de foto…"
     },
     "delete": {
       "message": "S'eliminarà per a tothom.",
@@ -4895,7 +4900,8 @@
       "timer": "Temporitzador",
       "undo": "Descarta l'últim clip",
       "next": "Següent",
-      "gallery": "Afegeix un vídeo de la galeria"
+      "gallery": "Afegeix un vídeo de la galeria",
+      "audio": "Àudio"
     },
     "review": {
       "part": "Clip",

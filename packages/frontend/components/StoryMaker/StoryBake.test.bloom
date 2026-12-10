@@ -168,3 +168,23 @@ test("a picture near 9:16 or taller fills the frame; a wider one is drawn whole"
   #expect(!storyMediaFills(1920.0, 1080.0))
   #expect(!storyMediaFills(0.0, 100.0))
 }
+
+test("a clip's song plays from its snippet's start for as long as the clip; none without a song") {
+  #expect(clipMusic(none, [part("a", 4.0)]) == none)
+  var song = StoryDraftLayer(id: "m", type: .music, text: "Song")
+  song.previewUrl = "https://music.example/s.mp3"
+  let music = clipMusic(song, [part("a", 4.0), part("b", 2.0, speed: 2.0)])!
+  #expect(music.start == 0.0 && music.length == 5.0)
+}
+
+test("the caption goes with a picture or a video, trimmed, and is kept with the draft") {
+  var draft = StoryDraft()
+  draft.media = picture()
+  draft.caption = "  A day at the sea  "
+  #expect(storyDraftBody(draft, mediaId: "f")["text"]?.string == "A day at the sea")
+  #expect(storyDraftFrom(JSON.stringify(storyDraftJSON(draft)))!.caption == "  A day at the sea  ")
+  var colour = StoryDraft()
+  colour.caption = "x"
+  colour.layers = [StoryDraftLayer(id: "t", type: .text, text: "hi")]
+  #expect(storyDraftBody(colour, mediaId: none)["text"] == none)
+}

@@ -4477,7 +4477,12 @@
       "moreTools": "Mostrar más herramientas",
       "mentionShort": "Mencionar",
       "closeFriendsShort": "Mejores amigos",
-      "dropOnlyMedia": "Suelta una foto o un vídeo"
+      "dropOnlyMedia": "Suelta una foto o un vídeo",
+      "effects": "Efectos",
+      "saveToPhotos": "Guardar",
+      "saveFailed": "No se pudo guardar tu historia",
+      "savedToPhotos": "Guardada en tus fotos",
+      "addCaption": "Añade un pie de foto…"
     },
     "delete": {
       "message": "Se eliminará para todos.",
@@ -4876,7 +4881,8 @@
       "timer": "Temporizador",
       "undo": "Descartar el último clip",
       "next": "Siguiente",
-      "gallery": "Añadir un vídeo de tu galería"
+      "gallery": "Añadir un vídeo de tu galería",
+      "audio": "Audio"
     },
     "review": {
       "part": "Clip",

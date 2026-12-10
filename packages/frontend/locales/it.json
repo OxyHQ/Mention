@@ -4477,7 +4477,12 @@
       "moreTools": "Mostra più strumenti",
       "mentionShort": "Menziona",
       "closeFriendsShort": "Amici più stretti",
-      "dropOnlyMedia": "Trascina una foto o un video"
+      "dropOnlyMedia": "Trascina una foto o un video",
+      "effects": "Effetti",
+      "saveToPhotos": "Salva",
+      "saveFailed": "Impossibile salvare la storia",
+      "savedToPhotos": "Salvata nelle tue foto",
+      "addCaption": "Aggiungi una didascalia…"
     },
     "delete": {
       "message": "Verrà rimossa per tutti.",
@@ -4895,7 +4900,8 @@
       "timer": "Timer",
       "undo": "Elimina l'ultimo clip",
       "next": "Avanti",
-      "gallery": "Aggiungi un video dalla galleria"
+      "gallery": "Aggiungi un video dalla galleria",
+      "audio": "Audio"
     },
     "review": {
       "part": "Clip",

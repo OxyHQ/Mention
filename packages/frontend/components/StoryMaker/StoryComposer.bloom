@@ -109,6 +109,10 @@ public struct StoryComposer: View {
   /// The words being edited (none: new words).
   @State private var editing: StoryDraftLayer? = none
   @State private var sharing: Bool = false
+  /// The story is being baked into the phone's photos.
+  @State private var saving: Bool = false
+  /// The caption is being written (the line at the card's foot opened).
+  @State private var captioning: Bool = false
   @State private var progress: Double = 0.0
   @State private var restored: Bool = false
   /// Records the layers drawn into the story's file (words, the drawing, still stickers, as `storyLayerBaked` says), which sharing
@@ -484,7 +488,7 @@ public struct StoryComposer: View {
       onDone()
       return
     }
-    // Instagram's three ways: keep it as a draft and leave, discard it, or keep editing.
+    // Instagram's three ways, in its order: discard it (in red), keep it as a draft and leave, or keep editing.
     Task {
       let choice = await choose(
         title: String(localized: "stories.create.discardTitle", defaultValue: "Discard this story?"),
@@ -492,15 +496,15 @@ public struct StoryComposer: View {
           localized: "stories.create.discardMessage",
           defaultValue: "Save it as a draft to finish it later.",
         ),
-        confirmLabel: String(localized: "stories.create.saveDraft", defaultValue: "Save draft"),
-        alternateLabel: String(localized: "stories.create.discard", defaultValue: "Discard"),
+        confirmLabel: String(localized: "stories.create.discard", defaultValue: "Discard"),
+        alternateLabel: String(localized: "stories.create.saveDraft", defaultValue: "Save draft"),
         cancelLabel: String(localized: "stories.create.keepEditing", defaultValue: "Keep editing"),
-        destructiveAlternate: true,
+        destructiveConfirm: true,
       )
       if choice == .confirm {
-        keep()
         onDone()
       } else if choice == .alternate {
+        keep()
         onDone()
       }
     }
@@ -597,6 +601,42 @@ public struct StoryComposer: View {
     send()
   }
 
+  /// The effects tool: the next colour filter over a picture or a video (its name shown), else the next colour behind a colour story.
+  func nextEffect() {
+    if draft.media == none {
+      nextGround()
+      return
+    }
+    let next = storyFilterStep(draft.filter, 1)
+    draft.filter = next
+    Haptics.selection()
+    let name = storyFilter(next).name
+    filterShown = name
+    Task {
+      try? await sleep(for: .milliseconds(900.0))
+      if filterShown == name { filterShown = none }
+    }
+  }
+
+  /// The story as it will be shared, baked on the phone and saved into its photos (Instagram's download).
+  func saveToPhotos() {
+    if sharing || saving || !storyDraftReady(draft) || draft.shared != none { return }
+    saving = true
+    Task {
+      defer { saving = false }
+      guard let made = await bake(), made.drawnIn || !draft.layers.contains(where: { storyLayerBaked($0) }) else {
+        toast(String(localized: "stories.create.saveFailed", defaultValue: "Your story couldn't be saved"), type: "error")
+        return
+      }
+      let saved = await PhotoLibrary.save(made.media.url, name: made.media.name, mimeType: made.media.mimeType ?? "image/jpeg")
+      if saved {
+        toast(String(localized: "stories.create.savedToPhotos", defaultValue: "Saved to your photos"), type: "success")
+      } else {
+        toast(String(localized: "stories.create.saveFailed", defaultValue: "Your story couldn't be saved"), type: "error")
+      }
+    }
+  }
+
   // MARK: Drawing
 
   /// A tool of the column at the canvas's top trailing corner, and back: its white glyph on a dark see-through disc (44, Instagram's),
@@ -663,12 +703,19 @@ public struct StoryComposer: View {
       toolRow(Icon(.music2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.music", defaultValue: "Music")) {
         openTray(.music)
       }
+      // Instagram's five before the chevron: words, stickers, music, the brush and the effects (here the colour filters).
+      toolRow(Icon(.brushLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
+      toolRow(Icon(.sparklingLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.effects", defaultValue: "Effects")) {
+        nextEffect()
+      }
       if allTools {
         toolRow(Icon(.at).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.mention", defaultValue: "@mention")) {
           openTray(.mention)
         }
-        toolRow(Icon(.brushLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
-        toolRow(Icon(.download2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.save", defaultValue: "Save")) { keep() }
+        // Instagram's download: the story as it will be shared, into the phone's photos.
+        toolRow(Icon(.download2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.saveToPhotos", defaultValue: "Save")) {
+          saveToPhotos()
+        }
         toolRow(Icon(.moreFill).size(.lg).foregroundStyle(.white), String(localized: "stories.create.more", defaultValue: "More")) {
           moreSheet = true
         }
@@ -757,6 +804,24 @@ public struct StoryComposer: View {
     .layerAlignment(x: layer.x, y: layer.y)
   }
 
+  /// The caption's line at the card's foot: its words, or "Add a caption…" muted; a press writes it.
+  func captionLine() -> View {
+    Card {
+      Text(draft.caption.isEmpty ? String(localized: "stories.create.addCaption", defaultValue: "Add a caption…") : draft.caption)
+      .font(.sm)
+      .foregroundStyle(draft.caption.isEmpty ? .white.opacity(0.7) : .white)
+      .textShadow("0 1px 2px rgb(0 0 0 / 0.8)")
+      .lineLimit(1)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+    }
+    .style(.plain)
+    .label(String(localized: "stories.create.addCaption", defaultValue: "Add a caption…"))
+    .onPress { captioning = true }
+    .layerAlignment(x: 0.0, y: 1.0)
+  }
+
   /// A guide's line across the canvas at a fraction of it.
   func guideLine(horizontal: Bool, at: Double) -> View {
     ZStack {}
@@ -842,6 +907,10 @@ public struct StoryComposer: View {
         .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
         .allowsHitTesting(false)
         .layerAlignment(x: 0.5, y: 0.5)
+      }
+      // Instagram's caption line at the card's foot, for a picture or a video: the viewer shows it under the story.
+      if draft.media != none && draft.shared == none && moving == none && tool == .closed {
+        captionLine()
       }
       if guideX {
         ZStack {}.frame(width: STORY_EDITOR_GUIDE, height: .full).background(.white.opacity(0.8)).allowsHitTesting(false).layerAlignment(
@@ -929,6 +998,14 @@ public struct StoryComposer: View {
           onLocation: { words, style in
             wrote(words, style)
             openTray(.location)
+          },
+        )
+      } else if captioning {
+        StoryCaptionTool(
+          words: draft.caption,
+          onDone: { words in
+            draft.caption = words.trimmed()
+            captioning = false
           },
         )
       } else if tool == .draw {

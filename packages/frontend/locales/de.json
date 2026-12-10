@@ -4423,7 +4423,12 @@
       "moreTools": "Mehr Werkzeuge anzeigen",
       "mentionShort": "Erwähnen",
       "closeFriendsShort": "Enge Freunde",
-      "dropOnlyMedia": "Lege ein Foto oder Video ab"
+      "dropOnlyMedia": "Lege ein Foto oder Video ab",
+      "effects": "Effekte",
+      "saveToPhotos": "Speichern",
+      "saveFailed": "Deine Story konnte nicht gespeichert werden",
+      "savedToPhotos": "In deinen Fotos gespeichert",
+      "addCaption": "Bildunterschrift hinzufügen…"
     },
     "delete": {
       "message": "Sie wird für alle entfernt.",
@@ -4840,7 +4845,8 @@
       "timer": "Timer",
       "undo": "Letzten Clip verwerfen",
       "next": "Weiter",
-      "gallery": "Video aus deiner Galerie hinzufügen"
+      "gallery": "Video aus deiner Galerie hinzufügen",
+      "audio": "Audio"
     },
     "review": {
       "part": "Clip",

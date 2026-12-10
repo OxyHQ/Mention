@@ -56,6 +56,10 @@ The viewer's author row names a sticker story's kind ("Frames by Mention", "Reve
 - Picture or video: two fingers move, size and turn it over a gradient read from it (`MediaRender.probe`); one finger swiped across
   it changes the colour filter (`StoryFilters.bloom`, drawn live by Bloom's `Filtered`, its name shown in the middle).
 - The keyboard rises over the editor (its sheet says `.keyboardAvoiding(false)`): the card stays put and the text tool pads itself.
+- Tools as Instagram's: text, stickers, music, the brush and effects (the next colour filter) before the chevron; behind it
+  @mention, Save (the story baked on the phone into its photos, Bloom's `PhotoLibrary.save`) and More. A picture or a video has
+  the caption line at the card's foot ("Add a caption…"), sent as the story's `text` and shown by the viewer under it (the server
+  keeps it from PR #2632). Leaving asks Discard (red), Save draft or Keep editing, in that order.
 - Draft saved on the device; publish to everyone or close friends.
 
 ## Baked on the device
@@ -73,7 +77,8 @@ When the file cannot be made the story is shared as its parts, as before. No bac
 - Boomerang (the rail): a 1.2 s moment, its first second forwards and backwards three times (`MediaRender.boomerang`), into the editor.
 - CLIP (`StoryClipCamera.native.bloom`, Instagram's Reels camera): parts recorded at a speed (0.3x to 3x) up to a length (15, 30, 60,
   90 s), a timer, the bar across the top, the last part taken back; Next lists the parts to trim, reorder and delete; Next again joins
-  them on the device (`MediaRender.join`) and hands the clip to `/video-upload` (`ClipHandoff`), which publishes it as a clip.
+  them on the device (`MediaRender.join`) and hands the clip to `/video-upload` (`ClipHandoff`), which publishes it as a clip. Its
+  Audio picks a song from Mention's music search: heard while each part records and laid under the clip in place of its sound.
 - LIVE (`StoryLiveSetup.native.bloom`): Mention's live is an audio room. The setup (a title, who may speak) goes to Live Rooms
   (`LiveSetupHandoff`), which creates and starts the room and opens it.
 

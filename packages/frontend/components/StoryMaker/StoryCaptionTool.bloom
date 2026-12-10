@@ -1,0 +1,73 @@
+// Writing a story's caption, as Instagram's "Add a caption": over the dimmed editor, the words typed just above the keyboard (which
+// rises over the editor, its card kept), Done at the top trailing corner. Done, a press off the words or the keyboard going down
+// hands them back (emptied words remove the caption).
+
+import Core
+
+struct StoryCaptionTool: View {
+  let words: String
+  let onDone: (String) -> Void
+
+  @State private var text: String = words
+  @State private var typing: Bool = true
+  @State private var keyboardSeen: Bool = false
+  @State private var finished: Bool = false
+  @Environment(\.safeAreaInsets) private var insets
+
+  func handBack() {
+    if finished { return }
+    finished = true
+    onDone(text)
+  }
+
+  /// The keyboard going down once it has been up is Done, as the text tool's.
+  func keyboardMoved(_ foot: Double) {
+    let up = foot > STORY_TEXT_KEYBOARD
+    let seen = keyboardSeen || up
+    keyboardSeen = seen
+    if seen && !up { handBack() }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .sm) {
+        Spacer()
+        Card {
+          Text(String(localized: "stories.create.done", defaultValue: "Done"))
+          .font(.lg)
+          .weight(.bold)
+          .foregroundStyle(.white)
+          .padding(.horizontal, .md)
+          .frame(height: STORY_TEXT_DONE)
+        }
+        .style(.plain)
+        .label(String(localized: "stories.create.done", defaultValue: "Done"))
+        .onPress { handBack() }
+      }
+      .padding(.horizontal, .xs)
+      .padding(.top, insets.top)
+      .frame(width: .full)
+      .onBack { handBack() }
+      // Off the words a press is Done (Instagram's).
+      ZStack {}.grow().frame(width: .full).onPress { handBack() }
+      TextEditor($text, String(localized: "stories.create.addCaption", defaultValue: "Add a caption…"))
+      .rows(1)
+      .autoResize(4)
+      .maxLength(STORY_CAPTION_MAX)
+      .autoFocus()
+      .focused($typing)
+      .font(.md)
+      .foregroundStyle(.white)
+      .background(.transparent)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .background(.black.opacity(0.6))
+    }
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full, height: .full)
+    .background(.black.opacity(0.4))
+    .colorScope(.dark)
+    .onChange(of: insets.bottom) { _, foot in keyboardMoved(foot) }
+  }
+}

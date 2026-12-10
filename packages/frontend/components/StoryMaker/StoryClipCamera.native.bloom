@@ -7,6 +7,7 @@
 
 import Core
 import MediaParts
+import Session
 import Stories
 
 /// The bar across the top: 3 high, its parts 2 apart (Instagram's).
@@ -49,6 +50,11 @@ struct StoryClipCamera: View {
   @State private var progress: Double = 0.0
   @State private var barWidth: Double = 0.0
   @State private var zoomFrom: Double = 1.0
+  /// The song the clip plays (Instagram's Audio): heard while each part records and laid under the clip in place of its sound.
+  @State private var song: StoryDraftLayer? = none
+  /// The song picker is open.
+  @State private var picking: Bool = false
+  @Environment(\.locale) private var locale
 
   // MARK: Recording
 
@@ -58,7 +64,8 @@ struct StoryClipCamera: View {
       if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
         let _ = await Permissions.request(.microphone)
       }
-      if await controller.startRecording(audio: settings.recordSound) {
+      // With a song, the parts record no sound of their own: the song is the clip's.
+      if await controller.startRecording(audio: settings.recordSound && song == none) {
         Haptics.impact(.medium)
         speedsOpen = false
         elapsed = 0.0
@@ -149,7 +156,7 @@ struct StoryClipCamera: View {
     joining = true
     progress = 0.0
     Task {
-      let made = await MediaRender.join(clipMediaClips(parts), onProgress: { share in progress = share })
+      let made = await MediaRender.join(clipMediaClips(parts), music: clipMusic(song, parts), onProgress: { share in progress = share })
       joining = false
       guard let clip = made else {
         toast(String(localized: "clips.camera.joinFailed", defaultValue: "Your clip couldn't be made. Try again."), type: "error")
@@ -240,6 +247,14 @@ struct StoryClipCamera: View {
 
   func rail() -> View {
     VStack(alignment: .leading, spacing: .xs) {
+      railItem(
+        Icon(.music2Line).size(.lg).foregroundStyle(song != none ? .black : .white),
+        song?.text ?? String(localized: "clips.camera.audio", defaultValue: "Audio"),
+        on: song != none,
+      ) {
+        Haptics.selection()
+        picking = true
+      }
       railItem(railValue(clipLengthLabel(limit)), String(localized: "clips.camera.length", defaultValue: "Length"), on: false) {
         Haptics.selection()
         let next = clipNextLength(limit)
@@ -421,6 +436,10 @@ struct StoryClipCamera: View {
 
   var body: some View {
     ZStack {
+      // The song plays while a part records, from where the clip has reached.
+      if let chosen = song, let address = chosen.previewUrl, let url = URL.parse(address) {
+        ClipSongPlayer(url: url, playing: controller.isRecording, at: clipTotal(parts)).id(address)
+      }
       if stage == .camera {
         VStack(spacing: .none) {
           cameraCard()
@@ -457,6 +476,26 @@ struct StoryClipCamera: View {
       }
     }
     .onChange(of: controller.isRecording) { _, now in if !now { controller.zoom = 1.0; zoomFrom = 1.0 } }
+    // The song picker: Mention's music search (the stickers' tray on its music page); a song chosen is the clip's.
+    .sheet(
+      picking,
+      {
+        BottomSheet(
+          StoryStickerTray(
+            client: MentionSession.shared.client(language: locale.identifier),
+            draft: StoryDraft(),
+            onAdd: { layer in
+              song = layer.previewUrl != none ? layer : none
+              picking = false
+            },
+            onClose: { picking = false },
+            start: .music,
+          ),
+        )
+        .presentationDetents([.fraction(0.82), .large])
+      },
+      { onDismiss: { picking = false } },
+    )
     .onDisappear { controller.release() }
   }
 }
@@ -595,6 +634,29 @@ struct StoryClipPlayer: View {
       player.loops = true
       player.seek(to: part.start)
       player.play()
+    }
+    .onDisappear { player.pause() }
+  }
+}
+
+/// A clip's song, heard while a part records: it plays from `at` seconds (where the clip has reached) and pauses between parts.
+struct ClipSongPlayer: View {
+  let url: URL
+  let playing: Bool
+  let at: Double
+
+  @State private var player = VideoPlayer(url: url)
+
+  var body: some View {
+    ZStack {}
+    .accessibilityHidden(true)
+    .onChange(of: playing) { _, on in
+      if on {
+        player.seek(to: at)
+        player.play()
+      } else {
+        player.pause()
+      }
     }
     .onDisappear { player.pause() }
   }

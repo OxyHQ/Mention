@@ -107,6 +107,12 @@ public func clipTrimmed(_ part: ClipPart, start: Double, end: Double) -> ClipPar
   return next
 }
 
+/// The song under a clip as `MediaRender.join` lays it: its snippet from its start, as long as the clip; none without a song.
+public func clipMusic(_ song: StoryDraftLayer?, _ parts: [ClipPart]) -> MediaMusic? {
+  guard let chosen = song, let address = chosen.previewUrl, let url = URL.parse(address) else { return none }
+  return MediaMusic(url: url, start: 0.0, length: clipTotal(parts))
+}
+
 /// The parts as `MediaRender.join` takes them.
 public func clipMediaClips(_ parts: [ClipPart]) -> [MediaClip] {
   parts.map { MediaClip(url: $0.url, start: $0.start, end: $0.end, speed: $0.speed) }

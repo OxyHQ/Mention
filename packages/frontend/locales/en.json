@@ -4423,7 +4423,12 @@
       "moreTools": "Show more tools",
       "mentionShort": "Mention",
       "closeFriendsShort": "Close friends",
-      "dropOnlyMedia": "Drop a photo or a video"
+      "dropOnlyMedia": "Drop a photo or a video",
+      "effects": "Effects",
+      "saveToPhotos": "Save",
+      "saveFailed": "Your story couldn't be saved",
+      "savedToPhotos": "Saved to your photos",
+      "addCaption": "Add a caption…"
     },
     "delete": {
       "message": "It will be removed for everyone.",
@@ -4821,7 +4826,8 @@
       "timer": "Timer",
       "undo": "Discard the last clip",
       "next": "Next",
-      "gallery": "Add a video from your gallery"
+      "gallery": "Add a video from your gallery",
+      "audio": "Audio"
     },
     "review": {
       "part": "Clip",

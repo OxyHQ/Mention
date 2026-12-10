@@ -4477,7 +4477,12 @@
       "moreTools": "Mostrar mais ferramentas",
       "mentionShort": "Mencionar",
       "closeFriendsShort": "Melhores amigos",
-      "dropOnlyMedia": "Solte uma foto ou um vídeo"
+      "dropOnlyMedia": "Solte uma foto ou um vídeo",
+      "effects": "Efeitos",
+      "saveToPhotos": "Salvar",
+      "saveFailed": "Não foi possível salvar seu story",
+      "savedToPhotos": "Salvo nas suas fotos",
+      "addCaption": "Adicionar legenda…"
     },
     "delete": {
       "message": "Ele será removido para todos.",
@@ -4895,7 +4900,8 @@
       "timer": "Temporizador",
       "undo": "Descartar o último clipe",
       "next": "Avançar",
-      "gallery": "Adicionar um vídeo da galeria"
+      "gallery": "Adicionar um vídeo da galeria",
+      "audio": "Áudio"
     },
     "review": {
       "part": "Clipe",

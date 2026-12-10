@@ -165,6 +165,8 @@ public struct StoryDraft: Equatable {
   public var mediaGround: [String]? = none
   /// The colour filter over the picture or the video (`STORY_FILTERS`' id).
   public var filter: String = "normal"
+  /// A picture's or a video's caption, which the viewer shows under it (Instagram's "Add a caption").
+  public var caption: String = ""
 }
 
 /// A shared card's smallest and largest width share, as the server takes it.
@@ -435,6 +437,8 @@ public func storyDraftBody(_ draft: StoryDraft, mediaId: String?, uploads: [Stri
   } else if kind == .image || kind == .video {
     if let file = mediaId { out["mediaId"] = String.encode(file) }
     out["fit"] = String.encode(draft.cover ? "cover" : "contain")
+    let caption = draft.caption.trimmed()
+    if !caption.isEmpty { out["text"] = String.encode(String(caption.prefix(STORY_CAPTION_MAX))) }
   }
   if kind == .text || (kind == .post && !draft.sharedBlur) {
     out["background"] = String.encode(storyHex(draft.ground[0]))
@@ -452,6 +456,9 @@ public func storyDraftUploads(_ draft: StoryDraft) -> [StoryDraftLayer] {
 }
 
 // MARK: Baked on the device
+
+/// A caption's longest, in characters (the server's story text limit).
+public let STORY_CAPTION_MAX = 500
 
 /// The story's file is made on the device as Instagram's: 1080 × 1920.
 public let STORY_BAKE_WIDTH = 1080.0
@@ -593,6 +600,7 @@ public func storyDraftJSON(_ draft: StoryDraft) -> JSONValue {
     "mediaScale": Double.encode(draft.mediaScale),
     "mediaRotation": Double.encode(draft.mediaRotation),
     "filter": String.encode(draft.filter),
+    "caption": String.encode(draft.caption),
     "layers": Array.encode(draft.layers, { layer in
       jsonObject([
         "id": String.encode(layer.id),
@@ -657,6 +665,7 @@ public func storyDraftFrom(_ text: String) -> StoryDraft? {
   draft.mediaScale = parsed["mediaScale"]?.number ?? 1.0
   draft.mediaRotation = parsed["mediaRotation"]?.number ?? 0.0
   draft.filter = parsed["filter"]?.string ?? "normal"
+  draft.caption = parsed["caption"]?.string ?? ""
   draft.layers = (parsed["layers"]?.array ?? []).compactMap { value in
     guard let id = value["id"]?.string, let type = StoryLayerType(rawValue: value["type"]?.string ?? "") else { return none }
     return StoryDraftLayer(

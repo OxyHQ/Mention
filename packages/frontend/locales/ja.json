@@ -4423,7 +4423,12 @@
       "moreTools": "ツールをさらに表示",
       "mentionShort": "メンション",
       "closeFriendsShort": "親しい友達",
-      "dropOnlyMedia": "写真または動画をドロップしてください"
+      "dropOnlyMedia": "写真または動画をドロップしてください",
+      "effects": "エフェクト",
+      "saveToPhotos": "保存",
+      "saveFailed": "ストーリーを保存できませんでした",
+      "savedToPhotos": "写真に保存しました",
+      "addCaption": "キャプションを追加…"
     },
     "delete": {
       "message": "すべての人から削除されます。",
@@ -4840,7 +4845,8 @@
       "timer": "タイマー",
       "undo": "最後のクリップを破棄",
       "next": "次へ",
-      "gallery": "ギャラリーから動画を追加"
+      "gallery": "ギャラリーから動画を追加",
+      "audio": "オーディオ"
     },
     "review": {
       "part": "クリップ",

@@ -4477,7 +4477,12 @@
       "moreTools": "Afficher plus d'outils",
       "mentionShort": "Mentionner",
       "closeFriendsShort": "Amis proches",
-      "dropOnlyMedia": "Dépose une photo ou une vidéo"
+      "dropOnlyMedia": "Dépose une photo ou une vidéo",
+      "effects": "Effets",
+      "saveToPhotos": "Enregistrer",
+      "saveFailed": "Impossible d'enregistrer ta story",
+      "savedToPhotos": "Enregistrée dans tes photos",
+      "addCaption": "Ajouter une légende…"
     },
     "delete": {
       "message": "Elle sera supprimée pour tout le monde.",
@@ -4895,7 +4900,8 @@
       "timer": "Minuteur",
       "undo": "Supprimer le dernier clip",
       "next": "Suivant",
-      "gallery": "Ajouter une vidéo de ta galerie"
+      "gallery": "Ajouter une vidéo de ta galerie",
+      "audio": "Audio"
     },
     "review": {
       "part": "Clip",
