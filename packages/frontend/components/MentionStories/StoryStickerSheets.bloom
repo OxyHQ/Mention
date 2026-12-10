@@ -1,0 +1,398 @@
+// The sheets a story's stickers open over the viewer: a question's answer field, the author's responses (a poll's voters by their
+// answer, a slider's values, a question's answers with Hide and Share, a countdown's reminders), and an "Add yours" chain (the
+// stories that answered a prompt, for anyone who may see it). And the one set of sticker actions every story surface hands
+// BloomSocial (`storyStickerActionsFor`), so the Home tray and a profile's ring cannot drift.
+
+import Cards
+import Core
+import MentionTypes
+import Stories
+
+/// A person's picture in an "Add yours" chain: 20.
+let STORY_CHAIN_AVATAR = 20.0
+/// An "Add yours" chain's story tile, as wide as a third of the sheet less its gaps.
+let STORY_CHAIN_TILE: Length = "1/3"
+
+/// Which sheet a sticker opened.
+public enum StoryStickerSheetMode: Equatable {
+  /// A question's answer field.
+  case answer
+  /// The author's responses to their sticker.
+  case responses
+  /// The stories answering an "Add yours" prompt.
+  case chain
+}
+
+/// The sheet open over the viewer, and the sticker it is for.
+@Observable
+@MainActor
+public final class StoryStickerSheets {
+  public static let shared = StoryStickerSheets()
+
+  public private(set) var mode: StoryStickerSheetMode = .answer
+  public private(set) var itemId: String = ""
+  public private(set) var overlayId: String = ""
+  /// A sheet is open (its own Bool: a sheet's condition).
+  public private(set) var open: Bool = false
+
+  public func show(_ mode: StoryStickerSheetMode, itemId: String, overlayId: String) {
+    self.mode = mode
+    self.itemId = itemId
+    self.overlayId = overlayId
+    open = true
+  }
+
+  public func close() { open = false }
+}
+
+/// The layer `overlayId` of the story `itemId`, as the store holds it.
+@MainActor
+public func storyStickerLayer(_ itemId: String, _ overlayId: String) -> StoryLayer? {
+  StoryStore.shared.story(itemId)?.overlays.first(where: { $0.id == overlayId })
+}
+
+/// Where "Responses" on a sticker leads: an "Add yours" prompt's chain (anyone's), else the author's responses.
+public func storyResponsesMode(_ kind: StoryLayerKind?) -> StoryStickerSheetMode {
+  kind == .addYours ? .chain : .responses
+}
+
+/// What every story surface does with a sticker: votes, slides and reminders sent at once, a question's field, the author's
+/// responses, an "Add yours" answered in the composer (Android and iOS: the web makes no story), and each sticker's responses read
+/// from the store in its body.
+@MainActor
+public func storyStickerActionsFor(_ client: HTTPClient) -> StoryStickerActions {
+  let store = StoryStickerStore.shared
+  let sheets = StoryStickerSheets.shared
+  var actions = StoryStickerActions()
+  actions.vote = { item, overlay, option in Task { await store.vote(client, item, overlay, option) } }
+  actions.slide = { item, overlay, value in Task { await store.slide(client, item, overlay, value) } }
+  actions.answer = { item, overlay in sheets.show(.answer, itemId: item, overlayId: overlay) }
+  actions.remind = { item, overlay, on in Task { await store.remind(client, item, overlay, on) } }
+  actions.respond = { item, overlay in
+    if !STORY_CREATION {
+      toast(
+        String(localized: "stories.addYoursApp", defaultValue: "Add yours from the Mention app"),
+        type: "info",
+      )
+      return
+    }
+    let prompt = storyStickerLayer(item, overlay)?.text ?? ""
+    StoryShare.shared.respond(overlayId: overlay, prompt: prompt)
+  }
+  actions.responses = { item, overlay in
+    sheets.show(storyResponsesMode(storyStickerLayer(item, overlay)?.kind), itemId: item, overlayId: overlay)
+  }
+  actions.state = { overlay in store.state(overlay) }
+  return actions
+}
+
+/// `content` with the sticker sheets over it (`StoryStickerSheets`); a person pressed in one closes it and opens their profile.
+public struct StoryStickerSheetsHost: View {
+  let content: View
+  let client: HTTPClient
+  /// The app's path a person opens (`/@handle`).
+  let onLink: (String) -> Void
+
+  private let sheets = StoryStickerSheets.shared
+
+  public var body: some View {
+    content
+    .sheet(
+      sheets.open,
+      {
+        BottomSheet {
+          if sheets.mode == .answer {
+            StoryAnswerSheet(client: client, itemId: sheets.itemId, overlayId: sheets.overlayId, onClose: { sheets.close() })
+          } else if sheets.mode == .chain {
+            StoryAddYoursSheet(
+              client: client,
+              overlayId: sheets.overlayId,
+              onProfile: { handle in
+                sheets.close()
+                onLink("/@\(handle)")
+              },
+              onClose: { sheets.close() },
+            )
+          } else {
+            StoryResponsesSheet(
+              client: client,
+              itemId: sheets.itemId,
+              overlayId: sheets.overlayId,
+              onProfile: { handle in
+                sheets.close()
+                onLink("/@\(handle)")
+              },
+              onClose: { sheets.close() },
+            )
+          }
+        }
+      },
+      { onDismiss: { sheets.close() } },
+    )
+  }
+}
+
+/// A sheet's title row: its title and close.
+struct StoryStickerSheetTitle: View {
+  let title: String
+  let onClose: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Text(title).font(.xl).weight(.bold).lineLimit(2).grow()
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "common.close", defaultValue: "Close"))
+      .onPress { onClose() }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+}
+
+/// A question's answer field: the author's prompt, the reader's words, Send.
+struct StoryAnswerSheet: View {
+  let client: HTTPClient
+  let itemId: String
+  let overlayId: String
+  let onClose: () -> Void
+
+  @State private var words: String = ""
+  @State private var sending: Bool = false
+
+  func send() {
+    if sending || words.trimmed().isEmpty { return }
+    sending = true
+    Task {
+      let sent = await StoryStickerStore.shared.answer(client, itemId, overlayId, words)
+      sending = false
+      if sent { onClose() }
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      StoryStickerSheetTitle(
+        title: storyStickerLayer(itemId, overlayId)?.text ?? String(
+          localized: "stories.sticker.askMe",
+          defaultValue: "Ask me a question",
+        ),
+        onClose: onClose,
+      )
+      VStack(alignment: .leading, spacing: .sm) {
+        TextEditor($words, String(localized: "stories.answer.field", defaultValue: "Your answer"))
+        .placeholder(String(localized: "stories.answer.placeholder", defaultValue: "Type something…"))
+        .rows(2)
+        .autoResize(5)
+        .maxLength(MAX_STORY_ANSWER_LENGTH)
+        .autoFocus()
+        Text(
+          String(
+            localized: "stories.answer.private",
+            defaultValue: "Only they will see your answer, unless they share it.",
+          ),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+        Button(String(localized: "stories.send", defaultValue: "Send"))
+        .disabled(sending || words.trimmed().isEmpty)
+        .onPress { send() }
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .lg)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The author's responses to their sticker, newest first.
+struct StoryResponsesSheet: View {
+  let client: HTTPClient
+  let itemId: String
+  let overlayId: String
+  let onProfile: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var entries: [StoryStickerResponseEntry] = []
+  @State private var total: Int = 0
+  @State private var loaded: Bool = false
+  @State private var failed: Bool = false
+
+  func read() async {
+    do {
+      let reply = try await readStickerResponses(client, itemId, overlayId)
+      entries = reply.responses
+      total = reply.total
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  func hide(_ entry: StoryStickerResponseEntry) {
+    Task {
+      if await StoryStickerStore.shared.hideResponse(client, itemId, overlayId, entry.id) {
+        entries = entries.filter { $0.id != entry.id }
+        total = max(0, total - 1)
+      } else {
+        toast(
+          String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."),
+          type: "error",
+        )
+      }
+    }
+  }
+
+  func share(_ entry: StoryStickerResponseEntry) {
+    let question = storyStickerLayer(itemId, overlayId)?.text ?? ""
+    onClose()
+    StoryShare.shared.shareAnswer(question: question, answer: entry.text ?? "")
+  }
+
+  func title() -> String {
+    String(localized: "stories.responses.title", args: ["count": "\(total)"], defaultValue: "Responses · {count}")
+  }
+
+  func row(_ entry: StoryStickerResponseEntry, _ layer: StoryLayer?) -> View {
+    let isQuestion = layer?.kind == .question
+    VStack(alignment: .leading, spacing: .xs) {
+      ProfileCard(
+        profile: ProfileCardData(
+          id: entry.user.id,
+          username: entry.user.username,
+          displayName: entry.user.name.displayName,
+          avatar: entry.user.avatar,
+          color: entry.user.color,
+        ),
+        onPress: { onProfile(entry.user.username ?? entry.user.id) },
+        accessory: isQuestion ? none : Text(storyResponseLine(entry, options: layer?.poll?.options ?? []))
+          .weight(.semibold)
+          .foregroundStyle(.muted)
+          .lineLimit(1),
+      )
+      if isQuestion {
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(entry.text ?? "").font(.md)
+          HStack(alignment: .center, spacing: .sm) {
+            if STORY_CREATION {
+              Button(String(localized: "stories.responses.share", defaultValue: "Share")).style(.subtle).onPress {
+                share(entry)
+              }
+            }
+            Button(String(localized: "stories.responses.hide", defaultValue: "Hide"))
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { hide(entry) }
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .sm)
+      }
+    }
+  }
+
+  var body: some View {
+    let layer = storyStickerLayer(itemId, overlayId)
+    VStack(alignment: .leading, spacing: .none) {
+      StoryStickerSheetTitle(title: title(), onClose: onClose)
+      if !loaded {
+        ProfileCardSkeletonList(count: 4)
+      } else if failed {
+        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+        .action(
+          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } },
+        )
+      } else if entries.isEmpty {
+        EmptyState(String(localized: "stories.responses.none", defaultValue: "No responses yet"))
+      } else {
+        ScrollView { VStack(spacing: .none) { for entry in entries { row(entry, layer).id(entry.id) } } }
+      }
+    }
+    .frame(width: .full)
+    .task(id: "\(itemId):\(overlayId)") { await read() }
+  }
+}
+
+/// The stories answering an "Add yours" prompt: the prompt and its author, then each answer's card with its author's name.
+struct StoryAddYoursSheet: View {
+  let client: HTTPClient
+  let overlayId: String
+  let onProfile: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var chain: StoryAddYoursResponse? = none
+  @State private var loaded: Bool = false
+  @State private var failed: Bool = false
+
+  func read() async {
+    do {
+      chain = try await readAddYoursChain(client, overlayId)
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  func tile(_ entry: StoryAddYoursEntry) -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      StoryPreview(item: storyItem(entry.story), playing: false)
+      HStack(alignment: .center, spacing: .xs) {
+        Avatar(oxyImageURL(entry.user.avatar, variant: "thumb") ?? "", { name: storyName(entry.user) })
+        .frame(width: STORY_CHAIN_AVATAR, height: STORY_CHAIN_AVATAR)
+        Text(entry.user.username ?? storyName(entry.user)).font(.xs).weight(.semibold).lineLimit(1).shrink(.normal)
+      }
+    }
+    .frame(width: STORY_CHAIN_TILE)
+    .role(.link)
+    .label(storyName(entry.user))
+    .onPress { onProfile(entry.user.username ?? entry.user.id) }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      StoryStickerSheetTitle(
+        title: chain?.prompt.text ?? String(localized: "stories.sticker.addYours", defaultValue: "Add yours"),
+        onClose: onClose,
+      )
+      if !loaded {
+        HStack(spacing: .sm) {
+          for index in 0..<3 { Skeleton("rect").aspectRatio(STORY_RATIO).frame(width: STORY_CHAIN_TILE).id("\(index)") }
+        }
+        .padding(.horizontal, .lg)
+      } else if failed {
+        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+        .action(
+          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } },
+        )
+      } else if let found = chain {
+        VStack(alignment: .leading, spacing: .md) {
+          Text(
+            String(
+              localized: "stories.addYours.count",
+              args: ["count": "\(found.total)", "name": found.prompt.user.username ?? storyName(found.prompt.user)],
+              defaultValue: "{count} people added theirs · started by {name}",
+            ),
+          )
+          .font(.sm)
+          .foregroundStyle(.muted)
+          if found.responses.isEmpty {
+            EmptyState(String(localized: "stories.addYours.none", defaultValue: "Be the first to add yours"))
+          } else {
+            ScrollView {
+              HStack(alignment: .start, spacing: .sm) {
+                for entry in found.responses { tile(entry).id(entry.story.id) }
+              }
+              .wrap()
+            }
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .lg)
+      }
+    }
+    .frame(width: .full)
+    .task(id: overlayId) { await read() }
+  }
+}

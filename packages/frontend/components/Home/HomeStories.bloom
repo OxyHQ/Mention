@@ -62,7 +62,15 @@ public struct HomeStories: View {
     .frame(width: .full)
     .task(id: reader?.id ?? "") {
       store.switchReader(reader?.id ?? "")
+      StoryStickerStore.shared.reset()
       await store.loadTray(client)
+    }
+    // The reader's own stickers' results move while they watch (the author's `story:sticker`), while signed in.
+    .task(id: reader?.id ?? "") {
+      if reader == none { return }
+      let stop = StoryStickerStore.shared.follow()
+      defer { stop() }
+      await Task.cancellation
     }
     .onChange(of: reader != none && store.trayLoaded) { _, settled in
       if settled { remembered.setBool(shown(), for: "shown") }
@@ -73,7 +81,7 @@ public struct HomeStories: View {
   }
 
   func tray() -> View {
-    StoryViewersHost(
+    StoryStickerSheetsHost(content: StoryViewersHost(
       content: StoriesTray(
         users: store.following(),
         own: ownStories(),
@@ -101,9 +109,10 @@ public struct HomeStories: View {
       itemId: $viewersOf,
       client: client,
       onLink: onLink,
-    )
-    // Mention's seal after each name in the viewer.
+    ), client: client, onLink: onLink)
+    // Mention's seal after each name in the viewer, and what its stickers do.
     .environment(storyNameMarks, storyMarks())
+    .environment(storyStickerActions, storyStickerActionsFor(client))
     .sheet(
       composing,
       {

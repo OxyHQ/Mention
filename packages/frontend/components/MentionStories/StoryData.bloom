@@ -42,26 +42,207 @@ func storyOverlayKind(_ kind: StoryLayerKind) -> StoryOverlayKind {
     return .link
   case .mention:
     return .mention
+  case .hashtag:
+    return .hashtag
+  case .location:
+    return .location
+  case .music:
+    return .music
+  case .photo:
+    return .photo
+  case .gif:
+    return .gif
+  case .emoji:
+    return .emoji
+  case .avatar:
+    return .avatar
+  case .poll:
+    return .poll
+  case .question:
+    return .question
+  case .slider:
+    return .slider
+  case .countdown:
+    return .countdown
+  case .addYours:
+    return .addYours
+  case .reveal:
+    return .reveal
+  case .drawing:
+    return .drawing
   default:
     return .text
   }
 }
 
-/// One overlay as the viewer draws it. A mention's address is the person's id (`onOverlay` opens their profile).
+func storyTextFace(_ font: StoryLayerFont) -> StoryTextFace {
+  switch font {
+  case .modern:
+    return .modern
+  case .strong:
+    return .strong
+  case .serif:
+    return .serif
+  case .typewriter:
+    return .typewriter
+  case .neon:
+    return .neon
+  default:
+    return .classic
+  }
+}
+
+func storyTextPlate(_ background: StoryLayerBackground) -> StoryTextBackground {
+  switch background {
+  case .solid:
+    return .solid
+  case .translucent:
+    return .translucent
+  default:
+    return .clear
+  }
+}
+
+func storyTextAlign(_ align: StoryLayerAlign) -> TextAlign {
+  switch align {
+  case .start:
+    return "start"
+  case .end:
+    return "end"
+  default:
+    return "center"
+  }
+}
+
+/// A text layer's look as BloomSocial draws it.
+func storyTextStyle(_ style: StoryLayerStyle) -> StoryTextStyle {
+  StoryTextStyle(
+    face: storyTextFace(style.font),
+    color: style.color,
+    background: storyTextPlate(style.background),
+    align: storyTextAlign(style.align),
+    size: style.size ?? 28.0,
+  )
+}
+
+func storyBrush(_ tool: StoryDrawingTool) -> StoryBrush {
+  switch tool {
+  case .marker:
+    return .marker
+  case .highlighter:
+    return .highlighter
+  case .neon:
+    return .neon
+  default:
+    return .pen
+  }
+}
+
+/// A sticker's responses as the server sent them for this reader (only what they may see: a poll's votes after voting, the
+/// author's totals), as BloomSocial draws them.
+public func storyStickerState(_ state: StoryLayerState) -> StoryStickerState {
+  StoryStickerState(
+    counts: state.counts,
+    voted: state.voted.map { Int($0) },
+    average: state.average,
+    value: state.value,
+    responders: state.responders.map { Int($0) },
+    reminded: state.reminded ?? false,
+    answered: state.answered ?? false,
+  )
+}
+
+/// A layer's own settings: its words' style, a poll's answers, a slider's emoji, a countdown's end, a prompt's variant, a print, a
+/// shared answer, a drawing's strokes, a song's snippet, the responses so far.
+func storySticker(_ overlay: StoryLayer) -> StorySticker {
+  var sticker = StorySticker()
+  if let style = overlay.style { sticker.style = storyTextStyle(style) }
+  if let poll = overlay.poll { sticker.options = poll.options }
+  if let slider = overlay.slider { sticker.emoji = slider.emoji }
+  if overlay.kind == .emoji { sticker.emoji = overlay.text }
+  if let countdown = overlay.countdown { sticker.endsAt = storySeconds(countdown.endsAt) }
+  if let prompt = overlay.addYours {
+    sticker.variant = prompt.variant == .music ? .music : prompt.variant == .template ? .template : .prompt
+  }
+  if let photo = overlay.photo {
+    sticker.frame = photo.frame == .polaroid ? .polaroid : .plain
+    sticker.caption = photo.caption
+    sticker.takenAt = photo.takenAt.flatMap { storySeconds($0) }
+  }
+  if let question = overlay.question { sticker.answer = question.answer }
+  if let drawing = overlay.drawing {
+    sticker.strokes = drawing.strokes.map { stroke in
+      StoryStroke(brush: storyBrush(stroke.tool), color: stroke.color, width: stroke.width, points: stroke.points)
+    }
+  }
+  if let song = overlay.music { sticker.previewUrl = song.previewUrl }
+  if let state = overlay.state { sticker.state = storyStickerState(state) }
+  return sticker
+}
+
+/// One overlay as the viewer draws it. A mention's address is the person's id (`onOverlay` opens their profile); a song's card is
+/// its title over its artist on its cover.
 func storyOverlay(_ overlay: StoryLayer) -> StoryOverlay {
-  StoryOverlay(
+  let song = overlay.music
+  return StoryOverlay(
     id: overlay.id,
     kind: storyOverlayKind(overlay.kind),
     x: overlay.x,
     y: overlay.y,
-    text: overlay.text,
-    image: overlay.image,
+    text: song?.title ?? overlay.location?.name ?? overlay.text,
+    image: song?.coverUrl ?? overlay.image,
+    subtitle: song?.artist ?? overlay.subtitle,
     url: overlay.kind == .mention ? overlay.mentionedUserId : overlay.url,
     rotation: overlay.rotation,
+    scale: overlay.scale ?? 1.0,
+    video: overlay.videoUrl,
+    sticker: storySticker(overlay),
   )
 }
 
-/// One item as the viewer draws it.
+/// The sticker a story is named by in its author row ("Frames by Mention"): a reveal, a print, an "Add yours" (or a story answering
+/// one), a poll, a question, a slider or a countdown, the first of them in that order; none for a story without one.
+public func storyAttributionKind(_ item: HydratedStory) -> StoryLayerKind? {
+  let kinds = item.overlays.map { $0.kind }
+  if kinds.contains(.reveal) { return .reveal }
+  if item.overlays.contains(where: { $0.kind == .photo && $0.photo?.frame == .polaroid }) { return .photo }
+  if kinds.contains(.addYours) || item.respondsTo != none { return .addYours }
+  for kind in [StoryLayerKind.poll, .question, .slider, .countdown] { if kinds.contains(kind) { return kind } }
+  return none
+}
+
+/// The sticker's name in the author row's line.
+func storyStickerName(_ kind: StoryLayerKind) -> String {
+  switch kind {
+  case .reveal:
+    return String(localized: "stories.sticker.reveal", defaultValue: "Reveal")
+  case .photo:
+    return String(localized: "stories.sticker.frames", defaultValue: "Frames")
+  case .addYours:
+    return String(localized: "stories.sticker.addYours", defaultValue: "Add yours")
+  case .poll:
+    return String(localized: "stories.sticker.poll", defaultValue: "Poll")
+  case .question:
+    return String(localized: "stories.sticker.questions", defaultValue: "Questions")
+  case .slider:
+    return String(localized: "stories.sticker.slider", defaultValue: "Emoji slider")
+  default:
+    return String(localized: "stories.sticker.countdown", defaultValue: "Countdown")
+  }
+}
+
+/// "Frames by Mention", under the author's name.
+func storyAttribution(_ item: HydratedStory) -> String? {
+  guard let kind = storyAttributionKind(item) else { return none }
+  return String(
+    localized: "stories.attribution",
+    args: ["sticker": storyStickerName(kind)],
+    defaultValue: "{sticker} by Mention",
+  )
+}
+
+/// One item as the viewer draws it. A story with a reveal the reader has not unlocked comes without its picture (`blurUrl` its
+/// blurred stand-in) and without its other layers.
 public func storyItem(_ item: HydratedStory) -> StoryItem {
   StoryItem(
     id: item.id,
@@ -78,10 +259,18 @@ public func storyItem(_ item: HydratedStory) -> StoryItem {
     alt: item.alt,
     liked: item.liked,
     viewers: item.viewerCount,
+    music: item.music.map { song in StoryMusic(title: song.title, artist: song.artist, previewUrl: song.previewUrl) },
     aspect: storyAspect(item),
     shared: item.sharedPost.map { storyShared($0, card: item.card) },
+    backgroundEnd: item.backgroundEnd.map { Color(hex: $0) },
+    revealed: item.revealed ?? true,
+    blur: item.blurUrl,
+    attribution: storyAttribution(item),
   )
 }
+
+/// Whether the reader still has `item`'s reveal to unlock (a reply or a reaction unlocks it, and the story is read again).
+public func storyLocked(_ item: HydratedStory) -> Bool { item.revealed == false }
 
 /// A shared post or clip as its card draws it: the author by their handle, the clip (its still behind it) or the picture, where the
 /// story's author placed the card (centred at 80 % when they did not say).
@@ -365,6 +554,24 @@ public final class StoryStore {
     }
   }
 
+  /// The item the store holds by id, wherever it is (the tray or a profile's read).
+  public func story(_ itemId: String) -> HydratedStory? {
+    (tray + Array(people.values)).flatMap { $0.items }.first(where: { $0.id == itemId })
+  }
+
+  /// `GET /stories/:id`: the item read again and put in its place (a reveal the reader just unlocked comes back whole).
+  public func reread(_ client: HTTPClient, _ itemId: String) async {
+    let asked = reader
+    guard let fresh = try? await readStory(client, itemId) else { return }
+    if asked != reader { return }
+    mark(itemId) { _ in fresh }
+  }
+
+  /// A reply or a reaction sent to a story whose reveal the reader had not unlocked: read it again, now unlocked.
+  func unlockIfLocked(_ client: HTTPClient, _ itemId: String) async {
+    if let item = story(itemId), storyLocked(item) { await reread(client, itemId) }
+  }
+
   /// A quick emoji.
   public func react(_ client: HTTPClient, _ itemId: String, _ emoji: String) async {
     do {
@@ -377,6 +584,7 @@ public final class StoryStore {
         String(localized: "stories.reactionSent", defaultValue: "Reaction sent"),
         type: "success",
       )
+      await unlockIfLocked(client, itemId)
     } catch {
       toast(
         String(
@@ -400,6 +608,7 @@ public final class StoryStore {
         String(localized: "stories.replySent", defaultValue: "Reply sent privately"),
         type: "success",
       )
+      await unlockIfLocked(client, itemId)
     } catch {
       toast(
         String(

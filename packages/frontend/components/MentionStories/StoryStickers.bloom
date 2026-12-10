@@ -1,0 +1,182 @@
+// What a reader does with a story's stickers, and what the author sees of it (docs/api.mdx "Stories", the sticker endpoints): a
+// poll's vote, a slider's value, a question's answer, a countdown's reminder, the author's responses and an "Add yours" chain.
+// BloomSocial draws every sticker and calls the app's `storyStickerActions`; this store keeps each sticker's responses by its
+// overlay id as the server last answered them (an act's own answer, or the author's `story:sticker` event), and a sticker reads it
+// in its body, so a vote redraws it at once and the author's results move while they watch.
+
+import Core
+import LiveUpdates
+import MentionTypes
+import Stories
+
+/// A sticker act's path: `/stories/<story>/stickers/<overlay>/<act>`.
+public func storyStickerPath(_ itemId: String, _ overlayId: String, _ act: String) -> String {
+  "/stories/\(percentEncoded(itemId))/stickers/\(percentEncoded(overlayId))/\(act)"
+}
+
+/// An "Add yours" prompt's chain: `/stories/stickers/<overlay>/add-yours`.
+public func storyAddYoursPath(_ overlayId: String) -> String {
+  "/stories/stickers/\(percentEncoded(overlayId))/add-yours"
+}
+
+/// `POST …/vote`'s body: the answer's place, from 0.
+public func storyVoteBody(_ option: Int) -> JSONValue {
+  StoryVoteRequest.encode(StoryVoteRequest(option: Double(option)))
+}
+
+/// `POST …/slide`'s body: where the slider was left, 0 to 1.
+public func storySlideBody(_ value: Double) -> JSONValue {
+  StorySlideRequest.encode(StorySlideRequest(value: min(1.0, max(0.0, value))))
+}
+
+/// `POST …/answers`' body: the words, trimmed; none for nothing to send or too many (`MAX_STORY_ANSWER_LENGTH`).
+public func storyAnswerBody(_ text: String) -> JSONValue? {
+  let words = text.trimmed()
+  if words.isEmpty || words.count > MAX_STORY_ANSWER_LENGTH { return none }
+  return StoryAnswerRequest.encode(StoryAnswerRequest(text: words))
+}
+
+/// A response's line in the author's list: an answer's words, a vote's answer, a slider's value as a share ("72 %").
+public func storyResponseLine(_ entry: StoryStickerResponseEntry, options: [String]) -> String {
+  if let words = entry.text { return words }
+  if let option = entry.option {
+    let at = Int(option)
+    return at >= 0 && at < options.count ? options[at] : ""
+  }
+  if let value = entry.value { return "\(Int((value * 100.0).rounded())) %" }
+  return ""
+}
+
+/// `GET /stories/:id`: one story as the reader may see it now.
+public func readStory(_ client: HTTPClient, _ itemId: String) async throws -> HydratedStory {
+  try StoryResponse.decode(
+    try (try await client.send(.get, "/stories/\(percentEncoded(itemId))")).json(),
+    "StoryResponse",
+  ).story
+}
+
+/// `GET …/responses`: the author's responses to a sticker, newest first.
+public func readStickerResponses(
+  _ client: HTTPClient,
+  _ itemId: String,
+  _ overlayId: String,
+) async throws -> StoryStickerResponsesResponse {
+  try StoryStickerResponsesResponse.decode(
+    try (try await client.send(.get, storyStickerPath(itemId, overlayId, "responses"))).json(),
+    "StoryStickerResponsesResponse",
+  )
+}
+
+/// `GET /stories/stickers/:overlay/add-yours`: a prompt and the stories that answered it, newest first.
+public func readAddYoursChain(_ client: HTTPClient, _ overlayId: String) async throws -> StoryAddYoursResponse {
+  try StoryAddYoursResponse.decode(
+    try (try await client.send(.get, storyAddYoursPath(overlayId))).json(),
+    "StoryAddYoursResponse",
+  )
+}
+
+/// Every sticker's responses the reader has acted on or the author has heard of, by overlay id.
+@Observable
+@MainActor
+public final class StoryStickerStore {
+  public static let shared = StoryStickerStore()
+
+  /// The responses as the server last answered them, by overlay id (over what each story carried when it was read).
+  public private(set) var states: [String: StoryStickerState] = [:]
+
+  @ObservationIgnored private var listeners: Int = 0
+  @ObservationIgnored private var stopLive: (() -> Void)? = none
+
+  /// A sticker's responses as the store holds them (none: the story's own, as it was read).
+  public func state(_ overlayId: String) -> StoryStickerState? { states[overlayId] }
+
+  func keep(_ overlayId: String, _ state: StoryLayerState) {
+    states = states.setting(overlayId, storyStickerState(state))
+  }
+
+  /// An act's answer (`{ state }`), kept for its sticker; a refusal says so.
+  func act(_ overlayId: String, _ send: () async throws -> HTTPResponse) async -> Bool {
+    do {
+      let reply = try StoryStickerStateResponse.decode(try (try await send()).json(), "StoryStickerStateResponse")
+      keep(overlayId, reply.state)
+      return true
+    } catch {
+      toast(
+        String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."),
+        type: "error",
+      )
+      return false
+    }
+  }
+
+  /// A poll's vote (once: the server keeps the first).
+  public func vote(_ client: HTTPClient, _ itemId: String, _ overlayId: String, _ option: Int) async {
+    let _ = await act(overlayId) {
+      try await client.send(.post, storyStickerPath(itemId, overlayId, "vote"), json: storyVoteBody(option))
+    }
+  }
+
+  /// A slider let go at `value`.
+  public func slide(_ client: HTTPClient, _ itemId: String, _ overlayId: String, _ value: Double) async {
+    let _ = await act(overlayId) {
+      try await client.send(.post, storyStickerPath(itemId, overlayId, "slide"), json: storySlideBody(value))
+    }
+  }
+
+  /// A question answered; true once it went through.
+  public func answer(_ client: HTTPClient, _ itemId: String, _ overlayId: String, _ text: String) async -> Bool {
+    guard let body = storyAnswerBody(text) else { return false }
+    let sent = await act(overlayId) {
+      try await client.send(.post, storyStickerPath(itemId, overlayId, "answers"), json: body)
+    }
+    if sent {
+      toast(String(localized: "stories.answerSent", defaultValue: "Answer sent"), type: "success")
+    }
+    return sent
+  }
+
+  /// A countdown's reminder on or off.
+  public func remind(_ client: HTTPClient, _ itemId: String, _ overlayId: String, _ on: Bool) async {
+    let sent = await act(overlayId) {
+      try await client.send(on ? .put : .delete, storyStickerPath(itemId, overlayId, "reminder"))
+    }
+    if sent && on {
+      toast(
+        String(localized: "stories.reminderSet", defaultValue: "We'll remind you when it ends"),
+        type: "success",
+      )
+    }
+  }
+
+  /// An answer the author hides from their list.
+  public func hideResponse(_ client: HTTPClient, _ itemId: String, _ overlayId: String, _ responseId: String) async -> Bool {
+    (try? await client.send(.delete, "\(storyStickerPath(itemId, overlayId, "responses"))/\(percentEncoded(responseId))")) != none
+  }
+
+  /// One `story:sticker` event (the author's own sticker changed).
+  public func received(_ data: JSONValue) {
+    guard let event = try? StoryStickerEvent.decode(data, "StoryStickerEvent") else { return }
+    keep(event.overlayId, event.state)
+  }
+
+  /// The author's results kept live until the call it returns (one listener however many surfaces ask).
+  public func follow() -> () -> Void {
+    listeners += 1
+    if stopLive == none {
+      let live = MentionLive.shared
+      live.configure()
+      stopLive = live.socket.on(STORY_STICKER_EVENT, namespace: "/notifications") { data in self.received(data) }
+    }
+    return {
+      self.listeners -= 1
+      if self.listeners <= 0 {
+        self.listeners = 0
+        self.stopLive?()
+        self.stopLive = none
+      }
+    }
+  }
+
+  /// A new reader: forget everything.
+  public func reset() { states = [:] }
+}

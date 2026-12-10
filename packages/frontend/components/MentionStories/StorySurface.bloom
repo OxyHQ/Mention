@@ -63,12 +63,27 @@ public func storyOverlayTarget(
   guard let person = users.first(where: { $0.id == user }) else { return none }
   guard let story = person.items.first(where: { $0.id == item }) else { return none }
   guard let layer = story.overlays.first(where: { $0.id == overlay }) else { return none }
-  if layer.kind == .link { return layer.url }
-  if layer.kind == .mention, let label = layer.text {
+  return storyLayerTarget(layer.kind, text: layer.text, url: layer.url)
+}
+
+/// Where a layer of `kind` leads: a link's address, a mention's profile (`/@handle`, from the label the composer wrote), a tag's
+/// page (`/hashtag/<tag>`), a place's search (`/search?q=<name>`); none for the rest.
+public func storyLayerTarget(_ kind: StoryOverlayKind, text: String?, url: String?) -> String? {
+  let label = (text ?? "").trimmed()
+  switch kind {
+  case .link:
+    return url
+  case .mention:
     let handle = label.hasPrefix("@") ? String(label.dropFirst()) : label
     return handle.isEmpty ? none : "/@\(handle)"
+  case .hashtag:
+    let tag = label.hasPrefix("#") ? String(label.dropFirst()) : label
+    return tag.isEmpty ? none : "/hashtag/\(percentEncoded(tag))"
+  case .location:
+    return label.isEmpty ? none : "/search?q=\(percentEncoded(label))"
+  default:
+    return none
   }
-  return none
 }
 
 /// "Seen by": the people who saw the reader's story, newest first, each with their heart and their emoji.

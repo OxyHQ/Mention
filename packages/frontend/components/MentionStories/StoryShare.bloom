@@ -1,6 +1,7 @@
 // "Add to your story" from a post's or a clip's Share (Android and iOS, where stories are made: BloomSocial's `STORY_CREATION`): the
-// story composer opens over the app with the post as its card (`StoryComposer`'s `shared`, the root's one sheet). The web makes no
-// story, so its Share is the system's alone.
+// story composer opens over the app with the post as its card (`StoryComposer`'s `shared`, the root's one sheet). The same sheet
+// opens for an "Add yours" answer (`respond`, the composer's `respondsTo`) and for an answer the author re-shares (`shareAnswer`,
+// the composer's `seed`). The web makes no story, so its Share is the system's alone.
 
 import MentionTypes
 
@@ -15,14 +16,41 @@ public final class StoryShare {
   /// The composer is open (a sheet's condition is a Bool of its own).
   public private(set) var open: Bool = false
 
+  /// The "Add yours" prompt the story answers: its sticker's id and words (none: not answering one).
+  public private(set) var promptOverlay: String? = none
+  public private(set) var promptText: String = ""
+  /// A question and one of its answers the author re-shares as a story of its own (none: not re-sharing).
+  public private(set) var answerQuestion: String? = none
+  public private(set) var answerText: String = ""
+
   public func start(_ post: HydratedPost) {
     self.post = post
+    open = true
+  }
+
+  /// "Add yours": a story of the reader's own answering the prompt `overlayId` (its words `prompt`).
+  public func respond(overlayId: String, prompt: String) {
+    post = none
+    promptOverlay = overlayId
+    promptText = prompt
+    open = true
+  }
+
+  /// The author re-shares `answer` to their `question` as a new story.
+  public func shareAnswer(question: String, answer: String) {
+    post = none
+    answerQuestion = question
+    answerText = answer
     open = true
   }
 
   public func close() {
     open = false
     post = none
+    promptOverlay = none
+    promptText = ""
+    answerQuestion = none
+    answerText = ""
   }
 }
 

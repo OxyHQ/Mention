@@ -36,7 +36,7 @@ public struct ProfileStoryRing: View {
   func stories() -> StoryUser { profileStories(userId) ?? StoryUser(id: userId, name: "") }
 
   public var body: some View {
-    StoryViewersHost(
+    StoryStickerSheetsHost(content: StoryViewersHost(
       content: StoryRingButton(
         user: stories(),
         size: size,
@@ -68,8 +68,16 @@ public struct ProfileStoryRing: View {
       itemId: $viewersOf,
       client: client,
       onLink: onLink,
-    )
-    // Mention's seal after the name in the viewer.
+    ), client: client, onLink: onLink)
+    // Mention's seal after the name in the viewer, and what its stickers do.
     .environment(storyNameMarks, storyMarks())
+    .environment(storyStickerActions, storyStickerActionsFor(client))
+    // The reader's own stickers' results move while they watch, on their own profile.
+    .task(id: userId == readerId ? userId : "") {
+      if userId != readerId || readerId.isEmpty { return }
+      let stop = StoryStickerStore.shared.follow()
+      defer { stop() }
+      await Task.cancellation
+    }
   }
 }

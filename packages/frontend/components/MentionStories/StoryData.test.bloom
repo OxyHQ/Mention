@@ -135,3 +135,118 @@ test("a shared post the reader may no longer see is a card that says so, with no
   #expect(card.video == none)
   #expect(card.image == none)
 }
+
+func stickerStory(_ layers: String, extra: String = "") -> HydratedStory {
+  let json = """
+  {"id": "s1", "kind": "image", "url": "https://cdn.test/s1", "fit": "cover", "audience": "everyone",
+   "overlays": [\(layers)], "createdAt": "2026-12-09T10:00:00.000Z", "expiresAt": "2026-12-10T10:00:00.000Z",
+   "seen": false, "liked": false\(extra)}
+  """
+  return try! JSON.decode(HydratedStory.self, from: json)
+}
+
+test("a story's stickers become BloomSocial's: kinds, size, a styled text, a poll and its votes, a slider, a countdown") {
+  let story = stickerStory(
+    """
+    {"id": "t", "kind": "text", "x": 0.2, "y": 0.3, "rotation": 15, "scale": 1.5, "text": "Hi",
+     "style": {"font": "neon", "color": "#22C55E", "background": "translucent", "align": "end", "size": 40}},
+    {"id": "p", "kind": "poll", "x": 0.5, "y": 0.5, "rotation": 0, "text": "Tea?", "poll": {"options": ["Yes", "No"]},
+     "state": {"counts": [3, 1], "voted": 0}},
+    {"id": "sl", "kind": "slider", "x": 0.5, "y": 0.6, "rotation": 0, "text": "Hot?", "slider": {"emoji": "🔥"},
+     "state": {"average": 0.75, "value": 0.5, "responders": 4}},
+    {"id": "c", "kind": "countdown", "x": 0.5, "y": 0.7, "rotation": 0, "text": "Launch",
+     "countdown": {"endsAt": "2026-12-11T10:00:00.000Z"}, "state": {"reminded": true}}
+    """,
+  )
+  let item = storyItem(story)
+  let text = item.overlays[0]
+  #expect(text.kind == StoryOverlayKind.text)
+  #expect(text.scale == 1.5)
+  #expect(text.rotation == 15.0)
+  #expect(text.sticker.style?.face == StoryTextFace.neon)
+  #expect(text.sticker.style?.color == "#22C55E")
+  #expect(text.sticker.style?.size == 40.0)
+  let poll = item.overlays[1]
+  #expect(poll.kind == StoryOverlayKind.poll)
+  #expect(poll.sticker.options == ["Yes", "No"])
+  #expect(poll.sticker.state?.counts == [3, 1])
+  #expect(poll.sticker.state?.voted == 0)
+  let slider = item.overlays[2]
+  #expect(slider.sticker.emoji == "🔥")
+  #expect(slider.sticker.state?.average == 0.75)
+  #expect(slider.sticker.state?.responders == 4)
+  let countdown = item.overlays[3]
+  #expect(countdown.kind == StoryOverlayKind.countdown)
+  #expect(countdown.sticker.endsAt == 1796983200.0)
+  #expect(countdown.sticker.state?.reminded == true)
+  #expect(item.attribution == "Poll by Mention")
+}
+
+test("a song, a place, a print, a GIF, a drawing and a shared answer are drawn from their settings") {
+  let story = stickerStory(
+    """
+    {"id": "m", "kind": "music", "x": 0.5, "y": 0.2, "rotation": 0,
+     "music": {"trackId": "t1", "title": "Song", "artist": "Band", "coverUrl": "https://cdn.test/c", "startSec": 30,
+               "previewUrl": "https://api.syra.fm/api/preview/t1.mp3?start=30"}},
+    {"id": "l", "kind": "location", "x": 0.5, "y": 0.3, "rotation": 0, "text": "Lisbon", "location": {"name": "Lisbon"}},
+    {"id": "f", "kind": "photo", "x": 0.5, "y": 0.5, "rotation": 6, "image": "https://cdn.test/p",
+     "photo": {"frame": "polaroid", "caption": "TBT", "takenAt": "2026-12-09T10:00:00.000Z"}},
+    {"id": "g", "kind": "gif", "x": 0.3, "y": 0.6, "rotation": 0, "image": "https://cdn.test/g.jpg",
+     "videoUrl": "https://cdn.test/g.mp4"},
+    {"id": "d", "kind": "drawing", "x": 0.5, "y": 0.5, "rotation": 0,
+     "drawing": {"strokes": [{"tool": "highlighter", "color": "#FACC15", "width": 0.04, "points": [0.1, 0.1, 0.2, 0.2]}]}},
+    {"id": "q", "kind": "question", "x": 0.5, "y": 0.8, "rotation": 0, "text": "Ask me", "question": {"answer": "Yes!"}}
+    """,
+    extra: """
+    , "music": {"title": "Song", "artist": "Band", "previewUrl": "https://api.syra.fm/api/preview/t1.mp3?start=30"}
+    """,
+  )
+  let item = storyItem(story)
+  #expect(item.overlays[0].text == "Song")
+  #expect(item.overlays[0].subtitle == "Band")
+  #expect(item.overlays[0].image == "https://cdn.test/c")
+  #expect(item.overlays[0].sticker.previewUrl == "https://api.syra.fm/api/preview/t1.mp3?start=30")
+  #expect(item.music?.previewUrl == "https://api.syra.fm/api/preview/t1.mp3?start=30")
+  #expect(item.overlays[1].text == "Lisbon")
+  #expect(item.overlays[2].sticker.frame == StoryPhotoFrame.polaroid)
+  #expect(item.overlays[2].sticker.caption == "TBT")
+  #expect(item.overlays[2].sticker.takenAt == 1796810400.0)
+  #expect(item.overlays[3].video == "https://cdn.test/g.mp4")
+  #expect(item.overlays[4].sticker.strokes.count == 1)
+  #expect(item.overlays[4].sticker.strokes[0].brush == StoryBrush.highlighter)
+  #expect(item.overlays[5].sticker.answer == "Yes!")
+  #expect(item.attribution == "Frames by Mention")
+}
+
+test("a story still to reveal comes blurred and is named by its reveal; an unlocked one is whole") {
+  let locked = stickerStory(
+    """
+    {"id": "r", "kind": "reveal", "x": 0.6, "y": 0.4, "rotation": 0, "text": "new whip, who dis?"}
+    """,
+    extra: ", \"revealed\": false, \"blurUrl\": \"https://cdn.test/s1?variant=thumb\"",
+  )
+  let item = storyItem(locked)
+  #expect(!item.revealed)
+  #expect(item.blur == "https://cdn.test/s1?variant=thumb")
+  #expect(item.attribution == "Reveal by Mention")
+  #expect(storyLocked(locked))
+  #expect(storyItem(stickerStory("")).revealed)
+  #expect(storyItem(stickerStory("")).attribution == none)
+}
+
+test("an answer to an Add yours prompt is named by it") {
+  let answer = stickerStory(
+    "",
+    extra: ", \"respondsTo\": {\"storyId\": \"s0\", \"overlayId\": \"a0\", \"prompt\": \"Your pet\"}",
+  )
+  #expect(storyItem(answer).attribution == "Add yours by Mention")
+}
+
+test("a tag opens its page, a place its search, a mention its profile, a link its address") {
+  #expect(storyLayerTarget(.hashtag, text: "#bloom", url: none) == "/hashtag/bloom")
+  #expect(storyLayerTarget(.hashtag, text: "bloom", url: none) == "/hashtag/bloom")
+  #expect(storyLayerTarget(.location, text: "Lisbon", url: none) == "/search?q=Lisbon")
+  #expect(storyLayerTarget(.mention, text: "@lena", url: none) == "/@lena")
+  #expect(storyLayerTarget(.link, text: "bloom.so", url: "https://bloom.so/") == "https://bloom.so/")
+  #expect(storyLayerTarget(.poll, text: "Tea?", url: none) == none)
+}

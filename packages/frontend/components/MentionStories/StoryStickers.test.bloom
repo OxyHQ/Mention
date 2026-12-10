@@ -1,0 +1,53 @@
+// A story sticker's requests: where each act goes, what it sends, and how the author's responses read.
+
+import MentionStories
+import MentionTypes
+import Stories
+
+test("each sticker act goes to its story's sticker") {
+  #expect(storyStickerPath("s1", "o1", "vote") == "/stories/s1/stickers/o1/vote")
+  #expect(storyStickerPath("s 1", "o/1", "reminder") == "/stories/s%201/stickers/o%2F1/reminder")
+  #expect(storyAddYoursPath("o1") == "/stories/stickers/o1/add-yours")
+}
+
+test("a vote sends its answer's place, a slide its value kept between 0 and 1") {
+  #expect(storyVoteBody(2)["option"]?.number == 2.0)
+  #expect(storySlideBody(0.42)["value"]?.number == 0.42)
+  #expect(storySlideBody(1.7)["value"]?.number == 1.0)
+  #expect(storySlideBody(-0.2)["value"]?.number == 0.0)
+}
+
+test("an answer sends its words trimmed, never nothing or too many") {
+  #expect(storyAnswerBody("  hi  ")?["text"]?.string == "hi")
+  #expect(storyAnswerBody("   ") == none)
+  #expect(storyAnswerBody("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == none)
+}
+
+test("a response reads as its words, its answer or its value") {
+  let entry = { (json: String) -> StoryStickerResponseEntry in
+    try! JSON.decode(
+      StoryStickerResponseEntry.self,
+      from: "{\"id\": \"r\", \"user\": {\"id\": \"u\", \"name\": {}}, \"createdAt\": \"2026-12-09T10:00:00.000Z\"\(json)}",
+    )
+  }
+  #expect(storyResponseLine(entry(", \"text\": \"Nice\""), options: []) == "Nice")
+  #expect(storyResponseLine(entry(", \"option\": 1"), options: ["Yes", "No"]) == "No")
+  #expect(storyResponseLine(entry(", \"option\": 5"), options: ["Yes", "No"]) == "")
+  #expect(storyResponseLine(entry(", \"value\": 0.724"), options: []) == "72 %")
+}
+
+test("Responses on an Add yours is its chain, on the rest the author's list") {
+  #expect(storyResponsesMode(.addYours) == StoryStickerSheetMode.chain)
+  #expect(storyResponsesMode(.poll) == StoryStickerSheetMode.responses)
+  #expect(storyResponsesMode(none) == StoryStickerSheetMode.responses)
+}
+
+test("the server's sticker state becomes BloomSocial's, its numbers whole") {
+  let state = try! JSON.decode(StoryLayerState.self, from: "{\"counts\": [2, 3], \"voted\": 1, \"responders\": 5}")
+  let shown = storyStickerState(state)
+  #expect(shown.counts == [2, 3])
+  #expect(shown.voted == 1)
+  #expect(shown.responders == 5)
+  #expect(!shown.reminded)
+  #expect(!shown.answered)
+}
