@@ -54,11 +54,15 @@ public struct SuggestedProfileCard: View {
     ZStack {
     VStack(spacing: .md) {
       VStack(alignment: .center, spacing: .sm) {
-        Avatar(oxyImageURL(profile.avatar, variant: "thumb") ?? "", { name: name })
-          .size(suggestedTile.avatarSize.tile)
+        // The avatar, the name and the handle each preview the person on hover (`ProfileHoverCard`), centred in the tile.
+        ProfileHoverCard(username: handle) {
+          Avatar(oxyImageURL(profile.avatar, variant: "thumb") ?? "", { name: name })
+            .size(suggestedTile.avatarSize.tile)
+        }
+        .alignSelf(.center)
         VStack(alignment: .center, spacing: .none) {
           HStack(spacing: .none) {
-            Text(name).font("16").leading("20px").weight(.bold).lines(1).shrink(.normal)
+            ProfileHoverCard(username: handle) { Text(name).font("16").leading("20px").weight(.bold).lines(1) }.shrink(.normal)
             AccountMarks(
               trustScore: profile.trustScore,
               accountId: profile.id,
@@ -70,7 +74,10 @@ public struct SuggestedProfileCard: View {
           .align(.center)
           .justify(.center)
           if let handle, name != "@\(handle)" {
-            Text("@\(handle)").font("12.5").leading("18px").foreground(.muted).lines(1).textAlign(.center)
+            ProfileHoverCard(username: handle) {
+              Text("@\(handle)").font("12.5").leading("18px").foreground(.muted).lines(1).textAlign(.center)
+            }
+            .alignSelf(.center)
           }
         }
         .alignSelf(.stretch)

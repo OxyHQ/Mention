@@ -1,54 +1,16 @@
 // A person's hover card (`components/ProfileHoverCard/ProfileHoverPreview.bloom`): the content of the card MentionCore's `ProfileHoverCard` opens, as pure Bloom
-// for the web. It is Bloom's `UserHoverCard`: the avatar, the name and `@handle` with the account's marks, its bio, its follower and following counts, the
-// follow button (Oxy's) and the activity graph. It wears the person's own colour. While the person is read the card is its skeleton, in the card's own
-// geometry, so nothing jumps when they arrive; a person that cannot be read leaves it as it is, as the original does (`loading: !profile || loading`).
+// for the web. It is Bloom's `UserHoverCard`: the profile's banner across the top, the avatar over its foot with the follow button (Oxy's, as on the profile) at the far end of its row, the name with the
+// account's marks and `@handle`, the bio with its links, mentions and tags as the profile draws them, the following and follower counts (each opens its
+// list) and, for a signed-in reader, the people they follow who follow this account (`ProfileFollowedBy`, the profile's own row). It wears the person's
+// own colour. While the person is read the card is its skeleton, in the card's own geometry, so nothing jumps when they arrive; a person that cannot be
+// read leaves it as it is, as the original does (`loading: !profile || loading`).
 //
-// The person is read with the profile's own source (`profileByHandle`, and `profileDesign` for a federated account's counts), and the activity with
-// `GET /statistics/user/:id/activity?days=365` (`usePostActivity`); a card opened again within five minutes shows what was read, not a skeleton.
+// The person is read with the profile's own source (`profileByHandle`, and `profileDesign` for a federated account's counts) and the mutual followers with
+// the reader's Oxy client (`profileMutuals`, `useMutualFollowers`); a card opened again within five minutes shows what was read, not a skeleton.
 
 import Core
 import OxyFollow
 import Session
-
-/// A day of a person's authored posts (`ActivityHeatmapDay`): `date` is `YYYY-MM-DD`, in UTC.
-public struct ProfileActivityDay: Codable, Equatable {
-  public let date: String
-  public let count: Int
-}
-
-/// `GET /statistics/user/:id/activity`'s answer: a sparse list (only the days with a count), empty for a profile the reader cannot see.
-struct ProfileActivityAnswer: Codable, Equatable {
-  var activity: [ProfileActivityDay]? = none
-}
-
-/// A person's authored-post activity for the last year (`usePostActivity`). An outage is an empty graph, never an error: the card draws no footer.
-public func profileActivity(_ client: HTTPClient, _ userId: String) async -> [ProfileActivityDay] {
-  if userId.isEmpty { return [] }
-  do {
-    let answer = try await client.get(
-      "/statistics/user/\(userId)/activity",
-      as: ProfileActivityAnswer.self,
-      query: ["days": "365"],
-    )
-    return answer.activity ?? []
-  } catch { return [] }
-}
-
-/// `ms` since the epoch as `YYYY-MM-DD` in UTC (the heatmap's own calendar): the civil date of a day count (days from civil, inverted).
-func profileUTCDay(_ ms: Double) -> String {
-  let days = Int(floor(ms / 86400000.0))
-  let z = days + 719468
-  let era = (z >= 0 ? z : z - 146096) / 146097
-  let doe = z - era * 146097
-  let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
-  let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
-  let mp = (5 * doy + 2) / 153
-  let day = doy - (153 * mp + 2) / 5 + 1
-  let month = mp < 10 ? mp + 3 : mp - 9
-  let year = yoe + era * 400 + (month <= 2 ? 1 : 0)
-  let pad = { (n: Int) -> String in n < 10 ? "0\(n)" : "\(n)" }
-  return "\(year)-\(pad(month))-\(pad(day))"
-}
 
 /// What a card has read of a person, by handle. Shared by every card, so a person's second opening is immediate.
 @Observable
@@ -58,113 +20,140 @@ public final class ProfilePreviewStore {
   public private(set) var users: [String: ProfileUser] = [:]
   /// The counts a card shows (a federated account's are its origin's, from the design read).
   public private(set) var facts: [String: ProfileAccountFacts] = [:]
-  public private(set) var activity: [String: [ProfileActivityDay]] = [:]
+  /// Mention's half of the person (`profileDesign`): the banner across the top of the card.
+  public private(set) var designs: [String: ProfileDesign] = [:]
+  /// The reader's mutual followers with the person, by reader and handle (`<readerId>/<handle>`): another reader knows other people.
+  public private(set) var mutuals: [String: ProfileMutuals] = [:]
   @ObservationIgnored private var readAt: [String: Double] = [:]
   @ObservationIgnored private var reading: [String: Bool] = [:]
 
   /// `PROFILE_STALE_TIME`: five minutes.
   static let stale = 300000.0
 
-  /// Reads the person (and their counts and activity) unless it was read within five minutes or is being read. A person that is not there, or an outage,
-  /// leaves the card as it is.
-  public func read(_ client: HTTPClient, _ handle: String) async {
+  /// The key of a reader's mutual followers with a handle.
+  public static func mutualsKey(_ viewerId: String, _ handle: String) -> String { "\(viewerId)/\(profileHandleKey(handle))" }
+
+  /// Reads the person (and their counts) unless it was read within five minutes or is being read, then, for a signed-in reader, the people they follow
+  /// who follow the person. A person that is not there, or an outage, leaves the card as it is.
+  public func read(_ client: HTTPClient, _ oxy: HTTPClient, _ handle: String, viewerId: String?) async {
     let key = profileHandleKey(handle)
     if key.isEmpty || reading[key] == true { return }
     let now = Date.now.millisecondsSince1970
-    if let at = readAt[key], users[key] != none, now - at < ProfilePreviewStore.stale { return }
+    let fresh = readAt[key].map { now - $0 < ProfilePreviewStore.stale } ?? false
     reading[key] = true
-    do {
-      if let found = try await profileByHandle(client, key) {
-        var read: ProfileDesign? = none
-        if profileIsFederated(found) {
+    if !fresh || users[key] == none {
+      do {
+        if let found = try await profileByHandle(client, key) {
+          // The banner, and a federated account's counts.
+          var read: ProfileDesign? = none
           do { read = try await profileDesign(client, found.id) } catch { read = none }
+          if let design = read {
+            var nextDesigns = designs
+            nextDesigns[key] = design
+            designs = nextDesigns
+          }
+          var nextUsers = users
+          nextUsers[key] = found
+          users = nextUsers
+          var nextFacts = facts
+          nextFacts[key] = profileAccountFacts(found, read)
+          facts = nextFacts
+          readAt[key] = now
         }
-        var nextUsers = users
-        nextUsers[key] = found
-        users = nextUsers
-        var nextFacts = facts
-        nextFacts[key] = profileAccountFacts(found, read)
-        facts = nextFacts
-        readAt[key] = now
-        let days = await profileActivity(client, found.id)
-        var nextActivity = activity
-        nextActivity[key] = days
-        activity = nextActivity
-      }
-    } catch {
+      } catch {
 
-      // The card stays as it is.
+        // The card stays as it is.
+      }
+    }
+    if let viewer = viewerId, let person = users[key] {
+      let mutualsKey = ProfilePreviewStore.mutualsKey(viewer, key)
+      if !fresh || mutuals[mutualsKey] == none {
+        let found = await profileMutuals(oxy, person.id, viewerId: viewer)
+        var next = mutuals
+        next[mutualsKey] = found
+        mutuals = next
+      }
     }
     reading[key] = false
   }
 }
 
-/// The card's content for `username`. `onProfile` opens the person (the card's own press: the host's route); its action is Oxy's follow
-/// button at `sm` (`ProfileHoverPreview`'s `FollowButton`), which draws nothing signed out or on the reader's own card.
+/// The card's content for `username`. `onProfile` opens the person (the card's own press: the host's route) and `onOpen` an app path of the card (a
+/// count's list, a mention or a tag of the bio); an address on the web opens as the bio's links do. Its action is Oxy's follow button, as on the profile,
+/// which draws nothing signed out or on the reader's own card.
 public struct ProfilePreview: View {
   let username: String
   var onProfile: (ProfileUser) -> Void = { _ in }
+  var onOpen: (String) -> Void = { _ in }
   @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @Environment(\.openURL) private var openURL
   private let store = ProfilePreviewStore.shared
 
-  /// The account's marks (the trust seal, the fediverse or channel marker), at 13 as the card draws them; inert: the card's own press goes to the profile.
+  /// The account's marks (the trust seal, the fediverse or channel marker) after the name, at 16; inert: the card's own press goes to the profile.
   func marks(_ user: ProfileUser) -> View {
     AccountMarks(
       trustScore: asTrustScore(user.trustScore),
       accountId: user.id,
       isFederated: profileIsFederated(user),
       kind: user.kind,
-      size: 13,
+      size: 16,
     )
   }
 
-  /// The activity graph under the counts: 119 days is 18 columns of 11px and 3px gaps, 249px, inside the card's 256px content width.
-  func graph(_ days: [ProfileActivityDay]) -> View {
-    VStack(alignment: .leading, spacing: .xs) {
-      Text(String(localized: "profile.activity", defaultValue: "Activity"))
-      .font(.sm)
-      .foreground(.muted)
-      ActivityHeatmap(days)
-      .days(119)
-      .endDate(profileUTCDay(Date.now.millisecondsSince1970))
-      .cellSize("11")
-      .spacing("3")
-    }
+  /// A link of the bio: the app's path (`/@name`, `/search?…`) in the app, an address on the web.
+  func link(_ href: String) {
+    if href.hasPrefix("/") { onOpen(href) } else if let url = URL(string: href) { openURL(url) }
   }
 
   var body: some View {
     let key = profileHandleKey(username)
     let user = store.users[key]
     let facts = store.facts[key]
-    let days = store.activity[key] ?? []
+    let viewer = MentionSession.shared.accountId
+    let mutuals = viewer.flatMap { store.mutuals[ProfilePreviewStore.mutualsKey($0, key)] }
     UserHoverCard(
       user.map { profileDisplayName($0.name, $0.username) } ?? username,
       {
         avatar: profileImageURL(user?.avatar, variant: "thumb"),
+        // The profile's banner (`profileHeaderImage`), or the popover fill without one (and while the person is read).
+        cover: profileImageURL(store.designs[key]?.profileHeaderImage, variant: "w640") ?? "",
         username: user?.username ?? username,
-        bio: user?.bio,
+        bio: user?.bio.flatMap { bio in
+          bio.isEmpty ? none : LinkifiedText(runs: linkifyRuns(bio), onRun: { r in link(r.href) }, lines: 3)
+        },
         loading: user == none,
-        stats: user == none ? none : [
-          {
-            label: String(localized: "profile.followers", defaultValue: "Followers"),
-            value: formatCompactNumber(Double(facts?.followersCount ?? 0)),
-          },
-          {
-            label: String(localized: "profile.following", defaultValue: "Following"),
-            value: formatCompactNumber(Double(facts?.followingCount ?? 0)),
-          },
-        ],
+        stats: user.map { shown in
+          profilePreviewCounts(facts, kind: shown.kind).map {
+            count in
+            { label: count.label, value: count.value, onPress: { onOpen("/@\(shown.username)/\(count.list.rawValue)") } }
+          }
+        },
         onPressProfile: { if let shown = user { onProfile(shown) } },
         badge: user.map { marks($0) },
         action: user.map { shown in
-          OxyFollowButton(account: MentionSession.shared.account, userId: shown.id, username: shown.username, size: .sm)
+          OxyFollowButton(
+            account: MentionSession.shared.account,
+            userId: shown.id,
+            username: shown.username,
+            verb: shown.kind == "community" ? "join" : "follow",
+          )
         },
-        footer: days.isEmpty ? none : graph(days),
+        // Only with someone to name: an empty row would leave the card's gap under the counts.
+        footer: user.flatMap { shown in
+          mutuals.flatMap { m in
+            m.total > 0 && !m.mutuals.isEmpty ? ProfileFollowedBy(
+              mutuals: m,
+              onPress: { onOpen("/@\(shown.username)/\(ConnectionList.inCommon.rawValue)") },
+              lines: 2,
+            ) : none
+          }
+        },
       },
     )
     // The card wears the person's own colour (`resolveProfileColor`).
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
-    .task(id: key) { await store.read(client, username) }
+    .task(id: key) { await store.read(client, oxy, username, viewerId: viewer) }
   }
 }

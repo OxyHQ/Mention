@@ -70,10 +70,14 @@ public struct WatchVideoDetails: View {
     let count = watchFollowerCount(followers)
     HStack(alignment: .center, spacing: .md) {
       HStack(alignment: .center, spacing: .md) {
-        Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: author }).size(.lg)
+        // The channel's avatar and name preview it on hover (`ProfileHoverCard`), as a post's author's do.
+        ProfileHoverCard(username: handle) { Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: author }).size(.lg) }
         VStack(alignment: .leading, spacing: .none) {
           HStack(alignment: .center, spacing: .none) {
-            Text(author).font(.lg).leading("22px").weight(.bold).foregroundStyle(.foreground).lineLimit(1).shrink(.normal)
+            ProfileHoverCard(username: handle) {
+              Text(author).font(.lg).leading("22px").weight(.bold).foregroundStyle(.foreground).lineLimit(1)
+            }
+            .shrink(.normal)
             AccountMarks(
               trustScore: post.user.trustScore,
               accountId: post.user.id,
@@ -261,7 +265,9 @@ public struct WatchVideoDetails: View {
       }
       if let top = topComment {
         HStack(alignment: .center, spacing: .sm) {
-          Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+          ProfileHoverCard(username: postHandle(top.user)) {
+            Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+          }
           Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
         }
       } else if session.signedIn && postAcceptsReplies(post.metadata) {

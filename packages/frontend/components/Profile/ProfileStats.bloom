@@ -114,3 +114,43 @@ public struct ProfileStats: View {
     .testID("profile-stats")
   }
 }
+
+/// A count of the hover card (`ProfilePreview`): what it counts, its value and the list a press opens.
+public struct ProfilePreviewCount: Equatable {
+  public var list: ConnectionList
+  public var label: String
+  public var value: String
+}
+
+/// The counts under the bio: Following, then Followers (Members for a community), each opening its list; a count the account does not have is left
+/// out, never drawn as 0 (`ProfileStats`).
+public func profilePreviewCounts(
+  _ facts: ProfileAccountFacts?,
+  kind: String?,
+) -> [ProfilePreviewCount] {
+  var counts: [ProfilePreviewCount] = []
+  if let following = facts?.followingCount {
+    counts
+    .append(
+      ProfilePreviewCount(
+        list: .following,
+        label: String(localized: "profile.following", defaultValue: "Following"),
+        value: formatCompactNumber(Double(following)),
+      ),
+    )
+  }
+  if let followers = facts?.followersCount {
+    counts
+    .append(
+      ProfilePreviewCount(
+        list: .followers,
+        label: kind == "community" ? String(
+          localized: "profile.members",
+          defaultValue: "Members",
+        ) : String(localized: "profile.followers", defaultValue: "Followers"),
+        value: formatCompactNumber(Double(followers)),
+      ),
+    )
+  }
+  return counts
+}

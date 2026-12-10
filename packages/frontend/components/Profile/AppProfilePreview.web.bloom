@@ -1,5 +1,5 @@
 // The app's hover card for a person (`ProfileHoverCard`, `ProfilePreview`): MentionCore's wrapper asks the environment for what draws the card, and this is
-// the app's answer, so a card's press opens the person at their own address (a channel's page is `/c/<handle>`, anyone else's `/@<handle>`, a federated
+// the app's answer, so a card's press opens the person at their own address (and a count, the mutual followers or a mention of the bio their own page) (a channel's page is `/c/<handle>`, anyone else's `/@<handle>`, a federated
 // account's `/@user@host`) and the card closes as it goes. The web provides it (`MentionWebApp`); an app with no hover (Android) provides none, and the wrapper
 // draws its target alone. The card's follow is Oxy's follow button (`ProfilePreview`).
 
@@ -8,13 +8,17 @@ import Core
 /// What draws the card a hover opens, for the app's routes.
 public func appProfilePreview() -> ProfilePreviewHost {
   ProfilePreviewHost(
-    draw: {
-      username, close in
+    draw: { username, close in
       ProfilePreview(
         username: username,
         onProfile: { user in
           close()
           push(href: profileBasePath(profileRouteFamily(user), user.username))
+        },
+        // A count's list, the In common list, a mention or a tag of the bio.
+        onOpen: { path in
+          close()
+          push(href: path)
         },
       )
     },

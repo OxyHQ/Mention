@@ -75,8 +75,8 @@ struct PostNameLine: View, Equatable {
   /// The last name is the writer a channel signs with (" by "), not a co-author (" and ").
   var bylineWriter: Bool = false
   var onAuthor: (PostUser) -> Void = { _ in }
-  /// The handle whose hover card the whole identity (the name, its marks and the @handle) is the target of (PostHeader's `ProfileHoverCard`: pointing at ANY part of
-  /// the line previews the author; the avatar is its own target). None: no card (a collaborative byline has no single subject to preview).
+  /// The handle whose hover card the name (with its marks) and the @handle are targets of, each its own (PostHeader's `ProfileHoverCard`; the avatar is a
+  /// third): one card, placed against the one the pointer rests on. None: no card (a collaborative byline has no single subject to preview).
   var preview: String? = none
 
   /// The byline's words between names: ", ", and before the last " and " (or " by ").
@@ -119,23 +119,29 @@ struct PostNameLine: View, Equatable {
         .lineLimit(2)
         .shrink(.normal)
       } else {
-        // The whole identity, the name with its marks and the handle, is one hover target (the avatar is its own).
-        ProfileHoverCard(username: preview) {
-          if detail {
-            // The focal post: the name and its marks over the handle.
-            VStack(alignment: .leading, spacing: .none) {
-              UserName(author: author, onPress: onName)
+        // The name with its marks and the @handle are two hover targets of the author's one card (the avatar is a third): the card
+        // is placed against the one the pointer rests on, and slides from one to the other.
+        if detail {
+          // The focal post: the name and its marks over the handle.
+          VStack(alignment: .leading, spacing: .none) {
+            ProfileHoverCard(username: preview) { UserName(author: author, onPress: onName) }
+            ProfileHoverCard(username: preview) {
               Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
             }
-          } else {
-            // `flex-row items-end flex-shrink`: the handle gives way first (after a no-break space), then the name.
-            HStack(alignment: .bottom, spacing: .none) {
-              UserName(author: author, onPress: nameOpens ? onName : none)
-              Text("\u{00A0}@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.first)
-            }
           }
+          .shrink(.normal)
+        } else {
+          // `flex-row items-end flex-shrink`: the handle gives way first (after a no-break space), then the name.
+          HStack(alignment: .bottom, spacing: .none) {
+            ProfileHoverCard(username: preview) { UserName(author: author, onPress: nameOpens ? onName : none) }.shrink(.normal)
+            Text("\u{00A0}").font(.md).leading(.close).lineLimit(1).shrink(.never)
+            ProfileHoverCard(username: preview) {
+              Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
+            }
+            .shrink(.first)
+          }
+          .shrink(.normal)
         }
-        .shrink(.normal)
       }
       if !detail && !time.isEmpty {
         Text("· \(time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.never)

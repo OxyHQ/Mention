@@ -30,7 +30,13 @@ public struct ProfileHoverCard: View {
 
   var body: some View {
     if let handle = username, let draw = host.draw, !disabled, !handle.isEmpty {
-      HoverCard(content) { draw(handle, { open = false }) }.presented($open).label(handle)
+      // One card for one person (`.id`): the pointer going from the avatar to the name or the @handle takes the open card with it. The panel is
+      // bare: the person's card is its own surface, in the person's colour, which its content inherits.
+      HoverCard(content) { draw(handle, { open = false }) }
+      .presented($open)
+      .label(handle)
+      .id("profile:\(handle)")
+      .padded(false)
     } else {
       content
     }

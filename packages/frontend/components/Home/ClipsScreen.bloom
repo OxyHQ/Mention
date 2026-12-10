@@ -661,11 +661,15 @@ struct ClipCaption: View {
       // `userHeaderRow`: the author's press, then the follow button beside it (`onVideoFollow`), 12 apart.
       HStack(alignment: .center, spacing: .md) {
         HStack(alignment: .center, spacing: "10") {
-          Avatar(reel.avatar ?? "", { name: reel.name }).size(.md)
+          // The author's avatar and name preview them on hover (`ProfileHoverCard`), as a post's do.
+          ProfileHoverCard(username: reel.handle) { Avatar(reel.avatar ?? "", { name: reel.name }).size(.md) }
           VStack(alignment: .leading, spacing: .xxs) {
             // `UserName` (`styles.userFullName`): the name in the text's colour, then its marks (the trust seal, the account's kind).
             HStack(alignment: .center, spacing: .none) {
-              Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.foreground).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+              ProfileHoverCard(username: reel.handle) {
+                Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.foreground).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
+              }
+              .shrink(.normal)
               AccountMarks(
                 trustScore: reel.post.user.trustScore,
                 accountId: reel.post.user.id,

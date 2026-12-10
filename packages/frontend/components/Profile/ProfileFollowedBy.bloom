@@ -86,6 +86,8 @@ public func profileFollowedByLabel(_ m: ProfileMutuals) -> String {
 public struct ProfileFollowedBy: View {
   let mutuals: ProfileMutuals
   let onPress: () -> Void
+  /// How many lines the sentence takes before it ends in an ellipsis: one on the profile, two in the narrower hover card.
+  var lines: Int = 1
 
   var body: some View {
     if mutuals.total > 0 && !mutuals.mutuals.isEmpty {
@@ -105,7 +107,7 @@ public struct ProfileFollowedBy: View {
         .size(.xs)
         .max(3)
         .total(mutuals.total)
-        Text(label).foreground(.muted).font(.md).shrink(.normal).lineLimit(1)
+        Text(label).foreground(.muted).font(.md).shrink(.normal).lineLimit(lines)
       }
       .onPress { onPress() }
       .role(.button)
