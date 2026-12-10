@@ -1826,7 +1826,14 @@
     "listeningCount_other": "{{count}} escuchando",
     "listeningWithHost_one": "{{count}} escuchando · {{host}}",
     "listeningWithHost_many": "{{count}} escuchando · {{host}}",
-    "listeningWithHost_other": "{{count}} escuchando · {{host}}"
+    "listeningWithHost_other": "{{count}} escuchando · {{host}}",
+    "list": {
+      "create": "Crear",
+      "empty": "No hay salas",
+      "emptyDescription": "Crea una sala para empezar una conversación de audio en directo o prográmala para más tarde",
+      "liveSubtitle": "Únete a la conversación",
+      "scheduledSubtitle": "Salas programadas"
+    }
   },
   "common": {
     "copied": "Copiado",

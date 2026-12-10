@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} জন শুনছেন",
     "listeningCount_other": "{{count}} জন শুনছেন",
     "listeningWithHost_one": "{{count}} জন শুনছেন · {{host}}",
-    "listeningWithHost_other": "{{count}} জন শুনছেন · {{host}}"
+    "listeningWithHost_other": "{{count}} জন শুনছেন · {{host}}",
+    "list": {
+      "create": "তৈরি করুন",
+      "empty": "কোনো রুম নেই",
+      "emptyDescription": "লাইভ অডিও কথোপকথন শুরু করতে একটি রুম তৈরি করুন বা পরে করার জন্য সময় নির্ধারণ করুন",
+      "liveSubtitle": "কথোপকথনে যোগ দিন",
+      "scheduledSubtitle": "নির্ধারিত রুম"
+    }
   },
   "common": {
     "copied": "কপি হয়েছে",
@@ -4415,7 +4422,8 @@
       "fewerTools": "কম টুল দেখান",
       "moreTools": "আরও টুল দেখান",
       "mentionShort": "উল্লেখ করুন",
-      "closeFriendsShort": "ঘনিষ্ঠ বন্ধু"
+      "closeFriendsShort": "ঘনিষ্ঠ বন্ধু",
+      "dropOnlyMedia": "একটি ছবি বা ভিডিও ছাড়ুন"
     },
     "delete": {
       "message": "এটি সবার জন্য সরিয়ে দেওয়া হবে।",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "স্টিকার জায়গামতো বসলে হালকা টোকা",
       "backToCamera": "ক্যামেরা",
       "addToStory": "স্টোরিতে যোগ করুন",
-      "recents": "সাম্প্রতিক"
+      "recents": "সাম্প্রতিক",
+      "boomerang": "বুমেরাং",
+      "loopFailed": "আপনার বুমেরাং তৈরি করা যায়নি। আবার চেষ্টা করুন।"
     },
     "sticker": {
       "reveal": "রিভিল",
@@ -4548,7 +4558,17 @@
       "none": "প্রথমে যোগ দিন"
     },
     "answerSent": "উত্তর পাঠানো হয়েছে",
-    "reminderSet": "শেষ হলে আমরা আপনাকে মনে করিয়ে দেব"
+    "reminderSet": "শেষ হলে আমরা আপনাকে মনে করিয়ে দেব",
+    "liveSetup": {
+      "titleNeeded": "লাইভে যেতে একটি শিরোনাম যোগ করুন",
+      "everyone": "সবাই",
+      "followers": "আপনি যাদের অনুসরণ করেন",
+      "invited": "আমন্ত্রিতরা",
+      "addTitle": "শিরোনাম যোগ করুন…",
+      "whoSpeaks": "কে কথা বলতে পারবে",
+      "goLive": "লাইভে যান",
+      "audioRoom": "আপনার লাইভ একটি অডিও রুম"
+    }
   },
   "videoUpload": {
     "signIn": "ভিডিও আপলোড করতে সাইন ইন করুন",
@@ -4809,5 +4829,28 @@
     "terms": "শর্তাবলি",
     "privacy": "গোপনীয়তা নীতি",
     "dismiss": "বন্ধ করুন"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "শেষ ক্লিপটি বাদ দেবেন?",
+      "discardPartMessage": "আপনার রেকর্ড করা শেষ অংশটি মুছে যাবে।",
+      "joinFailed": "আপনার ক্লিপ তৈরি করা যায়নি। আবার চেষ্টা করুন।",
+      "length": "দৈর্ঘ্য",
+      "speed": "গতি",
+      "timer": "টাইমার",
+      "undo": "শেষ ক্লিপটি বাদ দিন",
+      "next": "পরবর্তী",
+      "gallery": "গ্যালারি থেকে ভিডিও যোগ করুন"
+    },
+    "review": {
+      "part": "ক্লিপ",
+      "title": "ক্লিপ সম্পাদনা",
+      "making": "আপনার ক্লিপ তৈরি হচ্ছে…",
+      "start": "শুরু",
+      "end": "শেষ",
+      "earlier": "আগে সরান",
+      "later": "পরে সরান",
+      "delete": "মুছুন"
+    }
   }
 }

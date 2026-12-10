@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} kişi dinliyor",
     "listeningCount_other": "{{count}} kişi dinliyor",
     "listeningWithHost_one": "{{count}} kişi dinliyor · {{host}}",
-    "listeningWithHost_other": "{{count}} kişi dinliyor · {{host}}"
+    "listeningWithHost_other": "{{count}} kişi dinliyor · {{host}}",
+    "list": {
+      "create": "Oluştur",
+      "empty": "Kullanılabilir oda yok",
+      "emptyDescription": "Canlı bir sesli sohbet başlatmak için oda oluştur ya da sonrası için planla",
+      "liveSubtitle": "Sohbete katıl",
+      "scheduledSubtitle": "Planlanmış odalar"
+    }
   },
   "common": {
     "copied": "Kopyalandı",
@@ -4415,7 +4422,8 @@
       "fewerTools": "Daha az araç göster",
       "moreTools": "Daha fazla araç göster",
       "mentionShort": "Bahset",
-      "closeFriendsShort": "Yakın arkadaşlar"
+      "closeFriendsShort": "Yakın arkadaşlar",
+      "dropOnlyMedia": "Bir fotoğraf veya video bırak"
     },
     "delete": {
       "message": "Herkes için kaldırılacak.",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "Bir çıkartma yerine oturduğunda hafif bir dokunuş",
       "backToCamera": "Kamera",
       "addToStory": "Hikayeye ekle",
-      "recents": "Son eklenenler"
+      "recents": "Son eklenenler",
+      "boomerang": "Bumerang",
+      "loopFailed": "Bumerangın oluşturulamadı. Tekrar dene."
     },
     "sticker": {
       "reveal": "Göster",
@@ -4548,7 +4558,17 @@
       "none": "İlk katılan sen ol"
     },
     "answerSent": "Yanıt gönderildi",
-    "reminderSet": "Bittiğinde sana hatırlatacağız"
+    "reminderSet": "Bittiğinde sana hatırlatacağız",
+    "liveSetup": {
+      "titleNeeded": "Canlı yayına geçmek için bir başlık ekle",
+      "everyone": "Herkes",
+      "followers": "Takip ettiğin kişiler",
+      "invited": "Davetliler",
+      "addTitle": "Başlık ekle…",
+      "whoSpeaks": "Kimler konuşabilir",
+      "goLive": "Canlı yayına geç",
+      "audioRoom": "Canlı yayının bir sesli oda"
+    }
   },
   "videoUpload": {
     "signIn": "Video yüklemek için giriş yap",
@@ -4809,5 +4829,28 @@
     "terms": "Koşullar",
     "privacy": "Gizlilik Politikası",
     "dismiss": "Kapat"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Son klip silinsin mi?",
+      "discardPartMessage": "Kaydettiğin son bölüm silinir.",
+      "joinFailed": "Klibin oluşturulamadı. Tekrar dene.",
+      "length": "Uzunluk",
+      "speed": "Hız",
+      "timer": "Zamanlayıcı",
+      "undo": "Son klibi sil",
+      "next": "İleri",
+      "gallery": "Galerinden video ekle"
+    },
+    "review": {
+      "part": "Klip",
+      "title": "Klipleri düzenle",
+      "making": "Klibin oluşturuluyor…",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "earlier": "Öne taşı",
+      "later": "Arkaya taşı",
+      "delete": "Sil"
+    }
   }
 }

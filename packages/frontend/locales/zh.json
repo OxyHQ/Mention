@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} 人正在收听",
     "listeningCount_other": "{{count}} 人正在收听",
     "listeningWithHost_one": "{{count}} 人正在收听 · {{host}}",
-    "listeningWithHost_other": "{{count}} 人正在收听 · {{host}}"
+    "listeningWithHost_other": "{{count}} 人正在收听 · {{host}}",
+    "list": {
+      "create": "创建",
+      "empty": "暂无房间",
+      "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",
+      "liveSubtitle": "加入对话",
+      "scheduledSubtitle": "已安排的房间"
+    }
   },
   "common": {
     "copied": "已复制",
@@ -4415,7 +4422,8 @@
       "fewerTools": "收起工具",
       "moreTools": "显示更多工具",
       "mentionShort": "提及",
-      "closeFriendsShort": "密友"
+      "closeFriendsShort": "密友",
+      "dropOnlyMedia": "拖入照片或视频"
     },
     "delete": {
       "message": "将对所有人删除。",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "贴纸对齐时轻触反馈",
       "backToCamera": "相机",
       "addToStory": "添加到快拍",
-      "recents": "最近项目"
+      "recents": "最近项目",
+      "boomerang": "回旋镖",
+      "loopFailed": "无法生成你的回旋镖，请重试。"
     },
     "sticker": {
       "reveal": "揭晓",
@@ -4548,7 +4558,17 @@
       "none": "成为第一个参与的人"
     },
     "answerSent": "回答已发送",
-    "reminderSet": "结束时我们会提醒你"
+    "reminderSet": "结束时我们会提醒你",
+    "liveSetup": {
+      "titleNeeded": "添加标题即可开始直播",
+      "everyone": "所有人",
+      "followers": "你关注的人",
+      "invited": "受邀者",
+      "addTitle": "添加标题…",
+      "whoSpeaks": "谁可以发言",
+      "goLive": "开始直播",
+      "audioRoom": "你的直播是语音房间"
+    }
   },
   "videoUpload": {
     "signIn": "登录后即可上传视频",
@@ -4809,5 +4829,28 @@
     "terms": "条款",
     "privacy": "隐私政策",
     "dismiss": "关闭"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "要丢弃最后一个片段吗？",
+      "discardPartMessage": "你最后录制的部分将被删除。",
+      "joinFailed": "无法生成你的片段，请重试。",
+      "length": "时长",
+      "speed": "速度",
+      "timer": "定时器",
+      "undo": "丢弃最后一个片段",
+      "next": "下一步",
+      "gallery": "从相册添加视频"
+    },
+    "review": {
+      "part": "片段",
+      "title": "编辑片段",
+      "making": "正在生成你的片段…",
+      "start": "开始于",
+      "end": "结束于",
+      "earlier": "向前移",
+      "later": "向后移",
+      "delete": "删除"
+    }
   }
 }

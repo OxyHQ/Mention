@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} hört zu",
     "listeningCount_other": "{{count}} hören zu",
     "listeningWithHost_one": "{{count}} hört zu · {{host}}",
-    "listeningWithHost_other": "{{count}} hören zu · {{host}}"
+    "listeningWithHost_other": "{{count}} hören zu · {{host}}",
+    "list": {
+      "create": "Erstellen",
+      "empty": "Keine Räume verfügbar",
+      "emptyDescription": "Erstelle einen Raum, um ein Live-Audiogespräch zu starten, oder plane eines für später",
+      "liveSubtitle": "Mach mit beim Gespräch",
+      "scheduledSubtitle": "Geplante Räume"
+    }
   },
   "common": {
     "copied": "Kopiert",
@@ -4415,7 +4422,8 @@
       "fewerTools": "Weniger Werkzeuge anzeigen",
       "moreTools": "Mehr Werkzeuge anzeigen",
       "mentionShort": "Erwähnen",
-      "closeFriendsShort": "Enge Freunde"
+      "closeFriendsShort": "Enge Freunde",
+      "dropOnlyMedia": "Lege ein Foto oder Video ab"
     },
     "delete": {
       "message": "Sie wird für alle entfernt.",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "Ein leichtes Tippen, wenn ein Sticker einrastet",
       "backToCamera": "Kamera",
       "addToStory": "Zur Story hinzufügen",
-      "recents": "Neueste"
+      "recents": "Neueste",
+      "boomerang": "Boomerang",
+      "loopFailed": "Dein Boomerang konnte nicht erstellt werden. Versuche es erneut."
     },
     "sticker": {
       "reveal": "Aufdecken",
@@ -4548,7 +4558,17 @@
       "none": "Sei die erste Person, die mitmacht"
     },
     "answerSent": "Antwort gesendet",
-    "reminderSet": "Wir erinnern dich, wenn er endet"
+    "reminderSet": "Wir erinnern dich, wenn er endet",
+    "liveSetup": {
+      "titleNeeded": "Füge einen Titel hinzu, um live zu gehen",
+      "everyone": "Alle",
+      "followers": "Personen, denen du folgst",
+      "invited": "Eingeladene",
+      "addTitle": "Titel hinzufügen…",
+      "whoSpeaks": "Wer sprechen darf",
+      "goLive": "Live gehen",
+      "audioRoom": "Dein Live ist ein Audioraum"
+    }
   },
   "videoUpload": {
     "signIn": "Melde dich an, um Videos hochzuladen",
@@ -4809,5 +4829,28 @@
     "terms": "Nutzungsbedingungen",
     "privacy": "Datenschutzrichtlinie",
     "dismiss": "Schließen"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Letzten Clip verwerfen?",
+      "discardPartMessage": "Der zuletzt aufgenommene Teil wird gelöscht.",
+      "joinFailed": "Dein Clip konnte nicht erstellt werden. Versuche es erneut.",
+      "length": "Länge",
+      "speed": "Tempo",
+      "timer": "Timer",
+      "undo": "Letzten Clip verwerfen",
+      "next": "Weiter",
+      "gallery": "Video aus deiner Galerie hinzufügen"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Clips bearbeiten",
+      "making": "Dein Clip wird erstellt…",
+      "start": "Beginnt bei",
+      "end": "Endet bei",
+      "earlier": "Nach vorne",
+      "later": "Nach hinten",
+      "delete": "Löschen"
+    }
   }
 }

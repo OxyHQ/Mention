@@ -1826,7 +1826,14 @@
     "listeningCount_other": "{{count}} à l'écoute",
     "listeningWithHost_one": "{{count}} à l'écoute · {{host}}",
     "listeningWithHost_many": "{{count}} à l'écoute · {{host}}",
-    "listeningWithHost_other": "{{count}} à l'écoute · {{host}}"
+    "listeningWithHost_other": "{{count}} à l'écoute · {{host}}",
+    "list": {
+      "create": "Créer",
+      "empty": "Aucun salon disponible",
+      "emptyDescription": "Crée un salon pour lancer une conversation audio en direct ou programme-la pour plus tard",
+      "liveSubtitle": "Rejoins la conversation",
+      "scheduledSubtitle": "Salons programmés"
+    }
   },
   "common": {
     "copied": "Copié",
@@ -4469,7 +4476,8 @@
       "fewerTools": "Afficher moins d'outils",
       "moreTools": "Afficher plus d'outils",
       "mentionShort": "Mentionner",
-      "closeFriendsShort": "Amis proches"
+      "closeFriendsShort": "Amis proches",
+      "dropOnlyMedia": "Dépose une photo ou une vidéo"
     },
     "delete": {
       "message": "Elle sera supprimée pour tout le monde.",
@@ -4572,7 +4580,9 @@
       "hapticsDetail": "Une légère vibration quand un sticker se met en place",
       "backToCamera": "Appareil photo",
       "addToStory": "Ajouter à la story",
-      "recents": "Récents"
+      "recents": "Récents",
+      "boomerang": "Boomerang",
+      "loopFailed": "Impossible de créer ton boomerang. Réessaie."
     },
     "sticker": {
       "reveal": "Révéler",
@@ -4602,7 +4612,17 @@
       "none": "Soyez le premier à participer"
     },
     "answerSent": "Réponse envoyée",
-    "reminderSet": "Nous vous préviendrons à la fin"
+    "reminderSet": "Nous vous préviendrons à la fin",
+    "liveSetup": {
+      "titleNeeded": "Ajoute un titre pour passer en direct",
+      "everyone": "Tout le monde",
+      "followers": "Personnes que tu suis",
+      "invited": "Invités",
+      "addTitle": "Ajouter un titre…",
+      "whoSpeaks": "Qui peut parler",
+      "goLive": "Passer en direct",
+      "audioRoom": "Ton direct est un salon audio"
+    }
   },
   "videoUpload": {
     "signIn": "Connecte-toi pour importer des vidéos",
@@ -4864,5 +4884,28 @@
     "terms": "Conditions",
     "privacy": "Politique de confidentialité",
     "dismiss": "Fermer"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Supprimer le dernier clip ?",
+      "discardPartMessage": "La dernière partie enregistrée sera supprimée.",
+      "joinFailed": "Impossible de créer ton clip. Réessaie.",
+      "length": "Durée",
+      "speed": "Vitesse",
+      "timer": "Minuteur",
+      "undo": "Supprimer le dernier clip",
+      "next": "Suivant",
+      "gallery": "Ajouter une vidéo de ta galerie"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Modifier les clips",
+      "making": "Création de ton clip…",
+      "start": "Commence à",
+      "end": "Finit à",
+      "earlier": "Déplacer avant",
+      "later": "Déplacer après",
+      "delete": "Supprimer"
+    }
   }
 }

@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} सुन रहे हैं",
     "listeningCount_other": "{{count}} सुन रहे हैं",
     "listeningWithHost_one": "{{count}} सुन रहे हैं · {{host}}",
-    "listeningWithHost_other": "{{count}} सुन रहे हैं · {{host}}"
+    "listeningWithHost_other": "{{count}} सुन रहे हैं · {{host}}",
+    "list": {
+      "create": "बनाएँ",
+      "empty": "कोई रूम उपलब्ध नहीं",
+      "emptyDescription": "लाइव ऑडियो बातचीत शुरू करने के लिए रूम बनाएँ या बाद के लिए शेड्यूल करें",
+      "liveSubtitle": "बातचीत में शामिल हों",
+      "scheduledSubtitle": "शेड्यूल किए गए रूम"
+    }
   },
   "common": {
     "copied": "कॉपी किया गया",
@@ -4415,7 +4422,8 @@
       "fewerTools": "कम टूल दिखाएँ",
       "moreTools": "और टूल दिखाएँ",
       "mentionShort": "उल्लेख करें",
-      "closeFriendsShort": "करीबी दोस्त"
+      "closeFriendsShort": "करीबी दोस्त",
+      "dropOnlyMedia": "कोई फ़ोटो या वीडियो छोड़ें"
     },
     "delete": {
       "message": "इसे सभी के लिए हटा दिया जाएगा।",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "स्टिकर के जगह पर बैठने पर हल्का टैप",
       "backToCamera": "कैमरा",
       "addToStory": "स्टोरी में जोड़ें",
-      "recents": "हाल के"
+      "recents": "हाल के",
+      "boomerang": "बूमरैंग",
+      "loopFailed": "आपका बूमरैंग नहीं बन सका। फिर से कोशिश करें।"
     },
     "sticker": {
       "reveal": "रिवील",
@@ -4548,7 +4558,17 @@
       "none": "सबसे पहले जुड़ें"
     },
     "answerSent": "जवाब भेजा गया",
-    "reminderSet": "खत्म होने पर हम आपको याद दिलाएँगे"
+    "reminderSet": "खत्म होने पर हम आपको याद दिलाएँगे",
+    "liveSetup": {
+      "titleNeeded": "लाइव जाने के लिए शीर्षक जोड़ें",
+      "everyone": "सभी",
+      "followers": "जिन्हें आप फ़ॉलो करते हैं",
+      "invited": "आमंत्रित लोग",
+      "addTitle": "शीर्षक जोड़ें…",
+      "whoSpeaks": "कौन बोल सकता है",
+      "goLive": "लाइव जाएँ",
+      "audioRoom": "आपका लाइव एक ऑडियो रूम है"
+    }
   },
   "videoUpload": {
     "signIn": "वीडियो अपलोड करने के लिए साइन इन करें",
@@ -4809,5 +4829,28 @@
     "terms": "शर्तें",
     "privacy": "गोपनीयता नीति",
     "dismiss": "बंद करें"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "आख़िरी क्लिप हटाएँ?",
+      "discardPartMessage": "आपका आख़िरी रिकॉर्ड किया गया हिस्सा हटा दिया जाएगा।",
+      "joinFailed": "आपकी क्लिप नहीं बन सकी। फिर से कोशिश करें।",
+      "length": "अवधि",
+      "speed": "गति",
+      "timer": "टाइमर",
+      "undo": "आख़िरी क्लिप हटाएँ",
+      "next": "आगे",
+      "gallery": "गैलरी से वीडियो जोड़ें"
+    },
+    "review": {
+      "part": "क्लिप",
+      "title": "क्लिप संपादित करें",
+      "making": "आपकी क्लिप बन रही है…",
+      "start": "शुरुआत",
+      "end": "अंत",
+      "earlier": "पहले ले जाएँ",
+      "later": "बाद में ले जाएँ",
+      "delete": "हटाएँ"
+    }
   }
 }

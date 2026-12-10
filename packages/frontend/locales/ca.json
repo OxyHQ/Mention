@@ -1826,7 +1826,14 @@
     "listeningCount_other": "{{count}} escoltant",
     "listeningWithHost_one": "{{count}} escoltant · {{host}}",
     "listeningWithHost_many": "{{count}} escoltant · {{host}}",
-    "listeningWithHost_other": "{{count}} escoltant · {{host}}"
+    "listeningWithHost_other": "{{count}} escoltant · {{host}}",
+    "list": {
+      "create": "Crea",
+      "empty": "No hi ha sales",
+      "emptyDescription": "Crea una sala per començar una conversa d'àudio en directe o programa-la per a més tard",
+      "liveSubtitle": "Uneix-te a la conversa",
+      "scheduledSubtitle": "Sales programades"
+    }
   },
   "common": {
     "copied": "Copiat",
@@ -4469,7 +4476,8 @@
       "fewerTools": "Mostra menys eines",
       "moreTools": "Mostra més eines",
       "mentionShort": "Esmenta",
-      "closeFriendsShort": "Millors amics"
+      "closeFriendsShort": "Millors amics",
+      "dropOnlyMedia": "Deixa anar una foto o un vídeo"
     },
     "delete": {
       "message": "S'eliminarà per a tothom.",
@@ -4572,7 +4580,9 @@
       "hapticsDetail": "Un toc suau quan un adhesiu encaixa al seu lloc",
       "backToCamera": "Càmera",
       "addToStory": "Afegeix a la història",
-      "recents": "Recents"
+      "recents": "Recents",
+      "boomerang": "Bumerang",
+      "loopFailed": "No s'ha pogut crear el teu bumerang. Torna-ho a provar."
     },
     "sticker": {
       "reveal": "Revela",
@@ -4602,7 +4612,17 @@
       "none": "Sigues el primer a sumar-t'hi"
     },
     "answerSent": "Resposta enviada",
-    "reminderSet": "T'avisarem quan acabi"
+    "reminderSet": "T'avisarem quan acabi",
+    "liveSetup": {
+      "titleNeeded": "Afegeix un títol per fer un directe",
+      "everyone": "Tothom",
+      "followers": "Persones que segueixes",
+      "invited": "Convidats",
+      "addTitle": "Afegeix un títol…",
+      "whoSpeaks": "Qui pot parlar",
+      "goLive": "Fes un directe",
+      "audioRoom": "El teu directe és una sala d'àudio"
+    }
   },
   "videoUpload": {
     "signIn": "Inicia la sessió per pujar vídeos",
@@ -4864,5 +4884,28 @@
     "terms": "Condicions",
     "privacy": "Política de privadesa",
     "dismiss": "Tanca"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Vols descartar l'últim clip?",
+      "discardPartMessage": "S'esborrarà l'última part que has gravat.",
+      "joinFailed": "No s'ha pogut crear el teu clip. Torna-ho a provar.",
+      "length": "Durada",
+      "speed": "Velocitat",
+      "timer": "Temporitzador",
+      "undo": "Descarta l'últim clip",
+      "next": "Següent",
+      "gallery": "Afegeix un vídeo de la galeria"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Edita els clips",
+      "making": "S'està creant el teu clip…",
+      "start": "Comença a",
+      "end": "Acaba a",
+      "earlier": "Mou abans",
+      "later": "Mou després",
+      "delete": "Elimina"
+    }
   }
 }

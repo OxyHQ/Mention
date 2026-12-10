@@ -63,7 +63,7 @@ func liveRoomsToolbar(_ onCreate: (() -> Void)?) -> View {
         if let onCreate {
           Button {
             Icon(.add)
-            Text("Create")
+            Text(String(localized: "liveRooms.list.create", defaultValue: "Create"))
           }
           .size(.sm)
           .onPress { onCreate() }
@@ -129,9 +129,9 @@ struct LiveRoomsList: View {
       .padding(.vertical, "48")
       .padding(.horizontal, .xl)
     } else if !hasRooms {
-      EmptyState("No rooms available")
+      EmptyState(String(localized: "liveRooms.list.empty", defaultValue: "No rooms available"))
       .illustration(RoomsIllustration(size: EMPTY_STATE_ART))
-      .description("Create a room to start a live audio conversation or schedule one for later")
+      .description(String(localized: "liveRooms.list.emptyDescription", defaultValue: "Create a room to start a live audio conversation or schedule one for later"))
       .action(Button(String(localized: "agora.createRoom", defaultValue: "Create Room")).onPress { creating = true })
       .padding(.vertical, "48")
       .padding(.horizontal, .xl)
@@ -141,7 +141,7 @@ struct LiveRoomsList: View {
           LiveRoomsSection(
             live: true,
             title: String(localized: "agora.liveNow", defaultValue: "Live Now"),
-            subtitle: "Join the conversation",
+            subtitle: String(localized: "liveRooms.list.liveSubtitle", defaultValue: "Join the conversation"),
             rooms: live,
             onOpen: { room in onOpen(room.id) },
           )
@@ -150,7 +150,7 @@ struct LiveRoomsList: View {
           LiveRoomsSection(
             live: false,
             title: String(localized: "agora.upcoming", defaultValue: "Upcoming"),
-            subtitle: "Scheduled rooms",
+            subtitle: String(localized: "liveRooms.list.scheduledSubtitle", defaultValue: "Scheduled rooms"),
             rooms: scheduled,
             onOpen: { room in onOpen(room.id) },
           )
@@ -184,7 +184,7 @@ struct LiveRoomsList: View {
       }
       let started = await runLiveRoomCommand(syra, room.id, "start")
       Task { await load() }
-      if started { onOpen(room.id) } else { toast("Room created but failed to start", type: "error") }
+      if started { onOpen(room.id) } else { toast(String(localized: "liveRooms.create.startFailed", defaultValue: "Room created but failed to start"), type: "error") }
     }
     .sheet(
       creating,
@@ -199,7 +199,7 @@ struct LiveRoomsList: View {
             },
           )
         }
-        .label("Create Room")
+        .label(String(localized: "agora.createRoom", defaultValue: "Create Room"))
       },
       { onDismiss: { creating = false } },
     )

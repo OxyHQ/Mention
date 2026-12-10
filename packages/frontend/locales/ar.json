@@ -1901,7 +1901,14 @@
     "listeningWithHost_two": "مستمعان · {{host}}",
     "listeningWithHost_few": "{{count}} مستمعين · {{host}}",
     "listeningWithHost_many": "{{count}} مستمعًا · {{host}}",
-    "listeningWithHost_other": "{{count}} مستمع · {{host}}"
+    "listeningWithHost_other": "{{count}} مستمع · {{host}}",
+    "list": {
+      "create": "إنشاء",
+      "empty": "لا توجد غرف",
+      "emptyDescription": "أنشئ غرفة لبدء محادثة صوتية مباشرة أو جدولها لوقت لاحق",
+      "liveSubtitle": "انضم إلى المحادثة",
+      "scheduledSubtitle": "الغرف المجدولة"
+    }
   },
   "common": {
     "copied": "تم النسخ",
@@ -4630,7 +4637,8 @@
       "fewerTools": "عرض أدوات أقل",
       "moreTools": "عرض أدوات أكثر",
       "mentionShort": "إشارة",
-      "closeFriendsShort": "الأصدقاء المقربون"
+      "closeFriendsShort": "الأصدقاء المقربون",
+      "dropOnlyMedia": "أفلت صورة أو فيديو"
     },
     "delete": {
       "message": "ستتم إزالتها للجميع.",
@@ -4733,7 +4741,9 @@
       "hapticsDetail": "نقرة خفيفة عندما يستقر الملصق في مكانه",
       "backToCamera": "الكاميرا",
       "addToStory": "أضف إلى القصة",
-      "recents": "الأحدث"
+      "recents": "الأحدث",
+      "boomerang": "بوميرانغ",
+      "loopFailed": "تعذّر إنشاء البوميرانغ. حاول مرة أخرى."
     },
     "sticker": {
       "reveal": "كشف",
@@ -4763,7 +4773,17 @@
       "none": "كن أول من يشارك"
     },
     "answerSent": "تم إرسال الإجابة",
-    "reminderSet": "سنذكّرك عند انتهائه"
+    "reminderSet": "سنذكّرك عند انتهائه",
+    "liveSetup": {
+      "titleNeeded": "أضف عنوانًا لبدء البث المباشر",
+      "everyone": "الجميع",
+      "followers": "الأشخاص الذين تتابعهم",
+      "invited": "المدعوون",
+      "addTitle": "أضف عنوانًا…",
+      "whoSpeaks": "من يمكنه التحدث",
+      "goLive": "ابدأ البث المباشر",
+      "audioRoom": "بثك المباشر غرفة صوتية"
+    }
   },
   "videoUpload": {
     "signIn": "سجّل الدخول لرفع الفيديوهات",
@@ -5028,5 +5048,28 @@
     "terms": "الشروط",
     "privacy": "سياسة الخصوصية",
     "dismiss": "إغلاق"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "هل تريد تجاهل آخر مقطع؟",
+      "discardPartMessage": "سيُحذف آخر جزء سجّلته.",
+      "joinFailed": "تعذّر إنشاء المقطع. حاول مرة أخرى.",
+      "length": "المدة",
+      "speed": "السرعة",
+      "timer": "المؤقت",
+      "undo": "تجاهل آخر مقطع",
+      "next": "التالي",
+      "gallery": "إضافة فيديو من المعرض"
+    },
+    "review": {
+      "part": "مقطع",
+      "title": "تعديل المقاطع",
+      "making": "جارٍ إنشاء المقطع…",
+      "start": "يبدأ عند",
+      "end": "ينتهي عند",
+      "earlier": "نقل إلى الأمام",
+      "later": "نقل إلى الخلف",
+      "delete": "حذف"
+    }
   }
 }

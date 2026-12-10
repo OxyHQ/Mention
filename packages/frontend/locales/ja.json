@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}}人が視聴中",
     "listeningCount_other": "{{count}}人が視聴中",
     "listeningWithHost_one": "{{count}}人が視聴中 · {{host}}",
-    "listeningWithHost_other": "{{count}}人が視聴中 · {{host}}"
+    "listeningWithHost_other": "{{count}}人が視聴中 · {{host}}",
+    "list": {
+      "create": "作成",
+      "empty": "ルームがありません",
+      "emptyDescription": "ルームを作成してライブ音声の会話を始めるか、後で予定しましょう",
+      "liveSubtitle": "会話に参加しよう",
+      "scheduledSubtitle": "予定されたルーム"
+    }
   },
   "common": {
     "copied": "コピーしました",
@@ -4415,7 +4422,8 @@
       "fewerTools": "ツールを減らして表示",
       "moreTools": "ツールをさらに表示",
       "mentionShort": "メンション",
-      "closeFriendsShort": "親しい友達"
+      "closeFriendsShort": "親しい友達",
+      "dropOnlyMedia": "写真または動画をドロップしてください"
     },
     "delete": {
       "message": "すべての人から削除されます。",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "スタンプがぴたりと合うと軽く振動します",
       "backToCamera": "カメラ",
       "addToStory": "ストーリーに追加",
-      "recents": "最近"
+      "recents": "最近",
+      "boomerang": "ブーメラン",
+      "loopFailed": "ブーメランを作成できませんでした。もう一度お試しください。"
     },
     "sticker": {
       "reveal": "リビール",
@@ -4548,7 +4558,17 @@
       "none": "最初に参加しよう"
     },
     "answerSent": "回答を送信しました",
-    "reminderSet": "終了時にお知らせします"
+    "reminderSet": "終了時にお知らせします",
+    "liveSetup": {
+      "titleNeeded": "ライブを始めるにはタイトルを追加してください",
+      "everyone": "全員",
+      "followers": "フォロー中の人",
+      "invited": "招待された人",
+      "addTitle": "タイトルを追加…",
+      "whoSpeaks": "話せる人",
+      "goLive": "ライブ配信を開始",
+      "audioRoom": "あなたのライブは音声ルームです"
+    }
   },
   "videoUpload": {
     "signIn": "動画をアップロードするにはサインインしてください",
@@ -4809,5 +4829,28 @@
     "terms": "利用規約",
     "privacy": "プライバシーポリシー",
     "dismiss": "閉じる"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "最後のクリップを破棄しますか？",
+      "discardPartMessage": "最後に録画した部分が削除されます。",
+      "joinFailed": "クリップを作成できませんでした。もう一度お試しください。",
+      "length": "長さ",
+      "speed": "速度",
+      "timer": "タイマー",
+      "undo": "最後のクリップを破棄",
+      "next": "次へ",
+      "gallery": "ギャラリーから動画を追加"
+    },
+    "review": {
+      "part": "クリップ",
+      "title": "クリップを編集",
+      "making": "クリップを作成中…",
+      "start": "開始",
+      "end": "終了",
+      "earlier": "前へ移動",
+      "later": "後ろへ移動",
+      "delete": "削除"
+    }
   }
 }

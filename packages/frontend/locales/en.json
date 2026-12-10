@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} listening",
     "listeningCount_other": "{{count}} listening",
     "listeningWithHost_one": "{{count}} listening · {{host}}",
-    "listeningWithHost_other": "{{count}} listening · {{host}}"
+    "listeningWithHost_other": "{{count}} listening · {{host}}",
+    "list": {
+      "create": "Create",
+      "empty": "No rooms available",
+      "emptyDescription": "Create a room to start a live audio conversation or schedule one for later",
+      "liveSubtitle": "Join the conversation",
+      "scheduledSubtitle": "Scheduled rooms"
+    }
   },
   "common": {
     "copied": "Copied",

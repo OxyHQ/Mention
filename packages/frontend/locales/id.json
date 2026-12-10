@@ -1801,7 +1801,14 @@
     "listeningCount_one": "{{count}} mendengarkan",
     "listeningCount_other": "{{count}} mendengarkan",
     "listeningWithHost_one": "{{count}} mendengarkan · {{host}}",
-    "listeningWithHost_other": "{{count}} mendengarkan · {{host}}"
+    "listeningWithHost_other": "{{count}} mendengarkan · {{host}}",
+    "list": {
+      "create": "Buat",
+      "empty": "Tidak ada ruang",
+      "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",
+      "liveSubtitle": "Ikuti percakapan",
+      "scheduledSubtitle": "Ruang terjadwal"
+    }
   },
   "common": {
     "copied": "Disalin",
@@ -4415,7 +4422,8 @@
       "fewerTools": "Tampilkan lebih sedikit alat",
       "moreTools": "Tampilkan lebih banyak alat",
       "mentionShort": "Sebut",
-      "closeFriendsShort": "Teman dekat"
+      "closeFriendsShort": "Teman dekat",
+      "dropOnlyMedia": "Lepaskan foto atau video"
     },
     "delete": {
       "message": "Story ini akan dihapus untuk semua orang.",
@@ -4518,7 +4526,9 @@
       "hapticsDetail": "Getaran ringan saat stiker pas di tempatnya",
       "backToCamera": "Kamera",
       "addToStory": "Tambahkan ke cerita",
-      "recents": "Terbaru"
+      "recents": "Terbaru",
+      "boomerang": "Boomerang",
+      "loopFailed": "Boomerang-mu tidak bisa dibuat. Coba lagi."
     },
     "sticker": {
       "reveal": "Ungkap",
@@ -4548,7 +4558,17 @@
       "none": "Jadilah yang pertama ikut"
     },
     "answerSent": "Jawaban terkirim",
-    "reminderSet": "Kami akan mengingatkan Anda saat selesai"
+    "reminderSet": "Kami akan mengingatkan Anda saat selesai",
+    "liveSetup": {
+      "titleNeeded": "Tambahkan judul untuk siaran langsung",
+      "everyone": "Semua orang",
+      "followers": "Orang yang kamu ikuti",
+      "invited": "Yang diundang",
+      "addTitle": "Tambahkan judul…",
+      "whoSpeaks": "Siapa yang bisa berbicara",
+      "goLive": "Siaran langsung",
+      "audioRoom": "Siaran langsungmu adalah ruang audio"
+    }
   },
   "videoUpload": {
     "signIn": "Masuk untuk mengunggah video",
@@ -4809,5 +4829,28 @@
     "terms": "Ketentuan",
     "privacy": "Kebijakan Privasi",
     "dismiss": "Tutup"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Buang klip terakhir?",
+      "discardPartMessage": "Bagian terakhir yang kamu rekam akan dihapus.",
+      "joinFailed": "Klipmu tidak bisa dibuat. Coba lagi.",
+      "length": "Durasi",
+      "speed": "Kecepatan",
+      "timer": "Timer",
+      "undo": "Buang klip terakhir",
+      "next": "Berikutnya",
+      "gallery": "Tambahkan video dari galeri"
+    },
+    "review": {
+      "part": "Klip",
+      "title": "Edit klip",
+      "making": "Membuat klipmu…",
+      "start": "Mulai pada",
+      "end": "Berakhir pada",
+      "earlier": "Pindahkan lebih awal",
+      "later": "Pindahkan lebih akhir",
+      "delete": "Hapus"
+    }
   }
 }

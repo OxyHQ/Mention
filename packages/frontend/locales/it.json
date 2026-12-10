@@ -1826,7 +1826,14 @@
     "listeningCount_other": "{{count}} ascoltano",
     "listeningWithHost_one": "{{count}} ascolta · {{host}}",
     "listeningWithHost_many": "{{count}} ascoltano · {{host}}",
-    "listeningWithHost_other": "{{count}} ascoltano · {{host}}"
+    "listeningWithHost_other": "{{count}} ascoltano · {{host}}",
+    "list": {
+      "create": "Crea",
+      "empty": "Nessuna stanza disponibile",
+      "emptyDescription": "Crea una stanza per avviare una conversazione audio dal vivo o programmala per dopo",
+      "liveSubtitle": "Unisciti alla conversazione",
+      "scheduledSubtitle": "Stanze programmate"
+    }
   },
   "common": {
     "copied": "Copiato",
@@ -4469,7 +4476,8 @@
       "fewerTools": "Mostra meno strumenti",
       "moreTools": "Mostra più strumenti",
       "mentionShort": "Menziona",
-      "closeFriendsShort": "Amici più stretti"
+      "closeFriendsShort": "Amici più stretti",
+      "dropOnlyMedia": "Trascina una foto o un video"
     },
     "delete": {
       "message": "Verrà rimossa per tutti.",
@@ -4572,7 +4580,9 @@
       "hapticsDetail": "Un leggero tocco quando uno sticker si aggancia",
       "backToCamera": "Fotocamera",
       "addToStory": "Aggiungi alla storia",
-      "recents": "Recenti"
+      "recents": "Recenti",
+      "boomerang": "Boomerang",
+      "loopFailed": "Impossibile creare il tuo boomerang. Riprova."
     },
     "sticker": {
       "reveal": "Svela",
@@ -4602,7 +4612,17 @@
       "none": "Partecipa per primo"
     },
     "answerSent": "Risposta inviata",
-    "reminderSet": "Ti avviseremo quando finisce"
+    "reminderSet": "Ti avviseremo quando finisce",
+    "liveSetup": {
+      "titleNeeded": "Aggiungi un titolo per andare in diretta",
+      "everyone": "Tutti",
+      "followers": "Persone che segui",
+      "invited": "Invitati",
+      "addTitle": "Aggiungi un titolo…",
+      "whoSpeaks": "Chi può parlare",
+      "goLive": "Vai in diretta",
+      "audioRoom": "La tua diretta è una stanza audio"
+    }
   },
   "videoUpload": {
     "signIn": "Accedi per caricare video",
@@ -4864,5 +4884,28 @@
     "terms": "Termini",
     "privacy": "Informativa sulla privacy",
     "dismiss": "Chiudi"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Eliminare l'ultimo clip?",
+      "discardPartMessage": "L'ultima parte registrata viene eliminata.",
+      "joinFailed": "Impossibile creare il tuo clip. Riprova.",
+      "length": "Durata",
+      "speed": "Velocità",
+      "timer": "Timer",
+      "undo": "Elimina l'ultimo clip",
+      "next": "Avanti",
+      "gallery": "Aggiungi un video dalla galleria"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Modifica clip",
+      "making": "Creazione del clip…",
+      "start": "Inizia a",
+      "end": "Finisce a",
+      "earlier": "Sposta prima",
+      "later": "Sposta dopo",
+      "delete": "Elimina"
+    }
   }
 }
