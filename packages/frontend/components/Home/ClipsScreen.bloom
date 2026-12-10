@@ -19,6 +19,7 @@
 // Not drawn yet: the repost bubble, and on Android the activity's picture in picture with its transport (`usePipTransportActions`):
 // Bloom's Android `Video` has no picture in picture yet.
 
+import AppShell
 import Core
 import Feed
 import MediaParts
@@ -418,6 +419,8 @@ public struct ClipsScreen: View {
       defer { tracker.setHidden(id, at: ContinuousClock.now.milliseconds) }
       await Task.cancellation
     }
+    // Clips lets go the video the shell's dock plays on (the original's Watch playback, discarded on `/videos`).
+    .onScreenFocus { MediaDock.shared.close() }
     .onDisappear {
       seen.end()
       if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }

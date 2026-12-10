@@ -5,6 +5,7 @@
 // suggestion the page offers next (the first of the suggestions' chip in front); and where the player starts or is sent (a resume
 // point, a link's `?t=`, a time pressed in the description or a comment) and where it is now (Share's "Start at").
 
+import AppShell
 import MentionTypes
 
 @Observable
@@ -29,6 +30,9 @@ public final class WatchState {
   @ObservationIgnored public private(set) var position: Double = 0
   /// A press on the time already set moves the player again: the value it is given differs by a thousandth each time.
   @ObservationIgnored private var nudged: Bool = false
+  /// The player of the video the page plays (`watchKey`) and which it is: the same for every build of the page, the dock's when it holds it.
+  @ObservationIgnored private var playerKey: String = ""
+  @ObservationIgnored private var current: VideoPlayer? = none
 
   private let store = KeyValueStore(name: "mention.watch")
 
@@ -57,6 +61,16 @@ public final class WatchState {
   /// The page that goes takes its post away, unless another page has already published its own.
   public func withdraw(_ id: String) {
     if post?.id == id { post = none }
+  }
+
+  /// The player of the video `key` (`watchKey`): the one the shell's dock keeps for it (the page coming back to the video playing on in the
+  /// dock), else the page's own, made once.
+  public func player(_ key: String, _ url: URL) -> VideoPlayer {
+    if key == playerKey, let made = current { return made }
+    let made = MediaDock.shared.kept(key) ?? VideoPlayer(url: url)
+    playerKey = key
+    current = made
+    return made
   }
 
   /// The video `postId` starts at `seconds` as its page opens: a link's time (`?t=`), else where the reader stopped.

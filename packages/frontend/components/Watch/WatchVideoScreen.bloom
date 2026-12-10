@@ -10,6 +10,7 @@
 // The video picks up where the reader stopped (`viewerState.resumePosition`, or what they watched since, `WatchProgress`), saying
 // so under the player with "Start over"; a link's time (`/watch/<id>?t=192`, YouTube's) starts it there instead.
 
+import AppShell
 import Core
 import Media
 import MediaParts
@@ -54,6 +55,11 @@ public struct WatchVideoScreen: View {
       state.begin(shown.id, at: Double(at))
       return
     }
+    // The video playing on in the shell's dock goes on where it is: no start to move it to.
+    if MediaDock.shared.kept(watchKey(source)) != none {
+      state.begin(shown.id, at: 0)
+      return
+    }
     let stopped = WatchProgress.shared.resumeSeconds(
       shown.id,
       mediaIndex: source.mediaIndex,
@@ -92,6 +98,20 @@ public struct WatchVideoScreen: View {
     if let next = state.nextAfter(shown.id) { onPlace(profileVideoPath(next.video)) }
   }
 
+  /// What the shell's dock says of the video while it plays on away from the page (`MediaDock`): a public post with no warning (the original's
+  /// `canContinue`: not warned, no recipients, public); none for any other, which stops with its page.
+  func dockInfo(_ shown: HydratedPost) -> WatchDockInfo? {
+    if watchWarned(shown) || !(shown.metadata.recipients ?? []).isEmpty || shown.metadata.visibility != .PUBLIC { return none }
+    let named = (shown.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+    let handle = shown.user.username ?? ""
+    let heading = watchVideoText(title: shown.content.title, text: shown.content.text).heading
+    return WatchDockInfo(
+      title: heading.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : heading,
+      author: !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)"),
+      address: watchAddress(shown.id, index: mediaIndex),
+    )
+  }
+
   /// A video of the post is just uploaded, its adaptive stream still being made (`MediaItem.processing`).
   func processing() -> Bool {
     (post?.content.media ?? []).contains(where: { $0.type == .video && ($0.processing ?? false) })
@@ -120,6 +140,7 @@ public struct WatchVideoScreen: View {
             rounded: false,
             upNext: upNext(shown),
             onAutoplayNext: { playNext(shown) },
+            dock: dockInfo(shown),
           )
           // The playlist played, folded to its next video under the player; a wide window draws it in the context panel.
           if !sidebar && queueId != none && queue.position(shown.id) >= 0 {
