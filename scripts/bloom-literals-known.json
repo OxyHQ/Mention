@@ -1,0 +1,14 @@
+{
+  "description": "Literal UI strings in Bloom views knowingly still English, per file (path relative to packages/frontend), checked by scripts/validate-bloom-literals.mjs. The list must only shrink: localize a string through String(localized:) with its key in every catalog and delete its line here; a declared string that is no longer in its file fails the check until its line is deleted.",
+  "files": {
+    "components/LiveRooms/LiveRoomsScreen.bloom": [
+      "Create",
+      "No rooms available",
+      "Create a room to start a live audio conversation or schedule one for later",
+      "Join the conversation",
+      "Scheduled rooms",
+      "Room created but failed to start",
+      "Create Room"
+    ]
+  }
+}
