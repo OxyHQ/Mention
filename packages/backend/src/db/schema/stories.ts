@@ -3,7 +3,8 @@
  * (`routes/stories.routes.ts`, docs/api.mdx "Stories").
  *
  * - `stories` — one row per story. Its media is ONE Oxy file the author uploaded (or none, for a
- *   text story), so the media's columns live on the row rather than in a child table.
+ *   text story or a shared post), so the media's columns live on the row rather than in a child
+ *   table. A `post` story names the post it shares and where its card sits.
  * - `story_overlays` — the layers over a story (words, stickers, links, mentions), each placed by
  *   a fraction of the frame. A child table, not jsonb: their shape is known, and a mention names
  *   an account a notification is written for.
@@ -60,8 +61,18 @@ export const stories = pgTable(
     alt: text(),
     /** A text story's words. */
     text: text(),
-    /** A text story's colour, `#RRGGBB`. */
+    /** A text story's colour, `#RRGGBB`, or the colour behind a shared post's card. */
     background: text(),
+    /**
+     * The post or clip a `post` story shares — no foreign key: a post deleted later leaves the
+     * story up, drawn as "This clip isn't available" (`storyService.hydrateStories`).
+     */
+    sharedPostId: text(),
+    /** Where a shared post's card sits: its centre (fractions), width share and turn. */
+    cardX: doublePrecision(),
+    cardY: doublePrecision(),
+    cardScale: doublePrecision(),
+    cardRotation: doublePrecision(),
     fit: text({ enum: STORY_FITS }).notNull().default('cover'),
     audience: text({ enum: STORY_AUDIENCES }).notNull().default('everyone'),
     createdAt: createdAt(),
@@ -72,10 +83,10 @@ export const stories = pgTable(
     check('stories_kind_check', sql`${t.kind} in (${sql.raw(inList(STORY_KINDS))})`),
     check('stories_fit_check', sql`${t.fit} in (${sql.raw(inList(STORY_FITS))})`),
     check('stories_audience_check', sql`${t.audience} in (${sql.raw(inList(STORY_AUDIENCES))})`),
-    // A picture or a video names its file; words on a colour carry their words.
+    // A picture or a video names its file; words on a colour carry their words; a shared post names it.
     check(
       'stories_content_check',
-      sql`(${t.kind} = 'text' and ${t.text} is not null) or (${t.kind} <> 'text' and ${t.mediaId} is not null)`,
+      sql`(${t.kind} = 'text' and ${t.text} is not null) or (${t.kind} in ('image', 'video') and ${t.mediaId} is not null) or (${t.kind} = 'post' and ${t.sharedPostId} is not null)`,
     ),
     // One author's stories up now, newest last: the tray, a profile ring, the author's own; and
     // their archive, newest first (`expires_at` is `created_at` + 24 h, so it orders the same).

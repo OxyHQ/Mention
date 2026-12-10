@@ -24,6 +24,9 @@ import {
   MAX_STORY_SEEN_BATCH,
   MAX_STORY_TEXT_LENGTH,
   PostVisibility,
+  STORY_CARD_MAX_SCALE,
+  STORY_CARD_MIN_SCALE,
+  STORY_SHARED_CLIP_MAX_SECONDS,
   STORY_AUDIENCES,
   STORY_FITS,
   STORY_KINDS,
@@ -31,7 +34,10 @@ import {
   STORY_OVERLAY_KINDS,
   type CreateStoryLayer,
   type CreateStoryRequest,
+  type HydratedPost,
   type PostUser,
+  type StoryCardPlacement,
+  type StorySharedPost,
   type HydratedStory,
   type StoryLayer,
   type StoryTrayUser,
@@ -73,6 +79,7 @@ import { createScopedOxyClient } from '../../utils/oxyHelpers';
 import { getFollowingIds, profilesVisibleTo } from '../../utils/privacyHelpers';
 import { safetyRequesterFor, type RequestSafetyContext } from '../../utils/safetyRequester';
 import { ensurePostMediaPublic } from '../posts/access/postMediaVisibility';
+import { loadReadablePosts } from '../posts/postBatchReads';
 import { postCreationService } from '../posts/PostCreationService';
 
 /** The signed-in reader of a story request. */
@@ -166,13 +173,45 @@ function toOverlay(row: StoryOverlayRow): StoryLayer {
   };
 }
 
+/** Characters of a shared post's words its card shows. */
+const SHARED_POST_TEXT = 280;
+
+/**
+ * The post a `post` story shares, as the reader may see it now: `readable` is the post when the
+ * post's own read gate admits the reader (`loadReadablePosts`), else absent, and then the card says
+ * only that it is not available — not why, nor whose it was.
+ */
+export function sharedPostFor(postId: string, readable: HydratedPost | undefined): StorySharedPost {
+  if (!readable) return { id: postId, available: false };
+  const media = readable.content?.media ?? [];
+  const shown =
+    media.find((item) => item.type === 'video') ?? media.find((item) => item.type === 'image');
+  const text = readable.content?.text?.trim();
+  return {
+    id: postId,
+    available: true,
+    user: readable.user,
+    ...(text
+      ? { text: text.length > SHARED_POST_TEXT ? `${text.slice(0, SHARED_POST_TEXT - 1)}…` : text }
+      : {}),
+    ...(shown ? { media: shown } : {}),
+  };
+}
+
+/** Where a `post` story's card sits, as stored; none when the row has no placement. */
+function cardOf(row: StoryRow): StoryCardPlacement | undefined {
+  if (row.cardX == null || row.cardY == null || row.cardScale == null) return undefined;
+  return { x: row.cardX, y: row.cardY, scale: row.cardScale, rotation: row.cardRotation ?? 0 };
+}
+
 function toItem(
   row: StoryRow,
   overlays: StoryOverlayRow[],
   state: { seen: boolean; liked: boolean; viewerCount?: number },
+  shared?: StorySharedPost,
 ): HydratedStory {
   const [media] =
-    row.kind !== 'text' && row.mediaId
+    (row.kind === 'image' || row.kind === 'video') && row.mediaId
       ? resolveMediaItems([
           {
             id: row.mediaId,
@@ -182,12 +221,18 @@ function toItem(
           },
         ])
       : [];
+  // A shared clip shows for its own length, under a story's longest.
+  const sharedSeconds = shared?.media?.type === 'video' ? shared.media.durationSec : undefined;
+  const card = row.kind === 'post' ? cardOf(row) : undefined;
   return {
     id: row.id,
     kind: row.kind,
     ...(media?.url ? { url: media.url } : {}),
     ...(media?.posterUrl ? { posterUrl: media.posterUrl } : {}),
     ...(row.durationSec != null ? { duration: row.durationSec } : {}),
+    ...(sharedSeconds != null && sharedSeconds > 0
+      ? { duration: Math.min(sharedSeconds, STORY_SHARED_CLIP_MAX_SECONDS) }
+      : {}),
     ...(row.width != null ? { width: row.width } : {}),
     ...(row.height != null ? { height: row.height } : {}),
     ...(row.alt != null ? { alt: row.alt } : {}),
@@ -201,6 +246,8 @@ function toItem(
     seen: state.seen,
     liked: state.liked,
     ...(state.viewerCount !== undefined ? { viewerCount: state.viewerCount } : {}),
+    ...(shared ? { sharedPost: shared } : {}),
+    ...(card ? { card } : {}),
   };
 }
 
@@ -215,11 +262,19 @@ export async function hydrateStories(
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const ownIds = rows.filter((row) => row.oxyUserId === reader.viewerId).map((row) => row.id);
-  const [overlays, state, viewCounts] = await Promise.all([
+  const sharedIds = [
+    ...new Set(
+      rows.flatMap((row) => (row.kind === 'post' && row.sharedPostId ? [row.sharedPostId] : [])),
+    ),
+  ];
+  const [overlays, state, viewCounts, readable] = await Promise.all([
     overlaysOf(ids),
     viewerStateOf(reader.viewerId, ids),
     viewCountsOf(ownIds),
+    // Each shared post through its own read gate, for this reader, at this read.
+    sharedIds.length > 0 ? loadReadablePosts(reader.req, sharedIds) : Promise.resolve([]),
   ]);
+  const readableById = new Map(readable.map((post) => [String(post.id), post]));
   const overlaysByStory = new Map<string, StoryOverlayRow[]>();
   for (const overlay of overlays) {
     const list = overlaysByStory.get(overlay.storyId);
@@ -228,11 +283,20 @@ export async function hydrateStories(
   }
   return rows.map((row) => {
     const isOwn = row.oxyUserId === reader.viewerId;
-    return toItem(row, overlaysByStory.get(row.id) ?? [], {
-      seen: isOwn || state.seen.has(row.id),
-      liked: state.liked.has(row.id),
-      ...(isOwn ? { viewerCount: viewCounts.get(row.id) ?? 0 } : {}),
-    });
+    const shared =
+      row.kind === 'post' && row.sharedPostId
+        ? sharedPostFor(row.sharedPostId, readableById.get(row.sharedPostId))
+        : undefined;
+    return toItem(
+      row,
+      overlaysByStory.get(row.id) ?? [],
+      {
+        seen: isOwn || state.seen.has(row.id),
+        liked: state.liked.has(row.id),
+        ...(isOwn ? { viewerCount: viewCounts.get(row.id) ?? 0 } : {}),
+      },
+      shared,
+    );
   });
 }
 
@@ -389,6 +453,32 @@ export function parseOverlay(input: CreateStoryLayer, index: number): NewStoryOv
   };
 }
 
+/** A shared post's card placement, checked and normalized; none: the viewer centres it. */
+export function parseCard(input: unknown): StoryCardPlacement | undefined {
+  if (input == null) return undefined;
+  if (typeof input !== 'object') badRequest('card must be an object');
+  const card = input as Partial<Record<keyof StoryCardPlacement, unknown>>;
+  const scale = card.scale;
+  if (
+    typeof scale !== 'number' ||
+    !Number.isFinite(scale) ||
+    scale < STORY_CARD_MIN_SCALE ||
+    scale > STORY_CARD_MAX_SCALE
+  ) {
+    badRequest(`card.scale must be between ${STORY_CARD_MIN_SCALE} and ${STORY_CARD_MAX_SCALE}`);
+  }
+  const rotation = card.rotation ?? 0;
+  if (typeof rotation !== 'number' || !Number.isFinite(rotation)) {
+    badRequest('card.rotation must be a number');
+  }
+  return {
+    x: fraction(card.x, 'card.x'),
+    y: fraction(card.y, 'card.y'),
+    scale,
+    rotation: ((rotation % 360) + 360) % 360,
+  };
+}
+
 /** A create request, checked and normalized into the row it stores. */
 export function parseCreateStory(
   authorId: string,
@@ -405,11 +495,16 @@ export function parseCreateStory(
   if (background !== undefined && !HEX_COLOR.test(background)) {
     badRequest('background must be a #RRGGBB colour');
   }
+  const media = kind === 'image' || kind === 'video';
+  const sharedPostId =
+    kind === 'post' ? optionalText(input.sharedPostId, 'sharedPostId') : undefined;
   if (kind === 'text' && !text) badRequest('A text story needs its text');
-  if (kind !== 'text' && !mediaId) badRequest('A picture or a video story needs its mediaId');
-  if (kind !== 'text' && /^https?:\/\//i.test(mediaId ?? '')) {
+  if (media && !mediaId) badRequest('A picture or a video story needs its mediaId');
+  if (media && /^https?:\/\//i.test(mediaId ?? '')) {
     badRequest('mediaId must be an Oxy file id');
   }
+  if (kind === 'post' && !sharedPostId) badRequest('A shared post story needs its sharedPostId');
+  const card = kind === 'post' ? parseCard(input.card) : undefined;
   const overlaysInput = input.overlays ?? [];
   if (!Array.isArray(overlaysInput)) badRequest('overlays must be a list');
   if (overlaysInput.length > MAX_STORY_OVERLAYS) badRequest('Too many overlays');
@@ -424,19 +519,38 @@ export function parseCreateStory(
     story: {
       oxyUserId: authorId,
       kind,
-      mediaId: kind === 'text' ? null : (mediaId ?? null),
-      width: kind === 'text' ? null : (optionalPositiveInt(input.width, 'width') ?? null),
-      height: kind === 'text' ? null : (optionalPositiveInt(input.height, 'height') ?? null),
+      mediaId: media ? (mediaId ?? null) : null,
+      width: media ? (optionalPositiveInt(input.width, 'width') ?? null) : null,
+      height: media ? (optionalPositiveInt(input.height, 'height') ?? null) : null,
       durationSec: kind === 'video' && duration != null ? duration : null,
       alt: optionalText(input.alt, 'alt') ?? null,
       text: kind === 'text' ? (text ?? null) : null,
-      background: kind === 'text' ? (background ?? null) : null,
+      background: kind === 'text' || kind === 'post' ? (background ?? null) : null,
+      sharedPostId: sharedPostId ?? null,
+      cardX: card?.x ?? null,
+      cardY: card?.y ?? null,
+      cardScale: card?.scale ?? null,
+      cardRotation: card?.rotation ?? null,
       fit,
       audience,
       expiresAt: new Date(now.getTime() + STORY_LIFETIME_SECONDS * 1000),
     },
     overlays: overlaysInput.map(parseOverlay),
   };
+}
+
+/**
+ * A post goes on a story only when its sharer may read it and it is public: a story's audience is
+ * the author's to choose, and a followers-only or private post would reach people its own author
+ * never chose. Each reader is checked again at every read (`hydrateStories`). A post the sharer may
+ * not read answers as one that does not exist.
+ */
+async function assertShareable(reader: StoryReader, postId: string): Promise<void> {
+  const [post] = await loadReadablePosts(reader.req, [postId]);
+  if (!post) throw new ApiError(404, 'Post not found', 'POST_NOT_FOUND');
+  if (post.metadata?.visibility !== PostVisibility.PUBLIC) {
+    badRequest('Only a public post can go on a story', 'STORY_POST_NOT_SHAREABLE');
+  }
 }
 
 /** `POST /stories`: store the story, make its file public, and tell the people it mentions. */
@@ -448,12 +562,12 @@ export async function createStory(
   if ((await countActiveStories(reader.viewerId)) >= MAX_ACTIVE_STORIES) {
     throw new ApiError(429, 'Too many stories up at once', 'STORY_LIMIT');
   }
-  if (parsed.story.mediaId && parsed.story.kind !== 'text') {
+  const { kind, mediaId, sharedPostId } = parsed.story;
+  if (mediaId && (kind === 'image' || kind === 'video')) {
     // Stories render from the public CDN, like a private mention's media.
-    await ensurePostMediaPublic(reader.req, {
-      media: [{ id: parsed.story.mediaId, type: parsed.story.kind }],
-    });
+    await ensurePostMediaPublic(reader.req, { media: [{ id: mediaId, type: kind }] });
   }
+  if (kind === 'post' && sharedPostId) await assertShareable(reader, sharedPostId);
   const { story, overlays } = await insertStory(parsed.story, parsed.overlays);
   const [created] = await groupByAuthor(reader, [story]);
   void notifyMentioned(reader, story, overlays);
