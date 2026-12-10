@@ -209,7 +209,7 @@ struct ComingNotice: View {
       Text("This screen is coming to the app soon.").foregroundStyle(.muted)
       Button("Open on mention.org")
       .onPress { webOpener(openURL)(path) }
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.neutral)
     }
   }

@@ -20,7 +20,7 @@ import Illustrations
 func privacyOpenButton(_ label: String, _ page: String, title: String? = none) -> View {
   Button(title ?? String(localized: "common.open", defaultValue: "Open"))
   .size(.sm)
-  .buttonStyle(.subtle)
+  .style(.subtle)
   .tint(.neutral)
   .label(label)
   .onPress { mentionSettings.show(page) }

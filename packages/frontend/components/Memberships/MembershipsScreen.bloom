@@ -119,7 +119,7 @@ struct MembershipsDirectoryPage: View {
               Text(community.name).font("18").leading("28px").weight(.semibold)
               Text(community.description).font("14").foregroundStyle(.muted)
               Button(String(localized: "memberships.open", defaultValue: "Open community"))
-              .buttonStyle(.outline)
+              .style(.outline)
               .frame(width: .full)
               .onPress { push(href: "/memberships/\(percentEncoded(community.id))") }
             },

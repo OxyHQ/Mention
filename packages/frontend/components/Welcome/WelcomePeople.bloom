@@ -182,7 +182,7 @@ struct WelcomePeopleStep: View {
       Text(message).font(.body).foregroundStyle(.muted).flex("1")
       Button(String(localized: "common.retry", defaultValue: "Try again"))
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.neutral)
       .onPress { attempt += 1 }
     }
@@ -235,7 +235,7 @@ struct WelcomePeopleStep: View {
           all ? String(localized: "welcome.people.followingAll", defaultValue: "Following all") : String(localized: "welcome.people.followAll", defaultValue: "Follow all"),
         )
         .size(.sm)
-        .buttonStyle(all ? .subtle : .solid)
+        .style(all ? .subtle : .solid)
         .tint(.neutral)
         .onPress { onSetAll(ids, !all) } : none,
       )

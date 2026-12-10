@@ -120,7 +120,7 @@ struct WelcomeTopicsStep: View {
           Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
           Button(String(localized: "common.retry", defaultValue: "Try again"))
           .size(.sm)
-          .buttonStyle(.subtle)
+          .style(.subtle)
           .tint(.neutral)
           .onPress { attempt += 1 }
         }

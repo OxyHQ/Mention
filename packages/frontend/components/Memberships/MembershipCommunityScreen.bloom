@@ -133,7 +133,7 @@ public struct MembershipCommunityScreen: View {
 
   func manageButton() -> View? {
     guard landing?.canManage == true else { return none }
-    return Button(String(localized: "memberships.manage", defaultValue: "Manage")).size(.sm).buttonStyle(.plain).onPress { manage = !manage }
+    return Button(String(localized: "memberships.manage", defaultValue: "Manage")).size(.sm).style(.plain).onPress { manage = !manage }
   }
 
   /// The free tiers that are open (`kind === 'free' && status === 'active'`).
@@ -149,12 +149,12 @@ public struct MembershipCommunityScreen: View {
             ? String(localized: "memberships.hideBadge", defaultValue: "Hide my membership badge")
             : String(localized: "memberships.showBadge", defaultValue: "Show my membership publicly"),
         )
-        .buttonStyle(.outline)
+        .style(.outline)
         .frame(width: .full)
         .disabled(pending)
         .onPress { Task { await run(membershipBadgeRequest(id, publicBadge: !member.publicBadge)) } }
         Button(String(localized: "memberships.leaveAction", defaultValue: "Leave community"))
-        .buttonStyle(.plain)
+        .style(.plain)
         .frame(width: .full)
         .disabled(pending)
         .onPress { Task { await leave() } }
@@ -210,7 +210,7 @@ public struct MembershipCommunityScreen: View {
     VStack(alignment: .leading, spacing: .lg) {
       if thread != none {
         Button(String(localized: "memberships.allPosts", defaultValue: "All community posts"))
-        .buttonStyle(.plain)
+        .style(.plain)
         .frame(width: .full)
         .onPress { replace(href: "/memberships/\(percentEncoded(id))") }
       }
@@ -254,7 +254,7 @@ public struct MembershipCommunityScreen: View {
       }
       if let cursor = next {
         Button(String(localized: "common.loadMore", defaultValue: "Load more"))
-        .buttonStyle(.outline)
+        .style(.outline)
         .frame(width: .full)
         .loading(contentLoadingMore)
         .onPress { Task { await readPage(cursor) } }

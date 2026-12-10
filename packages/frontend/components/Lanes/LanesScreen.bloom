@@ -306,7 +306,7 @@ struct LanesManager: View {
         .grow()
         .shrink(.normal)
         Button(String(localized: "common.save", defaultValue: "Save"))
-        .buttonStyle(.plain)
+        .style(.plain)
         .size(.sm)
         .onPress { saveRename(lane) }
       }
@@ -377,7 +377,7 @@ struct LanesManager: View {
             Button { Icon(.addCircle).size(.lg).foregroundStyle(empty || atCap ? .muted : .primary) }
             .iconOnly()
             .size(.sm)
-            .buttonStyle(.subtle)
+            .style(.subtle)
             .tint(.neutral)
             .label(String(localized: "lanes.addLane", defaultValue: "New lane"))
             .disabled(empty || atCap || creating)
@@ -431,12 +431,12 @@ struct LanesManager: View {
         .foregroundStyle(.muted)
         HStack(spacing: .sm) {
           Button(String(localized: "common.cancel", defaultValue: "Cancel"))
-          .buttonStyle(.outline)
+          .style(.outline)
           .tint(.neutral)
           .grow()
           .onPress { deleting = none }
           Button(String(localized: "lanes.delete", defaultValue: "Delete lane"))
-          .buttonStyle(.solid)
+          .style(.solid)
           .tint(.danger)
           .grow()
           .onPress {

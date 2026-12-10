@@ -21,7 +21,7 @@ struct NoteSheetHeader: View {
       HStack(alignment: .center) {
         Button(Icon(.close))
         .shape(.circle)
-        .buttonStyle(.subtle)
+        .style(.subtle)
         .tint(.neutral)
         .label(String(localized: "common.close", defaultValue: "Close"))
         .onPress { onClose() }
@@ -70,8 +70,8 @@ struct NoteTipList: View {
 /// A sheet's large buttons, 8 apart: the accent's solid one over the neutral outline one.
 func noteSheetButtons(_ primary: String, _ onPrimary: () -> Void, _ secondary: String, _ onSecondary: () -> Void) -> View {
   VStack(spacing: .sm) {
-    Button(Text(primary)).buttonStyle(.solid).tint(.accent).size(.lg).onPress { onPrimary() }
-    Button(Text(secondary)).buttonStyle(.outline).tint(.neutral).size(.lg).onPress { onSecondary() }
+    Button(Text(primary)).style(.solid).tint(.accent).size(.lg).onPress { onPrimary() }
+    Button(Text(secondary)).style(.outline).tint(.neutral).size(.lg).onPress { onSecondary() }
   }
   .frame(width: .full)
 }
@@ -200,7 +200,7 @@ struct WriteNoteSheet: View {
       }
       VStack(spacing: .sm) {
         Button(Text(String(localized: "communityNotes.write.submit", defaultValue: "Submit")))
-        .buttonStyle(.solid)
+        .style(.solid)
         .tint(.accent)
         .size(.lg)
         .disabled(!canSubmit)
@@ -335,7 +335,7 @@ struct RateNoteSheet: View {
         .corner(.lg)
         .clipped()
         Button(Text(String(localized: "communityNotes.rate.submit", defaultValue: "Rate")))
-        .buttonStyle(.solid)
+        .style(.solid)
         .tint(.accent)
         .size(.lg)
         .disabled(selected.isEmpty || sending)

@@ -368,7 +368,7 @@ struct StarterPackEditForm: View {
           Icon(.check).size(.xs).foregroundStyle(.success)
           Text("Added")
         }
-        .buttonStyle(.subtle)
+        .style(.subtle)
         .tint(.neutral)
         .size(.sm)
         .disabled(true)
@@ -396,7 +396,7 @@ struct StarterPackEditForm: View {
       person,
       trailing: Button(Icon(.deleteBin).size(.sm).foregroundStyle(.error))
         .iconOnly()
-        .buttonStyle(.plain)
+        .style(.plain)
         .tint(.neutral)
         .size(.sm)
         .loading(pending.contains(person.id))
@@ -470,7 +470,7 @@ struct StarterPackEditForm: View {
         onPress: { Task { await save() } },
       )
       Button(Text("Delete starter pack").foreground(.destructive).weight(.semibold))
-      .buttonStyle(.outline)
+      .style(.outline)
       .tint(.neutral)
       .label("Delete starter pack")
       .frame(width: .full)

@@ -123,7 +123,7 @@ public struct AddToListSheet: View {
       .grow()
       Button(Icon(.close))
       .shape(.circle)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.neutral)
       .label(String(localized: "common.close", defaultValue: "Close"))
       .onPress { onClose() }

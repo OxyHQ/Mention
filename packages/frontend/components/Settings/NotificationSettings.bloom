@@ -85,7 +85,7 @@ public struct NotificationSettingsPage: View {
           .trailing(
             Button(String(localized: "common.open", defaultValue: "Open"))
               .size(.sm)
-              .buttonStyle(.subtle)
+              .style(.subtle)
               .tint(.neutral)
               .label(String(localized: "subscription.list.title", defaultValue: "Activity notifications"))
               .onPress { mentionSettings.show("notifications/subscriptions") },
@@ -324,7 +324,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
             if loadingMore { ListSkeleton(count: 2) }
             if hasMore() {
               Button(String(localized: "common.loadMore", defaultValue: "Load more"))
-              .buttonStyle(.subtle)
+              .style(.subtle)
               .tint(.neutral)
               .loading(loadingMore)
               .onPress { loadMore() }

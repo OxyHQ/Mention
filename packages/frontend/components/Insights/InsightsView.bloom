@@ -370,7 +370,7 @@ struct InsightsDashboard: View {
             Text(String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap"))
           }
           .size(.sm)
-          .buttonStyle(.subtle)
+          .style(.subtle)
           .tint(.neutral)
           .onPress { actions.onWeeklyRecap() }
         }

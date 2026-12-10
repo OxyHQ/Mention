@@ -271,7 +271,7 @@ public struct WelcomeScreen: View {
         if step() != WelcomeStep.done {
           Button(String(localized: "welcome.notNow", defaultValue: "Not now"))
           .size(.sm)
-          .buttonStyle(.subtle)
+          .style(.subtle)
           .tint(.neutral)
           .onPress { leave() }
         }

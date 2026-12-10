@@ -73,7 +73,7 @@ struct MembershipCreateForm: View {
   }
 
   func ownerButton(_ label: String, chosen: Bool, _ pick: () -> Void) -> View {
-    Button(label).buttonStyle(chosen ? .solid : .outline).frame(width: .full).onPress { pick() }
+    Button(label).style(chosen ? .solid : .outline).frame(width: .full).onPress { pick() }
   }
 
   func form() -> View {
@@ -111,7 +111,7 @@ struct MembershipCreateForm: View {
           ? String(localized: "memberships.public", defaultValue: "Public community")
           : String(localized: "memberships.unlisted", defaultValue: "Unlisted community"),
       )
-      .buttonStyle(.outline)
+      .style(.outline)
       .frame(width: .full)
       .onPress { visibility = visibility == "public" ? "unlisted" : "public" }
       if let failure {

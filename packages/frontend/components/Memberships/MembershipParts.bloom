@@ -34,7 +34,7 @@ func membershipKindLabel(_ kind: String) -> String {
 
 /// A small plain action of a card's foot (`size="sm" appearance="plain"`).
 func membershipPlainAction(_ label: String, disabled: Bool = false, _ press: () -> Void) -> View {
-  Button(label).size(.sm).buttonStyle(.plain).disabled(disabled).onPress { press() }
+  Button(label).size(.sm).style(.plain).disabled(disabled).onPress { press() }
 }
 
 /// The retry of a read that failed (`EmptyState`'s `error.onRetry`): the refresh mark before "Try again".
@@ -109,7 +109,7 @@ public struct MembershipContentCard: View {
           VStack(alignment: .leading, spacing: .sm) {
             for option in poll.options {
               Button("\(option.text) · \(Int(option.votes))")
-              .buttonStyle(poll.selectedOptionId == option.id ? .solid : .outline)
+              .style(poll.selectedOptionId == option.id ? .solid : .outline)
               .frame(width: .full)
               .disabled(pending || !benefits.contains(MembershipBenefit.pollsVote) || pollClosed(poll))
               .onPress { Task { await run(membershipVoteRequest(content.id, optionId: option.id)) } }
@@ -122,7 +122,7 @@ public struct MembershipContentCard: View {
         }
         for (index, media) in content.media.enumerated() {
           Button(String(localized: "memberships.openAttachment", args: ["number": "\(index + 1)"], defaultValue: "Open attachment {number}"))
-          .buttonStyle(.outline)
+          .style(.outline)
           .frame(width: .full)
           .disabled(pending || !benefits.contains(MembershipBenefit.mediaDownload))
           .onPress { Task { await open(media) } }
@@ -189,7 +189,7 @@ public struct MembershipContentCard: View {
               }
             }
             Button(String(localized: "common.cancel", defaultValue: "Cancel"))
-            .buttonStyle(.plain)
+            .style(.plain)
             .frame(width: .full)
             .onPress { report = none }
           }
@@ -253,7 +253,7 @@ public struct MembershipComposer: View {
         if top {
           HStack(spacing: .sm) {
             for kind in MEMBERSHIP_KINDS {
-              Button(membershipKindLabel(kind)).size(.sm).buttonStyle(draft.kind == kind ? .solid : .outline).onPress { draft.kind = kind }.id(kind)
+              Button(membershipKindLabel(kind)).size(.sm).style(draft.kind == kind ? .solid : .outline).onPress { draft.kind = kind }.id(kind)
             }
           }
           .wrap()
@@ -277,12 +277,12 @@ public struct MembershipComposer: View {
           VStack(alignment: .leading, spacing: .sm) {
             Text(String(localized: "memberships.tiers", defaultValue: "Membership tiers")).font("14").foregroundStyle(.muted)
             Button(String(localized: "explore.tabs.all", defaultValue: "All"))
-            .buttonStyle(draft.requiredTierIds.isEmpty ? .solid : .outline)
+            .style(draft.requiredTierIds.isEmpty ? .solid : .outline)
             .frame(width: .full)
             .onPress { draft.requiredTierIds = [] }
             for tier in tiers {
               Button(tier.name)
-              .buttonStyle(draft.requiredTierIds.contains(tier.id) ? .solid : .outline)
+              .style(draft.requiredTierIds.contains(tier.id) ? .solid : .outline)
               .frame(width: .full)
               .onPress {
                 draft.requiredTierIds = draft.requiredTierIds.contains(tier.id)
@@ -349,7 +349,7 @@ public struct MembershipTierEditor: View {
         for benefit in MEMBERSHIP_BENEFITS {
           Button(membershipBenefitLabel(benefit))
           .size(.sm)
-          .buttonStyle(benefits.contains(benefit) ? .solid : .outline)
+          .style(benefits.contains(benefit) ? .solid : .outline)
           .frame(width: .full)
           .onPress { benefits = benefits.contains(benefit) ? benefits.filter { $0 != benefit } : benefits + [benefit] }
           .id(benefit)
@@ -371,11 +371,11 @@ public struct MembershipTierEditor: View {
         if let tier {
           HStack(spacing: .sm) {
             if tier.kind == MembershipTierKind.free && tier.status != MembershipTierStatus.active {
-              Button(String(localized: "memberships.activate", defaultValue: "Activate")).buttonStyle(.outline).disabled(pending).onPress { Task { await save("active") } }
+              Button(String(localized: "memberships.activate", defaultValue: "Activate")).style(.outline).disabled(pending).onPress { Task { await save("active") } }
             }
             if tier.status != MembershipTierStatus.retired {
               Button(String(localized: "memberships.retire", defaultValue: "Stop new memberships"))
-              .buttonStyle(.outline)
+              .style(.outline)
               .disabled(pending)
               .onPress { Task { await save("retired") } }
             }
@@ -528,7 +528,7 @@ public struct MembershipManagement: View {
             ? String(localized: "memberships.public", defaultValue: "Public community")
             : String(localized: "memberships.unlisted", defaultValue: "Unlisted community"),
         )
-        .buttonStyle(.outline)
+        .style(.outline)
         .frame(width: .full)
         .onPress { visibility = visibility == "public" ? "unlisted" : "public" }
         Button(String(localized: "common.save", defaultValue: "Save"))
@@ -539,7 +539,7 @@ public struct MembershipManagement: View {
         HStack(spacing: .sm) {
           for status in ["active", "paused", "closed"] {
             if status != landing.community.status.rawValue {
-              Button(statusLabel(status)).buttonStyle(.outline).disabled(pending).onPress { Task { await setStatus(status) } }.id(status)
+              Button(statusLabel(status)).style(.outline).disabled(pending).onPress { Task { await setStatus(status) } }.id(status)
             }
           }
         }
@@ -566,11 +566,11 @@ public struct MembershipManagement: View {
               VStack(alignment: .leading, spacing: .sm) {
                 Text(report.reason).font("14")
                 Button(String(localized: "memberships.reviewReport", defaultValue: "Review reported content"))
-                .buttonStyle(.outline)
+                .style(.outline)
                 .frame(width: .full)
                 .onPress { push(href: "/memberships/\(percentEncoded(id()))?thread=\(percentEncoded(report.contentId))") }
                 Button(String(localized: "memberships.resolveReport", defaultValue: "Mark resolved"))
-                .buttonStyle(.outline)
+                .style(.outline)
                 .frame(width: .full)
                 .disabled(resolving)
                 .onPress { Task { await resolve(report) } }

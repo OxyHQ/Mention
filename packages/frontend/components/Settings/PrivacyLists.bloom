@@ -228,7 +228,7 @@ struct PrivacyRelationPage: View {
       Button { Icon(.addCircle).size("22").foregroundStyle(.primary) }
       .iconOnly()
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.neutral)
       .loading(acting == user.id)
       .disabled(acting == user.id)
@@ -249,7 +249,7 @@ struct PrivacyRelationPage: View {
           : String(localized: "settings.privacy.unrestrict", defaultValue: "Unrestrict"),
       )
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.danger)
       .onPress { remove(user) },
     )
@@ -431,7 +431,7 @@ public struct MutedAccountsSettingsPage: View {
     .trailing(
       Button(unmuteLabel)
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.neutral)
       .disabled(unmuting)
       .label("\(unmuteLabel) \(name)")
@@ -542,7 +542,7 @@ public struct MutedLanesSettingsPage: View {
     .trailing(
       Button(unmuteLabel)
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.danger)
       .label(unmuteLabel)
       .onPress { unmute(lane.id) },
@@ -695,7 +695,7 @@ public struct HiddenWordsSettingsPage: View {
     .trailing(
       Button(String(localized: "common.remove", defaultValue: "Remove"))
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.danger)
       .label(removeLabel)
       .onPress { remove(word) },
@@ -740,7 +740,7 @@ public struct HiddenWordsSettingsPage: View {
               Button { Icon(.addCircle).size(.lg).foregroundStyle(input.trimmed().isEmpty ? .muted : .primary) }
               .iconOnly()
               .size(.sm)
-              .buttonStyle(.subtle)
+              .style(.subtle)
               .tint(.neutral)
               .loading(adding)
               .disabled(input.trimmed().isEmpty)

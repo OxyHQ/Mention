@@ -112,7 +112,7 @@ public struct AccountSettingsPage: View {
         .wrapControl()
         .trailing(
           Button(String(localized: "common.retry", defaultValue: "Try again"))
-          .buttonStyle(.subtle)
+          .style(.subtle)
           .tint(.neutral)
           .onPress { Task { await session.account.reloadUser() } },
         )
@@ -147,7 +147,7 @@ public struct AccountSettingsPage: View {
           .trailing(
             Button(String(localized: "common.manage", defaultValue: "Manage"))
             .size(.sm)
-            .buttonStyle(.subtle)
+            .style(.subtle)
             .tint(.neutral)
             .onPress { session.account.showScreen("ManageAccount") },
           )
@@ -160,7 +160,7 @@ public struct AccountSettingsPage: View {
           .trailing(
             Button(String(localized: "settings.signOut", defaultValue: "Sign out"))
             .size(.sm)
-            .buttonStyle(.subtle)
+            .style(.subtle)
             .tint(.danger)
             .disabled(session.pending)
             .onPress { signOut() },
@@ -204,7 +204,7 @@ struct DataExportButton: View {
   var body: some View {
     Button(String(localized: "settings.account.exportAction", defaultValue: "Export"))
     .size(.sm)
-    .buttonStyle(.subtle)
+    .style(.subtle)
     .tint(.neutral)
     .loading(exporting)
     .disabled(exporting)
@@ -471,7 +471,7 @@ public struct LanguageSettingsPage: View {
         .trailing(
           Button(String(localized: "common.open", defaultValue: "Open"))
           .size(.sm)
-          .buttonStyle(.subtle)
+          .style(.subtle)
           .tint(.neutral)
           .label(String(localized: "settings.language.title", defaultValue: "Language"))
           .onPress {
@@ -504,7 +504,7 @@ struct VoteStyleRow: View {
     .trailing(
       Button(RadioIndicator(selected))
       .size(.sm)
-      .buttonStyle(.subtle)
+      .style(.subtle)
       .tint(.neutral)
       .label(label())
       .onPress { preferences.setVoteStyle(style) },
@@ -594,7 +594,7 @@ public struct AboutSettingsPage: View {
   func rowButton(_ title: String, label: String, action: () -> Void, tint: Tone = .neutral) -> View {
     Button(title)
     .size(.sm)
-    .buttonStyle(.subtle)
+    .style(.subtle)
     .tint(tint)
     .label(label)
     .onPress { action() }

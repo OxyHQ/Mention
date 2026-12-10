@@ -258,7 +258,7 @@ public struct InsightsBarListCard: View {
         if rows.count > limit {
           Button { Icon(expanded ? .arrowUpS : .arrowDownS).size(.xs) }
           .size(.xs)
-          .buttonStyle(.outline)
+          .style(.outline)
           .shape(.pill)
           .label(expanded ? String(localized: "common.showLess", defaultValue: "Show less") : String(localized: "common.showMore", defaultValue: "Show more"))
           .onPress { expanded = !expanded }

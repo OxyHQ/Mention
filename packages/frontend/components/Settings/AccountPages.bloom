@@ -71,7 +71,7 @@ public struct EditProfileSettingsPage: View {
           .trailing(
             Button(String(localized: "settings.account.manageYourAccount", defaultValue: "Manage your account"))
             .size(.sm)
-            .buttonStyle(.subtle)
+            .style(.subtle)
             .tint(.neutral)
             .onPress { session.account.showScreen("ManageAccount") },
           )
@@ -165,7 +165,7 @@ struct ProfileHeaderSection: View {
             Button(Icon(.deleteBin))
             .iconOnly()
             .size(.sm)
-            .buttonStyle(.subtle)
+            .style(.subtle)
             .tint(.neutral)
             .label("\(String(localized: "common.remove", defaultValue: "Remove")) \(headerLabel)")
             .onPress { save("") }
@@ -416,7 +416,7 @@ struct PlusSubscriptionGroup: View {
         .description(description(scheduled: scheduled, withdrawn: withdrawn))
         .trailing(
           Button(String(localized: "plus.settings.cancel", defaultValue: "Cancel subscription"))
-          .buttonStyle(.subtle)
+          .style(.subtle)
           .tint(.danger)
           .loading(status == "saving")
           .disabled(status == "saving" || withdrawalStep == "saving")
@@ -429,7 +429,7 @@ struct PlusSubscriptionGroup: View {
       }
       if withdrawal != none && !withdrawn {
         if withdrawalStep == "idle" {
-          Button(withdrawLabel).buttonStyle(.subtle).onPress { withdrawalStep = "confirm" }
+          Button(withdrawLabel).style(.subtle).onPress { withdrawalStep = "confirm" }
         } else {
           GroupedSectionItem(withdrawLabel)
           .wrapControl()
@@ -442,7 +442,7 @@ struct PlusSubscriptionGroup: View {
           .trailing(
             HStack(spacing: .sm) {
               Button(String(localized: "common.cancel", defaultValue: "Cancel"))
-              .buttonStyle(.subtle)
+              .style(.subtle)
               .disabled(withdrawalStep == "saving")
               .onPress { withdrawalStep = "idle" }
               Button(String(localized: "plus.settings.confirmWithdrawal", defaultValue: "Confirm withdrawal"))

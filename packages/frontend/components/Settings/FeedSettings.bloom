@@ -142,7 +142,7 @@ public struct FeedSettingsPage: View {
                     .trailing(
                       Button(String(localized: "common.open", defaultValue: "Open"))
                         .size(.sm)
-                        .buttonStyle(.subtle)
+                        .style(.subtle)
                         .tint(.neutral)
                         .label(feedPresetName(key))
                         .onPress { save(feedPresetSettings(key, keeping: current), fresh: true) },
@@ -266,7 +266,7 @@ public struct FeedSettingsPage: View {
                   .trailing(
                     Button(String(localized: "common.open", defaultValue: "Open"))
                       .size(.sm)
-                      .buttonStyle(.subtle)
+                      .style(.subtle)
                       .tint(.danger)
                       .label(String(localized: "settings.feed.resetToDefaults"))
                       .onPress { resetToDefaults() },
@@ -527,7 +527,7 @@ struct LessLikeThisSection: View {
                 .trailing(
                   Button(String(localized: "postActions.lessLikeThisUndo"))
                     .size(.sm)
-                    .buttonStyle(.subtle)
+                    .style(.subtle)
                     .tint(.neutral)
                     .disabled(undoing)
                     .label("\(String(localized: "postActions.lessLikeThisUndo")) \(title(entry))")
@@ -541,7 +541,7 @@ struct LessLikeThisSection: View {
             VStack(alignment: .center) {
               Button(String(localized: "common.loadMore"))
               .size(.sm)
-              .buttonStyle(.subtle)
+              .style(.subtle)
               .tint(.neutral)
               .disabled(loadingMore)
               .label(String(localized: "common.loadMore"))
