@@ -1,0 +1,235 @@
+// A post's Insights (`components/Post/PostInsightsSheet.tsx`), the reader's own post's private analytics: the title and Close, then the
+// skeleton while `GET /statistics/post/:id` is read, its empty state when there is nothing, else the Shop card for a post that sells something
+// (`GET /commerce/metrics/posts/:id`), the views over the engagement rate, interactions and reach, and the interactions by kind. Opened from the
+// post's menu and from the focal post's Insights action (the root's `PostInsightsSheetHost`).
+
+import Core
+import Illustrations
+import MentionTypes
+import Post
+import Session
+import SettingsAPI
+
+/// `insightsService.getPostInsights(id)`: `GET /statistics/post/:id`.
+public func insightsPostRequest(_ postId: String) -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/statistics/post/\(percentEncoded(postId))")
+}
+
+/// `commerceService.metrics('posts', id)`: `GET /commerce/metrics/posts/:id`.
+public func insightsPostCommerceRequest(_ postId: String) -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/commerce/metrics/posts/\(percentEncoded(postId))")
+}
+
+/// What `GET /statistics/post/:id` answers (`PostInsights`), as the sheet draws it.
+public struct PostInsights: Equatable {
+  public var views: Double = 0
+  public var likes: Double = 0
+  public var replies: Double = 0
+  public var reposts: Double = 0
+  public var quotes: Double = 0
+  public var shares: Double = 0
+  public var totalInteractions: Double = 0
+  public var engagementRate: Double = 0
+  public var reach: Double = 0
+}
+
+/// The insights an answer holds (its `data` when wrapped); none when it holds no `stats`.
+public func postInsights(_ body: JSONValue?) -> PostInsights? {
+  guard let doc = insightsDocument(body), let stats = doc["stats"], stats.object != none else {
+    return none
+  }
+  let engagement = doc["engagement"]
+  return PostInsights(
+    views: insightsNumber(stats["views"]),
+    likes: insightsNumber(stats["likes"]),
+    replies: insightsNumber(stats["replies"]),
+    reposts: insightsNumber(stats["boosts"]),
+    quotes: insightsNumber(stats["quotes"]),
+    shares: insightsNumber(stats["shares"]),
+    totalInteractions: insightsNumber(engagement?["totalInteractions"]),
+    engagementRate: insightsNumber(engagement?["engagementRate"]),
+    reach: insightsNumber(engagement?["reach"]),
+  )
+}
+
+/// Whether the post sells something (a commerce attachment): only then is the Shop card read.
+public func postSellsSomething(_ post: HydratedPost) -> Bool {
+  (post.content.attachments ?? []).contains { $0.type == .commerce }
+}
+
+/// The engagement rate as the original writes it (`toFixed(1)`), with its percent sign.
+public func postInsightsRate(_ rate: Double) -> String {
+  let tenths = (rate * 10.0).rounded() / 10.0
+  let whole = Double(Int(tenths))
+  return whole == tenths ? "\(Int(tenths)).0%" : "\(tenths)%"
+}
+
+/// The sheet's body (`PostInsightsSheet`).
+public struct PostInsightsSheet: View {
+  let post: HydratedPost
+  let onClose: () -> Void
+
+  @State private var insights: PostInsights? = none
+  @State private var commerce: StorefrontMetrics? = none
+  @State private var loading: Bool = true
+  @Environment(\.locale) private var locale
+
+  func load() async {
+    loading = true
+    let client = MentionSession.shared.client(language: locale.identifier)
+    let read = insightsPostRequest(post.id)
+    insights = postInsights(try? await client.send(read.method, read.path).json())
+    if postSellsSomething(post) {
+      let shop = insightsPostCommerceRequest(post.id)
+      commerce = storefrontMetrics(try? await client.send(shop.method, shop.path).json())
+    }
+    loading = false
+  }
+
+  func header() -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Text(String(localized: "insights.post.title", defaultValue: "Post Insights"))
+      .font(.lg)
+      .weight(.bold)
+      .lineLimit(1)
+      .headingLevel(2)
+      .grow()
+      Button(Icon(.close))
+      .shape(.circle)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "common.close", defaultValue: "Close"))
+      .onPress { onClose() }
+    }
+    .frame(width: .full)
+  }
+
+  func shopLine(_ read: StorefrontMetrics) -> String {
+    if read.suppressed {
+      return String(
+        localized: "commerce.metricsSuppressed",
+        args: ["count": "\(read.minimumOpens)"],
+        defaultValue: "Activity totals appear after at least {count} opens in the last 30 days.",
+      )
+    }
+    return String(
+      localized: "commerce.metricsSummary",
+      args: ["opens": "\(read.opens ?? 0)", "handoffs": "\(read.handoffs ?? 0)"],
+      defaultValue: "Last 30 days: {opens} opens · {handoffs} visits to Mercaria. Counts are interactions, not unique visitors or sales.",
+    )
+  }
+
+  func content(_ stats: PostInsights) -> View {
+    VStack(alignment: .leading, spacing: .lg) {
+      if let shop = commerce {
+        InsightsCardSurface {
+          Text(String(localized: "commerce.shop", defaultValue: "Shop"))
+          .weight(.semibold)
+          .padding(.horizontal, .sm)
+          Text(shopLine(shop)).foreground(.muted).padding(.horizontal, .sm)
+        }
+      }
+      InsightsCardSurface {
+        InsightsHeadline(
+          label: String(localized: "insights.post.views", defaultValue: "Views"),
+          value: formatCompactNumber(stats.views),
+        )
+        InsightsStatTiles(items: postInsightsTiles(stats))
+      }
+      InsightsBarListCard(
+        title: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
+        items: [
+          InsightsBarItem(
+            label: String(localized: "insights.post.likes", defaultValue: "Likes"),
+            value: stats.likes,
+          ),
+          InsightsBarItem(
+            label: String(localized: "insights.post.replies", defaultValue: "Replies"),
+            value: stats.replies,
+          ),
+          InsightsBarItem(
+            label: String(localized: "insights.post.reposts", defaultValue: "Reposts"),
+            value: stats.reposts,
+          ),
+          InsightsBarItem(
+            label: String(localized: "insights.post.shares", defaultValue: "Shares"),
+            value: stats.shares,
+          ),
+          InsightsBarItem(
+            label: String(localized: "insights.post.quotes", defaultValue: "Quotes"),
+            value: stats.quotes,
+          ),
+        ],
+        metricLabel: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
+        showShares: true,
+        format: formatCompactNumber,
+      )
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      header()
+      ScrollView {
+        if loading {
+          InsightsSkeleton()
+        } else if let stats = insights {
+          content(stats)
+        } else {
+          EmptyState(
+            String(
+              localized: "insights.post.noInsightsAvailable",
+              defaultValue: "No insights available",
+            ),
+          )
+          .style(.compact)
+          .illustration(AnalyticsIllustration(size: EMPTY_STATE_ART_COMPACT))
+        }
+      }
+      .frame(maxHeight: "560")
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+    .task(id: post.id) { await load() }
+  }
+}
+
+/// The tiles under the views (`ChartStatTiles`): the engagement rate, the interactions, and the reach when there is any.
+public func postInsightsTiles(_ stats: PostInsights) -> [InsightsTile] {
+  var tiles = [
+    InsightsTile(
+      label: String(localized: "insights.post.engagementRate", defaultValue: "Engagement Rate"),
+      value: postInsightsRate(stats.engagementRate),
+    ),
+    InsightsTile(
+      label: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
+      value: formatCompactNumber(stats.totalInteractions),
+    ),
+  ]
+  if stats.reach > 0 {
+    tiles
+    .append(
+      InsightsTile(
+        label: String(localized: "insights.post.reach", defaultValue: "Reach"),
+        value: formatCompactNumber(stats.reach),
+      ),
+    )
+  }
+  return tiles
+}
+
+/// The sheet at the app's root, for the post a menu or the focal post's action named (`PostMenuState.openInsights`).
+public struct PostInsightsSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let post = state.insightsPost {
+        PostInsightsSheet(post: post, onClose: { state.dismiss() })
+      }
+    }
+    .label(String(localized: "insights.post.title", defaultValue: "Post Insights"))
+  }
+}

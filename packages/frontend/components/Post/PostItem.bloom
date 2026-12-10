@@ -540,7 +540,8 @@ public struct PostItem: View, Equatable {
             .toggle(post, readerLanguages: [locale.identifier], language: locale.identifier)
           },
           onTranslateHold: { languagesOpen = true },
-          onInsights: detail && post.viewerState.isOwner ? onInsights : none,
+          // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.
+          onInsights: detail && post.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(post) }) : none,
         )
         .sheet(
           languagesOpen,

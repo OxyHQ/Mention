@@ -9,7 +9,9 @@ import Core
 import Deck
 import Follows
 import Home
+import Insights
 import Live
+import Lists
 import LiveRooms
 import LiveUpdates
 import OxyAccountSheet
@@ -223,9 +225,11 @@ struct RootLayout: View {
           .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
           // The community-note flows (write, rate, about), one sheet for the app.
           .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
-          // The sheets a post menu's row opens: Report and a promoted post's Post info.
+          // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
           .sheet(PostMenuState.shared.reportOpen, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
           .sheet(PostMenuState.shared.postInfoOpen, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.insightsOpen, { PostInsightsSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.listsOpen, { AddToListSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
           // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the pages change; folded, its dock.
           .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
         }

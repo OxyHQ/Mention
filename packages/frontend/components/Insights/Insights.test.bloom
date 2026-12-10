@@ -82,3 +82,23 @@ test("insights: the weekly summary is none when blank") {
   #expect(insightsWeeklySummary(insightsAnswer("{\"summary\":\"  \"}")) == none)
   #expect(insightsWeeklySummary(insightsAnswer("{\"summary\":\"A good week.\"}")) == "A good week.")
 }
+
+test("a post's insights: GET /statistics/post/:id, its stats and engagement read (wrapped or not), the rate to a tenth, the reach only when there is one") {
+  #expect(insightsPostRequest("p 1").path == "/statistics/post/p%201")
+  #expect(insightsPostCommerceRequest("p1").path == "/commerce/metrics/posts/p1")
+  let read = postInsights(
+    JSON.parse(
+      "{\"data\":{\"postId\":\"p1\",\"stats\":{\"views\":1200,\"likes\":30,\"replies\":4,\"boosts\":6,\"quotes\":1,\"shares\":2},\"engagement\":{\"totalInteractions\":43,\"engagementRate\":3.58,\"reach\":0}}}",
+    ),
+  )
+  #expect(read?.views == 1200)
+  #expect(read?.reposts == 6)
+  #expect(read?.totalInteractions == 43)
+  #expect(postInsights(JSON.parse("{\"message\":\"Not found\"}")) == none)
+  #expect(postInsightsRate(3.58) == "3.6%")
+  #expect(postInsightsRate(2.0) == "2.0%")
+  #expect(postInsightsTiles(read ?? PostInsights()).count == 2)
+  var reached = read ?? PostInsights()
+  reached.reach = 900
+  #expect(postInsightsTiles(reached).count == 3)
+}

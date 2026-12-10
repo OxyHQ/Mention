@@ -18,6 +18,12 @@ public final class PostMenuState {
   /// The post being reported, and whether its Report sheet is open (a flag of its own: the sheet's condition is a plain Bool).
   public private(set) var reporting: HydratedPost? = none
   public private(set) var reportOpen: Bool = false
+  /// The reader's own post whose Insights are open (`PostInsightsSheet`).
+  public private(set) var insightsPost: HydratedPost? = none
+  public private(set) var insightsOpen: Bool = false
+  /// The person being added to or removed from the reader's lists (`AddToListSheet`).
+  public private(set) var listsPerson: PostUser? = none
+  public private(set) var listsOpen: Bool = false
   /// The promoted post whose "Post info" is open.
   public private(set) var postInfo: PaidPromotion? = none
   public private(set) var postInfoOpen: Bool = false
@@ -41,12 +47,29 @@ public final class PostMenuState {
     postInfoOpen = true
   }
 
+  /// Opens the Insights of the reader's own post (the menu's Insights, the focal post's action).
+  public func openInsights(_ post: HydratedPost) {
+    insightsPost = post
+    insightsOpen = true
+  }
+
+  /// Opens "Add/remove from lists" for `person`.
+  public func openLists(_ person: PostUser) {
+    if person.id.isEmpty { return }
+    listsPerson = person
+    listsOpen = true
+  }
+
   /// Closes whichever sheet is open.
   public func dismiss() {
     reportOpen = false
     postInfoOpen = false
+    insightsOpen = false
+    listsOpen = false
     reporting = none
     postInfo = none
+    insightsPost = none
+    listsPerson = none
   }
 
   /// What the rows read for the signed-in reader, once per account; signed out, nothing.
@@ -284,6 +307,8 @@ public func postMenuEngagementHandlers() -> PostMenuHandlers {
       }
     }
     .binding(.report) { post in postMenuPresent { PostMenuState.shared.report(post) } }
+    .binding(.insights) { post in postMenuPresent { PostMenuState.shared.openInsights(post) } }
+    .binding(.addToList) { post in postMenuPresent { PostMenuState.shared.openLists(post.user) } }
     .binding(.communityRemove) {
       post in
       Task {

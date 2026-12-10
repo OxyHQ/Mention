@@ -242,6 +242,7 @@ func boundRows() -> [String] {
   let handlers = postMenuEngagementHandlers()
   return [
     PostMenuRow.postInfo,
+    PostMenuRow.insights,
     PostMenuRow.save,
     PostMenuRow.edit,
     PostMenuRow.pin,
@@ -257,6 +258,7 @@ func boundRows() -> [String] {
     PostMenuRow.lessLikeThis,
     PostMenuRow.muteLane,
     PostMenuRow.muteUser,
+    PostMenuRow.addToList,
     PostMenuRow.report,
     PostMenuRow.copyLink,
   ]
@@ -264,6 +266,42 @@ func boundRows() -> [String] {
     .map { $0.rawValue }
 }
 
-test("every row the original's menu offers is bound at the root (insights, lists and the community note are the gaps it states)") {
+test("every row the original's menu offers is bound at the root (the community note is CommunityNotes', bound over these)") {
   #expect(await boundRows() == [])
+}
+
+@MainActor
+func listToggles() async -> (Bool, Bool, Bool, Bool, String) {
+  let wire = MenuWire()
+  let store = menuStore(wire, watch: { s in s.isListPending("a", "u1") })
+  let add = PostEngagementRequest(
+    method: HTTPMethod.post,
+    path: "/lists/a/members",
+    body: JSON.parse("{\"userIds\":[\"u1\"]}"),
+  )
+  let kept = await store.setListMember("a", "u1", member: true, request: add)
+  let inList = store.isListMember("a", "u1", shown: false)
+  wire.status = 500
+  let remove = PostEngagementRequest(
+    method: HTTPMethod.delete,
+    path: "/lists/a/members",
+    body: JSON.parse("{\"userIds\":[\"u1\"]}"),
+  )
+  _ = await store.setListMember("a", "u1", member: false, request: remove)
+  return (
+    kept,
+    wire.during[0],
+    inList,
+    store.isListMember("a", "u1", shown: false),
+    "\(wire.sent.count) \(store.isListPending("a", "u1"))",
+  )
+}
+
+test("a person put in a list shows at once and waits while it is sent; a removal the server refuses leaves them in") {
+  let (kept, waited, inList, still, rest) = await listToggles()
+  #expect(kept)
+  #expect(waited)
+  #expect(inList)
+  #expect(still)
+  #expect(rest == "2 false")
 }

@@ -114,3 +114,13 @@ test("lists: people keep the list's order and drop the unresolved") {
   #expect(listPeopleInOrder(["a", "c", "b"], people).map { $0.id } == ["a", "b"])
   #expect(listPersonCard(people[0]).displayName == "Bo")
 }
+
+test("Add to list: the reader's lists, whether the person is in each, untitled ones named, idless ones left out") {
+  let rows = addToListRows(
+    JSON.parse(
+      "{\"items\":[{\"_id\":\"a\",\"title\":\"Friends\",\"memberOxyUserIds\":[\"u1\",\"u2\"]},{\"_id\":\"b\",\"title\":\"\",\"memberOxyUserIds\":[]},{\"title\":\"No id\"}]}",
+    ),
+    person: "u1",
+  )
+  #expect(rows == [AddToListRow(id: "a", title: "Friends", hasPerson: true), AddToListRow(id: "b", title: "Untitled List", hasPerson: false)])
+}
