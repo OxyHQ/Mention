@@ -102,13 +102,24 @@ public func postShareMessage(_ post: HydratedPost) -> String {
   return body.isEmpty ? "\(who) shared a post" : "\(who): \(body)"
 }
 
-/// Share the post. The original hands it to Bloom's `shareUrl` (the system sheet, Web Share, else the
-/// clipboard) and toasts only when it fell back to the clipboard ("Link copied to clipboard",
-/// `widgetMenu.linkCopied`) or failed. Bloom's standard library has no share-out call yet (BG-19), so this is the
-/// original's clipboard branch: the message and the link copied (`copyText`), without the toast.
+/// Share the post (`sharePost`): Bloom's `share` (the system sheet, Web Share, else the message and the link copied), titled
+/// "<name> on Mention", with a toast only when it fell back to the clipboard ("Link copied to clipboard") or failed (`shareLink`).
 public func postShare(_ post: HydratedPost) {
-  let text = "\(postShareMessage(post))\n\n\(postPermalink(post.id))"
-  Task { await Pasteboard.general.setString(text) }
+  let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+  let title = "\(named.isEmpty ? "Someone" : named) on Mention"
+  Task {
+    shareSaid(await share(url: postPermalink(post.id), title: title, text: postShareMessage(post)))
+  }
+}
+
+/// What a share says once it is done (`shareLink`): "Link copied" when it went to the clipboard, an error when it failed, nothing when
+/// it was shared or the sheet was closed.
+public func shareSaid(_ outcome: ShareOutcome) {
+  if outcome == .copied {
+    toast(String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied to clipboard"), type: "success")
+  } else if outcome == .failed {
+    toast(String(localized: "widgetMenu.shareFailed", defaultValue: "Couldn't share. Please try again."), type: "error")
+  }
 }
 
 /// The menu's Copy link: the permalink on the clipboard, with no toast (`copyLinkAction`).

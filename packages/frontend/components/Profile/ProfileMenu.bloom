@@ -1,13 +1,15 @@
 // A person's "…" menu (`PersonProfileMoreMenu` around `ProfileMoreMenu`, #2325), as a pure view: the
 // rows a reader with no session of its own gets, the same file on the web and on Android. The public
 // rows work signed out (Share, Copy link, About, and "View on <instance>" for a federated account);
-// the poke, mute, block and report ask to sign in instead. Share copies the message and the link
-// where the host has no share sheet (the standard library has none yet); Copy link copies the link. A reader who operates the account gets no
+// the poke, mute, block and report ask to sign in instead. Share is the host's sheet, else the system's (`share`, the
+// message and the link copied where there is none); Copy link copies the link. A reader who operates the account gets no
 // poke, mute or block, and its Report shows but is disabled (the reports API rejects it).
 //
 // A host with the reader's session (the web) passes its own menu to `ProfileScreen(moreMenu:)`.
 // The rows draw no glyphs yet: `Item.icon` takes an icon value (Bloom's `Glyph`, #1205) once Mention's
 // compiler has it, and Android's menu draws none today.
+
+import Post
 
 /// Where a federated account lives on the web (`federationInfoOf(...).originalProfileUrl`), when it
 /// is an http(s) address: the actor's own page, the Instagram page, or bsky.app's profile.
@@ -66,9 +68,9 @@ public struct ProfileMenu: View {
     }
   }
 
-  /// Share (`handleShare` of `usePersonProfileView`): the host's sheet, else the message and the link
-  /// copied, as the original's `shareLink` falls back to when nothing shares.
-  func share() {
+  /// Share (`handleShare` of `usePersonProfileView`): the host's sheet, else Bloom's `share` (the system sheet, Web Share, else the
+  /// message and the link copied), with `shareLink`'s toasts.
+  func shareProfile() {
     if let host = onShare {
       host(shareUrl)
       return
@@ -79,10 +81,9 @@ public struct ProfileMenu: View {
       args: ["name": name],
       defaultValue: "Check out {name}'s profile on Mention!",
     )
-    copy(
-      "\(message)\n\n\(shareUrl)",
-      done: String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied to clipboard"),
-    )
+    let title = String(localized: "profile.share.title", args: ["name": name], defaultValue: "{name} on Mention")
+    let url = shareUrl
+    Task { shareSaid(await share(url: url, title: title, text: message)) }
   }
 
   var body: some View {
@@ -95,7 +96,7 @@ public struct ProfileMenu: View {
     )
     // `Button appearance="subtle" iconOnly leadingIcon={RiMoreFill}`: an icon-only button is a circle.
     Menu(Button(Icon(.moreFill)).shape(.circle).style(.subtle).label(label)) {
-      Item(String(localized: "profile.actions.share", defaultValue: "Share…")).onPress { share() }
+      Item(String(localized: "profile.actions.share", defaultValue: "Share…")).onPress { shareProfile() }
       Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
       .onPress {
         copy(
