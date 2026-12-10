@@ -202,7 +202,12 @@ test("the draft kept on the device reads back the same") {
     StoryDraftLayer(id: "ink", type: .drawing, strokes: [StoryDraftStroke(tool: "marker", color: "#ffffff", width: 0.02, points: [0.1, 0.1, 0.2, 0.2])]),
   )
   let kept = storyDraftFrom(JSON.stringify(storyDraftJSON(draft)))
-  #expect(kept == draft)
+  #expect(kept != none)
+  #expect(JSON.stringify(storyDraftJSON(kept!)) == JSON.stringify(storyDraftJSON(draft)))
+  #expect(kept!.layers.map { $0.id } == ["t", "p", "c", "ink"])
+  #expect(kept!.layers[0].style?.font == "serif")
+  #expect(kept!.layers[1].options == ["a", "b", "c"])
+  #expect(kept!.closeFriends)
   #expect(storyDraftFrom("not json") == none)
 }
 
@@ -302,4 +307,17 @@ test("a layer is drawn as BloomSocial's overlay: its kind, place, size, turn and
   layer = StoryDraftLayer(id: "t", type: .text, text: "x", style: StoryDraftStyle(font: "typewriter", background: "none"))
   #expect(storyDraftOverlay(layer).sticker.style?.face == StoryTextFace.typewriter)
   #expect(storyDraftOverlay(layer).sticker.style?.background == StoryTextBackground.clear)
+}
+
+test("a new drawing lies under the stickers, a second replaces its strokes, none removes it") {
+  var draft = storyDraftAdding(StoryDraft(), StoryDraftLayer(id: "e", type: .emoji, text: "🔥"))
+  let one = [StoryDraftStroke(points: [0.1, 0.1, 0.2, 0.2])]
+  draft = storyDraftDrawing(draft, one)
+  #expect(draft.layers.map { $0.type } == [StoryLayerType.drawing, StoryLayerType.emoji])
+  let two = one + [StoryDraftStroke(tool: "marker", points: [0.3, 0.3, 0.4, 0.4])]
+  draft = storyDraftDrawing(draft, two)
+  #expect(draft.layers.count == 2)
+  #expect(draft.layers[0].strokes.count == 2)
+  draft = storyDraftDrawing(draft, [])
+  #expect(draft.layers.map { $0.id } == ["e"])
 }
