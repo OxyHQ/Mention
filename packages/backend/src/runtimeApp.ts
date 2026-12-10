@@ -7,6 +7,7 @@ import { config } from './config';
 import { initConnectors } from './connectors';
 import { RedisStore } from './middleware/rateLimitStore';
 import { bruteForceProtection } from './middleware/security';
+import { bloomEdgeIdentity } from './middleware/bloomEdgeIdentity';
 import { createOptionalAuth } from './middleware/optionalAuth';
 import { routeRateLimitByBearer } from './mcp/middleware/mcpRateLimiter';
 import { requestObservability } from './middleware/requestObservability';
@@ -57,6 +58,10 @@ export function createRuntimeApp(activity?: RequestHandler) {
     getNodeinfoLocalUsers: nodeinfoLocalUsersCached,
     logger,
     middleware: {
+      edgeIdentity: bloomEdgeIdentity(
+        config.web.bloomEdgeKey,
+        config.federation.crawlerSignalHeader,
+      ),
       activity,
       requestObservability,
       contentAccessScope,

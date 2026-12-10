@@ -512,6 +512,11 @@ const DEFINITIONS = {
     help: 'Real-user Cumulative Layout Shift score',
     labelNames: ['route', 'rating', 'navigation'],
   },
+  bloom_edge_identity_total: {
+    kind: 'counter',
+    help: 'Requests carrying the Bloom edge Worker identity headers, by whether the key proved them',
+    labelNames: ['result'],
+  },
   web_shell_fetch_ms: {
     kind: 'histogram',
     help: 'Fetching the SPA shell from its origin (only on a cold or stale process cache)',

@@ -114,6 +114,35 @@ Such a request never fetches the shell, needs none (home and explore do not
 merged page's headers are the Worker's. A request without the header is
 answered exactly as before.
 
+### Edge identity
+
+The Worker reaches this service from Cloudflare's own address, so without more
+`req.ip` names the Worker for every reader (every per-address limiter and
+`hashedIpKey` would share one bucket), and the zone's `x-verified-bot` header is
+the verdict for the Worker's subrequest. With the key it shares with this
+service, the Worker sends on every request to the origin:
+
+| Header                 | Value                                           |
+| ---------------------- | ----------------------------------------------- |
+| `X-Bloom-Edge-Key`     | the shared key (`BLOOM_EDGE_KEY`)               |
+| `X-Bloom-Client-IP`    | the reader's address (their `CF-Connecting-IP`) |
+| `X-Bloom-Verified-Bot` | `1` or `0`: the edge's verdict for the reader   |
+
+`middleware/bloomEdgeIdentity.ts`, mounted before every other middleware,
+compares the key in constant time. When it matches, the reader's address (an
+IPv4 or IPv6 literal, else ignored) becomes `req.ip` and `req.ips` (own
+properties of the request, shadowing Express's getters), and the verdict becomes
+`x-verified-bot` (`CRAWLER_SIGNAL_HEADER`), replacing the zone's. Otherwise (no
+key configured, none presented, a wrong one) the three headers are removed and
+nothing else changes, so a header anyone can send never counts. They are never
+logged; `bloom_edge_identity_total{result="trusted"|"refused"}` counts them.
+
+The owner provisions it once: one random value (at least 32 characters) in SSM
+`/oxy/mention/BLOOM_EDGE_KEY` for the ECS task, and as the Worker secret
+`BLOOM_EDGE_KEY` (the beta deploy pushes it from the GitHub secret
+`MENTION_BLOOM_EDGE_KEY`). Until both exist nothing changes: the Worker sends
+no identity and the backend drops any it sees.
+
 ## Theme before JavaScript
 
 The exported `index.html` starts with Bloom's theme bootstrap

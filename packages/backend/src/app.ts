@@ -27,6 +27,12 @@ import {
 } from './services/federation/nodeinfoStatistics';
 
 export interface AppMiddleware {
+  /**
+   * The Bloom edge Worker's proof of the reader behind it
+   * (`middleware/bloomEdgeIdentity.ts`): first, so everything after reads the
+   * reader's address and the edge's bot verdict.
+   */
+  edgeIdentity?: RequestHandler;
   activity?: RequestHandler;
   requestObservability: RequestHandler;
   /** Request-scoped Oxy content decisions (`services/moderation/contentAccessBatcher`). */
@@ -145,6 +151,7 @@ export function createApp(deps: CreateAppDependencies): express.Express {
   // hostname is proxied (mention.earth is): `trust proxy = 1` answered Cloudflare's
   // edge there, so every anonymous limiter keyed the whole apex on a few addresses.
   app.set('trust proxy', oxyTrustProxy);
+  if (middleware.edgeIdentity) app.use(middleware.edgeIdentity);
   if (middleware.activity) app.use(middleware.activity);
   app.use(middleware.requestObservability);
   // One content-decision scope per request: its Oxy policy questions batch together.
