@@ -636,6 +636,12 @@ throttled or paused report answers `{ recorded: false }`; requests are also rate
 limited per account. A history item carries `post` only while the reader may
 still read it. Answers carry whole seconds.
 
+The history also shapes the Videos feed and Watch suggestions: videos already
+finished are skipped, and recently watched ones seed topics, a preferred length
+and co-watched videos. Forgetting a post or clearing the history also forgets
+the reader's progress and co-watch session in Redis; anonymous per-video
+counts (retention, co-watch edges) stay.
+
 Every post response (feeds, post detail, search, replies) carries the reader's
 place in a video post they watched part of as `viewerState.resumePosition`
 (whole seconds) and `viewerState.resumeMediaIndex`, read in the same hydration
