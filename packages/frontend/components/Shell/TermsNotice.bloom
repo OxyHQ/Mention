@@ -2,7 +2,9 @@
 // screen, after the app so it draws above it, below the status bar, at most 620 wide and centred, 8 from its edges. The banner itself
 // is Oxy's (`OxyAccountSheet`'s `TermsNoticeBanner`): the signed-in personal account's notice (`GET /users/me/terms-notice`), its date
 // in the reader's words, Terms and Privacy Policy as links, shown until it is closed (`POST /users/me/terms-notice/dismiss`, kept by
-// the account) or the change takes effect. It draws nothing otherwise, so the place it floats in takes no room and no press.
+// the account) or the change takes effect. It draws nothing otherwise (its 8 of room are the card's own, `inset`), so the place it
+// floats in takes no room and no press. The web lays it over the shell with `.overlay(…, .top)`; Android, whose Compose backend has no
+// overlay yet, in a `ZStack` aligned to the top.
 
 import OxyAccountSheet
 import Session
@@ -15,7 +17,7 @@ public struct MentionTermsNotice: View {
 
   public var body: some View {
     VStack(spacing: .none) {
-      TermsNoticeBanner(account: session.account).padding(.all, .sm)
+      TermsNoticeBanner(account: session.account, inset: .sm)
     }
     .frame(width: .full, maxWidth: TERMS_NOTICE_MAX_WIDTH)
     .safeAreaPadding(.top)
