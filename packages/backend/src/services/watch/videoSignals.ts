@@ -62,7 +62,9 @@ export interface ViewerWatchProfile {
   preferredDurationBand?: VideoDurationBand;
 }
 
-export function durationBandOf(durationSec: number | null | undefined): VideoDurationBand | undefined {
+export function durationBandOf(
+  durationSec: number | null | undefined,
+): VideoDurationBand | undefined {
   if (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0) {
     return undefined;
   }
@@ -71,11 +73,17 @@ export function durationBandOf(durationSec: number | null | undefined): VideoDur
   return 'long';
 }
 
-export function isVideoCompleted(positionSec: number, durationSec: number | null | undefined): boolean {
+export function isVideoCompleted(
+  positionSec: number,
+  durationSec: number | null | undefined,
+): boolean {
   if (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0) {
     return false;
   }
-  return positionSec / durationSec >= VIDEO_COMPLETION_RATIO || (durationSec >= 30 && durationSec - positionSec <= 5);
+  return (
+    positionSec / durationSec >= VIDEO_COMPLETION_RATIO ||
+    (durationSec >= 30 && durationSec - positionSec <= 5)
+  );
 }
 
 /**
@@ -93,7 +101,13 @@ export async function recordVideoWatchSignal(params: {
   durationSec?: number;
 }): Promise<void> {
   const { viewerId, postId, positionSec, durationSec } = params;
-  if (!viewerId || !postId || typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0) {
+  if (
+    !viewerId ||
+    !postId ||
+    typeof durationSec !== 'number' ||
+    !Number.isFinite(durationSec) ||
+    durationSec <= 0
+  ) {
     return;
   }
   const ratio = Math.min(1, Math.max(0, positionSec / durationSec));
@@ -199,7 +213,9 @@ export async function getVideoRetentionStats(
   return withRedisFallback(
     redis,
     async () => {
-      const rows = await Promise.all(uniqueIds.map((id) => redis.hGetAll(`${RETENTION_PREFIX}${id}`)));
+      const rows = await Promise.all(
+        uniqueIds.map((id) => redis.hGetAll(`${RETENTION_PREFIX}${id}`)),
+      );
       rows.forEach((row, index) => {
         const n = Number(row?.n);
         const ratioSum = Number(row?.ratioSum);
@@ -207,7 +223,9 @@ export async function getVideoRetentionStats(
         if (Number.isFinite(n) && n > 0 && Number.isFinite(ratioSum)) {
           result.set(uniqueIds[index], {
             avgCompletionRatio: Math.min(1, Math.max(0, ratioSum / n)),
-            completionRate: Number.isFinite(completed) ? Math.min(1, Math.max(0, completed / n)) : 0,
+            completionRate: Number.isFinite(completed)
+              ? Math.min(1, Math.max(0, completed / n))
+              : 0,
             sampleCount: n,
           });
         }
@@ -313,7 +331,9 @@ export async function loadViewerWatchProfile(viewerId: string): Promise<ViewerWa
       (a, b) => b[1] - a[1],
     );
     const preferredDurationBand =
-      sortedBands[0] && sortedBands[0][1] >= 1.2 && sortedBands[0][1] > (sortedBands[1]?.[1] ?? 0) * 1.2
+      sortedBands[0] &&
+      sortedBands[0][1] >= 1.2 &&
+      sortedBands[0][1] > (sortedBands[1]?.[1] ?? 0) * 1.2
         ? sortedBands[0][0]
         : undefined;
 
@@ -338,7 +358,12 @@ export async function loadViewerWatchProfile(viewerId: string): Promise<ViewerWa
             relevance: postClassificationTopicRefs.relevance,
           })
           .from(postClassificationTopicRefs)
-          .where(and(inArray(postClassificationTopicRefs.postId, engagedIds), isNotNull(postClassificationTopicRefs.name))),
+          .where(
+            and(
+              inArray(postClassificationTopicRefs.postId, engagedIds),
+              isNotNull(postClassificationTopicRefs.name),
+            ),
+          ),
       ]);
 
       const addTopic = (raw: string, amount: number) => {

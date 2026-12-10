@@ -336,7 +336,12 @@ async function loadWatchPlaylistNeighbors(anchorId: string): Promise<Map<string,
         position: playlistItems.position,
       })
       .from(playlistItems)
-      .where(inArray(playlistItems.playlistId, anchorEntries.map((e) => e.playlistId)))
+      .where(
+        inArray(
+          playlistItems.playlistId,
+          anchorEntries.map((e) => e.playlistId),
+        ),
+      )
       .limit(60);
 
     const anchorPosByPlaylist = new Map(
@@ -386,7 +391,10 @@ async function selectWatchCandidates(
         )
         .limit(1),
       db
-        .select({ name: postClassificationTopicRefs.name, topicId: postClassificationTopicRefs.topicId })
+        .select({
+          name: postClassificationTopicRefs.name,
+          topicId: postClassificationTopicRefs.topicId,
+        })
         .from(postClassificationTopicRefs)
         .where(eq(postClassificationTopicRefs.postId, anchorId))
         .limit(WATCH_TERM_LIMIT),
@@ -503,7 +511,11 @@ async function selectWatchCandidates(
     );
   }
 
-  if (relevance && relatedInWindow < cap && (topics.length || topicIds.length || tags.length || seed?.authorId)) {
+  if (
+    relevance &&
+    relatedInWindow < cap &&
+    (topics.length || topicIds.length || tags.length || seed?.authorId)
+  ) {
     const deepConditions: SQL[] = [];
     if (topics.length || topicIds.length) {
       deepConditions.push(
@@ -516,7 +528,9 @@ async function selectWatchCandidates(
                 eq(postClassificationTopicRefs.postId, posts.id),
                 or(
                   topics.length ? inArray(postClassificationTopicRefs.name, topics) : undefined,
-                  topicIds.length ? inArray(postClassificationTopicRefs.topicId, topicIds) : undefined,
+                  topicIds.length
+                    ? inArray(postClassificationTopicRefs.topicId, topicIds)
+                    : undefined,
                 ),
               ),
             ),
@@ -533,12 +547,7 @@ async function selectWatchCandidates(
         .select({ ...getTableColumns(posts), watchRelatedness })
         .from(posts)
         .where(
-          and(
-            or(...deepConditions),
-            excludeSeenSql(excludeWindowIds),
-            hasQualifyingVideo,
-            where,
-          ),
+          and(or(...deepConditions), excludeSeenSql(excludeWindowIds), hasQualifyingVideo, where),
         )
         .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
         .limit(Math.max(1, cap - relatedInWindow))
@@ -635,7 +644,9 @@ export const videoAffinitySource: SourceModule = {
     if (
       !ctx.currentUserId ||
       ctx.videoFilters?.relatedTo ||
-      (preferredTopics.length === 0 && (!watchedTopics || watchedTopics.size === 0) && coWatchSeeds.length === 0)
+      (preferredTopics.length === 0 &&
+        (!watchedTopics || watchedTopics.size === 0) &&
+        coWatchSeeds.length === 0)
     ) {
       return [];
     }
@@ -657,7 +668,8 @@ export const videoAffinitySource: SourceModule = {
 
     const names = strongestVideoAffinities(mergedByName);
     const ids = strongestVideoAffinities(topicWeights.byId);
-    const coWatchScores = coWatchSeeds.length > 0 ? await getCoWatchScores(coWatchSeeds, 15) : new Map();
+    const coWatchScores =
+      coWatchSeeds.length > 0 ? await getCoWatchScores(coWatchSeeds, 15) : new Map();
     const coWatchIds = [...coWatchScores.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => id)

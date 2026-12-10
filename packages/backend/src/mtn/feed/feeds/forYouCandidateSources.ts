@@ -390,12 +390,12 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
     )
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
     .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
-  const names = [...new Set(entries.map((t) => normalizeTopicAffinityName(t.topic)).filter(Boolean))];
+  const names = [
+    ...new Set(entries.map((t) => normalizeTopicAffinityName(t.topic)).filter(Boolean)),
+  ];
   const ids = [
     ...new Set(
-      entries
-        .map((t) => (t.topicId ? String(t.topicId) : ''))
-        .filter((id) => id.length > 0),
+      entries.map((t) => (t.topicId ? String(t.topicId) : '')).filter((id) => id.length > 0),
     ),
   ];
   return { names, ids };
@@ -547,13 +547,10 @@ export async function gatherAffinityLane(
   const engagedCap = Math.max(1, cap - recentCap);
   const [recent, engaged] = await Promise.all([
     runSource('affinity', conditions, recentCap, failOnError),
-    runSource(
-      'affinity-engaged',
-      conditions,
-      engagedCap,
-      false,
-      [desc(engagementRankSql(posts)), ...chronoOrderBy()],
-    ),
+    runSource('affinity-engaged', conditions, engagedCap, false, [
+      desc(engagementRankSql(posts)),
+      ...chronoOrderBy(),
+    ]),
   ]);
   return mergeCandidateSlices(recent, engaged, cap);
 }
@@ -607,13 +604,10 @@ export async function gatherTopicsLane(
   const engagedCap = Math.ceil(cap / 2);
   const recentCap = Math.max(1, cap - engagedCap);
   const [engaged, recent] = await Promise.all([
-    runSource(
-      'topics-engaged',
-      conditions,
-      engagedCap,
-      false,
-      [desc(engagementRankSql(posts)), ...chronoOrderBy()],
-    ),
+    runSource('topics-engaged', conditions, engagedCap, false, [
+      desc(engagementRankSql(posts)),
+      ...chronoOrderBy(),
+    ]),
     runSource('topics', conditions, recentCap, failOnError),
   ]);
   return mergeCandidateSlices(engaged, recent, cap);
