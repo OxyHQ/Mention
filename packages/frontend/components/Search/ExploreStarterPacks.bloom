@@ -52,9 +52,9 @@ public struct ExploreStarterPacks: View {
         .padding(.bottom, .xxxl)
       } else if packs.isEmpty {
         // The strings are the original's own (`illustration: 'collections'`, 36 above and below, 20 at the sides).
-        EmptyState("No starter packs yet")
+        EmptyState(String(localized: "profile.starterPacks.empty", defaultValue: "No starter packs yet"))
         .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
-        .description("Be the first to create a starter pack and help others discover great accounts")
+        .description(String(localized: "starterPacks.emptyExplore", defaultValue: "Be the first to create a starter pack and help others discover great accounts"))
         .action(
           Group {
             if session.signedIn {

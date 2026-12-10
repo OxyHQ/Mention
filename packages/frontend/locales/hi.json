@@ -856,7 +856,16 @@
     "inCommunity": "!{{handle}} में",
     "sources": "स्रोत",
     "imageWithoutAlt": "छवि",
-    "openPost": "पोस्ट खोलें"
+    "openPost": "पोस्ट खोलें",
+    "poll": {
+      "ended": "समाप्त हुआ",
+      "active": "सक्रिय",
+      "votes_one": "{{count}} वोट",
+      "votes_other": "{{count}} वोट"
+    },
+    "share": {
+      "sharedPost": "{{who}} ने एक पोस्ट शेयर की"
+    }
   },
   "navigation": {
     "menu": "नेविगेशन मेन्यू",
@@ -1082,7 +1091,8 @@
       "share": "शेयर करें…",
       "copyLinkFailed": "लिंक कॉपी नहीं हो सका",
       "more": "@{{handle}} के लिए और विकल्प",
-      "askAlia": "@{{handle}} के बारे में Alia से पूछें"
+      "askAlia": "@{{handle}} के बारे में Alia से पूछें",
+      "analytics": "एनालिटिक्स"
     },
     "allo": {
       "notInstalled": "Allo इंस्टॉल नहीं है। @{{handle}} को संदेश भेजने के लिए Allo पाएं, या वेब पर जारी रखें।"
@@ -1113,7 +1123,8 @@
     "blocked": "@{{username}} को ब्लॉक कर दिया गया है",
     "feeds": {
       "empty": "अभी कोई फ़ीड नहीं",
-      "emptyDescription": "इस खाते की प्रकाशित फ़ीड यहाँ दिखेंगी।"
+      "emptyDescription": "इस खाते की प्रकाशित फ़ीड यहाँ दिखेंगी।",
+      "untitled": "शीर्षकहीन"
     },
     "lists": {
       "empty": "अभी कोई सूची नहीं",
@@ -1228,7 +1239,15 @@
       "website": "वेबसाइट",
       "trust": "भरोसा",
       "trustScore": "भरोसे का प्रतिशत",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "वह/उसे (पुरुष)",
+        "she_her": "वह/उसे (स्त्री)",
+        "they_them": "वे/उन्हें",
+        "he_they": "वह (पुरुष)/वे",
+        "she_they": "वह (स्त्री)/वे",
+        "it_its": "यह/इसका"
+      }
     },
     "connections": {
       "whoMayKnow": "जिन्हें आप जानते होंगे"
@@ -1275,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "सिस्टम जानकारी",
-      "title": "परिचय"
+      "title": "परिचय",
+      "unknown": "अज्ञात"
     },
     "sections": {
       "supportFeedback": "समर्थन और फ़ीडबैक"
@@ -1569,7 +1589,11 @@
         "mostRecentDesc": "सबसे नई पोस्ट को प्राथमिकता दें",
         "mostEngagedDesc": "सबसे ज़्यादा एंगेजमेंट वाली पोस्ट दिखाएँ",
         "balancedDesc": "नई और दिलचस्प सामग्री का संतुलित मिश्रण",
-        "diverseDesc": "अलग-अलग लेखकों और विषयों से अधिकतम विविधता"
+        "diverseDesc": "अलग-अलग लेखकों और विषयों से अधिकतम विविधता",
+        "mostRecent": "सबसे हाल का",
+        "mostEngaged": "सबसे ज़्यादा जुड़ाव",
+        "balanced": "संतुलित",
+        "diverse": "विविध"
       },
       "resetToDefaults": "डिफ़ॉल्ट पर रीसेट करें",
       "resetToDefaultsMessage": "सभी फ़ीड सेटिंग्स उनके डिफ़ॉल्ट मानों पर रीसेट करें?",
@@ -1658,7 +1682,126 @@
     "saveFailed": "सेटिंग्स सहेजी नहीं जा सकीं। कृपया फिर से प्रयास करें।"
   },
   "liveRooms": {
-    "liveBadge": "लाइव"
+    "liveBadge": "लाइव",
+    "topics": {
+      "gaming": "गेमिंग",
+      "art": "कला",
+      "education": "शिक्षा",
+      "health": "स्वास्थ्य",
+      "culture": "संस्कृति",
+      "crypto": "क्रिप्टो",
+      "ai": "एआई"
+    },
+    "create": {
+      "scheduleMissing": "रूम शेड्यूल करने के लिए शुरू होने का समय दर्ज करें।",
+      "startFailed": "रूम बन गया, लेकिन शुरू नहीं हो सका",
+      "schedule": "शेड्यूल (वैकल्पिक)",
+      "schedulePlaceholder": "जैसे, 2024-03-20 14:00",
+      "startNow": "अभी शुरू करें",
+      "scheduleRoom": "रूम शेड्यूल करें"
+    },
+    "insights": {
+      "current": "वर्तमान",
+      "peak": "शिखर",
+      "totalJoined": "कुल शामिल",
+      "breakdown": "विवरण",
+      "tags": "टैग",
+      "details": "विवरण",
+      "started": "शुरू हुआ"
+    },
+    "speakers": "वक्ता",
+    "listeners": "श्रोता",
+    "stream": {
+      "copy": "{{label}} कॉपी करें",
+      "copied": "{{label}} कॉपी हो गया",
+      "started": "स्ट्रीम शुरू हुई",
+      "startFailed": "स्ट्रीम शुरू नहीं हो सकी",
+      "keyFailed": "स्ट्रीम कुंजी नहीं बन सकी",
+      "urlRequired": "स्ट्रीम URL आवश्यक है",
+      "infoUpdated": "स्ट्रीम की जानकारी अपडेट हुई",
+      "infoUpdateFailed": "स्ट्रीम की जानकारी अपडेट नहीं हो सकी",
+      "uploadFailed": "छवि अपलोड नहीं हो सकी",
+      "urlPlaceholder": "स्ट्रीम URL (m3u8, Icecast आदि)",
+      "rtmpUrl": "RTMP यूआरएल",
+      "keyLabel": "स्ट्रीम कुंजी",
+      "rtmpHint": "इन्हें OBS या अपने स्ट्रीमिंग ऐप में इस्तेमाल करें। स्ट्रीमिंग शुरू करते ही रूम में ऑडियो चलेगा।",
+      "regenerate": "कुंजी फिर से बनाएं",
+      "generating": "स्ट्रीम कुंजी बन रही है...",
+      "infoSection": "स्ट्रीम की जानकारी (वैकल्पिक)",
+      "cover": "कवर छवि",
+      "save": "स्ट्रीम की जानकारी सहेजें",
+      "start": "स्ट्रीम शुरू करें",
+      "title": "स्ट्रीम सेटअप",
+      "urlTab": "स्ट्रीम URL",
+      "externalTab": "बाहरी ऐप",
+      "stopped": "स्ट्रीम रुक गई",
+      "stopFailed": "स्ट्रीम रोकी नहीं जा सकी",
+      "queueFinished": "पॉडकास्ट कतार खत्म हुई",
+      "skipped": "अगले एपिसोड पर पहुंचे",
+      "skipFailed": "अगले एपिसोड पर नहीं जा सके",
+      "untitled": "लाइव स्ट्रीम",
+      "skip": "अगले एपिसोड पर जाएं",
+      "stop": "स्ट्रीम रोकें"
+    },
+    "startFailed": "रूम शुरू नहीं हो सका",
+    "cannotStart": "रूम शुरू नहीं किया जा सकता",
+    "settings": {
+      "recordingStarted": "रिकॉर्डिंग शुरू हुई",
+      "recordingSaved": "रिकॉर्डिंग सहेजी गई",
+      "startRecordingFailed": "रिकॉर्डिंग शुरू नहीं हो सकी",
+      "stopRecordingFailed": "रिकॉर्डिंग रोकी नहीं जा सकी",
+      "deleted": "रूम हटा दिया गया",
+      "deleteFailed": "रूम हटाया नहीं जा सका",
+      "title": "रूम सेटिंग्स",
+      "recording": "रिकॉर्डिंग",
+      "recordingNow": "अभी रिकॉर्ड हो रहा है (अधिकतम 1 घंटा)",
+      "recordingHint": "रीप्ले के लिए रूम का ऑडियो रिकॉर्ड करें",
+      "stop": "रोकें",
+      "start": "शुरू करें",
+      "delete": "रूम हटाएं",
+      "deleteHint": "इस रूम को स्थायी रूप से हटाएं"
+    },
+    "host": "होस्ट",
+    "speaker": "वक्ता",
+    "stopFailed": "सत्र रोका नहीं जा सका",
+    "nowLive": "रूम अब लाइव है!",
+    "collapse": "छोटा करें",
+    "scheduledBadge": "शेड्यूल्ड",
+    "recBadge": "रिकॉर्ड",
+    "endedBadge": "समाप्त",
+    "end": "समाप्त करें",
+    "starting": "शुरू हो रहा है...",
+    "goLive": "लाइव जाएं",
+    "micDenied": "माइक्रोफ़ोन की अनुमति नहीं मिली। बोलने के लिए ब्राउज़र सेटिंग में माइक की अनुमति दें।",
+    "listenersCount": "श्रोता ({{count}})",
+    "participantsCount": "प्रतिभागी ({{count}})",
+    "requests": "बोलने के अनुरोध",
+    "approve": "स्वीकार करें",
+    "deny": "अस्वीकार करें",
+    "controls": {
+      "mute": "म्यूट",
+      "unmute": "अनम्यूट",
+      "request": "अनुरोध",
+      "stream": "स्ट्रीम",
+      "leave": "छोड़ें"
+    },
+    "joinLive": "लाइव में शामिल हों",
+    "startRoom": "रूम शुरू करें",
+    "notStarted": "रूम अभी शुरू नहीं हुआ",
+    "endRoom": "रूम समाप्त करें",
+    "hasEnded": "यह रूम समाप्त हो गया है",
+    "endFailed": "रूम समाप्त नहीं हो सका",
+    "peakListeners": "अधिकतम श्रोता",
+    "totalJoined": "कुल शामिल",
+    "roomEnded": "रूम समाप्त हुआ",
+    "inRoom_one": "रूम में {{count}}",
+    "inRoom_other": "रूम में {{count}}",
+    "speakingCount_one": "{{count}} बोल रहे हैं",
+    "speakingCount_other": "{{count}} बोल रहे हैं",
+    "listeningCount_one": "{{count}} सुन रहे हैं",
+    "listeningCount_other": "{{count}} सुन रहे हैं",
+    "listeningWithHost_one": "{{count}} सुन रहे हैं · {{host}}",
+    "listeningWithHost_other": "{{count}} सुन रहे हैं · {{host}}"
   },
   "common": {
     "copied": "कॉपी किया गया",
@@ -1710,7 +1853,10 @@
     "moveLeft": "बाएँ खिसकाएँ",
     "moveRight": "दाएँ खिसकाएँ",
     "searching": "खोज रहे हैं…",
-    "noResults": "कोई परिणाम नहीं"
+    "noResults": "कोई परिणाम नहीं",
+    "invalidDate": "अमान्य तारीख",
+    "openOnWeb": "mention.org पर खोलें",
+    "comingToApp": "यह स्क्रीन जल्द ही ऐप में आ रही है।"
   },
   "fediverse": {
     "sheet": {
@@ -1844,7 +1990,8 @@
   "rightBar": {
     "about": "परिचय",
     "oxyTerms": "Oxy की शर्तें",
-    "cookies": "कुकीज़"
+    "cookies": "कुकीज़",
+    "madeWith": "Oxy™ द्वारा 🌎 में ❤️ से बनाया गया।"
   },
   "agora": {
     "noParticipants": "अभी कोई प्रतिभागी नहीं है",
@@ -1879,7 +2026,9 @@
   },
   "lists": {
     "detail": {
-      "title": "सूची"
+      "title": "सूची",
+      "loadError": "सूची लोड नहीं हो सकी",
+      "notFound": "सूची नहीं मिली"
     },
     "tabs": {
       "posts": "पोस्ट",
@@ -1946,7 +2095,14 @@
       "followed": "फ़ॉलो की गई सूचियाँ"
     },
     "signInRequired": "सूचियाँ इस्तेमाल करने के लिए साइन इन करें",
-    "signInRequiredDesc": "सूचियाँ उन खातों को एक साथ रखती हैं जिन्हें आप साथ में पढ़ना चाहते हैं। आपकी बनाई या फ़ॉलो की गई सूचियाँ यहाँ दिखेंगी।"
+    "signInRequiredDesc": "सूचियाँ उन खातों को एक साथ रखती हैं जिन्हें आप साथ में पढ़ना चाहते हैं। आपकी बनाई या फ़ॉलो की गई सूचियाँ यहाँ दिखेंगी।",
+    "untitled": "बिना शीर्षक की सूची",
+    "card": {
+      "by": "@{{user}} की सूची",
+      "moderationBy": "@{{user}} की मॉडरेशन सूची"
+    },
+    "byName": "{{name}} की सूची",
+    "shareTitle": "यह सूची देखें"
   },
   "feeds": {
     "marketplace": {
@@ -1961,7 +2117,22 @@
         "topics": "विषय",
         "reviews": "समीक्षाएँ"
       },
-      "reviewPlaceholder": "इस फ़ीड के बारे में अपनी राय बताएँ (वैकल्पिक)"
+      "reviewPlaceholder": "इस फ़ीड के बारे में अपनी राय बताएँ (वैकल्पिक)",
+      "starsOutOfFive": "5 में से {{rating}} स्टार",
+      "rating": "रेटिंग",
+      "shareMessage": "Mention पर \"{{title}}\" देखें!",
+      "reviewSubmitted": "समीक्षा सबमिट हो गई",
+      "reviewFailed": "समीक्षा सबमिट नहीं हो सकी",
+      "openInfo": "फ़ीड की जानकारी खोलें",
+      "pin": "फ़ीड पिन करें",
+      "unpin": "फ़ीड अनपिन करें",
+      "loadMoreReviews": "और समीक्षाएँ लोड करें",
+      "by": "द्वारा",
+      "reportPrompt": "कुछ गलत है? हमें बताएँ।",
+      "report": "फ़ीड की रिपोर्ट करें",
+      "reportSubmitted": "रिपोर्ट सबमिट हो गई",
+      "stars_one": "{{count}} स्टार",
+      "stars_other": "{{count}} स्टार"
     },
     "builder": {
       "notAllowed": "आप यह फ़ीड संपादित नहीं कर सकते।",
@@ -1997,7 +2168,8 @@
       "saved": "फ़ीड सहेजी गई",
       "saveFailed": "फ़ीड सहेजी नहीं जा सकी",
       "signInRequired": "फ़ीड बनाने के लिए साइन इन करें",
-      "signInRequiredDesc": "कस्टम फ़ीड आपके खाते में सहेजी जाती हैं, ताकि आप उन्हें पिन और शेयर कर सकें।"
+      "signInRequiredDesc": "कस्टम फ़ीड आपके खाते में सहेजी जाती हैं, ताकि आप उन्हें पिन और शेयर कर सकें।",
+      "removeAccount": "{{user}} हटाएँ"
     },
     "untitled": "फ़ीड",
     "title": "फ़ीड",
@@ -2234,7 +2406,18 @@
       "subtitle": "एक जीवंत बातचीत",
       "people_one": "{{count}} व्यक्ति पोस्ट कर रहा है",
       "people_other": "{{count}} लोग पोस्ट कर रहे हैं"
-    }
+    },
+    "card": {
+      "by": "@{{user}} की फ़ीड",
+      "pinnedBy_one": "{{count}} उपयोगकर्ता ने पिन किया",
+      "pinnedBy_other": "{{count}} उपयोगकर्ताओं ने पिन किया"
+    },
+    "pinNamed": "{{name}} पिन करें",
+    "unpinNamed": "{{name}} अनपिन करें",
+    "memberCount_one": "{{count}} सदस्य",
+    "memberCount_other": "{{count}} सदस्य",
+    "likeCount_one": "{{count}} लाइक",
+    "likeCount_other": "{{count}} लाइक"
   },
   "starterPacks": {
     "title": "स्टार्टर पैक",
@@ -2255,7 +2438,53 @@
       "newPack": "नया स्टार्टर पैक",
       "loadError": "आपके स्टार्टर पैक लोड नहीं हो सके",
       "toggleFailed": "कुछ गड़बड़ हो गई"
-    }
+    },
+    "form": {
+      "name": "नाम",
+      "namePlaceholder": "जैसे: फ़ॉलो करने लायक टेक लोग",
+      "addAccountsCount": "खाते जोड़ें ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "स्टार्टर पैक संपादित करें",
+      "loadError": "यह स्टार्टर पैक लोड नहीं हो सका",
+      "notOwner": "आप केवल अपने स्टार्टर पैक संपादित कर सकते हैं",
+      "limit": "एक स्टार्टर पैक में अधिकतम {{max}} खाते हो सकते हैं",
+      "updated": "स्टार्टर पैक अपडेट हो गया",
+      "updateFailed": "स्टार्टर पैक अपडेट नहीं हो सका",
+      "deleteTitle": "स्टार्टर पैक हटाएँ?",
+      "deleteMessage": "इससे पैक स्थायी रूप से हट जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
+      "deleteFailed": "स्टार्टर पैक हटाया नहीं जा सका",
+      "added": "जोड़ा गया",
+      "memberAdded": "{{name}} जोड़ा गया",
+      "addMember": "{{name}} जोड़ें",
+      "alreadyAdded": "{{name}} पहले ही जोड़ा जा चुका है",
+      "removeMember": "{{name}} हटाएँ",
+      "descriptionPlaceholder": "यह स्टार्टर पैक किस बारे में है?",
+      "full": "यह स्टार्टर पैक भर गया है। दूसरा जोड़ने के लिए कोई खाता हटाएँ।",
+      "membersCount": "सदस्य ({{count}})",
+      "emptyMembers": "इस स्टार्टर पैक में लोगों को जोड़ने के लिए ऊपर खोजें",
+      "delete": "स्टार्टर पैक हटाएँ"
+    },
+    "detail": {
+      "title": "स्टार्टर पैक",
+      "accounts": "इस पैक के खाते",
+      "loadError": "स्टार्टर पैक लोड नहीं हो सका",
+      "joined_one": "{{count}} व्यक्ति जुड़ा",
+      "joined_other": "{{count}} लोग जुड़े"
+    },
+    "new": "नया",
+    "emptyDescription": "दूसरों को बेहतरीन खाते खोजने में मदद के लिए एक स्टार्टर पैक बनाएँ",
+    "emptyExplore": "सबसे पहले स्टार्टर पैक बनाएँ और दूसरों को बेहतरीन खाते खोजने में मदद करें",
+    "card": {
+      "byYou": "आपका स्टार्टर पैक",
+      "by": "@{{user}} का स्टार्टर पैक"
+    },
+    "accountCount_one": "{{count}} खाता",
+    "accountCount_other": "{{count}} खाते",
+    "usedBy_one": "{{count}} व्यक्ति ने इस्तेमाल किया",
+    "usedBy_other": "{{count}} लोगों ने इस्तेमाल किया",
+    "spotsLeft_one": "{{count}} जगह बाकी",
+    "spotsLeft_other": "{{count}} जगहें बाकी"
   },
   "moderation": {
     "show": "दिखाएँ",
@@ -3275,7 +3504,8 @@
     "trendHidden": "ट्रेंड छिपाया गया",
     "roomHidden": "रूम छिपाया गया",
     "linkCopied": "लिंक क्लिपबोर्ड पर कॉपी हुआ",
-    "shareFailed": "साझा नहीं किया जा सका। कृपया फिर कोशिश करें।"
+    "shareFailed": "साझा नहीं किया जा सका। कृपया फिर कोशिश करें।",
+    "moreOptions": "और विकल्प"
   },
   "user": {
     "unknown": "अज्ञात उपयोगकर्ता"
@@ -3694,7 +3924,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "नौकरियाँ प्रकाशित करने के लिए साइन इन करें",
-    "signInRequiredDesc": "नौकरियाँ आपके द्वारा संचालित किसी संगठन या प्रोजेक्ट खाते से प्रकाशित की जाती हैं।"
+    "signInRequiredDesc": "नौकरियाँ आपके द्वारा संचालित किसी संगठन या प्रोजेक्ट खाते से प्रकाशित की जाती हैं।",
+    "workplace": {
+      "onsite": "ऑफ़िस से",
+      "hybrid": "हाइब्रिड",
+      "remote": "रिमोट"
+    },
+    "employment": {
+      "fullTime": "पूर्णकालिक",
+      "partTime": "अंशकालिक",
+      "contract": "अनुबंध",
+      "temporary": "अस्थायी",
+      "internship": "इंटर्नशिप",
+      "volunteer": "स्वयंसेवा",
+      "perDiem": "दैनिक आधार पर",
+      "other": "अन्य"
+    },
+    "interval": {
+      "hour": "घंटा",
+      "day": "दिन",
+      "week": "सप्ताह",
+      "month": "महीना",
+      "year": "वर्ष"
+    },
+    "salary": {
+      "upTo": "{{amount}} तक"
+    },
+    "reportReason": {
+      "scam": "घोटाला या धोखाधड़ी",
+      "discriminatory": "भेदभावपूर्ण",
+      "alreadyFilled": "पद पहले ही भर चुका है",
+      "duplicate": "डुप्लिकेट लिस्टिंग",
+      "misleading": "भ्रामक जानकारी",
+      "other": "अन्य"
+    },
+    "status": {
+      "paused": "रोका गया",
+      "closed": "बंद",
+      "expired": "समाप्त",
+      "draft": "ड्राफ़्ट"
+    }
   },
   "notFound": {
     "title": "यह पेज मौजूद नहीं है",
@@ -3722,37 +3991,37 @@
     "free": "निःशुल्क"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending"
+    "title": "इवेंट",
+    "loading": "इवेंट लोड हो रहा है…",
+    "unavailable": "यह इवेंट उपलब्ध नहीं है।",
+    "retry": "फिर से कोशिश करें",
+    "cancelled": "यह इवेंट रद्द कर दिया गया है।",
+    "signIn": "रजिस्टर करने के लिए साइन इन करें",
+    "privacy": "उपस्थिति डिफ़ॉल्ट रूप से निजी है। आयोजक पूरी उपस्थित लोगों की सूची देख सकते हैं।",
+    "public": "मुझे सार्वजनिक रूप से दिखाएँ",
+    "visible": "आपकी उपस्थिति सार्वजनिक है।",
+    "private": "आपकी उपस्थिति निजी है।",
+    "saveVisibility": "दृश्यता का चयन सहेजें",
+    "register": "रजिस्टर करें",
+    "withdraw": "मेरी उपस्थिति रद्द करें",
+    "fullRoster": "सभी उपस्थित लोग देखें (केवल आयोजक)",
+    "publicRoster": "सार्वजनिक उपस्थित लोग देखें",
+    "rosterFailed": "उपस्थित लोगों को लोड नहीं किया जा सका।",
+    "attendee": "उपस्थित व्यक्ति",
+    "privateLabel": "निजी",
+    "more": "और लोड करें",
+    "edit": "इवेंट संपादित करें",
+    "cancel": "इवेंट रद्द करें",
+    "cancelWarning": "रद्द करना स्थायी है। उपस्थित लोगों को सूचित किया जाएगा।",
+    "confirmCancel": "रद्द करने की पुष्टि करें",
+    "keep": "इवेंट रखें",
+    "failed": "सहेजा नहीं जा सका। इवेंट भर गया, बंद या बदल गया हो सकता है। रीफ़्रेश करके फिर से कोशिश करें।",
+    "noticeUpdated": "ने आपके द्वारा शामिल होने वाला इवेंट अपडेट किया",
+    "noticeCancelled": "ने आपके द्वारा शामिल होने वाला इवेंट रद्द किया",
+    "capacity": "क्षमता (असीमित के लिए खाली छोड़ें)",
+    "manage": "इवेंट का विवरण और उपस्थिति प्रबंधित करें",
+    "attendance_one": "{{count}} व्यक्ति शामिल",
+    "attendance_other": "{{count}} लोग शामिल"
   },
   "safety": {
     "contentUnavailable": "यह सामग्री उपलब्ध नहीं है",
@@ -3813,7 +4082,10 @@
     },
     "trending": {
       "title": "अभी ट्रेंडिंग",
-      "empty": "कोई ट्रेंडिंग विषय उपलब्ध नहीं है"
+      "empty": "कोई ट्रेंडिंग विषय उपलब्ध नहीं है",
+      "yesterday": "कल",
+      "dayTrends_one": "{{date}} · {{count}} ट्रेंड",
+      "dayTrends_other": "{{date}} · {{count}} ट्रेंड"
     }
   },
   "discovery": {
@@ -4403,6 +4675,12 @@
       "noMatches": "आपकी खोज से मेल खाने वाली कोई पंक्ति नहीं है",
       "search": "ट्रांसक्रिप्ट में खोजें",
       "seek": "{{time}} से चलाएं"
+    },
+    "embed": {
+      "sensitive": "यह वीडियो संवेदनशील के रूप में चिह्नित है।",
+      "unavailable": "यह वीडियो उपलब्ध नहीं है।",
+      "watchOnMention": "Mention पर देखें",
+      "openOnMention": "Mention पर खोलें"
     }
   },
   "colorPreset": {
@@ -4512,5 +4790,18 @@
       "cardDescription": "{text}। {author} ने पोस्ट किया।"
     },
     "openApp": "Mention खोलें"
+  },
+  "shortcuts": {
+    "nextPost": "अगली पोस्ट",
+    "previousPost": "पिछली पोस्ट",
+    "goHome": "होम पर जाएं",
+    "goActivity": "गतिविधि पर जाएं",
+    "goExplore": "एक्सप्लोर पर जाएं",
+    "goSaved": "सहेजे गए पर जाएं",
+    "goProfile": "प्रोफ़ाइल पर जाएं",
+    "showHelp": "कीबोर्ड शॉर्टकट दिखाएं",
+    "closeModal": "डायलॉग बंद करें",
+    "title": "कीबोर्ड शॉर्टकट",
+    "label": "कीबोर्ड शॉर्टकट"
   }
 }

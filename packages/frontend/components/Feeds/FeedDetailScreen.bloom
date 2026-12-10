@@ -23,7 +23,7 @@ import Session
 import SettingsDialog
 
 /// The toolbar's title before the feed is read.
-func feedDetailTitle() -> String { "Feed" }
+func feedDetailTitle() -> String { String(localized: "feeds.untitled", defaultValue: "Feed") }
 
 let feedDetailSizes = defineTokens(
   {
@@ -110,7 +110,7 @@ struct FeedStars: View {
       }
     }
     .align(.center)
-    .label("\(Int(value)) of 5 stars")
+    .label(String(localized: "feeds.detail.starsOutOfFive", args: ["rating": "\(Int(value))"], defaultValue: "{rating} of 5 stars"))
   }
 }
 
@@ -127,13 +127,13 @@ struct FeedStarsInput: View {
         .tint((rating ?? 0) >= index ? .accent : .neutral)
         .shape(.circle)
         .selected((rating ?? 0) >= index)
-        .label(index == 1 ? "1 star" : "\(index) stars")
+        .label(String(localized: "feeds.detail.stars", count: index, args: ["count": "\(index)"], defaultValue: index == 1 ? "{count} star" : "{count} stars"))
         .onPress { rating = index }
         .id(index)
       }
     }
     .align(.center)
-    .label("Rating")
+    .label(String(localized: "feeds.detail.rating", defaultValue: "Rating"))
   }
 }
 
@@ -229,9 +229,9 @@ struct FeedDetailPage: View {
   func share(_ shown: FeedDetail) {
     Task {
       await shareLink(
-        title: "\(shown.title) on Mention",
+        title: String(localized: "profile.share.title", args: ["name": shown.title], defaultValue: "{name} on Mention"),
         url: feedWebAddress(shown.id),
-        message: "Check out \"\(shown.title)\" on Mention!",
+        message: String(localized: "feeds.detail.shareMessage", args: ["title": shown.title], defaultValue: "Check out \"{title}\" on Mention!"),
       )
       if feedShareCopies {
         toast(String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied"), type: "success")
@@ -277,10 +277,10 @@ struct FeedDetailPage: View {
       do {
         let _ = try await feedsSend(submitFeedReviewRequest(id, rating: rating, text: draftText), client)
         closeWriter()
-        toast("Review submitted", type: "success")
+        toast(String(localized: "feeds.detail.reviewSubmitted", defaultValue: "Review submitted"), type: "success")
         await loadReviews(page: 1)
       } catch {
-        toast("Failed to submit review", type: "error")
+        toast(String(localized: "feeds.detail.reviewFailed", defaultValue: "Failed to submit review"), type: "error")
       }
       submitting = false
     }
@@ -311,7 +311,7 @@ struct FeedDetailPage: View {
       Icon(.more).size("18").foregroundStyle(.muted)
     }
     .padding(.all, .xs)
-    .corner(.sm) }.style(.plain).label("Open feed info").onPress { infoOpen = true }
+    .corner(.sm) }.style(.plain).label(String(localized: "feeds.detail.openInfo", defaultValue: "Open feed info")).onPress { infoOpen = true }
   }
 
   func pinButton() -> View {
@@ -320,7 +320,7 @@ struct FeedDetailPage: View {
     .shape(.circle)
     .style(.subtle)
     .tint(.neutral)
-    .label(on ? "Unpin feed" : "Pin feed")
+    .label(on ? String(localized: "feeds.detail.unpin", defaultValue: "Unpin feed") : String(localized: "feeds.detail.pin", defaultValue: "Pin feed"))
     .onPress { togglePin() }
   }
 
@@ -455,7 +455,7 @@ struct FeedDetailPage: View {
         }
         if let next = reviewsNext {
           VStack(spacing: .none) {
-            Button("Load more reviews")
+            Button(String(localized: "feeds.detail.loadMoreReviews", defaultValue: "Load more reviews"))
             .style(.plain)
             .tint(.accent)
             .loading(reviewsMore)
@@ -492,8 +492,8 @@ struct FeedDetailPage: View {
       .rows(4)
       HStack(alignment: .center, spacing: .sm) {
         Spacer()
-        Button("Cancel").style(.subtle).tint(.neutral).onPress { closeWriter() }
-        Button("Submit").disabled(draftRating == none).loading(submitting).onPress { submitReview() }
+        Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.subtle).tint(.neutral).onPress { closeWriter() }
+        Button(String(localized: "communityNotes.write.submit", defaultValue: "Submit")).disabled(draftRating == none).loading(submitting).onPress { submitReview() }
       }
       .frame(width: .full)
     }
@@ -511,7 +511,7 @@ struct FeedDetailPage: View {
           Text(shown.title).font("2xl").weight(.bold).leading(.close).lines(2)
           if !handle.isEmpty {
             HStack(spacing: .xs) {
-              Text("By").font("14").foreground(.muted)
+              Text(String(localized: "feeds.detail.by", defaultValue: "By")).font("14").foreground(.muted)
               Text(handle)
               .font("14")
               .foreground(.muted)
@@ -549,7 +549,7 @@ struct FeedDetailPage: View {
         FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, grows: true, onPress: { toggleSubscribe() })
         Button {
           Icon(on ? .pushpinFill : .pushpin)
-          Text(on ? "Unpin feed" : "Pin feed")
+          Text(on ? String(localized: "feeds.detail.unpin", defaultValue: "Unpin feed") : String(localized: "feeds.detail.pin", defaultValue: "Pin feed"))
         }
         .style(on ? .solid : .subtle)
         .tint(on ? .accent : .neutral)
@@ -560,7 +560,7 @@ struct FeedDetailPage: View {
       if own(shown) {
         Button {
           Icon(.editBox)
-          Text("Edit feed")
+          Text(String(localized: "feeds.builder.editTitle", defaultValue: "Edit feed"))
         }
         .style(.subtle)
         .tint(.neutral)
@@ -572,13 +572,13 @@ struct FeedDetailPage: View {
       }
       Divider()
       HStack(alignment: .center, spacing: .md) {
-        Text("Something wrong? Let us know.").font("14").italic().foreground(.muted).flex("1")
-        Button("Report feed")
+        Text(String(localized: "feeds.detail.reportPrompt", defaultValue: "Something wrong? Let us know.")).font("14").italic().foreground(.muted).flex("1")
+        Button(String(localized: "feeds.detail.report", defaultValue: "Report feed"))
         .style(.subtle)
         .tint(.neutral)
         .size(.compact)
         .onPress {
-          toast("Report submitted", type: "info")
+          toast(String(localized: "feeds.detail.reportSubmitted", defaultValue: "Report submitted"), type: "info")
           infoOpen = false
         }
       }
@@ -681,7 +681,7 @@ struct FeedDetailPage: View {
           .padding(.none)
           .presented(Binding(get: infoOpen, set: { on in infoOpen = on }))
           Dialog(writer())
-          .title("Write a Review")
+          .title(String(localized: "emptyStates.feedReviews.write", defaultValue: "Write a review"))
           .frame(maxWidth: "480")
           .presented(Binding(get: writing, set: { on in if !on { closeWriter() } }))
         }

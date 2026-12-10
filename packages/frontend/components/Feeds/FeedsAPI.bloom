@@ -223,7 +223,7 @@ public func feedReviewsPage(_ body: JSONValue) -> FeedReviewsPage {
 public func feedReviewerName(_ reviewer: ListPerson?) -> String {
   if let name = reviewer?.displayName, !name.isEmpty { return name }
   let handle = feedPersonHandle(reviewer)
-  return handle.isEmpty ? "Anonymous" : handle
+  return handle.isEmpty ? String(localized: "communityNotes.about.anonymousTitle", defaultValue: "Anonymous") : handle
 }
 
 // MARK: - Saved feeds (pins)

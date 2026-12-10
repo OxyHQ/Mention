@@ -68,7 +68,7 @@ struct HomiioCaseCard: View {
           Text(found.area.label).font("14").leading(.close).foregroundStyle(.muted).lineLimit(1)
           Text(
             Date.parse(iso8601: found.scheduledAt)?.formatted(date: .numeric, time: .standard) ??
-              "Invalid Date",
+              String(localized: "common.invalidDate", defaultValue: "Invalid Date"),
           )
           .font("14")
           .leading(.close)
@@ -275,15 +275,15 @@ struct VibbrEventCard: View {
 
 // ---- Job ----------------------------------------------------------------------------------------
 
-/// `WORKPLACE_LABELS`, `EMPLOYMENT_LABELS` and `STATUS_LABELS`: English words, as the TSX writes them.
+/// `WORKPLACE_LABELS`, `EMPLOYMENT_LABELS` and `STATUS_LABELS`, in the reader's language (the jobs screens' same keys).
 func jobWorkplaceLabel(_ type: MentionJobWorkplaceType) -> String? {
   switch type {
   case .onsite:
-    return "On-site"
+    return String(localized: "jobs.workplace.onsite", defaultValue: "On-site")
   case .hybrid:
-    return "Hybrid"
+    return String(localized: "jobs.workplace.hybrid", defaultValue: "Hybrid")
   case .remote:
-    return "Remote"
+    return String(localized: "jobs.workplace.remote", defaultValue: "Remote")
   default:
     return none
   }
@@ -292,17 +292,17 @@ func jobWorkplaceLabel(_ type: MentionJobWorkplaceType) -> String? {
 func jobEmploymentLabel(_ type: MentionJobEmploymentType) -> String? {
   switch type {
   case .fullTime:
-    return "Full-time"
+    return String(localized: "jobs.employment.fullTime", defaultValue: "Full-time")
   case .partTime:
-    return "Part-time"
+    return String(localized: "jobs.employment.partTime", defaultValue: "Part-time")
   case .contractCase:
-    return "Contract"
+    return String(localized: "jobs.employment.contract", defaultValue: "Contract")
   case .temporary:
-    return "Temporary"
+    return String(localized: "jobs.employment.temporary", defaultValue: "Temporary")
   case .internship:
-    return "Internship"
+    return String(localized: "jobs.employment.internship", defaultValue: "Internship")
   case .other:
-    return "Other"
+    return String(localized: "jobs.employment.other", defaultValue: "Other")
   default:
     return none
   }
@@ -311,13 +311,13 @@ func jobEmploymentLabel(_ type: MentionJobEmploymentType) -> String? {
 func jobStatusLabel(_ status: MentionJobStatus) -> String {
   switch status {
   case .paused:
-    return "Paused"
+    return String(localized: "jobs.status.paused", defaultValue: "Paused")
   case .closed:
-    return "Closed"
+    return String(localized: "jobs.status.closed", defaultValue: "Closed")
   case .expired:
-    return "Expired"
+    return String(localized: "jobs.status.expired", defaultValue: "Expired")
   case .draft:
-    return "Draft"
+    return String(localized: "jobs.status.draft", defaultValue: "Draft")
   default:
     return status.rawValue
   }

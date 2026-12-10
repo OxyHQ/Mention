@@ -870,7 +870,17 @@
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
     "imageWithoutAlt": "Imatge",
-    "openPost": "Obre la publicació"
+    "openPost": "Obre la publicació",
+    "poll": {
+      "ended": "Finalitzada",
+      "active": "Activa",
+      "votes_one": "{{count}} vot",
+      "votes_many": "{{count}} de vots",
+      "votes_other": "{{count}} vots"
+    },
+    "share": {
+      "sharedPost": "{{who}} ha compartit una publicació"
+    }
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -1100,7 +1110,8 @@
       "share": "Comparteix…",
       "copyLinkFailed": "No s'ha pogut copiar l'enllaç",
       "more": "Més opcions per a @{{handle}}",
-      "askAlia": "Pregunta a l'Alia sobre @{{handle}}"
+      "askAlia": "Pregunta a l'Alia sobre @{{handle}}",
+      "analytics": "Analítiques"
     },
     "allo": {
       "notInstalled": "Allo no està instal·lat. Obtén Allo per enviar un missatge a @{{handle}}, o continua al web."
@@ -1131,7 +1142,8 @@
     "blocked": "S'ha bloquejat @{{username}}",
     "feeds": {
       "empty": "Encara no hi ha fluxos",
-      "emptyDescription": "Els canals que publiqui aquest compte apareixeran aquí."
+      "emptyDescription": "Els canals que publiqui aquest compte apareixeran aquí.",
+      "untitled": "Sense títol"
     },
     "lists": {
       "empty": "Encara no hi ha llistes",
@@ -1248,7 +1260,15 @@
       "website": "Lloc web",
       "trust": "Confiança",
       "trustScore": "Percentatge de confiança",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "Ell",
+        "she_her": "Ella",
+        "they_them": "Elli",
+        "he_they": "Ell/elli",
+        "she_they": "Ella/elli",
+        "it_its": "Això"
+      }
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
@@ -1295,7 +1315,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "URL de l'API",
       "systemInfo": "Informació del sistema",
-      "title": "Quant a"
+      "title": "Quant a",
+      "unknown": "Desconegut"
     },
     "sections": {
       "supportFeedback": "Assistència i comentaris"
@@ -1589,7 +1610,11 @@
         "mostRecentDesc": "Prioritza les publicacions més noves",
         "mostEngagedDesc": "Mostra les publicacions amb més interacció",
         "balancedDesc": "Barreja equilibrada de contingut recent i atractiu",
-        "diverseDesc": "Diversitat màxima d'autors i temes diferents"
+        "diverseDesc": "Diversitat màxima d'autors i temes diferents",
+        "mostRecent": "Més recents",
+        "mostEngaged": "Més interacció",
+        "balanced": "Equilibrat",
+        "diverse": "Divers"
       },
       "resetToDefaults": "Restableix els valors per defecte",
       "resetToDefaultsMessage": "Vols restablir tota la configuració del flux als valors per defecte?",
@@ -1678,7 +1703,130 @@
     "saveFailed": "No s’han pogut desar els ajustos. Torna-ho a provar."
   },
   "liveRooms": {
-    "liveBadge": "EN DIRECTE"
+    "liveBadge": "EN DIRECTE",
+    "topics": {
+      "gaming": "Videojocs",
+      "art": "Art",
+      "education": "Educació",
+      "health": "Salut",
+      "culture": "Cultura",
+      "crypto": "Cripto",
+      "ai": "IA"
+    },
+    "create": {
+      "scheduleMissing": "Introdueix una hora d'inici per programar la sala.",
+      "startFailed": "S'ha creat la sala, però no s'ha pogut iniciar",
+      "schedule": "Programació (opcional)",
+      "schedulePlaceholder": "p. ex., 2024-03-20 14:00",
+      "startNow": "Comença ara",
+      "scheduleRoom": "Programa la sala"
+    },
+    "insights": {
+      "current": "Ara",
+      "peak": "Màxim",
+      "totalJoined": "Total d'unions",
+      "breakdown": "Desglossament",
+      "tags": "Etiquetes",
+      "details": "Detalls",
+      "started": "Inici"
+    },
+    "speakers": "Ponents",
+    "listeners": "Oients",
+    "stream": {
+      "copy": "Copia {{label}}",
+      "copied": "S'ha copiat {{label}}",
+      "started": "S'ha iniciat la transmissió",
+      "startFailed": "No s'ha pogut iniciar la transmissió",
+      "keyFailed": "No s'ha pogut generar la clau de transmissió",
+      "urlRequired": "Cal l'URL de la transmissió",
+      "infoUpdated": "S'ha actualitzat la informació de la transmissió",
+      "infoUpdateFailed": "No s'ha pogut actualitzar la informació de la transmissió",
+      "uploadFailed": "No s'ha pogut pujar la imatge",
+      "urlPlaceholder": "URL de la transmissió (m3u8, Icecast, etc.)",
+      "rtmpUrl": "URL RTMP",
+      "keyLabel": "Clau de transmissió",
+      "rtmpHint": "Fes-les servir a OBS o a la teva aplicació de transmissió. L'àudio sonarà a la sala quan comencis a transmetre.",
+      "regenerate": "Torna a generar la clau",
+      "generating": "S'està generant la clau de transmissió...",
+      "infoSection": "Informació de la transmissió (opcional)",
+      "cover": "Imatge de portada",
+      "save": "Desa la informació de la transmissió",
+      "start": "Inicia la transmissió",
+      "title": "Configuració de la transmissió",
+      "urlTab": "URL de transmissió",
+      "externalTab": "Aplicació externa",
+      "stopped": "S'ha aturat la transmissió",
+      "stopFailed": "No s'ha pogut aturar la transmissió",
+      "queueFinished": "S'ha acabat la cua de pòdcasts",
+      "skipped": "S'ha passat al següent episodi",
+      "skipFailed": "No s'ha pogut passar al següent episodi",
+      "untitled": "Emissió en directe",
+      "skip": "Passa al següent episodi",
+      "stop": "Atura la transmissió"
+    },
+    "startFailed": "No s'ha pogut iniciar la sala",
+    "cannotStart": "La sala no es pot iniciar",
+    "settings": {
+      "recordingStarted": "S'ha iniciat l'enregistrament",
+      "recordingSaved": "S'ha desat l'enregistrament",
+      "startRecordingFailed": "No s'ha pogut iniciar l'enregistrament",
+      "stopRecordingFailed": "No s'ha pogut aturar l'enregistrament",
+      "deleted": "S'ha suprimit la sala",
+      "deleteFailed": "No s'ha pogut suprimir la sala",
+      "title": "Configuració de la sala",
+      "recording": "Enregistrament",
+      "recordingNow": "S'està enregistrant (màx. 1 h)",
+      "recordingHint": "Enregistra l'àudio de la sala per tornar-lo a escoltar",
+      "stop": "Atura",
+      "start": "Inicia",
+      "delete": "Suprimeix la sala",
+      "deleteHint": "Elimina aquesta sala per sempre"
+    },
+    "host": "Amfitrió",
+    "speaker": "Ponent",
+    "stopFailed": "No s'ha pogut aturar la sessió",
+    "nowLive": "La sala ja és en directe!",
+    "collapse": "Redueix",
+    "scheduledBadge": "PROGRAMADA",
+    "recBadge": "GRAV",
+    "endedBadge": "FINALITZADA",
+    "end": "Finalitza",
+    "starting": "S'està iniciant...",
+    "goLive": "Comença el directe",
+    "micDenied": "S'ha denegat l'accés al micròfon. Permet el micròfon a la configuració del navegador per parlar.",
+    "listenersCount": "Oients ({{count}})",
+    "participantsCount": "Participants ({{count}})",
+    "requests": "Sol·licituds per parlar",
+    "approve": "Aprova",
+    "deny": "Denega",
+    "controls": {
+      "mute": "Silencia",
+      "unmute": "Activa el micro",
+      "request": "Demana",
+      "stream": "Transmissió",
+      "leave": "Surt"
+    },
+    "joinLive": "Uneix-te al directe",
+    "startRoom": "Inicia la sala",
+    "notStarted": "La sala encara no ha començat",
+    "endRoom": "Finalitza la sala",
+    "hasEnded": "Aquesta sala ha acabat",
+    "endFailed": "No s'ha pogut finalitzar la sala",
+    "peakListeners": "Màxim d'oients",
+    "totalJoined": "Total d'unions",
+    "roomEnded": "La sala ha acabat",
+    "inRoom_one": "{{count}} a la sala",
+    "inRoom_many": "{{count}} a la sala",
+    "inRoom_other": "{{count}} a la sala",
+    "speakingCount_one": "{{count}} parlant",
+    "speakingCount_many": "{{count}} parlant",
+    "speakingCount_other": "{{count}} parlant",
+    "listeningCount_one": "{{count}} escoltant",
+    "listeningCount_many": "{{count}} escoltant",
+    "listeningCount_other": "{{count}} escoltant",
+    "listeningWithHost_one": "{{count}} escoltant · {{host}}",
+    "listeningWithHost_many": "{{count}} escoltant · {{host}}",
+    "listeningWithHost_other": "{{count}} escoltant · {{host}}"
   },
   "common": {
     "copied": "Copiat",
@@ -1730,7 +1878,10 @@
     "moveLeft": "Mou a l’esquerra",
     "moveRight": "Mou a la dreta",
     "searching": "S’està cercant…",
-    "noResults": "Cap resultat"
+    "noResults": "Cap resultat",
+    "invalidDate": "Data no vàlida",
+    "openOnWeb": "Obre a mention.org",
+    "comingToApp": "Aquesta pantalla arribarà aviat a l’app."
   },
   "fediverse": {
     "sheet": {
@@ -1864,7 +2015,8 @@
   "rightBar": {
     "about": "Quant a",
     "oxyTerms": "Condicions d’Oxy",
-    "cookies": "Galetes"
+    "cookies": "Galetes",
+    "madeWith": "Fet amb ❤️ al 🌎 per Oxy™."
   },
   "agora": {
     "noParticipants": "Encara no hi ha participants",
@@ -1899,7 +2051,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Llista"
+      "title": "Llista",
+      "loadError": "No s'ha pogut carregar la llista",
+      "notFound": "No s'ha trobat la llista"
     },
     "tabs": {
       "posts": "Publicacions",
@@ -1966,7 +2120,14 @@
       "followed": "Llistes que segueixes"
     },
     "signInRequired": "Inicia la sessió per fer servir les llistes",
-    "signInRequiredDesc": "Les llistes agrupen els comptes que vols llegir junts. Les que creïs o segueixis apareixeran aquí."
+    "signInRequiredDesc": "Les llistes agrupen els comptes que vols llegir junts. Les que creïs o segueixis apareixeran aquí.",
+    "untitled": "Llista sense títol",
+    "card": {
+      "by": "Llista de @{{user}}",
+      "moderationBy": "Llista de moderació de @{{user}}"
+    },
+    "byName": "Llista de {{name}}",
+    "shareTitle": "Fes un cop d'ull a aquesta llista"
   },
   "feeds": {
     "marketplace": {
@@ -1981,7 +2142,23 @@
         "topics": "Temes",
         "reviews": "Ressenyes"
       },
-      "reviewPlaceholder": "Comparteix què penses d'aquest flux (opcional)"
+      "reviewPlaceholder": "Comparteix què penses d'aquest flux (opcional)",
+      "starsOutOfFive": "{{rating}} de 5 estrelles",
+      "rating": "Valoració",
+      "shareMessage": "Fes un cop d'ull a «{{title}}» a Mention!",
+      "reviewSubmitted": "S'ha enviat la ressenya",
+      "reviewFailed": "No s'ha pogut enviar la ressenya",
+      "openInfo": "Obre la informació del flux",
+      "pin": "Fixa el flux",
+      "unpin": "Deixa de fixar el flux",
+      "loadMoreReviews": "Carrega més ressenyes",
+      "by": "De",
+      "reportPrompt": "Alguna cosa no va bé? Fes-nos-ho saber.",
+      "report": "Denuncia el flux",
+      "reportSubmitted": "S'ha enviat la denúncia",
+      "stars_one": "{{count}} estrella",
+      "stars_many": "{{count}} d'estrelles",
+      "stars_other": "{{count}} estrelles"
     },
     "builder": {
       "notAllowed": "No pots editar aquest flux.",
@@ -2017,7 +2194,8 @@
       "saved": "Flux desat",
       "saveFailed": "No s'ha pogut desar el flux",
       "signInRequired": "Inicia la sessió per crear un feed",
-      "signInRequiredDesc": "Els feeds personalitzats es desen al teu compte, perquè els puguis fixar i compartir."
+      "signInRequiredDesc": "Els feeds personalitzats es desen al teu compte, perquè els puguis fixar i compartir.",
+      "removeAccount": "Elimina {{user}}"
     },
     "untitled": "Flux",
     "title": "Fluxos",
@@ -2256,7 +2434,21 @@
       "people_other": "{{count}} persones hi publiquen",
       "people_many": "{{count}} de persones hi publiquen"
     },
-    "subscriberCount_many": "{{count}} de subscriptors"
+    "subscriberCount_many": "{{count}} de subscriptors",
+    "card": {
+      "by": "Flux de @{{user}}",
+      "pinnedBy_one": "Fixat per {{count}} usuari",
+      "pinnedBy_many": "Fixat per {{count}} d'usuaris",
+      "pinnedBy_other": "Fixat per {{count}} usuaris"
+    },
+    "pinNamed": "Fixa {{name}}",
+    "unpinNamed": "Deixa de fixar {{name}}",
+    "memberCount_one": "{{count}} membre",
+    "memberCount_many": "{{count}} de membres",
+    "memberCount_other": "{{count}} membres",
+    "likeCount_one": "{{count}} m'agrada",
+    "likeCount_many": "{{count}} de m'agrada",
+    "likeCount_other": "{{count}} m'agrada"
   },
   "starterPacks": {
     "title": "Paquets d'inici",
@@ -2277,7 +2469,57 @@
       "newPack": "Paquet d'inici nou",
       "loadError": "No s'han pogut carregar els teus paquets d'inici",
       "toggleFailed": "Alguna cosa ha anat malament"
-    }
+    },
+    "form": {
+      "name": "Nom",
+      "namePlaceholder": "p. ex. Gent de tecnologia per seguir",
+      "addAccountsCount": "Afegeix comptes ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Edita el paquet d'inici",
+      "loadError": "No s'ha pogut carregar aquest paquet d'inici",
+      "notOwner": "Només pots editar els teus propis paquets d'inici",
+      "limit": "Un paquet d'inici pot tenir fins a {{max}} comptes",
+      "updated": "S'ha actualitzat el paquet d'inici",
+      "updateFailed": "No s'ha pogut actualitzar el paquet d'inici",
+      "deleteTitle": "Vols suprimir el paquet d'inici?",
+      "deleteMessage": "Això elimina el paquet definitivament. No es pot desfer.",
+      "deleteFailed": "No s'ha pogut suprimir el paquet d'inici",
+      "added": "Afegit",
+      "memberAdded": "{{name}} afegit",
+      "addMember": "Afegeix {{name}}",
+      "alreadyAdded": "{{name}} ja s'ha afegit",
+      "removeMember": "Elimina {{name}}",
+      "descriptionPlaceholder": "De què tracta aquest paquet d'inici?",
+      "full": "Aquest paquet d'inici és ple. Treu un compte per afegir-ne un altre.",
+      "membersCount": "Membres ({{count}})",
+      "emptyMembers": "Cerca a dalt per afegir persones a aquest paquet d'inici",
+      "delete": "Suprimeix el paquet d'inici"
+    },
+    "detail": {
+      "title": "Paquet d'inici",
+      "accounts": "Comptes d'aquest paquet",
+      "loadError": "No s'ha pogut carregar el paquet d'inici",
+      "joined_one": "{{count}} s'hi ha unit",
+      "joined_many": "{{count}} de persones s'hi han unit",
+      "joined_other": "{{count}} s'hi han unit"
+    },
+    "new": "Nou",
+    "emptyDescription": "Crea un paquet d'inici per ajudar altres persones a descobrir comptes interessants",
+    "emptyExplore": "Sigues el primer a crear un paquet d'inici i ajuda altres persones a descobrir comptes interessants",
+    "card": {
+      "byYou": "Paquet d'inici teu",
+      "by": "Paquet d'inici de @{{user}}"
+    },
+    "accountCount_one": "{{count}} compte",
+    "accountCount_many": "{{count}} de comptes",
+    "accountCount_other": "{{count}} comptes",
+    "usedBy_one": "Utilitzat per {{count}} persona",
+    "usedBy_many": "Utilitzat per {{count}} de persones",
+    "usedBy_other": "Utilitzat per {{count}} persones",
+    "spotsLeft_one": "Queda {{count}} lloc",
+    "spotsLeft_many": "Queden {{count}} de llocs",
+    "spotsLeft_other": "Queden {{count}} llocs"
   },
   "moderation": {
     "show": "Mostra",
@@ -3305,7 +3547,8 @@
     "trendHidden": "Tendència amagada",
     "roomHidden": "Sala amagada",
     "linkCopied": "Enllaç copiat al porta-retalls",
-    "shareFailed": "No s'ha pogut compartir. Torna-ho a provar."
+    "shareFailed": "No s'ha pogut compartir. Torna-ho a provar.",
+    "moreOptions": "Més opcions"
   },
   "user": {
     "unknown": "Usuari desconegut"
@@ -3729,7 +3972,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Inicia la sessió per publicar ofertes de feina",
-    "signInRequiredDesc": "Les ofertes de feina es publiquen des d'un compte d'organització o de projecte que gestiones."
+    "signInRequiredDesc": "Les ofertes de feina es publiquen des d'un compte d'organització o de projecte que gestiones.",
+    "workplace": {
+      "onsite": "Presencial",
+      "hybrid": "Híbrid",
+      "remote": "En remot"
+    },
+    "employment": {
+      "fullTime": "Jornada completa",
+      "partTime": "Mitja jornada",
+      "contract": "Contracte",
+      "temporary": "Temporal",
+      "internship": "Pràctiques",
+      "volunteer": "Voluntariat",
+      "perDiem": "Per dia",
+      "other": "Altres"
+    },
+    "interval": {
+      "hour": "Hora",
+      "day": "Dia",
+      "week": "Setmana",
+      "month": "Mes",
+      "year": "Any"
+    },
+    "salary": {
+      "upTo": "Fins a {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Estafa o frau",
+      "discriminatory": "Discriminatori",
+      "alreadyFilled": "Lloc ja cobert",
+      "duplicate": "Oferta duplicada",
+      "misleading": "Informació enganyosa",
+      "other": "Altres"
+    },
+    "status": {
+      "paused": "En pausa",
+      "closed": "Tancada",
+      "expired": "Caducada",
+      "draft": "Esborrany"
+    }
   },
   "notFound": {
     "title": "Aquesta pàgina no existeix",
@@ -3757,38 +4039,38 @@
     "free": "Gratuït"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending",
-    "attendance_many": "{{count}} attending"
+    "title": "Esdeveniment",
+    "loading": "Carregant l'esdeveniment…",
+    "unavailable": "Aquest esdeveniment no està disponible.",
+    "retry": "Torna-ho a provar",
+    "cancelled": "Aquest esdeveniment s'ha cancel·lat.",
+    "signIn": "Inicia sessió per inscriure't",
+    "privacy": "L'assistència és privada per defecte. Els organitzadors poden veure la llista completa d'assistents.",
+    "public": "Mostra'm públicament",
+    "visible": "La teva assistència és pública.",
+    "private": "La teva assistència és privada.",
+    "saveVisibility": "Desa la visibilitat",
+    "register": "Inscriu-me",
+    "withdraw": "Cancel·la la meva assistència",
+    "fullRoster": "Mostra tots els assistents (només organitzadors)",
+    "publicRoster": "Mostra els assistents públics",
+    "rosterFailed": "No s'han pogut carregar els assistents.",
+    "attendee": "Assistent",
+    "privateLabel": "Privat",
+    "more": "Carrega'n més",
+    "edit": "Edita l'esdeveniment",
+    "cancel": "Cancel·la l'esdeveniment",
+    "cancelWarning": "La cancel·lació és definitiva. S'avisarà els assistents.",
+    "confirmCancel": "Confirma la cancel·lació",
+    "keep": "Mantén l'esdeveniment",
+    "failed": "No s'ha pogut desar. L'esdeveniment pot estar ple, tancat o haver canviat. Actualitza i torna-ho a provar.",
+    "noticeUpdated": "ha actualitzat un esdeveniment al qual assisteixes",
+    "noticeCancelled": "ha cancel·lat un esdeveniment al qual assisteixes",
+    "capacity": "Aforament (deixa-ho buit si és il·limitat)",
+    "manage": "Gestiona els detalls i l'assistència de l'esdeveniment",
+    "attendance_one": "{{count}} assistent",
+    "attendance_other": "{{count}} assistents",
+    "attendance_many": "{{count}} assistents"
   },
   "safety": {
     "contentUnavailable": "Aquest contingut no està disponible",
@@ -3849,7 +4131,11 @@
     },
     "trending": {
       "title": "Tendències ara",
-      "empty": "No hi ha temes en tendència disponibles"
+      "empty": "No hi ha temes en tendència disponibles",
+      "yesterday": "Ahir",
+      "dayTrends_one": "{{date}} · {{count}} tendència",
+      "dayTrends_many": "{{date}} · {{count}} de tendències",
+      "dayTrends_other": "{{date}} · {{count}} tendències"
     }
   },
   "discovery": {
@@ -3910,7 +4196,9 @@
       "packMembers_one": "{{count}} compte",
       "packMembers_other": "{{count}} comptes",
       "selected_one": "{{count}} per seguir",
-      "selected_other": "{{count}} per seguir"
+      "selected_other": "{{count}} per seguir",
+      "packMembers_many": "{{count}} de comptes",
+      "selected_many": "{{count}} per seguir"
     },
     "profile": {
       "title": "Fes-lo teu",
@@ -3935,7 +4223,9 @@
       "topics_one": "{{count}} tema",
       "topics_other": "{{count}} temes",
       "people_one": "{{count}} persona",
-      "people_other": "{{count}} persones"
+      "people_other": "{{count}} persones",
+      "topics_many": "{{count}} de temes",
+      "people_many": "{{count}} de persones"
     }
   },
   "privateMentions": {
@@ -4440,6 +4730,12 @@
       "noMatches": "Cap línia coincideix amb la cerca",
       "search": "Cerca a la transcripció",
       "seek": "Reprodueix des de {{time}}"
+    },
+    "embed": {
+      "sensitive": "Aquest vídeo està marcat com a sensible.",
+      "unavailable": "Aquest vídeo no està disponible.",
+      "watchOnMention": "Mira-ho a Mention",
+      "openOnMention": "Obre a Mention"
     }
   },
   "colorPreset": {
@@ -4549,5 +4845,18 @@
       "cardDescription": "{text}. Publicat per {author}."
     },
     "openApp": "Obre Mention"
+  },
+  "shortcuts": {
+    "nextPost": "Publicació següent",
+    "previousPost": "Publicació anterior",
+    "goHome": "Vés a l’inici",
+    "goActivity": "Vés a Activitat",
+    "goExplore": "Vés a Explora",
+    "goSaved": "Vés a Desats",
+    "goProfile": "Vés al perfil",
+    "showHelp": "Mostra les dreceres de teclat",
+    "closeModal": "Tanca el diàleg",
+    "title": "Dreceres de teclat",
+    "label": "Dreceres de teclat"
   }
 }

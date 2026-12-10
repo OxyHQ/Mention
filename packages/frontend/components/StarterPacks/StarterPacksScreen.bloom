@@ -29,12 +29,12 @@ func starterPacksPage(_ inner: View, canCreate: Bool) -> View {
       .backLabel(String(localized: "common.back", defaultValue: "Back"))
       .toolbar(
         Group {
-          if canCreate { Button("New").onPress { push(href: "/starter-packs/create") } }
+          if canCreate { Button(String(localized: "starterPacks.new", defaultValue: "New")).onPress { push(href: "/starter-packs/create") } }
         },
       )
       .inPage(),
   )
-  .documentTitle("Starter Packs")
+  .documentTitle(starterPacksTitle())
 }
 
 /// Three cards' skeleton (`StarterPackCardSkeleton`), while the packs are read.
@@ -90,9 +90,9 @@ struct StarterPacksDirectory: View {
       StarterPacksSkeleton()
     } else if packs.isEmpty {
       // `illustration: 'collections'`, 36 above and below, 20 at the sides; the strings are the original's own.
-      EmptyState("No starter packs yet")
+      EmptyState(String(localized: "profile.starterPacks.empty", defaultValue: "No starter packs yet"))
       .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
-      .description("Create a starter pack to help others discover great accounts")
+      .description(String(localized: "starterPacks.emptyDescription", defaultValue: "Create a starter pack to help others discover great accounts"))
       .action(
         Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { push(href: "/starter-packs/create") },
       )

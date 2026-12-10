@@ -14,11 +14,9 @@ import Session
 /// The column the page reads in (`maxWidth: 672`).
 let EVENT_COLUMN = 672.0
 
-func eventText(_ key: String, _ fallback: String) -> String { String(localized: "events.\(key)", defaultValue: fallback) }
-
 /// When the event is, as the original prints it (`toLocaleString`).
 func eventDateText(_ iso: String) -> String {
-  guard let date = Date.parse(iso8601: iso) else { return "Invalid Date" }
+  guard let date = Date.parse(iso8601: iso) else { return String(localized: "common.invalidDate", defaultValue: "Invalid Date") }
   return date.formatted(.dateTime.year().month(.defaultDigits).day().hour().minute().second())
 }
 
@@ -127,34 +125,34 @@ public struct EventScreen: View {
     VStack(alignment: .leading, spacing: .lg) {
       if !closed || current.attendingPublicly {
         Text(
-          eventText("privacy", "Attendance is private by default. Organizers can see the complete attendee list."),
+          String(localized: "events.privacy", defaultValue: "Attendance is private by default. Organizers can see the complete attendee list."),
         ).font("14")
         .foregroundStyle(.muted)
         HStack(spacing: .md) {
           Toggle(Binding(get: visibleChoice(current), set: { value in publiclyVisible = closed ? false : value }))
-          .label(eventText("public", "Show me publicly"))
-          Text(eventText("public", "Show me publicly")).font("14")
+          .label(String(localized: "events.public", defaultValue: "Show me publicly"))
+          Text(String(localized: "events.public", defaultValue: "Show me publicly")).font("14")
         }
         .align(.center)
         if current.attending {
           Text(
             current.attendingPublicly
-              ? eventText("visible", "Your attendance is public.")
-              : eventText("private", "Your attendance is private."),
+              ? String(localized: "events.visible", defaultValue: "Your attendance is public.")
+              : String(localized: "events.private", defaultValue: "Your attendance is private."),
           ).font("14")
-          Button(eventText("saveVisibility", "Save visibility choice"))
+          Button(String(localized: "events.saveVisibility", defaultValue: "Save visibility choice"))
           .frame(width: .full)
           .disabled(busy || (closed && visibleChoice(current)))
           .onPress { Task { await run(eventRegisterRequest(id, publiclyVisible: visibleChoice(current))) } }
         } else {
-          Button(eventText("register", "Register"))
+          Button(String(localized: "events.register", defaultValue: "Register"))
           .frame(width: .full)
           .disabled(busy || eventFull(current))
           .onPress { Task { await run(eventRegisterRequest(id, publiclyVisible: visibleChoice(current))) } }
         }
       }
       if current.attending {
-        Button(eventText("withdraw", "Cancel my attendance"))
+        Button(String(localized: "events.withdraw", defaultValue: "Cancel my attendance"))
         .frame(width: .full)
         .disabled(busy)
         .onPress { Task { await run(eventWithdrawRequest(id)) } }
@@ -166,15 +164,15 @@ public struct EventScreen: View {
   func rosterList() -> View {
     VStack(alignment: .leading, spacing: .lg) {
       if attendeesFailed {
-        Text(eventText("rosterFailed", "Could not load attendees.")).font("14")
+        Text(String(localized: "events.rosterFailed", defaultValue: "Could not load attendees.")).font("14")
       } else {
         for attendee in attendees {
-          Text("\(attendee.displayName ?? eventText("attendee", "Attendee"))\(attendee.isPublic ? "" : " · \(eventText("privateLabel", "Private"))")").font("14")
+          Text("\(attendee.displayName ?? String(localized: "events.attendee", defaultValue: "Attendee"))\(attendee.isPublic ? "" : " · \(String(localized: "events.privateLabel", defaultValue: "Private"))")").font("14")
           .id(attendee.id)
         }
       }
       if let cursor = attendeesNext {
-        Button(eventText("more", "Load more")).frame(width: .full).disabled(attendeesLoading).onPress { Task { await readRoster(cursor) } }
+        Button(String(localized: "events.more", defaultValue: "Load more")).frame(width: .full).disabled(attendeesLoading).onPress { Task { await readRoster(cursor) } }
       }
     }
     .frame(width: .full)
@@ -192,17 +190,17 @@ public struct EventScreen: View {
       ).font("14")
       .foregroundStyle(.muted)
       if current.cancelled {
-        Text(eventText("cancelled", "This event has been cancelled.")).font("14").weight(.bold)
+        Text(String(localized: "events.cancelled", defaultValue: "This event has been cancelled.")).font("14").weight(.bold)
       }
       if session.signedIn {
         attendance(current, closed: closed)
       } else {
-        Button(eventText("signIn", "Sign in to register")).frame(width: .full).onPress { session.signIn() }
+        Button(String(localized: "events.signIn", defaultValue: "Sign in to register")).frame(width: .full).onPress { session.signIn() }
       }
       Button(
         current.canManage
-          ? eventText("fullRoster", "View all attendees (organizers only)")
-          : eventText("publicRoster", "View public attendees"),
+          ? String(localized: "events.fullRoster", defaultValue: "View all attendees (organizers only)")
+          : String(localized: "events.publicRoster", defaultValue: "View public attendees"),
       )
       .frame(width: .full)
       .onPress {
@@ -212,19 +210,19 @@ public struct EventScreen: View {
       }
       if roster { rosterList() }
       if current.canManage && !current.cancelled {
-        Button(eventText("edit", "Edit event")).frame(width: .full).disabled(busy).onPress { editing = current }
-        Button(eventText("cancel", "Cancel event")).frame(width: .full).disabled(busy).onPress { confirmCancel = true }
+        Button(String(localized: "events.edit", defaultValue: "Edit event")).frame(width: .full).disabled(busy).onPress { editing = current }
+        Button(String(localized: "events.cancel", defaultValue: "Cancel event")).frame(width: .full).disabled(busy).onPress { confirmCancel = true }
         if confirmCancel {
-          Text(eventText("cancelWarning", "Cancellation is permanent. Attendees will be notified.")).font("14")
-          Button(eventText("confirmCancel", "Confirm cancellation"))
+          Text(String(localized: "events.cancelWarning", defaultValue: "Cancellation is permanent. Attendees will be notified.")).font("14")
+          Button(String(localized: "events.confirmCancel", defaultValue: "Confirm cancellation"))
           .frame(width: .full)
           .disabled(busy)
           .onPress { Task { await run(eventCancelRequest(id, revision: current.revision)) } }
-          Button(eventText("keep", "Keep event")).frame(width: .full).onPress { confirmCancel = false }
+          Button(String(localized: "events.keep", defaultValue: "Keep event")).frame(width: .full).onPress { confirmCancel = false }
         }
       }
       if saveFailed {
-        Text(eventText("failed", "Could not save. The event may be full, closed, or changed. Refresh and try again.")).font("14").role(.alert)
+        Text(String(localized: "events.failed", defaultValue: "Could not save. The event may be full, closed, or changed. Refresh and try again.")).font("14").role(.alert)
       }
     }
     .frame(width: .full)
@@ -237,8 +235,8 @@ public struct EventScreen: View {
       details(current)
     } else {
       VStack(alignment: .leading, spacing: .lg) {
-        Text(eventText("unavailable", "This event is unavailable.")).font("14")
-        Button(eventText("retry", "Try again")).frame(width: .full).onPress {
+        Text(String(localized: "events.unavailable", defaultValue: "This event is unavailable.")).font("14")
+        Button(String(localized: "events.retry", defaultValue: "Try again")).frame(width: .full).onPress {
           loading = true
           Task { await read() }
         }
@@ -258,7 +256,7 @@ public struct EventScreen: View {
     }
     .frame(width: .full)
     .topToolbar(
-      TopToolbar(eventText("title", "Event"))
+      TopToolbar(String(localized: "events.title", defaultValue: "Event"))
         .presentation(.floating)
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .inPage(),

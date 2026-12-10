@@ -156,7 +156,7 @@ struct PokesList: View {
       .tint(variant == "poke" ? .neutral : .accent)
       .size(.regular)
       .disabled(poking)
-      .label(undo ? "Unpoke" : "Poke")
+      .label(undo ? String(localized: "poke.undoAction", defaultValue: "Unpoke") : String(localized: "poke.action", defaultValue: "Poke"))
       .onPress { poke(userId, undo: undo) }
   }
 

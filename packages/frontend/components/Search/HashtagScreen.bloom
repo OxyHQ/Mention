@@ -32,8 +32,8 @@ public struct HashtagScreen: View {
         EntityFollowButton(
           entityType: .hashtag,
           entityId: hashtag(),
-          label: "Subscribe",
-          followingLabel: "Subscribed",
+          label: String(localized: "feeds.subscribe", defaultValue: "Subscribe"),
+          followingLabel: String(localized: "feeds.subscribed", defaultValue: "Subscribed"),
         )
       }
       .align(.center)

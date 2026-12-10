@@ -119,7 +119,9 @@ public struct FeedsScreen: View {
     let pinned = pins.isPinned(key)
     return FeedPinButton(
       pinned: pinned,
-      label: pinned ? "Unpin \(name)" : "Pin \(name)",
+      label: pinned
+        ? String(localized: "feeds.unpinNamed", args: ["name": name], defaultValue: "Unpin {name}")
+        : String(localized: "feeds.pinNamed", args: ["name": name], defaultValue: "Pin {name}"),
       onPress: { pins.toggle(key, descriptor: descriptor, client) },
     )
   }
@@ -170,9 +172,11 @@ public struct FeedsScreen: View {
     var line = ""
     if let owner = feed.creator?.username { line = "@\(owner)" }
     if let members = feed.memberCount, members > 0 {
-      line += " · \(formatCompactNumber(Double(members))) members"
+      line += " · \(String(localized: "feeds.memberCount", count: members, args: ["count": formatCompactNumber(Double(members))], defaultValue: members == 1 ? "{count} member" : "{count} members"))"
     }
-    if let likes = feed.likeCount, likes > 0 { line += " · \(formatCompactNumber(Double(likes))) likes" }
+    if let likes = feed.likeCount, likes > 0 {
+      line += " · \(String(localized: "feeds.likeCount", count: likes, args: ["count": formatCompactNumber(Double(likes))], defaultValue: likes == 1 ? "{count} like" : "{count} likes"))"
+    }
     return line
   }
 

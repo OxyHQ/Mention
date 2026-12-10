@@ -542,21 +542,21 @@ public struct PostMenuButton: View {
                   ),
                 )
                 Divider()
-                Item("Your followers")
+                Item(String(localized: "compose.replySettings.followers", defaultValue: "Your followers"))
                 .checked(permission.contains(.followers))
                 .keepOpen()
                 .onPress {
                   handlers.replySettings
                   ?.change(shown(), postToggleAudience(permission, .followers), quotesOff)
                 }
-                Item("People you follow")
+                Item(String(localized: "compose.replySettings.following", defaultValue: "People you follow"))
                 .checked(permission.contains(.following))
                 .keepOpen()
                 .onPress {
                   handlers.replySettings
                   ?.change(shown(), postToggleAudience(permission, .following), quotesOff)
                 }
-                Item("People you mention")
+                Item(String(localized: "compose.replySettings.mentioned", defaultValue: "People you mention"))
                 .checked(permission.contains(.mentioned))
                 .keepOpen()
                 .onPress {

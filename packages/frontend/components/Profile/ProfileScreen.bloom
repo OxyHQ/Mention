@@ -990,7 +990,7 @@ struct ProfileListCell: View {
         Text(note).font(.md).foregroundStyle(.muted)
         if let href = item.web {
           // The host's own fallback for a place still to come (its ComingScreen).
-          Button("Open on mention.org").style(.subtle).tint(.neutral).onPress { onWeb(href) }
+          Button(String(localized: "common.openOnWeb", defaultValue: "Open on mention.org")).style(.subtle).tint(.neutral).onPress { onWeb(href) }
         }
       }
       .padding(.horizontal, .lg)

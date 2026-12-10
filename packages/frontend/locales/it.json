@@ -870,7 +870,17 @@
     "inCommunity": "in !{{handle}}",
     "sources": "Fonti",
     "imageWithoutAlt": "Immagine",
-    "openPost": "Apri il post"
+    "openPost": "Apri il post",
+    "poll": {
+      "ended": "Terminato",
+      "active": "Attivo",
+      "votes_one": "{{count}} voto",
+      "votes_many": "{{count}} di voti",
+      "votes_other": "{{count}} voti"
+    },
+    "share": {
+      "sharedPost": "{{who}} ha condiviso un post"
+    }
   },
   "navigation": {
     "menu": "Menu di navigazione",
@@ -1100,7 +1110,8 @@
       "share": "Condividi…",
       "copyLinkFailed": "Impossibile copiare il link",
       "more": "Altre opzioni per @{{handle}}",
-      "askAlia": "Chiedi ad Alia di @{{handle}}"
+      "askAlia": "Chiedi ad Alia di @{{handle}}",
+      "analytics": "Statistiche"
     },
     "allo": {
       "notInstalled": "Allo non è installata. Scarica Allo per scrivere a @{{handle}}, oppure continua sul web."
@@ -1131,7 +1142,8 @@
     "blocked": "@{{username}} è stato bloccato",
     "feeds": {
       "empty": "Ancora nessun feed",
-      "emptyDescription": "Qui compariranno i feed pubblicati da questo account."
+      "emptyDescription": "Qui compariranno i feed pubblicati da questo account.",
+      "untitled": "Senza titolo"
     },
     "lists": {
       "empty": "Ancora nessuna lista",
@@ -1248,7 +1260,15 @@
       "website": "Sito web",
       "trust": "Fiducia",
       "trustScore": "Percentuale di fiducia",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "Lui",
+        "she_her": "Lei",
+        "they_them": "Loro",
+        "he_they": "Lui/loro",
+        "she_they": "Lei/loro",
+        "it_its": "Esso"
+      }
     },
     "connections": {
       "whoMayKnow": "Persone che potresti conoscere"
@@ -1295,7 +1315,8 @@
       "expoSDK": "SDK Expo",
       "apiUrl": "URL API",
       "systemInfo": "Informazioni di sistema",
-      "title": "Informazioni"
+      "title": "Informazioni",
+      "unknown": "Sconosciuto"
     },
     "sections": {
       "supportFeedback": "Supporto e feedback"
@@ -1589,7 +1610,11 @@
         "mostRecentDesc": "Dai priorità ai post più recenti",
         "mostEngagedDesc": "Mostra i post con maggiore interazione",
         "balancedDesc": "Mix equilibrato di contenuti recenti e coinvolgenti",
-        "diverseDesc": "Massima diversità da diversi autori e argomenti"
+        "diverseDesc": "Massima diversità da diversi autori e argomenti",
+        "mostRecent": "Più recenti",
+        "mostEngaged": "Più interazioni",
+        "balanced": "Bilanciato",
+        "diverse": "Vario"
       },
       "resetToDefaults": "Ripristina predefiniti",
       "resetToDefaultsMessage": "Ripristinare tutte le impostazioni del feed ai valori predefiniti?",
@@ -1678,7 +1703,130 @@
     "saveFailed": "Impossibile salvare le impostazioni. Riprova."
   },
   "liveRooms": {
-    "liveBadge": "LIVE"
+    "liveBadge": "LIVE",
+    "topics": {
+      "gaming": "Videogiochi",
+      "art": "Arte",
+      "education": "Istruzione",
+      "health": "Salute",
+      "culture": "Cultura",
+      "crypto": "Criptovalute",
+      "ai": "IA"
+    },
+    "create": {
+      "scheduleMissing": "Inserisci un orario di inizio per programmare la stanza.",
+      "startFailed": "Stanza creata, ma non è stato possibile avviarla",
+      "schedule": "Programma (facoltativo)",
+      "schedulePlaceholder": "es. 2024-03-20 14:00",
+      "startNow": "Inizia ora",
+      "scheduleRoom": "Programma stanza"
+    },
+    "insights": {
+      "current": "Attuali",
+      "peak": "Picco",
+      "totalJoined": "Totale partecipanti",
+      "breakdown": "Dettaglio",
+      "tags": "Tag",
+      "details": "Dettagli",
+      "started": "Iniziata"
+    },
+    "speakers": "Relatori",
+    "listeners": "Ascoltatori",
+    "stream": {
+      "copy": "Copia {{label}}",
+      "copied": "{{label}} copiato",
+      "started": "Streaming avviato",
+      "startFailed": "Impossibile avviare lo streaming",
+      "keyFailed": "Impossibile generare la chiave di streaming",
+      "urlRequired": "L'URL dello streaming è obbligatorio",
+      "infoUpdated": "Informazioni dello streaming aggiornate",
+      "infoUpdateFailed": "Impossibile aggiornare le informazioni dello streaming",
+      "uploadFailed": "Impossibile caricare l'immagine",
+      "urlPlaceholder": "URL dello streaming (m3u8, Icecast, ecc.)",
+      "rtmpUrl": "URL RTMP",
+      "keyLabel": "Chiave di streaming",
+      "rtmpHint": "Usali in OBS o nella tua app di streaming. L'audio verrà riprodotto nella stanza appena inizi lo streaming.",
+      "regenerate": "Rigenera chiave",
+      "generating": "Generazione della chiave di streaming...",
+      "infoSection": "Informazioni sullo streaming (facoltative)",
+      "cover": "Immagine di copertina",
+      "save": "Salva informazioni dello streaming",
+      "start": "Avvia streaming",
+      "title": "Configurazione streaming",
+      "urlTab": "URL streaming",
+      "externalTab": "App esterna",
+      "stopped": "Streaming interrotto",
+      "stopFailed": "Impossibile interrompere lo streaming",
+      "queueFinished": "Coda dei podcast terminata",
+      "skipped": "Passato all'episodio successivo",
+      "skipFailed": "Impossibile passare all'episodio successivo",
+      "untitled": "Diretta",
+      "skip": "Passa all'episodio successivo",
+      "stop": "Interrompi streaming"
+    },
+    "startFailed": "Impossibile avviare la stanza",
+    "cannotStart": "La stanza non può essere avviata",
+    "settings": {
+      "recordingStarted": "Registrazione avviata",
+      "recordingSaved": "Registrazione salvata",
+      "startRecordingFailed": "Impossibile avviare la registrazione",
+      "stopRecordingFailed": "Impossibile interrompere la registrazione",
+      "deleted": "Stanza eliminata",
+      "deleteFailed": "Impossibile eliminare la stanza",
+      "title": "Impostazioni stanza",
+      "recording": "Registrazione",
+      "recordingNow": "Registrazione in corso (max 1 h)",
+      "recordingHint": "Registra l'audio della stanza per riascoltarlo",
+      "stop": "Interrompi",
+      "start": "Avvia",
+      "delete": "Elimina stanza",
+      "deleteHint": "Rimuovi definitivamente questa stanza"
+    },
+    "host": "Host",
+    "speaker": "Relatore",
+    "stopFailed": "Impossibile interrompere la sessione",
+    "nowLive": "La stanza è in diretta!",
+    "collapse": "Comprimi",
+    "scheduledBadge": "PROGRAMMATA",
+    "recBadge": "REC",
+    "endedBadge": "TERMINATA",
+    "end": "Termina",
+    "starting": "Avvio...",
+    "goLive": "Vai in diretta",
+    "micDenied": "Accesso al microfono negato. Consenti il microfono nelle impostazioni del browser per parlare.",
+    "listenersCount": "Ascoltatori ({{count}})",
+    "participantsCount": "Partecipanti ({{count}})",
+    "requests": "Richieste di parola",
+    "approve": "Approva",
+    "deny": "Rifiuta",
+    "controls": {
+      "mute": "Disattiva microfono",
+      "unmute": "Attiva microfono",
+      "request": "Chiedi",
+      "stream": "Streaming",
+      "leave": "Esci"
+    },
+    "joinLive": "Partecipa alla diretta",
+    "startRoom": "Avvia stanza",
+    "notStarted": "La stanza non è ancora iniziata",
+    "endRoom": "Termina stanza",
+    "hasEnded": "Questa stanza è terminata",
+    "endFailed": "Impossibile terminare la stanza",
+    "peakListeners": "Picco di ascoltatori",
+    "totalJoined": "Totale partecipanti",
+    "roomEnded": "La stanza è terminata",
+    "inRoom_one": "{{count}} nella stanza",
+    "inRoom_many": "{{count}} nella stanza",
+    "inRoom_other": "{{count}} nella stanza",
+    "speakingCount_one": "{{count}} parla",
+    "speakingCount_many": "{{count}} parlano",
+    "speakingCount_other": "{{count}} parlano",
+    "listeningCount_one": "{{count}} ascolta",
+    "listeningCount_many": "{{count}} ascoltano",
+    "listeningCount_other": "{{count}} ascoltano",
+    "listeningWithHost_one": "{{count}} ascolta · {{host}}",
+    "listeningWithHost_many": "{{count}} ascoltano · {{host}}",
+    "listeningWithHost_other": "{{count}} ascoltano · {{host}}"
   },
   "common": {
     "copied": "Copiato",
@@ -1730,7 +1878,10 @@
     "moveLeft": "Sposta a sinistra",
     "moveRight": "Sposta a destra",
     "searching": "Ricerca in corso…",
-    "noResults": "Nessun risultato"
+    "noResults": "Nessun risultato",
+    "invalidDate": "Data non valida",
+    "openOnWeb": "Apri su mention.org",
+    "comingToApp": "Questa schermata arriverà presto nell’app."
   },
   "fediverse": {
     "sheet": {
@@ -1864,7 +2015,8 @@
   "rightBar": {
     "about": "Informazioni",
     "oxyTerms": "Termini di Oxy",
-    "cookies": "Cookie"
+    "cookies": "Cookie",
+    "madeWith": "Fatto con ❤️ nel 🌎 da Oxy™."
   },
   "agora": {
     "noParticipants": "Ancora nessun partecipante",
@@ -1899,7 +2051,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Lista"
+      "title": "Lista",
+      "loadError": "Impossibile caricare la lista",
+      "notFound": "Lista non trovata"
     },
     "tabs": {
       "posts": "Post",
@@ -1966,7 +2120,14 @@
       "followed": "Liste seguite"
     },
     "signInRequired": "Accedi per usare le liste",
-    "signInRequiredDesc": "Le liste raggruppano gli account che vuoi leggere insieme. Quelle che crei o segui compaiono qui."
+    "signInRequiredDesc": "Le liste raggruppano gli account che vuoi leggere insieme. Quelle che crei o segui compaiono qui.",
+    "untitled": "Lista senza titolo",
+    "card": {
+      "by": "Lista di @{{user}}",
+      "moderationBy": "Lista di moderazione di @{{user}}"
+    },
+    "byName": "Lista di {{name}}",
+    "shareTitle": "Dai un'occhiata a questa lista"
   },
   "feeds": {
     "marketplace": {
@@ -1981,7 +2142,23 @@
         "topics": "Argomenti",
         "reviews": "Recensioni"
       },
-      "reviewPlaceholder": "Condividi le tue opinioni su questo feed (opzionale)"
+      "reviewPlaceholder": "Condividi le tue opinioni su questo feed (opzionale)",
+      "starsOutOfFive": "{{rating}} stelle su 5",
+      "rating": "Valutazione",
+      "shareMessage": "Dai un'occhiata a \"{{title}}\" su Mention!",
+      "reviewSubmitted": "Recensione inviata",
+      "reviewFailed": "Impossibile inviare la recensione",
+      "openInfo": "Apri info del feed",
+      "pin": "Fissa feed",
+      "unpin": "Rimuovi feed fissato",
+      "loadMoreReviews": "Carica altre recensioni",
+      "by": "Di",
+      "reportPrompt": "Qualcosa non va? Faccelo sapere.",
+      "report": "Segnala feed",
+      "reportSubmitted": "Segnalazione inviata",
+      "stars_one": "{{count}} stella",
+      "stars_many": "{{count}} di stelle",
+      "stars_other": "{{count}} stelle"
     },
     "builder": {
       "notAllowed": "Non puoi modificare questo feed.",
@@ -2017,7 +2194,8 @@
       "saved": "Feed salvato",
       "saveFailed": "Impossibile salvare il feed",
       "signInRequired": "Accedi per creare un feed",
-      "signInRequiredDesc": "I feed personalizzati vengono salvati nel tuo account, così puoi fissarli e condividerli."
+      "signInRequiredDesc": "I feed personalizzati vengono salvati nel tuo account, così puoi fissarli e condividerli.",
+      "removeAccount": "Rimuovi {{user}}"
     },
     "untitled": "Feed",
     "title": "Feed",
@@ -2256,7 +2434,21 @@
       "people_other": "{{count}} persone che pubblicano",
       "people_many": "{{count}} persone che pubblicano"
     },
-    "subscriberCount_many": "{{count}} iscritti"
+    "subscriberCount_many": "{{count}} iscritti",
+    "card": {
+      "by": "Feed di @{{user}}",
+      "pinnedBy_one": "Fissato da {{count}} utente",
+      "pinnedBy_many": "Fissato da {{count}} di utenti",
+      "pinnedBy_other": "Fissato da {{count}} utenti"
+    },
+    "pinNamed": "Fissa {{name}}",
+    "unpinNamed": "Rimuovi {{name}} dai fissati",
+    "memberCount_one": "{{count}} membro",
+    "memberCount_many": "{{count}} di membri",
+    "memberCount_other": "{{count}} membri",
+    "likeCount_one": "{{count}} mi piace",
+    "likeCount_many": "{{count}} di mi piace",
+    "likeCount_other": "{{count}} mi piace"
   },
   "starterPacks": {
     "title": "Starter pack",
@@ -2277,7 +2469,57 @@
       "newPack": "Nuovo starter pack",
       "loadError": "Impossibile caricare i tuoi starter pack",
       "toggleFailed": "Qualcosa è andato storto"
-    }
+    },
+    "form": {
+      "name": "Nome",
+      "namePlaceholder": "es. Persone del mondo tech da seguire",
+      "addAccountsCount": "Aggiungi account ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Modifica starter pack",
+      "loadError": "Impossibile caricare questo starter pack",
+      "notOwner": "Puoi modificare solo i tuoi starter pack",
+      "limit": "Uno starter pack può contenere fino a {{max}} account",
+      "updated": "Starter pack aggiornato",
+      "updateFailed": "Impossibile aggiornare lo starter pack",
+      "deleteTitle": "Eliminare lo starter pack?",
+      "deleteMessage": "Il pack verrà rimosso definitivamente. L'azione non può essere annullata.",
+      "deleteFailed": "Impossibile eliminare lo starter pack",
+      "added": "Aggiunto",
+      "memberAdded": "{{name}} aggiunto",
+      "addMember": "Aggiungi {{name}}",
+      "alreadyAdded": "{{name}} è già stato aggiunto",
+      "removeMember": "Rimuovi {{name}}",
+      "descriptionPlaceholder": "Di cosa parla questo starter pack?",
+      "full": "Questo starter pack è pieno. Rimuovi un account per aggiungerne un altro.",
+      "membersCount": "Membri ({{count}})",
+      "emptyMembers": "Cerca qui sopra per aggiungere persone a questo starter pack",
+      "delete": "Elimina starter pack"
+    },
+    "detail": {
+      "title": "Starter pack",
+      "accounts": "Account in questo pack",
+      "loadError": "Impossibile caricare lo starter pack",
+      "joined_one": "{{count}} iscritto",
+      "joined_many": "{{count}} di iscritti",
+      "joined_other": "{{count}} iscritti"
+    },
+    "new": "Nuovo",
+    "emptyDescription": "Crea uno starter pack per aiutare gli altri a scoprire account interessanti",
+    "emptyExplore": "Crea per primo uno starter pack e aiuta gli altri a scoprire account interessanti",
+    "card": {
+      "byYou": "Starter pack creato da te",
+      "by": "Starter pack di @{{user}}"
+    },
+    "accountCount_one": "{{count}} account",
+    "accountCount_many": "{{count}} di account",
+    "accountCount_other": "{{count}} account",
+    "usedBy_one": "Usato da {{count}} persona",
+    "usedBy_many": "Usato da {{count}} di persone",
+    "usedBy_other": "Usato da {{count}} persone",
+    "spotsLeft_one": "{{count}} posto rimasto",
+    "spotsLeft_many": "{{count}} di posti rimasti",
+    "spotsLeft_other": "{{count}} posti rimasti"
   },
   "moderation": {
     "show": "Mostra",
@@ -3305,7 +3547,8 @@
     "trendHidden": "Tendenza nascosta",
     "roomHidden": "Stanza nascosta",
     "linkCopied": "Link copiato negli appunti",
-    "shareFailed": "Impossibile condividere. Riprova."
+    "shareFailed": "Impossibile condividere. Riprova.",
+    "moreOptions": "Altre opzioni"
   },
   "user": {
     "unknown": "Utente sconosciuto"
@@ -3729,7 +3972,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Accedi per pubblicare offerte di lavoro",
-    "signInRequiredDesc": "Le offerte di lavoro sono pubblicate da un account di organizzazione o di progetto che gestisci."
+    "signInRequiredDesc": "Le offerte di lavoro sono pubblicate da un account di organizzazione o di progetto che gestisci.",
+    "workplace": {
+      "onsite": "In sede",
+      "hybrid": "Ibrido",
+      "remote": "Da remoto"
+    },
+    "employment": {
+      "fullTime": "Tempo pieno",
+      "partTime": "Tempo parziale",
+      "contract": "Contratto",
+      "temporary": "Temporaneo",
+      "internship": "Tirocinio",
+      "volunteer": "Volontariato",
+      "perDiem": "A giornata",
+      "other": "Altro"
+    },
+    "interval": {
+      "hour": "Ora",
+      "day": "Giorno",
+      "week": "Settimana",
+      "month": "Mese",
+      "year": "Anno"
+    },
+    "salary": {
+      "upTo": "Fino a {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Truffa o frode",
+      "discriminatory": "Discriminatorio",
+      "alreadyFilled": "Posizione già coperta",
+      "duplicate": "Annuncio duplicato",
+      "misleading": "Informazioni fuorvianti",
+      "other": "Altro"
+    },
+    "status": {
+      "paused": "In pausa",
+      "closed": "Chiuso",
+      "expired": "Scaduto",
+      "draft": "Bozza"
+    }
   },
   "notFound": {
     "title": "Questa pagina non esiste",
@@ -3757,38 +4039,38 @@
     "free": "Gratis"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending",
-    "attendance_many": "{{count}} attending"
+    "title": "Evento",
+    "loading": "Caricamento dell'evento…",
+    "unavailable": "Questo evento non è disponibile.",
+    "retry": "Riprova",
+    "cancelled": "Questo evento è stato annullato.",
+    "signIn": "Accedi per iscriverti",
+    "privacy": "La partecipazione è privata per impostazione predefinita. Gli organizzatori possono vedere l'elenco completo dei partecipanti.",
+    "public": "Mostrami pubblicamente",
+    "visible": "La tua partecipazione è pubblica.",
+    "private": "La tua partecipazione è privata.",
+    "saveVisibility": "Salva la visibilità",
+    "register": "Iscriviti",
+    "withdraw": "Annulla la mia partecipazione",
+    "fullRoster": "Vedi tutti i partecipanti (solo organizzatori)",
+    "publicRoster": "Vedi i partecipanti pubblici",
+    "rosterFailed": "Impossibile caricare i partecipanti.",
+    "attendee": "Partecipante",
+    "privateLabel": "Privato",
+    "more": "Carica altro",
+    "edit": "Modifica evento",
+    "cancel": "Annulla evento",
+    "cancelWarning": "L'annullamento è definitivo. I partecipanti verranno avvisati.",
+    "confirmCancel": "Conferma annullamento",
+    "keep": "Mantieni evento",
+    "failed": "Impossibile salvare. L'evento potrebbe essere al completo, chiuso o modificato. Aggiorna e riprova.",
+    "noticeUpdated": "ha aggiornato un evento a cui partecipi",
+    "noticeCancelled": "ha annullato un evento a cui partecipi",
+    "capacity": "Capienza (lascia vuoto per illimitata)",
+    "manage": "Gestisci i dettagli e la partecipazione dell'evento",
+    "attendance_one": "{{count}} partecipante",
+    "attendance_other": "{{count}} partecipanti",
+    "attendance_many": "{{count}} partecipanti"
   },
   "safety": {
     "contentUnavailable": "Questo contenuto non è disponibile",
@@ -3849,7 +4131,11 @@
     },
     "trending": {
       "title": "Di tendenza ora",
-      "empty": "Nessun argomento di tendenza disponibile"
+      "empty": "Nessun argomento di tendenza disponibile",
+      "yesterday": "Ieri",
+      "dayTrends_one": "{{date}} · {{count}} tendenza",
+      "dayTrends_many": "{{date}} · {{count}} di tendenze",
+      "dayTrends_other": "{{date}} · {{count}} tendenze"
     }
   },
   "discovery": {
@@ -3910,7 +4196,9 @@
       "packMembers_one": "{{count}} account",
       "packMembers_other": "{{count}} account",
       "selected_one": "{{count}} da seguire",
-      "selected_other": "{{count}} da seguire"
+      "selected_other": "{{count}} da seguire",
+      "packMembers_many": "{{count}} di account",
+      "selected_many": "{{count}} da seguire"
     },
     "profile": {
       "title": "Rendilo tuo",
@@ -3935,7 +4223,9 @@
       "topics_one": "{{count}} argomento",
       "topics_other": "{{count}} argomenti",
       "people_one": "{{count}} persona",
-      "people_other": "{{count}} persone"
+      "people_other": "{{count}} persone",
+      "topics_many": "{{count}} di argomenti",
+      "people_many": "{{count}} di persone"
     }
   },
   "privateMentions": {
@@ -4440,6 +4730,12 @@
       "noMatches": "Nessuna riga corrisponde alla ricerca",
       "search": "Cerca nella trascrizione",
       "seek": "Riproduci da {{time}}"
+    },
+    "embed": {
+      "sensitive": "Questo video è contrassegnato come sensibile.",
+      "unavailable": "Questo video non è disponibile.",
+      "watchOnMention": "Guarda su Mention",
+      "openOnMention": "Apri su Mention"
     }
   },
   "colorPreset": {
@@ -4549,5 +4845,18 @@
       "cardDescription": "{text}. Pubblicato da {author}."
     },
     "openApp": "Apri Mention"
+  },
+  "shortcuts": {
+    "nextPost": "Post successivo",
+    "previousPost": "Post precedente",
+    "goHome": "Vai alla home",
+    "goActivity": "Vai ad Attività",
+    "goExplore": "Vai a Esplora",
+    "goSaved": "Vai ai Salvati",
+    "goProfile": "Vai al profilo",
+    "showHelp": "Mostra le scorciatoie da tastiera",
+    "closeModal": "Chiudi la finestra",
+    "title": "Scorciatoie da tastiera",
+    "label": "Scorciatoie da tastiera"
   }
 }

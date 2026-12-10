@@ -856,7 +856,16 @@
     "inCommunity": "in !{{handle}}",
     "sources": "Sources",
     "imageWithoutAlt": "Image",
-    "openPost": "Open the post"
+    "openPost": "Open the post",
+    "poll": {
+      "ended": "Ended",
+      "active": "Active",
+      "votes_one": "{{count}} vote",
+      "votes_other": "{{count}} votes"
+    },
+    "share": {
+      "sharedPost": "{{who}} shared a post"
+    }
   },
   "navigation": {
     "menu": "Navigation menu",
@@ -1082,7 +1091,8 @@
       "share": "Share…",
       "copyLinkFailed": "Couldn't copy the link",
       "more": "More options for @{{handle}}",
-      "askAlia": "Ask Alia about @{{handle}}"
+      "askAlia": "Ask Alia about @{{handle}}",
+      "analytics": "Analytics"
     },
     "allo": {
       "notInstalled": "Allo is not installed. Get Allo to message @{{handle}}, or continue on the web."
@@ -1113,7 +1123,8 @@
     "blocked": "@{{username}} has been blocked",
     "feeds": {
       "empty": "No feeds yet",
-      "emptyDescription": "Feeds published by this account will appear here."
+      "emptyDescription": "Feeds published by this account will appear here.",
+      "untitled": "Untitled"
     },
     "lists": {
       "empty": "No lists yet",
@@ -1228,7 +1239,15 @@
       "website": "Website",
       "trust": "Trust",
       "trustScore": "Trust score",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "He/him",
+        "she_her": "She/her",
+        "they_them": "They/them",
+        "he_they": "He/they",
+        "she_they": "She/they",
+        "it_its": "It/its"
+      }
     },
     "connections": {
       "whoMayKnow": "Who May Know"
@@ -1275,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "System information",
-      "title": "About"
+      "title": "About",
+      "unknown": "Unknown"
     },
     "sections": {
       "supportFeedback": "Support & Feedback"
@@ -1569,7 +1589,11 @@
         "mostRecentDesc": "Prioritize newest posts",
         "mostEngagedDesc": "Show posts with highest engagement",
         "balancedDesc": "Balanced mix of recent and engaging content",
-        "diverseDesc": "Maximum diversity from different authors and topics"
+        "diverseDesc": "Maximum diversity from different authors and topics",
+        "mostRecent": "Most Recent",
+        "mostEngaged": "Most Engaged",
+        "balanced": "Balanced",
+        "diverse": "Diverse"
       },
       "resetToDefaults": "Reset to Defaults",
       "resetToDefaultsMessage": "Reset all feed settings to their default values?",
@@ -1658,7 +1682,126 @@
     "saveFailed": "Could not save settings. Please try again."
   },
   "liveRooms": {
-    "liveBadge": "LIVE"
+    "liveBadge": "LIVE",
+    "topics": {
+      "gaming": "Gaming",
+      "art": "Art",
+      "education": "Education",
+      "health": "Health",
+      "culture": "Culture",
+      "crypto": "Crypto",
+      "ai": "AI"
+    },
+    "create": {
+      "scheduleMissing": "Enter a scheduled start time to schedule the room.",
+      "startFailed": "Room created but failed to start",
+      "schedule": "Schedule (Optional)",
+      "schedulePlaceholder": "e.g., 2024-03-20 14:00",
+      "startNow": "Start Now",
+      "scheduleRoom": "Schedule Room"
+    },
+    "insights": {
+      "current": "Current",
+      "peak": "Peak",
+      "totalJoined": "Total Joined",
+      "breakdown": "Breakdown",
+      "tags": "Tags",
+      "details": "Details",
+      "started": "Started"
+    },
+    "speakers": "Speakers",
+    "listeners": "Listeners",
+    "stream": {
+      "copy": "Copy {{label}}",
+      "copied": "{{label}} copied",
+      "started": "Stream started",
+      "startFailed": "Failed to start stream",
+      "keyFailed": "Failed to generate stream key",
+      "urlRequired": "Stream URL is required",
+      "infoUpdated": "Stream info updated",
+      "infoUpdateFailed": "Failed to update stream info",
+      "uploadFailed": "Failed to upload image",
+      "urlPlaceholder": "Stream URL (m3u8, Icecast, etc.)",
+      "rtmpUrl": "RTMP URL",
+      "keyLabel": "Stream Key",
+      "rtmpHint": "Use these in OBS or your streaming app. Audio will play in the room once you start streaming.",
+      "regenerate": "Regenerate key",
+      "generating": "Generating stream key...",
+      "infoSection": "Stream Info (optional)",
+      "cover": "Cover image",
+      "save": "Save Stream Info",
+      "start": "Start Stream",
+      "title": "Stream Setup",
+      "urlTab": "Stream URL",
+      "externalTab": "External App",
+      "stopped": "Stream stopped",
+      "stopFailed": "Failed to stop stream",
+      "queueFinished": "Podcast queue finished",
+      "skipped": "Skipped to the next episode",
+      "skipFailed": "Couldn't skip to the next episode",
+      "untitled": "Live Stream",
+      "skip": "Skip to next episode",
+      "stop": "Stop stream"
+    },
+    "startFailed": "Failed to start room",
+    "cannotStart": "Room cannot be started",
+    "settings": {
+      "recordingStarted": "Recording started",
+      "recordingSaved": "Recording saved",
+      "startRecordingFailed": "Failed to start recording",
+      "stopRecordingFailed": "Failed to stop recording",
+      "deleted": "Room deleted",
+      "deleteFailed": "Failed to delete room",
+      "title": "Room Settings",
+      "recording": "Recording",
+      "recordingNow": "Currently recording (max 1h)",
+      "recordingHint": "Record room audio for replay",
+      "stop": "Stop",
+      "start": "Start",
+      "delete": "Delete Room",
+      "deleteHint": "Permanently remove this room"
+    },
+    "host": "Host",
+    "speaker": "Speaker",
+    "stopFailed": "Failed to stop session",
+    "nowLive": "Room is now live!",
+    "collapse": "Collapse",
+    "scheduledBadge": "SCHEDULED",
+    "recBadge": "REC",
+    "endedBadge": "ENDED",
+    "end": "End",
+    "starting": "Starting...",
+    "goLive": "Go Live",
+    "micDenied": "Microphone access denied. Allow mic permission in your browser settings to speak.",
+    "listenersCount": "Listeners ({{count}})",
+    "participantsCount": "Participants ({{count}})",
+    "requests": "Requests to speak",
+    "approve": "Approve",
+    "deny": "Deny",
+    "controls": {
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "request": "Request",
+      "stream": "Stream",
+      "leave": "Leave"
+    },
+    "joinLive": "Join Live",
+    "startRoom": "Start Room",
+    "notStarted": "Room not started yet",
+    "endRoom": "End Room",
+    "hasEnded": "This room has ended",
+    "endFailed": "Failed to end room",
+    "peakListeners": "Peak listeners",
+    "totalJoined": "Total joined",
+    "roomEnded": "Room ended",
+    "inRoom_one": "{{count}} in room",
+    "inRoom_other": "{{count}} in room",
+    "speakingCount_one": "{{count}} speaking",
+    "speakingCount_other": "{{count}} speaking",
+    "listeningCount_one": "{{count}} listening",
+    "listeningCount_other": "{{count}} listening",
+    "listeningWithHost_one": "{{count}} listening · {{host}}",
+    "listeningWithHost_other": "{{count}} listening · {{host}}"
   },
   "common": {
     "copied": "Copied",
@@ -1710,7 +1853,10 @@
     "moveLeft": "Move left",
     "moveRight": "Move right",
     "searching": "Searching…",
-    "noResults": "No results"
+    "noResults": "No results",
+    "invalidDate": "Invalid Date",
+    "openOnWeb": "Open on mention.org",
+    "comingToApp": "This screen is coming to the app soon."
   },
   "fediverse": {
     "sheet": {
@@ -1844,7 +1990,8 @@
   "rightBar": {
     "about": "About",
     "oxyTerms": "Oxy Terms",
-    "cookies": "Cookies"
+    "cookies": "Cookies",
+    "madeWith": "Made with ❤️ in the 🌎 by Oxy™."
   },
   "agora": {
     "noParticipants": "No participants yet",
@@ -1879,7 +2026,9 @@
   },
   "lists": {
     "detail": {
-      "title": "List"
+      "title": "List",
+      "loadError": "Failed to load list",
+      "notFound": "List not found"
     },
     "tabs": {
       "posts": "Posts",
@@ -1946,7 +2095,14 @@
       "followed": "Followed lists"
     },
     "signInRequired": "Sign in to use lists",
-    "signInRequiredDesc": "Lists group the accounts you want to read together. The ones you create or follow appear here."
+    "signInRequiredDesc": "Lists group the accounts you want to read together. The ones you create or follow appear here.",
+    "untitled": "Untitled List",
+    "card": {
+      "by": "List by @{{user}}",
+      "moderationBy": "Moderation list by @{{user}}"
+    },
+    "byName": "List by {{name}}",
+    "shareTitle": "Check out this list"
   },
   "feeds": {
     "marketplace": {
@@ -1961,7 +2117,22 @@
         "topics": "Topics",
         "reviews": "Reviews"
       },
-      "reviewPlaceholder": "Share what you think about this feed (optional)"
+      "reviewPlaceholder": "Share what you think about this feed (optional)",
+      "starsOutOfFive": "{{rating}} of 5 stars",
+      "rating": "Rating",
+      "shareMessage": "Check out \"{{title}}\" on Mention!",
+      "reviewSubmitted": "Review submitted",
+      "reviewFailed": "Failed to submit review",
+      "openInfo": "Open feed info",
+      "pin": "Pin feed",
+      "unpin": "Unpin feed",
+      "loadMoreReviews": "Load more reviews",
+      "by": "By",
+      "reportPrompt": "Something wrong? Let us know.",
+      "report": "Report feed",
+      "reportSubmitted": "Report submitted",
+      "stars_one": "{{count}} star",
+      "stars_other": "{{count}} stars"
     },
     "builder": {
       "notAllowed": "You can't edit this feed.",
@@ -1997,7 +2168,8 @@
       "saved": "Feed saved",
       "saveFailed": "Couldn't save the feed",
       "signInRequired": "Sign in to build a feed",
-      "signInRequiredDesc": "Custom feeds are saved to your account, so you can pin and share them."
+      "signInRequiredDesc": "Custom feeds are saved to your account, so you can pin and share them.",
+      "removeAccount": "Remove {{user}}"
     },
     "untitled": "Feed",
     "title": "Feeds",
@@ -2234,7 +2406,18 @@
       "subtitle": "A live conversation",
       "people_one": "{{count}} person posting",
       "people_other": "{{count}} people posting"
-    }
+    },
+    "card": {
+      "by": "Feed by @{{user}}",
+      "pinnedBy_one": "Pinned by {{count}} user",
+      "pinnedBy_other": "Pinned by {{count}} users"
+    },
+    "pinNamed": "Pin {{name}}",
+    "unpinNamed": "Unpin {{name}}",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
+    "likeCount_one": "{{count}} like",
+    "likeCount_other": "{{count}} likes"
   },
   "starterPacks": {
     "title": "Starter Packs",
@@ -2255,7 +2438,53 @@
       "newPack": "New starter pack",
       "loadError": "Could not load your starter packs",
       "toggleFailed": "Something went wrong"
-    }
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "e.g. Tech people to follow",
+      "addAccountsCount": "Add accounts ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Edit starter pack",
+      "loadError": "Could not load this starter pack",
+      "notOwner": "You can only edit your own starter packs",
+      "limit": "A starter pack can hold up to {{max}} accounts",
+      "updated": "Starter pack updated",
+      "updateFailed": "Failed to update starter pack",
+      "deleteTitle": "Delete starter pack?",
+      "deleteMessage": "This permanently removes the pack. This cannot be undone.",
+      "deleteFailed": "Failed to delete starter pack",
+      "added": "Added",
+      "memberAdded": "{{name}} added",
+      "addMember": "Add {{name}}",
+      "alreadyAdded": "{{name}} already added",
+      "removeMember": "Remove {{name}}",
+      "descriptionPlaceholder": "What is this starter pack about?",
+      "full": "This starter pack is full. Remove an account to add another.",
+      "membersCount": "Members ({{count}})",
+      "emptyMembers": "Search above to add people to this starter pack",
+      "delete": "Delete starter pack"
+    },
+    "detail": {
+      "title": "Starter Pack",
+      "accounts": "Accounts in this pack",
+      "loadError": "Failed to load starter pack",
+      "joined_one": "{{count}} joined",
+      "joined_other": "{{count}} joined"
+    },
+    "new": "New",
+    "emptyDescription": "Create a starter pack to help others discover great accounts",
+    "emptyExplore": "Be the first to create a starter pack and help others discover great accounts",
+    "card": {
+      "byYou": "Starter pack by you",
+      "by": "Starter pack by @{{user}}"
+    },
+    "accountCount_one": "{{count}} account",
+    "accountCount_other": "{{count}} accounts",
+    "usedBy_one": "Used by {{count}} person",
+    "usedBy_other": "Used by {{count}} people",
+    "spotsLeft_one": "{{count}} spot left",
+    "spotsLeft_other": "{{count}} spots left"
   },
   "moderation": {
     "show": "Show",
@@ -3275,7 +3504,8 @@
     "trendHidden": "Trend hidden",
     "roomHidden": "Room hidden",
     "linkCopied": "Link copied to clipboard",
-    "shareFailed": "Couldn't share. Please try again."
+    "shareFailed": "Couldn't share. Please try again.",
+    "moreOptions": "More options"
   },
   "user": {
     "unknown": "Unknown user"
@@ -3694,7 +3924,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Sign in to publish jobs",
-    "signInRequiredDesc": "Jobs are published by an organization or project account you operate."
+    "signInRequiredDesc": "Jobs are published by an organization or project account you operate.",
+    "workplace": {
+      "onsite": "On-site",
+      "hybrid": "Hybrid",
+      "remote": "Remote"
+    },
+    "employment": {
+      "fullTime": "Full-time",
+      "partTime": "Part-time",
+      "contract": "Contract",
+      "temporary": "Temporary",
+      "internship": "Internship",
+      "volunteer": "Volunteer",
+      "perDiem": "Per diem",
+      "other": "Other"
+    },
+    "interval": {
+      "hour": "Hour",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "year": "Year"
+    },
+    "salary": {
+      "upTo": "Up to {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Scam or fraud",
+      "discriminatory": "Discriminatory",
+      "alreadyFilled": "Position already filled",
+      "duplicate": "Duplicate listing",
+      "misleading": "Misleading information",
+      "other": "Other"
+    },
+    "status": {
+      "paused": "Paused",
+      "closed": "Closed",
+      "expired": "Expired",
+      "draft": "Draft"
+    }
   },
   "notFound": {
     "title": "This page does not exist",
@@ -3813,7 +4082,10 @@
     },
     "trending": {
       "title": "Trending now",
-      "empty": "No trending topics available"
+      "empty": "No trending topics available",
+      "yesterday": "Yesterday",
+      "dayTrends_one": "{{date}} · {{count}} trend",
+      "dayTrends_other": "{{date}} · {{count}} trends"
     }
   },
   "discovery": {
@@ -4415,6 +4687,12 @@
       "noMatches": "No lines match your search",
       "search": "Search transcript",
       "seek": "Play from {{time}}"
+    },
+    "embed": {
+      "sensitive": "This video is marked sensitive.",
+      "unavailable": "This video is unavailable.",
+      "watchOnMention": "Watch on Mention",
+      "openOnMention": "Open on Mention"
     }
   },
   "colorPreset": {
@@ -4547,5 +4825,18 @@
       "later": "Move later",
       "delete": "Delete"
     }
+  },
+  "shortcuts": {
+    "nextPost": "Next post",
+    "previousPost": "Previous post",
+    "goHome": "Go home",
+    "goActivity": "Go to Activity",
+    "goExplore": "Go to explore",
+    "goSaved": "Go to saved",
+    "goProfile": "Go to profile",
+    "showHelp": "Show keyboard shortcuts",
+    "closeModal": "Close modal",
+    "title": "Keyboard Shortcuts",
+    "label": "Keyboard shortcuts"
   }
 }

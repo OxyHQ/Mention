@@ -16,11 +16,11 @@ public let JOBS_SALARY_INTERVALS: [String] = ["hour", "day", "week", "month", "y
 public func jobWorkplaceLabel(_ value: String?) -> String? {
   switch value ?? "" {
   case "onsite":
-    return "On-site"
+    return String(localized: "jobs.workplace.onsite", defaultValue: "On-site")
   case "hybrid":
-    return "Hybrid"
+    return String(localized: "jobs.workplace.hybrid", defaultValue: "Hybrid")
   case "remote":
-    return "Remote"
+    return String(localized: "jobs.workplace.remote", defaultValue: "Remote")
   default:
     return none
   }
@@ -30,21 +30,21 @@ public func jobWorkplaceLabel(_ value: String?) -> String? {
 public func jobEmploymentLabel(_ value: String?) -> String? {
   switch value ?? "" {
   case "full_time":
-    return "Full-time"
+    return String(localized: "jobs.employment.fullTime", defaultValue: "Full-time")
   case "part_time":
-    return "Part-time"
+    return String(localized: "jobs.employment.partTime", defaultValue: "Part-time")
   case "contract":
-    return "Contract"
+    return String(localized: "jobs.employment.contract", defaultValue: "Contract")
   case "temporary":
-    return "Temporary"
+    return String(localized: "jobs.employment.temporary", defaultValue: "Temporary")
   case "internship":
-    return "Internship"
+    return String(localized: "jobs.employment.internship", defaultValue: "Internship")
   case "volunteer":
-    return "Volunteer"
+    return String(localized: "jobs.employment.volunteer", defaultValue: "Volunteer")
   case "per_diem":
-    return "Per diem"
+    return String(localized: "jobs.employment.perDiem", defaultValue: "Per diem")
   case "other":
-    return "Other"
+    return String(localized: "jobs.employment.other", defaultValue: "Other")
   default:
     return none
   }
@@ -54,15 +54,15 @@ public func jobEmploymentLabel(_ value: String?) -> String? {
 public func jobIntervalLabel(_ value: String) -> String {
   switch value {
   case "hour":
-    return "Hour"
+    return String(localized: "jobs.interval.hour", defaultValue: "Hour")
   case "day":
-    return "Day"
+    return String(localized: "jobs.interval.day", defaultValue: "Day")
   case "week":
-    return "Week"
+    return String(localized: "jobs.interval.week", defaultValue: "Week")
   case "month":
-    return "Month"
+    return String(localized: "jobs.interval.month", defaultValue: "Month")
   default:
-    return "Year"
+    return String(localized: "jobs.interval.year", defaultValue: "Year")
   }
 }
 
@@ -78,7 +78,7 @@ public func jobSalaryLabel(_ salary: JobsSalary?) -> String? {
   } else if let min = shown.min {
     amount = "\(jobAmountText(min))+"
   } else if let max = shown.max {
-    amount = "Up to \(jobAmountText(max))"
+    amount = String(localized: "jobs.salary.upTo", args: ["amount": jobAmountText(max)], defaultValue: "Up to {amount}")
   }
   if amount.isEmpty { return none }
   return "\(shown.currency) \(amount) / \(shown.interval)"
@@ -201,17 +201,17 @@ public struct JobRow: View {
 public func jobReportReasonLabel(_ reason: String) -> String {
   switch reason {
   case "scam":
-    return "Scam or fraud"
+    return String(localized: "jobs.reportReason.scam", defaultValue: "Scam or fraud")
   case "discriminatory":
-    return "Discriminatory"
+    return String(localized: "jobs.reportReason.discriminatory", defaultValue: "Discriminatory")
   case "already_filled":
-    return "Position already filled"
+    return String(localized: "jobs.reportReason.alreadyFilled", defaultValue: "Position already filled")
   case "duplicate":
-    return "Duplicate listing"
+    return String(localized: "jobs.reportReason.duplicate", defaultValue: "Duplicate listing")
   case "misleading":
-    return "Misleading information"
+    return String(localized: "jobs.reportReason.misleading", defaultValue: "Misleading information")
   default:
-    return "Other"
+    return String(localized: "jobs.reportReason.other", defaultValue: "Other")
   }
 }
 

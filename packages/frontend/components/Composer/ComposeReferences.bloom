@@ -206,7 +206,7 @@ struct ComposeRoomSheet: View {
             ScrollArea {
               HStack(alignment: .center, spacing: .sm) {
                 for item in COMPOSE_ROOM_TOPICS {
-                  Chip(Text(item)).style(.subtle).selected(topic == item).onPress { topic = topic == item ? "" : item }.id(item)
+                  Chip(Text(liveRoomTopicLabel(item))).style(.subtle).selected(topic == item).onPress { topic = topic == item ? "" : item }.id(item)
                 }
               }
               .padding(.horizontal, .lg)

@@ -6,6 +6,7 @@
 // Start Now creates the room, starts it and closes; the original then joined its audio (LiveKit), which Bloom cannot draw yet, so the host opens
 // the room's page instead. Schedule Room creates it for later and closes.
 
+import Core
 import Session
 
 /// The topics a room can carry (`TOPICS`).
@@ -22,11 +23,28 @@ struct LiveRoomKind: Equatable {
   let description: String
 }
 
-let LIVE_ROOM_KINDS = [
-  LiveRoomKind(value: "talk", label: "Talk", icon: .mic, description: "Open conversation"),
-  LiveRoomKind(value: "stage", label: "Stage", icon: .megaphone, description: "Panel discussion"),
-  LiveRoomKind(value: "broadcast", label: "Broadcast", icon: .broadcast, description: "One-to-many stream"),
-]
+func liveRoomKinds() -> [LiveRoomKind] {
+  [
+    LiveRoomKind(
+      value: "talk",
+      label: String(localized: "compose.room.talk", defaultValue: "Talk"),
+      icon: .mic,
+      description: String(localized: "compose.room.talkDesc", defaultValue: "Open conversation"),
+    ),
+    LiveRoomKind(
+      value: "stage",
+      label: String(localized: "compose.room.stage", defaultValue: "Stage"),
+      icon: .megaphone,
+      description: String(localized: "compose.room.stageDesc", defaultValue: "Panel discussion"),
+    ),
+    LiveRoomKind(
+      value: "broadcast",
+      label: String(localized: "compose.room.broadcast", defaultValue: "Broadcast"),
+      icon: .broadcast,
+      description: String(localized: "compose.room.broadcastDesc", defaultValue: "One-to-many stream"),
+    ),
+  ]
+}
 
 /// Who may speak (the radio rows): the value, the label and the glyph.
 struct LiveRoomSpeakers: Equatable {
@@ -35,19 +53,31 @@ struct LiveRoomSpeakers: Equatable {
   let icon: Glyph
 }
 
-let LIVE_ROOM_SPEAKERS = [
-  LiveRoomSpeakers(value: "everyone", label: "Everyone", icon: .earth),
-  LiveRoomSpeakers(value: "followers", label: "People you follow", icon: .group),
-  LiveRoomSpeakers(value: "invited", label: "Only invited speakers", icon: .userAdd),
-]
+func liveRoomSpeakerOptions() -> [LiveRoomSpeakers] {
+  [
+    LiveRoomSpeakers(value: "everyone", label: String(localized: "compose.room.speakersEveryone", defaultValue: "Everyone"), icon: .earth),
+    LiveRoomSpeakers(value: "followers", label: String(localized: "compose.room.speakersFollowing", defaultValue: "People you follow"), icon: .group),
+    LiveRoomSpeakers(value: "invited", label: String(localized: "compose.room.speakersInvited", defaultValue: "Only invited speakers"), icon: .userAdd),
+  ]
+}
+
+/// How many ways to choose who speaks there are (the last row rounds its foot).
+let LIVE_ROOM_SPEAKER_OPTIONS = 3
 
 /// The radio disc (20) and the room the bar keeps opposite Close (28).
 let CREATE_ROOM_RADIO = 20.0
 let CREATE_ROOM_CLOSE = 28.0
 
-/// `CREATE_ROOM_ERRORS`.
+/// `CREATE_ROOM_ERRORS`. CREATE_ROOM_FAILED is the English Live Rooms' list still reads; this sheet says the localized ones.
 let CREATE_ROOM_FAILED = "Couldn't create the room. Check your connection and that you're signed in, then try again."
-let CREATE_ROOM_SCHEDULE_MISSING = "Enter a scheduled start time to schedule the room."
+
+func createRoomFailedMessage() -> String {
+  String(localized: "compose.room.createFailed", defaultValue: "Couldn't create the room. Check your connection and that you're signed in, then try again.")
+}
+
+func createRoomScheduleMissingMessage() -> String {
+  String(localized: "liveRooms.create.scheduleMissing", defaultValue: "Enter a scheduled start time to schedule the room.")
+}
 
 /// A field's label (13, semibold, 6 above the field).
 func createRoomLabel(_ text: String) -> some View {
@@ -76,11 +106,11 @@ public struct CreateRoomSheet: View {
         let started = await runLiveRoomCommand(syra, room.id, "start")
         loading = false
         onClose()
-        if !started { toast.error("Room created but failed to start") }
+        if !started { toast.error(String(localized: "liveRooms.create.startFailed", defaultValue: "Room created but failed to start")) }
         onCreated(room, started)
       } else {
         loading = false
-        error = CREATE_ROOM_FAILED
+        error = createRoomFailedMessage()
       }
     }
   }
@@ -89,7 +119,7 @@ public struct CreateRoomSheet: View {
   func schedule() {
     if !valid() || loading { return }
     if draft.scheduledStart.trimmed().isEmpty {
-      error = CREATE_ROOM_SCHEDULE_MISSING
+      error = createRoomScheduleMissingMessage()
       return
     }
     error = none
@@ -102,7 +132,7 @@ public struct CreateRoomSheet: View {
         onClose()
         onCreated(room, false)
       } else {
-        error = CREATE_ROOM_FAILED
+        error = createRoomFailedMessage()
       }
     }
   }
@@ -132,9 +162,9 @@ public struct CreateRoomSheet: View {
 
   func topicChip(_ topic: String) -> View {
     let selected = draft.topic == topic
-    Chip(Text(topic))
+    Chip(Text(liveRoomTopicLabel(topic)))
     .selected(selected)
-    .label(topic)
+    .label(liveRoomTopicLabel(topic))
     .onPress { draft.topic = selected ? "" : topic }
   }
 
@@ -159,7 +189,7 @@ public struct CreateRoomSheet: View {
       .padding(.vertical, .md)
       .background(.muted)
       .when(index == 0) { v in v.corner(.md, .top) }
-      .when(index == LIVE_ROOM_SPEAKERS.count - 1) { v in v.corner(.md, .bottom) }
+      .when(index == LIVE_ROOM_SPEAKER_OPTIONS - 1) { v in v.corner(.md, .bottom) }
       .role(.radio)
       .accessibilityState({ checked: selected })
     }
@@ -172,8 +202,8 @@ public struct CreateRoomSheet: View {
     VStack(spacing: .none) {
       // The bar: Close, the title in the middle, and the room Close takes on the other side.
       HStack(alignment: .center, spacing: .none) {
-        Button(Icon(.close)).shape(.circle).style(.plain).tint(.neutral).size(.compact).label("Close").onPress { onClose() }
-        Text("Create Room").font("16").weight(.semibold).textAlign(.center).grow().role(.header)
+        Button(Icon(.close)).shape(.circle).style(.plain).tint(.neutral).size(.compact).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
+        Text(String(localized: "compose.room.title", defaultValue: "Create Room")).font("16").weight(.semibold).textAlign(.center).grow().role(.header)
         VStack {}.frame(width: CREATE_ROOM_CLOSE)
       }
       .padding(.horizontal, .md)
@@ -197,22 +227,22 @@ public struct CreateRoomSheet: View {
       ScrollView {
         VStack(alignment: .leading, spacing: .lg) {
           VStack(alignment: .leading, spacing: "6") {
-            createRoomLabel("Room Type")
+            createRoomLabel(String(localized: "compose.room.type", defaultValue: "Room Type"))
             HStack(alignment: .stretch, spacing: "10") {
-              for kind in LIVE_ROOM_KINDS { kindCard(kind).id(kind.value) }
+              for kind in liveRoomKinds() { kindCard(kind).id(kind.value) }
             }
             .role(.radiogroup)
-            .label("Room type")
+            .label(String(localized: "compose.room.type", defaultValue: "Room Type"))
           }
           .padding(.horizontal, .lg)
           VStack(alignment: .leading, spacing: "6") {
-            createRoomLabel("Title *")
-            TextField($draft.title, "What's your room about?").maxLength(100)
+            createRoomLabel(String(localized: "compose.room.titleLabel", defaultValue: "Title *"))
+            TextField($draft.title, String(localized: "compose.room.titlePlaceholder", defaultValue: "What's your room about?")).maxLength(100)
             Text("\(draft.title.count)/100").font("11").foreground(.muted)
           }
           .padding(.horizontal, .lg)
           VStack(alignment: .leading, spacing: "6") {
-            createRoomLabel("Topic").padding(.horizontal, .lg)
+            createRoomLabel(String(localized: "compose.room.topic", defaultValue: "Topic")).padding(.horizontal, .lg)
             ScrollArea {
               HStack(spacing: .sm) {
                 for topic in LIVE_ROOM_TOPICS { topicChip(topic).id(topic) }
@@ -222,27 +252,29 @@ public struct CreateRoomSheet: View {
             .axis(.horizontal)
             .scrollbar(.never)
             .role(.radiogroup)
-            .label("Topic")
+            .label(String(localized: "compose.room.topic", defaultValue: "Topic"))
           }
           VStack(alignment: .leading, spacing: "6") {
-            createRoomLabel("Description")
-            TextEditor($draft.description, "Description").placeholder("Tell people what to expect...").rows(3).maxLength(500)
+            createRoomLabel(String(localized: "compose.room.description", defaultValue: "Description"))
+            TextEditor($draft.description, String(localized: "compose.room.description", defaultValue: "Description"))
+            .placeholder(String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect...")).rows(3).maxLength(500)
           }
           .padding(.horizontal, .lg)
           if draft.type != "broadcast" {
             VStack(alignment: .leading, spacing: "6") {
-              createRoomLabel("Who can speak?")
+              createRoomLabel(String(localized: "compose.room.speakers", defaultValue: "Who can speak?"))
               VStack(spacing: "3") {
-                for (index, option) in LIVE_ROOM_SPEAKERS.enumerated() { speakerRow(option, index).id(option.value) }
+                for (index, option) in liveRoomSpeakerOptions().enumerated() { speakerRow(option, index).id(option.value) }
               }
               .role(.radiogroup)
-              .label("Who can speak?")
+              .label(String(localized: "compose.room.speakers", defaultValue: "Who can speak?"))
             }
             .padding(.horizontal, .lg)
           }
           VStack(alignment: .leading, spacing: "6") {
-            createRoomLabel("Schedule (Optional)")
-            TextField($draft.scheduledStart, "Schedule (Optional)").placeholder("e.g., 2024-03-20 14:00")
+            createRoomLabel(String(localized: "liveRooms.create.schedule", defaultValue: "Schedule (Optional)"))
+            TextField($draft.scheduledStart, String(localized: "liveRooms.create.schedule", defaultValue: "Schedule (Optional)"))
+            .placeholder(String(localized: "liveRooms.create.schedulePlaceholder", defaultValue: "e.g., 2024-03-20 14:00"))
           }
           .padding(.horizontal, .lg)
           HStack(alignment: .center, spacing: "10") {
@@ -252,12 +284,12 @@ public struct CreateRoomSheet: View {
               Icon(.checkboxBlankCircle).size(.md).foreground(.muted)
             }
             VStack(alignment: .leading, spacing: .none) {
-              Text("Auto-record").font("14").weight(.medium).foreground(.foreground)
-              Text("Record audio when room goes live (max 1h, expires in 6 months)").font("11").foreground(.muted)
+              Text(String(localized: "compose.room.record", defaultValue: "Auto-record")).font("14").weight(.medium).foreground(.foreground)
+              Text(String(localized: "compose.room.recordHint", defaultValue: "Record audio when room goes live (max 1h, expires in 6 months)")).font("11").foreground(.muted)
             }
             .grow()
             .shrink(.normal)
-            Toggle(Binding(get: draft.recordingEnabled, set: { on in draft.recordingEnabled = on })).label("Auto-record")
+            Toggle(Binding(get: draft.recordingEnabled, set: { on in draft.recordingEnabled = on })).label(String(localized: "compose.room.record", defaultValue: "Auto-record"))
           }
           .padding(.horizontal, "14")
           .padding(.vertical, .md)
@@ -273,7 +305,11 @@ public struct CreateRoomSheet: View {
       VStack(spacing: "10") {
         Button {
           Icon(.play)
-          Text(loading ? "Creating..." : "Start Now")
+          Text(
+            loading
+              ? String(localized: "compose.room.creating", defaultValue: "Creating...")
+              : String(localized: "liveRooms.create.startNow", defaultValue: "Start Now"),
+          )
         }
         .disabled(!valid() || loading)
         .frame(width: .full)
@@ -281,7 +317,7 @@ public struct CreateRoomSheet: View {
         if !draft.scheduledStart.trimmed().isEmpty {
           Button {
             Icon(.calendar)
-            Text("Schedule Room")
+            Text(String(localized: "liveRooms.create.scheduleRoom", defaultValue: "Schedule Room"))
           }
           .style(.outline)
           .tint(.neutral)

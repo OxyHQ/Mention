@@ -28,7 +28,7 @@ struct MarketplacePill: View {
   let onPress: () -> Void
 
   var body: some View {
-    Chip(Text(name))
+    Chip(Text(name == allCategory ? String(localized: "trendGraph.filters.all", defaultValue: "All") : name))
     .style(.outline)
     .selected(active)
     .onPress { onPress() }

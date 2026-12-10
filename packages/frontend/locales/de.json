@@ -856,7 +856,16 @@
     "inCommunity": "in !{{handle}}",
     "sources": "Quellen",
     "imageWithoutAlt": "Bild",
-    "openPost": "Beitrag öffnen"
+    "openPost": "Beitrag öffnen",
+    "poll": {
+      "ended": "Beendet",
+      "active": "Aktiv",
+      "votes_one": "{{count}} Stimme",
+      "votes_other": "{{count}} Stimmen"
+    },
+    "share": {
+      "sharedPost": "{{who}} hat einen Beitrag geteilt"
+    }
   },
   "navigation": {
     "menu": "Navigationsmenü",
@@ -1082,7 +1091,8 @@
       "share": "Teilen…",
       "copyLinkFailed": "Link konnte nicht kopiert werden",
       "more": "Weitere Optionen für @{{handle}}",
-      "askAlia": "Alia zu @{{handle}} fragen"
+      "askAlia": "Alia zu @{{handle}} fragen",
+      "analytics": "Statistiken"
     },
     "allo": {
       "notInstalled": "Allo ist nicht installiert. Hol dir Allo, um @{{handle}} zu schreiben, oder mach im Web weiter."
@@ -1113,7 +1123,8 @@
     "blocked": "@{{username}} wurde blockiert",
     "feeds": {
       "empty": "Noch keine Feeds",
-      "emptyDescription": "Hier erscheinen Feeds, die dieses Konto veröffentlicht."
+      "emptyDescription": "Hier erscheinen Feeds, die dieses Konto veröffentlicht.",
+      "untitled": "Ohne Titel"
     },
     "lists": {
       "empty": "Noch keine Listen",
@@ -1228,7 +1239,15 @@
       "website": "Website",
       "trust": "Vertrauen",
       "trustScore": "Vertrauensanteil",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "Er/ihm",
+        "she_her": "Sie/ihr",
+        "they_them": "Dey/dem",
+        "he_they": "Er/dey",
+        "she_they": "Sie/dey",
+        "it_its": "Es/sein"
+      }
     },
     "connections": {
       "whoMayKnow": "Kennst du vielleicht"
@@ -1275,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "API-URL",
       "systemInfo": "Systeminformationen",
-      "title": "Über"
+      "title": "Über",
+      "unknown": "Unbekannt"
     },
     "sections": {
       "supportFeedback": "Support & Feedback"
@@ -1569,7 +1589,11 @@
         "mostRecentDesc": "Neueste Beiträge bevorzugen",
         "mostEngagedDesc": "Beiträge mit den meisten Interaktionen zeigen",
         "balancedDesc": "Ausgewogene Mischung aus aktuellen und spannenden Inhalten",
-        "diverseDesc": "Maximale Vielfalt an Autoren und Themen"
+        "diverseDesc": "Maximale Vielfalt an Autoren und Themen",
+        "mostRecent": "Neueste",
+        "mostEngaged": "Meiste Interaktion",
+        "balanced": "Ausgewogen",
+        "diverse": "Vielfältig"
       },
       "resetToDefaults": "Auf Standard zurücksetzen",
       "resetToDefaultsMessage": "Alle Feed-Einstellungen auf die Standardwerte zurücksetzen?",
@@ -1658,7 +1682,126 @@
     "saveFailed": "Die Einstellungen konnten nicht gespeichert werden. Versuche es erneut."
   },
   "liveRooms": {
-    "liveBadge": "LIVE"
+    "liveBadge": "LIVE",
+    "topics": {
+      "gaming": "Videospiele",
+      "art": "Kunst",
+      "education": "Bildung",
+      "health": "Gesundheit",
+      "culture": "Kultur",
+      "crypto": "Krypto",
+      "ai": "KI"
+    },
+    "create": {
+      "scheduleMissing": "Gib eine geplante Startzeit ein, um den Raum zu planen.",
+      "startFailed": "Raum erstellt, konnte aber nicht gestartet werden",
+      "schedule": "Planen (optional)",
+      "schedulePlaceholder": "z. B. 2024-03-20 14:00",
+      "startNow": "Jetzt starten",
+      "scheduleRoom": "Raum planen"
+    },
+    "insights": {
+      "current": "Aktuell",
+      "peak": "Spitze",
+      "totalJoined": "Insgesamt beigetreten",
+      "breakdown": "Aufschlüsselung",
+      "tags": "Tags",
+      "details": "Details",
+      "started": "Gestartet"
+    },
+    "speakers": "Sprecher",
+    "listeners": "Zuhörer",
+    "stream": {
+      "copy": "{{label}} kopieren",
+      "copied": "{{label}} kopiert",
+      "started": "Stream gestartet",
+      "startFailed": "Stream konnte nicht gestartet werden",
+      "keyFailed": "Stream-Schlüssel konnte nicht erstellt werden",
+      "urlRequired": "Stream-URL ist erforderlich",
+      "infoUpdated": "Stream-Infos aktualisiert",
+      "infoUpdateFailed": "Stream-Infos konnten nicht aktualisiert werden",
+      "uploadFailed": "Bild konnte nicht hochgeladen werden",
+      "urlPlaceholder": "Stream-URL (m3u8, Icecast usw.)",
+      "rtmpUrl": "RTMP-URL",
+      "keyLabel": "Stream-Schlüssel",
+      "rtmpHint": "Verwende sie in OBS oder deiner Streaming-App. Der Ton läuft im Raum, sobald du mit dem Streamen beginnst.",
+      "regenerate": "Schlüssel neu erstellen",
+      "generating": "Stream-Schlüssel wird erstellt...",
+      "infoSection": "Stream-Infos (optional)",
+      "cover": "Titelbild",
+      "save": "Stream-Infos speichern",
+      "start": "Stream starten",
+      "title": "Stream einrichten",
+      "urlTab": "Stream-URL",
+      "externalTab": "Externe App",
+      "stopped": "Stream beendet",
+      "stopFailed": "Stream konnte nicht beendet werden",
+      "queueFinished": "Podcast-Warteschlange beendet",
+      "skipped": "Zur nächsten Folge gesprungen",
+      "skipFailed": "Konnte nicht zur nächsten Folge springen",
+      "untitled": "Livestream",
+      "skip": "Zur nächsten Folge",
+      "stop": "Stream beenden"
+    },
+    "startFailed": "Raum konnte nicht gestartet werden",
+    "cannotStart": "Der Raum kann nicht gestartet werden",
+    "settings": {
+      "recordingStarted": "Aufnahme gestartet",
+      "recordingSaved": "Aufnahme gespeichert",
+      "startRecordingFailed": "Aufnahme konnte nicht gestartet werden",
+      "stopRecordingFailed": "Aufnahme konnte nicht beendet werden",
+      "deleted": "Raum gelöscht",
+      "deleteFailed": "Raum konnte nicht gelöscht werden",
+      "title": "Raumeinstellungen",
+      "recording": "Aufnahme",
+      "recordingNow": "Wird aufgenommen (max. 1 Std.)",
+      "recordingHint": "Raumton für die Wiedergabe aufnehmen",
+      "stop": "Stoppen",
+      "start": "Starten",
+      "delete": "Raum löschen",
+      "deleteHint": "Diesen Raum endgültig entfernen"
+    },
+    "host": "Host",
+    "speaker": "Sprecher",
+    "stopFailed": "Sitzung konnte nicht beendet werden",
+    "nowLive": "Der Raum ist jetzt live!",
+    "collapse": "Einklappen",
+    "scheduledBadge": "GEPLANT",
+    "recBadge": "REC",
+    "endedBadge": "BEENDET",
+    "end": "Beenden",
+    "starting": "Wird gestartet...",
+    "goLive": "Live gehen",
+    "micDenied": "Mikrofonzugriff verweigert. Erlaube das Mikrofon in den Browsereinstellungen, um zu sprechen.",
+    "listenersCount": "Zuhörer ({{count}})",
+    "participantsCount": "Teilnehmende ({{count}})",
+    "requests": "Redeanfragen",
+    "approve": "Zulassen",
+    "deny": "Ablehnen",
+    "controls": {
+      "mute": "Stumm",
+      "unmute": "Ton an",
+      "request": "Melden",
+      "stream": "Stream",
+      "leave": "Verlassen"
+    },
+    "joinLive": "Live beitreten",
+    "startRoom": "Raum starten",
+    "notStarted": "Raum noch nicht gestartet",
+    "endRoom": "Raum beenden",
+    "hasEnded": "Dieser Raum ist beendet",
+    "endFailed": "Raum konnte nicht beendet werden",
+    "peakListeners": "Höchste Zuhörerzahl",
+    "totalJoined": "Insgesamt beigetreten",
+    "roomEnded": "Raum beendet",
+    "inRoom_one": "{{count}} im Raum",
+    "inRoom_other": "{{count}} im Raum",
+    "speakingCount_one": "{{count}} spricht",
+    "speakingCount_other": "{{count}} sprechen",
+    "listeningCount_one": "{{count}} hört zu",
+    "listeningCount_other": "{{count}} hören zu",
+    "listeningWithHost_one": "{{count}} hört zu · {{host}}",
+    "listeningWithHost_other": "{{count}} hören zu · {{host}}"
   },
   "common": {
     "copied": "Kopiert",
@@ -1710,7 +1853,10 @@
     "moveLeft": "Nach links verschieben",
     "moveRight": "Nach rechts verschieben",
     "searching": "Suche läuft…",
-    "noResults": "Keine Ergebnisse"
+    "noResults": "Keine Ergebnisse",
+    "invalidDate": "Ungültiges Datum",
+    "openOnWeb": "Auf mention.org öffnen",
+    "comingToApp": "Dieser Bildschirm kommt bald in die App."
   },
   "fediverse": {
     "sheet": {
@@ -1844,7 +1990,8 @@
   "rightBar": {
     "about": "Über",
     "oxyTerms": "Oxy-Nutzungsbedingungen",
-    "cookies": "Cookies"
+    "cookies": "Cookies",
+    "madeWith": "Mit ❤️ auf der 🌎 gemacht von Oxy™."
   },
   "agora": {
     "noParticipants": "Noch keine Teilnehmenden",
@@ -1879,7 +2026,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Liste"
+      "title": "Liste",
+      "loadError": "Liste konnte nicht geladen werden",
+      "notFound": "Liste nicht gefunden"
     },
     "tabs": {
       "posts": "Beiträge",
@@ -1946,7 +2095,14 @@
       "followed": "Gefolgte Listen"
     },
     "signInRequired": "Melde dich an, um Listen zu nutzen",
-    "signInRequiredDesc": "Listen bündeln die Konten, die du zusammen lesen möchtest. Die Listen, die du erstellst oder denen du folgst, erscheinen hier."
+    "signInRequiredDesc": "Listen bündeln die Konten, die du zusammen lesen möchtest. Die Listen, die du erstellst oder denen du folgst, erscheinen hier.",
+    "untitled": "Unbenannte Liste",
+    "card": {
+      "by": "Liste von @{{user}}",
+      "moderationBy": "Moderationsliste von @{{user}}"
+    },
+    "byName": "Liste von {{name}}",
+    "shareTitle": "Sieh dir diese Liste an"
   },
   "feeds": {
     "marketplace": {
@@ -1961,7 +2117,22 @@
         "topics": "Themen",
         "reviews": "Bewertungen"
       },
-      "reviewPlaceholder": "Teile deine Meinung zu diesem Feed (optional)"
+      "reviewPlaceholder": "Teile deine Meinung zu diesem Feed (optional)",
+      "starsOutOfFive": "{{rating}} von 5 Sternen",
+      "rating": "Bewertung",
+      "shareMessage": "Sieh dir „{{title}}“ auf Mention an!",
+      "reviewSubmitted": "Bewertung gesendet",
+      "reviewFailed": "Bewertung konnte nicht gesendet werden",
+      "openInfo": "Feed-Infos öffnen",
+      "pin": "Feed anheften",
+      "unpin": "Feed lösen",
+      "loadMoreReviews": "Weitere Bewertungen laden",
+      "by": "Von",
+      "reportPrompt": "Stimmt etwas nicht? Sag uns Bescheid.",
+      "report": "Feed melden",
+      "reportSubmitted": "Meldung gesendet",
+      "stars_one": "{{count}} Stern",
+      "stars_other": "{{count}} Sterne"
     },
     "builder": {
       "notAllowed": "Du kannst diesen Feed nicht bearbeiten.",
@@ -1997,7 +2168,8 @@
       "saved": "Feed gespeichert",
       "saveFailed": "Der Feed konnte nicht gespeichert werden",
       "signInRequired": "Melde dich an, um einen Feed zu erstellen",
-      "signInRequiredDesc": "Eigene Feeds werden in deinem Konto gespeichert, damit du sie anheften und teilen kannst."
+      "signInRequiredDesc": "Eigene Feeds werden in deinem Konto gespeichert, damit du sie anheften und teilen kannst.",
+      "removeAccount": "{{user}} entfernen"
     },
     "untitled": "Feed",
     "title": "Feeds",
@@ -2234,7 +2406,18 @@
       "subtitle": "Eine laufende Unterhaltung",
       "people_one": "{{count}} Person postet",
       "people_other": "{{count}} Personen posten"
-    }
+    },
+    "card": {
+      "by": "Feed von @{{user}}",
+      "pinnedBy_one": "Von {{count}} Person angeheftet",
+      "pinnedBy_other": "Von {{count}} Personen angeheftet"
+    },
+    "pinNamed": "{{name}} anheften",
+    "unpinNamed": "{{name}} lösen",
+    "memberCount_one": "{{count}} Mitglied",
+    "memberCount_other": "{{count}} Mitglieder",
+    "likeCount_one": "{{count}} Like",
+    "likeCount_other": "{{count}} Likes"
   },
   "starterPacks": {
     "title": "Starter-Packs",
@@ -2255,7 +2438,53 @@
       "newPack": "Neues Starter-Pack",
       "loadError": "Deine Starter-Packs konnten nicht geladen werden",
       "toggleFailed": "Da ist etwas schiefgelaufen"
-    }
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "z. B. Tech-Leute zum Folgen",
+      "addAccountsCount": "Konten hinzufügen ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Starter-Pack bearbeiten",
+      "loadError": "Dieses Starter-Pack konnte nicht geladen werden",
+      "notOwner": "Du kannst nur deine eigenen Starter-Packs bearbeiten",
+      "limit": "Ein Starter-Pack kann bis zu {{max}} Konten enthalten",
+      "updated": "Starter-Pack aktualisiert",
+      "updateFailed": "Starter-Pack konnte nicht aktualisiert werden",
+      "deleteTitle": "Starter-Pack löschen?",
+      "deleteMessage": "Dadurch wird das Paket dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
+      "deleteFailed": "Starter-Pack konnte nicht gelöscht werden",
+      "added": "Hinzugefügt",
+      "memberAdded": "{{name}} hinzugefügt",
+      "addMember": "{{name}} hinzufügen",
+      "alreadyAdded": "{{name}} bereits hinzugefügt",
+      "removeMember": "{{name}} entfernen",
+      "descriptionPlaceholder": "Worum geht es in diesem Starter-Pack?",
+      "full": "Dieses Starter-Pack ist voll. Entferne ein Konto, um ein anderes hinzuzufügen.",
+      "membersCount": "Mitglieder ({{count}})",
+      "emptyMembers": "Suche oben, um Personen zu diesem Starter-Pack hinzuzufügen",
+      "delete": "Starter-Pack löschen"
+    },
+    "detail": {
+      "title": "Starter-Pack",
+      "accounts": "Konten in diesem Paket",
+      "loadError": "Starter-Pack konnte nicht geladen werden",
+      "joined_one": "{{count}} beigetreten",
+      "joined_other": "{{count}} beigetreten"
+    },
+    "new": "Neu",
+    "emptyDescription": "Erstelle ein Starter-Pack, damit andere großartige Konten entdecken",
+    "emptyExplore": "Erstelle als Erste*r ein Starter-Pack und hilf anderen, großartige Konten zu entdecken",
+    "card": {
+      "byYou": "Starter-Pack von dir",
+      "by": "Starter-Pack von @{{user}}"
+    },
+    "accountCount_one": "{{count}} Konto",
+    "accountCount_other": "{{count}} Konten",
+    "usedBy_one": "Von {{count}} Person genutzt",
+    "usedBy_other": "Von {{count}} Personen genutzt",
+    "spotsLeft_one": "Noch {{count}} Platz frei",
+    "spotsLeft_other": "Noch {{count}} Plätze frei"
   },
   "moderation": {
     "show": "Anzeigen",
@@ -3275,7 +3504,8 @@
     "trendHidden": "Trend ausgeblendet",
     "roomHidden": "Raum ausgeblendet",
     "linkCopied": "Link in die Zwischenablage kopiert",
-    "shareFailed": "Teilen nicht möglich. Bitte versuche es erneut."
+    "shareFailed": "Teilen nicht möglich. Bitte versuche es erneut.",
+    "moreOptions": "Weitere Optionen"
   },
   "user": {
     "unknown": "Unbekannter Nutzer"
@@ -3694,7 +3924,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Melde dich an, um Stellenangebote zu veröffentlichen",
-    "signInRequiredDesc": "Stellenangebote werden von einem Organisations- oder Projektkonto veröffentlicht, das du verwaltest."
+    "signInRequiredDesc": "Stellenangebote werden von einem Organisations- oder Projektkonto veröffentlicht, das du verwaltest.",
+    "workplace": {
+      "onsite": "Vor Ort",
+      "hybrid": "Hybrid",
+      "remote": "Remote-Arbeit"
+    },
+    "employment": {
+      "fullTime": "Vollzeit",
+      "partTime": "Teilzeit",
+      "contract": "Befristeter Vertrag",
+      "temporary": "Zeitarbeit",
+      "internship": "Praktikum",
+      "volunteer": "Ehrenamt",
+      "perDiem": "Tageweise",
+      "other": "Sonstiges"
+    },
+    "interval": {
+      "hour": "Stunde",
+      "day": "Tag",
+      "week": "Woche",
+      "month": "Monat",
+      "year": "Jahr"
+    },
+    "salary": {
+      "upTo": "Bis zu {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Betrug",
+      "discriminatory": "Diskriminierend",
+      "alreadyFilled": "Stelle bereits besetzt",
+      "duplicate": "Doppelte Anzeige",
+      "misleading": "Irreführende Angaben",
+      "other": "Sonstiges"
+    },
+    "status": {
+      "paused": "Pausiert",
+      "closed": "Geschlossen",
+      "expired": "Abgelaufen",
+      "draft": "Entwurf"
+    }
   },
   "notFound": {
     "title": "Diese Seite existiert nicht",
@@ -3722,37 +3991,37 @@
     "free": "Kostenlos"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending"
+    "title": "Veranstaltung",
+    "loading": "Veranstaltung wird geladen…",
+    "unavailable": "Diese Veranstaltung ist nicht verfügbar.",
+    "retry": "Erneut versuchen",
+    "cancelled": "Diese Veranstaltung wurde abgesagt.",
+    "signIn": "Melde dich an, um dich zu registrieren",
+    "privacy": "Die Teilnahme ist standardmäßig privat. Veranstalter sehen die vollständige Teilnehmerliste.",
+    "public": "Mich öffentlich zeigen",
+    "visible": "Deine Teilnahme ist öffentlich.",
+    "private": "Deine Teilnahme ist privat.",
+    "saveVisibility": "Sichtbarkeit speichern",
+    "register": "Anmelden",
+    "withdraw": "Meine Teilnahme absagen",
+    "fullRoster": "Alle Teilnehmenden ansehen (nur Veranstalter)",
+    "publicRoster": "Öffentliche Teilnehmende ansehen",
+    "rosterFailed": "Teilnehmende konnten nicht geladen werden.",
+    "attendee": "Teilnehmer*in",
+    "privateLabel": "Privat",
+    "more": "Mehr laden",
+    "edit": "Veranstaltung bearbeiten",
+    "cancel": "Veranstaltung absagen",
+    "cancelWarning": "Die Absage ist endgültig. Die Teilnehmenden werden benachrichtigt.",
+    "confirmCancel": "Absage bestätigen",
+    "keep": "Veranstaltung behalten",
+    "failed": "Speichern fehlgeschlagen. Die Veranstaltung ist vielleicht voll, geschlossen oder wurde geändert. Aktualisiere und versuche es erneut.",
+    "noticeUpdated": "hat eine Veranstaltung aktualisiert, an der du teilnimmst",
+    "noticeCancelled": "hat eine Veranstaltung abgesagt, an der du teilnimmst",
+    "capacity": "Kapazität (leer lassen für unbegrenzt)",
+    "manage": "Veranstaltungsdetails und Teilnahme verwalten",
+    "attendance_one": "{{count}} Teilnehmer*in",
+    "attendance_other": "{{count}} Teilnehmende"
   },
   "safety": {
     "contentUnavailable": "Dieser Inhalt ist nicht verfügbar",
@@ -3813,7 +4082,10 @@
     },
     "trending": {
       "title": "Gerade im Trend",
-      "empty": "Keine Trendthemen verfügbar"
+      "empty": "Keine Trendthemen verfügbar",
+      "yesterday": "Gestern",
+      "dayTrends_one": "{{date}} · {{count}} Trend",
+      "dayTrends_other": "{{date}} · {{count}} Trends"
     }
   },
   "discovery": {
@@ -4403,6 +4675,12 @@
       "noMatches": "Keine Zeile passt zu deiner Suche",
       "search": "Transkript durchsuchen",
       "seek": "Ab {{time}} abspielen"
+    },
+    "embed": {
+      "sensitive": "Dieses Video ist als sensibel markiert.",
+      "unavailable": "Dieses Video ist nicht verfügbar.",
+      "watchOnMention": "Auf Mention ansehen",
+      "openOnMention": "Auf Mention öffnen"
     }
   },
   "colorPreset": {
@@ -4512,5 +4790,18 @@
       "cardDescription": "{text}. Gepostet von {author}."
     },
     "openApp": "Mention öffnen"
+  },
+  "shortcuts": {
+    "nextPost": "Nächster Beitrag",
+    "previousPost": "Vorheriger Beitrag",
+    "goHome": "Zur Startseite",
+    "goActivity": "Zu Aktivität",
+    "goExplore": "Zu Entdecken",
+    "goSaved": "Zu Gespeichert",
+    "goProfile": "Zum Profil",
+    "showHelp": "Tastenkürzel anzeigen",
+    "closeModal": "Dialog schließen",
+    "title": "Tastenkürzel",
+    "label": "Tastenkürzel"
   }
 }

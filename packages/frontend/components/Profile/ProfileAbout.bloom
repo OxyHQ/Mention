@@ -17,17 +17,17 @@ let PROFILE_ABOUT_AVATAR = 80.0
 func profilePronounLabel(_ key: String?) -> String? {
   switch key ?? "" {
   case "he_him":
-    return "He/him"
+    return String(localized: "profile.about.pronoun.he_him", defaultValue: "He/him")
   case "she_her":
-    return "She/her"
+    return String(localized: "profile.about.pronoun.she_her", defaultValue: "She/her")
   case "they_them":
-    return "They/them"
+    return String(localized: "profile.about.pronoun.they_them", defaultValue: "They/them")
   case "he_they":
-    return "He/they"
+    return String(localized: "profile.about.pronoun.he_they", defaultValue: "He/they")
   case "she_they":
-    return "She/they"
+    return String(localized: "profile.about.pronoun.she_they", defaultValue: "She/they")
   case "it_its":
-    return "It/its"
+    return String(localized: "profile.about.pronoun.it_its", defaultValue: "It/its")
   default:
     return none
   }

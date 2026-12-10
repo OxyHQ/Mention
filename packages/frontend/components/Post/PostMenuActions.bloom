@@ -91,7 +91,7 @@ func postMenuWho(_ post: HydratedPost) -> String {
   let handle = postHandle(post.user)
   if !handle.isEmpty { return handle }
   let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
-  return named.isEmpty ? "this user" : named
+  return named.isEmpty ? String(localized: "lists.addTo.thisUser", defaultValue: "this user") : named
 }
 
 /// A sheet a row opens, once the menu that was pressed has closed: opened in the same press, the menu's own closing dismissed it at once.

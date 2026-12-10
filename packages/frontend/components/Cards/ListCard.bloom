@@ -35,7 +35,7 @@ public struct ListCard: View {
 
   var body: some View {
     let isRow = variant == "row"
-    let purposeLabel = list.purpose == "modlist" ? "Moderation list" : "List"
+    let moderation = list.purpose == "modlist"
     // The card's edge is 1 wide as the row's (`StyleSheet.hairlineWidth` is 1 on the web). A card's lines are 16 apart (the TS's 12 and the 4 over the description and the counts), a row's 4.
     Card {
       VStack(spacing: isRow ? .xs : .lg) {
@@ -46,7 +46,11 @@ public struct ListCard: View {
             if let creator = list.creator {
               // The byline previews its creator on hover (`ProfileHoverCard`).
               ProfileHoverCard(username: creator.username) {
-                Text("\(purposeLabel) by @\(creator.username)")
+                Text(
+                  moderation
+                    ? String(localized: "lists.card.moderationBy", args: ["user": creator.username], defaultValue: "Moderation list by @{user}")
+                    : String(localized: "lists.card.by", args: ["user": creator.username], defaultValue: "List by @{user}"),
+                )
                 .font("14")
                 .leading("18px")
                 .foreground(.muted)

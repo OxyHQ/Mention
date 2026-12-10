@@ -155,7 +155,7 @@ public func starterPackUseCount(_ body: JSONValue) -> Int? { body.object?["useCo
 public func starterPackCard(_ pack: StarterPack) -> StarterPackCardData {
   StarterPackCardData(
     id: pack.id,
-    name: pack.name.isEmpty ? "Untitled Pack" : pack.name,
+    name: pack.name.isEmpty ? String(localized: "starterPacks.addTo.untitled", defaultValue: "Untitled Pack") : pack.name,
     description: pack.description,
     avatar: pack.avatar,
     creator: pack.creator,
@@ -170,13 +170,13 @@ public func starterPackCard(_ pack: StarterPack) -> StarterPackCardData {
 
 /// The detail's count line: "N account(s)", and " · Used by N person/people" once used.
 public func starterPackCountLine(members: Int, uses: Int) -> String {
-  let accounts = "\(members) \(members == 1 ? "account" : "accounts")"
+  let accounts = String(localized: "starterPacks.accountCount", count: members, args: ["count": "\(members)"], defaultValue: members == 1 ? "{count} account" : "{count} accounts")
   if uses <= 0 { return accounts }
-  return "\(accounts) · Used by \(formatCompactNumber(Double(uses))) \(uses == 1 ? "person" : "people")"
+  return "\(accounts) · \(String(localized: "starterPacks.usedBy", count: uses, args: ["count": formatCompactNumber(Double(uses))], defaultValue: uses == 1 ? "Used by {count} person" : "Used by {count} people"))"
 }
 
 /// The editor's "N spot(s) left" under the members' heading.
 public func starterPackSpotsLeft(_ count: Int) -> String {
   let left = max(STARTER_PACK_MAX_MEMBERS - count, 0)
-  return "\(left) \(left == 1 ? "spot" : "spots") left"
+  return String(localized: "starterPacks.spotsLeft", count: left, args: ["count": "\(left)"], defaultValue: left == 1 ? "{count} spot left" : "{count} spots left")
 }

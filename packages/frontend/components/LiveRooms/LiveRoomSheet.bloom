@@ -47,6 +47,19 @@ public func liveRoomClock(_ totalSeconds: Double, withHours: Bool) -> String {
   return withHours ? "\(hours):\(pad(minutes)):\(pad(secs))" : "\(minutes):\(pad(secs))"
 }
 
+/// "N in room", "N speaking" and "N listening", counted in the reader's language.
+func liveRoomInRoom(_ n: Int) -> String {
+  String(localized: "liveRooms.inRoom", count: n, args: ["count": "\(n)"], defaultValue: "{count} in room")
+}
+
+func liveRoomSpeaking(_ n: Int) -> String {
+  String(localized: "liveRooms.speakingCount", count: n, args: ["count": "\(n)"], defaultValue: "{count} speaking")
+}
+
+func liveRoomListening(_ n: Int) -> String {
+  String(localized: "liveRooms.listeningCount", count: n, args: ["count": "\(n)"], defaultValue: "{count} listening")
+}
+
 /// How far a length-known stream has played at `now`, in seconds, held between 0 and its length; 0 for a stream with no length.
 public func liveRoomStreamElapsed(_ stream: LiveRoomStream, now: Date) -> Double {
   guard let started = stream.startedAt, stream.durationSec > 0.0, let start = Date.parse(iso8601: started) else { return 0.0 }
@@ -59,9 +72,9 @@ struct LiveRoleBadge: View {
 
   var body: some View {
     if role == "host" {
-      Text("Host").font("2xs").weight(.semibold).foreground(.onPrimary).padding(.horizontal, "6").padding(.vertical, "2xs").background(.primary).corner(.xs)
+      Text(String(localized: "liveRooms.host", defaultValue: "Host")).font("2xs").weight(.semibold).foreground(.onPrimary).padding(.horizontal, "6").padding(.vertical, "2xs").background(.primary).corner(.xs)
     } else if role == "speaker" {
-      Text("Speaker").font("2xs").weight(.semibold).foreground(.foreground).padding(.horizontal, "6").padding(.vertical, "2xs").background(.mutedFill).corner(.xs)
+      Text(String(localized: "liveRooms.speaker", defaultValue: "Speaker")).font("2xs").weight(.semibold).foreground(.foreground).padding(.horizontal, "6").padding(.vertical, "2xs").background(.mutedFill).corner(.xs)
     }
   }
 }
@@ -90,7 +103,7 @@ struct LiveSpeakerTile: View {
         }
       }
       .alignment(.bottomTrailing)
-      Text(isMe ? "You" : liveRoomUserName(user, participant.userId))
+      Text(isMe ? String(localized: "privateMentions.you", defaultValue: "You") : liveRoomUserName(user, participant.userId))
       .font(.xs)
       .weight(.medium)
       .lineLimit(1)
@@ -166,9 +179,9 @@ struct LiveStreamCard: View {
     let id = session.roomId
     Task {
       if await runLiveRoomRequest(client, liveRoomStreamStopRequest(id)) {
-        toast.success("Stream stopped")
+        toast.success(String(localized: "liveRooms.stream.stopped", defaultValue: "Stream stopped"))
       } else {
-        toast.error("Failed to stop stream")
+        toast.error(String(localized: "liveRooms.stream.stopFailed", defaultValue: "Failed to stop stream"))
       }
       stopping = false
     }
@@ -182,12 +195,12 @@ struct LiveStreamCard: View {
       if let result = await skipLiveRoomPodcast(client, id) {
         toast.success(
           result == "ended"
-            ? "Podcast queue finished"
-            : "Skipped to the next episode",
+            ? String(localized: "liveRooms.stream.queueFinished", defaultValue: "Podcast queue finished")
+            : String(localized: "liveRooms.stream.skipped", defaultValue: "Skipped to the next episode"),
         )
         await session.refresh()
       } else {
-        toast.error("Couldn't skip to the next episode")
+        toast.error(String(localized: "liveRooms.stream.skipFailed", defaultValue: "Couldn't skip to the next episode"))
       }
       skipping = false
     }
@@ -210,7 +223,7 @@ struct LiveStreamCard: View {
           .corner(.sm)
         }
         VStack(alignment: .leading, spacing: "2xs") {
-          Text((stream.title ?? "").isEmpty ? "Live Stream" : stream.title ?? "").font(.sm).weight(.semibold).lineLimit(1)
+          Text((stream.title ?? "").isEmpty ? String(localized: "liveRooms.stream.untitled", defaultValue: "Live Stream") : stream.title ?? "").font(.sm).weight(.semibold).lineLimit(1)
           if let description = stream.description, !description.isEmpty {
             Text(description).font(.xs).foreground(.muted).lineLimit(2)
           }
@@ -225,7 +238,7 @@ struct LiveStreamCard: View {
               .style(.plain)
               .size(.compact)
               .disabled(skipping)
-              .label("Skip to next episode")
+              .label(String(localized: "liveRooms.stream.skip", defaultValue: "Skip to next episode"))
               .onPress { skip() }
             }
             Button(Icon(.closeCircleFill).foreground(liveStreamTokens.color.stop))
@@ -233,7 +246,7 @@ struct LiveStreamCard: View {
             .style(.plain)
             .size(.compact)
             .disabled(stopping)
-            .label("Stop stream")
+            .label(String(localized: "liveRooms.stream.stop", defaultValue: "Stop stream"))
             .onPress { stop() }
           }
         }
@@ -288,7 +301,7 @@ public struct LiveRoomSheet: View {
       if await runLiveRoomRequest(client, liveRoomCommandRequest(id, "stop")) {
         session.leave()
       } else {
-        toast.error("Failed to stop session")
+        toast.error(String(localized: "liveRooms.stopFailed", defaultValue: "Failed to stop session"))
       }
     }
   }
@@ -301,9 +314,9 @@ public struct LiveRoomSheet: View {
     Task {
       if await runLiveRoomCommand(client, id, "start") {
         await session.refresh()
-        toast.success("Room is now live!")
+        toast.success(String(localized: "liveRooms.nowLive", defaultValue: "Room is now live!"))
       } else {
-        toast.error("Failed to start room")
+        toast.error(String(localized: "liveRooms.startFailed", defaultValue: "Failed to start room"))
       }
       starting = false
     }
@@ -311,22 +324,22 @@ public struct LiveRoomSheet: View {
 
   func header() -> View {
     HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.arrowDownS)).shape(.circle).style(.plain).tint(.neutral).label("Collapse").onPress { session.collapse() }
+      Button(Icon(.arrowDownS)).shape(.circle).style(.plain).tint(.neutral).label(String(localized: "liveRooms.collapse", defaultValue: "Collapse")).onPress { session.collapse() }
       HStack(alignment: .center, spacing: .sm) {
         if isLive() {
-          LiveHeaderBadge(text: "LIVE", fill: liveRoomTokens.color.live)
+          LiveHeaderBadge(text: String(localized: "liveRooms.liveBadge", defaultValue: "LIVE"), fill: liveRoomTokens.color.live)
         } else {
-          LiveHeaderBadge(text: "SCHEDULED", fill: .muted, dot: false)
+          LiveHeaderBadge(text: String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED"), fill: .muted, dot: false)
         }
-        if connection().isRecording { LiveHeaderBadge(text: "REC", fill: liveStreamTokens.color.rec) }
-        Text("\(connection().participants.count) in room").font(.sm).weight(.medium).foreground(.muted)
+        if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: liveStreamTokens.color.rec) }
+        Text(liveRoomInRoom(connection().participants.count)).font(.sm).weight(.medium).foreground(.muted)
       }
       .grow()
       .justify(.center)
       if session.isHost && isLive() {
-        Button("End").size(.compact).style(.subtle).tint(.danger).onPress { stopRoom() }
+        Button(String(localized: "liveRooms.end", defaultValue: "End")).size(.compact).style(.subtle).tint(.danger).onPress { stopRoom() }
       } else if session.isHost && session.room?.status == "scheduled" {
-        Button(starting ? "Starting..." : "Go Live").size(.compact).disabled(starting).onPress { goLive() }
+        Button(starting ? String(localized: "liveRooms.starting", defaultValue: "Starting...") : String(localized: "liveRooms.goLive", defaultValue: "Go Live")).size(.compact).disabled(starting).onPress { goLive() }
       }
     }
     .padding(.horizontal, .lg)
@@ -340,7 +353,7 @@ public struct LiveRoomSheet: View {
     if connection().micDenied && connection().canSpeak {
       HStack(alignment: .center, spacing: .sm) {
         Icon(.micOff).size(.md).foregroundStyle(.warningText)
-        Text("Microphone access denied. Allow mic permission in your browser settings to speak.")
+        Text(String(localized: "liveRooms.micDenied", defaultValue: "Microphone access denied. Allow mic permission in your browser settings to speak."))
         .font(.sm)
         .weight(.medium)
         .grow()
@@ -381,7 +394,7 @@ public struct LiveRoomSheet: View {
       .padding(.top, .lg)
       if !listeners().isEmpty {
         VStack(alignment: .leading, spacing: .md) {
-          Text("Listeners (\(listeners().count))").font(.sm).weight(.semibold).foreground(.muted)
+          Text(String(localized: "liveRooms.listenersCount", args: ["count": "\(listeners().count)"], defaultValue: "Listeners ({count})")).font(.sm).weight(.semibold).foreground(.muted)
           HStack(alignment: .center, spacing: .md) {
             for person in listeners() {
               Avatar(oxyImageURL(users[person.userId]?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(users[person.userId], person.userId) })
@@ -397,15 +410,15 @@ public struct LiveRoomSheet: View {
       }
       if session.isHost && !connection().speakerRequests.isEmpty {
         VStack(alignment: .leading, spacing: .sm) {
-          Text("Requests to speak").font(.sm).weight(.semibold).foreground(.muted).padding(.bottom, .xs)
+          Text(String(localized: "liveRooms.requests", defaultValue: "Requests to speak")).font(.sm).weight(.semibold).foreground(.muted).padding(.bottom, .xs)
           for userId in connection().speakerRequests {
             HStack(alignment: .center, spacing: "10") {
               Avatar(oxyImageURL(users[userId]?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(users[userId], userId) })
               .frame(width: LIVE_REQUEST_AVATAR, height: LIVE_REQUEST_AVATAR)
               .shape(.squircle)
               Text(liveRoomUserName(users[userId], userId)).font(.sm).weight(.medium).lineLimit(1).grow().shrink(.normal)
-              Button(Icon(.check)).shape(.circle).size(.compact).label("Approve").onPress { connection().approveSpeaker(userId) }
-              Button(Icon(.close)).shape(.circle).size(.compact).style(.subtle).tint(.neutral).label("Deny").onPress {
+              Button(Icon(.check)).shape(.circle).size(.compact).label(String(localized: "liveRooms.approve", defaultValue: "Approve")).onPress { connection().approveSpeaker(userId) }
+              Button(Icon(.close)).shape(.circle).size(.compact).style(.subtle).tint(.neutral).label(String(localized: "liveRooms.deny", defaultValue: "Deny")).onPress {
                 connection().denySpeaker(userId)
               }
             }
@@ -429,19 +442,19 @@ public struct LiveRoomSheet: View {
       if connection().canSpeak {
         LiveControl(
           glyph: connection().isMuted ? .micOff : .mic,
-          label: connection().isMuted ? "Unmute" : "Mute",
+          label: connection().isMuted ? String(localized: "liveRooms.controls.unmute", defaultValue: "Unmute") : String(localized: "liveRooms.controls.mute", defaultValue: "Mute"),
           tone: connection().isMuted ? "neutral" : "primary",
           onPress: { connection().toggleMute() },
         )
       } else {
-        LiveControl(glyph: .hand, label: "Request", onPress: { connection().requestToSpeak() })
+        LiveControl(glyph: .hand, label: String(localized: "liveRooms.controls.request", defaultValue: "Request"), onPress: { connection().requestToSpeak() })
       }
-      LiveControl(glyph: .barChartBoxLine, label: "Insights", onPress: { session.panel = "insights" })
+      LiveControl(glyph: .barChartBoxLine, label: String(localized: "insights.title", defaultValue: "Insights"), onPress: { session.panel = "insights" })
       if session.isHost {
-        LiveControl(glyph: .radio, label: "Stream", onPress: { session.panel = "stream" })
-        LiveControl(glyph: .settings3Line, label: "Settings", onPress: { session.panel = "settings" })
+        LiveControl(glyph: .radio, label: String(localized: "liveRooms.controls.stream", defaultValue: "Stream"), onPress: { session.panel = "stream" })
+        LiveControl(glyph: .settings3Line, label: String(localized: "settings.title", defaultValue: "Settings"), onPress: { session.panel = "settings" })
       }
-      LiveControl(glyph: .logoutBoxR, label: "Leave", tone: "live", onPress: { session.leave() })
+      LiveControl(glyph: .logoutBoxR, label: String(localized: "liveRooms.controls.leave", defaultValue: "Leave"), tone: "live", onPress: { session.leave() })
     }
     .justify(.center)
     .padding(.horizontal, .lg)
@@ -454,8 +467,8 @@ public struct LiveRoomSheet: View {
     VStack(alignment: .leading, spacing: .none) {
       header()
       VStack(alignment: .leading, spacing: .xs) {
-        Text(session.room?.title ?? "Room").font("28").leading("32px").weight(.bold).lineLimit(2)
-        if let topic = session.room?.topic, !topic.isEmpty { Text(topic).font(.sm).foreground(.muted) }
+        Text(session.room?.title ?? String(localized: "agora.room", defaultValue: "Room")).font("28").leading("32px").weight(.bold).lineLimit(2)
+        if let topic = session.room?.topic, !topic.isEmpty { Text(liveRoomTopicLabel(topic)).font(.sm).foreground(.muted) }
       }
       .padding(.horizontal, .lg)
       .padding(.top, .lg)
@@ -499,8 +512,8 @@ public struct LiveMiniRoomBar: View {
         .background(liveRoomTokens.color.live)
         .corner(.full)
         VStack(alignment: .leading, spacing: .none) {
-          Text(title.isEmpty ? "Room" : title).font(.sm).weight(.semibold).lineLimit(1)
-          Text(speaking > 0 ? "\(speaking) speaking" : "\(connection.participants.count) listening").font(.xs).foreground(.muted)
+          Text(title.isEmpty ? String(localized: "agora.room", defaultValue: "Room") : title).font(.sm).weight(.semibold).lineLimit(1)
+          Text(speaking > 0 ? liveRoomSpeaking(speaking) : liveRoomListening(connection.participants.count)).font(.xs).foreground(.muted)
         }
         .grow()
         .shrink(.normal)
@@ -511,10 +524,10 @@ public struct LiveMiniRoomBar: View {
             .size(.compact)
             .style(connection.isMuted ? .subtle : .solid)
             .tint(connection.isMuted ? .neutral : .accent)
-            .label(connection.isMuted ? "Unmute" : "Mute")
+            .label(connection.isMuted ? String(localized: "liveRooms.controls.unmute", defaultValue: "Unmute") : String(localized: "liveRooms.controls.mute", defaultValue: "Mute"))
             .onPress { connection.toggleMute() }
           }
-          Button(Icon(.close)).shape(.circle).size(.compact).tint(.danger).label("Leave").onPress { session.leave() }
+          Button(Icon(.close)).shape(.circle).size(.compact).tint(.danger).label(String(localized: "liveRooms.controls.leave", defaultValue: "Leave")).onPress { session.leave() }
         }
       }
       .padding(.horizontal, .lg)

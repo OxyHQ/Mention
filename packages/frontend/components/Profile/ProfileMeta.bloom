@@ -16,7 +16,7 @@ public struct ProfileMeta: View {
       .dateTime.month(.wide).year(),
       locale: "en-US",
     ) ??
-      "Invalid Date")
+      String(localized: "common.invalidDate", defaultValue: "Invalid Date"))
   }
 
   var body: some View {

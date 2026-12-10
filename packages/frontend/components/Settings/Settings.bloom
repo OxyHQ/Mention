@@ -206,8 +206,8 @@ struct ComingNotice: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .md) {
-      Text("This screen is coming to the app soon.").foregroundStyle(.muted)
-      Button("Open on mention.org")
+      Text(String(localized: "common.comingToApp", defaultValue: "This screen is coming to the app soon.")).foregroundStyle(.muted)
+      Button(String(localized: "common.openOnWeb", defaultValue: "Open on mention.org"))
       .onPress { webOpener(openURL)(path) }
       .style(.subtle)
       .tint(.neutral)

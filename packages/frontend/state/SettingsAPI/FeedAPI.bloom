@@ -99,17 +99,17 @@ public func feedRankingPatch(
 /// The presets in the order the page lists them (`PRESET_KEYS`).
 public let FEED_PRESET_KEYS: [String] = ["mostRecent", "mostEngaged", "balanced", "diverse"]
 
-/// A preset's name: the original's, as written (not translated there either).
+/// A preset's name: the original's English, translated here.
 public func feedPresetName(_ key: String) -> String {
   switch key {
   case "mostRecent":
-    return "Most Recent"
+    return String(localized: "settings.feed.presets.mostRecent", defaultValue: "Most Recent")
   case "mostEngaged":
-    return "Most Engaged"
+    return String(localized: "settings.feed.presets.mostEngaged", defaultValue: "Most Engaged")
   case "balanced":
-    return "Balanced"
+    return String(localized: "settings.feed.presets.balanced", defaultValue: "Balanced")
   case "diverse":
-    return "Diverse"
+    return String(localized: "settings.feed.presets.diverse", defaultValue: "Diverse")
   default:
     return key
   }

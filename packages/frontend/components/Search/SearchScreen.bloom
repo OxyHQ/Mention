@@ -43,76 +43,68 @@ private let maxTypingRecents = 3
 /// How many searches the history keeps (`MAX_SEARCH_HISTORY`).
 private let maxSearchHistory = 10
 
-/// One operator the cheat-sheet offers: what it shows, what a press inserts, its label's key.
+/// One operator the cheat-sheet offers: what it shows, what a press inserts, its label.
 private struct SearchOperatorHint {
   let operator: String
   let insert: String
-  let labelKey: String
-  let description: String
+  let label: String
 }
 
-private let searchOperators: [SearchOperatorHint] = [
-  SearchOperatorHint(
-    operator: "from:username",
-    insert: "from:",
-    labelKey: "from",
-    description: "Posts by a specific user",
-  ),
-  SearchOperatorHint(
-    operator: "from:me",
-    insert: "from:me",
-    labelKey: "fromMe",
-    description: "Your own posts",
-  ),
-  SearchOperatorHint(
-    operator: "to:username",
-    insert: "to:",
-    labelKey: "to",
-    description: "Posts mentioning a specific user",
-  ),
-  SearchOperatorHint(
-    operator: "to:me",
-    insert: "to:me",
-    labelKey: "toMe",
-    description: "Posts mentioning you",
-  ),
-  SearchOperatorHint(
-    operator: "since:YYYY-MM-DD",
-    insert: "since:",
-    labelKey: "since",
-    description: "Posts after a date",
-  ),
-  SearchOperatorHint(
-    operator: "until:YYYY-MM-DD",
-    insert: "until:",
-    labelKey: "until",
-    description: "Posts before a date",
-  ),
-  SearchOperatorHint(
-    operator: "has:media",
-    insert: "has:media",
-    labelKey: "hasMedia",
-    description: "Posts with media",
-  ),
-  SearchOperatorHint(
-    operator: "has:links",
-    insert: "has:links",
-    labelKey: "hasLinks",
-    description: "Posts with links",
-  ),
-  SearchOperatorHint(
-    operator: "min_likes:N",
-    insert: "min_likes:",
-    labelKey: "min_likes",
-    description: "Minimum likes",
-  ),
-  SearchOperatorHint(
-    operator: "min_reposts:N",
-    insert: "min_reposts:",
-    labelKey: "min_reposts",
-    description: "Minimum boosts",
-  ),
-]
+/// The operators, their labels read in the reader's language each time the sheet draws.
+private func searchOperators() -> [SearchOperatorHint] {
+  [
+    SearchOperatorHint(
+      operator: "from:username",
+      insert: "from:",
+      label: String(localized: "search.operator.from", defaultValue: "Posts by a specific user"),
+    ),
+    SearchOperatorHint(
+      operator: "from:me",
+      insert: "from:me",
+      label: String(localized: "search.operator.fromMe", defaultValue: "Your own posts"),
+    ),
+    SearchOperatorHint(
+      operator: "to:username",
+      insert: "to:",
+      label: String(localized: "search.operator.to", defaultValue: "Posts mentioning a specific user"),
+    ),
+    SearchOperatorHint(
+      operator: "to:me",
+      insert: "to:me",
+      label: String(localized: "search.operator.toMe", defaultValue: "Posts mentioning you"),
+    ),
+    SearchOperatorHint(
+      operator: "since:YYYY-MM-DD",
+      insert: "since:",
+      label: String(localized: "search.operator.since", defaultValue: "Posts after a date"),
+    ),
+    SearchOperatorHint(
+      operator: "until:YYYY-MM-DD",
+      insert: "until:",
+      label: String(localized: "search.operator.until", defaultValue: "Posts before a date"),
+    ),
+    SearchOperatorHint(
+      operator: "has:media",
+      insert: "has:media",
+      label: String(localized: "search.operator.hasMedia", defaultValue: "Posts with media"),
+    ),
+    SearchOperatorHint(
+      operator: "has:links",
+      insert: "has:links",
+      label: String(localized: "search.operator.hasLinks", defaultValue: "Posts with links"),
+    ),
+    SearchOperatorHint(
+      operator: "min_likes:N",
+      insert: "min_likes:",
+      label: String(localized: "search.operator.min_likes", defaultValue: "Minimum likes"),
+    ),
+    SearchOperatorHint(
+      operator: "min_reposts:N",
+      insert: "min_reposts:",
+      label: String(localized: "search.operator.min_reposts", defaultValue: "Minimum reposts"),
+    ),
+  ]
+}
 
 /// The reader's history, under the TS key per viewer (`viewerStorageKey`: `mention_search_history:<viewer>`, `anon` for nobody).
 private let searchHistoryStore = KeyValueStore(name: "mention")
@@ -486,11 +478,9 @@ public struct SearchScreen: View {
       .weight(.semibold)
       .foreground(.muted)
       HStack(spacing: .sm) {
-        for hint in searchOperators {
+        for hint in searchOperators() {
           chip(hint.operator) { insertOperator(hint.insert) }
-          .label(
-            String(localized: "search.operator.\(hint.labelKey)", defaultValue: hint.description),
-          )
+          .label(hint.label)
           .id(hint.operator)
         }
       }
@@ -1327,7 +1317,7 @@ func listCardData(_ list: SearchList) -> ListCardData? {
   return ListCardData(
     id: id,
     uri: list.uri ?? "list:\(id)",
-    name: list.name ?? list.title ?? "Untitled List",
+    name: list.name ?? list.title ?? String(localized: "lists.untitled", defaultValue: "Untitled List"),
     description: list.description,
     creator: owner.map {
       ListCardCreator(
@@ -1347,7 +1337,7 @@ func starterPackCardData(_ pack: SearchStarterPack) -> StarterPackCardData? {
   let members = pack.memberCount ?? (pack.memberOxyUserIds ?? []).count
   return StarterPackCardData(
     id: id,
-    name: pack.name.isEmpty ? "Untitled Pack" : pack.name,
+    name: pack.name.isEmpty ? String(localized: "starterPacks.addTo.untitled", defaultValue: "Untitled Pack") : pack.name,
     description: pack.description,
     creator: pack.creator.map {
       StarterPackCreator(

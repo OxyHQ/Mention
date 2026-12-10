@@ -136,7 +136,7 @@ public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
   return FeedCardData(
     id: id,
     uri: feed.uri ?? "feed:\(id)",
-    displayName: name.isEmpty ? "Untitled" : name,
+    displayName: name.isEmpty ? String(localized: "profile.feeds.untitled", defaultValue: "Untitled") : name,
     description: feed.description,
     avatar: feed.avatar,
     creator: creator,
@@ -275,7 +275,7 @@ public func profileListCards(
         list: ListCardData(
           id: id,
           uri: list.uri ?? "list:\(id)",
-          name: title.isEmpty ? "Untitled List" : title,
+          name: title.isEmpty ? String(localized: "lists.untitled", defaultValue: "Untitled List") : title,
           description: list.description,
           creator: owner.map {
             o in
@@ -308,7 +308,7 @@ public func profileStarterPackCard(_ item: JSONValue) -> ProfileCollectionCard? 
   return ProfileCollectionCard(
     pack: StarterPackCardData(
       id: id,
-      name: name.isEmpty ? "Untitled Pack" : name,
+      name: name.isEmpty ? String(localized: "starterPacks.addTo.untitled", defaultValue: "Untitled Pack") : name,
       description: pack.description,
       creator: pack.creator.map {
         c in

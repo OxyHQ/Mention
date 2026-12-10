@@ -131,7 +131,7 @@ struct ListDetailPage: View {
   func share(_ shown: MentionList) {
     Task {
       await shareLink(
-        title: shown.title.isEmpty ? "Check out this list" : shown.title,
+        title: shown.title.isEmpty ? String(localized: "lists.shareTitle", defaultValue: "Check out this list") : shown.title,
         url: listWebAddress(shown.id),
       )
       if listShareCopies {
@@ -161,7 +161,7 @@ struct ListDetailPage: View {
       HStack(alignment: .top, spacing: .md) {
         Avatar(shown.avatar).size(listsSizes.space.coverAvatar)
         VStack(alignment: .leading, spacing: .xxs) {
-          Text(shown.title.isEmpty ? "Untitled List" : shown.title)
+          Text(shown.title.isEmpty ? String(localized: "lists.untitled", defaultValue: "Untitled List") : shown.title)
           .font("2xl")
           .weight(.bold)
           .leading(listsSizes.leading.title)
@@ -185,7 +185,12 @@ struct ListDetailPage: View {
       if let description = shown.description { Text(description).font("md").leading("20px") }
       HStack(spacing: .lg) {
         HStack(spacing: .lg) {
-          stat(memberCount, memberCount == 1 ? "member" : "members")
+          stat(
+            memberCount,
+            memberCount == 1
+              ? String(localized: "lists.memberSingular", defaultValue: "member")
+              : String(localized: "lists.memberPlural", defaultValue: "members"),
+          )
           stat(
             subscribers,
             subscribers == 1 ? String(
@@ -195,7 +200,11 @@ struct ListDetailPage: View {
           )
           HStack(spacing: .xs) {
             Icon(shown.isPublic ? .global : .lock).size("14").foregroundStyle(.muted)
-            Text(shown.isPublic ? "Public" : "Private")
+            Text(
+              shown.isPublic
+                ? String(localized: "lists.create.publicLabel", defaultValue: "Public")
+                : String(localized: "watch.playlists.private", defaultValue: "Private"),
+            )
             .font("14")
             .leading("20px")
             .foreground(.muted)
@@ -374,7 +383,11 @@ struct ListDetailPage: View {
   /// Centred in the page, as the original's (`contentContainerStyle={{ flex: 1, justifyContent: 'center' }}`).
   func unavailable() -> View {
     VStack(alignment: .center, spacing: .none) {
-      EmptyState(failed ? "Failed to load list" : "List not found")
+      EmptyState(
+        failed
+          ? String(localized: "lists.detail.loadError", defaultValue: "Failed to load list")
+          : String(localized: "lists.detail.notFound", defaultValue: "List not found"),
+      )
       .illustration(
         failed ? UnavailableIllustration(size: EMPTY_STATE_ART) : NotFoundIllustration(
           size: EMPTY_STATE_ART,

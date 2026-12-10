@@ -14,20 +14,23 @@ public struct KeyboardShortcut: Equatable {
   public let description: String
 }
 
-/// The shortcuts the help dialog lists, in the original's order (its `VISIBLE_SHORTCUTS`: Ctrl+N is not repeated beside N).
-public let KEYBOARD_SHORTCUTS: [KeyboardShortcut] = [
-  KeyboardShortcut(key: "n", description: "New post"),
-  KeyboardShortcut(key: "/", description: "Search"),
-  KeyboardShortcut(key: "j", description: "Next post"),
-  KeyboardShortcut(key: "k", description: "Previous post"),
-  KeyboardShortcut(key: "g h", description: "Go home"),
-  KeyboardShortcut(key: "g n", description: "Go to Activity"),
-  KeyboardShortcut(key: "g e", description: "Go to explore"),
-  KeyboardShortcut(key: "g s", description: "Go to saved"),
-  KeyboardShortcut(key: "g p", description: "Go to profile"),
-  KeyboardShortcut(key: "?", description: "Show keyboard shortcuts"),
-  KeyboardShortcut(key: "Escape", description: "Close modal"),
-]
+/// The shortcuts the help dialog lists, in the original's order (its `VISIBLE_SHORTCUTS`: Ctrl+N is not repeated beside N), each
+/// described in the reader's language when the dialog draws.
+public func keyboardShortcuts() -> [KeyboardShortcut] {
+  [
+    KeyboardShortcut(key: "n", description: String(localized: "compose.newPost", defaultValue: "New post")),
+    KeyboardShortcut(key: "/", description: String(localized: "common.search", defaultValue: "Search")),
+    KeyboardShortcut(key: "j", description: String(localized: "shortcuts.nextPost", defaultValue: "Next post")),
+    KeyboardShortcut(key: "k", description: String(localized: "shortcuts.previousPost", defaultValue: "Previous post")),
+    KeyboardShortcut(key: "g h", description: String(localized: "shortcuts.goHome", defaultValue: "Go home")),
+    KeyboardShortcut(key: "g n", description: String(localized: "shortcuts.goActivity", defaultValue: "Go to Activity")),
+    KeyboardShortcut(key: "g e", description: String(localized: "shortcuts.goExplore", defaultValue: "Go to explore")),
+    KeyboardShortcut(key: "g s", description: String(localized: "shortcuts.goSaved", defaultValue: "Go to saved")),
+    KeyboardShortcut(key: "g p", description: String(localized: "shortcuts.goProfile", defaultValue: "Go to profile")),
+    KeyboardShortcut(key: "?", description: String(localized: "shortcuts.showHelp", defaultValue: "Show keyboard shortcuts")),
+    KeyboardShortcut(key: "Escape", description: String(localized: "shortcuts.closeModal", defaultValue: "Close modal")),
+  ]
+}
 
 /// The keys and the help dialog, once for the app (the root's main stack). The keys hang on a node that draws nothing.
 public struct KeyboardShortcutsHost: View {
@@ -74,13 +77,13 @@ public struct KeyboardShortcutsHost: View {
       // The `?` sheet: Bloom's dialog owns the backdrop, the close control and Escape; each key is a `Kbd`.
       Dialog(
         VStack(spacing: .none) {
-          for shortcut in KEYBOARD_SHORTCUTS { row(shortcut).id(shortcut.key) }
+          for shortcut in keyboardShortcuts() { row(shortcut).id(shortcut.key) }
         }
         .padding(.horizontal, .xl)
         .padding(.bottom, .lg),
       )
-      .title("Keyboard Shortcuts")
-      .label("Keyboard shortcuts")
+      .title(String(localized: "shortcuts.title", defaultValue: "Keyboard Shortcuts"))
+      .label(String(localized: "shortcuts.label", defaultValue: "Keyboard shortcuts"))
       .frame(maxWidth: "400")
       .presented(Binding(get: help, set: { on in help = on }))
     }

@@ -24,8 +24,8 @@ struct EmbedVideo: View {
   }
 
   func message() -> String {
-    if let shown = post, watchWarned(shown) { return "This video is marked sensitive." }
-    return "This video is unavailable."
+    if let shown = post, watchWarned(shown) { return String(localized: "watch.embed.sensitive", defaultValue: "This video is marked sensitive.") }
+    return String(localized: "watch.embed.unavailable", defaultValue: "This video is unavailable.")
   }
 
   func open(_ path: String) {
@@ -41,11 +41,11 @@ struct EmbedVideo: View {
         .controls(.automatic)
         .frame(width: .full)
         .grow()
-        Button("Watch on Mention").style(.glass).tint(.neutral).onPress { open("/watch/\(id)") }
+        Button(String(localized: "watch.embed.watchOnMention", defaultValue: "Watch on Mention")).style(.glass).tint(.neutral).onPress { open("/watch/\(id)") }
       } else if loaded {
         VStack(alignment: .center, spacing: .sm) {
           Text(message()).foregroundStyle(.white).textAlign(.center)
-          Button("Open on Mention").style(.glass).tint(.neutral).onPress { open("/p/\(id)") }
+          Button(String(localized: "watch.embed.openOnMention", defaultValue: "Open on Mention")).style(.glass).tint(.neutral).onPress { open("/p/\(id)") }
         }
         .justify(.center)
         .frame(width: .full)

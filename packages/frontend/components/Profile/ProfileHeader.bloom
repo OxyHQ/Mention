@@ -198,8 +198,8 @@ public struct ProfileHeader: View {
             .tint(.neutral)
             .onPress { onEditProfile() }
             ButtonGroup {
-              Button(Icon(.lineChart)).label("Analytics").onPress { onInsights() }
-              Button(Icon(.settings)).label("Settings").onPress { onSettings() }
+              Button(Icon(.lineChart)).label(String(localized: "profile.actions.analytics", defaultValue: "Analytics")).onPress { onInsights() }
+              Button(Icon(.settings)).label(String(localized: "settings.title", defaultValue: "Settings")).onPress { onSettings() }
               if let more = moreMenu { more }
             }
             .testID("profile-owner-actions")

@@ -211,7 +211,7 @@ public func listCardData(_ list: MentionList) -> ListCardData {
   ListCardData(
     id: list.id,
     uri: "list:\(list.id)",
-    name: list.title.isEmpty ? "Untitled List" : list.title,
+    name: list.title.isEmpty ? String(localized: "lists.untitled", defaultValue: "Untitled List") : list.title,
     description: list.description,
     creator: list.owner.map {
       owner in
@@ -291,9 +291,9 @@ public func listPersonCard(_ person: ListPerson) -> ProfileCardData {
 /// The detail's byline (`bylineText`): "List by you" on the reader's own, else by the owner's name, else their handle, else "List".
 public func listByline(_ list: MentionList, own: Bool) -> String {
   if own { return String(localized: "lists.byYou", defaultValue: "List by you") }
-  if let name = list.owner?.displayName, !name.isEmpty { return "List by \(name)" }
-  if let handle = list.owner?.username, !handle.isEmpty { return "List by @\(handle)" }
-  return "List"
+  if let name = list.owner?.displayName, !name.isEmpty { return String(localized: "lists.byName", args: ["name": name], defaultValue: "List by {name}") }
+  if let handle = list.owner?.username, !handle.isEmpty { return String(localized: "lists.card.by", args: ["user": handle], defaultValue: "List by @{user}") }
+  return String(localized: "lists.detail.title", defaultValue: "List")
 }
 
 /// The owner's handle without its `@` (`getNormalizedUserHandle`), none when there is none.

@@ -12,7 +12,7 @@ import Profile
 
 /// When a poll closes, as the original prints it (`toLocaleString`).
 func membershipDateText(_ iso: String) -> String {
-  guard let date = Date.parse(iso8601: iso) else { return "Invalid Date" }
+  guard let date = Date.parse(iso8601: iso) else { return String(localized: "common.invalidDate", defaultValue: "Invalid Date") }
   return date.formatted(.dateTime.year().month(.defaultDigits).day().hour().minute().second())
 }
 

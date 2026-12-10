@@ -92,7 +92,7 @@ public struct FeedCard: View {
             if let creator = feed.creator {
               // The byline previews its creator on hover (`ProfileHoverCard`).
               ProfileHoverCard(username: creator.username) {
-                Text("Feed by @\(creator.username)")
+                Text(String(localized: "feeds.card.by", args: ["user": creator.username], defaultValue: "Feed by @{user}"))
                 .font("14")
                 .leading("18px")
                 .foreground(.muted)
@@ -115,7 +115,14 @@ public struct FeedCard: View {
         }
         if showStats && !stats.isEmpty { Text(stats).font("14").leading("18px").foreground(.muted).lines(1) }
         if showLikes, let likes = feed.likeCount, likes > 0 {
-          Text("Pinned by \(formatCompactNumber(Double(likes))) \(likes == 1 ? "user" : "users")")
+          Text(
+            String(
+              localized: "feeds.card.pinnedBy",
+              count: likes,
+              args: ["count": formatCompactNumber(Double(likes))],
+              defaultValue: likes == 1 ? "Pinned by {count} user" : "Pinned by {count} users",
+            ),
+          )
           .font("14")
           .leading("18px")
           .weight(.semibold)

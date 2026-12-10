@@ -468,7 +468,7 @@ public struct MentionSidebar: View {
       logo: SidebarLogo(icon: { MentionMark(size: 28.0) }, label: "Mention", onPress: { onGo("index") }),
       modes: [
         SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
-        SidebarMode(id: "deck", label: "Deck", icon: { size in Icon(.dashboard).size(size) }),
+        SidebarMode(id: "deck", label: String(localized: "deck.workspace.title", defaultValue: "Deck"), icon: { size in Icon(.dashboard).size(size) }),
       ],
       mode: shell.deck ? "deck" : "standard",
       modesPresentation: .toggle,

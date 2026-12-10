@@ -65,7 +65,7 @@ struct LiveRoomStatusChip: View {
     if status == "live" {
       HStack(alignment: .center, spacing: "6") {
         VStack {}.frame(width: LIVE_ROOM_DOT, height: LIVE_ROOM_DOT).background(.white).corner(.full)
-        Text("LIVE").font(.xs).weight(.bold).foreground(.white)
+        Text(String(localized: "liveRooms.liveBadge", defaultValue: "LIVE")).font(.xs).weight(.bold).foreground(.white)
       }
       .padding(.horizontal, .md)
       .padding(.vertical, "6")
@@ -74,14 +74,14 @@ struct LiveRoomStatusChip: View {
     } else if status == "scheduled" {
       HStack(alignment: .center, spacing: "6") {
         Icon(.calendar).size("14").foreground(.foreground)
-        Text("SCHEDULED").font(.xs).weight(.bold).foreground(.foreground)
+        Text(String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED")).font(.xs).weight(.bold).foreground(.foreground)
       }
       .padding(.horizontal, .md)
       .padding(.vertical, "6")
       .background(.mutedFill)
       .corner(.full)
     } else {
-      Text("ENDED")
+      Text(String(localized: "liveRooms.endedBadge", defaultValue: "ENDED"))
       .font(.xs)
       .weight(.bold)
       .foreground(.muted)
@@ -172,7 +172,7 @@ struct LiveRoomPage: View {
         await load()
         joinLive()
       } else {
-        toast.error("Failed to start room")
+        toast.error(String(localized: "liveRooms.startFailed", defaultValue: "Failed to start room"))
       }
       acting = false
     }
@@ -187,7 +187,7 @@ struct LiveRoomPage: View {
         acting = false
         dismiss()
       } else {
-        toast.error("Failed to end room")
+        toast.error(String(localized: "liveRooms.endFailed", defaultValue: "Failed to end room"))
         acting = false
       }
     }
@@ -271,7 +271,7 @@ struct LiveRoomPage: View {
       if live {
         Button {
           Icon(.broadcast)
-          Text("Join Live")
+          Text(String(localized: "liveRooms.joinLive", defaultValue: "Join Live"))
         }
         .onPress { joinLive() }
         .grow()
@@ -280,7 +280,7 @@ struct LiveRoomPage: View {
       if host && scheduled {
         Button {
           Icon(.playFill)
-          Text("Start Room")
+          Text(String(localized: "liveRooms.startRoom", defaultValue: "Start Room"))
         }
         .loading(acting)
         .onPress { start() }
@@ -290,7 +290,7 @@ struct LiveRoomPage: View {
       if !host && scheduled {
         Button {
           Icon(.time)
-          Text("Room not started yet")
+          Text(String(localized: "liveRooms.notStarted", defaultValue: "Room not started yet"))
         }
         .style(.subtle)
         .tint(.neutral)
@@ -301,7 +301,7 @@ struct LiveRoomPage: View {
       if host && live {
         Button {
           Icon(.stopFill)
-          Text("End Room")
+          Text(String(localized: "liveRooms.endRoom", defaultValue: "End Room"))
         }
         .tint(.danger)
         .loading(acting)
@@ -312,7 +312,7 @@ struct LiveRoomPage: View {
       if shown.status == "ended" {
         Button {
           Icon(.checkboxCircle)
-          Text("This room has ended")
+          Text(String(localized: "liveRooms.hasEnded", defaultValue: "This room has ended"))
         }
         .style(.subtle)
         .tint(.neutral)
@@ -335,7 +335,7 @@ struct LiveRoomPage: View {
       VStack(alignment: .leading, spacing: .none) {
         Text(shown.title).font(.xl).leading("28px").weight(.bold).role(.header).padding(.bottom, .sm)
         if let topic = shown.topic, !topic.isEmpty {
-          Text(topic).font("16").foreground(.muted).padding(.bottom, .sm)
+          Text(liveRoomTopicLabel(topic)).font("16").foreground(.muted).padding(.bottom, .sm)
         }
         if let description = shown.description, !description.isEmpty {
           Text(description).font(.md).leading("22px").foreground(.foreground).padding(.top, .sm)
@@ -344,7 +344,7 @@ struct LiveRoomPage: View {
       .padding(.horizontal, .lg)
       .padding(.top, .lg)
       VStack(alignment: .leading, spacing: .md) {
-        liveRoomHeading("Host")
+        liveRoomHeading(String(localized: "liveRooms.host", defaultValue: "Host"))
         ProfileHoverCard(username: host?.username) {
           HStack(alignment: .center, spacing: .md) {
             Avatar(oxyImageURL(host?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(host, shown.host) })
@@ -362,7 +362,7 @@ struct LiveRoomPage: View {
       .padding(.horizontal, .lg)
       .padding(.top, "2xl")
       VStack(alignment: .leading, spacing: .md) {
-        liveRoomHeading("Participants (\(shown.participants.count))")
+        liveRoomHeading(String(localized: "liveRooms.participantsCount", args: ["count": "\(shown.participants.count)"], defaultValue: "Participants ({count})"))
         if shown.participants.isEmpty {
           EmptyState(String(localized: "agora.noParticipants", defaultValue: "No participants yet"))
           .style(.compact)
@@ -375,7 +375,7 @@ struct LiveRoomPage: View {
       .padding(.top, "2xl")
       if !shown.speakers.isEmpty {
         VStack(alignment: .leading, spacing: .md) {
-          liveRoomHeading("Speakers")
+          liveRoomHeading(String(localized: "liveRooms.speakers", defaultValue: "Speakers"))
           LiveRoomPile(ids: shown.speakers, users: users)
         }
         .padding(.horizontal, .lg)
@@ -388,14 +388,14 @@ struct LiveRoomPage: View {
             HStack(alignment: .center, spacing: .lg) {
               VStack(alignment: .center, spacing: .xs) {
                 Text("\(stats.peakListeners)").font("24").weight(.semibold)
-                Text("Peak listeners").font(.sm).leading("18px").foreground(.muted)
+                Text(String(localized: "liveRooms.peakListeners", defaultValue: "Peak listeners")).font(.sm).leading("18px").foreground(.muted)
               }
               .grow()
               .shrink(.normal)
               Divider().frame(height: LIVE_ROOM_STATS_DIVIDER)
               VStack(alignment: .center, spacing: .xs) {
                 Text("\(stats.totalJoined)").font("24").weight(.semibold)
-                Text("Total joined").font(.sm).leading("18px").foreground(.muted)
+                Text(String(localized: "liveRooms.totalJoined", defaultValue: "Total joined")).font(.sm).leading("18px").foreground(.muted)
               }
               .grow()
               .shrink(.normal)

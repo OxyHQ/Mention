@@ -120,11 +120,11 @@ public func postReaderText(_ text: String) -> String {
 /// for one with no text.
 public func postShareMessage(_ post: HydratedPost) -> String {
   let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
-  let name = named.isEmpty ? "Someone" : named
+  let name = named.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : named
   let handle = postHandle(post.user)
   let who = handle.isEmpty ? name : "\(name) (@\(handle))"
   let body = postReaderText(post.content.text ?? "")
-  return body.isEmpty ? "\(who) shared a post" : "\(who): \(body)"
+  return body.isEmpty ? String(localized: "post.share.sharedPost", args: ["who": who], defaultValue: "{who} shared a post") : "\(who): \(body)"
 }
 
 /// Share the post. Signed in, the share sheet (`PostSendSheet`: "Send to" in Allo over Add to your story, Copy link and Share).
@@ -163,7 +163,8 @@ public func postShareMessage(_ post: HydratedPost) -> String {
 /// (`shareLink`).
 public func postShareOut(_ post: HydratedPost) {
   let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
-  let title = "\(named.isEmpty ? "Someone" : named) on Mention"
+  let author = named.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : named
+  let title = String(localized: "seo.post.title", args: ["author": author], defaultValue: "{author} on Mention")
   Task {
     shareSaid(await share(url: postPermalink(post.id), title: title, text: postShareMessage(post)))
   }

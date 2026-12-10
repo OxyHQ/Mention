@@ -154,35 +154,30 @@ struct AnalyticsConsentSection: View {
 /// One recommendation filter's row (`FILTER_TOGGLES`).
 struct PrivacyFilterToggle {
   let key: String
-  let titleKey: String
-  let titleDefault: String
-  let descKey: String
-  let descDefault: String
+  let title: String
+  let description: String
 }
 
-let PRIVACY_FILTER_TOGGLES: [PrivacyFilterToggle] = [
-  PrivacyFilterToggle(
-    key: "showFederated",
-    titleKey: "settings.privacy.showFediverse",
-    titleDefault: "Fediverse accounts in suggestions",
-    descKey: "settings.privacy.showFediverseDesc",
-    descDefault: "Show accounts from Mastodon and other fediverse instances",
-  ),
-  PrivacyFilterToggle(
-    key: "showAgents",
-    titleKey: "settings.privacy.showAgents",
-    titleDefault: "AI agents in suggestions",
-    descKey: "settings.privacy.showAgentsDesc",
-    descDefault: "Show AI-powered bot accounts",
-  ),
-  PrivacyFilterToggle(
-    key: "showAutomated",
-    titleKey: "settings.privacy.showAutomated",
-    titleDefault: "Automated accounts in suggestions",
-    descKey: "settings.privacy.showAutomatedDesc",
-    descDefault: "Show scheduled and feed-based accounts",
-  ),
-]
+/// The recommendation filters, their words read in the reader's language each time the page draws.
+func privacyFilterToggles() -> [PrivacyFilterToggle] {
+  [
+    PrivacyFilterToggle(
+      key: "showFederated",
+      title: String(localized: "settings.privacy.showFediverse", defaultValue: "Fediverse accounts in suggestions"),
+      description: String(localized: "settings.privacy.showFediverseDesc", defaultValue: "Show accounts from Mastodon and other fediverse instances"),
+    ),
+    PrivacyFilterToggle(
+      key: "showAgents",
+      title: String(localized: "settings.privacy.showAgents", defaultValue: "AI agents in suggestions"),
+      description: String(localized: "settings.privacy.showAgentsDesc", defaultValue: "Show AI-powered bot accounts"),
+    ),
+    PrivacyFilterToggle(
+      key: "showAutomated",
+      title: String(localized: "settings.privacy.showAutomated", defaultValue: "Automated accounts in suggestions"),
+      description: String(localized: "settings.privacy.showAutomatedDesc", defaultValue: "Show scheduled and feed-based accounts"),
+    ),
+  ]
+}
 
 /// Privacy (`pages/privacy.bloom`, `AvailablePrivacySettingsScreen`): who sees the profile, search engines, likes, trends, tags and
 /// mentions and online status; restricted, muted and blocked accounts; hidden words, muted lanes and hidden counts; the content
@@ -346,10 +341,10 @@ public struct PrivacySettingsPage: View {
           }
           SettingsSection(none) {
             GroupedSection {
-              for filter in PRIVACY_FILTER_TOGGLES {
-                GroupedSectionItem(String(localized: filter.titleKey, defaultValue: filter.titleDefault))
+              for filter in privacyFilterToggles() {
+                GroupedSectionItem(filter.title)
                 .wrapControl()
-                .description(String(localized: filter.descKey, defaultValue: filter.descDefault))
+                .description(filter.description)
                 .trailing(
                   Toggle(
                     Binding(

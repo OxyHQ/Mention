@@ -97,8 +97,8 @@ private func dayLabel(_ date: String) -> String {
   let today = Calendar.current.startOfDay(Date.now)
   let target = Calendar.current.startOfDay(parsed)
   let dayMs = 86400000.0
-  if target.millisecondsSince1970 == today.millisecondsSince1970 { return "Today" }
-  if target.millisecondsSince1970 == today.millisecondsSince1970 - dayMs { return "Yesterday" }
+  if target.millisecondsSince1970 == today.millisecondsSince1970 { return String(localized: "notification.section.today", defaultValue: "Today") }
+  if target.millisecondsSince1970 == today.millisecondsSince1970 - dayMs { return String(localized: "explore.trending.yesterday", defaultValue: "Yesterday") }
   return parsed.formatted(.dateTime.month(.abbreviated).day())
 }
 
@@ -193,7 +193,12 @@ public struct ExploreTrending: View {
       .append(
         TrendSection(
           key: day.date,
-          title: "\(dayLabel(day.date)) · \(count) trend\(count != 1 ? "s" : "")",
+          title: String(
+            localized: "explore.trending.dayTrends",
+            count: count,
+            args: ["date": dayLabel(day.date), "count": "\(count)"],
+            defaultValue: count == 1 ? "{date} · {count} trend" : "{date} · {count} trends",
+          ),
           trends: trends,
         ),
       )

@@ -386,7 +386,7 @@ struct FeedBuilder: View {
           .tint(.neutral)
           .shape(.circle)
           .size(.compact)
-          .label("Remove \(person.username)")
+          .label(String(localized: "feeds.builder.removeAccount", args: ["user": person.username], defaultValue: "Remove {user}"))
           .onPress { store.accounts = store.accounts.filter { $0.id != person.id } }
         }
         .id("picked-\(person.id)")

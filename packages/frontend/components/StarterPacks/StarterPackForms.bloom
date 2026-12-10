@@ -29,6 +29,12 @@ func starterPackFormPage(_ title: String, _ inner: View) -> View {
   )
 }
 
+func starterPackNameLabel() -> String { String(localized: "starterPacks.form.name", defaultValue: "Name") }
+
+func starterPackNamePlaceholder() -> String {
+  String(localized: "starterPacks.form.namePlaceholder", defaultValue: "e.g. Tech people to follow")
+}
+
 func starterPackSignInLabel() -> String {
   String(localized: "starterPacks.signInRequired", defaultValue: "Sign in to use starter packs")
 }
@@ -122,7 +128,7 @@ struct StarterPackCreateForm: View {
     Card {
       HStack(spacing: .md) {
         Text("@\(person.username) · \(person.displayName ?? "")").lines(1).grow()
-        Text("Add").weight(.semibold).foreground(.primary)
+        Text(String(localized: "lists.create.add", defaultValue: "Add")).weight(.semibold).foreground(.primary)
       }
       .align(.center)
       .padding(.horizontal, .md)
@@ -139,16 +145,19 @@ struct StarterPackCreateForm: View {
       starterPackCreateTitle(),
       VStack(alignment: .leading, spacing: .none) {
         VStack(alignment: .leading, spacing: .md) {
-          starterPackField("Name", TextField($name, "Name").placeholder("e.g. Tech people to follow").maxLength(STARTER_PACK_MAX_NAME))
           starterPackField(
-            "Description",
+            starterPackNameLabel(),
+            TextField($name, starterPackNameLabel()).placeholder(starterPackNamePlaceholder()).maxLength(STARTER_PACK_MAX_NAME),
+          )
+          starterPackField(
+            String(localized: "lists.create.descriptionLabel", defaultValue: "Description"),
             TextEditor($details)
             .placeholder(String(localized: "starterPacks.descriptionPlaceholder", defaultValue: "What's this pack about?"))
             .maxLength(STARTER_PACK_MAX_DESCRIPTION)
             .rows(3),
           )
           starterPackField(
-            "Add accounts (\(members.count)/\(STARTER_PACK_MAX_MEMBERS))",
+            String(localized: "starterPacks.form.addAccountsCount", args: ["added": "\(members.count)", "max": "\(STARTER_PACK_MAX_MEMBERS)"], defaultValue: "Add accounts ({added}/{max})"),
             Search($search.query)
             .label(String(localized: "starterPacks.searchUsersPlaceholder", defaultValue: "Search for users..."))
             .onClearText { search.query = "" },
@@ -176,11 +185,11 @@ struct StarterPackCreateForm: View {
         }
         if !members.isEmpty {
           VStack(alignment: .leading, spacing: .none) {
-            Text("Members").font("14").foreground(.muted).padding(.bottom, "6")
+            Text(String(localized: "lists.create.members", defaultValue: "Members")).font("14").foreground(.muted).padding(.bottom, "6")
             for member in members {
               HStack(spacing: "10") {
                 Text("@\(member.username)")
-                Button("Remove").style(.plain).tint(.danger).size(.compact).onPress { remove(member.id) }
+                Button(String(localized: "lists.create.remove", defaultValue: "Remove")).style(.plain).tint(.danger).size(.compact).onPress { remove(member.id) }
               }
               .align(.center)
               .padding(.vertical, "6")
@@ -190,7 +199,7 @@ struct StarterPackCreateForm: View {
           .padding(.top, "10")
         }
         starterPackPrimaryButton(
-          saving ? "Creating..." : "Create Starter Pack",
+          saving ? String(localized: "compose.room.creating", defaultValue: "Creating...") : starterPackCreateTitle(),
           disabled: saving || name.trimmed().isEmpty,
           busy: false,
           onPress: { Task { await create() } },
@@ -204,7 +213,7 @@ struct StarterPackCreateForm: View {
 
 // MARK: - Edit
 
-func starterPackEditTitle() -> String { "Edit starter pack" }
+func starterPackEditTitle() -> String { String(localized: "starterPacks.edit.title", defaultValue: "Edit starter pack") }
 
 struct StarterPackEditSkeletonPage: View {
   var body: some View { starterPackFormPage(starterPackEditTitle(), FormSkeleton()) }
@@ -249,12 +258,12 @@ struct StarterPackEditForm: View {
     problem = none
     do {
       guard let pack = starterPack(try await send(starterPackRequest(id))) else {
-        problem = "Could not load this starter pack"
+        problem = String(localized: "starterPacks.edit.loadError", defaultValue: "Could not load this starter pack")
         loading = false
         return
       }
       if let owner = pack.ownerId, let me = session.accountId, owner != me {
-        problem = "You can only edit your own starter packs"
+        problem = String(localized: "starterPacks.edit.notOwner", defaultValue: "You can only edit your own starter packs")
         loading = false
         return
       }
@@ -263,7 +272,7 @@ struct StarterPackEditForm: View {
       members = pack.members.map { m in ListPerson(id: m.id, username: m.username, displayName: m.displayName, avatar: m.avatar) }
     } catch {
       if isCancelled(error) { return }
-      problem = "Could not load this starter pack"
+      problem = String(localized: "starterPacks.edit.loadError", defaultValue: "Could not load this starter pack")
     }
     loading = false
   }
@@ -278,7 +287,7 @@ struct StarterPackEditForm: View {
   func add(_ person: ListPerson) async {
     if isMember(person) || pending.contains(person.id) { return }
     if atCapacity() {
-      toast("A starter pack can hold up to \(STARTER_PACK_MAX_MEMBERS) accounts", type: "error")
+      toast(String(localized: "starterPacks.edit.limit", args: ["max": "\(STARTER_PACK_MAX_MEMBERS)"], defaultValue: "A starter pack can hold up to {max} accounts"), type: "error")
       return
     }
     pending = pending + [person.id]
@@ -286,10 +295,10 @@ struct StarterPackEditForm: View {
     members = added
     do {
       let _ = try await send(starterPackMembersRequest(id, [person.id]))
-      toast("Added @\(person.username)", type: "success")
+      toast(String(localized: "lists.edit.added", args: ["user": person.username], defaultValue: "Added @{user}"), type: "success")
     } catch {
       members = added.filter { $0.id != person.id }
-      toast("Failed to add member", type: "error")
+      toast(String(localized: "lists.edit.addFailed", defaultValue: "Failed to add member"), type: "error")
     }
     settle(person.id)
   }
@@ -302,10 +311,10 @@ struct StarterPackEditForm: View {
     members = previous.filter { $0.id != person.id }
     do {
       let _ = try await send(starterPackMembersRequest(id, [person.id], remove: true))
-      toast("Removed @\(person.username)", type: "success")
+      toast(String(localized: "lists.edit.removed", args: ["user": person.username], defaultValue: "Removed @{user}"), type: "success")
     } catch {
       members = previous
-      toast("Failed to remove member", type: "error")
+      toast(String(localized: "lists.edit.removeFailed", defaultValue: "Failed to remove member"), type: "error")
     }
     settle(person.id)
   }
@@ -317,19 +326,19 @@ struct StarterPackEditForm: View {
     do {
       let _ = try await send(updateStarterPackRequest(id, name: name, description: details, members: members.map { $0.id }))
       saving = false
-      toast("Starter pack updated", type: "success")
+      toast(String(localized: "starterPacks.edit.updated", defaultValue: "Starter pack updated"), type: "success")
       dismiss()
     } catch {
       saving = false
-      toast("Failed to update starter pack", type: "error")
+      toast(String(localized: "starterPacks.edit.updateFailed", defaultValue: "Failed to update starter pack"), type: "error")
     }
   }
 
   /// `deletePack`: asked first; deleted, then the reader's packs in place of the editor.
   func deletePack() async {
     let confirmed = await confirm(
-      title: "Delete starter pack?",
-      message: "This permanently removes the pack. This cannot be undone.",
+      title: String(localized: "starterPacks.edit.deleteTitle", defaultValue: "Delete starter pack?"),
+      message: String(localized: "starterPacks.edit.deleteMessage", defaultValue: "This permanently removes the pack. This cannot be undone."),
       confirmLabel: String(localized: "common.delete", defaultValue: "Delete"),
       cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
       destructive: true,
@@ -339,7 +348,7 @@ struct StarterPackEditForm: View {
       let _ = try await send(deleteStarterPackRequest(id))
       replace(href: "/starter-packs")
     } catch {
-      toast("Failed to delete starter pack", type: "error")
+      toast(String(localized: "starterPacks.edit.deleteFailed", defaultValue: "Failed to delete starter pack"), type: "error")
     }
   }
 
@@ -372,26 +381,30 @@ struct StarterPackEditForm: View {
       trailing: already
         ? Button {
           Icon(.check).size(.xs).foregroundStyle(.success)
-          Text("Added")
+          Text(String(localized: "starterPacks.edit.added", defaultValue: "Added"))
         }
         .style(.subtle)
         .tint(.neutral)
         .size(.sm)
         .disabled(true)
-        .label("\(shown) added")
+        .label(String(localized: "starterPacks.edit.memberAdded", args: ["name": shown], defaultValue: "{name} added"))
         : Button {
           Icon(.add).size(.xs)
-          Text("Add")
+          Text(String(localized: "lists.create.add", defaultValue: "Add"))
         }
         .tint(.accent)
         .size(.sm)
         .loading(busy)
         .disabled(blocked)
-        .label("Add \(shown)")
+        .label(String(localized: "starterPacks.edit.addMember", args: ["name": shown], defaultValue: "Add {name}"))
         .onPress { Task { await add(person) } },
     )
     .role(.button)
-    .label(already ? "\(shown) already added" : "Add \(shown)")
+    .label(
+      already
+        ? String(localized: "starterPacks.edit.alreadyAdded", args: ["name": shown], defaultValue: "{name} already added")
+        : String(localized: "starterPacks.edit.addMember", args: ["name": shown], defaultValue: "Add {name}"),
+    )
     .disabled(blocked || already || busy)
     .onPress { Task { await add(person) } }
   }
@@ -406,7 +419,7 @@ struct StarterPackEditForm: View {
         .tint(.neutral)
         .size(.compact)
         .loading(pending.contains(person.id))
-        .label("Remove \(shown)")
+        .label(String(localized: "starterPacks.edit.removeMember", args: ["name": shown], defaultValue: "Remove {name}"))
         .onPress { Task { await remove(person) } },
     )
   }
@@ -432,17 +445,20 @@ struct StarterPackEditForm: View {
   func form() -> View {
     VStack(alignment: .leading, spacing: .none) {
       VStack(alignment: .leading, spacing: .md) {
-        starterPackField("Name", TextField($name, "Name").placeholder("e.g. Tech people to follow").maxLength(STARTER_PACK_MAX_NAME))
         starterPackField(
-          "Description",
-          TextEditor($details).placeholder("What is this starter pack about?").maxLength(STARTER_PACK_MAX_DESCRIPTION).rows(3),
+          starterPackNameLabel(),
+          TextField($name, starterPackNameLabel()).placeholder(starterPackNamePlaceholder()).maxLength(STARTER_PACK_MAX_NAME),
+        )
+        starterPackField(
+          String(localized: "lists.create.descriptionLabel", defaultValue: "Description"),
+          TextEditor($details).placeholder(String(localized: "starterPacks.edit.descriptionPlaceholder", defaultValue: "What is this starter pack about?")).maxLength(STARTER_PACK_MAX_DESCRIPTION).rows(3),
         )
         // The description carries the member count; at capacity the error replaces it and says why the field takes no more.
         starterPackField(
-          "Add accounts",
-          Search($search.query).label("Search people").onClearText { search.query = "" }.editable(!atCapacity()),
+          String(localized: "feeds.builder.addAccounts", defaultValue: "Add accounts"),
+          Search($search.query).label(String(localized: "feeds.builder.searchAccounts", defaultValue: "Search people")).onClearText { search.query = "" }.editable(!atCapacity()),
           description: "\(members.count)/\(STARTER_PACK_MAX_MEMBERS)",
-          error: atCapacity() ? "This starter pack is full. Remove an account to add another." : none,
+          error: atCapacity() ? String(localized: "starterPacks.edit.full", defaultValue: "This starter pack is full. Remove an account to add another.") : none,
         )
       }
       .padding(.bottom, .md)
@@ -453,7 +469,7 @@ struct StarterPackEditForm: View {
         ListPeopleSearchFeedback(search: search)
       }
       HStack(spacing: .md) {
-        Text("Members (\(members.count))").font("14").weight(.semibold).grow()
+        Text(String(localized: "starterPacks.edit.membersCount", args: ["count": "\(members.count)"], defaultValue: "Members ({count})")).font("14").weight(.semibold).grow()
         if !atCapacity() && !members.isEmpty {
           Text(starterPackSpotsLeft(members.count)).font("xs").foreground(.muted)
         }
@@ -463,20 +479,20 @@ struct StarterPackEditForm: View {
       .padding(.bottom, "6")
       .frame(width: .full)
       if members.isEmpty {
-        EmptyState("Search above to add people to this starter pack")
+        EmptyState(String(localized: "starterPacks.edit.emptyMembers", defaultValue: "Search above to add people to this starter pack"))
         .style(.compact)
         .illustration(PeopleIllustration(size: EMPTY_STATE_ART_COMPACT))
       } else {
         rows(members, { person in memberRow(person) })
       }
       starterPackPrimaryButton(
-        saving ? "Saving..." : "Save changes",
+        saving ? String(localized: "common.saving", defaultValue: "Saving...") : String(localized: "feeds.builder.saveChanges", defaultValue: "Save changes"),
         disabled: saving || name.trimmed().isEmpty,
         busy: saving,
         onPress: { Task { await save() } },
       )
       VStack(spacing: .none) {
-        Button("Delete starter pack")
+        Button(String(localized: "starterPacks.edit.delete", defaultValue: "Delete starter pack"))
         .style(.outline)
         .tint(.danger)
         .frame(width: .full)

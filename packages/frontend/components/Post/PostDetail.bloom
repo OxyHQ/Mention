@@ -8,30 +8,14 @@ import MentionTypes
 /// The timestamp line's gap (PostDetailStats' `gap: 6`).
 let ITEM_STAT_GAP = 6.0
 
-let ITEM_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-]
-
-/// "9:20 PM · Jun 11, 2026", in the device's time zone, as formatFullTimestamp writes it: English
-/// month names and AM/PM in every language. Empty for a date it can't read.
+/// "9:20 PM · Jun 11, 2026", in the device's time zone, in formatFullTimestamp's shape (the time, a
+/// middle dot, the day): the hour and the month as the reader's language writes them. Empty for a
+/// date it can't read.
 public func itemFullTimestamp(_ iso: String) -> String {
   guard let date = Date.parse(iso8601: iso) else { return "" }
-  let p = date.components()
-  let hour = p.hour % 12 == 0 ? 12 : p.hour % 12
-  let minute = p.minute < 10 ? "0\(p.minute)" : "\(p.minute)"
-  let half = p.hour >= 12 ? "PM" : "AM"
-  return "\(hour):\(minute) \(half) · \(ITEM_MONTHS[p.month - 1]) \(p.day), \(p.year)"
+  let time = date.formatted(DateFormat.dateTime.hour().minute(.twoDigits))
+  let day = date.formatted(DateFormat.dateTime.month(.abbreviated).day().year())
+  return "\(time) · \(day)"
 }
 
 /// One count of the stats line: the count and its word ("14 likes").

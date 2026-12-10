@@ -185,9 +185,9 @@ public struct PostScreen: View {
     .frame(width: .full)
   }
 
-  /// "Thread" (as the original writes it, in English) for a post that starts one, else "Post".
+  /// "Thread" for a post that starts one, else "Post".
   func title() -> String {
-    if focal?.post.metadata.isThread ?? false { return "Thread" }
+    if focal?.post.metadata.isThread ?? false { return String(localized: "compose.thread.title", defaultValue: "Thread") }
     return String(localized: "screens.post.title", defaultValue: "Post")
   }
 

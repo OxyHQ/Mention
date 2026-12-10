@@ -61,9 +61,9 @@ public struct PostPollLive: View {
       }
       .alignSelf(.stretch)
       HStack(spacing: "6") {
-        Text("\(total) votes").font(.xs).leading("16px").foregroundStyle(.muted)
+        Text(String(localized: "post.poll.votes", count: total, args: ["count": "\(total)"], defaultValue: total == 1 ? "{count} vote" : "{count} votes")).font(.xs).leading("16px").foregroundStyle(.muted)
         Text("\u{00B7}").foregroundStyle(.muted)
-        Text(ended ? "Ended" : "Active").font(.xs).leading("16px").foregroundStyle(.muted)
+        Text(ended ? String(localized: "post.poll.ended", defaultValue: "Ended") : String(localized: "post.poll.active", defaultValue: "Active")).font(.xs).leading("16px").foregroundStyle(.muted)
       }
       .padding(.top, "10")
     }

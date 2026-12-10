@@ -34,7 +34,7 @@ public struct WidgetItemMenu: View {
       VStack { Icon(moreGlyph).size(.sm).foreground(.muted) }
         .padding(.all, .xs)
         .role(.button)
-        .label("More options")
+        .label(String(localized: "widgetMenu.moreOptions", defaultValue: "More options"))
         .hitSlop(.lg)
         .cursor(.pointer),
     ) {

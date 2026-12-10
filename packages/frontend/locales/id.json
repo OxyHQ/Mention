@@ -856,7 +856,16 @@
     "inCommunity": "di !{{handle}}",
     "sources": "Sumber",
     "imageWithoutAlt": "Gambar",
-    "openPost": "Buka postingan"
+    "openPost": "Buka postingan",
+    "poll": {
+      "ended": "Berakhir",
+      "active": "Aktif",
+      "votes_one": "{{count}} suara",
+      "votes_other": "{{count}} suara"
+    },
+    "share": {
+      "sharedPost": "{{who}} membagikan postingan"
+    }
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -1082,7 +1091,8 @@
       "share": "Bagikan…",
       "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
-      "askAlia": "Tanya Alia tentang @{{handle}}"
+      "askAlia": "Tanya Alia tentang @{{handle}}",
+      "analytics": "Analitik"
     },
     "allo": {
       "notInstalled": "Allo belum terpasang. Dapatkan Allo untuk mengirim pesan ke @{{handle}}, atau lanjutkan di web."
@@ -1113,7 +1123,8 @@
     "blocked": "@{{username}} telah diblokir",
     "feeds": {
       "empty": "Belum ada feed",
-      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini."
+      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini.",
+      "untitled": "Tanpa judul"
     },
     "lists": {
       "empty": "Belum ada daftar",
@@ -1228,7 +1239,15 @@
       "website": "Situs web",
       "trust": "Kepercayaan",
       "trustScore": "Persentase kepercayaan",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "Dia (laki-laki)",
+        "she_her": "Dia (perempuan)",
+        "they_them": "Mereka",
+        "he_they": "Dia (laki-laki)/mereka",
+        "she_they": "Dia (perempuan)/mereka",
+        "it_its": "Itu"
+      }
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
@@ -1275,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
-      "title": "Tentang"
+      "title": "Tentang",
+      "unknown": "Tidak diketahui"
     },
     "sections": {
       "supportFeedback": "Dukungan & Masukan"
@@ -1569,7 +1589,11 @@
         "mostRecentDesc": "Prioritaskan postingan terbaru",
         "mostEngagedDesc": "Tampilkan postingan dengan interaksi tertinggi",
         "balancedDesc": "Campuran seimbang antara konten terbaru dan menarik",
-        "diverseDesc": "Keberagaman maksimum dari berbagai penulis dan topik"
+        "diverseDesc": "Keberagaman maksimum dari berbagai penulis dan topik",
+        "mostRecent": "Terbaru",
+        "mostEngaged": "Paling Banyak Interaksi",
+        "balanced": "Seimbang",
+        "diverse": "Beragam"
       },
       "resetToDefaults": "Kembalikan ke Bawaan",
       "resetToDefaultsMessage": "Kembalikan semua pengaturan feed ke nilai bawaannya?",
@@ -1658,7 +1682,126 @@
     "saveFailed": "Tidak dapat menyimpan pengaturan. Silakan coba lagi."
   },
   "liveRooms": {
-    "liveBadge": "LIVE"
+    "liveBadge": "LIVE",
+    "topics": {
+      "gaming": "Gim",
+      "art": "Seni",
+      "education": "Pendidikan",
+      "health": "Kesehatan",
+      "culture": "Budaya",
+      "crypto": "Kripto",
+      "ai": "Kecerdasan Buatan"
+    },
+    "create": {
+      "scheduleMissing": "Masukkan waktu mulai untuk menjadwalkan ruang.",
+      "startFailed": "Ruang dibuat, tetapi gagal dimulai",
+      "schedule": "Jadwal (opsional)",
+      "schedulePlaceholder": "mis., 2024-03-20 14:00",
+      "startNow": "Mulai sekarang",
+      "scheduleRoom": "Jadwalkan ruang"
+    },
+    "insights": {
+      "current": "Saat ini",
+      "peak": "Puncak",
+      "totalJoined": "Total bergabung",
+      "breakdown": "Rincian",
+      "tags": "Tag",
+      "details": "Detail",
+      "started": "Dimulai"
+    },
+    "speakers": "Pembicara",
+    "listeners": "Pendengar",
+    "stream": {
+      "copy": "Salin {{label}}",
+      "copied": "{{label}} disalin",
+      "started": "Siaran dimulai",
+      "startFailed": "Gagal memulai siaran",
+      "keyFailed": "Gagal membuat kunci siaran",
+      "urlRequired": "URL siaran wajib diisi",
+      "infoUpdated": "Info siaran diperbarui",
+      "infoUpdateFailed": "Gagal memperbarui info siaran",
+      "uploadFailed": "Gagal mengunggah gambar",
+      "urlPlaceholder": "URL siaran (m3u8, Icecast, dll.)",
+      "rtmpUrl": "URL RTMP",
+      "keyLabel": "Kunci siaran",
+      "rtmpHint": "Gunakan ini di OBS atau aplikasi siaran Anda. Audio akan diputar di ruang begitu Anda mulai bersiaran.",
+      "regenerate": "Buat ulang kunci",
+      "generating": "Membuat kunci siaran...",
+      "infoSection": "Info siaran (opsional)",
+      "cover": "Gambar sampul",
+      "save": "Simpan info siaran",
+      "start": "Mulai siaran",
+      "title": "Pengaturan siaran",
+      "urlTab": "URL siaran",
+      "externalTab": "Aplikasi eksternal",
+      "stopped": "Siaran dihentikan",
+      "stopFailed": "Gagal menghentikan siaran",
+      "queueFinished": "Antrean podcast selesai",
+      "skipped": "Beralih ke episode berikutnya",
+      "skipFailed": "Tidak dapat beralih ke episode berikutnya",
+      "untitled": "Siaran langsung",
+      "skip": "Lewati ke episode berikutnya",
+      "stop": "Hentikan siaran"
+    },
+    "startFailed": "Gagal memulai ruang",
+    "cannotStart": "Ruang tidak dapat dimulai",
+    "settings": {
+      "recordingStarted": "Perekaman dimulai",
+      "recordingSaved": "Rekaman disimpan",
+      "startRecordingFailed": "Gagal memulai perekaman",
+      "stopRecordingFailed": "Gagal menghentikan perekaman",
+      "deleted": "Ruang dihapus",
+      "deleteFailed": "Gagal menghapus ruang",
+      "title": "Pengaturan ruang",
+      "recording": "Perekaman",
+      "recordingNow": "Sedang merekam (maks. 1 jam)",
+      "recordingHint": "Rekam audio ruang untuk diputar ulang",
+      "stop": "Hentikan",
+      "start": "Mulai",
+      "delete": "Hapus ruang",
+      "deleteHint": "Hapus ruang ini secara permanen"
+    },
+    "host": "Pembawa acara",
+    "speaker": "Pembicara",
+    "stopFailed": "Gagal menghentikan sesi",
+    "nowLive": "Ruang kini sedang tayang langsung!",
+    "collapse": "Ciutkan",
+    "scheduledBadge": "TERJADWAL",
+    "recBadge": "REK",
+    "endedBadge": "SELESAI",
+    "end": "Akhiri",
+    "starting": "Memulai...",
+    "goLive": "Mulai siaran langsung",
+    "micDenied": "Akses mikrofon ditolak. Izinkan mikrofon di pengaturan browser untuk berbicara.",
+    "listenersCount": "Pendengar ({{count}})",
+    "participantsCount": "Peserta ({{count}})",
+    "requests": "Permintaan berbicara",
+    "approve": "Setujui",
+    "deny": "Tolak",
+    "controls": {
+      "mute": "Bisukan",
+      "unmute": "Bunyikan",
+      "request": "Minta",
+      "stream": "Siaran",
+      "leave": "Keluar"
+    },
+    "joinLive": "Gabung siaran langsung",
+    "startRoom": "Mulai ruang",
+    "notStarted": "Ruang belum dimulai",
+    "endRoom": "Akhiri ruang",
+    "hasEnded": "Ruang ini telah berakhir",
+    "endFailed": "Gagal mengakhiri ruang",
+    "peakListeners": "Puncak pendengar",
+    "totalJoined": "Total bergabung",
+    "roomEnded": "Ruang berakhir",
+    "inRoom_one": "{{count}} di ruang",
+    "inRoom_other": "{{count}} di ruang",
+    "speakingCount_one": "{{count}} berbicara",
+    "speakingCount_other": "{{count}} berbicara",
+    "listeningCount_one": "{{count}} mendengarkan",
+    "listeningCount_other": "{{count}} mendengarkan",
+    "listeningWithHost_one": "{{count}} mendengarkan · {{host}}",
+    "listeningWithHost_other": "{{count}} mendengarkan · {{host}}"
   },
   "common": {
     "copied": "Disalin",
@@ -1710,7 +1853,10 @@
     "moveLeft": "Geser ke kiri",
     "moveRight": "Geser ke kanan",
     "searching": "Mencari…",
-    "noResults": "Tidak ada hasil"
+    "noResults": "Tidak ada hasil",
+    "invalidDate": "Tanggal tidak valid",
+    "openOnWeb": "Buka di mention.org",
+    "comingToApp": "Layar ini akan segera hadir di aplikasi."
   },
   "fediverse": {
     "sheet": {
@@ -1844,7 +1990,8 @@
   "rightBar": {
     "about": "Tentang",
     "oxyTerms": "Ketentuan Oxy",
-    "cookies": "Cookie"
+    "cookies": "Cookie",
+    "madeWith": "Dibuat dengan ❤️ di 🌎 oleh Oxy™."
   },
   "agora": {
     "noParticipants": "Belum ada peserta",
@@ -1879,7 +2026,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Daftar"
+      "title": "Daftar",
+      "loadError": "Gagal memuat daftar",
+      "notFound": "Daftar tidak ditemukan"
     },
     "tabs": {
       "posts": "Postingan",
@@ -1946,7 +2095,14 @@
       "followed": "Daftar yang diikuti"
     },
     "signInRequired": "Masuk untuk memakai daftar",
-    "signInRequiredDesc": "Daftar mengelompokkan akun yang ingin Anda baca bersama. Daftar yang Anda buat atau ikuti akan muncul di sini."
+    "signInRequiredDesc": "Daftar mengelompokkan akun yang ingin Anda baca bersama. Daftar yang Anda buat atau ikuti akan muncul di sini.",
+    "untitled": "Daftar tanpa judul",
+    "card": {
+      "by": "Daftar oleh @{{user}}",
+      "moderationBy": "Daftar moderasi oleh @{{user}}"
+    },
+    "byName": "Daftar oleh {{name}}",
+    "shareTitle": "Lihat daftar ini"
   },
   "feeds": {
     "marketplace": {
@@ -1961,7 +2117,22 @@
         "topics": "Topik",
         "reviews": "Ulasan"
       },
-      "reviewPlaceholder": "Bagikan pendapatmu tentang feed ini (opsional)"
+      "reviewPlaceholder": "Bagikan pendapatmu tentang feed ini (opsional)",
+      "starsOutOfFive": "{{rating}} dari 5 bintang",
+      "rating": "Penilaian",
+      "shareMessage": "Lihat \"{{title}}\" di Mention!",
+      "reviewSubmitted": "Ulasan terkirim",
+      "reviewFailed": "Gagal mengirim ulasan",
+      "openInfo": "Buka info feed",
+      "pin": "Sematkan feed",
+      "unpin": "Lepas sematan feed",
+      "loadMoreReviews": "Muat ulasan lainnya",
+      "by": "Oleh",
+      "reportPrompt": "Ada yang salah? Beri tahu kami.",
+      "report": "Laporkan feed",
+      "reportSubmitted": "Laporan terkirim",
+      "stars_one": "{{count}} bintang",
+      "stars_other": "{{count}} bintang"
     },
     "builder": {
       "notAllowed": "Kamu tidak bisa mengedit feed ini.",
@@ -1997,7 +2168,8 @@
       "saved": "Feed disimpan",
       "saveFailed": "Tidak bisa menyimpan feed",
       "signInRequired": "Masuk untuk membuat feed",
-      "signInRequiredDesc": "Feed khusus disimpan di akun Anda, sehingga Anda dapat menyematkan dan membagikannya."
+      "signInRequiredDesc": "Feed khusus disimpan di akun Anda, sehingga Anda dapat menyematkan dan membagikannya.",
+      "removeAccount": "Hapus {{user}}"
     },
     "untitled": "Feed",
     "title": "Feed",
@@ -2234,7 +2406,18 @@
       "subtitle": "Percakapan yang sedang berlangsung",
       "people_one": "{{count}} orang memposting",
       "people_other": "{{count}} orang memposting"
-    }
+    },
+    "card": {
+      "by": "Feed oleh @{{user}}",
+      "pinnedBy_one": "Disematkan oleh {{count}} pengguna",
+      "pinnedBy_other": "Disematkan oleh {{count}} pengguna"
+    },
+    "pinNamed": "Sematkan {{name}}",
+    "unpinNamed": "Lepas sematan {{name}}",
+    "memberCount_one": "{{count}} anggota",
+    "memberCount_other": "{{count}} anggota",
+    "likeCount_one": "{{count}} suka",
+    "likeCount_other": "{{count}} suka"
   },
   "starterPacks": {
     "title": "Paket Awal",
@@ -2255,7 +2438,53 @@
       "newPack": "Paket awal baru",
       "loadError": "Tidak bisa memuat paket awalmu",
       "toggleFailed": "Terjadi kesalahan"
-    }
+    },
+    "form": {
+      "name": "Nama",
+      "namePlaceholder": "mis. Orang teknologi untuk diikuti",
+      "addAccountsCount": "Tambahkan akun ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Edit paket awal",
+      "loadError": "Tidak dapat memuat paket awal ini",
+      "notOwner": "Kamu hanya bisa mengedit paket awal milikmu sendiri",
+      "limit": "Paket awal bisa berisi hingga {{max}} akun",
+      "updated": "Paket awal diperbarui",
+      "updateFailed": "Gagal memperbarui paket awal",
+      "deleteTitle": "Hapus paket awal?",
+      "deleteMessage": "Ini akan menghapus paket secara permanen. Tindakan ini tidak dapat dibatalkan.",
+      "deleteFailed": "Gagal menghapus paket awal",
+      "added": "Ditambahkan",
+      "memberAdded": "{{name}} ditambahkan",
+      "addMember": "Tambahkan {{name}}",
+      "alreadyAdded": "{{name}} sudah ditambahkan",
+      "removeMember": "Hapus {{name}}",
+      "descriptionPlaceholder": "Tentang apa paket awal ini?",
+      "full": "Paket awal ini sudah penuh. Hapus satu akun untuk menambahkan yang lain.",
+      "membersCount": "Anggota ({{count}})",
+      "emptyMembers": "Cari di atas untuk menambahkan orang ke paket awal ini",
+      "delete": "Hapus paket awal"
+    },
+    "detail": {
+      "title": "Paket Awal",
+      "accounts": "Akun dalam paket ini",
+      "loadError": "Gagal memuat paket awal",
+      "joined_one": "{{count}} bergabung",
+      "joined_other": "{{count}} bergabung"
+    },
+    "new": "Baru",
+    "emptyDescription": "Buat paket awal untuk membantu orang lain menemukan akun-akun keren",
+    "emptyExplore": "Jadilah yang pertama membuat paket awal dan bantu orang lain menemukan akun-akun keren",
+    "card": {
+      "byYou": "Paket awal buatanmu",
+      "by": "Paket awal oleh @{{user}}"
+    },
+    "accountCount_one": "{{count}} akun",
+    "accountCount_other": "{{count}} akun",
+    "usedBy_one": "Dipakai {{count}} orang",
+    "usedBy_other": "Dipakai {{count}} orang",
+    "spotsLeft_one": "Sisa {{count}} tempat",
+    "spotsLeft_other": "Sisa {{count}} tempat"
   },
   "moderation": {
     "show": "Tampilkan",
@@ -3275,7 +3504,8 @@
     "trendHidden": "Tren disembunyikan",
     "roomHidden": "Ruang disembunyikan",
     "linkCopied": "Tautan disalin ke papan klip",
-    "shareFailed": "Tidak bisa membagikan. Coba lagi."
+    "shareFailed": "Tidak bisa membagikan. Coba lagi.",
+    "moreOptions": "Opsi lainnya"
   },
   "user": {
     "unknown": "Pengguna tidak dikenal"
@@ -3694,7 +3924,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Masuk untuk memublikasikan lowongan",
-    "signInRequiredDesc": "Lowongan dipublikasikan oleh akun organisasi atau proyek yang Anda kelola."
+    "signInRequiredDesc": "Lowongan dipublikasikan oleh akun organisasi atau proyek yang Anda kelola.",
+    "workplace": {
+      "onsite": "Di kantor",
+      "hybrid": "Hibrida",
+      "remote": "Jarak jauh"
+    },
+    "employment": {
+      "fullTime": "Penuh waktu",
+      "partTime": "Paruh waktu",
+      "contract": "Kontrak",
+      "temporary": "Sementara",
+      "internship": "Magang",
+      "volunteer": "Sukarelawan",
+      "perDiem": "Harian",
+      "other": "Lainnya"
+    },
+    "interval": {
+      "hour": "Jam",
+      "day": "Hari",
+      "week": "Minggu",
+      "month": "Bulan",
+      "year": "Tahun"
+    },
+    "salary": {
+      "upTo": "Hingga {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Penipuan",
+      "discriminatory": "Diskriminatif",
+      "alreadyFilled": "Posisi sudah terisi",
+      "duplicate": "Lowongan duplikat",
+      "misleading": "Informasi menyesatkan",
+      "other": "Lainnya"
+    },
+    "status": {
+      "paused": "Dijeda",
+      "closed": "Ditutup",
+      "expired": "Kedaluwarsa",
+      "draft": "Draf"
+    }
   },
   "notFound": {
     "title": "Halaman ini tidak ada",
@@ -3722,37 +3991,37 @@
     "free": "Gratis"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending"
+    "title": "Acara",
+    "loading": "Memuat acara…",
+    "unavailable": "Acara ini tidak tersedia.",
+    "retry": "Coba lagi",
+    "cancelled": "Acara ini telah dibatalkan.",
+    "signIn": "Masuk untuk mendaftar",
+    "privacy": "Kehadiran bersifat pribadi secara default. Penyelenggara dapat melihat daftar peserta lengkap.",
+    "public": "Tampilkan saya secara publik",
+    "visible": "Kehadiran Anda bersifat publik.",
+    "private": "Kehadiran Anda bersifat pribadi.",
+    "saveVisibility": "Simpan pilihan visibilitas",
+    "register": "Daftar",
+    "withdraw": "Batalkan kehadiran saya",
+    "fullRoster": "Lihat semua peserta (khusus penyelenggara)",
+    "publicRoster": "Lihat peserta publik",
+    "rosterFailed": "Tidak dapat memuat peserta.",
+    "attendee": "Peserta",
+    "privateLabel": "Pribadi",
+    "more": "Muat lebih banyak",
+    "edit": "Edit acara",
+    "cancel": "Batalkan acara",
+    "cancelWarning": "Pembatalan bersifat permanen. Peserta akan diberi tahu.",
+    "confirmCancel": "Konfirmasi pembatalan",
+    "keep": "Pertahankan acara",
+    "failed": "Tidak dapat menyimpan. Acara mungkin penuh, ditutup, atau berubah. Muat ulang dan coba lagi.",
+    "noticeUpdated": "memperbarui acara yang Anda hadiri",
+    "noticeCancelled": "membatalkan acara yang Anda hadiri",
+    "capacity": "Kapasitas (kosongkan untuk tanpa batas)",
+    "manage": "Kelola detail dan kehadiran acara",
+    "attendance_one": "{{count}} peserta",
+    "attendance_other": "{{count}} peserta"
   },
   "safety": {
     "contentUnavailable": "Konten ini tidak tersedia",
@@ -3813,7 +4082,10 @@
     },
     "trending": {
       "title": "Sedang tren",
-      "empty": "Tidak ada topik trending yang tersedia"
+      "empty": "Tidak ada topik trending yang tersedia",
+      "yesterday": "Kemarin",
+      "dayTrends_one": "{{date}} · {{count}} tren",
+      "dayTrends_other": "{{date}} · {{count}} tren"
     }
   },
   "discovery": {
@@ -3872,7 +4144,9 @@
       "followNamed": "Ikuti {{name}}",
       "peopleError": "Saran tidak dapat dimuat.",
       "packMembers_other": "{{count}} akun",
-      "selected_other": "{{count}} akan diikuti"
+      "selected_other": "{{count}} akan diikuti",
+      "packMembers_one": "{{count}} akun",
+      "selected_one": "{{count}} akan diikuti"
     },
     "profile": {
       "title": "Jadikan milikmu",
@@ -3895,7 +4169,9 @@
       "body": "Feed kamu sudah siap. Kamu bisa mengubah minat dan siapa yang kamu ikuti kapan saja.",
       "cta": "Ke feed saya",
       "topics_other": "{{count}} topik",
-      "people_other": "{{count}} orang"
+      "people_other": "{{count}} orang",
+      "topics_one": "{{count}} topik",
+      "people_one": "{{count}} orang"
     }
   },
   "privateMentions": {
@@ -4399,6 +4675,12 @@
       "noMatches": "Tidak ada baris yang cocok dengan penelusuran Anda",
       "search": "Telusuri transkrip",
       "seek": "Putar dari {{time}}"
+    },
+    "embed": {
+      "sensitive": "Video ini ditandai sensitif.",
+      "unavailable": "Video ini tidak tersedia.",
+      "watchOnMention": "Tonton di Mention",
+      "openOnMention": "Buka di Mention"
     }
   },
   "colorPreset": {
@@ -4508,5 +4790,18 @@
       "cardDescription": "{text}. Diposting oleh {author}."
     },
     "openApp": "Buka Mention"
+  },
+  "shortcuts": {
+    "nextPost": "Postingan berikutnya",
+    "previousPost": "Postingan sebelumnya",
+    "goHome": "Ke beranda",
+    "goActivity": "Ke Aktivitas",
+    "goExplore": "Ke Jelajahi",
+    "goSaved": "Ke Tersimpan",
+    "goProfile": "Ke profil",
+    "showHelp": "Tampilkan pintasan keyboard",
+    "closeModal": "Tutup dialog",
+    "title": "Pintasan Keyboard",
+    "label": "Pintasan keyboard"
   }
 }

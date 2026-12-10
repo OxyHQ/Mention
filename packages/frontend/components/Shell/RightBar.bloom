@@ -72,7 +72,7 @@ struct RailFooter: View {
         RailFooterLink(label: "CrowdSource", url: "https://crowdsource.oxy.so/")
       }
       .wrap()
-      Text("Made with ❤️ in the 🌎 by Oxy™.").font("12.5").foreground(.muted).padding(.top, "2xs")
+      Text(String(localized: "rightBar.madeWith", defaultValue: "Made with ❤️ in the 🌎 by Oxy™.")).font("12.5").foreground(.muted).padding(.top, "2xs")
     }
     .padding(.bottom, .md)
   }

@@ -912,7 +912,20 @@
     "inCommunity": "في !{{handle}}",
     "sources": "المصادر",
     "imageWithoutAlt": "صورة",
-    "openPost": "افتح المنشور"
+    "openPost": "افتح المنشور",
+    "poll": {
+      "ended": "انتهى",
+      "active": "نشط",
+      "votes_zero": "{{count}} صوت",
+      "votes_one": "صوت واحد",
+      "votes_two": "صوتان",
+      "votes_few": "{{count}} أصوات",
+      "votes_many": "{{count}} صوتًا",
+      "votes_other": "{{count}} صوت"
+    },
+    "share": {
+      "sharedPost": "شارك {{who}} منشورًا"
+    }
   },
   "navigation": {
     "menu": "قائمة التنقل",
@@ -1154,7 +1167,8 @@
       "share": "مشاركة…",
       "copyLinkFailed": "تعذّر نسخ الرابط",
       "more": "خيارات أخرى لـ@{{handle}}",
-      "askAlia": "اسأل Alia عن @{{handle}}"
+      "askAlia": "اسأل Alia عن @{{handle}}",
+      "analytics": "التحليلات"
     },
     "allo": {
       "notInstalled": "تطبيق Allo غير مثبّت. نزّل Allo لمراسلة @{{handle}}، أو تابع على الويب."
@@ -1185,7 +1199,8 @@
     "blocked": "تم حظر @{{username}}",
     "feeds": {
       "empty": "لا توجد خلاصات بعد",
-      "emptyDescription": "ستظهر هنا خلاصات هذا الحساب المنشورة."
+      "emptyDescription": "ستظهر هنا خلاصات هذا الحساب المنشورة.",
+      "untitled": "بلا عنوان"
     },
     "lists": {
       "empty": "لا توجد قوائم بعد",
@@ -1308,7 +1323,15 @@
       "website": "الموقع الإلكتروني",
       "trust": "الثقة",
       "trustScore": "نسبة الثقة",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "هو/له",
+        "she_her": "هي/لها",
+        "they_them": "هم/لهم",
+        "he_they": "هو/هم",
+        "she_they": "هي/هم",
+        "it_its": "هو (لغير العاقل)"
+      }
     },
     "connections": {
       "whoMayKnow": "قد تعرفهم"
@@ -1355,7 +1378,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "عنوان واجهة البرمجة",
       "systemInfo": "معلومات النظام",
-      "title": "حول"
+      "title": "حول",
+      "unknown": "غير معروف"
     },
     "sections": {
       "supportFeedback": "الدعم والملاحظات"
@@ -1649,7 +1673,11 @@
         "mostRecentDesc": "إعطاء الأولوية لأحدث المنشورات",
         "mostEngagedDesc": "عرض المنشورات الأكثر تفاعلًا",
         "balancedDesc": "مزيج متوازن من المحتوى الحديث والمتفاعل",
-        "diverseDesc": "أقصى تنوّع من مؤلفين وموضوعات مختلفة"
+        "diverseDesc": "أقصى تنوّع من مؤلفين وموضوعات مختلفة",
+        "mostRecent": "الأحدث",
+        "mostEngaged": "الأكثر تفاعلًا",
+        "balanced": "متوازن",
+        "diverse": "متنوّع"
       },
       "resetToDefaults": "استعادة الإعدادات الافتراضية",
       "resetToDefaultsMessage": "هل تريد استعادة القيم الافتراضية لجميع إعدادات الخلاصة؟",
@@ -1738,7 +1766,142 @@
     "saveFailed": "تعذر حفظ الإعدادات. يرجى المحاولة مرة أخرى."
   },
   "liveRooms": {
-    "liveBadge": "مباشر"
+    "liveBadge": "مباشر",
+    "topics": {
+      "gaming": "الألعاب",
+      "art": "الفن",
+      "education": "التعليم",
+      "health": "الصحة",
+      "culture": "الثقافة",
+      "crypto": "العملات المشفرة",
+      "ai": "الذكاء الاصطناعي"
+    },
+    "create": {
+      "scheduleMissing": "أدخل وقت البدء المجدول لجدولة الغرفة.",
+      "startFailed": "تم إنشاء الغرفة لكن تعذّر بدؤها",
+      "schedule": "الجدولة (اختياري)",
+      "schedulePlaceholder": "مثال: 2024-03-20 14:00",
+      "startNow": "ابدأ الآن",
+      "scheduleRoom": "جدولة الغرفة"
+    },
+    "insights": {
+      "current": "الحاليون",
+      "peak": "الذروة",
+      "totalJoined": "إجمالي المنضمين",
+      "breakdown": "التفاصيل",
+      "tags": "الوسوم",
+      "details": "التفاصيل",
+      "started": "بدأت"
+    },
+    "speakers": "المتحدثون",
+    "listeners": "المستمعون",
+    "stream": {
+      "copy": "نسخ {{label}}",
+      "copied": "تم نسخ {{label}}",
+      "started": "بدأ البث",
+      "startFailed": "تعذّر بدء البث",
+      "keyFailed": "تعذّر إنشاء مفتاح البث",
+      "urlRequired": "عنوان البث مطلوب",
+      "infoUpdated": "تم تحديث معلومات البث",
+      "infoUpdateFailed": "تعذّر تحديث معلومات البث",
+      "uploadFailed": "تعذّر رفع الصورة",
+      "urlPlaceholder": "عنوان البث (m3u8 أو Icecast وغيرها)",
+      "rtmpUrl": "عنوان RTMP",
+      "keyLabel": "مفتاح البث",
+      "rtmpHint": "استخدمها في OBS أو في تطبيق البث لديك. سيُشغَّل الصوت في الغرفة بمجرد أن تبدأ البث.",
+      "regenerate": "إعادة إنشاء المفتاح",
+      "generating": "جارٍ إنشاء مفتاح البث...",
+      "infoSection": "معلومات البث (اختياري)",
+      "cover": "صورة الغلاف",
+      "save": "حفظ معلومات البث",
+      "start": "بدء البث",
+      "title": "إعداد البث",
+      "urlTab": "عنوان البث",
+      "externalTab": "تطبيق خارجي",
+      "stopped": "توقف البث",
+      "stopFailed": "تعذّر إيقاف البث",
+      "queueFinished": "انتهت قائمة انتظار البودكاست",
+      "skipped": "تم التخطي إلى الحلقة التالية",
+      "skipFailed": "تعذّر التخطي إلى الحلقة التالية",
+      "untitled": "بث مباشر",
+      "skip": "التخطي إلى الحلقة التالية",
+      "stop": "إيقاف البث"
+    },
+    "startFailed": "تعذّر بدء الغرفة",
+    "cannotStart": "لا يمكن بدء الغرفة",
+    "settings": {
+      "recordingStarted": "بدأ التسجيل",
+      "recordingSaved": "تم حفظ التسجيل",
+      "startRecordingFailed": "تعذّر بدء التسجيل",
+      "stopRecordingFailed": "تعذّر إيقاف التسجيل",
+      "deleted": "تم حذف الغرفة",
+      "deleteFailed": "تعذّر حذف الغرفة",
+      "title": "إعدادات الغرفة",
+      "recording": "التسجيل",
+      "recordingNow": "جارٍ التسجيل الآن (ساعة كحد أقصى)",
+      "recordingHint": "سجّل صوت الغرفة لإعادة الاستماع إليه",
+      "stop": "إيقاف",
+      "start": "بدء",
+      "delete": "حذف الغرفة",
+      "deleteHint": "إزالة هذه الغرفة نهائيًا"
+    },
+    "host": "المضيف",
+    "speaker": "متحدث",
+    "stopFailed": "تعذّر إنهاء الجلسة",
+    "nowLive": "الغرفة مباشرة الآن!",
+    "collapse": "طي",
+    "scheduledBadge": "مجدولة",
+    "recBadge": "تسجيل",
+    "endedBadge": "انتهت",
+    "end": "إنهاء",
+    "starting": "جارٍ البدء...",
+    "goLive": "بدء البث المباشر",
+    "micDenied": "تم رفض الوصول إلى الميكروفون. اسمح بإذن الميكروفون في إعدادات المتصفح لتتمكن من التحدث.",
+    "listenersCount": "المستمعون ({{count}})",
+    "participantsCount": "المشاركون ({{count}})",
+    "requests": "طلبات التحدث",
+    "approve": "قبول",
+    "deny": "رفض",
+    "controls": {
+      "mute": "كتم",
+      "unmute": "إلغاء الكتم",
+      "request": "طلب",
+      "stream": "البث",
+      "leave": "مغادرة"
+    },
+    "joinLive": "انضم إلى البث المباشر",
+    "startRoom": "بدء الغرفة",
+    "notStarted": "لم تبدأ الغرفة بعد",
+    "endRoom": "إنهاء الغرفة",
+    "hasEnded": "انتهت هذه الغرفة",
+    "endFailed": "تعذّر إنهاء الغرفة",
+    "peakListeners": "ذروة المستمعين",
+    "totalJoined": "إجمالي المنضمين",
+    "roomEnded": "انتهت الغرفة",
+    "inRoom_zero": "{{count}} في الغرفة",
+    "inRoom_one": "{{count}} في الغرفة",
+    "inRoom_two": "{{count}} في الغرفة",
+    "inRoom_few": "{{count}} في الغرفة",
+    "inRoom_many": "{{count}} في الغرفة",
+    "inRoom_other": "{{count}} في الغرفة",
+    "speakingCount_zero": "{{count}} يتحدثون",
+    "speakingCount_one": "متحدث واحد",
+    "speakingCount_two": "متحدثان",
+    "speakingCount_few": "{{count}} يتحدثون",
+    "speakingCount_many": "{{count}} متحدثًا",
+    "speakingCount_other": "{{count}} متحدث",
+    "listeningCount_zero": "{{count}} يستمعون",
+    "listeningCount_one": "مستمع واحد",
+    "listeningCount_two": "مستمعان",
+    "listeningCount_few": "{{count}} مستمعين",
+    "listeningCount_many": "{{count}} مستمعًا",
+    "listeningCount_other": "{{count}} مستمع",
+    "listeningWithHost_zero": "{{count}} يستمعون · {{host}}",
+    "listeningWithHost_one": "مستمع واحد · {{host}}",
+    "listeningWithHost_two": "مستمعان · {{host}}",
+    "listeningWithHost_few": "{{count}} مستمعين · {{host}}",
+    "listeningWithHost_many": "{{count}} مستمعًا · {{host}}",
+    "listeningWithHost_other": "{{count}} مستمع · {{host}}"
   },
   "common": {
     "copied": "تم النسخ",
@@ -1790,7 +1953,10 @@
     "moveLeft": "نقل لليسار",
     "moveRight": "نقل لليمين",
     "searching": "جارٍ البحث…",
-    "noResults": "لا توجد نتائج"
+    "noResults": "لا توجد نتائج",
+    "invalidDate": "تاريخ غير صالح",
+    "openOnWeb": "افتح على mention.org",
+    "comingToApp": "ستتوفر هذه الشاشة في التطبيق قريبًا."
   },
   "fediverse": {
     "sheet": {
@@ -1924,7 +2090,8 @@
   "rightBar": {
     "about": "حول",
     "oxyTerms": "شروط Oxy",
-    "cookies": "ملفات تعريف الارتباط"
+    "cookies": "ملفات تعريف الارتباط",
+    "madeWith": "صُنع بـ ❤️ في 🌎 بواسطة Oxy™."
   },
   "agora": {
     "noParticipants": "لا يوجد مشاركون بعد",
@@ -1959,7 +2126,9 @@
   },
   "lists": {
     "detail": {
-      "title": "قائمة"
+      "title": "قائمة",
+      "loadError": "تعذّر تحميل القائمة",
+      "notFound": "لم يتم العثور على القائمة"
     },
     "tabs": {
       "posts": "المنشورات",
@@ -2026,7 +2195,14 @@
       "followed": "القوائم المتابَعة"
     },
     "signInRequired": "سجّل الدخول لاستخدام القوائم",
-    "signInRequiredDesc": "تجمع القوائم الحسابات التي تريد قراءتها معًا. ستظهر هنا القوائم التي تنشئها أو تتابعها."
+    "signInRequiredDesc": "تجمع القوائم الحسابات التي تريد قراءتها معًا. ستظهر هنا القوائم التي تنشئها أو تتابعها.",
+    "untitled": "قائمة بلا عنوان",
+    "card": {
+      "by": "قائمة من @{{user}}",
+      "moderationBy": "قائمة إشراف من @{{user}}"
+    },
+    "byName": "قائمة من {{name}}",
+    "shareTitle": "اطّلع على هذه القائمة"
   },
   "feeds": {
     "marketplace": {
@@ -2041,7 +2217,26 @@
         "topics": "الموضوعات",
         "reviews": "المراجعات"
       },
-      "reviewPlaceholder": "شارك رأيك في هذه الخلاصة (اختياري)"
+      "reviewPlaceholder": "شارك رأيك في هذه الخلاصة (اختياري)",
+      "starsOutOfFive": "{{rating}} من 5 نجوم",
+      "rating": "التقييم",
+      "shareMessage": "اطّلع على \"{{title}}\" على Mention!",
+      "reviewSubmitted": "تم إرسال المراجعة",
+      "reviewFailed": "تعذّر إرسال المراجعة",
+      "openInfo": "فتح معلومات الخلاصة",
+      "pin": "تثبيت الخلاصة",
+      "unpin": "إلغاء تثبيت الخلاصة",
+      "loadMoreReviews": "تحميل مزيد من المراجعات",
+      "by": "بواسطة",
+      "reportPrompt": "هل هناك خطأ ما؟ أخبرنا.",
+      "report": "الإبلاغ عن الخلاصة",
+      "reportSubmitted": "تم إرسال البلاغ",
+      "stars_zero": "{{count}} نجمة",
+      "stars_one": "نجمة واحدة",
+      "stars_two": "نجمتان",
+      "stars_few": "{{count}} نجوم",
+      "stars_many": "{{count}} نجمة",
+      "stars_other": "{{count}} نجمة"
     },
     "builder": {
       "notAllowed": "لا يمكنك تعديل هذه الخلاصة.",
@@ -2077,7 +2272,8 @@
       "saved": "تم حفظ الخلاصة",
       "saveFailed": "تعذّر حفظ الخلاصة",
       "signInRequired": "سجّل الدخول لإنشاء خلاصة",
-      "signInRequiredDesc": "تُحفظ الخلاصات المخصصة في حسابك، لتتمكن من تثبيتها ومشاركتها."
+      "signInRequiredDesc": "تُحفظ الخلاصات المخصصة في حسابك، لتتمكن من تثبيتها ومشاركتها.",
+      "removeAccount": "إزالة {{user}}"
     },
     "untitled": "خلاصة",
     "title": "الخلاصات",
@@ -2322,7 +2518,30 @@
     "subscriberCount_zero": "لا مشتركين",
     "subscriberCount_two": "مشتركان",
     "subscriberCount_few": "{{count}} مشتركين",
-    "subscriberCount_many": "{{count}} مشتركًا"
+    "subscriberCount_many": "{{count}} مشتركًا",
+    "card": {
+      "by": "خلاصة من @{{user}}",
+      "pinnedBy_zero": "ثبّته {{count}} مستخدم",
+      "pinnedBy_one": "ثبّته مستخدم واحد",
+      "pinnedBy_two": "ثبّته مستخدمان",
+      "pinnedBy_few": "ثبّته {{count}} مستخدمين",
+      "pinnedBy_many": "ثبّته {{count}} مستخدمًا",
+      "pinnedBy_other": "ثبّته {{count}} مستخدم"
+    },
+    "pinNamed": "تثبيت {{name}}",
+    "unpinNamed": "إلغاء تثبيت {{name}}",
+    "memberCount_zero": "{{count}} عضو",
+    "memberCount_one": "عضو واحد",
+    "memberCount_two": "عضوان",
+    "memberCount_few": "{{count}} أعضاء",
+    "memberCount_many": "{{count}} عضوًا",
+    "memberCount_other": "{{count}} عضو",
+    "likeCount_zero": "{{count}} إعجاب",
+    "likeCount_one": "إعجاب واحد",
+    "likeCount_two": "إعجابان",
+    "likeCount_few": "{{count}} إعجابات",
+    "likeCount_many": "{{count}} إعجابًا",
+    "likeCount_other": "{{count}} إعجاب"
   },
   "starterPacks": {
     "title": "حزم البداية",
@@ -2343,7 +2562,69 @@
       "newPack": "حزمة بداية جديدة",
       "loadError": "تعذّر تحميل حزم البداية الخاصة بك",
       "toggleFailed": "حدث خطأ ما"
-    }
+    },
+    "form": {
+      "name": "الاسم",
+      "namePlaceholder": "مثلًا: أشخاص في التقنية تستحق متابعتهم",
+      "addAccountsCount": "إضافة حسابات ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "تعديل حزمة البداية",
+      "loadError": "تعذّر تحميل حزمة البداية هذه",
+      "notOwner": "يمكنك تعديل حزم البداية الخاصة بك فقط",
+      "limit": "يمكن أن تضم حزمة البداية حتى {{max}} حساب",
+      "updated": "تم تحديث حزمة البداية",
+      "updateFailed": "تعذّر تحديث حزمة البداية",
+      "deleteTitle": "حذف حزمة البداية؟",
+      "deleteMessage": "سيؤدي هذا إلى حذف الحزمة نهائيًا. لا يمكن التراجع عن ذلك.",
+      "deleteFailed": "تعذّر حذف حزمة البداية",
+      "added": "مُضاف",
+      "memberAdded": "تمت إضافة {{name}}",
+      "addMember": "إضافة {{name}}",
+      "alreadyAdded": "تمت إضافة {{name}} بالفعل",
+      "removeMember": "إزالة {{name}}",
+      "descriptionPlaceholder": "ما موضوع حزمة البداية هذه؟",
+      "full": "حزمة البداية هذه ممتلئة. أزل حسابًا لإضافة آخر.",
+      "membersCount": "الأعضاء ({{count}})",
+      "emptyMembers": "ابحث في الأعلى لإضافة أشخاص إلى حزمة البداية هذه",
+      "delete": "حذف حزمة البداية"
+    },
+    "detail": {
+      "title": "حزمة البداية",
+      "accounts": "الحسابات في هذه الحزمة",
+      "loadError": "تعذّر تحميل حزمة البداية",
+      "joined_zero": "انضم {{count}} شخص",
+      "joined_one": "انضم شخص واحد",
+      "joined_two": "انضم شخصان",
+      "joined_few": "انضم {{count}} أشخاص",
+      "joined_many": "انضم {{count}} شخصًا",
+      "joined_other": "انضم {{count}} شخص"
+    },
+    "new": "جديدة",
+    "emptyDescription": "أنشئ حزمة بداية لمساعدة الآخرين على اكتشاف حسابات رائعة",
+    "emptyExplore": "كن أول من ينشئ حزمة بداية وساعد الآخرين على اكتشاف حسابات رائعة",
+    "card": {
+      "byYou": "حزمة بداية من إنشائك",
+      "by": "حزمة بداية من @{{user}}"
+    },
+    "accountCount_zero": "{{count}} حساب",
+    "accountCount_one": "حساب واحد",
+    "accountCount_two": "حسابان",
+    "accountCount_few": "{{count}} حسابات",
+    "accountCount_many": "{{count}} حسابًا",
+    "accountCount_other": "{{count}} حساب",
+    "usedBy_zero": "استخدمها {{count}} شخص",
+    "usedBy_one": "استخدمها شخص واحد",
+    "usedBy_two": "استخدمها شخصان",
+    "usedBy_few": "استخدمها {{count}} أشخاص",
+    "usedBy_many": "استخدمها {{count}} شخصًا",
+    "usedBy_other": "استخدمها {{count}} شخص",
+    "spotsLeft_zero": "بقي {{count}} مكان",
+    "spotsLeft_one": "بقي مكان واحد",
+    "spotsLeft_two": "بقي مكانان",
+    "spotsLeft_few": "بقيت {{count}} أماكن",
+    "spotsLeft_many": "بقي {{count}} مكانًا",
+    "spotsLeft_other": "بقي {{count}} مكان"
   },
   "moderation": {
     "show": "إظهار",
@@ -3395,7 +3676,8 @@
     "trendHidden": "تم إخفاء الموضوع الرائج",
     "roomHidden": "تم إخفاء الغرفة",
     "linkCopied": "تم نسخ الرابط إلى الحافظة",
-    "shareFailed": "تعذّرت المشاركة. يرجى إعادة المحاولة."
+    "shareFailed": "تعذّرت المشاركة. يرجى إعادة المحاولة.",
+    "moreOptions": "مزيد من الخيارات"
   },
   "user": {
     "unknown": "مستخدم غير معروف"
@@ -3833,7 +4115,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "سجّل الدخول لنشر الوظائف",
-    "signInRequiredDesc": "تُنشر الوظائف من حساب منظمة أو مشروع تديره."
+    "signInRequiredDesc": "تُنشر الوظائف من حساب منظمة أو مشروع تديره.",
+    "workplace": {
+      "onsite": "في الموقع",
+      "hybrid": "هجين",
+      "remote": "عن بُعد"
+    },
+    "employment": {
+      "fullTime": "دوام كامل",
+      "partTime": "دوام جزئي",
+      "contract": "عقد",
+      "temporary": "مؤقت",
+      "internship": "تدريب",
+      "volunteer": "تطوع",
+      "perDiem": "باليومية",
+      "other": "أخرى"
+    },
+    "interval": {
+      "hour": "ساعة",
+      "day": "يوم",
+      "week": "أسبوع",
+      "month": "شهر",
+      "year": "سنة"
+    },
+    "salary": {
+      "upTo": "حتى {{amount}}"
+    },
+    "reportReason": {
+      "scam": "احتيال أو نصب",
+      "discriminatory": "تمييزي",
+      "alreadyFilled": "تم شغل الوظيفة بالفعل",
+      "duplicate": "إعلان مكرر",
+      "misleading": "معلومات مضللة",
+      "other": "أخرى"
+    },
+    "status": {
+      "paused": "متوقف مؤقتًا",
+      "closed": "مغلق",
+      "expired": "منتهي الصلاحية",
+      "draft": "مسودة"
+    }
   },
   "notFound": {
     "title": "هذه الصفحة غير موجودة",
@@ -3861,41 +4182,41 @@
     "free": "مجاني"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending",
-    "attendance_zero": "{{count}} attending",
-    "attendance_two": "{{count}} attending",
-    "attendance_few": "{{count}} attending",
-    "attendance_many": "{{count}} attending"
+    "title": "فعالية",
+    "loading": "جارٍ تحميل الفعالية…",
+    "unavailable": "هذه الفعالية غير متاحة.",
+    "retry": "حاول مرة أخرى",
+    "cancelled": "أُلغيت هذه الفعالية.",
+    "signIn": "سجّل الدخول للتسجيل",
+    "privacy": "الحضور خاص افتراضيًا. يمكن للمنظمين رؤية قائمة الحضور الكاملة.",
+    "public": "أظهرني للعامة",
+    "visible": "حضورك علني.",
+    "private": "حضورك خاص.",
+    "saveVisibility": "حفظ خيار الظهور",
+    "register": "تسجيل",
+    "withdraw": "إلغاء حضوري",
+    "fullRoster": "عرض كل الحضور (للمنظمين فقط)",
+    "publicRoster": "عرض الحضور العلنيين",
+    "rosterFailed": "تعذّر تحميل الحضور.",
+    "attendee": "حاضر",
+    "privateLabel": "خاص",
+    "more": "تحميل المزيد",
+    "edit": "تعديل الفعالية",
+    "cancel": "إلغاء الفعالية",
+    "cancelWarning": "الإلغاء نهائي. سيتم إشعار الحضور.",
+    "confirmCancel": "تأكيد الإلغاء",
+    "keep": "الإبقاء على الفعالية",
+    "failed": "تعذّر الحفظ. قد تكون الفعالية ممتلئة أو مغلقة أو تغيّرت. حدّث الصفحة وحاول مرة أخرى.",
+    "noticeUpdated": "حدّث فعالية تحضرها",
+    "noticeCancelled": "ألغى فعالية تحضرها",
+    "capacity": "السعة (اتركها فارغة لعدد غير محدود)",
+    "manage": "إدارة تفاصيل الفعالية والحضور",
+    "attendance_one": "{{count}} حاضر",
+    "attendance_other": "{{count}} حاضر",
+    "attendance_zero": "{{count}} حاضر",
+    "attendance_two": "{{count}} حاضران",
+    "attendance_few": "{{count}} حاضرين",
+    "attendance_many": "{{count}} حاضرًا"
   },
   "safety": {
     "contentUnavailable": "هذا المحتوى غير متاح",
@@ -3956,7 +4277,14 @@
     },
     "trending": {
       "title": "الرائج الآن",
-      "empty": "لا توجد مواضيع رائجة متاحة"
+      "empty": "لا توجد مواضيع رائجة متاحة",
+      "yesterday": "أمس",
+      "dayTrends_zero": "{{date}} · لا توجهات",
+      "dayTrends_one": "{{date}} · توجه واحد",
+      "dayTrends_two": "{{date}} · توجهان",
+      "dayTrends_few": "{{date}} · {{count}} توجهات",
+      "dayTrends_many": "{{date}} · {{count}} توجهًا",
+      "dayTrends_other": "{{date}} · {{count}} توجه"
     }
   },
   "discovery": {
@@ -4566,6 +4894,12 @@
       "noMatches": "لا توجد أسطر تطابق بحثك",
       "search": "البحث في النص",
       "seek": "التشغيل من {{time}}"
+    },
+    "embed": {
+      "sensitive": "تم وضع علامة على هذا الفيديو بأنه حساس.",
+      "unavailable": "هذا الفيديو غير متاح.",
+      "watchOnMention": "شاهد على Mention",
+      "openOnMention": "افتح على Mention"
     }
   },
   "colorPreset": {
@@ -4675,5 +5009,18 @@
       "cardDescription": "{text}. نشره {author}."
     },
     "openApp": "افتح Mention"
+  },
+  "shortcuts": {
+    "nextPost": "المنشور التالي",
+    "previousPost": "المنشور السابق",
+    "goHome": "الانتقال إلى الرئيسية",
+    "goActivity": "الانتقال إلى النشاط",
+    "goExplore": "الانتقال إلى الاستكشاف",
+    "goSaved": "الانتقال إلى المحفوظات",
+    "goProfile": "الانتقال إلى الملف الشخصي",
+    "showHelp": "عرض اختصارات لوحة المفاتيح",
+    "closeModal": "إغلاق النافذة",
+    "title": "اختصارات لوحة المفاتيح",
+    "label": "اختصارات لوحة المفاتيح"
   }
 }

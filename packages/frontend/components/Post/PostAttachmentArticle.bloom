@@ -16,7 +16,7 @@ struct PostArticleCard: View {
   var body: some View {
     Card {
       VStack(alignment: .leading, spacing: .none) {
-        Text(title.isEmpty ? "Untitled article" : title)
+        Text(title.isEmpty ? String(localized: "post.articleSheet.untitled", defaultValue: "Untitled article") : title)
         .font("18")
         .leading("28px")
         .weight(.bold)

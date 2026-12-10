@@ -63,15 +63,17 @@ public struct StarterPackCard: View {
 
   func byline() -> String? {
     guard let creator = pack.creator else { return none }
-    return own() ? "Starter pack by you" : "Starter pack by @\(creator.username)"
+    return own()
+      ? String(localized: "starterPacks.card.byYou", defaultValue: "Starter pack by you")
+      : String(localized: "starterPacks.card.by", args: ["user": creator.username], defaultValue: "Starter pack by @{user}")
   }
 
   /// What a screen reader hears (`accessibilityLabel`): the name, the byline, the accounts and the uses.
   func spoken() -> String {
     var parts = [pack.name]
-    if let creator = pack.creator { parts.append(own() ? "starter pack by you" : "starter pack by @\(creator.username)") }
-    parts.append("\(pack.memberCount) \(pack.memberCount == 1 ? "account" : "accounts")")
-    if pack.useCount > 0 { parts.append("used by \(pack.useCount) \(pack.useCount == 1 ? "person" : "people")") }
+    if let line = byline() { parts.append(line) }
+    parts.append(String(localized: "starterPacks.accountCount", count: pack.memberCount, args: ["count": "\(pack.memberCount)"], defaultValue: pack.memberCount == 1 ? "{count} account" : "{count} accounts"))
+    if pack.useCount > 0 { parts.append(String(localized: "starterPacks.usedBy", count: pack.useCount, args: ["count": "\(pack.useCount)"], defaultValue: pack.useCount == 1 ? "Used by {count} person" : "Used by {count} people")) }
     return parts.joined(separator: ", ")
   }
 
@@ -94,9 +96,9 @@ public struct StarterPackCard: View {
   }
 
   var body: some View {
-    let members = "\(formatCompactNumber(Double(pack.memberCount))) \(pack.memberCount == 1 ? "account" : "accounts")"
+    let members = String(localized: "starterPacks.accountCount", count: pack.memberCount, args: ["count": formatCompactNumber(Double(pack.memberCount))], defaultValue: pack.memberCount == 1 ? "{count} account" : "{count} accounts")
     let used = pack.useCount
-      > 0 ? " · Used by \(formatCompactNumber(Double(pack.useCount))) \(pack.useCount == 1 ? "person" : "people")" : ""
+      > 0 ? " · \(String(localized: "starterPacks.usedBy", count: pack.useCount, args: ["count": formatCompactNumber(Double(pack.useCount))], defaultValue: pack.useCount == 1 ? "Used by {count} person" : "Used by {count} people"))" : ""
     VStack(spacing: .none) {
       Card {
         HStack(alignment: .top, spacing: .md) {

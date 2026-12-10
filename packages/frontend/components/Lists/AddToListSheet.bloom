@@ -24,7 +24,7 @@ public func addToListRows(_ body: JSONValue, person: String) -> [AddToListRow] {
     list in
     AddToListRow(
       id: list.id,
-      title: list.title.isEmpty ? "Untitled List" : list.title,
+      title: list.title.isEmpty ? String(localized: "lists.untitled", defaultValue: "Untitled List") : list.title,
       hasPerson: list.memberOxyUserIds.contains(person),
     )
   }

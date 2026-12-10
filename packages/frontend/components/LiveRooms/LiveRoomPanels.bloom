@@ -49,7 +49,7 @@ struct LivePanelHeader: View {
   var body: some View {
     HStack(alignment: .center, spacing: .none) {
       HStack(alignment: .center, spacing: .none) {
-        Button(Icon(.arrowLeft)).shape(.circle).style(.plain).tint(.neutral).label("Back").onPress { onBack() }
+        Button(Icon(.arrowLeft)).shape(.circle).style(.plain).tint(.neutral).label(String(localized: "common.back", defaultValue: "Back")).onPress { onBack() }
       }
       .justify(.center)
       .frame(width: LIVE_PANEL_SIDE)
@@ -148,21 +148,21 @@ public struct LiveInsightsPanel: View {
     let peak = room?.stats.map { "\($0.peakListeners)" } ?? "—"
     let joined = room?.stats.map { "\($0.totalJoined)" } ?? "—"
     VStack(alignment: .leading, spacing: .none) {
-      LivePanelHeader(title: "Insights", onBack: { session.panel = "" })
+      LivePanelHeader(title: String(localized: "insights.title", defaultValue: "Insights"), onBack: { session.panel = "" })
       ScrollView {
         VStack(alignment: .leading, spacing: .none) {
           VStack(alignment: .leading, spacing: "10") {
             HStack(alignment: .start, spacing: "10") {
-              LiveStatCard(glyph: .group, label: "Current", value: "\(people.count)", tone: .primary, fill: .primarySubtle).grow().shrink(.normal)
-              LiveStatCard(glyph: .lineChart, label: "Peak", value: peak, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill).grow().shrink(.normal)
+              LiveStatCard(glyph: .group, label: String(localized: "liveRooms.insights.current", defaultValue: "Current"), value: "\(people.count)", tone: .primary, fill: .primarySubtle).grow().shrink(.normal)
+              LiveStatCard(glyph: .lineChart, label: String(localized: "liveRooms.insights.peak", defaultValue: "Peak"), value: peak, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill).grow().shrink(.normal)
             }
             HStack(alignment: .start, spacing: "10") {
-              LiveStatCard(glyph: .userAdd, label: "Total Joined", value: joined, tone: liveInsightsTokens.color.joined, fill: liveInsightsTokens.color.joinedFill)
+              LiveStatCard(glyph: .userAdd, label: String(localized: "liveRooms.insights.totalJoined", defaultValue: "Total Joined"), value: joined, tone: liveInsightsTokens.color.joined, fill: liveInsightsTokens.color.joinedFill)
               .grow()
               .shrink(.normal)
               LiveStatCard(
                 glyph: .time,
-                label: "Duration",
+                label: String(localized: "search.videoFilters.duration", defaultValue: "Duration"),
                 value: liveRoomDuration(room?.startedAt, now: Date.now),
                 tone: liveInsightsTokens.color.duration,
                 fill: liveInsightsTokens.color.durationFill,
@@ -172,14 +172,14 @@ public struct LiveInsightsPanel: View {
             }
           }
           VStack(alignment: .leading, spacing: .sm) {
-            livePanelSection("Breakdown")
-            LiveBreakdownRow(glyph: .mic, label: "Speakers", value: speakers, tone: .primary, fill: .primarySubtle)
-            LiveBreakdownRow(glyph: .headphone, label: "Listeners", value: listeners, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill)
+            livePanelSection(String(localized: "liveRooms.insights.breakdown", defaultValue: "Breakdown"))
+            LiveBreakdownRow(glyph: .mic, label: String(localized: "liveRooms.speakers", defaultValue: "Speakers"), value: speakers, tone: .primary, fill: .primarySubtle)
+            LiveBreakdownRow(glyph: .headphone, label: String(localized: "liveRooms.listeners", defaultValue: "Listeners"), value: listeners, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill)
           }
           .padding(.top, .xl)
           if let tags = room?.tags, !tags.isEmpty {
             VStack(alignment: .leading, spacing: .none) {
-              livePanelSection("Tags")
+              livePanelSection(String(localized: "liveRooms.insights.tags", defaultValue: "Tags"))
               HStack(alignment: .center, spacing: .sm) {
                 for tag in tags {
                   Text("#\(tag)").font(.sm).weight(.semibold).foreground(.primary).padding(.horizontal, .md).padding(.vertical, "6").background(.primarySubtle).corner(.full).id(tag)
@@ -191,9 +191,9 @@ public struct LiveInsightsPanel: View {
           }
           if let started = room?.startedAt, let date = Date.parse(iso8601: started) {
             VStack(alignment: .leading, spacing: .sm) {
-              livePanelSection("Details")
-              LiveMetaRow(label: "Started", value: date.formatted(DateFormat.dateTime.hour().minute(.twoDigits)))
-              if let topic = room?.topic, !topic.isEmpty { LiveMetaRow(label: "Topic", value: topic) }
+              livePanelSection(String(localized: "liveRooms.insights.details", defaultValue: "Details"))
+              LiveMetaRow(label: String(localized: "liveRooms.insights.started", defaultValue: "Started"), value: date.formatted(DateFormat.dateTime.hour().minute(.twoDigits)))
+              if let topic = room?.topic, !topic.isEmpty { LiveMetaRow(label: String(localized: "compose.room.topic", defaultValue: "Topic"), value: liveRoomTopicLabel(topic)) }
             }
             .padding(.top, .xl)
           }
@@ -239,7 +239,7 @@ struct LiveCredential: View {
       Text(label.uppercased()).font(.xs).weight(.semibold).tracking(0.5).foreground(.muted)
       HStack(alignment: .center, spacing: .none) {
         Text(value).font(.sm).font(.mono).lineLimit(1).grow().shrink(.normal)
-        Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.compact).label("Copy \(label)").onPress { onCopy() }
+        Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.compact).label(String(localized: "liveRooms.stream.copy", args: ["label": label], defaultValue: "Copy {label}")).onPress { onCopy() }
       }
       .padding(.leading, "14")
       .padding(.trailing, .xs)
@@ -295,10 +295,10 @@ public struct LiveStreamPanel: View {
     if status == "live" { return true }
     if status == "scheduled" {
       if await runLiveRoomCommand(client, session.roomId, "start") { return true }
-      toast.error("Failed to start room")
+      toast.error(String(localized: "liveRooms.startFailed", defaultValue: "Failed to start room"))
       return false
     }
-    toast.error("Room cannot be started")
+    toast.error(String(localized: "liveRooms.cannotStart", defaultValue: "Room cannot be started"))
     return false
   }
 
@@ -309,11 +309,11 @@ public struct LiveStreamPanel: View {
     Task {
       if await ensureLive(client) {
         if await runLiveRoomRequest(client, liveRoomStreamStartRequest(id, url: streamUrl, info())) {
-          toast.success("Stream started")
+          toast.success(String(localized: "liveRooms.stream.started", defaultValue: "Stream started"))
           await session.refresh()
           session.panel = ""
         } else {
-          toast.error("Failed to start stream")
+          toast.error(String(localized: "liveRooms.stream.startFailed", defaultValue: "Failed to start stream"))
         }
       }
       loading = false
@@ -329,7 +329,7 @@ public struct LiveStreamPanel: View {
         if let made = await generateLiveRoomStreamKey(client, id, info()) {
           key = made
         } else {
-          toast.error("Failed to generate stream key")
+          toast.error(String(localized: "liveRooms.stream.keyFailed", defaultValue: "Failed to generate stream key"))
         }
       }
       generating = false
@@ -339,17 +339,17 @@ public struct LiveStreamPanel: View {
   func updateInfo() {
     guard let client = session.client(), !loading else { return }
     if mode == "url" && streamUrl.trimmed().isEmpty {
-      toast.error("Stream URL is required")
+      toast.error(String(localized: "liveRooms.stream.urlRequired", defaultValue: "Stream URL is required"))
       return
     }
     loading = true
     let id = session.roomId
     Task {
       if await runLiveRoomRequest(client, liveRoomStreamUpdateRequest(id, url: mode == "url" ? streamUrl : none, info())) {
-        toast.success("Stream info updated")
+        toast.success(String(localized: "liveRooms.stream.infoUpdated", defaultValue: "Stream info updated"))
         await session.refresh()
       } else {
-        toast.error("Failed to update stream info")
+        toast.error(String(localized: "liveRooms.stream.infoUpdateFailed", defaultValue: "Failed to update stream info"))
       }
       loading = false
     }
@@ -365,7 +365,7 @@ public struct LiveStreamPanel: View {
       if let address = await uploadLiveRoomImage(client, id, picked) {
         cover = address
       } else {
-        toast.error("Failed to upload image")
+        toast.error(String(localized: "liveRooms.stream.uploadFailed", defaultValue: "Failed to upload image"))
         preview = ""
       }
       uploading = false
@@ -375,7 +375,7 @@ public struct LiveStreamPanel: View {
   func copy(_ text: String, _ label: String) {
     Task {
       await Pasteboard.general.setString(text)
-      toast.success("\(label) copied")
+      toast.success(String(localized: "liveRooms.stream.copied", args: ["label": label], defaultValue: "{label} copied"))
     }
   }
 
@@ -387,21 +387,23 @@ public struct LiveStreamPanel: View {
 
   func urlSection() -> View {
     VStack(alignment: .leading, spacing: "10") {
-      TextField($streamUrl, "Stream URL (m3u8, Icecast, etc.)").keyboard(.url).autocapitalize(.none).autocorrect(false)
+      TextField($streamUrl, String(localized: "liveRooms.stream.urlPlaceholder", defaultValue: "Stream URL (m3u8, Icecast, etc.)")).keyboard(.url).autocapitalize(.none).autocorrect(false)
     }
     .padding(.horizontal, .lg)
     .padding(.top, .md)
   }
 
   func rtmpSection() -> View {
+    let rtmpLabel = String(localized: "liveRooms.stream.rtmpUrl", defaultValue: "RTMP URL")
+    let keyLabel = String(localized: "liveRooms.stream.keyLabel", defaultValue: "Stream Key")
     VStack(alignment: .leading, spacing: "10") {
       if let made = key {
         VStack(alignment: .leading, spacing: .md) {
-          LiveCredential(label: "RTMP URL", value: made.rtmpUrl, onCopy: { copy(made.rtmpUrl, "RTMP URL") })
-          LiveCredential(label: "Stream Key", value: made.streamKey, onCopy: { copy(made.streamKey, "Stream key") })
+          LiveCredential(label: rtmpLabel, value: made.rtmpUrl, onCopy: { copy(made.rtmpUrl, rtmpLabel) })
+          LiveCredential(label: keyLabel, value: made.streamKey, onCopy: { copy(made.streamKey, keyLabel) })
           HStack(alignment: .start, spacing: "6") {
             Icon(.informationFill).size(.sm).foreground(.muted)
-            Text("Use these in OBS or your streaming app. Audio will play in the room once you start streaming.")
+            Text(String(localized: "liveRooms.stream.rtmpHint", defaultValue: "Use these in OBS or your streaming app. Audio will play in the room once you start streaming."))
             .font(.sm)
             .leading("18px")
             .foreground(.muted)
@@ -410,7 +412,7 @@ public struct LiveStreamPanel: View {
           }
           Button {
             Icon(.refresh)
-            Text("Regenerate key")
+            Text(String(localized: "liveRooms.stream.regenerate", defaultValue: "Regenerate key"))
           }
           .style(.plain)
           .tint(.neutral)
@@ -425,7 +427,7 @@ public struct LiveStreamPanel: View {
       } else {
         VStack(alignment: .center, spacing: "10") {
           ProgressView()
-          Text("Generating stream key...").font(.sm).foreground(.muted)
+          Text(String(localized: "liveRooms.stream.generating", defaultValue: "Generating stream key...")).font(.sm).foreground(.muted)
         }
         .padding(.vertical, .xl)
         .frame(width: .full)
@@ -437,8 +439,8 @@ public struct LiveStreamPanel: View {
 
   func infoSection() -> View {
     VStack(alignment: .leading, spacing: "10") {
-      livePanelSection("Stream Info (optional)")
-      TextField($title, "Title").maxLength(200)
+      livePanelSection(String(localized: "liveRooms.stream.infoSection", defaultValue: "Stream Info (optional)"))
+      TextField($title, String(localized: "lists.create.titleLabel", defaultValue: "Title")).maxLength(200)
       Card {
         ZStack {
           if !preview.isEmpty {
@@ -446,7 +448,7 @@ public struct LiveStreamPanel: View {
           } else {
             VStack(alignment: .center, spacing: .xs) {
               Icon(.image).size(.lg).foreground(.muted)
-              Text("Cover image").font(.sm).weight(.medium).foreground(.muted)
+              Text(String(localized: "liveRooms.stream.cover", defaultValue: "Cover image")).font(.sm).weight(.medium).foreground(.muted)
             }
           }
           if uploading { ProgressView() }
@@ -460,9 +462,9 @@ public struct LiveStreamPanel: View {
       }
       .style(.plain)
       .frame(width: .full)
-      .label("Cover image")
+      .label(String(localized: "liveRooms.stream.cover", defaultValue: "Cover image"))
       .onPress { pickCover() }
-      TextEditor($details).placeholder("Description").maxLength(500).rows(2)
+      TextEditor($details).placeholder(String(localized: "compose.room.description", defaultValue: "Description")).maxLength(500).rows(2)
     }
     .padding(.horizontal, .lg)
     .padding(.top, .md)
@@ -473,7 +475,11 @@ public struct LiveStreamPanel: View {
       if mode == "url" {
         Button {
           Icon(editingUrlStream() ? .saveLine : .playFill)
-          Text(editingUrlStream() ? "Save Stream Info" : "Start Stream")
+          Text(
+            editingUrlStream()
+              ? String(localized: "liveRooms.stream.save", defaultValue: "Save Stream Info")
+              : String(localized: "liveRooms.stream.start", defaultValue: "Start Stream"),
+          )
         }
         .size(.lg)
         .loading(loading)
@@ -483,7 +489,7 @@ public struct LiveStreamPanel: View {
       } else if key != none {
         Button {
           Icon(.saveLine)
-          Text("Save Stream Info")
+          Text(String(localized: "liveRooms.stream.save", defaultValue: "Save Stream Info"))
         }
         .size(.lg)
         .loading(loading)
@@ -498,10 +504,10 @@ public struct LiveStreamPanel: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      LivePanelHeader(title: "Stream Setup", onBack: { session.panel = "" })
+      LivePanelHeader(title: String(localized: "liveRooms.stream.title", defaultValue: "Stream Setup"), onBack: { session.panel = "" })
       HStack(alignment: .center, spacing: "10") {
-        LiveModeTab(glyph: .link, label: "Stream URL", chosen: mode == "url", onPress: { choose("url") })
-        LiveModeTab(glyph: .key2, label: "External App", chosen: mode == "rtmp", onPress: { choose("rtmp") })
+        LiveModeTab(glyph: .link, label: String(localized: "liveRooms.stream.urlTab", defaultValue: "Stream URL"), chosen: mode == "url", onPress: { choose("url") })
+        LiveModeTab(glyph: .key2, label: String(localized: "liveRooms.stream.externalTab", defaultValue: "External App"), chosen: mode == "rtmp", onPress: { choose("rtmp") })
       }
       .padding(.horizontal, .lg)
       .padding(.top, .lg)
@@ -531,9 +537,17 @@ public struct LiveSettingsPanel: View {
     let id = session.roomId
     Task {
       if await runLiveRoomRequest(client, liveRoomRecordingRequest(id, start: start)) {
-        toast.success(start ? "Recording started" : "Recording saved")
+        toast.success(
+          start
+            ? String(localized: "liveRooms.settings.recordingStarted", defaultValue: "Recording started")
+            : String(localized: "liveRooms.settings.recordingSaved", defaultValue: "Recording saved"),
+        )
       } else {
-        toast.error(start ? "Failed to start recording" : "Failed to stop recording")
+        toast.error(
+          start
+            ? String(localized: "liveRooms.settings.startRecordingFailed", defaultValue: "Failed to start recording")
+            : String(localized: "liveRooms.settings.stopRecordingFailed", defaultValue: "Failed to stop recording"),
+        )
       }
     }
   }
@@ -545,9 +559,9 @@ public struct LiveSettingsPanel: View {
     Task {
       if await runLiveRoomRequest(client, liveRoomDeleteRequest(id)) {
         session.leave()
-        toast.success("Room deleted")
+        toast.success(String(localized: "liveRooms.settings.deleted", defaultValue: "Room deleted"))
       } else {
-        toast.error("Failed to delete room")
+        toast.error(String(localized: "liveRooms.settings.deleteFailed", defaultValue: "Failed to delete room"))
       }
     }
   }
@@ -555,7 +569,7 @@ public struct LiveSettingsPanel: View {
   public var body: some View {
     let recording = session.connection.isRecording
     VStack(alignment: .leading, spacing: .none) {
-      LivePanelHeader(title: "Room Settings", onBack: { session.panel = "" })
+      LivePanelHeader(title: String(localized: "liveRooms.settings.title", defaultValue: "Room Settings"), onBack: { session.panel = "" })
       VStack(alignment: .leading, spacing: .none) {
         if session.room?.status == "live" {
           HStack(alignment: .center, spacing: "14") {
@@ -565,12 +579,16 @@ public struct LiveSettingsPanel: View {
               Icon(.checkboxBlankCircleLine).size("22").foreground(.foreground)
             }
             VStack(alignment: .leading, spacing: "2xs") {
-              Text("Recording").font("16").weight(.semibold)
-              Text(recording ? "Currently recording (max 1h)" : "Record room audio for replay").font(.sm).foreground(.muted)
+              Text(String(localized: "liveRooms.settings.recording", defaultValue: "Recording")).font("16").weight(.semibold)
+              Text(
+                recording
+                  ? String(localized: "liveRooms.settings.recordingNow", defaultValue: "Currently recording (max 1h)")
+                  : String(localized: "liveRooms.settings.recordingHint", defaultValue: "Record room audio for replay"),
+              ).font(.sm).foreground(.muted)
             }
             .grow()
             .shrink(.normal)
-            Button(recording ? "Stop" : "Start")
+            Button(recording ? String(localized: "liveRooms.settings.stop", defaultValue: "Stop") : String(localized: "liveRooms.settings.start", defaultValue: "Start"))
             .size(.compact)
             .tint(recording ? .danger : .accent)
             .onPress { record(!recording) }
@@ -581,8 +599,8 @@ public struct LiveSettingsPanel: View {
           HStack(alignment: .center, spacing: "14") {
             Icon(.deleteBinLine).size("22").foreground(liveRoomTokens.color.live)
             VStack(alignment: .leading, spacing: "2xs") {
-              Text("Delete Room").font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
-              Text("Permanently remove this room").font(.sm).foreground(.muted)
+              Text(String(localized: "liveRooms.settings.delete", defaultValue: "Delete Room")).font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
+              Text(String(localized: "liveRooms.settings.deleteHint", defaultValue: "Permanently remove this room")).font(.sm).foreground(.muted)
             }
             .grow()
             .shrink(.normal)
@@ -590,7 +608,7 @@ public struct LiveSettingsPanel: View {
           .padding(.vertical, "14")
         }
         .style(.plain)
-        .label("Delete Room")
+        .label(String(localized: "liveRooms.settings.delete", defaultValue: "Delete Room"))
         .onPress { delete() }
       }
       .padding(.horizontal, .lg)

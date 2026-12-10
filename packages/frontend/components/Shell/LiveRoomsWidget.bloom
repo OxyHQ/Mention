@@ -87,7 +87,14 @@ private struct LiveRoomRow: View {
           Text(room.title).font(.body2).weight(.bold).lines(1)
           HStack(alignment: .center, spacing: .xs) {
             Icon(.customerService).size("11").foreground(.muted)
-            Text("\(room.listeners) listening · \(hostName.isEmpty ? String(room.host.prefix(10)) : hostName)")
+            Text(
+              String(
+                localized: "liveRooms.listeningWithHost",
+                count: room.listeners,
+                args: ["count": "\(room.listeners)", "host": hostName.isEmpty ? String(room.host.prefix(10)) : hostName],
+                defaultValue: "{count} listening · {host}",
+              ),
+            )
             .grow()
             .foreground(.muted)
             .font(.caption2)
@@ -152,7 +159,7 @@ public struct LiveRoomsWidget: View {
     Group {
       if session.signedIn && !(settled && visible.isEmpty) {
         BaseWidget(
-          title: "Live Rooms",
+          title: String(localized: "agora.title", defaultValue: "Live Rooms"),
           icon: Icon(.broadcast).size(.sm).foreground(.foreground),
           divider: divider,
           content: VStack {

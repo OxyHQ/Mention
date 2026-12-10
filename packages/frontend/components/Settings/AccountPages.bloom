@@ -418,7 +418,7 @@ struct PlusSubscriptionGroup: View {
     let withdrawLabel = String(localized: "plus.settings.withdraw", defaultValue: "Withdraw from contract here")
     GroupedSection {
       if source.canCancel && !scheduled && !withdrawn {
-        GroupedSectionItem(source.offerName ?? "Mention Plus")
+        GroupedSectionItem(source.offerName ?? String(localized: "sidebar.accountMenu.plus", defaultValue: "Mention Plus"))
         .wrapControl()
         .description(description(scheduled: scheduled, withdrawn: withdrawn))
         .trailing(
@@ -430,7 +430,7 @@ struct PlusSubscriptionGroup: View {
           .onPress { cancel() },
         )
       } else {
-        GroupedSectionItem(source.offerName ?? "Mention Plus")
+        GroupedSectionItem(source.offerName ?? String(localized: "sidebar.accountMenu.plus", defaultValue: "Mention Plus"))
         .wrapControl()
         .description(description(scheduled: scheduled, withdrawn: withdrawn))
       }

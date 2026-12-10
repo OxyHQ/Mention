@@ -92,7 +92,7 @@ public struct StarterPackDetailScreen: View {
 
   func title() -> String {
     if let name = pack?.name, !name.isEmpty { return name }
-    return "Starter Pack"
+    return String(localized: "starterPacks.detail.title", defaultValue: "Starter Pack")
   }
 
   func hero(_ pack: StarterPack) -> View {
@@ -126,8 +126,8 @@ public struct StarterPackDetailScreen: View {
         OxyFollowAllButton(
           account: session.account,
           userIds: members.map { $0.id },
-          idleLabel: "Follow all",
-          activeLabel: "Following all",
+          idleLabel: String(localized: "feed.interstitial.starterPacks.followAll", defaultValue: "Follow all"),
+          activeLabel: String(localized: "feed.interstitial.starterPacks.followingAll", defaultValue: "Following all"),
           size: .lg,
           onFollowChange: { following in if following { recordUse() } },
         )
@@ -137,7 +137,7 @@ public struct StarterPackDetailScreen: View {
       if pack.useCount >= 50 {
         HStack(spacing: "6") {
           Icon(.lineChart).size("14").foregroundStyle(.muted)
-          Text("\(formatCompactNumber(Double(pack.useCount))) joined").font("14").leading("24px").weight(.semibold).foreground(.muted)
+          Text(String(localized: "starterPacks.detail.joined", count: pack.useCount, args: ["count": formatCompactNumber(Double(pack.useCount))], defaultValue: "{count} joined")).font("14").leading("24px").weight(.semibold).foreground(.muted)
         }
         .align(.center)
         .padding(.top, .xs)
@@ -152,7 +152,7 @@ public struct StarterPackDetailScreen: View {
 
   func memberList(_ pack: StarterPack) -> View {
     VStack(alignment: .leading, spacing: .none) {
-      Text("Accounts in this pack").font("16").leading("24px").weight(.bold).padding(.horizontal, .lg).padding(.bottom, .md)
+      Text(String(localized: "starterPacks.detail.accounts", defaultValue: "Accounts in this pack")).font("16").leading("24px").weight(.bold).padding(.horizontal, .lg).padding(.bottom, .md)
       if pack.members.isEmpty {
         EmptyState(String(localized: "lists.emptyMembers", defaultValue: "No members yet"))
         .style(.compact)
@@ -175,7 +175,7 @@ public struct StarterPackDetailScreen: View {
 
   func content() -> View {
     if failed {
-      EmptyState("Failed to load starter pack").illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      EmptyState(String(localized: "starterPacks.detail.loadError", defaultValue: "Failed to load starter pack")).illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
     } else if loading && pack == none {
       StarterPackDetailSkeleton()
     } else if let shown = pack {
@@ -199,10 +199,10 @@ public struct StarterPackDetailScreen: View {
         .toolbar(
           Group {
             if owner() {
-              Button("Edit")
+              Button(String(localized: "common.edit", defaultValue: "Edit"))
               .style(.plain)
               .tint(.accent)
-              .label("Edit starter pack")
+              .label(String(localized: "starterPacks.edit.title", defaultValue: "Edit starter pack"))
               .onPress { push(href: "/starter-packs/\(percentEncoded(id))/edit") }
             }
           },

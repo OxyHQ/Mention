@@ -643,13 +643,13 @@ public struct AboutSettingsPage: View {
           .value(aboutPlatformName)
           // The original's Expo SDK row: this app runs on no Expo SDK and has no runtime version, the original's fallback.
           GroupedSectionItem(String(localized: "settings.aboutMention.expoSDK", defaultValue: "Expo SDK"))
-          .value("Unknown")
+          .value(String(localized: "settings.aboutMention.unknown", defaultValue: "Unknown"))
           // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first. Its version is
           // the build's `oxyVersion`, which this app does not carry: the original's fallback.
           GroupedSectionItem(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"))
           .wrapControl()
           .trailing(
-            rowButton("Unknown", label: String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
+            rowButton(String(localized: "settings.aboutMention.unknown", defaultValue: "Unknown"), label: String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
               mentionSettings.close()
               MentionSession.shared.account.showScreen("AppInfo")
             }),
