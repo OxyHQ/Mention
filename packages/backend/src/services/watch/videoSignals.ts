@@ -6,7 +6,10 @@
  *  1. Per-video retention aggregates (`video:ret:v1:<postId>`) fed when
  *     viewers make progress in `watchHistory.ts` (once per `(viewer, post)`
  *     for its highest reached progress / completion, preventing repeat-report
- *     pumping).
+ *     pumping). The per-viewer progress that dedupes it lives in ONE hash per
+ *     viewer (`video:prog:v2:<viewerId>`, field = post id), so clearing the
+ *     history or erasing the account can drop it by the account id alone
+ *     ({@link forgetViewerVideoSignals}).
  *  2. Viewer co-watch graph (`watch:session:v1:<viewerId>` ->
  *     `video:cowatch:v1:<postId>`) recording videos a viewer engaged deeply
  *     with in the same trailing session window.
@@ -31,7 +34,7 @@ export const VIDEO_ENGAGED_RATIO = 0.5;
 export const MIN_RETENTION_SAMPLES = 3;
 
 const RETENTION_PREFIX = 'video:ret:v1:';
-const VIEWER_PROGRESS_PREFIX = 'video:prog:v1:';
+const VIEWER_PROGRESS_PREFIX = 'video:prog:v2:';
 const VIEWER_SESSION_PREFIX = 'watch:session:v1:';
 const COWATCH_PREFIX = 'video:cowatch:v1:';
 
@@ -39,6 +42,8 @@ const RETENTION_TTL_SECONDS = 14 * 24 * 60 * 60; // 14 days
 const VIEWER_PROGRESS_TTL_SECONDS = 14 * 24 * 60 * 60;
 const VIEWER_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 const COWATCH_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** Past this many posts the viewer's progress hash is dropped and starts over. */
+const MAX_VIEWER_PROGRESS_POSTS = 2_000;
 const MAX_SESSION_SEEDS = 12;
 const MAX_COWATCH_NEIGHBORS = 40;
 const MAX_WATCH_HISTORY_PROFILE_ROWS = 50;
@@ -90,9 +95,11 @@ export function isVideoCompleted(
  * Record incremental watch progress for `(viewerId, postId)` into per-video
  * retention aggregates and, when deeply engaged, the co-watch graph.
  *
- * Uses `video:prog:v1:<viewerId>:<postId>` to store the viewer's highest observed
- * ratio and whether completion was already counted, so repeated 5s heartbeats
- * update only the positive delta and increment `n` at most once per viewer.
+ * Keeps the viewer's highest observed ratio for the post, and whether its
+ * completion and co-watch were already counted, in the field `<postId>` of
+ * `video:prog:v2:<viewerId>` (`ratio|completed|cowatched`), so repeated 5s
+ * heartbeats update only the positive delta and increment `n` at most once per
+ * viewer.
  */
 export async function recordVideoWatchSignal(params: {
   viewerId: string;
@@ -119,12 +126,14 @@ export async function recordVideoWatchSignal(params: {
   await withRedisFallback(
     redis,
     async () => {
-      const progressKey = `${VIEWER_PROGRESS_PREFIX}${viewerId}:${postId}`;
-      const prior = await redis.hGetAll(progressKey);
-      const prevRatio = Number(prior?.ratio ?? 0);
-      const prevSampled = prior?.sampled === '1';
-      const prevCompleted = prior?.completed === '1';
-      const prevCoWatched = prior?.cowatched === '1';
+      const progressKey = `${VIEWER_PROGRESS_PREFIX}${viewerId}`;
+      const prior = await redis.hGet(progressKey, postId);
+      const [priorRatio, priorCompleted, priorCoWatched] =
+        typeof prior === 'string' ? prior.split('|') : [];
+      const prevRatio = Number(priorRatio ?? 0);
+      const prevSampled = typeof prior === 'string';
+      const prevCompleted = priorCompleted === '1';
+      const prevCoWatched = priorCoWatched === '1';
 
       const boundedPrev = Number.isFinite(prevRatio) ? Math.min(1, Math.max(0, prevRatio)) : 0;
       const deltaRatio = Math.max(0, ratio - boundedPrev);
@@ -146,14 +155,21 @@ export async function recordVideoWatchSignal(params: {
         }
         multi.expire(retKey, RETENTION_TTL_SECONDS);
 
-        multi.hSet(progressKey, {
-          ratio: String(Math.max(boundedPrev, ratio)),
-          sampled: '1',
-          completed: nowCompleted || prevCompleted ? '1' : '0',
-          cowatched: ratio >= VIDEO_ENGAGED_RATIO || prevCoWatched ? '1' : '0',
-        });
+        multi.hSet(
+          progressKey,
+          postId,
+          [
+            String(Math.max(boundedPrev, ratio)),
+            nowCompleted || prevCompleted ? '1' : '0',
+            ratio >= VIDEO_ENGAGED_RATIO || prevCoWatched ? '1' : '0',
+          ].join('|'),
+        );
         multi.expire(progressKey, VIEWER_PROGRESS_TTL_SECONDS);
-        await multi.execAsPipeline();
+        multi.hLen(progressKey);
+        const replies = await multi.execAsPipeline();
+        if (Number(replies[replies.length - 1]) > MAX_VIEWER_PROGRESS_POSTS) {
+          await redis.del(progressKey);
+        }
       }
 
       if (ratio >= VIDEO_ENGAGED_RATIO && !prevCoWatched) {
@@ -195,6 +211,37 @@ async function recordCoWatch(viewerId: string, postId: string): Promise<void> {
   multi.lTrim(sessionKey, 0, MAX_SESSION_SEEDS - 1);
   multi.expire(sessionKey, VIEWER_SESSION_TTL_SECONDS);
   await multi.execAsPipeline();
+}
+
+/**
+ * Forget what the viewer's watching left in Redis: their progress for one post
+ * (or all of them) and their co-watch session list. Called when they clear their
+ * watch history and when the account is erased. The per-video aggregates and
+ * co-watch edges it already fed are anonymous counts, like a like counter, and
+ * stay. Never throws.
+ */
+export async function forgetViewerVideoSignals(viewerId: string, postId?: string): Promise<void> {
+  if (!viewerId) return;
+  const redis = getRedisClient();
+  await withRedisFallback(
+    redis,
+    async () => {
+      const progressKey = `${VIEWER_PROGRESS_PREFIX}${viewerId}`;
+      const sessionKey = `${VIEWER_SESSION_PREFIX}${viewerId}`;
+      if (postId === undefined) {
+        await redis.del([progressKey, sessionKey]);
+        return;
+      }
+      await redis.multi().hDel(progressKey, postId).lRem(sessionKey, 0, postId).execAsPipeline();
+    },
+    undefined,
+    'forgetViewerVideoSignals',
+  ).catch((error: unknown) => {
+    // Best-effort like every Redis cache here; the keys expire on their TTL.
+    logger.warn('[VideoSignals] failed to forget viewer video signals', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+  });
 }
 
 /**

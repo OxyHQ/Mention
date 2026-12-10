@@ -21,7 +21,7 @@ import { watchHistory, watchHistorySettings } from '../../db/schema/watch';
 import { ApiError } from '../../utils/error';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../../utils/chronoCursor';
 import { feedSeenPostsService } from '../feed/FeedSeenPostsService';
-import { isVideoCompleted, recordVideoWatchSignal } from './videoSignals';
+import { forgetViewerVideoSignals, isVideoCompleted, recordVideoWatchSignal } from './videoSignals';
 
 /** A row is rewritten at most this often, unless the reader moved to another of the post's videos. */
 export const WATCH_POSITION_MIN_INTERVAL_MS = 5_000;
@@ -224,8 +224,12 @@ export async function listWatchHistory(
   };
 }
 
-/** Forget one post, or (without `postId`) the reader's whole history. How many rows went. */
+/**
+ * Forget one post, or (without `postId`) the reader's whole history, with the
+ * per-viewer recommendation signals it fed in Redis. How many rows went.
+ */
 export async function clearWatchHistory(readerId: string, postId?: string): Promise<number> {
+  await forgetViewerVideoSignals(readerId, postId);
   const removed = await getDb()
     .delete(watchHistory)
     .where(
