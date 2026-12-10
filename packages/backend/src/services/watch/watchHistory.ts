@@ -156,7 +156,8 @@ export async function recordWatchPosition(
       })
       .returning({ postId: watchHistory.postId, durationSec: watchHistory.durationSec });
     if (written.length > 0) {
-      const effectiveDuration = duration ?? written[0]?.durationSec ?? known?.durationSec ?? undefined;
+      const effectiveDuration =
+        duration ?? written[0]?.durationSec ?? known?.durationSec ?? undefined;
       if (typeof effectiveDuration === 'number' && effectiveDuration > 0) {
         void recordVideoWatchSignal({
           viewerId: readerId,

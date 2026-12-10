@@ -432,7 +432,10 @@ export const OPT_IN_SIGNALS: readonly OptInScorer[] = [
   { id: 'trustTierBoost', score: (post, ctx) => trustTierBoost(post, ctx.authorTrustTiers) },
   // Video-surface opt-in signals — appended at the END so non-video feeds and
   // golden-master baselines are untouched.
-  { id: 'videoRetention', score: (post, ctx) => videoRetentionBoost(post, ctx.videoRetentionStats) },
+  {
+    id: 'videoRetention',
+    score: (post, ctx) => videoRetentionBoost(post, ctx.videoRetentionStats),
+  },
   {
     id: 'videoDurationMatch',
     score: (post, ctx) =>
