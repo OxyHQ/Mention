@@ -521,6 +521,16 @@ public func storyDraftPlacingMedia(_ draft: StoryDraft, _ placed: StoryCanvasPla
   return next
 }
 
+/// How much wider than 9:16 a picture may be and still fill the frame (cropped at its sides).
+public let STORY_FILL_SLACK = 1.12
+
+/// Whether a picture or a video `width` × `height` fills the story's frame (as tall as 9:16 or near it, or taller), as Instagram does;
+/// a wider one is drawn whole over its gradient.
+public func storyMediaFills(_ width: Double, _ height: Double) -> Bool {
+  if width <= 0.0 || height <= 0.0 { return false }
+  return width / height <= STORY_RATIO * STORY_FILL_SLACK
+}
+
 /// Whether a file dropped onto the editor can be a story's ground: a picture or a video.
 public func storyDroppedMedia(_ mimeType: String?) -> Bool {
   let type = mimeType ?? ""

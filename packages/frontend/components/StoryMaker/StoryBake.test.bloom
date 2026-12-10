@@ -159,3 +159,12 @@ test("a picture or a video dropped onto the editor becomes its ground; other fil
   #expect(!storyDroppedMedia("application/pdf"))
   #expect(!storyDroppedMedia(none))
 }
+
+test("a picture near 9:16 or taller fills the frame; a wider one is drawn whole") {
+  #expect(storyMediaFills(1080.0, 2400.0))
+  #expect(storyMediaFills(1080.0, 1920.0))
+  #expect(storyMediaFills(1200.0, 1920.0))
+  #expect(!storyMediaFills(1080.0, 1350.0))
+  #expect(!storyMediaFills(1920.0, 1080.0))
+  #expect(!storyMediaFills(0.0, 100.0))
+}

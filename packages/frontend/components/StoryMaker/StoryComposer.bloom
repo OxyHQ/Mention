@@ -834,13 +834,14 @@ public struct StoryComposer: View {
         layerView(layer).id(layer.id)
       }
       if let name = filterShown {
+        // Instagram's: the name in the middle, regular, a little over the words' size.
         Text(name)
-        .font("30")
-        .weight(.semibold)
+        .font("24")
+        .weight(.regular)
         .foregroundStyle(.white)
         .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
         .allowsHitTesting(false)
-        .layerAlignment(x: 0.5, y: 0.45)
+        .layerAlignment(x: 0.5, y: 0.5)
       }
       if guideX {
         ZStack {}.frame(width: STORY_EDITOR_GUIDE, height: .full).background(.white.opacity(0.8)).allowsHitTesting(false).layerAlignment(
@@ -1010,7 +1011,12 @@ public struct StoryComposer: View {
     .task(id: draft.media?.url.absoluteString ?? "") {
       guard let media = draft.media, draft.mediaGround == none else { return }
       if let read = await MediaRender.probe(media.url, video: storyDraftKind(draft) == .video) {
-        draft.mediaGround = [read.top, read.bottom]
+        var next = draft
+        next.mediaGround = [read.top, read.bottom]
+        // A picture as tall as the frame or taller (a phone's screenshot, a vertical video) fills it, as Instagram's; a wider one is
+        // drawn whole over its gradient.
+        if storyMediaFills(read.width, read.height) { next.cover = true }
+        draft = next
       }
     }
     .task {
