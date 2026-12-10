@@ -527,6 +527,9 @@ public func storyDroppedMedia(_ mimeType: String?) -> Bool {
   return type.hasPrefix("image/") || type.hasPrefix("video/")
 }
 
+/// The card's widest before the window is measured: no limit (the window's width).
+public let STORY_EDITOR_UNMEASURED = 100000.0
+
 /// The audience strip's room under the card: its 32 above the pills, the pills' 44 and a little under them.
 public let STORY_EDITOR_STRIP_ROOM = 96.0
 

@@ -131,9 +131,9 @@ public struct StoryComposer: View {
   @State private var windowWidth: Double = 0.0
   @State private var windowHeight: Double = 0.0
 
-  /// The card's width: the window's, or less where a 9:16 card that wide would not fit above the audience strip (a wide window).
-  func canvasFit() -> Double {
-    storyEditorCardWidth(windowWidth, windowHeight, top: insets.top)
+  /// The card's widest: as wide as a 9:16 card as tall as the room above the audience strip (no limit before the window is measured).
+  func cardMaxWidth() -> Double {
+    windowWidth > 0.0 ? storyEditorCardWidth(windowWidth, windowHeight, top: insets.top) : STORY_EDITOR_UNMEASURED
   }
 
   // MARK: The ground
@@ -794,8 +794,7 @@ public struct StoryComposer: View {
     .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
   }
 
-  /// The canvas's layers and gestures, sized by `canvas(width:)`.
-  func canvasCore() -> View {
+  func canvas() -> View {
     ZStack {
       if let media = draft.media, draft.shared == none {
         mediaGround(media)
@@ -882,27 +881,9 @@ public struct StoryComposer: View {
     .onDragEnded { _ in dragEnded() }
     .pinch { p in pinched(p.scale, p.rotation) }
     .onPinchEnded { _ in pinchEnded() }
-  }
-
-  /// The canvas at the window's width, 9:16 (a phone, and the first frame).
-  func fullCanvas() -> View {
-    canvasCore()
-    .frame(width: .full)
+    // The window's width at 9:16, at most as wide as a card as tall as its room (a desktop browser, a phone on its side).
+    .frame(width: .full, maxWidth: cardMaxWidth())
     .aspectRatio(STORY_RATIO)
-    .background(.black)
-    .corner(.xl)
-    .clipped()
-    .onLayout { size in
-      canvasWidth = size.width
-      canvasHeight = size.height
-    }
-  }
-
-  /// The canvas `width` across and 16:9 of it down, a set size the column never shrinks: a window wider than a card as tall as its room
-  /// (a desktop browser, a phone on its side).
-  func sizedCanvas(_ width: Double) -> View {
-    canvasCore()
-    .frame(width: width, height: width / STORY_RATIO)
     .background(.black)
     .corner(.xl)
     .clipped()
@@ -918,11 +899,7 @@ public struct StoryComposer: View {
       FileDrop(onDrop: { files in dropped(files) }) {
         VStack(alignment: .center, spacing: .none) {
           // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
-          if windowWidth > 0.0 && canvasFit() < windowWidth {
-            sizedCanvas(canvasFit()).padding(.top, insets.top)
-          } else {
-            fullCanvas().padding(.top, insets.top)
-          }
+          canvas().padding(.top, insets.top)
           bottomBar()
           Spacer()
         }
