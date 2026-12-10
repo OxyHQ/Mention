@@ -1,6 +1,6 @@
 // Drawing on a story, as Instagram's brushes: over the story's ground, a finger draws with a pen, a marker, a highlighter or neon, or
-// rubs strokes out with the eraser; a colour row, the brush's width, undo, and Done hands the strokes back (one drawing layer,
-// lying under the stickers). Each stroke's points are fractions of the frame, so it lands where it was drawn at any size.
+// rubs strokes out with the eraser. Across the top undo, the brushes in their circles and Done; the brush's width on a slider up the
+// leading edge; the colours in a row at the foot. Done hands the strokes back (one drawing layer, lying under the stickers). Each stroke's points are fractions of the frame, so it lands where it was drawn at any size.
 
 import Core
 import Stories
@@ -49,9 +49,6 @@ public func storyStrokesKept(_ strokes: [StoryStroke]) -> [StoryDraftStroke] {
   strokes.map { StoryDraftStroke(tool: $0.brush.rawValue, color: $0.color, width: $0.width, points: $0.points) }
 }
 
-/// Whether the finger's path is read where it went down (`.drag`'s `startX`, `startY`).
-let STORY_DRAWING_READY = true
-
 struct StoryDrawTool: View {
   /// The story's ground, drawn under the strokes.
   let ground: StoryItem
@@ -68,6 +65,7 @@ struct StoryDrawTool: View {
   @State private var current: StoryDraftStroke? = none
   @State private var canvasWidth: Double = 0.0
   @State private var canvasHeight: Double = 0.0
+  @Environment(\.safeAreaInsets) private var insets
 
   func pickTool(_ next: String) {
     tool = next
@@ -126,17 +124,25 @@ struct StoryDrawTool: View {
       ZStack {}
       .frame(width: .full, height: .full)
       .drag { d in
-        if STORY_DRAWING_READY {
-          let point = storyDrawPoint(startX: d.startX, startY: d.startY, dx: d.x, dy: d.y, width: canvasWidth, height: canvasHeight)
-          extend(point.0, point.1)
-        }
+        let point = storyDrawPoint(startX: d.startX, startY: d.startY, dx: d.x, dy: d.y, width: canvasWidth, height: canvasHeight)
+        extend(point.0, point.1)
       }
       .onDragEnded { _ in lift() }
       .label(String(localized: "stories.create.drawSurface", defaultValue: "Draw on your story"))
+      if tool != "eraser" {
+        StoryVerticalSlider(
+          share: storySliderShare(width, low: STORY_BRUSH_MIN, high: STORY_BRUSH_MAX),
+          label: String(localized: "stories.create.brushWidth", defaultValue: "Brush size"),
+          onChange: { share in width = storySliderValue(share, low: STORY_BRUSH_MIN, high: STORY_BRUSH_MAX) },
+        )
+        .padding(.leading, .sm)
+        .layerAlignment(x: 0.0, y: 0.5)
+      }
     }
+    .frame(width: .full)
     .aspectRatio(STORY_RATIO)
     .background(.black)
-    .corner(.lg)
+    .corner(.xl)
     .clipped()
     .onLayout { size in
       canvasWidth = size.width
@@ -144,67 +150,83 @@ struct StoryDrawTool: View {
     }
   }
 
-  var body: some View {
-    VStack(alignment: .center, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.plain).tint(.neutral).onPress { onCancel() }
-        Spacer()
-        Button(Icon(.arrowGoBack).foregroundStyle(.white))
-        .iconOnly()
-        .shape(.circle)
-        .style(.glass)
-        .tint(.neutral)
-        .disabled(history.isEmpty)
-        .label(String(localized: "stories.create.undo", defaultValue: "Undo"))
-        .onPress { undo() }
-        Spacer()
-        Button(String(localized: "stories.create.done", defaultValue: "Done")).onPress { onDone(drawn) }
-      }
-      .frame(width: .full)
-      HStack(alignment: .center, spacing: .none) { canvas() }.justify(.center).grow().frame(width: .full)
-      if !STORY_DRAWING_READY {
-        Text(String(localized: "stories.create.drawSoon", defaultValue: "Drawing comes in the next update"))
-        .font(.sm)
-        .foregroundStyle(.muted)
-      }
-      HStack(alignment: .center, spacing: .sm) {
+  func top() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.arrowGoBack).foregroundStyle(.white))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
+      .disabled(history.isEmpty)
+      .label(String(localized: "stories.create.undo", defaultValue: "Undo"))
+      .onPress { undo() }
+      HStack(alignment: .center, spacing: .xs) {
         for one in STORY_BRUSHES {
-          Button(Icon(brushGlyph(one)).foregroundStyle(.white))
+          Button(Icon(brushGlyph(one)).foregroundStyle(tool == one ? .black : .white))
           .iconOnly()
           .shape(.circle)
           .style(tool == one ? .solid : .glass)
           .tint(.neutral)
           .pressed(tool == one)
           .label(brushName(one))
-          .onPress { pickTool(one) }
+          .onPress {
+            Haptics.selection()
+            pickTool(one)
+          }
           .id(one)
         }
       }
       .justify(.center)
-      .frame(width: .full)
-      if tool != "eraser" {
-        Slider($width, String(localized: "stories.create.brushWidth", defaultValue: "Brush size"))
-        .bounds(STORY_BRUSH_MIN, STORY_BRUSH_MAX)
-        .showsValue(false)
-        HStack(alignment: .center, spacing: .sm) {
-          for one in STORY_PALETTE {
-            ZStack {}
-            .frame(width: STORY_DRAW_SWATCH, height: STORY_DRAW_SWATCH)
-            .background(Color(hex: one))
-            .corner(.full)
-            .border(colour.lowercased() == one.lowercased() ? .white : .white.opacity(0.4), colour.lowercased() == one.lowercased() ? .thick : .thin)
-            .role(.button)
-            .label(one)
-            .onPress { colour = one }
-            .id(one)
-          }
-        }
-        .wrap()
-        .justify(.center)
-        .frame(width: .full)
-      }
+      .grow()
+      Button(Icon(.check).foregroundStyle(.white))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .tint(.neutral)
+      .label(String(localized: "stories.create.done", defaultValue: "Done"))
+      .onPress { onDone(drawn) }
     }
-    .padding(.all, .md)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  /// The colours at the foot, in one row that scrolls sideways.
+  func palette() -> View {
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        for one in STORY_PALETTE {
+          ZStack {}
+          .frame(width: STORY_DRAW_SWATCH, height: STORY_DRAW_SWATCH)
+          .background(Color(hex: one))
+          .corner(.full)
+          .border(colour.lowercased() == one.lowercased() ? .white : .white.opacity(0.4), colour.lowercased() == one.lowercased() ? .thick : .thin)
+          .role(.button)
+          .label(one)
+          .onPress {
+            Haptics.selection()
+            colour = one
+          }
+          .id(one)
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      top()
+      canvas()
+      Spacer()
+      if tool != "eraser" { palette() }
+    }
+    .padding(.top, insets.top)
+    .padding(.bottom, insets.bottom)
     .frame(width: .full, height: .full)
     .background(.black)
     .colorScope(.dark)

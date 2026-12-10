@@ -15,7 +15,7 @@ import Search
 import Session
 import Stories
 
-/// The canvas's corner and the toolbars' buttons.
+/// A guide's line across the canvas: 1.
 let STORY_EDITOR_GUIDE = 1.0
 /// The trash's circle at the canvas's foot: 56, larger over it.
 let STORY_EDITOR_TRASH = 56.0
@@ -43,12 +43,22 @@ public struct StoryComposer: View {
   var seed: [StoryDraftLayer] = []
   /// A photo the story starts from (the camera page's shot).
   var media: PickedDocument? = none
+  /// The colour behind it, when the camera chose one (a Layout's black).
+  var ground: [String]? = none
+  /// It opens on the text tool (the camera's Create: words on a colour).
+  var writing: Bool = false
 
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
   private let store = StoryStore.shared
   private let shelf = StoryDraftShelf.shared
-  @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft(media: media, layers: seed, respondsTo: respondsTo)
+  @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft(
+    media: media,
+    ground: ground ?? STORY_GROUNDS[0],
+    layers: seed,
+    respondsTo: respondsTo,
+  )
+  @Environment(\.safeAreaInsets) private var insets
   /// The canvas's size in points, for turning a drag into fractions of it.
   @State private var canvasWidth: Double = 0.0
   @State private var canvasHeight: Double = 0.0
@@ -61,7 +71,14 @@ public struct StoryComposer: View {
   /// Where the shared card was, and how wide, when the finger (or the pinch) went down off the layers.
   @State private var cardFrom: StoryCanvasPlacement = StoryCanvasPlacement(scale: 0.8)
   @State private var cardHeld: Bool = false
-  @State private var tool: StoryEditorTool = .closed
+  @State private var tool: StoryEditorTool = writing ? .text : .closed
+  /// The tray's first page (its chips, or straight to music or a mention from the tools).
+  @State private var trayStart: StoryTrayPage = .chips
+  /// The share sheet (who sees it) and the "more" sheet are open.
+  @State private var sharingSheet: Bool = false
+  @State private var moreSheet: Bool = false
+  /// The tool column shows every tool, each with its name.
+  @State private var allTools: Bool = false
   /// The words being edited (none: new words).
   @State private var editing: StoryDraftLayer? = none
   @State private var sharing: Bool = false
@@ -109,10 +126,14 @@ public struct StoryComposer: View {
       from = began
     }
     let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
+    // A tap of the phone as a guide catches the layer, and as it comes over the trash.
+    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
     guideX = moved.guideX
     guideY = moved.guideY
     let place = moved.placement
-    overTrash = storyCanvasOverTrash(fingerX: place.x, fingerY: place.y)
+    let trash = storyCanvasOverTrash(fingerX: place.x, fingerY: place.y)
+    if trash && !overTrash { Haptics.impact(.medium) }
+    overTrash = trash
     draft = storyDraftPlacing(base, layer.id, x: place.x, y: place.y, scale: place.scale, rotation: place.rotation)
   }
 
@@ -125,6 +146,8 @@ public struct StoryComposer: View {
       from = began
     }
     let pinched = storyCanvasPinched(began, scale: scale, rotation: turn)
+    // A turn caught square to the frame taps the phone once.
+    if storyRotationSnapped(pinched.rotation) && pinched.rotation != layer.rotation { Haptics.selection() }
     draft = storyDraftPlacing(base, layer.id, x: pinched.x, y: pinched.y, scale: pinched.scale, rotation: pinched.rotation)
   }
 
@@ -189,6 +212,7 @@ public struct StoryComposer: View {
       cardFrom = began
     }
     let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
+    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
     guideX = moved.guideX
     guideY = moved.guideY
     var post = current
@@ -245,7 +269,7 @@ public struct StoryComposer: View {
     }
   }
 
-  func share() {
+  func send() {
     if sharing || !storyDraftReady(draft) { return }
     sharing = true
     progress = 0.0
@@ -294,10 +318,18 @@ public struct StoryComposer: View {
     }
   }
 
+  /// Shared to everyone who sees the reader's story, or to their close friends.
+  func publish(closeFriends: Bool) {
+    draft.closeFriends = closeFriends
+    sharingSheet = false
+    send()
+  }
+
   // MARK: Drawing
 
-  func toolButton(_ glyph: Glyph, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
-    Button(Icon(glyph).size(.lg).foregroundStyle(.white))
+  /// A tool of the column at the canvas's top trailing corner: its glyph on a dark disc, over any picture.
+  func toolButton(_ glyph: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
+    Button(glyph)
     .iconOnly()
     .shape(.circle)
     .style(.glass)
@@ -307,34 +339,64 @@ public struct StoryComposer: View {
     .onPress { action() }
   }
 
-  func topBar() -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      toolButton(.close, String(localized: "common.close", defaultValue: "Close")) { close() }
-      Spacer()
-      if draft.shared == none {
-        toolButton(.image, String(localized: "stories.create.gallery", defaultValue: "Gallery")) { pick() }
-        toolButton(.camera, String(localized: "camera.open", defaultValue: "Open camera")) { shoot() }
-        if draft.media == none {
-          toolButton(.palette, String(localized: "stories.create.ground", defaultValue: "Change the colour")) { nextGround() }
-        } else {
-          toolButton(.closeCircle, String(localized: "stories.create.removeMedia", defaultValue: "Remove the picture")) {
-            draft.media = none
-          }
-        }
-      }
-      toolButton(.text, String(localized: "stories.create.text", defaultValue: "Text")) {
-        editing = none
-        tool = .text
-      }
-      toolButton(.brush, String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
-      toolButton(.emotionHappy, String(localized: "stories.create.stickers", defaultValue: "Stickers")) { tool = .stickers }
-      toolButton(.saveLine, String(localized: "stories.create.saveDraft", defaultValue: "Save draft")) { keep() }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
+  func openTray(_ page: StoryTrayPage) {
+    trayStart = page
+    tool = .stickers
   }
 
+  /// One tool of the column: its glyph on a dark disc, its name to its leading side while the column shows every tool.
+  func toolRow(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      if allTools {
+        Text(label).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+      }
+      toolButton(glyph, label) { action() }
+    }
+  }
+
+  /// Back at the top leading corner; down the trailing side text, stickers and music, and behind the chevron every other tool with
+  /// its name (mention, draw, save, more), as Instagram's.
+  func chrome() -> View {
+    ZStack {
+      toolButton(Icon(.arrowLeftLine).size(.lg).foregroundStyle(.white), String(localized: "common.back", defaultValue: "Back")) { close() }
+      .padding(.all, .md)
+      .layerAlignment(x: 0.0, y: 0.0)
+      VStack(alignment: .trailing, spacing: .sm) {
+        toolRow(Text("Aa").font(.md).weight(.bold).foregroundStyle(.white), String(localized: "stories.create.text", defaultValue: "Text")) {
+          editing = none
+          tool = .text
+        }
+        toolRow(Icon(.emotionHappyLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.stickers", defaultValue: "Stickers")) {
+          openTray(.chips)
+        }
+        toolRow(Icon(.music2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.music", defaultValue: "Music")) {
+          openTray(.music)
+        }
+        if allTools {
+          toolRow(Icon(.at).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.mention", defaultValue: "@mention")) {
+            openTray(.mention)
+          }
+          toolRow(Icon(.brushLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
+          toolRow(Icon(.download2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.save", defaultValue: "Save")) { keep() }
+          toolRow(Icon(.moreFill).size(.lg).foregroundStyle(.white), String(localized: "stories.create.more", defaultValue: "More")) {
+            moreSheet = true
+          }
+        }
+        toolRow(
+          Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.lg).foregroundStyle(.white),
+          allTools ? String(localized: "stories.create.fewerTools", defaultValue: "Show fewer tools") : String(
+            localized: "stories.create.moreTools",
+            defaultValue: "Show more tools",
+          ),
+        ) { allTools = !allTools }
+      }
+      .padding(.all, .md)
+      .layerAlignment(x: 1.0, y: 0.0)
+    }
+    .frame(width: .full, height: .full)
+  }
+
+  /// "Your story" and "Close friends" share at once, each with its own picture; the arrow asks who first.
   func bottomBar() -> View {
     VStack(alignment: .leading, spacing: .sm) {
       if sharing {
@@ -345,37 +407,44 @@ public struct StoryComposer: View {
           HStack(alignment: .center, spacing: .xs) {
             Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
             .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR)
-            Text(String(localized: "stories.create.yourStory", defaultValue: "Your story"))
+            Text(String(localized: "stories.create.yourStory", defaultValue: "Your story")).weight(.semibold)
           },
         )
-        .style(draft.closeFriends ? .subtle : .solid)
+        .style(.subtle)
+        .shape(.pill)
         .tint(.neutral)
-        .pressed(!draft.closeFriends)
-        .onPress { draft.closeFriends = false }
-        Button(
-          HStack(alignment: .center, spacing: .xs) {
-            Icon(.starFill).foregroundStyle(.success)
-            Text(String(localized: "stories.create.closeFriends", defaultValue: "Close friends"))
-          },
-        )
-        .style(draft.closeFriends ? .solid : .subtle)
-        .tint(.neutral)
-        .pressed(draft.closeFriends)
-        .onPress { draft.closeFriends = true }
-        Spacer()
-        Button(
-          HStack(alignment: .center, spacing: .xs) {
-            Text(String(localized: "stories.create.share", defaultValue: "Share"))
-            Icon(.arrowRightS)
-          },
-        )
         .disabled(!storyDraftReady(draft) || sharing)
-        .onPress { share() }
+        .onPress { publish(closeFriends: false) }
+        Button(
+          HStack(alignment: .center, spacing: .xs) {
+            ZStack { Icon(.starFill).size(.sm).foregroundStyle(.white) }
+            .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR)
+            .background(.success)
+            .corner(.full)
+            Text(String(localized: "stories.create.closeFriends", defaultValue: "Close friends")).weight(.semibold)
+          },
+        )
+        .style(.subtle)
+        .shape(.pill)
+        .tint(.neutral)
+        .disabled(!storyDraftReady(draft) || sharing)
+        .onPress { publish(closeFriends: true) }
+        Spacer()
+        Button(Icon(.arrowRightLine).size(.lg))
+        .iconOnly()
+        .shape(.circle)
+        .style(.solid)
+        .tint(.accent)
+        .disabled(!storyDraftReady(draft) || sharing)
+        .label(String(localized: "stories.create.share", defaultValue: "Share"))
+        .onPress { sharingSheet = true }
       }
       .frame(width: .full)
     }
     .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
+    .padding(.top, .sm)
+    .padding(.bottom, insets.bottom)
+    .padding(.bottom, .sm)
     .frame(width: .full)
   }
 
@@ -444,9 +513,10 @@ public struct StoryComposer: View {
         .layerAlignment(x: 0.5, y: 0.95)
       }
     }
+    .frame(width: .full)
     .aspectRatio(STORY_RATIO)
     .background(.black)
-    .corner(.lg)
+    .corner(.xl)
     .clipped()
     .onLayout { size in
       canvasWidth = size.width
@@ -457,8 +527,14 @@ public struct StoryComposer: View {
   public var body: some View {
     ZStack {
       VStack(alignment: .center, spacing: .none) {
-        topBar()
-        HStack(alignment: .center, spacing: .none) { canvas() }.justify(.center).grow().frame(width: .full)
+        // The story full bleed under the status bar, its tools over it; the audience under it.
+        ZStack {
+          canvas()
+          chrome()
+        }
+        .frame(width: .full)
+        .padding(.top, insets.top)
+        Spacer()
         bottomBar()
       }
       .frame(width: .full, height: .full)
@@ -470,6 +546,14 @@ public struct StoryComposer: View {
           onCancel: {
             editing = none
             tool = .closed
+          },
+          onMention: { words, style in
+            wrote(words, style)
+            openTray(.mention)
+          },
+          onLocation: { words, style in
+            wrote(words, style)
+            openTray(.location)
           },
         )
       } else if tool == .draw {
@@ -487,14 +571,70 @@ public struct StoryComposer: View {
     .sheet(
       tool == .stickers,
       {
-        BottomSheet(StoryStickerTray(client: client, draft: draft, onAdd: { layer in add(layer) }, onClose: { tool = .closed }))
-        .presentationDetents([.large])
+        BottomSheet(
+          StoryStickerTray(client: client, draft: draft, onAdd: { layer in add(layer) }, onClose: { tool = .closed }, start: trayStart),
+        )
+        .presentationDetents([.fraction(0.82), .large])
       },
       { onDismiss: { if tool == .stickers { tool = .closed } } },
     )
+    .sheet(
+      sharingSheet,
+      {
+        BottomSheet(
+          StoryShareSheet(
+            closeFriends: draft.closeFriends,
+            avatar: session.profile?.avatar ?? "",
+            name: session.profile?.displayName ?? "",
+            onShare: { friends in publish(closeFriends: friends) },
+            onClose: { sharingSheet = false },
+          ),
+        )
+        .presentationDetents([.medium])
+      },
+      { onDismiss: { sharingSheet = false } },
+    )
+    .sheet(
+      moreSheet,
+      {
+        BottomSheet(
+          StoryMoreSheet(
+            hasMedia: draft.media != none,
+            shared: draft.shared != none,
+            onPick: {
+              moreSheet = false
+              pick()
+            },
+            onShoot: {
+              moreSheet = false
+              shoot()
+            },
+            onGround: {
+              moreSheet = false
+              if draft.media == none { nextGround() } else { draft.media = none }
+            },
+            onMention: {
+              moreSheet = false
+              openTray(.mention)
+            },
+            onLink: {
+              moreSheet = false
+              openTray(.link)
+            },
+            onKeep: {
+              moreSheet = false
+              keep()
+            },
+            onClose: { moreSheet = false },
+          ),
+        )
+        .presentationDetents([.medium])
+      },
+      { onDismiss: { moreSheet = false } },
+    )
     .task {
       // A plain story picks up the draft kept on this device.
-      if restored || shared != none || respondsTo != none || !seed.isEmpty || media != none { return }
+      if restored || shared != none || respondsTo != none || !seed.isEmpty || media != none || writing || ground != none { return }
       restored = true
       if let kept = shelf.load(), storyDraftReady(kept) {
         draft = kept

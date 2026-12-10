@@ -1,0 +1,194 @@
+// Writing words on a story, as Instagram's text tool: over the dimmed editor, the words drawn as the story will draw them while they
+// are typed, centred, and Done at the top trailing corner; the size on a slider up the leading edge; just above the keyboard the
+// faces in a row (the colours there instead while they are open), under it the tools (faces, colours, how the lines line up, the
+// plate behind them), and a mention and a place to add. Done hands the words and their style back (emptied words remove the layer).
+
+import Core
+import Stories
+
+struct StoryTextTool: View {
+  let words: String
+  let style: StoryDraftStyle
+  let onDone: (String, StoryDraftStyle) -> Void
+  let onCancel: () -> Void
+  /// The words kept, then a mention's or a place's sticker asked for.
+  let onMention: (String, StoryDraftStyle) -> Void
+  let onLocation: (String, StoryDraftStyle) -> Void
+
+  @State private var text: String = words
+  @State private var look: StoryDraftStyle = style
+  /// The colours are open in the row above the keyboard, in place of the faces.
+  @State private var colours: Bool = false
+
+  func preview() -> StoryOverlay {
+    var sticker = StorySticker()
+    var drawn = StoryTextStyle()
+    drawn.face = StoryTextFace(rawValue: look.font) ?? .classic
+    drawn.color = look.color
+    drawn.background = look.background == "solid" ? .solid : look.background == "translucent" ? .translucent : .clear
+    let align: TextAlign = look.align == "start" ? "start" : look.align == "end" ? "end" : "center"
+    drawn.align = align
+    drawn.size = look.size
+    sticker.style = drawn
+    return StoryOverlay(id: "editing", kind: .text, text: text.isEmpty ? " " : text, sticker: sticker)
+  }
+
+  func plateLabel() -> String {
+    if look.background == "solid" { return String(localized: "stories.create.plateSolid", defaultValue: "Solid background") }
+    if look.background == "translucent" {
+      return String(localized: "stories.create.plateTranslucent", defaultValue: "See-through background")
+    }
+    return String(localized: "stories.create.plateNone", defaultValue: "No background")
+  }
+
+  func alignLabel() -> String {
+    if look.align == "start" { return String(localized: "stories.create.alignStart", defaultValue: "Aligned to the start") }
+    if look.align == "end" { return String(localized: "stories.create.alignEnd", defaultValue: "Aligned to the end") }
+    return String(localized: "stories.create.alignCenter", defaultValue: "Centred")
+  }
+
+  func topButton(_ content: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
+    Button(content)
+    .iconOnly()
+    .shape(.circle)
+    .style(.glass)
+    .tint(.neutral)
+    .pressed(pressed)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func top() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Spacer()
+      Button(String(localized: "stories.create.done", defaultValue: "Done")).style(.plain).tint(.neutral).onPress { onDone(text, look) }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  /// Under the row above the keyboard: the faces, the colours, how the lines line up and the plate behind the words.
+  func tools() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      topButton(Text("Aa").font(.md).weight(.bold), String(localized: "stories.create.faces", defaultValue: "Fonts"), pressed: !colours) {
+        colours = false
+      }
+      .grow()
+      topButton(
+        ZStack {}.frame(width: STORY_TEXT_SWATCH, height: STORY_TEXT_SWATCH).background(Color(hex: look.color)).border(.white, .thick).corner(.full),
+        String(localized: "stories.create.colours", defaultValue: "Colours"),
+        pressed: colours,
+      ) { colours = !colours }
+      .grow()
+      topButton(Text(look.align == "start" ? "⇤" : look.align == "end" ? "⇥" : "↔").font(.lg).weight(.bold), alignLabel()) {
+        Haptics.selection()
+        look.align = storyNextAlign(look.align)
+      }
+      .grow()
+      topButton(
+        Text("A").font(.lg).weight(.bold).foregroundStyle(look.background == "none" ? .white : .black),
+        plateLabel(),
+        pressed: look.background != "none",
+      ) {
+        Haptics.selection()
+        look.background = storyNextPlate(look.background)
+      }
+      .grow()
+    }
+    .padding(.horizontal, .md)
+    .frame(width: .full)
+  }
+
+  /// A mention's and a place's stickers, added beside the words.
+  func quick() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Chip(String(localized: "stories.create.sticker.mention", defaultValue: "@mention")).onPress { onMention(text, look) }
+      Chip(String(localized: "stories.create.sticker.location", defaultValue: "Location")).onPress { onLocation(text, look) }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  /// The size, up the leading edge: a drag up makes the words larger.
+  func sizeSlider() -> View {
+    StoryVerticalSlider(
+      share: storySliderShare(look.size, low: STORY_TEXT_MIN_SIZE, high: STORY_TEXT_MAX_SIZE),
+      label: String(localized: "stories.create.textSize", defaultValue: "Size"),
+      onChange: { share in look.size = storySliderValue(share, low: STORY_TEXT_MIN_SIZE, high: STORY_TEXT_MAX_SIZE).rounded() },
+    )
+  }
+
+  /// Just above the keyboard: the faces, or the colours while they are open.
+  func keyboardRow() -> View {
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        if colours {
+          for colour in STORY_PALETTE {
+            ZStack {}
+            .frame(width: STORY_TEXT_SWATCH, height: STORY_TEXT_SWATCH)
+            .background(Color(hex: colour))
+            .corner(.full)
+            .border(look.color.lowercased() == colour.lowercased() ? .white : .white.opacity(0.4), look.color.lowercased() == colour.lowercased() ? .thick : .thin)
+            .role(.button)
+            .label(colour)
+            .onPress {
+              Haptics.selection()
+              look.color = colour
+            }
+            .id(colour)
+          }
+        } else {
+          for face in STORY_TEXT_FACES {
+            Chip(storyFaceName(face))
+            .selected(look.font == face.rawValue)
+            .onPress {
+              Haptics.selection()
+              look.font = face.rawValue
+            }
+            .id(face.rawValue)
+          }
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      top()
+      HStack(alignment: .center, spacing: .sm) {
+        sizeSlider()
+        // The words as the story draws them, then the field they are typed in.
+        VStack(alignment: .center, spacing: .md) {
+          StoryOverlayContent(overlay: preview())
+          TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+          .placeholder(String(localized: "stories.create.wordsPlaceholder", defaultValue: "Start typing…"))
+          .rows(1)
+          .autoResize(4)
+          .maxLength(500)
+          .autoFocus()
+        }
+        .justify(.center)
+        .grow()
+        .shrink(.normal)
+      }
+      .padding(.leading, .sm)
+      .padding(.trailing, .md)
+      .grow()
+      .frame(width: .full)
+      keyboardRow()
+      tools()
+      quick()
+    }
+    .avoidsKeyboard("padding")
+    .frame(width: .full, height: .full)
+    .background(.black.opacity(0.7))
+    .colorScope(.dark)
+  }
+}

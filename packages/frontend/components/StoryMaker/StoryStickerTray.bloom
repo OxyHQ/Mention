@@ -11,7 +11,7 @@ import Session
 import Stories
 
 /// The forms the tray opens.
-enum StoryTrayPage: Equatable {
+public enum StoryTrayPage: Equatable {
   case chips
   case location
   case mention
@@ -279,16 +279,20 @@ public struct StoryStickerTray: View {
   let draft: StoryDraft
   let onAdd: (StoryDraftLayer) -> Void
   let onClose: () -> Void
+  /// The page it opens on: its chips, or one sticker's form (music, a mention, a link, from the editor's tools).
+  var start: StoryTrayPage = .chips
 
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
 
-  @State private var page: StoryTrayPage = .chips
+  @State private var page: StoryTrayPage = start
   @State private var query: String = ""
   @State private var gifs: [StoryGif] = []
   @State private var stickers: [StoryCatalogueSticker] = []
   @State private var gridLoaded: Bool = false
   @State private var choosing: String? = none
+  /// The grid opened from its card under the chips: `gifs` or `stickers`; empty: the two cards.
+  @State private var opened: String = ""
 
   func id(_ type: StoryLayerType) -> String { storyDraftLayerId(draft, type) }
 
@@ -464,7 +468,7 @@ public struct StoryStickerTray: View {
           .spacing(.xs)
         }
       } else {
-        if !gifs.isEmpty {
+        if !gifs.isEmpty && opened != "stickers" {
           Text(String(localized: "stories.create.gifs", defaultValue: "GIFs")).font(.sm).weight(.semibold).foregroundStyle(.muted)
           Grid {
             for gif in gifs {
@@ -489,7 +493,7 @@ public struct StoryStickerTray: View {
           .columns(3)
           .spacing(.xs)
         }
-        if !stickers.isEmpty {
+        if !stickers.isEmpty && opened != "gifs" {
           Text(String(localized: "stories.create.stickers", defaultValue: "Stickers")).font(.sm).weight(.semibold).foregroundStyle(.muted)
           Grid {
             for sticker in stickers {
@@ -512,6 +516,47 @@ public struct StoryStickerTray: View {
     .frame(width: .full)
   }
 
+  /// One picture of a card's two-by-two preview: a GIF looping, or a sticker.
+  func preview(_ id: String, _ index: Int) -> View {
+    ZStack {
+      if id == "gifs" && index < gifs.count, let address = URL.parse(gifs[index].previewUrl) {
+        Video(url: address).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+      } else if id == "stickers" && index < stickers.count {
+        Image(stickers[index].image).contentFit(.contain).frame(width: .full, height: .full)
+      }
+    }
+    .aspectRatio(1.0)
+    .frame(width: .full)
+    .clipped()
+  }
+
+  /// One of the two cards under the chips: four of its pictures two by two on a dark tile, its name under it; a press opens its grid.
+  func card(_ id: String, _ title: String) -> View {
+    VStack(alignment: .center, spacing: .sm) {
+      Grid {
+        for index in 0..<4 { preview(id, index).id(index) }
+      }
+      .columns(2)
+      .spacing(.xs)
+      .padding(.all, .sm)
+      .background(.white.opacity(0.1))
+      .corner(.xl)
+      Text(title).font(.sm).weight(.semibold)
+    }
+    .grow()
+    .role(.button)
+    .label(title)
+    .onPress { opened = id }
+  }
+
+  func cards() -> View {
+    HStack(alignment: .start, spacing: .md) {
+      card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs"))
+      card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers"))
+    }
+    .frame(width: .full)
+  }
+
   func chips() -> View {
     VStack(alignment: .center, spacing: .lg) {
       Search($query)
@@ -523,7 +568,25 @@ public struct StoryStickerTray: View {
       .wrap()
       .justify(.center)
       .frame(width: .full)
-      grids()
+      if !gridLoaded || !query.trimmed().isEmpty {
+        grids()
+      } else if opened.isEmpty {
+        cards()
+      } else {
+        VStack(alignment: .leading, spacing: .sm) {
+          Button(
+            HStack(alignment: .center, spacing: .xs) {
+              Icon(.arrowLeftSLine)
+              Text(String(localized: "stories.create.allStickers", defaultValue: "All stickers"))
+            },
+          )
+          .style(.plain)
+          .tint(.neutral)
+          .onPress { opened = "" }
+          grids()
+        }
+        .frame(width: .full)
+      }
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .xl)

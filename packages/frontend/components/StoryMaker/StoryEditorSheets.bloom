@@ -1,0 +1,206 @@
+// The story editor's two small sheets, as Instagram's: who the story goes to (the arrow beside "Your story" and "Close friends"),
+// and "more" (a new picture or colour, a mention, a link, the draft kept). And the rule the editor taps the phone by when a turn is
+// caught square to the frame.
+
+import Core
+import Stories
+
+/// A colour swatch: 28. The size slider's bounds.
+let STORY_TEXT_SWATCH = 28.0
+let STORY_TEXT_MIN_SIZE = 14.0
+let STORY_TEXT_MAX_SIZE = 72.0
+/// The face's name on its chip.
+func storyFaceName(_ face: StoryTextFace) -> String {
+  if face == .modern { return String(localized: "stories.create.face.modern", defaultValue: "Modern") }
+  if face == .strong { return String(localized: "stories.create.face.strong", defaultValue: "Strong") }
+  if face == .serif { return String(localized: "stories.create.face.serif", defaultValue: "Serif") }
+  if face == .typewriter { return String(localized: "stories.create.face.typewriter", defaultValue: "Typewriter") }
+  if face == .neon { return String(localized: "stories.create.face.neon", defaultValue: "Neon") }
+  return String(localized: "stories.create.face.classic", defaultValue: "Classic")
+}
+
+/// The plate after `background`: none, solid, translucent, none again.
+public func storyNextPlate(_ background: String) -> String {
+  if background == "none" { return "solid" }
+  if background == "solid" { return "translucent" }
+  return "none"
+}
+
+/// The alignment after `align`: centre, start, end, centre again.
+public func storyNextAlign(_ align: String) -> String {
+  if align == "center" { return "start" }
+  if align == "start" { return "end" }
+  return "center"
+}
+
+/// A slider up the leading edge (the text's size, the brush's width): 220 tall, 28 wide; its knob 20.
+let STORY_SLIDER_TRACK = 220.0
+let STORY_SLIDER_WIDTH = 28.0
+let STORY_SLIDER_KNOB = 20.0
+
+/// A vertical slider's value, 0 at its foot to 1 at its top, `dy` points down from where a drag began at `from`, held within it.
+public func storySliderDragged(_ from: Double, dy: Double, track: Double = STORY_SLIDER_TRACK) -> Double {
+  if track <= 0.0 { return from }
+  return min(1.0, max(0.0, from - dy / track))
+}
+
+/// A value between `low` and `high` as a slider's share (0 to 1), and back.
+public func storySliderShare(_ value: Double, low: Double, high: Double) -> Double {
+  if high <= low { return 0.0 }
+  return min(1.0, max(0.0, (value - low) / (high - low)))
+}
+
+public func storySliderValue(_ share: Double, low: Double, high: Double) -> Double { low + min(1.0, max(0.0, share)) * (high - low) }
+
+/// A thin white line up the leading edge with a round knob, as Instagram's size and width sliders: a drag up raises the value.
+struct StoryVerticalSlider: View {
+  /// The value's share, 0 at the foot to 1 at the top.
+  let share: Double
+  let label: String
+  let onChange: (Double) -> Void
+
+  /// The share when the drag began; -1 between drags.
+  @State private var from: Double = -1.0
+
+  var body: some View {
+    ZStack {
+      ZStack {}
+      .frame(width: .xxs, height: .full)
+      .background(.white.opacity(0.6))
+      .corner(.full)
+      .layerAlignment(x: 0.5, y: 0.5)
+      ZStack {}
+      .frame(width: STORY_SLIDER_KNOB, height: STORY_SLIDER_KNOB)
+      .background(.white)
+      .corner(.full)
+      .layerAlignment(x: 0.5, y: 1.0 - share)
+    }
+    .frame(width: STORY_SLIDER_WIDTH, height: STORY_SLIDER_TRACK)
+    .role(.progressbar)
+    .label(label)
+    .drag(.vertical) { d in
+      let began = from < 0.0 ? share : from
+      from = began
+      onChange(storySliderDragged(began, dy: d.y))
+    }
+    .onDragEnded { _ in from = -1.0 }
+  }
+}
+
+/// The avatar in the share sheet's rows: 36.
+let STORY_SHARE_AVATAR = 36.0
+
+/// Whether a turn of `rotation` degrees is one the canvas catches (square to the frame: 0, 90, 180 or 270).
+public func storyRotationSnapped(_ rotation: Double) -> Bool {
+  let turn = ((rotation.truncatingRemainder(dividingBy: 360.0)) + 360.0).truncatingRemainder(dividingBy: 360.0)
+  return turn == 0.0 || turn == 90.0 || turn == 180.0 || turn == 270.0
+}
+
+/// Who sees the story: everyone who sees the reader's stories, or their close friends; then Share.
+struct StoryShareSheet: View {
+  let closeFriends: Bool
+  let avatar: String
+  let name: String
+  let onShare: (Bool) -> Void
+  let onClose: () -> Void
+
+  @State private var friends: Bool = closeFriends
+
+  func row(_ picture: View, _ title: String, _ detail: String, _ chosen: Bool, _ choose: () -> Void) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      picture
+      VStack(alignment: .leading, spacing: .xxs) {
+        Text(title).font(.md).weight(.semibold)
+        Text(detail).font(.sm).foregroundStyle(.muted)
+      }
+      .grow()
+      .shrink(.normal)
+      Icon(chosen ? .checkboxCircleFill : .checkboxBlankCircleLine).size(.lg).foregroundStyle(chosen ? .primary : .muted)
+    }
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .role(.radio)
+    .label(title)
+    .onPress { choose() }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(String(localized: "stories.create.shareTitle", defaultValue: "Share to")).font(.xl).weight(.bold).grow()
+        Button(Icon(.close))
+        .iconOnly()
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(String(localized: "common.close", defaultValue: "Close"))
+        .onPress { onClose() }
+      }
+      row(
+        Avatar(avatar, { name: name }).frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR),
+        String(localized: "stories.create.yourStory", defaultValue: "Your story"),
+        String(localized: "stories.create.yourStoryDetail", defaultValue: "Everyone who sees your stories"),
+        !friends,
+      ) { friends = false }
+      row(
+        ZStack { Icon(.starFill).foregroundStyle(.white) }
+        .frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR)
+        .background(.success)
+        .corner(.full),
+        String(localized: "stories.create.closeFriends", defaultValue: "Close friends"),
+        String(localized: "stories.create.closeFriendsDetail", defaultValue: "Only the people on your close friends list"),
+        friends,
+      ) { friends = true }
+      Button(String(localized: "stories.create.share", defaultValue: "Share")).frame(width: .full).onPress { onShare(friends) }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+  }
+}
+
+/// The editor's "more": a picture from the gallery or the camera, the colour behind words (or the picture taken away), a mention,
+/// a link, and the draft kept.
+struct StoryMoreSheet: View {
+  let hasMedia: Bool
+  let shared: Bool
+  let onPick: () -> Void
+  let onShoot: () -> Void
+  let onGround: () -> Void
+  let onMention: () -> Void
+  let onLink: () -> Void
+  let onKeep: () -> Void
+  let onClose: () -> Void
+
+  func item(_ glyph: Glyph, _ title: String, _ action: () -> Void) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Icon(glyph).size(.lg).accessibilityHidden(true)
+      Text(title).font(.md).grow()
+    }
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .role(.button)
+    .label(title)
+    .onPress { action() }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !shared {
+        item(.galleryLine, String(localized: "stories.create.gallery", defaultValue: "Gallery")) { onPick() }
+        item(.cameraLine, String(localized: "camera.open", defaultValue: "Open camera")) { onShoot() }
+        if hasMedia {
+          item(.closeCircleLine, String(localized: "stories.create.removeMedia", defaultValue: "Remove the picture")) { onGround() }
+        } else {
+          item(.paletteLine, String(localized: "stories.create.ground", defaultValue: "Change the colour")) { onGround() }
+        }
+      }
+      item(.at, String(localized: "stories.create.mention", defaultValue: "Mention someone")) { onMention() }
+      item(.link, String(localized: "stories.create.link", defaultValue: "Add a link")) { onLink() }
+      item(.saveLine, String(localized: "stories.create.saveDraft", defaultValue: "Save draft")) { onKeep() }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+  }
+}

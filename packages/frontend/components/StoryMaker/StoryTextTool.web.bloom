@@ -1,0 +1,17 @@
+// The web never makes a story (`STORY_CREATION`), so its editor never opens the text tool: this stands in for
+// `StoryTextTool.native.bloom` so every platform names the same view.
+
+import Core
+
+struct StoryTextTool: View {
+  let words: String
+  let style: StoryDraftStyle
+  let onDone: (String, StoryDraftStyle) -> Void
+  let onCancel: () -> Void
+  let onMention: (String, StoryDraftStyle) -> Void
+  let onLocation: (String, StoryDraftStyle) -> Void
+
+  var body: some View {
+    VStack {}.onAppear { onCancel() }
+  }
+}
