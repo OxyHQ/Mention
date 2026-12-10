@@ -32,6 +32,8 @@ public struct PostScreen: View {
   /// the whole ("2/3"), which exists only while the thread is complete.
   @State private var continuations: [HydratedPost] = []
   @State private var positions: [String: PostThreadPosition] = [:]
+  /// The post whose continuation group the reader folded (`collapsedThreadId`): open by default, and open again on another post.
+  @State private var collapsedThreadId: String? = none
   /// The replies under it (or under the post it reposts): MentionFeed's model, paged and failed as every feed is.
   @State private var model = FeedModel(feedType: FeedType.replies)
   @State private var preferencesOpen: Bool = false
@@ -153,33 +155,42 @@ public struct PostScreen: View {
         threadPosition: positions[shown.post.id],
       )
       if !continuations.isEmpty {
-        // "Thread continuation (n)": the author's other posts of the thread, under their own label. The original folds them in an
-        // `Accordion`, which the DOM renderer does not draw yet (B0960): they stay open.
-        Text(
-          String(
-            localized: "post.threadContinuation",
-            args: ["count": "\(continuations.count)"],
-            defaultValue: "Thread continuation ({count})",
+        // "Thread continuation (n)": the author's other posts of the thread, folded under their own trigger (the original's `Accordion`),
+        // open until the reader folds them on this post.
+        Accordion(
+          Binding(
+            get: collapsedThreadId == id ? "" : "continuations",
+            set: { (value: String) in collapsedThreadId = value.isEmpty ? id : none },
           ),
-        )
-        .font(.sm)
-        .weight(.medium)
-        .padding(.horizontal, .md)
-        .padding(.vertical, .md)
-        .frame(width: .full)
-        .border(.border, .hairline, .bottom)
-        for (index, part) in continuations.enumerated() {
-          let last = index == continuations.count - 1
-          PostItem(
-            post: part,
-            thread: PostThread(fromAbove: index > 0, below: !last, closed: !last),
-            onOpen: onOpen,
-            onProfile: onProfile,
-            onLink: onLink,
-            threadPosition: positions[part.id],
-          )
-          .id(part.id)
+        ) {
+          AccordionItem("continuations") {
+            AccordionTrigger(
+              Text(
+                String(
+                  localized: "post.threadContinuation",
+                  args: ["count": "\(continuations.count)"],
+                  defaultValue: "Thread continuation ({count})",
+                ),
+              )
+              .font(.sm),
+            )
+            AccordionContent {
+              for (index, part) in continuations.enumerated() {
+                let last = index == continuations.count - 1
+                PostItem(
+                  post: part,
+                  thread: PostThread(fromAbove: index > 0, below: !last, closed: !last),
+                  onOpen: onOpen,
+                  onProfile: onProfile,
+                  onLink: onLink,
+                  threadPosition: positions[part.id],
+                )
+                .id(part.id)
+              }
+            }
+          }
         }
+        .frame(width: .full)
       }
     }
     .frame(width: .full)
