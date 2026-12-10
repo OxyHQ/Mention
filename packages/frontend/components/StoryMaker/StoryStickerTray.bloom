@@ -543,14 +543,15 @@ public struct StoryStickerTray: View {
       .corner(.xl)
       Text(title).font(.sm).weight(.semibold)
     }
-    .grow()
+    .padding(.horizontal, .sm)
+    .frame(width: "1/2")
     .role(.button)
     .label(title)
     .onPress { opened = id }
   }
 
   func cards() -> View {
-    HStack(alignment: .start, spacing: .md) {
+    HStack(alignment: .start, spacing: .none) {
       card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs"))
       card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers"))
     }

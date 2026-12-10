@@ -121,8 +121,7 @@ struct StoryTextTool: View {
       Text(title).font(.md).weight(.semibold).foregroundStyle(.white)
     }
     .justify(.center)
-    .grow()
-    .frame(height: STORY_TEXT_CHIP)
+    .frame(width: "1/2", height: STORY_TEXT_CHIP)
     .role(.button)
     .label(title)
     .onPress { action() }

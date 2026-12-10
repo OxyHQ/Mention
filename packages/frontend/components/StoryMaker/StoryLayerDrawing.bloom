@@ -81,6 +81,8 @@ public func storyDraftGround(_ draft: StoryDraft) -> StoryItem {
   let top = Color(hex: draft.ground[0])
   let foot = draft.ground.count > 1 && draft.ground[1] != draft.ground[0] ? Color(hex: draft.ground[1]) : none
   if kind == .post {
+    // Over its own picture blurred until a colour is chosen, as Instagram's.
+    if draft.sharedBlur { return StoryItem(id: "draft", kind: .shared, shared: draft.shared) }
     return StoryItem(id: "draft", kind: .shared, background: top, shared: draft.shared, backgroundEnd: foot)
   }
   if kind == .text {

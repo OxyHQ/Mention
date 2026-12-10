@@ -153,6 +153,8 @@ public struct StoryDraft: Equatable {
   public var respondsTo: StoryDraftPrompt? = none
   /// The picture fills the frame, cropped (the camera's own 9:16 shot); else it is drawn whole over its blurred copy (a gallery's).
   public var cover: Bool = false
+  /// A shared post sits over its own picture blurred (Instagram's "Add to story" from a reel); false once a colour is chosen.
+  public var sharedBlur: Bool = true
 }
 
 /// A shared card's smallest and largest width share, as the server takes it.
@@ -422,7 +424,7 @@ public func storyDraftBody(_ draft: StoryDraft, mediaId: String?, uploads: [Stri
     if let file = mediaId { out["mediaId"] = String.encode(file) }
     out["fit"] = String.encode(draft.cover ? "cover" : "contain")
   }
-  if kind == .text || kind == .post {
+  if kind == .text || (kind == .post && !draft.sharedBlur) {
     out["background"] = String.encode(storyHex(draft.ground[0]))
     if draft.ground.count > 1, draft.ground[1] != draft.ground[0] {
       out["backgroundEnd"] = String.encode(storyHex(draft.ground[1]))

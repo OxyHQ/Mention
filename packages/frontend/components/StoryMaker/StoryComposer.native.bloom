@@ -105,6 +105,7 @@ public struct StoryComposer: View {
   func nextGround() {
     let index = STORY_GROUNDS.firstIndex(where: { $0 == draft.ground }) ?? -1
     draft.ground = STORY_GROUNDS[(index + 1) % STORY_GROUNDS.count]
+    draft.sharedBlur = false
   }
 
   // MARK: Layers
@@ -349,14 +350,21 @@ public struct StoryComposer: View {
     tool = .stickers
   }
 
-  /// One tool of the column: its glyph on a dark disc, its name to its leading side while the column shows every tool.
+  /// One tool of the column: its glyph on a dark disc, its name to its leading side while the column shows every tool; the whole row
+  /// takes the press (Instagram's).
   func toolRow(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
     HStack(alignment: .center, spacing: .sm) {
       if allTools {
-        Text(label).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
       }
-      toolButton(glyph, label) { action() }
+      ZStack { glyph }
+      .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+      .background(.black.opacity(0.4))
+      .corner(.full)
     }
+    .role(.button)
+    .label(label)
+    .onPress { action() }
   }
 
   /// Back at the top leading corner.
@@ -519,6 +527,11 @@ public struct StoryComposer: View {
         .allowsHitTesting(false)
         .layerAlignment(x: 0.5, y: 0.95)
       }
+      // The tools over the card, its layers (as layers of a stack round it they would fill the window).
+      if moving == none && tool == .closed {
+        backButton()
+        toolColumn()
+      }
     }
     .frame(width: .full)
     .aspectRatio(STORY_RATIO)
@@ -535,13 +548,7 @@ public struct StoryComposer: View {
     ZStack {
       VStack(alignment: .center, spacing: .none) {
         // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
-        ZStack {
-          canvas()
-          backButton()
-          toolColumn()
-        }
-        .frame(width: .full)
-        .padding(.top, insets.top)
+        canvas().padding(.top, insets.top)
         bottomBar()
         Spacer()
       }
