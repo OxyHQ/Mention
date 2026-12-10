@@ -97,29 +97,31 @@ struct ProfileSong: View {
         loading: starting && !playing,
         onPress: { toggle() },
       )
-      HStack(alignment: .center, spacing: .sm) {
-        if let art = song.artworkUrl {
-          Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
-        } else {
-          ZStack { Icon(.music2).size(.sm).foreground(.muted) }
-          .frame(width: "3xl", height: "3xl")
-          .background(.mutedFill)
-          .corner("14")
+      Card {
+        HStack(alignment: .center, spacing: .sm) {
+          if let art = song.artworkUrl {
+            Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
+          } else {
+            ZStack { Icon(.music2).size(.sm).foreground(.muted) }
+            .frame(width: "3xl", height: "3xl")
+            .background(.mutedFill)
+            .corner("14")
+          }
+          RawText(
+            Text(song.title).weight(.semibold),
+            "  ·  ",
+            Text(song.artist ?? "").foreground(.muted),
+          )
+          .font(.md)
+          .foreground(.foreground)
+          .lineLimit(1)
+          .shrink(.normal)
         }
-        RawText(
-          Text(song.title).weight(.semibold),
-          "  ·  ",
-          Text(song.artist ?? "").foreground(.muted),
-        )
-        .font(.md)
-        .foreground(.foreground)
-        .lineLimit(1)
-        .shrink(.normal)
       }
+      .style(.plain)
       .shrink(.normal)
       .onPress { toggle() }
       .onLongPress(isOwnProfile ? onEdit : none)
-      .role(.button)
       .label("\(song.title) · \(song.artist ?? "")")
       if isOwnProfile, let edit = onEdit { ProfileMediaEdit(onEdit: edit) }
     }
@@ -143,47 +145,49 @@ struct ProfilePodcast: View {
   let onOpen: (String) -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      if let art = show.artworkUrl {
-        Image(art).label("").contentFit(.cover).frame(width: "56", height: "56").corner(.md)
-      } else {
-        ZStack { Icon(.mic2).size(.lg).foreground(.muted) }
-        .frame(width: "56", height: "56")
-        .background(.card)
-        .corner(.md)
-      }
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(show.title).font(.md).weight(.bold).foreground(.foreground).lineLimit(2)
-        HStack(alignment: .center, spacing: "6") {
-          Text(
-            String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased(),
-          )
-          .font("11")
-          .weight(.semibold)
-          .tracking(.wide)
-          .foreground(.muted)
-          if let author = show.author {
-            if !author.isEmpty {
-              Text("·").font("11").foreground(.muted)
-              Text(author).font(.sm).foreground(.muted).lineLimit(1).shrink(.normal)
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        if let art = show.artworkUrl {
+          Image(art).label("").contentFit(.cover).frame(width: "56", height: "56").corner(.md)
+        } else {
+          ZStack { Icon(.mic2).size(.lg).foreground(.muted) }
+          .frame(width: "56", height: "56")
+          .background(.card)
+          .corner(.md)
+        }
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(show.title).font(.md).weight(.bold).foreground(.foreground).lineLimit(2)
+          HStack(alignment: .center, spacing: "6") {
+            Text(
+              String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased(),
+            )
+            .font("11")
+            .weight(.semibold)
+            .tracking(.wide)
+            .foreground(.muted)
+            if let author = show.author {
+              if !author.isEmpty {
+                Text("·").font("11").foreground(.muted)
+                Text(author).font(.sm).foreground(.muted).lineLimit(1).shrink(.normal)
+              }
             }
           }
         }
+        .grow()
+        .shrink(.normal)
+        if isOwnProfile, let edit = onEdit {
+          ProfileMediaEdit(onEdit: edit)
+        } else {
+          Icon(.externalLink).size(.sm).foreground(.muted)
+        }
       }
-      .grow()
-      .shrink(.normal)
-      if isOwnProfile, let edit = onEdit {
-        ProfileMediaEdit(onEdit: edit)
-      } else {
-        Icon(.externalLink).size(.sm).foreground(.muted)
-      }
+      .padding(.md)
+      .background(.mutedFill)
+      .corner(.lg)
     }
-    .padding(.md)
-    .background(.mutedFill)
-    .corner(.lg)
+    .style(.plain)
     .onPress { if let url = show.showUrl { onOpen(url) } }
     .onLongPress(isOwnProfile ? onEdit : none)
-    .role(.button)
     .label(String(localized: "profile.media.openInSyra", defaultValue: "Open in Syra"))
   }
 }

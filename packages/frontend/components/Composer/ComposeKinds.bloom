@@ -225,22 +225,25 @@ struct ComposeKindCard: View {
   let onRemove: () -> Void
 
   var body: some View {
-    HStack(alignment: .top, spacing: .md) {
-      Icon(icon).size(.md).foregroundStyle(.primary)
-      VStack(alignment: .leading, spacing: .xxs) {
-        Text(title).font(.md).weight(.semibold).lineLimit(2)
-        if !detail.isEmpty { Text(detail).font(.sm).foregroundStyle(.muted).lineLimit(3) }
+    Card {
+      HStack(alignment: .top, spacing: .md) {
+        Icon(icon).size(.md).foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(title).font(.md).weight(.semibold).lineLimit(2)
+          if !detail.isEmpty { Text(detail).font(.sm).foregroundStyle(.muted).lineLimit(3) }
+        }
+        .grow()
+        .shrink(.normal)
+        ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
       }
-      .grow()
-      .shrink(.normal)
-      ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.card)
+      .border(.border, .thin)
+      .corner(.lg)
     }
-    .padding(.all, .md)
+    .style(.plain)
     .frame(width: .full)
-    .background(.card)
-    .border(.border, .thin)
-    .corner(.lg)
-    .role(.button)
     .label(title)
     .onPress { onOpen() }
   }

@@ -126,7 +126,7 @@ struct FeedStarsInput: View {
         .style(.plain)
         .tint((rating ?? 0) >= index ? .accent : .neutral)
         .shape(.circle)
-        .pressed((rating ?? 0) >= index)
+        .selected((rating ?? 0) >= index)
         .label(index == 1 ? "1 star" : "\(index) stars")
         .onPress { rating = index }
         .id(index)
@@ -291,7 +291,7 @@ struct FeedDetailPage: View {
   /// The toolbar's title (`FeedHeaderBar`): the cover, the title over the handle and the subscribers, and ⋯; it opens the info.
   func headerTitle(_ shown: FeedDetail) -> View {
     let handle = feedPersonHandle(shown.owner)
-    return HStack(alignment: .center, spacing: "10") {
+    return Card { HStack(alignment: .center, spacing: "10") {
       Avatar(oxyImageURL(shown.coverImage, variant: "thumb") ?? "").size(feedDetailSizes.space.cover)
       VStack(alignment: .leading, spacing: .none) {
         Text(shown.title).font(.md).weight(.bold).leading("20px").lines(2)
@@ -311,10 +311,7 @@ struct FeedDetailPage: View {
       Icon(.more).size("18").foregroundStyle(.muted)
     }
     .padding(.all, .xs)
-    .corner(.sm)
-    .role(.button)
-    .label("Open feed info")
-    .onPress { infoOpen = true }
+    .corner(.sm) }.style(.plain).label("Open feed info").onPress { infoOpen = true }
   }
 
   func pinButton() -> View {

@@ -47,31 +47,35 @@ struct LabelerCard: View {
   let onToggle: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .top, spacing: .md) {
-        HStack(spacing: .sm) {
-          Text(labeler.name).font("16").weight(.bold).lineLimit(1)
-          if labeler.isOfficial { labelerOfficialMark() }
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .top, spacing: .md) {
+          HStack(spacing: .sm) {
+            Text(labeler.name).font("16").weight(.bold).lineLimit(1)
+            if labeler.isOfficial { labelerOfficialMark() }
+          }
+          .align(.center)
+          .wrap()
+          .grow()
+          labelerSubscribeButton(labeler.isSubscribed, busy: subscribing) { onToggle() }
+        }
+        if let text = labeler.description {
+          Text(text).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
+        }
+        HStack(spacing: "6") {
+          Text(String(localized: "labelers.subscriberCount", count: labeler.subscriberCount, defaultValue: "{count} subscribers")).font(.sm).foregroundStyle(.muted)
+          Text("\u{00B7}").font(.sm).foregroundStyle(.muted)
+          Text(String(localized: "labelers.labelCount", count: labeler.labels.count, defaultValue: "{count} labels")).font(.sm).foregroundStyle(.muted)
         }
         .align(.center)
-        .wrap()
-        .grow()
-        labelerSubscribeButton(labeler.isSubscribed, busy: subscribing) { onToggle() }
       }
-      if let text = labeler.description {
-        Text(text).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
-      }
-      HStack(spacing: "6") {
-        Text(String(localized: "labelers.subscriberCount", count: labeler.subscriberCount, defaultValue: "{count} subscribers")).font(.sm).foregroundStyle(.muted)
-        Text("\u{00B7}").font(.sm).foregroundStyle(.muted)
-        Text(String(localized: "labelers.labelCount", count: labeler.labels.count, defaultValue: "{count} labels")).font(.sm).foregroundStyle(.muted)
-      }
-      .align(.center)
+      .padding(.all, .lg)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .corner(.lg)
     }
-    .padding(.all, .lg)
+    .style(.plain)
     .frame(width: .full)
-    .background(.mutedFill)
-    .corner(.lg)
     .onPress { push(href: "/moderation/labelers/\(percentEncoded(labeler.id))") }
   }
 }

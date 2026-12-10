@@ -43,35 +43,37 @@ struct ComposeUnpublishedRow: View {
 
   var body: some View {
     HStack(alignment: .center, spacing: .xs) {
-      HStack(alignment: .center, spacing: .md) {
-        VStack(alignment: .leading, spacing: .xs) {
-          head
-          Text(preview).font("14").leading("20px").lineLimit(2)
-          if files > 0 || posts > 0 || poll {
-            HStack(alignment: .center, spacing: .md) {
-              if files > 0 {
-                HStack(alignment: .center, spacing: .xs) {
-                  Icon(.image).size("14").foregroundStyle(.muted)
-                  Text("\(files)").font(.xs).leading("16px").foregroundStyle(.muted)
+      Card {
+        HStack(alignment: .center, spacing: .md) {
+          VStack(alignment: .leading, spacing: .xs) {
+            head
+            Text(preview).font("14").leading("20px").lineLimit(2)
+            if files > 0 || posts > 0 || poll {
+              HStack(alignment: .center, spacing: .md) {
+                if files > 0 {
+                  HStack(alignment: .center, spacing: .xs) {
+                    Icon(.image).size("14").foregroundStyle(.muted)
+                    Text("\(files)").font(.xs).leading("16px").foregroundStyle(.muted)
+                  }
                 }
-              }
-              if posts > 0 {
-                HStack(alignment: .center, spacing: .xs) {
-                  Icon(.fileCopy).size("14").foregroundStyle(.muted)
-                  Text("\(posts)").font(.xs).leading("16px").foregroundStyle(.muted)
+                if posts > 0 {
+                  HStack(alignment: .center, spacing: .xs) {
+                    Icon(.fileCopy).size("14").foregroundStyle(.muted)
+                    Text("\(posts)").font(.xs).leading("16px").foregroundStyle(.muted)
+                  }
                 }
+                if poll { Icon(.listCheck3).size("14").foregroundStyle(.muted) }
               }
-              if poll { Icon(.listCheck3).size("14").foregroundStyle(.muted) }
             }
           }
+          .grow()
+          .shrink(.normal)
+          Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
         }
-        .grow()
-        .shrink(.normal)
-        Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
       }
+      .style(.plain)
       .grow()
       .shrink(.normal)
-      .role(.button)
       .label(openLabel)
       .disabled(busy)
       .pressFade()
@@ -97,13 +99,15 @@ struct ComposeRowButton: View {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .center, spacing: .none) {
-      if busy && spins { Loading().size(.sm) } else { Icon(icon).size("18").foregroundStyle(tint) }
+    Card {
+      VStack(alignment: .center, spacing: .none) {
+        if busy && spins { Loading().size(.sm) } else { Icon(icon).size("18").foregroundStyle(tint) }
+      }
+      .padding(.all, .xs)
+      .hitSlop(.lg)
     }
-    .padding(.all, .xs)
-    .role(.button)
+    .style(.plain)
     .label(label)
-    .hitSlop(.lg)
     .disabled(busy)
     .pressFade("70")
     .onPress { onPress() }

@@ -780,23 +780,26 @@ struct ComposeAddRow: View {
 
   var body: some View {
     let thread = store.mode == .thread
-    HStack(alignment: .top, spacing: .md) {
-      ComposeAvatarColumn(fromAbove: thread, toBelow: false)
-      Text(
-        thread
-          ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")
-          : String(localized: "compose.thread.addPost", defaultValue: "Add another post"),
-      )
-      .font(.md)
-      .foregroundStyle(.muted)
-      .padding(.top, thread ? "10" : "14")
-      .grow()
+    Card {
+      HStack(alignment: .top, spacing: .md) {
+        ComposeAvatarColumn(fromAbove: thread, toBelow: false)
+        Text(
+          thread
+            ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")
+            : String(localized: "compose.thread.addPost", defaultValue: "Add another post"),
+        )
+        .font(.md)
+        .foregroundStyle(.muted)
+        .padding(.top, thread ? "10" : "14")
+        .grow()
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .md)
+      .padding(.top, thread ? .none : .md)
+      .frame(width: .full)
     }
-    .padding(.horizontal, .lg)
-    .padding(.bottom, .md)
-    .padding(.top, thread ? .none : .md)
+    .style(.plain)
     .frame(width: .full)
-    .role(.button)
     .label(
       thread
         ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")

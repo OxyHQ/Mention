@@ -154,136 +154,141 @@ public struct NotificationRow: View {
     let handle = handleLine()
     // The avatar's column is 2 wider and taller than the avatar, the badge at its corner: the badge hangs 2 past the avatar by the
     // flow, and the text starts 12 after the avatar (10 after the column).
-    HStack(alignment: .top, spacing: "10") {
-      ZStack {
-        // The badge's box cut out of the avatar where it hangs, so the gap round its disc shows the row, never a painted ring.
-        ProfileHoverCard(username: notificationActorHandle(me)) {
-          avatar(me).cutout(diameter: NOTIFICATION_BADGE, x: NOTIFICATION_BADGE_CENTRE, y: NOTIFICATION_BADGE_CENTRE)
-        }
-        .padding(.trailing, "2xs")
-        .padding(.bottom, "2xs")
-        NotificationBadge(type: group.type)
-      }
-      .alignment(.bottomTrailing)
-      VStack(alignment: .leading, spacing: .xs) {
-        if group.isGroup && actors.count > 1 && !expanded {
-          AvatarGroup(actors.enumerated().map { (i, a) in
-            NotificationFace(id: "\(i)", uri: oxyImageURL(a.avatar, variant: "thumb"), name: notificationActorLabel(a))
-          })
-          .size(.sm)
-          .max(NOTIFICATION_STRIP_ACTORS)
-          .total(group.totalActors)
-          .ringColor(.background)
-        }
-        HStack(alignment: .bottom, spacing: .sm) {
-          ProfileHoverCard(username: single() ? notificationActorHandle(me) : none) {
-            HStack(alignment: .bottom, spacing: .none) {
-              Text(byline()).font(.md).leading("20px").weight(.bold).lineLimit(1).shrink(.normal)
-              if single() {
-                AccountMarks(trustScore: me.trustScore, accountId: me.isFederated ? none : me.id, isFederated: me.isFederated, kind: me.kind)
-              }
-              if let h = handle {
-                Text("\u{00A0}@\(h)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.first)
-              }
-            }
+    Card {
+      HStack(alignment: .top, spacing: "10") {
+        ZStack {
+          // The badge's box cut out of the avatar where it hangs, so the gap round its disc shows the row, never a painted ring.
+          ProfileHoverCard(username: notificationActorHandle(me)) {
+            avatar(me).cutout(diameter: NOTIFICATION_BADGE, x: NOTIFICATION_BADGE_CENTRE, y: NOTIFICATION_BADGE_CENTRE)
           }
-          .shrink(.normal)
-          if !time.isEmpty {
-            Text("· \(time)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.never)
+          .padding(.trailing, "2xs")
+          .padding(.bottom, "2xs")
+          NotificationBadge(type: group.type)
+        }
+        .alignment(.bottomTrailing)
+        VStack(alignment: .leading, spacing: .xs) {
+          if group.isGroup && actors.count > 1 && !expanded {
+            AvatarGroup(actors.enumerated().map { (i, a) in
+              NotificationFace(id: "\(i)", uri: oxyImageURL(a.avatar, variant: "thumb"), name: notificationActorLabel(a))
+            })
+            .size(.sm)
+            .max(NOTIFICATION_STRIP_ACTORS)
+            .total(group.totalActors)
+            .ringColor(.background)
           }
-        }
-        if let line = channel {
-          Text(line).font(.sm).leading("16px").foregroundStyle(.muted).lineLimit(1)
-        }
-        let action = notificationActionPhrase(group.type)
-        if !action.isEmpty {
-          Text(action).font(.md).leading("20px").foregroundStyle(.muted).lineLimit(2)
-        }
-        if let words = preview {
-          Text(words).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
-        }
-        if group.isGroup && group.expandable {
-          VStack(alignment: .leading, spacing: .sm) {
-            if expanded {
-              VStack(alignment: .leading, spacing: .sm) {
-                for (i, a) in actors.enumerated() {
-                  ProfileHoverCard(username: notificationActorHandle(a)) {
-                    HStack(alignment: .center, spacing: .sm) {
-                      avatar(a, small: true)
-                      Text(notificationActorLabel(a)).font("14").weight(.bold).lineLimit(1)
-                    }
-                    .role(.button)
-                    .onPress { actions.onActor(a) }
-                  }
-                  .id(a.id ?? "slot-\(i)")
+          HStack(alignment: .bottom, spacing: .sm) {
+            ProfileHoverCard(username: single() ? notificationActorHandle(me) : none) {
+              HStack(alignment: .bottom, spacing: .none) {
+                Text(byline()).font(.md).leading("20px").weight(.bold).lineLimit(1).shrink(.normal)
+                if single() {
+                  AccountMarks(trustScore: me.trustScore, accountId: me.isFederated ? none : me.id, isFederated: me.isFederated, kind: me.kind)
+                }
+                if let h = handle {
+                  Text("\u{00A0}@\(h)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.first)
                 }
               }
             }
-            Button(
-              expanded
-                ? String(localized: "notification.group.showLess", defaultValue: "Show less")
-                : String(localized: "notification.group.showAll", defaultValue: "Show all"),
-            )
-            .style(.plain)
-            .tint(.accent)
-            .size(.compact)
-            .onPress { actions.onToggle(group.key) }
-          }
-          .padding(.top, .xs)
-        }
-        if group.type == "collab_invite" {
-          if invite == "pending" {
-            HStack(spacing: .sm) {
-              Button(String(localized: "collab.accept", defaultValue: "Accept"))
-              .disabled(answering)
-              .onPress { actions.onAccept(group, me) }
-              .grow()
-              Button(String(localized: "collab.decline", defaultValue: "Decline"))
-              .style(.subtle)
-              .tint(.neutral)
-              .disabled(answering)
-              .onPress { actions.onDecline(group) }
-              .grow()
+            .shrink(.normal)
+            if !time.isEmpty {
+              Text("· \(time)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.never)
             }
-            .padding(.top, .sm)
-          } else if invite == "accepted" {
-            HStack(alignment: .center, spacing: "6") {
-              Icon(.checkboxCircleFill).size(.sm).foregroundStyle(.success)
-              Text(String(localized: "collab.youAccepted", defaultValue: "You accepted")).font(.md).leading("20px").foregroundStyle(.muted)
+          }
+          if let line = channel {
+            Text(line).font(.sm).leading("16px").foregroundStyle(.muted).lineLimit(1)
+          }
+          let action = notificationActionPhrase(group.type)
+          if !action.isEmpty {
+            Text(action).font(.md).leading("20px").foregroundStyle(.muted).lineLimit(2)
+          }
+          if let words = preview {
+            Text(words).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
+          }
+          if group.isGroup && group.expandable {
+            VStack(alignment: .leading, spacing: .sm) {
+              if expanded {
+                VStack(alignment: .leading, spacing: .sm) {
+                  for (i, a) in actors.enumerated() {
+                    ProfileHoverCard(username: notificationActorHandle(a)) {
+                      Card {
+                        HStack(alignment: .center, spacing: .sm) {
+                          avatar(a, small: true)
+                          Text(notificationActorLabel(a)).font("14").weight(.bold).lineLimit(1)
+                        }
+                      }
+                      .style(.plain)
+                      .onPress { actions.onActor(a) }
+                    }
+                    .id(a.id ?? "slot-\(i)")
+                  }
+                }
+              }
+              Button(
+                expanded
+                  ? String(localized: "notification.group.showLess", defaultValue: "Show less")
+                  : String(localized: "notification.group.showAll", defaultValue: "Show all"),
+              )
+              .style(.plain)
+              .tint(.accent)
+              .size(.compact)
+              .onPress { actions.onToggle(group.key) }
             }
             .padding(.top, .xs)
-          } else if invite == "declined" {
-            HStack(alignment: .center, spacing: "6") {
-              Icon(.closeCircle).size(.sm).foregroundStyle(.muted)
-              Text(String(localized: "collab.youDeclined", defaultValue: "You declined")).font(.md).leading("20px").foregroundStyle(.muted)
+          }
+          if group.type == "collab_invite" {
+            if invite == "pending" {
+              HStack(spacing: .sm) {
+                Button(String(localized: "collab.accept", defaultValue: "Accept"))
+                .disabled(answering)
+                .onPress { actions.onAccept(group, me) }
+                .grow()
+                Button(String(localized: "collab.decline", defaultValue: "Decline"))
+                .style(.subtle)
+                .tint(.neutral)
+                .disabled(answering)
+                .onPress { actions.onDecline(group) }
+                .grow()
+              }
+              .padding(.top, .sm)
+            } else if invite == "accepted" {
+              HStack(alignment: .center, spacing: "6") {
+                Icon(.checkboxCircleFill).size(.sm).foregroundStyle(.success)
+                Text(String(localized: "collab.youAccepted", defaultValue: "You accepted")).font(.md).leading("20px").foregroundStyle(.muted)
+              }
+              .padding(.top, .xs)
+            } else if invite == "declined" {
+              HStack(alignment: .center, spacing: "6") {
+                Icon(.closeCircle).size(.sm).foregroundStyle(.muted)
+                Text(String(localized: "collab.youDeclined", defaultValue: "You declined")).font(.md).leading("20px").foregroundStyle(.muted)
+              }
+              .padding(.top, .xs)
             }
-            .padding(.top, .xs)
           }
         }
+        .grow()
+        if let still = thumbnail {
+          Image(still)
+          .contentFit(.cover)
+          .frame(width: NOTIFICATION_THUMBNAIL, height: NOTIFICATION_THUMBNAIL)
+          .background(.muted)
+          .corner(.md)
+          .alignSelf(.center)
+          .accessibilityHidden()
+        }
+        if group.hasUnread {
+          VStack(spacing: .none) {}
+          .frame(width: NOTIFICATION_DOT, height: NOTIFICATION_DOT)
+          .background(.primary)
+          .corner(.full)
+          .alignSelf(.center)
+        }
       }
-      .grow()
-      if let still = thumbnail {
-        Image(still)
-        .contentFit(.cover)
-        .frame(width: NOTIFICATION_THUMBNAIL, height: NOTIFICATION_THUMBNAIL)
-        .background(.muted)
-        .corner(.md)
-        .alignSelf(.center)
-        .accessibilityHidden()
-      }
-      if group.hasUnread {
-        VStack(spacing: .none) {}
-        .frame(width: NOTIFICATION_DOT, height: NOTIFICATION_DOT)
-        .background(.primary)
-        .corner(.full)
-        .alignSelf(.center)
-      }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(group.hasUnread ? .primary.opacity(0.05) : .surfaceFill)
+      .border(.border, .thin, .bottom)
     }
-    .padding(.all, .md)
+    .style(.plain)
     .frame(width: .full)
-    .background(group.hasUnread ? .primary.opacity(0.05) : .surfaceFill)
-    .border(.border, .thin, .bottom)
-    .role(.button)
     .label(label())
     .onPress { actions.onOpen(group, me) }
     .onLongPress { actions.onMenu(group) }

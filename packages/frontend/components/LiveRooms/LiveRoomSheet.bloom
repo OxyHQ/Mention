@@ -111,21 +111,23 @@ struct LiveControl: View {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .center, spacing: .xs) {
-      ZStack {
-        if tone == "neutral" {
-          Icon(glyph).size(.lg).foreground(.foreground)
-        } else {
-          Icon(glyph).size(.lg).foreground(.white)
+    Card {
+      VStack(alignment: .center, spacing: .xs) {
+        ZStack {
+          if tone == "neutral" {
+            Icon(glyph).size(.lg).foreground(.foreground)
+          } else {
+            Icon(glyph).size(.lg).foreground(.white)
+          }
         }
+        .alignment(.center)
+        .frame(width: LIVE_CONTROL, height: LIVE_CONTROL)
+        .background(tone == "live" ? liveRoomTokens.color.live : tone == "primary" ? .primary : .mutedFill)
+        .corner(.full)
+        Text(label).font("11").weight(.medium).foreground(.muted)
       }
-      .alignment(.center)
-      .frame(width: LIVE_CONTROL, height: LIVE_CONTROL)
-      .background(tone == "live" ? liveRoomTokens.color.live : tone == "primary" ? .primary : .mutedFill)
-      .corner(.full)
-      Text(label).font("11").weight(.medium).foreground(.muted)
     }
-    .role(.button)
+    .style(.plain)
     .label(label)
     .onPress { onPress() }
   }
@@ -489,34 +491,37 @@ public struct LiveMiniRoomBar: View {
     let connection = session.connection
     let speaking = connection.speaking.count
     let title = session.room?.title ?? ""
-    HStack(alignment: .center, spacing: .md) {
-      ZStack { VStack {}.frame(width: LIVE_MINI_DOT, height: LIVE_MINI_DOT).background(.white).corner(.full) }
-      .alignment(.center)
-      .frame(width: LIVE_MINI_DISC, height: LIVE_MINI_DISC)
-      .background(liveRoomTokens.color.live)
-      .corner(.full)
-      VStack(alignment: .leading, spacing: .none) {
-        Text(title.isEmpty ? "Room" : title).font(.sm).weight(.semibold).lineLimit(1)
-        Text(speaking > 0 ? "\(speaking) speaking" : "\(connection.participants.count) listening").font(.xs).foreground(.muted)
-      }
-      .grow()
-      .shrink(.normal)
-      HStack(alignment: .center, spacing: .sm) {
-        if connection.canSpeak {
-          Button(connection.isMuted ? Icon(.micOff) : Icon(.mic))
-          .shape(.circle)
-          .size(.compact)
-          .style(connection.isMuted ? .subtle : .solid)
-          .tint(connection.isMuted ? .neutral : .accent)
-          .label(connection.isMuted ? "Unmute" : "Mute")
-          .onPress { connection.toggleMute() }
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { VStack {}.frame(width: LIVE_MINI_DOT, height: LIVE_MINI_DOT).background(.white).corner(.full) }
+        .alignment(.center)
+        .frame(width: LIVE_MINI_DISC, height: LIVE_MINI_DISC)
+        .background(liveRoomTokens.color.live)
+        .corner(.full)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(title.isEmpty ? "Room" : title).font(.sm).weight(.semibold).lineLimit(1)
+          Text(speaking > 0 ? "\(speaking) speaking" : "\(connection.participants.count) listening").font(.xs).foreground(.muted)
         }
-        Button(Icon(.close)).shape(.circle).size(.compact).tint(.danger).label("Leave").onPress { session.leave() }
+        .grow()
+        .shrink(.normal)
+        HStack(alignment: .center, spacing: .sm) {
+          if connection.canSpeak {
+            Button(connection.isMuted ? Icon(.micOff) : Icon(.mic))
+            .shape(.circle)
+            .size(.compact)
+            .style(connection.isMuted ? .subtle : .solid)
+            .tint(connection.isMuted ? .neutral : .accent)
+            .label(connection.isMuted ? "Unmute" : "Mute")
+            .onPress { connection.toggleMute() }
+          }
+          Button(Icon(.close)).shape(.circle).size(.compact).tint(.danger).label("Leave").onPress { session.leave() }
+        }
       }
+      .padding(.horizontal, .lg)
+      .frame(width: .full, height: LIVE_MINI_BAR)
     }
-    .padding(.horizontal, .lg)
-    .frame(width: .full, height: LIVE_MINI_BAR)
-    .role(.button)
+    .style(.plain)
+    .frame(width: .full)
     .onPress { session.expand() }
   }
 }

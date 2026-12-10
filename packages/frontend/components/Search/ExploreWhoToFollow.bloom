@@ -99,33 +99,35 @@ public struct ExploreWhoToFollow: View {
 
   /// Invite friends (`inviteBanner`): the group mark in the brand, the title and the line under it.
   func banner() -> View {
-    HStack(spacing: "10") {
-      HStack { Icon(.groupFill).size("18").foreground(.card) }
-      .align(.center)
-      .justify(.center)
-      .frame(width: whoToFollowSizes.space.inviteMark, height: whoToFollowSizes.space.inviteMark)
-      .background(.primary)
-      .corner(.full)
-      VStack(spacing: .xxs) {
-        Text(String(localized: "settings.inviteContacts.inviteBannerTitle"))
-        .font("14")
-        .weight(.bold)
-        .leading("24px")
-        Text(String(localized: "settings.inviteContacts.inviteBannerSubtitle"))
-        .font(.xs)
-        .weight(.medium)
-        .leading("24px")
-        .foreground(.muted)
+    Card {
+      HStack(spacing: "10") {
+        HStack { Icon(.groupFill).size("18").foreground(.card) }
+        .align(.center)
+        .justify(.center)
+        .frame(width: whoToFollowSizes.space.inviteMark, height: whoToFollowSizes.space.inviteMark)
+        .background(.primary)
+        .corner(.full)
+        VStack(spacing: .xxs) {
+          Text(String(localized: "settings.inviteContacts.inviteBannerTitle"))
+          .font("14")
+          .weight(.bold)
+          .leading("24px")
+          Text(String(localized: "settings.inviteContacts.inviteBannerSubtitle"))
+          .font(.xs)
+          .weight(.medium)
+          .leading("24px")
+          .foreground(.muted)
+        }
+        .flex("1")
+        Icon(.arrowRightS).size("18").foreground(.muted)
       }
-      .flex("1")
-      Icon(.arrowRightS).size("18").foreground(.muted)
+      .align(.center)
+      .padding("10")
+      .background(.card)
+      .border(.border, .thin, .all)
+      .corner(.xl)
     }
-    .align(.center)
-    .padding("10")
-    .background(.card)
-    .border(.border, .thin, .all)
-    .corner(.xl)
-    .role(.button)
+    .style(.plain)
     .onPress { onInvite() }
   }
 

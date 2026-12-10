@@ -391,33 +391,36 @@ struct JobApplicationsInbox: View {
   }
 
   func card(_ application: MentionJobApplication) -> View {
-    VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .top, spacing: .sm) {
-        Text(application.displayName ?? String(localized: "jobs.applications.unnamed", defaultValue: "Applicant"))
-        .font(.body)
+    Card {
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .sm) {
+          Text(application.displayName ?? String(localized: "jobs.applications.unnamed", defaultValue: "Applicant"))
+          .font(.body)
+          .weight(.semibold)
+          .lineLimit(1)
+          .foregroundStyle(.foreground)
+          .grow()
+          jobApplicationBadge(application.status.rawValue)
+        }
+        if let contact = application.contactMethod, !contact.isEmpty {
+          Text(contact).font(.sm).lineLimit(1).foregroundStyle(.muted).padding(.top, "2xs")
+        }
+        if let note = application.coverNote, !note.isEmpty {
+          Text(note).font(.sm).lineLimit(2).foregroundStyle(.foreground).padding(.top, .sm)
+        }
+        Text(String(localized: "jobs.applications.viewDetails", defaultValue: "View details"))
+        .font(.sm)
         .weight(.semibold)
-        .lineLimit(1)
-        .foregroundStyle(.foreground)
-        .grow()
-        jobApplicationBadge(application.status.rawValue)
+        .foregroundStyle(.primary)
+        .padding(.top, .sm)
       }
-      if let contact = application.contactMethod, !contact.isEmpty {
-        Text(contact).font(.sm).lineLimit(1).foregroundStyle(.muted).padding(.top, "2xs")
-      }
-      if let note = application.coverNote, !note.isEmpty {
-        Text(note).font(.sm).lineLimit(2).foregroundStyle(.foreground).padding(.top, .sm)
-      }
-      Text(String(localized: "jobs.applications.viewDetails", defaultValue: "View details"))
-      .font(.sm)
-      .weight(.semibold)
-      .foregroundStyle(.primary)
-      .padding(.top, .sm)
+      .padding(.all, .lg)
+      .border(.border, .thin)
+      .corner(.lg)
+      .frame(width: .full)
     }
-    .padding(.all, .lg)
-    .border(.border, .thin)
-    .corner(.lg)
+    .style(.plain)
     .frame(width: .full)
-    .role(.button)
     .onPress { open = application }
   }
 

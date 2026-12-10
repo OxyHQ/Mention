@@ -61,11 +61,13 @@ struct ComposeAvatarColumn: View {
         VStack(spacing: .none) {}.frame(width: COMPOSE_LINE, height: COMPOSE_LINE_ABOVE).background(.primary.opacity(0.2)).corner(.full)
       }
       if let choose = onChooseAccount {
-        ComposeAvatar(account: account)
-          .role(.button)
-          .label(String(localized: "compose.publishAs.title", defaultValue: "Post as"))
-          .pressFade()
-          .onPress { choose() }
+        Card {
+          ComposeAvatar(account: account)
+        }
+        .style(.plain)
+        .label(String(localized: "compose.publishAs.title", defaultValue: "Post as"))
+        .pressFade()
+        .onPress { choose() }
       } else {
         ComposeAvatar(account: account)
       }
@@ -105,20 +107,22 @@ struct ComposeIdentityLine: View {
         }
       }
       .shrink(.normal)
-      Text("· \(scheduledAt.map { composeScheduleLabel($0) } ?? timeAgo(none, now: Date.now))")
-        .font(.md)
-        .leading(.close)
-        .foregroundStyle(.muted)
-        .lineLimit(1)
-        .shrink(.never)
-        .opacity(disabled ? "half" : "opaque")
-        .role(.button)
-        .label(
+      Card {
+        Text("· \(scheduledAt.map { composeScheduleLabel($0) } ?? timeAgo(none, now: Date.now))")
+          .font(.md)
+          .leading(.close)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .opacity(disabled ? "half" : "opaque")
+      }
+      .style(.plain)
+      .shrink(.never)
+      .label(
           scheduledAt.map {
             String(localized: "compose.schedule.chipA11y", args: ["time": composeScheduleLabel($0)], defaultValue: "Scheduled for {time}. Tap to change.")
           } ?? String(localized: "compose.schedule.a11y", defaultValue: "Schedule this post"),
         )
-        .onPress { if !disabled { onSchedule() } }
+      .onPress { if !disabled { onSchedule() } }
     }
   }
 }
@@ -601,18 +605,20 @@ struct ComposeMediaCard: View {
         Spacer()
         if media.kind == .image {
           // The ALT pill (`ComposeAltButton`): filled in the primary once the image is described.
-          HStack(alignment: .center, spacing: .xxs) {
-            if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
-            Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+          Card {
+            HStack(alignment: .center, spacing: .xxs) {
+              if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
+              Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+            }
+            .padding(.horizontal, "6")
+            .padding(.vertical, .xxs)
+            .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
+            .corner(.xs)
+            .padding(.bottom, total > 1 ? .sm : .none)
           }
-          .padding(.horizontal, "6")
-          .padding(.vertical, .xxs)
-          .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
-          .corner(.xs)
-          .role(.button)
+          .style(.plain)
           .label(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
           .onPress { onDescribe() }
-          .padding(.bottom, total > 1 ? .sm : .none)
         }
         if total > 1 {
           HStack(alignment: .center, spacing: .none) {
@@ -704,22 +710,25 @@ struct ComposePollCreator: View {
       .frame(width: .full)
       .padding(.bottom, .sm)
       if box.pollOptions.count < COMPOSE_POLL_MAX_OPTIONS {
-        HStack(alignment: .center, spacing: .sm) {
-          VStack(alignment: .center, spacing: .none) { Icon(.add).size(.sm).foregroundStyle(.primary) }
-            .frame(width: COMPOSE_BADGE, height: COMPOSE_BADGE)
-            .background(.mutedFill)
-            .corner(.full)
-          Text(String(localized: "compose.poll.addOption", defaultValue: "Add option")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+        Card {
+          HStack(alignment: .center, spacing: .sm) {
+            VStack(alignment: .center, spacing: .none) { Icon(.add).size(.sm).foregroundStyle(.primary) }
+              .frame(width: COMPOSE_BADGE, height: COMPOSE_BADGE)
+              .background(.mutedFill)
+              .corner(.full)
+            Text(String(localized: "compose.poll.addOption", defaultValue: "Add option")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+          }
+          .padding(.vertical, "10")
+          .padding(.horizontal, .md)
+          .frame(width: .full)
+          .border(.border, .thin)
+          .corner("10")
+          .padding(.bottom, "6")
         }
-        .padding(.vertical, "10")
-        .padding(.horizontal, .md)
+        .style(.plain)
         .frame(width: .full)
-        .border(.border, .thin)
-        .corner("10")
-        .role(.button)
         .label(String(localized: "compose.poll.addOption", defaultValue: "Add option"))
         .onPress { store.addPollOption(box.id) }
-        .padding(.bottom, "6")
       }
       VStack(alignment: .leading, spacing: "6") {
         Text(String(localized: "compose.poll.duration", defaultValue: "Poll length")).font(.xs).weight(.semibold).foregroundStyle(.muted)

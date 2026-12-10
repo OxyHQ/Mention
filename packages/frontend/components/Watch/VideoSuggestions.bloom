@@ -157,25 +157,31 @@ struct VideoSuggestionCard: View, Equatable {
     let label = video.author.map { $0 != heading ? "\(heading), \($0)" : heading } ?? heading
     if grid {
       // `min-w-0 w-full gap-2 rounded-xl p-[3px]`, the words `gap-1 px-1`.
-      VStack(alignment: .leading, spacing: .sm) {
-        poster()
-        words(heading).padding(.horizontal, .xs)
+      Card {
+        VStack(alignment: .leading, spacing: .sm) {
+          poster()
+          words(heading).padding(.horizontal, .xs)
+        }
+        .padding(.all, "3")
+        .corner(.md)
+        .role(.link)
       }
-      .padding(.all, "3")
-      .corner(.md)
+      .style(.plain)
       .onPress { onPlace(profileVideoPath(video)) }
-      .role(.link)
       .label(label)
     } else {
       // `flex-row items-start gap-3 rounded-xl p-2`.
-      HStack(alignment: .top, spacing: .md) {
-        poster()
-        words(heading).grow()
+      Card {
+        HStack(alignment: .top, spacing: .md) {
+          poster()
+          words(heading).grow()
+        }
+        .padding(.all, .sm)
+        .corner(.md)
+        .role(.link)
       }
-      .padding(.all, .sm)
-      .corner(.md)
+      .style(.plain)
       .onPress { onPlace(profileVideoPath(video)) }
-      .role(.link)
       .label(label)
     }
   }
@@ -441,14 +447,17 @@ public struct WatchSuggestionCard: View, Equatable {
     let heading = title()
     let label = item.author.isEmpty ? heading : "\(heading), \(item.author)"
     if row {
-      HStack(alignment: .top, spacing: .sm) {
-        poster()
-        words(heading).grow()
+      Card {
+        HStack(alignment: .top, spacing: .sm) {
+          poster()
+          words(heading).grow()
+        }
+        .padding(.all, .xs)
+        .corner(.md)
+        .role(.link)
       }
-      .padding(.all, .xs)
-      .corner(.md)
+      .style(.plain)
       .onPress { onPlace(profileVideoPath(item.video)) }
-      .role(.link)
       .label(label)
     } else {
       VStack(alignment: .leading, spacing: .md) {

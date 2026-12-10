@@ -78,57 +78,60 @@ public struct FeedCard: View {
     let memberFaces = (feed.memberAvatars ?? [])
       .enumerated()
       .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: oxyImageURL(uri, variant: "w96")) }
-    VStack(spacing: isRow ? .xs : .sm) {
-      HStack(spacing: .md) {
-        if let leading {
-          leading
-        } else {
-          // `AccountAvatar(variant: MEDIA_VARIANT_AVATAR)`: the feed's own picture, else its creator's, at Oxy's `w96`.
-          Avatar(oxyImageURL(feed.avatar ?? feed.creator?.avatar, variant: "w96")).size(.lg).shape(.squircle)
-        }
-        VStack {
-          Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)
-          if let creator = feed.creator {
-            // The byline previews its creator on hover (`ProfileHoverCard`).
-            ProfileHoverCard(username: creator.username) {
-              Text("Feed by @\(creator.username)")
-              .font("14")
-              .leading("18px")
-              .foreground(.muted)
-              .lines(1)
+    Card {
+      VStack(spacing: isRow ? .xs : .sm) {
+        HStack(spacing: .md) {
+          if let leading {
+            leading
+          } else {
+            // `AccountAvatar(variant: MEDIA_VARIANT_AVATAR)`: the feed's own picture, else its creator's, at Oxy's `w96`.
+            Avatar(oxyImageURL(feed.avatar ?? feed.creator?.avatar, variant: "w96")).size(.lg).shape(.squircle)
+          }
+          VStack {
+            Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)
+            if let creator = feed.creator {
+              // The byline previews its creator on hover (`ProfileHoverCard`).
+              ProfileHoverCard(username: creator.username) {
+                Text("Feed by @\(creator.username)")
+                .font("14")
+                .leading("18px")
+                .foreground(.muted)
+                .lines(1)
+              }
             }
           }
+          .flex("1")
+          if let faces {
+            faces
+          } else if !memberFaces.isEmpty {
+            AvatarGroup(memberFaces).size(feedCardSizes.avatarSize.member).max(3)
+          } else if let headerRight {
+            headerRight
+          }
         }
-        .flex("1")
-        if let faces {
-          faces
-        } else if !memberFaces.isEmpty {
-          AvatarGroup(memberFaces).size(feedCardSizes.avatarSize.member).max(3)
-        } else if let headerRight {
-          headerRight
+        .align(.center)
+        if showDescription, let description = feed.description, !description.isEmpty {
+          Text(description).font("14").leading("20px").foreground(.muted).lines(isRow ? 2 : 3)
+        }
+        if showStats && !stats.isEmpty { Text(stats).font("14").leading("18px").foreground(.muted).lines(1) }
+        if showLikes, let likes = feed.likeCount, likes > 0 {
+          Text("Pinned by \(formatCompactNumber(Double(likes))) \(likes == 1 ? "user" : "users")")
+          .font("14")
+          .leading("18px")
+          .weight(.semibold)
+          .foreground(.muted)
+          .lines(1)
         }
       }
-      .align(.center)
-      if showDescription, let description = feed.description, !description.isEmpty {
-        Text(description).font("14").leading("20px").foreground(.muted).lines(isRow ? 2 : 3)
-      }
-      if showStats && !stats.isEmpty { Text(stats).font("14").leading("18px").foreground(.muted).lines(1) }
-      if showLikes, let likes = feed.likeCount, likes > 0 {
-        Text("Pinned by \(formatCompactNumber(Double(likes))) \(likes == 1 ? "user" : "users")")
-        .font("14")
-        .leading("18px")
-        .weight(.semibold)
-        .foreground(.muted)
-        .lines(1)
-      }
+      .frame(width: .full)
+      .padding(.horizontal, isRow ? .md : .lg)
+      .padding(.vertical, isRow ? .md : .lg)
+      .background(isRow ? .transparent : .card)
+      .corner(isRow ? .none : .md)
+      .border(isRow ? .border : .transparent, .thin, .bottom)
     }
+    .style(.plain)
     .frame(width: .full)
-    .padding(.horizontal, isRow ? .md : .lg)
-    .padding(.vertical, isRow ? .md : .lg)
-    .background(isRow ? .transparent : .card)
-    .corner(isRow ? .none : .md)
-    .border(isRow ? .border : .transparent, .thin, .bottom)
-    .role(.button)
     .testID("feed-\(feed.id)")
     .onPress { if let onPress { onPress() } }
   }
@@ -157,7 +160,7 @@ public struct FeedSubscribeButton: View {
     .size(.compact)
     .style(.subtle)
     .tint(.support)
-    .pressed(isSubscribed)
+    .selected(isSubscribed)
     .loading(isSubscribing)
     .disabled(isSubscribing)
     .onPress { onPress() }

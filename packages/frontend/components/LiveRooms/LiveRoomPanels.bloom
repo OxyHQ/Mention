@@ -220,7 +220,7 @@ struct LiveModeTab: View {
     .style(.outline)
     .tint(.neutral)
     .shape(.rounded)
-    .pressed(chosen)
+    .selected(chosen)
     .grow()
     .shrink(.normal)
     .label(label)
@@ -439,24 +439,27 @@ public struct LiveStreamPanel: View {
     VStack(alignment: .leading, spacing: "10") {
       livePanelSection("Stream Info (optional)")
       TextField($title, "Title").maxLength(200)
-      ZStack {
-        if !preview.isEmpty {
-          Image(preview).contentFit(.cover).frame(width: .full, height: LIVE_COVER_HEIGHT)
-        } else {
-          VStack(alignment: .center, spacing: .xs) {
-            Icon(.image).size(.lg).foreground(.muted)
-            Text("Cover image").font(.sm).weight(.medium).foreground(.muted)
+      Card {
+        ZStack {
+          if !preview.isEmpty {
+            Image(preview).contentFit(.cover).frame(width: .full, height: LIVE_COVER_HEIGHT)
+          } else {
+            VStack(alignment: .center, spacing: .xs) {
+              Icon(.image).size(.lg).foreground(.muted)
+              Text("Cover image").font(.sm).weight(.medium).foreground(.muted)
+            }
           }
+          if uploading { ProgressView() }
         }
-        if uploading { ProgressView() }
+        .alignment(.center)
+        .frame(width: .full, height: LIVE_COVER_HEIGHT)
+        .background(.card)
+        .border(.border, .thin)
+        .corner("10")
+        .clipped()
       }
-      .alignment(.center)
-      .frame(width: .full, height: LIVE_COVER_HEIGHT)
-      .background(.card)
-      .border(.border, .thin)
-      .corner("10")
-      .clipped()
-      .role(.button)
+      .style(.plain)
+      .frame(width: .full)
       .label("Cover image")
       .onPress { pickCover() }
       TextEditor($details).placeholder("Description").maxLength(500).rows(2)
@@ -574,17 +577,19 @@ public struct LiveSettingsPanel: View {
           }
           .padding(.vertical, "14")
         }
-        HStack(alignment: .center, spacing: "14") {
-          Icon(.deleteBinLine).size("22").foreground(liveRoomTokens.color.live)
-          VStack(alignment: .leading, spacing: "2xs") {
-            Text("Delete Room").font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
-            Text("Permanently remove this room").font(.sm).foreground(.muted)
+        Card {
+          HStack(alignment: .center, spacing: "14") {
+            Icon(.deleteBinLine).size("22").foreground(liveRoomTokens.color.live)
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text("Delete Room").font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
+              Text("Permanently remove this room").font(.sm).foreground(.muted)
+            }
+            .grow()
+            .shrink(.normal)
           }
-          .grow()
-          .shrink(.normal)
+          .padding(.vertical, "14")
         }
-        .padding(.vertical, "14")
-        .role(.button)
+        .style(.plain)
         .label("Delete Room")
         .onPress { delete() }
       }

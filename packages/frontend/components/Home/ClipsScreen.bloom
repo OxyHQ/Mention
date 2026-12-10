@@ -640,19 +640,23 @@ struct ClipCover: View {
   let onReveal: () -> Void
 
   var body: some View {
-    VStack(alignment: .center, spacing: .xs) {
-      Icon(.eyeOff).size(.lg).foregroundStyle(.white)
-      Text(warning.isEmpty ? String(localized: "post.sensitiveContent", defaultValue: "Sensitive content") : warning)
-      .font(.md)
-      .weight(.semibold)
-      .foregroundStyle(.white)
-      .textAlign(.center)
-      Text(String(localized: "post.sensitiveContentTap", defaultValue: "Tap to reveal")).font(.sm).foregroundStyle(.white.opacity(0.6))
+    Card {
+      VStack(alignment: .center, spacing: .xs) {
+        Icon(.eyeOff).size(.lg).foregroundStyle(.white)
+        Text(warning.isEmpty ? String(localized: "post.sensitiveContent", defaultValue: "Sensitive content") : warning)
+        .font(.md)
+        .weight(.semibold)
+        .foregroundStyle(.white)
+        .textAlign(.center)
+        Text(String(localized: "post.sensitiveContentTap", defaultValue: "Tap to reveal")).font(.sm).foregroundStyle(.white.opacity(0.6))
+      }
+      .padding(.horizontal, .xxl)
+      .frame(width: .full, height: .full)
+      // #191919 over the page's black: white at 0x19 / 0xff.
+      .background(.white.opacity(0.098))
     }
-    .padding(.horizontal, .xxl)
-    .frame(width: .full, height: .full)
-    // #191919 over the page's black: white at 0x19 / 0xff.
-    .background(.white.opacity(0.098))
+    .style(.plain)
+    .frame(width: .full)
     .onPress { onReveal() }
   }
 }

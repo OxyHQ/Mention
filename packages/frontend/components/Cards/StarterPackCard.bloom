@@ -98,38 +98,43 @@ public struct StarterPackCard: View {
     let used = pack.useCount
       > 0 ? " · Used by \(formatCompactNumber(Double(pack.useCount))) \(pack.useCount == 1 ? "person" : "people")" : ""
     VStack(spacing: .none) {
-      HStack(alignment: .top, spacing: .md) {
-        if let picture = picture() { picture }
-        VStack(alignment: .leading, spacing: .xs) {
-          Text(pack.name).font("16").leading("20px").weight(.semibold).lines(2)
-          if let byline = byline() {
-            if own() {
-              Text(byline).font(.body).foreground(.muted).lines(1)
-            } else if let creator = pack.creator {
-              // The byline previews its creator on hover (`ProfileHoverCard`) and opens their profile.
-              ProfileHoverCard(username: creator.username) {
-                Text(byline)
-                .font(.body)
-                .foreground(.muted)
-                .lines(1)
-                .role(.button)
-                .onPress {
-                  if let onCreatorPress { onCreatorPress(creator.username) } else { push(href: "/@\(creator.username)") }
+      Card {
+        HStack(alignment: .top, spacing: .md) {
+          if let picture = picture() { picture }
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(pack.name).font("16").leading("20px").weight(.semibold).lines(2)
+            if let byline = byline() {
+              if own() {
+                Text(byline).font(.body).foreground(.muted).lines(1)
+              } else if let creator = pack.creator {
+                // The byline previews its creator on hover (`ProfileHoverCard`) and opens their profile.
+                ProfileHoverCard(username: creator.username) {
+                  Card {
+                    Text(byline)
+                    .font(.body)
+                    .foreground(.muted)
+                    .lines(1)
+                  }
+                  .style(.plain)
+                  .onPress {
+                    if let onCreatorPress { onCreatorPress(creator.username) } else { push(href: "/@\(creator.username)") }
+                  }
+                  .pressFade("60")
                 }
-                .pressFade("60")
               }
             }
+            if !noDescription, let description = pack.description, !description.isEmpty {
+              Text(description).font(.body).foreground(.muted).lines(2)
+            }
+            Text("\(members)\(used)").font(.body2).weight(.medium).foreground(.muted)
           }
-          if !noDescription, let description = pack.description, !description.isEmpty {
-            Text(description).font(.body).foreground(.muted).lines(2)
-          }
-          Text("\(members)\(used)").font(.body2).weight(.medium).foreground(.muted)
+          .flex("1")
         }
-        .flex("1")
+        .padding(.all, .md)
+        .frame(width: .full)
       }
-      .padding(.all, .md)
+      .style(.plain)
       .frame(width: .full)
-      .role(.button)
       .label(spoken())
       .testID("starterpack-\(pack.id)")
       .onPress { if let onPress { onPress() } }

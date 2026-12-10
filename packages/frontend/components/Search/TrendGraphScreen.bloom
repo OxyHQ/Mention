@@ -75,26 +75,27 @@ public struct TrendGraphScreen: View {
 
   /// One term: its name first, the measurement trailing.
   func termRow(_ leaf: TrendTreeLeaf, emphasis: Bool) -> View {
-    HStack(alignment: .firstTextBaseline, spacing: .md) {
-      Text(leaf.node.displayName ?? leaf.node.term)
-      // `labelEmphasis` 15 bold, `labelPlain` 14, both on 24.
-      .font(emphasis ? .md : "14")
-      .leading("24px")
-      .weight(emphasis ? .bold : .regular)
-      .lines(1)
-      .shrink(.normal)
-      Text(
-        "\(String(localized: "trendGraph.node.posts", count: Int(leaf.node.volume), args: ["count": "\(Int(leaf.node.volume))"], defaultValue: "{count} posts")) · \(String(localized: "trendGraph.node.authors", count: Int(leaf.node.authorCount), args: ["count": "\(Int(leaf.node.authorCount))"], defaultValue: "{count} authors"))",
-      )
-      .font(.xs)
-      .leading("24px")
-      .foreground(.muted)
+    Card {
+      HStack(alignment: .firstTextBaseline, spacing: .md) {
+        Text(leaf.node.displayName ?? leaf.node.term)
+        // `labelEmphasis` 15 bold, `labelPlain` 14, both on 24.
+        .font(emphasis ? .md : "14")
+        .leading("24px")
+        .weight(emphasis ? .bold : .regular)
+        .lines(1)
+        .shrink(.normal)
+        Text(
+          "\(String(localized: "trendGraph.node.posts", count: Int(leaf.node.volume), args: ["count": "\(Int(leaf.node.volume))"], defaultValue: "{count} posts")) · \(String(localized: "trendGraph.node.authors", count: Int(leaf.node.authorCount), args: ["count": "\(Int(leaf.node.authorCount))"], defaultValue: "{count} authors"))",
+        )
+        .font(.xs)
+        .leading("24px")
+        .foreground(.muted)
+      }
+      .justify(.between)
+      .padding(.vertical, "6")
     }
-    .justify(.between)
-    .padding(.vertical, "6")
-    .role(.button)
+    .style(.plain)
     .pressFade("70")
-    .cursor(.pointer)
     .onPress { openTerm(leaf.node.term) }
   }
 

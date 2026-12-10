@@ -150,26 +150,29 @@ struct ActivityHeader: View {
       .style(.underline)
       .pressOpenTab(.reselect)
       if store.tab == "pokes" {
-        HStack(alignment: .center, spacing: .md) {
-          ZStack { Icon(.hand).size(.sm).foregroundStyle(.white) }
-          .frame(width: "4xl", height: "4xl")
-          .background(.primary)
-          .corner(.full)
-          VStack(alignment: .leading, spacing: .none) {
-            Text(String(localized: "pokes.seeAllPokes", defaultValue: "Poke back & discover people")).font(.md).leading("24px").weight(.semibold)
-            Text(String(localized: "pokes.seeAllPokesSubtitle", defaultValue: "Suggested follows, poke history & more"))
-            .font(.sm)
-            .leading("24px")
-            .foregroundStyle(.muted)
+        Card {
+          HStack(alignment: .center, spacing: .md) {
+            ZStack { Icon(.hand).size(.sm).foregroundStyle(.white) }
+            .frame(width: "4xl", height: "4xl")
+            .background(.primary)
+            .corner(.full)
+            VStack(alignment: .leading, spacing: .none) {
+              Text(String(localized: "pokes.seeAllPokes", defaultValue: "Poke back & discover people")).font(.md).leading("24px").weight(.semibold)
+              Text(String(localized: "pokes.seeAllPokesSubtitle", defaultValue: "Suggested follows, poke history & more"))
+              .font(.sm)
+              .leading("24px")
+              .foregroundStyle(.muted)
+            }
+            .grow()
+            Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
           }
-          .grow()
-          Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
+          .padding(.horizontal, .lg)
+          .padding(.vertical, "14")
+          .frame(width: .full)
+          .border(.border, .thin, .bottom)
         }
-        .padding(.horizontal, .lg)
-        .padding(.vertical, "14")
+        .style(.plain)
         .frame(width: .full)
-        .border(.border, .thin, .bottom)
-        .role(.button)
         .onPress { onPokes() }
       }
     }

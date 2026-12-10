@@ -61,38 +61,44 @@ public struct ProfileStats: View {
         .disabled(onFollowingPress == none)
         .role(.link)
       }
-      StatItem(
-        figure: formatCompactNumber(Double(postsCount ?? 0)),
-        label: String(
-          localized: "profile.stats.posts",
-          count: postsCount ?? 0,
-          defaultValue: "Posts",
-        ),
-      )
-      .onPress { onPostsPress() }
-      .role(.button)
-      if showReplies {
+      Card {
         StatItem(
-          figure: formatCompactNumber(Double(repliesCount)),
+          figure: formatCompactNumber(Double(postsCount ?? 0)),
           label: String(
-            localized: "profile.stats.replies",
-            count: repliesCount,
-            defaultValue: "Replies",
+            localized: "profile.stats.posts",
+            count: postsCount ?? 0,
+            defaultValue: "Posts",
           ),
         )
-        .onPress { onRepliesPress() }
-        .role(.button)
       }
-      StatItem(
-        figure: formatCompactNumber(Double(boostsCount)),
-        label: String(
-          localized: "profile.stats.reposts",
-          count: boostsCount,
-          defaultValue: "Reposts",
-        ),
-      )
+      .style(.plain)
+      .onPress { onPostsPress() }
+      if showReplies {
+        Card {
+          StatItem(
+            figure: formatCompactNumber(Double(repliesCount)),
+            label: String(
+              localized: "profile.stats.replies",
+              count: repliesCount,
+              defaultValue: "Replies",
+            ),
+          )
+        }
+        .style(.plain)
+        .onPress { onRepliesPress() }
+      }
+      Card {
+        StatItem(
+          figure: formatCompactNumber(Double(boostsCount)),
+          label: String(
+            localized: "profile.stats.reposts",
+            count: boostsCount,
+            defaultValue: "Reposts",
+          ),
+        )
+      }
+      .style(.plain)
       .onPress { onRepostsPress() }
-      .role(.button)
       // Always drawn, as the original's (`formatCount`): the total, else "—" while it is unknown.
       StatItem(
         figure: reputationTotal.map { formatCompactNumber(Double($0)) } ?? "—",

@@ -114,17 +114,19 @@ struct ComposeScheduleSheet: View {
       // Three to a row, wrapping (`HStack.wrap()` of cards 31% wide, 1.6 to 1).
       HStack(alignment: .top, spacing: "10") {
         for option in composeScheduleOptions(now: now) {
-          VStack(alignment: .leading, spacing: "6") {
-            Text(option.label).font(.md).weight(.semibold)
-            Text(composeScheduleLabel(option.date)).font("11").leading("14px").foregroundStyle(.muted)
+          Card {
+            VStack(alignment: .leading, spacing: "6") {
+              Text(option.label).font(.md).weight(.semibold)
+              Text(composeScheduleLabel(option.date)).font("11").leading("14px").foregroundStyle(.muted)
+            }
+            .padding(.all, "10")
+            .frame(width: "31%")
+            .aspectRatio(1.6)
+            .justify(.center)
+            .border(.border, .hairline)
+            .corner(.lg)
           }
-          .padding(.all, "10")
-          .frame(width: "31%")
-          .aspectRatio(1.6)
-          .justify(.center)
-          .border(.border, .hairline)
-          .corner(.lg)
-          .role(.button)
+          .style(.plain)
           .label("\(option.label), \(composeScheduleLabel(option.date))")
           .onPress { onSelect(option.date) }
           .id(option.key)

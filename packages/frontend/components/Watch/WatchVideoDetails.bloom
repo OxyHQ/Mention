@@ -161,7 +161,7 @@ public struct WatchVideoDetails: View {
           .countFormat(watchCompactCount)
           Button(Icon(.arrowDownS))
           .iconOnly()
-          .pressed(post.viewerState.isDownvoted)
+          .selected(post.viewerState.isDownvoted)
           .label(String(localized: "postActions.downvote", defaultValue: "Downvote"))
           .onPress { postToggleDownvote(post) }
         }
@@ -188,14 +188,14 @@ public struct WatchVideoDetails: View {
         if !captions().isEmpty {
           ButtonGroup {
             Button(Icon(.fileText), Text(String(localized: "watch.transcript.title", defaultValue: "Transcript")))
-            .pressed(showTranscript)
+            .selected(showTranscript)
             .onPress { showTranscript = !showTranscript || !viewport.wide }
             .testID("watch-transcript")
           }
         }
         ButtonGroup {
           Button(Icon(saved ? .bookmarkFill : .bookmark), Text(String(localized: "videos.save", defaultValue: "Save")))
-          .pressed(saved)
+          .selected(saved)
           // YouTube's Save: Watch later and the reader's playlists (the post's bookmark stays its menu's Save).
           .onPress { if postRequireSession() { showSave = true } }
         }
@@ -223,79 +223,86 @@ public struct WatchVideoDetails: View {
     let more = String(localized: "videos.more", defaultValue: "more")
     let preview = expanded ? none : watchDescriptionPreview(text, more: more)
     let length = watchVideoSource(post, index: mediaIndex)?.durationSec ?? 0
-    VStack(alignment: .leading, spacing: .xs) {
-      if !stats.isEmpty {
-        Text(stats).font(.sm).leading("20px").weight(.bold).foregroundStyle(.foreground)
-      }
-      if !text.isEmpty {
-        // A time the words name moves the player there (YouTube's linked timestamps).
-        LinkifiedText(
-          runs: linkTimeRuns(preview ?? linkifyRuns(text), duration: length),
-          onRun: { r in
-            if r.kind == "more" {
-              expanded = true
-            } else if r.kind == "time" {
-              state.seek(post.id, to: Double(r.href) ?? 0)
-            } else {
-              onLink(r.href)
-            }
-          },
-          style: .caption,
-        )
-      }
-      if expanded {
-        if !publication.absolute.isEmpty && publication.absolute != publication.relative {
-          Text(publication.absolute).font(.xs).leading("16px").foregroundStyle(.muted)
+    Card {
+      VStack(alignment: .leading, spacing: .xs) {
+        if !stats.isEmpty {
+          Text(stats).font(.sm).leading("20px").weight(.bold).foregroundStyle(.foreground)
         }
-        Button(String(localized: "common.showLess", defaultValue: "Show less"))
-        .style(.plain)
-        .tint(.neutral)
-        .size(.compact)
-        .onPress { expanded = false }
+        if !text.isEmpty {
+          // A time the words name moves the player there (YouTube's linked timestamps).
+          LinkifiedText(
+            runs: linkTimeRuns(preview ?? linkifyRuns(text), duration: length),
+            onRun: { r in
+              if r.kind == "more" {
+                expanded = true
+              } else if r.kind == "time" {
+                state.seek(post.id, to: Double(r.href) ?? 0)
+              } else {
+                onLink(r.href)
+              }
+            },
+            style: .caption,
+          )
+        }
+        if expanded {
+          if !publication.absolute.isEmpty && publication.absolute != publication.relative {
+            Text(publication.absolute).font(.xs).leading("16px").foregroundStyle(.muted)
+          }
+          Button(String(localized: "common.showLess", defaultValue: "Show less"))
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .onPress { expanded = false }
+        }
       }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.raisedFill)
+      .corner(.lg)
+      .padding(.horizontal, .md)
     }
-    .padding(.all, .md)
+    .style(.plain)
     .frame(width: .full)
-    .background(.raisedFill)
-    .corner(.lg)
     // The closed card opens where it is pressed, as the reference's does; a link in the words keeps its own press.
     .onPress { if preview != none { expanded = true } }
-    .padding(.horizontal, .md)
   }
 
   /// The comments card (YouTube's): "Comments 123", then the top comment (the author's avatar and two lines of the words), or
   /// "Add a comment…" when there is none yet; pressed, the comments open.
   func commentsCard() -> View {
     let count = Int(post.engagement.replies ?? 0)
-    VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
         HStack(alignment: .center, spacing: .sm) {
-          Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground)
-          if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
-        }
-        .grow()
-        Icon(.arrowDownS).size(.md).foregroundStyle(.muted)
-      }
-      if let top = topComment {
-        HStack(alignment: .center, spacing: .sm) {
-          ProfileHoverCard(username: postHandle(top.user)) {
-            Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+          HStack(alignment: .center, spacing: .sm) {
+            Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground)
+            if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
           }
-          Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
+          .grow()
+          Icon(.arrowDownS).size(.md).foregroundStyle(.muted)
         }
-      } else if session.signedIn && postAcceptsReplies(post.metadata) {
-        Text(String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")).font(.sm).foregroundStyle(.muted)
+        if let top = topComment {
+          HStack(alignment: .center, spacing: .sm) {
+            ProfileHoverCard(username: postHandle(top.user)) {
+              Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+            }
+            Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
+          }
+        } else if session.signedIn && postAcceptsReplies(post.metadata) {
+          Text(String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")).font(.sm).foregroundStyle(.muted)
+        }
       }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.raisedFill)
+      .corner(.lg)
+      .accessibilityState(expanded: showComments)
+      .padding(.horizontal, .md)
     }
-    .padding(.all, .md)
+    .style(.plain)
     .frame(width: .full)
-    .background(.raisedFill)
-    .corner(.lg)
     .onPress { showComments = !showComments || !viewport.wide }
-    .role(.button)
-    .accessibilityState(expanded: showComments)
     .label(String(localized: "videos.replies", defaultValue: "Replies"))
-    .padding(.horizontal, .md)
     .testID("watch-replies-card")
   }
 

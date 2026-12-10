@@ -449,25 +449,27 @@ public struct SearchScreen: View {
   }
 
   func recentRow(_ term: String) -> View {
-    HStack {
-      HStack(spacing: .md) {
-        Icon(.time).foreground(.muted)
-        Text(term).font("16").leading("24px").lines(1).flex("1")
+    Card {
+      HStack {
+        HStack(spacing: .md) {
+          Icon(.time).foreground(.muted)
+          Text(term).font("16").leading("24px").lines(1).flex("1")
+        }
+        .align(.center)
+        .flex("1")
+        Button(Icon(.close))
+        .style(.plain)
+        .size(.compact)
+        .label(String(localized: "search.removeRecent", defaultValue: "Remove from recent searches"))
+        .onPress { removeRecent(term) }
       }
       .align(.center)
-      .flex("1")
-      Button(Icon(.close))
-      .style(.plain)
-      .size(.compact)
-      .label(String(localized: "search.removeRecent", defaultValue: "Remove from recent searches"))
-      .onPress { removeRecent(term) }
+      .justify(.between)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .border(.border, "0.5", .bottom)
     }
-    .align(.center)
-    .justify(.between)
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
-    .border(.border, "0.5", .bottom)
-    .role(.button)
+    .style(.plain)
     .onPress { pickRecent(term) }
   }
 
@@ -524,56 +526,60 @@ public struct SearchScreen: View {
   }
 
   func goToProfileRow(_ handle: String) -> View {
-    HStack(spacing: .md) {
-      Icon(.user).foreground(.muted)
-      Text(
-        String(
-          localized: "search.suggestions.goToProfile",
-          args: ["handle": handle],
-          defaultValue: "Go to @{handle}",
-        ),
-      )
-      .font("16")
-      .leading("24px")
-      .lines(1)
-      .flex("1")
+    Card {
+      HStack(spacing: .md) {
+        Icon(.user).foreground(.muted)
+        Text(
+          String(
+            localized: "search.suggestions.goToProfile",
+            args: ["handle": handle],
+            defaultValue: "Go to @{handle}",
+          ),
+        )
+        .font("16")
+        .leading("24px")
+        .lines(1)
+        .flex("1")
+      }
+      .align(.center)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .border(.border, "0.5", .bottom)
     }
-    .align(.center)
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
-    .border(.border, "0.5", .bottom)
-    .role(.button)
+    .style(.plain)
     .onPress { openGoTo(handle) }
   }
 
   func hashtagRow(_ hashtag: SearchHashtag) -> View {
-    HStack {
-      HStack(spacing: .md) {
-        ZStack { Text("#").font(.xl).leading("28px").weight(.bold).foreground(.primary) }
-        .frame(width: searchSkeletonSizes.space.hashtagBadge, height: searchSkeletonSizes.space.hashtagBadge)
-        .background("primary/10")
-        .corner(.full)
-        VStack(spacing: .xxs) {
-          Text("#\(hashtag.tag)").font("16").leading("24px").weight(.semibold).lines(1)
-          Text(
-            "\(formatCompactNumber(hashtag.count)) \(String(localized: "search.posts", defaultValue: "posts"))",
-          )
-          .font("14")
-          .leading("20px")
-          .foreground(.muted)
+    Card {
+      HStack {
+        HStack(spacing: .md) {
+          ZStack { Text("#").font(.xl).leading("28px").weight(.bold).foreground(.primary) }
+          .frame(width: searchSkeletonSizes.space.hashtagBadge, height: searchSkeletonSizes.space.hashtagBadge)
+          .background("primary/10")
+          .corner(.full)
+          VStack(spacing: .xxs) {
+            Text("#\(hashtag.tag)").font("16").leading("24px").weight(.semibold).lines(1)
+            Text(
+              "\(formatCompactNumber(hashtag.count)) \(String(localized: "search.posts", defaultValue: "posts"))",
+            )
+            .font("14")
+            .leading("20px")
+            .foreground(.muted)
+          }
+          .flex("1")
         }
+        .align(.center)
         .flex("1")
+        Icon(.arrowRightS).foreground(.muted)
       }
       .align(.center)
-      .flex("1")
-      Icon(.arrowRightS).foreground(.muted)
+      .justify(.between)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .border(.border, "0.5", .bottom)
     }
-    .align(.center)
-    .justify(.between)
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
-    .border(.border, "0.5", .bottom)
-    .role(.button)
+    .style(.plain)
     .onPress { openHashtag(hashtag.tag) }
   }
 

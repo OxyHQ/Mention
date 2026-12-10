@@ -398,24 +398,27 @@ struct FeedBuilder: View {
         ListPeopleSearchFeedback(search: search)
       } else {
         for person in search.shown {
-          HStack(alignment: .center, spacing: .md) {
-            Avatar(oxyImageURL(person.avatar, variant: "thumb") ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
-            VStack(alignment: .leading, spacing: .none) {
-              Text(person.displayName ?? person.username).font(.md).weight(.semibold).lines(1)
-              Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)
+          Card {
+            HStack(alignment: .center, spacing: .md) {
+              Avatar(oxyImageURL(person.avatar, variant: "thumb") ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
+              VStack(alignment: .leading, spacing: .none) {
+                Text(person.displayName ?? person.username).font(.md).weight(.semibold).lines(1)
+                Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)
+              }
+              .flex("1")
+              Text(String(localized: "feeds.builder.add", defaultValue: "Add"))
+              .font(.sm)
+              .weight(.semibold)
+              .padding(.horizontal, .md)
+              .padding(.vertical, .xs)
+              .border(.border, .thin)
+              .corner("10")
             }
-            .flex("1")
-            Text(String(localized: "feeds.builder.add", defaultValue: "Add"))
-            .font(.sm)
-            .weight(.semibold)
-            .padding(.horizontal, .md)
-            .padding(.vertical, .xs)
-            .border(.border, .thin)
-            .corner("10")
+            .padding(.vertical, "6")
+            .frame(width: .full)
           }
-          .padding(.vertical, "6")
+          .style(.plain)
           .frame(width: .full)
-          .role(.button)
           .onPress {
             if !store.accounts.contains(where: { $0.id == person.id }) { store.accounts.append(person) }
             search.query = ""
@@ -515,15 +518,18 @@ struct FeedBuilder: View {
       return VStack(alignment: .leading, spacing: "6") {
         Text(label).font(.sm).weight(.semibold)
         for option in descriptor.options {
-          HStack(alignment: .center, spacing: .sm) {
-            Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label))
-            .font("14")
-            .flex("1")
-            if selected == option.value { Icon(.check).size("18").foregroundStyle(.primary) }
+          Card {
+            HStack(alignment: .center, spacing: .sm) {
+              Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label))
+              .font("14")
+              .flex("1")
+              if selected == option.value { Icon(.check).size("18").foregroundStyle(.primary) }
+            }
+            .padding(.vertical, .sm)
+            .frame(width: .full)
           }
-          .padding(.vertical, .sm)
+          .style(.plain)
           .frame(width: .full)
-          .role(.button)
           .onPress {
             store.param(kind, entry.id, descriptor.key, selected == option.value ? none : String.encode(option.value))
           }

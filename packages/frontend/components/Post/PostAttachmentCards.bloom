@@ -370,45 +370,47 @@ struct PostJobCard: View {
 
   var body: some View {
     let negative = job.status == .closed || job.status == .expired
-    VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(String(localized: "post.job.label", defaultValue: "Job"))
-        .font("11")
-        .weight(.semibold)
-        .textCase(.uppercase)
-        .tracking(.wide)
-        .foregroundStyle(.muted)
-        .grow()
-        if job.status != .published {
-          Badge(jobStatusLabel(job.status))
-          .style(.subtle)
-          .tint(negative ? .danger : .warning)
-          .size(.sm)
+    Card {
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(String(localized: "post.job.label", defaultValue: "Job"))
+          .font("11")
+          .weight(.semibold)
+          .textCase(.uppercase)
+          .tracking(.wide)
+          .foregroundStyle(.muted)
+          .grow()
+          if job.status != .published {
+            Badge(jobStatusLabel(job.status))
+            .style(.subtle)
+            .tint(negative ? .danger : .warning)
+            .size(.sm)
+          }
+        }
+        Text(job.title).font(.md).leading(.close).weight(.bold).lineLimit(2).padding(.top, .xs)
+        Text(job.employerName)
+        .font(.sm)
+        .leading(.close)
+        .foregroundStyle(.primary)
+        .lineLimit(1)
+        .padding(.top, "2xs")
+        .onPress { onEmployer(job.employerOxyUserId) }
+        if !badges().isEmpty {
+          HStack(spacing: "6") {
+            for label in badges() { Badge(label).style(.outlined).size(.sm).id(label) }
+          }
+          .wrap()
+          .padding(.top, "10")
         }
       }
-      Text(job.title).font(.md).leading(.close).weight(.bold).lineLimit(2).padding(.top, .xs)
-      Text(job.employerName)
-      .font(.sm)
-      .leading(.close)
-      .foregroundStyle(.primary)
-      .lineLimit(1)
-      .padding(.top, "2xs")
-      .onPress { onEmployer(job.employerOxyUserId) }
-      if !badges().isEmpty {
-        HStack(spacing: "6") {
-          for label in badges() { Badge(label).style(.outlined).size(.sm).id(label) }
-        }
-        .wrap()
-        .padding(.top, "10")
-      }
+      .padding(.all, .md)
+      .background(.mutedFill)
+      .border(.border, .thin)
+      .corner("14")
+      .clipped()
     }
-    .padding(.all, .md)
-    .background(.mutedFill)
-    .border(.border, .thin)
-    .corner("14")
-    .clipped()
+    .style(.plain)
     .label(job.title)
-    .role(.button)
     .onPress { onOpen(jobPath()) }
   }
 }

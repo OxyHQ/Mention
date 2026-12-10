@@ -341,21 +341,25 @@ struct FeedThreadLink: View, Equatable {
   var body: some View {
     // The text at the post's text column; under a thread that goes on, the thread's line (a drawn rule, not room) at the avatar's
     // centre, down the link's height, and the text the rest of the column after it.
-    HStack(alignment: .top, spacing: .none) {
-      if trunk { VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).alignSelf(.stretch).background(.border) }
-      // `text-primary text-sm font-medium`: 14 on a 20 line.
-      Text(text)
-      .font("14")
-      .leading("20px")
-      .weight(.medium)
-      .foregroundStyle(.primary)
-      .padding(.vertical, "10")
-      .padding(.leading, trunk ? POST_AVATAR_OFFSET - THREAD_LINE_AT - THREAD_LINE_WIDTH : 0.0)
+    Card {
+      HStack(alignment: .top, spacing: .none) {
+        if trunk { VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).alignSelf(.stretch).background(.border) }
+        // `text-primary text-sm font-medium`: 14 on a 20 line.
+        Text(text)
+        .font("14")
+        .leading("20px")
+        .weight(.medium)
+        .foregroundStyle(.primary)
+        .padding(.vertical, "10")
+        .padding(.leading, trunk ? POST_AVATAR_OFFSET - THREAD_LINE_AT - THREAD_LINE_WIDTH : 0.0)
+      }
+      .padding(.leading, trunk ? THREAD_LINE_AT : POST_AVATAR_OFFSET)
+      .padding(.trailing, POST_HPAD)
+      .frame(width: .full)
+      .border(separator ? .border : .transparent, .hairline, .bottom)
     }
-    .padding(.leading, trunk ? THREAD_LINE_AT : POST_AVATAR_OFFSET)
-    .padding(.trailing, POST_HPAD)
+    .style(.plain)
     .frame(width: .full)
-    .border(separator ? .border : .transparent, .hairline, .bottom)
     .onPress { onPress() }
   }
 

@@ -368,17 +368,19 @@ public struct RateNoteCard: View {
   @Environment(\.openURL) private var openURL
 
   func choice(_ rating: CommunityNoteRating, _ icon: Glyph, _ label: String) -> View {
-    HStack(alignment: .center, spacing: "6") {
-      Icon(icon).size(.sm)
-      Text(label).font("14").weight(.semibold)
+    Card {
+      HStack(alignment: .center, spacing: "6") {
+        Icon(icon).size(.sm)
+        Text(label).font("14").weight(.semibold)
+      }
+      .justify(.center)
+      .padding(.vertical, .sm)
+      .background(.background)
+      .border(.border, .thin)
+      .corner(.full)
     }
-    .justify(.center)
-    .padding(.vertical, .sm)
+    .style(.plain)
     .grow()
-    .background(.background)
-    .border(.border, .thin)
-    .corner(.full)
-    .role(.button)
     .label(label)
     .onPress { onRate?(rating) }
   }

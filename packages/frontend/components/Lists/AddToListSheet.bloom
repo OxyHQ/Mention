@@ -197,21 +197,22 @@ public struct AddToListSheet: View {
         ScrollView {
           VStack(alignment: .leading, spacing: .none) {
             for item in rows { row(item).id(item.id) }
-            HStack(alignment: .center, spacing: .md) {
-              VStack { Icon(.add).size(.md).foregroundStyle(.white) }
-              .align(.center)
-              .justify(.center)
-              .frame(width: "36", height: "36")
-              .background(.primary)
-              .corner(.md)
-              Text(String(localized: "lists.addTo.newList", defaultValue: "New list"))
-              .font(.body)
-              .weight(.semibold)
-              .foregroundStyle(.primary)
+            Card {
+              HStack(alignment: .center, spacing: .md) {
+                VStack { Icon(.add).size(.md).foregroundStyle(.white) }
+                .align(.center)
+                .justify(.center)
+                .frame(width: "36", height: "36")
+                .background(.primary)
+                .corner(.md)
+                Text(String(localized: "lists.addTo.newList", defaultValue: "New list"))
+                .font(.body)
+                .weight(.semibold)
+                .foregroundStyle(.primary)
+              }
+              .padding(.vertical, "14")
             }
-            .padding(.vertical, "14")
-            .role(.button)
-            .cursor(.pointer)
+            .style(.plain)
             .onPress { create() }
           }
         }

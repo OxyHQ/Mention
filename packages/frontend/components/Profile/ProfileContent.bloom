@@ -61,14 +61,16 @@ public struct ProfileIdentity: View, Equatable {
       .padding(.bottom, .xs)
       HStack(alignment: .center, spacing: .sm) {
         if isFederated {
-          Text("@\(handle)")
-          .font(.md)
-          .leading("20px")
-          .foregroundStyle(.muted)
-          .lineLimit(1)
+          Card {
+            Text("@\(handle)")
+            .font(.md)
+            .leading("20px")
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+          }
+          .style(.plain)
           .shrink(.normal)
           .onPress { copyHandle() }
-          .role(.button)
           .label("@\(handle)")
         } else {
           Text("@\(handle)")

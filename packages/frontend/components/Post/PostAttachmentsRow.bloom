@@ -153,20 +153,26 @@ struct PostAttachmentsRow: View {
         .corner("15")
       } else if row.media[i].video != none {
         // A video plays in its cell as it does alone (`PostAttachmentVideo`).
-        PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
-        .frame(width: width, height: rowHeight)
-        .background(.surface)
-        .corner("15")
+        Card {
+          PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+          .frame(width: width, height: rowHeight)
+          .background(.surface)
+          .corner("15")
+        }
+        .style(.plain)
         .onPress { press(i) }
       } else {
-        ZStack {
-          Image(row.media[i].url).contentFit(.cover).frame(width: width, height: rowHeight)
-          PostInsetRule()
-          if !row.media[i].alt.isEmpty { PostAltBadge() }
+        Card {
+          ZStack {
+            Image(row.media[i].url).contentFit(.cover).frame(width: width, height: rowHeight)
+            PostInsetRule()
+            if !row.media[i].alt.isEmpty { PostAltBadge() }
+          }
+          .frame(width: width, height: rowHeight)
+          .background(.surface)
+          .corner("15")
         }
-        .frame(width: width, height: rowHeight)
-        .background(.surface)
-        .corner("15")
+        .style(.plain)
         .onPress { press(i) }
       }
     } else if cell.kind == "link" {
@@ -322,16 +328,20 @@ struct PostCardFallback: View {
   let onOpen: () -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      Icon(.externalLink).size("14").foregroundStyle(.muted)
-      Text(String(localized: "post.openPost", defaultValue: "Open the post"))
-      .font(.sm)
-      .foregroundStyle(.primary)
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        Icon(.externalLink).size("14").foregroundStyle(.muted)
+        Text(String(localized: "post.openPost", defaultValue: "Open the post"))
+        .font(.sm)
+        .foregroundStyle(.primary)
+      }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .border(.border, .thin)
+      .corner(.lg)
     }
-    .padding(.all, .md)
+    .style(.plain)
     .frame(width: .full)
-    .border(.border, .thin)
-    .corner(.lg)
     .onPress { onOpen() }
   }
 }

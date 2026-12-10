@@ -26,26 +26,29 @@ public struct OrganizationJobRow: View {
   public var body: some View {
     let badges = jobPostingBadges(job)
     let salary = jobSalaryLabel(jobPostingSalary(job.salary))
-    VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .start, spacing: .sm) {
-        Text(job.title).font(.headline).weight(.bold).lineLimit(2).grow()
-        if job.status.rawValue != "published" { jobStatusBadge(job.status.rawValue) }
-      }
-      .frame(width: .full)
-      if !badges.isEmpty {
-        HStack(spacing: "6") {
-          for label in badges { jobFactBadge(label).id(label) }
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .start, spacing: .sm) {
+          Text(job.title).font(.headline).weight(.bold).lineLimit(2).grow()
+          if job.status.rawValue != "published" { jobStatusBadge(job.status.rawValue) }
         }
-        .wrap()
+        .frame(width: .full)
+        if !badges.isEmpty {
+          HStack(spacing: "6") {
+            for label in badges { jobFactBadge(label).id(label) }
+          }
+          .wrap()
+        }
+        if let line = salary, !line.isEmpty { Text(line).font(.body).weight(.semibold) }
+        Text(dateLabel()).font(.xs).leading("16px").foregroundStyle(.muted)
       }
-      if let line = salary, !line.isEmpty { Text(line).font(.body).weight(.semibold) }
-      Text(dateLabel()).font(.xs).leading("16px").foregroundStyle(.muted)
+      .padding(.all, .lg)
+      .frame(width: .full)
+      .border(.border, .thin)
+      .corner(.lg)
     }
-    .padding(.all, .lg)
+    .style(.plain)
     .frame(width: .full)
-    .border(.border, .thin)
-    .corner(.lg)
-    .role(.button)
     .label(job.title)
     .onPress { push(href: jobPath(job)) }
   }

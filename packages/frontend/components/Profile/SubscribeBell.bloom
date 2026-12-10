@@ -43,7 +43,7 @@ public struct SubscribeBell: View {
       .iconOnly()
       .style(.subtle)
       .tint(.neutral)
-      .pressed(on)
+      .selected(on)
       .disabled(subscribed == none)
       .label(
         on ? String(localized: "watch.bell.turnOff", defaultValue: "Turn off notifications for new posts")

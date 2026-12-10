@@ -99,22 +99,24 @@ struct InterstitialSeeMore: View {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .center, spacing: .sm) {
-      VStack(spacing: .none) { Icon(.arrowRight).size("18").foreground(.primary) }
-        .frame(width: "36", height: "36")
-        .background("primary/10")
-        .corner(.full)
-        .align(.center)
-        .justify(.center)
-      Text(label).weight(.semibold).font("14").leading("24px").foreground(.primary)
+    Card {
+      VStack(alignment: .center, spacing: .sm) {
+        VStack(spacing: .none) { Icon(.arrowRight).size("18").foreground(.primary) }
+          .frame(width: "36", height: "36")
+          .background("primary/10")
+          .corner(.full)
+          .align(.center)
+          .justify(.center)
+        Text(label).weight(.semibold).font("14").leading("24px").foreground(.primary)
+      }
+      .align(.center)
+      .justify(.center)
+      .corner(.md)
+      .border(.border, .thin)
+      .background(.surface)
     }
-    .align(.center)
-    .justify(.center)
+    .style(.plain)
     .flex("1")
-    .corner(.md)
-    .border(.border, .thin)
-    .background(.surface)
-    .role(.button)
     .label(label)
     .onPress { onPress() }
   }

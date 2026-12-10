@@ -109,22 +109,24 @@ public struct CreateRoomSheet: View {
 
   func kindCard(_ kind: LiveRoomKind) -> View {
     let selected = draft.type == kind.value
-    VStack(alignment: .center, spacing: .xs) {
-      Icon(kind.icon).size("22").foreground(selected ? .onPrimary : .muted)
-      Text(kind.label).font(.sm).weight(.semibold).foreground(selected ? .onPrimary : .foreground)
-      Text(kind.description).font("2xs").textAlign(.center).foreground(selected ? .onPrimary : .muted)
+    Card {
+      VStack(alignment: .center, spacing: .xs) {
+        Icon(kind.icon).size("22").foreground(selected ? .onPrimary : .muted)
+        Text(kind.label).font(.sm).weight(.semibold).foreground(selected ? .onPrimary : .foreground)
+        Text(kind.description).font("2xs").textAlign(.center).foreground(selected ? .onPrimary : .muted)
+      }
+      .padding(.vertical, "14")
+      .padding(.horizontal, .sm)
+      .background(selected ? .primary : .muted)
+      .border(selected ? .primary : .border, .thin)
+      .corner(.md)
+      .role(.radio)
+      .accessibilityState({ checked: selected })
     }
-    .padding(.vertical, "14")
-    .padding(.horizontal, .sm)
-    .background(selected ? .primary : .muted)
-    .border(selected ? .primary : .border, .thin)
-    .corner(.md)
+    .style(.plain)
     .grow()
-        .shrink(.normal)
-    .role(.radio)
-    .accessibilityState({ checked: selected })
+    .shrink(.normal)
     .label("\(kind.label). \(kind.description)")
-    .cursor(.pointer)
     .onPress { draft.type = kind.value }
   }
 
@@ -138,29 +140,31 @@ public struct CreateRoomSheet: View {
 
   func speakerRow(_ option: LiveRoomSpeakers, _ index: Int) -> View {
     let selected = draft.speakerPermission == option.value
-    HStack(alignment: .center, spacing: "10") {
-      Icon(option.icon).size("18").foreground(selected ? .primary : .muted)
-      Text(option.label).font("14").foreground(selected ? .primary : .foreground).grow()
-      if selected {
-        VStack { Icon(.check).size(.xs).foreground(.onPrimary) }
-        .frame(width: CREATE_ROOM_RADIO, height: CREATE_ROOM_RADIO)
-        .background(.primary)
-        .corner(.full)
-        .align(.center)
-        .justify(.center)
-      } else {
-        VStack {}.frame(width: CREATE_ROOM_RADIO, height: CREATE_ROOM_RADIO).border(.border, .thick).corner(.full)
+    Card {
+      HStack(alignment: .center, spacing: "10") {
+        Icon(option.icon).size("18").foreground(selected ? .primary : .muted)
+        Text(option.label).font("14").foreground(selected ? .primary : .foreground).grow()
+        if selected {
+          VStack { Icon(.check).size(.xs).foreground(.onPrimary) }
+          .frame(width: CREATE_ROOM_RADIO, height: CREATE_ROOM_RADIO)
+          .background(.primary)
+          .corner(.full)
+          .align(.center)
+          .justify(.center)
+        } else {
+          VStack {}.frame(width: CREATE_ROOM_RADIO, height: CREATE_ROOM_RADIO).border(.border, .thick).corner(.full)
+        }
       }
+      .padding(.horizontal, "14")
+      .padding(.vertical, .md)
+      .background(.muted)
+      .when(index == 0) { v in v.corner(.md, .top) }
+      .when(index == LIVE_ROOM_SPEAKERS.count - 1) { v in v.corner(.md, .bottom) }
+      .role(.radio)
+      .accessibilityState({ checked: selected })
     }
-    .padding(.horizontal, "14")
-    .padding(.vertical, .md)
-    .background(.muted)
-    .when(index == 0) { v in v.corner(.md, .top) }
-    .when(index == LIVE_ROOM_SPEAKERS.count - 1) { v in v.corner(.md, .bottom) }
-    .role(.radio)
-    .accessibilityState({ checked: selected })
+    .style(.plain)
     .label(option.label)
-    .cursor(.pointer)
     .onPress { draft.speakerPermission = option.value }
   }
 

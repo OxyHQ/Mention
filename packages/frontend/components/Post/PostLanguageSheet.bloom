@@ -27,24 +27,27 @@ public struct PostLanguageSheet: View {
         .role(.header)
         VStack(alignment: .leading, spacing: .xs) {
           for option in options {
-            HStack(alignment: .center, spacing: .sm) {
-              VStack(alignment: .leading, spacing: .none) {
-                Text(postLanguageLabel(option.tag)).font("16").weight(.medium).foregroundStyle(.foreground)
-                if option.source == .machine {
-                  Text(String(localized: "post.language.machine", defaultValue: "Translated")).font(.sm).foregroundStyle(.muted)
+            Card {
+              HStack(alignment: .center, spacing: .sm) {
+                VStack(alignment: .leading, spacing: .none) {
+                  Text(postLanguageLabel(option.tag)).font("16").weight(.medium).foregroundStyle(.foreground)
+                  if option.source == .machine {
+                    Text(String(localized: "post.language.machine", defaultValue: "Translated")).font(.sm).foregroundStyle(.muted)
+                  }
+                }
+                .grow()
+                if option.tag == activeTag {
+                  Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary)
                 }
               }
-              .grow()
-              if option.tag == activeTag {
-                Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary)
-              }
+              .padding(.horizontal, "14")
+              .padding(.vertical, .md)
+              .frame(width: .full)
+              .background(.surface)
+              .corner(.lg)
             }
-            .padding(.horizontal, "14")
-            .padding(.vertical, .md)
+            .style(.plain)
             .frame(width: .full)
-            .background(.surface)
-            .corner(.lg)
-            .role(.button)
             .label(postLanguageLabel(option.tag))
             .onPress { onSelect(option.tag) }
             .pressFade("70")
@@ -61,16 +64,19 @@ public struct PostLanguageSheet: View {
         .role(.header)
         VStack(alignment: .leading, spacing: .xs) {
           for language in postTranslateTargets(options) {
-            HStack(alignment: .center, spacing: .sm) {
-              Text(language.nativeName).font("16").weight(.medium).foregroundStyle(.foreground).grow()
-              Text(language.englishName).font(.sm).foregroundStyle(.muted)
+            Card {
+              HStack(alignment: .center, spacing: .sm) {
+                Text(language.nativeName).font("16").weight(.medium).foregroundStyle(.foreground).grow()
+                Text(language.englishName).font(.sm).foregroundStyle(.muted)
+              }
+              .padding(.horizontal, "14")
+              .padding(.vertical, .md)
+              .frame(width: .full)
+              .background(.surface)
+              .corner(.lg)
             }
-            .padding(.horizontal, "14")
-            .padding(.vertical, .md)
+            .style(.plain)
             .frame(width: .full)
-            .background(.surface)
-            .corner(.lg)
-            .role(.button)
             .label(language.nativeName)
             .onPress { onSelect(language.tag) }
             .pressFade("70")

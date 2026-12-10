@@ -431,16 +431,19 @@ struct InsightsDashboard: View {
       .spacing(.lg)
       // "Explore views by publication date": the original's accordion, a row that opens the views' chart under it.
       VStack(alignment: .leading, spacing: .md) {
-        HStack(spacing: .md) {
-          Text(String(localized: "insights.exploreViews", defaultValue: "Explore views by publication date")).font(.md).weight(.semibold).grow()
-          Icon(exploring ? .arrowUpS : .arrowDownS).size(.sm).foreground(.muted)
+        Card {
+          HStack(spacing: .md) {
+            Text(String(localized: "insights.exploreViews", defaultValue: "Explore views by publication date")).font(.md).weight(.semibold).grow()
+            Icon(exploring ? .arrowUpS : .arrowDownS).size(.sm).foreground(.muted)
+          }
+          .align(.center)
+          .padding(.horizontal, "10")
+          .padding(.vertical, .lg)
+          .frame(width: .full)
         }
-        .align(.center)
-        .padding(.horizontal, "10")
-        .padding(.vertical, .lg)
+        .style(.plain)
         .frame(width: .full)
         .onPress { exploring = !exploring }
-        .role(.button)
         .label(String(localized: "insights.exploreViews", defaultValue: "Explore views by publication date"))
         if exploring {
           let tiles = [

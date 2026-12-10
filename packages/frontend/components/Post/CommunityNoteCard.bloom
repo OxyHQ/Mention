@@ -60,15 +60,31 @@ struct PostNoteCard: View {
       .onPress { if collapsed { expanded = true } }
       HStack(spacing: .sm) {
         if let first = note.sourceUrls.first {
+          Card {
+            HStack(alignment: .center, spacing: .xs) {
+              Icon(.linkM).size("14")
+              Text(
+                note.sourceUrls.count
+                  > 1 ? "\(String(localized: "communityNotes.card.sources", defaultValue: "Sources")) (\(note.sourceUrls.count))" : String(
+                  localized: "communityNotes.card.source",
+                  defaultValue: "Source",
+                ),
+              )
+              .font(.sm)
+              .weight(.semibold)
+            }
+            .padding(.horizontal, .md)
+            .padding(.vertical, "6")
+            .background(.background)
+            .corner(.full)
+          }
+          .style(.plain)
+          .onPress { onSource(first) }
+        }
+        Card {
           HStack(alignment: .center, spacing: .xs) {
-            Icon(.linkM).size("14")
-            Text(
-              note.sourceUrls.count
-                > 1 ? "\(String(localized: "communityNotes.card.sources", defaultValue: "Sources")) (\(note.sourceUrls.count))" : String(
-                localized: "communityNotes.card.source",
-                defaultValue: "Source",
-              ),
-            )
+            Icon(.information).size("14")
+            Text(String(localized: "communityNotes.card.about", defaultValue: "About this note"))
             .font(.sm)
             .weight(.semibold)
           }
@@ -76,18 +92,8 @@ struct PostNoteCard: View {
           .padding(.vertical, "6")
           .background(.background)
           .corner(.full)
-          .onPress { onSource(first) }
         }
-        HStack(alignment: .center, spacing: .xs) {
-          Icon(.information).size("14")
-          Text(String(localized: "communityNotes.card.about", defaultValue: "About this note"))
-          .font(.sm)
-          .weight(.semibold)
-        }
-        .padding(.horizontal, .md)
-        .padding(.vertical, "6")
-        .background(.background)
-        .corner(.full)
+        .style(.plain)
         .onPress { onAbout() }
       }
     }

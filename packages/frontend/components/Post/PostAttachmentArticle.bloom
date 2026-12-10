@@ -14,24 +14,28 @@ struct PostArticleCard: View {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      Text(title.isEmpty ? "Untitled article" : title)
-      .font("18")
-      .leading("28px")
-      .weight(.bold)
-      .lineLimit(2)
-      .padding(.bottom, .md)
-      if !text.isEmpty { Text(text).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(3) }
+    Card {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(title.isEmpty ? "Untitled article" : title)
+        .font("18")
+        .leading("28px")
+        .weight(.bold)
+        .lineLimit(2)
+        .padding(.bottom, .md)
+        if !text.isEmpty { Text(text).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(3) }
+      }
+      // `justify-between`: the title at the top, the body at the bottom of the 140 (or the strip's
+      // row; its 16 padding and 1 border inside it).
+      .justify(.between)
+      .frame(minHeight: height - 34.0)
+      .padding(.all, .lg)
+      .frame(width: .full)
+      .background(.card)
+      .border(.border, .thin)
+      .corner("14")
     }
-    // `justify-between`: the title at the top, the body at the bottom of the 140 (or the strip's
-    // row; its 16 padding and 1 border inside it).
-    .justify(.between)
-    .frame(minHeight: height - 34.0)
-    .padding(.all, .lg)
+    .style(.plain)
     .frame(width: .full)
-    .background(.card)
-    .border(.border, .thin)
-    .corner("14")
     .onPress { onPress() }
   }
 }

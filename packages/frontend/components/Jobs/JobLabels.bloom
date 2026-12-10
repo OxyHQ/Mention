@@ -175,20 +175,23 @@ public struct JobRow: View {
   let onPress: () -> Void
 
   public var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(title).font(.body).lineLimit(1).foregroundStyle(.foreground)
-        if let line = subtitle, !line.isEmpty { Text(line).font(.sm).lineLimit(1).foregroundStyle(.muted) }
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(title).font(.body).lineLimit(1).foregroundStyle(.foreground)
+          if let line = subtitle, !line.isEmpty { Text(line).font(.sm).lineLimit(1).foregroundStyle(.muted) }
+        }
+        .grow()
+        if let end = trailing { end }
+        if selected { Icon(.check).size(.sm).foregroundStyle(.primary) }
       }
-      .grow()
-      if let end = trailing { end }
-      if selected { Icon(.check).size(.sm).foregroundStyle(.primary) }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .background(selected ? .mutedFill : .transparent)
     }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
+    .style(.plain)
     .frame(width: .full)
-    .background(selected ? .mutedFill : .transparent)
-    .role(.button)
     .label(title)
     .onPress { onPress() }
   }

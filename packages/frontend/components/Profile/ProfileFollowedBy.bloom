@@ -92,25 +92,27 @@ public struct ProfileFollowedBy: View {
   var body: some View {
     if mutuals.total > 0 && !mutuals.mutuals.isEmpty {
       let label = profileFollowedByLabel(mutuals)
-      HStack(alignment: .center, spacing: .sm) {
-        AvatarGroup(
-          mutuals.mutuals.map {
-            u in
-            ProfileMutualFace(
-              id: u.id,
-              uri: profileImageURL(u.avatar, variant: "w96"),
-              displayName: profileMutualName(u),
-              username: u.username,
-            )
-          },
-        )
-        .size(.xs)
-        .max(3)
-        .total(mutuals.total)
-        Text(label).foreground(.muted).font(.md).shrink(.normal).lineLimit(lines)
+      Card {
+        HStack(alignment: .center, spacing: .sm) {
+          AvatarGroup(
+            mutuals.mutuals.map {
+              u in
+              ProfileMutualFace(
+                id: u.id,
+                uri: profileImageURL(u.avatar, variant: "w96"),
+                displayName: profileMutualName(u),
+                username: u.username,
+              )
+            },
+          )
+          .size(.xs)
+          .max(3)
+          .total(mutuals.total)
+          Text(label).foreground(.muted).font(.md).shrink(.normal).lineLimit(lines)
+        }
       }
+      .style(.plain)
       .onPress { onPress() }
-      .role(.button)
       .label(label)
     }
   }

@@ -16,35 +16,39 @@ public struct PostRoomCard: View, Equatable {
   public var onOpen: () -> Void = {}
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .md) {
-        ZStack {
-          Icon(room.live ? .broadcast : .calendar)
-          .size(.sm)
-          .foregroundStyle(room.live ? .white : .foreground)
+    Card {
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .md) {
+          ZStack {
+            Icon(room.live ? .broadcast : .calendar)
+            .size(.sm)
+            .foregroundStyle(room.live ? .white : .foreground)
+          }
+          .frame(width: ITEM_ROOM_DISC, height: ITEM_ROOM_DISC)
+          .background(room.live ? roomTokens.color.live : .surface)
+          .corner(.full)
+          VStack(alignment: .leading, spacing: .none) {
+            Text(room.title).font("14").weight(.semibold).lineLimit(1)
+            Text(room.detail)
+            .font(.xs)
+            .leading("16px")
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+            .padding(.top, "2xs")
+          }
+          .grow()
+          if !room.route.isEmpty { Icon(.arrowRightS).size("18").foregroundStyle(.muted) }
         }
-        .frame(width: ITEM_ROOM_DISC, height: ITEM_ROOM_DISC)
-        .background(room.live ? roomTokens.color.live : .surface)
-        .corner(.full)
-        VStack(alignment: .leading, spacing: .none) {
-          Text(room.title).font("14").weight(.semibold).lineLimit(1)
-          Text(room.detail)
-          .font(.xs)
-          .leading("16px")
-          .foregroundStyle(.muted)
-          .lineLimit(1)
-          .padding(.top, "2xs")
-        }
-        .grow()
-        if !room.route.isEmpty { Icon(.arrowRightS).size("18").foregroundStyle(.muted) }
+        .frame(width: .full)
       }
-      .frame(width: .full)
+      .padding(.all, .md)
+      .frame(width: .full, height: height)
+      .background(.raisedFill)
+      .border(.border, .thin)
+      .corner(.lg)
     }
-    .padding(.all, .md)
-    .frame(width: .full, height: height)
-    .background(.raisedFill)
-    .border(.border, .thin)
-    .corner(.lg)
+    .style(.plain)
+    .frame(width: .full)
     .onPress { onOpen() }
   }
 

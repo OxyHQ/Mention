@@ -137,25 +137,28 @@ public struct WatchQueuePanel: View {
   @State private var open: Bool = false
 
   func row(_ item: WatchQueueItem, _ index: Int, _ playing: Bool) -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      ZStack {
-        if playing { Icon(.playFill).size(.xs).foregroundStyle(.primary) } else { Text("\(index + 1)").font(.xs).foregroundStyle(.muted) }
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        ZStack {
+          if playing { Icon(.playFill).size(.xs).foregroundStyle(.primary) } else { Text("\(index + 1)").font(.xs).foregroundStyle(.muted) }
+        }
+        .frame(width: WATCH_QUEUE_INDEX)
+        VideoThumbnail(video: item.video, round: .small).frame(width: WATCH_QUEUE_POSTER)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(item.video.title ?? String(localized: "videos.reel", defaultValue: "Video")).font(.sm).weight(.semibold).foregroundStyle(.foreground).lineLimit(2)
+          if let author = item.video.author { Text(author).font(.xs).foregroundStyle(.muted).lineLimit(1) }
+        }
+        .grow()
+        .shrink(.normal)
       }
-      .frame(width: WATCH_QUEUE_INDEX)
-      VideoThumbnail(video: item.video, round: .small).frame(width: WATCH_QUEUE_POSTER)
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(item.video.title ?? String(localized: "videos.reel", defaultValue: "Video")).font(.sm).weight(.semibold).foregroundStyle(.foreground).lineLimit(2)
-        if let author = item.video.author { Text(author).font(.xs).foregroundStyle(.muted).lineLimit(1) }
-      }
-      .grow()
-      .shrink(.normal)
+      .padding(.vertical, .xs)
+      .padding(.horizontal, .sm)
+      .background(playing ? .mutedFill : .transparent)
+      .corner(.md)
+      .role(.link)
     }
-    .padding(.vertical, .xs)
-    .padding(.horizontal, .sm)
-    .background(playing ? .mutedFill : .transparent)
-    .corner(.md)
+    .style(.plain)
     .onPress { if !playing { onPlace(queue.address(item)) } }
-    .role(.link)
     .label(item.video.title ?? String(localized: "videos.reel", defaultValue: "Video"))
     .id(item.id)
   }

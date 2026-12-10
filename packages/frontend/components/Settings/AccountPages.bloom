@@ -151,50 +151,55 @@ struct ProfileHeaderSection: View {
         }
       }
       if !image.isEmpty {
-        VStack(spacing: .none) {
-          Image(oxyImageURL(image, variant: "banner") ?? "")
-          .contentFit(.cover)
-          .frame(width: .full)
-          .aspectRatio(3.0)
-          HStack(alignment: .center, spacing: .sm) {
+        Card {
+          VStack(spacing: .none) {
+            Image(oxyImageURL(image, variant: "banner") ?? "")
+            .contentFit(.cover)
+            .frame(width: .full)
+            .aspectRatio(3.0)
             HStack(alignment: .center, spacing: .sm) {
-              Icon(.camera).size(.sm).foreground(.foreground)
-              Text(String(localized: "common.edit", defaultValue: "Edit")).font(.sm).weight(.semibold)
+              HStack(alignment: .center, spacing: .sm) {
+                Icon(.camera).size(.sm).foreground(.foreground)
+                Text(String(localized: "common.edit", defaultValue: "Edit")).font(.sm).weight(.semibold)
+              }
+              .grow()
+              Button(Icon(.deleteBin))
+              .iconOnly()
+              .size(.compact)
+              .style(.subtle)
+              .tint(.neutral)
+              .label("\(String(localized: "common.remove", defaultValue: "Remove")) \(headerLabel)")
+              .onPress { save("") }
             }
-            .grow()
-            Button(Icon(.deleteBin))
-            .iconOnly()
-            .size(.compact)
-            .style(.subtle)
-            .tint(.neutral)
-            .label("\(String(localized: "common.remove", defaultValue: "Remove")) \(headerLabel)")
-            .onPress { save("") }
+            .padding(.horizontal, .md)
+            .padding(.vertical, .sm)
           }
-          .padding(.horizontal, .md)
-          .padding(.vertical, .sm)
+          .background(.mutedFill)
+          .border(.border, .thin)
+          .corner(.xl)
         }
-        .background(.mutedFill)
-        .border(.border, .thin)
-        .corner(.xl)
+        .style(.plain)
         .onPress { openPicker() }
-        .role(.button)
         .label("\(String(localized: "common.edit", defaultValue: "Edit")) \(headerLabel)")
       } else {
-        VStack(alignment: .center, spacing: .sm) {
-          ZStack { Icon(.camera).size(.md).foreground(.primary) }
-          .frame(width: "44", height: "44")
-          .background("primary/10")
-          .corner(.full)
-          Text(String(localized: "settings.uploadHeader", defaultValue: "Upload header image")).font(.sm).weight(.semibold)
+        Card {
+          VStack(alignment: .center, spacing: .sm) {
+            ZStack { Icon(.camera).size(.md).foreground(.primary) }
+            .frame(width: "44", height: "44")
+            .background("primary/10")
+            .corner(.full)
+            Text(String(localized: "settings.uploadHeader", defaultValue: "Upload header image")).font(.sm).weight(.semibold)
+          }
+          .frame(width: .full)
+          .aspectRatio(3.0)
+          .justify(.center)
+          .background(.mutedFill)
+          .border(.border, .thin)
+          .corner(.xl)
         }
+        .style(.plain)
         .frame(width: .full)
-        .aspectRatio(3.0)
-        .justify(.center)
-        .background(.mutedFill)
-        .border(.border, .thin)
-        .corner(.xl)
         .onPress { openPicker() }
-        .role(.button)
         .label(String(localized: "settings.uploadHeader", defaultValue: "Upload header image"))
       }
     }
@@ -245,15 +250,17 @@ struct PinnedMediaSection: View {
       if let pinned = media() {
         ProfilePinnedMediaView(media: pinned, kind: pinned.type, isOwnProfile: true, onEdit: { openPicker() })
       } else {
-        HStack(alignment: .center, spacing: .sm) {
-          ZStack { Icon(.add).size(.sm).foreground(.primary) }
-          .frame(width: .xxxl, height: .xxxl)
-          .background(.mutedFill)
-          .corner(.full)
-          Text(String(localized: "profile.media.add", defaultValue: "Add a song or podcast")).foregroundStyle(.primary).font(.md)
+        Card {
+          HStack(alignment: .center, spacing: .sm) {
+            ZStack { Icon(.add).size(.sm).foreground(.primary) }
+            .frame(width: .xxxl, height: .xxxl)
+            .background(.mutedFill)
+            .corner(.full)
+            Text(String(localized: "profile.media.add", defaultValue: "Add a song or podcast")).foregroundStyle(.primary).font(.md)
+          }
         }
+        .style(.plain)
         .onPress { openPicker() }
-        .role(.button)
         .label(String(localized: "profile.media.add", defaultValue: "Add a song or podcast"))
       }
     }

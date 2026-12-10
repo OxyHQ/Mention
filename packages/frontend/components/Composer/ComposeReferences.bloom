@@ -119,26 +119,23 @@ struct ComposeRoomSheet: View {
 
   func typeCard(_ value: String, _ icon: Glyph) -> some View {
     let chosen = type == value
-    return VStack(alignment: .center, spacing: .xs) {
+    return Card { VStack(alignment: .center, spacing: .xs) {
       Icon(icon).size("22").foregroundStyle(chosen ? .white : .muted)
       Text(composeRoomTypeLabel(value)).font(.sm).weight(.semibold).foregroundStyle(chosen ? .white : .foreground)
       Text(composeRoomTypeDetail(value)).font("2xs").textAlign(.center).foregroundStyle(chosen ? .white.opacity(0.8) : .muted)
     }
     .padding(.vertical, "14")
     .padding(.horizontal, .sm)
-    .flex("1")
     .background(chosen ? .primary : .surface)
     .border(chosen ? .primary : .border, .thin)
     .corner(.md)
     .role(.radio)
-    .accessibilityState(selected: chosen)
-    .label("\(composeRoomTypeLabel(value)). \(composeRoomTypeDetail(value))")
-    .onPress { type = value }
+    .accessibilityState(selected: chosen) }.style(.plain).flex("1").label("\(composeRoomTypeLabel(value)). \(composeRoomTypeDetail(value))").onPress { type = value }
   }
 
   func speakerRow(_ value: String, _ icon: Glyph) -> some View {
     let chosen = speakers == value
-    return HStack(alignment: .center, spacing: "10") {
+    return Card { HStack(alignment: .center, spacing: "10") {
       Icon(icon).size("18").foregroundStyle(chosen ? .primary : .muted)
       Text(composeSpeakersLabel(value)).font("14").foregroundStyle(chosen ? .primary : .foreground).grow()
       Icon(chosen ? .checkboxCircleFill : .checkboxBlankCircle).size(.md).foregroundStyle(chosen ? .primary : .border)
@@ -148,9 +145,7 @@ struct ComposeRoomSheet: View {
     .frame(width: .full)
     .background(.surface)
     .role(.radio)
-    .accessibilityState(selected: chosen)
-    .label(composeSpeakersLabel(value))
-    .onPress { speakers = value }
+    .accessibilityState(selected: chosen) }.style(.plain).frame(width: .full).label(composeSpeakersLabel(value)).onPress { speakers = value }
   }
 
   func label(_ text: String) -> some View { Text(text).font(.sm).weight(.semibold) }
@@ -502,36 +497,39 @@ struct ComposePodcastCard: View {
   @Environment(\.locale) private var locale
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      ComposeShowArt(url: show?.artworkUrl, size: 56.0)
-      VStack(alignment: .leading, spacing: .xxs) {
-        if let found = show {
-          Text(found.title).font(.md).weight(.bold).lineLimit(2)
-          HStack(alignment: .center, spacing: "6") {
-            Text(String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased()).font("11").weight(.semibold).tracking(.wide).foregroundStyle(.muted)
-            if let author = found.author, !author.isEmpty { Text("· \(author)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal) }
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ComposeShowArt(url: show?.artworkUrl, size: 56.0)
+        VStack(alignment: .leading, spacing: .xxs) {
+          if let found = show {
+            Text(found.title).font(.md).weight(.bold).lineLimit(2)
+            HStack(alignment: .center, spacing: "6") {
+              Text(String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased()).font("11").weight(.semibold).tracking(.wide).foregroundStyle(.muted)
+              if let author = found.author, !author.isEmpty { Text("· \(author)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal) }
+            }
+          } else {
+            Text(
+              reading
+                ? String(localized: "podcast.loading", defaultValue: "Loading podcast…")
+                : String(localized: "podcast.unavailable", defaultValue: "Podcast unavailable"),
+            )
+            .font(.sm)
+            .foregroundStyle(.muted)
+            .liveRegion(.polite)
           }
-        } else {
-          Text(
-            reading
-              ? String(localized: "podcast.loading", defaultValue: "Loading podcast…")
-              : String(localized: "podcast.unavailable", defaultValue: "Podcast unavailable"),
-          )
-          .font(.sm)
-          .foregroundStyle(.muted)
-          .liveRegion(.polite)
         }
+        .grow()
+        .shrink(.normal)
+        ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
       }
-      .grow()
-      .shrink(.normal)
-      ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.card)
+      .border(.border, .thin)
+      .corner(.lg)
     }
-    .padding(.all, .md)
+    .style(.plain)
     .frame(width: .full)
-    .background(.card)
-    .border(.border, .thin)
-    .corner(.lg)
-    .role(.button)
     .label(show?.title ?? String(localized: "compose.toolbar.podcast", defaultValue: "Add a podcast"))
     .testID("syra-podcast-card")
     .onPress { onOpen() }

@@ -646,31 +646,35 @@ public struct PostItem: View, Equatable {
     if nested {
       // `nestedPostContainer`: a hairline card with 16 corners clipping what it holds, 12 above and below and no side room
       // (the header and the blocks carry their own 12, so a strip runs to both edges of the card).
-      VStack(alignment: .leading, spacing: .none) {
-        // PostHeader `compact`: the 20 avatar in the identity row (`items-center`, 8 apart) with the ⋯ at its end, then the
-        // warning and the body, `HEADER_CONTENT_GAP` apart.
-        VStack(alignment: .leading, spacing: .xs) {
-          HStack(alignment: .center, spacing: .sm) {
-            ProfileHoverCard(username: row.author.handle) { Avatar(row.author.avatar ?? "").size(.xs) }
-            nameLine(row, head, compact: true).grow()
-            menu()
+      Card {
+        VStack(alignment: .leading, spacing: .none) {
+          // PostHeader `compact`: the 20 avatar in the identity row (`items-center`, 8 apart) with the ⋯ at its end, then the
+          // warning and the body, `HEADER_CONTENT_GAP` apart.
+          VStack(alignment: .leading, spacing: .xs) {
+            HStack(alignment: .center, spacing: .sm) {
+              ProfileHoverCard(username: row.author.handle) { Avatar(row.author.avatar ?? "").size(.xs) }
+              nameLine(row, head, compact: true).grow()
+              menu()
+            }
+            if !row.warning.isEmpty {
+              PostWarningGate(warning: row.warning, open: warningOpen, onToggle: { warningOpen = !warningOpen })
+            }
+            if !head.closed && hasContent(row) { content(row, shownRuns) }
           }
-          if !row.warning.isEmpty {
-            PostWarningGate(warning: row.warning, open: warningOpen, onToggle: { warningOpen = !warningOpen })
+          .padding(.horizontal, .md)
+          .frame(width: .full)
+          if !head.closed && (!row.cells.isEmpty || row.location != none || row.quoteGone || row.repostGone) {
+            blocks(row, inset: POST_HPAD, top: gap)
           }
-          if !head.closed && hasContent(row) { content(row, shownRuns) }
         }
-        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
         .frame(width: .full)
-        if !head.closed && (!row.cells.isEmpty || row.location != none || row.quoteGone || row.repostGone) {
-          blocks(row, inset: POST_HPAD, top: gap)
-        }
+        .border(.border, .hairline)
+        .corner(.lg)
+        .clipped()
       }
-      .padding(.vertical, .md)
+      .style(.plain)
       .frame(width: .full)
-      .border(.border, .hairline)
-      .corner(.lg)
-      .clipped()
       .onPress { onOpen(row.id) }
     } else if detail {
       // The focal post opens nothing (`isTappable`): the header, then the warning and the whole body across the row from its

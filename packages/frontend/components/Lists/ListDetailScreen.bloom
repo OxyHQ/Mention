@@ -248,22 +248,25 @@ struct ListDetailPage: View {
     let ids = shown.memberOxyUserIds
     return VStack(spacing: .none) {
       if mine {
-        HStack(spacing: .md) {
-          ZStack { Icon(.userAddFill).size(.md).foregroundStyle(.white) }
-          .frame(width: listsSizes.space.cardAvatar, height: listsSizes.space.cardAvatar)
-          .background(.primary)
-          .corner(.full)
-          Text(String(localized: "lists.addPeople", defaultValue: "Add people"))
-          .font("md")
-          .weight(.semibold)
-          .foreground(.primary)
+        Card {
+          HStack(spacing: .md) {
+            ZStack { Icon(.userAddFill).size(.md).foregroundStyle(.white) }
+            .frame(width: listsSizes.space.cardAvatar, height: listsSizes.space.cardAvatar)
+            .background(.primary)
+            .corner(.full)
+            Text(String(localized: "lists.addPeople", defaultValue: "Add people"))
+            .font("md")
+            .weight(.semibold)
+            .foreground(.primary)
+          }
+          .align(.center)
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .md)
+          .border(.border, .thin, .bottom)
+          .frame(width: .full)
         }
-        .align(.center)
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .md)
-        .border(.border, .thin, .bottom)
+        .style(.plain)
         .frame(width: .full)
-        .role(.button)
         .onPress { push(href: "/lists/\(percentEncoded(shown.id))/edit") }
       }
       if ids.isEmpty {

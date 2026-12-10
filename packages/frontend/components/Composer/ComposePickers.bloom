@@ -195,23 +195,26 @@ struct ComposeGifSheet: View {
         } else {
           Grid {
             for gif in gifs {
-              ZStack {
-                if let preview = URL.parse(gif.previewUrl) {
-                  Video(url: preview).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+              Card {
+                ZStack {
+                  if let preview = URL.parse(gif.previewUrl) {
+                    Video(url: preview).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+                  }
+                  if choosing == gif.id {
+                    VStack(alignment: .center, spacing: .none) { Loading().size(.sm) }
+                      .frame(width: .full, height: .full)
+                      .background(.black.opacity(0.6))
+                  }
                 }
-                if choosing == gif.id {
-                  VStack(alignment: .center, spacing: .none) { Loading().size(.sm) }
-                    .frame(width: .full, height: .full)
-                    .background(.black.opacity(0.6))
-                }
+                .aspectRatio(1.0)
+                .frame(width: .full)
+                .background(.mutedFill)
+                .border(choosing == gif.id ? .primary : .border, .thin)
+                .opacity(choosing == gif.id ? "70" : "opaque")
+                .clipped()
               }
-              .aspectRatio(1.0)
+              .style(.plain)
               .frame(width: .full)
-              .background(.mutedFill)
-              .border(choosing == gif.id ? .primary : .border, .thin)
-              .opacity(choosing == gif.id ? "70" : "opaque")
-              .clipped()
-              .role(.button)
               .label(gif.title.isEmpty ? String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF") : gif.title)
               .disabled(choosing != none)
               .onPress { choose(gif) }

@@ -53,12 +53,14 @@ func presetFeedIcon(_ id: String) -> View {
 /// opens the feed and the pin button, when there is one, is its own press beside it.
 func feedsRow(_ leading: View, _ text: View, onPress: () -> Unit, pin: View? = none) -> View {
   HStack(alignment: .center, spacing: .md) {
-    HStack(alignment: .center, spacing: .md) {
-      leading
-      text.flex("1")
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        leading
+        text.flex("1")
+      }
     }
+    .style(.plain)
     .flex("1")
-    .role(.button)
     .onPress { onPress() }
     if let pin { pin }
   }

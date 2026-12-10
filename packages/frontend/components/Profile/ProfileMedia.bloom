@@ -390,41 +390,45 @@ public struct ProfileMediaTile: View, Equatable {
   @State private var failed = false
 
   var body: some View {
-    ZStack {
-      if cell.concealed {
-        Icon(.eyeOff).size(.xl).foregroundStyle(.muted)
-      } else if let uri = cell.uri, !failed {
-        Image(uri)
-        .contentFit(.cover)
-        .onError { _ in failed = true }
-        .frame(width: .full, height: .full)
-      } else if cell.isVideo {
-        Icon(.film).size(.xl).foregroundStyle(.muted)
-      }
-      if cell.isVideo {
-        ZStack { VideoPosterFoot(views: cell.views, durationSec: cell.durationSec) }
-        .alignment(.bottom)
-        .frame(width: .full, height: .full)
-        .background("black/20")
-      }
-      if cell.isCarousel {
-        ZStack {
-          Icon(.stack)
-          .size(.xs)
-          .foregroundStyle(.white)
-          .padding(.all, "2xs")
-          .background("black/half")
-          .corner(.xs)
+    Card {
+      ZStack {
+        if cell.concealed {
+          Icon(.eyeOff).size(.xl).foregroundStyle(.muted)
+        } else if let uri = cell.uri, !failed {
+          Image(uri)
+          .contentFit(.cover)
+          .onError { _ in failed = true }
+          .frame(width: .full, height: .full)
+        } else if cell.isVideo {
+          Icon(.film).size(.xl).foregroundStyle(.muted)
         }
-        .alignment(.topTrailing)
-        .frame(width: .full, height: .full)
-        .padding(.all, .xs)
+        if cell.isVideo {
+          ZStack { VideoPosterFoot(views: cell.views, durationSec: cell.durationSec) }
+          .alignment(.bottom)
+          .frame(width: .full, height: .full)
+          .background("black/20")
+        }
+        if cell.isCarousel {
+          ZStack {
+            Icon(.stack)
+            .size(.xs)
+            .foregroundStyle(.white)
+            .padding(.all, "2xs")
+            .background("black/half")
+            .corner(.xs)
+          }
+          .alignment(.topTrailing)
+          .frame(width: .full, height: .full)
+          .padding(.all, .xs)
+        }
       }
+      .frame(width: .full)
+      .aspectRatio(1.0)
+      .background(.mutedFill)
+      .clipped()
     }
+    .style(.plain)
     .frame(width: .full)
-    .aspectRatio(1.0)
-    .background(.mutedFill)
-    .clipped()
     .onPress { if cell.isVideo { onPlace(clipAddress(cell.postId)) } else { onOpen(cell.postId) } }
   }
 

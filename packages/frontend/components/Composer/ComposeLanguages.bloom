@@ -243,14 +243,16 @@ struct ComposeVariantBox: View {
                 .id(media.id)
               }
               if item.ownMedia != none {
-                VStack(alignment: .center, spacing: .xs) {
-                  Icon(.add).size(.md).foregroundStyle(.muted)
-                  Text(String(localized: "compose.languages.addImage", defaultValue: "Add image")).font(.sm).foregroundStyle(.muted)
+                Card {
+                  VStack(alignment: .center, spacing: .xs) {
+                    Icon(.add).size(.md).foregroundStyle(.muted)
+                    Text(String(localized: "compose.languages.addImage", defaultValue: "Add image")).font(.sm).foregroundStyle(.muted)
+                  }
+                  .frame(width: COMPOSE_HALF_CARD, height: COMPOSE_CARD_HEIGHT)
+                  .border(.border, .thin)
+                  .corner("15")
                 }
-                .frame(width: COMPOSE_HALF_CARD, height: COMPOSE_CARD_HEIGHT)
-                .border(.border, .thin)
-                .corner("15")
-                .role(.button)
+                .style(.plain)
                 .label(String(localized: "compose.languages.addImage", defaultValue: "Add image"))
                 .onPress { onPickMedia() }
               }
@@ -332,15 +334,17 @@ struct ComposeVariantMediaCard: View {
         }
         Spacer()
         if media.kind == .image {
-          HStack(alignment: .center, spacing: .xxs) {
-            if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
-            Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+          Card {
+            HStack(alignment: .center, spacing: .xxs) {
+              if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
+              Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+            }
+            .padding(.horizontal, "6")
+            .padding(.vertical, .xxs)
+            .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
+            .corner(.xs)
           }
-          .padding(.horizontal, "6")
-          .padding(.vertical, .xxs)
-          .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
-          .corner(.xs)
-          .role(.button)
+          .style(.plain)
           .label(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
           .onPress { onDescribe() }
         }
