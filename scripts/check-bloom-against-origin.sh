@@ -56,6 +56,7 @@ say() { echo "check-bloom-against-origin: $*" >&2; }
 skip_or_fail() {
   if $hook; then
     say "$1; skipped (CI's beta still checks it)."
+    finished=true
     exit 0
   fi
   say "$1."
@@ -119,7 +120,9 @@ cleanup() {
   done
   rm -rf "$tmp"
 }
-trap cleanup EXIT
+# bash 3.2 (macOS's) exits 0 on an unbound variable when an EXIT trap is set: only a run that reaches its end passes.
+finished=false
+trap 'cleanup; [[ $finished == true ]] || exit 1' EXIT
 
 # A worktree of <repo> at <dir>, kept across checks and moved to <rev>; its untracked files go, except the generated
 # .bloom/ (the Gradle project and its build, which make the next compile incremental).
@@ -140,7 +143,7 @@ main_repo="$(cd "$(git -C "$repo" rev-parse --path-format=absolute --git-common-
 root="${OXYHQ_ROOT:-$(dirname "$main_repo")}"
 cache="${BLOOM_ORIGIN_CHECK_CACHE:-$root/.android-build/bloom-origin-check}"
 
-[[ -f "$repo/packages/frontend/bloom.json" ]] || { say "no Bloom app at this commit; nothing to check."; exit 0; }
+[[ -f "$repo/packages/frontend/bloom.json" ]] || { say "no Bloom app at this commit; nothing to check."; finished=true; exit 0; }
 for r in Bloom oxy Gemies; do
   git -C "$root/$r" rev-parse --git-dir >/dev/null 2>&1 || skip_or_fail "no $r checkout at $root/$r"
 done
@@ -224,3 +227,4 @@ if $android; then
     say "the Android app's Kotlin compiles against origin ($(($(date +%s) - started)) s)."
   fi
 fi
+finished=true
