@@ -18,7 +18,7 @@ let LIVE_ROOM_TOPICS = [
 struct LiveRoomKind: Equatable {
   let value: String
   let label: String
-  let icon: IconComponent
+  let icon: Glyph
   let description: String
 }
 
@@ -32,7 +32,7 @@ let LIVE_ROOM_KINDS = [
 struct LiveRoomSpeakers: Equatable {
   let value: String
   let label: String
-  let icon: IconComponent
+  let icon: Glyph
 }
 
 let LIVE_ROOM_SPEAKERS = [

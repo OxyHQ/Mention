@@ -159,7 +159,7 @@ public struct InsightsStatTiles: View {
 public struct InsightsBarItem: Equatable {
   public let label: String
   public let value: Double
-  public var icon: IconComponent? = none
+  public var icon: Glyph? = none
 }
 
 /// A tab of `BarListCard`.
