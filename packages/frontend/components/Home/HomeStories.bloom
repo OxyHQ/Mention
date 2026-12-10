@@ -1,11 +1,15 @@
 // The stories tray at the top of Home, under the toolbar and above the posts, as Instagram's: the reader's own "Your story"
 // first, then the people they follow with stories up, unseen first. Its skeleton while the tray is read. Signed out there is no
 // tray, and on the web (where no story is made) none either when nobody has stories and the reader has none.
+// Until the reader is known at a cold boot (the session still read, or signed in with the profile not read yet), the tray's place is
+// held by its skeleton when the tray was shown last time: the posts are where they will be from the first frame, never pushed down
+// when the reader arrives.
 
 import Core
 import MentionStories
 import MentionTypes
 import Profile
+import Session
 import Stories
 import StoryMaker
 
@@ -17,15 +21,24 @@ public struct HomeStories: View {
 
   @Environment(\.profileClient) private var client
   private let store = StoryStore.shared
+  private let session = MentionSession.shared
+  /// Whether the tray was shown last time (`shown`), for the cold boot's frames before the reader is known.
+  private let remembered = KeyValueStore(name: "mention.home-stories")
   /// The story whose "Seen by" is open, by id.
   @State private var viewersOf: String = ""
   /// The composer is open (Android and iOS only: the tray's "+").
   @State private var composing: Bool = false
 
+  /// The reader is not known yet (the session read, or the profile) and the tray was shown last time: its skeleton holds the place.
+  func holding() -> Bool {
+    (session.resolving || session.signedIn) && remembered.bool("shown") == true
+  }
+
   func shown() -> Bool {
-    guard reader != none else { return false }
+    guard reader != none else { return holding() }
     return !store.trayLoaded || !store.tray.isEmpty || STORY_CREATION
   }
+
 
   func everyone() -> [StoryUser] {
     guard let me = reader else { return [] }
@@ -39,11 +52,23 @@ public struct HomeStories: View {
     // The branch is a yes or no, and the tray reads the reader and the people through its arguments: a branch that bound the reader
     // (`if let me = reader`) would draw the tray again each time the store changed (the reader comes as a new value each read), and
     // the viewer it holds open would go with it.
-    VStack(spacing: .none) { if shown() { tray() } }
+    VStack(spacing: .none) {
+      if reader == none && holding() {
+        StoriesTray(users: [], own: none, loading: true)
+      } else if shown() {
+        tray()
+      }
+    }
     .frame(width: .full)
     .task(id: reader?.id ?? "") {
       store.switchReader(reader?.id ?? "")
       await store.loadTray(client)
+    }
+    .onChange(of: reader != none && store.trayLoaded) { _, settled in
+      if settled { remembered.setBool(shown(), for: "shown") }
+    }
+    .onChange(of: session.resolving) { _, reading in
+      if !reading && !session.signedIn { remembered.setBool(false, for: "shown") }
     }
   }
 
