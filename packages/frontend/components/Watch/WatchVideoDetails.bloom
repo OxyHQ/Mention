@@ -3,7 +3,8 @@
 // follow button), the actions as Bloom's toolbar islands (`ButtonGroup`: the like and the downvote in one island, the like
 // PostItem's own engagement action with its pop and its rolling count; Share; Ask Alia about the video; Save; the post's menu), the
 // description card ("1,234 views  3 hours ago  12 boosts" in bold, then the words closed at three lines with " more" after them),
-// and the replies card, which opens the post's replies under it. On a phone, a wide window and Android alike; the islands scroll
+// and the replies card, which opens the post's replies under it. A video with captions has Transcript among the actions (YouTube's
+// "Show transcript", `WatchTranscript`): on a wide window under the description, on a phone a sheet over the page. On a phone, a wide window and Android alike; the islands scroll
 // across a narrow column as YouTube's do.
 //
 // What the reference shows that Mention has no data for is left out, never made up: the follower count is the author's profile's
@@ -46,6 +47,11 @@ public struct WatchVideoDetails: View {
   /// is in one.
   @State private var saving = SavePlaylistModel()
   @State private var showSave: Bool = false
+  /// The transcript open: under the description on a wide window, a sheet over the page on a phone.
+  @State private var showTranscript: Bool = false
+
+  /// The video's caption tracks, which the transcript reads.
+  func captions() -> [VideoCaption] { watchVideoSource(post, index: mediaIndex)?.captions ?? [] }
 
   /// The comments card's first comment: the top one (`sort=best`; the pinned one leads it).
   func readTopComment() async {
@@ -176,6 +182,15 @@ public struct WatchVideoDetails: View {
                 defaultValue: "Tell me about this video on Mention: “{title}” ({link})",
               ),
             )
+          }
+        }
+        // The transcript, read from the video's captions (YouTube's "Show transcript"); only where it has some.
+        if !captions().isEmpty {
+          ButtonGroup {
+            Button(Icon(.fileText), Text(String(localized: "watch.transcript.title", defaultValue: "Transcript")))
+            .pressed(showTranscript)
+            .onPress { showTranscript = !showTranscript || !viewport.wide }
+            .testID("watch-transcript")
           }
         }
         ButtonGroup {
@@ -321,6 +336,12 @@ public struct WatchVideoDetails: View {
       if !author.isEmpty { channel(author, handle) }
       actions(heading)
       description(text.description)
+      if showTranscript && viewport.wide {
+        WatchTranscript(postId: post.id, captions: captions(), onClose: { showTranscript = false }, inline: true)
+        .background(.raisedFill)
+        .corner(.lg)
+        .padding(.horizontal, .md)
+      }
       if canReply {
         if showComments && viewport.wide { comments(inline: true) } else { commentsCard() }
       }
@@ -335,6 +356,17 @@ public struct WatchVideoDetails: View {
         .label(String(localized: "watch.save.title", defaultValue: "Save video to…"))
       },
       { onDismiss: { showSave = false } },
+    )
+    // On a phone the transcript is a sheet over the page, the video playing above it: a line pressed moves it there.
+    .sheet(
+      showTranscript && !viewport.wide,
+      {
+        BottomSheet { WatchTranscript(postId: post.id, captions: captions(), onClose: { showTranscript = false }) }
+        .presentationDetents([.fraction(WATCH_COMMENTS_HEIGHT)])
+        .scrollable(false)
+        .label(String(localized: "watch.transcript.title", defaultValue: "Transcript"))
+      },
+      { onDismiss: { showTranscript = false } },
     )
     // On a phone the comments are a sheet over the page (YouTube's panel under the player), the video playing above its backdrop.
     .sheet(

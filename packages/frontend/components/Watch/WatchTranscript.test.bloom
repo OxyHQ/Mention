@@ -1,0 +1,52 @@
+import Watch
+
+test("a WebVTT time is seconds, with or without hours; anything else is none") {
+  #expect(vttSeconds("00:01:02.500") == 62.5)
+  #expect(vttSeconds("01:02:03.000") == 3723)
+  #expect(vttSeconds(" 02:03.250 ") == 123.25)
+  #expect(vttSeconds("12") == none)
+  #expect(vttSeconds("a:b") == none)
+}
+
+test("a cue's line drops its markup and reads its entities") {
+  #expect(vttPlain("<v Nate>Hello <i>there</i></v>") == "Hello there")
+  #expect(vttPlain("Fish &amp; chips &lt;3") == "Fish & chips <3")
+}
+
+test("a WebVTT file's cues: their times and words, a cue's lines joined, settings and empty cues ignored") {
+  let file = "WEBVTT\n\nNOTE made by speech-to-text\n\n1\n00:00:01.000 --> 00:00:03.500 align:start position:10%\nHello and\nwelcome\n\n00:00:04.000 --> 00:00:05.000\n\n00:00:05.000 --> 00:00:07.000\n<c.yellow>Second</c> line\n"
+  let cues = parseWebVTT(file)
+  #expect(cues.map { $0.text } == ["Hello and welcome", "Second line"])
+  #expect(cues.map { $0.start } == [1, 5])
+  #expect(cues.map { $0.end } == [3.5, 7])
+}
+
+test("a cue that repeats the line before runs on from it") {
+  let cues = parseWebVTT("WEBVTT\n\n00:01.000 --> 00:02.000\nSame words\n\n00:02.000 --> 00:04.000\nSame words\n\n00:04.000 --> 00:05.000\nNew words\n")
+  #expect(cues.count == 2)
+  #expect(cues[0].end == 4)
+}
+
+test("Windows line ends read the same") {
+  #expect(parseWebVTT("WEBVTT\u{D}\n\u{D}\n00:01.000 --> 00:02.000\u{D}\nHi\u{D}\n").map { $0.text } == ["Hi"])
+}
+
+test("the search keeps the lines holding its words, case aside") {
+  let cues = [
+    TranscriptCue(id: "0", start: 0, end: 1, text: "The Build starts"),
+    TranscriptCue(id: "1", start: 1, end: 2, text: "Questions"),
+  ]
+  #expect(transcriptMatches(cues, query: "build").map { $0.id } == ["0"])
+  #expect(transcriptMatches(cues, query: "  ").count == 2)
+}
+
+test("the transcript reads the reader's language first: the same tag, else the same language, else the first") {
+  let tracks = [
+    VideoCaption(url: "https://x/en.vtt", lang: "en"),
+    VideoCaption(url: "https://x/es.vtt", lang: "es"),
+  ]
+  #expect(transcriptTrack(tracks, language: "es-419") == 1)
+  #expect(transcriptTrack(tracks, language: "en") == 0)
+  #expect(transcriptTrack(tracks, language: "ja") == 0)
+  #expect(transcriptTrack([], language: "en") == -1)
+}
