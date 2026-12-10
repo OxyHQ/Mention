@@ -2,7 +2,7 @@
  * The rules of a story layer's kind-specific settings, as plain functions (tested on their own):
  * what each sticker kind must carry, how its settings are checked and normalized into the
  * `story_overlays.data` it stores, and what a reader may know of an interactive sticker's responses
- * (`StoryStickerState`). docs/api.mdx "Stories" → "Stickers".
+ * (`StoryLayerState`). docs/api.mdx "Stories" → "Stickers".
  */
 
 import {
@@ -24,7 +24,7 @@ import {
   type CreateStoryLayer,
   type StoryDrawingStroke,
   type StoryLayerKind,
-  type StoryStickerState,
+  type StoryLayerState,
 } from '@mention/shared-types';
 import type { StoryOverlayData } from '../../db/schema/stories';
 import type { StickerAggregates } from '../../db/stories/stickerRepository';
@@ -370,7 +370,7 @@ export function stickerStateFor(
   overlay: { id: string; kind: StoryLayerKind },
   isOwn: boolean,
   agg: StickerAggregates,
-): StoryStickerState | undefined {
+): StoryLayerState | undefined {
   const id = overlay.id;
   switch (overlay.kind) {
     case 'poll': {

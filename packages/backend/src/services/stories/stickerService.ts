@@ -18,7 +18,7 @@ import {
   type StoryAddYoursResponse,
   type StoryStickerEvent,
   type StoryStickerResponsesResponse,
-  type StoryStickerState,
+  type StoryLayerState,
 } from '@mention/shared-types';
 import {
   addYoursOf,
@@ -84,7 +84,7 @@ async function stateOf(
   viewerId: string,
   overlay: StoryOverlayRow,
   isOwn: boolean,
-): Promise<StoryStickerState> {
+): Promise<StoryLayerState> {
   const aggregates = await stickerAggregatesOf(viewerId, [overlay]);
   return stickerStateFor(overlay, isOwn, aggregates) ?? {};
 }
@@ -114,7 +114,7 @@ export async function voteOnPoll(
   storyId: string,
   overlayId: string,
   option: unknown,
-): Promise<StoryStickerState> {
+): Promise<StoryLayerState> {
   const { story, overlay } = await respondable(reader, storyId, overlayId, 'poll');
   const options = overlay.data?.poll?.options.length ?? 0;
   if (typeof option !== 'number' || !Number.isInteger(option) || option < 0 || option >= options) {
@@ -134,7 +134,7 @@ export async function slideSlider(
   storyId: string,
   overlayId: string,
   value: unknown,
-): Promise<StoryStickerState> {
+): Promise<StoryLayerState> {
   const { story, overlay } = await respondable(reader, storyId, overlayId, 'slider');
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
     bad('value must be between 0 and 1');
@@ -156,7 +156,7 @@ export async function answerQuestion(
   storyId: string,
   overlayId: string,
   text: unknown,
-): Promise<StoryStickerState> {
+): Promise<StoryLayerState> {
   const { story, overlay } = await respondable(reader, storyId, overlayId, 'question');
   if (overlay.data?.question?.answer) bad('This question is a shared answer');
   const body = words(text, 'text', MAX_STORY_ANSWER_LENGTH);
@@ -182,7 +182,7 @@ export async function setCountdownReminder(
   storyId: string,
   overlayId: string,
   on: boolean,
-): Promise<StoryStickerState> {
+): Promise<StoryLayerState> {
   const { overlay } = await respondable(reader, storyId, overlayId, 'countdown');
   const endsAt = Date.parse(overlay.data?.countdown?.endsAt ?? '');
   if (!Number.isFinite(endsAt)) notFound();

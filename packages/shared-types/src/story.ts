@@ -121,22 +121,22 @@ export const STORY_TEXT_FONTS = [
   'strong',
   'serif',
 ] as const;
-export type StoryTextFont = (typeof STORY_TEXT_FONTS)[number];
+export type StoryLayerFont = (typeof STORY_TEXT_FONTS)[number];
 
 /** What sits behind a text layer's words: nothing, a solid plate, or a see-through one. */
 export const STORY_TEXT_BACKGROUNDS = ['none', 'solid', 'translucent'] as const;
-export type StoryTextBackground = (typeof STORY_TEXT_BACKGROUNDS)[number];
+export type StoryLayerBackground = (typeof STORY_TEXT_BACKGROUNDS)[number];
 
 /** How a text layer's lines line up. */
 export const STORY_TEXT_ALIGNS = ['start', 'center', 'end'] as const;
-export type StoryTextAlign = (typeof STORY_TEXT_ALIGNS)[number];
+export type StoryLayerAlign = (typeof STORY_TEXT_ALIGNS)[number];
 
 /** How a text layer is drawn: its face, colour (`#RRGGBB`), plate, alignment and size (12–96). */
-export interface StoryTextStyle {
-  font: StoryTextFont;
+export interface StoryLayerStyle {
+  font: StoryLayerFont;
   color: string;
-  background: StoryTextBackground;
-  align: StoryTextAlign;
+  background: StoryLayerBackground;
+  align: StoryLayerAlign;
   size?: number;
 }
 
@@ -157,11 +157,11 @@ export interface StoryCountdownConfig {
 
 /** What an "Add yours" sticker asks for: words, a song, or a template others fill in. */
 export const STORY_ADD_YOURS_VARIANTS = ['prompt', 'music', 'template'] as const;
-export type StoryAddYoursVariant = (typeof STORY_ADD_YOURS_VARIANTS)[number];
+export type StoryLayerAddYoursVariant = (typeof STORY_ADD_YOURS_VARIANTS)[number];
 
 /** An "Add yours" sticker (its prompt is the layer's `text`; the `music` variant carries `music`). */
 export interface StoryAddYoursConfig {
-  variant: StoryAddYoursVariant;
+  variant: StoryLayerAddYoursVariant;
 }
 
 /**
@@ -187,14 +187,14 @@ export interface StoryLocationConfig {
 
 /** How a photo layer is framed: bare, or as a polaroid with an optional caption. */
 export const STORY_PHOTO_FRAMES = ['none', 'polaroid'] as const;
-export type StoryPhotoFrame = (typeof STORY_PHOTO_FRAMES)[number];
+export type StoryLayerPhotoFrame = (typeof STORY_PHOTO_FRAMES)[number];
 
 /**
  * A photo's frame; a polaroid prints its `caption` and the time it was taken (`takenAt`, ISO; none:
  * the story's own time) under the picture.
  */
 export interface StoryPhotoConfig {
-  frame: StoryPhotoFrame;
+  frame: StoryLayerPhotoFrame;
   caption?: string;
   takenAt?: string;
 }
@@ -239,7 +239,7 @@ export interface StoryDrawingConfig {
  * author, and to a reader once they voted or slid; counts of responders to the author only, but an
  * "Add yours" count is public.
  */
-export interface StoryStickerState {
+export interface StoryLayerState {
   /** A poll's votes per option. */
   counts?: number[];
   /** The option the reader voted for. */
@@ -283,7 +283,7 @@ export interface StoryLayer {
   videoUrl?: string;
   /** The line under the words: a song's artist. */
   subtitle?: string;
-  style?: StoryTextStyle;
+  style?: StoryLayerStyle;
   poll?: StoryPollConfig;
   question?: StoryQuestionConfig;
   slider?: StorySliderConfig;
@@ -294,7 +294,7 @@ export interface StoryLayer {
   photo?: StoryPhotoConfig;
   drawing?: StoryDrawingConfig;
   /** An interactive sticker's responses, as the reader may know them. */
-  state?: StoryStickerState;
+  state?: StoryLayerState;
 }
 
 /** The story an "Add yours" response answers: its prompt and whose it is. */
@@ -417,7 +417,7 @@ export interface CreateStoryLayer {
   scale?: number;
   mediaId?: string;
   subtitle?: string;
-  style?: StoryTextStyle;
+  style?: StoryLayerStyle;
   poll?: StoryPollConfig;
   question?: StoryQuestionConfig;
   slider?: StorySliderConfig;
@@ -504,7 +504,7 @@ export interface StoryAnswerRequest {
 
 /** What a vote, a slide, an answer or a reminder answers: the sticker as the reader now knows it. */
 export interface StoryStickerStateResponse {
-  state: StoryStickerState;
+  state: StoryLayerState;
 }
 
 /** One response to the author's sticker: a vote, a slide or an answer. */
@@ -528,7 +528,7 @@ export interface StoryAddYoursPrompt {
   storyId: string;
   overlayId: string;
   text: string;
-  variant: StoryAddYoursVariant;
+  variant: StoryLayerAddYoursVariant;
   user: PostUser;
 }
 
@@ -552,7 +552,7 @@ export interface StoryAddYoursResponse {
 export interface StoryStickerEvent {
   storyId: string;
   overlayId: string;
-  state: StoryStickerState;
+  state: StoryLayerState;
 }
 
 /** `POST /stories/:id/replies`: the private mention the reply became. */
