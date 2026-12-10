@@ -38,6 +38,12 @@ public struct WatchVideoScreen: View {
   /// How many times a video still processing was read again.
   @State private var processingReads: Int = 0
 
+  func documentHead() -> DocumentHead {
+    guard let shown = post else { return loaded ? missingPostHead() : DocumentHead() }
+    let named = (shown.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+    return videoPageHead(words: shown.content.text, author: named.isEmpty ? shown.user.username : named)
+  }
+
   /// The suggestions are the context panel's: a wide window outside Deck mode.
   func hasSidebar() -> Bool { viewport.wide && !shell.deck }
 
@@ -161,6 +167,11 @@ public struct WatchVideoScreen: View {
         .titleReveal(.onScroll)
         .backLabel(String(localized: "common.back", defaultValue: "Back")),
     )
+    // The video's head once the reader has moved inside the app (`PageHead.bloom`): `<words> — <author> on Mention`,
+    // `noindex,follow`, no canonical; on the address the page was served for, the backend's video page stays.
+    .documentTitle(documentHead().title)
+    .documentMeta("description", documentHead().description)
+    .documentMeta("robots", documentHead().robots)
     .task(id: id) { await readPost() }
     // The queue follows the address: a playlist read once and kept while the reader moves through it, gone without `list`.
     .task(id: "\(id)|\(queueId ?? "")|\(shuffle)") {

@@ -1,0 +1,154 @@
+// What a page of the app says of itself in the document's head once the reader has moved inside the app (Bloom ADR 0013):
+// its title, description, robots and canonical, by the same rules and in the same words as the backend's page for that
+// address (docs/seo.md; `webShellRenderer.ts`, `videoPage.ts`, `appRoutePolicy.ts` on main), and as the original's `<SEO>`
+// did without the backend's word (`seoHandoff.ts`'s `profileSEOPolicy`, the post screen's `noindex,nofollow`).
+//
+// On the address the page was served for, the backend's head stays: the runtime holds these claims until the first
+// navigation, because the backend reads safety and visibility signals the app never receives. So a rule here never makes a
+// page MORE indexable than the backend would; when the app cannot know, it says `noindex`.
+//
+// One module for every screen: a screen asks for its page's head here (`profilePageHead`, `postPageHead`, …) and applies its
+// four fields as they are, `.documentTitle(head.title).documentMeta("description", head.description)
+// .documentMeta("robots", head.robots).documentLink("canonical", head.canonical)`; no screen spells a title, a robots value
+// or a canonical of its own. (A `ViewModifier` would apply them in one call; the DOM renderer draws none yet.)
+
+/// The brand every title names.
+public let pageBrand = "Mention"
+
+/// A page's head: what is none is not claimed (the head under it stays).
+public struct DocumentHead: Equatable {
+  public var title: String? = none
+  public var description: String? = none
+  public var robots: String? = none
+  public var canonical: String? = none
+}
+
+/// A profile's address as every canonical spells it: `@` literal, also in a federated `user@host` (docs/seo.md, URLs).
+public func profileCanonical(_ handle: String, channel: Bool = false) -> String {
+  var name = handle
+  while name.hasPrefix("@") { name = String(name.dropFirst()) }
+  let path = channel ? "/c/\(percentEncoded(name))" : "/@\(name.components(separatedBy: "@").map { percentEncoded($0) }.joined(separator: "@"))"
+  return "\(mentionWebBase)\(path)"
+}
+
+/// What the original's `profileSEOPolicy` says without the backend: a profile kept to followers or private is
+/// `noindex,nofollow`; one whose visibility is unknown (not read yet, a failed read) is too; a public one that opted out of
+/// search engines is `noindex,follow`; a public one is `index,follow`.
+public func profileRobots(visibility: String?, searchEngineIndexing: Bool?) -> String {
+  if visibility != "public" { return "noindex,nofollow" }
+  if searchEngineIndexing == false { return "noindex,follow" }
+  return "index,follow"
+}
+
+/// A person's (or a channel's) profile, at its root (`tab` none or "posts") or one of its tabs.
+///
+/// - Title: `Name (@handle) on Mention`, `@handle on Mention` without a name (the backend's).
+/// - Description: the bio, else `Name (@handle) is on Mention. See their posts, replies and media.`; none of their words
+///   when the profile is not public.
+/// - Robots: `profileRobots`; a tab is never indexed (`noindex,follow` at most): only the root is.
+/// - Canonical: the root's address, only on an indexed root. A tab is a page of its own, never a copy of the root, so it
+///   names none; a `noindex` page never points elsewhere.
+public func profilePageHead(
+  handle: String,
+  name: String?,
+  bio: String?,
+  visibility: String?,
+  searchEngineIndexing: Bool?,
+  tab: String? = none,
+  channel: Bool = false,
+) -> DocumentHead {
+  var username = handle
+  while username.hasPrefix("@") { username = String(username.dropFirst()) }
+  let shown = (name ?? "").trimmed()
+  let title = shown.isEmpty ? "@\(username) on \(pageBrand)" : "\(shown) (@\(username)) on \(pageBrand)"
+  let root = tab == none || tab == "posts" || tab == ""
+  var robots = profileRobots(visibility: visibility, searchEngineIndexing: searchEngineIndexing)
+  if !root && robots == "index,follow" { robots = "noindex,follow" }
+  let words = (bio ?? "").trimmed()
+  let generated = shown.isEmpty
+    ? "@\(username) is on \(pageBrand). See their posts, replies and media."
+    : "\(shown) (@\(username)) is on \(pageBrand). See their posts, replies and media."
+  let description = visibility == "public" && !words.isEmpty ? words : generated
+  return DocumentHead(
+    title: title,
+    description: description,
+    robots: robots,
+    canonical: root && robots == "index,follow" ? profileCanonical(username, channel: channel) : none,
+  )
+}
+
+/// A profile that could not be read (the original's "Profile unavailable").
+public func unavailableProfileHead() -> DocumentHead {
+  DocumentHead(title: "Profile unavailable", description: "This profile could not be loaded.", robots: "noindex,nofollow")
+}
+
+/// A post reached inside the app: the backend alone knows whether it may be indexed (its safety flags are not in the post
+/// the app reads), so `noindex,nofollow`, and no words of it: the author's name only (`Name on Mention`).
+public func postPageHead(author: String?) -> DocumentHead {
+  let who = (author ?? "").trimmed()
+  return DocumentHead(title: who.isEmpty ? pageBrand : "\(who) on \(pageBrand)", robots: "noindex,nofollow")
+}
+
+/// A post that is not there.
+public func missingPostHead() -> DocumentHead {
+  DocumentHead(title: "Post not found", robots: "noindex,nofollow")
+}
+
+/// A post's video page (`/watch/<id>`, `/clips/<id>`): `<words> — <author> on Mention`, else `Video by <author>`. Its
+/// indexing follows the post's, which the app cannot read: `noindex,follow`, and no canonical (a `noindex` page never
+/// points elsewhere; the backend's canonical, `/watch/<id>`, is on the served address).
+public func videoPageHead(words: String?, author: String?) -> DocumentHead {
+  let who = (author ?? "").trimmed()
+  let text = cutAtWord((words ?? "").trimmed(), 70)
+  let name = text.isEmpty ? (who.isEmpty ? "Video" : "Video by \(who)") : text
+  let title = who.isEmpty ? "\(name) on \(pageBrand)" : "\(name) — \(who) on \(pageBrand)"
+  return DocumentHead(title: title, description: (words ?? "").trimmed().isEmpty ? none : cutAtWord((words ?? "").trimmed(), 200), robots: "noindex,follow")
+}
+
+/// `/hashtag/<tag>`: `#tag on Mention`, indexed with its canonical spelling (lowercase, no `#`), as the original's screen.
+public func hashtagPageHead(_ tag: String) -> DocumentHead {
+  var name = tag.trimmed()
+  while name.hasPrefix("#") { name = String(name.dropFirst()) }
+  if name.isEmpty { return DocumentHead(title: pageBrand, robots: "noindex,follow") }
+  return DocumentHead(
+    title: "#\(name) on \(pageBrand)",
+    description: "The latest posts about #\(name) on \(pageBrand).",
+    robots: "index,follow",
+    canonical: "\(mentionWebBase)/hashtag/\(percentEncoded(name.lowercased()))",
+  )
+}
+
+/// The homepage.
+public func homePageHead() -> DocumentHead {
+  DocumentHead(
+    title: "\(pageBrand): a social network connected to the Fediverse",
+    description: "\(pageBrand) is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    robots: "index,follow",
+    canonical: "\(mentionWebBase)/",
+  )
+}
+
+/// `/explore`.
+public func explorePageHead() -> DocumentHead {
+  DocumentHead(
+    title: "Explore - \(pageBrand)",
+    description: "Discover trending topics, popular posts, and interesting people on \(pageBrand).",
+    robots: "index,follow",
+    canonical: "\(mentionWebBase)/explore",
+  )
+}
+
+/// A page of the app with no page of the backend's (lists, communities, a feed, a signed-in tool…): its title, and
+/// `noindex` as the backend's `X-Robots-Tag` says for it (`appRoutePolicy`), no canonical.
+public func appPageHead(_ title: String) -> DocumentHead {
+  DocumentHead(title: title.isEmpty ? pageBrand : "\(title) - \(pageBrand)", robots: "noindex")
+}
+
+/// `text` cut at the last word that fits `max` characters, with `…` when cut (the backend's `cutAtWord`).
+public func cutAtWord(_ text: String, _ max: Int) -> String {
+  if text.count <= max { return text }
+  let head = String(text.prefix(max - 1))
+  guard let space = head.lastIndex(of: " ") else { return "\(head)…" }
+  let cut = String(head[..<space]).trimmed()
+  return cut.isEmpty ? "\(head)…" : "\(cut)…"
+}

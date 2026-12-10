@@ -1,8 +1,10 @@
 // A hashtag's page (`app/(app)/hashtag/[tag].bloom`): `/hashtag/<tag>`. The tag as a title with its Subscribe button, the notices that
 // apply to it and the hashtag's posts. One source for the web and Android.
 //
-// Not here yet: the server-normalised address and its SEO (the document head waits on Bloom's head API).
+// Its head once the reader has moved inside the app is `hashtagPageHead` (`PageHead.bloom`); on the address the page was served
+// for, the backend's (with its verdict on the tag) stays.
 
+import Core
 import Feed
 import Follows
 import Profile
@@ -62,5 +64,9 @@ public struct HashtagScreen: View {
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .inPage(),
     )
+    .documentTitle(hashtagPageHead(hashtag()).title)
+    .documentMeta("description", hashtagPageHead(hashtag()).description)
+    .documentMeta("robots", hashtagPageHead(hashtag()).robots)
+    .documentLink("canonical", hashtagPageHead(hashtag()).canonical)
   }
 }

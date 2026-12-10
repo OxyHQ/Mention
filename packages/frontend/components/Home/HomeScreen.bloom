@@ -175,5 +175,10 @@ public struct HomeScreen: View {
       tabs = loaded
       if !loaded.contains(where: { $0.key == feed }) { feed = loaded.first?.key ?? "for_you" }
     }
+    // The homepage's head once the reader has moved inside the app (`PageHead.bloom`, the backend's words).
+    .documentTitle(homePageHead().title)
+    .documentMeta("description", homePageHead().description)
+    .documentMeta("robots", homePageHead().robots)
+    .documentLink("canonical", homePageHead().canonical)
   }
 }

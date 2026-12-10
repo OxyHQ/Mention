@@ -31,10 +31,5 @@ struct P: View {
       onReposts: { openList("reposts") },
       onQuotes: { push(Route.quotes(id: id)) },
     )
-    // A post reached inside the app has no word from the backend on whether a search engine may index it (its safety and
-    // visibility signals are not in the post the app reads; docs/seo.md): `noindex,nofollow`, as the original's
-    // `<SEO robots={authoritativeSEO?.robots || 'noindex,nofollow'}>`. On the address the page was served for, the
-    // backend's own robots stays (Bloom ADR 0013's handoff holds this claim until the first navigation).
-    .documentMeta("robots", "noindex,nofollow")
   }
 }

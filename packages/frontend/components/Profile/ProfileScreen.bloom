@@ -215,6 +215,24 @@ public struct ProfileScreen: View {
     return routed ?? "posts"
   }
 
+  /// What the document's head says of this profile once the reader has moved inside the app (`PageHead.bloom`, the backend's
+  /// rules): on the address the page was served for, the backend's own head stays.
+  func documentHead() -> DocumentHead {
+    if load == .notFound || load == .failed { return unavailableProfileHead() }
+    guard let account = user else { return DocumentHead() }
+    let shown = profileDisplayName(account.name, account.username)
+    return profilePageHead(
+      handle: account.username,
+      name: shown == account.username ? none : shown,
+      bio: account.bio ?? account.description,
+      visibility: design?.privacy?.profileVisibility,
+      searchEngineIndexing: design?.privacy?.searchEngineIndexing,
+      // A channel's tabs are chosen in place: its address stays `/c/<handle>`, the root.
+      tab: channel ? none : active(),
+      channel: channel,
+    )
+  }
+
   /// A tab's address (`profileTabHref`): `posts` is the bare profile, a lane `/@user/lane/<id>`, every other tab `/@user/<tab>`.
   func tabPath(_ key: String) -> String {
     let base = "/@\(user?.username ?? profileHandleKey(username))"
@@ -749,6 +767,7 @@ public struct ProfileScreen: View {
     // one strip, which go with the tab shown, so choosing a tab draws neither again and a kept tab keeps its list.
     let shownHead = head()
     let shownStrip = strip()
+    let pageHead = documentHead()
     ZStack {
       // The routed page in front draws its list with the head and the strip built here, once (`routedTabs`, below).
       if let tab = page { tab } else { tabList(active(), shownHead, shownStrip) }
@@ -818,6 +837,10 @@ public struct ProfileScreen: View {
         },
     )
     .scrollEdge(.auto)
+    .documentTitle(pageHead.title)
+    .documentMeta("description", pageHead.description)
+    .documentMeta("robots", pageHead.robots)
+    .documentLink("canonical", pageHead.canonical)
     .task(id: username) { await readProfile() }
     // A video just uploaded shows "Processing…" on the creator's own tab, which is read again every 15 seconds until the server
     // says it is ready (its adaptive stream made).

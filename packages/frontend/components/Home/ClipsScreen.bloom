@@ -242,23 +242,13 @@ public struct ClipsScreen: View {
 
   func loadMore() { Task { await model.more(read()) } }
 
-  /// The page's title (`SEO`): a post's clip is its author's, once its post is read (none until then: the head keeps what it has);
-  /// the reel is Clips' own.
-  /// The page's title for the reel in front (`SEO`): a clip is its author's; with no reel yet, Clips' own while the address names no post (none
-  /// otherwise: the head keeps what it has).
-  func documentTitle(_ shown: ClipReel?) -> String? {
-    if let reel = shown { return String(localized: "seo.post.title", args: ["author": reel.name], defaultValue: "{author} on Mention") }
-    if targetPostId == none { return String(localized: "seo.videos.title", defaultValue: "Videos - Mention") }
-    return none
-  }
-
-  /// The page's description: the clip in front's caption (none for a warned one, whose caption is covered); Clips' own with no reel yet.
-  func documentDescription(_ shown: ClipReel?) -> String? {
-    if let reel = shown { return reel.caption.isEmpty ? none : reel.caption }
-    if targetPostId == none {
-      return String(localized: "seo.videos.description", defaultValue: "Watch trending videos and discover new content on Mention.")
-    }
-    return none
+  /// What the page says of itself once the reader has moved inside the app (`PageHead.bloom`): the clip in front is its post's
+  /// video page (`<caption> — <author> on Mention`, `noindex,follow`, no canonical: the backend's canonical, `/watch/<id>`,
+  /// is on the address the page was served for); the reel with no post is a page of the app's own.
+  func documentHead(_ shown: ClipReel?) -> DocumentHead {
+    if let reel = shown { return videoPageHead(words: reel.caption, author: reel.name) }
+    if targetPostId == none { return appPageHead(String(localized: "videos.clips", defaultValue: "Clips")) }
+    return DocumentHead()
   }
 
   /// The reel in front: the one the list settled on, else the first.
@@ -356,10 +346,9 @@ public struct ClipsScreen: View {
     }
     .frame(width: .full, height: .full)
     .background(list.isEmpty ? .background : .black)
-    // What the page says of itself: a post's clip is one page, `/clips/<postId>`, whichever of its videos the address names.
-    .documentTitle(documentTitle(shown))
-    .documentMeta("description", documentDescription(shown))
-    .documentLink("canonical", "\(mentionWebBase)\(clipAddress(shown?.id ?? targetPostId))")
+    .documentTitle(documentHead(shown).title)
+    .documentMeta("description", documentHead(shown).description)
+    .documentMeta("robots", documentHead(shown).robots)
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(

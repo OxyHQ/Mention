@@ -123,6 +123,15 @@ public struct ExploreScreen: View {
             .label(String(localized: "common.search", defaultValue: "Search")),
         )
         .inPage(),
-    )
+    )    // The head once the reader has moved inside the app (`PageHead.bloom`): `/explore` is the backend's indexed page; a tab
+    // of it (`/explore/media`…) is a page of the app's own, `noindex`.
+    .documentTitle(documentHead().title)
+    .documentMeta("description", documentHead().description)
+    .documentMeta("robots", documentHead().robots)
+    .documentLink("canonical", documentHead().canonical)
+  }
+
+  func documentHead() -> DocumentHead {
+    routed == "all" ? explorePageHead() : appPageHead(String(localized: "explore.title", defaultValue: "Explore"))
   }
 }

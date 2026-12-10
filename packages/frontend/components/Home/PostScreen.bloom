@@ -265,7 +265,20 @@ public struct PostScreen: View {
       { BottomSheet { ReplyPreferencesSheet() } },
       { onDismiss: { preferencesOpen = false } },
     )
+    // The post's head once the reader has moved inside the app (`PageHead.bloom`): `noindex,nofollow` and only its author's
+    // name, since the app cannot read the safety signals the backend's page decides by; on the address the page was served
+    // for, the backend's head stays.
+    .documentTitle(documentHead().title)
+    .documentMeta("robots", documentHead().robots)
     .task(id: id) { await readPost() }
     .task(id: repliesKey()) { await readReplies() }
+  }
+
+  func documentHead() -> DocumentHead {
+    if let shown = focal {
+      let named = (shown.post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+      return postPageHead(author: named.isEmpty ? shown.post.user.username : named)
+    }
+    return loaded ? missingPostHead() : DocumentHead()
   }
 }
