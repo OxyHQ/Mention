@@ -61,7 +61,8 @@ export type StoryAudience = (typeof STORY_AUDIENCES)[number];
 /**
  * A layer over a story: words, a sticker, a link or a person named on it; a hashtag, a place, a
  * song, a photo or a GIF of the author's, an emoji, the author's avatar; and the interactive
- * stickers (a poll, a question, an emoji slider, a countdown, "Add yours", a reveal) and a drawing.
+ * stickers (a poll, a question, an emoji slider, a countdown, "Add yours", a reveal), a drawing,
+ * and a reply the story answers (its words, its author's name and picture).
  */
 export const STORY_OVERLAY_KINDS = [
   'text',
@@ -82,6 +83,7 @@ export const STORY_OVERLAY_KINDS = [
   'add_yours',
   'reveal',
   'drawing',
+  'reply',
 ] as const;
 export type StoryLayerKind = (typeof STORY_OVERLAY_KINDS)[number];
 
@@ -281,7 +283,7 @@ export interface StoryLayer {
   mediaId?: string;
   /** A GIF's looping video. */
   videoUrl?: string;
-  /** The line under the words: a song's artist. */
+  /** The line under the words: a song's artist, a reply's author's name. */
   subtitle?: string;
   style?: StoryLayerStyle;
   poll?: StoryPollConfig;
