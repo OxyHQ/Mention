@@ -20,7 +20,6 @@ import { getDb } from '../../db/postgres';
 import { watchHistory, watchHistorySettings } from '../../db/schema/watch';
 import { ApiError } from '../../utils/error';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../../utils/chronoCursor';
-import { feedSeenPostsService } from '../feed/FeedSeenPostsService';
 import { forgetViewerVideoSignals, isVideoCompleted, recordVideoWatchSignal } from './videoSignals';
 
 /** A row is rewritten at most this often, unless the reader moved to another of the post's videos. */
@@ -166,7 +165,13 @@ export async function recordWatchPosition(
           durationSec: effectiveDuration,
         });
         if (isVideoCompleted(position, effectiveDuration)) {
-          void feedSeenPostsService.markPostsConsumed?.(readerId, [postId]);
+          // Loaded here, not at the top: post hydration imports this module, and
+          // the seen service opens its Redis client as soon as it is imported.
+          void import('../feed/FeedSeenPostsService.js')
+            .then(({ feedSeenPostsService }) =>
+              feedSeenPostsService.markPostsConsumed(readerId, [postId]),
+            )
+            .catch(() => undefined);
         }
       }
     }
