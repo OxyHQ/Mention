@@ -8,6 +8,7 @@
 
 import Post
 import MentionTypes
+import Telemetry
 
 /// How many viewports before the end the next page is asked for (`LOAD_MORE_THRESHOLD`): a feed page
 /// runs the whole gather-rank-hydrate pipeline server-side, and at one screen of lead a steady scroll
@@ -109,9 +110,25 @@ public struct FeedList: View {
   var refreshing: Bool = false
   /// A pull to refresh (native; `.refreshable` draws nothing on the DOM).
   var onRefresh: () -> Void = {}
+  /// What the reader saw (`useFeedImpressionTracker`): the feed's impression session, one per feed and reader.
+  @State private var seen = ImpressionSession()
 
   /// The empty state is a row under the strip and the row after it; without them it is the list's own.
   func emptyIsRow() -> Bool { strip != none || after != none }
+
+  /// A post row on screen and off it (`onViewableItemsChanged` and the web feed's observer, half of a post): the feed's impressions,
+  /// for a feed that has a descriptor to attribute them to.
+  func impression() -> ((String, Bool) -> Void)? {
+    guard let descriptor = feedDescriptor else { return none }
+    return { id, visible in
+      let tracker = seen.tracker(descriptor)
+      if visible {
+        tracker.setVisible(id, at: ContinuousClock.now.milliseconds)
+      } else {
+        tracker.setHidden(id, at: ContinuousClock.now.milliseconds)
+      }
+    }
+  }
 
   var body: some View {
     VirtualList(
@@ -132,6 +149,7 @@ public struct FeedList: View {
             muted: muted,
             feedDescriptor: feedDescriptor,
             card: card,
+            onSeen: impression(),
           )
         }
       },
@@ -144,6 +162,7 @@ public struct FeedList: View {
     .headerContent(header ?? VStack(spacing: .none) {})
     .emptyState(emptyIsRow() ? VStack(spacing: .none) {} : (empty ?? VStack(spacing: .none) {}))
     .footerContent(footer ?? VStack(spacing: .none) {})
+    .onDisappear { seen.end() }
   }
 }
 
@@ -154,13 +173,15 @@ public struct FeedRowView: View {
   var muted: Bool = true
   var feedDescriptor: String? = none
   var card: ((FeedInterstitialSlot, Int) -> View)? = none
+  /// A post row on screen (half of it) and off it, by the post's id: the feed's impressions. A card has no post to report.
+  var onSeen: ((String, Bool) -> Void)? = none
 
   var body: some View {
     switch row {
     case let .interstitial(slot, ordinal):
       if let card { card(slot, ordinal) }
     case let .post(post):
-      FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor)
+      FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor, onSeen: onSeen)
     }
   }
 }
@@ -171,6 +192,7 @@ struct FeedPostCell: View {
   let actions: FeedActions
   var muted: Bool = true
   var feedDescriptor: String? = none
+  var onSeen: ((String, Bool) -> Void)? = none
 
   var body: some View {
     // A repost draws its original: what a press acts on is the post shown.
@@ -213,6 +235,7 @@ struct FeedPostCell: View {
         indent: indent,
         prebuilt: row.prebuilt,
       )
+      .onVisible { visible in if let onSeen { onSeen(row.item.id, visible) } }
       // The links under the post are indented as it is.
       VStack(alignment: .leading, spacing: .none) {
       if showThread {
