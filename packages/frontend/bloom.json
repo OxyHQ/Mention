@@ -43,6 +43,16 @@
     ],
     "platforms": { "ios": 17, "android": 26, "web": true },
   },
+  // The web's documents (Bloom ADR 0013): `bloom build web` writes the Worker (`.bloom/dist/web-worker/index.js`, run by
+  // `deploy/web/wrangler.toml`) that answers every address that is no file of the build by asking the backend for that
+  // page of mention.org (`X-Bloom-Document: parts`) and merging its head, first frame and status into the build's page.
+  // The backend stays the one authority on what a search engine is told (docs/seo.md: titles, JSON-LD, noindex, canonicals,
+  // real 404s, the canonical-spelling 301s); robots.txt, the sitemaps, oEmbed, `/.well-known/…` and ActivityPub are its
+  // answers, relayed. `host` is mention.org on every host, so beta.mention.org shows production's canonicals (and stays
+  // `noindex` as a beta).
+  "web": {
+    "documents": { "origin": "https://api.mention.org", "host": "mention.org" },
+  },
   "dependencies": {
     "Bloom": "23.13.0",
     // BloomUI (AppShell, Deck, Sidebar, SettingsDialog) and the Oxy account (oxy's core package: OxyCore, OxyClient, OxyHost) from the

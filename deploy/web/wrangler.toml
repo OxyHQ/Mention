@@ -16,25 +16,31 @@
 # `.github/scripts/check-web-worker-targets.mjs` (run by `validate-workflows.mjs`) fails CI if the name or
 # the host is one another Worker owns.
 name = "mention-web"
-main = "worker.js"
+# The Worker is Bloom's, written by `bloom build web` from `packages/frontend/bloom.json` (its `web` section and the
+# app's routes; Bloom ADR 0013): it serves the build's files, answers every other address with the build's page merged
+# with that page's document from the backend (head, JSON-LD, first frame, status), relays what the backend answers itself
+# (robots.txt, sitemaps, oEmbed, redirects, `/.well-known/…`), and keeps a beta out of search results.
+main = "../../packages/frontend/.bloom/dist/web-worker/index.js"
 compatibility_date = "2026-09-09"
 
 workers_dev = false
 preview_urls = false
 
-# The build's output: one `index.html` (`<base href="/">`, absolute `/entry.js` and `/chunk-*.js`), a
-# client-routed page, so a deep link needs the fallback below. The worker only adds headers and keeps
-# `/@handle` readable (`worker.js`).
+# The build's output: one `index.html` (`<base href="/">`, absolute `/entry.js` and `/chunk-*.js`). No single-page
+# fallback here: an address that is no file is the Worker's to answer (its document, and a real 404 for an address no
+# route of the app matches).
 [assets]
 binding = "ASSETS"
 directory = "../../packages/frontend/.bloom/dist/web"
 run_worker_first = true
-not_found_handling = "single-page-application"
+not_found_handling = "none"
 
 # THE ONE LINE THAT MOVES THE APP FROM BETA TO THE NORMAL DOMAIN: `beta.mention.org` becomes `mention.org`.
 # Valid only once `mention.org` no longer reaches the app through the backend's proxy (the bridge Worker
 # `mention-org-bridge` and `apexFrontendProxy`, docs/mention-org-domain-move.md) and the API's CORS list
-# admits the origin. A Worker custom domain refuses a hostname that already has externally managed DNS
+# admits the origin, and once the backend reads the reader's address and the edge's crawler verdict from what this
+# Worker forwards (today every page request reaches the backend from Cloudflare's own address; docs/seo.md,
+# "The Bloom document origin"). A Worker custom domain refuses a hostname that already has externally managed DNS
 # records (code 100117), which `beta.mention.org` does not.
 [[routes]]
 pattern = "beta.mention.org"

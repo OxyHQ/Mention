@@ -207,7 +207,8 @@ jobs:
           if grep -qi '^cf-mitigated: challenge' <<<"$headers"; then
             echo "::notice::https://$host/p/smoke meets Cloudflare's managed challenge (zone security); the deep link is left to a browser."
           else
-            grep -q '^HTTP/[0-9.]* 200' <<<"$headers" || { echo "::error::https://$host/p/smoke did not answer 200"; exit 1; }
+            # No post is called "smoke": the backend's document says 404 (Bloom ADR 0013), and the body is still the app.
+            grep -q -E '^HTTP/[0-9.]* (200|404)' <<<"$headers" || { echo "::error::https://$host/p/smoke did not answer the app's page"; exit 1; }
             grep -q '/entry.js' "$RUNNER_TEMP/deep.html"
           fi
           missing="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"

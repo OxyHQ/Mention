@@ -19,6 +19,10 @@ dist="$root/packages/frontend/.bloom/dist/web"
 for file in index.html entry.js bloom.css; do
   [ -f "$dist/$file" ] || { echo "build.sh: $dist/$file was not written" >&2; exit 1; }
 done
+# The Worker Bloom writes beside the build (bloom.json's `web`, Bloom ADR 0013), which `wrangler.toml` runs.
+worker="$root/packages/frontend/.bloom/dist/web-worker/index.js"
+[ -f "$worker" ] || { echo "build.sh: $worker was not written (a compiler without Bloom ADR 0013's Worker?)" >&2; exit 1; }
+grep -q 'https://api.mention.org' "$worker" || { echo "build.sh: the Worker does not ask https://api.mention.org for the pages" >&2; exit 1; }
 grep -a -q 'https://api.mention.org' "$dist/entry.js" || { echo "build.sh: the page does not read https://api.mention.org" >&2; exit 1; }
 if grep -a -q 'localhost:4110' "$dist"/*.js; then
   echo "build.sh: the bundle reads the backend's localhost port; it was not built with --release" >&2

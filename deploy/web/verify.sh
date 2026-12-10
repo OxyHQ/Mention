@@ -52,7 +52,8 @@ echo "$chunk: $(c -I "https://$host/$chunk" | grep -i cache-control | tr -d '\r'
 c -I "https://$host/$chunk" | grep -q -i 'immutable' || bad "a hashed chunk is not immutable"
 deep="$(c -o /dev/null -w '%{http_code} %{content_type}' -H 'Accept: text/html' -H 'Sec-Fetch-Mode: navigate' "https://$host/@someone")"
 echo "/@someone -> $deep"
-[[ "$deep" == "200 text/html"* ]] || bad "a deep link does not answer the shell"
+# A profile nobody has is the backend's real 404, still the app's page.
+[[ "$deep" == "200 text/html"* || "$deep" == "404 text/html"* ]] || bad "a deep link does not answer the app's page"
 missing="$(c -o /dev/null -w '%{http_code}' "https://$host/chunk-notthere.js")"
 echo "missing chunk -> $missing"
 [[ "$missing" == 404 ]] || bad "a missing chunk is not 404"
