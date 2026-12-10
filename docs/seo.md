@@ -122,11 +122,11 @@ The Worker reaches this service from Cloudflare's own address, so without more
 the verdict for the Worker's subrequest. With the key it shares with this
 service, the Worker sends on every request to the origin:
 
-| Header | Value |
-| --- | --- |
-| `X-Bloom-Edge-Key` | the shared key (`BLOOM_EDGE_KEY`) |
-| `X-Bloom-Client-IP` | the reader's address (their `CF-Connecting-IP`) |
-| `X-Bloom-Verified-Bot` | `1` or `0`: the edge's verdict for the reader |
+| Header                 | Value                                           |
+| ---------------------- | ----------------------------------------------- |
+| `X-Bloom-Edge-Key`     | the shared key (`BLOOM_EDGE_KEY`)               |
+| `X-Bloom-Client-IP`    | the reader's address (their `CF-Connecting-IP`) |
+| `X-Bloom-Verified-Bot` | `1` or `0`: the edge's verdict for the reader   |
 
 `middleware/bloomEdgeIdentity.ts`, mounted before every other middleware,
 compares the key in constant time. When it matches, the reader's address (an
