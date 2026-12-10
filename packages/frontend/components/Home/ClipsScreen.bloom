@@ -624,9 +624,11 @@ struct ClipOverlay: View {
         .showZeroCounts()
         .countFormat(clipsCount)
       }
-      // `styles.overlay`: 16 at the sides, 20 above and below.
+      // `styles.overlay`: 16 at the sides, 20 above and below, and above the bars the reel runs under (the tab bar, the gesture bar):
+      // the content's safe area, the screen's chrome room (the original's `bottom: tabBarHeight`). The shade still reaches the page's foot.
       .padding(.horizontal, .lg)
       .padding(.vertical, .xl)
+      .safeAreaPadding(.bottom, .content)
       .frame(width: .full)
     }
     .frame(width: .full)
