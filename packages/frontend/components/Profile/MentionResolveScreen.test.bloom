@@ -1,0 +1,32 @@
+// `/mention`'s pure parts (`utils/__tests__/resolveMention.test.ts`): the request, the answer's handle and the acct a link spells.
+
+import Profile
+
+test("mention: a source link is asked of the federation route") {
+  let request = mentionResolveRequest("https://bridge.example/users/opaque")
+  #expect(request.path == "/federation/resolve")
+  #expect(request.query["handle"] == "https://bridge.example/users/opaque")
+}
+
+test("mention: only a verified Oxy identity opens a profile") {
+  #expect(mentionResolvedHandle(try JSON.parse("{\"actor\":{\"oxyUserId\":\"u1\",\"handle\":\"@ana@social.example\"}}")) == "ana@social.example")
+  #expect(mentionResolvedHandle(try JSON.parse("{\"actor\":{\"handle\":\"ana@social.example\"}}")) == none)
+  #expect(mentionResolvedHandle(try JSON.parse("{\"actor\":null}")) == none)
+}
+
+test("mention: the route resolves links only") {
+  #expect(mentionSourceValid("https://social.example/@ana"))
+  #expect(mentionSourceValid("HTTP://social.example/@ana"))
+  #expect(!mentionSourceValid("ana@social.example"))
+  #expect(!mentionSourceValid(""))
+}
+
+test("mention: the second ask is the acct a /@handle path spells") {
+  #expect(mentionAcctCandidate("https://social.example/@ana") == "ana@social.example")
+  #expect(mentionAcctCandidate("https://bridge.example/@ana@other.example/") == "ana@other.example")
+  #expect(mentionAcctCandidate("https://bridge.example/users/opaque") == none)
+  #expect(mentionAcctCandidate("https://social.example/@ana?x=1") == none)
+  #expect(mentionAcctCandidate("https://social.example/@ana#top") == none)
+  #expect(mentionAcctCandidate("https://me@social.example/@ana") == none)
+  #expect(mentionAcctCandidate("https://localhost/@ana") == none)
+}
