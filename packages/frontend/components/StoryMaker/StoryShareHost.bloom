@@ -26,6 +26,9 @@ public struct StoryShareSheetHost: View {
     }
     .sizing(.fullScreen)
     .scrollable(false)
+    // The editor full screen to its edges, as Instagram's: no handle, no inset panel.
+    .dragIndicator(.hidden)
+    .bleed()
   }
 }
 

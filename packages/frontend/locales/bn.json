@@ -4142,7 +4142,8 @@
       "more": "আরও",
       "fewerTools": "কম টুল দেখান",
       "moreTools": "আরও টুল দেখান",
-      "mentionShort": "উল্লেখ করুন"
+      "mentionShort": "উল্লেখ করুন",
+      "closeFriendsShort": "ঘনিষ্ঠ বন্ধু"
     },
     "delete": {
       "message": "এটি সবার জন্য সরিয়ে দেওয়া হবে।",

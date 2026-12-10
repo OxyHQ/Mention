@@ -4138,7 +4138,8 @@
       "more": "更多",
       "fewerTools": "收起工具",
       "moreTools": "显示更多工具",
-      "mentionShort": "提及"
+      "mentionShort": "提及",
+      "closeFriendsShort": "密友"
     },
     "delete": {
       "message": "将对所有人删除。",

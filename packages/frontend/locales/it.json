@@ -4178,7 +4178,8 @@
       "more": "Altro",
       "fewerTools": "Mostra meno strumenti",
       "moreTools": "Mostra più strumenti",
-      "mentionShort": "Menziona"
+      "mentionShort": "Menziona",
+      "closeFriendsShort": "Amici più stretti"
     },
     "delete": {
       "message": "Verrà rimossa per tutti.",

@@ -4142,7 +4142,8 @@
       "more": "More",
       "fewerTools": "Show fewer tools",
       "moreTools": "Show more tools",
-      "mentionShort": "Mention"
+      "mentionShort": "Mention",
+      "closeFriendsShort": "Close friends"
     },
     "delete": {
       "message": "It will be removed for everyone.",

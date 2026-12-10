@@ -4142,7 +4142,8 @@
       "more": "और",
       "fewerTools": "कम टूल दिखाएँ",
       "moreTools": "और टूल दिखाएँ",
-      "mentionShort": "उल्लेख करें"
+      "mentionShort": "उल्लेख करें",
+      "closeFriendsShort": "करीबी दोस्त"
     },
     "delete": {
       "message": "इसे सभी के लिए हटा दिया जाएगा।",

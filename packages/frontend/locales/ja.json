@@ -4138,7 +4138,8 @@
       "more": "その他",
       "fewerTools": "ツールを減らして表示",
       "moreTools": "ツールをさらに表示",
-      "mentionShort": "メンション"
+      "mentionShort": "メンション",
+      "closeFriendsShort": "親しい友達"
     },
     "delete": {
       "message": "すべての人から削除されます。",

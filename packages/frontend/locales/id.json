@@ -4138,7 +4138,8 @@
       "more": "Lainnya",
       "fewerTools": "Tampilkan lebih sedikit alat",
       "moreTools": "Tampilkan lebih banyak alat",
-      "mentionShort": "Sebut"
+      "mentionShort": "Sebut",
+      "closeFriendsShort": "Teman dekat"
     },
     "delete": {
       "message": "Story ini akan dihapus untuk semua orang.",

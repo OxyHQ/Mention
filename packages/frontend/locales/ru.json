@@ -4222,7 +4222,8 @@
       "more": "Ещё",
       "fewerTools": "Показать меньше инструментов",
       "moreTools": "Показать больше инструментов",
-      "mentionShort": "Упомянуть"
+      "mentionShort": "Упомянуть",
+      "closeFriendsShort": "Близкие друзья"
     },
     "delete": {
       "message": "Она будет удалена для всех.",

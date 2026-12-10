@@ -4142,7 +4142,8 @@
       "more": "Diğer",
       "fewerTools": "Daha az araç göster",
       "moreTools": "Daha fazla araç göster",
-      "mentionShort": "Bahset"
+      "mentionShort": "Bahset",
+      "closeFriendsShort": "Yakın arkadaşlar"
     },
     "delete": {
       "message": "Herkes için kaldırılacak.",

@@ -4142,7 +4142,8 @@
       "more": "Mehr",
       "fewerTools": "Weniger Werkzeuge anzeigen",
       "moreTools": "Mehr Werkzeuge anzeigen",
-      "mentionShort": "Erwähnen"
+      "mentionShort": "Erwähnen",
+      "closeFriendsShort": "Enge Freunde"
     },
     "delete": {
       "message": "Sie wird für alle entfernt.",

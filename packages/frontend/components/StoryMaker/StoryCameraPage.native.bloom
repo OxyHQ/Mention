@@ -138,6 +138,8 @@ public struct StoryCameraPage: View {
         )
         .sizing(.fullScreen)
         .scrollable(false)
+        .dragIndicator(.hidden)
+        .bleed()
       },
       { onDismiss: { camera.composed() } },
     )

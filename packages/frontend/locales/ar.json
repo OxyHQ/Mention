@@ -4301,7 +4301,8 @@
       "more": "المزيد",
       "fewerTools": "عرض أدوات أقل",
       "moreTools": "عرض أدوات أكثر",
-      "mentionShort": "إشارة"
+      "mentionShort": "إشارة",
+      "closeFriendsShort": "الأصدقاء المقربون"
     },
     "delete": {
       "message": "ستتم إزالتها للجميع.",
