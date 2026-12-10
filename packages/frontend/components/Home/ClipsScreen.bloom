@@ -13,7 +13,11 @@
 //
 // The author's row has Oxy's compact follow button beside it until the reader follows them; the row opens their Clips.
 //
-// Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport.
+// The reel in front may float in picture in picture (`allowsPictureInPicture={isWatched}`): on the web the browser's own picture in
+// picture of its video, which the neighbours that only buffer never offer.
+//
+// Not drawn yet: the repost bubble, and on Android the activity's picture in picture with its transport (`usePipTransportActions`):
+// Bloom's Android `Video` has no picture in picture yet.
 
 import Core
 import Feed
@@ -773,6 +777,8 @@ struct ClipVideo: View {
         }
         Video(player: player)
         .poster(poster)
+        // Only the reel being watched may float (`isWatched`): the preloaded neighbours buffer but never enter it.
+        .allowsPictureInPicture(active)
         .onTimeUpdate { seconds in playback?.position(seconds, duration: player.duration) }
         // A wide reel is drawn whole on the black; on a wide window a tall one is too (`frameMedia`: a 9:16 clip is far from
         // the column's shape), centred with the black at its sides, else it fills the page.
