@@ -150,7 +150,11 @@ public struct StoryCameraPage: View {
           StoryGallerySheet(
             onPick: { picked in
               galleryOpen = false
-              camera.compose(picked)
+              // The composer's sheet opens once the gallery's has gone (one sheet comes up as the other goes down).
+              Task {
+                try? await sleep(for: .milliseconds(350.0))
+                camera.compose(picked)
+              }
             },
             onCamera: { galleryOpen = false },
             onClose: { galleryOpen = false },
