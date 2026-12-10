@@ -161,7 +161,7 @@ func postLaneIdOf(_ value: String) -> String? { value == postNoLane ? none : val
 public struct PostMenuLanes {
   public var lanes: [LaneSummary] = []
   public var loading: Bool = false
-  public var move: (String?) -> Void = { _ in }
+  public var move: (HydratedPost, String?) -> Void = { _, _ in }
   public var manage: () -> Void = {}
 
   public init() {}
@@ -170,7 +170,7 @@ public struct PostMenuLanes {
 /// "Reply options" (`PostReplySettingsSubmenu`): who can reply and whether the post can be quoted; each change is
 /// written at once, and a refused write puts it back.
 public struct PostMenuReplySettings {
-  public var change: ([ReplyPermission], Bool) -> Void = { _, _ in }
+  public var change: (HydratedPost, [ReplyPermission], Bool) -> Void = { _, _, _ in }
 
   public init() {}
 }
@@ -179,6 +179,8 @@ public struct PostMenuReplySettings {
 /// `buildPostMenuActions` entry): by row, the post it was opened on. Without one a row is not drawn.
 public struct PostMenuHandlers {
   public var actions: [String: (HydratedPost) -> Void] = [:]
+  /// Rows whose write needs the feed the menu was opened on ("Show less like this" leaves that feed).
+  public var feedActions: [String: (HydratedPost, String?) -> Void] = [:]
   public var lanes: PostMenuLanes? = none
   public var replySettings: PostMenuReplySettings? = none
 
@@ -188,6 +190,13 @@ public struct PostMenuHandlers {
   public func binding(_ row: PostMenuRow, _ run: (HydratedPost) -> Void) -> PostMenuHandlers {
     var next = self
     next.actions[row.rawValue] = run
+    return next
+  }
+
+  /// The row's write, given the feed the menu was opened on.
+  public func bindingWithFeed(_ row: PostMenuRow, _ run: (HydratedPost, String?) -> Void) -> PostMenuHandlers {
+    var next = self
+    next.feedActions[row.rawValue] = run
     return next
   }
 
@@ -202,12 +211,16 @@ public struct PostMenuHandlers {
       // Rows that act by themselves (the host's `onArticle`/`onLink`, the clipboard).
       return true
     default:
-      return actions[row.rawValue] != none
+      return actions[row.rawValue] != none || feedActions[row.rawValue] != none
     }
   }
 
-  func run(_ row: PostMenuRow, _ post: HydratedPost) {
-    if let action = actions[row.rawValue] { action(post) }
+  func run(_ row: PostMenuRow, _ post: HydratedPost, feed: String? = none) {
+    if let action = actions[row.rawValue] {
+      action(post)
+    } else if let action = feedActions[row.rawValue] {
+      action(post, feed)
+    }
   }
 }
 
@@ -410,36 +423,38 @@ public struct PostMenuButton: View {
   var lessLikeThisAvailable: Bool = false
 
   @Environment(\.postMenuHandlers) private var handlers
+  /// The post with what the reader's menu changed of it drawn over it (pinned, its lane, who can reply…).
+  func shown() -> HydratedPost { PostEngagement.shared.overlaid(post) }
   @Environment(\.postReplyHighlights) private var highlights
 
   /// A row's words: Pin and Heart say Unpin and Remove heart once the reply carries them.
   func rowLabel(_ row: PostMenuRow) -> String {
-    if row == .pinReply && highlights.isPinned(post.id) { return String(localized: "watch.replies.unpin", defaultValue: "Unpin") }
-    if row == .heartReply && highlights.isHearted(post.id) {
+    if row == .pinReply && highlights.isPinned(shown().id) { return String(localized: "watch.replies.unpin", defaultValue: "Unpin") }
+    if row == .heartReply && highlights.isHearted(shown().id) {
       return String(localized: "watch.replies.removeHeart", defaultValue: "Remove heart")
     }
-    return postMenuLabel(row, post)
+    return postMenuLabel(row, shown())
   }
 
   /// A row's glyph: Pin's and Heart's follow the reply's marks.
   func rowGlyph(_ row: PostMenuRow) -> Glyph {
-    if row == .pinReply && highlights.isPinned(post.id) { return .unpin }
-    if row == .heartReply && highlights.isHearted(post.id) { return .heartFill }
-    return postMenuGlyph(row, post)
+    if row == .pinReply && highlights.isPinned(shown().id) { return .unpin }
+    if row == .heartReply && highlights.isHearted(shown().id) { return .heartFill }
+    return postMenuGlyph(row, shown())
   }
 
   /// A plain row chosen: the ones that act by themselves, else the host's write.
   func choose(_ row: PostMenuRow) {
     if row == .pinReply {
-      highlights.togglePin?(post)
+      highlights.togglePin?(shown())
     } else if row == .heartReply {
-      highlights.toggleHeart?(post)
+      highlights.toggleHeart?(shown())
     } else if row == .article {
-      onArticle(post.attachments.article?.articleId ?? post.id)
+      onArticle(shown().attachments.article?.articleId ?? shown().id)
     } else if row == .copyLink {
-      if let address = link { Task { await Pasteboard.general.setString(address) } } else { postCopyLink(post.id) }
+      if let address = link { Task { await Pasteboard.general.setString(address) } } else { postCopyLink(shown().id) }
     } else {
-      handlers.run(row, post)
+      handlers.run(row, shown(), feed: feedDescriptor)
     }
   }
 
@@ -447,12 +462,12 @@ public struct PostMenuButton: View {
     let label = String(localized: "postActions.title", defaultValue: "Post options")
     let session = MentionSession.shared
     let groups = postMenuGroups(
-      post,
+      shown(),
       PostMenuContext(
         signedIn: session.signedIn,
         viewerId: session.accountId ?? "",
         source: feedDescriptor,
-        lessLikeThisAvailable: lessLikeThisAvailable,
+        lessLikeThisAvailable: lessLikeThisAvailable || PostMenuState.shared.lessLikeThis,
         // "Add community note" is offered where the app bound it (`communityNoteMenuHandlers`: notes available here).
         canWriteNote: handlers.offers(.communityNote),
         marksReplies: highlights.marks,
@@ -460,8 +475,8 @@ public struct PostMenuButton: View {
     )
       .map { group in group.filter { handlers.offers($0) } }
       .filter { !$0.isEmpty }
-    let permission = post.metadata.replyPermission ?? [.anyone]
-    let quotesOff = post.metadata.quotesDisabled ?? false
+    let permission = shown().metadata.replyPermission ?? [.anyone]
+    let quotesOff = shown().metadata.quotesDisabled ?? false
     Menu(
       trigger ?? VStack { Icon(.moreFill).size("18").foregroundStyle(.muted) }
         .padding(.horizontal, .sm)
@@ -478,14 +493,14 @@ public struct PostMenuButton: View {
         Section {
           for row in group {
             if row == .sources {
-              Submenu(postMenuLabel(row, post)) {
-                for source in post.attachments.sources ?? [] {
+              Submenu(postMenuLabel(row, shown())) {
+                for source in shown().attachments.sources ?? [] {
                   Item(postSourceLabel(source)).icon(.linkM).onPress { onLink(source.url) }
                 }
               }
-              .icon(postMenuGlyph(row, post))
+              .icon(postMenuGlyph(row, shown()))
             } else if row == .moveToLane {
-              Submenu(postMenuLabel(row, post)) {
+              Submenu(postMenuLabel(row, shown())) {
                 // The lanes are a radio group, "No lane" first (`DropdownMenuRadioGroup`, its value the lane's id).
                 Section {
                   Item(String(localized: "lanes.picker.none", defaultValue: "No lane"))
@@ -494,17 +509,17 @@ public struct PostMenuButton: View {
                 }
                 .selection(
                   Binding(
-                    get: post.lane?.id ?? postNoLane,
-                    set: { value in handlers.lanes?.move(postLaneIdOf(value)) },
+                    get: shown().lane?.id ?? postNoLane,
+                    set: { value in handlers.lanes?.move(shown(), postLaneIdOf(value)) },
                   ),
                 )
                 Divider()
                 Item(String(localized: "lanes.picker.manage", defaultValue: "Manage lanes"))
                 .onPress { handlers.lanes?.manage() }
               }
-              .icon(postMenuGlyph(row, post))
+              .icon(postMenuGlyph(row, shown()))
             } else if row == .replyOptions {
-              Submenu(postMenuLabel(row, post)) {
+              Submenu(postMenuLabel(row, shown())) {
                 // Who can reply: anyone or nobody are a radio group (`DropdownMenuRadioGroup`); the audiences below it
                 // are checkboxes, and each keeps the menu open so several can be chosen in one visit.
                 Section {
@@ -523,7 +538,7 @@ public struct PostMenuButton: View {
                     set: {
                       value in
                       handlers.replySettings
-                      ?.change([value == "nobody" ? .nobody : .anyone], quotesOff)
+                      ?.change(shown(), [value == "nobody" ? .nobody : .anyone], quotesOff)
                     },
                   ),
                 )
@@ -533,21 +548,21 @@ public struct PostMenuButton: View {
                 .keepOpen()
                 .onPress {
                   handlers.replySettings
-                  ?.change(postToggleAudience(permission, .followers), quotesOff)
+                  ?.change(shown(), postToggleAudience(permission, .followers), quotesOff)
                 }
                 Item("People you follow")
                 .checked(permission.contains(.following))
                 .keepOpen()
                 .onPress {
                   handlers.replySettings
-                  ?.change(postToggleAudience(permission, .following), quotesOff)
+                  ?.change(shown(), postToggleAudience(permission, .following), quotesOff)
                 }
                 Item("People you mention")
                 .checked(permission.contains(.mentioned))
                 .keepOpen()
                 .onPress {
                   handlers.replySettings
-                  ?.change(postToggleAudience(permission, .mentioned), quotesOff)
+                  ?.change(shown(), postToggleAudience(permission, .mentioned), quotesOff)
                 }
                 Divider()
                 Item(
@@ -558,12 +573,12 @@ public struct PostMenuButton: View {
                 )
                 .checked(!quotesOff)
                 .keepOpen()
-                .onPress { handlers.replySettings?.change(permission, !quotesOff) }
+                .onPress { handlers.replySettings?.change(shown(), permission, !quotesOff) }
               }
-              .icon(postMenuGlyph(row, post))
+              .icon(postMenuGlyph(row, shown()))
             } else if postMenuDestructive(row) {
-              Item(postMenuLabel(row, post))
-              .icon(postMenuGlyph(row, post))
+              Item(postMenuLabel(row, shown()))
+              .icon(postMenuGlyph(row, shown()))
               .destructive()
               .onPress { choose(row) }
             } else {

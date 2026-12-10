@@ -117,6 +117,9 @@ struct RootLayout: View {
       .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
       // The community-note flows (write, rate, about), one sheet for the app.
       .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
+      // The sheets a post menu's row opens: Report and a promoted post's Post info.
+      .sheet(PostMenuState.shared.reportOpen, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+      .sheet(PostMenuState.shared.postInfoOpen, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
       // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.
       .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
     }
@@ -157,6 +160,8 @@ struct RootLayout: View {
     }
     // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
     .task(id: session.accountId ?? "") { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
+    // What the post menu's rows read for the reader, once per account: their lanes ("Move to lane") and whether "Show less like this" is offered.
+    .task(id: session.accountId ?? "") { await PostMenuState.shared.load(session.client(language: locale.identifier), signedIn: session.signedIn) }
     // The welcome gate (`WelcomeRedirectGate`): the reader's settings, once per account, and an account the server says has not been
     // through `/welcome` sent there, back to where it was going after.
     .task(id: session.accountId ?? "") { await ViewerSettings.shared.load() }

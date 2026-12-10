@@ -72,6 +72,131 @@ public func postUnrepostRequest(_ postId: String) -> PostEngagementRequest {
   PostEngagementRequest(method: .delete, path: "/feed/\(percentEncoded(postId))/repost")
 }
 
+// ---- The post menu's writes (`postMenuActions.tsx` over `feedService`, `muteService`, `lanesService`, `lessLikeThisService`, `communityService`
+// and `reportService`).
+
+/// `PATCH /posts/:id/settings` with only the fields that change (`savePostSettings`: pin, hidden counts, who can reply, quotes).
+public func postSettingsRequest(
+  _ postId: String,
+  isPinned: Bool? = none,
+  hideEngagementCounts: Bool? = none,
+  replyPermission: [ReplyPermission]? = none,
+  quotesDisabled: Bool? = none,
+) -> PostEngagementRequest {
+  var fields: [String: JSONValue] = [:]
+  if let pinned = isPinned { fields["isPinned"] = Bool.encode(pinned) }
+  if let hidden = hideEngagementCounts { fields["hideEngagementCounts"] = Bool.encode(hidden) }
+  if let who = replyPermission {
+    fields["replyPermission"] = Array.encode(who, { String.encode($0.rawValue) })
+  }
+  if let off = quotesDisabled { fields["quotesDisabled"] = Bool.encode(off) }
+  return PostEngagementRequest(
+    method: .patch,
+    path: "/posts/\(percentEncoded(postId))/settings",
+    body: jsonObject(fields),
+  )
+}
+
+/// `PATCH /posts/:id/lane {laneId}` (`lanesService.updatePostLane`): `null` takes the post out of its lane.
+public func postLaneRequest(_ postId: String, laneId: String?) -> PostEngagementRequest {
+  PostEngagementRequest(
+    method: .patch,
+    path: "/posts/\(percentEncoded(postId))/lane",
+    // "No lane" is an explicit null: an absent field leaves the post where it is (and `jsonObject` leaves a null out).
+    body: laneId.map { id in jsonObject(["laneId": String.encode(id)]) } ??
+      JSON.parse("{\"laneId\":null}"),
+  )
+}
+
+/// `DELETE /posts/:id` (`feedService.deletePost`).
+public func postDeleteRequest(_ postId: String) -> PostEngagementRequest {
+  PostEngagementRequest(method: .delete, path: "/posts/\(percentEncoded(postId))")
+}
+
+/// `POST /posts/:id/collaborators/stop-sharing` (`feedService.stopCollabSharing`).
+public func postStopSharingRequest(_ postId: String) -> PostEngagementRequest {
+  PostEngagementRequest(
+    method: .post,
+    path: "/posts/\(percentEncoded(postId))/collaborators/stop-sharing",
+  )
+}
+
+/// "Show less like this" (`lessLikeThisService.say`), and its undo (`takeBack`, `DELETE`).
+public func postLessLikeThisRequest(_ postId: String, undo: Bool = false) -> PostEngagementRequest {
+  PostEngagementRequest(
+    method: undo ? .delete : .post,
+    path: "/posts/\(percentEncoded(postId))/less-like-this",
+  )
+}
+
+/// `POST /mute {mutedId}` (`muteService.muteUser`).
+public func postMuteUserRequest(_ userId: String) -> PostEngagementRequest {
+  PostEngagementRequest(
+    method: .post,
+    path: "/mute",
+    body: jsonObject(["mutedId": String.encode(userId)]),
+  )
+}
+
+/// `POST /lanes/:id/mute` (`lanesService.mute`).
+public func postMuteLaneRequest(_ laneId: String) -> PostEngagementRequest {
+  PostEngagementRequest(method: .post, path: "/lanes/\(percentEncoded(laneId))/mute")
+}
+
+/// `POST /communities/:id/posts/:postId/removal {}` (`communityService.removePost`).
+public func postCommunityRemovalRequest(
+  _ communityId: String,
+  _ postId: String,
+) -> PostEngagementRequest {
+  PostEngagementRequest(
+    method: .post,
+    path: "/communities/\(percentEncoded(communityId))/posts/\(percentEncoded(postId))/removal",
+    body: jsonObject([:]),
+  )
+}
+
+/// `POST /communities/:id/bans {userId}` (`communityService.ban`).
+public func postCommunityBanRequest(
+  _ communityId: String,
+  _ userId: String,
+) -> PostEngagementRequest {
+  PostEngagementRequest(
+    method: .post,
+    path: "/communities/\(percentEncoded(communityId))/bans",
+    body: jsonObject(["userId": String.encode(userId)]),
+  )
+}
+
+/// `POST /reports {reportedType: "post", reportedId, categories, details?}` (`reportService.reportPost`).
+public func postReportRequest(
+  _ postId: String,
+  categories: [String],
+  details: String? = none,
+) -> PostEngagementRequest {
+  var fields: [String: JSONValue] = [
+    "reportedType": String.encode("post"),
+    "reportedId": String.encode(postId),
+    "categories": Array.encode(categories, { String.encode($0) }),
+  ]
+  if let text = details, !text.trimmed().isEmpty { fields["details"] = String.encode(text) }
+  return PostEngagementRequest(method: .post, path: "/reports", body: jsonObject(fields))
+}
+
+/// What the reader's menu changed of a post, drawn over the copy a row holds until a newer read replaces it.
+public struct PostOverride {
+  public var isPinned: Bool? = none
+  public var hideEngagementCounts: Bool? = none
+  public var replyPermission: [ReplyPermission]? = none
+  public var quotesDisabled: Bool? = none
+  /// The lane was changed here (`lane` is then the post's lane, none: no lane).
+  public var laneMoved: Bool = false
+  public var lane: LaneSummary? = none
+  /// A moderator took it out of its community.
+  public var leftCommunity: Bool = false
+
+  public init() {}
+}
+
 /// The reader's state and counts of a post as a row holds them: what a write starts from.
 public struct PostEngagementShown: Equatable {
   public let id: String
@@ -157,6 +282,10 @@ public final class PostEngagement {
   @ObservationIgnored public var send: ((PostEngagementRequest) async throws -> JSONValue?)? = none
   /// A write the server refused (or that never reached it): what, and why. The post is already back as it was.
   @ObservationIgnored public var failed: ((String, Error) -> Void)? = none
+  /// What the menu changed of each post (`PostOverride`), by id.
+  public private(set) var overrides: [String: PostOverride] = [:]
+  /// The posts gone from the reader's screens: deleted, no longer shared (by id), or said "less like this" about (by `id|feed`, only that feed).
+  public private(set) var removed: [String: Bool] = [:]
   @ObservationIgnored private var inFlight: [String: Bool] = [:]
   @ObservationIgnored private var epoch: Int = 0
   @ObservationIgnored private var clock: Double = 0.0
@@ -176,6 +305,8 @@ public final class PostEngagement {
   public func viewerChanged() {
     epoch += 1
     inFlight = [:]
+    overrides = [:]
+    removed = [:]
   }
 
   /// The reader's `flag` on post `id` to draw, over `shown`, the state the row holds.
@@ -260,6 +391,240 @@ public final class PostEngagement {
       if let report = failed { report("Failed to \(key)", error) }
       return false
     }
+  }
+
+  // ---- The post menu's writes
+
+  /// The post with what the menu changed of it drawn over it.
+  public func overlaid(_ post: HydratedPost) -> HydratedPost {
+    guard let o = overrides[post.id] else { return post }
+    var p = post
+    if let pinned = o.isPinned { p.metadata.isPinned = pinned }
+    if let hidden = o.hideEngagementCounts { p.metadata.hideEngagementCounts = hidden }
+    if let who = o.replyPermission { p.metadata.replyPermission = who }
+    if let off = o.quotesDisabled { p.metadata.quotesDisabled = off }
+    if o.laneMoved { p.lane = o.lane }
+    if o.leftCommunity { p.community = none }
+    return p
+  }
+
+  /// Whether the post is gone from the reader's screens (in `feed`, for a "less like this" said there).
+  public func isRemoved(_ id: String, feed: String? = none) -> Bool {
+    if removed[id] ?? false { return true }
+    if let source = feed { return removed["\(id)|\(source)"] ?? false }
+    return false
+  }
+
+  private func override(_ id: String) -> PostOverride { overrides[id] ?? PostOverride() }
+
+  private func setOverride(_ id: String, _ value: PostOverride?) {
+    var next = overrides
+    if let o = value { next[id] = o } else { next.removeValue(forKey: id) }
+    overrides = next
+  }
+
+  private func setRemoved(_ key: String, _ gone: Bool) {
+    var next = removed
+    if gone { next[key] = true } else { next.removeValue(forKey: key) }
+    removed = next
+  }
+
+  /// One menu write: `apply` drawn at once, the request sent, `undo` if the server refuses. Whether it was kept; `answer` gets the server's body.
+  private func menuWrite(
+    _ key: String,
+    _ request: PostEngagementRequest,
+    apply: () -> Void = {},
+    undo: () -> Void = {},
+    answer: (JSONValue?) -> Void = { _ in },
+    kept: (Error) -> Bool = { _ in false },
+  ) async -> Bool {
+    guard let deliver = send else { return false }
+    if inFlight[key] ?? false { return false }
+    inFlight[key] = true
+    let started = epoch
+    apply()
+    do {
+      let body = try await deliver(request)
+      if started != epoch { return false }
+      inFlight[key] = false
+      answer(body)
+      return true
+    } catch {
+      if started != epoch { return false }
+      inFlight[key] = false
+      if kept(error) { return true }
+      undo()
+      if let report = failed { report("Failed to \(key)", error) }
+      return false
+    }
+  }
+
+  /// A settings change (`savePostSettings`): the post shows it at once and goes back if it is refused.
+  private func settings(
+    _ post: HydratedPost,
+    _ key: String,
+    _ change: (PostOverride) -> PostOverride,
+    _ request: PostEngagementRequest,
+  ) async -> Bool {
+    let before = overrides[post.id]
+    return await menuWrite(
+      "\(post.id):\(key)",
+      request,
+      apply: { setOverride(post.id, change(override(post.id))) },
+      undo: { setOverride(post.id, before) },
+    )
+  }
+
+  /// Pin to the profile, or unpin.
+  public func togglePin(_ post: HydratedPost) async -> Bool {
+    let pinned = !(overlaid(post).metadata.isPinned ?? false)
+    return await settings(
+      post,
+      "pin",
+      { o in
+        var n = o
+        n.isPinned = pinned
+        return n
+      },
+      postSettingsRequest(post.id, isPinned: pinned),
+    )
+  }
+
+  /// Hide the like and share counts, or show them.
+  public func toggleHideCounts(_ post: HydratedPost) async -> Bool {
+    let hidden = !(overlaid(post).metadata.hideEngagementCounts ?? false)
+    return await settings(
+      post,
+      "counts",
+      { o in
+        var n = o
+        n.hideEngagementCounts = hidden
+        return n
+      },
+      postSettingsRequest(post.id, hideEngagementCounts: hidden),
+    )
+  }
+
+  /// Who can reply and whether it can be quoted (`PostReplySettingsSubmenu`).
+  public func setReplySettings(
+    _ post: HydratedPost,
+    _ permission: [ReplyPermission],
+    quotesDisabled: Bool,
+  ) async -> Bool {
+    await settings(
+      post,
+      "replies",
+      { o in
+        var n = o
+        n.replyPermission = permission
+        n.quotesDisabled = quotesDisabled
+        return n
+      },
+      postSettingsRequest(post.id, replyPermission: permission, quotesDisabled: quotesDisabled),
+    )
+  }
+
+  /// Into another of the author's lanes, or out of its lane (`lane` none).
+  public func moveToLane(_ post: HydratedPost, _ lane: LaneSummary?) async -> Bool {
+    await settings(
+      post,
+      "lane",
+      { o in
+        var n = o
+        n.laneMoved = true
+        n.lane = lane
+        return n
+      },
+      postLaneRequest(post.id, laneId: lane?.id),
+    )
+  }
+
+  /// Deleted (`handleDelete`): gone from every screen at once, back if the server refuses.
+  public func delete(_ post: HydratedPost) async -> Bool {
+    await menuWrite(
+      "\(post.id):delete",
+      postDeleteRequest(post.id),
+      apply: { setRemoved(post.id, true) },
+      undo: { setRemoved(post.id, false) },
+    )
+  }
+
+  /// A collaborator stops sharing it: off the reader's screens once the server says the post no longer reaches them (no `post` in the answer).
+  public func stopSharing(_ post: HydratedPost) async -> Bool {
+    await menuWrite(
+      "\(post.id):stop-sharing",
+      postStopSharingRequest(post.id),
+      answer: { reply in if reply?["post"]?.object == none { setRemoved(post.id, true) } },
+    )
+  }
+
+  /// "Show less like this" in `feed`: kept by the server first, then the post leaves that feed (a profile or Following still shows it).
+  public func lessLikeThis(_ post: HydratedPost, feed: String) async -> Bool {
+    await menuWrite(
+      "\(post.id):less",
+      postLessLikeThisRequest(post.id),
+      answer: { _ in setRemoved("\(post.id)|\(feed)", true) },
+    )
+  }
+
+  /// Its undo: back in the feed once the server forgot it.
+  public func takeBackLessLikeThis(_ post: HydratedPost, feed: String) async -> Bool {
+    await menuWrite(
+      "\(post.id):less-undo",
+      postLessLikeThisRequest(post.id, undo: true),
+      answer: { _ in setRemoved("\(post.id)|\(feed)", false) },
+    )
+  }
+
+  /// Mute the author (`muteService.muteUser`).
+  public func muteAuthor(_ post: HydratedPost) async -> Bool {
+    if post.user.id.isEmpty { return false }
+    return await menuWrite("\(post.user.id):mute", postMuteUserRequest(post.user.id))
+  }
+
+  /// Mute the post's lane of its author (`lanesService.mute`).
+  public func muteLane(_ post: HydratedPost) async -> Bool {
+    guard let lane = post.lane else { return false }
+    return await menuWrite("\(lane.id):mute-lane", postMuteLaneRequest(lane.id))
+  }
+
+  /// A moderator takes it out of its community: drawn without it at once, back if refused.
+  public func removeFromCommunity(_ post: HydratedPost) async -> Bool {
+    guard let community = post.community else { return false }
+    let before = overrides[post.id]
+    return await menuWrite(
+      "\(post.id):community-removal",
+      postCommunityRemovalRequest(community.id, post.id),
+      apply: {
+        var n = override(post.id)
+        n.leftCommunity = true
+        setOverride(post.id, n)
+      },
+      undo: { setOverride(post.id, before) },
+    )
+  }
+
+  /// A moderator bans its author from the community.
+  public func banFromCommunity(_ post: HydratedPost) async -> Bool {
+    guard let community = post.community else { return false }
+    if post.user.id.isEmpty { return false }
+    return await menuWrite(
+      "\(community.id):ban:\(post.user.id)",
+      postCommunityBanRequest(community.id, post.user.id),
+    )
+  }
+
+  /// Report it (`reportService.reportPost`): a post the reader already reported (409) counts as reported.
+  public func report(
+    _ post: HydratedPost,
+    categories: [String],
+    details: String? = none,
+  ) async -> Bool {
+    await menuWrite(
+      "\(post.id):report",
+      postReportRequest(post.id, categories: categories, details: details),
+      kept: { error in (error as? HTTPError)?.status == 409 },
+    )
   }
 
   /// Like or unlike (`toggleLike`): a like clears a downvote, as the server does; the counts and state the server answers win.

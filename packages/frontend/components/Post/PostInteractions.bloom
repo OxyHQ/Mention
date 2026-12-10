@@ -65,11 +65,6 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
   PostEngagement.shared.current(postEngagementShown(post)).saved
 }
 
-/// The menu's writes on the reader's own engagement, bound at the app's root: Save (Unsave once saved), as the action bar's.
-@MainActor public func postMenuEngagementHandlers() -> PostMenuHandlers {
-  PostMenuHandlers().binding(.save) { post in postToggleSave(post) }
-}
-
 /// The repost options (`showRepostMenu`), after the session check: Repost (Undo repost once reposted) and Quote, which opens the
 /// composer quoting the post (`/compose/quote/<id>`); a post whose quotes are off offers only the repost. Both act on the post the
 /// row draws (a repost's original).

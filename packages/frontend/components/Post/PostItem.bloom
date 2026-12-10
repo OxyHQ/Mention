@@ -571,6 +571,15 @@ public struct PostItem: View, Equatable {
   }
 
   var body: some View {
+    // Deleted, no longer shared, or "less like this" in this feed (the reader's menu): gone at once, back if the server refuses.
+    if PostEngagement.shared.isRemoved(post.id, feed: feedDescriptor) {
+      EmptyView()
+    } else {
+      drawn()
+    }
+  }
+
+  func drawn() -> View {
     // Post detail's focal post shows the whole body.
     let whole = full || detail
     let at = now ?? Date.now

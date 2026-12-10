@@ -174,8 +174,6 @@ public struct ClipsScreen: View {
   @State private var dismissed: [String: Bool] = [:]
   /// The server offers "Show less like this" to this reader.
   @State private var lessLikeThis: Bool = false
-  /// The post being reported (`ReportSheet`).
-  @State private var reporting: HydratedPost? = none
 
   /// A page of the selected feed after `cursor`.
   func read() -> FeedPageRead {
@@ -216,22 +214,10 @@ public struct ClipsScreen: View {
     }
   }
 
-  func report(_ post: HydratedPost, _ categories: [String], _ details: String?) {
-    Task {
-      if await postReport(client, post.id, categories: categories, details: details) {
-        toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
-      } else {
-        toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
-      }
-    }
-  }
-
-  /// The reel menu's writes (`PostMenuHandlers`): Save, Show less like this and Report; Copy link is the menu's own.
+  /// The reel menu's writes: the app's (`postMenuEngagementHandlers`: Save, mute, Report and the owner's rows), with Show less like this
+  /// taking the reel off this screen.
   func menuHandlers() -> PostMenuHandlers {
-    PostMenuHandlers()
-    .binding(.save) { post in postToggleSave(post) }
-    .binding(.lessLikeThis) { post in showLess(post) }
-    .binding(.report) { post in reporting = post }
+    postMenuEngagementHandlers().binding(.lessLikeThis) { post in showLess(post) }
   }
 
   func select(_ next: ClipsFeed) {
@@ -373,17 +359,6 @@ public struct ClipsScreen: View {
           .onPress { onUpload() },
         )
         .inPage(),
-    )
-    // Reporting a reel's post (its menu's Report).
-    .sheet(
-      reporting != none,
-      {
-        BottomSheet {
-          if let post = reporting { ReportSheet(onSubmit: { categories, details in report(post, categories, details) }, onClose: { reporting = none }) }
-        }
-        .label(String(localized: "postActions.reportPost", defaultValue: "Report post"))
-      },
-      { onDismiss: { reporting = none } },
     )
     .task(id: feed.rawValue) { await model.reload(read()) }
     .task(id: signedIn) { lessLikeThis = signedIn ? await lessLikeThisAvailable(client) : false }
