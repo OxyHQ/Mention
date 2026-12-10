@@ -509,7 +509,7 @@ describe('webShell routes (integration)', () => {
         ['/%40Adam%40Mapstodon.Space/?utm_source=x&x=1', '/@adam@mapstodon.space?x=1'],
         ['/explore/', '/explore'],
         ['/hashtag/Mediatek', '/hashtag/mediatek'],
-        ['/notifications', '/activity'],
+        ['/notifications/', '/notifications'],
         ['/watch/abc?mediaIndex=0', '/watch/abc'],
       ];
       for (const [from, to] of cases) {
