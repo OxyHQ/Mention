@@ -238,8 +238,9 @@ struct StoryClipCamera: View {
     .onPress { action() }
   }
 
-  func railValue(_ text: String, on: Bool = false) -> View {
-    Text(text).font(.xs).weight(.bold).foregroundStyle(on ? .black : .white)
+  func railValue(_ text: String, on: Bool) -> View {
+    // Centred in its ring (a text's own box starts at the leading edge).
+    ZStack { Text(text).font("2xs").weight(.bold).foregroundStyle(on ? .black : .white).lineLimit(1) }
     .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
     .border(on ? .transparent : .white, .thin)
     .corner(.full)
@@ -255,7 +256,7 @@ struct StoryClipCamera: View {
         Haptics.selection()
         picking = true
       }
-      railItem(railValue(clipLengthLabel(limit)), String(localized: "clips.camera.length", defaultValue: "Length"), on: false) {
+      railItem(railValue(clipLengthLabel(limit), on: false), String(localized: "clips.camera.length", defaultValue: "Length"), on: false) {
         Haptics.selection()
         let next = clipNextLength(limit)
         // A shorter length than what is recorded is skipped.
@@ -556,7 +557,7 @@ struct StoryClipReview: View {
       .padding(.horizontal, .md)
       .frame(width: .full)
       if let part = chosen() {
-        StoryClipPlayer(part: part).id(part.id).frame(height: STORY_CLIP_PREVIEW).aspectRatio(STORY_RATIO).corner(.lg).clipped()
+        StoryClipPlayer(part: part).id(part.id).frame(width: STORY_CLIP_PREVIEW * STORY_RATIO, height: STORY_CLIP_PREVIEW).corner(.lg).clipped()
       }
       if joining {
         ProgressBar(progress, 1.0).label(String(localized: "clips.review.making", defaultValue: "Making your clip…")).padding(.horizontal, .lg)
