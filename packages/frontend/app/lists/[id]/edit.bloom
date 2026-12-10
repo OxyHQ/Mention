@@ -1,0 +1,10 @@
+import Lists
+
+/// A list's members, edited by its owner (`/lists/<id>/edit`, `app/(app)/lists/[id]/edit.tsx`).
+struct ListEdit: View {
+  let id: String
+
+  var body: some View {
+    ListMembersEditor(id: id)
+  }
+}

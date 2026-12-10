@@ -1,0 +1,215 @@
+// A new list (`app/(app)/lists/create.tsx`): its title, its description, whether it is public, the people to start it with (Oxy's
+// people search, "Add" on a result, "Remove" on a picked one), and Create list (`POST /lists`), which goes back to the reader's lists;
+// a refusal says "Could not create the list". It needs an account (`SessionGate`) and a reviewed one (`ListsFeatureGate`).
+
+import Core
+import Home
+import Profile
+import SettingsDialog
+
+/// The toolbar's title.
+func listCreateTitle() -> String {
+  String(localized: "lists.create.title", defaultValue: "Create list")
+}
+
+/// The form's page: its scroller (16 around) under "Create list" and Back.
+func listCreatePage(_ inner: View) -> View {
+  ScrollView {
+    VStack(alignment: .leading, spacing: .none) { inner }.padding(.all, .lg).frame(width: .full)
+  }
+  .frame(width: .full)
+  .topToolbar(
+    TopToolbar(listCreateTitle())
+      .presentation(.floating)
+      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .inPage(),
+  )
+}
+
+/// The form's skeleton page, while the session or the check is read.
+struct ListCreateSkeletonPage: View {
+  var body: some View {
+    listCreatePage(FormSkeleton())
+  }
+}
+
+public struct ListCreateScreen: View {
+  var body: some View {
+    SessionGate(
+      title: listCreateTitle(),
+      label: String(localized: "lists.signInRequired", defaultValue: "Sign in to use lists"),
+      description: String(
+        localized: "lists.signInRequiredDesc",
+        defaultValue: "Lists group the accounts you want to read together. The ones you create or follow appear here.",
+      ),
+      pending: ListCreateSkeletonPage(),
+    ) {
+      ListsFeatureGate(title: listCreateTitle(), pending: ListCreateSkeletonPage()) {
+        ListCreateForm()
+      }
+    }
+  }
+}
+
+/// The signed-in form.
+struct ListCreateForm: View {
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @State private var title: String = ""
+  @State private var details: String = ""
+  @State private var isPublic: Bool = true
+  @State private var search = ListPeopleSearch(limit: 8)
+  @State private var members: [ListPerson] = []
+  @State private var saving: Bool = false
+
+  func add(_ person: ListPerson) {
+    if members.contains(where: { $0.id == person.id }) { return }
+    members.append(person)
+  }
+
+  func remove(_ id: String) { members = members.filter { $0.id != id } }
+
+  /// `onCreate`: the list made, then the reader's lists in place of the form; a refusal stays on the form and says so.
+  func create() async {
+    if title.trimmed().isEmpty { return }
+    saving = true
+    do {
+      let _ = try await listsSend(
+        createListRequest(
+          title: title,
+          description: details,
+          isPublic: isPublic,
+          members: members.map { $0.id },
+        ),
+        mention: client,
+        oxy: oxy,
+      )
+      saving = false
+      replace(href: "/lists")
+    } catch {
+      saving = false
+      toast(
+        String(localized: "lists.create.failed", defaultValue: "Could not create the list"),
+        type: "error",
+      )
+    }
+  }
+
+  /// A search result: "@handle • Name" and Add.
+  func resultRow(_ person: ListPerson) -> View {
+    HStack(spacing: .md) {
+      Text("@\(person.username) • \(person.displayName ?? "")").lines(1).grow()
+      Text(String(localized: "lists.create.add", defaultValue: "Add"))
+      .weight(.semibold)
+      .foreground(.primary)
+    }
+    .align(.center)
+    .padding(.horizontal, .md)
+    .padding(.vertical, "10")
+    .frame(width: .full)
+    .role(.button)
+    .onPress { add(person) }
+  }
+
+  var body: some View {
+    listCreatePage(
+      VStack(alignment: .leading, spacing: .none) {
+        VStack(alignment: .leading, spacing: .md) {
+          listField(
+            String(localized: "lists.create.titleLabel", defaultValue: "Title"),
+            TextField($title, String(localized: "lists.create.titleLabel", defaultValue: "Title"))
+              .placeholder(
+                String(localized: "lists.create.titlePlaceholder", defaultValue: "List title"),
+              )
+              .maxLength(LISTS_MAX_TITLE),
+          )
+          listField(
+            String(localized: "lists.create.descriptionLabel", defaultValue: "Description"),
+            TextEditor($details)
+              .placeholder(
+                String(
+                  localized: "lists.create.descriptionPlaceholder",
+                  defaultValue: "What is this list about?",
+                ),
+              )
+              .maxLength(LISTS_MAX_DESCRIPTION)
+              .rows(3),
+          )
+          HStack(spacing: .md) {
+            Text(String(localized: "lists.create.publicLabel", defaultValue: "Public"))
+            .font("14")
+            .foreground(.muted)
+            .grow()
+            Toggle($isPublic)
+            .label(String(localized: "lists.create.publicLabel", defaultValue: "Public"))
+          }
+          .align(.center)
+          .frame(width: .full)
+          listField(
+            String(localized: "lists.create.addMembers", defaultValue: "Add members"),
+            Search($search.query)
+              .label(
+                String(
+                  localized: "lists.create.searchUsersPlaceholder",
+                  defaultValue: "Search users",
+                ),
+              )
+              .onClearText { search.query = "" },
+          )
+          .padding(.top, .md)
+        }
+        .padding(.bottom, "10")
+        .frame(width: .full)
+        if !search.shown.isEmpty {
+          Card {
+            VStack(spacing: .none) {
+              for (index, person) in search.shown.enumerated() {
+                VStack(spacing: .none) {
+                  if index > 0 { Divider() }
+                  resultRow(person)
+                }
+                .id(person.id)
+              }
+            }
+          }
+          .style(.outline)
+          .radius(.md)
+        } else {
+          ListPeopleSearchFeedback(search: search)
+        }
+        if !members.isEmpty {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(String(localized: "lists.create.members", defaultValue: "Members"))
+            .font("14")
+            .foreground(.muted)
+            for member in members {
+              HStack(spacing: "10") {
+                Text("@\(member.username)")
+                Text(String(localized: "lists.create.remove", defaultValue: "Remove"))
+                .foreground(.destructive)
+                .role(.button)
+                .onPress { remove(member.id) }
+              }
+              .align(.center)
+              .padding(.vertical, "6")
+              .id(member.id)
+            }
+          }
+          .padding(.top, "10")
+        }
+        Button(
+          saving ? String(localized: "lists.create.saving", defaultValue: "Creating…") : String(
+            localized: "lists.create.createButton",
+            defaultValue: "Create list",
+          ),
+        )
+        .disabled(saving || title.trimmed().isEmpty)
+        .loading(saving)
+        .frame(width: .full)
+        .padding(.top, .xl)
+        .onPress { Task { await create() } }
+      }.frame(width: .full),
+    )
+    .task(id: search.key) { await search.run(mention: client, oxy: oxy) }
+  }
+}

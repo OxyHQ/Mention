@@ -1,0 +1,164 @@
+// The reader's lists (`app/(app)/lists.tsx`): the toolbar's "Lists" with New, then the lists the reader made ("Your lists") and the
+// ones they follow ("Followed lists", without those they also own), each a `ListCard` opening `/lists/<id>`; none of either is the
+// empty state with "Create list". Signed out it is the sign-in prompt (`SessionGate`); a supervised account is told the screen is
+// unavailable (`ListsFeatureGate`). Both collections are read again when the screen comes back in front (a list followed or made
+// elsewhere shows) and when the account changes. One source for the web and Android.
+
+import Cards
+import Core
+import Home
+import Illustrations
+import Profile
+import Session
+
+/// The toolbar's title.
+func listsTitle() -> String { String(localized: "lists.title", defaultValue: "Lists") }
+
+/// The directory's page: its scroller (`contentContainerStyle`: 12 at the sides, 10 on top; the inner `px-1 pb-4`) under the toolbar's
+/// "Lists", Back, and New (`/lists/create`).
+func listsPage(_ inner: View) -> View {
+  ScrollView {
+    VStack(spacing: .none) { inner }
+    .padding(.horizontal, .lg)
+    .padding(.top, "10")
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+  }
+  .frame(width: .full)
+  .topToolbar(
+    TopToolbar(listsTitle())
+      .presentation(.floating)
+      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .toolbar(
+        Button(String(localized: "lists.new", defaultValue: "New"))
+          .size(.sm)
+          .onPress { push(href: "/lists/create") },
+      )
+      .inPage(),
+  )
+}
+
+/// The directory while its lists are read: two cards' skeleton under the heading's room.
+struct ListsDirectorySkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .sm) {
+        for index in 0..<3 { ListCardSkeleton().padding(.horizontal, .md).id(index) }
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The directory's skeleton page: its own toolbar over the cards' skeleton, what the session and the supervision check draw.
+struct ListsSkeletonPage: View {
+  var body: some View {
+    listsPage(ListsDirectorySkeleton())
+  }
+}
+
+public struct ListsScreen: View {
+  var body: some View {
+    SessionGate(
+      title: listsTitle(),
+      label: String(localized: "lists.signInRequired", defaultValue: "Sign in to use lists"),
+      description: String(
+        localized: "lists.signInRequiredDesc",
+        defaultValue: "Lists group the accounts you want to read together. The ones you create or follow appear here.",
+      ),
+      pending: ListsSkeletonPage(),
+    ) {
+      ListsFeatureGate(title: listsTitle(), pending: ListsSkeletonPage()) { ListsDirectoryPage() }
+    }
+  }
+}
+
+/// The signed-in directory.
+struct ListsDirectoryPage: View {
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  @State private var owned: [MentionList] = []
+  @State private var followed: [MentionList] = []
+  @State private var loaded: Bool = false
+
+  func send(_ request: ListsRequest) async throws -> JSONValue {
+    try await listsSend(request, mention: client, oxy: oxy)
+  }
+
+  /// Both collections (`ownedQuery`, `followedQuery`): a failed one is empty, as the original's `data ?? []`.
+  func read() async {
+    let mine = (try? mentionLists(await send(ownedListsRequest()))) ?? []
+    var follows: [MentionList] = []
+    if let ids = try? followedListIds(
+      await send(followedListsRequest()),
+    ), let resolve = resolveListsRequest(ids) {
+      follows = (try? mentionLists(await send(resolve))) ?? []
+    }
+    owned = mine
+    followed = followedWithoutOwned(follows, mine)
+    loaded = true
+  }
+
+  func section(_ title: String, _ lists: [MentionList], key: String) -> View {
+    VStack(spacing: .sm) {
+      listsSectionHeading(title)
+      for list in lists {
+        ListCard(
+          list: listCardData(list),
+          onPress: { push(href: "/lists/\(percentEncoded(list.id))") },
+        )
+        .padding(.horizontal, .md)
+        .id("\(key)-\(list.id)")
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if !loaded {
+      ListsDirectorySkeleton()
+    } else if owned.isEmpty && followed.isEmpty {
+      // `illustration: 'collections'`, 36 above and below, 20 at the sides.
+      EmptyState(String(localized: "lists.empty.title", defaultValue: "No lists yet"))
+      .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
+      .description(
+        String(
+          localized: "lists.empty.subtitle",
+          defaultValue: "Create a list to group the accounts you want to read together.",
+        ),
+      )
+      .action(
+        Button(String(localized: "lists.createList", defaultValue: "Create list")).onPress {
+          push(href: "/lists/create")
+        },
+      )
+      .padding(.vertical, "36")
+      .padding(.horizontal, .xl)
+    } else {
+      VStack(spacing: .lg) {
+        if !owned.isEmpty {
+          section(
+            String(localized: "lists.sections.yours", defaultValue: "Your lists"),
+            owned,
+            key: "mine",
+          )
+        }
+        if !followed.isEmpty {
+          section(
+            String(localized: "lists.sections.followed", defaultValue: "Followed lists"),
+            followed,
+            key: "followed",
+          )
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    listsPage(content())
+    .task(id: session.accountId ?? "") { await read() }
+    .onScreenFocus { if loaded { Task { await read() } } }
+  }
+}

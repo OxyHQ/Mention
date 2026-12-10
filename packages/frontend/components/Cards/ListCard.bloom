@@ -36,7 +36,7 @@ public struct ListCard: View {
   var body: some View {
     let isRow = variant == "row"
     let purposeLabel = list.purpose == "modlist" ? "Moderation list" : "List"
-    // A card's lines are 16 apart (the TS's 12 and the 4 over the description and the counts), a row's 4.
+    // The card's edge is 1 wide as the row's (`StyleSheet.hairlineWidth` is 1 on the web). A card's lines are 16 apart (the TS's 12 and the 4 over the description and the counts), a row's 4.
     VStack(spacing: isRow ? .xs : .lg) {
       HStack(spacing: .md) {
         Avatar(none).size(.xl)
@@ -94,7 +94,7 @@ public struct ListCard: View {
     .padding(.vertical, isRow ? .md : .lg)
     .background(isRow ? .transparent : .card)
     .corner(isRow ? .none : .lg)
-    .border(.border, isRow ? .thin : .hairline, isRow ? .bottom : .all)
+    .border(.border, .thin, isRow ? .bottom : .all)
     .role(.button)
     .onPress { if let onPress { onPress() } }
   }

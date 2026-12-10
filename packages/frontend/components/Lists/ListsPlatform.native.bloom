@@ -1,0 +1,4 @@
+// How a list's Share reads on Android (`Platform.OS !== 'web'`): Share with the share glyph, silent once shared.
+
+/// Android shares the list's link.
+let listShareCopies = false

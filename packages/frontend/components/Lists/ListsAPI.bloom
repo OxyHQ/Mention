@@ -1,0 +1,310 @@
+// What the Lists screens (`app/(app)/lists.tsx`, `lists/[id].tsx`, `lists/[id]/edit.tsx`, `lists/create.tsx`) send and read, as data: the
+// requests (`services/listsService.ts`, `entityFollowService.getFollowing`, Oxy's `users.getMany` and `users.search`), which the tests
+// read, and the answers' parsers. Lists are Mention's (`/lists`); the people in them are Oxy's (`POST /users/by-ids`, `GET
+// /profiles/search`). Every request goes out on the reader's client (`\.profileClient`, `\.profileOxyClient`).
+
+import Cards
+import Core
+
+/// One request of the Lists screens, as data: which API (`oxy`: Oxy's, else Mention's), the method, the path, the query and the body.
+public struct ListsRequest: Equatable {
+  public var oxy: Bool = false
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// How many followed lists the directory resolves (`FOLLOWED_LIST_PAGE_SIZE`).
+public let LISTS_FOLLOWED_PAGE = 50
+/// How long a list's title and description may be (`ACCOUNT_LIST_MAX_TITLE_LENGTH`, `ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH`).
+public let LISTS_MAX_TITLE = 100
+public let LISTS_MAX_DESCRIPTION = 500
+
+/// `listsService.list({ mine: true })`: `GET /lists?mine=true`, the reader's own lists.
+public func ownedListsRequest() -> ListsRequest {
+  ListsRequest(method: HTTPMethod.get, path: "/lists", query: ["mine": "true"])
+}
+
+/// `entityFollowService.getFollowing('list', 50)`: `GET /entity-follows?type=list&limit=50`, the lists the reader follows.
+public func followedListsRequest() -> ListsRequest {
+  ListsRequest(
+    method: HTTPMethod.get,
+    path: "/entity-follows",
+    query: ["type": "list", "limit": "\(LISTS_FOLLOWED_PAGE)"],
+  )
+}
+
+/// `listsService.resolve(ids)`: `POST /lists/resolve` with `{ ids }`, the followed lists in their order (none for no ids).
+public func resolveListsRequest(_ ids: [String]) -> ListsRequest? {
+  if ids.isEmpty { return none }
+  return ListsRequest(
+    method: HTTPMethod.post,
+    path: "/lists/resolve",
+    body: jsonObject(["ids": Array.encode(ids, { String.encode($0) })]),
+  )
+}
+
+/// `listsService.get(id)`: `GET /lists/:id`.
+public func listRequest(_ id: String) -> ListsRequest {
+  ListsRequest(method: HTTPMethod.get, path: "/lists/\(percentEncoded(id))")
+}
+
+/// `listsService.create(body)`: `POST /lists` with the title, the description when there is one, whether it is public and its members.
+public func createListRequest(
+  title: String,
+  description: String,
+  isPublic: Bool,
+  members: [String],
+) -> ListsRequest {
+  var fields: [String: JSONValue] = [
+    "title": String.encode(title.trimmed()),
+    "isPublic": Bool.encode(isPublic),
+    "memberOxyUserIds": Array.encode(members, { String.encode($0) }),
+  ]
+  let text = description.trimmed()
+  if !text.isEmpty { fields["description"] = String.encode(text) }
+  return ListsRequest(method: HTTPMethod.post, path: "/lists", body: jsonObject(fields))
+}
+
+/// `listsService.addMembers(id, userIds)`: `POST /lists/:id/members` with `{ userIds }`; `remove` is `removeMembers`, the same body on `DELETE`.
+public func listMembersRequest(
+  _ id: String,
+  _ userIds: [String],
+  remove: Bool = false,
+) -> ListsRequest {
+  ListsRequest(
+    method: remove ? HTTPMethod.delete : HTTPMethod.post,
+    path: "/lists/\(percentEncoded(id))/members",
+    body: jsonObject(["userIds": Array.encode(userIds, { String.encode($0) })]),
+  )
+}
+
+/// How many ids one `POST /users/by-ids` takes (`USERS_BY_IDS_CHUNK_SIZE`).
+public let LISTS_USERS_CHUNK = 100
+
+/// `users.getMany(ids)`: `POST /users/by-ids` on Oxy with `{ ids }`, one request per 100 ids (deduplicated, blank ones dropped).
+public func listUsersRequests(_ ids: [String]) -> [ListsRequest] {
+  var unique: [String] = []
+  for id in ids { if !id.trimmed().isEmpty && !unique.contains(id) { unique.append(id) } }
+  var requests: [ListsRequest] = []
+  var start = 0
+  while start < unique.count {
+    let end = min(start + LISTS_USERS_CHUNK, unique.count)
+    let chunk = Array(unique[start..<end])
+    requests
+    .append(
+      ListsRequest(
+        oxy: true,
+        method: HTTPMethod.post,
+        path: "/users/by-ids",
+        body: jsonObject(["ids": Array.encode(chunk, { String.encode($0) })]),
+      ),
+    )
+    start = end
+  }
+  return requests
+}
+
+/// `users.search(query, { limit })`: `GET /profiles/search` on Oxy (`useAccountPickerSearch`).
+public func listPeopleSearchRequest(_ query: String, limit: Int) -> ListsRequest {
+  ListsRequest(
+    oxy: true,
+    method: HTTPMethod.get,
+    path: "/profiles/search",
+    query: ["query": query.trimmed(), "limit": "\(limit)"],
+  )
+}
+
+/// Sends `request` on the reader's Mention or Oxy client; a status outside 200–299 throws (`HTTPError`). A body-less answer is `null`.
+public func listsSend(
+  _ request: ListsRequest,
+  mention: HTTPClient,
+  oxy: HTTPClient,
+) async throws -> JSONValue {
+  let client = request.oxy ? oxy : mention
+  let response = try await client.send(
+    request.method,
+    request.path,
+    query: request.query,
+    json: request.body,
+  )
+  if response.status == 204 { return JSONValue.null }
+  let body = (try? response.json()) ?? JSONValue.null
+  // Oxy's answers come in its `{ data }` envelope (`oxyPayload`); Mention's are read as they are.
+  return request.oxy ? (oxyPayload(body) ?? body) : body
+}
+
+/// A list's owner as the list carries it (`MentionListOwner`), when the server populated one.
+public struct MentionListOwner: Equatable {
+  public var username: String? = none
+  public var displayName: String? = none
+  public var avatar: String? = none
+}
+
+/// A list (`MentionList`): what the directory's cards and the detail screen read.
+public struct MentionList: Equatable {
+  public let id: String
+  public var title: String = ""
+  public var description: String? = none
+  public var avatar: String? = none
+  public var isPublic: Bool = false
+  public var ownerOxyUserId: String? = none
+  public var owner: MentionListOwner? = none
+  public var memberOxyUserIds: [String] = []
+  public var memberCount: Int? = none
+  public var subscriberCount: Int? = none
+  public var purpose: String? = none
+}
+
+func listOwner(_ value: JSONValue?) -> MentionListOwner? {
+  guard let node = value?.object else { return none }
+  return MentionListOwner(
+    username: node["username"]?.string,
+    displayName: node["displayName"]?.string ?? node["name"]?.object?["displayName"]?.string,
+    avatar: node["avatar"]?.string,
+  )
+}
+
+/// One list of an answer (`_id` or `id`); none without an id. The owner is `owner`, else `createdBy`, else `creator`, as the detail reads it.
+public func mentionList(_ value: JSONValue) -> MentionList? {
+  guard let node = value.object else { return none }
+  guard let id = node["_id"]?.string ?? node["id"]?.string, !id.isEmpty else { return none }
+  let description = node["description"]?.string
+  return MentionList(
+    id: id,
+    title: node["title"]?.string ?? "",
+    description: description?.isEmpty == true ? none : description,
+    avatar: node["avatar"]?.string,
+    isPublic: node["isPublic"]?.bool ?? false,
+    ownerOxyUserId: node["ownerOxyUserId"]?.string,
+    owner: listOwner(node["owner"]) ?? listOwner(node["createdBy"]) ?? listOwner(node["creator"]),
+    memberOxyUserIds: (node["memberOxyUserIds"]?.array ?? []).compactMap { $0.string },
+    memberCount: node["memberCount"]?.int,
+    subscriberCount: node["subscriberCount"]?.int,
+    purpose: node["purpose"]?.string,
+  )
+}
+
+/// The lists of `GET /lists` or `POST /lists/resolve` (`{ items }`).
+public func mentionLists(_ body: JSONValue) -> [MentionList] {
+  (body.object?["items"]?.array ?? []).compactMap { mentionList($0) }
+}
+
+/// The followed lists' ids of `GET /entity-follows` (`{ follows: [{ entityId }] }`), in order.
+public func followedListIds(_ body: JSONValue) -> [String] {
+  (body.object?["follows"]?.array ?? []).compactMap { $0.object?["entityId"]?.string }
+}
+
+/// The followed lists without those the reader owns: a list both owned and followed shows only under "Your lists".
+public func followedWithoutOwned(
+  _ followed: [MentionList],
+  _ owned: [MentionList],
+) -> [MentionList] {
+  let mine = Set(owned.map { $0.id })
+  return followed.filter { !mine.contains($0.id) }
+}
+
+/// A list as `ListCard` draws it (`toListCardData`): "Untitled List" for no title, the member count (`memberCount`, else the ids'),
+/// the subscribers (0 when unknown).
+public func listCardData(_ list: MentionList) -> ListCardData {
+  ListCardData(
+    id: list.id,
+    uri: "list:\(list.id)",
+    name: list.title.isEmpty ? "Untitled List" : list.title,
+    description: list.description,
+    creator: list.owner.map {
+      owner in
+      ListCardCreator(
+        username: owner.username ?? "",
+        displayName: owner.displayName,
+        avatar: owner.avatar,
+      )
+    },
+    purpose: list.purpose == "modlist" ? "modlist" : "curatelist",
+    itemCount: list.memberCount ?? list.memberOxyUserIds.count,
+    subscriberCount: list.subscriberCount ?? 0,
+  )
+}
+
+/// A person of a list or of a search (Oxy's `User`): what the members tab, the editor and the create form draw.
+public struct ListPerson: Equatable {
+  public let id: String
+  public var username: String = ""
+  public var displayName: String? = none
+  /// A bare Oxy file id, or an absolute URL.
+  public var avatar: String? = none
+  public var color: String? = none
+  public var trustScore: Double? = none
+  public var isFederated: Bool? = none
+  public var kind: String? = none
+  public var instance: String? = none
+}
+
+/// One account (Oxy's `User`, a search result); none without an id.
+public func listPerson(_ value: JSONValue) -> ListPerson? {
+  guard let user = value.object else { return none }
+  guard let id = user["id"]?.string ?? user["_id"]?.string, !id.isEmpty else { return none }
+  let name = user["name"]
+  let shown = name?.object?["displayName"]?.string ??
+    name?.object?["full"]?.string ?? name?.string ?? user["displayName"]?.string
+  return ListPerson(
+    id: id,
+    username: user["username"]?.string ?? user["handle"]?.string ?? "",
+    displayName: shown?.isEmpty == true ? none : shown,
+    avatar: user["avatar"]?.string,
+    color: user["color"]?.string,
+    trustScore: user["trustScore"]?.double,
+    isFederated: user["isFederated"]?.bool,
+    kind: user["kind"]?.string,
+    instance: user["instance"]?.string,
+  )
+}
+
+/// The accounts of `POST /users/by-ids` or `GET /profiles/search` (an array, or `{ data }`).
+public func listPeople(_ body: JSONValue) -> [ListPerson] {
+  let rows = body.array ?? body.object?["data"]?.array ?? []
+  return rows.compactMap { listPerson($0) }
+}
+
+/// `ids` in their order with the account each resolved to, dropping those the lookup did not return.
+public func listPeopleInOrder(_ ids: [String], _ people: [ListPerson]) -> [ListPerson] {
+  var byId: [String: ListPerson] = [:]
+  for person in people { byId[person.id] = person }
+  return ids.compactMap { byId[$0] }
+}
+
+/// A person as the shared row draws them (`ProfileCard`).
+public func listPersonCard(_ person: ListPerson) -> ProfileCardData {
+  ProfileCardData(
+    id: person.id,
+    username: person.username,
+    displayName: person.displayName,
+    avatar: person.avatar,
+    color: person.color,
+    trustScore: person.trustScore,
+    isFederated: person.isFederated,
+    kind: person.kind,
+  )
+}
+
+/// The detail's byline (`bylineText`): "List by you" on the reader's own, else by the owner's name, else their handle, else "List".
+public func listByline(_ list: MentionList, own: Bool) -> String {
+  if own { return String(localized: "lists.byYou", defaultValue: "List by you") }
+  if let name = list.owner?.displayName, !name.isEmpty { return "List by \(name)" }
+  if let handle = list.owner?.username, !handle.isEmpty { return "List by @\(handle)" }
+  return "List"
+}
+
+/// The owner's handle without its `@` (`getNormalizedUserHandle`), none when there is none.
+public func listOwnerHandle(_ list: MentionList) -> String? {
+  guard let raw = list.owner?.username?.trimmed() else { return none }
+  var handle = raw
+  while handle.hasPrefix("@") { handle = String(handle.dropFirst()) }
+  return handle.isEmpty ? none : handle
+}
+
+/// The list's own address on the web (`webUrl('/lists/:id')`), what Share copies.
+public func listWebAddress(_ id: String) -> String {
+  "\(mentionWebBase)/lists/\(percentEncoded(id))"
+}

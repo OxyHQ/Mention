@@ -1,0 +1,4 @@
+// How a list's Share reads on the web (`Platform.OS === 'web'`): Copy link with the link glyph, and a toast once copied.
+
+/// The web copies the list's link.
+let listShareCopies = true

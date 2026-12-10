@@ -1,0 +1,116 @@
+import Lists
+
+test("lists: the directory reads the reader's own lists and the lists they follow") {
+  let owned = ownedListsRequest()
+  #expect(!owned.oxy)
+  #expect(owned.method == HTTPMethod.get)
+  #expect(owned.path == "/lists")
+  #expect(owned.query["mine"] == "true")
+  let followed = followedListsRequest()
+  #expect(followed.method == HTTPMethod.get)
+  #expect(followed.path == "/entity-follows")
+  #expect(followed.query["type"] == "list")
+  #expect(followed.query["limit"] == "50")
+}
+
+test("lists: followed ids resolve in one POST /lists/resolve, none for no ids") {
+  #expect(resolveListsRequest([]) == none)
+  let resolve = resolveListsRequest(["b", "a"])
+  #expect(resolve?.method == HTTPMethod.post)
+  #expect(resolve?.path == "/lists/resolve")
+  #expect(resolve?.body?.object?["ids"]?.array?.compactMap { $0.string } == ["b", "a"])
+}
+
+test("lists: a list is read by its encoded id") {
+  let read = listRequest("l 1")
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/lists/l%201")
+}
+
+test("lists: create sends the trimmed title, public, members, and a description only when there is one") {
+  let create = createListRequest(
+    title: "  Reads ",
+    description: "  ",
+    isPublic: false,
+    members: ["u1", "u2"],
+  )
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/lists")
+  #expect(create.body?.object?["title"]?.string == "Reads")
+  #expect(create.body?.object?["isPublic"]?.bool == false)
+  #expect(create.body?.object?["memberOxyUserIds"]?.array?.count == 2)
+  #expect(create.body?.object?["description"] == none)
+  let described = createListRequest(title: "R", description: " Good ", isPublic: true, members: [])
+  #expect(described.body?.object?["description"]?.string == "Good")
+}
+
+test("lists: members are added with POST and removed with DELETE, both { userIds }") {
+  let add = listMembersRequest("l1", ["u1"])
+  #expect(add.method == HTTPMethod.post)
+  #expect(add.path == "/lists/l1/members")
+  #expect(add.body?.object?["userIds"]?.array?.compactMap { $0.string } == ["u1"])
+  let remove = listMembersRequest("l1", ["u1"], remove: true)
+  #expect(remove.method == HTTPMethod.delete)
+  #expect(remove.path == "/lists/l1/members")
+}
+
+test("lists: the people are Oxy's: one POST /users/by-ids per 100 ids, and the search") {
+  var ids: [String] = []
+  for index in 0..<120 { ids.append("id\(index)") }
+  ids.append("id1")
+  ids.append(" ")
+  let requests = listUsersRequests(ids)
+  #expect(requests.count == 2)
+  #expect(requests[0].oxy)
+  #expect(requests[0].path == "/users/by-ids")
+  #expect(requests[0].body?.object?["ids"]?.array?.count == 100)
+  #expect(requests[1].body?.object?["ids"]?.array?.count == 20)
+  let search = listPeopleSearchRequest(" ada ", limit: 8)
+  #expect(search.oxy)
+  #expect(search.path == "/profiles/search")
+  #expect(search.query["query"] == "ada")
+  #expect(search.query["limit"] == "8")
+}
+
+test("lists: an answer's lists, their cards, and the followed ones without the owned") {
+  let body = try JSON.parse(
+    "{\"items\":[{\"_id\":\"a\",\"id\":\"a\",\"title\":\"\",\"isPublic\":true,\"memberOxyUserIds\":[\"u1\",\"u2\"],\"subscriberCount\":3},{\"id\":\"b\",\"title\":\"B\",\"description\":\"\",\"owner\":{\"username\":\"bo\",\"displayName\":\"Bo\"}},{\"title\":\"no id\"}]}",
+  )
+  let lists = mentionLists(body)
+  #expect(lists.count == 2)
+  #expect(lists[0].isPublic)
+  #expect(lists[1].description == none)
+  let card = listCardData(lists[0])
+  #expect(card.name == "Untitled List")
+  #expect(card.itemCount == 2)
+  #expect(card.subscriberCount == 3)
+  #expect(card.purpose == "curatelist")
+  #expect(listCardData(lists[1]).creator?.username == "bo")
+  #expect(listCardData(lists[1]).subscriberCount == 0)
+  #expect(followedWithoutOwned(lists, [lists[0]]).map { $0.id } == ["b"])
+  let follows = try JSON.parse("{\"follows\":[{\"entityId\":\"x\"},{\"entityId\":\"y\"},{}]}")
+  #expect(followedListIds(follows) == ["x", "y"])
+}
+
+test("lists: the byline and the owner's handle") {
+  let theirs = MentionList(id: "l", owner: MentionListOwner(username: "@bo", displayName: none))
+  #expect(listByline(theirs, own: false) == "List by @@bo")
+  #expect(listOwnerHandle(theirs) == "bo")
+  let named = MentionList(id: "l", owner: MentionListOwner(username: "bo", displayName: "Bo"))
+  #expect(listByline(named, own: false) == "List by Bo")
+  #expect(listByline(MentionList(id: "l"), own: false) == "List")
+  #expect(listOwnerHandle(MentionList(id: "l")) == none)
+}
+
+test("lists: people keep the list's order and drop the unresolved") {
+  let people = listPeople(
+    try JSON.parse(
+      "{\"data\":[{\"id\":\"b\",\"username\":\"bo\",\"name\":{\"displayName\":\"Bo\"}},{\"id\":\"a\",\"handle\":\"ada\"}]}",
+    ),
+  )
+  #expect(people.count == 2)
+  #expect(people[0].displayName == "Bo")
+  #expect(people[1].username == "ada")
+  #expect(listPeopleInOrder(["a", "c", "b"], people).map { $0.id } == ["a", "b"])
+  #expect(listPersonCard(people[0]).displayName == "Bo")
+}
