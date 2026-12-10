@@ -5,7 +5,8 @@
 //
 // The controls are Bloom's player (`.controls(.automatic)`): the progress bar over a toolbar of glass islands, the speed in its
 // settings, full screen. Its autoplay switch is the reader's (`WatchState.autoplay`, kept): on, the end of the video offers the
-// suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there. The chapters the description writes split
+// suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there; off (or cancelled), the end screen offers the
+// first few suggestions (`endScreen`, YouTube's), and `onEndScreen` goes to the one pressed. The chapters the description writes split
 // its bar (`WatchVideoSource.chapters`).
 //
 // A public video with no warning (the original's `canContinue`, `dock`) plays on as the reader leaves its page (`WatchPlayerSurface.web.tsx`'s
@@ -40,6 +41,9 @@ public struct WatchPlayer: View {
   /// The suggestion offered when the video ends with autoplay on, and going there.
   var upNext: VideoUpNext? = none
   var onAutoplayNext: () -> Void = {}
+  /// The suggestions the end screen offers when no next video counts down (autoplay off, cancelled), and going to one.
+  var endScreen: [VideoUpNext] = []
+  var onEndScreen: (Int) -> Void = { _ in }
   /// What the shell's dock says of the video when it may play on away from the page: none for a video that may not (a warning, a private
   /// or direct post: the original's `canContinue`).
   var dock: WatchDockInfo? = none
@@ -66,6 +70,8 @@ public struct WatchPlayer: View {
         .autoplayNext(Binding(get: state.autoplay, set: { on in state.setAutoplay(on) }))
         .upNext(upNext)
         .onAutoplayNext { onAutoplayNext() }
+        .endScreen(endScreen)
+        .onEndScreen { index in onEndScreen(index) }
         .chapters(video.chapters)
         .captions(video.captions)
         .labels({

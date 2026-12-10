@@ -75,3 +75,13 @@ test("a video's caption tracks are the player's: each one served with its file, 
   #expect(tracks.map { $0.lang } == ["es", "en"])
   #expect(tracks.map { $0.label ?? "-" } == ["Español", "-"])
 }
+
+test("the suggestions of a video are its end screen's, the first also its next; another video's are not") {
+  let state = WatchState()
+  let one = WatchSuggestion(id: "s1", video: ProfileVideoEntry(postId: "p2", title: "One"))
+  let two = WatchSuggestion(id: "s2", video: ProfileVideoEntry(postId: "p3", title: "Two"))
+  state.offerSuggestions("p1", [one, two])
+  #expect(state.nextAfter("p1")?.id == "s1")
+  #expect(state.suggestionsAfter("p1").map { $0.id } == ["s1", "s2"])
+  #expect(state.suggestionsAfter("p9").isEmpty)
+}

@@ -21,6 +21,8 @@ public final class WatchState {
   /// The suggestion offered after the video `nextFor` (the first of its suggestions' chip in front).
   public private(set) var nextFor: String = ""
   public private(set) var next: WatchSuggestion? = none
+  /// The suggestions of the chip in front, which the player's end screen offers when no next video counts down.
+  public private(set) var offered: [WatchSuggestion] = []
 
   /// Where the player of the video `startFor` starts, or was sent since (`Video(…).startAt`), in seconds.
   public private(set) var startFor: String = ""
@@ -50,6 +52,16 @@ public final class WatchState {
     nextFor = postId
     next = item
   }
+
+  /// The suggestions of the video `postId` (the chip in front): the first is offered next, the first few at its end screen.
+  public func offerSuggestions(_ postId: String, _ items: [WatchSuggestion]) {
+    nextFor = postId
+    next = items.first
+    offered = items
+  }
+
+  /// The suggestions offered at the end of the video `postId`.
+  public func suggestionsAfter(_ postId: String) -> [WatchSuggestion] { nextFor == postId ? offered : [] }
 
   /// The suggestion offered after the video `postId`, while its suggestions offer one.
   public func nextAfter(_ postId: String) -> WatchSuggestion? { nextFor == postId ? next : none }
