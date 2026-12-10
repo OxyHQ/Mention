@@ -33,8 +33,11 @@ import { config } from '../config';
 import { logger } from '../utils/logger';
 import { labelMiddlewareResponse } from './requestObservability';
 import {
+  BLOOM_DOCUMENT_CONTENT_TYPE,
+  BLOOM_DOCUMENT_HEADER,
   SHELL_ACCESS_HEADER,
   authorizeInlineScripts,
+  wantsDocumentParts,
   invalidateShellDocument,
   shellInlineScriptHashes,
 } from '../services/webshell/webShellDocument';
@@ -390,6 +393,26 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
   upstream.pipe(res);
 }
 
+/**
+ * A Bloom document origin request (`X-Bloom-Document: parts`) for a path no
+ * page of the web shell answers: the app's own route. There is no document to
+ * merge, so the shell origin is not asked at all; the Worker that asked holds
+ * the shell and decides 200 or 404 from its release's own route table (this
+ * service's `APP_ROUTE_FIRST_SEGMENTS` describes the Expo app). What is said
+ * here is the search policy alone: `noindex` for an app route the shell has no
+ * content for (`appRoutePolicy`).
+ */
+function answerAppDocument(req: Request, res: Response): void {
+  res.status(200);
+  res.setHeader('Content-Type', BLOOM_DOCUMENT_CONTENT_TYPE);
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+  res.removeHeader('Pragma');
+  res.removeHeader('Expires');
+  res.vary(BLOOM_DOCUMENT_HEADER);
+  if (appRoutePolicy(req.path).noindex) res.setHeader('X-Robots-Tag', 'noindex');
+  res.send(JSON.stringify({ document: 'app' }));
+}
+
 export const __apexProxyForTests = { requestUpstream, PROXY_FETCH_TIMEOUT_MS };
 
 /**
@@ -412,6 +435,16 @@ export async function apexFrontendProxy(
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     res.status(405).end();
+    return;
+  }
+  // A file's path (a hashed asset, a `.txt` or `.xml`) is still asked of the
+  // shell origin: the answer is the file, or the 404 below, never a document.
+  if (
+    wantsDocumentParts(req) &&
+    !isContentHashedAsset(req.path) &&
+    !TEXT_FILE_PATH.test(req.path)
+  ) {
+    answerAppDocument(req, res);
     return;
   }
   await proxyToFrontend(req, res);

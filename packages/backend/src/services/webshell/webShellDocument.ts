@@ -30,6 +30,23 @@ import { metrics } from '../../utils/metrics';
  */
 export const SHELL_ACCESS_HEADER = 'X-Mention-Shell-Key';
 
+/**
+ * The Bloom document origin (Bloom's edge Worker, `docs/seo.md`): a request
+ * carrying `X-Bloom-Document: parts` is answered with the page's document
+ * PARTS — its head, its first frame, its status — as JSON, and the Worker
+ * merges them into the shell of its own release. Such a request never fetches
+ * the shell here: the Worker holds it.
+ */
+export const BLOOM_DOCUMENT_HEADER = 'X-Bloom-Document';
+export const BLOOM_DOCUMENT_CONTENT_TYPE = 'application/vnd.bloom.document+json; charset=utf-8';
+
+/** Whether this request asks for a page's document parts instead of the HTML document. */
+export function wantsDocumentParts(
+  req: { get(name: string): string | undefined } | undefined,
+): boolean {
+  return req?.get(BLOOM_DOCUMENT_HEADER)?.trim().toLowerCase() === 'parts';
+}
+
 /** Frontend CDN origin the static SPA shell is fetched from (NOT the apex — that would loop the Origin Rule). */
 const SHELL_ORIGIN = `${config.web.shellOrigin}/`;
 /** The Worker serves nothing without this key; an omitted key renders the fallback shell instead. */

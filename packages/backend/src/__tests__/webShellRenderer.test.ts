@@ -8,6 +8,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import {
   escapeHtml,
   buildOgMetaHtml,
+  buildDocumentHeadHtml,
   renderShellWithOg,
   mapHomepageOg,
   mapProfileOg,
@@ -30,6 +31,38 @@ describe('escapeHtml', () => {
 
   it('does not escape safe characters', () => {
     expect(escapeHtml("O'Brien — 5$")).toBe("O'Brien — 5$");
+  });
+});
+
+describe('buildDocumentHeadHtml (the Bloom document origin)', () => {
+  const og: OgData = {
+    title: 'Nate on Mention: "hi" <b>',
+    description: 'hi',
+    url: 'https://mention.org/p/1',
+    type: 'article',
+    robots: 'index,follow',
+    jsonLd: { '@type': 'SocialMediaPosting', text: '</script>' },
+  };
+
+  it('is the title and the meta block the HTML document gets, each tag marked for Bloom', () => {
+    const head = buildDocumentHeadHtml(og);
+    expect(
+      head.startsWith(
+        '<title data-mention-seo="true" data-bloom-head="server">Nate on Mention: &quot;hi&quot; &lt;b&gt;</title>',
+      ),
+    ).toBe(true);
+    const unmarked = head.replace(/ data-bloom-head="server"/g, '');
+    expect(unmarked).toBe(
+      `<title data-mention-seo="true">${escapeHtml(og.title)}</title>${buildOgMetaHtml(og)}`,
+    );
+    // Every tag the HTML document marks as the page's own is the server's to Bloom.
+    const tags = head.match(/<(title|meta|link|script)\b[^>]*>/g) ?? [];
+    expect(tags.length).toBeGreaterThan(5);
+    for (const tag of tags) expect(tag).toContain('data-bloom-head="server"');
+    expect(head).toContain(
+      '<link data-mention-seo="true" data-bloom-head="server" rel="canonical" href="https://mention.org/p/1">',
+    );
+    expect(head).toContain('\\u003c/script>');
   });
 });
 
