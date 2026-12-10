@@ -1626,6 +1626,17 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'operational state rather than audit history and cannot protect any future ' +
       'effect once the account itself no longer exists.',
   },
+  {
+    table: 'stories',
+    column: 'sharedPostId',
+    scope: 'channel-posts',
+    action: 'retain',
+    why:
+      "Someone else's story that shared a channel's post is the sharer's, not the channel's to destroy, " +
+      'and it needs nothing from the post once it is gone: every read resolves the post through its ' +
+      'own read gate and draws a missing one as "This clip isn\'t available" until the story comes ' +
+      'down. The column carries no foreign key on purpose (`ID_COLUMNS_WITHOUT_FOREIGN_KEY`).',
+  },
 ];
 
 /**

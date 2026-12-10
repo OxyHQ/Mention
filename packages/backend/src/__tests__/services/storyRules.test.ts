@@ -4,8 +4,14 @@
  */
 
 import { describe, expect, it } from 'bun:test';
-import type { HydratedStory, StoryTrayUser } from '@mention/shared-types';
-import { orderTray, parseCreateStory, parseOverlay } from '../../services/stories/storyService';
+import type { HydratedPost, HydratedStory, StoryTrayUser } from '@mention/shared-types';
+import {
+  orderTray,
+  parseCard,
+  parseCreateStory,
+  parseOverlay,
+  sharedPostFor,
+} from '../../services/stories/storyService';
 
 const NOW = new Date('2026-12-09T12:00:00.000Z');
 
@@ -158,5 +164,88 @@ describe('orderTray', () => {
       'seen-new',
       'seen-old',
     ]);
+  });
+});
+
+describe('a shared post story', () => {
+  it('stores the post it names, its card and its colour, and nothing of a picture', () => {
+    const { story } = parseCreateStory(
+      'author',
+      {
+        kind: 'post',
+        sharedPostId: ' post-1 ',
+        card: { x: 0.5, y: 0.45, scale: 0.8, rotation: -10 },
+        background: '#5B2A86',
+        mediaId: 'file-ignored',
+        width: 720,
+        text: 'ignored',
+      },
+      NOW,
+    );
+    expect(story).toMatchObject({
+      kind: 'post',
+      sharedPostId: 'post-1',
+      cardX: 0.5,
+      cardY: 0.45,
+      cardScale: 0.8,
+      cardRotation: 350,
+      background: '#5B2A86',
+      mediaId: null,
+      width: null,
+      text: null,
+    });
+  });
+
+  it('needs its post; a card off the frame or out of scale is refused, none is centred later', () => {
+    expect(refusal(() => parseCreateStory('a', { kind: 'post' }, NOW))).toBe('INVALID_STORY');
+    expect(refusal(() => parseCard({ x: 1.2, y: 0.5, scale: 0.8 }))).toBe('INVALID_STORY');
+    expect(refusal(() => parseCard({ x: 0.5, y: 0.5, scale: 3 }))).toBe('INVALID_STORY');
+    expect(refusal(() => parseCard({ x: 0.5, y: 0.5, scale: 0.1 }))).toBe('INVALID_STORY');
+    expect(refusal(() => parseCard('centre'))).toBe('INVALID_STORY');
+    expect(parseCard(undefined)).toBeUndefined();
+    const { story } = parseCreateStory('a', { kind: 'post', sharedPostId: 'p' }, NOW);
+    expect(story).toMatchObject({ cardX: null, cardScale: null });
+  });
+
+  it('a picture or a video story names no post', () => {
+    const { story } = parseCreateStory(
+      'a',
+      { kind: 'image', mediaId: 'file-1', sharedPostId: 'post-1' },
+      NOW,
+    );
+    expect(story.sharedPostId).toBeNull();
+  });
+});
+
+describe('sharedPostFor', () => {
+  const post = (media: { id: string; type: 'image' | 'video' }[], text?: string) =>
+    ({
+      id: 'post-1',
+      user: { id: 'clip-author', name: { displayName: 'Clip author' } },
+      content: { text, media },
+    }) as unknown as HydratedPost;
+
+  it('says only that a post the reader may not read is not available', () => {
+    expect(sharedPostFor('post-1', undefined)).toEqual({ id: 'post-1', available: false });
+  });
+
+  it('carries the author, the first video before any picture, and the words cut short', () => {
+    const shared = sharedPostFor(
+      'post-1',
+      post(
+        [
+          { id: 'pic', type: 'image' },
+          { id: 'clip', type: 'video' },
+        ],
+        'x'.repeat(400),
+      ),
+    );
+    expect(shared.available).toBe(true);
+    expect(shared.user?.id).toBe('clip-author');
+    expect(shared.media?.id).toBe('clip');
+    expect(shared.text?.length).toBe(280);
+    expect(shared.text?.endsWith('…')).toBe(true);
+    expect(sharedPostFor('post-1', post([{ id: 'pic', type: 'image' }])).media?.id).toBe('pic');
+    expect(sharedPostFor('post-1', post([])).media).toBeUndefined();
   });
 });

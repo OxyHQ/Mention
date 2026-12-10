@@ -7,7 +7,7 @@
  * client reads and edits those.
  */
 
-import type { PostUser } from './post';
+import type { MediaItem, PostUser } from './post';
 
 /** How long a story stays up after it is posted, in seconds. */
 export const STORY_LIFETIME_SECONDS = 24 * 60 * 60;
@@ -36,11 +36,18 @@ export const MAX_STORY_HIGHLIGHT_ITEMS = 100;
 /** Characters a highlight's title may hold. */
 export const MAX_STORY_HIGHLIGHT_TITLE_LENGTH = 30;
 
+/** The smallest and largest a shared post's card may be drawn, as a share of the frame's width. */
+export const STORY_CARD_MIN_SCALE = 0.3;
+export const STORY_CARD_MAX_SCALE = 1;
+
+/** Seconds a shared clip's story shows at most (its own length, under this). */
+export const STORY_SHARED_CLIP_MAX_SECONDS = 60;
+
 /** Stories one page of `GET /stories/archive` lists. */
 export const STORY_ARCHIVE_PAGE_SIZE = 30;
 
-/** What a story shows. */
-export const STORY_KINDS = ['image', 'video', 'text'] as const;
+/** What a story shows: a picture, a video, words on a colour, or a post or clip shared from Mention. */
+export const STORY_KINDS = ['image', 'video', 'text', 'post'] as const;
 export type StoryMediaKind = (typeof STORY_KINDS)[number];
 
 /** How a picture or a video meets the story's 9:16 frame. */
@@ -76,6 +83,34 @@ export interface StoryLayer {
   rotation: number;
 }
 
+/**
+ * Where a shared post's card sits on its story: its centre at `x`, `y` (fractions of the frame,
+ * 0 at the leading or top edge), `scale` its width as a share of the frame's
+ * ({@link STORY_CARD_MIN_SCALE} to {@link STORY_CARD_MAX_SCALE}), turned `rotation` degrees.
+ */
+export interface StoryCardPlacement {
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+}
+
+/**
+ * The post or clip a `post` story shares, as the reader may see it NOW: resolved at every read
+ * through the post's own read gate, so a post deleted, made private, or whose author blocked the
+ * reader since is `available: false` with nothing else ("This clip isn't available").
+ */
+export interface StorySharedPost {
+  id: string;
+  available: boolean;
+  /** Its author (available only). */
+  user?: PostUser;
+  /** Its words, cut to the card's few lines (available only). */
+  text?: string;
+  /** Its first video, else its first picture: a clip plays inside the card (available only). */
+  media?: MediaItem;
+}
+
 /** One story as a reader receives it. */
 export interface HydratedStory {
   id: string;
@@ -106,6 +141,10 @@ export interface HydratedStory {
   liked: boolean;
   /** How many people have seen it: the author's own stories only. */
   viewerCount?: number;
+  /** A `post` story's post or clip, resolved for the reader. */
+  sharedPost?: StorySharedPost;
+  /** Where a `post` story's card sits; absent: centred at 80% of the width. */
+  card?: StoryCardPlacement;
 }
 
 /** A person and their stories up now, oldest first, as the tray and the viewer show them. */
@@ -142,9 +181,17 @@ export interface CreateStoryLayer {
   rotation?: number;
 }
 
-/** `POST /stories`: a picture or a video already uploaded to the author's Oxy files, or a text story. */
+/**
+ * `POST /stories`: a picture or a video already uploaded to the author's Oxy files, a text story,
+ * or a post or clip of Mention the author may read (`kind: 'post'`, `sharedPostId`, its `card`, and
+ * an optional `background` behind it; none: the clip's own blurred picture).
+ */
 export interface CreateStoryRequest {
   kind: StoryMediaKind;
+  /** The post or clip shared (`kind: 'post'`): a public post the author may read. */
+  sharedPostId?: string;
+  /** Where its card sits (`kind: 'post'`). */
+  card?: StoryCardPlacement;
   /** The Oxy file id of the picture or the video. */
   mediaId?: string;
   width?: number;
