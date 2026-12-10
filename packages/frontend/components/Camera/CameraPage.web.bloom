@@ -1,0 +1,6 @@
+// `/camera` on the web (`components/Camera/CameraPage.web.bloom`), where the original had no camera: the page exists only because the
+// route does, and it sends the reader to the composer (`/write`), the thing they were going to reach anyway, leaving no entry of its own.
+
+public struct CameraPage: View {
+  var body: some View { Redirect(to: "/write") }
+}

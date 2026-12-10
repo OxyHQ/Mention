@@ -14,9 +14,19 @@ import MentionTypes
 import OxyAccountCenter
 import OxyHost
 
+/// How a composer was reached (`ComposePresentation`, `useComposeExit`), the only thing its two routes disagree about. `pushed` is
+/// `/compose`, the composer as a destination (a reply, a quote, an edit, a share), left with Back to wherever the reader came from.
+/// `tab` is `/write`, the composer as a place: it reads no intent, it has nothing to go back to, so it closes to Home, and its work
+/// is kept as the reader's draft; after publishing it leaves for Home with no entry of its own to come back to.
+public enum ComposePresentation: Equatable {
+  case pushed
+  case tab
+}
+
 /// The composer for whoever is reading: the session decides (`SessionGate`), and a change of it (a sign-in in Oxy's dialog) redraws.
 public struct ComposeScreen: View {
   var context: ComposeContext = .fresh
+  var presentation: ComposePresentation = .pushed
 
   var body: some View {
     // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing the composer; while the
@@ -32,7 +42,7 @@ public struct ComposeScreen: View {
       backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
       pending: ComposeSkeleton(),
     ) {
-      ComposeEditor(context: context)
+      ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation)
     }
   }
 }
@@ -99,6 +109,7 @@ func composeContextKey(_ context: ComposeContext) -> String {
 /// The signed-in composer.
 struct ComposeEditor: View {
   let context: ComposeContext
+  var presentation: ComposePresentation = .pushed
 
   @State private var store = ComposeStore()
   /// The box Oxy's file picker adds to while it is open.
@@ -140,6 +151,12 @@ struct ComposeEditor: View {
   /// Back (`discardControl`): work in the composer is not lost without asking. "Save draft?": Save draft keeps it and leaves,
   /// Discard deletes its stored copy and leaves, Keep editing stays.
   func leave() {
+    // The tab closes to Home and loses nothing: its work is kept as the reader's draft now, not two seconds later.
+    if presentation == .tab {
+      store.autosave(viewerId())
+      replace(href: "/")
+      return
+    }
     // An edit is not a draft: Back leaves it (`!isEditMode`).
     if !store.hasContent || context.editId != none {
       dismiss()
@@ -190,7 +207,10 @@ struct ComposeEditor: View {
 
   func publish(now: Bool = false) {
     Task {
-      if await store.publish(client, viewer: viewerId(), publishNow: now) { dismiss() }
+      if await store.publish(client, viewer: viewerId(), publishNow: now) {
+        // Finished work is nowhere the reader can land on again (`leaveAfterPublish`): the tab gives its place to Home.
+        if presentation == .tab { replace(href: "/") } else { dismiss() }
+      }
     }
   }
 
@@ -199,40 +219,69 @@ struct ComposeEditor: View {
     store.boxes.flatMap { $0.media }.map { $0.id }.filter { store.mediaURLs[$0] == none }.joined(separator: ",")
   }
 
+  /// The toolbar's three controls: the posting modes, the drafts and scheduled posts, Clear all.
+  func modesControl() -> View {
+    Button(Icon(.moreFill))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(
+        store.showModes
+          ? String(localized: "compose.hideModeOptions.a11y", defaultValue: "Hide posting mode options")
+          : String(localized: "compose.showModeOptions.a11y", defaultValue: "Show posting mode options"),
+      )
+      .onPress { store.toggleModes() }
+  }
+
+  func draftsControl() -> View {
+    Button(Icon(.draft))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .disabled(store.posting)
+      .label(String(localized: "compose.openDrafts.a11y", defaultValue: "Open drafts and scheduled posts"))
+      .testID("compose-drafts")
+      .onPress { unpublished = true }
+  }
+
+  func clearControl() -> View {
+    Button(Icon(.deleteBin))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "compose.clearAll.a11y", defaultValue: "Clear all content"))
+      .onPress { clearAll() }
+  }
+
   func toolbar() -> View {
     // The original's `headerTitle`: 18, bold (`ComposeScreen.styles`), the bar's title view (its own is 16).
-    TopToolbar(composeToolbarTitle(composeTitle(context)))
-      .presentation(.floating)
-      .titleAlign(.center)
-      .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
-      .onBack { leave() }
-      .toolbar(
-        Button(Icon(.moreFill))
-          .shape(.circle)
-          .style(.subtle)
-          .tint(.neutral)
-          .label(
-            store.showModes
-              ? String(localized: "compose.hideModeOptions.a11y", defaultValue: "Hide posting mode options")
-              : String(localized: "compose.showModeOptions.a11y", defaultValue: "Show posting mode options"),
-          )
-          .onPress { store.toggleModes() },
-        Button(Icon(.draft))
-          .shape(.circle)
-          .style(.subtle)
-          .tint(.neutral)
-          .disabled(store.posting)
-          .label(String(localized: "compose.openDrafts.a11y", defaultValue: "Open drafts and scheduled posts"))
-          .testID("compose-drafts")
-          .onPress { unpublished = true },
-        Button(Icon(.deleteBin))
-          .shape(.circle)
-          .style(.subtle)
-          .tint(.neutral)
-          .label(String(localized: "compose.clearAll.a11y", defaultValue: "Clear all content"))
-          .onPress { clearAll() },
-      )
-      .inPage()
+    if presentation == .tab {
+      // The tab has nothing to pop to, so it closes (✕) to Home, the way "done" leaves every tabbed composer: a Back arrow would be a lie
+      // on a root place. Nothing is discarded (`leave`).
+      TopToolbar(composeToolbarTitle(composeTitle(context)))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .onBack(none)
+        .toolbarLeading(
+          Button(Icon(.close))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .label(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+            .testID("compose-close")
+            .onPress { leave() },
+        )
+        .toolbar(modesControl(), draftsControl(), clearControl())
+        .inPage()
+    } else {
+      TopToolbar(composeToolbarTitle(composeTitle(context)))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+        .onBack { leave() }
+        .toolbar(modesControl(), draftsControl(), clearControl())
+        .inPage()
+    }
   }
 
   var body: some View {
@@ -612,6 +661,11 @@ struct ComposeEditor: View {
       // The composer opens on the app's language (`defaultPrimaryTag`), not declared until the author chooses.
       store.openLanguages(composeLanguageForLocale(locale.identifier))
       await store.open(context, client)
+      // What the camera's "Add text" handed over, for a new post only, and never for the `/write` place (`usePendingShareMedia`).
+      if presentation == .pushed && context == .fresh {
+        let handed = ComposePendingMedia.shared.take()
+        if !handed.isEmpty { store.addMedia(COMPOSE_MAIN_ID, handed) }
+      }
     }
     // The link cards, half a second after the addresses change (`useLinkDetection`).
     .task(id: store.linkKey) {

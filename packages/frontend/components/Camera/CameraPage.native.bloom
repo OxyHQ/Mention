@@ -1,0 +1,258 @@
+// `/camera` on Android and iOS (`components/Camera/CameraPage.native.bloom`, `CameraCapture.tsx`, `CaptureReview.tsx`,
+// `useCaptureUpload.ts`): a photo or a video taken now, then posted as it is or carried into the composer. The original drew its own
+// viewfinder (expo-camera); here the capture is the system's camera (`PhotoPicker.pick(source: .camera)`, `.videoCamera` for a video),
+// opened as the page arrives and again from the shutter, with the original's chrome around it: Close, the shutter and the
+// Photo / Video modes. The capture is uploaded to the reader's Oxy files (private until published) once, on the way to either exit, and
+// the upload is kept, so changing one's mind costs nothing.
+
+import Composer
+import Core
+import OxyAccountCenter
+import Session
+
+/// The shutter: a 76 ring, 4 white, around the core (62 white for a photo, 58 red for a video).
+let CAMERA_SHUTTER = 76.0
+let CAMERA_SHUTTER_CORE_PHOTO = 62.0
+let CAMERA_SHUTTER_CORE_VIDEO = 58.0
+/// A control's translucent disc (`RoundButton`): 40.
+let CAMERA_ROUND = 40.0
+
+/// The capture's upload as it goes (`AssetUploadStageProgress`, read as one share): "Uploading… 42%".
+func cameraProgressLabel(_ share: Double?) -> String {
+  guard let done = share else { return String(localized: "state.processing", defaultValue: "Processing...") }
+  let percent = Int(max(0.0, min(100.0, done * 100.0)))
+  return "\(String(localized: "state.uploading", defaultValue: "Uploading...")) \(percent)%"
+}
+
+public struct CameraPage: View {
+  private let session = MentionSession.shared
+  @Environment(\.locale) private var locale
+  /// `photo` or `video` (the original's mode carousel).
+  @State private var mode: String = "photo"
+  /// What was just taken, not uploaded yet, and whether it is a video.
+  @State private var capture: PickedDocument? = none
+  @State private var video: Bool = false
+  /// The capture's upload, kept against it (`useCaptureUpload`'s cache).
+  @State private var uploaded: OxyFile? = none
+  @State private var uploading: Bool = false
+  @State private var progress: Double? = none
+  @State private var uploadFailed: Bool = false
+  /// Either exit, the whole of it: the upload and what follows (one exit at a time).
+  @State private var working: Bool = false
+  @State private var publishFailed: Bool = false
+  /// The system's camera opened once as the page arrived.
+  @State private var opened: Bool = false
+
+  /// Leaves for Home (`leaveToFeed`): the camera has nothing to go back to that is not the feed.
+  func leave() {
+    capture = none
+    uploaded = none
+    replace(href: "/")
+  }
+
+  /// The system's camera, for the mode chosen: what it took replaces nothing until it is taken.
+  func shoot() {
+    if working { return }
+    Task {
+      let source: MediaSource = mode == "video" ? .videoCamera : .camera
+      guard let shot = (await PhotoPicker.pick(source: source)).first else { return }
+      capture = shot
+      video = mode == "video" || (shot.mimeType ?? "").hasPrefix("video/")
+      uploaded = none
+      uploadFailed = false
+      publishFailed = false
+    }
+  }
+
+  /// Throws the capture away and goes back to the shutter (`retake`), not while an exit runs.
+  func retake() {
+    if working { return }
+    capture = none
+    uploaded = none
+    uploadFailed = false
+    publishFailed = false
+    shoot()
+  }
+
+  /// The capture as the reader's Oxy file, uploaded once: none when it never left the device (`uploadFailed` says so).
+  func upload() async -> OxyFile? {
+    if let done = uploaded { return done }
+    guard let shot = capture else { return none }
+    uploading = true
+    uploadFailed = false
+    progress = none
+    defer {
+      uploading = false
+      progress = none
+    }
+    do {
+      let file = try await uploadOxyFile(session.account, shot, visibility: "private", onProgress: { share in progress = share })
+      guard let done = file else {
+        uploadFailed = true
+        return none
+      }
+      uploaded = done
+      return done
+    } catch {
+      uploadFailed = true
+      return none
+    }
+  }
+
+  /// Post it as it is (`publishNow`): the composer's own publishing with the capture alone; an unconfirmed publication keeps it.
+  func publish() {
+    if capture == none || working { return }
+    working = true
+    publishFailed = false
+    Task {
+      defer { working = false }
+      guard let file = await upload() else { return }
+      let store = ComposeStore()
+      store.addMedia(COMPOSE_MAIN_ID, [file])
+      if await store.publish(session.client(language: locale.identifier), viewer: session.accountId ?? "") {
+        leave()
+      } else {
+        publishFailed = true
+      }
+    }
+  }
+
+  /// Open the composer with it attached (`addText`): the composer pushed at `/compose`, never the `/write` place.
+  func addText() {
+    if capture == none || working { return }
+    working = true
+    publishFailed = false
+    Task {
+      defer { working = false }
+      guard let file = await upload() else { return }
+      ComposePendingMedia.shared.hand([file])
+      capture = none
+      uploaded = none
+      push(href: "/compose")
+    }
+  }
+
+  /// A control on its own translucent disc, legible over whatever is behind it.
+  func round(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
+    Button(glyph)
+      .shape(.circle)
+      .style(.plain)
+      .tint(.neutral)
+      .frame(width: CAMERA_ROUND, height: CAMERA_ROUND)
+      .background("black/40")
+      .corner(.full)
+      .label(label)
+      .onPress { action() }
+  }
+
+  /// The shutter and, under it, the modes (`Photo`, `Video`).
+  func shutterBar() -> View {
+    VStack(alignment: .center, spacing: .lg) {
+      VStack(alignment: .center, spacing: .none) {
+        VStack {}
+        .frame(
+          width: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
+          height: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
+        )
+        .background(mode == "video" ? .destructive : .white)
+        .corner(.full)
+      }
+      .align(.center)
+      .justify(.center)
+      .frame(width: CAMERA_SHUTTER, height: CAMERA_SHUTTER)
+      .border(.white, "4", .all)
+      .corner(.full)
+      .role(.button)
+      .label(mode == "video" ? String(localized: "camera.record", defaultValue: "Start recording") : String(localized: "camera.shutter", defaultValue: "Take a photo"))
+      .onPress { shoot() }
+      HStack(alignment: .center, spacing: .xs) {
+        for option in ["photo", "video"] {
+          Text(option == "video" ? String(localized: "camera.modeVideo", defaultValue: "Video") : String(localized: "camera.modePhoto", defaultValue: "Photo"))
+          .font(.xs)
+          .leading("16px")
+          .weight(option == mode ? .bold : .regular)
+          .foregroundStyle(option == mode ? .white : .muted)
+          .padding(.horizontal, "14")
+          .padding(.vertical, "6")
+          .role(.button)
+          .accessibilityState(selected: option == mode)
+          .onPress { mode = option }
+          .id(option)
+        }
+      }
+    }
+    .padding(.bottom, "3xl")
+  }
+
+  /// What was just taken, and the two ways out of it (`CaptureReview`): Add text, Post; Retake at the top.
+  func review(_ shot: PickedDocument) -> View {
+    let busy = uploading || working
+    ZStack {
+      if video {
+        Video(url: shot.url).contentFit(.cover).muted().loops().autoplay().frame(width: .full, height: .full)
+      } else {
+        Image(shot.url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
+      }
+      VStack(alignment: .stretch, spacing: .none) {
+        HStack { round(Icon(.close), String(localized: "camera.retake", defaultValue: "Retake"), { retake() }) }.padding(.all, .lg)
+        Spacer()
+        VStack(alignment: .stretch, spacing: .md) {
+          // Two different failures: one means the file never left the device, the other that it did and no post came of it.
+          if uploadFailed {
+            Text(String(localized: "camera.uploadFailed", defaultValue: "That didn't upload. Check your connection and try again."))
+            .foregroundStyle(.white)
+            .textAlign(.center)
+          }
+          if publishFailed {
+            Text(
+              String(
+                localized: "camera.publishFailed",
+                defaultValue: "Could not confirm publication. Check your posts before trying again. Your capture is still here.",
+              ),
+            )
+            .foregroundStyle(.white)
+            .textAlign(.center)
+          }
+          if busy {
+            HStack(alignment: .center, spacing: .sm) {
+              Loading().size(.sm)
+              Text(uploading ? cameraProgressLabel(progress) : String(localized: "state.processing", defaultValue: "Processing...")).foregroundStyle(.white)
+            }
+            .justify(.center)
+          }
+          Button(String(localized: "camera.addText", defaultValue: "Add text")).size(.lg).style(.subtle).tint(.neutral).disabled(busy).onPress { addText() }
+          Button(String(localized: "camera.publish", defaultValue: "Post")).size(.lg).disabled(busy).onPress { publish() }
+        }
+        .padding(.horizontal, .xl)
+        .padding(.bottom, "3xl")
+      }
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full, height: .full)
+  }
+
+  var body: some View {
+    // A dark surface, black even before anything is taken: the system's camera opens over it and closes back to it.
+    VStack(alignment: .stretch, spacing: .none) {
+      if let shot = capture {
+        review(shot)
+      } else {
+        HStack { round(Icon(.close), String(localized: "common.close", defaultValue: "Close"), { leave() }) }.padding(.all, .lg)
+        Spacer()
+        shutterBar()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .screenBackground(.black)
+    .colorScope(.dark)
+    .navigationBarBackButtonHidden()
+    .replacesBottomBar()
+    .documentTitle(String(localized: "camera.open", defaultValue: "Open camera"))
+    .task {
+      if opened { return }
+      opened = true
+      shoot()
+    }
+  }
+}

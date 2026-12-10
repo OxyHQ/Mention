@@ -1,0 +1,10 @@
+import Composer
+import OxyAccountCenter
+
+test("the files handed to the next composer are read once") {
+  let pending = ComposePendingMedia()
+  let file = OxyFile(id: "f1", filename: "capture.jpg", contentType: "image/jpeg", length: 10, uploadDate: "")
+  await pending.hand([file])
+  #expect(await pending.take().map { $0.id } == ["f1"])
+  #expect(await pending.take().isEmpty)
+}
