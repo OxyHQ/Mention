@@ -56,7 +56,7 @@ if [[ -z "$(git rev-list "$upstream..HEAD")" ]]; then
   exit 2
 fi
 if ! git merge-base --is-ancestor "$upstream" HEAD; then
-  say "rebasing onto $upstream…"
+  say "rebasing onto ${upstream}…"
   if ! git rebase --quiet "$upstream"; then
     git rebase --abort || true
     say "the rebase onto $upstream conflicts; resolve it by hand (nothing was changed)."
