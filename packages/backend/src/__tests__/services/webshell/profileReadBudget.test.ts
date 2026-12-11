@@ -11,6 +11,7 @@ vi.mock('../../../utils/redis', () => ({
 import {
   PROFILE_READ_BURST,
   PROFILE_READ_SHARE_WITHOUT_REDIS,
+  PROFILE_READ_VERIFIED_RESERVE,
   PROFILE_READS_PER_SECOND,
   drawProfileRead,
   resetProfileReadBudgetForTests,
@@ -56,7 +57,9 @@ describe("the profile page's Oxy read budget", () => {
     const shared = scriptedRedis();
     redis.current = shared.client;
 
-    expect(await drawMany(PROFILE_READ_BURST + 10)).toBe(PROFILE_READ_BURST);
+    expect(await drawMany(PROFILE_READ_BURST + 10)).toBe(
+      PROFILE_READ_BURST - PROFILE_READ_VERIFIED_RESERVE,
+    );
     shared.clock.now += 10_000;
     expect(await drawMany(100)).toBe(10 * PROFILE_READS_PER_SECOND);
 
@@ -66,14 +69,32 @@ describe("the profile page's Oxy read budget", () => {
         String(PROFILE_READ_BURST),
         String(PROFILE_READS_PER_SECOND / 1000),
         '600000',
-        '0',
+        String(PROFILE_READ_VERIFIED_RESERVE),
       ],
     });
   });
 
+  it('keeps the last reads for crawlers the edge verified', async () => {
+    const shared = scriptedRedis();
+    redis.current = shared.client;
+
+    // An unverified crawl drains the bucket down to its reserve ...
+    expect(await drawMany(PROFILE_READ_BURST)).toBe(
+      PROFILE_READ_BURST - PROFILE_READ_VERIFIED_RESERVE,
+    );
+    // ... which a verified crawler may still take, to the last read.
+    let verified = 0;
+    for (let i = 0; i < PROFILE_READ_VERIFIED_RESERVE + 5; i += 1) {
+      if (await drawProfileRead(undefined, { verifiedCrawler: true })) verified += 1;
+    }
+    expect(verified).toBe(PROFILE_READ_VERIFIED_RESERVE);
+    expect(shared.calls.at(-1)?.arguments[3]).toBe('0');
+  });
+
   it('without Redis, each process keeps to its share of the bucket', async () => {
     redis.current = { isReady: false };
-    const burst = PROFILE_READ_BURST * PROFILE_READ_SHARE_WITHOUT_REDIS;
+    const burst =
+      (PROFILE_READ_BURST - PROFILE_READ_VERIFIED_RESERVE) * PROFILE_READ_SHARE_WITHOUT_REDIS;
     expect(await drawMany(burst + 5, T0)).toBe(burst);
     expect(await drawMany(100, T0 + 10_000)).toBe(
       Math.floor(10 * PROFILE_READS_PER_SECOND * PROFILE_READ_SHARE_WITHOUT_REDIS),

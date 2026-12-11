@@ -226,7 +226,10 @@ function wantsActivityPub(accept: string | undefined): boolean {
 }
 
 /** The cached profile for a handle, SWR-backed. Null when unknown or unreachable. */
-async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
+async function cachedProfile(
+  handle: string,
+  options: { verifiedCrawler?: boolean } = {},
+): Promise<OxyProfileData | null> {
   // A read Oxy is asked for draws on the page's budget (`profileReadBudget.ts`),
   // which keeps a crawl from spending Mention's whole Oxy allowance, and waits in
   // the page's own Oxy queue, not the one every other Oxy call of this process
@@ -234,7 +237,8 @@ async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
   const profile = await getShellCached(
     `profile:${handle}`,
     async () => {
-      if (!(await drawProfileRead())) throw new ProfileReadBudgetSpentError();
+      // A crawler the edge verified may take the budget's reserve (`profileReadBudget.ts`).
+      if (!(await drawProfileRead(Date.now(), options))) throw new ProfileReadBudgetSpentError();
       return fetchProfile(handle, getWebShellProfileClient());
     },
     { rethrow: true },
@@ -1273,7 +1277,7 @@ router.get(
     // SWR-cached per handle, so the normal path is a Redis read.
     let profile: OxyProfileData | null;
     try {
-      profile = await cachedProfile(handle);
+      profile = await cachedProfile(handle, { verifiedCrawler: isVerifiedCrawler(req) });
     } catch (error) {
       logger.warn('[webShell] Profile page resolution failed', {
         path: req.path,

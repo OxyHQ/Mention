@@ -38,6 +38,18 @@ export const PROFILE_READS_PER_SECOND = 2.5;
 export const PROFILE_READ_BURST = 600;
 
 /**
+ * The last reads, which only a crawler the edge verified may take (the edge's
+ * verified-bot header, `config.federation.crawlerSignalHeader`, which the Bloom
+ * Worker passes as `X-Bloom-Verified-Bot`), as the post pages keep theirs
+ * (`POST_RENDER_VERIFIED_RESERVE`): a search engine's crawl of the ~480k remote
+ * profiles the sitemaps list was answered 503 once an unverified crawl had drained
+ * the bucket (4,853 503s in one burst on 2026-12-01), and remote profiles lost
+ * their positions on 2026-12-09..10. Every read still draws from the one bucket,
+ * so the bound above holds.
+ */
+export const PROFILE_READ_VERIFIED_RESERVE = 150;
+
+/**
  * The share one process takes when Redis cannot count for every task. Half:
  * the service runs two tasks, so they keep the whole budget between them, and
  * at its most (four) twice that, 5,700 in 15 minutes, still under the limit.
@@ -58,14 +70,20 @@ const budget = createRenderBudget({
   perSecond: PROFILE_READS_PER_SECOND,
   burst: PROFILE_READ_BURST,
   shareWithoutRedis: PROFILE_READ_SHARE_WITHOUT_REDIS,
+  reserve: PROFILE_READ_VERIFIED_RESERVE,
 });
 
 /**
  * Take one read from the budget. True when it may be sent. Never throws:
- * without a Redis answer the process keeps to its own share.
+ * without a Redis answer the process keeps to its own share. `verifiedCrawler`
+ * (the edge's verified-bot header, never the User-Agent, which anyone can send)
+ * may also take the reserve.
  */
-export function drawProfileRead(now: number = Date.now()): Promise<boolean> {
-  return budget.draw(now);
+export function drawProfileRead(
+  now: number = Date.now(),
+  options: { verifiedCrawler?: boolean } = {},
+): Promise<boolean> {
+  return budget.draw(now, { reserved: options.verifiedCrawler === true });
 }
 
 /** Test seam: refill the process's own bucket. */
