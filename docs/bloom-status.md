@@ -235,7 +235,8 @@ Avisos:
   - nada registra el token del dispositivo ni recibe FCM, y no hay badge en el icono;
   - la librería estándar de Bloom aún no tiene un módulo de notificaciones;
   - el interruptor de Ajustes solo guarda la preferencia.
-- 🟡 Sin conexión no se ponen en cola «marcar leída» ni «borrar».
+- ✅ Sin conexión, «marcar leída», «marcar todas» y «borrar» se pintan al momento y esperan en cola (por cuenta); al
+  volver la red se envían en orden, como las mutaciones de la original (`networkMode: 'online'`).
 - Commits:
   [`cea4af71f`](https://github.com/OxyHQ/Mention/commit/cea4af71f),
   [`8141bc74f`](https://github.com/OxyHQ/Mention/commit/8141bc74f).

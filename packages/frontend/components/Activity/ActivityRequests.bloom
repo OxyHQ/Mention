@@ -53,6 +53,18 @@ public func notificationDeleteRequest(_ id: String, viewerId: String) -> Activit
   ActivityRequest(method: HTTPMethod.delete, path: "/notifications/_viewer/\(percentEncoded(id))", viewer: viewerId)
 }
 
+/// What a write sends, in order: one request a notification for a read or a deletion, one for "all read".
+public func activityWriteRequests(_ write: ActivityWrite, viewerId: String) -> [ActivityRequest] {
+  switch write {
+  case let .read(ids):
+    return ids.map { id in notificationReadRequest(id, viewerId: viewerId) }
+  case .readAll:
+    return [notificationsReadAllRequest(viewerId)]
+  case let .delete(ids):
+    return ids.map { id in notificationDeleteRequest(id, viewerId: viewerId) }
+  }
+}
+
 /// `POST /posts/:id/collaborators/_viewer/accept` or `.../decline` (`acceptCollabInvite`, `declineCollabInvite`).
 public func collabAnswerRequest(_ postId: String, accept: Bool, viewerId: String) -> ActivityRequest {
   ActivityRequest(
