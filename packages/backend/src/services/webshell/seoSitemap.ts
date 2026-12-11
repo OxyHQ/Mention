@@ -48,6 +48,8 @@ import {
 import { federatedActorFields, federatedActors } from '../../db/schema/federation';
 import { postOriginEngagement } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
+import { starterPackMembers, starterPacks } from '../../db/schema/lists';
+import { STARTER_PACK_MIN_INDEXED_MEMBERS } from './starterPackPage';
 import { userSettings } from '../../db/schema/userProfile';
 import { discoverySafeSql } from '../../mtn/feed/feedSafety';
 import { config } from '../../config';
@@ -87,9 +89,11 @@ import { storedAccount } from './recentPostSample';
 export const SITEMAP_URL_LIMIT = 40_000;
 /**
  * A child sitemap's name is `<kind>-<bucket>-<page>.xml`, and the bucket says
- * whose pages it lists: Mention's own, or remote accounts'. Within a bucket rows
- * are in id order, and post ids are UUIDv7 (time-ordered), so new posts land on
- * the later pages and the earlier ones stay as they were.
+ * whose pages it lists: Mention's own, or remote accounts'. Posts add the period
+ * they were published in (`posts-<bucket>-<period>-<page>.xml`, {@link postPeriod}),
+ * so a period's child sitemaps change only when one of its own posts does, and a
+ * new day's posts are a new child, never a shift of every later page (the
+ * 2026-12-11 audit: 147 shards renumbered on every build).
  */
 export const NATIVE_SITEMAP_BUCKET = 0;
 export const REMOTE_SITEMAP_BUCKET = 1;
@@ -119,7 +123,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, remote pages included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 6;
+export const SITEMAP_POLICY = 7;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -162,9 +166,17 @@ interface CompressedXml {
 export interface SitemapShard {
   bucket: number;
   page: number;
+  /** The period its posts were stored in (`2026-12` or `2026-12-06`); none for the other kinds. */
+  period?: string;
 }
 
-export const SITEMAP_KINDS = ['profiles', 'communities', 'posts', 'hashtags'] as const;
+export const SITEMAP_KINDS = [
+  'profiles',
+  'communities',
+  'posts',
+  'hashtags',
+  'starter-packs',
+] as const;
 export type SitemapKind = (typeof SITEMAP_KINDS)[number];
 
 interface SitemapUrl {
@@ -188,6 +200,8 @@ export interface SitemapCatalog {
   /** Absent, like `hashtags`, on a catalog an earlier release wrote. */
   communities?: SitemapCatalogShard[];
   hashtags?: SitemapCatalogShard[];
+  /** Mention's own starter packs (`starterPackPage.ts`); absent on an earlier release's catalog. */
+  'starter-packs'?: SitemapCatalogShard[];
   /** The video sitemap, when the build listed any video; absent on an earlier release's catalog. */
   videos?: { lastmod?: string };
   /** The hashtags the most accounts posted under lately, for the homepage. */
@@ -399,7 +413,37 @@ function newestLastmod(urls: readonly SitemapUrl[]): string | undefined {
 
 export function shardPath(kind: SitemapKind, shard: SitemapShard): string {
   const bucket = shard.bucket.toString(16).padStart(2, '0');
-  return `/sitemaps/${kind}-${bucket}-${shard.page}.xml`;
+  return `/sitemaps/${kind}-${bucket}${shard.period ? `-${shard.period}` : ''}-${shard.page}.xml`;
+}
+
+/** A period as a child sitemap's name writes it: a month or a day. */
+export const SITEMAP_PERIOD = /^\d{4}-\d{2}(?:-\d{2})?$/;
+
+/**
+ * The period a post's child sitemap is named by: the UTC month or day it was
+ * published (`created_at`), or none for a post with no valid date.
+ */
+export function postPeriod(
+  publishedAt: Date | string | number | null | undefined,
+  granularity: 'month' | 'day',
+): string | undefined {
+  if (publishedAt === null || publishedAt === undefined || publishedAt === '') return undefined;
+  const at = new Date(publishedAt);
+  if (Number.isNaN(at.getTime()) || at.getTime() <= 0) return undefined;
+  const day = at.toISOString().slice(0, 10);
+  return granularity === 'day' ? day : day.slice(0, 7);
+}
+
+/** `posts` in the order their child sitemaps are written: by period, then by id. */
+function byPeriodThenId<T extends { id: string }>(
+  posts: T[],
+  periodOf: (post: T) => string | undefined,
+): T[] {
+  const keyed = posts.map((post) => ({ post, period: periodOf(post) ?? '' }));
+  keyed.sort((a, b) =>
+    a.period === b.period ? (a.post.id < b.post.id ? -1 : 1) : a.period < b.period ? -1 : 1,
+  );
+  return keyed.map(({ post }) => post);
 }
 
 export function renderSitemapIndex(catalog: SitemapCatalog): string {
@@ -501,7 +545,8 @@ export function staticSitemap(): string {
 }
 
 function shardKey(kind: SitemapKind, shard: SitemapShard): string {
-  return `${SITEMAP_CACHE_PREFIX}${kind}:${shard.bucket}:${shard.page}`;
+  const period = shard.period ? `${shard.period}:` : '';
+  return `${SITEMAP_CACHE_PREFIX}${kind}:${shard.bucket}:${period}${shard.page}`;
 }
 
 /**
@@ -578,7 +623,10 @@ export async function sitemapIndex(): Promise<{ xml: string; builtAt?: string }>
 
 function inCatalog(catalog: SitemapCatalog, kind: SitemapKind, shard: SitemapShard): boolean {
   return (catalog[kind] ?? []).some(
-    (entry) => entry.bucket === shard.bucket && entry.page === shard.page,
+    (entry) =>
+      entry.bucket === shard.bucket &&
+      entry.page === shard.page &&
+      (entry.period ?? undefined) === (shard.period ?? undefined),
   );
 }
 
@@ -620,6 +668,11 @@ async function compressShard(urls: SitemapUrl[]): Promise<CompressedXml> {
  * holds {@link SITEMAP_URL_LIMIT} URLs, so no more than one page of URLs is held,
  * however many there are. `listed` collects each URL and its `<lastmod>` (what
  * IndexNow compares), for the sitemaps it is told about.
+ *
+ * A URL added with a period (a post's, {@link postPeriod}) goes to that period's
+ * pages, numbered from 0 per period: a page holds one period's URLs, and a new
+ * period starts a page. URLs come in id order, so a period's run is one run (a
+ * period met again, the legacy ids after the UUIDs, continues its numbering).
  */
 function sitemapWriter(
   kind: SitemapKind,
@@ -627,17 +680,25 @@ function sitemapWriter(
   listed?: Map<string, string | undefined>,
 ) {
   const shards: SitemapCatalogShard[] = [];
+  const pages = new Map<string, number>();
   let urls: SitemapUrl[] = [];
+  let current: string | undefined;
   const flush = async (): Promise<void> => {
     if (urls.length === 0) return;
-    const shard = { bucket, page: shards.length };
+    const page = pages.get(current ?? '') ?? 0;
+    pages.set(current ?? '', page + 1);
+    const shard: SitemapShard = current ? { bucket, page, period: current } : { bucket, page };
     await sitemapCache.set(shardKey(kind, shard), await compressShard(urls));
     const lastmod = newestLastmod(urls);
     shards.push(lastmod ? { ...shard, lastmod } : shard);
     urls = [];
   };
   return {
-    async add(url: SitemapUrl): Promise<void> {
+    async add(url: SitemapUrl, period?: string): Promise<void> {
+      if (period !== current) {
+        await flush();
+        current = period;
+      }
       listed?.set(url.loc, isoDate(url.lastModified));
       urls.push(url);
       if (urls.length === SITEMAP_URL_LIMIT) await flush();
@@ -829,8 +890,10 @@ async function buildPostSitemaps(
 
   const writer = sitemapWriter('posts', NATIVE_SITEMAP_BUCKET, listed);
   const videos: SitemapVideo[] = [];
-  for (let start = 0; start < candidates.length; start += POST_STREAM_BATCH) {
-    const batch = candidates.slice(start, start + POST_STREAM_BATCH);
+  // Written month by month (`postPeriod`), each month's posts in id order.
+  const ordered = byPeriodThenId(candidates, (row) => postPeriod(row.created_at, 'month'));
+  for (let start = 0; start < ordered.length; start += POST_STREAM_BATCH) {
+    const batch = ordered.slice(start, start + POST_STREAM_BATCH);
     const texts = await loadPostTexts(batch.map((row) => row.id));
     for (const row of batch) {
       // The flags are the query's; what the post says is read here.
@@ -844,11 +907,14 @@ async function buildPostSitemaps(
       );
       if (isAdultPost(post)) continue;
       const images = sitemapImageUrls(row.image_refs);
-      await writer.add({
-        loc: postLoc(row.id),
-        lastModified: row.modified_at ?? undefined,
-        ...(images ? { images } : {}),
-      });
+      await writer.add(
+        {
+          loc: postLoc(row.id),
+          lastModified: row.modified_at ?? undefined,
+          ...(images ? { images } : {}),
+        },
+        postPeriod(row.created_at, 'month'),
+      );
       const video = row.video
         ? sitemapVideo(row, texts.get(row.id)?.bodies[0] ?? undefined)
         : undefined;
@@ -856,6 +922,42 @@ async function buildPostSitemaps(
     }
   }
   return { pages: await writer.finish(), rows, videos: await writeVideoSitemap(videos) };
+}
+
+/**
+ * Mention's own starter packs whose page is indexed (`starterPackPage.ts`): a
+ * local pack (one mirrored from another network is that network's page) naming at
+ * least {@link STARTER_PACK_MIN_INDEXED_MEMBERS} accounts, whose owner is a
+ * listable local author (`listable`: public on Mention and Oxy, not opted out, not
+ * adult). The page also counts only the members Oxy still resolves, so a pack this
+ * lists can still read thin there; a pack whose owner never posted is left out
+ * here and indexed there. One grouped read; packs are few.
+ */
+async function buildStarterPackSitemaps(
+  listable: Set<string>,
+  listed: Map<string, string | undefined>,
+): Promise<SitemapCatalogShard[]> {
+  const rows = await getDb()
+    .select({
+      id: starterPacks.id,
+      owner: starterPacks.ownerOxyUserId,
+      updatedAt: starterPacks.updatedAt,
+    })
+    .from(starterPacks)
+    .innerJoin(starterPackMembers, eq(starterPackMembers.packId, starterPacks.id))
+    .where(isNull(starterPacks.sourceNetwork))
+    .groupBy(starterPacks.id)
+    .having(sql`count(*) >= ${STARTER_PACK_MIN_INDEXED_MEMBERS}`)
+    .orderBy(asc(starterPacks.id));
+  const writer = sitemapWriter('starter-packs', NATIVE_SITEMAP_BUCKET, listed);
+  for (const row of rows) {
+    if (!listable.has(row.owner)) continue;
+    await writer.add({
+      loc: `${config.web.origin}/starter-packs/${encodeURIComponent(row.id)}`,
+      lastModified: row.updatedAt ?? undefined,
+    });
+  }
+  return writer.finish();
 }
 
 /**
@@ -1117,6 +1219,8 @@ interface HeldPost {
   id: string | null;
   author: string;
   modified: number;
+  /** When it was published (ms): the day its child sitemap is named by. */
+  created: number;
   tags: readonly string[];
 }
 
@@ -1236,7 +1340,7 @@ async function walkPosts(
       addToSample(sample, createdAt, adult);
       if (adult) continue;
       const id = isThinRemotePost(post, replyCount(row.replies, row.originReplies)) ? null : row.id;
-      if (id || tags.length) held.push({ id, author, modified, tags });
+      if (id || tags.length) held.push({ id, author, modified, created: createdAt, tags });
     }
     if (page.length < POST_WALK_BATCH) break;
     afterId = page[page.length - 1].id;
@@ -1246,16 +1350,27 @@ async function walkPosts(
       .filter(([, sample]) => isAdultAccountShare(adultIn(sample), sample.length))
       .map(([author]) => author),
   );
+  const listedHeld: HeldPost[] = [];
   for (const post of held) {
     if (adultAuthors.has(post.author)) continue;
     countTags(post.tags, post.author, post.modified);
-    if (!post.id) continue;
+    if (post.id) listedHeld.push(post);
+  }
+  // Written day by day (`postPeriod`, the day each was published), each day's posts in id order.
+  const day = (post: HeldPost) => Math.floor(post.created / 86_400_000);
+  listedHeld.sort((a, b) =>
+    day(a) === day(b) ? ((a.id as string) < (b.id as string) ? -1 : 1) : day(a) - day(b),
+  );
+  for (const post of listedHeld) {
     listedPosts += 1;
-    await writer.add({
-      loc: postLoc(post.id),
-      lastModified: new Date(post.modified),
-      dayPrecision: true,
-    });
+    await writer.add(
+      {
+        loc: postLoc(post.id as string),
+        lastModified: new Date(post.modified),
+        dayPrecision: true,
+      },
+      postPeriod(post.created, 'day'),
+    );
   }
   return { pages: await writer.finish(), hashtags, authors, posts: listedPosts };
 }
@@ -1324,7 +1439,7 @@ export async function readListedUrls(): Promise<Map<string, string | undefined>>
   const listed = new Map<string, string | undefined>();
   const catalog = await readSitemapCatalog();
   if (!catalog) return listed;
-  for (const kind of ['profiles', 'communities', 'posts'] as const) {
+  for (const kind of ['profiles', 'communities', 'posts', 'starter-packs'] as const) {
     for (const shard of catalog[kind] ?? []) {
       if (shard.bucket !== NATIVE_SITEMAP_BUCKET) continue;
       const lookup = await sitemapShard(kind, shard);
@@ -1395,12 +1510,14 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
   const listed = new Map<string, string | undefined>();
   const profiles = await buildProfileSitemaps(listed);
   const postSitemaps = await buildPostSitemaps(profiles.listable, listed);
+  const starterPackPages = await buildStarterPackSitemaps(profiles.listable, listed);
   const remoteBuiltAt = published?.policy === SITEMAP_POLICY ? published.remoteBuiltAt : undefined;
   let catalog: SitemapCatalog = {
     profiles: [...profiles.profiles, ...remoteShards(published?.profiles)],
     communities: profiles.communities,
     posts: [...postSitemaps.pages, ...remoteShards(published?.posts)],
     hashtags: published?.hashtags ?? [],
+    'starter-packs': starterPackPages,
     ...(postSitemaps.videos ? { videos: postSitemaps.videos } : {}),
     topHashtags: published?.topHashtags ?? [],
     builtAt: new Date(now).toISOString(),
