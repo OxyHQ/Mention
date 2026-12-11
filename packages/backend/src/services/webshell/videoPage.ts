@@ -12,7 +12,12 @@
  * Clips page yet: a tall video's canonical can move to `/clips/<id>` once it does.)
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
-import type { HydratedPost, HydratedPostSummary, MediaItem } from '@mention/shared-types';
+import {
+  type HydratedPost,
+  type HydratedPostSummary,
+  isClipsVideo,
+  type MediaItem,
+} from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { config } from '../../config';
 import {
@@ -52,8 +57,8 @@ export interface VideoFacts {
   likes?: number | null;
   lang?: string;
   /**
-   * Whether the watch page plays this video: it plays a post's first wide video
-   * (`isLandscapeVideo`), so a tall-only post, or a boost, has none there and
+   * Whether the watch page plays this video: it plays a post's first video that
+   * is not tall (`isClipsVideo`), so a tall-only post, or a boost, has none there and
    * its video's page is the post's (`/p/<id>`).
    */
   watchable: boolean;
@@ -91,18 +96,11 @@ export function playerSize(facts: Pick<VideoFacts, 'width' | 'height'>): {
   return facts.width && facts.height ? { width: facts.width, height: facts.height } : DEFAULT_SIZE;
 }
 
-/** A media item's width over its height, as the app reads it (`readMediaAspectRatio`); undefined when unknown. */
-function aspectRatioOf(item: MediaItem): number | undefined {
-  if (typeof item.aspectRatio === 'number' && item.aspectRatio > 0) return item.aspectRatio;
-  return item.width && item.height && item.width > 0 && item.height > 0
-    ? item.width / item.height
-    : undefined;
-}
-
-/** Wider than tall, or said landscape when its size is unknown (the app's `isLandscapeVideo`). */
-function isLandscapeVideo(item: MediaItem): boolean {
-  const ratio = aspectRatioOf(item);
-  return ratio === undefined ? item.orientation === 'landscape' : ratio > 1;
+/**
+ * A video the watch page plays: one a tap opens in Watch, not in Clips (`isClipsVideo`, the app's `videoOpensInClips`).
+ */
+function isWatchVideo(item: MediaItem): boolean {
+  return item.type === 'video' && !isClipsVideo(item);
 }
 
 function isPlayableVideo(item: MediaItem | undefined): item is MediaItem & { url: string } {
@@ -111,7 +109,7 @@ function isPlayableVideo(item: MediaItem | undefined): item is MediaItem & { url
 
 /**
  * The video facts of a hydrated post: the video its watch page plays (its first
- * wide one), else its first playable video with a still frame. A boost's body is
+ * one that is not tall), else its first playable video with a still frame. A boost's body is
  * empty, so a boost carries its original's video, by its original's author. Null
  * for a post with no such video.
  */
@@ -119,7 +117,7 @@ export function videoFactsOf(post: HydratedPost, id: string): VideoFacts | null 
   const source: HydratedPostSummary =
     !post.content?.media?.length && post.originalPost ? post.originalPost : post;
   const media = source.content?.media ?? source.attachments?.media ?? [];
-  const wide = media.find((item) => item.type === 'video' && isLandscapeVideo(item));
+  const wide = media.find(isWatchVideo);
   const watchable = source === post && isPlayableVideo(wide);
   const video = watchable ? wide : media.find(isPlayableVideo);
   if (!isPlayableVideo(video)) return null;

@@ -28,6 +28,7 @@ import {
   excludeSeenSql,
   notARepostSql,
   notCollapsedCrosspostSql,
+  notGifLikeVideoSql,
 } from '../../../../utils/feedQueryBuilder';
 import { discoverySafeSql } from '../../feedSafety';
 import { logger } from '../../../../utils/logger';
@@ -197,7 +198,7 @@ export function popularVideoScanKey(ctx: FeedEngineContext): string {
  * The rows counted are the side table's (listed, positively ranked, `has_video`)
  * that the lane can serve: joined to `posts` for its own conditions (not a
  * collapsed crosspost, not a repost, discovery-safe) and to their video media
- * under the lane's media rule (width, height, withheld, the duration floor).
+ * under the lane's media rule (width, height, withheld, not GIF-like, the duration floor).
  * What it cannot see (a reader's seen set) only removes rows, which is what the
  * margin of four pages is for.
  */
@@ -217,6 +218,15 @@ interface TailModel {
 let tailModel: TailModel | null = null;
 let tailModelLoading = false;
 let tailModelOverride: Map<string, number> | null | undefined;
+
+/** The tail model's `post_media m` columns, for the lane's GIF-like rule. */
+const TAIL_MEDIA = {
+  width: sql.raw('m.width'),
+  height: sql.raw('m.height'),
+  durationSec: sql.raw('m.duration_sec'),
+  sizeBytes: sql.raw('m.size_bytes'),
+  mime: sql.raw('m.mime'),
+};
 
 /** The model's query: one row per (language, orientation, duration floor) with at least TAIL_ROWS rows. */
 function tailModelSql(): SQL {
@@ -250,7 +260,7 @@ function tailModelSql(): SQL {
       from ${ranks} r
       join ${posts} on ${posts.id} = r.post_id
       join post_media m on m.post_id = r.post_id and m.type = 'video'
-        and m.width > 0 and m.height > 0 and m.withheld is null
+        and m.width > 0 and m.height > 0 and m.withheld is null and ${notGifLikeVideoSql(TAIL_MEDIA)}
       where r.has_video and r.engagement_rank > 0
         and ${notCollapsedCrosspostSql()} and ${notARepostSql()} and ${discoverySafeSql()}
       group by r.post_id, r.engagement_rank, r.languages

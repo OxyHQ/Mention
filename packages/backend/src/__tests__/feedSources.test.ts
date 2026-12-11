@@ -457,7 +457,9 @@ describe('the videos source', () => {
       { ...PORTRAIT, orientation: 'landscape' },
       { createdAt: at(-1_000) },
     );
-    const short = await videoPost({ ...PORTRAIT, durationSec: 5 }, { createdAt: at(-2_000) });
+    const short = await videoPost({ ...PORTRAIT, durationSec: 12 }, { createdAt: at(-2_000) });
+    // Under 10 s a video is GIF-like (`isGifLikeMedia`): no floor a client sends brings it back.
+    await videoPost({ ...PORTRAIT, durationSec: 5 }, { createdAt: at(-3_000) });
 
     const everyOrientation = await videosSource.gather(
       { currentUserId: VIEWER, seenPostIds: [], videoFilters: { orientation: 'all' } },

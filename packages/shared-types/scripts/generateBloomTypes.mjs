@@ -27,6 +27,7 @@ const outDir = check ? fs.mkdtempSync(path.join(os.tmpdir(), 'mention-types-')) 
 const ROOTS = [
   'applePodcastCollectionId',
   'AvatarIdentitySummary',
+  'CLIPS_MIN_HEIGHT_TO_WIDTH',
   'CommerceReference',
   'CommunityBan',
   'CommunityNoteRating',

@@ -40,6 +40,9 @@ public struct ProfileMediaCell: Equatable {
   /// The post is warned (sensitive or a content warning): covered until opened.
   public var concealed: Bool = false
   public var index: Int = 0
+  /// Where a video's press goes (Core's `videoAddress`: the reel for a tall one, the watch page else); none for a picture and for a
+  /// GIF-like video, whose press opens the post.
+  public var videoAddress: String? = none
   /// A video's: the play count of the post whose media it is (`views`, the original's when borrowed) and its own length.
   public var views: Double? = none
   public var durationSec: Double? = none
@@ -74,6 +77,7 @@ func mediaCells(
           isCarousel: carousel,
           concealed: concealed,
           index: i,
+          videoAddress: videoAddress(postId, media, index: i),
           views: views,
           durationSec: (item.durationSec ?? 0) > 0 ? item.durationSec : none,
         ),
@@ -143,7 +147,7 @@ public struct ProfileVideoEntry: Equatable {
   public var views: Double? = none
   public var durationSec: Double? = none
   public var createdAt: String = ""
-  /// Wider than tall: it opens in the watch page, else in the reels.
+  /// Not tall (Core's `videoOpensInClips`): it opens in the watch page, else in the reels.
   public var landscape: Bool = false
   /// The index its address names (`profileVideoPath`): none when it is the video its page plays of the post by default (the watch
   /// page's first wide one, the reel's `clipDefaultMediaIndex`), so the address is the post's alone.
@@ -190,11 +194,11 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
       let key = item.id.isEmpty ? (item.url ?? "") : item.id
       if key.isEmpty || (seen[key] ?? false) { continue }
       if item.type != .video && !mediaVideoExtension(key) { continue }
+      // A GIF-like video is no video card: it plays in its post like a GIF (`MediaItem.gifLike`).
+      if item.gifLike ?? false { continue }
       seen = seen.setting(key, true)
-      let landscape = videoWide(item)
-      let defaultIndex = landscape ? media.firstIndex(
-        where: { $0.type == .video && videoWide($0) },
-      ) : clipDefaultMediaIndex(media)
+      let landscape = !videoOpensInClips(item)
+      let defaultIndex = landscape ? watchDefaultMediaIndex(media) : clipDefaultMediaIndex(media)
       out
       .append(
         ProfileVideoEntry(
@@ -256,15 +260,7 @@ public func profileVideoRows(
   return rows
 }
 
-/// Wider than tall, or said landscape when its size is unknown (`isLandscapeVideo`): the video the watch page plays by default is a
-/// post's first such one.
-func videoWide(_ item: MediaItem) -> Bool {
-  let ratio = item.aspectRatio ??
-    ((item.width ?? 0) > 0 && (item.height ?? 0) > 0 ? (item.width ?? 0) / (item.height ?? 1) : 0)
-  return ratio > 0 ? ratio > 1 : item.orientation == .landscape
-}
-
-/// Where a video opens (`ProfileVideoCard`'s link): the watch page for a wide one (`/watch/<postId>`), the reel else
+/// Where a video opens (`ProfileVideoCard`'s link): the watch page for one that is not tall (`/watch/<postId>`), the reel else
 /// (`/clips/<postId>`); each names the video's index only when it is not the one its page plays by default (`addressIndex`).
 public func profileVideoPath(_ v: ProfileVideoEntry) -> String {
   v.landscape ? watchAddress(v.postId, index: v.addressIndex) : clipAddress(
@@ -371,7 +367,7 @@ public struct VideoPosterFoot: View, Equatable {
 /// One cell (`MediaGrid`'s `renderCell`): the picture, or the video's poster (`VideoPosterCell` with its scrim: darkened, the
 /// play count and the length along its foot), the covered tile for a warned post, and the stack chip at the top corner on a
 /// post of several. A picture that does not load leaves the muted square; a poster that does not, the film mark. A press
-/// opens the post, a video's the reels at it. Its row gives it a third.
+/// opens the post, a video's where its shape says (`videoAddress`), a GIF-like video's the post. Its row gives it a third.
 public struct ProfileMediaTile: View, Equatable {
   let cell: ProfileMediaCell
   let onOpen: (String) -> Void
@@ -418,7 +414,9 @@ public struct ProfileMediaTile: View, Equatable {
     }
     .style(.plain)
     .frame(width: .full)
-    .onPress { if cell.isVideo { onPlace(clipAddress(cell.postId)) } else { onOpen(cell.postId) } }
+    .onPress {
+      if let address = cell.videoAddress { onPlace(address) } else { onOpen(cell.postId) }
+    }
   }
 
   static func == (a: Self, b: Self) -> Bool { a.cell == b.cell }

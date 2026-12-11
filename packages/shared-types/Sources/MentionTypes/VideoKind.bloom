@@ -1,0 +1,12 @@
+// Generated from `src/videoKind.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// A video this tall for its width (height ÷ width) or taller opens in Clips:
+/// 4:5 (1.25), 3:4 (1.33) and 9:16 (1.78) do; 1:1, 4:3 and 16:9 open in Watch.
+/// 
+/// 1.1 because it is the line Oxy draws when it labels a file `portrait`
+/// (`fileMediaMetadata.ts` in oxy) and the one the ActivityPub ingest draws
+/// (`patchFromApAttachment`): the Clips feed asks for `orientation = portrait`, so
+/// every video it lists opens in Clips, and every video a tap opens in Clips is one
+/// the Clips feed can list. A different line would leave a band of videos the Clips
+/// feed shows but a tap opens in Watch.
+public let CLIPS_MIN_HEIGHT_TO_WIDTH = 1.1

@@ -1,4 +1,8 @@
-import type { MediaCaption, MediaItem } from '@mention/shared-types';
+import {
+  CLIPS_MIN_HEIGHT_TO_WIDTH,
+  type MediaCaption,
+  type MediaItem,
+} from '@mention/shared-types';
 import { normalizeInlineText, type ServiceAssetMetadata } from '@oxy.so/core';
 import { isAbsoluteHttpUrl } from '../../utils/mediaResolver';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
@@ -274,8 +278,10 @@ export function patchFromApAttachment(attachment: ApAttachment): Partial<MediaIt
   if (alt) patch.alt = alt;
 
   if (patch.width && patch.height && patch.orientation === undefined) {
+    // Oxy's lines (`fileMediaMetadata.ts`): the portrait one is the line a tap
+    // opens a video in Clips by.
     const ratio = patch.height / patch.width;
-    if (ratio >= 1.1) patch.orientation = 'portrait';
+    if (ratio >= CLIPS_MIN_HEIGHT_TO_WIDTH) patch.orientation = 'portrait';
     else if (ratio <= 0.9) patch.orientation = 'landscape';
     else patch.orientation = 'square';
     patch.aspectRatio = patch.width / patch.height;

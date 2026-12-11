@@ -1,0 +1,48 @@
+// Where a post's video opens, the same rule on the web and on Android and the same as the backend's (`isClipsVideo` in
+// shared-types' `videoKind.ts`, which its watch page's canonical and sitemap read): a tall video, at least
+// `CLIPS_MIN_HEIGHT_TO_WIDTH` as tall as it is wide, opens in Clips (`/clips/<id>`); anything else, square included, opens in
+// Watch (`/watch/<id>`). Read from the size the server stored (`aspectRatio`, else `width` and `height`), never measured once
+// the video loads. A GIF-like video (`MediaItem.gifLike`, the backend's verdict) opens neither: it plays in its post like a GIF.
+
+import MentionTypes
+
+/// A video's height over its width: from its stored ratio (width over height), else its width and height; none when unknown.
+public func videoHeightToWidth(_ item: MediaItem) -> Double? {
+  if let ratio = item.aspectRatio, ratio > 0 { return 1.0 / ratio }
+  let width = item.width ?? 0
+  let height = item.height ?? 0
+  return width > 0 && height > 0 ? height / width : none
+}
+
+/// Whether a tap on the video opens Clips (true) or Watch (false): at least `CLIPS_MIN_HEIGHT_TO_WIDTH` (1.1, the line Oxy
+/// labels a file portrait by) as tall as it is wide. With no size known its label decides (landscape and square open in Watch),
+/// and with none either it opens in Clips, where any shape plays letterboxed.
+public func videoOpensInClips(_ item: MediaItem) -> Bool {
+  if let ratio = videoHeightToWidth(item) { return ratio >= CLIPS_MIN_HEIGHT_TO_WIDTH }
+  return item.orientation != .landscape && item.orientation != .square
+}
+
+/// The video of a post's media its reel plays when the address names none (`toVideoPost`): its first tall video, else its first
+/// video.
+public func clipDefaultMediaIndex(_ media: [MediaItem]) -> Int? {
+  media.firstIndex(where: { $0.type == .video && videoOpensInClips($0) }) ??
+    media.firstIndex(where: { $0.type == .video })
+}
+
+/// The video of a post's media its watch page plays when the address names none: its first video that is not tall.
+public func watchDefaultMediaIndex(_ media: [MediaItem]) -> Int? {
+  media.firstIndex(where: { $0.type == .video && !videoOpensInClips($0) })
+}
+
+/// Where the video at `index` of a post's media opens: its reel (`/clips/<postId>`) when it is tall, else its watch page
+/// (`/watch/<postId>`), each naming the index only when it is not the video that page plays of the post by default. None for a
+/// GIF-like video, which opens nowhere (it plays in its post), and for an index that is not a video.
+public func videoAddress(_ postId: String, _ media: [MediaItem], index: Int) -> String? {
+  if index < 0 || index >= media.count { return none }
+  let item = media[index]
+  if item.type != .video || (item.gifLike ?? false) { return none }
+  if videoOpensInClips(item) {
+    return clipAddress(postId, index: index == clipDefaultMediaIndex(media) ? none : index)
+  }
+  return watchAddress(postId, index: index == watchDefaultMediaIndex(media) ? none : index)
+}

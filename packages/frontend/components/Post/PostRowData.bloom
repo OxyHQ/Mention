@@ -113,6 +113,11 @@ struct ItemMedia: Equatable {
   var alt: String = ""
   /// The larger rendition the media viewer opens (`resolveMediaSrc(item, 'large')`: the server's `fullUrl`, else `url`); empty: `url`.
   var full: String = ""
+  /// A GIF-like video (`MediaItem.gifLike`, the backend's verdict: shorter than 10 s, tiny, an animated image turned video…): it
+  /// plays like a native gif, muted with no mute button, and has no press of its own (the row's opens the post).
+  var gifLike: Bool = false
+  /// Plays like a gif: a native gif, or a GIF-like video.
+  var playsAsGif: Bool { kind == "gif" || gifLike }
 }
 
 /// The address a post's title opens (PostItem's `titleLinkUrl`): its `linkUrl` under a title, none
@@ -252,6 +257,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
             shaped: shaped,
             video: item.hlsUrl ?? item.url,
             key: item.id,
+            gifLike: item.gifLike ?? false,
           ),
         )
       }

@@ -31,7 +31,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { portraitBoost } from '../services/feed/ranking/signals/optIn';
 import { and, inArray } from 'drizzle-orm';
-import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
+import { isGifLikeMedia, MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 import type { MediaItem } from '@mention/shared-types';
 
 // Collaborator substitutions, NOT query-shape mocks: ranking is pinned to a tie
@@ -80,6 +80,7 @@ vi.mock('../services/posts/PostHydrationService', () => ({
 
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
 import { posts } from '../db/schema/posts';
+import { postMedia } from '../db/schema/postContent';
 import { CHRONO_DESC, findPostRecords, insertPostRecord } from '../db/posts/postRepository';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { FeedQueryBuilder, type VideosQueryOptions } from '../utils/feedQueryBuilder';
@@ -265,6 +266,65 @@ describe('the minimum-duration option', () => {
     expect(await admitted({ orientation: 'all', minDurationSec: 1 })).toEqual(
       [visible, original].sort(),
     );
+  });
+});
+
+/**
+ * A GIF-like video (`isGifLikeMedia`) is never recommended: both forms of the
+ * lane's media rule leave it out whatever floor or orientation a request asks
+ * for, signal by signal, and each signal abstains on an unknown fact.
+ */
+describe('GIF-like videos', () => {
+  /** The widest request a client can make: any orientation, a one-second floor. */
+  const WIDEST: VideosQueryOptions = { orientation: 'all', minDurationSec: 1 };
+  /** A 30 s 1080p video with a file of a real video's size. */
+  const REAL = { durationSec: 30, sizeBytes: 12_000_000, mime: 'video/mp4' };
+
+  async function gifLikeFixtures() {
+    return {
+      real: await create([video({ id: 'g-real', ...REAL })]),
+      unprobed: await create([video({ id: 'g-unprobed' })]),
+      tenSeconds: await create([video({ id: 'g-10s', ...REAL, durationSec: 10 })]),
+      short: await create([video({ id: 'g-short', ...REAL, durationSec: 9.5 })]),
+      tiny: await create([video({ id: 'g-tiny', ...REAL, width: 320, height: 240 })]),
+      converted: await create([video({ id: 'g-converted', ...REAL, mime: 'image/gif' })]),
+      thin: await create([video({ id: 'g-thin', ...REAL, sizeBytes: 100_000 })]),
+    };
+  }
+
+  /** The ids the media-driven form (`videoMediaConditions`) admits among `ids`. */
+  async function admittedByMediaRows(ids: readonly string[]): Promise<string[]> {
+    const rows = await db
+      .selectDistinct({ postId: postMedia.postId })
+      .from(postMedia)
+      .where(
+        and(FeedQueryBuilder.videoMediaConditions(WIDEST), inArray(postMedia.postId, [...ids])),
+      );
+    return rows.map((row) => row.postId).sort();
+  }
+
+  it('leaves out a short, tiny, converted or near-silent video from both forms of the rule', async () => {
+    const f = await gifLikeFixtures();
+    const kept = [f.real, f.unprobed, f.tenSeconds].sort();
+
+    expect(await admitted(WIDEST)).toEqual(kept);
+    expect(await admittedByMediaRows(Object.values(f))).toEqual(kept);
+  });
+
+  it('agrees with isGifLikeMedia on every fixture', async () => {
+    const items: MediaItem[] = [
+      video({ id: 'a-real', ...REAL }),
+      video({ id: 'a-short', ...REAL, durationSec: 9.5 }),
+      video({ id: 'a-tiny', ...REAL, width: 200, height: 320 }),
+      video({ id: 'a-converted', ...REAL, mime: 'IMAGE/WEBP' }),
+      video({ id: 'a-thin', ...REAL, sizeBytes: 150_000 }),
+      video({ id: 'a-size-only', sizeBytes: 10 }),
+    ];
+    const ids = new Map<string, MediaItem>();
+    for (const item of items) ids.set(await create([item]), item);
+
+    const kept = new Set(await admittedByMediaRows([...ids.keys()]));
+    for (const [id, item] of ids) expect(kept.has(id)).toBe(!isGifLikeMedia(item));
   });
 });
 

@@ -129,7 +129,8 @@ struct PostMediaBox: View, Equatable {
   }
 }
 
-/// A video (or a native gif: an mp4 that plays looping and muted, no poster, no mute button) alone in the row (`PostAttachmentVideo`,
+/// A video (or a native gif: an mp4 that plays looping and muted, no poster, no mute button; a GIF-like video plays muted with no
+/// mute button too, its poster kept) alone in the row (`PostAttachmentVideo`,
 /// `mediaBoxStyle`): its own width under the 420 ceiling, never wider than the column, never narrower than 100, and the height that
 /// width gives, so a tall video is narrow, not a wide box with black bars. Its shape is the server's from the first paint, else the
 /// video's once it loads (Bloom's `Video` under `.frame(maxHeight:)`); the box hugs it. It plays looping while it is on screen,
@@ -146,8 +147,8 @@ struct PostVideoBox: View, Equatable {
       Video(url: url, poster: gif ? none : URL.parse(media.url))
       // PostAttachmentVideo's `contentFit="contain"`.
       .contentFit(.contain)
-      // A gif is always silent; a video sounds as the app's audio session says.
-      .muted(gif)
+      // A gif, or a GIF-like video, is always silent; a video sounds as the app's audio session says.
+      .muted(media.playsAsGif)
       .loops()
       // Never floats in picture in picture (the original's `VideoPlayer`: `allowsPictureInPicture={false}`).
       .allowsPictureInPicture(false)
@@ -157,7 +158,7 @@ struct PostVideoBox: View, Equatable {
       // The server's shape when it has one (0: none, the video's own once it loads).
       .aspectRatio(media.shaped ? media.aspect : 0.0)
       PostInsetRule()
-      if mutable && !gif { PostMuteButton() }
+      if mutable && !media.playsAsGif { PostMuteButton() }
     }
     .alignment(.bottomTrailing)
     // As wide as the video in it, at the column's start.
@@ -185,13 +186,13 @@ struct PostStripVideo: View {
       if let url = stream {
         Video(url: url, poster: gif ? none : URL.parse(media.url))
         .contentFit(.contain)
-        .muted(gif)
+        .muted(media.playsAsGif)
         .loops()
         .allowsPictureInPicture(false)
         .autoplay(BloomPreferences.shared.autoplaysMedia)
         .frame(width: .full, height: .full)
         PostInsetRule()
-        if !gif { PostMuteButton() }
+        if !media.playsAsGif { PostMuteButton() }
       }
     }
     .alignment(.bottomTrailing)
