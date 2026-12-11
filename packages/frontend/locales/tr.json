@@ -898,7 +898,8 @@
       "post": "yeni bir gönderi paylaştı",
       "poke": "seni dürttü",
       "default": "içeriğinle etkileşime geçti",
-      "privateMention": "sana özel bir bahsetme gönderdi"
+      "privateMention": "sana özel bir bahsetme gönderdi",
+      "chatRequest": "sana bir mesaj gönderdi"
     },
     "forChannel": "{{channel}} için",
     "someone": "Birisi",

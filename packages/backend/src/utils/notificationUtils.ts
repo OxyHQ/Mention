@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import {
   isMentionBroadcast,
   MAX_MENTION_NOTIFICATIONS_PER_POST,
@@ -506,6 +506,55 @@ export const createPostAuthorNotificationsStrict = async (
     { throwOnPersistenceError: true },
   );
 };
+
+/**
+ * How long a `chat_request` keeps a second one from the same sender away: a day.
+ */
+export const CHAT_REQUEST_QUIET_SECONDS = 24 * 60 * 60;
+
+/**
+ * Tell `recipientId` that `senderId` sent them an Allo chat message while they had no chat device
+ * yet (`POST /allo/chat-requests`). Content-free: the row names the sender, never the message.
+ *
+ * At most one per sender → recipient while an earlier one is unread or younger than
+ * {@link CHAT_REQUEST_QUIET_SECONDS}. The unique index holds one row per pair, so a later request
+ * either finds nothing to change (the earlier one still stands: no write, no push) or turns that
+ * row back into a new, unread notification and delivers it. Self, a block either way and the
+ * rest of `notificationAccessBatch`'s answer are refused as every other notification is; an
+ * unanswered check writes without live delivery, as {@link writeNotifications} does.
+ *
+ * @returns Whether a notification was created or renewed.
+ */
+export async function createChatRequestNotification(
+  senderId: string,
+  recipientId: string,
+): Promise<boolean> {
+  if (senderId === recipientId) return false;
+  const item: CreateNotificationData = {
+    recipientId,
+    actorId: senderId,
+    type: 'chat_request',
+    entityId: senderId,
+    entityType: 'profile',
+  };
+  const decisions = await notificationDecisions([item]);
+  if (decisions && !decisions.has(dedupKey(item))) return false;
+
+  const now = new Date();
+  const quietSince = new Date(now.getTime() - CHAT_REQUEST_QUIET_SECONDS * 1000);
+  const rows = await getDb()
+    .insert(notifications)
+    .values(item)
+    .onConflictDoUpdate({
+      target: NOTIFICATION_CONFLICT_TARGET,
+      set: { read: false, createdAt: now, updatedAt: now },
+      setWhere: and(eq(notifications.read, true), lt(notifications.createdAt, quietSince)),
+    })
+    .returning();
+
+  await deliverNotifications(decisions ? rows : [], true);
+  return rows.length > 0;
+}
 
 /**
  * Event changes commit their inbox notice in the SAME transaction as the change.

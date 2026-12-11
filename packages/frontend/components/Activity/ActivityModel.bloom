@@ -393,6 +393,8 @@ public func notificationActionPhrase(_ type: String) -> String {
     return String(localized: "notification.action.post", defaultValue: "posted a new update")
   case "poke":
     return String(localized: "notification.action.poke", defaultValue: "poked you")
+  case "chat_request":
+    return String(localized: "notification.action.chatRequest", defaultValue: "sent you a message")
   case "collab_invite":
     return String(localized: "collab.actionInvite", defaultValue: "invited you to collaborate on a post")
   case "collab_accepted":
@@ -448,8 +450,10 @@ public func notificationActorsLine(_ actors: [NotificationActor], total: Int) ->
   return names.joined(separator: ", ")
 }
 
-/// Where a notification leads (`notificationSubjectHref`): an event, a post, or a profile notice's actor; none otherwise.
+/// Where a notification leads (`notificationSubjectHref`): an event, a post, a chat request's chats (`Route.chats`), or a
+/// profile notice's actor; none otherwise.
 public func notificationAddress(_ group: NotificationGroup, actor: NotificationActor) -> String? {
+  if group.type == "chat_request" { return "/chat" }
   if !group.entityId.isEmpty {
     if group.type == "event_updated" || group.type == "event_cancelled" { return "/events/\(group.entityId)" }
     if group.entityType == "post" || group.entityType == "reply" { return "/p/\(group.entityId)" }

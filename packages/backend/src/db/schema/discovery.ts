@@ -139,6 +139,10 @@ export const NOTIFICATION_TYPES = [
   'story_countdown',
   'story_answer',
   'story_add_yours',
+  // Someone sent the recipient an end-to-end encrypted Allo chat message while the recipient had no
+  // chat device yet (`routes/alloChatRequests.ts`). Content-free: its entity is the sender's
+  // profile, never the message.
+  'chat_request',
   // `'channel_invite'` was here and is gone, and it needed no production
   // reading to remove — which is worth stating, because the sibling column
   // below DID.

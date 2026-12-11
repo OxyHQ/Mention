@@ -53,6 +53,8 @@ struct NotificationBadge: View, Equatable {
       return .editBox
     case "poke":
       return .hand
+    case "chat_request":
+      return .chat3Fill
     case "event_updated", "event_cancelled":
       return .calendar
     case "collab_invite", "collab_accepted", "collab_declined":

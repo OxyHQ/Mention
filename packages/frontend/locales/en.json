@@ -898,7 +898,8 @@
       "post": "posted a new update",
       "poke": "poked you",
       "default": "interacted with your content",
-      "privateMention": "sent you a private mention"
+      "privateMention": "sent you a private mention",
+      "chatRequest": "sent you a message"
     },
     "forChannel": "For {{channel}}",
     "someone": "Someone",

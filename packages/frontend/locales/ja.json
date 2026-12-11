@@ -898,7 +898,8 @@
       "post": "新しい投稿を公開しました",
       "poke": "あなたをつつきました",
       "default": "あなたのコンテンツに反応しました",
-      "privateMention": "あなたに非公開メンションを送りました"
+      "privateMention": "あなたに非公開メンションを送りました",
+      "chatRequest": "あなたにメッセージを送りました"
     },
     "forChannel": "{{channel}}宛て",
     "someone": "誰か",

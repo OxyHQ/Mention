@@ -898,7 +898,8 @@
       "post": "发布了新动态",
       "poke": "戳了你一下",
       "default": "与你的内容进行了互动",
-      "privateMention": "向你发送了私密提及"
+      "privateMention": "向你发送了私密提及",
+      "chatRequest": "向你发送了一条消息"
     },
     "forChannel": "{{channel}} 的通知",
     "someone": "某人",

@@ -913,7 +913,8 @@
       "post": "ha pubblicato un nuovo aggiornamento",
       "poke": "ti ha fatto un poke",
       "default": "ha interagito con i tuoi contenuti",
-      "privateMention": "ti ha inviato una menzione privata"
+      "privateMention": "ti ha inviato una menzione privata",
+      "chatRequest": "ti ha inviato un messaggio"
     },
     "forChannel": "Per {{channel}}",
     "someone": "Qualcuno",
