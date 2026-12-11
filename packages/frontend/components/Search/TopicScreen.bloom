@@ -8,7 +8,7 @@
 // suffix ranks the same posts; latest is the bare descriptor.
 //
 // The topic's widgets (the people, how it is moving, what is related) are the right rail's on the web, above the shared ones
-// (`TopicRailWidgets`, which the rail draws for the term this screen publishes in `TopicRailState`), and the screen's own
+// (`TopicRailWidgets`, which the rail draws for the topic page in front, read from its address: `topicRailTerm`), and the screen's own
 // where there is no rail (Android: `TopicInlineWidgets`), as the original does (`!IS_WEB`).
 //
 // The header's Report opens the report sheet (`reportService.reportTrend`, stored for Mention's moderators) and Share shares the page.
@@ -150,17 +150,16 @@ struct TopicWidgets: View {
   }
 }
 
-/// Publishes the topic the page shows for as long as the page lasts (`useTopicRailStore.setTerm`, cleared on unmount): the rail draws that topic's widgets while it is set. It wraps the
-/// content it lasts with (a `ZStack` is the node with the lifetime hooks), so it is no box of its own in the flow.
-struct TopicRailPublisher: View {
-  let term: String
-  let content: View
-  var body: some View {
-    ZStack { content }
-    .frame(width: .full)
-    .onAppear { TopicRailState.shared.open(term) }
-    .onDisappear { TopicRailState.shared.close(term) }
-  }
+/// The term of the topic page at `pathname` (`/t/<term>`, the address `MentionLink.topic` makes), none at any other address. The rail draws that
+/// topic's widgets for the screen in front: `pathname` is its address (Bloom's `\.pathname` follows every push, Back and Forward), so a topic page
+/// covered by another screen, or gone, puts none there, and the rail is the next page's from the frame that page is drawn in.
+public func topicRailTerm(_ pathname: String) -> String? {
+  let path = pathname.components(separatedBy: "?").first ?? pathname
+  if !path.hasPrefix("/t/") { return none }
+  let rest = String(path.dropFirst(3))
+  let segment = rest.hasSuffix("/") ? rest.droppingSuffix("/") : rest
+  if segment.isEmpty || segment.contains("/") { return none }
+  return percentDecoded(segment)
 }
 
 /// The topic's widgets are the right rail's (the web has one): the host says so, and the screen then draws none of its own. Where there is no rail (Android) they sit under the heading.
@@ -280,7 +279,7 @@ public struct TopicScreen: View {
       .padding(.horizontal, .lg)
       .padding(.bottom, .sm)
       .frame(width: .full)
-    return TopicRailPublisher(term: term, content: header)
+    return header
   }
 
   func sortTabs() -> View {
