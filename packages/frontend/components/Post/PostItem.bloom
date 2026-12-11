@@ -261,10 +261,14 @@ public struct PostItem: View, Equatable {
 
   func reveal(_ key: String) { revealed = revealed.setting(key, true) }
 
-  /// What the reader reads of this post in another language: the body in place of its own and the translate action. The reader's
-  /// languages are the app's (the account's own list comes with the session).
+  /// The languages the reader reads: the account's own, then the app's.
+  func readerLanguages() -> [String] {
+    postReaderLanguages(MentionSession.shared.languages, app: locale.identifier)
+  }
+
+  /// What the reader reads of this post in another language: the body in place of its own and the translate action.
   func languageView() -> PostLanguageView {
-    PostLanguageStore.shared.reading(post, readerLanguages: [locale.identifier])
+    PostLanguageStore.shared.reading(post, readerLanguages: readerLanguages())
   }
 
   /// The author opened from this post (its avatar or its name): the profile's anonymous visit credits the post (`noteProfileVisitOrigin`).
@@ -571,7 +575,7 @@ public struct PostItem: View, Equatable {
           translating: language.translating,
           onTranslate: {
             PostLanguageStore.shared
-            .toggle(post, readerLanguages: [locale.identifier], language: locale.identifier)
+            .toggle(post, readerLanguages: readerLanguages(), language: locale.identifier)
           },
           onTranslateHold: { languagesOpen = true },
           // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.

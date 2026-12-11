@@ -57,7 +57,9 @@ Avisos:
 
 - ✅ Like, voto negativo, guardar y repost: se actualizan al momento y se deshacen si el servidor
   falla.
-- ✅ Repost o cita, responder y traducir.
+- ✅ Repost o cita, responder y traducir. Traducir lee los idiomas de la cuenta (`user.languages`) y luego el de la app, como
+  la original: a quien lee español e inglés no se le ofrece traducir un post en español. El icono gira mientras traduce y la
+  pulsación larga abre «Read this post in» (`PostLanguageSheet`).
 - ✅ Compartir: «Enviar a» (cuadrícula de Allo), «Añadir a tu story», copiar enlace y compartir del
   sistema.
 - ✅ Todas las filas del menú «…» de la original.
