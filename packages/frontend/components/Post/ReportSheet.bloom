@@ -1,4 +1,4 @@
-// Reporting a post (`components/report/ReportModal.bloom`): "Report post", the reasons (at least one), a few words more if the reader
+// Reporting a post (`components/report/ReportModal.bloom`): "Report post" (the sheet's TopToolbar), the reasons (at least one), a few words more if the reader
 // wants (500 at most), then Cancel or Submit, which stays off until a reason is chosen. The host presents it in a sheet and does the
 // write (`postReport`); the sheet closes as it is submitted.
 
@@ -17,11 +17,6 @@ public struct ReportSheet: View {
   var body: some View {
     let words = details.trimmingStart().trimmingEnd()
     VStack(alignment: .leading, spacing: .lg) {
-      Text(String(localized: "postActions.reportPost", defaultValue: "Report post"))
-      .font(.lg)
-      .weight(.bold)
-      .foregroundStyle(.foreground)
-      .headingLevel(2)
       Text(String(localized: "report.chooseReason", defaultValue: "Select at least one reason for reporting:"))
       .font(.md)
       .leading("20px")
@@ -57,5 +52,6 @@ public struct ReportSheet: View {
     .padding(.top, .sm)
     .padding(.bottom, .xl)
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "postActions.reportPost", defaultValue: "Report post")))
   }
 }
