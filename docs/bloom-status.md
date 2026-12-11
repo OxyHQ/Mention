@@ -394,6 +394,33 @@ Arreglados el 2026-12-10:
 - ~~Textos en inglés fijos~~ y ~~sin aviso de cambio de Términos~~ (ver Idiomas).
 - ~~Navegador dentro de la app sin filtrar esquemas~~ (ver App nativa).
 
+Revisión de acabado del 2026-12-11 (controles hechos a mano, textos que se desbordan, contenido que la original
+mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados de sección:
+
+- ~~El botón Seguir no era el `Button` de Bloom~~: `FollowButton` de Bloom es ahora el `Button` (en Android dibujaba su propia
+  altura, relleno, esquina y vidrio; en la web su propia letra 14/600), con pruebas que lo vigilan
+  (`follow_button_is_the_button.rs`, `follow-button.test.ts`). Editar perfil ya era el `Button` sutil neutro de la original. Ojo: la
+  etiqueta de Seguir pasa de seminegrita a la del botón (500).
+- ~~El perfil decía «Seguir» a una cuenta que sigues~~: la raíz siembra el almacén de follows con el grafo del lector
+  (`OxyFollows.seedViewerGraph`, el `useSeedViewerFollowStatuses` de la original).
+- ~~La línea del autor repetía el handle~~ cuando la cuenta no tiene nombre («nate @nate»); «Reposted by» dice `@handle`.
+- ~~Contadores del perfil que desaparecían~~ sin dato: se dibujan las siete categorías, con «—».
+- ~~Seguidores y seguidos sin bio~~.
+- ~~Sin aviso de post restringido~~ en el detalle.
+- Controles a mano pasados a `Button`/`Badge`: Mostrar/Ocultar del aviso de contenido, las píldoras de la nota de la comunidad,
+  la píldora de una tendencia, «Te sigue», «Ver» de una comunidad, «más/menos» de un clip, «Cómo se relacionan estas
+  tendencias», «Continuar en Mercaria», la gravedad de un bloqueo federado y el punto de no leído de una notificación.
+- Nombres, handles y títulos en filas con límite de líneas (idiomas, etiquetadores, miembros, dominios, «By @handle» de un
+  feed, filas del editor de stories, líneas de contexto de un post).
+- Huecos con `Spacer()` o cajas vacías pasados a `justify` (diálogo de reseña, «Subir vídeo», esqueleto de sala).
+- `bloom check` avisa ahora también de: `Text`/`Icon` pulsables dibujados como botón, nombres en filas sin `lines(…)` y cajas
+  vacías o `Spacer()` con tamaño.
+
+Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`), «Liked by…» (`KnownLikersRow`), el
+adjunto de podcast, el botón Seguir de cuentas de Mastodon/Bluesky en la búsqueda, el aviso «invita a tus contactos» de
+seguidores, las personas de la red de origen en «Me gusta»/«Reposts», los colores literales de las salas en directo y el toque
+en las marcas de editado y privado. Los títulos de `BaseWidget` y de Pokes son encabezados de sección (otro trabajo).
+
 Quedan:
 
 1. **Comentarios desactualizados:** salas «sin audio WebRTC» (`LiveRoomsScreen.bloom`, que otro trabajo
