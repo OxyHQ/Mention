@@ -4511,7 +4511,10 @@
       "removeTitle": "¿Quitar esta historia de la destacada?",
       "saveFailed": "No se pudo guardar la destacada. Inténtalo de nuevo.",
       "selected": "{count} seleccionadas",
-      "titleLabel": "Título"
+      "titleLabel": "Título",
+      "addTitle": "Añadir a destacadas",
+      "added": "Añadida a {title}",
+      "alreadyIn": "Ya está en {title}"
     },
     "highlightLabel": "{title}, destacada",
     "highlightNew": "Nueva",
@@ -4523,7 +4526,8 @@
     "loading": "Cargando historias",
     "menu": {
       "delete": "Eliminar historia",
-      "mute": "Silenciar historias"
+      "mute": "Silenciar historias",
+      "addToHighlight": "Añadir a destacadas"
     },
     "more": "Más",
     "mute": "Quitar sonido",

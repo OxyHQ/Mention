@@ -4457,7 +4457,10 @@
       "removeTitle": "इस स्टोरी को हाइलाइट से हटाएँ?",
       "saveFailed": "हाइलाइट सेव नहीं हो सका। फिर से कोशिश करें।",
       "selected": "{count} चुनी गईं",
-      "titleLabel": "शीर्षक"
+      "titleLabel": "शीर्षक",
+      "addTitle": "हाइलाइट में जोड़ें",
+      "added": "{title} में जोड़ी गई",
+      "alreadyIn": "पहले से {title} में है"
     },
     "highlightLabel": "{title}, हाइलाइट",
     "highlightNew": "नया",
@@ -4469,7 +4472,8 @@
     "loading": "स्टोरीज़ लोड हो रही हैं",
     "menu": {
       "delete": "स्टोरी हटाएँ",
-      "mute": "स्टोरी म्यूट करें"
+      "mute": "स्टोरी म्यूट करें",
+      "addToHighlight": "हाइलाइट में जोड़ें"
     },
     "more": "और",
     "mute": "आवाज़ बंद करें",

@@ -4511,7 +4511,10 @@
       "removeTitle": "Rimuovere questa storia dalla raccolta?",
       "saveFailed": "Impossibile salvare la storia in evidenza. Riprova.",
       "selected": "{count} selezionate",
-      "titleLabel": "Titolo"
+      "titleLabel": "Titolo",
+      "addTitle": "Aggiungi in evidenza",
+      "added": "Aggiunta a {title}",
+      "alreadyIn": "Già in {title}"
     },
     "highlightLabel": "{title}, in evidenza",
     "highlightNew": "Nuova",
@@ -4523,7 +4526,8 @@
     "loading": "Caricamento delle storie",
     "menu": {
       "delete": "Elimina storia",
-      "mute": "Silenzia storie"
+      "mute": "Silenzia storie",
+      "addToHighlight": "Aggiungi in evidenza"
     },
     "more": "Altro",
     "mute": "Disattiva audio",

@@ -4457,7 +4457,10 @@
       "removeTitle": "Diese Story aus dem Highlight entfernen?",
       "saveFailed": "Das Highlight konnte nicht gespeichert werden. Versuch es noch einmal.",
       "selected": "{count} ausgewählt",
-      "titleLabel": "Titel"
+      "titleLabel": "Titel",
+      "addTitle": "Zu Highlight hinzufügen",
+      "added": "Zu {title} hinzugefügt",
+      "alreadyIn": "Schon in {title}"
     },
     "highlightLabel": "{title}, Highlight",
     "highlightNew": "Neu",
@@ -4469,7 +4472,8 @@
     "loading": "Storys werden geladen",
     "menu": {
       "delete": "Story löschen",
-      "mute": "Storys stummschalten"
+      "mute": "Storys stummschalten",
+      "addToHighlight": "Zu Highlight hinzufügen"
     },
     "more": "Mehr",
     "mute": "Ton aus",

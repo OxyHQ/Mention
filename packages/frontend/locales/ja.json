@@ -4457,7 +4457,10 @@
       "removeTitle": "このストーリーをハイライトから削除しますか？",
       "saveFailed": "ハイライトを保存できませんでした。もう一度お試しください。",
       "selected": "{count}件選択中",
-      "titleLabel": "タイトル"
+      "titleLabel": "タイトル",
+      "addTitle": "ハイライトに追加",
+      "added": "{title}に追加しました",
+      "alreadyIn": "すでに{title}にあります"
     },
     "highlightLabel": "{title}、ハイライト",
     "highlightNew": "新規",
@@ -4469,7 +4472,8 @@
     "loading": "ストーリーを読み込み中",
     "menu": {
       "delete": "ストーリーを削除",
-      "mute": "ストーリーをミュート"
+      "mute": "ストーリーをミュート",
+      "addToHighlight": "ハイライトに追加"
     },
     "more": "その他",
     "mute": "ミュート",

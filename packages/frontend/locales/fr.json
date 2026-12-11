@@ -4511,7 +4511,10 @@
       "removeTitle": "Retirer cette story de la sélection ?",
       "saveFailed": "Impossible d'enregistrer la sélection. Réessayez.",
       "selected": "{count} sélectionnées",
-      "titleLabel": "Titre"
+      "titleLabel": "Titre",
+      "addTitle": "Ajouter à la une",
+      "added": "Ajoutée à {title}",
+      "alreadyIn": "Déjà dans {title}"
     },
     "highlightLabel": "{title}, à la une",
     "highlightNew": "Nouveau",
@@ -4523,7 +4526,8 @@
     "loading": "Chargement des stories",
     "menu": {
       "delete": "Supprimer la story",
-      "mute": "Masquer les stories"
+      "mute": "Masquer les stories",
+      "addToHighlight": "Ajouter à la une"
     },
     "more": "Plus",
     "mute": "Couper le son",

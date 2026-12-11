@@ -152,7 +152,7 @@ Avisos:
 - 🟡 **Highlights y archivo:**
   - crear y editar funciona;
   - falta una página de archivo propia;
-  - falta «Añadir a highlight» desde tu story;
+  - «Añadir a highlight» desde tu story en el visor: tus highlights o uno nuevo con la story ya elegida;
   - falta «Denunciar» en las stories de otros.
 - ❌ Filtros. Están en curso, sin push todavía.
 - ✅ **Mejores amigos:** buscar y añadir personas y quitarlas, en Ajustes › Privacidad › Mejores amigos y desde «Compartir»

@@ -4457,7 +4457,10 @@
       "removeTitle": "Hapus cerita ini dari sorotan?",
       "saveFailed": "Sorotan tidak dapat disimpan. Coba lagi.",
       "selected": "{count} dipilih",
-      "titleLabel": "Judul"
+      "titleLabel": "Judul",
+      "addTitle": "Tambahkan ke sorotan",
+      "added": "Ditambahkan ke {title}",
+      "alreadyIn": "Sudah ada di {title}"
     },
     "highlightLabel": "{title}, sorotan",
     "highlightNew": "Baru",
@@ -4469,7 +4472,8 @@
     "loading": "Memuat cerita",
     "menu": {
       "delete": "Hapus story",
-      "mute": "Bisukan story"
+      "mute": "Bisukan story",
+      "addToHighlight": "Tambahkan ke sorotan"
     },
     "more": "Lainnya",
     "mute": "Matikan suara",

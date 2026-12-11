@@ -90,9 +90,12 @@ public func storyStickerActionsFor(_ client: HTTPClient) -> StoryStickerActions 
 /// Whether a sheet of the stories' own is open over the viewer (a sticker's, or the composer for "Add yours" or a shared answer):
 /// the story holds still under it (`storyViewerHold`).
 @MainActor
-public func storySheetsHold() -> Bool { StoryStickerSheets.shared.open || StoryShare.shared.open }
+public func storySheetsHold() -> Bool {
+  StoryStickerSheets.shared.open || StoryShare.shared.open || StoryHighlightAdding.shared.open
+}
 
-/// `content` with the sticker sheets over it (`StoryStickerSheets`); a person pressed in one closes it and opens their profile.
+/// `content` with the sticker sheets over it (`StoryStickerSheets`), and the reader's "Add to highlight" (`StoryHighlightAdding`); a
+/// person pressed in one closes it and opens their profile.
 public struct StoryStickerSheetsHost: View {
   let content: View
   let client: HTTPClient
@@ -100,6 +103,7 @@ public struct StoryStickerSheetsHost: View {
   let onLink: (String) -> Void
 
   private let sheets = StoryStickerSheets.shared
+  private let adding = StoryHighlightAdding.shared
 
   public var body: some View {
     content
@@ -133,6 +137,11 @@ public struct StoryStickerSheetsHost: View {
         }
       },
       { onDismiss: { sheets.close() } },
+    )
+    .sheet(
+      adding.open,
+      { BottomSheet(StoryHighlightAddHost(client: client)).sizing(adding.creating ? .fill : .content) },
+      { onDismiss: { adding.close() } },
     )
   }
 }
