@@ -98,7 +98,9 @@ Avisos:
   [`INTENT_URL.md`](../packages/frontend/docs/INTENT_URL.md), `ComposeIntent.bloom`), con el aviso «Use shared content?» si
   hay borradores. `/write` no lee ninguno, como la original. Solo faltan las claves `thread[N].text`: una ruta de Bloom lee
   sus parámetros por nombre y esas claves no lo son.
-- ❌ No recibe texto ni medios desde el menú Compartir del sistema operativo.
+- ✅ Recibe texto, enlaces, fotos y vídeos desde el menú Compartir de Android (`shareTarget` de `bloom.json`, Bloom
+  `App(shareTarget:)`): abre `/compose` con el texto, y sube a Oxy y adjunta hasta cuatro fotos o vídeos. En la web, la app
+  instalada recibe título, texto y enlace (`share_target` del manifiesto).
 - ✅ Bloqueo para cuentas supervisadas (`composeEligibility` de la original): hasta saber que la cuenta no está supervisada
   no ofrece ni envía mención privada, «Publicar como», comunidad ni colaboradores (`MentionSupervision`, módulo Session).
 - Commits:

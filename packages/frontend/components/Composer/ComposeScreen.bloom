@@ -180,6 +180,21 @@ struct ComposeEditor: View {
     }
   }
 
+  /// The photos and videos the share menu handed over (`useShareIntentRouter`): each uploaded to the author's Oxy files, private
+  /// (the post's publication decides its audience), then attached; one that fails says so and the others still come.
+  func attachShared(_ files: [ComposeSharedFile]) async {
+    for shared in files {
+      guard let url = URL(string: shared.url) else { continue }
+      let document = PickedDocument(url: url, name: url.path.components(separatedBy: "/").last ?? "shared", size: none, mimeType: shared.mimeType)
+      let uploaded = try? await uploadOxyFile(session.account, document, visibility: "private", onProgress: { _ in })
+      if let file = uploaded {
+        store.addMedia(COMPOSE_MAIN_ID, [file])
+      } else {
+        toast(String(localized: "compose.mediaUrlFailed", defaultValue: "Couldn't attach the shared media"), type: "error")
+      }
+    }
+  }
+
   /// The link's intent, once per composer (`applyIntent`): an edit or a reply takes none, and a reader with saved drafts is asked first
   /// whether the shared content replaces them in front ("Use shared content?").
   func applyIntent() async {
@@ -203,6 +218,7 @@ struct ComposeEditor: View {
       store.setCommunity(found)
     }
     if let media = wanted.mediaUrl { await store.attachIntentMedia(media, client) }
+    await attachShared(wanted.files)
   }
 
   /// A draft chosen in the sheet (`onLoadDraft`): the work in front is saved first (`prepareDraftSwitch`), then the draft opens.

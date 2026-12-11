@@ -24,3 +24,12 @@ test("a link's intent is read field by field, a bad value dropping only itself")
   #expect(composeIntentContext(intent) == ComposeContext.quote("p1"))
   #expect(!composeIntentHasContent(composeIntent(["url": "javascript:alert(1)"])))
 }
+
+test("a share's files are the device's photos and videos, by their type, four at most") {
+  let files = composeIntentFiles(
+    "content://a/1\nhttps://x.com/2.jpg\ncontent://a/3\ncontent://a/4\ncontent://a/5\ncontent://a/6\ncontent://a/7",
+    "image/jpeg\nimage/jpeg\napplication/pdf\nvideo/mp4\nimage/png\nimage/png\nimage/png",
+  )
+  #expect(files.map { $0.url } == ["content://a/1", "content://a/4", "content://a/5", "content://a/6"])
+  #expect(files[1].mimeType == "video/mp4")
+}

@@ -22,6 +22,15 @@ public struct ComposeIntentPlace: Equatable {
   public var address: String? = none
 }
 
+/// The most files a share attaches (`MAX_SHARE_FILES`, the composer's media cap).
+let COMPOSE_INTENT_MAX_FILES = 4
+
+/// A file shared from the system's share menu (`shareIntent.files`): its address on the device and its type.
+public struct ComposeSharedFile: Equatable {
+  public let url: String
+  public let mimeType: String
+}
+
 /// A parsed intent (`ComposeIntent`). The reply, quote and edit ids choose the composer's context; the rest fills it.
 public struct ComposeIntent: Equatable {
   public var text: String? = none
@@ -46,6 +55,8 @@ public struct ComposeIntent: Equatable {
   public var sensitive: Bool? = none
   public var replyPermission: ReplyPermission? = none
   public var quotesDisabled: Bool? = none
+  /// The photos and videos the system's share menu handed over (Android's `files` and `fileTypes`, one per line).
+  public var files: [ComposeSharedFile] = []
 }
 
 /// The query's values by key, as the route read them: a key the link left out is absent.
@@ -177,7 +188,23 @@ public func composeIntent(_ raw: ComposeIntentParams, now: Date = Date.now) -> C
   if permission == "anyone" { intent.replyPermission = .anyone }
   if permission == "following" { intent.replyPermission = .following }
   intent.quotesDisabled = composeIntentBool(raw["quotesDisabled"])
+  intent.files = composeIntentFiles(raw["files"], raw["fileTypes"])
   return intent
+}
+
+/// The shared files (`shareIntent.files`): a device file (`content:` or `file:`) that is an image or a video, four at most.
+public func composeIntentFiles(_ urls: String?, _ types: String?) -> [ComposeSharedFile] {
+  let addresses = (urls ?? "").components(separatedBy: "\n")
+  let kinds = (types ?? "").components(separatedBy: "\n")
+  var out: [ComposeSharedFile] = []
+  for (index, raw) in addresses.enumerated() {
+    let url = raw.trimmed()
+    let mimeType = index < kinds.count ? kinds[index].trimmed().lowercased() : ""
+    if !url.hasPrefix("content:") && !url.hasPrefix("file:") { continue }
+    if !mimeType.hasPrefix("image/") && !mimeType.hasPrefix("video/") { continue }
+    out.append(ComposeSharedFile(url: url, mimeType: mimeType))
+  }
+  return Array(out.prefix(COMPOSE_INTENT_MAX_FILES))
 }
 
 /// Whether the intent brings anything to put in the composer (`hasIntentContent`, less the context's ids).
@@ -185,7 +212,7 @@ public func composeIntentHasContent(_ intent: ComposeIntent) -> Bool {
   intent.text != none || intent.url != none || intent.mediaUrl != none || !intent.hashtags.isEmpty || intent.via != none ||
     !intent.mentions.isEmpty || intent.community != none || !intent.pollOptions.isEmpty || intent.article != none ||
     intent.event != none || intent.place != none || !intent.sources.isEmpty || intent.scheduledFor != none ||
-    intent.sensitive != none || intent.replyPermission != none || intent.quotesDisabled != none
+    intent.sensitive != none || intent.replyPermission != none || intent.quotesDisabled != none || !intent.files.isEmpty
 }
 
 /// The text the intent writes (`buildComposeText`): `@mentions text url #tags via @handle`, 500 characters at most, cut at a word
