@@ -1200,14 +1200,18 @@ router.get(
 
 router.get(
   namedRoutePattern(
-    new RegExp(`^/sitemaps/(${SITEMAP_KINDS.join('|')})-([0-9a-f]{2})-(\\d+)\\.xml$`),
-    '/sitemaps/:kind-:bucket-:page.xml',
+    new RegExp(
+      `^/sitemaps/(${SITEMAP_KINDS.join('|')})-([0-9a-f]{2})(?:-(\\d{4}-\\d{2}(?:-\\d{2})?))?-(\\d+)\\.xml$`,
+    ),
+    '/sitemaps/:kind-:bucket-:period?-:page.xml',
   ),
   async (req, res) => {
     // The pattern admits only {@link SITEMAP_KINDS}.
     const kind = req.params[0] as SitemapKind;
     const bucket = Number.parseInt(req.params[1], 16);
-    const page = Number(req.params[2]);
+    // A post sitemap's period (`posts-01-2026-12-06-0.xml`, `postPeriod`).
+    const period = req.params[2];
+    const page = Number(req.params[3]);
     if (!Number.isSafeInteger(bucket) || !Number.isSafeInteger(page) || page < 0) {
       res.status(404).end();
       return;
@@ -1215,8 +1219,8 @@ router.get(
     try {
       // A cache read and nothing else: no request builds a sitemap (#1160).
       // A shard the current catalog does not list is retired: an earlier
-      // build's bucket (the 64-bucket names) or page.
-      const shard = await sitemapShard(kind, { bucket, page });
+      // build's bucket (the 64-bucket names), page or period.
+      const shard = await sitemapShard(kind, period ? { bucket, page, period } : { bucket, page });
       if (shard.status === 'absent') {
         sitemapGone(res);
         return;
