@@ -1,0 +1,18 @@
+// A marketplace feed's rating on Android, which does not draw Bloom's `Rating` yet: a star in the primary colour, the value to one digit
+// and the review count, in one row. `MarketplaceRating.web.bloom` is the original's five stars.
+
+public struct MarketplaceRating: View {
+  let average: Double
+  let count: Int
+
+  public var body: some View {
+    HStack(spacing: "3") {
+      Icon(.starFill).size("13").foreground(.primary)
+      Text(average.formatted(fractionDigits: 1)).font(.sm).weight(.semibold)
+      if count > 0 {
+        Text("(\(count.compact(rounding: .towardZero, locale: "en")))").font(.sm).foreground(.muted)
+      }
+    }
+    .align(.center)
+  }
+}
