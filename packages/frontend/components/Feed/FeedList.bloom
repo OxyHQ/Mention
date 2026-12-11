@@ -1,8 +1,8 @@
 // The feed's list: the rows `buildFeedRows` makes, drawn as `feedRows.tsx`'s `renderFeedRow` draws
 // them. A post row is MentionPost's PostItem in its place in a thread, with "Show this thread"
 // under an incomplete thread and "View conversation" under a reply whose replies are cut. A reply
-// of Post detail is indented by its depth (its trunks are not drawn yet: Home and the profile's
-// tabs have none). A card is the caller's. One source for the web (React, DOM) and the native app (Kotlin).
+// of Post detail is indented by its depth, with its elbow from its parent's trunk and the trunks of
+// the conversations above it that go on below (Home and the profile's tabs have none). A card is the caller's. One source for the web (React, DOM) and the native app (Kotlin).
 //
 // It is pure: what a press does is the caller's (`FeedActions`), and so is what a card draws.
 

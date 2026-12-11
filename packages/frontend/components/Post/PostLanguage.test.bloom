@@ -118,3 +118,10 @@ test("a language's label is its own name, its base language's, else the tag") {
   #expect(postLanguageLabel("fr-CA") == "Français")
   #expect(postLanguageLabel("xx") == "xx")
 }
+
+test("a reader who also reads the post's language is offered no translation, whatever the app's language") {
+  let readers = postReaderLanguages(["es-ES", "en-US"], app: "en-US")
+  #expect(readers == ["es-ES", "en-US"])
+  let options = postLanguageOptions(spanish, none, [:])
+  #expect(!postShouldOfferTranslation(spanish, none, readers, options, isOwnPost: false))
+}

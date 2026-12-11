@@ -95,6 +95,16 @@ public final class MentionSession {
   /// account is read.
   private let theme = KeyValueStore(name: "mention.theme")
 
+  /// The languages the account reads, most preferred first (`getUserLanguages`): its declared locales (`user.languages`), each in its
+  /// canonical form once, those Oxy does not support left out; empty signed out or before `GET /users/me` answered.
+  public var languages: [String] {
+    var out: [String] = []
+    for tag in account.user?.languages ?? [] {
+      if let canonical = normalizedLocale(tag), !out.contains(canonical) { out.append(canonical) }
+    }
+    return out
+  }
+
   /// The account's colour as it stores it (oxy's `resolveAccountColor`: `color`, else `themePreference.colorPreset`), once read.
   public var accountColor: String? {
     guard let user = account.user else { return none }

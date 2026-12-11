@@ -9,7 +9,8 @@
 //
 // The reader's override lives in `PostLanguageStore`, keyed by the POST: a row that is recycled or drawn again keeps it, and a
 // translation that lands after the row moved on still reaches the post it was asked for. The languages the reader reads are
-// the app's language: the account's own list of languages (`user.languages`) comes with the session.
+// the account's own list (`user.languages`, the one the backend serves a post's rendition by), then the app's language, so a
+// signed-out reader still has one (`postReaderLanguages`, `AccountSwitchReset`'s `readerLanguages`).
 //
 // A long press on the icon opens the picker ("Read this post in", `usePostLanguagePicker`, `PostLanguageSheet`): the renditions the post
 // carries, the one on screen ticked, then the whole catalog to translate into. The translate call needs the session (`POST
@@ -18,6 +19,17 @@
 import Core
 import Session
 import MentionTypes
+
+/// Every language the reader reads, most preferred first (`AccountSwitchReset`'s `readerLanguages`): the account's own, then the
+/// app's language, each once and none empty. A reader who lists `[en, es]` is not offered a translation of a Spanish post.
+public func postReaderLanguages(_ account: [String], app: String) -> [String] {
+  var out: [String] = []
+  for tag in account + [app] {
+    let trimmed = tag.trimmed()
+    if !trimmed.isEmpty && !out.contains(trimmed) { out.append(trimmed) }
+  }
+  return out
+}
 
 /// A BCP-47 language tag, restricted to the subtags content needs (`BCP47_PATTERN`): language, an optional script, region and
 /// variants. Extensions and grandfathered tags are refused: they carry no meaning for "what language is this written in".
