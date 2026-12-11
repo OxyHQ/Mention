@@ -254,7 +254,8 @@ struct FeedPostCell: View {
   var feedDescriptor: String? = none
   var onSeen: ((String, Bool) -> Void)? = none
   /// This row's claim on the thread's hover (`hoverOwner`): one per drawn row, not per post.
-  @State private var hoverOwner = UniqueID()
+  /// (A random token, not `UniqueID()`: Bloom's Android backend has no `UniqueID()` yet.)
+  @State private var hoverOwner = "row-\(Int.random(in: 0, to: 2147483647))-\(Int.random(in: 0, to: 2147483647))"
   private let hover = ThreadHover.shared
 
   var body: some View {
@@ -263,7 +264,7 @@ struct FeedPostCell: View {
     .task(id: row.sliceKey) {
       if !(row.isThreadParent || row.isThreadChild) { return }
       let slice = row.sliceKey
-      defer { hover.leave(slice, owner: hoverOwner.string) }
+      defer { hover.leave(slice, owner: hoverOwner) }
       await Task.cancellation
     }
   }
@@ -332,8 +333,8 @@ struct FeedPostCell: View {
     // The wash under the pointer (`SubtleHover`); a thread's rows wash together while one of them is under it.
     .hoverHighlight(unit ? hover.slice == row.sliceKey : none)
     .onHover(
-      { if unit { hover.enter(row.sliceKey, owner: hoverOwner.string) } },
-      { if unit { hover.leave(row.sliceKey, owner: hoverOwner.string) } },
+      { if unit { hover.enter(row.sliceKey, owner: hoverOwner) } },
+      { if unit { hover.leave(row.sliceKey, owner: hoverOwner) } },
     )
     if trunks.isEmpty {
       content.border(groupEnd ? .border : .transparent, .hairline, .bottom)
