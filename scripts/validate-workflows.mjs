@@ -691,6 +691,10 @@ for (const workflowName of workflowNames) {
     // The same Worker's beta, from every push to `bloom`.
     'deploy-web-beta.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'oxy-autobump.yml': BOT_APP,
+    // The backend releases give the production Bloom Worker the edge key they write to SSM
+    // (sync-bloom-edge-key.sh): Cloudflare credentials CI spends, not an app secret.
+    'deploy-aws.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
+    'deploy-backend-config.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
   };
   let secretReads = 0;
   for (const workflowName of workflowNames) {
