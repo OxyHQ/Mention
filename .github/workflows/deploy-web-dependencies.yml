@@ -7,6 +7,10 @@ name: Deploy Web when its repositories move
 # with (the annotated tag `deployed/web-deps`, written by deploy-web.yml once a release is up) and, when one moved, asks
 # deploy-web.yml to release main as it is (`dependencies: true`).
 #
+# GitHub runs this repository's schedules hours late or not at all (this one never ran on 2026-12-11), so deploy-web.yml's
+# own scope asks the same on every CI pass of main (`deploy-web-dependencies.sh --moved`): a moved head releases with
+# Mention's next push of anything. This schedule covers the hours with none.
+#
 # Deduplicated: nothing is asked while a release is queued or running (the next check sees what it built), and a release
 # records what it built, so one move gives one release. Never a red build: the release is deploy-web.yml's, with all its
 # gates (main's own successful CI run for that exact commit, then `bloom check`, `bloom test` and the build against those
