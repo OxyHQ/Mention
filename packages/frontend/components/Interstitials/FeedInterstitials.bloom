@@ -85,6 +85,14 @@ public struct FeedInterstitialCard: View {
 
 /// One suggested account in a people band ("Who to follow", "Similar accounts"): the tile, with the X in
 /// its corner, reporting what the reader does to it (`PersonSuggestionItem`).
+/// A recommended profile as the band's tile reads it (the original band's `toCardData`): the row's data with the bio Oxy sends
+/// as `description` (else `bio`), which the tile shows in two lines. The rows keep `recommendationCardData` as it is.
+func recommendationTileData(_ data: RecommendedProfile) -> ProfileCardData {
+  var card = recommendationCardData(data)
+  card.description = data.description ?? data.bio
+  return card
+}
+
 struct PersonSuggestionItem: View {
   let profile: ProfileCardData
   let dismissLabel: String
@@ -145,7 +153,7 @@ struct SuggestedUsersBand: View {
           seeMorePath: "/explore/who-to-follow",
           cardWidth: INTERSTITIAL_CARD_PROFILE,
           slides: users.enumerated().map { (position, entry) in
-            let card = recommendationCardData(entry)
+            let card = recommendationTileData(entry)
             return InterstitialSlide(
               id: entry.id,
               content: PersonSuggestionItem(
@@ -210,7 +218,7 @@ struct SimilarAccountsBand: View {
           seeMorePath: "/explore/who-to-follow",
           cardWidth: INTERSTITIAL_CARD_PROFILE,
           slides: accounts.enumerated().map { (position, entry) in
-            let card = recommendationCardData(entry)
+            let card = recommendationTileData(entry)
             return InterstitialSlide(
               id: entry.id,
               content: PersonSuggestionItem(

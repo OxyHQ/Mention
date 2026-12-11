@@ -21,7 +21,8 @@ public struct RecommendedProfile: Codable, Equatable {
   public var avatar: String? = none
   /// The account's accent colour (Oxy returns it with each recommendation).
   public var color: String? = none
-  /// The account's bio: Oxy sends it as `description` (`bio` on older payloads, read when there is no `description`).
+  /// The account's bio as Oxy sends it (`description`). Only the feed band's tiles show it (`recommendationTileData`); the
+  /// rows (the rail's widget, Explore, Pokes, Welcome) keep reading `bio`.
   public var description: String? = none
   public var bio: String? = none
   public var trustScore: Double? = none
@@ -88,7 +89,7 @@ public func recommendationCardData(_ data: RecommendedProfile) -> ProfileCardDat
     avatar: data.avatar,
     color: data.color,
     trustScore: asTrustScore(data.trustScore),
-    description: data.description ?? data.bio,
+    description: data.bio,
     isFederated: data.isFederated,
     instance: data.instance,
   )
