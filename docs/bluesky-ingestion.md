@@ -197,14 +197,36 @@ valid on every instance. The cursor is stored in `jetstream_cursors` (row
 `bluesky`), at most every few seconds and on stop. It only moves past work that
 was handled:
 
-- **A handler that throws** (AppView down, database unreachable) does not move it.
-  The connection is dropped and reopened from the last good cursor, so the batch
-  comes again.
-- **A queue that outgrows its bound** reconnects the same way. That is the
-  backpressure.
-- **Reconnects back off** exponentially, up to a minute, and the backoff resets
-  after a connection has stayed up. Each reconnect moves to the next origin, so a
-  degraded instance is left behind; the timestamp cursor is valid on every one.
+- **One event never holds the stream.** A handler that throws on a batch is
+  called again one commit at a time, so the rest of the batch is stored. A
+  commit that still throws is retried in place, up to five attempts over about
+  half a minute (enough for the AppView, Oxy or the database to come back), and
+  is then dead-lettered: an error log `[jetstream] dead-lettered an event that
+  kept failing` with its `did`, `collection`, `rkey`, `operation`, `timeUs` and
+  `errorClass` (with the SQLSTATE of a database error), a count in
+  `jetstream_dead_letter_total` (by collection and error class), and the
+  handler's `skipped` hook: the post handler puts a followed account's skipped
+  post back in the periodic read. The cursor then moves past it. Until 2026-12
+  a throw dropped the connection and replayed the batch from the last cursor
+  with no bound, so an event that always failed (a follow batch naming the same
+  edge twice failed its upsert every time) stopped the cursor for good.
+- **Nothing received is dropped.** A queue that reaches its bound (about a minute
+  of events) pauses the stream: the connection is closed until the queue is
+  handled, then reopened at once, on the same origin, after the newest frame
+  received. A dropped connection also resumes after the newest frame received,
+  and its queue is still handled. Until 2026-12 both dropped the queue and
+  replayed it after a backoff that never reset, so a stream more than a minute
+  behind advanced a few seconds of stream time a minute and never caught up.
+- **Reconnects after a close or a stall back off** exponentially, up to a minute,
+  and the backoff resets after a connection has stayed up. Each reconnect moves
+  to the next origin, so a degraded instance is left behind; the timestamp
+  cursor is valid on every one.
+- **Lag is published and alerted.** Every second the leader sets
+  `jetstream_lag_seconds` (how far the handled cursor is behind live), and while
+  it is past 5 minutes (the lag at which the stream reads as unhealthy below) it
+  logs the error `[jetstream] ingestion is behind live` once a minute, then
+  `[jetstream] caught up with live`. Reconnects are counted in
+  `jetstream_reconnect_total` by reason (`closed`, `stalled`, `backpressure`).
 - **A stream that falls behind live is reconnected.** An instance can stay
   connected while delivering a trickle of old events (us-east on 2026-11-04: one
   event a second, then none, while us-west delivered fifty). Every two minutes
@@ -268,8 +290,9 @@ const likeHandler: JetstreamCollectionHandler = {
 
 Then add it to `jetstreamHandlers()` in `connectors/atproto/jetstream/index.ts`.
 That is all. The consumer subscribes to every listed collection (up to 100),
-batches, retries, and shares the one cursor. A handler throws only for a failure
-that may pass, because a throw replays the batch. `deleteStoredAtprotoRecords`
+batches, retries, dead-letters, and shares the one cursor. A handler throws only
+for a failure that may pass: a throw retries its commits one at a time, and one
+that keeps failing is skipped (`skipped` is told). `deleteStoredAtprotoRecords`
 (`postHandler.ts`) deletes a stored post or boost by the record's AT-URI, which
 is what an unrepost needs: an author-feed import stores a repost as a boost under
 the repost's own AT-URI. A new collection multiplies the stream's volume (likes

@@ -447,6 +447,26 @@ const DEFINITIONS = {
     help: 'On-demand trend summary generations, by outcome (generated, failed)',
     labelNames: ['result'],
   },
+  /**
+   * `collection` is one of the consumer's four handled NSIDs and `reason` the
+   * failing error's class (and SQLSTATE), so the series stay a handful; the
+   * default cap bounds anything else.
+   */
+  jetstream_dead_letter_total: {
+    kind: 'counter',
+    help: 'Bluesky Jetstream events skipped after failing every attempt, by collection and error class',
+    labelNames: ['collection', 'reason'],
+  },
+  jetstream_lag_seconds: {
+    kind: 'gauge',
+    help: 'How far the handled Bluesky Jetstream cursor is behind live, on the stream leader',
+    labelNames: [],
+  },
+  jetstream_reconnect_total: {
+    kind: 'counter',
+    help: 'Bluesky Jetstream reconnects, by reason (closed, stalled, backpressure)',
+    labelNames: ['reason'],
+  },
   engagement_outbox_backlog_events: {
     kind: 'gauge',
     help: 'Engagement outbox events not yet processed',

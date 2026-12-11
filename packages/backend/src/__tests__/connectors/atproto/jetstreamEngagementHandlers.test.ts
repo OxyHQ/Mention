@@ -289,4 +289,25 @@ describe('Jetstream engagement handlers', () => {
     await handler.handle([commit(ALICE, 'app.bsky.graph.follow', 'delete', 'f1')]);
     expect(await edges()).toEqual([]);
   });
+
+  it('stores one edge when a batch follows the same account twice', async () => {
+    // Two records of one pair in a batch (a double follow, or follow, unfollow,
+    // follow) made the edge upsert fail whole, every time the batch came again.
+    await seedAccounts();
+    await getDb().insert(remoteGraphCrawls).values({ actorUri: ALICE, followingState: 'visible' });
+    const handler = createFollowJetstreamHandler(createKnownBlueskyAccounts());
+
+    await handler.handle([
+      commit(ALICE, 'app.bsky.graph.follow', 'create', 'first', { subject: BOB }),
+      commit(ALICE, 'app.bsky.graph.follow', 'delete', 'first'),
+      commit(ALICE, 'app.bsky.graph.follow', 'create', 'again', { subject: BOB }),
+    ]);
+
+    const stored = await getDb()
+      .select({ recordKey: remoteFollowEdges.recordKey })
+      .from(remoteFollowEdges)
+      .innerJoin(remoteActorRefs, eq(remoteActorRefs.id, remoteFollowEdges.sourceId))
+      .where(inArray(remoteActorRefs.uri, DIDS));
+    expect(stored).toEqual([{ recordKey: 'again' }]);
+  });
 });

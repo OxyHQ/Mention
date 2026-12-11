@@ -181,4 +181,22 @@ describe('Jetstream post handler', () => {
 
     expect((await readActor(FOLLOWED))?.lastOutboxSyncAt?.getUTCFullYear()).toBeLessThan(2000);
   });
+
+  it('puts a followed account back in the periodic read when the stream gave up on its post', async () => {
+    config.federation.followedPollBackoff = 'enforce';
+    await seedActor(scope, {
+      protocol: 'atproto',
+      uri: FOLLOWED,
+      username: 'followed',
+      lastOutboxSyncAt: new Date(),
+    });
+    const handler = createPostJetstreamHandler({ followed: async () => new Set([FOLLOWED]) });
+
+    await handler.skipped?.([
+      commit(FOLLOWED, 'create', 'poison'),
+      commit(STRANGER, 'create', 'x'),
+    ]);
+
+    expect((await readActor(FOLLOWED))?.lastOutboxSyncAt?.getUTCFullYear()).toBeLessThan(2000);
+  });
 });

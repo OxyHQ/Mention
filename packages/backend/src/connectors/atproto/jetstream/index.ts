@@ -9,14 +9,16 @@
  *
  * Write a {@link JetstreamCollectionHandler} for it and add it to
  * {@link jetstreamHandlers}. That is the whole extension point: the consumer
- * subscribes to every listed collection, batches its commits, retries a batch
- * whose handler threw, and only advances the shared cursor past handled work.
+ * subscribes to every listed collection, batches its commits, retries the
+ * commits of a batch whose handler threw one at a time, dead-letters one that
+ * keeps failing, and only advances the shared cursor past handled work.
  * A handler receives every commit of its collection from every account and
  * filters itself, idempotently on `commit.uri` (delivery is at-least-once).
  * `deleteStoredAtprotoRecords` (`postHandler.ts`) removes a stored post or boost
  * by its record's AT-URI, for a handler whose deletes mean that.
  */
 
+import { MtnConfig } from '@mention/shared-types';
 import { config } from '../../../config';
 import {
   readJetstreamCursor,
@@ -81,6 +83,8 @@ export function startJetstreamIngestion(): void {
     endpoints: config.atproto.jetstream.urls,
     handlers: jetstreamHandlers(),
     cursors: cursorStore,
+    // The lag at which `health.ts` calls the stream unhealthy is the alert.
+    maxLagMs: MtnConfig.federation.followedPollBackoff.atproto.maxStreamLagMs,
   });
   const starting = consumer;
   starting.start().catch((err) => {

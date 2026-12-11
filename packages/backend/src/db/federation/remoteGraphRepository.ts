@@ -128,13 +128,24 @@ async function writeEdges(
     edges.flatMap((edge) => [edge.sourceUri, edge.targetUri]),
     db,
   );
-  const rows = edges.flatMap((edge) => {
+  // One row per edge: an INSERT … ON CONFLICT DO UPDATE that names the same
+  // (source, target) twice fails whole ("cannot affect row a second time"), and
+  // a live batch can hold two follow records of one pair (a double follow, or a
+  // follow, unfollow and follow again). The later record's key wins.
+  const byPair = new Map<
+    string,
+    { sourceId: number; targetId: number; recordKey: string | null; lastSeenAt: Date }
+  >();
+  for (const edge of edges) {
     const sourceId = ids.get(edge.sourceUri);
     const targetId = ids.get(edge.targetUri);
-    return sourceId && targetId && sourceId !== targetId
-      ? [{ sourceId, targetId, recordKey: edge.recordKey ?? null, lastSeenAt: seenAt }]
-      : [];
-  });
+    if (!sourceId || !targetId || sourceId === targetId) continue;
+    const key = `${sourceId}:${targetId}`;
+    const recordKey = edge.recordKey ?? byPair.get(key)?.recordKey ?? null;
+    byPair.delete(key);
+    byPair.set(key, { sourceId, targetId, recordKey, lastSeenAt: seenAt });
+  }
+  const rows = [...byPair.values()];
   for (let start = 0; start < rows.length; start += WRITE_BATCH) {
     await db
       .insert(remoteFollowEdges)

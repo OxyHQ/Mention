@@ -45,7 +45,8 @@ const OWNERSHIP_READS_AT_ONCE = 8;
  * deleted when it was stored under the deleting repository's DID, which the
  * AT-URI's authority already guarantees — the check keeps it explicit — and, as
  * for a `Delete`, never when a person here owns it now (`isAccountHere`). Where
- * Oxy cannot say who owns one, this throws and the batch is delivered again.
+ * Oxy cannot say who owns one, this throws and the consumer tries the deletes
+ * again, one at a time, a few times.
  *
  * Collection-agnostic: a repost (stored as a boost under its own AT-URI) is
  * deleted the same way, so a repost handler can call it as it is.
@@ -78,7 +79,7 @@ export async function deleteStoredAtprotoRecords(
     isAccountHere(oxyUserId, { stampedBySigner: true }),
   );
   const owners = new Map(ownerIds.map((oxyUserId, index) => [oxyUserId, answers[index]]));
-  /** Throws where Oxy could not say, so the batch is delivered again. */
+  /** Throws where Oxy could not say, so the consumer tries again. */
   const ownedHere = (oxyUserId: string): boolean => {
     const answer = owners.get(oxyUserId);
     if (answer?.status === 'rejected') throw answer.reason;
@@ -143,6 +144,17 @@ export function createPostJetstreamHandler(
         const deleted = await deleteStoredAtprotoRecords(deletes);
         if (deleted > 0) logger.info('[jetstream] deleted posts', { count: deleted });
       }
+    },
+    // A followed account's post the stream gave up on is read by the periodic
+    // sync instead, as one that could not be stored is.
+    async skipped(commits) {
+      if (config.federation.followedPollBackoff !== 'enforce') return;
+      const creates = commits.filter((commit) => commit.operation === 'create');
+      if (creates.length === 0) return;
+      const tracked = await followed();
+      await requestAtprotoCatchUp(
+        creates.filter((commit) => tracked.has(commit.did)).map((commit) => commit.did),
+      );
     },
   };
 }
