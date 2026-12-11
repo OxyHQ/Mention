@@ -66,6 +66,11 @@ Avisos:
 - ✅ Todas las filas del menú «…» de la original.
 - ✅ Detalle del post: ancestros, árbol de respuestas, preferencias de hilo, barra de respuesta,
   contadores en vivo y páginas de likes, reposts y citas.
+- ✅ Un enlace de YouTube, Vimeo, Twitch, Spotify, Apple Music, SoundCloud, Flickr o Bandcamp se reproduce en el post (el
+  `WebContent` de Bloom: un iframe en la web, un WebView en Android), con la pregunta de la primera vez («External Media»:
+  todos, solo ese proveedor o «No thanks») y lo que el lector eligió en Ajustes › External media; un proveedor oculto se ve
+  como enlace. Sin sesión no hay dónde guardar la elección: suena esa vez y vuelve a preguntar. En Android se para al salir de
+  la pantalla, como la original.
 - ✅ «Thread continuation (n)» se pliega y se despliega como la original (el `Accordion` de Bloom, abierto
   por defecto).
 - ✅ «Vote style: Pill» dibuja la píldora de votos (arriba con la puntuación, abajo en rojo) en lugar del corazón, en todas

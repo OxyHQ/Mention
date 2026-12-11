@@ -1,0 +1,22 @@
+// Whether a link a provider plays is drawn as its player (`postEmbedShown`, the original's `canEmbed`): by the reader's choice for
+// that provider in the viewer settings (`externalEmbeds`), never by a request.
+
+import Post
+import ViewerSettings
+
+@MainActor
+func shownFor(_ choice: String?) -> Bool {
+  let embed = ItemEmbed(kind: "youtube_video", source: "youtube", player: "https://www.youtube-nocookie.com/embed/x")
+  let viewer = ViewerSettings.shared
+  viewer.reset()
+  if let value = choice { viewer.paint("externalEmbeds", ["youtube": String.encode(value)]) }
+  let shown = postEmbedShown(embed)
+  viewer.reset()
+  return shown
+}
+
+test("a provider the reader hid is drawn as its link; one they allowed, or have not chosen for yet, as its player") {
+  #expect(await shownFor(none))
+  #expect(await shownFor("show"))
+  #expect(!(await shownFor("hide")))
+}
