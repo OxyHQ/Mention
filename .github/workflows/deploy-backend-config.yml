@@ -114,8 +114,8 @@ jobs:
       - name: Verify current main before production changes
         run: bash .github/scripts/require-current-main.sh
 
-      # Nothing here writes SSM but the one create-only step below
-      # (BLOOM_EDGE_KEY when missing). Runtime secrets live only in SSM
+      # Nothing here writes SSM but the one step below (BLOOM_EDGE_KEY, made
+      # afresh with the Bloom Worker's copy). Runtime secrets live only in SSM
       # /oxy/mention/* (SecureString), set with `aws ssm put-parameter
       # --overwrite` by their owner (oxy-infra docs/runbooks/46-app-secrets-in-ssm.md);
       # the new tasks this redeploy starts read the current values at task
@@ -123,10 +123,14 @@ jobs:
       - name: Re-verify current main before ECS rollout
         run: bash .github/scripts/require-current-main.sh
 
-      # BLOOM_EDGE_KEY (below) is created here when SSM does not have it yet: create-only, from the runner's
-      # CSPRNG, never printed (ensure-bloom-edge-key.sh). It must exist before the task definition names it.
-      - name: Ensure the Bloom edge key exists in SSM
-        run: bash .github/scripts/ensure-bloom-edge-key.sh
+      # BLOOM_EDGE_KEY (below): a new key for the backend and the production Bloom Worker together, written to SSM
+      # and to the Worker's secret before the task definition that reads it (sync-bloom-edge-key.sh; masked, never
+      # printed). The deploy role may write SSM but not read it, so the key is made afresh each release.
+      - name: Give the backend and the Bloom Worker a new edge key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash .github/scripts/sync-bloom-edge-key.sh
 
       - name: Register immutable task definition and deploy
         env:
