@@ -1,0 +1,6 @@
+import Home
+
+/// The reader's story archive (MentionHome's `StoryArchiveScreen`).
+struct StoryArchivePage: View {
+  var body: some View { StoryArchiveScreen() }
+}

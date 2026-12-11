@@ -1113,7 +1113,8 @@
       "copyLinkFailed": "Impossibile copiare il link",
       "more": "Altre opzioni per @{{handle}}",
       "askAlia": "Chiedi ad Alia di @{{handle}}",
-      "analytics": "Statistiche"
+      "analytics": "Statistiche",
+      "storyArchive": "Archivio delle storie"
     },
     "allo": {
       "notInstalled": "Allo non è installata. Scarica Allo per scrivere a @{{handle}}, oppure continua sul web."
@@ -4648,7 +4649,9 @@
       "empty": "Ancora nessun amico più stretto",
       "emptyDesc": "Cerca persone qui sopra per aggiungerle. Le tue storie per gli amici più stretti sono solo per loro.",
       "edit": "Modifica amici più stretti"
-    }
+    },
+    "archive": "Archivio",
+    "archiveSignIn": "Accedi per vedere l'archivio delle tue storie"
   },
   "videoUpload": {
     "signIn": "Accedi per caricare video",

@@ -1094,7 +1094,8 @@
       "copyLinkFailed": "无法复制链接",
       "more": "@{{handle}} 的更多选项",
       "askAlia": "向 Alia 询问 @{{handle}}",
-      "analytics": "数据分析"
+      "analytics": "数据分析",
+      "storyArchive": "快拍归档"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"
@@ -4594,7 +4595,9 @@
       "empty": "还没有密友",
       "emptyDesc": "在上方搜索并添加他们。你的密友快拍只给他们看。",
       "edit": "编辑密友"
-    }
+    },
+    "archive": "归档",
+    "archiveSignIn": "登录以查看你的快拍归档"
   },
   "videoUpload": {
     "signIn": "登录后即可上传视频",

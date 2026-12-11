@@ -1,0 +1,132 @@
+// The reader's story archive (`/stories/archive`), as Instagram's: every story they shared, up now or come down, newest first, as
+// BloomSocial's `StoryArchive` grid (`GET /stories/archive`, a page at a time as its end comes into view). A press opens the viewer at
+// that story; its "…" has "Add to highlight" (`StoryHighlightAdding`, the viewer's own sheet). Reached from the "…" of the reader's
+// own profile. Signed out, the sign-in prompt.
+
+import Core
+import MentionStories
+import MentionTypes
+import QueryContent
+import Session
+import Stories
+
+/// The archive viewer's "…" menu.
+public func storyArchiveMenu() -> [StoryMenuAction] {
+  [
+    StoryMenuAction(
+      id: "highlight",
+      label: String(localized: "stories.menu.addToHighlight", defaultValue: "Add to highlight"),
+    ),
+  ]
+}
+
+public struct StoryArchiveScreen: View {
+  private let session = MentionSession.shared
+  private let store = HighlightStore.shared
+  /// The archive as read so far, newest first.
+  @State private var items: [StoryItem] = []
+  @State private var cursor: String? = none
+  @State private var loaded: Bool = false
+  @State private var reading: Bool = false
+  @State private var failed: Bool = false
+
+  public init() {}
+
+  func client() -> HTTPClient { session.client(language: "") }
+
+  /// The reader as the viewer's author row names them.
+  func owner() -> StoryUser {
+    let profile = session.profile
+    return StoryUser(
+      id: profile?.id ?? session.accountId ?? "",
+      name: profile?.displayName ?? profile?.username ?? "",
+      avatar: oxyImageURL(profile?.avatar, variant: "thumb"),
+      isOwn: true,
+    )
+  }
+
+  /// The first page (`fresh`) or the next.
+  func read(fresh: Bool) async {
+    if !session.signedIn || reading || (!fresh && cursor == none) { return }
+    reading = true
+    defer { reading = false }
+    do {
+      let page = try await store.archive(client(), cursor: fresh ? none : cursor)
+      let more = page.items.map { storyItem($0) }
+      items = fresh ? more : storiesMerging(items, more)
+      cursor = page.nextCursor
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  func act(_ item: String, _ action: String) {
+    if action == "highlight" {
+      StoryHighlightAdding.shared.show(itemId: item, userId: owner().id, item: items.first(where: { $0.id == item }))
+    }
+  }
+
+  func overlay(_ item: String, _ layer: String) {
+    guard let story = items.first(where: { $0.id == item }) else { return }
+    guard let found = story.overlays.first(where: { $0.id == layer }) else { return }
+    if let target = storyLayerTarget(found.kind, text: found.text, url: found.url) { push(href: target) }
+  }
+
+  /// The grid, its skeleton, its failure or its empty state.
+  func archive() -> View {
+    QueryContent(
+      loading: !loaded,
+      failed: failed && items.isEmpty,
+      isEmpty: items.isEmpty,
+      retry: { await read(fresh: true) },
+      skeleton: StoryArchive(owner: owner(), items: [], loading: true),
+      failureTitle: String(localized: "common.error", defaultValue: "Something went wrong"),
+      empty: EmptyState(String(localized: "stories.highlight.archiveEmpty", defaultValue: "No stories yet"))
+        .description(
+          String(
+            localized: "stories.highlight.archiveEmptyDesc",
+            defaultValue: "The stories you share stay here after they come down, ready to keep as highlights.",
+          ),
+        ),
+    ) {
+      ScrollView {
+        StoryArchive(
+          owner: owner(),
+          items: items,
+          more: cursor != none,
+          onMore: { Task { await read(fresh: false) } },
+          ownMenu: storyArchiveMenu(),
+          onMenu: { item, action in act(item, action) },
+          onOverlay: { item, layer in overlay(item, layer) },
+        )
+        .padding(.all, .xxs)
+      }
+      .frame(width: .full)
+    }
+  }
+
+  /// The archive for a signed-in reader; the sign-in prompt otherwise.
+  func page() -> View {
+    SessionGateContent(
+      label: String(localized: "stories.archiveSignIn", defaultValue: "Sign in to see your story archive"),
+      description: String(
+        localized: "stories.highlight.archiveEmptyDesc",
+        defaultValue: "The stories you share stay here after they come down, ready to keep as highlights.",
+      ),
+      skeleton: StoryArchive(owner: owner(), items: [], loading: true),
+      content: archive(),
+    )
+  }
+
+  public var body: some View {
+    let title = String(localized: "stories.archive", defaultValue: "Archive")
+    // The viewer's sheets (Add to highlight) over it, the story held still under them, and Mention's seal after the name.
+    StoryStickerSheetsHost(content: page(), client: client(), onLink: { href in push(href: href) })
+    .environment(storyNameMarks, storyMarks())
+    .environment(storyViewerHold, StoryViewerHold(held: { storySheetsHold() }))
+    .frame(width: .full)
+    .topToolbar(TopToolbar(title).inPage())
+    .documentTitle(title)
+    .task(id: session.accountId ?? "") { await read(fresh: true) }
+  }
+}

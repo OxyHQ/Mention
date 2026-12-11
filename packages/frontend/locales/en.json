@@ -1094,7 +1094,8 @@
       "copyLinkFailed": "Couldn't copy the link",
       "more": "More options for @{{handle}}",
       "askAlia": "Ask Alia about @{{handle}}",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "storyArchive": "Story archive"
     },
     "allo": {
       "notInstalled": "Allo is not installed. Get Allo to message @{{handle}}, or continue on the web."
@@ -4594,7 +4595,9 @@
       "empty": "No close friends yet",
       "emptyDesc": "Search for people above to add them. Your Close friends stories are only for them.",
       "edit": "Edit close friends"
-    }
+    },
+    "archive": "Archive",
+    "archiveSignIn": "Sign in to see your story archive"
   },
   "videoUpload": {
     "signIn": "Sign in to upload videos",

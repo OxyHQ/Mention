@@ -1094,7 +1094,8 @@
       "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
       "askAlia": "Tanya Alia tentang @{{handle}}",
-      "analytics": "Analitik"
+      "analytics": "Analitik",
+      "storyArchive": "Arsip cerita"
     },
     "allo": {
       "notInstalled": "Allo belum terpasang. Dapatkan Allo untuk mengirim pesan ke @{{handle}}, atau lanjutkan di web."
@@ -4594,7 +4595,9 @@
       "empty": "Belum ada teman dekat",
       "emptyDesc": "Cari orang di atas untuk menambahkannya. Cerita Teman dekat Anda hanya untuk mereka.",
       "edit": "Edit teman dekat"
-    }
+    },
+    "archive": "Arsip",
+    "archiveSignIn": "Masuk untuk melihat arsip cerita Anda"
   },
   "videoUpload": {
     "signIn": "Masuk untuk mengunggah video",
