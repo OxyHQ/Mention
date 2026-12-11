@@ -131,17 +131,14 @@ struct ItemHead {
 
 /// One post's row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
 /// thread (`thread`).
-/// The video of a post's media its reel plays when the address names none (`toVideoPost`): its first tall video, else its first video.
-public func clipDefaultMediaIndex(_ media: [MediaItem]) -> Int? {
-  media.firstIndex(where: { $0.type == .video && $0.orientation == .portrait }) ?? media.firstIndex(where: { $0.type == .video })
-}
-
-/// The reel a post's video opens (`handleVideoPress`): `/clips/<postId>`, and the video's index in the post's media after it
-/// (`/clips/<postId>/<index>`) only when it is not the one the reel plays by default; the post alone when its media does not list it.
-func clipsAddress(_ post: HydratedPost, _ mediaId: String) -> String {
+/// Where a post's video opens (`handleVideoPress`), by its shape (Core's `videoAddress`): the reel at it for a tall one
+/// (`/clips/<postId>`), the watch page for any other (`/watch/<postId>`), each with the video's index in the post's media only
+/// when it is not the one that page plays by default; the post's reel when its media does not list it. None for a GIF-like
+/// video, which plays in its post like a GIF.
+public func postVideoAddress(_ post: HydratedPost, _ mediaId: String) -> String? {
   let media = post.content.media ?? post.attachments.media ?? []
   guard let index = media.firstIndex(where: { $0.id == mediaId }) else { return clipAddress(post.id) }
-  return clipAddress(post.id, index: index == clipDefaultMediaIndex(media) ? none : index)
+  return videoAddress(post.id, media, index: index)
 }
 
 /// The composer answering a post (the original's `/compose?replyToPostId=`), and quoting one (`/compose?quotePostId=`).
@@ -503,9 +500,18 @@ public struct PostItem: View, Equatable {
           row: row,
           leftOffset: inset,
           concealed: row.media.map { m in hidden(row, m) },
-          // A video opens the reel at its post and video (`handleVideoPress`: `/clips/<postId>`, `/<index>` in the post's media
-          // when it is not the reel's default); a quoted post's media opens the quoted post.
-          onTap: { i in nested ? onMedia(i) : onLink(clipsAddress(post, row.media[i].key)) },
+          // A video opens where its shape says (`postVideoAddress`: a tall one the reel at it, any other the watch page); a
+          // GIF-like one has no press of its own (the row's opens the post), and a quoted post's media opens the quoted post.
+          onTap: {
+            i in
+            if nested {
+              onMedia(i)
+            } else if let address = postVideoAddress(post, row.media[i].key) {
+              onLink(address)
+            } else {
+              onOpen(post.id)
+            }
+          },
           opensGallery: !nested,
           onLink: { url in onLink(url) },
           onReveal: { i in reveal(row.media[i].key) },

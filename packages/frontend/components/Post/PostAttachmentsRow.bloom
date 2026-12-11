@@ -121,15 +121,16 @@ struct PostAttachmentsRow: View {
         let stream = row.media[i].video.flatMap { URL.parse($0) }
         if !covered, let url = stream {
           // A video alone: its own width under the ceiling (`PostVideoBox`), the same box in a post, its page and a quote.
-          if row.media[i].kind == "gif" {
-            // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
+          if row.media[i].playsAsGif {
+            // A native gif, or a GIF-like video: no reels, no watch page, no lightbox (`PostAttachmentGif` has no press): the
+            // row's press opens the post.
             PostVideoBox(media: row.media[i], url: url, mutable: true)
           } else {
             PostVideoBox(media: row.media[i], url: url, mutable: true)
             .onPress { press(i) }
           }
-        } else if stream != none && row.media[i].kind == "gif" {
-          // A covered native gif: its cover's press reveals it, and it has none of its own.
+        } else if stream != none && row.media[i].playsAsGif {
+          // A covered native gif or GIF-like video: its cover's press reveals it, and it has none of its own.
           PostMediaBox(media: row.media[i], concealed: covered, onReveal: { onReveal(i) })
           .alignSelf(.stretch)
         } else {
@@ -142,8 +143,8 @@ struct PostAttachmentsRow: View {
         PostMediaCover(onReveal: { onReveal(i) })
         .frame(width: width, height: rowHeight)
         .corner("15")
-      } else if row.media[i].kind == "gif" && row.media[i].video != none {
-        // A native gif (`PostAttachmentGif`): a looping muted video, not tappable: the row's press opens the post.
+      } else if row.media[i].playsAsGif && row.media[i].video != none {
+        // A native gif (`PostAttachmentGif`) or a GIF-like video: a looping muted video, not tappable: the row's press opens the post.
         PostStripVideo(media: row.media[i])
         .frame(width: width, height: rowHeight)
         .background(.surface)

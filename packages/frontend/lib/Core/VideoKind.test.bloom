@@ -1,0 +1,62 @@
+// Where a post's video opens (`VideoKind.bloom`): a tall one in Clips, any other in Watch, a GIF-like one nowhere.
+
+import Core
+import MentionTypes
+
+func sized(_ id: String, _ width: Double, _ height: Double) -> MediaItem {
+  var item = MediaItem(id: id, type: .video)
+  item.width = width
+  item.height = height
+  return item
+}
+
+test("a tall video opens in Clips; a square or wide one in Watch") {
+  #expect(videoOpensInClips(sized("a", 1080, 1920)))
+  #expect(videoOpensInClips(sized("b", 1080, 1350)))
+  #expect(!videoOpensInClips(sized("c", 1080, 1080)))
+  #expect(!videoOpensInClips(sized("d", 1920, 1080)))
+}
+
+test("the line is CLIPS_MIN_HEIGHT_TO_WIDTH, and the stored ratio goes before the size") {
+  #expect(CLIPS_MIN_HEIGHT_TO_WIDTH == 1.1)
+  #expect(videoOpensInClips(sized("a", 1000, 1100)))
+  #expect(!videoOpensInClips(sized("b", 1000, 1099)))
+  var ratio = sized("c", 1920, 1080)
+  ratio.aspectRatio = 0.5625
+  #expect(videoOpensInClips(ratio))
+}
+
+test("with no size the label decides, and with none either the video opens in Clips") {
+  var wide = MediaItem(id: "a", type: .video)
+  wide.orientation = .landscape
+  var square = MediaItem(id: "b", type: .video)
+  square.orientation = .square
+  var tall = MediaItem(id: "c", type: .video)
+  tall.orientation = .portrait
+  #expect(!videoOpensInClips(wide))
+  #expect(!videoOpensInClips(square))
+  #expect(videoOpensInClips(tall))
+  #expect(videoOpensInClips(MediaItem(id: "d", type: .video)))
+}
+
+test("a video's address names its index only when it is not the one its page plays by default") {
+  let media = [
+    MediaItem(id: "p", type: .image),
+    sized("w1", 1920, 1080),
+    sized("t1", 1080, 1920),
+    sized("w2", 1280, 720),
+    sized("t2", 720, 1280),
+  ]
+  #expect(videoAddress("post", media, index: 1) == "/watch/post")
+  #expect(videoAddress("post", media, index: 3) == "/watch/post/3")
+  #expect(videoAddress("post", media, index: 2) == "/clips/post")
+  #expect(videoAddress("post", media, index: 4) == "/clips/post/4")
+  #expect(videoAddress("post", media, index: 0) == none)
+  #expect(videoAddress("post", media, index: 9) == none)
+}
+
+test("a GIF-like video opens nowhere: it plays in its post like a GIF") {
+  var loop = sized("g", 1080, 1920)
+  loop.gifLike = true
+  #expect(videoAddress("post", [loop], index: 0) == none)
+}
