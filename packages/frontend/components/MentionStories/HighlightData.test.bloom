@@ -68,14 +68,20 @@ test("highlights: adding a story sends it after the rest alone, and none when it
   #expect(delete.path == "/stories/highlights/h1")
 }
 
-test("highlights: the row is drawn signed in, on the reader's own profile always, else while there are some to show") {
-  #expect(!highlightsRowShown(own: true, signedIn: false, read: none, expected: true))
-  #expect(highlightsRowShown(own: true, signedIn: true, read: [], expected: false))
+test("highlights: the row is drawn signed in, on the reader's own profile once they have a story, else while there are some to show") {
+  #expect(!highlightsRowShown(own: true, signedIn: false, read: none, expected: true, madeStories: true))
+  #expect(highlightsRowShown(own: true, signedIn: true, read: [], expected: false, madeStories: true))
+  // Their own with no story and no highlight: nothing to make one from, so no row (as for a visitor).
+  #expect(!highlightsRowShown(own: true, signedIn: true, read: [], expected: false, madeStories: false))
+  #expect(!highlightsRowShown(own: true, signedIn: true, read: none, expected: false, madeStories: false))
+  // Their own with highlights but no story left: the highlights alone, as anyone sees them.
+  #expect(highlightsRowShown(own: true, signedIn: true, read: none, expected: true, madeStories: false))
+  #expect(highlightsRowShown(own: true, signedIn: true, read: [highlightEntry("h1")], expected: true, madeStories: false))
   // Not read yet: held while the profile says it keeps some (its skeleton), away otherwise.
-  #expect(highlightsRowShown(own: false, signedIn: true, read: none, expected: true))
-  #expect(!highlightsRowShown(own: false, signedIn: true, read: none, expected: false))
-  #expect(!highlightsRowShown(own: false, signedIn: true, read: [], expected: true))
-  #expect(highlightsRowShown(own: false, signedIn: true, read: [highlightEntry("h1")], expected: false))
+  #expect(highlightsRowShown(own: false, signedIn: true, read: none, expected: true, madeStories: false))
+  #expect(!highlightsRowShown(own: false, signedIn: true, read: none, expected: false, madeStories: false))
+  #expect(!highlightsRowShown(own: false, signedIn: true, read: [], expected: true, madeStories: false))
+  #expect(highlightsRowShown(own: false, signedIn: true, read: [highlightEntry("h1")], expected: false, madeStories: false))
 }
 
 test("highlights: a cover story the highlight no longer holds is let go; an image stays") {

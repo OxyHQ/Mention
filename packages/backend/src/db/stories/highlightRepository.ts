@@ -63,6 +63,19 @@ export async function storiesById(ids: readonly string[]): Promise<StoryRow[]> {
     .where(inArray(stories.id, [...ids]));
 }
 
+/**
+ * Whether `authorId` has any story, up now or down: their archive is not empty, so there is
+ * something to make a highlight from (`stories_author_expiry_idx` answers it with one row).
+ */
+export async function hasArchivedStory(authorId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: stories.id })
+    .from(stories)
+    .where(eq(stories.oxyUserId, authorId))
+    .limit(1);
+  return row !== undefined;
+}
+
 /** `authorId`'s highlights, newest first. */
 export async function highlightsOf(authorId: string): Promise<StoryHighlightRow[]> {
   return getDb()

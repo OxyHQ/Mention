@@ -181,6 +181,38 @@ describe('profile design highlights hint', () => {
     const closed = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
     expect(closed.body.data.highlightsCount).toBeUndefined();
   });
+
+  it('tells the owner alone whether they have a story to make a highlight from, one that came down included', async () => {
+    const as = (reader: string) => {
+      const signed = express();
+      signed.use((req, _res, next) => {
+        (req as unknown as { user: { id: string } }).user = { id: reader };
+        next();
+      });
+      signed.use('/profile/design', profileDesignRoutes);
+      return signed;
+    };
+    const empty = await request(as(AUTHOR)).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(empty.body.data.hasStories).toBeUndefined();
+
+    // A story that came down an hour ago: only in the archive, still enough for a highlight.
+    await getDb()
+      .insert(stories)
+      .values({
+        oxyUserId: AUTHOR,
+        kind: 'text',
+        text: 'hi',
+        expiresAt: new Date(Date.now() - 3_600_000),
+      });
+    const own = await request(as(AUTHOR)).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(own.body.data.hasStories).toBe(true);
+
+    // Anyone else, signed in or not, learns nothing of the archive.
+    const other = await request(as(OTHER)).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(other.body.data.hasStories).toBeUndefined();
+    const signedOut = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(signedOut.body.data.hasStories).toBeUndefined();
+  });
 });
 
 /**
