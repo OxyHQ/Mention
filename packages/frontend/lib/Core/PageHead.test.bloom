@@ -32,12 +32,25 @@ test("a federated handle keeps its @ in the canonical, and every profile, a publ
   #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, publication: true).canonical == "https://mention.org/@news")
 }
 
-test("a post reached in the app is noindex,nofollow and names only its author") {
-  let post = postPageHead(author: "Nate")
-  #expect(post.title == "Nate on Mention")
+test("a post reached in the app is noindex,nofollow, titled by the backend's rule") {
+  let post = postPageHead(author: "Nate", words: "hello world")
+  #expect(post.title == "Nate on Mention: \"hello world\"")
   #expect(post.robots == "noindex,nofollow")
   #expect(post.description == none)
   #expect(post.canonical == none)
+  // The backend's own cases (webShellRenderer.test.ts): its opening cut at a word, a mention's label, no words, behind a warning.
+  #expect(postPageHead(author: "Nate", words: "Thanks Nate. Publicado en El Intermedio @el-intermedio-laSexta@flipboard.com y más").title == "Nate on Mention: \"Thanks Nate. Publicado en El Intermedio @el-intermedio-laSexta@flipbo…\"")
+  #expect(postPageHead(author: "Nate", words: "hi [@Ana](ana)\n\n  there").title == "Nate on Mention: \"hi Ana there\"")
+  #expect(postPageHead(author: "Nate", words: "  ").title == "Nate on Mention")
+  #expect(postPageHead(author: "Nate", words: "nsfw", gated: true).title == "Nate on Mention")
+  #expect(postPageHead(author: "Mention", words: "You can now message someone").title == "Mention on Mention: \"You can now message someone\"")
+}
+
+test("a page names a post's author by its display name, else @handle, else Someone") {
+  #expect(pageAuthorName(displayName: " Nate ", username: "nate") == "Nate")
+  #expect(pageAuthorName(displayName: "", username: "nate") == "@nate")
+  #expect(pageAuthorName(displayName: none, username: "ana@remote.example") == "@ana@remote.example")
+  #expect(pageAuthorName(displayName: none, username: none) == "Someone")
 }
 
 test("a video page is noindex,follow without a canonical, titled like the backend's") {
@@ -58,9 +71,11 @@ test("a hashtag, home and explore carry the backend's titles and canonicals") {
   #expect(appPageHead("Lists").canonical == none)
 }
 
-test("a long text is cut at a word") {
+test("a long text is cut at a word, as the backend's cutAtWord") {
   #expect(cutAtWord("short", 10) == "short")
   #expect(cutAtWord("one two three four", 10) == "one two…")
+  // No word ends past 60% of the room: cut where it runs out.
+  #expect(cutAtWord("a bcdefghijklmnop", 10) == "a bcdefgh…")
 }
 
 test("an indexed page carries the backend's structured data; a page that is not indexed carries none") {
@@ -89,7 +104,7 @@ test("an indexed page carries the backend's structured data; a page that is not 
   // Not indexed: a tab, a profile kept to followers, a post, an app page.
   #expect(profilePageHead(handle: "nate", name: "Nate", bio: none, visibility: "public", searchEngineIndexing: true, tab: "media").structuredData == none)
   #expect(profilePageHead(handle: "b", name: "B", bio: "x", visibility: "followers_only", searchEngineIndexing: true).structuredData == none)
-  #expect(postPageHead(author: "Nate").structuredData == none)
+  #expect(postPageHead(author: "Nate", words: "hi").structuredData == none)
   #expect(appPageHead("Lists").structuredData == none)
 }
 
@@ -102,4 +117,16 @@ test("a hashtag's robots are the backend's verdict on it; without it the app say
   #expect(hashtagPageHead("news").robots == "noindex,follow")
   #expect(hashtagPageHead("news").structuredData == none)
   #expect(hashtagPageHead("news").canonical == "https://mention.org/hashtag/news")
+}
+
+test("/plus and /search have heads of their own, noindex as the backend says") {
+  let plus = plusPageHead()
+  #expect(plus.title == "Mention Plus - Mention")
+  #expect(plus.description == "Subscribe to Plus on its own, or access it with Oxy One.")
+  #expect(plus.robots == "noindex")
+  #expect(plus.canonical == "https://mention.org/plus")
+  let search = searchPageHead()
+  #expect(search.title == "Search - Mention")
+  #expect(search.robots == "noindex")
+  #expect(search.canonical == none)
 }

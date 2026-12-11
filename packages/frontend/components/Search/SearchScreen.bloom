@@ -1132,6 +1132,10 @@ public struct SearchScreen: View {
     .footerContent(
       VStack { if loadingMore { ListSkeleton(count: 2) } }.padding(.bottom, "64"),
     )
+    // Its head (`PageHead.bloom`): the original's `seo.search` title and description, `noindex`.
+    .documentTitle(searchPageHead().title)
+    .documentMeta("description", searchPageHead().description)
+    .documentMeta("robots", searchPageHead().robots)
     .task(id: session.accountId ?? "") { history = readSearchHistory(session.accountId) }
     // The address's query (`?q=`) fills the box and searches, and again whenever the address names another (a hashtag or a link
     // opened while Search is in front: `syncedUrlQuery`).

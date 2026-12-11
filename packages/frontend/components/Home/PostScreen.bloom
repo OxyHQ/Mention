@@ -329,9 +329,9 @@ public struct PostScreen: View {
       { BottomSheet { ReplyPreferencesSheet() } },
       { onDismiss: { preferencesOpen = false } },
     )
-    // The post's head once the reader has moved inside the app (`PageHead.bloom`): `noindex,nofollow` and only its author's
-    // name, since the app cannot read the safety signals the backend's page decides by; on the address the page was served
-    // for, the backend's head stays.
+    // The post's head (`PageHead.bloom`): its title by the backend's rule, from the first frame and as the reader moves inside
+    // the app; `noindex,nofollow`, since the app cannot read the safety signals the backend's page decides by (on the address
+    // the page was served for, the backend's robots stay).
     .documentTitle(documentHead().title)
     .documentMeta("robots", documentHead().robots)
     .task(id: id) { await readPost() }
@@ -340,9 +340,23 @@ public struct PostScreen: View {
 
   func documentHead() -> DocumentHead {
     if let shown = focal {
-      let named = (shown.post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
-      return postPageHead(author: named.isEmpty ? shown.post.user.username : named)
+      let post = shown.post
+      // A repost's words are its original's (the backend's card); a quote's never borrow the quoted post's.
+      let original = post.quotedPost == none ? post.originalPost : none
+      let own = (post.content.text ?? "").trimmed()
+      let words = own.isEmpty ? original?.content.text : own
+      let gated = postGated(post.metadata) || (original.map { postGated($0.metadata) } ?? false)
+      return postPageHead(
+        author: pageAuthorName(displayName: post.user.name.displayName, username: post.user.username),
+        words: words,
+        gated: gated,
+      )
     }
     return loaded ? missingPostHead() : DocumentHead()
   }
+}
+
+/// Whether a post is shown behind a warning (sensitive, or a content warning): its words stay out of the page's title.
+func postGated(_ metadata: PostMetadataState) -> Bool {
+  (metadata.isSensitive ?? false) || !(metadata.spoilerText ?? "").trimmed().isEmpty
 }

@@ -1,6 +1,14 @@
+import Core
 import Payments
 
 /// Mention Plus (`/plus`, MentionPayments' `PlusScreen`): the account menu's "Mention Plus" opens it.
 struct Plus: View {
-  var body: some View { PlusScreen() }
+  var body: some View {
+    // Its head (`PageHead.bloom`): the title, what Plus is, `noindex` and its own canonical.
+    PlusScreen()
+      .documentTitle(plusPageHead().title)
+      .documentMeta("description", plusPageHead().description)
+      .documentMeta("robots", plusPageHead().robots)
+      .documentLink("canonical", plusPageHead().canonical)
+  }
 }

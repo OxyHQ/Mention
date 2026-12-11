@@ -41,8 +41,7 @@ public struct WatchVideoScreen: View {
 
   func documentHead() -> DocumentHead {
     guard let shown = post else { return loaded ? missingPostHead() : DocumentHead() }
-    let named = (shown.user.name.displayName ?? "").trimmingStart().trimmingEnd()
-    return videoPageHead(words: shown.content.text, author: named.isEmpty ? shown.user.username : named)
+    return videoPageHead(words: shown.content.text, author: pageAuthorName(displayName: shown.user.name.displayName, username: shown.user.username))
   }
 
   /// The suggestions are the context panel's: a wide window outside Deck mode.
