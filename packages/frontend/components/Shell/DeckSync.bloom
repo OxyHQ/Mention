@@ -187,7 +187,7 @@ public final class DeckSync {
         )
         let body = SavePayload(baseRevision: record.revision, state: outgoing)
         do {
-          let reply = try await http.send(.put, "deck", json: JSON.encode(SavePayload.self, body))
+          let reply = try await http.send(.put, "deck", json: SavePayload.encode(body))
           if owner != generation { return }
           try reconcile(try response(reply.text), sent: pending)
         } catch {
