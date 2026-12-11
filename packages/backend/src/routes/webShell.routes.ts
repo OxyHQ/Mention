@@ -88,6 +88,12 @@ import {
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
 import { loadJobPageOg } from '../services/webshell/jobPage';
+import { loadStarterPackPage, starterPackFrame } from '../services/webshell/starterPackPage';
+import {
+  APP_ENTITY_STATIC_SEGMENTS,
+  type AppEntityKind,
+  appEntityExists,
+} from '../services/webshell/appEntityPages';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
 import type { PrerenderListPost } from '../services/webshell/prerender';
 import {
@@ -1889,6 +1895,98 @@ router.get('/oembed', webShellRateLimiter, async (req: Request, res: Response) =
     res.status(503).json({ error: 'Temporarily unavailable' });
   }
 });
+
+/** The answer of a page that failed to resolve: a 503 that asks to come back, never an empty success. */
+async function serveUnavailable(req: Request, res: Response): Promise<void> {
+  res.setHeader('Retry-After', '60');
+  await serveShell(
+    res,
+    noindexPage(
+      `${config.web.origin}${req.path}`,
+      'Mention is temporarily unavailable',
+      'Please try again shortly.',
+    ),
+    503,
+  );
+}
+
+// Starter pack: `/starter-packs/<id>`, a page of its own (`starterPackPage.ts`): its
+// title, description, canonical, `CollectionPage` JSON-LD and the accounts it names,
+// indexed by its rules; a 404 for an id that names no pack. `/starter-packs/create`
+// and a pack's edit form are the app's.
+router.get(
+  namedRoutePattern(/^\/starter-packs\/([^/]+)\/?$/, '/starter-packs/:id'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    const id = req.params[0];
+    if (!isApexHost(req) || id === 'create') {
+      next();
+      return;
+    }
+    warmShell(req);
+    try {
+      const page = await loadStarterPackPage(id);
+      if (!page) {
+        await serveShell(
+          res,
+          noindexPage(
+            `${config.web.origin}${req.path}`,
+            'Starter pack not found',
+            'This starter pack is unavailable on Mention.',
+          ),
+          404,
+        );
+        return;
+      }
+      await serveShell(res, page.og, 200, undefined, ENTITY_PREVIEW_CACHE, starterPackFrame(page));
+    } catch (error) {
+      logger.warn('[webShell] Starter pack page resolution failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      await serveUnavailable(req, res);
+    }
+  },
+);
+
+// A list (`/lists/<id>`) or an event (`/events/<postId>`) that does not exist is a
+// real 404; one that does is the app's own page, `noindex` (`appEntityPages.ts`).
+for (const kind of ['lists', 'events'] as const satisfies readonly AppEntityKind[]) {
+  router.get(
+    namedRoutePattern(new RegExp(`^/${kind}/([^/]+)/?$`), `/${kind}/:id`),
+    webShellRateLimiter,
+    async (req: Request, res: Response, next) => {
+      const id = req.params[0];
+      if (!isApexHost(req) || APP_ENTITY_STATIC_SEGMENTS[kind].has(id)) {
+        next();
+        return;
+      }
+      warmShell(req);
+      try {
+        if (await appEntityExists(kind, id)) {
+          next();
+          return;
+        }
+        const noun = kind === 'lists' ? 'List' : 'Event';
+        await serveShell(
+          res,
+          noindexPage(
+            `${config.web.origin}${req.path}`,
+            `${noun} not found`,
+            `This ${noun.toLowerCase()} is unavailable on Mention.`,
+          ),
+          404,
+        );
+      } catch (error) {
+        logger.warn('[webShell] App entity page resolution failed', {
+          path: req.path,
+          ...describeShellFailure(error),
+        });
+        await serveUnavailable(req, res);
+      }
+    },
+  );
+}
 
 // Job: `/jobs/<slug or id>`. The page carries the job's `JobPosting`
 // (`services/webshell/jobPage.ts`); every other `/jobs/…` path is the app's own.
