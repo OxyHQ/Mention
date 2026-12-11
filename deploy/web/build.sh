@@ -34,4 +34,6 @@ if grep -a -q -E 'react-dom|react-native|react/jsx|jsx-runtime|jsxDEV|__REACT_' 
   echo "build.sh: the bundle names React" >&2
   exit 1
 fi
+# What each first load asks for before it draws, within its budget (`check-first-load.mjs` says why).
+node "$root/deploy/web/check-first-load.mjs" "$dist" "$root/packages/frontend/.bloom/build-dom/preload.json"
 echo "build.sh: $(find "$dist" -type f | wc -l | tr -d ' ') files, $(du -sh "$dist" | cut -f1), in $dist"

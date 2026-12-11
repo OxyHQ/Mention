@@ -1,0 +1,23 @@
+// The web's settings dialog, in a file of its own: the root layout draws it lazily (`import lazy`), so the dialog's chrome and pages leave
+// the first page's code, while `mentionSettings` (what opens it, from the sidebar, a link or a page) stays with the page.
+
+import Core
+import Home
+import Routes
+import Session
+import SettingsDialog
+
+/// The settings dialog of the web (`MentionSettingsModal`): drawn once by the shell, shown while `mentionSettings` says. On native it draws nothing (the settings are
+/// the `/settings` route's screens).
+public struct MentionSettingsDialog: View {
+  var body: some View {
+    SettingsDialog(
+      state: mentionSettings,
+      title: String(localized: "settings.title", defaultValue: "Settings"),
+      groups: settingsPageGroups(),
+      page: { id in SettingsPageView(id: id, onOpenPage: { next in mentionSettings.show(next) }) },
+      pageTitle: { id in settingsPageTitle(id) },
+      labels: settingsLabels(),
+    )
+  }
+}

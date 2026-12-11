@@ -1,0 +1,52 @@
+// Which story is being added to a highlight, in a file of its own: the story viewer's menus open the sheet by it, and naming it there must
+// not bring the sheet and the highlight editor (Oxy's file picker among what it draws) into the first page's code.
+
+import Core
+import MentionTypes
+import Stories
+
+/// The story being added to a highlight, while the sheet is open.
+@Observable
+@MainActor
+public final class StoryHighlightAdding {
+  public static let shared = StoryHighlightAdding()
+
+  /// The story, by id.
+  public private(set) var itemId: String = ""
+  /// Its author: the reader, whose highlights the sheet lists.
+  public private(set) var userId: String = ""
+  /// The editor making a new highlight with the story, in place of the list.
+  public private(set) var creating: Bool = false
+  /// The story as the editor starts with it chosen.
+  public private(set) var seed: [StoryItem] = []
+  /// The sheet is open (a sheet's condition is a Bool of its own).
+  public private(set) var open: Bool = false
+
+  /// The story as the surface that opened the sheet holds it (the archive's, which the tray's store does not have).
+  @ObservationIgnored private var known: StoryItem? = none
+
+  public func show(itemId: String, userId: String, item: StoryItem? = none) {
+    self.itemId = itemId
+    self.userId = userId
+    known = item
+    creating = false
+    seed = []
+    open = true
+  }
+
+  /// "New highlight": the editor, the story chosen.
+  public func create() {
+    if let item = known {
+      seed = [item]
+    } else {
+      seed = StoryStore.shared.story(itemId).map { [storyItem($0)] } ?? []
+    }
+    creating = true
+  }
+
+  public func close() {
+    open = false
+    creating = false
+    seed = []
+  }
+}

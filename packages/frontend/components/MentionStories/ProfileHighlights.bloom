@@ -12,6 +12,10 @@
 import Core
 import MentionTypes
 import Stories
+import SettingsDialog
+// The highlight editor (and Oxy's file picker it draws for a cover) loads when it first opens (and once the first page has settled), never
+// with the profile.
+import lazy { HighlightEditor } from "./HighlightEditor"
 
 /// What the editor is open for: a new highlight, or one of the reader's own with its stories.
 public struct HighlightEditing: Equatable {
@@ -193,12 +197,14 @@ public struct ProfileHighlights: View {
       editing != none,
       {
         BottomSheet(
-          HighlightEditor(
-            client: client,
-            highlight: editing?.highlight,
-            current: editing?.items ?? [],
-            onDone: { editing = none },
-          ),
+          Deferred {
+            HighlightEditor(
+              client: client,
+              highlight: editing?.highlight,
+              current: editing?.items ?? [],
+              onDone: { editing = none },
+            )
+          } placeholder: { FormSkeleton() },
         )
         .sizing(.fill)
       },

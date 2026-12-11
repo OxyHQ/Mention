@@ -39,6 +39,8 @@ import lazy { LiveRoomSheetHost } from "LiveRooms"
 import lazy { PostSendSheetHost } from "Post"
 import lazy { AddToStarterPackSheetHost } from "StarterPacks"
 import lazy { StoryShareSheetHost } from "StoryMaker"
+import lazy { PostReportSheetHost } from "Post"
+import lazy { PostInfoSheetHost } from "Post"
 
 /// The place a destination of the sidebar or the bar is (`useMentionDestinations`' routes), on every platform. Profile is the reader's own
 /// `/@<handle>` (`me`), there being no `/you` page; Settings is the web's dialog and Android's page, so each shell says what it does with it.
@@ -115,8 +117,8 @@ public struct MentionRoot: View {
         // The community-note flows (write, rate, about), one sheet for the app.
         .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
         // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
-        .sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-        .sheet(PostMenuState.shared.postInfo != none, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        .sheet(PostMenuState.shared.reporting != none, { Deferred { PostReportSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        .sheet(PostMenuState.shared.postInfo != none, { Deferred { PostInfoSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
         .sheet(PostMenuState.shared.insightsPost != none, { Deferred { PostInsightsSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
         .sheet(PostMenuState.shared.listsPerson != none, { Deferred { AddToListSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
         .sheet(PostMenuState.shared.starterPacksPerson != none, { Deferred { AddToStarterPackSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
