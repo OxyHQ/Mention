@@ -158,8 +158,8 @@ export async function buildViewerContext(
       const [blockedIds, restrictedIds] = threadedPrivacy
         ? [threadedPrivacy.blockedIds, threadedPrivacy.restrictedIds]
         : await Promise.all([
-            getBlockedUserIds(client, accessDb ? undefined : viewerId),
-            getRestrictedUserIds(client, accessDb ? undefined : viewerId),
+            getBlockedUserIds(client, viewerId, accessDb ? { fresh: true } : undefined),
+            getRestrictedUserIds(client, viewerId, accessDb ? { fresh: true } : undefined),
           ]);
 
       blockedIds.forEach((id) => context.blockedIds.add(String(id)));

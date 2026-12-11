@@ -36,5 +36,13 @@ export function createMemoryCache(store = new Map<string, unknown>()): Cache {
       if (!options?.ttlSecondsFor || options.ttlSecondsFor(value) !== null) store.set(key, value);
       return value;
     },
+    async getOrComputeConfirmed<T>(
+      key: string,
+      compute: () => Promise<T>,
+      options?: CacheComputeOptions<T>,
+    ): Promise<T> {
+      // No ages here: every entry is fresh, as `getOrCompute` above treats it.
+      return this.getOrCompute(key, compute, options);
+    },
   };
 }

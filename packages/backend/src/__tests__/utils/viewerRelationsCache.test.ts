@@ -205,6 +205,75 @@ describe('the viewer relations cache', () => {
   });
 });
 
+/**
+ * The reads that AUTHORIZE an action on a post (`canRequestReadPost`: a like, a
+ * view, a reply): they read all four lists from Oxy uncached, charged to the
+ * person's own budget, so a person who used the app for a while got every reply
+ * answered 503 once Oxy began answering 429.
+ */
+describe('a confirmed read (fresh)', () => {
+  const fresh = { fresh: true };
+  const rateLimitedPrivacy = () =>
+    ({
+      privacy: {
+        blocked: vi.fn(async () => {
+          throw Object.assign(new Error('HTTP 429: Too Many Requests'), { status: 429 });
+        }),
+        restricted: vi.fn(async () => {
+          throw Object.assign(new Error('HTTP 429: Too Many Requests'), { status: 429 });
+        }),
+      },
+    }) as unknown as OxyClient;
+
+  it('uses a list Oxy confirmed within the freshness window without asking again', async () => {
+    const oxy = oxyClientReturning(['blocked-1'], ['restricted-1']);
+    await resolveViewerPrivacyLists(VIEWER, oxy);
+
+    expect(await getBlockedUserIds(oxy, VIEWER, fresh)).toEqual(['blocked-1']);
+    expect(await getRestrictedUserIds(oxy, VIEWER, fresh)).toEqual(['restricted-1']);
+    expect(oxy.privacy.blocked).toHaveBeenCalledTimes(1);
+    expect(oxy.privacy.restricted).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for Oxy past the window rather than serving the stale list', async () => {
+    await resolveViewerPrivacyLists(VIEWER, oxyClientReturning([], []));
+    vi.setSystemTime(Date.now() + PAST_FRESHNESS_MS);
+    const blockedSince = oxyClientReturning(['blocked-new'], []);
+
+    expect(await getBlockedUserIds(blockedSince, VIEWER, fresh)).toEqual(['blocked-new']);
+    expect(blockedSince.privacy.blocked).toHaveBeenCalledTimes(1);
+    // And the answer is kept for the next read.
+    expect(await getBlockedUserIds(blockedSince, VIEWER)).toEqual(['blocked-new']);
+    expect(blockedSince.privacy.blocked).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers from the last confirmed list when Oxy refuses (429)', async () => {
+    await resolveViewerPrivacyLists(VIEWER, oxyClientReturning(['blocked-1'], ['restricted-1']));
+    vi.setSystemTime(Date.now() + PAST_FRESHNESS_MS);
+
+    const rateLimited = rateLimitedPrivacy();
+    expect(await getBlockedUserIds(rateLimited, VIEWER, fresh)).toEqual(['blocked-1']);
+    expect(await getRestrictedUserIds(rateLimited, VIEWER, fresh)).toEqual(['restricted-1']);
+  });
+
+  it('still fails closed for a viewer Oxy never confirmed', async () => {
+    await expect(getBlockedUserIds(rateLimitedPrivacy(), VIEWER, fresh)).rejects.toThrow(
+      'Oxy could not resolve the delegated blocked privacy context',
+    );
+  });
+
+  it('reads the follow lists the same way', async () => {
+    const oxy = oxyClientReturning([], [], ['followed-1'], ['follower-1']);
+    await getFollowingIds(VIEWER, oxy, fresh);
+    await getFollowerIds(VIEWER, oxy, fresh);
+    await getFollowingIds(VIEWER, oxy, fresh);
+    await getFollowerIds(VIEWER, oxy, fresh);
+
+    expect(oxy.follows.following).toHaveBeenCalledTimes(1);
+    expect(oxy.follows.followers).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the follow half of the cache', () => {
   it('reads each list from Oxy once per viewer per window', async () => {
     const oxy = oxyClientReturning([], [], ['followed-1'], ['follower-1']);

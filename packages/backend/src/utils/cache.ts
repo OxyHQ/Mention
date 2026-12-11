@@ -138,6 +138,19 @@ export interface Cache {
    * others.
    */
   getOrComputeEach<T>(requests: readonly CacheComputeRequest<T>[]): Promise<T>[];
+  /**
+   * {@link Cache.getOrCompute} for a caller that must not be answered from a
+   * stale entry while the source can answer: a fresh hit (younger than
+   * `staleAfterMs`) is served, anything older computes NOW and the caller waits
+   * for it. Only when that computation rejects is a retained entry served
+   * instead, of any age the TTL kept; with none, the rejection propagates.
+   * Without `staleAfterMs` every hit is fresh.
+   */
+  getOrComputeConfirmed<T>(
+    key: string,
+    compute: () => Promise<T>,
+    options?: CacheComputeOptions<T>,
+  ): Promise<T>;
 }
 
 /** One key of a {@link Cache.getOrComputeEach} batch. */
@@ -425,6 +438,28 @@ export function createCache(config: CacheConfig): Cache {
       return requests.map(async (request, index) =>
         serve(request.key, (await entries)[index], request.compute, request.options),
       );
+    },
+
+    async getOrComputeConfirmed<T>(
+      key: string,
+      computeValue: () => Promise<T>,
+      options?: CacheComputeOptions<T>,
+    ): Promise<T> {
+      const entry = await readEntry<T>(key);
+      if (
+        entry &&
+        (staleAfterMs === undefined ||
+          entry.cachedAt === null ||
+          Date.now() - entry.cachedAt < staleAfterMs)
+      ) {
+        return entry.value;
+      }
+      try {
+        return await compute(key, computeValue, options);
+      } catch (error) {
+        if (entry) return entry.value;
+        throw error;
+      }
     },
   };
 }
