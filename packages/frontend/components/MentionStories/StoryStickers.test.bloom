@@ -33,7 +33,8 @@ test("a response reads as its words, its answer or its value") {
   #expect(storyResponseLine(entry(", \"text\": \"Nice\""), options: []) == "Nice")
   #expect(storyResponseLine(entry(", \"option\": 1"), options: ["Yes", "No"]) == "No")
   #expect(storyResponseLine(entry(", \"option\": 5"), options: ["Yes", "No"]) == "")
-  #expect(storyResponseLine(entry(", \"value\": 0.724"), options: []) == "72 %")
+  #expect(storyResponseLine(entry(", \"value\": 0.724"), options: [], locale: "en") == "72%")
+  #expect(storyResponseLine(entry(", \"value\": 0.724"), options: [], locale: "de") == "72\u{00A0}%")
 }
 
 test("Responses on an Add yours is its chain, on the rest the author's list") {

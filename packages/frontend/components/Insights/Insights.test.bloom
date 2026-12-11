@@ -95,8 +95,9 @@ test("a post's insights: GET /statistics/post/:id, its stats and engagement read
   #expect(read?.reposts == 6)
   #expect(read?.totalInteractions == 43)
   #expect(postInsights(JSON.parse("{\"message\":\"Not found\"}")) == none)
-  #expect(postInsightsRate(3.58) == "3.6%")
-  #expect(postInsightsRate(2.0) == "2.0%")
+  #expect(postInsightsRate(3.58, locale: "en") == "3.6%")
+  #expect(postInsightsRate(2.0, locale: "en") == "2.0%")
+  #expect(postInsightsRate(3.58, locale: "fr") == "3,6\u{00A0}%")
   #expect(postInsightsTiles(read ?? PostInsights()).count == 2)
   var reached = read ?? PostInsights()
   reached.reach = 900

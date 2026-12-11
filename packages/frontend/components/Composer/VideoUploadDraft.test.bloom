@@ -88,6 +88,7 @@ test("a file's name is offered as its title, and sizes and shares read short") {
   #expect(videoUploadTitle("clip") == "clip")
   #expect(videoUploadSize(512 * 1024) == "512 KB")
   #expect(videoUploadSize(5 * 1024 * 1024 + 400 * 1024) == "5.4 MB")
-  #expect(videoUploadPercent(0.426) == "42%")
-  #expect(videoUploadPercent(1.7) == "100%")
+  #expect(videoUploadPercent(0.426, locale: "en") == "42%")
+  #expect(videoUploadPercent(1.7, locale: "en") == "100%")
+  #expect(videoUploadPercent(0.426, locale: "es") == "42\u{00A0}%")
 }

@@ -49,11 +49,11 @@ public struct PostPollLive: View {
           // The bar's value is the share itself (`pct * 100`); only the label rounds it.
           let share = total > 0 ? Double(option.voteCount) * 100.0 / Double(total) : 0.0
           StatBar(option.text, share, 100.0)
-          .trailing(Text("\(percent)%").font("14").leading("20px").weight(.semibold))
+          .trailing(Text(percent.formatted(percent: true)).font("14").leading("20px").weight(.semibold))
           // The option's tap target: 6 over and under its labelled bar; a locked poll dims it.
           .padding(.vertical, "6")
           .opacity(locked ? "90" : "opaque")
-          .label("\(option.text), \(percent)%")
+          .label("\(option.text), \(percent.formatted(percent: true))")
           .role(.button)
           .onPress { if !locked && !voting { onVote(option._id) } }
           .alignSelf(.stretch)

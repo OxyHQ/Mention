@@ -280,13 +280,7 @@ struct ProfileAboutContent: View {
               String(localized: "profile.about.trustScore", defaultValue: "Trust score"),
             )
             .leadingView(AccountTrustBadge(score: score, accountId: none, size: 18))
-            .value(
-              String(
-                localized: "profile.about.trustScoreValue",
-                args: ["score": "\(Int(score))"],
-                defaultValue: "{score}%",
-              ),
-            )
+            .value(Int(score).formatted(percent: true))
           }
           .title(String(localized: "profile.about.trust", defaultValue: "Trust"))
         }

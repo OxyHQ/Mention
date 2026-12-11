@@ -124,7 +124,7 @@ public func videoUploadSize(_ bytes: Int) -> String {
   return "\((mb / 1024.0 * 10.0).rounded() / 10.0) GB"
 }
 
-/// A share as a whole percentage: "42%".
-public func videoUploadPercent(_ fraction: Double) -> String {
-  "\(Int(min(1.0, max(0.0, fraction)) * 100.0))%"
+/// A share as a whole percentage, in the reader's locale: "42%".
+public func videoUploadPercent(_ fraction: Double, locale: String = "") -> String {
+  Int(min(1.0, max(0.0, fraction)) * 100.0).formatted(percent: true, locale: locale)
 }

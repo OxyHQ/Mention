@@ -57,11 +57,9 @@ public func postSellsSomething(_ post: HydratedPost) -> Bool {
   (post.content.attachments ?? []).contains { $0.type == .commerce }
 }
 
-/// The engagement rate as the original writes it (`toFixed(1)`), with its percent sign.
-public func postInsightsRate(_ rate: Double) -> String {
-  let tenths = (rate * 10.0).rounded() / 10.0
-  let whole = Double(Int(tenths))
-  return whole == tenths ? "\(Int(tenths)).0%" : "\(tenths)%"
+/// The engagement rate (in percent) as the original writes it (`toFixed(1)`), in the reader's locale's percent.
+public func postInsightsRate(_ rate: Double, locale: String = "") -> String {
+  (rate / 100.0).formatted(digits: 1, percent: true, locale: locale)
 }
 
 /// The sheet's body (`PostInsightsSheet`).

@@ -101,7 +101,7 @@ struct TopicWidgets: View {
             label: String(localized: "trend.topic.statPeople", defaultValue: "people"),
           )
           TopicStat(
-            value: "\(Int(momentum))%",
+            value: Int(momentum).formatted(percent: true),
             label: String(localized: "trend.topic.statMomentum", defaultValue: "momentum"),
           )
         }

@@ -36,14 +36,14 @@ public func storyAnswerBody(_ text: String) -> JSONValue? {
   return StoryAnswerRequest.encode(StoryAnswerRequest(text: words))
 }
 
-/// A response's line in the author's list: an answer's words, a vote's answer, a slider's value as a share ("72 %").
-public func storyResponseLine(_ entry: StoryStickerResponseEntry, options: [String]) -> String {
+/// A response's line in the author's list: an answer's words, a vote's answer, a slider's value as a share ("72%").
+public func storyResponseLine(_ entry: StoryStickerResponseEntry, options: [String], locale: String = "") -> String {
   if let words = entry.text { return words }
   if let option = entry.option {
     let at = Int(option)
     return at >= 0 && at < options.count ? options[at] : ""
   }
-  if let value = entry.value { return "\(Int((value * 100.0).rounded())) %" }
+  if let value = entry.value { return value.formatted(percent: true, locale: locale) }
   return ""
 }
 

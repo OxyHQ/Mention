@@ -18,15 +18,17 @@ public func insightsWhole(_ value: Double, _ locale: String) -> String { value.f
 /// One decimal at most (`maximumFractionDigits: 1`).
 public func insightsDecimal(_ value: Double, _ locale: String) -> String { value.formatted(fractionDigits: 0...1, locale: locale) }
 
-/// A percentage with one decimal at most.
-public func insightsPercent(_ value: Double, _ locale: String) -> String { "\(insightsDecimal(value, locale))%" }
+/// A percentage (`value` in percent) with one decimal at most.
+public func insightsPercent(_ value: Double, _ locale: String) -> String {
+  (value / 100.0).formatted(fractionDigits: 0...1, percent: true, locale: locale)
+}
 
 /// A row's share of the total as the bar list writes it (`shareLabel`): whole percents, `<0.5%` under half one, `0%` for none.
 public func insightsShareLabel(_ value: Double, _ total: Double) -> String {
-  if total <= 0 || value <= 0 { return "0%" }
-  let percent = value / total * 100
-  if percent < 0.5 { return "<0.5%" }
-  return "\(Int((percent).rounded()))%"
+  if total <= 0 || value <= 0 { return 0.formatted(percent: true) }
+  let share = value / total
+  if share < 0.005 { return "<\(0.005.formatted(fractionDigits: 0...1, percent: true))" }
+  return share.formatted(percent: true)
 }
 
 /// The largest of `values`, 0 for none.

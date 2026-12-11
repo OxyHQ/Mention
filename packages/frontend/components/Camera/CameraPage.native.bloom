@@ -20,7 +20,7 @@ let CAMERA_SHUTTER_CORE_VIDEO = 58.0
 func cameraProgressLabel(_ share: Double?) -> String {
   guard let done = share else { return String(localized: "state.processing", defaultValue: "Processing...") }
   let percent = Int(max(0.0, min(100.0, done * 100.0)))
-  return "\(String(localized: "state.uploading", defaultValue: "Uploading...")) \(percent)%"
+  return "\(String(localized: "state.uploading", defaultValue: "Uploading...")) \(percent.formatted(percent: true))"
 }
 
 public struct CameraPage: View {
