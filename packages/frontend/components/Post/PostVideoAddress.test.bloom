@@ -1,0 +1,42 @@
+// Where a post's video opens (`postVideoAddress`): its own post's watch page or reel by its shape, a repost's at its original.
+
+import MentionTypes
+import Post
+
+let VIEWER_STATE = """
+"viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+"permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+"metadata": {"visibility": "public", "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"}
+"""
+
+/// The JSON of a post (or a summary) whose media is `media`.
+func postBody(_ id: String, media: String) -> String {
+  """
+  "id": "\(id)", "content": {"media": [\(media)]}, "attachments": {},
+  "user": {"id": "u1", "username": "ada", "name": {}}, "authors": [], "engagement": {},
+  \(VIEWER_STATE)
+  """
+}
+
+let WIDE = "{\"id\": \"w\", \"type\": \"video\", \"width\": 1920, \"height\": 1080}"
+let TALL = "{\"id\": \"t\", \"type\": \"video\", \"width\": 1080, \"height\": 1920}"
+let LOOP = "{\"id\": \"g\", \"type\": \"video\", \"width\": 1080, \"height\": 1920, \"gifLike\": true}"
+
+test("a post's video opens its watch page when wide and its reel when tall") {
+  let post = try! JSON.decode(
+    HydratedPost.self,
+    from: "{\(postBody("p1", media: "\(WIDE), \(TALL)"))}",
+  )
+  #expect(postVideoAddress(post, "w") == "/watch/p1")
+  #expect(postVideoAddress(post, "t") == "/clips/p1")
+  #expect(postVideoAddress(post, "missing") == none)
+}
+
+test("a repost's video opens at its original post, and a GIF-like one opens nowhere") {
+  let json = """
+  {\(postBody("r1", media: "")), "repost": {"originalPost": {\(postBody("o1", media: "\(TALL), \(LOOP)"))}, "actor": {"id": "u2", "name": {}}}}
+  """
+  let repost = try! JSON.decode(HydratedPost.self, from: json)
+  #expect(postVideoAddress(repost, "t") == "/clips/o1")
+  #expect(postVideoAddress(repost, "g") == none)
+}
