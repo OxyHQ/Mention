@@ -120,6 +120,22 @@ public func clipFollowedAddress(
   return clipAddress(id, index: index)
 }
 
+/// Whether Clips still waits for the clip its address names (`/clips/<postId>`) before it shows a reel: that clip is read on its own and
+/// is the first one shown, so the feed's first reel, often read sooner, never goes in front of it (and the address never moves to it). It
+/// waits until the read of that post is done (`readFor`, found or not); an address the screen wrote itself for the reel in front
+/// (`addressed`) waits for nothing.
+public func clipsAwaitTarget(targetPostId: String?, addressed: String?, readFor: String?) -> Bool {
+  guard let id = targetPostId, !id.isEmpty else { return false }
+  return id != addressed && id != readFor
+}
+
+/// What Clips draws while it has no reel to show: the skeleton while a read that can still bring one is under way or to come (the
+/// first page, the clip the address names, or the next page when the pages read so far held no playable reel), else the empty or
+/// failed state.
+public func clipsStillLoading(loading: Bool, awaitingTarget: Bool, failed: Bool, hasMore: Bool) -> Bool {
+  loading || awaitingTarget || (!failed && hasMore)
+}
+
 /// `toVideoPost`: a post as a reel, none when it carries no playable video. Posts that merely contain a video qualify (a
 /// video among pictures); the first tall one is preferred, or the one at `mediaIndex` of the post's media when it is a video
 /// (the video a feed row's press opened).
@@ -186,6 +202,8 @@ public struct ClipsScreen: View {
   @State private var targetIndex: Int? = none
   /// The post the screen last wrote into the address (`onAddress`): an address it wrote opens no other reel.
   @State private var addressed: String? = none
+  /// The post whose read for the address is done (`readTarget`), found or not: until then the screen waits for it (`clipsAwaitTarget`).
+  @State private var targetRead: String? = none
   /// What the reader saw of the reel (`useReelImpressions`), one session per feed and reader.
   @State private var seen = ImpressionSession()
   /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
@@ -213,8 +231,14 @@ public struct ClipsScreen: View {
     return reel
   }
 
+  /// Whether the clip the address names is still being read: nothing is shown before it.
+  func awaitingTarget() -> Bool {
+    clipsAwaitTarget(targetPostId: targetPostId, addressed: addressed, readFor: targetRead)
+  }
+
   func reels() -> [ClipReel] {
     var out: [ClipReel] = []
+    if awaitingTarget() { return out }
     if let first = target { if !(dismissed[first.id] ?? false) { out.append(withLocalState(first)) } }
     for post in model.content.items {
       if post.id == target?.id || (dismissed[post.id] ?? false) { continue }
@@ -295,9 +319,9 @@ public struct ClipsScreen: View {
     .role(.tablist)
   }
 
-  /// No reel to show: the skeleton while the first page is read, else the empty or failed state with "Try again".
+  /// No reel to show: the skeleton while a read can still bring one (`clipsStillLoading`), else the empty or failed state with "Try again".
   func status() -> View {
-    if model.loading {
+    if clipsStillLoading(loading: model.loading, awaitingTarget: awaitingTarget(), failed: model.failure != none, hasMore: model.hasMore) {
       ClipsSkeleton()
     } else {
       EmptyState(
@@ -403,7 +427,17 @@ public struct ClipsScreen: View {
       target = none
       targetIndex = targetMediaIndex
       guard let id = targetPostId else { return }
-      if let found = await postByID(client, id) { target = clipReel(found.post, mediaIndex: targetMediaIndex) }
+      // Nothing is shown until it is read (`awaitingTarget`): then it is first and in front, on a cold load and when the address changes
+      // in the app, and the feed continues after it. A post that is gone or has no video leaves the feed alone.
+      let found = await postByID(client, id)
+      let reel = found.flatMap { clipReel($0.post, mediaIndex: targetMediaIndex) }
+      target = reel
+      targetRead = id
+      current = reel?.id
+    }
+    // Pages that held no playable reel: the next one is read while the skeleton shows, never the empty state before the feed's end.
+    .task(id: "\(list.isEmpty)|\(model.content.next ?? "")|\(model.loading)") {
+      if list.isEmpty && !awaitingTarget() && !model.loading && model.failure == none && model.hasMore { await model.more(read()) }
     }
     // A reel's replies over it on a phone; a wide window draws them in the context panel (`ClipsContextPanel`).
     .sheet(

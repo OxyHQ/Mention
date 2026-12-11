@@ -278,6 +278,35 @@ describe('the videos sources for a reader with a language', () => {
   });
 });
 
+describe('the popular videos for a reader with no language', () => {
+  // A client that sends no `Accept-Language` (the Android app) reads Clips signed out with no language predicate. Its exact scan
+  // ran unbudgeted and, on a cold cache, into the pool's statement timeout: a 503 and an empty Clips (production, 2026-12-11).
+  const anyone = (extra: Partial<FeedEngineContext> = {}) =>
+    reader({ viewerBaseLanguages: [], ...extra });
+
+  it('runs the scan under the budget and keeps the engagement order', async () => {
+    const quiet = await seed('es', 12, 800);
+    const loud = await seed('de', 13, 900);
+
+    const page = await popularVideosSource.gather(anyone(), {}, 60);
+
+    expect(mine(page)).toEqual([loud, quiet]);
+    expect(budget.runs).toBe(1);
+  });
+
+  it('answers from the recent window when the scan runs out of budget', async () => {
+    const quiet = await seed('es', 14, 800);
+    const loud = await seed('de', 15, 900);
+    const seen = await seed('fr', 16, 1000);
+    budget.exhausted = true;
+
+    const page = await popularVideosSource.gather(anyone({ seenPostIds: [seen] }), {}, 60);
+
+    expect(mine(page)).toEqual([loud, quiet]);
+    expect(budget.runs).toBe(1);
+  });
+});
+
 describe('Videos and Clips topic candidates', () => {
   const topic = 'video-discovery-railways';
   const topicId = 'video-discovery-railways-registry';

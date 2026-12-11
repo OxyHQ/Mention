@@ -1282,9 +1282,14 @@ async function gatherPopularByQuery(
  * page cannot re-serve what the ranked pages already showed — the reason this
  * path could repeat forever.
  *
- * A reader with a language predicate goes through the bounded window of
- * `videoLanguageWindow.ts` (#2141): the exact scan under a statement budget,
- * the newest-videos window when it runs out.
+ * Every reader goes through the bounded window of `videoLanguageWindow.ts`
+ * (#2141): the exact scan under a statement budget, the newest-videos window
+ * when it runs out. A reader with a language predicate needed it first (the
+ * scan grew with the language); one with none (a client that sends no
+ * `Accept-Language`, the Android app) needs it as much: its exact scan walks the
+ * engagement order probing each post for a qualifying video, and on a cold cache
+ * it ran into the pool's 15 s statement timeout, a 503 that left signed-out Clips
+ * empty (production, 2026-12-11: four in a row, then 18 s for the first page).
  */
 export const popularVideosSource: SourceModule = {
   pagination: 'popular',
@@ -1296,10 +1301,6 @@ export const popularVideosSource: SourceModule = {
       orientation: ctx.videoFilters?.orientation,
       minDurationSec: ctx.videoFilters?.minDurationSec,
     });
-    if (!viewerLanguageSql(ctx.viewerBaseLanguages)) {
-      return gatherPopularByQuery('popularVideos', content, ctx, cap);
-    }
-
     const costKey = popularVideoScanKey(ctx);
     const scan = (db: DatabaseOrTransaction, predicate: SQL, oneSnapshot?: true) => {
       const { where, scope, after } = popularContinuation('popularVideos', predicate, ctx);
