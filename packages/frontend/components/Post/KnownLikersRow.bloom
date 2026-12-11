@@ -1,0 +1,100 @@
+// The social proof on a focused post (`components/Post/KnownLikersRow.bloom` on main, `useKnownLikers`): "Liked by Ana, Luis and
+// 12 others" over up to three faces, for the likers the signed-in reader follows. It mirrors the profile's "Followed by" row
+// (ProfileFollowedBy): the same faces, the same one/two/many sentence, and nothing drawn (no room held) when there is no one to show.
+// The screen reads the likers with the reader's client and gives them here; a signed-out reader gives none.
+
+import Core
+import MentionTypes
+
+/// Names spelled out before the count takes over (`MAX_NAMES`).
+let KNOWN_LIKERS_NAMES = 2
+/// A spelled-out name's longest (`MAX_NAME_LENGTH`): one very long name never pushes "and N others" off the row.
+let KNOWN_LIKER_NAME_MAX = 20
+
+/// `GET /posts/:id/likes/known` (`feedService.getKnownPostLikers`): the likers the reader follows, and how many in all.
+public struct PostKnownLikers: Codable, Equatable {
+  public var likers: [PostUser] = []
+  public var total: Int = 0
+}
+
+/// The known likers of `postId`, read with the reader's client; an error, or a reader who is signed out, reads as none.
+public func postKnownLikers(_ client: HTTPClient, _ postId: String) async -> PostKnownLikers {
+  if postId.isEmpty { return PostKnownLikers() }
+  let page = try? await client.get("/posts/\(percentEncoded(postId))/likes/known", as: PostKnownLikers.self)
+  return page ?? PostKnownLikers()
+}
+
+/// A liker's name in the sentence (`displayNameOrHandle(name.displayName, handle)`), cut at 20 with an ellipsis (`capName`).
+public func knownLikerName(_ user: PostUser) -> String {
+  let shown = (user.name.displayName ?? "").trimmed()
+  let name = shown.isEmpty ? (user.username ?? "") : shown
+  if name.characters.count <= KNOWN_LIKER_NAME_MAX { return name }
+  return "\(String(name.prefix(KNOWN_LIKER_NAME_MAX)).trimmingEnd())…"
+}
+
+/// The sentence: "Liked by Ana", "… Ana and Luis", or "… Ana, Luis and N others".
+public func knownLikersLabel(_ known: PostKnownLikers) -> String {
+  let names = known.likers.prefix(KNOWN_LIKERS_NAMES).map { knownLikerName($0) }
+  let name1 = names.first ?? ""
+  let name2 = names.count > 1 ? names[1] : ""
+  if known.total == 1 || name2.isEmpty {
+    return String(localized: "post.likedBy.one", args: ["name1": name1], defaultValue: "Liked by {name1}")
+  }
+  if known.total == 2 {
+    return String(
+      localized: "post.likedBy.two",
+      args: ["name1": name1, "name2": name2],
+      defaultValue: "Liked by {name1} and {name2}",
+    )
+  }
+  return String(
+    localized: "post.likedBy.many",
+    args: ["name1": name1, "name2": name2],
+    count: Double(known.total - 2),
+    defaultValue: "Liked by {name1}, {name2} and {count} others",
+  )
+}
+
+/// A face of the row (Bloom's `AvatarGroupItem`).
+struct KnownLikerFace: Equatable {
+  var id: String
+  var uri: String? = none
+  var displayName: String? = none
+  var username: String? = none
+}
+
+/// The row (`KnownLikersRow`): the faces and the sentence (two lines, so "and N others" stays readable on a phone), under a
+/// hairline, 12 above and below; a press opens the likes list. Nothing without a known liker.
+public struct KnownLikersRow: View {
+  let known: PostKnownLikers
+  let onPress: () -> Void
+
+  public var body: some View {
+    if known.total > 0 && !known.likers.isEmpty {
+      let label = knownLikersLabel(known)
+      VStack(alignment: .leading, spacing: .none) {
+        Card {
+          HStack(alignment: .center, spacing: .sm) {
+            AvatarGroup(
+              known.likers.map {
+                u in
+                KnownLikerFace(id: u.id, uri: itemRenderURL(u.avatar, variant: "w96"), displayName: knownLikerName(u), username: u.username)
+              },
+            )
+            .size(.xs)
+            .max(3)
+            .total(known.total)
+            Text(label).foreground(.muted).font("14").shrink(.normal).lineLimit(2)
+          }
+          .padding(.horizontal, .md)
+          .padding(.vertical, .md)
+        }
+        .style(.plain)
+        .onPress { onPress() }
+        .label(label)
+      }
+      .alignSelf(.stretch)
+      .border(.border, .hairline, .top)
+    }
+  }
+}

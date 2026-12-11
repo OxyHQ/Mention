@@ -1,0 +1,15 @@
+import MentionTypes
+import Post
+
+func liker(_ id: String, _ name: String?, _ handle: String) -> PostUser {
+  try! PostUser.decode(try! JSON.parse("{\"id\":\"\(id)\",\"username\":\"\(handle)\",\"name\":{\"displayName\":\(name.map { "\"\($0)\"" } ?? "null")}}"), "PostUser")
+}
+
+test("Liked by: one name, two, or two and the others, each name the display name else the handle, cut at 20") {
+  let ana = liker("1", "Ana", "ana")
+  let luis = liker("2", none, "luis")
+  #expect(knownLikersLabel(PostKnownLikers(likers: [ana], total: 1)) == "Liked by Ana")
+  #expect(knownLikersLabel(PostKnownLikers(likers: [ana, luis], total: 2)) == "Liked by Ana and luis")
+  #expect(knownLikersLabel(PostKnownLikers(likers: [ana, luis], total: 14)) == "Liked by Ana, luis and 12 others")
+  #expect(knownLikerName(liker("3", "A name far longer than twenty", "x")) == "A name far longer th…")
+}

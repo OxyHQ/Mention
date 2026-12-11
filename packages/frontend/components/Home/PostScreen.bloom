@@ -9,6 +9,7 @@ import Core
 import Feed
 import Post
 import Profile
+import Session
 import MentionTypes
 import Telemetry
 
@@ -28,6 +29,8 @@ public struct PostScreen: View {
   @State private var loaded: Bool = false
   /// The posts the focal one replies to, root first.
   @State private var ancestors: [HydratedPost] = []
+  /// The likers the reader follows (KnownLikersRow), read once the post is.
+  @State private var knownLikers = PostKnownLikers()
   /// The author's own thread below a self-thread's root (`c1` first), drawn as its own group under the post; and each part's place in
   /// the whole ("2/3"), which exists only while the thread is complete.
   @State private var continuations: [HydratedPost] = []
@@ -85,6 +88,7 @@ public struct PostScreen: View {
     focal = none
     loaded = false
     ancestors = []
+    knownLikers = PostKnownLikers()
     continuations = []
     positions = [:]
     let found = await postByID(client, id)
@@ -96,6 +100,8 @@ public struct PostScreen: View {
       // The chain above a reply, in one read; a root has none.
       if !(post.parentPostId ?? "").isEmpty { ancestors = await postAncestors(client, id) }
       if post.metadata.isThread ?? false { await readThread(post) }
+      // The social proof under its actions (`useKnownLikers`): a signed-in reader's only.
+      if MentionSession.shared.signedIn { knownLikers = await postKnownLikers(client, post.id) }
     }
   }
 
@@ -169,6 +175,7 @@ public struct PostScreen: View {
         onLikes: onLikes,
         onReposts: onReposts,
         onQuotes: onQuotes,
+        likers: { _ in KnownLikersRow(known: knownLikers, onPress: onLikes) },
         threadPosition: positions[shown.post.id],
       )
       if !continuations.isEmpty {
