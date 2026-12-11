@@ -1,6 +1,6 @@
 // The right rail's "Live Rooms" (`components/widgets/LiveRoomsWidget.bloom`): the first three live Syra rooms the reader has
 // not hidden, each a row (the live dot, the title, how many listen and who hosts), with the shared ⋯ menu ("Not interested",
-// "Share"), and "Show more" to Live Rooms, on the rail's widget card (`BaseWidget`) with the broadcast glyph at the title's end.
+// "Share"), and "Show more" to Live Rooms, on the rail's widget card (`BaseWidget`) with the live room glyph at the title's end.
 // A signed-in reader's only: Syra's list (`GET /rooms?status=live`) is read as the reader, now and every five minutes while it is
 // shown (`useLiveRoomsStore`'s safety-net poll). While it reads, three skeleton rows hold its place; with no live room it draws
 // nothing and the rail closes up. A press opens through `onOpen`, as the rest of the rail does.
@@ -160,7 +160,7 @@ public struct LiveRoomsWidget: View {
       if session.signedIn && !(settled && visible.isEmpty) {
         BaseWidget(
           title: String(localized: "agora.title", defaultValue: "Live Rooms"),
-          icon: Icon(.broadcast).size(.sm).foreground(.foreground),
+          icon: Icon(.liveRoom).size(.sm).foreground(.foreground),
           divider: divider,
           content: VStack {
             if !settled {

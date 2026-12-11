@@ -4,7 +4,7 @@
 
 public struct BaseWidget: View {
   var title: String? = none
-  /// Drawn at the title's end (Live Rooms' broadcast glyph).
+  /// Drawn at the title's end (Live Rooms' live room glyph).
   var icon: View? = none
   /// The rule under the widget in a stacked rail.
   var divider: Bool = false

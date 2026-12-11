@@ -136,7 +136,7 @@ struct DestinationIcon: View {
     } else if id == "chat" {
       if active { Icon(.chat3Fill).size(size) } else { Icon(.chat3).size(size) }
     } else if id == "live-rooms" {
-      Icon(.broadcast).size(size)
+      if active { Icon(.liveRoomFill).size(size) } else { Icon(.liveRoom).size(size) }
     } else if id == "channels" {
       if active { Icon(.megaphoneFill).size(size) } else { Icon(.megaphone).size(size) }
     } else if id == "communities" {

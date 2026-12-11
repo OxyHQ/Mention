@@ -7,7 +7,7 @@ import MentionTypes
 private let roomTokens = defineTokens({ color: { live: "#FF4458" } })
 
 /// A post's room (`PostAttachmentRoom`, RoomCard compact): a 34 disc (the live red with a white
-/// broadcast glyph while live, else the surface with a calendar), the title (14 semibold, one line)
+/// live room glyph while live, else the surface with a calendar), the title (14 semibold, one line)
 /// over its detail (12 muted, one line, 2 below), and a chevron (18 muted) when it opens. An outline
 /// card with 16 corners and 12 in; in a strip, the row's height with the content at its top.
 public struct PostRoomCard: View, Equatable {
@@ -20,7 +20,7 @@ public struct PostRoomCard: View, Equatable {
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .center, spacing: .md) {
           ZStack {
-            Icon(room.live ? .broadcast : .calendar)
+            Icon(room.live ? .liveRoomFill : .calendar)
             .size(.sm)
             .foregroundStyle(room.live ? .white : .foreground)
           }
