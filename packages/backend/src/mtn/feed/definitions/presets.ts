@@ -335,7 +335,9 @@ export const videosDefinition: FeedDefinition = {
     enabled('videoRetention'),
     enabled('videoDurationMatch'),
   ],
-  filters: [enabled('safety')],
+  // A GIF-like video (a loop, a converted GIF, a silent clip) is never
+  // recommended: it plays inline in its post.
+  filters: [enabled('safety'), enabled('notGifLikeVideo')],
   // Videos are discovery-origin candidates even if the quality gate is disabled.
   // Their language mismatch signal therefore remains independent of gate rollout;
   // the recommendation gate separately controls content-warning eligibility.

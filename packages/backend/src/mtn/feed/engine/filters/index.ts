@@ -5,7 +5,8 @@
  * filtering logic — every rule mirrors a pre-existing feed behavior.
  */
 
-import { PostType, MtnConfig, isRepostType } from '@mention/shared-types';
+import { PostType, MtnConfig, isGifLikeMedia, isRepostType } from '@mention/shared-types';
+import type { MediaItem } from '@mention/shared-types';
 import type { ForYouFeedTuning, PostContent } from '@mention/shared-types';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { hasFederatedContentWarning, isSensitivePost, isViewersStoredPost } from '../../feedSafety';
@@ -436,6 +437,27 @@ export const videoOnlyFilter: FilterModule = {
   kind: 'filter',
   userComposable: true,
   keep: (post) => hasVideo(post),
+};
+
+/**
+ * `notGifLikeVideo`: drops a post whose videos are all GIF-like
+ * (`isGifLikeMedia`: shorter than 10 s, tiny, near-silent bitrate, an animated
+ * image turned video, or no audio track). A video lane recommends real videos;
+ * a GIF-like one plays inline in its post instead. A post with no video, or
+ * with one real video among loops, is kept. Applied here, on the candidates,
+ * rather than in the lanes' SQL: see `videoDurationFloor`.
+ */
+export const notGifLikeVideoFilter: FilterModule = {
+  id: 'notGifLikeVideo',
+  needsTextMedia: true,
+  kind: 'filter',
+  keep: (post) => {
+    const content = field<{ media?: MediaItem[] }>(post, 'content');
+    const videos = (Array.isArray(content?.media) ? content.media : []).filter(
+      (media) => media?.type === 'video',
+    );
+    return videos.length === 0 || videos.some((video) => !isGifLikeMedia(video));
+  },
 };
 
 /**
@@ -1304,6 +1326,7 @@ export const filterModules: FilterModule[] = [
   noRepliesFilter,
   mediaOnlyFilter,
   videoOnlyFilter,
+  notGifLikeVideoFilter,
   dedupeFilter,
   recencyWindowFilter,
   excludeFollowingFilter,
