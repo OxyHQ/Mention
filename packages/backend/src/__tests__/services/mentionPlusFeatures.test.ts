@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceAssetMetadata } from '@oxy.so/core';
 import { config } from '../../config';
 import { hasMentionPlus } from '../../services/accounts/mentionPlusAccess';
@@ -11,6 +11,7 @@ import {
   assertPostMediaLimits,
   assertStoryMediaLimits,
   hdPhotoLongEdge,
+  originalPhotoGate,
 } from '../../services/posts/access/postMediaLimits';
 
 vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
@@ -144,6 +145,21 @@ describe('Mention Plus feature enforcement', () => {
   });
 
   describe('photo upload quality', () => {
+    beforeEach(() => {
+      originalPhotoGate.enforced = true;
+    });
+    afterEach(() => {
+      originalPhotoGate.enforced = false;
+    });
+
+    it('takes an original photo from anyone while the gate is off (the apps still send originals)', async () => {
+      originalPhotoGate.enforced = false;
+      probePhoto({ width: 6000, height: 4000 });
+      await expect(assertPostMediaLimits(viewer, [photoPost])).resolves.toBeUndefined();
+      await expect(assertStoryMediaLimits(viewer, [image.id])).resolves.toBeUndefined();
+      expect(hasMentionPlus).not.toHaveBeenCalled();
+    });
+
     it('refuses an original photo past the HD long edge without Plus', async () => {
       probePhoto({ width: 1440, height: hdPhotoLongEdge + 1 });
       await expect(assertPostMediaLimits(viewer, [photoPost])).rejects.toMatchObject({

@@ -14,6 +14,14 @@ const plusVideo = { seconds: 20 * 60, longEdge: 1920, shortEdge: 1080 };
 /** The HD upload quality's photo ceiling: a longer edge is an original, which needs Mention Plus. */
 export const hdPhotoLongEdge = 2560;
 
+/**
+ * Whether the photo ceiling is held. Off until the apps people use encode their uploads at the
+ * chosen upload quality (the web app and an Android release with Settings → Upload quality): until
+ * then every app sends the photo as taken, and a phone's 4032 px photo would be refused from
+ * anyone without Plus. Turn it on (a code change) once those apps are out.
+ */
+export const originalPhotoGate = { enforced: false };
+
 const originalPhotoMessage = 'Original-quality photos require Mention Plus.';
 
 function fitsVideo(
@@ -35,7 +43,12 @@ function positive(value: number | undefined): value is number {
 
 /** A photo Oxy measured past the HD ceiling; one it has not measured yet passes. */
 function isOriginalPhoto({ width, height }: ServiceAssetMetadata): boolean {
-  return positive(width) && positive(height) && Math.max(width, height) > hdPhotoLongEdge;
+  return (
+    originalPhotoGate.enforced &&
+    positive(width) &&
+    positive(height) &&
+    Math.max(width, height) > hdPhotoLongEdge
+  );
 }
 
 function attachments(content: MediaContent) {
