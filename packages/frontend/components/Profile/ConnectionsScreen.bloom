@@ -7,6 +7,8 @@
 import Cards
 import Core
 import Illustrations
+import Post
+import Session
 
 /// The skeleton rows while a list loads (`SKELETON_ROW_COUNT`).
 let CONNECTIONS_SKELETON_ROWS = 8
@@ -146,6 +148,8 @@ public struct ConnectionsScreen: View {
   func rows(_ which: ConnectionList) -> [ConnectionRow] {
     var out = [ConnectionRow(id: "\u{0}tabs")]
     if which != .followers && which != .following {
+      // Who may know opens with the invitation to bring people from the reader's contacts (`renderInviteBanner`, its list's header).
+      if which == .whoMayKnow { out.append(ConnectionRow(id: "\u{0}invite")) }
       // In common and who may know are the signed-in reader's: signed out the list stays empty (`renderEmpty`).
       out
       .append(
@@ -270,11 +274,64 @@ struct ConnectionCell: View {
       ProfileCard(profile: connectionCardData(u), onPress: { onProfile(u.username ?? u.id) }, showFollowButton: true)
     } else if let note = item.note {
       EmptyState(note).illustration(PeopleIllustration(size: EMPTY_STATE_ART)).description(item.detail ?? "")
+    } else if item.id == "\u{0}invite" {
+      ConnectionsInviteBanner()
     } else if item.id == "\u{0}loading" {
       // Both waits (the account, then its page) paint the rows' skeletons, never a spinner the list then replaces.
       ProfileCardSkeletonList(count: CONNECTIONS_SKELETON_ROWS, showFollowButton: true)
     } else {
       strip
     }
+  }
+}
+
+/// The invitation at the head of Who may know (`renderInviteBanner`): the group glyph on the accent's disc, "Invite friends & family" over
+/// "Share Mention with people you know", and the chevron; a press shares Mention with the reader's name and handle (`handleInviteFriends`,
+/// `shareLink`'s toasts).
+struct ConnectionsInviteBanner: View {
+  private let session = MentionSession.shared
+
+  func invite() {
+    let name = session.profile?.displayName ?? ""
+    let handle = session.profile?.username ?? ""
+    let viewer = name.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : name
+    let message = handle.isEmpty ? String(
+      localized: "settings.inviteContacts.shareMessage",
+      args: ["name": viewer, "url": mentionWebBase],
+      defaultValue: "Join me on Mention! {{name}}\n{{url}}",
+    ) : String(
+      localized: "settings.inviteContacts.shareMessageWithHandle",
+      args: ["name": viewer, "handle": handle, "url": mentionWebBase],
+      defaultValue: "Join me on Mention! {{name}} (@{{handle}})\n{{url}}",
+    )
+    let title = String(localized: "settings.inviteContacts.inviteTitle", defaultValue: "Join me on Mention")
+    Task { shareSaid(await share(url: mentionWebBase, title: title, text: message)) }
+  }
+
+  var body: some View {
+    Card {
+      HStack(alignment: .center, spacing: "10") {
+        IconCircle(Icon(.groupFill)).size(.md)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(String(localized: "settings.inviteContacts.inviteBannerTitle", defaultValue: "Invite friends from your contacts"))
+          .font(.md)
+          .weight(.semibold)
+          .lineLimit(1)
+          Text(String(localized: "settings.inviteContacts.inviteBannerSubtitle", defaultValue: "Share Mention and grow your community."))
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .lineLimit(2)
+        }
+        .grow()
+        .shrink(.normal)
+        Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
+      }
+      .padding(.all, .md)
+    }
+    .style(.outline)
+    .onPress { invite() }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
   }
 }
