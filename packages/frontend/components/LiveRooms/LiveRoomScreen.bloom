@@ -460,7 +460,7 @@ struct LiveRoomPage: View {
       reporting,
       {
         BottomSheet {
-          ReportSheet(onSubmit: { categories, details in report(categories, details) }, onClose: { reporting = false })
+          ReportSheet(target: "room", onSubmit: { categories, details in report(categories, details) }, onClose: { reporting = false })
         }
         .label(String(localized: "agora.reportRoom", defaultValue: "Report room"))
       },

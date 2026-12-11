@@ -2639,6 +2639,11 @@
       "explicit_content": "露骨内容",
       "child_safety": "儿童安全",
       "other": "其他"
+    },
+    "title": {
+      "account": "举报账号",
+      "topic": "举报话题",
+      "listing": "举报职位"
     }
   },
   "widgets": {

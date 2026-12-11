@@ -2639,6 +2639,11 @@
       "explicit_content": "Müstehcen içerik",
       "child_safety": "Çocuk güvenliği",
       "other": "Diğer"
+    },
+    "title": {
+      "account": "Hesabı bildir",
+      "topic": "Konuyu bildir",
+      "listing": "İlanı bildir"
     }
   },
   "widgets": {

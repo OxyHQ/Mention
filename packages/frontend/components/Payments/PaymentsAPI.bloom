@@ -358,6 +358,27 @@ public let BILLING_COUNTRY_CODES: [String] = [
   "UG", "UM", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI", "VN", "VU", "WF", "WS", "YE", "YT", "ZA", "ZM", "ZW",
 ]
 
+/// "Cancel anytime in Settings → Plus", with the settings' own names (the sidebar's Settings, the Plus page), so the path is the one the
+/// payer finds: under the price on `/plus` and before paying in the checkout.
+public func plusCancelAnytimeLine() -> String {
+  String(
+    localized: "plus.checkout.cancelAnytime",
+    args: ["settings": String(localized: "sidebar.settings", defaultValue: "Settings")],
+    defaultValue: "Cancel anytime in {settings} → Plus",
+  )
+}
+
+/// `GET /plus/billing-country` on Mention: the country Cloudflare places the reader's address in, the billing country suggested first.
+public func plusBillingCountryRequest() -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.get, path: "/plus/billing-country")
+}
+
+/// The country an answer names, none unless it is one of the billing countries offered.
+public func plusBillingCountry(_ body: JSONValue?) -> String? {
+  guard let code = body?["country"]?.string?.uppercased(), BILLING_COUNTRY_CODES.contains(code) else { return none }
+  return code
+}
+
 /// The billing country a locale suggests (`defaultCountryFrom`): the first two-letter subtag after the language that is a country
 /// (`zh-Hant-TW` is TW, `es_MX` is MX); a bare language (`es`) suggests none.
 public func defaultBillingCountry(_ locale: String) -> String? {

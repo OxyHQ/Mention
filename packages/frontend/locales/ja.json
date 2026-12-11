@@ -2639,6 +2639,11 @@
       "explicit_content": "露骨なコンテンツ",
       "child_safety": "児童の安全",
       "other": "その他"
+    },
+    "title": {
+      "account": "アカウントを報告",
+      "topic": "トピックを報告",
+      "listing": "求人を報告"
     }
   },
   "widgets": {

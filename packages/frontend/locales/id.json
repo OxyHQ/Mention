@@ -2639,6 +2639,11 @@
       "explicit_content": "Konten eksplisit",
       "child_safety": "Keselamatan anak",
       "other": "Lainnya"
+    },
+    "title": {
+      "account": "Laporkan akun",
+      "topic": "Laporkan topik",
+      "listing": "Laporkan lowongan"
     }
   },
   "widgets": {

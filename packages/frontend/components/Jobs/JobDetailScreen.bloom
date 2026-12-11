@@ -215,7 +215,7 @@ public struct JobDetailScreen: View {
           reporting,
           {
             BottomSheet {
-              ReportSheet(onSubmit: { categories, details in report(shown, categories, details) }, onClose: { reporting = false })
+              ReportSheet(target: "job", onSubmit: { categories, details in report(shown, categories, details) }, onClose: { reporting = false })
             }
             .label(String(localized: "jobs.detail.report", defaultValue: "Report this listing"))
           },

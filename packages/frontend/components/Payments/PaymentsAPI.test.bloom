@@ -141,6 +141,14 @@ test("plus: the billing country a locale suggests") {
   #expect(defaultBillingCountry("en-Latn-US") == "US")
 }
 
+test("plus: the suggested billing country is where the reader's address is, asked of Mention") {
+  #expect(!plusBillingCountryRequest().oxy)
+  #expect(plusBillingCountryRequest().path == "/plus/billing-country")
+  #expect(plusBillingCountry(try? JSON.parse("{\"country\":\"es\"}")) == "ES")
+  #expect(plusBillingCountry(try? JSON.parse("{\"country\":null}")) == none)
+  #expect(plusBillingCountry(try? JSON.parse("{\"country\":\"ZZ\"}")) == none)
+}
+
 test("plus: the features are the reader's own") {
   let body = try? JSON.parse("{\"accountId\":\"acc\",\"enforced\":true,\"hasPlus\":false,\"goldCheckEnabled\":true}")
   #expect(plusFeatures(body, viewer: "acc")?.enforced == true)
@@ -217,4 +225,8 @@ test("boost: what a refused contribution means") {
   let rejection = boostRejection("{\"code\":\"not-public\",\"details\":{\"reasons\":[\"not-public\"],\"decisionId\":\"d1\"}}")
   #expect(rejection.reasons == ["not-public"])
   #expect(rejection.decisionId == "d1")
+}
+
+test("plus: how to cancel names the settings' own path") {
+  #expect(plusCancelAnytimeLine() == "Cancel anytime in Settings → Plus")
 }

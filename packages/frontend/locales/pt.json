@@ -2675,6 +2675,11 @@
       "explicit_content": "Conteúdo explícito",
       "child_safety": "Segurança infantil",
       "other": "Outro"
+    },
+    "title": {
+      "account": "Denunciar conta",
+      "topic": "Denunciar tópico",
+      "listing": "Denunciar anúncio"
     }
   },
   "widgets": {
