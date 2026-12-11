@@ -329,7 +329,8 @@ func itemCells(_ shown: ItemParts, _ row: ItemData) -> [ItemCell] {
   let hasArticle = row.article != none
   let hasEvent = !((a.event ?? c.event)?.name ?? "").trimmingStart().trimmingEnd().isEmpty
   let hasRoom = !((a.room ?? c.room)?.roomId ?? "").isEmpty
-  let hasPodcast = !((a.podcast ?? c.podcast)?.syraPodcastId ?? "").isEmpty
+  let podcastId = (a.podcast ?? c.podcast)?.syraPodcastId ?? ""
+  let hasPodcast = !podcastId.isEmpty
   let hasJob = !((a.job ?? c.job)?.mentionJobId ?? "").isEmpty
   var cells: [ItemCell] = []
   var used: [Int] = []
@@ -352,7 +353,7 @@ func itemCells(_ shown: ItemParts, _ row: ItemData) -> [ItemCell] {
       case .room:
         if hasRoom && !has("room") { cells.append(ItemCell(kind: "room")) }
       case .podcast:
-        if hasPodcast && !has("podcast") { cells.append(ItemCell(kind: "podcast")) }
+        if hasPodcast && !has("podcast") { cells.append(ItemCell(kind: "podcast", ref: podcastId)) }
       case .commerce:
         let id = d.id ?? ""
         if !id.isEmpty && !cells.contains(where: { $0.kind == "commerce" && $0.ref == id }) {
@@ -371,13 +372,13 @@ func itemCells(_ shown: ItemParts, _ row: ItemData) -> [ItemCell] {
     if hasArticle { cells.append(ItemCell(kind: "article")) }
     if hasEvent { cells.append(ItemCell(kind: "event")) }
     if hasRoom { cells.append(ItemCell(kind: "room")) }
-    if hasPodcast { cells.append(ItemCell(kind: "podcast")) }
+    if hasPodcast { cells.append(ItemCell(kind: "podcast", ref: podcastId)) }
     if hasJob { cells.append(ItemCell(kind: "job")) }
   }
   for m in row.media { addMedia(m.key) }
   if hasEvent && !has("event") { cells.append(ItemCell(kind: "event")) }
   if hasRoom && !has("room") { cells.append(ItemCell(kind: "room")) }
-  if hasPodcast && !has("podcast") { cells.append(ItemCell(kind: "podcast")) }
+  if hasPodcast && !has("podcast") { cells.append(ItemCell(kind: "podcast", ref: podcastId)) }
   if !((a.homiioCase ?? c.homiioCase)?.caseId ?? "").isEmpty {
     cells.append(ItemCell(kind: "homiioCase"))
   }

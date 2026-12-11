@@ -263,6 +263,12 @@ struct PostAttachmentsRow: View {
           .frame(width: width, height: rowHeight)
         }
       }
+    } else if cell.kind == "podcast" {
+      if isSingleItem {
+        PostPodcastCard(showId: cell.ref, onOpen: onLink)
+      } else {
+        PostPodcastCard(showId: cell.ref, height: rowHeight, onOpen: onLink).frame(width: width, height: rowHeight)
+      }
     } else if cell.kind == "commerce" {
       if isSingleItem {
         PostCommerceCell(referenceId: cell.ref, height: rowHeight, onOpen: onLink)
