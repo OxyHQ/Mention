@@ -2,7 +2,7 @@ import { parseCommerceReferences } from '../../utils/commerceReferences';
 import { respondWithApiError } from '../../utils/error';
 import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
 import { postEditWindowMinutes } from '../../services/posts/access/postEditWindow';
-import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
+import { assertPostMediaLimits } from '../../services/posts/access/postMediaLimits';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vibbr';
 import {
@@ -446,7 +446,7 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
     }
 
     if (loaded.status !== 'draft') {
-      await assertPostVideoLimits(req, [content], loaded.content);
+      await assertPostMediaLimits(req, [content], loaded.content);
     }
 
     // Handle content location updates (user's shared location)
