@@ -550,6 +550,16 @@ public let STORY_EDITOR_UNMEASURED = 100000.0
 /// The audience strip's room under the card: its 32 above the pills, the pills' 44 and a little under them.
 public let STORY_EDITOR_STRIP_ROOM = 96.0
 
+/// The audience strip's least width under a card narrower than it (a desktop window, a phone on its side): what "Your story" and
+/// "Close friends" need beside their pictures and the arrow, a phone's width, so neither label is cut.
+public let STORY_EDITOR_STRIP_MIN_WIDTH = 420.0
+
+/// The audience strip's width in a window `width` wide under a card `card` wide: the card's, but never narrower than
+/// `STORY_EDITOR_STRIP_MIN_WIDTH` while the window has room for it.
+public func storyEditorStripWidth(_ width: Double, card: Double) -> Double {
+  min(width, max(card, STORY_EDITOR_STRIP_MIN_WIDTH))
+}
+
 /// The editor card's width in a window `width` × `height` (its top inset `top`): the window's width, or the width of a 9:16 card as
 /// tall as what is left above the strip, whichever is narrower; the window's width before it is measured.
 public func storyEditorCardWidth(_ width: Double, _ height: Double, top: Double) -> Double {

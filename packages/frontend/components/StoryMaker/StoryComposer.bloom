@@ -975,9 +975,10 @@ public struct StoryComposer: View {
         StorySystemBack(action: { close() }) {
           VStack(alignment: .center, spacing: .none) {
             // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it,
-            // as wide as the card, both in the middle of a window wider than the card (a desktop browser, a phone on its side).
+            // as wide as the card (never so narrow that its labels are cut), both in the middle of a window wider than the card (a desktop
+            // browser, a phone on its side).
             canvas()
-            bottomBar().frame(maxWidth: cardMaxWidth())
+            bottomBar().frame(maxWidth: windowWidth > 0.0 ? storyEditorStripWidth(windowWidth, card: cardMaxWidth()) : STORY_EDITOR_UNMEASURED)
             Spacer()
           }
           .padding(.top, insets.top)
