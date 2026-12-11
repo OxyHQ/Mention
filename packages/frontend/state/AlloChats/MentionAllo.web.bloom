@@ -1,14 +1,48 @@
-// Mention on the web: its scripts never hold a chat key (Allo's ADR 0003, 5.3), so the page has no device of its own here and
-// the share sheet hands the post to Allo (a link). The `allo.you` frame that sends from the web comes next.
+// Mention on the web: its scripts never hold a chat key (Allo's ADR 0003, 5.3). The share sheet frames Allo's page
+// (`allo.you/frame`, AlloSDK's `AlloFrameHost`), a device of the reader's chats on Allo's own origin, and asks it to send; Mention
+// hands it only the text, the person and the reader's Oxy session. Until Allo serves the frame (`ALLO_FRAME_LIVE`, at Allo's
+// switch) there is none, and the share sheet hands the post to Allo (a link).
 
+import AlloFrame
+import AlloFrameHost
 import AlloShare
+import OxyHost
+import Session
 
 @MainActor
 public final class MentionAllo {
   public static let shared = MentionAllo()
 
-  /// None on the web yet: the share sheet hands Allo a link.
+  var frames: [String: AlloFrameChat] = [:]
+
+  /// The signed-in account's line to Allo's frame, none signed out or while the frame is not served.
+  public func frame() -> AlloFrameChat? {
+    if !ALLO_FRAME_LIVE {
+      return none
+    }
+    let session = MentionSession.shared
+    guard let account = session.accountId else {
+      return none
+    }
+    if let held = self.frames[account] {
+      return held
+    }
+    let made = AlloFrameChat(accountId: account, authorization: { await session.account.authorization() })
+    self.frames[account] = made
+    return made
+  }
+
+  /// The share sheet's direct send: through Allo's frame, none until it is served.
   public func direct() -> AlloDirect? {
-    none
+    self.frame()?.direct
+  }
+}
+
+/// Allo's invisible frame, while the share sheet is open and the frame is served.
+public struct MentionAlloFrame: View {
+  public var body: some View {
+    if let frame = MentionAllo.shared.frame() {
+      AlloFrameHost(frame: frame)
+    }
   }
 }

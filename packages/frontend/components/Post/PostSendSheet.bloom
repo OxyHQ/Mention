@@ -3,9 +3,10 @@
 // Copy link and Share (the system's sheet). Choosing people swaps the actions for a message line and Send, which sends the post's
 // permalink and the words to each of them at once, Instagram Direct's way: Mention is a device of the reader's Allo chats
 // (`MentionAllo`, Allo's ADR 0003), registered silently the first time. Whoever has no device yet is handed to Allo instead (one
-// person opens their conversation with it as a draft, several open Allo's picker), and so is everyone on the web until Allo's frame
-// sends from there. The send plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's own
-// picker and Share the system's sheet, as before.
+// person opens their conversation with it as a draft, several open Allo's picker). On the web Mention holds no key: the sheet
+// frames Allo's page (`MentionAlloFrame`), which sends for it once Allo serves it, and hands everyone a link until then. The send
+// plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's own picker and Share the system's
+// sheet, as before.
 
 import AlloLinks
 import AlloSendSheet
@@ -93,6 +94,7 @@ public struct PostSendSheetHost: View {
 
   var body: some View {
     BottomSheet {
+      MentionAlloFrame()
       if let post = send.post {
         AlloSendSheet(
           link: postPermalink(post.id),

@@ -44,3 +44,10 @@ public final class MentionAllo {
     return AlloDirect(send: { text, person in await chat.send(text, to: person) })
   }
 }
+
+/// Nothing on Android and iOS: the device is Mention itself (`MentionAllo.chat`), no frame.
+public struct MentionAlloFrame: View {
+  public var body: some View {
+    EmptyView()
+  }
+}
