@@ -7,8 +7,9 @@
 //
 // Signed in, every row has its pin button beside it (`canEdit`: the reader's saved feeds, `FeedPins`), and the toolbar has Create
 // feed (`/feeds/new`; the original's page FAB, which the shell has no slot for). A signed-out reader gets neither, as in the original.
+// The search ignores case and accents (`foldSearchText`: Bloom's `localizedStandardContains`), and a pull reads the feeds again.
 // Not here yet: a minor's account being offered no ranked feed (`useAgeProtections`), the trends the reader hid on another screen
-// (the trends store), the accent folding of the search (`foldSearchText`: it compares lowercased), pull to refresh.
+// (the trends store).
 
 import Cards
 import Core
@@ -95,23 +96,40 @@ public struct FeedsScreen: View {
   @State private var failed = false
   @State private var query = ""
   @State private var attempt = 0
+  @State private var refreshing = false
 
   /// The built-in feeds this reader is offered: the ones relative to an account (`requiresAuth`) need one.
   func presets() -> [PresetFeed] {
     presetFeeds().filter { session.signedIn || !$0.requiresAuth }
   }
 
-  /// The public feeds the search keeps: a match in the title, the description or the owner's handle.
+  /// The public feeds the search keeps: a match in the title, the description or the owner's handle, case and accents
+  /// ignored (`foldSearchText`): `musica` finds `Música`.
   func filtered() -> [ProfileCollectionCard] {
-    let term = query.trimmed().lowercased()
+    let term = query.trimmed()
     if term.isEmpty { return publicFeeds }
     return publicFeeds.filter {
       card in
       guard let feed = card.feed else { return false }
-      return feed.displayName.lowercased().contains(term) ||
-        (feed.description ?? "").lowercased().contains(term) ||
-        (feed.creator?.username ?? "").lowercased().contains(term)
+      return feed.displayName.localizedStandardContains(term) ||
+        (feed.description ?? "").localizedStandardContains(term) ||
+        (feed.creator?.username ?? "").localizedStandardContains(term)
     }
+  }
+
+  /// The public feeds, and the reader's own when signed in (`GET /feeds?mine=true`), which the public list leaves out.
+  func read() async {
+    loading = true
+    failed = false
+    let mine: [ProfileCollectionCard] = session.signedIn ? (await customFeedCards(client, ["mine": "true"]) ?? []) : []
+    if let all = await customFeedCards(client, ["publicOnly": "true"]) {
+      let mineIds = Set(mine.compactMap { $0.feed?.id })
+      publicFeeds = all.filter { !mineIds.contains($0.feed?.id ?? "") }
+      myFeeds = mine
+    } else {
+      failed = true
+    }
+    loading = false
   }
 
   /// The pin button of a row (`PinButton`), signed in only (`canEdit`).
@@ -287,6 +305,14 @@ public struct FeedsScreen: View {
       .frame(width: .full)
     }
     .frame(width: .full)
+    // A pull reads the feeds again (`onRefresh`), what is on screen kept until they land.
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      Task {
+        refreshing = true
+        await read()
+        refreshing = false
+      }
+    } })
     .topToolbar(
       TopToolbar(String(localized: "feeds.title", defaultValue: "Feeds"))
         .presentation(.floating)
@@ -310,20 +336,7 @@ public struct FeedsScreen: View {
         )
         .inPage(),
     )
-    // The public feeds, and the reader's own when signed in (`GET /feeds?mine=true`), which the public list leaves out.
-    .task(id: "\(attempt)|\(session.signedIn)") {
-      loading = true
-      failed = false
-      let mine: [ProfileCollectionCard] = session.signedIn ? (await customFeedCards(client, ["mine": "true"]) ?? []) : []
-      if let all = await customFeedCards(client, ["publicOnly": "true"]) {
-        let mineIds = Set(mine.compactMap { $0.feed?.id })
-        publicFeeds = all.filter { !mineIds.contains($0.feed?.id ?? "") }
-        myFeeds = mine
-      } else {
-        failed = true
-      }
-      loading = false
-    }
+    .task(id: "\(attempt)|\(session.signedIn)") { await read() }
     // The reader's saved feeds, for the pins (`useFeedPreferences`), read once per account.
     .task(id: session.accountId ?? "") { await pins.load(client) }
     // The live trends in the reader's language (the trends store's read); a failed read leaves the section out.
