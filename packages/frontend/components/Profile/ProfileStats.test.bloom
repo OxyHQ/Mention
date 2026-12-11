@@ -17,3 +17,9 @@ test("a community's followers are its Members, and a count the account does not 
   #expect(community.map { $0.list } == [ConnectionList.followers])
   #expect(profilePreviewCounts(none, kind: none).isEmpty)
 }
+
+test("a profile's row keeps every category: a count the account does not have reads \"—\", as the original's formatCount") {
+  #expect(profileStatFigure(none) == "—")
+  #expect(profileStatFigure(1200) == "1.2K")
+  #expect(profileStatFigure(0) == "0")
+}

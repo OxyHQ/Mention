@@ -35,14 +35,17 @@ struct ConnectionRow: Identifiable, Equatable {
 }
 
 /// A person of the list as the shared row reads it (`toProfileCardData`): the handle, the display name only when the account has one, the
-/// avatar and the fediverse marker. Like the original's, it carries no trust score or kind, so the row draws no seal.
+/// avatar, the bio (`item.profile?.bio || item.bio`) and the fediverse marker. Like the original's, it carries no trust score or kind, so
+/// the row draws no seal.
 func connectionCardData(_ user: ConnectionUser) -> ProfileCardData {
-  ProfileCardData(
+  let bio = (user.profile?.bio ?? "").isEmpty ? user.bio : user.profile?.bio
+  return ProfileCardData(
     id: user.id,
     username: user.username,
     displayName: user.name?.displayName,
     avatar: user.avatar,
     color: user.color,
+    description: bio,
     isFederated: user.isFederated,
   )
 }

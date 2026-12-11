@@ -208,6 +208,14 @@ public struct ConnectionUser: Codable, Equatable {
   public var kind: String? = none
   public var color: String? = none
   public var isFederated: Bool? = none
+  /// The bio, at the top level or under `profile` (the original row's `item.profile?.bio || item.bio`).
+  public var bio: String? = none
+  public var profile: ConnectionUserProfile? = none
+}
+
+/// The profile part of a connection, as far as a row reads it.
+public struct ConnectionUserProfile: Codable, Equatable {
+  public var bio: String? = none
 }
 
 /// `ProfileConnectionsPage`: a page of an account's followers or following.

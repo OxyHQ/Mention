@@ -12,10 +12,17 @@ public func profileJoinedYear(_ createdAt: String?) -> Int? {
   return date.components(utc: true).year
 }
 
+/// "—": a count the account doesn't have (ProfileStats' `UNAVAILABLE_STAT`).
+let PROFILE_STAT_UNAVAILABLE = "—"
+
+/// A count as the row says it (`formatCount`): compact, or "—" when there is none.
+public func profileStatFigure(_ value: Int?) -> String {
+  value.map { $0.compact(rounding: .towardZero, locale: "en") } ?? PROFILE_STAT_UNAVAILABLE
+}
+
 /// The summary's counts (`ProfileStats`), in a row that wraps 20 apart: Followers (Members for a
-/// community), Following, Posts, Replies (unless `showReplies` is off), Reposts, Reputation (always,
-/// "—" while unknown) and the year it joined. A follow count the account doesn't have (`none`) is left out,
-/// never drawn as 0; so is an unknown join date.
+/// community), Following, Posts, Replies, Reposts, Reputation and the year it joined. Every category is drawn even when the
+/// account has no figure for it ("Keep the categories visible even when an account has missing data"): its figure is "—".
 public struct ProfileStats: View {
   var followingCount: Int? = none
   var followerCount: Int? = none
@@ -31,7 +38,7 @@ public struct ProfileStats: View {
   var boostsCount: Int = 0
   var repliesCount: Int = 0
   var reputationTotal: Int? = none
-  /// Channels have no honest replies count.
+  /// Replies open their tab (the original's `canOpenReplies`): a channel's count is drawn and opens nothing.
   var showReplies: Bool = true
   var onRepostsPress: () -> Void = {}
   var onRepliesPress: () -> Void = {}
@@ -40,79 +47,62 @@ public struct ProfileStats: View {
 
   var body: some View {
     HStack(alignment: .top) {
-      if let followers = followerCount {
-        StatItem(
-          figure: followers.compact(rounding: .towardZero, locale: "en"),
-          label: accountKind == "community" ? String(
-            localized: "profile.members",
-            defaultValue: "Members",
-          ) : String(localized: "profile.followers", defaultValue: "Followers"),
-        )
-        .onPress { if let open = onFollowersPress { open() } }
-        .disabled(onFollowersPress == none)
-        .role(.link)
-      }
-      if let following = followingCount {
-        StatItem(
-          figure: following.compact(rounding: .towardZero, locale: "en"),
-          label: String(localized: "profile.following", defaultValue: "Following"),
-        )
-        .onPress { if let open = onFollowingPress { open() } }
-        .disabled(onFollowingPress == none)
-        .role(.link)
-      }
-      Card {
-        StatItem(
-          figure: (postsCount ?? 0).compact(rounding: .towardZero, locale: "en"),
-          label: String(
-            localized: "profile.stats.posts",
-            count: postsCount ?? 0,
-            defaultValue: "Posts",
-          ),
-        )
-      }
-      .style(.plain)
-      .onPress { onPostsPress() }
-      if showReplies {
-        Card {
-          StatItem(
-            figure: repliesCount.compact(rounding: .towardZero, locale: "en"),
-            label: String(
-              localized: "profile.stats.replies",
-              count: repliesCount,
-              defaultValue: "Replies",
-            ),
-          )
-        }
-        .style(.plain)
-        .onPress { onRepliesPress() }
-      }
-      Card {
-        StatItem(
-          figure: boostsCount.compact(rounding: .towardZero, locale: "en"),
-          label: String(
-            localized: "profile.stats.reposts",
-            count: boostsCount,
-            defaultValue: "Reposts",
-          ),
-        )
-      }
-      .style(.plain)
-      .onPress { onRepostsPress() }
-      // Always drawn, as the original's (`formatCount`): the total, else "—" while it is unknown.
       StatItem(
-        figure: reputationTotal.map { ($0).compact(rounding: .towardZero, locale: "en") } ?? "—",
+        figure: profileStatFigure(followerCount),
+        label: accountKind == "community" ? String(
+          localized: "profile.members",
+          defaultValue: "Members",
+        ) : String(localized: "profile.followers", defaultValue: "Followers"),
+      )
+      .onPress { if let open = onFollowersPress { open() } }
+      .disabled(onFollowersPress == none)
+      .role(.link)
+      StatItem(
+        figure: profileStatFigure(followingCount),
+        label: String(localized: "profile.following", defaultValue: "Following"),
+      )
+      .onPress { if let open = onFollowingPress { open() } }
+      .disabled(onFollowingPress == none)
+      .role(.link)
+      StatItem(
+        figure: profileStatFigure(postsCount),
+        label: String(
+          localized: "profile.stats.posts",
+          count: postsCount ?? 0,
+          defaultValue: "Posts",
+        ),
+      )
+      .onPress { onPostsPress() }
+      StatItem(
+        figure: profileStatFigure(repliesCount),
+        label: String(
+          localized: "profile.stats.replies",
+          count: repliesCount,
+          defaultValue: "Replies",
+        ),
+      )
+      .onPress { if showReplies { onRepliesPress() } }
+      .disabled(!showReplies)
+      StatItem(
+        figure: profileStatFigure(boostsCount),
+        label: String(
+          localized: "profile.stats.reposts",
+          count: boostsCount,
+          defaultValue: "Reposts",
+        ),
+      )
+      .onPress { onRepostsPress() }
+      StatItem(
+        figure: profileStatFigure(reputationTotal),
         label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
       )
-      if let year = profileJoinedYear(createdAt) {
-        StatItem(
-          figure: "\(year)",
-          label: String(localized: "profile.joined", defaultValue: "Joined"),
-        )
-        .onPress { if let open = onJoinedPress { open() } }
-        .disabled(onJoinedPress == none)
-        .role(.link)
-      }
+      StatItem(
+        figure: profileJoinedYear(createdAt).map { "\($0)" } ?? PROFILE_STAT_UNAVAILABLE,
+        label: String(localized: "profile.joined", defaultValue: "Joined"),
+      )
+      .onPress { if let open = onJoinedPress { open() } }
+      .disabled(onJoinedPress == none)
+      .role(.link)
     }
     .wrap()
     .horizontalSpacing(.xl)
