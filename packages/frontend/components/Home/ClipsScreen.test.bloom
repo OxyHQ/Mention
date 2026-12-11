@@ -1,0 +1,28 @@
+// Clips opened at an address (`/clips/<postId>`): the clip it names is the first one shown, never the feed's first reel read sooner, and
+// a signed-out Clips shows its skeleton until a reel can be shown, never the empty state while a read can still bring one.
+
+import Home
+
+test("an address waits for the clip it names, read on its own, before any reel is shown") {
+  // A cold load or a press in the app: nothing is shown, the feed's first reel included, until the clip's read is done.
+  #expect(clipsAwaitTarget(targetPostId: "a", addressed: none, readFor: none))
+  // Read (found or not): the clip goes first, or the feed shows when it is gone.
+  #expect(!clipsAwaitTarget(targetPostId: "a", addressed: none, readFor: "a"))
+  // The address the screen wrote for the reel in front (a swipe) waits for nothing.
+  #expect(!clipsAwaitTarget(targetPostId: "b", addressed: "b", readFor: "a"))
+  // Another clip named in the app waits for its own read.
+  #expect(clipsAwaitTarget(targetPostId: "c", addressed: "b", readFor: "a"))
+  // `/clips` names none.
+  #expect(!clipsAwaitTarget(targetPostId: none, addressed: none, readFor: none))
+  #expect(!clipsAwaitTarget(targetPostId: "", addressed: none, readFor: none))
+}
+
+test("no reel yet is the skeleton while a read can still bring one, the empty or failed state only after") {
+  #expect(clipsStillLoading(loading: true, awaitingTarget: false, failed: false, hasMore: false))
+  #expect(clipsStillLoading(loading: false, awaitingTarget: true, failed: false, hasMore: false))
+  // Pages that held no playable reel: the next one is read, under the skeleton.
+  #expect(clipsStillLoading(loading: false, awaitingTarget: false, failed: false, hasMore: true))
+  // The end of the feed, or a failure: the empty or failed state with "Try again".
+  #expect(!clipsStillLoading(loading: false, awaitingTarget: false, failed: false, hasMore: false))
+  #expect(!clipsStillLoading(loading: false, awaitingTarget: false, failed: true, hasMore: true))
+}
