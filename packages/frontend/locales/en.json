@@ -2020,7 +2020,9 @@
     "leftRoom": "You have left the room",
     "leaveRoomFailed": "Failed to leave room",
     "reportThankYou": "Thank you for helping keep our community safe.",
-    "reportFailed": "Failed to submit report."
+    "reportFailed": "Failed to submit report.",
+    "seoDescription": "Join live audio conversations",
+    "roomSeoDescription": "Join this room"
   },
   "screens": {
     "saved": {

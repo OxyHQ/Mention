@@ -2020,7 +2020,9 @@
     "leftRoom": "你已离开房间",
     "leaveRoomFailed": "离开房间失败",
     "reportThankYou": "感谢你帮助维护社区安全。",
-    "reportFailed": "提交举报失败。"
+    "reportFailed": "提交举报失败。",
+    "seoDescription": "加入实时语音对话",
+    "roomSeoDescription": "加入此房间"
   },
   "screens": {
     "saved": {

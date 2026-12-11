@@ -2020,7 +2020,9 @@
     "leftRoom": "Du hast den Raum verlassen",
     "leaveRoomFailed": "Der Raum konnte nicht verlassen werden",
     "reportThankYou": "Danke, dass du unsere Community sicher hältst.",
-    "reportFailed": "Meldung konnte nicht gesendet werden."
+    "reportFailed": "Meldung konnte nicht gesendet werden.",
+    "seoDescription": "Nimm an Live-Audio-Gesprächen teil",
+    "roomSeoDescription": "Tritt diesem Raum bei"
   },
   "screens": {
     "saved": {

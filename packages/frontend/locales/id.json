@@ -2020,7 +2020,9 @@
     "leftRoom": "Kamu telah keluar dari ruang",
     "leaveRoomFailed": "Gagal keluar dari ruang",
     "reportThankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
-    "reportFailed": "Gagal mengirim laporan."
+    "reportFailed": "Gagal mengirim laporan.",
+    "seoDescription": "Bergabunglah dalam percakapan audio langsung",
+    "roomSeoDescription": "Bergabung ke ruang ini"
   },
   "screens": {
     "saved": {

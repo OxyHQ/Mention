@@ -2120,7 +2120,9 @@
     "leftRoom": "لقد غادرت الغرفة",
     "leaveRoomFailed": "فشلت مغادرة الغرفة",
     "reportThankYou": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
-    "reportFailed": "فشل إرسال البلاغ."
+    "reportFailed": "فشل إرسال البلاغ.",
+    "seoDescription": "انضم إلى محادثات صوتية مباشرة",
+    "roomSeoDescription": "انضم إلى هذه الغرفة"
   },
   "screens": {
     "saved": {

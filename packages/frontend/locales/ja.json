@@ -2020,7 +2020,9 @@
     "leftRoom": "ルームを退出しました",
     "leaveRoomFailed": "ルームを退出できませんでした",
     "reportThankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
-    "reportFailed": "報告を送信できませんでした。"
+    "reportFailed": "報告を送信できませんでした。",
+    "seoDescription": "ライブ音声の会話に参加しよう",
+    "roomSeoDescription": "このルームに参加"
   },
   "screens": {
     "saved": {

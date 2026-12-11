@@ -2045,7 +2045,9 @@
     "leftRoom": "Tu as quitté le salon",
     "leaveRoomFailed": "Impossible de quitter le salon",
     "reportThankYou": "Merci de nous aider à garder la communauté sûre.",
-    "reportFailed": "Impossible d'envoyer le signalement."
+    "reportFailed": "Impossible d'envoyer le signalement.",
+    "seoDescription": "Rejoignez des conversations audio en direct",
+    "roomSeoDescription": "Rejoignez ce salon"
   },
   "screens": {
     "saved": {

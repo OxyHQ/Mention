@@ -2045,7 +2045,9 @@
     "leftRoom": "Hai lasciato la stanza",
     "leaveRoomFailed": "Impossibile uscire dalla stanza",
     "reportThankYou": "Grazie per aiutare a mantenere sicura la nostra comunità.",
-    "reportFailed": "Impossibile inviare la segnalazione."
+    "reportFailed": "Impossibile inviare la segnalazione.",
+    "seoDescription": "Partecipa a conversazioni audio dal vivo",
+    "roomSeoDescription": "Partecipa a questa stanza"
   },
   "screens": {
     "saved": {

@@ -140,7 +140,7 @@ struct LiveRoomPage: View {
   /// The page's head: the room's title ("Room" until it is read) and its description, else "Join this room".
   func roomHead() -> DocumentHead {
     let words = (room?.description ?? "").trimmed()
-    return screenPageHead(room?.title ?? String(localized: "agora.room", defaultValue: "Room"), description: words.isEmpty ? "Join this room" : words)
+    return screenPageHead(room?.title ?? String(localized: "agora.room", defaultValue: "Room"), description: words.isEmpty ? String(localized: "agora.roomSeoDescription", defaultValue: "Join this room") : words)
   }
 
   /// `loadRoom`: the room, whether the reader is in it, and then who everyone is.

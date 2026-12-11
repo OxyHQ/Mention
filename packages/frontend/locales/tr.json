@@ -2020,7 +2020,9 @@
     "leftRoom": "Odadan ayrıldın",
     "leaveRoomFailed": "Odadan ayrılınamadı",
     "reportThankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
-    "reportFailed": "Bildirim gönderilemedi."
+    "reportFailed": "Bildirim gönderilemedi.",
+    "seoDescription": "Canlı sesli sohbetlere katıl",
+    "roomSeoDescription": "Bu odaya katıl"
   },
   "screens": {
     "saved": {

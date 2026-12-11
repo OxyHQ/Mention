@@ -2045,7 +2045,9 @@
     "leftRoom": "Has salido de la sala",
     "leaveRoomFailed": "No se pudo salir de la sala",
     "reportThankYou": "Gracias por ayudar a mantener nuestra comunidad segura.",
-    "reportFailed": "No se pudo enviar el reporte."
+    "reportFailed": "No se pudo enviar el reporte.",
+    "seoDescription": "Únete a conversaciones de audio en directo",
+    "roomSeoDescription": "Únete a esta sala"
   },
   "screens": {
     "saved": {
