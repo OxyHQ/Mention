@@ -1,6 +1,6 @@
 # Mention
 
-Cross-platform social app (iOS, Android, web) with ActivityPub federation, built as a Bun monorepo. The app is Bloom (`packages/frontend`); the Expo app it replaces stays on `main` for reference.
+Cross-platform social app (iOS, Android, web) with ActivityPub federation, built as a Bun monorepo. The app is Bloom (`packages/frontend`), live on mention.org since 2026-12-11; the Expo app it replaced is in `main`'s history before #2636.
 
 ## Commands
 
@@ -40,7 +40,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 ## Boundaries
 
 - Never `git stash` in this repo. Many worktrees share one stash stack and a pop applies another session's work.
-- The shared checkout (the one the dev servers and other agents read; `bloom` here) only fast-forwards to `origin/bloom` plus the hunks someone is still working on: work in your own worktree, and after you push run `scripts/sync-shared-checkout.sh` in the shared checkout (it backs up the diff, drops local commits already upstream and replays the rest, merges each edited file's hunks onto the new HEAD, takes upstream's version of every other file and ends with `scripts/check-stale-worktree.mjs`, which fails on a hunk that puts back what a recent upstream commit replaced). Why: agents that pushed from their worktrees left their old copies and duplicate commits in the shared tree, which silently undid published fixes.
+- The shared checkout (the one the dev servers and other agents read: `.worktrees/bloom-migration-next-line`, on `main`) only fast-forwards to `origin/main` plus the hunks someone is still working on: work in your own worktree from `origin/main`, ship with `scripts/ship.sh`, and after the merge run `scripts/sync-shared-checkout.sh` in the shared checkout (it backs up the diff, drops local commits already upstream and replays the rest, merges each edited file's hunks onto the new HEAD, takes upstream's version of every other file and ends with `scripts/check-stale-worktree.mjs`, which fails on a hunk that puts back what a recent upstream commit replaced). Why: agents that pushed from their worktrees left their old copies and duplicate commits in the shared tree, which silently undid published fixes.
 - Never publish to npm from a laptop. Merging a version bump to `main` publishes it through `release-packages.yml` once CI passed ([npm releases](https://github.com/OxyHQ/oxy/blob/main/docs/npm-releases.md)).
 - First-party never asks people for permissions: this service acts for a person with `actingFor` on what oxy's first-party registry declares (oxy ADR 0066); permissions, scopes and consent are only for third parties.
 - Never add an inter-product call that uses app scopes, consent, an API-key fallback, a forwarded session or a task. External OAuth/MCP credentials stay bounded. Read [first-party-platform](./docs/first-party-platform.md) first; domain roles, account isolation and billing remain.
@@ -49,7 +49,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 ## Testing
 
 - Run the suite of the package you changed (`bun run test:backend`, `test:mcp`, `test:shared-types`; `bloom check` and `bloom test` in `packages/frontend`); run backend tests from `packages/backend`, not the root.
-- Before pushing `packages/frontend` to `bloom`, run `scripts/check-bloom-against-origin.sh` (the pre-push hook runs it when the push touches the app). Why: the beta deploy builds the app against Bloom's `origin/main` (its only branch since its first official release) and oxy's, Gemies' and Allo's `origin/bloom` with no node_modules, not against the shared checkouts beside this one, so a name that only exists there (unpushed Bloom work, a TS declaration in node_modules) passes `bloom check` here and fails every beta deploy.
+- Before pushing a change to `packages/frontend`, run `scripts/check-bloom-against-origin.sh` (the pre-push hook runs it when the push touches the app). Why: the web deploy builds the app against Bloom's and Allo's `origin/main` and oxy's and Gemies' `origin/bloom` (until each is on `main`) with no node_modules, not against the shared checkouts beside this one, so a name that only exists there (unpushed Bloom work, a TS declaration in node_modules) passes `bloom check` here and fails the deploy.
 - Bloom changes reach its `main` only through its merge queue (Bloom's `scripts/ship.sh` prints the pull request's number). When an app change needs a Bloom change still in the queue, push it with `BLOOM_WAIT_FOR=<PR> git push`: `check-bloom-against-origin.sh` (also `--wait-for <PR>`) waits until that pull request is merged (`BLOOM_WAIT_TIMEOUT` minutes, default 60) and then checks against the new `origin/main`. Why: pushed before Bloom's `main` has it, the check and the app's CI fail on names `main` does not have yet.
 - When the push reaches the Android app, the hook adds `--android` (`bloom build android --check-only`). Every repo's Android compile on this machine (this one, Gemies' and Bloom's `compile-apps.sh`) takes one lock, `.android-build/android-check.lock` (pid inside, a dead holder reaped), and builds in a kept tree (`.android-build/android-check/Mention`) on one warm Gradle daemon with a fixed heap (`ANDROID_CHECK_GRADLE_HEAP` 4g, `ANDROID_CHECK_KOTLIN_HEAP` 6g); a queued push waits, and after `ANDROID_CHECK_LOCK_WAIT` minutes (45) it fails saying who holds the lock. Never skip it with `--no-verify` or kill another agent's daemon. Why: concurrent compiles in one shared Kotlin daemon died with `GC overhead limit exceeded` and blocked every push for an hour.
 - The dev server on 4350 (this app, from `.worktrees/bloom-migration-next-line/packages/frontend`) and Gemies' on 4317 are rebuilt and restarted only with Bloom's `scripts/rebuild-shared-binary.sh`: it syncs and checks Bloom's shared checkout under a machine-wide lock, refuses to downgrade, builds the binary from it with a stamp (commit, time) and restarts exactly one server per port. Never start `bloom dev web` on those ports by hand or from another binary. Why: servers restarted with old binaries served old runtime code (an outdated `Bloom:floating.ts`).
@@ -59,7 +59,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 ## Pull requests
 
 - Branch from `origin/main`; use a worktree rather than switching a shared checkout.
-- Merge through the queue with a bare `gh pr merge <n> --squash`; never pass `--delete-branch` (it closes the PR unmerged).
+- `main` takes changes only through the merge queue: `scripts/ship.sh` (push a branch, open the PR, enqueue it; `--wait` waits for the merge), or a bare `gh pr merge <n> --squash`; never pass `--delete-branch` (it closes the PR unmerged). Never push to `main`.
 
 ## Secrets
 

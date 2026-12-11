@@ -134,8 +134,8 @@ export function staleHunksOf(repo, file, upstream, recent) {
 export function checkStaleWorktree(repo, { upstream, window = 400 } = {}) {
   const ref =
     upstream ??
-    (git(repo, ['rev-parse', '--verify', '--quiet', 'origin/bloom'], { allowFail: true })
-      ? 'origin/bloom'
+    (git(repo, ['rev-parse', '--verify', '--quiet', 'origin/main'], { allowFail: true })
+      ? 'origin/main'
       : '@{upstream}');
   const recent = new Set(git(repo, ['rev-list', '-n', String(window), ref]).split('\n'));
   const report = { upstream: ref, behind: 0, files: [], untracked: [] };

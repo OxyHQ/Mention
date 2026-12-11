@@ -3,7 +3,7 @@
 # Brings the shared checkout up to the upstream branch without losing anyone's work. Run it from
 # the shared checkout after you push (and before rebuilding the shared dev binary):
 #
-#   scripts/sync-shared-checkout.sh [upstream]        (default: the branch's upstream, else origin/bloom)
+#   scripts/sync-shared-checkout.sh [upstream]        (default: the branch's upstream, else origin/main)
 #
 # The same script (and scripts/check-stale-worktree.mjs) lives in Bloom, Mention, Gemies and oxy.
 #
@@ -28,7 +28,7 @@ if [ -z "${BLOOM_SYNC_COPY:-}" ]; then
   BLOOM_SYNC_COPY=$copy exec bash "$copy" "$@"
 fi
 
-upstream=${1:-$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/bloom)}
+upstream=${1:-$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)}
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
