@@ -2687,7 +2687,7 @@ describe('webShell document parts for the Bloom Worker', () => {
     expect(res.headers['content-type']).toBe(PARTS_TYPE);
     expect(res.headers.vary).toContain('X-Bloom-Document');
     expect(res.headers['cache-control']).toBe(
-      'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+      'public, max-age=60, s-maxage=300, stale-while-revalidate=3600, stale-if-error=86400',
     );
     const body = JSON.parse(res.text) as Parts;
     expect(body.document).toBe('page');

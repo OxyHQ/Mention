@@ -219,8 +219,8 @@ jobs:
       # Runtime secrets are NOT in GitHub. SSM Parameter Store (/oxy/mention/*
       # and /oxy/mention-mcp/*, SecureString) is their single source of truth:
       # the task definition reads them at task start, and this workflow writes
-      # none but one: BLOOM_EDGE_KEY, made afresh each release and shared with
-      # the Bloom Worker by sync-bloom-edge-key.sh below. Setting or rotating a value is
+      # none but one: BLOOM_EDGE_KEY, made once (when SSM has none) and shared
+      # with the Bloom Worker by sync-bloom-edge-key.sh below. Setting or rotating a value is
       # `aws ssm put-parameter --overwrite` by its owner (oxy-infra
       # docs/runbooks/46-app-secrets-in-ssm.md), never a repo secret. Until
       # 2026-10-10 a step here copied GitHub repo secrets into SSM on every
@@ -244,10 +244,11 @@ jobs:
         if: steps.current_release.outputs.current == 'true'
         run: bash .github/scripts/tag-ecr-image.sh "oxy/$APP" "${{ steps.build.outputs.digest }}" "$DEPLOY_SHA" "deployed-$DEPLOY_SHA"
 
-      # BLOOM_EDGE_KEY (below): a new key for the backend and the production Bloom Worker together, written to SSM
-      # and to the Worker's secret before the task definition that reads it (sync-bloom-edge-key.sh; masked, never
-      # printed). The deploy role may write SSM but not read it, so the key is made afresh each release.
-      - name: Give the backend and the Bloom Worker a new edge key
+      # BLOOM_EDGE_KEY (below): one key for the backend and the production Bloom Worker, written to SSM and to the
+      # Worker's secret before the task definition that reads it, only when SSM has none (sync-bloom-edge-key.sh;
+      # masked, never printed). A release keeps it: a new key per release left the draining tasks refusing the
+      # Worker's identity, and the page limiter's 429 reached crawlers as empty pages (2026-12-11).
+      - name: Give the backend and the Bloom Worker their edge key
         if: steps.current_release.outputs.current == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

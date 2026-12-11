@@ -140,13 +140,23 @@ logged; `bloom_edge_identity_total{result="trusted"|"refused"}` counts them.
 
 CI provisions it: each backend release (`deploy-aws.yml`, and the config-only
 `deploy-backend-config.yml`) runs `.github/scripts/sync-bloom-edge-key.sh`
-before it registers the task definition: a new key (64 hex characters from the
-runner's CSPRNG, masked, never printed) goes to SSM
-`/oxy/mention/BLOOM_EDGE_KEY` and to the production Worker's secret
-`BLOOM_EDGE_KEY` together. The deploy role may write SSM but not read it, so the
-key is never read back; while old tasks drain they hold the previous key and
-drop the Worker's headers, which only means the edge identity is not trusted for
-those requests. The beta Worker has no key.
+before it registers the task definition. When SSM has no
+`/oxy/mention/BLOOM_EDGE_KEY`, a key (64 hex characters from the runner's
+CSPRNG, masked, never printed) goes to it and to the production Worker's secret
+`BLOOM_EDGE_KEY` together; when it has one, the release keeps it (the deploy
+role may write SSM but not read it: `put-parameter` without `--overwrite`
+answers ParameterAlreadyExists). A new key is made only on purpose (a leak, a
+Worker that lost its copy): the parameter's owner deletes it, the next release
+(or `deploy-backend-config.yml`) writes a new one to both, and while old tasks
+drain they refuse the Worker's identity.
+
+Until 2026-12-11 every release made a new key. The Worker took it at once, the
+draining tasks refused it for the rollout's eight minutes, every reader behind
+the Worker shared Cloudflare's address in the page limiter (300 a minute), and
+its HTML 429 reached Google as the app's empty page with a 200 (120 posts, 40
+hashtags, 13:15-13:28 Madrid). The Worker now answers such a refusal with a 503,
+`no-store` and the limiter's `Retry-After` (Bloom ADR 0013), or the edge's last
+copy of the page within `stale-if-error`. The beta Worker has no key.
 
 ## Theme before JavaScript
 
