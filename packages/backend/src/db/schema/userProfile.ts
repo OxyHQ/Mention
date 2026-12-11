@@ -269,9 +269,8 @@ export const userSettings = pgTable(
     /**
      * How the profile's page at `/@<handle>` is laid out: `standard` or
      * `publication` (`ProfileLayout` in `@mention/shared-types/profileUrls`).
-     * NULL means the owner never chose, and the page takes the default for the
-     * account's kind (`defaultProfileLayout`: an organization or a channel is a
-     * publication) — so the default can follow the kind without a backfill.
+     * NULL means the owner never chose, and the page is `standard`
+     * (`defaultProfileLayout`, the same for every kind).
      * Validated on write; no CHECK so the hot table's add stays metadata-only.
      */
     profileLayout: text({ enum: PROFILE_LAYOUT_VALUES }),

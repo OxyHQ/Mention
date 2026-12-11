@@ -232,8 +232,7 @@ export interface ProfileRouteAccount {
 /**
  * Whether the account is a MENTION CHANNEL: the publishing product an Oxy
  * `channel` account is here — its posts taking no replies
- * (`utils/channelReplyGate`), its profile a publication by default
- * ({@link defaultProfileLayout}).
+ * (`utils/channelReplyGate`).
  *
  * A REMOTE account Oxy records as `channel` is not one. That is `@oxy.so/federation`
  * reading a fediverse `Group` that only moderators post into (a PeerTube video
@@ -285,16 +284,15 @@ export function isProfileLayout(value: unknown): value is ProfileLayout {
 }
 
 /**
- * The layout an account has until its owner picks one: `publication` for an
- * account operated by several people here (an Oxy `organization`, or a Mention
- * channel), `standard` for everyone else. A remote account is always `standard`:
- * its page mirrors a profile on another server.
+ * The layout an account has until its owner picks one: `standard`, for every
+ * account and every kind. Only an explicit choice (Settings › Profile layout)
+ * makes a page a publication; an organization is not one by default. The
+ * accounts that were Mention channels had that choice recorded for them
+ * (`0191_existing_channels_are_publications`). A remote account is always
+ * `standard`: its page mirrors a profile on another server.
  */
-export function defaultProfileLayout(
-  account: ProfileRouteAccount | null | undefined,
-): ProfileLayout {
-  if (!account || account.isFederated) return 'standard';
-  return account.kind === 'organization' || account.kind === 'channel' ? 'publication' : 'standard';
+export function defaultProfileLayout(_account?: ProfileRouteAccount | null): ProfileLayout {
+  return 'standard';
 }
 
 /**

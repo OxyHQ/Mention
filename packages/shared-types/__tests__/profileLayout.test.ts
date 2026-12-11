@@ -17,13 +17,17 @@ describe('profile layout — how a profile page at /@<handle> is drawn', () => {
     }
   });
 
-  it('defaults an account several people operate here to a publication', () => {
-    expect(defaultProfileLayout({ kind: 'organization' })).toBe('publication');
-    expect(defaultProfileLayout({ kind: 'channel' })).toBe('publication');
-  });
-
-  it('defaults everyone else to standard', () => {
-    for (const kind of ['personal', 'project', 'bot', 'community', null, undefined] as const) {
+  it('defaults every account to standard, an organization and a channel included', () => {
+    for (const kind of [
+      'personal',
+      'organization',
+      'channel',
+      'project',
+      'bot',
+      'community',
+      null,
+      undefined,
+    ] as const) {
       expect(defaultProfileLayout({ kind })).toBe('standard');
     }
     expect(defaultProfileLayout(null)).toBe('standard');
@@ -41,9 +45,11 @@ describe('profile layout — how a profile page at /@<handle> is drawn', () => {
     expect(resolveProfileLayout({ kind: 'channel' }, 'standard')).toBe('standard');
   });
 
-  it('falls back to the default for nothing stored or a value that is no layout', () => {
-    expect(resolveProfileLayout({ kind: 'organization' }, null)).toBe('publication');
-    expect(resolveProfileLayout({ kind: 'organization' })).toBe('publication');
+  it('falls back to standard for nothing stored or a value that is no layout', () => {
+    expect(resolveProfileLayout({ kind: 'organization' }, null)).toBe('standard');
+    expect(resolveProfileLayout({ kind: 'organization' })).toBe('standard');
+    expect(resolveProfileLayout({ kind: 'channel' })).toBe('standard');
+    expect(resolveProfileLayout({ kind: 'channel' }, 'publication')).toBe('publication');
     expect(resolveProfileLayout({ kind: 'personal' }, 'channel')).toBe('standard');
   });
 
