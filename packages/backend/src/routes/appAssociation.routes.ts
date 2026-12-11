@@ -47,15 +47,14 @@ export const ANDROID_APP_IDS = [MENTION_APP_ID, MENTION_NATIVE_APP_ID] as const;
  *   that reach Commons are granted only to the same certificate
  *   (`@oxy.so/services/plugins/withOxySharedPermissions` signs every release
  *   with it and fails the build otherwise), so it is both the upload key and the
- *   key a directly-installed release APK carries.
+ *   key a directly-installed release APK carries. It is also Google Play's
+ *   app-signing key for `org.mention.app` (Play Console -> App integrity, read
+ *   by the owner 2026-12-11), so a copy installed from Play carries it too and
+ *   ANDROID_APP_SIGNING_SHA256 stays empty: it is only for a Play app-signing
+ *   key that is not this one.
  *
  * NOT listed, deliberately:
  *
- * - The Google Play app-signing key. Mention is not yet published on Play, so
- *   none has been read from Play Console. When Play App Signing is enabled, add
- *   its fingerprint (Play Console -> Test and release -> App integrity) through
- *   ANDROID_APP_SIGNING_SHA256, or
- *   every Play-installed copy fails verification.
  * - `FA:C6:17:45:...:3B:9C`, the React Native template DEBUG keystore
  *   (`CN=Android Debug`, password `android`). Its private key ships inside
  *   countless npm packages, so trusting it would let anyone sign an

@@ -410,7 +410,7 @@ Avisos:
 | Pestañas (Home, Clips, Notificaciones, Perfil) con cajón lateral | ✅     | El deslizamiento entre pestañas lo da el runtime Android de Bloom. [`a02953c50`](https://github.com/OxyHQ/Mention/commit/a02953c50)                                                                                                                                                                                                                                         |
 | `/camera` (cámara de posts)                                      | 🟡     | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`.                                                                                                                                                                                                                                                                                                 |
 | Navegador dentro de la app                                       | ✅     | Custom Tab (`Links.kt` de Bloom) solo para http(s). Los esquemas que ejecutan o leen algo (`javascript:`, `data:`, `file:`, `content:`, `intent:`…) no abren nada, en Android y en la web, como la original. `mailto:`, `tel:`, `sms:`, `geo:` y los esquemas de apps (como Allo) siguen yendo al sistema; la original rechazaba también estos últimos en enlaces de posts. |
-| App Links (mention.org, beta.mention.org)                        | 🟡     | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). `ANDROID_APP_SIGNING_SHA256` está vacío: vale solo si Play firma `org.mention.app` con la clave de Oxy.                                                                                                                                                                                                   |
+| App Links (mention.org, beta.mention.org)                        | ✅     | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). Play firma `org.mention.app` con la clave del ecosistema (`B8:AB:37…:A5:8D`, Play Console, 2026-12-11), la que ya lista assetlinks.json: `ANDROID_APP_SIGNING_SHA256` no hace falta.                                                                                                                      |
 | Push                                                             | ❌     | Ver Actividad. Además falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`.                                                                                                                                                                                                                                                         |
 | Build en Play                                                    | 🟡     | 2.3.0 (versionCode 2003000). `android-release.yml` pasa `checkout-path` al builder de oxy, que monta Bloom, oxy, Gemies y Allo como el árbol del dueño y compila el motor de Allo (arm64-v8a, armeabi-v7a, x86_64). Con pista `none` deja el AAB y los APK como artefacto del run; aún no ha subido nada a Play.                                                            |
 
@@ -544,11 +544,10 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
      audio que apruebes.
    - Hasta entonces solo se ven las pistas subidas; el reproductor ya está listo.
 4. **Android (Play).**
-   - Ficha de `org.mention.app` en Play Console.
-   - `ANDROID_APP_SIGNING_SHA256`.
+   - Ficha de `org.mention.app` en Play Console (hecha; firma de Play = clave del ecosistema).
+   - La clave de subida en Play Console → Integridad de la app debe ser también `B8:AB:37…:A5:8D` (la de CI).
+   - En Oxy (staff): el registro de `org.mention.app` con ese certificado (`PUT /applications/:appId/recognition`).
    - Firebase para `org.mention.app` (`google-services.json` nuevo).
-   - En Play Console → Integridad de la app: la clave de subida y la de firma deben ser la del ecosistema
-     (`B8:AB:37:…:A5:8D`); si no, el build de CI no sube o Commons rechaza la app instalada desde Play.
    - Lanzar a mano `android-release.yml` (pista `beta`) para el primer build de prueba abierta.
 5. **Push.** Lo que tienes que preparar tú (el código, el módulo FCM de Bloom y el registro del token, es
    trabajo aparte, sin empezar):

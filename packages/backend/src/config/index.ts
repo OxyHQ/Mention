@@ -393,6 +393,7 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
       | 'silent'
       | undefined,
     APPLE_TEAM_ID: undefined as string | undefined,
+    /** Extra App Links certificates; none, since Play signs `org.mention.app` with the ecosystem key (appAssociation.routes.ts). */
     ANDROID_APP_SIGNING_SHA256: [] as string[],
 
     // A test run opens one pool per worker against one shared server: smaller there.
