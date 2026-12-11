@@ -1,8 +1,24 @@
-/// `/live-rooms/live/<id>` (the original's `LiveRoomRedirect`, what the right rail's rooms and shared links open): the original joined the room's
-/// audio and went to `/live-rooms`; Bloom has no WebRTC audio node yet, so the address is replaced by the room's page, `/live-rooms/<id>`, which
-/// says it is live and who is in it.
+import LiveRooms
+import Profile
+import Session
+
+/// `/live-rooms/live/<id>` (the original's `LiveRoomRedirect`, what the right rail's rooms and shared links open): the room is joined (its sheet
+/// opens, its audio on LiveKit: `joinLiveRoom`) and the address is replaced by `/live-rooms`, as the original's did. Signed out the address is
+/// the room's page instead, which asks to sign in; while the session is read, nothing yet.
 struct LiveRoomLive: View {
   let id: String
+  @Environment(\.profileOxyClient) private var oxy
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
 
-  var body: some View { Redirect(to: id.isEmpty ? "/live-rooms" : "/live-rooms/\(percentEncoded(id))") }
+  var body: some View {
+    Group {
+      if id.isEmpty || session.accountId != none {
+        Redirect(to: "/live-rooms")
+      } else if !session.resolving {
+        Redirect(to: "/live-rooms/\(percentEncoded(id))")
+      }
+    }
+    .task(id: session.accountId ?? "") { _ = joinLiveRoomAsReader(id, oxy: oxy, language: locale.identifier) }
+  }
 }

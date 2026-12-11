@@ -3,15 +3,25 @@
 // read draws the rooms' skeleton; a failed read with nothing to show the offline state with Try again; no room the rooms' art with Create Room.
 // Signed out it is `SessionGate`'s prompt (`agora.signInRequired`), and Create is offered only to a reader who can create.
 //
-// A room's card opens the room's page (`/live-rooms/<id>`). The original opened a live room's audio sheet at once (Syra's LiveKit room);
-// Bloom has no WebRTC audio node yet, so a live room opens its page, which says it is live and who is in it.
+// A live room's card joins it at once (`joinLiveRoom`): the app's `LiveRoomSession` takes it (Syra's room socket and its LiveKit audio) and
+// opens its sheet; a scheduled room's card opens the room's page (`/live-rooms/<id>`), as the original's did.
 
 import Core
 import Home
 import Illustrations
+import Profile
 import QueryContent
 import Session
 import StoryMaker
+
+/// `joinLiveRoom(id)` as the reader in front: the app's room becomes this one, its sheet open, its audio on LiveKit. False, and nothing
+/// joined, with nobody signed in.
+public func joinLiveRoomAsReader(_ id: String, oxy: HTTPClient, language: String) -> Bool {
+  let session = MentionSession.shared
+  guard let me = session.accountId, !id.isEmpty else { return false }
+  LiveRoomSession.shared.join(id, me: me, syra: session.syraClient(language: language), oxy: oxy)
+  return true
+}
 
 /// A section's disc (`w-9 h-9`).
 let LIVE_ROOMS_SECTION_DISC = 36.0
@@ -90,7 +100,11 @@ struct LiveRoomsList: View {
   @State private var creating = false
   @State private var refreshing = false
   @Environment(\.locale) private var locale
+  @Environment(\.profileOxyClient) private var oxy
   private let session = MentionSession.shared
+
+  /// A live room joined (`joinLiveRoom`), its sheet open.
+  func join(_ id: String) { _ = joinLiveRoomAsReader(id, oxy: oxy, language: locale.identifier) }
 
   /// `loadRooms`: the live and the scheduled rooms together; a failed read keeps the rooms already shown.
   func load() async {
@@ -145,7 +159,7 @@ struct LiveRoomsList: View {
             title: String(localized: "agora.liveNow", defaultValue: "Live Now"),
             subtitle: String(localized: "liveRooms.list.liveSubtitle", defaultValue: "Join the conversation"),
             rooms: live,
-            onOpen: { room in onOpen(room.id) },
+            onOpen: { room in join(room.id) },
           )
         }
         if !scheduled.isEmpty {
@@ -173,7 +187,7 @@ struct LiveRoomsList: View {
     .topToolbar(liveRoomsToolbar({ creating = true }))
     .documentTitle("Live Rooms")
     .task(id: session.accountId ?? "") { await load() }
-    // The camera's LIVE setup (its title and who may speak): the room is created and started now, and its page opens.
+    // The camera's LIVE setup (its title and who may speak): the room is created and started now, and joined.
     .task {
       guard let setup = LiveSetupHandoff.shared.take() else { return }
       var draft = LiveRoomDraft()
@@ -186,7 +200,7 @@ struct LiveRoomsList: View {
       }
       let started = await runLiveRoomCommand(syra, room.id, "start")
       Task { await load() }
-      if started { onOpen(room.id) } else { toast(String(localized: "liveRooms.create.startFailed", defaultValue: "Room created but failed to start"), type: "error") }
+      if started { join(room.id) } else { toast(String(localized: "liveRooms.create.startFailed", defaultValue: "Room created but failed to start"), type: "error") }
     }
     .sheet(
       creating,
@@ -194,10 +208,10 @@ struct LiveRoomsList: View {
         BottomSheet {
           CreateRoomSheet(
             onClose: { creating = false },
-            // A room started now opens its page (the original joined its audio); a scheduled one joins the list.
+            // A room started now is joined, its sheet open (the original joined its audio); a scheduled one joins the list.
             onCreated: { room, started in
               Task { await load() }
-              if started { onOpen(room.id) }
+              if started { join(room.id) }
             },
           )
         }
