@@ -35,6 +35,8 @@ export function extractPublicProfileData(
     // rendered/played by viewers as-is. Normalize the stored `null` default to
     // `undefined` so the DTO omits it.
     profileMedia: customization.profileMedia ?? undefined,
+    // How the page is laid out, as its owner chose; absent = the kind's default.
+    profileLayout: doc?.profileLayout ?? undefined,
   };
 }
 

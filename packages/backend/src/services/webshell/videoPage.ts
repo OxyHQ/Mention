@@ -138,11 +138,7 @@ export function videoFactsOf(post: HydratedPost, id: string): VideoFacts | null 
     author,
     ...(handle
       ? {
-          authorUrl: `${config.web.origin}${canonicalProfilePath({
-            username: handle,
-            kind: user.kind,
-            isFederated: user.isFederated,
-          })}`,
+          authorUrl: `${config.web.origin}${canonicalProfilePath({ username: handle })}`,
         }
       : {}),
     ...(text ? { text } : {}),

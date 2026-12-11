@@ -15,7 +15,7 @@
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountKind } from '@oxy.so/core';
 import { handlePathSegment } from '@mention/shared-types/handle';
-import { profileRouteFamily } from '@mention/shared-types/profileUrls';
+import { type ProfileLayout, resolveProfileLayout } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import { schemaOrgProfileType, siteStructuredData } from '@mention/shared-types/seo';
@@ -174,21 +174,32 @@ export interface OxyProfileData {
 }
 
 /**
- * Where a profile canonically lives on the web: `/c/<handle>` for a Mention
- * channel, `/@<handle>` for everyone else — `profileRouteFamily`, the rule the
- * app's own links and redirects read.
+ * Where a profile canonically lives on the web: `/@<handle>`, for every account.
+ * A profile's layout (`ProfileLayout`: a person's page or a publication's)
+ * chooses the page, never the URL; the retired `/c/<handle>` family redirects
+ * here.
  *
  * ONE definition, so the OG `og:url` a crawler reads and the redirect a browser
  * follows cannot disagree — a canonical URL that redirects is a canonical URL
  * that is wrong.
  */
-export function canonicalProfilePath(
-  profile: Pick<OxyProfileData, 'username' | 'kind' | 'isFederated'>,
-): string {
-  const username = profile.username ?? '';
-  return profileRouteFamily(profile) === 'channel'
-    ? `/c/${handlePathSegment(username)}`
-    : `/@${handlePathSegment(username)}`;
+export function canonicalProfilePath(profile: Pick<OxyProfileData, 'username'>): string {
+  return `/@${handlePathSegment(profile.username ?? '')}`;
+}
+
+/**
+ * How a profile's page is laid out: its owner's stored choice
+ * ({@link ProfileSeoFacts.profileLayout}) or the default for its kind
+ * (`resolveProfileLayout`), a remote account always `standard`.
+ */
+export function profilePageLayout(
+  profile: Pick<OxyProfileData, 'username' | 'kind' | 'isFederated' | 'type'>,
+  facts: Pick<ProfileSeoFacts, 'profileLayout'> = {},
+): ProfileLayout {
+  return resolveProfileLayout(
+    { kind: profile.kind, isFederated: isFederatedProfile(profile) },
+    facts.profileLayout,
+  );
 }
 
 /**
@@ -409,6 +420,8 @@ export interface ProfileSeoFacts {
   repostsCount?: number;
   repliesCount?: number;
   remote?: RemoteProfileStats;
+  /** The layout the owner chose for the page; absent = the kind's default ({@link profilePageLayout}). */
+  profileLayout?: ProfileLayout;
 }
 
 /** One step of a page's breadcrumb trail. */
@@ -470,8 +483,8 @@ export function interactionCounter(action: InteractionAction, count: number | nu
  * for local and federated handles — both resolve through the Oxy API. Returns
  * null when the handle is unknown (no `username`).
  *
- * The JSON-LD is Google's `ProfilePage`: the person (or organization) as
- * `mainEntity`, with their followers as `interactionStatistic` and what they
+ * The JSON-LD is Google's `ProfilePage`: the person (or organization — a
+ * publication's page presents one, {@link profilePageLayout}) as `mainEntity`, with their followers as `interactionStatistic` and what they
  * did — posts written, accounts followed — as `agentInteractionStatistic`.
  *
  * A federated account is an Oxy account minted the day Mention first resolved
@@ -561,7 +574,11 @@ export function mapProfileOg(
       ...(createdAt ? { dateCreated: createdAt } : {}),
       ...(data.updatedAt ? { dateModified: data.updatedAt } : {}),
       mainEntity: {
-        '@type': schemaOrgProfileType({ ...data, isFederated: isFederatedProfile(data) }),
+        '@type': schemaOrgProfileType({
+          ...data,
+          isFederated: isFederatedProfile(data),
+          layout: profilePageLayout(data, facts),
+        }),
         ...(data.id ? { identifier: data.id } : {}),
         name,
         alternateName: `@${username}`,
@@ -775,7 +792,7 @@ export function mapPostOg(
       '@type': 'SocialMediaPosting',
       url,
       identifier: id,
-      ...postPage(url, author, handle, user, snippet),
+      ...postPage(url, author, handle, snippet),
       headline: cutAtWord(bodyText || `A post by ${author} on ${brand}`, HEADLINE_LENGTH),
       ...(bodyText ? { text: bodyText } : {}),
       ...(createdAt ? { datePublished: createdAt } : {}),
@@ -799,18 +816,13 @@ function postPage(
   url: string,
   author: string,
   handle: string | null,
-  user: HydratedPost['user'],
   snippet: string,
 ): Record<string, unknown> {
   const profile = handle
     ? [
         {
           name: author,
-          url: `${WEB_ORIGIN}${canonicalProfilePath({
-            username: handle,
-            kind: user.kind,
-            isFederated: user.isFederated,
-          })}`,
+          url: `${WEB_ORIGIN}${canonicalProfilePath({ username: handle })}`,
         },
       ]
     : [];
@@ -825,8 +837,8 @@ function postPage(
 
 /**
  * A post's author as schema.org reads one. Its `url` is the author's canonical
- * profile — `/c/` for a Mention channel, the same rule {@link canonicalProfilePath}
- * applies — because a profile link that redirects is not the profile.
+ * profile — `/@<handle>`, the rule {@link canonicalProfilePath} applies — because
+ * a profile link that redirects is not the profile.
  */
 function authorJsonLd(
   user: HydratedPost['user'],
@@ -845,11 +857,7 @@ function authorJsonLd(
     alternateName: handle ? `@${handle}` : name,
     ...(handle
       ? {
-          url: `${WEB_ORIGIN}${canonicalProfilePath({
-            username: handle,
-            kind: user.kind,
-            isFederated: user.isFederated,
-          })}`,
+          url: `${WEB_ORIGIN}${canonicalProfilePath({ username: handle })}`,
         }
       : {}),
     ...(image ? { image } : {}),

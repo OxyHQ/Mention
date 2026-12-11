@@ -1,4 +1,5 @@
 import { isFollowingFeedSort } from '@mention/shared-types/feed';
+import { isProfileLayout, type ProfileLayout } from '@mention/shared-types/profileUrls';
 import { Router, type Response } from 'express';
 import type { ProfileMedia } from '../db/userProfile/userSettingsRecord';
 import { deleteUserBehavior } from '../db/userProfile/userBehaviorRepository';
@@ -49,6 +50,20 @@ import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval'
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
 const router = Router();
+
+/** What a `profileLayout` in a request body is refused with. */
+const PROFILE_LAYOUT_ERROR = "profileLayout must be 'standard', 'publication' or null";
+/** A `profileLayout` that is neither a layout nor `null`. */
+const INVALID_PROFILE_LAYOUT = Symbol('invalid profileLayout');
+
+/**
+ * A `profileLayout` from a request body as it is written: a layout, `null` (back
+ * to the kind's default), or {@link INVALID_PROFILE_LAYOUT}.
+ */
+function profileLayoutWrite(value: unknown): ProfileLayout | null | typeof INVALID_PROFILE_LAYOUT {
+  if (value === null) return null;
+  return isProfileLayout(value) ? value : INVALID_PROFILE_LAYOUT;
+}
 
 /**
  * The public Syra preview is a fixed 30-second clip. A profile song's start
@@ -206,6 +221,9 @@ router.get(
       // a manual repair) must not read as consent to name a writer.
       return sendSuccessResponse(res, 200, {
         channel: { signPosts: settings?.channelAccount?.signPosts === true },
+        // The layout its owner chose for the channel's page, `null` when none was
+        // (the page then takes the kind's default, a publication).
+        profileLayout: settings?.profileLayout ?? null,
       });
     } catch (err) {
       logger.error('[ProfileSettings] Error fetching operated account settings:', {
@@ -227,7 +245,9 @@ router.get(
  * the route takes an id at all.
  *
  * It is deliberately NOT a general "write someone else's settings" endpoint. The
- * body accepts exactly one field, and authorization is `assertCanPublishAsAccount`
+ * body accepts exactly two fields — `channel.signPosts` (a channel only) and
+ * `profileLayout` (how the operated account's page is laid out, `null` back to
+ * the kind's default) — and authorization is `assertCanPublishAsAccount`
  * — the same gate the publish path uses, which answers "may this person act for
  * that account" out of Oxy's account graph rather than a Mention-side copy. Using
  * the same gate is what keeps the two answers from drifting: whoever may publish
@@ -246,13 +266,29 @@ router.put(
         return sendErrorResponse(res, 400, 'Bad Request', validationError);
       }
 
-      const signPosts = (req.body as { channel?: { signPosts?: unknown } } | undefined)?.channel
-        ?.signPosts;
+      const body = req.body as
+        | { channel?: { signPosts?: unknown }; profileLayout?: unknown }
+        | undefined;
+      const signPosts = body?.channel?.signPosts;
+      const hasSignPosts = signPosts !== undefined;
+      const hasLayout = body?.profileLayout !== undefined;
+      if (!hasSignPosts && !hasLayout) {
+        return sendErrorResponse(
+          res,
+          400,
+          'Bad Request',
+          'Send channel.signPosts or profileLayout',
+        );
+      }
       // Strictly boolean: this decides whether the human who wrote a post is
       // disclosed, so a truthy non-boolean (`"false"` from a form, `1`) must not
       // read as consent to disclose.
-      if (typeof signPosts !== 'boolean') {
+      if (hasSignPosts && typeof signPosts !== 'boolean') {
         return sendErrorResponse(res, 400, 'Bad Request', 'channel.signPosts must be a boolean');
+      }
+      const layout = hasLayout ? profileLayoutWrite(body?.profileLayout) : undefined;
+      if (layout === INVALID_PROFILE_LAYOUT) {
+        return sendErrorResponse(res, 400, 'Bad Request', PROFILE_LAYOUT_ERROR);
       }
 
       let authorKind: AccountKind | null;
@@ -277,7 +313,12 @@ router.put(
       // that one without resolving anything, so `authorKind` is `null`) — writing
       // the field onto a personal settings row would be storing a control that
       // nothing reads.
-      if (authorKind !== 'channel') {
+      //
+      // `profileLayout` is the page of ANY account the caller operates (a channel,
+      // an organization, a project…), so it needs only a resolved kind: `null`
+      // means the target is the caller's own account, whose layout goes through
+      // `PUT /settings` like the rest of their own settings.
+      if (authorKind === null || (hasSignPosts && authorKind !== 'channel')) {
         return sendErrorResponse(res, 400, 'Bad Request', 'That account cannot be published as');
       }
 
@@ -289,12 +330,19 @@ router.put(
       // from the retired `channels` table it used to live beside. Renaming
       // either side to match the other would be a breaking change to the half
       // that is not broken.
-      const record = await updateUserSettings(targetUserId, {
-        set: { 'channelAccount.signPosts': signPosts },
-      });
+      const set: Record<string, unknown> = {};
+      const unset: Record<string, ''> = {};
+      if (hasSignPosts) set['channelAccount.signPosts'] = signPosts;
+      if (layout === null) unset.profileLayout = '';
+      else if (layout !== undefined) set.profileLayout = layout;
+      const record = await updateUserSettings(targetUserId, { set, unset });
 
       return sendSuccessResponse(res, 200, {
-        channel: { signPosts: record.channelAccount?.signPosts === true },
+        // Only a channel has a byline; another kind's answer carries none.
+        ...(authorKind === 'channel'
+          ? { channel: { signPosts: record.channelAccount?.signPosts === true } }
+          : {}),
+        profileLayout: record.profileLayout ?? null,
       });
     } catch (err) {
       logger.error('[ProfileSettings] Error updating operated account settings:', {
@@ -324,6 +372,7 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
       notificationPreferences,
       externalEmbeds,
       fediversePreferredLanguage,
+      profileLayout,
     } = req.body || {};
 
     // Dot-notation leaf paths mapped to the value to store. The values are
@@ -673,6 +722,18 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
         }
         update.fediversePreferredLanguage = canonical;
       }
+    }
+
+    // How the account's own page is laid out (`standard` | `publication`); `null`
+    // goes back to the default for the account's kind. Anything else is refused
+    // rather than stored: the page reads the column without re-validating it.
+    if (profileLayout !== undefined) {
+      const layout = profileLayoutWrite(profileLayout);
+      if (layout === INVALID_PROFILE_LAYOUT) {
+        return sendErrorResponse(res, 400, 'Bad Request', PROFILE_LAYOUT_ERROR);
+      }
+      if (layout === null) unset.profileLayout = '';
+      else update.profileLayout = layout;
     }
 
     const operation: { $set?: Record<string, unknown>; $unset?: Record<string, ''> } = {};

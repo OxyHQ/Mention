@@ -1,4 +1,5 @@
 import type { FollowingFeedSort } from '@mention/shared-types';
+import type { ProfileLayout } from '@mention/shared-types/profileUrls';
 /**
  * `UserSettingsRecord` — the ONE shape a user's settings have once they leave
  * the database.
@@ -209,6 +210,12 @@ export interface UserSettingsRecord {
   oxyUserId: string;
   appearance: AppearanceSettings;
   profileHeaderImage?: string;
+  /**
+   * How the profile's page is laid out, as its owner chose. ABSENT when they
+   * never chose: the page then takes `defaultProfileLayout` for the account's
+   * kind (`resolveProfileLayout`), which is why the default is not stored.
+   */
+  profileLayout?: ProfileLayout;
   privacy: PrivacySettings;
   profileCustomization: ProfileCustomization;
   /**

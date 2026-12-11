@@ -820,26 +820,23 @@ describe('webShell routes (integration)', () => {
     },
   );
 
-  it.each(['/@', '/c/'])(
-    'withholds canonical metadata from a transport handle at %s',
-    async (prefix) => {
-      stubFetch({
-        ok: true,
-        body: {
-          data: {
-            ...canonicalIdentity,
-            externalIdentities: [provenAlias('ssr-proven@threads.net')],
-          },
+  it.each(['/@'])('withholds canonical metadata from a transport handle at %s', async (prefix) => {
+    stubFetch({
+      ok: true,
+      body: {
+        data: {
+          ...canonicalIdentity,
+          externalIdentities: [provenAlias('ssr-proven@threads.net')],
         },
-      });
+      },
+    });
 
-      const res = await request(makeApp())
-        .get(`${prefix}ssr-transport@bridge.example`)
-        .set('User-Agent', 'Twitterbot/1.0');
+    const res = await request(makeApp())
+      .get(`${prefix}ssr-transport@bridge.example`)
+      .set('User-Agent', 'Twitterbot/1.0');
 
-      expectNoCanonicalProfile(res);
-    },
-  );
+    expectNoCanonicalProfile(res);
+  });
 
   it.each([
     { label: 'missing', proof: undefined },
@@ -977,13 +974,29 @@ describe('webShell routes (integration)', () => {
     });
   });
 
-  it('permanently redirects a channel from the person-shaped URL to its canonical URL', async () => {
+  it("serves a channel at /@<handle> as a publication's page, an Organization", async () => {
     stubFetch({ ok: true, body: { data: { username: 'news', kind: 'channel' } } });
 
     const res = await request(makeApp()).get('/@news');
 
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@news">',
+    );
+    expect(res.text).toContain('"@type":"ProfilePage"');
+    expect(res.text).toContain('"@type":"Organization"');
+  });
+
+  it.each([
+    ['/c/news', '/@news'],
+    ['/c/news/', '/@news'],
+    ['/c/news/about', '/@news/about'],
+    ['/c/news@example.org', '/@news@example.org'],
+  ])('permanently redirects the retired %s to %s', async (from, to) => {
+    const res = await request(makeApp()).get(from);
+
     expect(res.status).toBe(301);
-    expect(res.headers.location).toBe('/c/news');
+    expect(res.headers.location).toBe(to);
   });
 
   it('renders a federated profile root with accented identity in head metadata', async () => {

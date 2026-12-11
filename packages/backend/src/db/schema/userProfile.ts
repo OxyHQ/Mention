@@ -1,4 +1,5 @@
 import { FOLLOWING_FEED_SORTS, type FollowingFeedSort } from '@mention/shared-types/feed';
+import type { ProfileLayout } from '@mention/shared-types/profileUrls';
 /**
  * Per-viewer state: `user_behaviors` (+ its three preference child tables) and
  * `user_settings` (+ its label-action child table).
@@ -35,6 +36,11 @@ export const POST_READ_MORE_ACTIONS = ['openPost', 'expandInline'] as const;
 
 /** `PrivacySettings.profileVisibility`. */
 export const PROFILE_VISIBILITIES = ['public', 'private', 'followers_only'] as const;
+/** `ProfileLayout`'s values, as the column's enum (a tuple, which Drizzle needs). */
+export const PROFILE_LAYOUT_VALUES = [
+  'standard',
+  'publication',
+] as const satisfies readonly ProfileLayout[];
 
 /** `LabelAction.action`. */
 export const LABEL_PREFERENCE_ACTIONS = ['hide', 'warn', 'blur', 'show'] as const;
@@ -260,6 +266,15 @@ export const userSettings = pgTable(
 
     /** An Oxy file id for the profile banner. Mention-owned; emitted as AP `image`. */
     profileHeaderImage: text(),
+    /**
+     * How the profile's page at `/@<handle>` is laid out: `standard` or
+     * `publication` (`ProfileLayout` in `@mention/shared-types/profileUrls`).
+     * NULL means the owner never chose, and the page takes the default for the
+     * account's kind (`defaultProfileLayout`: an organization or a channel is a
+     * publication) — so the default can follow the kind without a backfill.
+     * Validated on write; no CHECK so the hot table's add stays metadata-only.
+     */
+    profileLayout: text({ enum: PROFILE_LAYOUT_VALUES }),
 
     // ── privacy ──
     privacyProfileVisibility: text({ enum: PROFILE_VISIBILITIES }).notNull().default('public'),

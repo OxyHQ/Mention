@@ -2,7 +2,7 @@
  * What a search engine is told about an apex page the app shell answers.
  *
  * Every apex path that is not a federation endpoint, an asset or one of the web
- * shell's own pages (`/`, `/@…`, `/p/…`, `/c/…`, `/hashtag/…`) is answered with
+ * shell's own pages (`/`, `/@…`, `/p/…`, `/c/<handle>` redirects, `/hashtag/…`) is answered with
  * the SPA's `index.html` (the shell Worker's `not_found_handling`). Before this,
  * every one of those answered `200` with the bare shell: no canonical, no
  * robots, the title "Mention" — `/random-garbage`, `/settings` and `/search?q=`
@@ -14,7 +14,7 @@
  *   app's own not-found screen as before.
  * - Every other app route is `noindex` by `X-Robots-Tag`, UNLESS it has a page
  *   the web shell renders with its own content (an SSR frame): `/`, `/explore`,
- *   `/p/<id>`, `/c/<handle>`, `/hashtag/<tag>` and `/watch/<id>` (`INDEXED_PATHS`). The rest
+ *   `/p/<id>`, `/hashtag/<tag>` and `/watch/<id>` (`INDEXED_PATHS`). The rest
  *   (`/videos`, `/watch/<id>`, `/lists`, `/channels`, a signed-in tool, an edit
  *   form, a post's list of reposts …) is an empty shell to a crawler that cannot
  *   run the app: nothing there to index, and each indexed one is a soft 404. Its
@@ -82,7 +82,6 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
 const INDEXED_PATHS: ReadonlyMap<string, number> = new Map([
   ['explore', 1],
   ['p', 2],
-  ['c', 2],
   ['hashtag', 2],
   ['watch', 2],
 ]);

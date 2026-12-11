@@ -57,8 +57,8 @@ export function toCachedUser(userId: string, userData: OxyUser): CachedUserSumma
     // (a string, 101, 1.5) is dropped rather than clamped: absent reads as "unknown".
     trustScore: parseTrustScore(userData),
     // The account classification, passed through UNCHANGED like every other Oxy
-    // user field. It is what tells a renderer to link a channel's post to
-    // `/c/<handle>`, and what `services/accounts/publishAsAccount` reads server-side.
+    // user field. It is what decides a profile's default layout (an organization or
+    // a channel is a publication), and what `services/accounts/publishAsAccount` reads server-side.
     kind: userData.kind,
     character: userData.character,
     color: userData.color,

@@ -74,9 +74,13 @@ vi.mock('@oxy.so/core/server', () => ({
  */
 vi.mock('../../db/userProfile/userSettingsRepository', () => ({
   updateUserSettings: vi.fn(
-    async (oxyUserId: string, update: { set?: Record<string, unknown> }) => {
+    async (
+      oxyUserId: string,
+      update: { set?: Record<string, unknown>; unset?: Record<string, ''> },
+    ) => {
       const doc = getDoc(oxyUserId);
       for (const [path, value] of Object.entries(update.set ?? {})) setDot(doc, path, value);
+      for (const path of Object.keys(update.unset ?? {})) setDot(doc, path, undefined);
       return JSON.parse(JSON.stringify(doc));
     },
   ),
@@ -165,7 +169,7 @@ describe('PUT /profile/settings/:userId — an operated account', () => {
       .send({ channel: { signPosts: true } })
       .expect(200);
 
-    expect(res.body.data).toEqual({ channel: { signPosts: true } });
+    expect(res.body.data).toEqual({ channel: { signPosts: true }, profileLayout: null });
     // Written against the CHANNEL's row, never the caller's — the whole point of
     // the route is that the target is not the authenticated subject.
     expect(store.get(CHANNEL)).toMatchObject({ channelAccount: { signPosts: true } });
@@ -182,7 +186,7 @@ describe('PUT /profile/settings/:userId — an operated account', () => {
       .send({ channel: { signPosts: false } })
       .expect(200);
 
-    expect(res.body.data).toEqual({ channel: { signPosts: false } });
+    expect(res.body.data).toEqual({ channel: { signPosts: false }, profileLayout: null });
     expect(store.get(CHANNEL)).toMatchObject({ channelAccount: { signPosts: false } });
   });
 
@@ -243,9 +247,112 @@ describe('PUT /profile/settings/:userId — an operated account', () => {
     expect(store.has(CHANNEL)).toBe(false);
   });
 
-  it('refuses a body with no channel block at all', async () => {
+  it('refuses a body with no channel block and no profileLayout', async () => {
     await request(app).put(`/profile/settings/${CHANNEL}`).send({}).expect(400);
     expect(store.has(CHANNEL)).toBe(false);
+  });
+
+  it("sets a channel's profileLayout, and null puts it back to the kind's default", async () => {
+    const set = await request(app)
+      .put(`/profile/settings/${CHANNEL}`)
+      .send({ profileLayout: 'standard' })
+      .expect(200);
+    expect(set.body.data).toEqual({ channel: { signPosts: false }, profileLayout: 'standard' });
+    expect(store.get(CHANNEL)).toMatchObject({ profileLayout: 'standard' });
+
+    const cleared = await request(app)
+      .put(`/profile/settings/${CHANNEL}`)
+      .send({ profileLayout: null })
+      .expect(200);
+    expect(cleared.body.data).toEqual({ channel: { signPosts: false }, profileLayout: null });
+    expect(store.get(CHANNEL)?.profileLayout).toBeUndefined();
+  });
+
+  it('sets the byline and the layout in one request', async () => {
+    const res = await request(app)
+      .put(`/profile/settings/${CHANNEL}`)
+      .send({ channel: { signPosts: true }, profileLayout: 'publication' })
+      .expect(200);
+    expect(res.body.data).toEqual({ channel: { signPosts: true }, profileLayout: 'publication' });
+  });
+
+  /**
+   * `profileLayout` is the page of any account the caller operates, so the
+   * organization refused a byline above is allowed a layout — and its answer
+   * carries no byline, which only a channel has.
+   */
+  it('sets the profileLayout of an ORGANIZATION the caller operates', async () => {
+    const res = await request(app)
+      .put(`/profile/settings/${ORGANIZATION}`)
+      .send({ profileLayout: 'standard' })
+      .expect(200);
+    expect(res.body.data).toEqual({ profileLayout: 'standard' });
+    expect(store.get(ORGANIZATION)).toMatchObject({ profileLayout: 'standard' });
+  });
+
+  it('still refuses a byline on an organization sent together with a layout', async () => {
+    await request(app)
+      .put(`/profile/settings/${ORGANIZATION}`)
+      .send({ channel: { signPosts: true }, profileLayout: 'standard' })
+      .expect(400);
+    expect(store.has(ORGANIZATION)).toBe(false);
+  });
+
+  it("refuses the caller's own layout here — that goes through PUT /settings", async () => {
+    await request(app)
+      .put(`/profile/settings/${CALLER}`)
+      .send({ profileLayout: 'publication' })
+      .expect(400);
+    expect(store.has(CALLER)).toBe(false);
+  });
+
+  it('refuses an account the caller does not operate, layout or not', async () => {
+    await request(app)
+      .put(`/profile/settings/${OTHER_CHANNEL}`)
+      .send({ profileLayout: 'standard' })
+      .expect(403);
+    expect(store.has(OTHER_CHANNEL)).toBe(false);
+  });
+
+  it.each([
+    ['a value that is no layout', 'channel'],
+    ['a capitalised layout', 'Publication'],
+    ['a number', 1],
+    ['an object', {}],
+  ])('refuses %s as a profileLayout', async (_label, value) => {
+    await request(app)
+      .put(`/profile/settings/${CHANNEL}`)
+      .send({ profileLayout: value })
+      .expect(400);
+    expect(store.has(CHANNEL)).toBe(false);
+  });
+});
+
+describe("PUT /profile/settings — the caller's own profileLayout", () => {
+  beforeEach(() => {
+    store.clear();
+    vi.clearAllMocks();
+  });
+
+  it('stores a layout the owner picks, and null clears it', async () => {
+    const set = await request(app)
+      .put('/profile/settings')
+      .send({ profileLayout: 'publication' })
+      .expect(200);
+    expect(set.body.data).toMatchObject({ profileLayout: 'publication' });
+    expect(store.get(CALLER)).toMatchObject({ profileLayout: 'publication' });
+
+    await request(app).put('/profile/settings').send({ profileLayout: null }).expect(200);
+    expect(store.get(CALLER)?.profileLayout).toBeUndefined();
+  });
+
+  it.each([
+    ['a value that is no layout', 'channel'],
+    ['an empty string', ''],
+    ['a boolean', true],
+  ])('refuses %s', async (_label, value) => {
+    await request(app).put('/profile/settings').send({ profileLayout: value }).expect(400);
+    expect(store.has(CALLER)).toBe(false);
   });
 });
 
@@ -288,7 +395,15 @@ describe('GET /profile/settings/:userId/channel — an operated channel', () => 
 
     const res = await request(app).get(`/profile/settings/${CHANNEL}/channel`).expect(200);
 
-    expect(res.body.data).toEqual({ channel: { signPosts: true } });
+    expect(res.body.data).toEqual({ channel: { signPosts: true }, profileLayout: null });
+  });
+
+  it('reads back the layout an operator chose for the channel', async () => {
+    store.set(CHANNEL, { oxyUserId: CHANNEL, profileLayout: 'standard' });
+
+    const res = await request(app).get(`/profile/settings/${CHANNEL}/channel`).expect(200);
+
+    expect(res.body.data).toEqual({ channel: { signPosts: false }, profileLayout: 'standard' });
   });
 
   it('reads back a signPosts that is off', async () => {
@@ -296,7 +411,7 @@ describe('GET /profile/settings/:userId/channel — an operated channel', () => 
 
     const res = await request(app).get(`/profile/settings/${CHANNEL}/channel`).expect(200);
 
-    expect(res.body.data).toEqual({ channel: { signPosts: false } });
+    expect(res.body.data).toEqual({ channel: { signPosts: false }, profileLayout: null });
   });
 
   /**
@@ -307,7 +422,7 @@ describe('GET /profile/settings/:userId/channel — an operated channel', () => 
   it('answers false for a channel with no settings row', async () => {
     const res = await request(app).get(`/profile/settings/${CHANNEL}/channel`).expect(200);
 
-    expect(res.body.data).toEqual({ channel: { signPosts: false } });
+    expect(res.body.data).toEqual({ channel: { signPosts: false }, profileLayout: null });
     // The read must not conjure a row for a channel that has none.
     expect(store.has(CHANNEL)).toBe(false);
   });
@@ -339,7 +454,7 @@ describe('GET /profile/settings/:userId/channel — an operated channel', () => 
 
     const res = await request(app).get(`/profile/settings/${CHANNEL}/channel`).expect(200);
 
-    expect(res.body.data).toEqual({ channel: { signPosts: false } });
+    expect(res.body.data).toEqual({ channel: { signPosts: false }, profileLayout: null });
   });
 
   /**
