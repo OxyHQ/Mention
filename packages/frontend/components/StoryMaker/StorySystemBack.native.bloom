@@ -8,7 +8,10 @@ public struct StorySystemBack: View {
   let content: View
 
   public var body: some View {
-    // A box of its own to take BACK: a view value takes no `.onBack` on Android.
-    ZStack { content }.onBack { action() }
+    // A box of its own takes BACK (a view value takes no `.onBack` on Android), inside the body's root: on the root `.onBack` is a
+    // screen's and would draw its toolbar (the back arrow and the sheet's close) over the editor.
+    ZStack {
+      ZStack { content }.onBack { action() }
+    }
   }
 }
