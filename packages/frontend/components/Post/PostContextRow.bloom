@@ -32,7 +32,8 @@ struct PostContextLine: View, Equatable {
         } else {
           Icon(.repeat2).size("13").foregroundStyle(.muted)
         }
-        Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+        // PostItem's `shrink` with one line: a long "Liked by A, B and N others" ends in an ellipsis inside the column.
+        Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
       }
     }
     .frame(height: POST_CONTEXT_ROW_HEIGHT)
@@ -68,6 +69,7 @@ struct PostCrosspostLine: View {
       .weight(.semibold)
       .foregroundStyle(.muted)
       .lineLimit(1)
+      .shrink(.normal)
     }
     .frame(height: POST_CONTEXT_ROW_HEIGHT)
   }

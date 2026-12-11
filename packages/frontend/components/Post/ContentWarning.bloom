@@ -6,7 +6,7 @@
 let ITEM_WARNING_DISC = 36.0
 
 /// `ContentWarning`: closed, a card that stands for the post's body and everything under it
-/// ("CONTENT WARNING", the author's words, a "Show" pill); opened, one line that closes it again.
+/// ("CONTENT WARNING", the author's words, its "Show" Button); opened, one line that closes it again.
 struct PostWarningGate: View {
   let warning: String
   let open: Bool
@@ -22,11 +22,7 @@ struct PostWarningGate: View {
         .foregroundStyle(.muted)
         .lineLimit(1)
         .shrink(.normal)
-        Text(String(localized: "post.contentWarningHide", defaultValue: "Hide"))
-        .font(.sm)
-        .weight(.semibold)
-        .foregroundStyle(.primary)
-        .onPress { onToggle() }
+        Button(String(localized: "post.contentWarningHide", defaultValue: "Hide")).style(.plain).tint(.accent).size(.compact).onPress { onToggle() }
       }
       .padding(.bottom, "6")
     } else {
@@ -49,14 +45,7 @@ struct PostWarningGate: View {
           }
           .grow()
           .shrink(.normal)
-          Text(String(localized: "post.contentWarningShow", defaultValue: "Show"))
-          .font(.sm)
-          .weight(.semibold)
-          .foregroundStyle(.onPrimary)
-          .padding(.horizontal, "14")
-          .padding(.vertical, "6")
-          .background(.primary)
-          .corner(.full)
+          Button(String(localized: "post.contentWarningShow", defaultValue: "Show")).style(.solid).shape(.pill).size(.compact).onPress { onToggle() }
         }
         .padding(.all, .md)
         .background(.mutedFill)

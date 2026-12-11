@@ -49,53 +49,46 @@ struct PostNoteCard: View {
       VStack(alignment: .leading, spacing: .none) {
         if collapsed {
           Text(note.text).font("14").leading("20px").lineLimit(3)
-          Text(String(localized: "communityNotes.card.more", defaultValue: "Show more"))
-          .font("14")
-          .weight(.semibold)
-          .foregroundStyle(.primary)
+          Button(String(localized: "communityNotes.card.more", defaultValue: "Show more"))
+          .style(.plain)
+          .tint(.accent)
+          .size(.compact)
+          .alignSelf(.start)
+          .onPress { expanded = true }
         } else {
           Text(note.text).font("14").leading("20px")
         }
       }
+      // The whole collapsed body opens it, as the original's Pressable around the words and "Show more".
       .onPress { if collapsed { expanded = true } }
+      // The note's actions (CommunityNoteCard's `flex-row flex-wrap gap-2`): pills on the background, wrapping on a narrow column.
       HStack(spacing: .sm) {
         if let first = note.sourceUrls.first {
-          Card {
-            HStack(alignment: .center, spacing: .xs) {
-              Icon(.linkM).size("14")
-              Text(
-                note.sourceUrls.count
-                  > 1 ? "\(String(localized: "communityNotes.card.sources", defaultValue: "Sources")) (\(note.sourceUrls.count))" : String(
-                  localized: "communityNotes.card.source",
-                  defaultValue: "Source",
-                ),
-              )
-              .font(.sm)
-              .weight(.semibold)
-            }
-            .padding(.horizontal, .md)
-            .padding(.vertical, "6")
-            .background(.background)
-            .corner(.full)
+          Button {
+            Icon(.linkM)
+            Text(
+              note.sourceUrls.count
+                > 1 ? "\(String(localized: "communityNotes.card.sources", defaultValue: "Sources")) (\(note.sourceUrls.count))" : String(
+                localized: "communityNotes.card.source",
+                defaultValue: "Source",
+              ),
+            )
           }
-          .style(.plain)
+          .colors(.background, .foreground)
+          .shape(.pill)
+          .size(.compact)
           .onPress { onSource(first) }
         }
-        Card {
-          HStack(alignment: .center, spacing: .xs) {
-            Icon(.information).size("14")
-            Text(String(localized: "communityNotes.card.about", defaultValue: "About this note"))
-            .font(.sm)
-            .weight(.semibold)
-          }
-          .padding(.horizontal, .md)
-          .padding(.vertical, "6")
-          .background(.background)
-          .corner(.full)
+        Button {
+          Icon(.information)
+          Text(String(localized: "communityNotes.card.about", defaultValue: "About this note"))
         }
-        .style(.plain)
+        .colors(.background, .foreground)
+        .shape(.pill)
+        .size(.compact)
         .onPress { onAbout() }
       }
+      .wrap()
     }
     .padding(.all, .md)
     .frame(width: .full)
