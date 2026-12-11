@@ -311,7 +311,7 @@ struct ConnectionsInviteBanner: View {
   var body: some View {
     Card {
       HStack(alignment: .center, spacing: "10") {
-        IconCircle(Icon(.groupFill)).size(.md)
+        IconCircle(.groupFill).size(.md)
         VStack(alignment: .leading, spacing: .none) {
           Text(String(localized: "settings.inviteContacts.inviteBannerTitle", defaultValue: "Invite friends from your contacts"))
           .font(.md)
