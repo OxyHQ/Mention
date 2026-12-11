@@ -210,7 +210,7 @@ struct StoryTextTool: View {
     Card {
       HStack(alignment: .center, spacing: .xs) {
         Icon(glyph).size(.md).foregroundStyle(.white).accessibilityHidden(true)
-        Text(title).font(.md).weight(.semibold).foregroundStyle(.white)
+        Text(title).font(.md).weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
       }
       .justify(.center)
       .frame(width: .full, height: STORY_TEXT_CHIP)

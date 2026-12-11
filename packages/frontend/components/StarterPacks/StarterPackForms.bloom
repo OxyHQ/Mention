@@ -188,7 +188,7 @@ struct StarterPackCreateForm: View {
             Text(String(localized: "lists.create.members", defaultValue: "Members")).font("14").foreground(.muted).padding(.bottom, "6")
             for member in members {
               HStack(spacing: "10") {
-                Text("@\(member.username)")
+                Text("@\(member.username)").lineLimit(1).shrink(.normal)
                 Button(String(localized: "lists.create.remove", defaultValue: "Remove")).style(.plain).tint(.danger).size(.compact).onPress { remove(member.id) }
               }
               .align(.center)

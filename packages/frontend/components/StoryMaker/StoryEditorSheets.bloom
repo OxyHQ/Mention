@@ -119,7 +119,7 @@ struct StoryShareSheet: View {
     HStack(alignment: .center, spacing: .md) {
       picture
       VStack(alignment: .leading, spacing: .none) {
-        Text(title).font(.lg).weight(.semibold)
+        Text(title).font(.lg).weight(.semibold).lineLimit(1)
         Text(detail).font(.md).foregroundStyle(.muted).lineLimit(1)
       }
       .grow()
@@ -194,7 +194,7 @@ struct StoryMoreSheet: View {
     Card {
       HStack(alignment: .center, spacing: .md) {
         Icon(glyph).size(.lg).accessibilityHidden(true)
-        Text(title).font(.md).grow()
+        Text(title).font(.md).lineLimit(1).grow().shrink(.normal)
       }
       .padding(.vertical, .sm)
       .frame(width: .full)

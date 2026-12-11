@@ -60,8 +60,8 @@ public struct PostLanguageSheet: View {
           for language in postTranslateTargets(options) {
             Card {
               HStack(alignment: .center, spacing: .sm) {
-                Text(language.nativeName).font("16").weight(.medium).foregroundStyle(.foreground).grow()
-                Text(language.englishName).font(.sm).foregroundStyle(.muted)
+                Text(language.nativeName).font("16").weight(.medium).foregroundStyle(.foreground).lineLimit(1).grow().shrink(.normal)
+                Text(language.englishName).font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.first)
               }
               .padding(.horizontal, "14")
               .padding(.vertical, .md)

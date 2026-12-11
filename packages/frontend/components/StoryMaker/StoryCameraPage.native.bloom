@@ -615,7 +615,7 @@ struct StoryCameraSettingsSheet: View {
   func row(_ title: String, _ detail: String, _ on: Bool, _ change: (Bool) -> Void) -> View {
     HStack(alignment: .center, spacing: .md) {
       VStack(alignment: .leading, spacing: .xxs) {
-        Text(title).font(.md).weight(.semibold)
+        Text(title).font(.md).weight(.semibold).lineLimit(2)
         Text(detail).font(.sm).foregroundStyle(.muted)
       }
       .grow()

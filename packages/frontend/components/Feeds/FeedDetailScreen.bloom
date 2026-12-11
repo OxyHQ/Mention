@@ -300,6 +300,7 @@ struct FeedDetailPage: View {
             ProfileHoverCard(username: shown.owner?.username ?? "") {
               Text(handle).font("14").leading("20px").foreground(.muted).lines(1)
             }
+            .shrink(.normal)
           }
           HStack(alignment: .center, spacing: "2xs") {
             Icon(.group).size(.xs).foregroundStyle(.muted)
@@ -479,10 +480,9 @@ struct FeedDetailPage: View {
   func writer() -> View {
     VStack(alignment: .leading, spacing: .lg) {
       HStack(spacing: .none) {
-        Spacer()
         FeedStarsInput(rating: $draftRating)
-        Spacer()
       }
+      .justify(.center)
       .padding(.vertical, .xs)
       TextEditor($draftText)
       .placeholder(
@@ -491,10 +491,10 @@ struct FeedDetailPage: View {
       .maxLength(500)
       .rows(4)
       HStack(alignment: .center, spacing: .sm) {
-        Spacer()
         Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { closeWriter() }
         Button(String(localized: "communityNotes.write.submit", defaultValue: "Submit")).disabled(draftRating == none).loading(submitting).onPress { submitReview() }
       }
+      .justify(.end)
       .frame(width: .full)
     }
     .padding(.all, .xl)
@@ -515,6 +515,8 @@ struct FeedDetailPage: View {
               Text(handle)
               .font("14")
               .foreground(.muted)
+              .lineLimit(1)
+              .shrink(.normal)
               .underline()
               .role(.link)
               .onPress {

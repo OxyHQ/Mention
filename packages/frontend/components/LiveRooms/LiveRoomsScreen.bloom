@@ -38,7 +38,7 @@ struct LiveRoomsSection: View {
         }
         VStack(alignment: .leading, spacing: "2xs") {
           Text(title).font(.xl).leading("28px").weight(.bold).role(.header)
-          Text(subtitle).font(.sm).leading("16px").foreground(.muted)
+          Text(subtitle).font(.sm).leading("16px").foreground(.muted).lineLimit(2)
         }
         .grow()
         .shrink(.normal)

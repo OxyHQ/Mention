@@ -164,7 +164,7 @@ public struct LabelerDetailScreen: View {
   func hero(_ current: Labeler) -> View {
     VStack(alignment: .leading, spacing: .md) {
       HStack(spacing: .sm) {
-        Text(current.name).font(.xl).weight(.bold)
+        Text(current.name).font(.xl).weight(.bold).lineLimit(2).shrink(.normal)
         if current.isOfficial { labelerOfficialMark() }
       }
       .align(.center)
@@ -211,7 +211,7 @@ public struct LabelerDetailScreen: View {
           if index > 0 { Divider() }
           VStack(alignment: .leading, spacing: "6") {
             HStack(spacing: .sm) {
-              Text(label.name).font(.md).weight(.semibold).grow()
+              Text(label.name).font(.md).weight(.semibold).lineLimit(1).grow().shrink(.normal)
               HStack(spacing: "6") {
                 labelSeverityBadge(label.severity)
                 if let action = label.defaultAction { labelActionBadge(action) }
