@@ -111,6 +111,25 @@ public func unmuteLaneRequest(_ laneId: String) -> PrivacyListRequest {
   PrivacyListRequest(oxy: false, method: HTTPMethod.delete, path: "/lanes/\(percentEncoded(laneId))/mute")
 }
 
+/// The reader's close friends, who see the stories they share to Close friends: `GET /stories/close-friends` on Mention.
+public func closeFriendsReadRequest() -> PrivacyListRequest {
+  PrivacyListRequest(oxy: false, method: HTTPMethod.get, path: "/stories/close-friends")
+}
+
+/// `POST /stories/close-friends/:id` (added) or, `on` false, `DELETE` (removed) on Mention.
+public func closeFriendWriteRequest(_ userId: String, on: Bool) -> PrivacyListRequest {
+  PrivacyListRequest(
+    oxy: false,
+    method: on ? HTTPMethod.post : HTTPMethod.delete,
+    path: "/stories/close-friends/\(percentEncoded(userId))",
+  )
+}
+
+/// The accounts of `GET /stories/close-friends` (`{ users }`, each Mention's `PostUser`).
+public func closeFriendAccounts(_ body: JSONValue) -> [PrivacyAccount] {
+  (body.object?["users"]?.array ?? []).compactMap { privacyAccount($0) }
+}
+
 /// `muteWordsService.list()`: `GET /mute-words` on Mention.
 public func muteWordsReadRequest() -> PrivacyListRequest {
   PrivacyListRequest(oxy: false, method: HTTPMethod.get, path: "/mute-words")

@@ -1484,7 +1484,8 @@
         "description": "Compte anonymement les visites de profils et les clics sur les liens depuis cet appareil. Seuls des totaux quotidiens sont conservés, jamais votre identité. Désactivé sauf si vous l'activez."
       },
       "watchHistory": "Historique des vidéos",
-      "watchHistoryDesc": "Consulte, mets en pause ou efface les vidéos regardées"
+      "watchHistoryDesc": "Consulte, mets en pause ou efface les vidéos regardées",
+      "closeFriendsDesc": "Choisissez qui voit vos stories Amis proches"
     },
     "livePresence": {
       "title": "Présence en direct",
@@ -4632,6 +4633,17 @@
       "whoSpeaks": "Qui peut parler",
       "goLive": "Passer en direct",
       "audioRoom": "Ton direct est un salon audio"
+    },
+    "closeFriends": {
+      "add": "Ajouter",
+      "addLabel": "Ajouter {name} aux amis proches",
+      "removeLabel": "Retirer {name} des amis proches",
+      "search": "Rechercher des personnes à ajouter",
+      "description": "Seules les personnes de cette liste voient les stories que vous partagez avec vos amis proches. Personne n'est prévenu quand vous ajoutez ou retirez quelqu'un.",
+      "listTitle": "Votre liste ({count})",
+      "empty": "Aucun ami proche pour l'instant",
+      "emptyDesc": "Recherchez des personnes ci-dessus pour les ajouter. Vos stories Amis proches ne sont que pour elles.",
+      "edit": "Modifier les amis proches"
     }
   },
   "videoUpload": {

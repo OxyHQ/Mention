@@ -1,0 +1,201 @@
+// Close friends ("Mejores amigos"): the people who see the stories the reader shares to Close friends (`/stories/close-friends`).
+// A search of Oxy's people to add (without those listed and the reader), then the list, each with Remove. Each change shows at
+// once and is put back if the server refuses it; no one is told. Its page in Settings › Privacy (`privacy/close-friends`) and the
+// story editor's Share sheet ("Edit list" under Close friends) draw this same view.
+
+import Cards
+import Core
+import MentionTypes
+import QueryContent
+import Session
+import SettingsAPI
+
+public struct CloseFriendsList: View {
+  private let session = MentionSession.shared
+  @State private var friends: [PrivacyAccount] = []
+  @State private var loaded = false
+  @State private var failed = false
+  @State private var query = ""
+  @State private var results: [PrivacyAccount] = []
+  @State private var searching = false
+  /// The account being added or removed.
+  @State private var acting: String? = none
+
+  public init() {}
+
+  /// The reader, never offered.
+  func readerId() -> String? { session.profile?.id ?? session.accountId }
+
+  func send(_ request: PrivacyListRequest) async throws -> JSONValue {
+    try await privacyListSend(request, mention: session.client(language: ""), oxy: session.oxyClient(language: ""))
+  }
+
+  func failedToast() {
+    toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
+  }
+
+  func read() async {
+    if !session.signedIn { return }
+    do {
+      friends = closeFriendAccounts(try await send(closeFriendsReadRequest()))
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  /// Oxy's people matching `text` (300 ms after the last key), without those listed and the reader.
+  func search(_ text: String) async {
+    if text.trimmed().isEmpty {
+      results = []
+      searching = false
+      return
+    }
+    do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+    searching = true
+    do {
+      let found = privacyAccounts(try await send(privacyPeopleSearchRequest(text)))
+      if text != query { return }
+      results = found.filter { person in !friends.contains(where: { $0.id == person.id }) && person.id != readerId() }
+    } catch {}
+    if text == query { searching = false }
+  }
+
+  func add(_ person: PrivacyAccount) async {
+    if acting != none { return }
+    acting = person.id
+    defer { acting = none }
+    let before = friends
+    friends = [person] + before
+    results = results.filter { $0.id != person.id }
+    do {
+      let _ = try await send(closeFriendWriteRequest(person.id, on: true))
+    } catch {
+      friends = before
+      failedToast()
+    }
+  }
+
+  func remove(_ person: PrivacyAccount) async {
+    if acting != none { return }
+    acting = person.id
+    defer { acting = none }
+    let before = friends
+    friends = friends.filter { $0.id != person.id }
+    do {
+      let _ = try await send(closeFriendWriteRequest(person.id, on: false))
+    } catch {
+      friends = before
+      failedToast()
+    }
+  }
+
+  func handle(_ person: PrivacyAccount) -> String {
+    privacyNormalizedHandle(person).map { "@\($0)" } ?? ""
+  }
+
+  func resultRow(_ person: PrivacyAccount) -> View {
+    let name = person.displayName ?? handle(person)
+    return GroupedSectionItem(name)
+    .wrapControl()
+    .description(handle(person))
+    .trailing(
+      Button(String(localized: "stories.closeFriends.add", defaultValue: "Add"))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.neutral)
+      .loading(acting == person.id)
+      .disabled(acting != none)
+      .label(String(localized: "stories.closeFriends.addLabel", args: ["name": name], defaultValue: "Add {name} to close friends"))
+      .onPress { Task { await add(person) } },
+    )
+  }
+
+  func friendRow(_ person: PrivacyAccount) -> View {
+    let name = person.displayName ?? handle(person)
+    return GroupedSectionItem(name)
+    .wrapControl()
+    .description(handle(person))
+    .trailing(
+      Button(String.common(.remove))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.danger)
+      .disabled(acting != none)
+      .label(
+        String(localized: "stories.closeFriends.removeLabel", args: ["name": name], defaultValue: "Remove {name} from close friends"),
+      )
+      .onPress { Task { await remove(person) } },
+    )
+  }
+
+  public var body: some View {
+    let searchLabel = String(localized: "stories.closeFriends.search", defaultValue: "Search people to add")
+    VStack(spacing: .lg) {
+      Admonition {
+        Text(
+          String(
+            localized: "stories.closeFriends.description",
+            defaultValue: "Only the people on this list see the stories you share to Close friends. No one is told when you add or remove them.",
+          ),
+        )
+      }
+      .style(.info)
+      SettingsSection(none) {
+        GroupedSection {
+          HStack(spacing: .md) {
+            Search($query)
+            .placeholder(searchLabel)
+            .label(searchLabel)
+            .autocapitalize(.none)
+            .autocorrect(false)
+            .onClearText { query = "" }
+            .grow()
+          }
+          .align(.center)
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .md)
+        }
+      }
+      if !query.isEmpty {
+        SettingsSection(none) {
+          GroupedSection {
+            if searching && results.isEmpty {
+              ProfileCardSkeletonList(count: 2)
+            } else if results.isEmpty {
+              EmptyState(String(localized: "settings.privacy.noUsersFound", defaultValue: "No users found"))
+              .style(.compact)
+              .description(String(localized: "emptyStates.accountsSearch", defaultValue: "Try a different name or the exact username."))
+            } else {
+              for person in results { resultRow(person).id(person.id) }
+            }
+          }
+        }
+      }
+      SettingsSection(String(localized: "stories.closeFriends.listTitle", args: ["count": "\(friends.count)"], defaultValue: "Your list ({count})")) {
+        GroupedSection {
+          QueryContent(
+            loading: !loaded,
+            failed: failed,
+            isEmpty: friends.isEmpty,
+            retry: { await read() },
+            skeleton: ProfileCardSkeletonList(count: 3),
+            failureTitle: String(localized: "common.error", defaultValue: "Something went wrong"),
+            empty: EmptyState(String(localized: "stories.closeFriends.empty", defaultValue: "No close friends yet"))
+              .style(.compact)
+              .description(
+                String(
+                  localized: "stories.closeFriends.emptyDesc",
+                  defaultValue: "Search for people above to add them. Your Close friends stories are only for them.",
+                ),
+              ),
+          ) {
+            for person in friends { friendRow(person).id(person.id) }
+          }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await read() }
+    .task(id: query) { await search(query) }
+  }
+}

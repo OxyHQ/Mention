@@ -153,7 +153,8 @@ Avisos:
   - falta «Añadir a highlight» desde tu story;
   - falta «Denunciar» en las stories de otros.
 - ❌ Filtros. Están en curso, sin push todavía.
-- ❌ Pantalla para gestionar Mejores amigos (el backend ya tiene `/close-friends`).
+- ✅ **Mejores amigos:** buscar y añadir personas y quitarlas, en Ajustes › Privacidad › Mejores amigos y desde «Compartir»
+  del editor («Editar mejores amigos»).
 - La web, a propósito, no crea stories: solo las ve y deja votar y responder.
 - Backend en producción: #2613, #2627, #2629 y #2630 (ver [Backend](#cambios-de-backend-ya-en-producción)).
 - Commits:

@@ -1484,7 +1484,8 @@
         "description": "Conta de forma anônima as visitas a perfis e os cliques em links deste dispositivo. Só são guardados totais diários, nunca quem você é. Desativado, a menos que você ative."
       },
       "watchHistory": "Histórico de exibição",
-      "watchHistoryDesc": "Veja, pause ou limpe os vídeos que você assistiu"
+      "watchHistoryDesc": "Veja, pause ou limpe os vídeos que você assistiu",
+      "closeFriendsDesc": "Escolhe quem vê as tuas stories para Melhores amigos"
     },
     "livePresence": {
       "title": "Presença em direto",
@@ -4632,6 +4633,17 @@
       "whoSpeaks": "Quem pode falar",
       "goLive": "Entrar ao vivo",
       "audioRoom": "Sua live é uma sala de áudio"
+    },
+    "closeFriends": {
+      "add": "Adicionar",
+      "addLabel": "Adicionar {name} aos melhores amigos",
+      "removeLabel": "Remover {name} dos melhores amigos",
+      "search": "Pesquisa pessoas para adicionar",
+      "description": "Só as pessoas desta lista veem as stories que partilhas com Melhores amigos. Ninguém é avisado quando adicionas ou removes alguém.",
+      "listTitle": "A tua lista ({count})",
+      "empty": "Ainda sem melhores amigos",
+      "emptyDesc": "Pesquisa pessoas acima para as adicionar. As tuas stories para Melhores amigos são só para elas.",
+      "edit": "Editar melhores amigos"
     }
   },
   "videoUpload": {
