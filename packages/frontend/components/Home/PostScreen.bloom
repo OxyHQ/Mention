@@ -336,6 +336,12 @@ public struct PostScreen: View {
     .documentMeta("robots", documentHead().robots)
     .task(id: id) { await readPost() }
     .task(id: repliesKey()) { await readReplies() }
+    // The post deleted from its own page (its menu's Delete, `handleDelete`'s `if (isPostDetail) back()`): the page leaves with it
+    // (back), instead of staying as an empty thread with a reply bar. A refused delete never got here: it puts the post back
+    // before the page would go.
+    .task(id: postScreenGone(id) ? "gone" : "") {
+      if postScreenGone(id) { leavePostScreen() }
+    }
   }
 
   func documentHead() -> DocumentHead {
@@ -360,3 +366,9 @@ public struct PostScreen: View {
 func postGated(_ metadata: PostMetadataState) -> Bool {
   (metadata.isSensitive ?? false) || !(metadata.spoilerText ?? "").trimmed().isEmpty
 }
+
+/// Whether the post a page shows is gone from the reader's screens (deleted, or no longer shared with them).
+@MainActor public func postScreenGone(_ id: String) -> Bool { PostEngagement.shared.isRemoved(id) }
+
+/// Leaves a post's page whose post is gone: back to the screen under it (the page's own "Go Back").
+@MainActor func leavePostScreen() { dismiss() }
