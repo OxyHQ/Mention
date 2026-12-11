@@ -246,9 +246,12 @@ describe('mapProfileOg', () => {
     expect(entity(channel)).toBe('Organization');
   });
 
-  it("resolves a page's layout from the owner's choice, else standard for every kind", () => {
+  it("resolves a page's layout from the owner's choice, else standard but for a former channel", () => {
     expect(profilePageLayout({ username: 'acme', kind: 'organization' })).toBe('standard');
-    expect(profilePageLayout({ username: 'news', kind: 'channel' })).toBe('standard');
+    expect(profilePageLayout({ username: 'news', kind: 'channel' })).toBe('publication');
+    expect(
+      profilePageLayout({ username: 'news', kind: 'channel' }, { profileLayout: 'standard' }),
+    ).toBe('standard');
     expect(
       profilePageLayout({ username: 'news', kind: 'channel' }, { profileLayout: 'publication' }),
     ).toBe('publication');
