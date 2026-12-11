@@ -248,6 +248,8 @@ describe('timeline frame', () => {
     );
     expect(html).toContain('aspect-ratio:1.7778;width:min(calc(100% - 4px),747px)');
     expect(html).not.toContain('<script>');
-    expect(TIMELINE_STYLE).toContain('.mp-row-text{margin:4px 0 0;font-size:15px;line-height:20px');
+    expect(TIMELINE_STYLE).toContain(
+      '.mp-row-text{margin:4px 28px 0 0;font-size:15px;line-height:20px',
+    );
   });
 });

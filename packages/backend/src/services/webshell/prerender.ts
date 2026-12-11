@@ -446,7 +446,7 @@ export function renderTimelineFrame(rows: string, tab: string): string {
 /**
  * The timeline as the app's Home draws it at a phone's width, measured on the live app at 395 px (2026-12-11): a 55 px toolbar, the
  * feed's tab (15/18 bold, a 3 px indicator, 38 px tall) over a hairline, then each row: a 12 px gutter, a 36 px avatar 12 px from its
- * column, the byline at 15/20, the words at 15/20 4 px under it, the picture 12 px under them, 4 px in from the column, at most 420 px
+ * column, the byline at 15/20, the words at 15/20 4 px under it (28 px short of the column's end, the row menu's room), the picture 12 px under them, 4 px in from the column, at most 420 px
  * tall, the action row's 16 px 15 px under it and 16 px under that, rows between hairlines.
  */
 export const TIMELINE_STYLE =
@@ -459,7 +459,7 @@ export const TIMELINE_STYLE =
   `#${PRERENDER_ELEMENT_ID} .mp-row-col{flex:1;min-width:0}` +
   `#${PRERENDER_ELEMENT_ID} .mp-row-by{margin:0;font-size:15px;line-height:20px;color:var(--muted-foreground,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
   `#${PRERENDER_ELEMENT_ID} .mp-row-by b{color:var(--foreground,#111)}` +
-  `#${PRERENDER_ELEMENT_ID} .mp-row-text{margin:4px 0 0;font-size:15px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row-text{margin:4px 28px 0 0;font-size:15px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}` +
   `#${PRERENDER_ELEMENT_ID} .mp-row-media{display:block;max-width:calc(100% - 4px);max-height:420px;margin:12px 0 0 4px;object-fit:cover;border-radius:12px;background:var(--muted,#ddd)}` +
   `#${PRERENDER_ELEMENT_ID} .mp-row .mp-actions{height:16px;margin:15px 0 16px}`;
 
