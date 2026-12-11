@@ -47,7 +47,7 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
 /// Like or unlike (`toggleLike`).
 @MainActor public func postToggleLike(_ post: HydratedPost, source: String? = none) { postToggle(.like, post, source: source) }
 
-/// Downvote or take it back (`toggleDownvote`, the watch page's split pill beside the like).
+/// Downvote or take it back (`toggleDownvote`, the vote pill's down arrow).
 @MainActor public func postToggleDownvote(_ post: HydratedPost) { postToggle(.downvote, post) }
 
 /// Save or unsave (`toggleSave`).
