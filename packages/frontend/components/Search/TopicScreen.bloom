@@ -12,7 +12,8 @@
 // where there is no rail (Android: `TopicInlineWidgets`), as the original does (`!IS_WEB`).
 //
 // The header's Report opens the report sheet (`reportService.reportTrend`, stored for Mention's moderators) and Share shares the page.
-// Not here yet: the ⋯ menu of a trend that is in the live batch (the batch is the rail's own state).
+// While the term is one of the live trends (`listed`, read from `GET /trending` as the rail reads it) the group ends with the original's ⋯
+// menu: "Not interested" (hidden everywhere for the visit) and Share.
 
 import Cards
 import Core
@@ -20,6 +21,7 @@ import Feed
 import Post
 import Profile
 import Session
+import Trends
 import MentionTypes
 
 /// The people posting most about the topic, how it is moving and the trends that co-occur with it: each widget draws
@@ -205,15 +207,17 @@ public struct TopicScreen: View {
   @State private var sort = "top"
   /// The report sheet is open.
   @State private var reporting: Bool = false
+  /// The live trend this term is (`useTrendsStore`'s `trends.find(trend.text === term)`), none when it is not trending now.
+  @State private var listed: Trend? = none
 
   func descriptor() -> String { sort == "top" ? "trend|\(term)|top" : "trend|\(term)" }
 
-  func heading() -> String { topic?.displayName ?? detail?.displayName ?? term }
+  func heading() -> String { topic?.displayName ?? listed?.displayName ?? detail?.displayName ?? term }
 
   /// The title block: category (or "Trending"), the heading, the notices, how recently it was updated, its numbers,
   /// a stored description and the topic's widgets.
   func summary() -> View {
-    let category = topic?.category ?? detail?.category
+    let category = topic?.category ?? listed?.category ?? detail?.category
     var categoryLabel = ""
     if let name = category {
       categoryLabel = String(localized: "trend.category.\(name)", defaultValue: "")
@@ -320,6 +324,14 @@ public struct TopicScreen: View {
                 }
               }
               .label(String(localized: "widgetMenu.share", defaultValue: "Share"))
+            // The ⋯ menu acts on a trend row (hide it from the rail), so it is there only while the term is in the live batch.
+            if let trend = listed {
+              Menu(Button(Icon(.moreFill)).label(String(localized: "trend.topic.more", defaultValue: "More"))) {
+                Item(String(localized: "widgetMenu.notInterested", defaultValue: "Not interested")).onPress { hideTrend(trend) }
+                Item(String(localized: "widgetMenu.share", defaultValue: "Share")).onPress { shareTrend(trend) }
+              }
+              .label(heading())
+            }
           }
           .label(String(localized: "trend.topic.actions", defaultValue: "Actions")),
         )
@@ -354,8 +366,14 @@ public struct TopicScreen: View {
       let reader = withReaderLanguage(client, locale.identifier)
       topic = none
       detail = none
+      listed = none
       topic = await fetchTrendTopic(client: reader, term: term)
       detail = await fetchTrendDetail(client: reader, term: term)
+      // Whether the term is trending now: the live batch, in the reader's language, as the rail reads it.
+      let languages = locale.identifier.isEmpty ? [String]() : [locale.identifier]
+      if let page = try? await fetchTrends(client: client, limit: 20, languages: languages) {
+        listed = page.trends.first(where: { $0.text == term })
+      }
     }
   }
 }
