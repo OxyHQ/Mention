@@ -348,7 +348,7 @@ export interface HydratedStory {
   width?: number;
   height?: number;
   alt?: string;
-  /** A text story's words. */
+  /** A text story's words, or a picture's or a video's caption. */
   text?: string;
   /** A text story's colour, `#RRGGBB`. */
   background?: string;
@@ -449,7 +449,7 @@ export interface CreateStoryRequest {
   /** A video's length, in seconds. */
   duration?: number;
   alt?: string;
-  /** A text story's words; a story made on the canvas may carry layers instead. */
+  /** A text story's words (a story made on the canvas may carry layers instead), or a picture's or a video's caption. */
   text?: string;
   background?: string;
   /** With `background`, the second colour of a top-to-bottom gradient (text and post stories). */

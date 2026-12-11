@@ -44,7 +44,7 @@ describe('parseCreateStory', () => {
     expect(overlays).toEqual([]);
   });
 
-  it('keeps a video its file, size and length and drops what a text story owns', () => {
+  it('keeps a video its file, size, length and caption and drops what a text story owns', () => {
     const { story } = parseCreateStory(
       'author',
       {
@@ -53,7 +53,7 @@ describe('parseCreateStory', () => {
         width: 1080.4,
         height: 1920,
         duration: 12.5,
-        text: 'ignored',
+        text: ' A caption ',
         background: '#000000',
         audience: 'close_friends',
         fit: 'contain',
@@ -66,7 +66,7 @@ describe('parseCreateStory', () => {
       width: 1080,
       height: 1920,
       durationSec: 12.5,
-      text: null,
+      text: 'A caption',
       background: null,
       audience: 'close_friends',
       fit: 'contain',
