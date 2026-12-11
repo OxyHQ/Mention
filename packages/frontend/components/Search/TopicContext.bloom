@@ -17,7 +17,7 @@ private let shownTopicStats = 3
 /// A configured number is abbreviated like the profile's counts; a string is shown as written
 /// (`formatStatValue`).
 func formatTopicStatValue(_ value: JSONValue) -> String {
-  if let number = value.number { return formatCompactNumber(number) }
+  if let number = value.number { return number.compact(rounding: .towardZero, locale: "en") }
   return value.string ?? ""
 }
 
@@ -356,7 +356,7 @@ public struct TopicStatScreen: View {
             ),
           )
           .font(.md)
-          Button(Text(String(localized: "common.retry", defaultValue: "Try again")))
+          Button(Text(String.common(.retry)))
           .tint(.neutral)
           .onPress { attempt += 1 }
         }
@@ -370,7 +370,7 @@ public struct TopicStatScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "topicContext.label", defaultValue: "Context from Mention"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(topicId)|\(statId)|\(locale.identifier)|\(attempt)") {

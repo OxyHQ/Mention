@@ -93,7 +93,7 @@ public struct AccountSettingsPage: View {
         title: String(localized: "settings.signOut", defaultValue: "Sign out"),
         message: String(localized: "settings.signOutMessage", defaultValue: "Are you sure you want to sign out?"),
         confirmLabel: String(localized: "settings.signOut", defaultValue: "Sign out"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !confirmed { return }
@@ -111,7 +111,7 @@ public struct AccountSettingsPage: View {
         GroupedSectionItem(String(localized: "settings.account.loadFailed", defaultValue: "Could not load your account"))
         .wrapControl()
         .trailing(
-          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          Button(String.common(.retry))
           .style(.subtle)
           .tint(.neutral)
           .onPress { Task { await session.account.reloadUser() } },
@@ -565,7 +565,7 @@ public struct AboutSettingsPage: View {
         title: String(localized: "settings.data.clearCache", defaultValue: "Clear cache"),
         message: String(localized: "settings.data.clearCacheMessage", defaultValue: "This will clear cached files and data."),
         confirmLabel: String(localized: "common.clear", defaultValue: "Clear"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !confirmed { return }
@@ -582,7 +582,7 @@ public struct AboutSettingsPage: View {
         title: String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"),
         message: String(localized: "settings.supportFeedback.sendFeedbackMessage", defaultValue: "Send feedback to the team."),
         confirmLabel: String(localized: "common.sendFeedback", defaultValue: "Send"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
       )
       if confirmed {
         toast(String(localized: "settings.supportFeedback.sendFeedbackThankYou", defaultValue: "Thanks for your feedback!"), type: "success")

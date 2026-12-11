@@ -132,7 +132,7 @@ public struct LibraryConfirm: View {
       Text(message).font(.md).leading("22px").foregroundStyle(.muted)
       HStack(alignment: .center, spacing: .sm) {
         Spacer()
-        Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.subtle).tint(.neutral).onPress { onCancel() }
+        Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { onCancel() }
         if destructive {
           Button(confirm).tint(.danger).testID("confirm").onPress { onConfirm() }
         } else {

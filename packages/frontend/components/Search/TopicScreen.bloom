@@ -93,11 +93,11 @@ struct TopicWidgets: View {
         }
         HStack {
           TopicStat(
-            value: formatCompactNumber(topic.volume ?? 0),
+            value: (topic.volume ?? 0).compact(rounding: .towardZero, locale: "en"),
             label: String(localized: "trend.topic.statPosts", defaultValue: "posts"),
           )
           TopicStat(
-            value: formatCompactNumber(topic.authorCount ?? 0),
+            value: (topic.authorCount ?? 0).compact(rounding: .towardZero, locale: "en"),
             label: String(localized: "trend.topic.statPeople", defaultValue: "people"),
           )
           TopicStat(
@@ -307,7 +307,7 @@ public struct TopicScreen: View {
     .topToolbar(
       TopToolbar(heading())
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
           // `Button.Group` (`trend.topic.actions`): Report, then Share.
           ButtonGroup {

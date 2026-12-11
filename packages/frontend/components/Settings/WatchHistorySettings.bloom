@@ -65,7 +65,7 @@ public struct WatchHistorySettingsPage: View {
       title: String(localized: "watch.library.clearTitle", defaultValue: "Clear all watch history?"),
       message: String(localized: "watch.library.clearMessage", defaultValue: "Every video you watched is removed, and none picks up where you left off."),
       confirmLabel: String(localized: "watch.library.clear", defaultValue: "Clear"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      cancelLabel: String.common(.cancel),
       destructive: true,
     )
     if !sure { return }
@@ -92,7 +92,7 @@ public struct WatchHistorySettingsPage: View {
           defaultValue: "Videos you watch while it’s paused aren’t added to your history and don’t pick up where you left off.",
         ),
         confirmLabel: String(localized: "watch.library.pauseConfirm", defaultValue: "Pause"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
       )
       if !sure { return }
     }
@@ -186,7 +186,7 @@ public struct WatchHistorySettingsPage: View {
             } else if failed && items.isEmpty {
               EmptyState(String(localized: "watch.library.failed", defaultValue: "Couldn’t change your history. Try again."))
               .style(.compact)
-              .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read(fresh: true) } })
+              .action(Button(String.common(.retry)).onPress { Task { await read(fresh: true) } })
             } else if items.isEmpty {
               EmptyState(String(localized: "watch.library.historyEmptyTitle", defaultValue: "No watch history yet"))
               .illustration(MediaIllustration(size: EMPTY_STATE_ART))

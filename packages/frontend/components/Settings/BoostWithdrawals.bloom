@@ -75,7 +75,7 @@ struct BoostWithdrawalSettings: View {
       let confirmed = await confirm(
         title: String(localized: "promotion.withdraw", defaultValue: "Withdraw"),
         confirmLabel: String(localized: "promotion.confirmWithdrawal", defaultValue: "Confirm withdrawal"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !confirmed {
@@ -132,7 +132,7 @@ struct BoostWithdrawalSettings: View {
             Text(String(localized: "promotion.withdrawalsLoadFailed", defaultValue: "Could not load more withdrawals."))
           }
           Button(
-            moreFailed ? String(localized: "common.retry", defaultValue: "Try again") : String(
+            moreFailed ? String.common(.retry) : String(
               localized: "promotion.moreWithdrawals",
               defaultValue: "Show more",
             ),

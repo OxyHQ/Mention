@@ -142,7 +142,7 @@ public struct VideoComments: View {
       .weight(.bold)
       .foregroundStyle(.foreground)
       .headingLevel(2)
-      if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
+      if count > 0 { Text(count.compact(rounding: .towardZero, locale: "en")).font(.sm).foregroundStyle(.muted) }
     }
   }
 
@@ -258,7 +258,7 @@ public struct VideoComments: View {
           .toolbar {
             sortMenu()
             if let close = onClose {
-              Button(Icon(.close)).label(String(localized: "common.close", defaultValue: "Close")).onPress { close() }
+              Button(Icon(.close)).label(String.common(.close)).onPress { close() }
             }
           },
         )

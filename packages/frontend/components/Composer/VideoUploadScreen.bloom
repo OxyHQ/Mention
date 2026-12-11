@@ -272,7 +272,7 @@ struct VideoUploadCard: View {
             .size(.compact)
             .testID("video-upload-retry")
             .onPress { onRetry() }
-            Button(Text(String(localized: "common.cancel", defaultValue: "Cancel")))
+            Button(Text(String.common(.cancel)))
             .style(.subtle)
             .tint(.neutral)
             .size(.compact)
@@ -307,7 +307,7 @@ struct VideoUploadDetails: View {
 
   func shelfLine() -> String {
     let length = (store.video?.duration ?? 0.0)
-      > 0.0 ? " · \(profileDuration(store.video?.duration ?? 0.0))" : ""
+      > 0.0 ? " · \(Duration(seconds: store.video?.duration ?? 0.0).clockText)" : ""
     let text = store.shelf == .clips ? String(
       localized: "videoUpload.toClips",
       defaultValue: "Vertical video: it will appear in Clips.",

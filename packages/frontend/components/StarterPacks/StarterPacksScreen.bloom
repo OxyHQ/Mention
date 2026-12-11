@@ -26,7 +26,7 @@ func starterPacksPage(_ inner: View, canCreate: Bool) -> View {
   .topToolbar(
     TopToolbar(starterPacksTitle())
       .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .backLabel(String.common(.back))
       .toolbar(
         Group {
           if canCreate { Button(String(localized: "starterPacks.new", defaultValue: "New")).onPress { push(href: "/starter-packs/create") } }

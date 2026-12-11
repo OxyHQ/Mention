@@ -157,7 +157,7 @@ struct CommunityBansContent: View {
     .topToolbar(
       TopToolbar(String(localized: "communities.bansTitle", defaultValue: "Banned from this community"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(communityId)|\(session.accountId ?? "")") { await load() }

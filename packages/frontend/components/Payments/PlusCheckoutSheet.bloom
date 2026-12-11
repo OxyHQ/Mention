@@ -255,7 +255,7 @@ public struct PlusCheckoutSheet: View {
               Text(
                 reviewFailed
                   ? plusPaymentMessage("notReady")
-                  : String(localized: "common.loading", defaultValue: "Loading..."),
+                  : String.common(.loading),
               )
             }
           }

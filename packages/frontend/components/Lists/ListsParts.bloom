@@ -43,12 +43,7 @@ public struct ListsFeatureGate: View {
   func page(_ inner: View) -> View {
     ScrollView { inner.frame(width: .full) }
     .contentGrows()
-    .topToolbar(
-      TopToolbar(title)
-        .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
-        .inPage(),
-    )
+    .topToolbar(TopToolbar(title).presentation(.floating).backLabel(String.common(.back)).inPage())
   }
 
   var body: some View {
@@ -71,7 +66,7 @@ public struct ListsFeatureGate: View {
             .action(
               Button {
                 Icon(.refresh)
-                Text(String(localized: "common.retry", defaultValue: "Try again"))
+                Text(String.common(.retry))
               }.onPress { Task { await supervision.load(force: true) } },
             ),
         )
@@ -238,11 +233,7 @@ public struct ListPeopleSearchFeedback: View {
           defaultValue: "Check your connection and try again.",
         ),
       )
-      .action(
-        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
-          search.retry()
-        },
-      )
+      .action(Button(String.common(.retry)).onPress { search.retry() })
     } else {
       EmptyState(String(localized: "settings.privacy.noUsersFound", defaultValue: "No users found"))
       .style(.compact)

@@ -109,7 +109,7 @@ public struct SavedScreen: View {
         .submitLabel(.done)
         .onSubmit { createFolder() }
         HStack(spacing: .sm) {
-          Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+          Button(String.common(.cancel))
           .style(.subtle)
           .tint(.neutral)
           .size(.large)
@@ -153,7 +153,7 @@ public struct SavedScreen: View {
     .title(String(localized: "saved.moveToFolder", defaultValue: "Move to folder"))
     .label(String(localized: "saved.moveToFolder", defaultValue: "Move to folder"))
     .frame(maxWidth: "360")
-    .buttons([{ label: String(localized: "common.cancel", defaultValue: "Cancel"), color: "cancel", disabled: moveBusy }])
+    .buttons([{ label: String.common(.cancel), color: "cancel", disabled: moveBusy }])
     .presented(Binding(get: moving != none, set: { on in if !on && !moveBusy { moving = none } }))
   }
 
@@ -189,7 +189,7 @@ public struct SavedScreen: View {
       .action(
         Button {
           Icon(.refresh)
-          Text(String(localized: "common.retry", defaultValue: "Try again"))
+          Text(String.common(.retry))
         }
         .onPress { Task { await model.reload(read()) } },
       )

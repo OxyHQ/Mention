@@ -32,7 +32,7 @@ public struct ReportSheet: View {
       .autoResize(7)
       .maxLength(500)
       HStack(alignment: .center, spacing: .md) {
-        Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+        Button(String.common(.cancel))
         .style(.outline)
         .tint(.neutral)
         .onPress { onClose() }

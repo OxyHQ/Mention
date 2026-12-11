@@ -139,7 +139,7 @@ struct StoryClipCamera: View {
         title: String(localized: "clips.camera.discardPartTitle", defaultValue: "Discard the last clip?"),
         message: String(localized: "clips.camera.discardPartMessage", defaultValue: "The last part you recorded is deleted."),
         confirmLabel: String(localized: "common.discard", defaultValue: "Discard"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if sure { parts = parts.filter { $0.id != last.id } }
@@ -568,7 +568,7 @@ struct StoryClipReview: View {
   var body: some View {
     VStack(alignment: .center, spacing: .md) {
       HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.arrowLeftLine).size(.lg)).iconOnly().style(.plain).tint(.neutral).label(String(localized: "common.back", defaultValue: "Back")).onPress {
+        Button(Icon(.arrowLeftLine).size(.lg)).iconOnly().style(.plain).tint(.neutral).label(String.common(.back)).onPress {
           onBack()
         }
         Text(String(localized: "clips.review.title", defaultValue: "Edit clips")).font(.lg).weight(.semibold).grow()

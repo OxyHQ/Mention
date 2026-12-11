@@ -198,7 +198,7 @@ struct ComposeAltSheet: View {
         .rows(5)
         .autoResize(12)
         .autoFocus()
-      Button(Text(String(localized: "common.done", defaultValue: "Done"))).size(.large).onPress { onSave(text.trimmed()) }
+      Button(Text(String.common(.done))).size(.large).onPress { onSave(text.trimmed()) }
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .xxl)

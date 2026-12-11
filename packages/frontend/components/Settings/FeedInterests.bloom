@@ -184,7 +184,7 @@ struct TopicPicker: View {
         // Messages share the chips' inset, so every line of the picker starts on one edge.
         VStack(alignment: .leading, spacing: .md) {
           Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
-          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          Button(String.common(.retry))
           .size(.compact)
           .style(.subtle)
           .tint(.neutral)

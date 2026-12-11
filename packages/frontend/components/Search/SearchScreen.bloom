@@ -560,7 +560,7 @@ public struct SearchScreen: View {
           VStack(spacing: .xxs) {
             Text("#\(hashtag.tag)").font("16").leading("24px").weight(.semibold).lines(1)
             Text(
-              "\(formatCompactNumber(hashtag.count)) \(String(localized: "search.posts", defaultValue: "posts"))",
+              "\(hashtag.count.compact(rounding: .towardZero, locale: "en")) \(String(localized: "search.posts", defaultValue: "posts"))",
             )
             .font("14")
             .leading("20px")
@@ -1244,7 +1244,7 @@ public struct SearchScreen: View {
       refreshing = false
     }
     .title(String(localized: "search.title", defaultValue: "Search"))
-    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .backLabel(String.common(.back))
     // The header's fill behind its title once the page scrolls under it (RN's PageHeader scrim).
     .scrollEdge(.auto)
   }

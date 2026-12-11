@@ -103,8 +103,8 @@ public struct ProfileHighlights: View {
         localized: "stories.highlight.deleteLastMessage",
         defaultValue: "It's the highlight's only story, so the highlight goes. The story stays in your archive.",
       ) : String(localized: "stories.highlight.deleteMessage", defaultValue: "Its stories stay in your archive."),
-      confirmLabel: String(localized: "common.delete", defaultValue: "Delete"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      confirmLabel: String.common(.delete),
+      cancelLabel: String.common(.cancel),
       destructive: true,
     )
     if confirmed { let _ = await store.delete(client, id) }
@@ -123,8 +123,8 @@ public struct ProfileHighlights: View {
         let confirmed = await confirm(
           title: String(localized: "stories.highlight.removeTitle", defaultValue: "Remove this story from the highlight?"),
           message: String(localized: "stories.highlight.removeMessage", defaultValue: "It stays in your archive."),
-          confirmLabel: String(localized: "common.remove", defaultValue: "Remove"),
-          cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+          confirmLabel: String.common(.remove),
+          cancelLabel: String.common(.cancel),
           destructive: true,
         )
         if confirmed { let _ = await store.save(client, request) }

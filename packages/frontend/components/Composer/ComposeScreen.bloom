@@ -198,7 +198,7 @@ struct ComposeEditor: View {
           defaultValue: "This will remove all text, media, and attachments from your post.",
         ),
         confirmLabel: String(localized: "common.clearAll", defaultValue: "Clear all"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if clear {
@@ -824,7 +824,7 @@ struct ComposeFooter: View {
     if let edit = store.editing {
       return edit.scheduled && store.scheduledAt == none
         ? String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")
-        : String(localized: "common.save", defaultValue: "Save")
+        : String.common(.save)
     }
     if store.scheduledAt != none { return String(localized: "compose.schedule.apply", defaultValue: "Schedule") }
     if store.context.replyId != none { return String(localized: "common.reply", defaultValue: "Reply") }

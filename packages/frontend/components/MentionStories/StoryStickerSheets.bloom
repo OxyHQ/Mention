@@ -279,7 +279,7 @@ struct StoryResponsesSheet: View {
       } else if failed {
         EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
         .action(
-          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } },
+          Button(String.common(.retry)).onPress { Task { await read() } },
         )
       } else if entries.isEmpty {
         EmptyState(String(localized: "stories.responses.none", defaultValue: "No responses yet"))
@@ -359,7 +359,7 @@ struct StoryAddYoursSheet: View {
       } else if failed {
         EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
         .action(
-          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } },
+          Button(String.common(.retry)).onPress { Task { await read() } },
         )
       } else if let found = chain {
         VStack(alignment: .leading, spacing: .md) {

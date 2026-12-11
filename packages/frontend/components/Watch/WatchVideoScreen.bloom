@@ -199,7 +199,7 @@ public struct WatchVideoScreen: View {
         // from under the toolbar (Bloom's toolbar over media).
         .tone(.onImage)
         .titleReveal(.onScroll)
-        .backLabel(String(localized: "common.back", defaultValue: "Back")),
+        .backLabel(String.common(.back)),
     )
     // The video's head once the reader has moved inside the app (`PageHead.bloom`): `<words> — <author> on Mention`,
     // `noindex,follow`, no canonical; on the address the page was served for, the backend's video page stays.

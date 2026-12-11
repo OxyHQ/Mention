@@ -631,7 +631,7 @@ public struct ChannelShopScreen: View {
     .grow()
     .topToolbar(
       TopToolbar(String(localized: "commerce.shop", defaultValue: "Shop"))
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: handle) {

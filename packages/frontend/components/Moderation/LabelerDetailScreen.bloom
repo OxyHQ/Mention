@@ -274,7 +274,7 @@ public struct LabelerDetailScreen: View {
     .topToolbar(
       TopToolbar(labeler?.name ?? String(localized: "labelers.detailTitle", defaultValue: "Labeler"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(id)|\(session.accountId ?? "")|\(session.resolving)") { await read() }

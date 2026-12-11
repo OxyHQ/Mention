@@ -96,7 +96,7 @@ public struct PrivateMentionsScreen: View {
   func title() -> String { String(localized: "privateMentions.title", defaultValue: "Private mentions") }
 
   func toolbar() -> View {
-    TopToolbar(title()).presentation(.floating).backLabel(String(localized: "common.back", defaultValue: "Back")).inPage()
+    TopToolbar(title()).presentation(.floating).backLabel(String.common(.back)).inPage()
   }
 
   var body: some View {
@@ -238,7 +238,7 @@ struct PrivateMentionsList: View {
       EmptyState(String(localized: "privateMentions.error.title", defaultValue: "Couldn't load private mentions"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "privateMentions.error.message", defaultValue: "Check your connection and try again."))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read(none) } })
+      .action(Button(String.common(.retry)).onPress { Task { await read(none) } })
     } else {
       EmptyState(String(localized: "privateMentions.empty.title", defaultValue: "No private mentions yet"))
       .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))

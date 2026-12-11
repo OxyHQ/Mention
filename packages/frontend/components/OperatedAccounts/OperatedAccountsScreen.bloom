@@ -163,7 +163,7 @@ struct OperatedAccountsContent: View {
       .padding(.bottom, "4xl")
       .frame(width: .full)
     }
-    .topToolbar(TopToolbar(copy.title).presentation(.floating).backLabel(String(localized: "common.back", defaultValue: "Back")).inPage())
+    .topToolbar(TopToolbar(copy.title).presentation(.floating).backLabel(String.common(.back)).inPage())
     .task(id: session.accountId ?? "") { await load() }
   }
 }

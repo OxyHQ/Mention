@@ -160,7 +160,7 @@ struct ProfileHeaderSection: View {
             HStack(alignment: .center, spacing: .sm) {
               HStack(alignment: .center, spacing: .sm) {
                 Icon(.camera).size(.sm).foreground(.foreground)
-                Text(String(localized: "common.edit", defaultValue: "Edit")).font(.sm).weight(.semibold)
+                Text(String.common(.edit)).font(.sm).weight(.semibold)
               }
               .grow()
               Button(Icon(.deleteBin))
@@ -168,7 +168,7 @@ struct ProfileHeaderSection: View {
               .size(.compact)
               .style(.subtle)
               .tint(.neutral)
-              .label("\(String(localized: "common.remove", defaultValue: "Remove")) \(headerLabel)")
+              .label("\(String.common(.remove)) \(headerLabel)")
               .onPress { save("") }
             }
             .padding(.horizontal, .md)
@@ -180,7 +180,7 @@ struct ProfileHeaderSection: View {
         }
         .style(.plain)
         .onPress { openPicker() }
-        .label("\(String(localized: "common.edit", defaultValue: "Edit")) \(headerLabel)")
+        .label("\(String.common(.edit)) \(headerLabel)")
       } else {
         Card {
           VStack(alignment: .center, spacing: .sm) {
@@ -322,7 +322,7 @@ struct PlusSubscriptions: View {
     VStack(alignment: .leading, spacing: .lg) {
       if failed {
         Text(String(localized: "plus.settings.loadFailed", defaultValue: "Could not load your Plus subscription."))
-        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await load() } }
+        Button(String.common(.retry)).onPress { Task { await load() } }
       } else if let all = sources {
         let shown = visiblePlusSources(all, withdrawals)
         if shown.isEmpty {
@@ -448,7 +448,7 @@ struct PlusSubscriptionGroup: View {
           )
           .trailing(
             HStack(spacing: .sm) {
-              Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+              Button(String.common(.cancel))
               .style(.subtle)
               .disabled(withdrawalStep == "saving")
               .onPress { withdrawalStep = "idle" }

@@ -180,7 +180,7 @@ struct WelcomePeopleStep: View {
   func retryRow(_ message: String) -> View {
     HStack(alignment: .center, spacing: .md) {
       Text(message).font(.body).foregroundStyle(.muted).flex("1")
-      Button(String(localized: "common.retry", defaultValue: "Try again"))
+      Button(String.common(.retry))
       .size(.compact)
       .style(.subtle)
       .tint(.neutral)

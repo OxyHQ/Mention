@@ -58,7 +58,7 @@ struct MarketplaceFeedStats: View {
           Icon(.starFill).size("13").foreground(.primary)
           Text(feed.averageRating.formatted(fractionDigits: 1)).font(.sm).weight(.semibold)
           if feed.ratingsCount > 0 {
-            Text("(\(formatCompactNumber(Double(feed.ratingsCount))))").font(.sm).foreground(.muted)
+            Text("(\(feed.ratingsCount.compact(rounding: .towardZero, locale: "en")))").font(.sm).foreground(.muted)
           }
         }
         .align(.center)
@@ -66,7 +66,7 @@ struct MarketplaceFeedStats: View {
       if feed.subscriberCount > 0 {
         HStack(spacing: "3") {
           Icon(.group).size("13").foreground(.muted)
-          Text(formatCompactNumber(Double(feed.subscriberCount))).font(.sm).foreground(.muted)
+          Text(feed.subscriberCount.compact(rounding: .towardZero, locale: "en")).font(.sm).foreground(.muted)
         }
         .align(.center)
       }
@@ -230,7 +230,7 @@ public struct FeedMarketplaceScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "marketplace.title", defaultValue: "Feed Marketplace"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
           Button(Icon(searchVisible ? .close : .search))
             .shape(.circle)
@@ -241,7 +241,7 @@ public struct FeedMarketplaceScreen: View {
               searchVisible = !searchVisible
             }
             .label(
-              searchVisible ? String(localized: "common.close", defaultValue: "Close") : String(
+              searchVisible ? String.common(.close) : String(
                 localized: "search.title",
                 defaultValue: "Search",
               ),

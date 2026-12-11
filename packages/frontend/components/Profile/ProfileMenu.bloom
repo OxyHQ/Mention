@@ -141,7 +141,7 @@ public struct ProfileMenu: View {
           defaultValue: "They won't be able to find your profile, posts, or mentions. They won't be notified that you blocked them.",
         ),
         confirmLabel: String(localized: "profile.block", defaultValue: "Block"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !sure { return }

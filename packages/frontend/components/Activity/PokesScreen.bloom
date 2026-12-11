@@ -81,7 +81,7 @@ public struct PokesScreen: View {
       label: String(localized: "pokes.signIn", defaultValue: "Sign in to see your pokes"),
       illustration: ActivityIllustration(size: EMPTY_STATE_ART),
       pending: ScrollView { ProfileCardSkeletonList(count: 6) }
-      .topToolbar(TopToolbar(title()).presentation(.floating).backLabel(String(localized: "common.back", defaultValue: "Back")).inPage()),
+      .topToolbar(TopToolbar(title()).presentation(.floating).backLabel(String.common(.back)).inPage()),
     ) {
       PokesList(onPlace: onPlace)
     }
@@ -237,7 +237,7 @@ struct PokesList: View {
       EmptyState(String(localized: "pokes.error.load", defaultValue: "Failed to load pokes"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "pokes.error.message", defaultValue: "Unable to fetch your pokes. Please try again."))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await load() } })
+      .action(Button(String.common(.retry)).onPress { Task { await load() } })
     } else if received.isEmpty && sent.isEmpty && suggested.isEmpty {
       VStack(spacing: .none) {
         EmptyState(String(localized: "pokes.empty.title", defaultValue: "No pokes yet"))
@@ -299,7 +299,7 @@ struct PokesList: View {
     .topToolbar(
       TopToolbar(String(localized: "pokes.title", defaultValue: "Pokes"))
       .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .backLabel(String.common(.back))
       .inPage(),
     )
     .task { await load() }

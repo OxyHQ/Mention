@@ -8,7 +8,7 @@ test("the hover card counts Following, then Followers, each opening its list") {
   )
   #expect(counts.map { $0.list } == [ConnectionList.following, ConnectionList.followers])
   #expect(counts.map { $0.label } == ["Following", "Followers"])
-  #expect(counts.map { $0.value } == [formatCompactNumber(461.0), formatCompactNumber(11000000.0)])
+  #expect(counts.map { $0.value } == ["461", "11M"])
 }
 
 test("a community's followers are its Members, and a count the account does not have is left out") {

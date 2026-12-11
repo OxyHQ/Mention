@@ -113,14 +113,14 @@ public struct ExploreScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "explore.title", defaultValue: "Explore"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
           Button(Icon(.search))
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
             .onPress { onOpen(.search(query: none)) }
-            .label(String(localized: "common.search", defaultValue: "Search")),
+            .label(String.common(.search)),
         )
         .inPage(),
     )    // The head once the reader has moved inside the app (`PageHead.bloom`): `/explore` is the backend's indexed page; a tab

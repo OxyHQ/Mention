@@ -152,7 +152,7 @@ public struct ExploreWhoToFollow: View {
       EmptyState(String(localized: "common.error", defaultValue: "Error"))
       .description(failure ?? "")
       .action(
-        Button(Text(String(localized: "common.retry", defaultValue: "Try again"))).onPress {
+        Button(Text(String.common(.retry))).onPress {
           attempt += 1
         },
       )

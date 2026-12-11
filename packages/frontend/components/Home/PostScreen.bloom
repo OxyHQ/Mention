@@ -204,7 +204,7 @@ public struct PostScreen: View {
 
   /// Post detail's toolbar: "Post" ("Thread" for a post that starts one), Back, and the thread preferences once there is a post.
   func toolbar(_ title: String, preferences available: Bool) -> View {
-    let back = String(localized: "common.back", defaultValue: "Back")
+    let back = String.common(.back)
     let label = String(
       localized: "settings.threadPreferences.title",
       defaultValue: "Thread preferences",

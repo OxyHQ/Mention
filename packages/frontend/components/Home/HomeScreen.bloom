@@ -167,7 +167,7 @@ public struct HomeScreen: View {
             .style(.glass)
             .tint(.neutral)
             .onPress { onSearch() }
-            .label(String(localized: "common.search", defaultValue: "Search")),
+            .label(String.common(.search)),
         )
         .toolbar(
           // Alia's launcher (the Gemies SDK's `AskAliaButton`): its own glass pill lit by her spectrum, reading her suggestions,

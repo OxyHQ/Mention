@@ -19,7 +19,7 @@ public struct KeyboardShortcut: Equatable {
 public func keyboardShortcuts() -> [KeyboardShortcut] {
   [
     KeyboardShortcut(key: "n", description: String(localized: "compose.newPost", defaultValue: "New post")),
-    KeyboardShortcut(key: "/", description: String(localized: "common.search", defaultValue: "Search")),
+    KeyboardShortcut(key: "/", description: String.common(.search)),
     KeyboardShortcut(key: "j", description: String(localized: "shortcuts.nextPost", defaultValue: "Next post")),
     KeyboardShortcut(key: "k", description: String(localized: "shortcuts.previousPost", defaultValue: "Previous post")),
     KeyboardShortcut(key: "g h", description: String(localized: "shortcuts.goHome", defaultValue: "Go home")),

@@ -1169,7 +1169,7 @@ public struct ProfileUnavailable: View {
           ),
         )
         .foregroundStyle(.muted)
-        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { onRetry() }
+        Button(String.common(.retry)).onPress { onRetry() }
       }
     }
     .padding(.horizontal, .lg)

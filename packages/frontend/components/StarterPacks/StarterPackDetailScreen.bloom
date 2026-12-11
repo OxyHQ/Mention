@@ -137,7 +137,7 @@ public struct StarterPackDetailScreen: View {
       if pack.useCount >= 50 {
         HStack(spacing: "6") {
           Icon(.lineChart).size("14").foregroundStyle(.muted)
-          Text(String(localized: "starterPacks.detail.joined", count: pack.useCount, args: ["count": formatCompactNumber(Double(pack.useCount))], defaultValue: "{count} joined")).font("14").leading("24px").weight(.semibold).foreground(.muted)
+          Text(String(localized: "starterPacks.detail.joined", count: pack.useCount, args: ["count": pack.useCount.compact(rounding: .towardZero, locale: "en")], defaultValue: "{count} joined")).font("14").leading("24px").weight(.semibold).foreground(.muted)
         }
         .align(.center)
         .padding(.top, .xs)
@@ -195,11 +195,11 @@ public struct StarterPackDetailScreen: View {
     .topToolbar(
       TopToolbar(title())
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
           Group {
             if owner() {
-              Button(String(localized: "common.edit", defaultValue: "Edit"))
+              Button(String.common(.edit))
               .style(.plain)
               .tint(.accent)
               .label(String(localized: "starterPacks.edit.title", defaultValue: "Edit starter pack"))

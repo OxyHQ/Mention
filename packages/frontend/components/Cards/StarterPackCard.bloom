@@ -96,9 +96,9 @@ public struct StarterPackCard: View {
   }
 
   var body: some View {
-    let members = String(localized: "starterPacks.accountCount", count: pack.memberCount, args: ["count": formatCompactNumber(Double(pack.memberCount))], defaultValue: pack.memberCount == 1 ? "{count} account" : "{count} accounts")
+    let members = String(localized: "starterPacks.accountCount", count: pack.memberCount, args: ["count": pack.memberCount.compact(rounding: .towardZero, locale: "en")], defaultValue: pack.memberCount == 1 ? "{count} account" : "{count} accounts")
     let used = pack.useCount
-      > 0 ? " · \(String(localized: "starterPacks.usedBy", count: pack.useCount, args: ["count": formatCompactNumber(Double(pack.useCount))], defaultValue: pack.useCount == 1 ? "Used by {count} person" : "Used by {count} people"))" : ""
+      > 0 ? " · \(String(localized: "starterPacks.usedBy", count: pack.useCount, args: ["count": pack.useCount.compact(rounding: .towardZero, locale: "en")], defaultValue: pack.useCount == 1 ? "Used by {count} person" : "Used by {count} people"))" : ""
     VStack(spacing: .none) {
       Card {
         HStack(alignment: .top, spacing: .md) {

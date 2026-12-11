@@ -79,7 +79,7 @@ struct StoryGallerySheet: View {
           .frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
         }
         .style(.plain)
-        .label(String(localized: "common.close", defaultValue: "Close"))
+        .label(String.common(.close))
         .onPress { onClose() }
         Text(String(localized: "stories.camera.addToStory", defaultValue: "Add to story"))
         .font(.lg)

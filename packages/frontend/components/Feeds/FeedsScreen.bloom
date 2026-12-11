@@ -172,10 +172,10 @@ public struct FeedsScreen: View {
     var line = ""
     if let owner = feed.creator?.username { line = "@\(owner)" }
     if let members = feed.memberCount, members > 0 {
-      line += " · \(String(localized: "feeds.memberCount", count: members, args: ["count": formatCompactNumber(Double(members))], defaultValue: members == 1 ? "{count} member" : "{count} members"))"
+      line += " · \(String(localized: "feeds.memberCount", count: members, args: ["count": members.compact(rounding: .towardZero, locale: "en")], defaultValue: members == 1 ? "{count} member" : "{count} members"))"
     }
     if let likes = feed.likeCount, likes > 0 {
-      line += " · \(String(localized: "feeds.likeCount", count: likes, args: ["count": formatCompactNumber(Double(likes))], defaultValue: likes == 1 ? "{count} like" : "{count} likes"))"
+      line += " · \(String(localized: "feeds.likeCount", count: likes, args: ["count": likes.compact(rounding: .towardZero, locale: "en")], defaultValue: likes == 1 ? "{count} like" : "{count} likes"))"
     }
     return line
   }
@@ -213,7 +213,7 @@ public struct FeedsScreen: View {
         EmptyState(String(localized: "feed.empty.title", defaultValue: "Couldn't load posts"))
         .style(.compact)
         .action(
-          Button(Text(String(localized: "common.retry", defaultValue: "Try again"))).onPress {
+          Button(Text(String.common(.retry))).onPress {
             attempt += 1
           },
         )
@@ -285,7 +285,7 @@ public struct FeedsScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "feeds.title", defaultValue: "Feeds"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
           HStack(spacing: .none) {
             if pins.canEdit {

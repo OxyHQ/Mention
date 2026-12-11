@@ -85,7 +85,7 @@ func confirmChannelDeletion(_ accountId: String, name: String) async throws -> B
     confirmLabel: counts.posts > 0
       ? String(localized: "channels.settings.deleteConfirmAction", count: counts.posts)
       : String(localized: "channels.settings.deleteConfirmActionEmpty"),
-    cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+    cancelLabel: String.common(.cancel),
     destructive: true,
   )
 }

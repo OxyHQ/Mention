@@ -81,7 +81,7 @@ public struct VideoRecommendations: View {
       .headingLevel(2)
       .padding(.bottom, .sm)
       if failed {
-        Button(String(localized: "common.retry", defaultValue: "Try again"))
+        Button(String.common(.retry))
         .style(.subtle)
         .onPress { Task { await read() } }
       } else if !loading && videos.isEmpty && postId != none {
@@ -358,7 +358,7 @@ public struct WatchSuggestions: View {
         .padding(.horizontal, .lg)
       } else if failed {
         VStack(spacing: .none) {
-          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          Button(String.common(.retry))
           .style(.subtle)
           .onPress { Task { await read() } }
         }

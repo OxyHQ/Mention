@@ -80,7 +80,7 @@ public struct FeedSettingsPage: View {
         title: String(localized: "settings.feed.resetToDefaults", defaultValue: "Reset to defaults"),
         message: String(localized: "settings.feed.resetToDefaultsMessage"),
         confirmLabel: String(localized: "common.reset", defaultValue: "Reset"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if confirmed { save(DEFAULT_FEED_RANKING, fresh: true) }
@@ -513,7 +513,7 @@ struct LessLikeThisSection: View {
                 .action(
                   Button {
                     Icon(.refresh)
-                    Text(String(localized: "common.retry", defaultValue: "Try again"))
+                    Text(String.common(.retry))
                   }
                   .onPress { await load() },
                 )

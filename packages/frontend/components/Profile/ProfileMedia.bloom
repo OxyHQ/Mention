@@ -273,22 +273,11 @@ public func profileVideoPath(_ v: ProfileVideoEntry) -> String {
   )
 }
 
-/// `formatDuration`: `m:ss`, or `h:mm:ss` from an hour.
-public func profileDuration(_ seconds: Double) -> String {
-  let total = Int(seconds)
-  let h = total / 3600
-  let m = (total / 60) % 60
-  let s = total % 60
-  let ss = s < 10 ? "0\(s)" : "\(s)"
-  if h > 0 { return "\(h):\(m < 10 ? "0\(m)" : "\(m)"):\(ss)" }
-  return "\(m):\(ss)"
-}
-
 /// The card's second line (`videoViewCount` · `videoPublicationDate`): "1.2K views · 2 days ago"; a clip's is the views alone.
 public func profileVideoMeta(_ v: ProfileVideoEntry, withDate: Bool = true) -> String {
   var parts: [String] = []
   if let views = v.views {
-    let figure = formatCompactNumber(views)
+    let figure = views.compact(rounding: .towardZero, locale: "en")
     parts
     .append(
       String(
@@ -352,7 +341,7 @@ public struct VideoPosterFoot: View, Equatable {
         Icon(.playFill).size(.xs).foregroundStyle(.white)
         if let count = views {
           if count > 0 {
-            Text(formatCompactNumber(count))
+            Text(count.compact(rounding: .towardZero, locale: "en"))
             .font(.xs)
             .leading("16px")
             .weight(.semibold)
@@ -364,7 +353,7 @@ public struct VideoPosterFoot: View, Equatable {
       .grow()
       if let length = durationSec {
         if length > 0 {
-          Text(profileDuration(length))
+          Text(Duration(seconds: length).clockText)
           .font(.xs)
           .leading("16px")
           .weight(.semibold)

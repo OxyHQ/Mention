@@ -82,7 +82,7 @@ public struct EngagementScreen: View {
         ),
       )
       .action(
-        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+        Button(String.common(.retry)).onPress {
           reset()
           Task { await read(none) }
         },

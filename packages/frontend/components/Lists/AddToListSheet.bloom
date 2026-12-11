@@ -155,7 +155,7 @@ public struct AddToListSheet: View {
         )
         .style(.compact)
         .action(
-          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+          Button(String.common(.retry)).onPress {
             Task { await load() }
           },
         )

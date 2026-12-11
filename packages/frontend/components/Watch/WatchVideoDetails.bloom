@@ -158,7 +158,7 @@ public struct WatchVideoDetails: View {
             .rollCount()
             .onPress { postToggleLike(post) }
           }
-          .countFormat(watchCompactCount)
+          .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
           Button(Icon(.arrowDownS))
           .iconOnly()
           .selected(post.viewerState.isDownvoted)
@@ -276,7 +276,7 @@ public struct WatchVideoDetails: View {
         HStack(alignment: .center, spacing: .sm) {
           HStack(alignment: .center, spacing: .sm) {
             Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground)
-            if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
+            if count > 0 { Text(count.compact(rounding: .towardZero, locale: "en")).font(.sm).foregroundStyle(.muted) }
           }
           .grow()
           Icon(.arrowDownS).size(.md).foregroundStyle(.muted)

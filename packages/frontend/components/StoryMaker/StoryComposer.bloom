@@ -684,7 +684,7 @@ public struct StoryComposer: View {
 
   /// Back at the top leading corner.
   func backButton() -> View {
-    toolButton(Icon(.arrowLeftLine).size(.lg).foregroundStyle(.white), String(localized: "common.back", defaultValue: "Back")) { close() }
+    toolButton(Icon(.arrowLeftLine).size(.lg).foregroundStyle(.white), String.common(.back)) { close() }
     .padding(.all, .md)
     .layerAlignment(x: 0.0, y: 0.0)
   }

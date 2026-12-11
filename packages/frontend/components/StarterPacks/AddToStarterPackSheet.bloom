@@ -147,7 +147,7 @@ public struct AddToStarterPackSheet: View {
       } else if failed {
         EmptyState(String(localized: "starterPacks.addTo.loadError", defaultValue: "Could not load your starter packs"))
         .style(.compact)
-        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await load() } })
+        .action(Button(String.common(.retry)).onPress { Task { await load() } })
       } else if rows.isEmpty {
         EmptyState(String(localized: "starterPacks.addTo.empty", defaultValue: "You have no starter packs yet"))
         .style(.compact)

@@ -297,7 +297,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
               defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
             ),
           )
-          .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await reload() } })
+          .action(Button(String.common(.retry)).onPress { Task { await reload() } })
         } else if loading && authors.isEmpty {
           VStack(spacing: .none) {
             header()

@@ -35,7 +35,7 @@ struct ComposeArticleSheet: View {
     .topToolbar(
       TopToolbar(String(localized: "compose.article.editorTitle", defaultValue: "Write article"))
       .toolbar {
-        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+        Button(Text(String.common(.save)))
           .testID("article-save")
           .onPress {
             // `saveArticle`: both empty is no article.
@@ -123,7 +123,7 @@ public struct ComposeEventSheet: View {
     .topToolbar(
       TopToolbar(String(localized: "compose.event.editorTitle", defaultValue: "Create event"))
       .toolbar {
-        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+        Button(Text(String.common(.save)))
           .disabled(missingName || when == none || !capacityOk)
           .testID("event-save")
           .onPress {
@@ -167,7 +167,7 @@ struct ComposeSourcesSheet: View {
               .textCase(.uppercase)
               .foregroundStyle(.muted)
               .grow()
-            ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: { onRemove(source.id) })
+            ComposeCardButton(icon: .close, label: String.common(.remove), onPress: { onRemove(source.id) })
           }
           TextField(
             Binding(get: source.title, set: { v in onUpdate(source.id, "title", v) }),
@@ -230,7 +230,7 @@ struct ComposeKindCard: View {
         }
         .grow()
         .shrink(.normal)
-        ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+        ComposeCardButton(icon: .close, label: String.common(.remove), onPress: onRemove)
       }
       .padding(.all, .md)
       .frame(width: .full)

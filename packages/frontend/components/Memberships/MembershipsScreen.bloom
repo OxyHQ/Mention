@@ -27,7 +27,7 @@ func membershipsPage(_ title: String, _ inner: View, action: View? = none) -> Vi
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(action)
         .inPage(),
     )
@@ -41,7 +41,7 @@ func membershipsPage(_ title: String, _ inner: View, action: View? = none) -> Vi
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -138,7 +138,7 @@ struct MembershipsDirectoryPage: View {
       EmptyState(String(localized: "memberships.unavailable", defaultValue: "Communities unavailable"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } })
+      .action(Button(String.common(.retry)).onPress { Task { await read() } })
     } else {
       let lists = mine ?? MembershipsMine()
       VStack(alignment: .leading, spacing: .lg) {

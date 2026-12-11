@@ -22,10 +22,7 @@ func listEditPage(_ inner: View) -> View {
   .contentGrows()
   .frame(width: .full)
   .topToolbar(
-    TopToolbar(listEditTitle())
-      .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
-      .inPage(),
+    TopToolbar(listEditTitle()).presentation(.floating).backLabel(String.common(.back)).inPage(),
   )
 }
 
@@ -222,11 +219,7 @@ struct ListMembersEditorPage: View {
         String(localized: "lists.edit.loadError", defaultValue: "Could not load this list"),
       )
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .action(
-        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
-          Task { await load() }
-        },
-      )
+      .action(Button(String.common(.retry)).onPress { Task { await load() } })
       .padding(.vertical, "3xl")
     } else {
       VStack(alignment: .leading, spacing: .none) {

@@ -400,7 +400,7 @@ public struct JobDiscoveryScreen: View {
       EmptyState(String(localized: "jobs.discovery.errorTitle", defaultValue: "Could not load jobs"))
       .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "jobs.discovery.errorMessage", defaultValue: "Check your connection and try again."))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { attempt += 1 })
+      .action(Button(String.common(.retry)).onPress { attempt += 1 })
     } else {
       EmptyState(String(localized: "jobs.discovery.emptyTitle", defaultValue: "No jobs found"))
       .illustration(SearchIllustration(size: EMPTY_STATE_ART))
@@ -419,7 +419,7 @@ public struct JobDiscoveryScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "jobs.discovery.title", defaultValue: "Jobs"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .sheet(

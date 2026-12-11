@@ -113,7 +113,7 @@ public struct PostInsightsSheet: View {
       InsightsCardSurface {
         InsightsHeadline(
           label: String(localized: "insights.post.views", defaultValue: "Views"),
-          value: formatCompactNumber(stats.views),
+          value: stats.views.compact(rounding: .towardZero, locale: "en"),
         )
         InsightsStatTiles(items: postInsightsTiles(stats))
       }
@@ -143,7 +143,7 @@ public struct PostInsightsSheet: View {
         ],
         metricLabel: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
         showShares: true,
-        format: formatCompactNumber,
+        format: { (value: Double) in value.compact(rounding: .towardZero, locale: "en") },
       )
     }
   }
@@ -186,7 +186,7 @@ public func postInsightsTiles(_ stats: PostInsights) -> [InsightsTile] {
     ),
     InsightsTile(
       label: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
-      value: formatCompactNumber(stats.totalInteractions),
+      value: stats.totalInteractions.compact(rounding: .towardZero, locale: "en"),
     ),
   ]
   if stats.reach > 0 {
@@ -194,7 +194,7 @@ public func postInsightsTiles(_ stats: PostInsights) -> [InsightsTile] {
     .append(
       InsightsTile(
         label: String(localized: "insights.post.reach", defaultValue: "Reach"),
-        value: formatCompactNumber(stats.reach),
+        value: stats.reach.compact(rounding: .towardZero, locale: "en"),
       ),
     )
   }

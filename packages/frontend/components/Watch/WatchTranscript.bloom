@@ -165,7 +165,7 @@ public struct WatchTranscript: View {
         .style(.plain)
         .tint(.neutral)
         .size(.compact)
-        .label(String(localized: "common.close", defaultValue: "Close"))
+        .label(String.common(.close))
         .onPress { close() }
       }
     }
@@ -188,7 +188,7 @@ public struct WatchTranscript: View {
         .padding(.all, .lg)
       } else if failed || cues.isEmpty {
         EmptyState(String(localized: "watch.transcript.failed", defaultValue: "Couldn’t load the transcript"))
-        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).tint(.neutral).onPress { Task { await read() } })
+        .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await read() } })
         .padding(.all, .lg)
       } else if shown.isEmpty {
         Text(String(localized: "watch.transcript.noMatches", defaultValue: "No lines match your search"))

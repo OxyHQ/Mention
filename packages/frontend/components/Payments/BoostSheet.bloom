@@ -148,9 +148,9 @@ public struct BoostSheet: View {
         )
         : none,
       confirmLabel: contribution == none
-        ? String(localized: "common.remove", defaultValue: "Remove")
+        ? String.common(.remove)
         : String(localized: "promotion.confirmWithdrawal", defaultValue: "Confirm withdrawal"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      cancelLabel: String.common(.cancel),
       destructive: true,
     )
     if !confirmed {
@@ -359,7 +359,7 @@ public struct BoostSheet: View {
         if current.boostersNextCursor != none {
           Button(
             pageFailed == "boosters"
-              ? String(localized: "common.retry", defaultValue: "Retry")
+              ? String.common(.retry)
               : String(localized: "promotion.moreBoosters", defaultValue: "Show more boosters"),
           )
           .style(.plain)
@@ -396,7 +396,7 @@ public struct BoostSheet: View {
             }
             Button(
               pageFailed == "withdrawals"
-                ? String(localized: "common.retry", defaultValue: "Retry")
+                ? String.common(.retry)
                 : String(localized: "promotion.moreWithdrawals", defaultValue: "Show more Boosts"),
             )
             .style(.plain)
@@ -470,7 +470,7 @@ public struct BoostSheet: View {
           if reviewFailed {
             VStack(alignment: .leading, spacing: .sm) {
               Text(String(localized: "promotion.checkoutUnavailable", defaultValue: "Boost payments are currently unavailable.")).role(.alert)
-              Button(String(localized: "common.retry", defaultValue: "Retry")).style(.plain).onPress { reloadReview() }
+              Button(String.common(.retry)).style(.plain).onPress { reloadReview() }
             }
           } else {
             Button(String(localized: "promotion.continue", defaultValue: "Continue to payment"))

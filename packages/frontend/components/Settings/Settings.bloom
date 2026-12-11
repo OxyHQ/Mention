@@ -70,7 +70,7 @@ public func settingsPageGroups() -> [SettingsDialogGroup] {
 func settingsLabels() -> SettingsDialogLabels {
   SettingsDialogLabels(
     close: String(localized: "common.close", defaultValue: "Close settings"),
-    back: String(localized: "common.back", defaultValue: "Back"),
+    back: String.common(.back),
   )
 }
 

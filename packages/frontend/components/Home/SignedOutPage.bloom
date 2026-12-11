@@ -23,7 +23,7 @@ public struct SignedOutPage: View {
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(backLabel ?? String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(backLabel ?? String.common(.back))
         .navigationBarBackButtonHidden(hidesBack)
         .inPage(),
     )

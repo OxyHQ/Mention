@@ -37,7 +37,7 @@ public func trendLabel(_ trend: Trend) -> String {
     return people > 0 ? String(
       localized: "trend.person.mentionedBy",
       count: Int(people),
-      args: ["formatted": formatCompactNumber(people)],
+      args: ["formatted": people.compact(rounding: .towardZero, locale: "en")],
       defaultValue: "Mentioned by {formatted} people",
     ) : String(localized: "trend.person.kind", defaultValue: "Person")
   }
@@ -53,7 +53,7 @@ public func trendLabel(_ trend: Trend) -> String {
     let people = String(
       localized: "trend.peopleCount",
       count: Int(authors),
-      args: ["formatted": formatCompactNumber(authors)],
+      args: ["formatted": authors.compact(rounding: .towardZero, locale: "en")],
       defaultValue: "{formatted} people",
     )
     return "\(kind) · \(people)"
@@ -62,7 +62,7 @@ public func trendLabel(_ trend: Trend) -> String {
     let posts = String(
       localized: "trend.postCount",
       count: Int(trend.volume),
-      args: ["formatted": formatCompactNumber(trend.volume)],
+      args: ["formatted": trend.volume.compact(rounding: .towardZero, locale: "en")],
       defaultValue: "{formatted} posts",
     )
     return "\(kind) · \(posts)"

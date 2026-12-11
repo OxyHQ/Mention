@@ -35,7 +35,7 @@ struct InsightsPendingPage: View {
       TopToolbar(title)
         .presentation(.floating)
         .subtitle(subtitle)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -61,7 +61,7 @@ public struct InsightsScreen: View {
       .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     }
@@ -134,7 +134,7 @@ struct ChannelInsightsBody: View {
       TopToolbar(String(localized: "insights.title", defaultValue: "Insights"))
         .presentation(.floating)
         .subtitle(subtitle())
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(session.accountId ?? "")|\(handle)") { await load() }
@@ -171,7 +171,7 @@ struct WeeklyRecapPending: View {
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -206,7 +206,7 @@ struct WeeklyRecapBody: View {
     .topToolbar(
       TopToolbar(String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: session.accountId ?? "") { await load() }

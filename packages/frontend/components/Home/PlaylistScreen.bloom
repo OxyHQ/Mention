@@ -341,11 +341,8 @@ public struct PlaylistScreen: View {
       PlaylistFields(title: $draftTitle, visibility: $draftVisibility)
       HStack(alignment: .center, spacing: .sm) {
         Spacer()
-        Button(String(localized: "common.cancel", defaultValue: "Cancel"))
-        .style(.subtle)
-        .tint(.neutral)
-        .onPress { editing = false }
-        Button(String(localized: "common.save", defaultValue: "Save"))
+        Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { editing = false }
+        Button(String.common(.save))
         .disabled(draftTitle.trimmed().isEmpty)
         .testID("playlist-edit-save")
         .onPress { Task { await saveEdit() } }
@@ -371,7 +368,7 @@ public struct PlaylistScreen: View {
                 localized: "watch.playlist.deleteMessage",
                 defaultValue: "The playlist is deleted for everyone. The videos stay.",
               ),
-              confirm: String(localized: "common.delete", defaultValue: "Delete"),
+              confirm: String.common(.delete),
               destructive: true,
               onConfirm: {
                 confirmingDelete = false
@@ -427,7 +424,7 @@ public struct PlaylistScreen: View {
       )
         .presentation(.floating)
         .titleReveal(.onScroll)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(id)|\(session.signedIn)") { await read(fresh: true) }

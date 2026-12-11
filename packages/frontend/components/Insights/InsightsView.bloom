@@ -82,7 +82,7 @@ public struct InsightsError: View {
     .action(
       Button {
         Icon(.refresh)
-        Text(String(localized: "common.retry", defaultValue: "Try again"))
+        Text(String.common(.retry))
       }
       .onPress { onRetry() },
     )
@@ -466,7 +466,7 @@ struct InsightsDashboard: View {
               headline: f.whole(f.stats.totalViews),
               points: f.series,
               stats: tiles,
-              axis: { value in formatCompactNumber(value) },
+              axis: { value in value.compact(rounding: .towardZero, locale: "en") },
               label: String(localized: "insights.viewsByPublicationDate", defaultValue: "Views by publication date · UTC"),
             )
           }

@@ -116,7 +116,7 @@ struct PostActionRow: View, Equatable {
         .onPress { insights() }
       }
     }
-    .countFormat(itemCompactCount)
+    .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
     // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
     // and translate sit at its end.
     .alignSelf(.stretch)

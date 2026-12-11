@@ -58,7 +58,7 @@ public struct ConnectedAISettingsPage: View {
           defaultValue: "{client} will no longer be able to access your Mention account until you authorize it again.",
         ),
         confirmLabel: String(localized: "mcp.connections.revoke", defaultValue: "Revoke"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !confirmed { return }
@@ -120,7 +120,7 @@ public struct ConnectedAISettingsPage: View {
           .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
           .description(String(localized: "common.tryAgain", defaultValue: "Try again"))
           .action(
-            Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+            Button(String.common(.retry)).onPress {
               Task {
                 loading = true
                 await load()

@@ -21,7 +21,7 @@ func myJobsPage(_ content: View) -> View {
   .topToolbar(
     TopToolbar(String(localized: "jobs.mine.title", defaultValue: "My jobs"))
       .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .backLabel(String.common(.back))
       .toolbar(
         Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).size(.compact).onPress { push(href: "/jobs/create") },
       )
@@ -118,7 +118,7 @@ struct MyJobsDashboard: View {
   func card(_ job: MentionJobPosting) -> View {
     let busy = pending == job.id
     let status = job.status.rawValue
-    let edit = String(localized: "common.edit", defaultValue: "Edit")
+    let edit = String.common(.edit)
     let publish = String(localized: "jobs.mine.publish", defaultValue: "Publish")
     let close = String(localized: "jobs.mine.close", defaultValue: "Close")
     Card {

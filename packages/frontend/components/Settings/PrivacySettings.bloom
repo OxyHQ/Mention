@@ -100,7 +100,7 @@ struct PrivacySupervisedGate: View {
         .action(
           Button {
             Icon(.refresh)
-            Text(String(localized: "common.retry", defaultValue: "Try again"))
+            Text(String.common(.retry))
           }
           .onPress { Task { await supervision.load(force: true) } },
         )

@@ -237,7 +237,7 @@ public struct CameraPage: View {
       if let shot = capture {
         review(shot)
       } else {
-        HStack { round(Icon(.close), String(localized: "common.close", defaultValue: "Close"), { leave() }) }.padding(.all, .lg)
+        HStack { round(Icon(.close), String.common(.close), { leave() }) }.padding(.all, .lg)
         Spacer()
         shutterBar()
       }

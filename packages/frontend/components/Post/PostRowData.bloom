@@ -775,8 +775,6 @@ func itemPostOf(_ s: HydratedPostSummary) -> HydratedPost {
   )
 }
 
-/// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.
-func itemCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
 
 /// An event as its card draws it (`PostAttachmentEvent`): the date's day, month, year and time in
 /// the reader's language, empty when the date does not read.

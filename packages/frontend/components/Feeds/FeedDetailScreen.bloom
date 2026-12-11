@@ -56,7 +56,7 @@ struct FeedDetailSkeletonPage: View {
     .topToolbar(
       TopToolbar(feedDetailTitle())
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -303,7 +303,7 @@ struct FeedDetailPage: View {
           }
           HStack(alignment: .center, spacing: "2xs") {
             Icon(.group).size(.xs).foregroundStyle(.muted)
-            Text(formatCompactNumber(Double(shown.likeCount))).font("14").leading("20px").foreground(.muted).lines(1)
+            Text(shown.likeCount.compact(rounding: .towardZero, locale: "en")).font("14").leading("20px").foreground(.muted).lines(1)
           }
         }
       }
@@ -439,7 +439,7 @@ struct FeedDetailPage: View {
           .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
           .description(String(localized: "emptyStates.tryAgain", defaultValue: "Check your connection and try again."))
           .action(
-            Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+            Button(String.common(.retry)).onPress {
               reviewsLoaded = false
               Task { await loadReviews(page: 1) }
             },
@@ -492,7 +492,7 @@ struct FeedDetailPage: View {
       .rows(4)
       HStack(alignment: .center, spacing: .sm) {
         Spacer()
-        Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.subtle).tint(.neutral).onPress { closeWriter() }
+        Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { closeWriter() }
         Button(String(localized: "communityNotes.write.submit", defaultValue: "Submit")).disabled(draftRating == none).loading(submitting).onPress { submitReview() }
       }
       .frame(width: .full)
@@ -602,7 +602,7 @@ struct FeedDetailPage: View {
     .topToolbar(
       TopToolbar(headerTitle(shown))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
           HStack(alignment: .center, spacing: .xs) {
             FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, onPress: { toggleSubscribe() })
@@ -618,7 +618,7 @@ struct FeedDetailPage: View {
       EmptyState(String(localized: "feeds.loadError", defaultValue: "Failed to load feed"))
       .illustration(id.isEmpty ? NotFoundIllustration(size: EMPTY_STATE_ART) : UnavailableIllustration(size: EMPTY_STATE_ART))
       .action(
-        id.isEmpty ? none : Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+        id.isEmpty ? none : Button(String.common(.retry)).onPress {
           loading = true
           Task { await load() }
         },
@@ -629,7 +629,7 @@ struct FeedDetailPage: View {
     .topToolbar(
       TopToolbar(feedDetailTitle())
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }

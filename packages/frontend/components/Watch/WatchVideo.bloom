@@ -141,7 +141,7 @@ public func watchPublication(_ createdAt: String) -> WatchPublication {
 /// "1,234 views" (`videoViewCount`), or "1.2K views" compact; empty when the count is unknown.
 public func watchViewCount(_ views: Double?, compact: Bool = false) -> String {
   guard let count = views else { return "" }
-  let figure = compact ? formatCompactNumber(count) : Int(count).formatted()
+  let figure = compact ? count.compact(rounding: .towardZero, locale: "en") : Int(count).formatted()
   return String(
     localized: "videos.viewCount",
     args: ["formattedCount": figure],
@@ -181,7 +181,7 @@ public func watchStatsLine(views: Double?, when: String, boosts: Double?) -> Str
     parts.append(
       String(
         localized: "videos.boostCount",
-        args: ["formattedCount": formatCompactNumber(count)],
+        args: ["formattedCount": count.compact(rounding: .towardZero, locale: "en")],
         count: count,
         defaultValue: count == 1 ? "{formattedCount} boost" : "{formattedCount} boosts",
       ),
@@ -190,15 +190,13 @@ public func watchStatsLine(views: Double?, when: String, boosts: Double?) -> Str
   return parts.joined(separator: "  ")
 }
 
-/// An action's count as the feed writes one (`itemCompactCount`): 25360 as "25.4K".
-public func watchCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
 
 /// "57.6K followers" (the reference's "subscribers"); empty when the count is unknown.
 public func watchFollowerCount(_ followers: Int?) -> String {
   guard let count = followers else { return "" }
   return String(
     localized: "videos.followerCount",
-    args: ["formattedCount": formatCompactNumber(Double(count))],
+    args: ["formattedCount": count.compact(rounding: .towardZero, locale: "en")],
     count: Double(count),
     defaultValue: count == 1 ? "{formattedCount} follower" : "{formattedCount} followers",
   )

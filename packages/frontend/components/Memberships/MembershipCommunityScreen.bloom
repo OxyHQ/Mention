@@ -118,7 +118,7 @@ public struct MembershipCommunityScreen: View {
       title: String(localized: "memberships.leave", defaultValue: "Leave community?"),
       message: String(localized: "memberships.leaveHelp", defaultValue: "You will lose access to member content immediately."),
       confirmLabel: String(localized: "memberships.leaveAction", defaultValue: "Leave community"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      cancelLabel: String.common(.cancel),
       destructive: true,
     )
     if !sure { return }

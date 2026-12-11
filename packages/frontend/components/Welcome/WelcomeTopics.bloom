@@ -118,7 +118,7 @@ struct WelcomeTopicsStep: View {
       } else if phase == "failed" {
         VStack(alignment: .leading, spacing: .md) {
           Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
-          Button(String(localized: "common.retry", defaultValue: "Try again"))
+          Button(String.common(.retry))
           .size(.compact)
           .style(.subtle)
           .tint(.neutral)

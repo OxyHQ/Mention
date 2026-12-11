@@ -24,7 +24,7 @@ func starterPackFormPage(_ title: String, _ inner: View) -> View {
   .topToolbar(
     TopToolbar(title)
       .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .backLabel(String.common(.back))
       .inPage(),
   )
 }
@@ -339,8 +339,8 @@ struct StarterPackEditForm: View {
     let confirmed = await confirm(
       title: String(localized: "starterPacks.edit.deleteTitle", defaultValue: "Delete starter pack?"),
       message: String(localized: "starterPacks.edit.deleteMessage", defaultValue: "This permanently removes the pack. This cannot be undone."),
-      confirmLabel: String(localized: "common.delete", defaultValue: "Delete"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      confirmLabel: String.common(.delete),
+      cancelLabel: String.common(.cancel),
       destructive: true,
     )
     if !confirmed { return }
@@ -508,7 +508,7 @@ struct StarterPackEditForm: View {
     VStack(alignment: .center, spacing: .md) {
       Icon(.closeCircle).size("3xl").foregroundStyle(.muted)
       Text(message).font(.body).foreground(.muted).textAlign(.center)
-      Button(String(localized: "common.retry", defaultValue: "Try again"))
+      Button(String.common(.retry))
       .style(.plain)
       .tint(.accent)
       .size(.compact)

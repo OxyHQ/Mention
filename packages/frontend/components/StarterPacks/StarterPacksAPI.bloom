@@ -172,7 +172,7 @@ public func starterPackCard(_ pack: StarterPack) -> StarterPackCardData {
 public func starterPackCountLine(members: Int, uses: Int) -> String {
   let accounts = String(localized: "starterPacks.accountCount", count: members, args: ["count": "\(members)"], defaultValue: members == 1 ? "{count} account" : "{count} accounts")
   if uses <= 0 { return accounts }
-  return "\(accounts) · \(String(localized: "starterPacks.usedBy", count: uses, args: ["count": formatCompactNumber(Double(uses))], defaultValue: uses == 1 ? "Used by {count} person" : "Used by {count} people"))"
+  return "\(accounts) · \(String(localized: "starterPacks.usedBy", count: uses, args: ["count": uses.compact(rounding: .towardZero, locale: "en")], defaultValue: uses == 1 ? "Used by {count} person" : "Used by {count} people"))"
 }
 
 /// The editor's "N spot(s) left" under the members' heading.

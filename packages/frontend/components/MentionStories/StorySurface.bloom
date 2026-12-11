@@ -43,8 +43,8 @@ public func storyMenuAction(
         localized: "stories.delete.message",
         defaultValue: "It will be removed for everyone.",
       ),
-      confirmLabel: String(localized: "common.delete", defaultValue: "Delete"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      confirmLabel: String.common(.delete),
+      cancelLabel: String.common(.cancel),
       destructive: true,
     )
     if confirmed { await store.delete(client, item) }
@@ -128,7 +128,7 @@ public struct StoryViewersSheet: View {
       } else if failed {
         EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
         .action(
-          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+          Button(String.common(.retry)).onPress {
             Task { await read() }
           },
         )

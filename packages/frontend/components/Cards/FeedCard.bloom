@@ -119,7 +119,7 @@ public struct FeedCard: View {
             String(
               localized: "feeds.card.pinnedBy",
               count: likes,
-              args: ["count": formatCompactNumber(Double(likes))],
+              args: ["count": likes.compact(rounding: .towardZero, locale: "en")],
               defaultValue: likes == 1 ? "Pinned by {count} user" : "Pinned by {count} users",
             ),
           )

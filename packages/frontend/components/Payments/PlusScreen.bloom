@@ -156,7 +156,7 @@ public struct PlusScreen: View {
     } else if catalogueFailed {
       shown.price = String(localized: "plus.payment.pricingUnavailable", defaultValue: "Pricing unavailable")
     } else if loading() {
-      shown.price = String(localized: "common.loading", defaultValue: "Loading...")
+      shown.price = String.common(.loading)
     } else {
       shown.price = String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon")
     }
@@ -195,7 +195,7 @@ public struct PlusScreen: View {
         ),
       })
     }
-    .topToolbar(TopToolbar("").backLabel(String(localized: "common.back", defaultValue: "Back")).inPage())
+    .topToolbar(TopToolbar("").backLabel(String.common(.back)).inPage())
     .sheet(
       paymentOpen,
       {

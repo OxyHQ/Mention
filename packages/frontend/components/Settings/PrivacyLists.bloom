@@ -32,7 +32,7 @@ struct PrivacyListEmpty: View {
       .action(
         Button {
           Icon(.refresh)
-          Text(String(localized: "common.retry", defaultValue: "Try again"))
+          Text(String.common(.retry))
         }
         .loading(retrying)
         .onPress {
@@ -186,7 +186,7 @@ struct PrivacyRelationPage: View {
         confirmLabel: isBlocked()
           ? String(localized: "settings.privacy.unblock", defaultValue: "Unblock")
           : String(localized: "settings.privacy.unrestrict", defaultValue: "Unrestrict"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !confirmed { return }
@@ -663,8 +663,8 @@ public struct HiddenWordsSettingsPage: View {
           args: ["value": word.displayValue],
           defaultValue: "Stop hiding posts containing \"{value}\"?",
         ),
-        confirmLabel: String(localized: "common.remove", defaultValue: "Remove"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        confirmLabel: String.common(.remove),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !confirmed { return }
@@ -693,7 +693,7 @@ public struct HiddenWordsSettingsPage: View {
         : String(localized: "settings.privacy.mutedWordTypeWord", defaultValue: "Word"),
     )
     .trailing(
-      Button(String(localized: "common.remove", defaultValue: "Remove"))
+      Button(String.common(.remove))
       .size(.compact)
       .style(.subtle)
       .tint(.danger)

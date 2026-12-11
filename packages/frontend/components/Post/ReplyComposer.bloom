@@ -117,7 +117,7 @@ public struct ReplyComposer: View {
           .style(.plain)
           .tint(.neutral)
           .size(.compact)
-          .label(String(localized: "common.cancel", defaultValue: "Cancel"))
+          .label(String.common(.cancel))
           .onPress { onCancelReplyingTo() }
         }
         .padding(.horizontal, .sm)

@@ -54,7 +54,7 @@ struct ListDetailSkeletonPage: View {
     .topToolbar(
       TopToolbar(listDetailTitle())
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -145,7 +145,7 @@ struct ListDetailPage: View {
 
   func stat(_ value: Int, _ word: String) -> View {
     HStack(spacing: .xs) {
-      Text(formatCompactNumber(Double(value))).font("14").leading("20px").weight(.semibold)
+      Text(value.compact(rounding: .towardZero, locale: "en")).font("14").leading("20px").weight(.semibold)
       Text(word).font("14").leading("20px").foreground(.muted)
     }
     .align(.center)
@@ -345,7 +345,7 @@ struct ListDetailPage: View {
       .shape(.circle)
       .style(.subtle)
       .tint(.neutral)
-      .label(String(localized: "common.edit", defaultValue: "Edit"))
+      .label(String.common(.edit))
       .onPress { push(href: "/lists/\(percentEncoded(shown.id))/edit") }
     } else {
       EmptyView()
@@ -394,7 +394,7 @@ struct ListDetailPage: View {
         ),
       )
       .action(
-        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+        Button(String.common(.retry)).onPress {
           loading = true
           Task { await load() }
         },
@@ -426,7 +426,7 @@ struct ListDetailPage: View {
         .topToolbar(
           TopToolbar(toolbarTitle())
             .presentation(.floating)
-            .backLabel(String(localized: "common.back", defaultValue: "Back"))
+            .backLabel(String.common(.back))
             .toolbar(shareButton(), editButton())
             .inPage(),
         )
@@ -437,7 +437,7 @@ struct ListDetailPage: View {
         .topToolbar(
           TopToolbar(toolbarTitle())
             .presentation(.floating)
-            .backLabel(String(localized: "common.back", defaultValue: "Back"))
+            .backLabel(String.common(.back))
             .toolbar(shareButton(), editButton())
             .inPage(),
         )

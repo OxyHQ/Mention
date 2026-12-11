@@ -204,7 +204,7 @@ struct JobApplyForm: View {
                 linkDraft = ""
               }
               .grow()
-              Button(String(localized: "common.add", defaultValue: "Add"))
+              Button(String.common(.add))
               .size(.compact)
               .style(.plain)
               .tint(.neutral)
@@ -220,7 +220,7 @@ struct JobApplyForm: View {
                   Chip(Text(link))
                   .onClose(
                     { draft.portfolioLinks = draft.portfolioLinks.filter { $0 != link } },
-                    String(localized: "common.remove", defaultValue: "Remove"),
+                    String.common(.remove),
                   )
                   .id(link)
                 }
@@ -236,7 +236,7 @@ struct JobApplyForm: View {
             if let name = draft.resumeFileName {
               HStack(alignment: .center, spacing: .md) {
                 Text(name).font("14").lineLimit(1).foregroundStyle(.foreground).grow()
-                Button(String(localized: "common.remove", defaultValue: "Remove")).size(.compact).style(.plain).tint(.neutral).onPress {
+                Button(String.common(.remove)).size(.compact).style(.plain).tint(.neutral).onPress {
                   draft.resumeFileId = none
                   draft.resumeFileName = none
                 }
@@ -292,7 +292,7 @@ struct JobApplyForm: View {
     .topToolbar(
       TopToolbar(String(localized: "jobs.apply.title", defaultValue: "Apply"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         // Back from the review returns to the form, as the original's header does.
         .onBack({
           if reviewing { reviewing = false } else { dismiss() }
@@ -450,7 +450,7 @@ struct JobApplicationsInbox: View {
       } else if failed {
         EmptyState(String(localized: "jobs.applications.errorTitle", defaultValue: "Could not load applications"))
         .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
-        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { attempt += 1 })
+        .action(Button(String.common(.retry)).onPress { attempt += 1 })
       } else if applications.isEmpty {
         EmptyState(String(localized: "jobs.applications.emptyTitle", defaultValue: "No applications yet"))
         .illustration(WorkIllustration(size: EMPTY_STATE_ART))
@@ -662,7 +662,7 @@ struct JobApplicationDetailSheet: View {
         }
         TextEditor($noteDraft, String(localized: "jobs.applications.addNote", defaultValue: "Add a note")).rows(2).autoResize(6)
         HStack(spacing: .none) {
-          Button(String(localized: "common.add", defaultValue: "Add"))
+          Button(String.common(.add))
           .size(.compact)
           .style(.subtle)
           .tint(.neutral)

@@ -65,7 +65,7 @@ struct FediverseSharingBody: View {
           title: String(localized: "fediverse.settings.disableConfirm.title", defaultValue: "Turn off fediverse sharing?"),
           message: String(localized: "fediverse.settings.disableConfirm.message"),
           confirmLabel: String(localized: "fediverse.settings.disableConfirm.confirm", defaultValue: "Turn off"),
-          cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+          cancelLabel: String.common(.cancel),
           destructive: true,
         )
         if !confirmed { return }

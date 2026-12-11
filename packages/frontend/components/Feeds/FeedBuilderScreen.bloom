@@ -41,7 +41,7 @@ func feedBuilderPage(_ title: String, _ inner: View, action: View? = none) -> Vi
   ScrollView { inner.frame(width: .full) }
   .frame(width: .full)
   .topToolbar(
-    TopToolbar(title).presentation(.floating).backLabel(String(localized: "common.back", defaultValue: "Back")).toolbar(Group { if let action { action } }).inPage(),
+    TopToolbar(title).presentation(.floating).backLabel(String.common(.back)).toolbar(Group { if let action { action } }).inPage(),
   )
 }
 
@@ -118,7 +118,7 @@ struct FeedEditLoader: View {
     .topToolbar(
       TopToolbar(feedBuilderTitle(editing: true))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -135,7 +135,7 @@ struct FeedEditLoader: View {
           .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
           .description(String(localized: "common.tryAgain", defaultValue: "Please try again."))
           .action(
-            Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+            Button(String.common(.retry)).onPress {
               loading = true
               Task { await load() }
             },
@@ -757,7 +757,7 @@ struct FeedBuilder: View {
           EmptyState(String(localized: "feeds.loadError", defaultValue: "Failed to load feed"))
           .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
           .action(
-            Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+            Button(String.common(.retry)).onPress {
               Task { await store.loadCatalog(client) }
             },
           ),

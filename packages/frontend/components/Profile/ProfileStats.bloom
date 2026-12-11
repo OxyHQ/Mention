@@ -42,7 +42,7 @@ public struct ProfileStats: View {
     HStack(alignment: .top) {
       if let followers = followerCount {
         StatItem(
-          figure: formatCompactNumber(Double(followers)),
+          figure: followers.compact(rounding: .towardZero, locale: "en"),
           label: accountKind == "community" ? String(
             localized: "profile.members",
             defaultValue: "Members",
@@ -54,7 +54,7 @@ public struct ProfileStats: View {
       }
       if let following = followingCount {
         StatItem(
-          figure: formatCompactNumber(Double(following)),
+          figure: following.compact(rounding: .towardZero, locale: "en"),
           label: String(localized: "profile.following", defaultValue: "Following"),
         )
         .onPress { if let open = onFollowingPress { open() } }
@@ -63,7 +63,7 @@ public struct ProfileStats: View {
       }
       Card {
         StatItem(
-          figure: formatCompactNumber(Double(postsCount ?? 0)),
+          figure: (postsCount ?? 0).compact(rounding: .towardZero, locale: "en"),
           label: String(
             localized: "profile.stats.posts",
             count: postsCount ?? 0,
@@ -76,7 +76,7 @@ public struct ProfileStats: View {
       if showReplies {
         Card {
           StatItem(
-            figure: formatCompactNumber(Double(repliesCount)),
+            figure: repliesCount.compact(rounding: .towardZero, locale: "en"),
             label: String(
               localized: "profile.stats.replies",
               count: repliesCount,
@@ -89,7 +89,7 @@ public struct ProfileStats: View {
       }
       Card {
         StatItem(
-          figure: formatCompactNumber(Double(boostsCount)),
+          figure: boostsCount.compact(rounding: .towardZero, locale: "en"),
           label: String(
             localized: "profile.stats.reposts",
             count: boostsCount,
@@ -101,7 +101,7 @@ public struct ProfileStats: View {
       .onPress { onRepostsPress() }
       // Always drawn, as the original's (`formatCount`): the total, else "—" while it is unknown.
       StatItem(
-        figure: reputationTotal.map { formatCompactNumber(Double($0)) } ?? "—",
+        figure: reputationTotal.map { ($0).compact(rounding: .towardZero, locale: "en") } ?? "—",
         label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
       )
       if let year = profileJoinedYear(createdAt) {
@@ -141,7 +141,7 @@ public func profilePreviewCounts(
       ProfilePreviewCount(
         list: .following,
         label: String(localized: "profile.following", defaultValue: "Following"),
-        value: formatCompactNumber(Double(following)),
+        value: following.compact(rounding: .towardZero, locale: "en"),
       ),
     )
   }
@@ -154,7 +154,7 @@ public func profilePreviewCounts(
           localized: "profile.members",
           defaultValue: "Members",
         ) : String(localized: "profile.followers", defaultValue: "Followers"),
-        value: formatCompactNumber(Double(followers)),
+        value: followers.compact(rounding: .towardZero, locale: "en"),
       ),
     )
   }

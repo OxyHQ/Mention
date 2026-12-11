@@ -21,7 +21,7 @@ func jobsFormPage(_ title: String, _ content: View) -> View {
   .topToolbar(
     TopToolbar(title)
       .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .backLabel(String.common(.back))
       .inPage(),
   )
 }
@@ -135,7 +135,7 @@ struct JobCreateForm: View {
     let subtitle: String? = employer.map { "@\($0.username)" }
     let title = employer.map { displayNameOrHandle($0.name.isEmpty ? none : $0.name, "@\($0.username)") } ??
       (accountsLoading
-        ? String(localized: "common.loading", defaultValue: "Loading…")
+        ? String.common(.loading)
         : String(localized: "jobs.create.selectEmployer", defaultValue: "Select an organization or project"))
     HStack(alignment: .center, spacing: .none) {
       if let chosen = employer {
@@ -275,7 +275,7 @@ struct JobEditForm: View {
     if failed && !hydrated {
       EmptyState(String(localized: "jobs.edit.loadFailed", defaultValue: "Could not load this job"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { attempt += 1 })
+      .action(Button(String.common(.retry)).onPress { attempt += 1 })
     } else if !hydrated {
       FormSkeleton().padding(.all, .lg)
     } else {

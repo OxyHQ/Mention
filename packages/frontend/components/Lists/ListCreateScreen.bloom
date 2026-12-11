@@ -19,10 +19,7 @@ func listCreatePage(_ inner: View) -> View {
   }
   .frame(width: .full)
   .topToolbar(
-    TopToolbar(listCreateTitle())
-      .presentation(.floating)
-      .backLabel(String(localized: "common.back", defaultValue: "Back"))
-      .inPage(),
+    TopToolbar(listCreateTitle()).presentation(.floating).backLabel(String.common(.back)).inPage(),
   )
 }
 

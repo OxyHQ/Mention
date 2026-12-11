@@ -340,7 +340,7 @@ struct JobSkillsField: View {
         HStack(spacing: .sm) {
           for skill in skills {
             Chip(Text(skill))
-            .onClose({ skills = skills.filter { $0 != skill } }, String(localized: "common.remove", defaultValue: "Remove"))
+            .onClose({ skills = skills.filter { $0 != skill } }, String.common(.remove))
             .id(skill)
           }
         }

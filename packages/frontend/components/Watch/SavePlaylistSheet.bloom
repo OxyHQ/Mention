@@ -145,7 +145,7 @@ public struct SavePlaylistSheet: View {
         }
       } else if model.failed {
         EmptyState(String(localized: "watch.save.loadFailed", defaultValue: "Couldn’t load your playlists")).style(.compact)
-        .action(Button(String(localized: "common.retry", defaultValue: "Try again")).tint(.neutral).onPress { Task { await model.read(client, post.id) } })
+        .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await model.read(client, post.id) } })
       } else {
         VStack(alignment: .leading, spacing: .md) {
           row(WATCH_LATER_PLAYLIST_ID, later, model.watchLater()?.visibility ?? .privateCase)
@@ -157,7 +157,7 @@ public struct SavePlaylistSheet: View {
         VStack(alignment: .leading, spacing: .md) {
           PlaylistFields(title: $title, visibility: $visibility)
           HStack(alignment: .center, spacing: .sm) {
-            Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.subtle).tint(.neutral).onPress { creating = false }.grow()
+            Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { creating = false }.grow()
             Button(String(localized: "watch.save.create", defaultValue: "Create"))
             .disabled(title.trimmed().isEmpty || busy)
             .onPress { Task { await create() } }

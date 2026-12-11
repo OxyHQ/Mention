@@ -57,7 +57,7 @@ struct LiveRoomsSection: View {
 func liveRoomsToolbar(_ onCreate: (() -> Void)?) -> View {
   TopToolbar(String(localized: "agora.title", defaultValue: "Live Rooms"))
     .presentation(.floating)
-    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .backLabel(String.common(.back))
     .toolbar(
       Group {
         if let onCreate {
@@ -122,7 +122,7 @@ struct LiveRoomsList: View {
       .action(
         Button {
           Icon(.refresh)
-          Text(String(localized: "common.retry", defaultValue: "Try again"))
+          Text(String.common(.retry))
         }
         .onPress { Task { await load() } },
       )

@@ -77,7 +77,7 @@ public func trendLabel(_ trend: WidgetTrend) -> String {
   if trend.kind == "hashtag" && trend.volume > 0 {
     return String(
       localized: "homeWidgets.trends.itemHashtag",
-      args: ["count": formatCompactNumber(trend.volume)],
+      args: ["count": trend.volume.compact(rounding: .towardZero, locale: "en")],
       defaultValue: "Trending · {count} posts",
     )
   }
@@ -94,7 +94,7 @@ public func trendDescription(_ trend: WidgetTrend) -> String {
 
 /// A hashtag's post count, the only kind whose volume is a count of posts to find; empty for the rest.
 public func trendCount(_ trend: WidgetTrend) -> String {
-  trend.kind == "hashtag" && trend.volume > 0 ? formatCompactNumber(trend.volume) : ""
+  trend.kind == "hashtag" && trend.volume > 0 ? trend.volume.compact(rounding: .towardZero, locale: "en") : ""
 }
 
 /// Roughly how wide `text` draws, in dp: Glance measures nothing, so a line is filled from an estimate (0.6 of the

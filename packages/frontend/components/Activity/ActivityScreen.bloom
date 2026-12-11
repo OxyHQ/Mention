@@ -226,7 +226,7 @@ struct ActivityInbox: View {
         title: String(localized: "notification.mark_all_read", defaultValue: "Mark All as Read"),
         message: String(localized: "notification.mark_all_read_confirm", defaultValue: "Are you sure you want to mark all notifications as read?"),
         confirmLabel: String(localized: "notification.mark_all_read", defaultValue: "Mark All as Read"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
       )
       if confirmed { await store.markAllRead(client, viewer: viewer()) }
     }
@@ -279,7 +279,7 @@ struct ActivityInbox: View {
       EmptyState(String(localized: "notification.error.load", defaultValue: "Failed to load notifications"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "notification.error.message", defaultValue: "Unable to fetch your notifications. Please try again."))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await reload() } })
+      .action(Button(String.common(.retry)).onPress { Task { await reload() } })
     } else {
       EmptyState(activityEmptyTitle(store.tab))
       .illustration(ActivityIllustration(size: EMPTY_STATE_ART))
@@ -364,7 +364,7 @@ struct CollabAcceptSheet: View {
       VStack(spacing: .sm) {
         Button(String(localized: "collab.accept", defaultValue: "Accept")).disabled(busy).onPress { onAnswer(true) }
         Button(String(localized: "collab.decline", defaultValue: "Decline")).style(.subtle).tint(.neutral).disabled(busy).onPress { onAnswer(false) }
-        Button(String(localized: "common.cancel", defaultValue: "Cancel")).style(.plain).tint(.neutral).disabled(busy).onPress { onClose() }
+        Button(String.common(.cancel)).style(.plain).tint(.neutral).disabled(busy).onPress { onClose() }
       }
       .padding(.top, .sm)
       .frame(width: .full)

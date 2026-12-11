@@ -330,7 +330,7 @@ struct ComposeVariantMediaCard: View {
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .center, spacing: .none) {
           Spacer()
-          if own { ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove) }
+          if own { ComposeCardButton(icon: .close, label: String.common(.remove), onPress: onRemove) }
         }
         Spacer()
         if media.kind == .image {

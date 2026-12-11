@@ -140,12 +140,16 @@ struct PostDetailStats: View {
             // The saves open no list.
             if stat.key == "saves" {
               HStack(alignment: .center, spacing: .xs) {
-                Text(itemCompactCount(stat.count)).font("14").weight(.bold)
+                Text(stat.count.compact(rounding: .towardZero, locale: "en"))
+                .font("14")
+                .weight(.bold)
                 Text(stat.label).font("14").foregroundStyle(.muted)
               }
             } else {
               HStack(alignment: .center, spacing: .xs) {
-                Text(itemCompactCount(stat.count)).font("14").weight(.bold)
+                Text(stat.count.compact(rounding: .towardZero, locale: "en"))
+                .font("14")
+                .weight(.bold)
                 Text(stat.label).font("14").foregroundStyle(.muted)
               }
               .onPress { open(stat.key) }

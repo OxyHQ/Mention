@@ -202,7 +202,7 @@ struct ComposeBoxView: View {
               .style(.plain)
               .tint(.neutral)
               .size(.compact)
-              .label(String(localized: "common.remove", defaultValue: "Remove"))
+              .label(String.common(.remove))
               .onPress { store.removeBox(box.id) }
           }
         }
@@ -217,7 +217,7 @@ struct ComposeBoxView: View {
                 Chip(Text(person.name), Icon(.close))
                   .size(.sm)
                   .style(.subtle)
-                  .label("\(person.name), \(String(localized: "common.remove", defaultValue: "Remove"))")
+                  .label("\(person.name), \(String.common(.remove))")
                   .onPress { store.removeCollaborator(person.id) }
                   .id(person.id)
               }
@@ -275,7 +275,7 @@ struct ComposeBoxView: View {
                 VStack(alignment: .leading, spacing: .none) {
                   HStack(alignment: .center, spacing: .none) {
                     Spacer()
-                    ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: { store.removeLink(box.id, card) })
+                    ComposeCardButton(icon: .close, label: String.common(.remove), onPress: { store.removeLink(box.id, card) })
                   }
                   Spacer()
                 }
@@ -600,7 +600,7 @@ struct ComposeMediaCard: View {
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .center, spacing: .none) {
           Spacer()
-          ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+          ComposeCardButton(icon: .close, label: String.common(.remove), onPress: onRemove)
         }
         Spacer()
         if media.kind == .image {
@@ -663,7 +663,7 @@ struct ComposePollCreator: View {
           .style(.plain)
           .tint(.neutral)
           .size(.compact)
-          .label(String(localized: "common.remove", defaultValue: "Remove"))
+          .label(String.common(.remove))
           .onPress { store.removePoll(box.id) }
       }
       .frame(width: .full)
@@ -699,7 +699,7 @@ struct ComposePollCreator: View {
                 .style(.plain)
                 .tint(.neutral)
                 .size(.compact)
-                .label(String(localized: "common.remove", defaultValue: "Remove"))
+                .label(String.common(.remove))
                 .onPress { store.removePollOption(box.id, index) }
             }
           }

@@ -41,7 +41,7 @@ func membershipPlainAction(_ label: String, disabled: Bool = false, _ press: () 
 func membershipRetry(_ press: () -> Void) -> View {
   Button {
     Icon(.refresh)
-    Text(String(localized: "common.retry", defaultValue: "Try again"))
+    Text(String.common(.retry))
   }
   .onPress { press() }
 }
@@ -145,7 +145,7 @@ public struct MembershipContentCard: View {
                   title: String(localized: "memberships.remove", defaultValue: "Remove content?"),
                   message: String(localized: "memberships.removeHelp", defaultValue: "Members will no longer be able to open this content."),
                   confirmLabel: String(localized: "memberships.removeAction", defaultValue: "Remove"),
-                  cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+                  cancelLabel: String.common(.cancel),
                   destructive: true,
                 )
                 if sure { await run(membershipRemoveContentRequest(content.id)) }
@@ -162,7 +162,7 @@ public struct MembershipContentCard: View {
                     defaultValue: "This member will lose access and cannot rejoin on their own.",
                   ),
                   confirmLabel: String(localized: "memberships.revokeAction", defaultValue: "Revoke membership"),
-                  cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+                  cancelLabel: String.common(.cancel),
                   destructive: true,
                 )
                 if sure { await run(membershipRevokeRequest(content.communityId, memberId: content.authorOxyUserId)) }
@@ -188,7 +188,7 @@ public struct MembershipContentCard: View {
                 }
               }
             }
-            Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+            Button(String.common(.cancel))
             .style(.plain)
             .frame(width: .full)
             .onPress { report = none }
@@ -363,7 +363,7 @@ public struct MembershipTierEditor: View {
           ).font("14")
           .foregroundStyle(.muted)
         }
-        Button(String(localized: "common.save", defaultValue: "Save"))
+        Button(String.common(.save))
         .frame(width: .full)
         .disabled(name.trimmed().isEmpty || benefits.isEmpty)
         .loading(pending)
@@ -483,7 +483,7 @@ public struct MembershipManagement: View {
         title: String(localized: "memberships.close", defaultValue: "Close community?"),
         message: String(localized: "memberships.closeHelp", defaultValue: "Members will lose access until the community is activated again."),
         confirmLabel: String(localized: "memberships.closeAction", defaultValue: "Close"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !sure { return }
@@ -531,7 +531,7 @@ public struct MembershipManagement: View {
         .style(.outline)
         .frame(width: .full)
         .onPress { visibility = visibility == "public" ? "unlisted" : "public" }
-        Button(String(localized: "common.save", defaultValue: "Save"))
+        Button(String.common(.save))
         .frame(width: .full)
         .disabled(name.trimmed().isEmpty)
         .loading(pending)

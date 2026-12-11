@@ -65,8 +65,6 @@ public final class ClipsCaptions {
   }
 }
 
-/// A rail's count, compact (`1.2K`).
-func clipsCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
 
 /// The two feeds of the reel (`VideoFeedTab`): everyone's videos, or the videos of the people the reader follows.
 enum ClipsFeed: String {
@@ -315,7 +313,7 @@ public struct ClipsScreen: View {
         ),
       )
       .action(
-        Button(String(localized: "common.retry", defaultValue: "Try again"))
+        Button(String.common(.retry))
         .tint(.neutral)
         .onPress { Task { await model.reload(read()) } },
       )
@@ -638,7 +636,7 @@ struct ClipOverlay: View {
         .axis(.vertical)
         .tint(.onImage)
         .showZeroCounts()
-        .countFormat(clipsCount)
+        .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
       }
       // `styles.overlay`: 16 at the sides, 20 above and below, and above the bars the reel runs under (the tab bar, the gesture bar):
       // the content's safe area, the screen's chrome room (the original's `bottom: tabBarHeight`). The shade still reaches the page's foot.

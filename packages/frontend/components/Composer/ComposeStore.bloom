@@ -174,7 +174,7 @@ public final class ComposeStore {
           defaultValue: "This tab already has text. Translating replaces it with an editable machine translation.",
         ),
         confirmLabel: String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
       )
       if !replace { return }
     }
@@ -799,7 +799,7 @@ public final class ComposeStore {
         title: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
         message: String(localized: "compose.scheduled.publishNowConfirm", defaultValue: "This post goes out immediately instead of at its scheduled time."),
         confirmLabel: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
       )
       if !sure { return false }
     }

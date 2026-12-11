@@ -140,7 +140,7 @@ struct HighlightEditor: View {
           if failed {
             EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
             .action(
-              Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+              Button(String.common(.retry)).onPress {
                 loaded = false
                 Task { await readMore() }
               },
@@ -266,9 +266,9 @@ struct HighlightEditor: View {
     .topToolbar(
       TopToolbar(heading())
         .onBack({ step = .stories })
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(
-          Button(String(localized: "common.done", defaultValue: "Done"))
+          Button(String.common(.done))
             .disabled(saving || title.trimmed().isEmpty || ids.isEmpty)
             .onPress { Task { await save() } },
         )

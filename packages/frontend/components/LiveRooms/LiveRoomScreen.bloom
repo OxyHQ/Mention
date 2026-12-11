@@ -200,7 +200,7 @@ struct LiveRoomPage: View {
         title: String(localized: "agora.leaveRoomConfirmTitle", defaultValue: "Leave room"),
         message: String(localized: "agora.leaveRoomConfirmMessage", defaultValue: "Are you sure you want to leave this room?"),
         confirmLabel: String(localized: "agora.leaveRoom", defaultValue: "Leave room"),
-        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        cancelLabel: String.common(.cancel),
         destructive: true,
       )
       if !sure { return }
@@ -251,13 +251,13 @@ struct LiveRoomPage: View {
     if room != none {
       TopToolbar("")
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .toolbar(optionsMenu())
         .inPage()
     } else {
       TopToolbar(String(localized: "agora.room", defaultValue: "Room"))
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(String.common(.back))
         .inPage()
     }
   }
@@ -428,7 +428,7 @@ struct LiveRoomPage: View {
       .action(
         Button {
           Icon(.refresh)
-          Text(String(localized: "common.retry", defaultValue: "Try again"))
+          Text(String.common(.retry))
         }
         .onPress { Task { await load() } },
       )

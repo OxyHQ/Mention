@@ -142,7 +142,7 @@ struct LanesSkeleton: View {
 /// The screen's toolbar: "Lanes" with Back.
 func lanesToolbar() -> View {
   TopToolbar(String(localized: "lanes.title", defaultValue: "Lanes"))
-    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .backLabel(String.common(.back))
     .inPage()
 }
 
@@ -305,7 +305,7 @@ struct LanesManager: View {
         .onSubmit { saveRename(lane) }
         .grow()
         .shrink(.normal)
-        Button(String(localized: "common.save", defaultValue: "Save"))
+        Button(String.common(.save))
         .style(.plain)
         .size(.compact)
         .onPress { saveRename(lane) }
@@ -327,7 +327,7 @@ struct LanesManager: View {
       EmptyState(String(localized: "lanes.loadFailed", defaultValue: "Failed to load your lanes"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "common.tryAgain", defaultValue: "Try again"))
-      .action(Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { Task { await read() } })
+      .action(Button(String.common(.retry)).onPress { Task { await read() } })
       .padding(.vertical, .lg)
     } else if lanes.isEmpty {
       EmptyState(String(localized: "lanes.empty", defaultValue: "No lanes yet"))
@@ -430,7 +430,7 @@ struct LanesManager: View {
         .font(.md)
         .foregroundStyle(.muted)
         HStack(spacing: .sm) {
-          Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+          Button(String.common(.cancel))
           .style(.outline)
           .tint(.neutral)
           .grow()
