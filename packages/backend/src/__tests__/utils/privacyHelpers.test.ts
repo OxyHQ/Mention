@@ -26,6 +26,7 @@ vi.mock('../../utils/logger', () => ({
 }));
 
 import { logger } from '../../utils/logger';
+import { ApiError } from '../../utils/error';
 import {
   getBlockedUserIds,
   getRestrictedUserIds,
@@ -72,6 +73,19 @@ describe('privacyHelpers', () => {
       expect.stringContaining('blocked privacy authorization failed'),
       expect.objectContaining({ status: 401, code: 'UNAUTHORIZED' }),
     );
+  });
+
+  it('answers a refusal as a typed 503, never the bare 500 of an untyped error', async () => {
+    const client = makeClient({
+      blocked: vi.fn().mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 })),
+    });
+    const refusal = await getBlockedUserIds(client).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(ApiError);
+    expect(refusal).toMatchObject({
+      statusCode: 503,
+      code: 'PRIVACY_CONTEXT_REJECTED',
+      status: 403,
+    });
   });
 
   it('fails closed when Oxy rejects the restricted-list auth context', async () => {
