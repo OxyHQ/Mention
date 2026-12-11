@@ -797,7 +797,9 @@ public struct StoryComposer: View {
   /// finds the layer under the fingers: a gesture of the layer's own would get no second finger off it. Its size and press are its
   /// own, before `.layerAlignment` makes it a layer of the whole canvas.
   func layerView(_ layer: StoryDraftLayer) -> View {
-    StoryOverlayContent(overlay: storyDraftOverlay(layer), frameWidth: canvasWidth)
+    // Measured on a stack of its own: the sticker is a view of BloomSocial's, which the web draws through a reactive region with no
+    // element of its own to measure.
+    ZStack { StoryOverlayContent(overlay: storyDraftOverlay(layer), frameWidth: canvasWidth) }
     .onLayout { size in sized(layer.id, size.width, size.height) }
     .onPress { press(layer) }
     .label(storyOverlayLabel(storyDraftOverlay(layer)))
