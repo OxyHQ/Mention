@@ -1690,7 +1690,12 @@
     "preferences": {
       "title": "環境設定"
     },
-    "saveFailed": "設定を保存できませんでした。もう一度お試しください。"
+    "saveFailed": "設定を保存できませんでした。もう一度お試しください。",
+    "uploadQuality": {
+      "title": "アップロード画質",
+      "signInRequired": "アップロード画質を選ぶにはサインインしてください",
+      "signInRequiredDesc": "投稿で共有する写真と動画の画質を選択します。"
+    }
   },
   "liveRooms": {
     "liveBadge": "LIVE",

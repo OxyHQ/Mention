@@ -14,6 +14,7 @@ import OxyAccountCenter
 import Search
 import Session
 import Stories
+import Uploads
 
 /// A guide's line across the canvas: 1.
 let STORY_EDITOR_GUIDE = 1.0
@@ -555,11 +556,13 @@ public struct StoryComposer: View {
         let steps = Double((story.media != none ? 1 : 0) + uploads.count)
         var done = 0.0
         var mediaId: String? = none
+        let quality = await MentionUploadQuality.shared.level()
         if let media = story.media {
           let file = try await uploadOxyFile(
             session.account,
             media,
             visibility: "public",
+            quality: quality,
             onProgress: { share in progress = base + (1.0 - base) * (done + share) / max(1.0, steps) },
           )
           guard let uploaded = file else { throw StoryUploadFailed() }
@@ -573,6 +576,7 @@ public struct StoryComposer: View {
             session.account,
             picture,
             visibility: "public",
+            quality: quality,
             onProgress: { share in progress = base + (1.0 - base) * (done + share) / max(1.0, steps) },
           )
           guard let uploaded = file else { throw StoryUploadFailed() }

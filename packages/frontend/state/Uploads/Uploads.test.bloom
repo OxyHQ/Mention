@@ -1,0 +1,33 @@
+import OxyAccountCenter
+import OxyCore
+import Uploads
+
+test("Original's Plus is the reader's own: hasPlus for their account, anything else gives none") {
+  #expect(
+    uploadPlusGranted(
+      try! JSON.parse("{\"accountId\":\"a1\",\"enforced\":true,\"hasPlus\":true}"),
+      viewer: "a1",
+    ),
+  )
+  #expect(
+    !uploadPlusGranted(
+      try! JSON.parse("{\"accountId\":\"a1\",\"enforced\":true,\"hasPlus\":false}"),
+      viewer: "a1",
+    ),
+  )
+  #expect(
+    !uploadPlusGranted(try! JSON.parse("{\"accountId\":\"a2\",\"hasPlus\":true}"), viewer: "a1"),
+  )
+  #expect(
+    !uploadPlusGranted(try! JSON.parse("{\"accountId\":\"a1\",\"hasPlus\":true}"), viewer: none),
+  )
+  #expect(!uploadPlusGranted(none, viewer: "a1"))
+}
+
+test("a post's video is Standard without Plus (Mention's 720p free limit), the chosen level with it") {
+  #expect(mentionVideoLevel(UploadQuality.hd, plus: false) == UploadQuality.standard)
+  #expect(mentionVideoLevel(UploadQuality.original, plus: false) == UploadQuality.standard)
+  #expect(mentionVideoLevel(UploadQuality.standard, plus: false) == UploadQuality.standard)
+  #expect(mentionVideoLevel(UploadQuality.hd, plus: true) == UploadQuality.hd)
+  #expect(mentionVideoLevel(UploadQuality.original, plus: true) == UploadQuality.original)
+}

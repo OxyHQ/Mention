@@ -9,6 +9,7 @@ import MentionTypes
 import OxyAccountCenter
 import OxyCore
 import OxyHost
+import Uploads
 
 /// Where the picked file's upload is.
 public enum VideoUploadState: Equatable {
@@ -96,10 +97,12 @@ public final class VideoUploadStore {
     running = Task.run {
       signal in
       do {
+        let quality = await MentionUploadQuality.shared.videoLevel()
         let file = try await uploadLargeOxyFile(
           account,
           picked,
           visibility: "private",
+          quality: quality,
           cancellation: signal,
           onProgress: { step in if !signal.aborted { self.progress = step } },
         )

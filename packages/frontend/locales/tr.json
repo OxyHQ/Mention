@@ -1690,7 +1690,12 @@
     "preferences": {
       "title": "Tercihler"
     },
-    "saveFailed": "Ayarlar kaydedilemedi. Lütfen tekrar deneyin."
+    "saveFailed": "Ayarlar kaydedilemedi. Lütfen tekrar deneyin.",
+    "uploadQuality": {
+      "title": "Yükleme kalitesi",
+      "signInRequired": "Yükleme kalitesini seçmek için giriş yap",
+      "signInRequiredDesc": "Gönderilerde paylaştığın fotoğraf ve videoların kalitesini seç."
+    }
   },
   "liveRooms": {
     "liveBadge": "CANLI",

@@ -1711,7 +1711,12 @@
     "preferences": {
       "title": "Preferências"
     },
-    "saveFailed": "Não foi possível salvar as configurações. Tente novamente."
+    "saveFailed": "Não foi possível salvar as configurações. Tente novamente.",
+    "uploadQuality": {
+      "title": "Qualidade de carregamento",
+      "signInRequired": "Inicie sessão para escolher a qualidade de carregamento",
+      "signInRequiredDesc": "Escolha a qualidade das fotos e vídeos que partilha nas publicações."
+    }
   },
   "liveRooms": {
     "liveBadge": "EM DIRETO",

@@ -1,0 +1,41 @@
+// Settings → Upload quality: the quality the reader's photos and videos are sent at in posts, stories and videos, OxyServices'
+// shared choice (`UploadQualitySection`) over the reader's Mention choice (`MentionUploadQuality`). Original is Mention Plus's:
+// without it, a press opens Settings → Plus.
+
+import Core
+import Home
+import OxyAccountCenter
+import Session
+import SettingsDialog
+import Uploads
+
+public struct UploadQualitySettingsPage: View {
+  private let session = MentionSession.shared
+  private let quality = MentionUploadQuality.shared
+
+  var body: some View {
+    Group {
+      SessionGateContent(
+        label: String(
+          localized: "settings.uploadQuality.signInRequired",
+          defaultValue: "Sign in to choose your upload quality",
+        ),
+        description: String(
+          localized: "settings.uploadQuality.signInRequiredDesc",
+          defaultValue: "Choose the quality of the photos and videos you share in posts.",
+        ),
+        skeleton: VStack(spacing: .lg) { SettingsSkeleton() },
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        UploadQualitySection(
+          setting: quality.setting,
+          account: session.account,
+          subject: .posts,
+          plus: quality.plus,
+          onUpsell: { mentionSettings.open("plus") },
+        )
+      }
+    }
+    .task(id: session.accountId ?? "") { await quality.load(refresh: true) }
+  }
+}

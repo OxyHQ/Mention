@@ -1690,7 +1690,12 @@
     "preferences": {
       "title": "Preferensi"
     },
-    "saveFailed": "Tidak dapat menyimpan pengaturan. Silakan coba lagi."
+    "saveFailed": "Tidak dapat menyimpan pengaturan. Silakan coba lagi.",
+    "uploadQuality": {
+      "title": "Kualitas unggahan",
+      "signInRequired": "Masuk untuk memilih kualitas unggahan",
+      "signInRequiredDesc": "Pilih kualitas foto dan video yang kamu bagikan di postingan."
+    }
   },
   "liveRooms": {
     "liveBadge": "LIVE",
