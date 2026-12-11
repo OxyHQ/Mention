@@ -18,7 +18,7 @@
       "@oxy.so/utils": "^1.5.2",
       "@peable.to/sdk": "8.0.0",
       "@syra.fm/sdk": "0.27.1",
-      "@types/bun": "1.4.4",
+      "@types/bun": "1.4.5",
       "@vibbr.co/sdk": "0.1.2",
       "@types/jsonwebtoken": "^9.0.10",
       "@types/node": "^26.6.11",
@@ -26,7 +26,7 @@
       "typescript": "~6.0.3",
       "zod": "^4.6.7",
       "@oxy.so/protocol": "1.11.1",
-      "@gemies/sdk": "10.14.0"
+      "@gemies/sdk": "10.20.0"
     }
   },
   "scripts": {
