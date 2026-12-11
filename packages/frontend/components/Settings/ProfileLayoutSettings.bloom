@@ -1,9 +1,11 @@
 // The profile layout (Settings › Profile › Profile layout): how the account's page at `/@<handle>` looks, Standard (a banner, the
 // avatar rising into it) or Publication (the name centred, no banner; people follow it without following its writers). Mention
-// keeps the choice (`profileLayout` in the account's settings); none chosen is Standard, for every account. One row, drawn by
-// the reader's own Edit profile page and by an operated account's settings.
+// keeps the choice (`profileLayout` in the account's settings); none chosen is Standard (a former channel's is Publication). One
+// row, drawn by the reader's own Edit profile page and by an operated account's settings.
 
 import Core
+import OxyCore
+import OxyHost
 import Session
 import SettingsDialog
 import ViewerSettings
@@ -48,14 +50,17 @@ public struct ProfileLayoutRow: View {
   }
 }
 
-/// The reader's own layout, a row of Edit profile's Look: the document's `profileLayout`, else Standard; a
+/// The reader's own layout, a row of Edit profile's Look: the document's `profileLayout`, else the default (Standard; a former channel's Publication); a
 /// choice is painted at once and put back with a toast when the save fails.
 public struct ViewerProfileLayoutRow: View {
   private let session = MentionSession.shared
   private let settings = ViewerSettings.shared
   @State private var saving = false
 
-  func selected() -> String { profileLayout(isFederated: false, stored: settings.document["profileLayout"]?.string) }
+  func selected() -> String {
+    let kind = session.account.user?.raw.object?["kind"]?.string
+    return profileLayout(kind: kind, isFederated: false, stored: settings.document["profileLayout"]?.string)
+  }
 
   func save(_ layout: String) {
     saving = true

@@ -104,7 +104,7 @@ Avisos:
   reposts, menciones, feeds, starter packs, listas, writers, lanes, jobs y tienda.
 - ✅ Seguidores y seguidos.
 - ✅ Diseño del perfil (Ajustes › Editar perfil › Diseño del perfil: Estándar o Publicación; `profileLayout` en los
-  ajustes de Mention, por defecto Estándar en todas las cuentas; los que eran canales tienen Publicación guardado). Un perfil Publicación usa en `/@<handle>` la
+  ajustes de Mention, por defecto Estándar en todas las cuentas salvo los antiguos canales, que son Publicación). Un perfil Publicación usa en `/@<handle>` la
   plantilla que tenía el canal (cabecera centrada `PublicationHeader`, sin banner, pestaña Writers); `/c/<handle>` y
   `/c/<handle>/about` dejan de existir, sin redirección (la página «no encontrada»). Siguen en `/c/<handle>/` los ajustes,
   insights y tienda de quien opera un canal. El backend (columna, migraciones, API, cabecera SEO) es el PR
