@@ -153,6 +153,17 @@ test("the editor's card is the window's width on a phone and fits a wide window'
   #expect(storyEditorCardWidth(0.0, 0.0, top: 0.0) == 0.0)
 }
 
+test("the audience strip is the card's width, never so narrow that its labels are cut while the window has room") {
+  // A phone: the card is the window, and so is the strip.
+  #expect(storyEditorStripWidth(400.0, card: 400.0) == 400.0)
+  // A desktop window 720 high: the card is about 320 wide, the strip keeps its least width.
+  #expect(storyEditorStripWidth(1280.0, card: 320.0) == STORY_EDITOR_STRIP_MIN_WIDTH)
+  // A card wider than the least: the card's.
+  #expect(storyEditorStripWidth(1600.0, card: 500.0) == 500.0)
+  // A window narrower than the least: the window's.
+  #expect(storyEditorStripWidth(360.0, card: 360.0) == 360.0)
+}
+
 test("a picture or a video dropped onto the editor becomes its ground; other files do not") {
   #expect(storyDroppedMedia("image/jpeg"))
   #expect(storyDroppedMedia("video/mp4"))
