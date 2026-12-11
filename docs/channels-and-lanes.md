@@ -200,9 +200,9 @@ workarounds.
 - **A channel's page is `/@<handle>`, laid out as a publication** — that
   account's author feed, served by the ordinary profile machinery. A profile's
   layout (`profileLayout`: `standard` | `publication`, `user_settings.profile_layout`)
-  is its owner's choice, `standard` until chosen for every account
-  (`defaultProfileLayout`, `@mention/shared-types/profileUrls`; the accounts that
-  were channels had `publication` recorded by `0191`); it
+  is its owner's choice, `standard` until chosen for every account but a former
+  channel (a local `channel` account), which is `publication`
+  (`defaultProfileLayout`, `@mention/shared-types/profileUrls`); it
   chooses the page, never the URL. The `/c/<handle>` family is retired:
   `/c/<handle>` and `/c/<handle>/about` are 404s with no redirect
   (`appRoutePolicy`; the app keeps `/c/<handle>/settings|insights|shop` for operators). There is no

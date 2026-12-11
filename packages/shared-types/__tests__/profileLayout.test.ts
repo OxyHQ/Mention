@@ -17,11 +17,20 @@ describe('profile layout — how a profile page at /@<handle> is drawn', () => {
     }
   });
 
-  it('defaults every account to standard, an organization and a channel included', () => {
+  it('defaults a former Mention channel (a local channel account) to a publication', () => {
+    expect(defaultProfileLayout({ kind: 'channel' })).toBe('publication');
+    expect(resolveProfileLayout({ kind: 'channel' })).toBe('publication');
+    expect(resolveProfileLayout({ kind: 'channel' }, null)).toBe('publication');
+    // Its owner may still choose the standard page.
+    expect(resolveProfileLayout({ kind: 'channel' }, 'standard')).toBe('standard');
+    // A remote channel (a PeerTube channel) is a remote profile.
+    expect(defaultProfileLayout({ kind: 'channel', isFederated: true })).toBe('standard');
+  });
+
+  it('defaults every other account to standard, an organization included', () => {
     for (const kind of [
       'personal',
       'organization',
-      'channel',
       'project',
       'bot',
       'community',
@@ -48,8 +57,7 @@ describe('profile layout — how a profile page at /@<handle> is drawn', () => {
   it('falls back to standard for nothing stored or a value that is no layout', () => {
     expect(resolveProfileLayout({ kind: 'organization' }, null)).toBe('standard');
     expect(resolveProfileLayout({ kind: 'organization' })).toBe('standard');
-    expect(resolveProfileLayout({ kind: 'channel' })).toBe('standard');
-    expect(resolveProfileLayout({ kind: 'channel' }, 'publication')).toBe('publication');
+    expect(resolveProfileLayout({ kind: 'personal' }, 'publication')).toBe('publication');
     expect(resolveProfileLayout({ kind: 'personal' }, 'channel')).toBe('standard');
   });
 
