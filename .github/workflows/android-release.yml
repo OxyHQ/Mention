@@ -7,6 +7,12 @@ name: Android release
 # bloom.json's `app` (`version`, `build`), its tags `android-native-v<version>`. It runs ONLY when
 # someone dispatches this workflow: a push to main, even one that bumps bloom.json's version, never
 # uploads to Play (.github/scripts/test-android-release-triggers.mjs checks this).
+#
+# oxy's workflow lays out what bloom.json reads by path as the owner's tree: Mention checked out at
+# Mention/.worktrees/app, Bloom, oxy, Gemies and Allo beside it (oxy linked from .worktrees/oxy), and builds
+# Allo's engine (liballo_engine.so) for the ABIs the app ships (arm64-v8a, armeabi-v7a, x86_64). R8 and the
+# ecosystem key's release signing are the store build's (`bloom build android --store` on seldon). A `none`
+# dispatch builds, checks and archives only, and keeps the AAB and APKs as the run's artifact for three days.
 # oxy docs/engineering/build-and-deploy.md#native-android-releases.
 #
 # Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch. Every beta is a new version
@@ -33,8 +39,10 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
+      checkout-path: Mention/.worktrees/app
       builder: bloom-native
       tag-prefix: android-native
       play-track: ${{ inputs.native-track || 'beta' }}
       public-apks: false
       expect-package: org.mention.app
+      upload-artifacts: ${{ inputs.native-track == 'none' }}

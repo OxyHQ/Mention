@@ -82,7 +82,7 @@
     },
     "packages/frontend": {
       "name": "@mention/frontend",
-      "version": "2.2.0",
+      "version": "2.3.0",
     },
     "packages/mcp": {
       "name": "@mention/mcp",
