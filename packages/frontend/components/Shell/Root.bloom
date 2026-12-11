@@ -178,6 +178,11 @@ public struct MentionRoot: View {
     .task(id: "\(ViewerSettings.shared.needsWelcome)|\(pathname)") { welcomeGate(pathname) }
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
+    // Whether the reader is signed in, kept for the next page's first paint once the session is known (Bloom's
+    // `Browser.rememberSignedIn`): a server frame for signed-out readers is never shown to someone signed in. No cookie.
+    .task(id: "\(session.resolving)|\(session.signedIn)") {
+      if !session.resolving { Browser.rememberSignedIn(session.signedIn) }
+    }
     // Another account in front leaves the other reader's live room (`resetViewerState`).
     .onChange(of: session.accountId ?? "") {
       _, now in

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 import type { HydratedPost } from '@mention/shared-types';
 import {
+  TIMELINE_STYLE,
+  drawsAsTimelineRow,
   firstPaintFontUrl,
   injectPrerender,
   prerenderHideHtml,
+  prerenderListPost,
   prerenderPost,
   prerenderStyle,
   renderPostList,
   renderPrerenderPost,
+  renderTimelineFrame,
+  renderTimelineRows,
   shellRemovesFirstFrame,
 } from '../services/webshell/prerender';
 
@@ -191,5 +196,58 @@ describe('a list of posts', () => {
     expect(html).toContain('<a href="/p/indexed">');
     expect(html).toContain('<a href="/p/explicit">');
     expect(html).toContain('<a href="/p/thin" rel="nofollow">');
+  });
+});
+
+/**
+ * The homepage's timeline frame (`homeFrame`): the For You page a signed-out reader is answered with, drawn as the app's Home draws its
+ * rows. It stops at the first post the app draws in another shape, so every row is where the app's is.
+ */
+describe('timeline frame', () => {
+  const row = (id: string, extra: Record<string, unknown> = {}) =>
+    ({
+      ...post,
+      id,
+      content: {
+        text: `post ${id}`,
+        media: [
+          { type: 'video', posterUrl: `https://cdn.example/${id}.jpg`, width: 1920, height: 1080 },
+        ],
+      },
+      ...extra,
+    }) as unknown as HydratedPost;
+
+  it('draws a plain post and one picture; never a gated, boosted, quoting, polled or multi-picture one', () => {
+    expect(drawsAsTimelineRow(row('a'))).toBe(true);
+    expect(drawsAsTimelineRow(row('b', { metadata: { isSensitive: true } }))).toBe(false);
+    expect(drawsAsTimelineRow(row('c', { metadata: { spoilerText: 'cw' } }))).toBe(false);
+    expect(drawsAsTimelineRow(row('d', { boost: { user: post.user } }))).toBe(false);
+    expect(drawsAsTimelineRow(row('e', { quotedPost: { id: 'q' } }))).toBe(false);
+    expect(drawsAsTimelineRow(row('f', { content: { text: 'poll', poll: { options: [] } } }))).toBe(
+      false,
+    );
+    expect(
+      drawsAsTimelineRow(
+        row('g', { content: { text: 'two', media: [{ url: 'x' }, { url: 'y' }] } }),
+      ),
+    ).toBe(false);
+  });
+
+  it("draws each row's first picture at the URL the app asks for, the first asked for first, a video at 16:9", () => {
+    const rows = [prerenderListPost(row('a')), prerenderListPost(row('b'))].flatMap((r) =>
+      r ? [r] : [],
+    );
+    const html = renderTimelineFrame(renderTimelineRows(rows), 'For You');
+    expect(html).toContain('data-mention-prerender="timeline"');
+    expect(html).toContain('<span class="mp-tab-on">For You</span>');
+    expect(html).toContain(
+      'src="https://cdn.example/a.jpg" alt="Video by Nate &lt;script&gt;" fetchpriority="high" loading="eager"',
+    );
+    expect(html).toContain(
+      'src="https://cdn.example/b.jpg" alt="Video by Nate &lt;script&gt;" loading="lazy"',
+    );
+    expect(html).toContain('aspect-ratio:1.7778;width:min(calc(100% - 4px),747px)');
+    expect(html).not.toContain('<script>');
+    expect(TIMELINE_STYLE).toContain('.mp-row-text{margin:4px 0 0;font-size:15px;line-height:20px');
   });
 });

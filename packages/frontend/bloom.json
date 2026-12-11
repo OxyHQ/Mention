@@ -8,6 +8,9 @@
     "version": "2.3.0",
     "build": 2003000,
     "displayName": "Mention",
+    // The colour the app paints before anyone chooses (`APP_DEFAULT_COLOR_PRESET`, lib/Core/AppColor.bloom): the page and the
+    // server's first frame are in it from the first paint, and the browser's chrome too, never Bloom's default and then blue.
+    "colorPreset": "blue",
     "schemes": ["mention"],
     // Android App Links: these hosts' https links (`/@handle`, `/p/<id>`, `/clips/<id>`, …) open the app, verified against
     // each host's /.well-known/assetlinks.json (mention.org: the backend's, through the Worker `bloom build web` generates).

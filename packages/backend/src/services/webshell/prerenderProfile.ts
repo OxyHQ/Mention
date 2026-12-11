@@ -24,6 +24,8 @@ import {
   type PrerenderListPost,
   avatarUrl,
   renderPostList,
+  renderTimelineRows,
+  TIMELINE_STYLE,
   richText,
 } from './prerender';
 
@@ -83,12 +85,6 @@ export function profilePreset(color: string | undefined, palettes: ProfilePalett
   return Object.hasOwn(palettes, name) ? name : null;
 }
 
-const JOINED_FORMAT = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** The frame's data for a profile, or null when the frame could not match the app. */
 export function prerenderProfile(
   profile: ProfileFrameSource,
@@ -144,19 +140,29 @@ export function prerenderProfile(
   };
 }
 
-function stat(value: number | undefined, label: string): string {
-  const display = typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : '—';
-  return `<span class="mp-stat"><b>${display}</b> ${label}</span>`;
+/** One of the header's figures as the app draws it: its label over its value. */
+function stat(value: number | string | undefined, label: string): string {
+  const display =
+    typeof value === 'string'
+      ? escapeHtml(value)
+      : typeof value === 'number' && Number.isFinite(value) && value >= 0
+        ? value
+        : '—';
+  return `<span class="mp-stat"><span>${label}</span><b>${display}</b></span>`;
 }
 
 /** The tabs the app's strip shows, in its order. */
-const TABS = ['Posts', 'Replies', 'Videos', 'Media', 'Reposts', 'Mentions', 'Feeds'];
+const TABS = ['Posts', 'Replies', 'Watch', 'Clips', 'Media', 'Reposts', 'Mentions', 'Feeds'];
 
-/** The profile's first frame, with its latest posts under the tab strip. */
+/**
+ * The profile's first frame: its posts under the tab strip as the app's rows (`posts`, the pinned one first), then, listed, the ones
+ * the app draws in another shape and every one after them (`more`), for a reader without JavaScript and a crawler.
+ */
 export function renderPrerenderProfile(
   page: PrerenderProfile,
   profilePath: string,
   posts: readonly PrerenderListPost[] = [],
+  more: readonly PrerenderListPost[] = [],
 ): string {
   const cover = page.banner
     ? `<div class="mp-cover"><img src="${escapeHtml(page.banner)}" alt="" fetchpriority="high" loading="eager" decoding="async"></div>`
@@ -175,7 +181,9 @@ export function renderPrerenderProfile(
     )
     .join('');
   const joinedTimestamp = page.joined ? Date.parse(page.joined) : NaN;
-  const joined = Number.isFinite(joinedTimestamp) ? JOINED_FORMAT.format(joinedTimestamp) : '—';
+  const joined = Number.isFinite(joinedTimestamp)
+    ? String(new Date(joinedTimestamp).getUTCFullYear())
+    : '—';
   return (
     `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender${page.preset ? ` data-palette="${escapeHtml(page.preset)}"` : ''}>` +
     `<header class="mp-pf-bar"><a class="mp-pf-back" href="/" aria-label="Mention">&#8592;</a></header>` +
@@ -184,13 +192,13 @@ export function renderPrerenderProfile(
     `<h1 class="mp-pf-name"><a href="${escapeHtml(profilePath)}">${escapeHtml(page.name)}</a></h1>` +
     `<div class="mp-pf-handle">@${escapeHtml(page.handle)}</div>` +
     (page.bio ? `<p class="mp-pf-bio">${richText(page.bio)}</p>` : '') +
-    `<p class="mp-stats">${stat(page.counts.following, 'Following')}${stat(page.counts.followers, 'Followers')}${stat(page.counts.posts, 'Posts')}${stat(page.counts.reposts, 'Reposts')}</p>` +
-    `<p class="mp-stats">${stat(page.counts.replies, 'Replies')}${stat(page.counts.reputation, 'Reputation')}</p>` +
     (links ? `<div class="mp-chips">${links}</div>` : '') +
-    `<p class="mp-joined">Joined ${escapeHtml(joined)}</p>` +
+    `<p class="mp-stats">${stat(page.counts.followers, 'Followers')}${stat(page.counts.following, 'Following')}${stat(page.counts.posts, 'Posts')}${stat(page.counts.replies, 'Replies')}${stat(page.counts.reposts, 'Reposts')}</p>` +
+    `<p class="mp-stats">${stat(page.counts.reputation, 'Reputation')}${stat(joined, 'Joined')}</p>` +
     `</div>` +
     `<nav class="mp-tabs" aria-label="Profile">${TABS.map((tab, index) => `<span${index === 0 ? ' class="mp-tab-on"' : ''}>${tab}</span>`).join('')}</nav>` +
-    renderPostList(posts, 'Latest posts') +
+    `<section class="mp-timeline" aria-label="Posts">${renderTimelineRows(posts)}</section>` +
+    renderPostList(more, 'More posts') +
     `</main></div>`
   );
 }
@@ -226,18 +234,23 @@ export function profileFrameCss(palette: ProfilePalette | undefined): string {
     `${L} .mp-cover{position:relative;height:170px;overflow:hidden;background:var(--muted,#ddd)}` +
     `${L} .mp-cover img{position:absolute;left:0;top:-69.5px;width:100%;height:309px;object-fit:cover}` +
     `${L} .mp-pf-avatar{position:absolute;left:20px;top:129px;display:block;width:82px;height:82px;border-radius:50%;object-fit:cover;background:var(--muted,#ddd);box-shadow:0 0 0 4px var(--card,#fff)}` +
-    `${L} .mp-pf-body{padding:24px 16px 0}` +
-    `${L} .mp-pf-name{display:flex;align-items:center;gap:4px;margin:0;font-size:24px;line-height:28px;font-weight:700}` +
+    `${L} .mp-pf-body{padding:14px 16px 0}` +
+    `${L} .mp-pf-name{display:flex;align-items:center;gap:4px;margin:0;font-size:24px;line-height:29px;font-weight:700}` +
     `${L} .mp-pf-handle{margin-top:4px;color:var(--muted-foreground,#666);font-size:15px;line-height:20px}` +
     `${L} .mp-pf-bio{margin:8px 0 0;font-size:15px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}` +
-    `${L} .mp-stats{display:flex;flex-wrap:wrap;gap:0 11px;margin:12px 0 0;font-size:15px;line-height:17px;color:var(--muted-foreground,#666)}` +
-    `${L} .mp-stats+.mp-stats{margin-top:10px}` +
-    `${L} .mp-stats b{color:var(--foreground,#111);font-weight:700;margin-right:1px}` +
+    `${L} .mp-stats{display:flex;flex-wrap:wrap;gap:0 20px;margin:10px 0 0;color:var(--muted-foreground,#666)}` +
+    `${L} .mp-stats+.mp-stats{margin-top:8px}` +
+    `${L} .mp-stat{display:flex;flex-direction:column;font-size:14px;line-height:18px}` +
+    `${L} .mp-stats b{color:var(--foreground,#111);font-size:17px;line-height:21.25px;font-weight:700}` +
     `${L} .mp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}` +
     `${L} .mp-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 6px;border-radius:12px;background:var(--muted,#eee);color:var(--muted-foreground,#666);font-size:14px;line-height:20px;font-weight:500}` +
     `${L} .mp-chip img{border-radius:50%}` +
-    `${L} .mp-joined{margin:14px 0 0;color:var(--muted-foreground,#666);font-size:15px;line-height:17px}` +
-    `${L} .mp-tabs{display:flex;gap:24px;margin-top:28px;padding:8px 10px 0;height:37px;box-sizing:border-box;border-bottom:1px solid var(--border,#ccc);overflow:hidden;white-space:nowrap;font-size:14px;line-height:20px}` +
-    `${L} .mp-tab-on{color:var(--primary-text,#06c);font-weight:500;box-shadow:inset 0 -2px 0 var(--primary-text,#06c)}`
+    `${L} .mp-tabs{display:flex;gap:24px;margin-top:25px;padding:10px 10px 0;height:39px;box-sizing:border-box;border-bottom:1px solid var(--border,#ccc);overflow:hidden;white-space:nowrap;font-size:14px;line-height:20px}` +
+    `${L} .mp-tabs>span{padding-bottom:8px}` +
+    `${L} .mp-tab-on{color:var(--primary-text,#06c);font-weight:500;box-shadow:inset 0 -3px 0 var(--primary-text,#06c)}` +
+    // The posts tab's rows, as the app's Home draws its own (`TIMELINE_STYLE`), the pinned one under its label.
+    TIMELINE_STYLE +
+    `${L} .mp-row-pin{margin:0;padding:12px 12px 0 60px;color:var(--muted-foreground,#666);font-size:13px;line-height:16px;font-weight:500}` +
+    `${L} .mp-row-pinned{padding-top:6px}`
   );
 }

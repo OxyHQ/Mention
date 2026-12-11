@@ -94,6 +94,12 @@ export interface PrerenderListPost {
    * index. Absent reads as indexed.
    */
   indexed?: boolean;
+  /** Its first picture (a video's poster), at the URL the app's row asks for: a timeline's row draws it. */
+  media?: PrerenderPost['media'][number];
+  /** False for a post the app's row draws in another shape (`drawsAsTimelineRow`): a timeline frame stops before it. */
+  timelineRow?: false;
+  /** The post its author pinned: the profile's posts tab draws it first, under "Pinned". */
+  pinned?: boolean;
 }
 
 /** A list's language needs at least this many posts that say theirs. */
@@ -137,13 +143,91 @@ export function prerenderListPost(post: HydratedPost): PrerenderListPost | null 
   const author = prerenderAuthor(post.user);
   if (!author.handle) return null;
   const text = toReaderText(post.content?.text?.trim() || '').trim();
+  const [media] = (post.content?.media ?? []).flatMap(frameMedia);
   return {
     path: postPath(String(post.id)),
     author,
     text: cutAtWord(text, LIST_TEXT_LENGTH),
     lang: post.content?.textLang || post.metadata?.language || undefined,
     createdAt: post.metadata?.createdAt,
+    ...(media ? { media } : {}),
+    ...(drawsAsTimelineRow(post) ? {} : { timelineRow: false as const }),
   };
+}
+
+/**
+ * The rows a timeline frame draws from `posts`: up to `limit`, stopping before the first the app draws in another shape, so every
+ * row is where the app's is.
+ */
+export function timelineRows(
+  posts: readonly PrerenderListPost[],
+  limit: number,
+): PrerenderListPost[] {
+  const stop = posts.findIndex((post) => post.timelineRow === false);
+  return posts.slice(0, Math.min(limit, stop < 0 ? posts.length : stop));
+}
+
+/**
+ * Whether a timeline's frame draws `post` as the app's row does: its words and at most one picture, nothing the app gates or
+ * draws in another shape (a content warning or a sensitive post, a boost or a repost's header, a quote, a poll, an article, a link card, an
+ * event, a room, a gallery…). A timeline frame stops at the first post it cannot draw, so every row below it is where the app's is.
+ */
+export function drawsAsTimelineRow(post: HydratedPost): boolean {
+  const content = post.content;
+  const metadata = post.metadata as { isSensitive?: boolean; spoilerText?: string } | undefined;
+  if (metadata?.isSensitive || metadata?.spoilerText?.trim()) return false;
+  if (
+    post.repost ||
+    post.boost ||
+    post.originalPost ||
+    post.quotedPost ||
+    post.quotedPostUnavailable
+  )
+    return false;
+  if (!content || (content.media?.length ?? 0) > 1) return false;
+  if (content.media?.some((item) => (item as { isSensitive?: boolean }).isSensitive)) return false;
+  const shaped = [
+    'poll',
+    'pollId',
+    'article',
+    'event',
+    'room',
+    'podcast',
+    'job',
+    'linkUrl',
+    'sources',
+    'commerce',
+    'location',
+    'title',
+  ];
+  return !shaped.some((key) => {
+    const value = (content as Record<string, unknown>)[key];
+    return Array.isArray(value) ? value.length > 0 : Boolean(value);
+  });
+}
+
+/**
+ * A media item as a frame draws it, at the same URL the app's card requests (`thumbUrl`, a video's poster, a GIF's original), so the
+ * card's own image is already in the cache when it mounts; none for an item with no picture.
+ */
+function frameMedia(
+  item: NonNullable<NonNullable<HydratedPost['content']>['media']>[number],
+): PrerenderPost['media'] {
+  const url =
+    item.type === 'video'
+      ? item.posterUrl || item.thumbUrl
+      : item.type === 'gif'
+        ? item.url || item.thumbUrl
+        : item.thumbUrl || item.url;
+  if (!url) return [];
+  return [
+    {
+      url,
+      ...(item.alt?.trim() ? { alt: item.alt.trim() } : {}),
+      ...(item.width && item.height ? { width: item.width, height: item.height } : {}),
+      ...(item.type === 'video' ? { video: true } : {}),
+    },
+  ];
 }
 
 /** The first frame's data for a post, from the hydrated post the card is built from. */
@@ -160,25 +244,7 @@ export function prerenderPost(post: HydratedPost, originUrl?: string): Prerender
     author: prerenderAuthor(post.user),
     text,
     lang: post.content?.textLang || post.metadata?.language || undefined,
-    media: media.flatMap((item) => {
-      // The same URL the app's card requests (`thumbUrl`, a GIF's original),
-      // so the card's own image is already in the cache when it mounts.
-      const url =
-        item.type === 'video'
-          ? item.posterUrl || item.thumbUrl
-          : item.type === 'gif'
-            ? item.url || item.thumbUrl
-            : item.thumbUrl || item.url;
-      if (!url) return [];
-      return [
-        {
-          url,
-          ...(item.alt?.trim() ? { alt: item.alt.trim() } : {}),
-          ...(item.width && item.height ? { width: item.width, height: item.height } : {}),
-          ...(item.type === 'video' ? { video: true } : {}),
-        },
-      ];
-    }),
+    media: media.flatMap(frameMedia),
     createdAt: post.metadata?.createdAt,
     ...(originUrl ? { originUrl } : {}),
     counts: {
@@ -275,6 +341,64 @@ export function renderPostList(posts: readonly PrerenderListPost[], heading: str
   return `<section class="mp-list"><h2 class="mp-heading">${escapeHtml(heading)}</h2>${items}</section>`;
 }
 
+/** The tallest a timeline row's picture is drawn (the app's row). */
+const TIMELINE_MEDIA_HEIGHT = 420;
+
+/** How long ago `iso` was, as the app's row says it: `now`, `5m`, `3h`, `4d`, else the day (`Dec 8`). */
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return '';
+  const minutes = Math.max(0, Math.floor((now - then) / 60_000));
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`;
+  return new Date(then).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/**
+ * A timeline as the app's Home draws it (`renderTimelineFrame`): a row per post, the avatar beside a column of the byline, the words and the
+ * first picture in its own box (a video's poster at 16:9, a picture clamped between 4:5 and 2:1, as the app's card does), the action row's
+ * space under it. The first picture is asked for first: it is the screen's largest paint.
+ */
+export function renderTimelineRows(posts: readonly PrerenderListPost[]): string {
+  return posts
+    .map((post, index) => {
+      const { author } = post;
+      const link = (inner: string) =>
+        author.profilePath ? `<a href="${escapeHtml(author.profilePath)}">${inner}</a>` : inner;
+      const time = post.createdAt
+        ? `<time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(relativeTime(post.createdAt))}</time>`
+        : '';
+      const media = post.media;
+      // The app's box: the picture's own shape (a picture clamped between 4:5 and 2:1), as wide as the column allows and at most 420 px
+      // tall, so a tall video is narrower, never cropped to a band.
+      const own =
+        media?.width && media.height ? media.width / media.height : media?.video ? 16 / 9 : 4 / 3;
+      const ratio = media?.video ? own : Math.min(Math.max(own, 4 / 5), 2);
+      const picture = media
+        ? `<img class="mp-row-media" src="${escapeHtml(media.url)}" alt="${escapeHtml(media.alt ?? (media.video ? `Video by ${author.name}` : `Image by ${author.name}`))}"${index === 0 ? ' fetchpriority="high" loading="eager"' : ' loading="lazy"'} decoding="async" style="aspect-ratio:${ratio.toFixed(4)};width:min(calc(100% - 4px),${Math.round(TIMELINE_MEDIA_HEIGHT * ratio)}px)">`
+        : '';
+      return (
+        (post.pinned ? `<p class="mp-row-pin">Pinned</p>` : '') +
+        `<article class="mp-row${post.pinned ? ' mp-row-pinned' : ''}"${post.lang ? ` lang="${escapeHtml(post.lang)}"` : ''}>` +
+        link(avatarHtml(author.avatar, 36)) +
+        `<div class="mp-row-col"><p class="mp-row-by"><b>${link(escapeHtml(author.name))}</b>` +
+        (author.handle ? ` <span>@${escapeHtml(author.handle)}</span>` : '') +
+        (time ? ` · <a href="${escapeHtml(post.path)}">${time}</a>` : '') +
+        `</p>` +
+        (post.text ? `<p class="mp-row-text">${richText(post.text)}</p>` : '') +
+        picture +
+        `<div class="mp-actions" aria-hidden="true"></div></div></article>`
+      );
+    })
+    .join('');
+}
+
 /** A list of in-site links under a heading, or nothing when there is none. */
 export function renderLinkList(
   links: readonly { href: string; label: string }[],
@@ -305,6 +429,39 @@ export function renderPrerenderPage(content: string, options: { landing?: boolea
     `<main class="mp-main mp-page">${content}</main></div>`
   );
 }
+
+/**
+ * The app's Home as its first frame: the top toolbar's band, the feed's tab, then the timeline's rows (`renderTimelineRows`). Its style is
+ * {@link TIMELINE_STYLE}.
+ */
+export function renderTimelineFrame(rows: string, tab: string): string {
+  return (
+    `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender="timeline">` +
+    `<header class="mp-bar mp-home-bar" aria-hidden="true"></header>` +
+    `<nav class="mp-tabs mp-home-tabs" aria-label="Home"><span class="mp-tab-on">${escapeHtml(tab)}</span></nav>` +
+    `<main class="mp-main mp-timeline">${rows}</main></div>`
+  );
+}
+
+/**
+ * The timeline as the app's Home draws it at a phone's width, measured on the live app at 395 px (2026-12-11): a 55 px toolbar, the
+ * feed's tab (15/18 bold, a 3 px indicator, 38 px tall) over a hairline, then each row: a 12 px gutter, a 36 px avatar 12 px from its
+ * column, the byline at 15/20, the words at 15/20 4 px under it, the picture 12 px under them, 4 px in from the column, at most 420 px
+ * tall, the action row's 16 px 15 px under it and 16 px under that, rows between hairlines.
+ */
+export const TIMELINE_STYLE =
+  `#${PRERENDER_ELEMENT_ID} .mp-home-bar{height:55px}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-home-tabs{display:flex;gap:24px;max-width:600px;margin:0 auto;padding:0 12px;box-sizing:border-box;border-bottom:1px solid var(--border,#ccc)}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-home-tabs .mp-tab-on{padding:10px 0;font-size:15px;line-height:18px;font-weight:700;color:var(--primary-text,#06c);box-shadow:inset 0 -3px var(--primary-text,#06c)}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-timeline{padding-left:0;padding-right:0}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row{display:flex;gap:12px;padding:12px 12px 0;border-bottom:1px solid var(--border,#ccc)}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row .mp-avatar{width:36px;height:36px}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row-col{flex:1;min-width:0}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row-by{margin:0;font-size:15px;line-height:20px;color:var(--muted-foreground,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row-by b{color:var(--foreground,#111)}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row-text{margin:4px 0 0;font-size:15px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row-media{display:block;max-width:calc(100% - 4px);max-height:420px;margin:12px 0 0 4px;object-fit:cover;border-radius:12px;background:var(--muted,#ddd)}` +
+  `#${PRERENDER_ELEMENT_ID} .mp-row .mp-actions{height:16px;margin:15px 0 16px}`;
 
 /** The post's first frame, with the replies under it. */
 export function renderPrerenderPost(
@@ -369,6 +526,13 @@ export function renderPrerenderPost(
  * `font-display: optional`: a font that arrives late is not swapped in under a
  * reader's eyes (a swap would shift the layer's text).
  */
+/**
+ * The frame's face on a Bloom page (no `fontUrl`): the app's own (`--bloom-font-sans`: Inter, preloaded with the page, then its fallback
+ * sized to Inter's metrics), so its words wrap where the app's do; the system's where the page names none.
+ */
+const SYSTEM_OR_APP_FACE =
+  'var(--bloom-font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif)';
+
 export function prerenderStyle(fontUrl?: string, extra = ''): string {
   const L = `#${PRERENDER_ELEMENT_ID}`;
   const face = fontUrl
@@ -376,7 +540,7 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     : '';
   return (
     `<style id="${PRERENDER_ELEMENT_ID}-style">${face}` +
-    `${L}{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;background:var(--card,#fff);background:color-mix(in srgb,var(--card) 85%,var(--background));color:var(--foreground,#111);font:15px/20px ${fontUrl ? '"Mention Prerender",' : ''}-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;transition:opacity .16s ease-out;-webkit-text-size-adjust:100%}` +
+    `${L}{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;background:var(--card,#fff);background:color-mix(in srgb,var(--card) 85%,var(--background));color:var(--foreground,#111);font:15px/20px ${fontUrl ? '"Mention Prerender",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' : SYSTEM_OR_APP_FACE};transition:opacity .16s ease-out;-webkit-text-size-adjust:100%}` +
     `${L}.mp-leaving{opacity:0;pointer-events:none}` +
     `${L} a{color:inherit;text-decoration:none}` +
     `${L} .mp-text a{color:var(--primary-text,#06c)}` +

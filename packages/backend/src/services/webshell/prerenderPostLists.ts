@@ -129,7 +129,7 @@ async function cachedList(
   load: () => Promise<PostList>,
   options: { verifiedCrawler?: boolean },
 ): Promise<PostList> {
-  const cacheKey = `post-list:v4:${key}`;
+  const cacheKey = `post-list:v5:${key}`;
   if (!(await hasShellCached(cacheKey)) && !(await drawPostRender(Date.now(), options))) {
     return EMPTY;
   }

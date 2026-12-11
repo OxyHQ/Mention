@@ -60,10 +60,13 @@ describe('the profile first frame', () => {
     expect(html).toContain('data-palette="garnet-acid"');
     expect(html).toContain('<a href="/@nate">Nate</a>');
     expect(html).not.toContain('Verified');
-    expect(html).toContain('<b>113</b> Following');
-    expect(html).toContain('<b>101</b> Posts');
-    expect(html).toContain('<b>0</b> Reputation');
-    expect(html).toContain('Joined February 2026');
+    // The app's figures: each label over its value, followers first, the year joined last.
+    expect(html).toContain(
+      '<p class="mp-stats"><span class="mp-stat"><span>Followers</span><b>12</b></span><span class="mp-stat"><span>Following</span><b>113</b></span><span class="mp-stat"><span>Posts</span><b>101</b></span>',
+    );
+    expect(html).toContain(
+      '<span class="mp-stat"><span>Reputation</span><b>0</b></span><span class="mp-stat"><span>Joined</span><b>2026</b></span>',
+    );
     expect(html).toContain('href="https://nateisern.com/" rel="nofollow ugc noopener me"');
     // The cover at the 640 px rung, the avatar at the app's own.
     expect(html).toContain('src="https://cloud.oxy.so/banner?variant=w640"');
@@ -113,5 +116,29 @@ describe('the profile first frame', () => {
     );
     expect(out).toContain('<script src="/oxy-sw-register.js" defer>');
     expect(deprioritizeAppBoot(out)).toBe(out);
+  });
+});
+
+describe("the profile first frame's posts", () => {
+  it('draws the posts tab as the app does: the pinned post first under its label, as timeline rows', () => {
+    const page = prerenderProfile(nate, design, palettes);
+    const html = renderPrerenderProfile(page!, '/@nate', [
+      {
+        path: '/p/1',
+        author: { name: 'Nate', handle: 'nate', profilePath: '/@nate' },
+        text: 'pinned words',
+        pinned: true,
+      },
+      {
+        path: '/p/2',
+        author: { name: 'Nate', handle: 'nate', profilePath: '/@nate' },
+        text: 'latest words',
+      },
+    ]);
+    expect(html).toContain(
+      '<p class="mp-row-pin">Pinned</p><article class="mp-row mp-row-pinned">',
+    );
+    expect(html.indexOf('pinned words')).toBeLessThan(html.indexOf('latest words'));
+    expect(html).not.toContain('Latest posts');
   });
 });
