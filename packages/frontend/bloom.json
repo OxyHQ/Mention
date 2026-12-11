@@ -10,10 +10,9 @@
     "displayName": "Mention",
     "schemes": ["mention"],
     // Android App Links: these hosts' https links (`/@handle`, `/p/<id>`, `/clips/<id>`, …) open the app, verified against
-    // each host's /.well-known/assetlinks.json (mention.org: the backend; beta.mention.org: the backend's, through the Worker
-    // `bloom build web` generates). On Android 11 and below one host that fails verification fails them all, so each listed
-    // host must serve it.
-    "links": ["mention.org", "beta.mention.org"],
+    // each host's /.well-known/assetlinks.json (mention.org: the backend's, through the Worker `bloom build web` generates).
+    // On Android 11 and below one host that fails verification fails them all, so each listed host must serve it.
+    "links": ["mention.org"],
     // The system's share menu (the original's `expo-share-intent` and the web manifest's `share_target`): text, links, photos and
     // videos shared to Mention open the composer filled (`/compose`'s `text`, `title`, `files` and `fileTypes`, `ComposeIntent`).
     "shareTarget": { "path": "/compose", "types": ["text/*", "image/*", "video/*"] },
@@ -127,8 +126,7 @@
   // page of mention.org (`X-Bloom-Document: parts`) and merging its head, first frame and status into the build's page.
   // The backend stays the one authority on what a search engine is told (docs/seo.md: titles, JSON-LD, noindex, canonicals,
   // real 404s, the canonical-spelling 301s); robots.txt, the sitemaps, oEmbed, `/.well-known/…` and ActivityPub are its
-  // answers, relayed. `host` is mention.org on every host, so beta.mention.org shows production's canonicals (and stays
-  // `noindex` as a beta).
+  // answers, relayed. `host` is mention.org: a `beta.` host would show production's canonicals and stay `noindex`.
   "web": {
     "documents": { "origin": "https://api.mention.org", "host": "mention.org" },
     // Clips' addresses that are no page, as main's backend answers them (`appRoutePolicy`: only `/clips/<postId>` is one): the bare
