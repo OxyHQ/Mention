@@ -1,5 +1,6 @@
 import Core
 import Search
+import Session
 
 /// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists. The original's
 /// address is `/search?q=<query>` (`useLocalSearchParams().q`); `/search/<query>` is the same page with the query filled in.
@@ -9,9 +10,12 @@ struct Search: View {
   let q: String?
 
   var body: some View {
-    SearchScreen(
-      initialQuery: q ?? query ?? "",
-      onOpen: { link in push(href: mentionLinkPath(link)) },
-    )
+    // Unreviewed for a supervised account (the original's `SupervisedFeatureGate` around `SearchIndex`).
+    SupervisedFeatureGate(title: searchTitle(), pending: SearchSkeletonPage()) {
+      SearchScreen(
+        initialQuery: q ?? query ?? "",
+        onOpen: { link in push(href: mentionLinkPath(link)) },
+      )
+    }
   }
 }

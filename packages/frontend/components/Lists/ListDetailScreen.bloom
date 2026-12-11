@@ -3,7 +3,7 @@
 // or Private, and Follow list on another's) over the Posts and Members tabs. Posts is the list's own feed (`list|<id>`, the members'
 // posts) as every list of posts is drawn, the head and the tabs scrolling away with it; Members is the people in it as the shared row,
 // "Add people" first on the reader's own. Lists need an account (`SessionGate`, the original's `ListDetailAccess`) and a reviewed one
-// (`ListsFeatureGate`). The list is read again when the screen comes back in front, so a member added from the editor shows.
+// (`SupervisedFeatureGate`). The list is read again when the screen comes back in front, so a member added from the editor shows.
 
 import Cards
 import Core
@@ -72,7 +72,7 @@ public struct ListDetailScreen: View {
       ),
       pending: ListDetailSkeletonPage(),
     ) {
-      ListsFeatureGate(title: listDetailTitle(), pending: ListDetailSkeletonPage()) {
+      SupervisedFeatureGate(title: listDetailTitle(), pending: ListDetailSkeletonPage()) {
         ListDetailPage(id: id)
       }
     }

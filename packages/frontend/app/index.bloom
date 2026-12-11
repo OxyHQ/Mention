@@ -20,6 +20,7 @@ struct Home: View {
       onCompose: { push(href: "/compose") },
       onCamera: { push(href: "/camera") },
       viewerId: session.accountId,
+      minor: session.minor,
       reader: session.profile.map { me in
         SessionReader(id: me.id, name: me.displayName ?? me.username ?? "", avatar: me.avatar)
       },

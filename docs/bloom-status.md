@@ -93,7 +93,8 @@ Avisos:
   hay borradores. `/write` no lee ninguno, como la original. Solo faltan las claves `thread[N].text`: una ruta de Bloom lee
   sus parámetros por nombre y esas claves no lo son.
 - ❌ No recibe texto ni medios desde el menú Compartir del sistema operativo.
-- ❌ No tiene el bloqueo para cuentas supervisadas (`composeEligibility` de la original).
+- ✅ Bloqueo para cuentas supervisadas (`composeEligibility` de la original): hasta saber que la cuenta no está supervisada
+  no ofrece ni envía mención privada, «Publicar como», comunidad ni colaboradores (`MentionSupervision`, módulo Session).
 - Commits:
   [`8e4e4bce5`](https://github.com/OxyHQ/Mention/commit/8e4e4bce5),
   [`425460303`](https://github.com/OxyHQ/Mention/commit/425460303),
@@ -220,7 +221,8 @@ Avisos:
 - 🟡 Falta:
   - (hecho) `?q=` en la dirección: rellena la caja y busca, también si cambia con Búsqueda delante; al vaciar la caja
     se quita, como la original;
-  - no está el bloqueo para cuentas supervisadas;
+  - (hecho) el bloqueo para cuentas supervisadas: Búsqueda está dentro de `SupervisedFeatureGate`, el mismo de listas y feeds,
+    ahora en el módulo Session;
   - (hecho) «No me interesa» oculta la tendencia en todas las superficies durante la visita, como la
     original, que tampoco lo guardaba (`HiddenTrends.bloom`);
   - (hecho) la página de tema tiene «Denunciar» (la hoja de denuncia, `reportedType: trend`) junto a Compartir, y
@@ -277,7 +279,7 @@ Avisos:
 | Área                                       | Estado | Qué falta / commits                                                                                                                                                                                                                                                                                                         |
 | ------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Listas                                     | ✅     | [`1a21d81d9`](https://github.com/OxyHQ/Mention/commit/1a21d81d9)                                                                                                                                                                                                                                                            |
-| Feeds personalizados y mercado             | 🟡     | Regla de sin ranking para menores, las estrellas en la web. La búsqueda ignora acentos, se tira para refrescar y un fallo al suscribirse avisa. [`75d37fe7a`](https://github.com/OxyHQ/Mention/commit/75d37fe7a)                                                                                                            |
+| Feeds personalizados y mercado             | 🟡     | Falta: las estrellas en la web. Un menor no ve feeds con ranking; la búsqueda ignora acentos, se tira para refrescar y un fallo al suscribirse avisa. [`75d37fe7a`](https://github.com/OxyHQ/Mention/commit/75d37fe7a)                                                                                                      |
 | Starter packs                              | ✅     | [`c59579f9f`](https://github.com/OxyHQ/Mention/commit/c59579f9f)                                                                                                                                                                                                                                                            |
 | Comunidades                                | 🟡     | Falta el panel «Moderado por / Publicar en la comunidad». [`2e99d28af`](https://github.com/OxyHQ/Mention/commit/2e99d28af)                                                                                                                                                                                                  |
 | Canales `/channels`                        | 🟡     | Los canales pasan a Allo (canales tipo WhatsApp). `/channels` ya no ofrece crear canales y solo lista los tuyos, cada uno un perfil Publicación en `/@<handle>`, hasta que la vista de Allo lo sustituya. [`cdc126934`](https://github.com/OxyHQ/Mention/commit/cdc126934)                                                  |

@@ -29,14 +29,18 @@ struct HomeTab: Equatable {
   let label: String
 }
 
-/// For You alone: the strip of an anonymous reader, and of a signed-in one until their layout has loaded (`FOR_YOU_TAB`).
-func forYouTabs() -> [HomeTab] {
-  [HomeTab(key: "for_you", descriptor: "for_you", label: String(localized: "feeds.presets.for_you.label", defaultValue: "For You"))]
+/// For You alone: the strip of an anonymous reader, and of a signed-in one until their layout has loaded (`FOR_YOU_TAB`). A minor's
+/// account, offered no ranked feed (`savedFeedsOfferedTo`), opens on Following instead.
+func forYouTabs(minor: Bool = false) -> [HomeTab] {
+  if minor {
+    return [HomeTab(key: "following", descriptor: "following", label: String(localized: "feeds.presets.following.label", defaultValue: "Following"))]
+  }
+  return [HomeTab(key: "for_you", descriptor: "for_you", label: String(localized: "feeds.presets.for_you.label", defaultValue: "For You"))]
 }
 
 /// `homeTabs`: the reader's pinned feeds in their order (`GET /feed/preferences`, `useFeedPreferences`' `pinnedFeeds`), a
 /// preset under its label and a custom feed under its title (`customFeedTitles`, "Feed" when the server names none).
-func homeTabs(_ client: HTTPClient) async -> [HomeTab] {
+func homeTabs(_ client: HTTPClient, minor: Bool = false) async -> [HomeTab] {
   do {
     let reply = try (try await client.send(.get, "/feed/preferences")).json()
     // The API's envelope (`{ data: … }`), which the original's client unwraps.
@@ -47,6 +51,7 @@ func homeTabs(_ client: HTTPClient) async -> [HomeTab] {
     for item in body["savedFeeds"]?.array ?? [] {
       guard let feed = item.object, feed["pinned"]?.bool ?? false else { continue }
       guard let key = feed["key"]?.string, let descriptor = feed["descriptor"]?.string else { continue }
+      if !presetFeedOffered(descriptor, signedIn: true, minor: minor) { continue }
       let label: String
       if descriptor.hasPrefix("custom|") {
         let id = String(descriptor.dropFirst(7))
@@ -57,9 +62,9 @@ func homeTabs(_ client: HTTPClient) async -> [HomeTab] {
       pinned.append((feed["order"]?.number ?? 0.0, HomeTab(key: key, descriptor: descriptor, label: label)))
     }
     let tabs = pinned.sorted(by: { $0.0 < $1.0 }).map { $0.1 }
-    return tabs.isEmpty ? forYouTabs() : tabs
+    return tabs.isEmpty ? forYouTabs(minor: minor) : tabs
   } catch {
-    return forYouTabs()
+    return forYouTabs(minor: minor)
   }
 }
 
@@ -83,6 +88,8 @@ public struct HomeScreen: View {
   /// The signed-in reader's id (the host's session), none signed out: "You're all caught up" and the
   /// recommendation bands between the rows are for them.
   var viewerId: String? = none
+  /// The reader's account is a minor's (the host's session, `MentionSession.minor`): offered no ranked feed, its strip opens on Following.
+  var minor: Bool = false
   /// The signed-in reader as the stories tray's own tile names them (none signed out: no tray).
   var reader: SessionReader? = none
 
@@ -188,11 +195,11 @@ public struct HomeScreen: View {
     )
     // The account in front: its recommendation bands, and its strip, the pinned feeds (For You alone signed out). A tab the new
     // strip does not list falls back to the first (logging out drops Following and the custom feeds).
-    .task(id: viewerId ?? "") {
+    .task(id: "\(viewerId ?? ""):\(minor)") {
       InterstitialStore.shared.switchViewer(viewerId ?? "")
-      let loaded = viewerId == none ? forYouTabs() : await homeTabs(client)
+      let loaded = viewerId == none ? forYouTabs() : await homeTabs(client, minor: minor)
       tabs = loaded
-      if !loaded.contains(where: { $0.key == feed }) { feed = loaded.first?.key ?? "for_you" }
+      if !loaded.contains(where: { $0.key == feed }) { feed = loaded.first?.key ?? (minor ? "following" : "for_you") }
     }
     // The homepage's head once the reader has moved inside the app (`PageHead.bloom`, the backend's words).
     .documentTitle(homePageHead().title)

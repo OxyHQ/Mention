@@ -88,8 +88,15 @@ public final class ComposeStore {
     variants.editingPrimary ? composeCharCount(boxes, focused: focused) : variants.item(variants.activeTag, focused).text.count
   }
 
-  /// A private mention may be chosen (`audienceEligible`): only for a new original post.
-  public var audienceEligible: Bool { context.replyId == none && editing == none && context.editId == none }
+  /// The author's account is read and not supervised (`composeEligibility`'s `unsupervised`, Session's `MentionSupervision`): until
+  /// then, and for a supervised account, the account-wide choices (a private mention, Post as, a community, collaborators) are not
+  /// offered and not sent.
+  public private(set) var unsupervised: Bool = false
+
+  public func setUnsupervised(_ value: Bool) { unsupervised = value }
+
+  /// A private mention may be chosen (`audienceEligible`): only for a new original post by an unsupervised author.
+  public var audienceEligible: Bool { unsupervised && context.replyId == none && editing == none && context.editId == none }
 
   /// The post under edit, once its source is read (`isEditMode`), and while it is read (`editLoading`).
   public private(set) var editing: ComposeEditSource? = none
@@ -104,18 +111,20 @@ public final class ComposeStore {
   var originalPost: Bool { context.replyId == none && context.editId == none && !direct }
 
   /// The root may go out as another account: a new original post, one box or a Beast batch.
-  public var publishAsEligible: Bool { originalPost && (mode == .beast || boxes.count == 1) }
+  public var publishAsEligible: Bool { unsupervised && originalPost && (mode == .beast || boxes.count == 1) }
   public var effectivePublishAs: ComposeAccount? { publishAsEligible ? publishAs : none }
   /// Each Beast post may go out as its own account (`threadPublishAsEligible`).
-  public var threadPublishAsEligible: Bool { originalPost && mode == .beast }
+  public var threadPublishAsEligible: Bool { unsupervised && originalPost && mode == .beast }
   /// A box's avatar chooses who it is by: the root where `publishAsEligible`, a later box in Beast mode.
   public func accountEligible(_ id: String) -> Bool { id == COMPOSE_MAIN_ID ? publishAsEligible : threadPublishAsEligible }
   /// It may be written in a community: one box or a thread, as the author.
-  public var communityEligible: Bool { originalPost && (boxes.count == 1 || mode == .thread) && effectivePublishAs == none }
+  public var communityEligible: Bool { unsupervised && originalPost && (boxes.count == 1 || mode == .thread) && effectivePublishAs == none }
   /// A box may carry a lane: a thread's root, or any post of a Beast batch.
   public func laneEligible(_ id: String) -> Bool { originalPost && (id == COMPOSE_MAIN_ID || mode == .beast) }
   /// Collaborators: one box, never a batch (`POST /posts/thread` refuses them).
-  public var collaboratorsEligible: Bool { context.replyId == none && context.editId == none && !direct && boxes.count == 1 }
+  public var collaboratorsEligible: Bool {
+    unsupervised && context.replyId == none && context.editId == none && !direct && boxes.count == 1
+  }
 
   // MARK: The languages (`useComposeVariants`)
 

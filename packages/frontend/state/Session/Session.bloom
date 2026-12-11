@@ -154,6 +154,14 @@ public final class MentionSession {
     account.phase == OxyAccountPhase.resolving
   }
 
+  /// The account is a minor's (`useAgeProtections`' `protectionsFor`, oxy ADR 0068): the age band on its own profile is `under13` or
+  /// `teen`. Its feed profile is `protected`: no ranked feed is offered to it. An adult, an account of unknown age and a signed-out
+  /// reader are not. The server decides what is served again from the same band, so this only shapes what the app offers.
+  public var minor: Bool {
+    let band = account.user?.raw.object?["ageBand"]?.string
+    return band == "under13" || band == "teen"
+  }
+
   /// The reader's picture where a destination stands for them (Profile, `useMentionDestinations`' `ProfileAvatar`): their avatar, else their
   /// initial (the name, else the handle); a skeleton disc while the session or `GET /users/me` is still being read; Bloom's empty avatar signed out.
   public var destinationAvatar: DestinationAvatar {

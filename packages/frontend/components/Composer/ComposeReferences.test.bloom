@@ -57,11 +57,31 @@ test("Mercaria items go as { kind, id }, each once, four at most, each its own c
 @MainActor
 func jobAsSent() -> (Bool, JSONValue?, Bool, JSONValue?) {
   let store = ComposeStore()
+  store.setUnsupervised(true)
   store.setJob(ComposeJob(id: "job-1", title: "Engineer"))
   let mine = (store.canAttachJob, store.request(now: T3)?.body["content"]?["job"])
   store.setPublishAs(ComposeAccount(id: "org-1", kind: "organization", username: "acme", name: "Acme"))
   store.setJob(ComposeJob(id: "job-1", title: "Engineer"))
   return (mine.0, mine.1, store.canAttachJob, store.request(now: T3)?.body["content"]?["job"])
+}
+
+/// What a supervised author's store offers and sends once it chose another account and a community (`composeEligibility`).
+@MainActor
+func supervisedAsSent() -> (Bool, Bool, JSONValue?, JSONValue?) {
+  let store = ComposeStore()
+  store.setText(COMPOSE_MAIN_ID, "Hi")
+  store.setPublishAs(ComposeAccount(id: "org-1", kind: "organization", username: "acme", name: "Acme"))
+  store.setCommunity(ComposeCommunity(id: "com-1", username: "club", name: "Club"))
+  let body = store.request(now: T3)?.body
+  return (store.publishAsEligible, store.audienceEligible, body?["publishAsOxyUserId"], body?["communityOxyUserId"])
+}
+
+test("a supervised (or not yet checked) author is offered no other account, community or private mention, and sends none") {
+  let wire = await supervisedAsSent()
+  #expect(!wire.0)
+  #expect(!wire.1)
+  #expect(wire.2 == none)
+  #expect(wire.3 == none)
 }
 
 test("a job goes by its id as content.job, and only on the root while it goes out as an employer") {

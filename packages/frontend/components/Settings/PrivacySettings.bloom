@@ -37,27 +37,6 @@ func privacySave(_ patch: [String: JSONValue], then: () -> Void = {}) {
   }
 }
 
-/// The supervised-account check (`useSupervisionState`, Oxy's live `GET /safety/supervision`), read once per account.
-@MainActor
-@Observable
-final class PrivacySupervision {
-  static let shared = PrivacySupervision()
-
-  private(set) var store = SupervisionStore()
-  @ObservationIgnored private var account: String? = none
-
-  /// Reads the account's supervision unless it is read already (`force` reads it again: the error's retry).
-  func load(force: Bool = false) async {
-    let session = MentionSession.shared
-    if account != session.accountId {
-      store = SupervisionStore()
-      account = session.accountId
-    }
-    if !session.signedIn || (store.loaded && !force) { return }
-    await store.load(session.account)
-  }
-}
-
 let PRIVACY_DETAIL_TITLE = 28.0
 let PRIVACY_DETAIL_LINE = 14.0
 let PRIVACY_DETAIL_BLOCK = 180.0
@@ -85,7 +64,7 @@ struct PrivacyDetailSkeleton: View {
 struct PrivacySupervisedGate: View {
   let content: View
   private let session = MentionSession.shared
-  private let supervision = PrivacySupervision.shared
+  private let supervision = MentionSupervision.shared
 
   var body: some View {
     VStack(spacing: .none) {

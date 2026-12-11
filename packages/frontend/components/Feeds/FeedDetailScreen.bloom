@@ -67,7 +67,7 @@ public struct FeedDetailScreen: View {
 
   var body: some View {
     if session.signedIn {
-      ListsFeatureGate(title: feedDetailTitle(), pending: FeedDetailSkeletonPage()) { FeedDetailPage(id: id) }
+      SupervisedFeatureGate(title: feedDetailTitle(), pending: FeedDetailSkeletonPage()) { FeedDetailPage(id: id) }
     } else if session.resolving {
       FeedDetailSkeletonPage()
     } else {

@@ -1,10 +1,11 @@
 // A new list (`app/(app)/lists/create.tsx`): its title, its description, whether it is public, the people to start it with (Oxy's
 // people search, "Add" on a result, "Remove" on a picked one), and Create list (`POST /lists`), which goes back to the reader's lists;
-// a refusal says "Could not create the list". It needs an account (`SessionGate`) and a reviewed one (`ListsFeatureGate`).
+// a refusal says "Could not create the list". It needs an account (`SessionGate`) and a reviewed one (`SupervisedFeatureGate`).
 
 import Core
 import Home
 import Profile
+import Session
 import SettingsDialog
 
 /// The toolbar's title.
@@ -41,7 +42,7 @@ public struct ListCreateScreen: View {
       ),
       pending: ListCreateSkeletonPage(),
     ) {
-      ListsFeatureGate(title: listCreateTitle(), pending: ListCreateSkeletonPage()) {
+      SupervisedFeatureGate(title: listCreateTitle(), pending: ListCreateSkeletonPage()) {
         ListCreateForm()
       }
     }
