@@ -19,6 +19,7 @@ import Core
 import CoverHeader
 import Feed
 import Live
+import LiveUpdates
 import Media
 import MentionStories
 import MentionTypes
@@ -1041,6 +1042,8 @@ struct ProfileListCell: View {
 struct ProfileSummary: View {
   /// Who is live in a Syra room: the header wears the live avatar while its owner is in one.
   private let live = LivePresenceStore.shared
+  /// Whether the account is online (`PresenceIndicator`'s `usePresence`), over Mention's socket.
+  private let realtime = MentionLive.shared
   @Environment(\.profileClient) private var client
   /// The signed-in reader: the header reads the account's stories for them, and wears the ring while some are up.
   private let session = MentionSession.shared
@@ -1113,6 +1116,8 @@ struct ProfileSummary: View {
             onJoin: onJoinLive,
           ),
           storyAvatar: storyRing(),
+          // The green dot at the avatar's corner while the account is online (`PresenceIndicator`, medium): another's profile only.
+          presence: realtime.online(user.id) ? Badge().dot().tint(.success).size(.md) : none,
         )
         .padding(.horizontal, .lg)
         ProfileContent(
@@ -1147,6 +1152,13 @@ struct ProfileSummary: View {
     // The account's stories, for the ring its avatar wears while some are up.
     .task(id: "\(session.accountId ?? ""):\(user.id)") {
       await StoryStore.shared.loadPerson(client, user.id, reader: session.accountId ?? "")
+    }
+    // Another's presence while their profile is shown (`usePresence`): their room on Mention's socket, left when it goes.
+    .task(id: isOwnProfile || !session.signedIn ? "" : "\(session.accountId ?? ""):\(user.id)") {
+      if isOwnProfile || !session.signedIn { return }
+      let stop = realtime.watchPresence(user.id)
+      defer { stop() }
+      await Task.cancellation
     }
     // A profile header reads presence, which keeps the app's poll of the live list running.
     .onAppear { live.addReader() }

@@ -364,9 +364,10 @@ Avisos:
   - contadores en vivo de los posts;
   - la píldora «N nuevos posts» en Siguiendo;
   - la bandeja de actividad, las tendencias, las salas y los stickers de story;
-  - se pausa en segundo plano y se reconecta al cambiar de cuenta.
+  - se pausa en segundo plano y se reconecta al cambiar de cuenta;
+  - la presencia (`user:presence`): el punto verde en la esquina del avatar del perfil de otra persona mientras está
+    conectada, como el `PresenceIndicator` de la original (`MentionLive.watchPresence`, la sala `presence:<id>`).
 - 🟡 Falta:
-  - la presencia de usuarios (`user:presence`);
   - las salas en vivo se consultan cada cierto tiempo, sin evento;
   - la píldora no sale en las columnas del Deck.
 
