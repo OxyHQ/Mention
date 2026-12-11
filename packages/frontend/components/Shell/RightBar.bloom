@@ -1,5 +1,5 @@
 // The right rail (`components/RightBar.tsx`): the search box, then the home widgets (`WidgetManager screenId="home"`: live rooms,
-// the open topic page's widgets (`TopicRailState`), trends and who to follow, each its own widget on the rail's card) and, on the
+// the topic page's widgets while it is the screen in front (`topicRailTerm`), trends and who to follow, each its own widget on the rail's card) and, on the
 // web, the footer. It is the `context` panel's content: the shell hands it a column 350 wide, 14 in on each side and 16 from its
 // top. The children are a column 16 apart (the TS's `mb-4` on each), stretched across it; a widget with nothing to show is no box
 // and keeps no room. Pure Bloom for the web and for Android; a press opens through `onOpen`, so the host maps it to its own route.
@@ -79,7 +79,8 @@ struct RailFooter: View {
 }
 
 public struct RightBar: View {
-  private let topicRail = TopicRailState.shared
+  /// The address of the screen in front: the rail is that screen's.
+  @Environment(\.pathname) private var pathname
   let onOpen: (MentionLink) -> Unit
   var onSearch: (String) -> Unit = { _ in }
   /// The footer is the web's.
@@ -89,8 +90,9 @@ public struct RightBar: View {
     VStack(spacing: .lg) {
       RailSearchBar(onSearch: onSearch)
       LiveRoomsWidget(onOpen: onOpen, divider: true)
-      // The open topic page's own widgets, above the shared ones (`WidgetManager`'s `topicTerm`).
-      if let term = topicRail.term { TopicRailWidgets(term: term, onOpen: onOpen) }
+      // The topic page's own widgets while it is in front, above the shared ones (`WidgetManager`'s `topicTerm`): read from the address, never
+      // published by the screen, so a covered or closed topic page leaves none behind.
+      if let term = topicRailTerm(pathname) { TopicRailWidgets(term: term, onOpen: onOpen) }
       TrendsWidget(onOpen: onOpen, divider: true)
       WhoToFollowWidget(onOpen: onOpen)
       if footer { RailFooter() }

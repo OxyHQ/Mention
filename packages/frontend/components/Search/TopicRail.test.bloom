@@ -1,0 +1,31 @@
+import Search
+
+// The rail's topic widgets are the screen in front's: read from its address at each step, so a topic page that is covered or gone leaves
+// nothing behind (the bug: they stayed on Home and on a profile after the topic page was left).
+
+test("the rail follows each screen: topic, home, profile, back to the topic") {
+  let addresses = ["/t/Bloom", "/", "/@nate", "/t/Bloom"]
+  let rail = addresses.map { address in topicRailTerm(address) }
+  #expect(rail == ["Bloom", none, none, "Bloom"])
+}
+
+test("no other page draws a topic's widgets") {
+  #expect(topicRailTerm("/") == none)
+  #expect(topicRailTerm("/explore") == none)
+  #expect(topicRailTerm("/@nate") == none)
+  #expect(topicRailTerm("/@nate/posts/abc123") == none)
+  #expect(topicRailTerm("/hashtag/bloom") == none)
+  #expect(topicRailTerm("/watch/abc123") == none)
+  #expect(topicRailTerm("/clips/abc123") == none)
+  #expect(topicRailTerm("/topic-context/x") == none)
+  #expect(topicRailTerm("/trend-graph") == none)
+  #expect(topicRailTerm("/t/") == none)
+  #expect(topicRailTerm("/t/a/b") == none)
+}
+
+test("the term is the address's, decoded, without its query or a trailing slash") {
+  #expect(topicRailTerm("/t/\(percentEncoded("World Cup"))") == "World Cup")
+  #expect(topicRailTerm("/t/C%2B%2B") == "C++")
+  #expect(topicRailTerm("/t/Bloom?sort=latest") == "Bloom")
+  #expect(topicRailTerm("/t/Bloom/") == "Bloom")
+}
