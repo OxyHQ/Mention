@@ -234,6 +234,7 @@ function toMediaItem(
     orientation: optional(row.orientation),
     aspectRatio: optional(row.aspectRatio),
     mime: optional(row.mime),
+    hasAudio: optional(row.hasAudio),
     // A `Date` on the row, ISO on the wire: the DTO is JSON and the resolver
     // only asks whether it is set.
     hlsReadyAt: row.hlsReadyAt ? row.hlsReadyAt.toISOString() : undefined,
@@ -260,6 +261,7 @@ function mediaColumns(item: MediaItem, position: number) {
     orientation: item.orientation ?? null,
     aspectRatio: item.aspectRatio ?? null,
     mime: item.mime ?? null,
+    hasAudio: item.hasAudio ?? null,
     // Written by the reconciler, not by a writer of posts: a caller inserting
     // media cannot know whether a transcode that has not started yet will
     // finish, so an incoming value is accepted only when it is already there.

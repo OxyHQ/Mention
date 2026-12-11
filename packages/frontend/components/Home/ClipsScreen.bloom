@@ -254,8 +254,8 @@ public struct ClipsScreen: View {
   func loadMore() { Task { await model.more(read()) } }
 
   /// What the page says of itself once the reader has moved inside the app (`PageHead.bloom`): the clip in front is its post's
-  /// video page (`<caption> — <author> on Mention`, `noindex,follow`, no canonical: the backend's canonical, `/watch/<id>`,
-  /// is on the address the page was served for); the reel with no post is a page of the app's own.
+  /// video page (`<caption> — <author> on Mention`, `noindex,follow`, no canonical: the backend's canonical, `/clips/<id>` for a
+  /// tall video and `/watch/<id>` else, is on the address the page was served for); the reel with no post is a page of the app's own.
   func documentHead(_ list: [ClipReel]) -> DocumentHead {
     // The reel in front, found here rather than in the body: the body reads no `current`, so the page in front changing recomposes the
     // title and the tasks that read it (Bloom's scoped `.documentTitle` and `.task(id:)`), not the whole screen.

@@ -581,7 +581,7 @@ describe('SEO sitemaps', () => {
     expect(index.text).toMatch(/<\/loc><lastmod>[0-9T:.Z-]+<\/lastmod><\/sitemap>/);
   });
 
-  it("lists Mention's own videos by their watch pages, and no post without one", async () => {
+  it("lists Mention's own videos by their canonical pages, and no post without one", async () => {
     const createdAt = new Date('2026-09-02T10:00:00.000Z');
     const video = await seedPost(scope, {
       oxyUserId: AUTHOR,
@@ -594,7 +594,7 @@ describe('SEO sitemaps', () => {
         ],
       },
     });
-    // The watch page plays a post's first wide video: a tall-only post has none there.
+    // A tall-only post's video is canonical at its reel.
     const tall = await seedPost(scope, {
       oxyUserId: AUTHOR,
       authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
@@ -624,7 +624,7 @@ describe('SEO sitemaps', () => {
       `<video:publication_date>${createdAt.toISOString()}</video:publication_date>`,
     );
     expect(videos.text).not.toContain(plain.id);
-    expect(videos.text).not.toContain(tall.id);
+    expect(videos.text).toContain(`<loc>https://mention.earth/clips/${tall.id}</loc>`);
     const index = await request(app).get('/sitemap.xml');
     expect(index.text).toContain('https://mention.earth/sitemaps/videos.xml');
   });

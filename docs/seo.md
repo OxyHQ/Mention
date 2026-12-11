@@ -460,12 +460,13 @@ post's video pages (`services/webshell/videoPage.ts`): the title is the video's
 `twitter:card=player` whose `twitter:player` is the player `/embed/<id>`, the
 oEmbed discovery link and a `VideoObject` (duration, `embedUrl`, views and
 likes). They follow the post page's verdict (`postMayBeIndexed`, thin,
-visibility; never a boost): indexed, both name `/watch/<id>` as the canonical
-(`/clips` waits for a Clips page in the app served on the apex); not indexed,
-`noindex,follow` with no canonical. The watch page plays a post's first wide
-video, so that is the video described; a tall-only post (or a boost) has none
-there, and its video pages are `noindex`, its player linking the post page.
-The video sitemap lists the same videos. A video behind a content warning shows
+visibility; never a boost): indexed, both name the video's canonical page,
+where a tap opens it (`canonicalVideoKind`): `/watch/<id>` for a post with a
+video that is not tall (the watch page plays its first such video, so that is
+the video described), `/clips/<id>` for a post whose videos are all tall (its
+first tall one). Not indexed, `noindex,follow` with no canonical. A boost has
+no video page of its own: its video pages are `noindex`, its player linking the
+post page. The video sitemap lists each video at its canonical page. A video behind a content warning shows
 nothing of it (`noindex,nofollow`, the brand card). Never `noindex` with a
 canonical elsewhere. Bare `/watch` is `noindex`.
 

@@ -1359,6 +1359,13 @@
       "when": 1796996388933,
       "tag": "0193_validate_chat_request_notification_check",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1796999316179,
+      "tag": "0194_post_media_has_audio",
+      "breakpoints": true
     }
   ]
 }

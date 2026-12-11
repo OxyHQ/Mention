@@ -268,7 +268,7 @@ public func missingPostHead() -> DocumentHead {
 /// A post's video page (`/watch/<id>`, `/clips/<id>`): `<words> — <author> on Mention`, else `Video by <author>` (`author` is
 /// `pageAuthorName`). Its
 /// indexing follows the post's, which the app cannot read: `noindex,follow`, and no canonical (a `noindex` page never
-/// points elsewhere; the backend's canonical, `/watch/<id>`, is on the served address).
+/// points elsewhere; the backend's canonical, `/clips/<id>` for a tall video and `/watch/<id>` else, is on the served address).
 public func videoPageHead(words: String?, author: String?) -> DocumentHead {
   let who = (author ?? "").trimmed()
   let text = cutAtWord(pageText(words), 70)

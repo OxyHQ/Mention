@@ -63,11 +63,11 @@ describe('videoFactsOf', () => {
       uploadDate: '2026-12-01T10:00:00.000Z',
       views: 340,
       likes: 12,
-      watchable: true,
+      canonicalKind: 'watch',
     });
   });
 
-  it('reads the video the watch page plays: the first wide one, else the first, which the watch page has not', () => {
+  it('reads the video its canonical page plays: the first wide one at Watch, else the first tall one at Clips', () => {
     const tall = {
       ...VIDEO,
       id: 'm0',
@@ -76,9 +76,12 @@ describe('videoFactsOf', () => {
       height: 1920,
     };
     const mixed = videoFactsOf(post({ content: { media: [tall, VIDEO] } } as never), 'p1');
-    expect([mixed?.url, mixed?.watchable]).toEqual([VIDEO.url, true]);
+    expect([mixed?.url, mixed?.canonicalKind]).toEqual([VIDEO.url, 'watch']);
     const tallOnly = videoFactsOf(post({ content: { media: [tall] } } as never), 'p1');
-    expect([tallOnly?.url, tallOnly?.watchable]).toEqual(['https://cloud.oxy.so/tall', false]);
+    expect([tallOnly?.url, tallOnly?.canonicalKind]).toEqual([
+      'https://cloud.oxy.so/tall',
+      'clips',
+    ]);
   });
 
   it('is null for a post with no video, or a video with no still frame', () => {
@@ -102,8 +105,8 @@ describe('videoFactsOf', () => {
     const read = videoFactsOf(boost, 'b1');
     expect(read?.author).toBe('@ana');
     expect(read?.url).toBe(VIDEO.url);
-    // The watch page plays the post's own media, which a boost has none of.
-    expect(read?.watchable).toBe(false);
+    // A boost repeats its original: it has no video page of its own.
+    expect(read?.canonicalKind).toBeUndefined();
   });
 });
 
@@ -176,12 +179,22 @@ describe('mapVideoPageOg', () => {
     expect(buildOgMetaHtml(clips)).toContain(`rel="canonical" href="${ORIGIN}/watch/p1"`);
   });
 
-  it('is noindex for a video the watch page cannot play, still with its player', () => {
-    const tall = facts({ width: 1080, height: 1920, watchable: false });
+  it('names the clips page as the canonical of a tall-only video, from either page', () => {
+    const tall = facts({ width: 1080, height: 1920, canonicalKind: 'clips' });
     const clips = mapVideoPageOg(tall, 'clips', { indexed: true });
+    expect(clips.robots).toBe('index,follow');
+    expect(buildOgMetaHtml(clips)).toContain(`rel="canonical" href="${ORIGIN}/clips/p1"`);
+    expect(clips.player).toEqual({ url: `${ORIGIN}/embed/p1`, width: 1080, height: 1920 });
+    const watch = mapVideoPageOg(tall, 'watch', { indexed: true });
+    expect(watch.url).toBe(`${ORIGIN}/clips/p1`);
+    expect(renderEmbedPage(tall)).toContain(`href="${ORIGIN}/clips/p1"`);
+  });
+
+  it('is noindex with no canonical for a video with no page of its own (a boost)', () => {
+    const boost = facts({ canonicalKind: undefined });
+    const clips = mapVideoPageOg(boost, 'clips', { indexed: true });
     expect(clips.robots).toBe('noindex,follow');
     expect(buildOgMetaHtml(clips)).not.toContain('rel="canonical"');
-    expect(clips.player).toEqual({ url: `${ORIGIN}/embed/p1`, width: 1080, height: 1920 });
   });
 
   it('is noindex with no canonical when its post is not indexed', () => {
@@ -263,8 +276,8 @@ describe('the player page', () => {
     expect(html).toContain('Watch on Mention');
     expect(html).toContain('name="robots" content="noindex"');
     expect(html).not.toContain('<script');
-    // A video the watch page has not is watched on its post's page.
-    expect(renderEmbedPage(facts({ watchable: false }))).toContain(`href="${ORIGIN}/p/p1"`);
+    // A video with no page of its own (a boost's) is watched on its post's page.
+    expect(renderEmbedPage(facts({ canonicalKind: undefined }))).toContain(`href="${ORIGIN}/p/p1"`);
   });
 
   it('may be framed by anyone, and loads nothing but media and images', () => {
