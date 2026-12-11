@@ -1,3 +1,4 @@
+// bloom:allow B0520 B0524 the full-screen camera's own controls over its card (the parts' back, title and Next, Instagram's Reels camera): no stack or sheet toolbar is drawn there
 // The camera's CLIP mode, as Instagram's Reels camera: the same 9:16 card, a bar across its top that fills part by part up to the
 // length chosen, the tools down its leading side (length, speed, timer), the shutter at its foot (a tap starts a part and another
 // stops it; held, it records while held), the last part taken back with the button at the shutter's leading side and Next at its

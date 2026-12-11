@@ -1,3 +1,4 @@
+// bloom:allow B0525 the full-screen camera's close at the top of its card (Instagram's live setup): no stack or sheet toolbar is drawn there
 // The camera's LIVE mode, laid out as Instagram's live setup: the 9:16 card with close at its top, the reader's picture in the middle
 // (Mention's live is an audio room: no camera runs), a title to add over it and who may speak in a row of pills, and the live button
 // at its foot; under the card the makers' carousel. Going live hands the setup to Live Rooms, which creates and starts the room and
