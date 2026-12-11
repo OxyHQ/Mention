@@ -1,4 +1,5 @@
 import type { AccountKind } from '@oxy.so/contracts';
+import type { ProfileLayout } from './profileUrls';
 
 /**
  * The site's own structured data: who publishes it, what it is called, and the
@@ -113,6 +114,9 @@ const BRAND_HANDLES: ReadonlySet<string> = new Set([
  * from another server is a `Person` whatever kind Oxy holds for it: a bridge
  * declares everyone it mirrors a bot. So is an unverified `project` (somebody's
  * own account), a personal account and a kind nobody stated.
+ *
+ * A local account whose page is a `publication` ({@link ProfileLayout}) is an
+ * `Organization` whatever its kind: the page presents a publisher, not a person.
  */
 export function schemaOrgProfileType(account: {
   kind?: AccountKind;
@@ -120,9 +124,12 @@ export function schemaOrgProfileType(account: {
   /** The handle; a remote account's carries its domain (`user@host`). */
   username?: string | null;
   isFederated?: boolean;
+  /** The page's resolved layout (`resolveProfileLayout`), when the caller knows it. */
+  layout?: ProfileLayout;
 }): 'Person' | 'Organization' {
   if (account.kind === 'project' && account.verified) return 'Organization';
   if (account.isFederated || account.username?.includes('@')) return 'Person';
+  if (account.layout === 'publication') return 'Organization';
   if (account.username && BRAND_HANDLES.has(account.username.toLowerCase())) return 'Organization';
   return account.kind && ORGANIZATION_KINDS.has(account.kind) ? 'Organization' : 'Person';
 }

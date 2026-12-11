@@ -77,9 +77,7 @@ function prerenderAuthor(user: HydratedPost['user']): PrerenderPost['author'] {
   return {
     name: user.name?.displayName?.trim() || (handle ? `@${handle}` : 'Someone'),
     handle,
-    profilePath: handle
-      ? canonicalProfilePath({ username: handle, kind: user.kind, isFederated: user.isFederated })
-      : null,
+    profilePath: handle ? canonicalProfilePath({ username: handle }) : null,
     avatar: avatarUrl(user.avatar),
   };
 }

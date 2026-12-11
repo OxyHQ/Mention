@@ -37,6 +37,7 @@ import {
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { userSettings, userSettingsLabelActions } from '../schema/userProfile';
 import type { LabelAction, ProfileMedia, UserSettingsRecord } from './userSettingsRecord';
+import type { ProfileLayout } from '@mention/shared-types/profileUrls';
 
 type SettingsRow = typeof userSettings.$inferSelect;
 type SettingsInsert = typeof userSettings.$inferInsert;
@@ -64,6 +65,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'appearance.goldReputationCheck': 'appearanceGoldReputationCheck',
 
   profileHeaderImage: 'profileHeaderImage',
+  profileLayout: 'profileLayout',
   fediversePreferredLanguage: 'fediversePreferredLanguage',
 
   'privacy.profileVisibility': 'privacyProfileVisibility',
@@ -378,6 +380,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       goldReputationCheck: row.appearanceGoldReputationCheck ?? undefined,
     },
     ...(row.profileHeaderImage ? { profileHeaderImage: row.profileHeaderImage } : {}),
+    ...(row.profileLayout ? { profileLayout: row.profileLayout } : {}),
     privacy: {
       profileVisibility: row.privacyProfileVisibility,
       showContactInfo: row.privacyShowContactInfo,
@@ -634,6 +637,24 @@ export async function loadChannelSignPostsByIds(
     .from(userSettings)
     .where(inArray(userSettings.oxyUserId, [...oxyUserIds]));
   return new Map(rows.map((row) => [row.oxyUserId, row.signPosts]));
+}
+
+/**
+ * The layout an account's owner chose for its page, in one narrow read — the
+ * public profile page's head and first frame ask it on every render (cached
+ * there). `undefined` when they never chose or have no settings row: the page
+ * then takes `defaultProfileLayout` for the account's kind.
+ */
+export async function loadStoredProfileLayout(
+  oxyUserId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<ProfileLayout | undefined> {
+  const [row] = await db
+    .select({ profileLayout: userSettings.profileLayout })
+    .from(userSettings)
+    .where(eq(userSettings.oxyUserId, oxyUserId))
+    .limit(1);
+  return row?.profileLayout ?? undefined;
 }
 
 /**

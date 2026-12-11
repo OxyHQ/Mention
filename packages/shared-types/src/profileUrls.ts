@@ -211,16 +211,7 @@ export function ownProfileUrlHandle(url: string, hosts: readonly string[]): stri
   return handle;
 }
 
-/**
- * Which URL family a profile page belongs to: `/c/<handle>` or `/@<handle>`.
- *
- * The two are never interchangeable, and the ACCOUNT is the only thing that
- * decides which — nothing about the URL a reader arrived on does. The frontend's
- * links and redirects and the web shell's canonical URL all read it here.
- */
-export type ProfileRouteFamily = 'channel' | 'person';
-
-/** The account facts the profile family is read from. */
+/** The account facts a profile's page is read from (its layout, whether it is a channel). */
 export interface ProfileRouteAccount {
   /** The Oxy account kind. Absent reads as `personal`, which is never a channel. */
   kind?: AccountKind | null;
@@ -230,14 +221,14 @@ export interface ProfileRouteAccount {
 
 /**
  * Whether the account is a MENTION CHANNEL: the publishing product an Oxy
- * `channel` account is here — its page at `/c/<handle>`, its posts taking no
- * replies (`utils/channelReplyGate`).
+ * `channel` account is here — its posts taking no replies
+ * (`utils/channelReplyGate`), its profile a publication by default
+ * ({@link defaultProfileLayout}).
  *
  * A REMOTE account Oxy records as `channel` is not one. That is `@oxy.so/federation`
  * reading a fediverse `Group` that only moderators post into (a PeerTube video
  * channel): its page is an ordinary remote profile, and its posts take the
- * comments its own server accepts. Every other kind, a remote community
- * included, is a `person`-family page.
+ * comments its own server accepts.
  */
 export function isMentionChannel(account: ProfileRouteAccount | null | undefined): boolean {
   return account?.kind === 'channel' && !account.isFederated;
@@ -253,11 +244,49 @@ export function isMentionCommunity(account: ProfileRouteAccount | null | undefin
   return account?.kind === 'community' && !account.isFederated;
 }
 
-/** The family the account itself belongs to (see {@link isMentionChannel}). */
-export function profileRouteFamily(
+/**
+ * How a profile's page is laid out at `/@<handle>`: `standard` (a person's page:
+ * the banner, the avatar rising into it) or `publication` (the masthead a
+ * channel's page had: centred, no banner; followers follow the publication
+ * without following the people who write for it).
+ *
+ * Every profile lives at `/@<handle>` whatever its layout: the layout chooses the
+ * page, never the URL. The `/c/<handle>` family is retired and redirects there.
+ */
+export type ProfileLayout = 'standard' | 'publication';
+
+/** Every {@link ProfileLayout}, in the order a picker offers them. */
+export const PROFILE_LAYOUTS: readonly ProfileLayout[] = ['standard', 'publication'];
+
+/** Whether `value` is a {@link ProfileLayout}. */
+export function isProfileLayout(value: unknown): value is ProfileLayout {
+  return value === 'standard' || value === 'publication';
+}
+
+/**
+ * The layout an account has until its owner picks one: `publication` for an
+ * account operated by several people here (an Oxy `organization`, or a Mention
+ * channel), `standard` for everyone else. A remote account is always `standard`:
+ * its page mirrors a profile on another server.
+ */
+export function defaultProfileLayout(
   account: ProfileRouteAccount | null | undefined,
-): ProfileRouteFamily {
-  return isMentionChannel(account) ? 'channel' : 'person';
+): ProfileLayout {
+  if (!account || account.isFederated) return 'standard';
+  return account.kind === 'organization' || account.kind === 'channel' ? 'publication' : 'standard';
+}
+
+/**
+ * The layout a profile's page is drawn with: the owner's stored choice when it is
+ * one, else {@link defaultProfileLayout}. A remote account is `standard` whatever
+ * is stored: no owner of it chose anything here.
+ */
+export function resolveProfileLayout(
+  account: ProfileRouteAccount | null | undefined,
+  stored?: ProfileLayout | string | null,
+): ProfileLayout {
+  if (account?.isFederated) return 'standard';
+  return isProfileLayout(stored) ? stored : defaultProfileLayout(account);
 }
 
 /**

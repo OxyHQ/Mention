@@ -12,6 +12,7 @@ import {
   renderShellWithOg,
   mapHomepageOg,
   mapProfileOg,
+  profilePageLayout,
   lcpPreloadHtml,
   mapPostOg,
   mapReplyComment,
@@ -215,16 +216,50 @@ describe('mapProfileOg', () => {
       url: 'https://mention.earth/@gargron@mastodon.social',
       mainEntity: { url: 'https://mention.earth/@gargron@mastodon.social' },
     });
+    // A channel's page is at `/@<handle>` too: the `/c/` family is retired.
     expect(mapProfileOg({ username: 'news@example.org', kind: 'channel' })?.url).toBe(
-      'https://mention.earth/c/news@example.org',
+      'https://mention.earth/@news@example.org',
     );
-    // A REMOTE channel (PeerTube) is an ordinary remote profile, not a Mention channel.
+    // A REMOTE channel (PeerTube) is an ordinary remote profile.
     expect(
       mapProfileOg({ username: 'videos@peertube.example', kind: 'channel', isFederated: true })
         ?.url,
     ).toBe('https://mention.earth/@videos@peertube.example');
     // Everything else a path segment cannot carry is still encoded.
     expect(mapProfileOg({ username: 'a/b?c#d' })?.url).toBe('https://mention.earth/@a%2Fb%3Fc%23d');
+  });
+
+  it("presents a publication's page as an Organization, still a ProfilePage", () => {
+    const entity = (og: ReturnType<typeof mapProfileOg>) =>
+      (og?.jsonLd?.mainEntity as Record<string, unknown>)['@type'];
+    // A personal account its owner laid out as a publication.
+    const chosen = mapProfileOg(
+      { username: 'nate', kind: 'personal' },
+      { profileLayout: 'publication' },
+    );
+    expect(chosen?.jsonLd).toMatchObject({ '@type': 'ProfilePage' });
+    expect(entity(chosen)).toBe('Organization');
+    expect(entity(mapProfileOg({ username: 'nate', kind: 'personal' }))).toBe('Person');
+    // A channel is a publication by default, at `/@<handle>`.
+    const channel = mapProfileOg({ username: 'news', kind: 'channel' });
+    expect(channel?.url).toBe('https://mention.earth/@news');
+    expect(entity(channel)).toBe('Organization');
+  });
+
+  it("resolves a page's layout from the owner's choice, else the account's kind", () => {
+    expect(profilePageLayout({ username: 'acme', kind: 'organization' })).toBe('publication');
+    expect(profilePageLayout({ username: 'news', kind: 'channel' })).toBe('publication');
+    expect(profilePageLayout({ username: 'nate', kind: 'personal' })).toBe('standard');
+    expect(
+      profilePageLayout({ username: 'acme', kind: 'organization' }, { profileLayout: 'standard' }),
+    ).toBe('standard');
+    expect(
+      profilePageLayout({ username: 'nate', kind: 'personal' }, { profileLayout: 'publication' }),
+    ).toBe('publication');
+    // A remote account mirrors another server's page: always standard.
+    expect(profilePageLayout({ username: 'a@b.social' }, { profileLayout: 'publication' })).toBe(
+      'standard',
+    );
   });
 
   it('declares a large card with the profile username', () => {
@@ -642,13 +677,13 @@ describe('mapPostOg for search', () => {
     expect(video({}, '')[0].description).toBe('A video posted by Nate (@nate) on Mention.');
   });
 
-  it("links a channel author to the channel's canonical page, not a redirect", () => {
+  it('links a channel author to its profile at /@<handle>, not the retired /c/ redirect', () => {
     const og = mapPostOg(
       post({ user: { ...author, username: 'news', kind: 'channel' } }),
       'p1',
       SAFE,
     );
-    expect((og.jsonLd?.author as Record<string, unknown>).url).toBe('https://mention.earth/c/news');
+    expect((og.jsonLd?.author as Record<string, unknown>).url).toBe('https://mention.earth/@news');
   });
 
   it('headlines a post with its first 110 characters and pictures a video by its poster', () => {

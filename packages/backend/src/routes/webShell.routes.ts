@@ -23,20 +23,14 @@
  * to the canonical actor — a GET-only redirect, mirroring the worker. All other
  * requests (browsers, crawlers, federated handles, sub-tabs) get the shell.
  *
- * Channel content negotiation: a channel is an Oxy account whose page lives at
- * `/c/<handle>`, so a profile URL naming one is permanently redirected there. That
- * branch is deliberately BELOW the ActivityPub one — an AP consumer asking for
- * `/@channel` must reach the actor, and a redirect chain is exactly what
- * Mastodon's strict redirector refuses.
+ * Every profile lives at `/@<handle>`, whatever its layout (a person's page or
+ * a publication's, `ProfileLayout`): the retired `/c/<handle>` family is
+ * permanently redirected there.
  */
 import { handleKey } from '@mention/shared-types/handle';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
-import {
-  PROFILE_SUBPATHS,
-  isProfileSubpath,
-  profileRouteFamily,
-} from '@mention/shared-types/profileUrls';
+import { PROFILE_SUBPATHS, isProfileSubpath } from '@mention/shared-types/profileUrls';
 import { Router, type Request, type Response } from 'express';
 import { config } from '../config';
 import { loadPostRecord } from '../db/posts/postRepository';
@@ -60,6 +54,7 @@ import {
   type PostOgSafety,
   type ProfileSeoFacts,
   canonicalProfilePath,
+  profilePageLayout,
   injectHeadHtml,
   isFederatedProfile,
   lcpPreloadHtml,
@@ -131,6 +126,7 @@ import {
 } from '../services/webshell/prerenderPostLists';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
+import { loadStoredProfileLayout } from '../db/userProfile/userSettingsRepository';
 import {
   isAdultRecord,
   isFederatedPost,
@@ -203,8 +199,6 @@ const HEAD_HINTS =
 const LOCAL_PROFILE_RE = /^\/@([^/@]+)$/;
 /** Any root profile URL, including federated handles containing a second `@`. */
 const PROFILE_ROOT_RE = /^\/@([^/]+)$/;
-/** Where a channel account's page lives. Mirrors `canonicalProfilePath`. */
-const CHANNEL_PATH_PREFIX = '/c/';
 
 /**
  * Minimal valid HTML served only in the extreme edge case where the shell CDN is
@@ -251,7 +245,8 @@ async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
 
 /**
  * What Mention knows about a public profile beyond its Oxy payload — post count,
- * and a federated account's origin totals — for its structured data.
+ * a federated account's origin totals, and the layout its owner chose for the
+ * page — for its structured data and its first frame.
  *
  * Cached beside the profile itself, and FAIL-OPEN: these are descriptive facts,
  * so a failed read renders the page without them rather than turning an
@@ -259,13 +254,17 @@ async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
  */
 async function profileSeoFacts(oxyUserId: string | undefined): Promise<ProfileSeoFacts> {
   if (!oxyUserId) return {};
-  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v2:${oxyUserId}`, async () => {
-    const { counts, remote } = await loadPublicProfileFacts(oxyUserId);
+  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v3:${oxyUserId}`, async () => {
+    const [{ counts, remote }, profileLayout] = await Promise.all([
+      loadPublicProfileFacts(oxyUserId),
+      loadStoredProfileLayout(oxyUserId),
+    ]);
     return {
       postsCount: counts.postsCount,
       repostsCount: counts.boostsCount,
       repliesCount: counts.repliesCount,
       ...(remote ? { remote } : {}),
+      ...(profileLayout ? { profileLayout } : {}),
     };
   });
   return facts ?? {};
@@ -406,7 +405,7 @@ function plainAccountFrame(
 
 /**
  * A public profile's first frame: the styled one where the server can reproduce
- * the app's, else the plain one. Reached only for a profile the route already
+ * the app's (a `standard` page), else the plain one. Reached only for a profile the route already
  * decided to publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a
  * first paint, never the page.
  */
@@ -417,6 +416,12 @@ async function profileFrame(
 ): Promise<FirstFrame | null> {
   try {
     const posts = await accountPosts(profile.id, options.indexable, options.verifiedCrawler);
+    // A publication's page has no banner and a centred masthead, which the styled
+    // frame (a person's page) does not reproduce: it gets the plain one, as the
+    // channel page it replaces did.
+    if (profilePageLayout(profile, facts) === 'publication') {
+      return plainAccountFrame(profile, posts);
+    }
     return (await styledProfileFrame(profile, facts, posts)) ?? plainAccountFrame(profile, posts);
   } catch (error) {
     logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
@@ -1216,8 +1221,8 @@ router.get(
 
     // AP content negotiation — only for a LOCAL single-segment profile URL, and
     // FIRST: an ActivityPub consumer must reach the actor in one hop. Mastodon's
-    // redirector is strict and does not re-sign, so a chain through the channel
-    // redirect below would silently kill inbound federation.
+    // redirector is strict and does not re-sign, so a chain through any redirect
+    // would silently kill inbound federation.
     if (isLocalProfileUrl && wantsActivityPub(req.headers.accept)) {
       res.setHeader('Vary', 'Accept');
       return res.redirect(302, AP_ACTOR_BASE + encodeURIComponent(handle));
@@ -1294,11 +1299,6 @@ router.get(
       return;
     }
 
-    // A Mention channel's page is `/c/<handle>`, not `/@<handle>`.
-    if (isProfileRoot && profile && profileRouteFamily(profile) === 'channel' && profile.username) {
-      return res.redirect(301, CHANNEL_PATH_PREFIX + encodeURIComponent(profile.username));
-    }
-
     if (!profile) {
       await serveShell(
         res,
@@ -1348,72 +1348,21 @@ router.get(
   },
 );
 
-// Channel: `/c/<handle>` (optional trailing slash).
-//
-// No AP branch. A channel IS an Oxy account, so its actor is the ordinary
-// `/@<handle>` one — which is the URL webfinger and every remote instance
-// already resolve, and the URL this backend advertises as the actor's `url`.
-// Adding a second AP entry point would give one actor two profile URLs and leave
-// remote software to guess which is canonical.
+// The retired channel family: `/c/<handle>` and `/c/<handle>/about` (optional
+// trailing slash) are permanently redirected to `/@<handle>` and
+// `/@<handle>/about`. A channel is a profile laid out as a publication now, and
+// every profile lives at `/@<handle>` whatever its layout. Nothing is resolved:
+// the `/@` route answers a handle that does not exist with its own 404. Other
+// `/c/<handle>/<page>` paths (an operator's settings, insights, shop) are the
+// app's and are left alone.
 router.get(
-  namedRoutePattern(/^\/c\/([^/]+)\/?$/, '/c/:handle'),
+  namedRoutePattern(/^\/c\/([^/]+)(\/about)?\/?$/, '/c/:handle'),
   webShellRateLimiter,
-  async (req: Request, res: Response) => {
-    warmShell(req);
-    // Express 5 has already decoded the captured segment; decoding it again
-    // threw on any handle with a literal `%`, so a bad link was a 500, not a 404.
-    const handle = req.params[0];
-    // The same profile resolution the `/@handle` route uses, so a channel's card is
-    // built from the same payload and `og:url` comes back as `/c/<handle>` from the
-    // ONE definition of that (`canonicalProfilePath`).
-    try {
-      const profile = await cachedProfile(handle);
-      const policy = profile ? await mentionProfileSeoPolicy(profile.id) : undefined;
-      if (!profile || !policy?.visible) {
-        await serveShell(
-          res,
-          noindexPage(
-            `${config.web.origin}${req.path}`,
-            'Channel not found',
-            'This channel is unavailable on Mention.',
-          ),
-          404,
-        );
-        return;
-      }
-      if (profileRouteFamily(profile) !== 'channel' && profile.username) {
-        res.redirect(301, canonicalProfilePath(profile));
-        return;
-      }
-      const { adult } = await profileContent(profile);
-      const og = mapProfileOg(profile, await profileSeoFacts(profile.id), { adult });
-      const posts = adult
-        ? []
-        : await accountPosts(profile.id, policy.indexable, isVerifiedCrawler(req));
-      await serveShell(
-        res,
-        og && !policy.indexable ? withoutIndexing(og) : og,
-        200,
-        undefined,
-        ENTITY_PREVIEW_CACHE,
-        adult ? null : plainAccountFrame(profile, posts),
-      );
-    } catch (error) {
-      logger.warn('[webShell] Channel page resolution failed', {
-        path: req.path,
-        ...describeShellFailure(error),
-      });
-      res.setHeader('Retry-After', '60');
-      await serveShell(
-        res,
-        noindexPage(
-          `${config.web.origin}${req.path}`,
-          'Mention is temporarily unavailable',
-          'Please try again shortly.',
-        ),
-        503,
-      );
-    }
+  (req: Request, res: Response) => {
+    // Express 5 has already decoded the captured segment.
+    const handle = req.params[0] ?? '';
+    const about = req.params[1] ? '/about' : '';
+    res.redirect(301, `${canonicalProfilePath({ username: handle })}${about}`);
   },
 );
 
