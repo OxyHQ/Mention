@@ -21,6 +21,11 @@ import { likeContains } from '@oxy.so/utils/sql';
 /** Upper bound on the raw query we turn into a regex. */
 export const HASHTAG_QUERY_MAX_LENGTH = 64;
 
+/** What a hashtag search matches: the query as a stored tag reads, lower-cased, without the `#`s it was typed with. */
+export function hashtagSearchNeedle(rawQuery: string): string {
+  return rawQuery.trim().replace(/^#+/, '').trim().toLowerCase().slice(0, HASHTAG_QUERY_MAX_LENGTH);
+}
+
 export interface HashtagSearchResult {
   tag: string;
   count: number;
@@ -77,6 +82,8 @@ export async function searchHashtagsWithCounts(
   limit: number,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<HashtagSearchPage> {
+  // `#` alone names no tag: it would match every one.
+  if (!hashtagSearchNeedle(rawQuery)) return { results: [], hasMore: false };
   const rows = await hashtagSearchQuery(db, rawQuery, offset, limit);
   const hasMore = rows.length > limit;
   return { results: hasMore ? rows.slice(0, limit) : rows, hasMore };
@@ -98,7 +105,9 @@ export function hashtagSearchQuery(
   // Lower-cased and length-capped BEFORE escaping, because the cap counts the
   // caller's characters and the escape adds its own — capping after would let a
   // term of backslashes produce a pattern twice the intended length.
-  const needle = rawQuery.trim().toLowerCase().slice(0, HASHTAG_QUERY_MAX_LENGTH);
+  // A tag is stored without its `#` (`normalizeHashtag`): a search for `#art` is a search for `art`, not for the tags that
+  // contain a `#` (only the glued ones an old Bluesky import stored, `pencilsketch#artmoots`).
+  const needle = hashtagSearchNeedle(rawQuery);
   const pattern = likeContains(needle);
   return db
     .select({ tag: UNNESTED_TAG, count: sql<number>`count(*)::int` })
@@ -119,6 +128,8 @@ export function hashtagSearchQuery(
         // planner cannot match it and the filter reads every tagged post.
         sql`${hashtagsSearchTextSql(posts.hashtags)} ilike ${pattern}`,
         sql`lower(tag.value) like ${pattern}`,
+        // A stored tag holding a `#` is several tags glued by an old import (`atprotoTagParts` splits them now): never a result.
+        sql`strpos(tag.value, '#') = 0`,
       ),
     )
     .groupBy(UNNESTED_TAG)

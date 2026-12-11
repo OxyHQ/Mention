@@ -185,6 +185,34 @@ describe('mapPostViewToNormalizedPost', () => {
     ]);
   });
 
+  it('splits a Bluesky tag that runs several hashtags together, as each # starts its own', () => {
+    // Bluesky's composer makes one facet from `#` to the next space: `#pencilsketch#artmoots` is the tag
+    // `pencilsketch#artmoots`, which was stored, searched and shown as one glued tag.
+    const post = mapPostViewToNormalizedPost(
+      postView('glued', '#PencilSketch#artmoots #Sketchbook', {
+        record: {
+          $type: 'app.bsky.feed.post',
+          text: '#PencilSketch#artmoots #Sketchbook',
+          createdAt: '2024-01-01T00:00:00.000Z',
+          tags: ['teamdzzed#animeart'],
+          facets: [
+            { features: [{ $type: 'app.bsky.richtext.facet#tag', tag: 'PencilSketch#artmoots' }] },
+            { features: [{ $type: 'app.bsky.richtext.facet#tag', tag: '#Sketchbook' }] },
+            { features: [{ $type: 'app.bsky.richtext.facet#tag', tag: '##' }] },
+          ],
+        },
+      }),
+      DID,
+    );
+    expect([...(post?.hashtags ?? [])].sort()).toEqual([
+      'animeart',
+      'artmoots',
+      'pencilsketch',
+      'sketchbook',
+      'teamdzzed',
+    ]);
+  });
+
   it('normalizes the whitespace of the post body, keeping the author’s paragraphs', () => {
     // Bluesky text is third-party text and used to be stored with zero trimming.
     // The author's blank line survives; the trailing spaces and the extra blank

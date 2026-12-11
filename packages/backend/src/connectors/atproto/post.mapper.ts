@@ -56,7 +56,7 @@ import {
 import { clampFutureDate } from '../../utils/ingestTimestamp';
 import { typeIsRepost } from '../../utils/repostType';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
-import { normalizePostHashtags } from '../../utils/textProcessing';
+import { normalizeHashtag, normalizePostHashtags } from '../../utils/textProcessing';
 import type { QualityPost } from '../../services/quality/judge';
 import {
   admitImports,
@@ -252,20 +252,29 @@ function parseCreatedAt(value: unknown): Date | undefined {
   return clampFutureDate(value, MAX_FUTURE_SKEW_MS);
 }
 
+/**
+ * The stored tags a Bluesky tag names. Bluesky's composer makes one facet of everything from `#` to the next space, so
+ * `#pencilsketch#artmoots` arrives as the single tag `pencilsketch#artmoots`, which was stored (and searched, and shown)
+ * glued: each `#` starts a tag of its own, and each part takes the shared rule every other tag is stored by
+ * (`normalizeHashtag`).
+ */
+export function atprotoTagParts(raw: string): string[] {
+  return raw
+    .split('#')
+    .map(normalizeHashtag)
+    .filter((tag) => tag.length > 0);
+}
+
 /** Extract hashtags from richtext `#tag` facets and the record-level `tags`. */
 function extractHashtags(record: AtprotoPostRecord): string[] {
   const tags = new Set<string>();
   for (const tag of record.tags ?? []) {
-    if (typeof tag === 'string' && tag.trim()) tags.add(tag.trim().replace(/^#/, '').toLowerCase());
+    if (typeof tag === 'string') for (const part of atprotoTagParts(tag)) tags.add(part);
   }
   for (const facet of record.facets ?? []) {
     for (const feature of facet.features ?? []) {
-      if (
-        feature?.$type === 'app.bsky.richtext.facet#tag' &&
-        typeof feature.tag === 'string' &&
-        feature.tag.trim()
-      ) {
-        tags.add(feature.tag.trim().replace(/^#/, '').toLowerCase());
+      if (feature?.$type === 'app.bsky.richtext.facet#tag' && typeof feature.tag === 'string') {
+        for (const part of atprotoTagParts(feature.tag)) tags.add(part);
       }
     }
   }
