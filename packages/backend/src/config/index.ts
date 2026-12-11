@@ -348,7 +348,12 @@ const PRODUCTION_INSTANCE = {
   /** mention.org is the primary web domain; mention.earth stays the federation identity. */
   webOrigin: 'https://mention.org',
   webAliasOrigins: 'https://mention.earth',
-  publicApiUrl: 'https://api.mention.earth',
+  /**
+   * Where the URLs this API writes for its own `/media/*` routes point (the media proxy, posters, GIFs): mention.org's
+   * API host. api.mention.earth serves the same routes until that host is retired (2027-01-01); a media URL is
+   * resolved on every read, never stored, so nothing written before needs rewriting.
+   */
+  publicApiUrl: 'https://api.mention.org',
   /** The old identity that has Moved to the new one: only it publishes `movedTo`. */
   movedFromDomain: 'mention.earth',
   movedToDomain: 'mention.org',

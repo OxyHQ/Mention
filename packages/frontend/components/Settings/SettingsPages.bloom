@@ -664,12 +664,8 @@ public struct AboutSettingsPage: View {
             rowButton(
               openTitle,
               label: String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
-              action: {
-                toast(
-                  String(localized: "settings.supportFeedback.helpSupportMessage", defaultValue: "Get help and support for the app."),
-                  type: "info",
-                )
-              },
+              // Writes to Oxy's point of contact under the Digital Services Act (`legal@oxy.so`).
+              action: { open(mentionDSAContactURL) },
             ),
           )
           GroupedSectionItem(String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"))

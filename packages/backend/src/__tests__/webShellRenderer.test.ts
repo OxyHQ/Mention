@@ -886,6 +886,10 @@ describe('homepage social preview', () => {
     expect(html).toContain('property="og:image:height" content="630"');
     expect(html).toContain('property="og:image:type" content="image/jpeg"');
     expect(html).toContain('name="twitter:image:alt"');
+    // The Organization logo is the 512 icon the Bloom build publishes (`/icons/icon-512.png`), and the
+    // description promises no app that is not out.
+    expect(html).toContain(`"url":"${config.web.origin}/icons/icon-512.png"`);
+    expect(home.description).not.toContain('coming soon');
     expect(html.slice(html.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
     expect(renderShellWithOg(SHELL, null)).toBe(SHELL);
     const entity = renderShellWithOg(

@@ -59,7 +59,8 @@ describe('the environment the backend reads', () => {
       PORT: 3_000,
       MENTION_WEB_ORIGIN: 'https://mention.org',
       MENTION_WEB_ALIAS_ORIGINS: ['https://mention.earth'],
-      MENTION_PUBLIC_API_URL: 'https://api.mention.earth',
+      // The media URLs it writes are on mention.org's API host: api.mention.earth is retired on 2027-01-01.
+      MENTION_PUBLIC_API_URL: 'https://api.mention.org',
       FEDERATION_DOMAIN: 'mention.earth',
       FEDERATION_MOVED_TO_DOMAIN: 'mention.org',
       FEDERATION_MOVED_TO_ACCOUNTS: 'all',

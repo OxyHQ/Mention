@@ -77,7 +77,7 @@ public func siteStructuredData() -> String {
         "url": String.encode(url),
         "logo": jsonObject([
           "@type": String.encode("ImageObject"),
-          "url": String.encode("\(mentionWebBase)/icons/mention-512.png"),
+          "url": String.encode("\(mentionWebBase)/icons/icon-512.png"),
           "width": Int.encode(512),
           "height": Int.encode(512),
         ]),
@@ -261,7 +261,7 @@ public func hashtagPageHead(_ tag: String, indexing: String? = none) -> Document
 public func homePageHead() -> DocumentHead {
   DocumentHead(
     title: "\(pageBrand): a social network connected to the Fediverse",
-    description: "\(pageBrand) is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    description: "\(pageBrand) is a social network on the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
     robots: "index,follow",
     canonical: "\(mentionWebBase)/",
     structuredData: siteStructuredData(),

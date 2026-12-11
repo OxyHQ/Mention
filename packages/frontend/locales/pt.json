@@ -248,7 +248,8 @@
           "failure": "Não foi possível concluir o pagamento",
           "expired": "Esta solicitação de pagamento expirou"
         }
-      }
+      },
+      "cancelAnytime": "Cancele quando quiser em {{settings}} → Plus"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Cobrado em USD.",
@@ -2929,10 +2930,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: uma rede social ligada ao Fediverse",
-    "defaultDescription": "O Mention é uma rede social na web, com apps móveis muito em breve. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse.",
+    "defaultDescription": "O Mention é uma rede social na web. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse.",
     "home": {
       "title": "Mention: uma rede social ligada ao Fediverse",
-      "description": "O Mention é uma rede social na web, com apps móveis muito em breve. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse."
+      "description": "O Mention é uma rede social na web. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse."
     },
     "explore": {
       "title": "Explorar - Mention",

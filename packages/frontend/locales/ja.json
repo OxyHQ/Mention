@@ -248,7 +248,8 @@
           "failure": "支払いを完了できませんでした",
           "expired": "この支払いリクエストは期限切れです"
         }
-      }
+      },
+      "cancelAnytime": "{{settings}} → Plus でいつでも解約できます"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · 米ドルで請求されます。",
@@ -2890,10 +2891,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention：Fediverseとつながるソーシャルネットワーク",
-    "defaultDescription": "MentionはWebで使えるソーシャルネットワークです。モバイルアプリは近日公開予定です。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。",
+    "defaultDescription": "MentionはWebで使えるソーシャルネットワークです。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。",
     "home": {
       "title": "Mention：Fediverseとつながるソーシャルネットワーク",
-      "description": "MentionはWebで使えるソーシャルネットワークです。モバイルアプリは近日公開予定です。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。"
+      "description": "MentionはWebで使えるソーシャルネットワークです。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。"
     },
     "explore": {
       "title": "見つける - Mention",

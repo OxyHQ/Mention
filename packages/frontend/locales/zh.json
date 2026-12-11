@@ -248,7 +248,8 @@
           "failure": "无法完成付款",
           "expired": "此付款请求已过期"
         }
-      }
+      },
+      "cancelAnytime": "可随时在 {{settings}} → Plus 中取消"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · 以美元收费。",
@@ -2890,10 +2891,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention：连接 Fediverse 的社交网络",
-    "defaultDescription": "Mention 是一个网页端社交网络，移动应用即将推出。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。",
+    "defaultDescription": "Mention 是一个网页端社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。",
     "home": {
       "title": "Mention：连接 Fediverse 的社交网络",
-      "description": "Mention 是一个网页端社交网络，移动应用即将推出。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。"
+      "description": "Mention 是一个网页端社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。"
     },
     "explore": {
       "title": "探索 - Mention",
