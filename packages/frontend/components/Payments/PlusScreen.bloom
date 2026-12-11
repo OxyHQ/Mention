@@ -164,9 +164,6 @@ public struct PlusScreen: View {
     return shown
   }
 
-  /// "Cancel anytime in Settings → Plus" while Plus has a price, else nothing.
-  func cancelLine(_ state: PlusOfferState) -> String? { state.offer?.price != none ? plusCancelAnytimeLine() : none }
-
   /// The purchase action's words: included, Subscribe, or why it cannot be bought.
   func actionLabel(_ state: PlusOfferState) -> String {
     if hasAccess { return String(localized: "plus.payment.included", defaultValue: "You already have Mention Plus.") }
@@ -196,8 +193,9 @@ public struct PlusScreen: View {
           loading: loading(),
           onPress: { if !hasAccess && !loading() && state.purchaseAvailable { paymentOpen = true } },
         },
-        // How to cancel, beside the price and Subscribe, while Plus has a price.
-        terms: cancelLine(state),
+        // How to cancel, beside Subscribe. SubscriptionPlans keeps its first read of `terms`, so the line is given from the first frame,
+        // not once the price arrives.
+        terms: plusCancelAnytimeLine(),
         footer: PlusFooter(
           notReady: Binding(get: !hasAccess && !offerState().purchaseAvailable && !catalogueFailed && !loading(), set: { _ in }),
         ),
