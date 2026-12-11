@@ -1,0 +1,74 @@
+// The follow of a Mastodon or Bluesky account among the people results (`components/search/ExternalActorFollowButton.bloom` on main).
+// Every follow here is the app's own: the Oxy follow edge, which the profile, the following list, the feeds and unfollow all read, with
+// the account's own network told beside it (`POST /federation/follow` / `/unfollow`, the bridge the profile's sync performs).
+//
+// - An account Oxy already holds (`oxyUserId`) is Oxy's follow button (`OxyFollowButton`), bridged on each change.
+// - One nobody has resolved yet has no Oxy id to follow: a press resolves it (`GET /federation/resolve`, which creates the account),
+//   follows it the same way and bridges it, and the row then holds Oxy's button for it.
+// Nothing for a reader who is signed out, as every other people row.
+
+import OxyFollow
+import Session
+
+/// The account's own network told of a follow or an unfollow (`followFederatedActor` / `unfollowFederatedActor`). The Oxy edge already
+/// flipped; a failed bridge is left as it is (the original logged it).
+func bridgeExternalFollow(_ client: HTTPClient, _ externalId: String, _ following: Bool) async {
+  let path = following ? "/federation/follow" : "/federation/unfollow"
+  _ = try? await client.send(.post, path, json: jsonObject(["actorUri": String.encode(externalId)]))
+}
+
+public struct ExternalActorFollowButton: View {
+  let actor: ExternalActor
+  @Environment(\.locale) private var locale
+  @State private var resolved: ExternalActor? = none
+  @State private var submitting: Bool = false
+  private let session = MentionSession.shared
+
+  func resolveAndFollow() {
+    if submitting { return }
+    submitting = true
+    Task {
+      let client = session.client(language: locale.identifier)
+      let found = await resolveExternalActor(client, actor.handle)
+      if let target = found, let oxyUserId = target.oxyUserId, !oxyUserId.isEmpty {
+        if await OxyFollows.shared.toggle(session.account, oxyUserId) {
+          await bridgeExternalFollow(client, target.externalId, true)
+          resolved = target
+        } else {
+          toast.error(String(localized: "search.external.followFailed", defaultValue: "Could not follow this account"))
+        }
+      } else {
+        toast.error(String(localized: "search.external.followFailed", defaultValue: "Could not follow this account"))
+      }
+      submitting = false
+    }
+  }
+
+  public var body: some View {
+    let shown = resolved ?? actor
+    if session.signedIn {
+      if let oxyUserId = shown.oxyUserId, !oxyUserId.isEmpty {
+        OxyFollowButton(
+          account: session.account,
+          userId: oxyUserId,
+          username: shown.handle,
+          size: .sm,
+          onFollowChange: { following in
+            Task { await bridgeExternalFollow(session.client(language: locale.identifier), shown.externalId, following) }
+          },
+        )
+      } else {
+        FollowButton(
+          Binding(get: false, set: { _ in resolveAndFollow() }),
+          {
+            label: String(localized: "search.external.follow", defaultValue: "Follow"),
+            followingLabel: String(localized: "search.external.following", defaultValue: "Following"),
+            disabled: submitting,
+          },
+        )
+        .size(.sm)
+        .loading(submitting)
+      }
+    }
+  }
+}

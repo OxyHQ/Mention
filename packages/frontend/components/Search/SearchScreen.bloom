@@ -903,10 +903,11 @@ public struct SearchScreen: View {
         }
       } else if row.kind == "externalUser" {
         if let actor = row.external {
-          // The same row as any other person; its Follow (the Oxy follow edge, then the bridge to its network) is the session's, not here yet.
+          // The same row as any other person, with its Follow: the Oxy follow edge, then the bridge to its network (`ExternalActorFollowButton`).
           ProfileCard(
             profile: externalActorCardData(actor),
             onPress: { openPerson(externalActorCardData(actor)) },
+            accessory: ExternalActorFollowButton(actor: actor),
           )
         }
       } else if row.kind == "post" {
