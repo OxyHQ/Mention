@@ -1,6 +1,6 @@
 {
   "name": "@mention/frontend",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Mention's app in Bloom's own language (bloom.json, app/, components/, lib/, state/) for the web and Android",
   "license": "UNLICENSED",
   "private": true

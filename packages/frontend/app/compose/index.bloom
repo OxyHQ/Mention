@@ -51,7 +51,8 @@ struct Compose: View {
       ("sources", sources), ("scheduledFor", scheduledFor), ("sensitive", sensitive), ("replyPermission", replyPermission),
       ("quotesDisabled", quotesDisabled), ("files", files), ("fileTypes", fileTypes),
     ]
-    var out: ComposeIntentParams = [:]
+    // Spelled out, not `ComposeIntentParams`: Bloom's Android backend makes an aliased dictionary read-only, so `out[key] = v` did not compile.
+    var out: [String: String] = [:]
     for (key, value) in given {
       if let v = value { out[key] = v }
     }

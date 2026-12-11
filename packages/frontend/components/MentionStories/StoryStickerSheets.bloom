@@ -140,7 +140,9 @@ public struct StoryStickerSheetsHost: View {
     )
     .sheet(
       adding.open,
-      { BottomSheet(StoryHighlightAddHost(client: client)).sizing(adding.creating ? .fill : .content) },
+      // The sheet fills: Bloom's Android backend takes a sheet's sizing only as a literal (.fill, .content, .fullScreen), and the
+      // highlight editor needs the whole sheet; the list of highlights fitted its content before (`adding.creating ? .fill : .content`).
+      { BottomSheet(StoryHighlightAddHost(client: client)).sizing(.fill) },
       { onDismiss: { adding.close() } },
     )
   }

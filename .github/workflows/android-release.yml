@@ -7,6 +7,11 @@ name: Android release
 # bloom.json's `app` (`version`, `build`), its tags `android-native-v<version>`. It runs ONLY when
 # someone dispatches this workflow: a push to main, even one that bumps bloom.json's version, never
 # uploads to Play (.github/scripts/test-android-release-triggers.mjs checks this).
+#
+# oxy's workflow builds Allo's engine (liballo_engine.so) for the ABIs the app ships (arm64-v8a, armeabi-v7a,
+# x86_64), with R8 and the ecosystem key's release signing (`bloom build android --store` on seldon). A `none`
+# dispatch builds, checks and archives only. Every run keeps the AAB and APKs as its artifact for three days, and a
+# release carries "What's new" in English and Spanish (the dispatch's notes).
 # oxy docs/engineering/build-and-deploy.md#native-android-releases.
 #
 # Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch. Every beta is a new version
@@ -21,6 +26,14 @@ on:
         type: choice
         options: [beta, none]
         default: beta
+      notes-en:
+        description: What's new on Play, in English (500 characters at most).
+        type: string
+        default: 'The new Mention, built on Bloom: faster, a fresh design, chat with Allo, stories and more.'
+      notes-es:
+        description: What's new on Play, in Spanish (500 characters at most).
+        type: string
+        default: 'El nuevo Mention, hecho con Bloom: más rápido, nuevo diseño, chat con Allo, historias y más.'
 
 permissions:
   contents: read
@@ -41,3 +54,6 @@ jobs:
       play-track: ${{ inputs.native-track || 'beta' }}
       public-apks: false
       expect-package: org.mention.app
+      # The AAB and APKs as the run's artifact for three days, to install the signed build on a test phone.
+      upload-artifacts: true
+      release-notes: ${{ format('[{{"language":"en-US","text":{0}}},{{"language":"es-ES","text":{1}}}]', toJSON(inputs.notes-en), toJSON(inputs.notes-es)) }}

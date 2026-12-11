@@ -5,8 +5,8 @@
   "name": "Mention",
   "app": {
     "id": "org.mention.app",
-    "version": "2.2.0",
-    "build": 2002000,
+    "version": "2.3.0",
+    "build": 2003000,
     "displayName": "Mention",
     "schemes": ["mention"],
     // Android App Links: these hosts' https links (`/@handle`, `/p/<id>`, `/clips/<id>`, …) open the app, verified against
