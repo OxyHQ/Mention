@@ -42,10 +42,26 @@ describe('apex app route policy', () => {
       '/chat/0190f2a4-6b1c-7e2a-9c3d-1f2e3a4b5c6d',
       '/p/1/quotes',
       '/c/news/settings',
-      '/c/news/about',
+      '/c/news/insights',
       '/explore/trending',
     ]) {
       expect(appRoutePolicy(path), path).toEqual({ status: 200, noindex: true });
+    }
+  });
+
+  it('answers the retired channel family with a 404, keeping only its operator pages', () => {
+    for (const path of [
+      '/c',
+      '/c/news',
+      '/c/news/',
+      '/c/news/about',
+      '/c/news/posts',
+      '/c/news/settings/x',
+    ]) {
+      expect(appRoutePolicy(path), path).toEqual({ status: 404, noindex: true });
+    }
+    for (const path of ['/c/news/settings', '/c/news/insights', '/c/news/shop']) {
+      expect(appRoutePolicy(path).status, path).toBe(200);
     }
   });
 });

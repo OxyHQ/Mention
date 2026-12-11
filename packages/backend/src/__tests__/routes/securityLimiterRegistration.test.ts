@@ -27,8 +27,6 @@ describe('costly authenticated route rate-limit registration', () => {
     expect(webShellSource).toContain(
       "namedRoutePattern(/^\\/@([^/]+)(?:\\/.*)?$/, '/@:handle'),\n  webShellRateLimiter,",
     );
-    expect(webShellSource).toContain(
-      "namedRoutePattern(/^\\/c\\/([^/]+)(\\/about)?\\/?$/, '/c/:handle'),\n  webShellRateLimiter,",
-    );
+    expect(webShellSource).not.toContain("'/c/:handle'");
   });
 });

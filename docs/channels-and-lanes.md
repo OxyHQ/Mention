@@ -203,8 +203,8 @@ workarounds.
   is its owner's choice, defaulting to `publication` for a local organization or
   channel (`defaultProfileLayout`, `@mention/shared-types/profileUrls`); it
   chooses the page, never the URL. The `/c/<handle>` family is retired:
-  `webShell.routes.ts` 301s `/c/<handle>` and `/c/<handle>/about` to `/@<handle>`
-  (the app keeps `/c/<handle>/settings|insights|shop` for operators). There is no
+  `/c/<handle>` and `/c/<handle>/about` are 404s with no redirect
+  (`appRoutePolicy`; the app keeps `/c/<handle>/settings|insights|shop` for operators). There is no
   `channel|<id>` descriptor and no `ChannelFollow`/`ChannelMember` model;
   following is a normal Oxy follow and membership lives in the account graph. A
   channel here is a LOCAL `channel` account (`isMentionChannel`, which the reply

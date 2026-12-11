@@ -24,8 +24,9 @@
  * requests (browsers, crawlers, federated handles, sub-tabs) get the shell.
  *
  * Every profile lives at `/@<handle>`, whatever its layout (a person's page or
- * a publication's, `ProfileLayout`): the retired `/c/<handle>` family is
- * permanently redirected there.
+ * a publication's, `ProfileLayout`). The retired `/c/<handle>` family is gone,
+ * with no redirect: those addresses answer the app shell's 404
+ * (`appRoutePolicy`).
  */
 import { handleKey } from '@mention/shared-types/handle';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
@@ -1347,24 +1348,6 @@ router.get(
           })
         : null,
     );
-  },
-);
-
-// The retired channel family: `/c/<handle>` and `/c/<handle>/about` (optional
-// trailing slash) are permanently redirected to `/@<handle>` and
-// `/@<handle>/about`. A channel is a profile laid out as a publication now, and
-// every profile lives at `/@<handle>` whatever its layout. Nothing is resolved:
-// the `/@` route answers a handle that does not exist with its own 404. Other
-// `/c/<handle>/<page>` paths (an operator's settings, insights, shop) are the
-// app's and are left alone.
-router.get(
-  namedRoutePattern(/^\/c\/([^/]+)(\/about)?\/?$/, '/c/:handle'),
-  webShellRateLimiter,
-  (req: Request, res: Response) => {
-    // Express 5 has already decoded the captured segment.
-    const handle = req.params[0] ?? '';
-    const about = req.params[1] ? '/about' : '';
-    res.redirect(301, `${canonicalProfilePath({ username: handle })}${about}`);
   },
 );
 
