@@ -230,6 +230,55 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** The territory `og:locale` names for a language written without one (`es` is `es_ES`). */
+const OG_LOCALE_TERRITORY: Readonly<Record<string, string>> = {
+  ar: 'AR',
+  ca: 'ES',
+  cs: 'CZ',
+  da: 'DK',
+  de: 'DE',
+  el: 'GR',
+  en: 'US',
+  es: 'ES',
+  eu: 'ES',
+  fa: 'IR',
+  fi: 'FI',
+  fr: 'FR',
+  gl: 'ES',
+  he: 'IL',
+  hi: 'IN',
+  hu: 'HU',
+  id: 'ID',
+  it: 'IT',
+  ja: 'JP',
+  ko: 'KR',
+  nl: 'NL',
+  no: 'NO',
+  pl: 'PL',
+  pt: 'BR',
+  ro: 'RO',
+  ru: 'RU',
+  sv: 'SE',
+  th: 'TH',
+  tr: 'TR',
+  uk: 'UA',
+  vi: 'VN',
+  zh: 'CN',
+};
+
+/**
+ * A page language as Open Graph's `og:locale` writes it (`language_TERRITORY`: `es-MX` is `es_MX`,
+ * `es` is `es_ES`), or `undefined` for one it cannot name.
+ */
+export function ogLocale(lang: string | undefined): string | undefined {
+  const [language, region] = (lang ?? '').trim().split(/[-_]/);
+  const primary = language?.toLowerCase();
+  if (!primary || !/^[a-z]{2}$/.test(primary)) return undefined;
+  if (region && /^[a-z]{2}$/i.test(region)) return `${primary}_${region.toUpperCase()}`;
+  const territory = OG_LOCALE_TERRITORY[primary];
+  return territory ? `${primary}_${territory}` : undefined;
+}
+
 /**
  * Render the OG/Twitter `<meta>` block for injection into `<head>`. Every dynamic
  * value is HTML-escaped. Every card is `summary_large_image` (a video page's is
@@ -245,6 +294,7 @@ export function buildOgMetaHtml(og: OgData): string {
   let html =
     `<meta property="og:type" content="${type}">` +
     `<meta property="og:site_name" content="${escapeHtml(config.deployment?.branding.name ?? 'Mention')}">` +
+    (ogLocale(og.lang) ? `<meta property="og:locale" content="${ogLocale(og.lang)}">` : '') +
     `<meta property="og:url" content="${url}">` +
     `<meta property="og:title" content="${title}">` +
     `<meta property="og:description" content="${description}">` +

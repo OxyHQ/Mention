@@ -97,6 +97,39 @@ export interface PrerenderListPost {
   indexed?: boolean;
 }
 
+/** A list's language needs at least this many posts that say theirs. */
+const LIST_LANGUAGE_MIN_POSTS = 3;
+/** And this share of them in one language. */
+const LIST_LANGUAGE_SHARE = 0.6;
+
+/**
+ * The language most of a list's posts are written in (their primary subtag: `es` for `es-MX`), the
+ * language of a page that is that list (a profile, a hashtag); `undefined` when too few say theirs or
+ * none holds {@link LIST_LANGUAGE_SHARE} of them, so the page keeps the app's own.
+ */
+export function dominantLanguage(
+  posts: readonly Pick<PrerenderListPost, 'lang'>[],
+): string | undefined {
+  const counts = new Map<string, number>();
+  let said = 0;
+  for (const post of posts) {
+    const primary = post.lang?.trim().split(/[-_]/)[0]?.toLowerCase();
+    if (!primary || !/^[a-z]{2,3}$/.test(primary)) continue;
+    said += 1;
+    counts.set(primary, (counts.get(primary) ?? 0) + 1);
+  }
+  if (said < LIST_LANGUAGE_MIN_POSTS) return undefined;
+  let best: string | undefined;
+  let most = 0;
+  for (const [lang, count] of counts) {
+    if (count > most) {
+      best = lang;
+      most = count;
+    }
+  }
+  return best && most / said >= LIST_LANGUAGE_SHARE ? best : undefined;
+}
+
 /** How much of a post a list shows; its page has all of it. */
 const LIST_TEXT_LENGTH = 500;
 
