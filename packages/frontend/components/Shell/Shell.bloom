@@ -6,8 +6,8 @@
 //
 // The destinations are `useMentionDestinations`' (`components/navigation/MentionNavigation.tsx`): the sidebar lists
 // every one with a label and an icon (Profile only signed in, after Home), the bottom bar is Home, Clips, Activity
-// and You. Deck mode (columns, one per panel) is the `main` slot being several columns; it comes with the Deck
-// screens.
+// and You. Deck mode (columns, one per panel, from `lg` on the web) is BloomUI's `Deck` in the `main` slot's place, `main` its first column;
+// the sidebar's switch, `/deck` and Deck as the home screen turn it on (`app/_layout.web.bloom`).
 
 import Activity
 import AppShell

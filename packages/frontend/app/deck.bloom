@@ -1,4 +1,5 @@
-/// `/deck`: an address, not a screen. Its entry is replaced by `/`, so it leaves none in the stack or the browser's history.
+/// `/deck` (`app/(app)/deck.web.tsx`): an address, not a screen. On the web, from `lg`, the root turns Deck mode on when it opens (`app/_layout.web.bloom`); then its entry is
+/// replaced by `/`, so it leaves none in the stack or the browser's history. Android has no Deck and only goes home.
 struct DeckScreen: View {
   var body: some View { Redirect(to: "/") }
 }
