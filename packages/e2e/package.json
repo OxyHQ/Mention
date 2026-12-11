@@ -17,6 +17,6 @@
     "@playwright/test": "1.65.2",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "wrangler": "4.170.0"
+    "wrangler": "4.171.1"
   }
 }
