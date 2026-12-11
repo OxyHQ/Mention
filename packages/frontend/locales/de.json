@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Neuer Beitrag",
-    "communities": "Communities"
+    "communities": "Communities",
+    "messages": "Nachrichten"
   },
   "header": {
     "askAlia": "Alia fragen"
@@ -4876,5 +4877,10 @@
       "later": "Nach hinten",
       "delete": "Löschen"
     }
+  },
+  "chat": {
+    "title": "Nachrichten",
+    "signIn": "Melde dich an, um deine Nachrichten zu sehen",
+    "signInDesc": "Deine Chats mit Leuten auf Mention und Allo, Ende-zu-Ende-verschlüsselt."
   }
 }

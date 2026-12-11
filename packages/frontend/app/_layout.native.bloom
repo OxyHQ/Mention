@@ -54,6 +54,8 @@ struct RootLayout: View {
       push(Route.clips(postId: none, mediaIndex: none))
     case "activity":
       push(Route.notifications)
+    case "chat":
+      push(Route.chats(id: none))
     case "explore":
       push(Route.explore)
     case "watch":

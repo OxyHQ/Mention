@@ -2005,7 +2005,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Nouveau post",
-    "communities": "Communautés"
+    "communities": "Communautés",
+    "messages": "Messages"
   },
   "header": {
     "askAlia": "Demander à Alia"
@@ -4931,5 +4932,10 @@
       "later": "Déplacer après",
       "delete": "Supprimer"
     }
+  },
+  "chat": {
+    "title": "Messages",
+    "signIn": "Connectez-vous pour voir vos messages",
+    "signInDesc": "Vos discussions avec des personnes sur Mention et Allo, chiffrées de bout en bout."
   }
 }

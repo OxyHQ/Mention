@@ -34,6 +34,7 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
   'c',
   'camera',
   'channels',
+  'chat',
   'checkout-playground',
   'communities',
   'community-notes',

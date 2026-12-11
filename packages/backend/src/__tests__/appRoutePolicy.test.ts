@@ -46,6 +46,8 @@ describe('apex app route policy', () => {
       '/compose',
       '/activity',
       '/activity/pokes',
+      '/chat',
+      '/chat/0190f2a4-6b1c-7e2a-9c3d-1f2e3a4b5c6d',
       '/p/1/quotes',
       '/c/news/settings',
       '/c/news/about',

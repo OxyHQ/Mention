@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Postingan Baru",
-    "communities": "Komunitas"
+    "communities": "Komunitas",
+    "messages": "Pesan"
   },
   "header": {
     "askAlia": "Tanya Alia"
@@ -4876,5 +4877,10 @@
       "later": "Pindahkan lebih akhir",
       "delete": "Hapus"
     }
+  },
+  "chat": {
+    "title": "Pesan",
+    "signIn": "Masuk untuk melihat pesan Anda",
+    "signInDesc": "Chat Anda dengan orang-orang di Mention dan Allo, terenkripsi end-to-end."
   }
 }

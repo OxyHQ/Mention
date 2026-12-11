@@ -2030,7 +2030,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Новый пост",
-    "communities": "Сообщества"
+    "communities": "Сообщества",
+    "messages": "Сообщения"
   },
   "header": {
     "askAlia": "Спросить Alia"
@@ -4986,5 +4987,10 @@
       "later": "Переместить позже",
       "delete": "Удалить"
     }
+  },
+  "chat": {
+    "title": "Сообщения",
+    "signIn": "Войдите, чтобы увидеть сообщения",
+    "signInDesc": "Ваши чаты с людьми в Mention и Allo со сквозным шифрованием."
   }
 }

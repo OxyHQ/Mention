@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "New Post",
-    "communities": "Communities"
+    "communities": "Communities",
+    "messages": "Messages"
   },
   "header": {
     "askAlia": "Ask Alia"
@@ -4876,5 +4877,10 @@
     "terms": "Terms",
     "privacy": "Privacy Policy",
     "dismiss": "Dismiss"
+  },
+  "chat": {
+    "title": "Messages",
+    "signIn": "Sign in to see your messages",
+    "signInDesc": "Your chats with people on Mention and Allo, end-to-end encrypted."
   }
 }

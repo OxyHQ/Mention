@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "নতুন পোস্ট",
-    "communities": "কমিউনিটি"
+    "communities": "কমিউনিটি",
+    "messages": "বার্তা"
   },
   "header": {
     "askAlia": "Alia-কে জিজ্ঞাসা করুন"
@@ -4876,5 +4877,10 @@
       "later": "পরে সরান",
       "delete": "মুছুন"
     }
+  },
+  "chat": {
+    "title": "বার্তা",
+    "signIn": "আপনার বার্তা দেখতে সাইন ইন করুন",
+    "signInDesc": "Mention ও Allo-তে মানুষদের সঙ্গে আপনার চ্যাট, এন্ড-টু-এন্ড এনক্রিপ্টেড।"
   }
 }

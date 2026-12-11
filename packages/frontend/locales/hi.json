@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "नई पोस्ट",
-    "communities": "समुदाय"
+    "communities": "समुदाय",
+    "messages": "संदेश"
   },
   "header": {
     "askAlia": "Alia से पूछें"
@@ -4876,5 +4877,10 @@
       "later": "बाद में ले जाएँ",
       "delete": "हटाएँ"
     }
+  },
+  "chat": {
+    "title": "संदेश",
+    "signIn": "अपने संदेश देखने के लिए साइन इन करें",
+    "signInDesc": "Mention और Allo पर लोगों के साथ आपकी चैट, एंड-टू-एंड एन्क्रिप्टेड।"
   }
 }

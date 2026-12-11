@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "发新帖",
-    "communities": "社区"
+    "communities": "社区",
+    "messages": "消息"
   },
   "header": {
     "askAlia": "问 Alia"
@@ -4876,5 +4877,10 @@
       "later": "向后移",
       "delete": "删除"
     }
+  },
+  "chat": {
+    "title": "消息",
+    "signIn": "登录以查看你的消息",
+    "signInDesc": "你在 Mention 和 Allo 上与他人的聊天，经过端到端加密。"
   }
 }

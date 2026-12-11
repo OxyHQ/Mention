@@ -2080,7 +2080,8 @@
       "plus": "Mention Plus"
     },
     "compose": "منشور جديد",
-    "communities": "المجتمعات"
+    "communities": "المجتمعات",
+    "messages": "الرسائل"
   },
   "header": {
     "askAlia": "اسأل Alia"
@@ -5095,5 +5096,10 @@
       "later": "نقل إلى الخلف",
       "delete": "حذف"
     }
+  },
+  "chat": {
+    "title": "الرسائل",
+    "signIn": "سجّل الدخول لرؤية رسائلك",
+    "signInDesc": "محادثاتك مع الأشخاص على Mention وAllo، مشفّرة من طرف إلى طرف."
   }
 }

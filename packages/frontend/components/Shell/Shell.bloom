@@ -63,6 +63,13 @@ func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDest
       label: String(localized: "sidebar.notifications", defaultValue: "Activity"),
     ),
   )
+  // Messages (Allo's chats inside Mention), for a signed-in reader, after Activity as X's and Instagram's sit.
+  if signedIn {
+    rows
+    .append(
+      NavDestination(id: "chat", label: String(localized: "sidebar.messages", defaultValue: "Messages")),
+    )
+  }
   rows
   .append(
     NavDestination(
@@ -126,6 +133,8 @@ struct DestinationIcon: View {
       Icon(.film).size(size)
     } else if id == "activity" {
       if active { Icon(.notification3Fill).size(size) } else { Icon(.notification3).size(size) }
+    } else if id == "chat" {
+      if active { Icon(.chat3Fill).size(size) } else { Icon(.chat3).size(size) }
     } else if id == "live-rooms" {
       Icon(.broadcast).size(size)
     } else if id == "channels" {
@@ -156,12 +165,13 @@ func isOwnProfile(_ path: String, _ me: String?) -> Bool {
 
 /// The destination the path belongs to (`.activeDestination`): Home is `/` alone, the others own their subtree; Profile is the reader's own
 /// `/@<me>` (`me`: their handle), there being no `/you` page.
-func destinationOf(_ path: String, me: String? = none) -> String {
+public func destinationOf(_ path: String, me: String? = none) -> String {
   if path == "/" || path == "" || path.hasPrefix("/deck") { return "index" }
   if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
   if path == "/clips" || path.hasPrefix("/clips/") { return "clips" }
   if path.hasPrefix("/watch") || path.hasPrefix("/playlist/") { return "watch" }
   if path.hasPrefix("/activity") { return "activity" }
+  if path == "/chat" || path.hasPrefix("/chat/") { return "chat" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
   if path.hasPrefix("/channels") { return "channels" }
   if path.hasPrefix("/communities") { return "communities" }

@@ -1980,7 +1980,8 @@
       "plus": "Mention Plus"
     },
     "compose": "新規投稿",
-    "communities": "コミュニティ"
+    "communities": "コミュニティ",
+    "messages": "メッセージ"
   },
   "header": {
     "askAlia": "Aliaに聞く"
@@ -4876,5 +4877,10 @@
       "later": "後ろへ移動",
       "delete": "削除"
     }
+  },
+  "chat": {
+    "title": "メッセージ",
+    "signIn": "ログインしてメッセージを表示",
+    "signInDesc": "Mention と Allo の人たちとのチャット。エンドツーエンドで暗号化されています。"
   }
 }

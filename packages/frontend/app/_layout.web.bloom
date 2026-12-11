@@ -113,6 +113,8 @@ struct RootLayout: View {
       return Route.clips(postId: none, mediaIndex: none)
     case "activity":
       return Route.notifications
+    case "chat":
+      return Route.chats(id: none)
     case "explore":
       return Route.explore
     case "watch":

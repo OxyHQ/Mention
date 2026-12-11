@@ -35,7 +35,7 @@
       "so.oxy.permission.IDENTITY",
       "so.oxy.permission.DEVICE_SESSION",
     ],
-    // The six providers the Oxy session reads, which Android 11+ hides unless `<queries>` lists them.
+    // The six providers the Oxy session reads, and Allo's package, which Android 11+ hides unless `<queries>` lists them.
     "queries": [
       { "provider": "so.oxy.commons.identity" },
       { "provider": "so.oxy.commons.dev.identity" },
@@ -43,6 +43,11 @@
       { "provider": "so.oxy.commons.dev.devicesession" },
       { "provider": "so.oxy.accounts.devicesession" },
       { "provider": "so.oxy.accounts.dev.devicesession" },
+      // Allo: whether it is installed decides where `/chat` opens (AlloSDK's `alloChatPlaceHere`: in Allo when it is, in Mention
+      // when it is not) and whether Mention's device takes chat notifications.
+      { "package": "you.allo.app" },
+      // The same on iOS: the `allo` scheme Allo opens (`LSApplicationQueriesSchemes`).
+      { "scheme": "allo" },
     ],
     "platforms": { "ios": 17, "android": 26, "web": true },
     // The home-screen widgets (Bloom's docs/home-screen-widgets.mdx), the original app's five (`modules/mention-widgets`):

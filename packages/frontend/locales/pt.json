@@ -2005,7 +2005,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Nova publicação",
-    "communities": "Comunidades"
+    "communities": "Comunidades",
+    "messages": "Mensagens"
   },
   "header": {
     "askAlia": "Pergunte à Alia"
@@ -4931,5 +4932,10 @@
       "later": "Mover para depois",
       "delete": "Excluir"
     }
+  },
+  "chat": {
+    "title": "Mensagens",
+    "signIn": "Entre para ver suas mensagens",
+    "signInDesc": "Suas conversas com pessoas no Mention e no Allo, com criptografia de ponta a ponta."
   }
 }

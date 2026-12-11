@@ -1,0 +1,15 @@
+// Oxy as the reader, as Allo's SDK reads people (the share sheet's grid, the chats' names and pictures): a GET with the session's
+// bearer, the account's id, and Oxy's CDN for a picture. One for Android, iOS and the web.
+
+import AlloShare
+import Core
+import Session
+
+@MainActor public func mentionAlloPeople(language: String) -> AlloPeople {
+  let session = MentionSession.shared
+  return AlloPeople(
+    readerId: session.accountId,
+    fetch: { request in try await session.oxyClient(language: language).send(.get, request.path, query: request.query).json() },
+    picture: { avatar in oxyImageURL(avatar, variant: "thumb") ?? "" },
+  )
+}
