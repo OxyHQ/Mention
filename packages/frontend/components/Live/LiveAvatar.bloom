@@ -1,10 +1,10 @@
 // Bloom's `Avatar` with Syra's live presence (`components/ui/LiveAvatar.tsx`), as a pure view. It reads
-// its user's key of `LivePresenceStore.shared`; for a user who is live in a room it wears Bloom's live
-// ring and LIVE pill and a press joins the room, and for anyone else it is the plain avatar. Reading
+// its user's key of `LivePresenceStore.shared`; for a user who is live in a room it is `liveAvatarMark` (Bloom's live
+// ring and LIVE pill, and a press that joins the room, once Bloom draws the ring), and for anyone else the plain avatar. Reading
 // presence is what makes the app's poll run (`hasDemand`).
 //
-// How a live user's avatar is drawn is `liveAvatarMark`, a file of its own per platform: the DOM renderer does
-// not draw `Avatar`'s `.live()` yet, so the web's stays plain (see `LiveAvatarMark.bloom`).
+// How a live user's avatar is drawn is `liveAvatarMark` (`LiveAvatarMark.bloom`), one for every platform: Bloom draws
+// `Avatar`'s `.live()` on none yet, so it stays plain until it does.
 
 public struct LiveAvatar: View {
   /// An Oxy file id or an absolute URL; none draws the initials of `name`.

@@ -1,86 +1,40 @@
-// Mention's root on Android and iOS (Expo's root layout): the routed screens of `app/` in the native NavigationStack with its tabs and the
-// signed-out banner, in the reveal drawer that uncovers Mention's sidebar (Bloom's `AiChatShell`, as Gemies' native root draws it). The web's
-// shell is `_layout.web.bloom`.
+// Mention's root on Android and iOS (Expo's root layout): the routed screens of `app/` in the native NavigationStack with its tabs, in the
+// reveal drawer that uncovers Mention's sidebar (Bloom's `AiChatShell`, as Gemies' native root draws it), inside what the root is on every
+// platform (`MentionRoot`: the sign-in, the sheets, Mention's colour, the session). The web's root is `_layout.web.bloom`. What only Android
+// has, and why:
+// - the stack's tabs, kept pages a swipe moves between, and the story camera before Home (a swipe towards the start uncovers it, as
+//   Instagram's): the phone's own navigation, which the web's document does not have. The bar holds the web's destinations and FAB
+//   (`mentionBarTabs`, `MentionComposeFAB`), declared once in `Shell`;
+// - Settings is a page pushed over the screen (the web's is a dialog over the page).
 
-import ActionMenu
-import Activity
-import AskAlia
-import CommunityNotes
 import Core
-import Follows
-import OxyFollow
 import Home
-import Insights
-import Live
-import Lists
 import LiveRooms
-import LiveUpdates
-import MentionStories
-import OxyAccountSheet
-import Post
-import Profile
 import Routes
 import Session
-import Settings
-import SettingsDialog
 import Shell
 import Sidebar
-import StarterPacks
-import Stories
 import StoryMaker
-import ViewerSettings
 
 struct RootLayout: View {
   private let session = MentionSession.shared
-  /// The reader's language: every call to Mention's, Oxy's and Syra's API sends it as `Accept-Language` (`withReaderLanguage`).
-  @Environment(\.locale) private var locale
-  /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
-  private let appearance = Appearance.shared
-  /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
-  private let preferences = BloomPreferences.shared
   /// The Home toolbar's menu button opens and closes the drawer (`ShellState.toggleDrawer`); the scrim closes it. A swipe towards the start
   /// on Home uncovers the story camera instead (`AppStack`'s leading page).
   private let shell = ShellState.shared
   @State private var sidebarState = SidebarState()
-  @Environment(\.pathname) private var pathname
 
   /// A press on a destination of the sidebar (the web root's `go`): its place, pushed over the page; Profile signed out opens the sign-in.
   func go(_ id: String) {
     shell.closeDrawer()
-    switch id {
-    case "index":
-      push(Route.home)
-    case "clips":
-      push(Route.clips(postId: none, mediaIndex: none))
-    case "activity":
-      push(Route.notifications)
-    case "chat":
-      push(Route.chats(id: none))
-    case "explore":
-      push(Route.explore)
-    case "watch":
-      push(Route.watch)
-    case "live-rooms":
-      push(Route.liveRooms)
-    case "channels":
-      push(Route.channels)
-    case "saved":
-      push(Route.saved)
-    case "feeds":
-      push(Route.feeds)
-    case "lists":
-      push(Route.lists)
-    case "communities":
-      push(Route.communities)
-    case "you":
+    if id == "you" {
       if let username = session.profile?.username {
-        push(Route.profile(username: username))
+        push(mentionPlace(id, me: username))
       } else if !session.resolving {
         session.signIn()
       }
-    default:
-      push(Route.settings(page: none))
+      return
     }
+    push(mentionPlace(id))
   }
 
   /// The compose action (`composeAction` of `app/(app)/_layout.tsx`: `selectTab('write')`): the composer as a place, `/write`.
@@ -89,146 +43,49 @@ struct RootLayout: View {
     push(Route.writeRoute)
   }
 
-  /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
-  func liveClient() -> HTTPClient? {
-    session.signedIn ? session.syraClient(language: locale.identifier) : none
-  }
-
   var body: some View {
-    // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
-    OxyAccountSheet(account: session.account) {
-      // Oxy's terms-change notice over the top of every screen, below the status bar (`MentionTermsNotice`), after the app so it draws
-      // above it.
-      ZStack {
-        AiChatShell(
-          AppStack(),
-          {
-            // From 768 the docked sidebar; below it the reveal drawer's, which the Home toolbar's menu button opens.
-            sidebar: MentionSidebar(
-              state: sidebarState,
-              onGo: { id in go(id) },
-              onCompose: { write() },
-              onSignIn: { MentionSession.shared.signIn() },
-              form: .docked,
-            ),
-            sidebarCollapsed: sidebarState.collapsed,
-            mobileSidebar: MentionSidebar(
-              state: sidebarState,
-              onGo: { id in go(id) },
-              onCompose: { write() },
-              onSignIn: {
-                shell.closeDrawer()
-                MentionSession.shared.signIn()
-              },
-              form: .drawer,
-            ),
-            labels: { closeNavigation: String(localized: "navigation.close", defaultValue: "Close navigation") },
-          },
-        )
-        .navOpen(Binding(get: shell.drawerOpen, set: { on in shell.drawerOpen = on }))
-        MentionTermsNotice()
-      }
-      .alignment(.top)
-      // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
-      .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
-      // The community-note flows (write, rate, about), one sheet for the app.
-      .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
-      // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
-      .sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-      .sheet(PostMenuState.shared.postInfo != none, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-      .sheet(PostMenuState.shared.insightsPost != none, { PostInsightsSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-      .sheet(PostMenuState.shared.listsPerson != none, { AddToListSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-      .sheet(PostMenuState.shared.starterPacksPerson != none, { AddToStarterPackSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-      // A post's share sheet (the send plane and Share of its bar): "Send to" Allo's grid of people, then the actions.
-      .sheet(PostSend.shared.open, { PostSendSheetHost() }, { onDismiss: { PostSend.shared.close() } })
-      // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.
-      .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
-      // "Add to your story" from a post's or a clip's Share: the story composer with the post as its card.
-      // Full screen to its edges as Instagram's (no handle, no inset panel), the keyboard rising over it (its text tool pads itself).
-      .sheet(
-        StoryShare.shared.open,
+    MentionRoot(
+      shell: AiChatShell(
+        AppStack(onCompose: { write() }),
         {
-          BottomSheet { StoryShareSheetHost() }
-          .sizing(.fullScreen)
-          .keyboardAvoiding(false)
-          .scrollable(false)
-          .dragIndicator(.hidden)
-          .bleed()
+          // From 768 the docked sidebar; below it the reveal drawer's, which the Home toolbar's menu button opens.
+          sidebar: MentionSidebar(
+            state: sidebarState,
+            onGo: { id in go(id) },
+            onCompose: { write() },
+            onSignIn: { MentionSession.shared.signIn() },
+            form: .docked,
+          ),
+          sidebarCollapsed: sidebarState.collapsed,
+          mobileSidebar: MentionSidebar(
+            state: sidebarState,
+            onGo: { id in go(id) },
+            onCompose: { write() },
+            onSignIn: {
+              shell.closeDrawer()
+              MentionSession.shared.signIn()
+            },
+            form: .drawer,
+          ),
+          labels: { closeNavigation: String(localized: "navigation.close", defaultValue: "Close navigation") },
         },
-        { onDismiss: { StoryShare.shared.close() } },
       )
-    }
-    // What the post menu's rows do, as the app binds them: Save, and "Add community note" while notes are available here.
-    .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))
-    // "About this note" under a post opens the community-note sheet.
-    .environment(postNoteAbout, PostNoteAbout(open: { note in CommunityNotes.shared.openAbout(note) }))
-    // Where a shared post's card in a story goes (BloomSocial's `storySharedActions`): the clip, the post, its author.
-    .environment(storySharedActions, storySharedOpeners())
-    .environment(profileClient, session.client(language: locale.identifier))
-    .environment(profileOxyClient, session.oxyClient(language: locale.identifier))
-    .colorPreset(session.colorPreset)
-    .colorScope(appearance.scheme)
-    .haptics(preferences.haptics)
-    // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with
-    // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
-    .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
-    .task {
-      // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
-      EntityFollowStore.shared.connect(session.client(language: locale.identifier))
-      // The reader's likes, reposts and saves (`PostEngagement`): Mention's API as the reader.
-      PostEngagement.shared.connect(session.client(language: locale.identifier))
-      // Whether an account wears the gold reputation check, read as the reader.
-      ReputationChecks.shared.connect(session.client(language: locale.identifier))
-      // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
-      AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
-      await session.start()
-    }
-    // The signed-in reader's realtime, once per account (the original's `RealtimePostsBridge` and `RealtimeNotificationsBridge`): the
-    // post rooms' counters and the feed signals on Mention's one connection, and the inbox with its badge on `/notifications`.
-    .task(id: session.accountId ?? "") {
-      guard let viewer = session.accountId else { return }
-      let stopLive = MentionLive.shared.follow(viewer: viewer)
-      let stopInbox = ActivityStore.shared.follow(session.client(language: locale.identifier), viewer: viewer)
-      defer {
-        stopLive()
-        stopInbox()
-      }
-      await Task.cancellation
-    }
-    // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
-    .task(id: session.accountId ?? "") { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
-    // Who the reader follows, once per account (the original's `useSeedViewerFollowStatuses`): one read of their graph seeds Oxy's follow
-    // store, so every Follow button paints Following from its first frame, even where a screen's own word on it is stale.
-    .task(id: session.accountId ?? "") { await OxyFollows.shared.seedViewerGraph(session.account) }
-    // What the post menu's rows read for the reader, once per account: their lanes ("Move to lane") and whether "Show less like this" is offered.
-    .task(id: session.accountId ?? "") { await PostMenuState.shared.load(session.client(language: locale.identifier), signedIn: session.signedIn) }
-    // The welcome gate (`WelcomeRedirectGate`): the reader's settings, once per account, and an account the server says has not been
-    // through `/welcome` sent there, back to where it was going after.
-    .task(id: session.accountId ?? "") { await ViewerSettings.shared.load() }
-    .task(id: "\(ViewerSettings.shared.needsWelcome)|\(pathname)") { welcomeGate(pathname) }
-    // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
-    .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
-    // Another account in front leaves the other reader's live room (`resetViewerState`).
-    .onChange(of: session.accountId ?? "") {
-      _, now in
-      LiveRoomSession.shared.viewerChanged(now)
-      // The previous reader's writes still on the wire change nothing when they answer.
-      PostEngagement.shared.viewerChanged()
-    }
-    // The app's one poll of who is live in a Syra room, while an avatar shows presence.
-    .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
+      .navOpen(Binding(get: shell.drawerOpen, set: { on in shell.drawerOpen = on })),
+    )
   }
 }
 
 /// What a screen's foot holds: the live room's dock while the reader is in a room with its sheet folded, over the tab bar; else the
-/// sign-in invitation of a signed-out reader (nothing for a signed-in one).
+/// sign-in invitation of a signed-out reader (nothing for a signed-in one), except over an immersive screen (Clips), whose bar stays, as the
+/// web's shell keeps it there (`MentionShell(immersive:)`).
 private struct AppFoot: View {
+  var immersive: Bool = false
   private let live = LiveRoomSession.shared
 
   var body: some View {
     if live.docked {
       LiveRoomDock()
-    } else {
+    } else if !immersive {
       SignedOutFooter()
     }
   }
@@ -236,27 +93,22 @@ private struct AppFoot: View {
 
 /// The tabs and the screens pushed over them: what the reveal drawer's card holds.
 private struct AppStack: View {
+  let onCompose: () -> Unit
   private let session = MentionSession.shared
 
-  /// Profile is the reader's own `/@<handle>`, no page of its own: signed out (or while the session is said) a press opens Oxy's sign-in in place, or
-  /// waits, and selects nothing.
-  func profileTab() -> Tab<Route> {
-    let username = session.profile?.username ?? ""
-    let tab = Tab(route: Route.profile(username: username), title: String(localized: "navigation.profile", defaultValue: "Profile"), icon: "avatar")
-    if !username.isEmpty { return tab }
-    return tab.onSelect { if !MentionSession.shared.resolving { MentionSession.shared.signIn() } }
+  /// The route is Clips (the reel, `/clips`, or a post's clip, `/clips/<postId>`): immersive, as the web's shell reads its address (`onClips`).
+  func immersive(_ route: Route) -> Bool {
+    let path = href(route)
+    return path == "/clips" || path.hasPrefix("/clips/")
   }
 
   var body: some View {
     NavigationStack(
       root: Route.home,
-      tabs: [
-        // Home pressed again at its root reads the tab in front again (`reselect={{ refresh }}`).
-        Tab(route: Route.home, title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home").onReselect { ScreenReselect.shared.fire("index") },
-        Tab(route: Route.clips(postId: none, mediaIndex: none), title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
-        Tab(route: Route.notifications, title: String(localized: "settings.notifications.title", defaultValue: "Notifications"), icon: "notification3"),
-        profileTab(),
-      ],
+      // The web bar's destinations, each the place it names here; Profile is the reader's own `/@<handle>`.
+      tabs: mentionBarTabs { id in mentionPlace(id, me: session.profile?.username ?? "") },
+      // The web bar's FAB: compose, or the screen in front's own action (Saved's New folder).
+      action: MentionComposeFAB(onCompose: onCompose),
       // The story camera before Home, as Instagram's: a swipe towards the start on Home uncovers it (the drawer is the menu button's).
       leading: StoryCameraPage(),
       leadingOpen: Binding(get: StoryCamera.shared.open, set: { on in StoryCamera.shared.open = on }),
@@ -264,9 +116,10 @@ private struct AppStack: View {
       RouteScreen(route: route)
       // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
       // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
-      .bottomToolbar(AppFoot(), { placement: "overlay", foot: "bleed" })
-      // The invitation takes the tab bar's place while nobody is signed in (the web's `footer` in place of its `bar`); signed in, the tabs.
-      .replacesBottomBar(!session.signedIn)
+      .bottomToolbar(AppFoot(immersive: immersive(route)), { placement: "overlay", foot: "bleed" })
+      // The invitation takes the tab bar's place while nobody is signed in (the web's `footer` in place of its `bar`); signed in, and on Clips
+      // for everyone (public immersive video keeps its navigation, `bottomBarContent`), the tabs.
+      .replacesBottomBar(!session.signedIn && !immersive(route))
     }
   }
 }

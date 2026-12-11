@@ -494,34 +494,58 @@ public struct MentionSidebar: View {
   }
 }
 
-/// The bottom bar of a window narrower than `lg` (`AppShell`'s `bottomBar` with `primaryAction`, `app/(app)/_layout.tsx`): Bloom's `BottomBar` in its glass
-/// composition, the bar's destinations (Home, Clips, Activity, Profile: the reader's own picture) in one floating capsule, each its glyph over its label, and the compose action beside it,
-/// a FAB of the bar's height. As the page scrolls down the capsule folds to its glyphs and the action steps aside; up, they come back (Bloom's own).
+/// The bottom bar's destinations (`useMentionDestinations`' bar: Home, Clips, Activity, Profile: the reader's own picture), declared ONCE for both
+/// shells: the web's bar (`MentionTabBar`, a `BottomBar` that selects by the destination's id) and Android's stack (`NavigationStack(tabs:)`, which
+/// selects by its `Route`). `route` is how each shell names a destination (its id, or its place). What a press does beyond selecting is said here too:
+/// a destination pressed again at its top reads itself again (`ScreenReselect`), and Profile with nobody signed in opens the sign-in in place (or
+/// waits while the session is said). Android's stack runs those itself; the web's bar hands every press to the shell's `go`, which does the same.
+@MainActor
+public func mentionBarTabs<R>(_ route: (String) -> R) -> [Tab<R>] {
+  let session = MentionSession.shared
+  let profile = Tab(route: route("you"), title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle")
+    .avatar(session.destinationAvatar)
+    .onReselect { ScreenReselect.shared.fire("you") }
+  return [
+    Tab(route: route("index"), title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5")
+      .onReselect { ScreenReselect.shared.fire("index") },
+    Tab(route: route("clips"), title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video")
+      .onReselect { ScreenReselect.shared.fire("clips") },
+    // The unread total, live (`useUnreadCount` over the `/notifications` events), as the original's destination `badge`.
+    Tab(route: route("activity"), title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3")
+      .badge(ActivityStore.shared.unread > 0 ? TabBadge.count(ActivityStore.shared.unread) : none)
+      .onReselect { ScreenReselect.shared.fire("activity") },
+    session.profile?.username == none ? profile.onSelect { if !MentionSession.shared.resolving { MentionSession.shared.signIn() } } : profile,
+  ]
+}
+
+/// The bottom bar's action (`AppShell`'s `primaryAction`, `app/(app)/_layout.tsx`'s `composeAction`), declared ONCE for both shells: Bloom's FAB
+/// beside the bar's capsule, as tall as the bar, which steps aside as the page scrolls down and comes back up with it. It is compose (the quill,
+/// "New Post"), unless the screen in front declares its own (Saved's New folder: `ScreenPrimaryAction`), which takes the slot while it is in front.
+public struct MentionComposeFAB: View {
+  let onCompose: () -> Unit
+  private let actionSlot = ShellActionSlot.shared
+
+  var body: some View {
+    FAB(Icon(actionSlot.icon(.quillPen)))
+      .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
+      .onPress { actionSlot.press { onCompose() } }
+  }
+}
+
+/// The bottom bar of a window narrower than `md` on the web (`AppShell`'s `bottomBar` with `primaryAction`): Bloom's `BottomBar` in its glass
+/// composition, the bar's destinations in one floating capsule, each its glyph over its label, and the compose action beside it. As the page
+/// scrolls down the capsule folds to its glyphs and the action steps aside; up, they come back (Bloom's own). Android's stack draws the same
+/// destinations and action (`mentionBarTabs`, `MentionComposeFAB`).
 public struct MentionTabBar: View {
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   @Environment(\.pathname) private var pathname
   private let session = MentionSession.shared
-  private let actionSlot = ShellActionSlot.shared
 
   var body: some View {
-    BottomBar(
-      Tab(route: "index", title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5"),
-      Tab(route: "clips", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
-      // The unread total, live (`useUnreadCount` over the `/notifications` events), as the original's destination `badge`.
-      Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3")
-        .badge(ActivityStore.shared.unread > 0 ? TabBadge.count(ActivityStore.shared.unread) : none),
-      Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle")
-        .avatar(session.destinationAvatar),
-    )
-    .selection(Binding(get: destinationOf(pathname, me: session.profile?.username), set: { id in onGo(id) }))
-    // The bar's action slot (`AppShell` `primaryAction`): compose, unless the screen in front declares its own (Saved's New folder), which
-    // takes the slot while it is in front (`ScreenPrimaryAction`).
-    .action(
-      FAB(Icon(actionSlot.icon(.quillPen)))
-        .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
-        .onPress { actionSlot.press { onCompose() } },
-    )
+    BottomBar(mentionBarTabs { id in id })
+      .selection(Binding(get: destinationOf(pathname, me: session.profile?.username), set: { id in onGo(id) }))
+      .action(MentionComposeFAB(onCompose: onCompose))
   }
 }
 
