@@ -45,9 +45,10 @@ Avisos:
   - (hecho) volver a pulsar Home: en la web sube al principio si estabas abajo y, arriba, vuelve a leer la pestaña
     del feed que tienes delante; en Android igual: sube al principio y, ya arriba, vuelve a leerla (`Tab.onReselect`
     y `TabScrollTargets` de Bloom, probado en el APK);
-  - no hay error boundaries por post;
+  - (hecho) un post que falla se queda en su fila («This post could not be displayed.» y reintentar) con el `ErrorBoundary`
+    de Bloom, sin tumbar el feed; en Android la fila se dibuja pero Compose no puede capturar el fallo;
   - no hay `FeedUpdatePolicy` (pausar actualizaciones mientras lees, por columna del Deck);
-  - no hay resaltado del hilo al pasar el ratón.
+  - (hecho) en la web, la fila se resalta al pasar el ratón y un hilo entero se resalta a la vez (`.hoverHighlight` de Bloom).
 - Commits:
   [`4e242f0e6`](https://github.com/OxyHQ/Mention/commit/4e242f0e6),
   [`9dbb5f482`](https://github.com/OxyHQ/Mention/commit/9dbb5f482),

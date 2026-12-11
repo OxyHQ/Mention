@@ -2625,6 +2625,10 @@
       "trends": {
         "title": "Gerade im Trend"
       }
+    },
+    "rowError": {
+      "title": "Dieser Beitrag konnte nicht angezeigt werden.",
+      "retry": "Zum Wiederholen tippen"
     }
   },
   "report": {

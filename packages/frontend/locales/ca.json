@@ -2661,6 +2661,10 @@
       "trends": {
         "title": "Tendències ara"
       }
+    },
+    "rowError": {
+      "title": "No s'ha pogut mostrar aquesta publicació.",
+      "retry": "Toca per tornar-ho a provar"
     }
   },
   "report": {

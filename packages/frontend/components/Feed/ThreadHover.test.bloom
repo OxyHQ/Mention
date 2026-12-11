@@ -1,0 +1,21 @@
+import Feed
+
+/// The slice under the pointer after a hover's moves: `row-a` enters, `row-b` takes it, then the leaves arrive late and in turn.
+@MainActor
+func threadHoverAfterLeaves() -> [String?] {
+  let hover = ThreadHover()
+  hover.enter("slice-1", owner: "row-a")
+  hover.enter("slice-1", owner: "row-b")
+  var seen: [String?] = []
+  hover.leave("slice-1", owner: "row-a")
+  seen.append(hover.slice)
+  hover.leave("slice-2", owner: "row-b")
+  seen.append(hover.slice)
+  hover.leave("slice-1", owner: "row-b")
+  seen.append(hover.slice)
+  return seen
+}
+
+test("a thread's hover is the row's that entered: another row's late leave keeps it, its own clears it") {
+  #expect(await threadHoverAfterLeaves() == ["slice-1", "slice-1", none])
+}

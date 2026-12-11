@@ -2661,6 +2661,10 @@
       "trends": {
         "title": "Tendances du moment"
       }
+    },
+    "rowError": {
+      "title": "Impossible d'afficher cette publication.",
+      "retry": "Touchez pour réessayer"
     }
   },
   "report": {

@@ -2625,6 +2625,10 @@
       "trends": {
         "title": "Sedang tren"
       }
+    },
+    "rowError": {
+      "title": "Postingan ini tidak dapat ditampilkan.",
+      "retry": "Ketuk untuk mencoba lagi"
     }
   },
   "report": {
