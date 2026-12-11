@@ -1,8 +1,8 @@
-// How an avatar of a user who is live in a room is drawn on the web (`LiveAvatar` reads the presence and
-// draws this). Bloom's DOM renderer does not draw `Avatar`'s `.live()` yet (B0960), and an avatar that joins a
-// room on a press with no ring to say so would surprise whoever pressed it, so here it is the plain avatar.
-// Android's `LiveAvatarMark.native.bloom` draws the live ring and LIVE pill and joins the room on a press; this
-// file is the web's until the DOM renderer has `.live()`, and the one difference between the two.
+// How an avatar of a user who is live in a room is drawn (`LiveAvatar` reads the presence and draws this), the same on the web and
+// Android: Bloom draws `Avatar`'s `.live()` (the live ring and LIVE pill) on neither yet, and an avatar that joins a room on a press with no
+// ring to say so would surprise whoever pressed it (it took the press a post's avatar gives to the profile), so it is the plain avatar until
+// Bloom draws the ring; then it wears `.live()` and joins the room on a press, on both. Android had a file of its own that joined on a press
+// with nothing to show for it.
 
 func liveAvatarMark(
   _ uri: String?,

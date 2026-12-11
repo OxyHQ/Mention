@@ -178,7 +178,11 @@ public struct HomeScreen: View {
             .style(.glass)
             .tint(.neutral)
             .onPress { onNotifications() }
-            .label(String(localized: "notifications.title", defaultValue: "Notifications")),
+            .label(String(localized: "notifications.title", defaultValue: "Notifications"))
+            // Below 768 the bottom toolbar carries Activity (Home, Clips, Activity, Profile): the button would say it twice. From 768 the
+            // sidebar is docked in the bar's place (the shell's own breakpoint, `AppShell`'s `.when(.md)`), and the toolbar holds it.
+            .hidden()
+            .when(.md) { v in v.hidden(false) },
         )
         .inPage(),
     )

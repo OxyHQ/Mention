@@ -1,0 +1,191 @@
+// What Mention's root is around its shell, ONE declaration for the web and Android: Oxy's sign-in dialog, Oxy's terms notice over the
+// top of every screen, the app's sheets (the action menu, the community notes, a post menu's rows, the share sheet, the live room, the story
+// composer, Alia), what the screens read from the environment (the reader's API clients, the post menu's handlers), Mention's colour, and the
+// session's tasks (realtime, the follow graph, the welcome gate, the account's theme, who is live). Each root layout draws only its own shell
+// inside it: the web's `MentionShell` (`app/_layout.web.bloom`), Android's reveal drawer around the stack's tabs (`app/_layout.native.bloom`).
+
+import ActionMenu
+import Activity
+import AskAlia
+import CommunityNotes
+import Core
+import Follows
+import Insights
+import Live
+import LiveRooms
+import LiveUpdates
+import Lists
+import MentionStories
+import OxyAccountSheet
+import OxyFollow
+import Post
+import Profile
+import Routes
+import Session
+import Settings
+import SettingsDialog
+import StarterPacks
+import Stories
+import StoryMaker
+import ViewerSettings
+// The root's sheets load when they first open (and at the page's first idle moment), never with the first page: on the web each is a chunk
+// of its own, drawn in a `Deferred` with Bloom's skeleton for the moment it is not there; Android holds every view and draws them at once.
+import lazy { AskAliaSheet } from "AskAlia"
+import lazy { CommunityNoteSheet } from "CommunityNotes"
+import lazy { PostInsightsSheetHost } from "Insights"
+import lazy { AddToListSheetHost } from "Lists"
+import lazy { LiveRoomSheetHost } from "LiveRooms"
+import lazy { PostSendSheetHost } from "Post"
+import lazy { AddToStarterPackSheetHost } from "StarterPacks"
+import lazy { StoryShareSheetHost } from "StoryMaker"
+
+/// The place a destination of the sidebar or the bar is (`useMentionDestinations`' routes), on every platform. Profile is the reader's own
+/// `/@<handle>` (`me`), there being no `/you` page; Settings is the web's dialog and Android's page, so each shell says what it does with it.
+public func mentionPlace(_ id: String, me: String = "") -> Route {
+  switch id {
+  case "index":
+    return Route.home
+  case "clips":
+    return Route.clips(postId: none, mediaIndex: none)
+  case "activity":
+    return Route.notifications
+  case "chat":
+    return Route.chats(id: none)
+  case "explore":
+    return Route.explore
+  case "watch":
+    return Route.watch
+  case "live-rooms":
+    return Route.liveRooms
+  case "channels":
+    return Route.channels
+  case "saved":
+    return Route.saved
+  case "feeds":
+    return Route.feeds
+  case "lists":
+    return Route.lists
+  case "communities":
+    return Route.communities
+  case "you":
+    return Route.profile(username: me)
+  default:
+    return Route.settings(page: none)
+  }
+}
+
+/// The root around `shell` (the platform's shell with the routed screens in it).
+public struct MentionRoot: View {
+  let shell: View
+  private let session = MentionSession.shared
+  /// The reader's language: every call to Mention's, Oxy's and Syra's API sends it as `Accept-Language` (`withReaderLanguage`).
+  @Environment(\.locale) private var locale
+  /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
+  private let appearance = Appearance.shared
+  /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
+  private let preferences = BloomPreferences.shared
+  @Environment(\.pathname) private var pathname
+
+  /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
+  func liveClient() -> HTTPClient? { session.signedIn ? session.syraClient(language: locale.identifier) : none }
+
+  var body: some View {
+    // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
+    OxyAccountSheet(account: session.account) {
+      shell
+        // Oxy's terms-change notice, floating over the top of every screen, below the status bar (`MentionTermsNotice`), after the app so it
+        // draws above it.
+        .overlay(MentionTermsNotice(), .top)
+        // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
+        .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
+        // The community-note flows (write, rate, about), one sheet for the app.
+        .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
+        // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
+        .sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        .sheet(PostMenuState.shared.postInfo != none, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        .sheet(PostMenuState.shared.insightsPost != none, { Deferred { PostInsightsSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        .sheet(PostMenuState.shared.listsPerson != none, { Deferred { AddToListSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        .sheet(PostMenuState.shared.starterPacksPerson != none, { Deferred { AddToStarterPackSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
+        // A post's share sheet (the send plane and Share of its bar): "Send to" Allo's grid of people, then the actions.
+        .sheet(PostSend.shared.open, { Deferred { PostSendSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostSend.shared.close() } })
+        // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the screens change; folded, its dock.
+        .sheet(LiveRoomSession.shared.expanded, { Deferred { LiveRoomSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { LiveRoomSession.shared.collapse() } })
+        // "Add to your story" from a post's or a clip's Share: the story composer with the post as its card, full screen to its edges as
+        // Instagram's (no handle, no inset panel), the keyboard rising over it (its text tool pads itself).
+        .sheet(
+          StoryShare.shared.open,
+          {
+            BottomSheet { Deferred { StoryShareSheetHost() } placeholder: { FormSkeleton() } }
+            .sizing(.fullScreen)
+            .keyboardAvoiding(false)
+            .scrollable(false)
+            .dragIndicator(.hidden)
+            .bleed()
+          },
+          { onDismiss: { StoryShare.shared.close() } },
+        )
+    }
+    // What the post menu's rows do, as the app binds them: Save, and "Add community note" while notes are available here.
+    .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))
+    // "About this note" under a post opens the community-note sheet.
+    .environment(postNoteAbout, PostNoteAbout(open: { note in CommunityNotes.shared.openAbout(note) }))
+    // Where a shared post's card in a story goes (BloomSocial's `storySharedActions`): the clip, the post, its author.
+    .environment(storySharedActions, storySharedOpeners())
+    // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
+    .environment(profileClient, session.client(language: locale.identifier))
+    .environment(profileOxyClient, session.oxyClient(language: locale.identifier))
+    // Mention's colour (`useAccountThemeSync`): the account's own once it is read, when the reader may wear it, else the one last worn, else
+    // `APP_DEFAULT_COLOR_PRESET` (`lib/colorEntitlement.ts`).
+    .colorPreset(session.colorPreset)
+    .colorScope(appearance.scheme)
+    .haptics(preferences.haptics)
+    // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with `AskAlia.shared.ask()`, the
+    // toolbar's "Ask Alia" and a profile's sparkle among them.
+    .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
+    .task {
+      // Whether an account wears the gold reputation check, read as the reader.
+      ReputationChecks.shared.connect(session.client(language: locale.identifier))
+      // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
+      EntityFollowStore.shared.connect(session.client(language: locale.identifier))
+      // The reader's likes, reposts and saves (`PostEngagement`): Mention's API as the reader.
+      PostEngagement.shared.connect(session.client(language: locale.identifier))
+      // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
+      AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
+      await session.start()
+    }
+    // The signed-in reader's realtime, once per account (the original's `RealtimePostsBridge` and `RealtimeNotificationsBridge`): the
+    // post rooms' counters and the feed signals on Mention's one connection, and the inbox with its badge on `/notifications`.
+    .task(id: session.accountId ?? "") {
+      guard let viewer = session.accountId else { return }
+      let stopLive = MentionLive.shared.follow(viewer: viewer)
+      let stopInbox = ActivityStore.shared.follow(session.client(language: locale.identifier), viewer: viewer)
+      defer {
+        stopLive()
+        stopInbox()
+      }
+      await Task.cancellation
+    }
+    // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
+    .task(id: session.accountId ?? "") { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
+    // Who the reader follows, once per account (the original's `useSeedViewerFollowStatuses`): one read of their graph seeds Oxy's follow
+    // store, so every Follow button paints Following from its first frame, even where a screen's own word on it is stale.
+    .task(id: session.accountId ?? "") { await OxyFollows.shared.seedViewerGraph(session.account) }
+    // What the post menu's rows read for the reader, once per account: their lanes ("Move to lane") and whether "Show less like this" is offered.
+    .task(id: session.accountId ?? "") { await PostMenuState.shared.load(session.client(language: locale.identifier), signedIn: session.signedIn) }
+    // The welcome gate (`WelcomeRedirectGate`): the reader's settings, once per account, and an account the server says has not been
+    // through `/welcome` sent there, back to where it was going after.
+    .task(id: session.accountId ?? "") { await ViewerSettings.shared.load() }
+    .task(id: "\(ViewerSettings.shared.needsWelcome)|\(pathname)") { welcomeGate(pathname) }
+    // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
+    .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
+    // Another account in front leaves the other reader's live room (`resetViewerState`).
+    .onChange(of: session.accountId ?? "") {
+      _, now in
+      LiveRoomSession.shared.viewerChanged(now)
+      // The previous reader's writes still on the wire change nothing when they answer.
+      PostEngagement.shared.viewerChanged()
+    }
+    // The app's one poll of who is live in a Syra room, while an avatar shows presence.
+    .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
+  }
+}
