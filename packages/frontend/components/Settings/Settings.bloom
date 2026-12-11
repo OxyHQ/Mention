@@ -115,6 +115,8 @@ public func settingsPageTitle(_ page: String) -> String? {
     return String(localized: "subscription.list.title", defaultValue: "Activity notifications")
   case "notifications":
     return String(localized: "settings.notifications.title", defaultValue: "Notifications")
+  case "privacy/close-friends":
+    return String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends")
   case "privacy/blocked":
     return String(localized: "settings.privacy.blockedProfiles", defaultValue: "Blocked profiles")
   case "privacy/hidden-words":

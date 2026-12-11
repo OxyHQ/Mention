@@ -1463,7 +1463,8 @@
         "description": "以匿名方式统计此设备上的个人资料访问和链接点击。只保存每日总数，绝不保存你是谁。除非你开启，否则保持关闭。"
       },
       "watchHistory": "观看记录",
-      "watchHistoryDesc": "查看、暂停或清除你看过的视频"
+      "watchHistoryDesc": "查看、暂停或清除你看过的视频",
+      "closeFriendsDesc": "选择谁能看到你的密友快拍"
     },
     "livePresence": {
       "title": "直播状态",
@@ -4578,6 +4579,17 @@
       "whoSpeaks": "谁可以发言",
       "goLive": "开始直播",
       "audioRoom": "你的直播是语音房间"
+    },
+    "closeFriends": {
+      "add": "添加",
+      "addLabel": "将{name}添加到密友",
+      "removeLabel": "将{name}从密友中移除",
+      "search": "搜索要添加的人",
+      "description": "只有此名单中的人能看到你分享给密友的快拍。添加或移除某人时不会通知任何人。",
+      "listTitle": "你的名单（{count}）",
+      "empty": "还没有密友",
+      "emptyDesc": "在上方搜索并添加他们。你的密友快拍只给他们看。",
+      "edit": "编辑密友"
     }
   },
   "videoUpload": {

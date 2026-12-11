@@ -4,6 +4,7 @@
 
 import Core
 import Home
+import MentionStories
 import Routes
 import Session
 import SettingsDialog
@@ -58,6 +59,8 @@ struct SettingsPageBody: View {
       InterestsSettingsPage()
     case "external-media":
       ExternalMediaSettingsPage()
+    case "privacy/close-friends":
+      CloseFriendsList()
     case "privacy/blocked":
       BlockedSettingsPage()
     case "privacy/restricted":

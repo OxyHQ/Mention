@@ -1463,7 +1463,8 @@
         "description": "Bu cihazdan yapılan profil ziyaretlerini ve bağlantı tıklamalarını anonim olarak sayar. Yalnızca günlük toplamlar tutulur, kim olduğunuz asla. Siz açmadıkça kapalıdır."
       },
       "watchHistory": "İzleme geçmişi",
-      "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle"
+      "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle",
+      "closeFriendsDesc": "Yakın Arkadaşlar hikayelerini kimin göreceğini seç"
     },
     "livePresence": {
       "title": "Canlı durumu",
@@ -4578,6 +4579,17 @@
       "whoSpeaks": "Kimler konuşabilir",
       "goLive": "Canlı yayına geç",
       "audioRoom": "Canlı yayının bir sesli oda"
+    },
+    "closeFriends": {
+      "add": "Ekle",
+      "addLabel": "{name} kişisini Yakın Arkadaşlara ekle",
+      "removeLabel": "{name} kişisini Yakın Arkadaşlardan çıkar",
+      "search": "Eklenecek kişileri ara",
+      "description": "Yakın Arkadaşlarla paylaştığın hikayeleri yalnızca bu listedeki kişiler görür. Birini eklediğinde ya da çıkardığında kimseye bildirilmez.",
+      "listTitle": "Listen ({count})",
+      "empty": "Henüz yakın arkadaş yok",
+      "emptyDesc": "Eklemek için yukarıda kişi ara. Yakın Arkadaşlar hikayelerin yalnızca onlar için.",
+      "edit": "Yakın Arkadaşları düzenle"
     }
   },
   "videoUpload": {

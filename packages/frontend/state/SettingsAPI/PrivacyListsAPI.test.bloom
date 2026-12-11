@@ -46,6 +46,23 @@ test("privacy lists: people are searched on Oxy, 20 at most") {
   #expect(search.query["limit"] == "20")
 }
 
+test("close friends: read, added and removed on Mention's stories, each listed with its name") {
+  let read = closeFriendsReadRequest()
+  #expect(!read.oxy)
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/stories/close-friends")
+  let add = closeFriendWriteRequest("u 1", on: true)
+  #expect(!add.oxy)
+  #expect(add.method == HTTPMethod.post)
+  #expect(add.path == "/stories/close-friends/u%201")
+  #expect(closeFriendWriteRequest("u1", on: false).method == HTTPMethod.delete)
+  let people = closeFriendAccounts(
+    try JSON.parse("{\"users\":[{\"id\":\"a\",\"username\":\"ada\",\"name\":{\"displayName\":\"Ada\"}},{}]}"),
+  )
+  #expect(people.map { $0.id } == ["a"])
+  #expect(people.first?.displayName == "Ada")
+}
+
 test("privacy lists: a relation's ids come from its key, an embedded account or the row") {
   let body = try JSON.parse(
     "[{\"_id\":\"r1\",\"blockedId\":{\"_id\":\"a\",\"username\":\"ada\"}},{\"blockedId\":\"b\"},{\"userId\":\"c\"},{}]",

@@ -279,6 +279,13 @@ public struct PrivacySettingsPage: View {
           }
           SettingsSection(none) {
             GroupedSection {
+              // Who sees the stories shared to Close friends (`/stories/close-friends`), as Instagram's Settings › Close friends.
+              GroupedSectionItem(String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.closeFriendsDesc", defaultValue: "Choose who sees your Close friends stories"))
+              .trailing(
+                privacyOpenButton(String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends"), "privacy/close-friends"),
+              )
               GroupedSectionItem(String(localized: "settings.privacy.restrictedProfiles", defaultValue: "Restricted profiles"))
               .wrapControl()
               .description(String(localized: "settings.privacy.restrictedProfilesDesc", defaultValue: "Limit interactions from specific people"))

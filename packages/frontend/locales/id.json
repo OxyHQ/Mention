@@ -1463,7 +1463,8 @@
         "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
       },
       "watchHistory": "Riwayat tontonan",
-      "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton"
+      "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton",
+      "closeFriendsDesc": "Pilih siapa yang melihat cerita Teman dekat Anda"
     },
     "livePresence": {
       "title": "Kehadiran live",
@@ -4578,6 +4579,17 @@
       "whoSpeaks": "Siapa yang bisa berbicara",
       "goLive": "Siaran langsung",
       "audioRoom": "Siaran langsungmu adalah ruang audio"
+    },
+    "closeFriends": {
+      "add": "Tambah",
+      "addLabel": "Tambahkan {name} ke teman dekat",
+      "removeLabel": "Hapus {name} dari teman dekat",
+      "search": "Cari orang untuk ditambahkan",
+      "description": "Hanya orang di daftar ini yang melihat cerita yang Anda bagikan ke Teman dekat. Tidak ada yang diberi tahu saat Anda menambah atau menghapus seseorang.",
+      "listTitle": "Daftar Anda ({count})",
+      "empty": "Belum ada teman dekat",
+      "emptyDesc": "Cari orang di atas untuk menambahkannya. Cerita Teman dekat Anda hanya untuk mereka.",
+      "edit": "Edit teman dekat"
     }
   },
   "videoUpload": {

@@ -1463,7 +1463,8 @@
         "description": "Profilbesuche und Link-Klicks von diesem Gerät werden anonym gezählt. Gespeichert werden nur Tagessummen, nie wer du bist. Aus, bis du es einschaltest."
       },
       "watchHistory": "Wiedergabeverlauf",
-      "watchHistoryDesc": "Angesehene Videos ansehen, pausieren oder löschen"
+      "watchHistoryDesc": "Angesehene Videos ansehen, pausieren oder löschen",
+      "closeFriendsDesc": "Wähle, wer deine Storys für enge Freunde sieht"
     },
     "livePresence": {
       "title": "Live-Präsenz",
@@ -4578,6 +4579,17 @@
       "whoSpeaks": "Wer sprechen darf",
       "goLive": "Live gehen",
       "audioRoom": "Dein Live ist ein Audioraum"
+    },
+    "closeFriends": {
+      "add": "Hinzufügen",
+      "addLabel": "{name} zu engen Freunden hinzufügen",
+      "removeLabel": "{name} aus engen Freunden entfernen",
+      "search": "Personen zum Hinzufügen suchen",
+      "description": "Nur die Personen auf dieser Liste sehen die Storys, die du mit engen Freunden teilst. Niemand wird benachrichtigt, wenn du jemanden hinzufügst oder entfernst.",
+      "listTitle": "Deine Liste ({count})",
+      "empty": "Noch keine engen Freunde",
+      "emptyDesc": "Suche oben nach Personen, um sie hinzuzufügen. Deine Storys für enge Freunde sind nur für sie.",
+      "edit": "Enge Freunde bearbeiten"
     }
   },
   "videoUpload": {

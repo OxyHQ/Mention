@@ -1463,7 +1463,8 @@
         "description": "Count profile visits and link clicks anonymously from this device. Only daily totals are kept, never who you are. Off unless you turn it on."
       },
       "watchHistory": "Watch history",
-      "watchHistoryDesc": "See, pause or clear the videos you watched"
+      "watchHistoryDesc": "See, pause or clear the videos you watched",
+      "closeFriendsDesc": "Choose who sees your Close friends stories"
     },
     "livePresence": {
       "title": "Live presence",
@@ -4578,6 +4579,17 @@
       "whoSpeaks": "Who can speak",
       "goLive": "Go live",
       "audioRoom": "Your live is an audio room"
+    },
+    "closeFriends": {
+      "add": "Add",
+      "addLabel": "Add {name} to close friends",
+      "removeLabel": "Remove {name} from close friends",
+      "search": "Search people to add",
+      "description": "Only the people on this list see the stories you share to Close friends. No one is told when you add or remove them.",
+      "listTitle": "Your list ({count})",
+      "empty": "No close friends yet",
+      "emptyDesc": "Search for people above to add them. Your Close friends stories are only for them.",
+      "edit": "Edit close friends"
     }
   },
   "videoUpload": {

@@ -1484,7 +1484,8 @@
         "description": "Compta de manera anònima les visites a perfils i els clics en enllaços des d'aquest dispositiu. Només es desen totals diaris, mai qui ets. Desactivat tret que l'activis."
       },
       "watchHistory": "Historial de reproduccions",
-      "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist"
+      "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist",
+      "closeFriendsDesc": "Tria qui veu les teves stories per a Millors amics"
     },
     "livePresence": {
       "title": "Presència en directe",
@@ -4632,6 +4633,17 @@
       "whoSpeaks": "Qui pot parlar",
       "goLive": "Fes un directe",
       "audioRoom": "El teu directe és una sala d'àudio"
+    },
+    "closeFriends": {
+      "add": "Afegeix",
+      "addLabel": "Afegeix {name} a millors amics",
+      "removeLabel": "Treu {name} de millors amics",
+      "search": "Cerca persones per afegir",
+      "description": "Només les persones d'aquesta llista veuen les stories que comparteixes amb Millors amics. Ningú no rep cap avís quan afegeixes o treus algú.",
+      "listTitle": "La teva llista ({count})",
+      "empty": "Encara no tens millors amics",
+      "emptyDesc": "Cerca persones a dalt per afegir-les. Les teves stories per a Millors amics són només per a elles.",
+      "edit": "Edita millors amics"
     }
   },
   "videoUpload": {

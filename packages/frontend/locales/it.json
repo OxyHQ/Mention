@@ -1484,7 +1484,8 @@
         "description": "Conta in modo anonimo le visite ai profili e i clic sui link da questo dispositivo. Vengono conservati solo i totali giornalieri, mai chi sei. Disattivato finché non lo attivi."
       },
       "watchHistory": "Cronologia visualizzazioni",
-      "watchHistoryDesc": "Vedi, metti in pausa o cancella i video che hai guardato"
+      "watchHistoryDesc": "Vedi, metti in pausa o cancella i video che hai guardato",
+      "closeFriendsDesc": "Scegli chi vede le tue storie per gli amici più stretti"
     },
     "livePresence": {
       "title": "Presenza live",
@@ -4632,6 +4633,17 @@
       "whoSpeaks": "Chi può parlare",
       "goLive": "Vai in diretta",
       "audioRoom": "La tua diretta è una stanza audio"
+    },
+    "closeFriends": {
+      "add": "Aggiungi",
+      "addLabel": "Aggiungi {name} agli amici più stretti",
+      "removeLabel": "Rimuovi {name} dagli amici più stretti",
+      "search": "Cerca persone da aggiungere",
+      "description": "Solo le persone in questa lista vedono le storie che condividi con gli amici più stretti. Nessuno viene avvisato quando aggiungi o rimuovi qualcuno.",
+      "listTitle": "La tua lista ({count})",
+      "empty": "Ancora nessun amico più stretto",
+      "emptyDesc": "Cerca persone qui sopra per aggiungerle. Le tue storie per gli amici più stretti sono solo per loro.",
+      "edit": "Modifica amici più stretti"
     }
   },
   "videoUpload": {
