@@ -251,7 +251,7 @@ public struct ProfileScreen: View {
   /// this handle while it is read.
   func publication() -> Bool {
     guard let account = user else { return ProfileLayoutMemory.shared.publication(username) }
-    return profileIsPublication(kind: account.kind, isFederated: profileIsFederated(account), stored: design?.profileLayout)
+    return profileIsPublication(isFederated: profileIsFederated(account), stored: design?.profileLayout)
   }
 
   /// Oxy's API as the reader, in the reader's language.
@@ -522,7 +522,7 @@ public struct ProfileScreen: View {
       user = found
       design = read
       load = .loaded
-      let isPublication = profileIsPublication(kind: found.kind, isFederated: profileIsFederated(found), stored: read?.profileLayout)
+      let isPublication = profileIsPublication(isFederated: profileIsFederated(found), stored: read?.profileLayout)
       ProfileLayoutMemory.shared.remember(username, publication: isPublication)
       // One anonymous visit of a local profile that is not the reader's own (`useReportProfileVisit`); whether anything is sent at all
       // is the device's consent, in the reporter.

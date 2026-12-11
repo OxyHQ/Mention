@@ -1,6 +1,6 @@
 // A publication's profile header (`components/Profile/PublicationHeader.bloom`, the channel page's masthead before channels
 // became Allo's), as pure views: the same file on the web and on Android. A profile whose layout is Publication
-// (`ProfileLayout`: an organization's or a channel's by default, any account's by choice) is drawn with it at `/@<handle>`.
+// (`ProfileLayout`, the account's own choice; the accounts that were channels have it recorded) is drawn with it at `/@<handle>`.
 // A CENTRED masthead: the avatar on top, then the name, then the handle, then what the account is, each centred under the
 // last, and under it the follow control (`PublicationActions`).
 //

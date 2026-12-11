@@ -62,8 +62,8 @@ struct ChannelBylineSettings: View {
   }
 }
 
-/// A channel's profile layout (`ProfileLayoutRow`): how its page at `/@<handle>` looks, a publication unless its operators chose the
-/// standard page; read from and saved to the channel's settings document, the answer written straight into the select.
+/// A channel's profile layout (`ProfileLayoutRow`): how its page at `/@<handle>` looks, Standard unless its operators chose Publication
+/// (a channel that was one already has it recorded); read from and saved to the channel's settings document, the answer written straight into the select.
 struct ChannelProfileLayoutSettings: View {
   let accountId: String
   private let session = MentionSession.shared
@@ -98,7 +98,7 @@ struct ChannelProfileLayoutSettings: View {
   var body: some View {
     GroupedSection {
       ProfileLayoutRow(
-        selected: profileLayout(kind: "channel", isFederated: false, stored: layout),
+        selected: profileLayout(isFederated: false, stored: layout),
         disabled: !read || saving,
         onChange: { value in save(value) },
       )
