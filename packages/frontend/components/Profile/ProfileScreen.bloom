@@ -244,6 +244,8 @@ public struct ProfileScreen: View {
   /// The reader operates this account (`useOperatesAccount`: an organization, project, bot or channel they may speak as): its "…" menu
   /// offers no mute or block and its Report is disabled. Read only for an account that could be operated, and no until read.
   @State private var operates: Bool = false
+  /// The owner's picker of the pinned song or show is open.
+  @State private var mediaPickerOpen: Bool = false
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
@@ -494,6 +496,12 @@ public struct ProfileScreen: View {
     writersReading = false
   }
 
+  /// The account's design read again (the owner just changed what it pins), the rest kept.
+  func readDesign() async {
+    guard let account = user else { return }
+    if let read = try? await profileDesign(reader(), account.id) { design = read }
+  }
+
   func readProfile() async {
     load = .loading
     do {
@@ -597,6 +605,7 @@ public struct ProfileScreen: View {
           href in
           if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
         },
+        onEditMedia: isOwn() ? { mediaPickerOpen = true } : none,
       )
     } else {
       ProfileSummary(
@@ -622,6 +631,7 @@ public struct ProfileScreen: View {
           href in
           if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
         },
+        onEditMedia: isOwn() ? { mediaPickerOpen = true } : none,
       )
     }
   }
@@ -910,6 +920,19 @@ public struct ProfileScreen: View {
     .documentLink("canonical", pageHead.canonical)
     .documentStructuredData(pageHead.structuredData)
     .task(id: username) { await readProfile() }
+    .sheet(
+      mediaPickerOpen,
+      {
+        BottomSheet {
+          ProfileMediaPicker(
+            current: design?.profileMedia,
+            onClose: { mediaPickerOpen = false },
+            onSaved: { Task { await readDesign() } },
+          )
+        }
+      },
+      { onDismiss: { mediaPickerOpen = false } },
+    )
     // A video just uploaded shows "Processing…" on the creator's own tab, which is read again every 15 seconds until the server
     // says it is ready (its adaptive stream made).
     .task(id: processingKey()) {
@@ -1066,6 +1089,8 @@ struct ProfileSummary: View {
   var onTab: (String) -> Void = { _ in }
   /// A bio's link, mention or tag (an address, or the app's path).
   var onLink: (String) -> Void = { _ in }
+  /// The owner's pencil on the pinned song or show: the picker.
+  var onEditMedia: (() -> Void)? = none
 
   /// The avatar in its story ring while the account has stories up the reader may see. It asks only whether they have some
   /// (`hasStories`): the ring reads the stories itself, so a seen mark or a heart does not draw it, and its open viewer, again.
@@ -1136,6 +1161,7 @@ struct ProfileSummary: View {
           onLink: onLink,
           mutuals: mutuals,
           onMutualsPress: { onConnections(.inCommon) },
+          onEditMedia: onEditMedia,
         )
         // The highlights under the bio, above the tabs (Instagram's place for them).
         ProfileHighlights(

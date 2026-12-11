@@ -16,6 +16,17 @@ public struct ProfilePinnedMedia: Codable, Equatable {
   public var previewUrl: String? = none
   /// A show's page on Syra.
   public var showUrl: String? = none
+  /// The Syra ids, a song's start and length: what the owner's picker starts from.
+  public var syraTrackId: String? = none
+  public var syraPodcastId: String? = none
+  public var startSec: Int? = none
+  public var durationSec: Double? = none
+}
+
+/// The viewer's own pinned media in their settings document (`profileCustomization.profileMedia`), none when nothing is pinned.
+public func viewerPinnedMedia(_ document: [String: JSONValue]) -> ProfilePinnedMedia? {
+  guard let raw = document["profileCustomization"]?["profileMedia"], raw.object?["type"]?.string != none else { return none }
+  return try? ProfilePinnedMedia.decode(raw, "ProfilePinnedMedia")
 }
 
 /// The preview's play and pause disc (`SongPreviewButton`, `md`: 36 points): Bloom's Button, solid in the accent and round, its own

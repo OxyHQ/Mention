@@ -114,9 +114,13 @@ Avisos:
   `/c/<handle>/about` dejan de existir, sin redirección (la página «no encontrada»). Siguen en `/c/<handle>/` los ajustes,
   insights y tienda de quien opera un canal. El backend (columna, migraciones, API, cabecera SEO) es el PR
   [#2635](https://github.com/OxyHQ/Mention/pull/2635).
-- ❌ La pestaña Experiencia dice «Coming soon» (`ProfileScreen.bloom`).
-- 🟡 Editar perfil funciona, salvo el selector de canción o programa fijado, que abre mention.org
-  (`AccountPages.bloom`).
+- ❌ La pestaña Experiencia dice «Coming soon» (`ProfileScreen.bloom`). La original lee y escribe la experiencia en la API
+  de Clarity y los empleadores en el directorio de organizaciones de Oxy, que la app Bloom aún no llama: espera la
+  aprobación de esa llamada entre productos. Jobs y Tienda ya los dibuja su módulo (`profileHostedPage`).
+- ✅ Editar perfil, con el selector de canción o programa fijado (`ProfileMediaPicker.bloom`, portada de `MediaPickerSheet`):
+  Canción o Podcast sobre el catálogo de Syra (`GET /profile/media/search`), escuchar el avance, elegir dónde empieza y
+  Guardar o Quitar (`PUT /profile/settings`). Lo abren Editar perfil y el lápiz de tu propio perfil. Editar perfil leía
+  la canción fijada de un campo que no existe y siempre ofrecía «Añadir»; ahora la lee de `profileCustomization`.
 - ✅ Menú «…» del perfil: Poke (pasa a «Unpoke» al momento y vuelve si el servidor falla), Silenciar,
   Bloquear (pregunta antes) y Denunciar (la hoja de denuncia) hacen lo de la original; sin sesión abren
   el inicio de sesión (`ProfileModeration.bloom`).
@@ -457,12 +461,14 @@ mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados d
 - `bloom check` avisa ahora también de: `Text`/`Icon` pulsables dibujados como botón, nombres en filas sin `lines(…)` y cajas
   vacías o `Spacer()` con tamaño.
 
-Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`), el botón Seguir de cuentas de
-Mastodon/Bluesky en la búsqueda, el aviso «invita a tus contactos» de seguidores, las personas de la red de origen en «Me
-gusta»/«Reposts» y los colores literales de las salas en directo. Los títulos de `BaseWidget` y de Pokes son encabezados de
-sección (otro trabajo). ~~Adjunto de podcast~~ (`PostPodcastCard`). ~~Toque en las marcas de editado y privado~~: cada una es un
-botón que dice lo que significa, como la original («This post was edited», «Only visible to the people mentioned»); el
-historial de ediciones no es público, así que el lápiz no abre ninguno.
+Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`) y los colores literales de las salas
+en directo. Los títulos de `BaseWidget` y de Pokes son encabezados de sección (otro trabajo). ~~Adjunto de podcast~~
+(`PostPodcastCard`). ~~Toque en las marcas de editado y privado~~: cada una es un botón que dice lo que significa, como la
+original («This post was edited», «Only visible to the people mentioned»); el historial de ediciones no es público, así que el
+lápiz no abre ninguno. Ya estaban hechos: el botón Seguir de cuentas de Mastodon/Bluesky en la búsqueda
+(`ExternalActorFollowButton.bloom`), las personas de la red de origen en «Me gusta»/«Reposts» con su Seguir
+(`EngagementScreen.bloom`) y el aviso «invita a tus contactos», que la original pone en «Quizá conozcas», no en seguidores
+(`ConnectionsScreen.bloom`).
 
 Quedan:
 

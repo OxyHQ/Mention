@@ -226,26 +226,14 @@ struct ProfileHeaderSection: View {
 }
 
 /// The pinned song or show (`PinnedMediaSection.bloom`): the current pick as the profile draws it for its owner, or "Add" when there is
-/// none. The picker (`MediaPickerSheet`) is the profile's and is not in this app yet: it is mention.org's Edit profile meanwhile.
+/// none. Either opens the picker (`ProfileMediaPicker`) in a sheet.
 struct PinnedMediaSection: View {
   private let settings = ViewerSettings.shared
-  @Environment(\.openURL) private var openURL
+  @State private var pickerOpen = false
 
-  /// The viewer's settings' `profileMedia`, none when nothing is pinned.
-  func media() -> ProfilePinnedMedia? {
-    guard let raw = settings.document["profileMedia"]?.object, let type = raw["type"]?.string else { return none }
-    return ProfilePinnedMedia(
-      type: type,
-      title: raw["title"]?.string ?? "",
-      artist: raw["artist"]?.string,
-      author: raw["author"]?.string,
-      artworkUrl: raw["artworkUrl"]?.string,
-      previewUrl: raw["previewUrl"]?.string,
-      showUrl: raw["showUrl"]?.string,
-    )
-  }
+  func media() -> ProfilePinnedMedia? { viewerPinnedMedia(settings.document) }
 
-  func openPicker() { webOpener(openURL)("/settings/edit-profile") }
+  func openPicker() { pickerOpen = true }
 
   var body: some View {
     VStack {
@@ -268,6 +256,11 @@ struct PinnedMediaSection: View {
     }
     .padding(.horizontal, .xl)
     .padding(.vertical, .md)
+    .sheet(
+      pickerOpen,
+      { BottomSheet { ProfileMediaPicker(current: media(), onClose: { pickerOpen = false }) } },
+      { onDismiss: { pickerOpen = false } },
+    )
   }
 }
 
