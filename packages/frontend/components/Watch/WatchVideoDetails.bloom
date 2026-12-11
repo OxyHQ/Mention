@@ -37,6 +37,9 @@ public struct WatchVideoDetails: View {
   private let session = MentionSession.shared
   private let state = WatchState.shared
   private let viewport = Viewport.shared
+  /// The reader's writes over the post (a like, a downvote the moment the press lands, over the counters its room said): the like as
+  /// the feed's row draws it (`PostActions`), so a press shows at once, everywhere the post is drawn, and a failed write takes it back.
+  private let engagement = PostEngagement.shared
   /// The comments open: inline under the details on a wide window, a sheet over the page on a phone.
   @State private var showComments: Bool = false
   @State private var expanded: Bool = false
@@ -144,7 +147,9 @@ public struct WatchVideoDetails: View {
   /// its count rolling); then Share, Ask Alia, Save and the post's menu, each its own island. Across the column, scrolling when they
   /// do not fit.
   func actions(_ heading: String) -> View {
-    let likes = Int(post.engagement.likes ?? 0)
+    let likes = engagement.count(post.id, "likes", shown: Int(post.engagement.likes ?? 0))
+    let liked = engagement.state(post.id, "liked", shown: post.viewerState.isLiked)
+    let downvoted = engagement.state(post.id, "downvoted", shown: post.viewerState.isDownvoted)
     let saved = saving.saved()
     ScrollArea {
       HStack(alignment: .center, spacing: .sm) {
@@ -152,7 +157,7 @@ public struct WatchVideoDetails: View {
           ActionBar {
             Action(.like, String(localized: "videos.like", defaultValue: "Like"))
             .count(likes)
-            .active(post.viewerState.isLiked)
+            .active(liked)
             .tint(.error)
             .popOnActivate()
             .rollCount()
@@ -161,7 +166,7 @@ public struct WatchVideoDetails: View {
           .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
           Button(Icon(.arrowDownS))
           .iconOnly()
-          .selected(post.viewerState.isDownvoted)
+          .selected(downvoted)
           .label(String(localized: "postActions.downvote", defaultValue: "Downvote"))
           .onPress { postToggleDownvote(post) }
         }
