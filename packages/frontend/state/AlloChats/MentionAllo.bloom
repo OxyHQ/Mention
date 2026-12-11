@@ -1,11 +1,14 @@
-// Mention on Android and iOS as a device of the reader's Allo chats (Allo's ADR 0003): signed in with Oxy, it registers
-// itself the first time it needs chat (the share sheet's Send), with no prompt, and sends a post to people at once,
-// Instagram Direct's way. Every key stays in Allo's engine (AlloSDK's `AlloChat`); Mention hands it the reader's Oxy
-// session and Oxy's assertion that this is Mention. Whoever has no device yet is handed a link into Allo instead.
+// Mention as a device of the reader's Allo chats (Allo's ADR 0003), on Android, iOS and the web alike, as X Chat is part of x.com:
+// signed in with Oxy, it registers itself the first time it needs chat (the chats or the share sheet's Send), with no prompt, and
+// sends a post to people at once, Instagram Direct's way. Every key stays in Allo's engine (AlloSDK's `AlloChat`, sealed under a
+// `SecretVault` key: the Keystore and the keychain on a phone, a non-extractable WebCrypto key in IndexedDB on the web); Mention hands
+// it the reader's Oxy session and Oxy's assertion that this is Mention (Play Integrity on Android, the page's own origin on the web).
+// Whoever has no device yet is handed a link into Allo instead. The engine (OpenMLS, wasm on the web) loads only when the device first
+// starts: never with Mention's first page.
 //
 // The chats (`/chat`, `/chat/<id>`) go where AlloSDK's rule says (`alloChatPlaceHere`, one place for it): with Allo installed on the
-// phone they open in Allo at the same place, and this device takes no chat notifications; without it, AlloSDK's chat screens run
-// here, with a quiet invitation to get Allo. The share sheet sends directly either way.
+// phone they open in Allo at the same place, and this device takes no chat notifications; otherwise (a phone without Allo, the web)
+// AlloSDK's chat screens run here, a phone's with a quiet invitation to get Allo. The share sheet sends directly either way.
 
 import AlloChat
 import AlloInbox
@@ -53,11 +56,10 @@ public final class MentionAllo {
 }
 
 /// The chats, as the rule places them: Allo at the same place when it is installed, else AlloSDK's screens over the reader's device.
-/// The route hands in its navigation: `onOpen` pushes a conversation, `onProfile` opens a person; `onFollow` is the web's.
+/// The route hands in its navigation: `onOpen` pushes a conversation, `onProfile` opens a person.
 public struct MentionChatsScreen: View {
   let conversationId: String?
   let onOpen: (String) -> Void
-  let onFollow: (String?) -> Void
   let onProfile: (AlloRecipient) -> Void
   @Environment(\.locale) private var locale
 
@@ -72,12 +74,5 @@ public struct MentionChatsScreen: View {
         AlloInboxScreen(chat: chat, people: mentionAlloPeople(language: locale.identifier), onOpen: onOpen, invitation: place == AlloChatPlace.inApp)
       }
     }
-  }
-}
-
-/// Nothing on Android and iOS: the device is Mention itself (`MentionAllo.chat`), no frame.
-public struct MentionAlloFrame: View {
-  public var body: some View {
-    EmptyView()
   }
 }

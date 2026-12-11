@@ -38,6 +38,7 @@ import lazy { CommunityNoteSheet } from "CommunityNotes"
 import lazy { PostInsightsSheetHost } from "Insights"
 import lazy { AddToListSheetHost } from "Lists"
 import lazy { LiveRoomDock, LiveRoomSheetHost } from "LiveRooms"
+import lazy { PostSendSheetHost } from "Post"
 import lazy { AddToStarterPackSheetHost } from "StarterPacks"
 import lazy { StoryShareSheetHost } from "StoryMaker"
 
@@ -260,7 +261,7 @@ struct RootLayout: View {
           .sheet(PostMenuState.shared.listsPerson != none, { Deferred { AddToListSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
           .sheet(PostMenuState.shared.starterPacksPerson != none, { Deferred { AddToStarterPackSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
           // A post's share sheet (the send plane and Share of its bar): "Send to" Allo's grid of people, then the actions.
-          .sheet(PostSend.shared.open, { PostSendSheetHost() }, { onDismiss: { PostSend.shared.close() } })
+          .sheet(PostSend.shared.open, { Deferred { PostSendSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostSend.shared.close() } })
           // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the pages change; folded, its dock.
           .sheet(LiveRoomSession.shared.expanded, { Deferred { LiveRoomSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { LiveRoomSession.shared.collapse() } })
           // "Add to your story" from a post's or a clip's Share (the web makes stories too): the story editor full screen.

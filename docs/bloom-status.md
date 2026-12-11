@@ -240,23 +240,28 @@ Avisos:
   [`cea4af71f`](https://github.com/OxyHQ/Mention/commit/cea4af71f),
   [`8141bc74f`](https://github.com/OxyHQ/Mention/commit/8141bc74f).
 
-### Chat (`/chat`, los chats de Allo) — 🟡 nuevo; espera a que Allo publique su backend nuevo
+### Chat (`/chat`, los chats de Allo) — 🟡 nuevo
 
 - ✅ Destino «Chat» en la barra lateral y en el cajón (solo con sesión), sin pestaña abajo. Rutas `/chat` (los chats
   recientes) y `/chat/<id>` (una conversación), una sola pantalla (`app/chat/[[id]].bloom`). Sin sesión, el aviso para
   entrar.
 - ✅ Las pantallas son del SDK de Allo (`AlloInboxScreen`, `AlloConversationScreen`); Mention solo pasa la sesión y la
   navegación. Dónde se ven lo decide una función del SDK (`alloChatPlaceHere`):
-  - web: siempre dentro de Mention. Mientras Allo no sirva su frame (`ALLO_FRAME_LIVE`), una tarjeta dice que los chats
-    se abren en Allo, con el enlace. Nunca datos inventados.
+  - web: las mismas pantallas del SDK dentro de la página de Mention, como X Chat en x.com (sin iframe, decisión del
+    dueño del 2026-12-11). La web de Mention es un dispositivo propio: el motor (OpenMLS en wasm) carga solo al abrir
+    Chat o al enviar, nunca con la primera página; las llaves, selladas con `SecretVault` (IndexedDB y una llave
+    WebCrypto no extraíble); el registro, con el origen de la página como prueba (`localhost` no está en la lista de
+    Oxy, así que en el servidor de desarrollo dice «Los chats aún no están disponibles»). La compilación web necesita el
+    motor compilado antes (`Allo/packages/engine/scripts/build-wasm.sh`; los flujos de despliegue ya lo hacen).
   - Android sin Allo instalado: las pantallas del SDK dentro de Mention, con «Descargar Allo».
   - Android con Allo instalado: abre Allo en el mismo sitio (`allo://c/<id>`) y el dispositivo de Mention no recibe
     avisos de chat (`notify`). Allo se busca con `InstalledApps` de Bloom (`you.allo.app` en `queries`).
 - ✅ Enviar un post desde la hoja de compartir sigue saliendo directo de Mention; lo enviado aparece en Chat (el
   mismo `AlloChat`).
 - ✅ `/chat` es `noindex` (la cabecera de la app y `appRoutePolicy` del backend).
-- 🟡 Hasta que Allo despliegue su API nueva, el dispositivo no puede registrarse: la pantalla dice «Los chats aún no
-  están disponibles» con Reintentar.
+- ✅ El backend nuevo de Allo está en producción (2026-12-11): con sesión, la web y Android se registran solos la
+  primera vez. Sin registro posible (sin sesión de Oxy válida o sin aserción de la app), la pantalla dice «Los chats aún
+  no están disponibles» con Reintentar.
 - ❌ Lista y conversación lado a lado en pantallas anchas: el shell de Bloom aún no tiene esa división.
 - Probado en el Pixel (web, móvil y escritorio) con datos de prueba en una vista temporal; Android no se probó en el
   dispositivo (la cuenta del Pixel es de solo lectura).

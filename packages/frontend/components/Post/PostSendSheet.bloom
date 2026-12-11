@@ -2,9 +2,8 @@
 // then the ones they follow, or Oxy's directory while they search), and under it the actions: Add to your story where stories are made,
 // Copy link and Share (the system's sheet). Choosing people swaps the actions for a message line and Send, which sends the post's
 // permalink and the words to each of them at once, Instagram Direct's way: Mention is a device of the reader's Allo chats
-// (`MentionAllo`, Allo's ADR 0003), registered silently the first time. Whoever has no device yet is handed to Allo instead (one
-// person opens their conversation with it as a draft, several open Allo's picker). On the web Mention holds no key: the sheet
-// frames Allo's page (`MentionAlloFrame`), which sends for it once Allo serves it, and hands everyone a link until then. The send
+// (`MentionAllo`, Allo's ADR 0003, on the web as on a phone), registered silently the first time. Whoever has no device yet is
+// handed to Allo instead (one person opens their conversation with it as a draft, several open Allo's picker). The send
 // plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's own picker and Share the system's
 // sheet, as before.
 
@@ -80,28 +79,4 @@ public final class PostSend {
     }),
   )
   return actions
-}
-
-/// The root's one share sheet (`PostSend`): the grid and the actions over the post that opened it.
-public struct PostSendSheetHost: View {
-  private let send = PostSend.shared
-  @Environment(\.locale) private var locale
-
-  var body: some View {
-    BottomSheet {
-      MentionAlloFrame()
-      if let post = send.post {
-        AlloSendSheet(
-          link: postPermalink(post.id),
-          people: postSendPeople(language: locale.identifier),
-          actions: postSendActions(post, close: { send.close() }),
-          onSent: { send.close() },
-          direct: MentionAllo.shared.direct(),
-        )
-        .id(post.id)
-      }
-    }
-    .presentationDetents([.medium, .large])
-    .label(String(localized: "videos.share", defaultValue: "Share"))
-  }
 }

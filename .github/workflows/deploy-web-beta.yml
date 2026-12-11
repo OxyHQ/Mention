@@ -35,6 +35,8 @@ env:
   RELEASE_SHA: ${{ github.sha }}
   # The compiler's pinned toolchain, as Bloom's own CI pins it (language-compiler-binaries.yml).
   RUST_TOOLCHAIN: 1.99.0
+  # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
+  ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
 
 jobs:
@@ -161,6 +163,38 @@ jobs:
           key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
       - name: Put the compiler on PATH
         run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+      # Allo's chat engine (OpenMLS, as wasm): Mention's web is a device of the reader's chats (Allo's ADR 0003), so the build
+      # bundles the engine, a chunk of its own that loads only when the chats open or a post is sent, never with the first
+      # page. It is built from the Allo checkout above (`build-wasm.sh` writes its glue and bytes beside AlloEngine's loader;
+      # neither is committed), with the engine's own toolchain; cargo's cache keeps a rebuild to the engine's crate.
+      - name: Restore the chat engine's cargo cache
+        id: engine-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Allo/packages/engine/target
+          key: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-${{ hashFiles('Allo/packages/engine/Cargo.lock') }}
+          restore-keys: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-
+      - name: Build Allo's chat engine for the web
+        working-directory: Allo/packages/engine
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$ALLO_ENGINE_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          RUSTUP_TOOLCHAIN="$ALLO_ENGINE_TOOLCHAIN" ./scripts/build-wasm.sh
+          test -s bloom/bindings/AlloEngineWeb/web/allo_engine_wasm.js
+      - name: Save the chat engine's cargo cache
+        if: steps.engine-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Allo/packages/engine/target
+          key: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-${{ hashFiles('Allo/packages/engine/Cargo.lock') }}
       # The gate: nothing is uploaded unless the target is Mention's own Worker and the app checks,
       # passes its tests and builds.
       - name: Check the Worker target
