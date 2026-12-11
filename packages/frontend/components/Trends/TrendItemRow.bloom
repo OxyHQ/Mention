@@ -84,18 +84,12 @@ public struct TrendItemRow: View {
   /// shows gaps once a trend is hidden); none where an ordinal means nothing.
   var ordinal: Int? = none
 
-  /// The badge's fill and ink by tone.
+  /// The badge (TrendItemRow's pill): Bloom's `Badge`, its tone the trend's (hot: danger, new: the accent, else neutral).
   func badgeView(_ badge: TrendBadge) -> View {
-    Text(badge.text)
-    .font("11")
-    .weight(.semibold)
-    .foreground(badge.tone == "hot" ? .destructive : badge.tone == "new" ? .primary : .muted)
-    .padding(.horizontal, "6")
-    .padding(.vertical, .xxs)
-    .background(
-      badge.tone == "hot" ? "destructive/10" : badge.tone == "new" ? "primary/10" : "mutedFill",
-    )
-    .corner(.full)
+    Badge(badge.text)
+    .style(.subtle)
+    .tint(badge.tone == "hot" ? .danger : badge.tone == "new" ? .accent : .neutral)
+    .size("label-small")
   }
 
   var body: some View {

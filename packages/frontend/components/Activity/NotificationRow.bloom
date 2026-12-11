@@ -20,8 +20,6 @@ public let NOTIFICATION_BADGE_GAP = 2.0
 public let NOTIFICATION_BADGE_CENTRE = NOTIFICATION_AVATAR + 2.0 - NOTIFICATION_BADGE / 2.0
 /// The still at the row's end (`THUMBNAIL_SIZE`).
 let NOTIFICATION_THUMBNAIL = 48.0
-/// The unread dot.
-let NOTIFICATION_DOT = 8.0
 
 /// A face of a group's strip, as Bloom's AvatarGroup reads it.
 struct NotificationFace {
@@ -68,7 +66,7 @@ struct NotificationBadge: View, Equatable {
     let role = notificationBadgeRole(type)
     ZStack {
       ZStack {
-        Icon(glyph()).size(.xs).foregroundStyle(.white)
+        Icon(glyph()).size(.xs).foregroundStyle(.onPrimary)
       }
       .frame(width: NOTIFICATION_BADGE - NOTIFICATION_BADGE_GAP * 2.0, height: NOTIFICATION_BADGE - NOTIFICATION_BADGE_GAP * 2.0)
       .background(role == "success" ? .success : (role == "warning" ? .warning : .primary))
@@ -212,7 +210,7 @@ public struct NotificationRow: View {
                       Card {
                         HStack(alignment: .center, spacing: .sm) {
                           avatar(a, small: true)
-                          Text(notificationActorLabel(a)).font("14").weight(.bold).lineLimit(1)
+                          Text(notificationActorLabel(a)).font("14").weight(.bold).lineLimit(1).shrink(.normal)
                         }
                       }
                       .style(.plain)
@@ -275,11 +273,8 @@ public struct NotificationRow: View {
           .accessibilityHidden()
         }
         if group.hasUnread {
-          VStack(spacing: .none) {}
-          .frame(width: NOTIFICATION_DOT, height: NOTIFICATION_DOT)
-          .background(.primary)
-          .corner(.full)
-          .alignSelf(.center)
+          // The unread mark: Bloom's Badge dot in the accent.
+          Badge().dot().tint(.accent).alignSelf(.center)
         }
       }
       .padding(.all, .md)

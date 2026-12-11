@@ -53,10 +53,11 @@ public struct PostCommerceCard: View, Equatable {
               }
             }
           }
-          Text(String(localized: "commerce.continue", defaultValue: "Continue on Mercaria"))
-          .font("14")
-          .foregroundStyle(.primary)
-          .padding(.vertical, .sm)
+          Button(String(localized: "commerce.continue", defaultValue: "Continue on Mercaria"))
+          .style(.plain)
+          .tint(.accent)
+          .size(.compact)
+          .alignSelf(.start)
           .onPress { onContinue() }
         } else {
           Text(

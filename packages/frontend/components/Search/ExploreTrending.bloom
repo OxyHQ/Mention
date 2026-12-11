@@ -209,16 +209,13 @@ public struct ExploreTrending: View {
   func header() -> View {
     VStack(spacing: .sm) {
       if !summary.isEmpty { Text(summary).font(.xs).leading("18px").foreground(.muted) }
-      Card {
-        HStack(spacing: .xs) {
-          Icon(.nodeTree).size("14").foreground(.primary)
-          Text(String(localized: "trendGraph.openLink", defaultValue: "How these trends relate"))
-          .font(.xs)
-          .foreground(.primary)
-        }
-        .align(.center)
+      Button {
+        Icon(.nodeTree)
+        Text(String(localized: "trendGraph.openLink", defaultValue: "How these trends relate"))
       }
       .style(.plain)
+      .tint(.accent)
+      .size(.compact)
       .alignSelf(.start)
       .onPress { onOpen(.trendGraph) }
     }

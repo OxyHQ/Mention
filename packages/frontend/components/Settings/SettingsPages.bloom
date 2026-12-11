@@ -791,15 +791,8 @@ struct FederationBlockCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
       HStack(alignment: .top, spacing: .md) {
-        Text(block.domain).font("16").weight(.semibold).grow()
-        Text(federationSeverityLabel(block.severity))
-        .font(.xs)
-        .weight(.medium)
-        .foregroundStyle(.muted)
-        .padding(.horizontal, "10")
-        .padding(.vertical, .xs)
-        .background(.mutedFill)
-        .corner(.full)
+        Text(block.domain).font("16").weight(.semibold).lineLimit(1).grow().shrink(.normal)
+        Badge(federationSeverityLabel(block.severity)).style(.subtle).tint(.neutral).size("label-small")
       }
       if block.source == "policy" {
         Text(block.reason).font("16").leading("24px")

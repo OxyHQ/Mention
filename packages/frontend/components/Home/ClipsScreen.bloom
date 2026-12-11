@@ -793,11 +793,12 @@ struct ClipCaption: View {
           Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).lineLimit(1).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
         }
         if reel.expandable {
-          Text(expanded ? String(localized: "videos.less", defaultValue: "less") : String(localized: "videos.more", defaultValue: "more"))
-          .font(.sm)
-          .weight(.bold)
-          .foregroundStyle(.white.opacity(0.85))
-          .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+          // A plain Button over the clip, in the caption's white.
+          Button(expanded ? String(localized: "videos.less", defaultValue: "less") : String(localized: "videos.more", defaultValue: "more"))
+          .style(.plain)
+          .colors(.transparent, .white)
+          .size(.compact)
+          .alignSelf(.start)
           .onPress { expanded = !expanded }
         }
       }

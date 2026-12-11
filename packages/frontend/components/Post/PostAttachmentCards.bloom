@@ -394,6 +394,7 @@ struct PostJobCard: View {
         .foregroundStyle(.primary)
         .lineLimit(1)
         .padding(.top, "2xs")
+        .role(.link)
         .onPress { onEmployer(job.employerOxyUserId) }
         if !badges().isEmpty {
           HStack(spacing: "6") {

@@ -81,16 +81,8 @@ public struct ProfileIdentity: View, Equatable {
           .shrink(.normal)
         }
         if followsYou {
-          Text(String(localized: "profile.followsYou", defaultValue: "Follows you"))
-          .font(.xs)
-          .leading("16px")
-          .weight(.medium)
-          .foregroundStyle(.muted)
-          .lineLimit(1)
-          .padding(.horizontal, .sm)
-          .padding(.vertical, "2xs")
-          .background(.mutedFill)
-          .corner(.full)
+          // A quiet label beside the handle: Bloom's Badge, as the Community label is.
+          Badge(String(localized: "profile.followsYou", defaultValue: "Follows you")).style(.subtle).tint(.neutral).size("label-small")
         }
       }
       .padding(.bottom, "10")

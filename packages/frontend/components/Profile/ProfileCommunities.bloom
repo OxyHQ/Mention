@@ -67,6 +67,7 @@ struct ProfileCommunityCard: View {
           .font("16")
           .weight(.bold)
           .foreground(.foreground)
+          .lineLimit(1)
           VStack(alignment: .leading, spacing: .sm) {
           if let description = community.description {
             if !description.isEmpty {
@@ -90,14 +91,12 @@ struct ProfileCommunityCard: View {
         }
         .grow()
       }
-      Text(String(localized: "profile.view", defaultValue: "View"))
-      .font(.md)
-      .weight(.semibold)
-      .foreground(.primary)
-      .frame(width: .full)
-      .textAlign(.center)
-      .padding(.horizontal, .lg)
-      .padding(.vertical, "6")
+      // The card's own action across its width (the original's full-width "View" in the accent): a plain Button.
+      Button(String(localized: "profile.view", defaultValue: "View"))
+      .style(.plain)
+      .tint(.accent)
+      .size(.compact)
+      .fullWidth()
       .onPress { if let id = community.id { onOpen("/community/\(id)") } }
     }
     .padding(.md)

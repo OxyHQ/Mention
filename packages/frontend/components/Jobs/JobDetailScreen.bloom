@@ -138,6 +138,9 @@ public struct JobDetailScreen: View {
         .font(.body)
         .weight(.semibold)
         .foregroundStyle(.primary)
+        .lineLimit(1)
+        .shrink(.normal)
+        .role(.link)
         .onPress {
           if let handle = employer?.username, !handle.isEmpty { push(href: "/@\(handle)") }
         }
