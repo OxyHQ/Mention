@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
 # Asks deploy-web.yml to release main when the head of a repository the web app builds with moved since the last release
 # (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
+#
+#   deploy-web-dependencies.sh           dispatch a release when a head moved (deploy-web-dependencies.yml)
+#   deploy-web-dependencies.sh --moved   only say whether one moved: exit 0 when one did, 1 when none did (deploy-web.yml's
+#                                        scope, on every CI pass of main)
+#
+# Why both: GitHub runs this repository's schedules hours late or not at all (the 15-minute check never ran on
+# 2026-12-11; the daily autobump's 04:07 runs at 15:00–19:00), so a Bloom fix reached mention.org only with Mention's next
+# web change. deploy-web.yml runs on every CI pass of main, and its scope now releases when a head moved, as when a web
+# path changed; the schedule stays for the hours with no push to Mention.
 set -euo pipefail
 
 workflow=.github/workflows/deploy-web.yml
 repo="${GITHUB_REPOSITORY:?}"
+mode="${1:-dispatch}"
 
-# The line deploy-web.yml builds each repository from (its env), so the two never disagree.
+# The line deploy-web.yml builds each repository from (its env, given as the same variable when this runs inside it), so
+# the two never disagree.
 line_of() {
+  if [[ -n "${!1:-}" ]]; then
+    printf '%s\n' "${!1}"
+    return
+  fi
   sed -n "s/^  $1: *\([A-Za-z0-9._/-]*\).*/\1/p" "$workflow" | head -n 1
 }
 
@@ -26,6 +41,14 @@ if tag="$(gh api "repos/$repo/git/ref/tags/deployed/web-deps" --jq '.object.sha'
   built="$(gh api "repos/$repo/git/tags/$tag" --jq .message | head -n 1)"
 fi
 echo "Last release built with: ${built:-nothing recorded}"
+if [[ "$mode" == --moved ]]; then
+  if [[ "$built" == "$heads" ]]; then
+    echo "Nothing moved."
+    exit 1
+  fi
+  echo "A repository the app builds with moved: release."
+  exit 0
+fi
 if [[ "$built" == "$heads" ]]; then
   echo "Nothing moved."
   exit 0

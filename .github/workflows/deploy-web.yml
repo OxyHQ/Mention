@@ -111,18 +111,27 @@ jobs:
             git fetch --tags --no-recurse-submodules origin
           fi
       # A release asked for because Bloom, oxy, Gemies or Allo moved (deploy-web-dependencies.yml) rebuilds main as it is:
-      # nothing of Mention's changed, the app's code from those repositories did.
+      # nothing of Mention's changed, the app's code from those repositories did. So does any run whose own web paths did not
+      # change while one of those heads moved since the last release (`deployed/web-deps`): GitHub runs this repository's
+      # schedules hours late, so every CI pass of main is also the check (deploy-web-dependencies.sh says why).
       - name: Detect web deployment scope
         id: filter
         if: steps.current.outputs.current == 'true'
         env:
           DEPENDENCIES: ${{ github.event_name == 'workflow_dispatch' && inputs.dependencies }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$DEPENDENCIES" == true ]]; then
             echo "Released because a repository the app builds with moved."
             echo "deploy=true" >>"$GITHUB_OUTPUT"
           else
-            bash .github/scripts/deployment-scope.sh web
+            scoped="$(mktemp)"
+            GITHUB_OUTPUT="$scoped" bash .github/scripts/deployment-scope.sh web
+            if grep -q '^deploy=true$' "$scoped" || bash .github/scripts/deploy-web-dependencies.sh --moved; then
+              echo "deploy=true" >>"$GITHUB_OUTPUT"
+            else
+              echo "deploy=false" >>"$GITHUB_OUTPUT"
+            fi
           fi
 
   deploy-web:
