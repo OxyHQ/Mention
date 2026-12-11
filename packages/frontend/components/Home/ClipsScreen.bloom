@@ -20,8 +20,9 @@
 // drawn (bold white, shadowed, centred above the author's row; Bloom's `Video(…).onCaption`), in the reader's language when the reel has
 // it; the rail's Captions turns them off and on for every reel (`ClipsCaptions`, kept across launches).
 //
-// On Android the reel in front floats in the system's picture in picture as the reader leaves the app (Bloom's `BloomPictureInPicture`,
-// from the same `.allowsPictureInPicture(active)`). Not drawn yet: the window's play and pause buttons (`usePipTransportActions`).
+// On Android the reel in front floats in the system's picture in picture as the reader leaves the app (`startsPictureInPictureAutomatically
+// ={isWatched}`, Bloom's `BloomPictureInPicture`), the only video of the app that does, as on the original. Its window has play and pause
+// and the original's previous and next (`usePipTransportActions`): they move the reels under the window, which shows the one in front.
 
 import AppShell
 import Core
@@ -323,6 +324,14 @@ public struct ClipsScreen: View {
     }
   }
 
+  /// The reel `by` pages from `id` (the picture-in-picture window's previous and next): the list goes there; none past either end.
+  func step(from id: String, by: Int) {
+    let list = reels()
+    guard let i = list.firstIndex(where: { $0.id == id }) else { return }
+    let j = i + by
+    if j >= 0 && j < list.count { current = list[j].id }
+  }
+
   /// The feed a reel's playback is reported under (`clipPlaybackFeed`): the selected one, for a signed-in reader, unless the reel is
   /// theirs or the one the address opened at; none: not measured.
   func playbackFeed(_ reel: ClipReel) -> String? {
@@ -347,6 +356,8 @@ public struct ClipsScreen: View {
             onReplies: { replies.open(row.item.post) },
             onSend: { postSend(row.item.post) { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } } },
             menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
+            onPrevious: { step(from: row.item.id, by: -1) },
+            onNext: { step(from: row.item.id, by: 1) },
           )
         })
         .itemKey { row, _ in row.id }
@@ -477,6 +488,9 @@ struct ClipPage: View, Equatable {
   let onReplies: () -> Void
   let onSend: () -> Void
   let menu: ClipMenu
+  /// The reel before and after it, as the picture-in-picture window's previous and next.
+  var onPrevious: () -> Void = {}
+  var onNext: () -> Void = {}
 
   /// What lies over the reel: the author and caption, the actions.
   func overlay() -> View {
@@ -505,6 +519,8 @@ struct ClipPage: View, Equatable {
             }
           },
           overlay: overlay(),
+          onPrevious: onPrevious,
+          onNext: onNext,
         )
       }
     }
@@ -807,6 +823,9 @@ struct ClipVideo: View {
   let onDoubleTap: () -> Void
   /// The page's overlay (`ClipOverlay`), above the progress.
   let overlay: View
+  /// The picture-in-picture window's previous and next (`usePipTransportActions`): the reel before and after.
+  var onPrevious: () -> Void = {}
+  var onNext: () -> Void = {}
 
   @State private var player = VideoPlayer(url: url)
   /// A wide window (`isWideWindow`, the desktop): the reel drawn whole in its column (`frameMedia`'s `contain`).
@@ -858,8 +877,18 @@ struct ClipVideo: View {
         }
         Video(player: player)
         .poster(poster)
-        // Only the reel being watched may float (`isWatched`): the preloaded neighbours buffer but never enter it.
+        // Only the reel being watched may float, and floats on its own as the reader leaves (`isWatched`): the preloaded neighbours
+        // buffer but never enter it. Its window's previous and next move the reels under it (the original's `videos.previous` / `.next`).
         .allowsPictureInPicture(active)
+        .startsPictureInPictureAutomatically(active)
+        .onPreviousVideo { onPrevious() }
+        .onNextVideo { onNext() }
+        .labels({
+          play: String(localized: "videos.play", defaultValue: "Play"),
+          pause: String(localized: "videos.pause", defaultValue: "Pause"),
+          previous: String(localized: "videos.previous", defaultValue: "Previous video"),
+          next: String(localized: "videos.next", defaultValue: "Next video"),
+        })
         .onTimeUpdate { seconds in playback?.position(seconds, duration: player.duration) }
         // The captions are the reel's to draw (over the picture, above the author's row): Bloom hands over the words of the one showing.
         .captions(captions)

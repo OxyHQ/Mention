@@ -66,6 +66,8 @@ public struct WatchPlayer: View {
         .fallback(video.fallback)
         .contentFit(.contain)
         .controls(.automatic)
+        // Never floats (the original's shared `VideoPlayer`: `allowsPictureInPicture={false}`); only a reel does (`ClipsScreen`).
+        .allowsPictureInPicture(false)
         .autoplay()
         .autoplayNext(Binding(get: state.autoplay, set: { on in state.setAutoplay(on) }))
         .upNext(upNext)

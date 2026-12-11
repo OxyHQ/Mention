@@ -166,7 +166,7 @@ Avisos:
 - ✅ **Reproductor `/watch/<id>`:**
   - HLS, con el archivo original si falla;
   - siguiente automático, pantalla final y capítulos;
-  - calidad, velocidad, bucle, temporizador y PiP;
+  - calidad, velocidad, bucle y temporizador (sin PiP, como el reproductor de `main`);
   - retoma donde lo dejaste.
 - ✅ **Subtítulos (pistas de Oxy) y transcripción.**
 - ✅ **Mini reproductor (dock)** al salir de la página.
@@ -182,9 +182,9 @@ Avisos:
   (`WatchHistorySettings.bloom`).
 - 🟡 **Clips:**
   - (hecho) la burbuja de repost: tu avatar con la marca y «Add a thought…» (traducido), que abre la cita;
-  - (hecho) PiP en Android: al salir de la app con un reel o un vídeo de Watch sonando, flota en la ventana del
-    sistema (el `BloomPictureInPicture` de Bloom, probado en el Pixel); falta poner en esa ventana los botones de
-    reproducir y pausar (`usePipTransportActions` de la original).
+  - (hecho) PiP en Android: al salir de la app con un reel sonando, flota en la ventana del sistema, con reproducir
+    y pausar y el anterior y el siguiente de la original (`usePipTransportActions`), probado en el Pixel. Como en
+    `main`, solo flota Clips: ni el feed ni Watch (su reproductor tenía `allowsPictureInPicture={false}`).
 - ✅ Las pistas automáticas dicen «(automáticos)» tras su idioma, como el «generados automáticamente» de YouTube.
 - ❌ **Subtítulos automáticos (Kaana):** no están conectados; es una decisión pendiente (ver
   [Antes del lanzamiento](#lo-que-tienes-que-hacer-antes-del-lanzamiento)).

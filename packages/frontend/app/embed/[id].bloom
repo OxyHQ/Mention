@@ -39,6 +39,8 @@ struct EmbedVideo: View {
         Video(url: url, poster: shown.poster.flatMap { URL.parse($0) })
         .contentFit(.contain)
         .controls(.automatic)
+        // As the watch page's player: it never floats (only a reel does, as on the original).
+        .allowsPictureInPicture(false)
         .frame(width: .full)
         .grow()
         Button(String(localized: "watch.embed.watchOnMention", defaultValue: "Watch on Mention")).style(.glass).tint(.neutral).onPress { open("/watch/\(id)") }

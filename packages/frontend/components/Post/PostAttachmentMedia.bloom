@@ -149,6 +149,8 @@ struct PostVideoBox: View, Equatable {
       // A gif is always silent; a video sounds as the app's audio session says.
       .muted(gif)
       .loops()
+      // Never floats in picture in picture (the original's `VideoPlayer`: `allowsPictureInPicture={false}`).
+      .allowsPictureInPicture(false)
       // Settings' Accessibility: never starts it by itself when the viewer said so (`useMediaAutoplay`).
       .autoplay(BloomPreferences.shared.autoplaysMedia)
       .frame(minWidth: ITEM_MEDIA_MIN, maxHeight: ITEM_MEDIA_MAX)
@@ -185,6 +187,7 @@ struct PostStripVideo: View {
         .contentFit(.contain)
         .muted(gif)
         .loops()
+        .allowsPictureInPicture(false)
         .autoplay(BloomPreferences.shared.autoplaysMedia)
         .frame(width: .full, height: .full)
         PostInsetRule()
