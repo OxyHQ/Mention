@@ -329,7 +329,7 @@ Avisos:
 - ✅ **Bloom genera el Worker:**
   - `bloom build web` lo crea a partir de `bloom.json` → `web.documents` (ADR 0013 de Bloom);
   - `deploy/web/wrangler.toml` lo sirve como `mention-web` en `beta.mention.org`;
-  - el `worker.js` hecho a mano se quitó en
+  - el `main:packages/frontend/worker/index.js` hecho a mano se quitó en
     [`f66d2cf99`](https://github.com/OxyHQ/Mention/commit/f66d2cf99).
 - ✅ **Cómo responde una página:**
   - toda dirección que no es un archivo pide al backend sus partes (`X-Bloom-Document: parts`):
@@ -425,7 +425,7 @@ mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados d
 
 - ~~El botón Seguir no era el `Button` de Bloom~~: `FollowButton` de Bloom es ahora el `Button` (en Android dibujaba su propia
   altura, relleno, esquina y vidrio; en la web su propia letra 14/600), con pruebas que lo vigilan
-  (`follow_button_is_the_button.rs`, `follow-button.test.ts`). Editar perfil ya era el `Button` sutil neutro de la original. Ojo: la
+  (`follow_button_is_the_button.rs`, `Bloom:follow-button.test.ts`). Editar perfil ya era el `Button` sutil neutro de la original. Ojo: la
   etiqueta de Seguir pasa de seminegrita a la del botón (500).
 - La raíz siembra el almacén de follows con el grafo del lector (`OxyFollows.seedViewerGraph`, el `useSeedViewerFollowStatuses`
   de la original): cada botón Seguir pinta su estado desde el primer frame sin leerlo por su cuenta. (La diferencia
@@ -505,7 +505,7 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
      - enlaza el secreto del webhook;
      - pruébalo en modo test.
 3. **Subtítulos automáticos con Kaana (decisión tuya).**
-   - Hoy `AUTO_CAPTION_TRANSCRIBER = null` (oxy, `autoCaptions.ts`).
+   - Hoy `AUTO_CAPTION_TRANSCRIBER = null` (`oxy:packages/api/src/services/autoCaptions.ts`).
    - Para activarlos hacen falta dos cosas: una transcripción de Kaana con tiempos (segmentos con
      inicio y fin), y una relación medida para el worker de assets con un precio y un límite de
      audio que apruebes.
