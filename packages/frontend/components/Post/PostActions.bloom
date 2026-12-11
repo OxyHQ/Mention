@@ -54,8 +54,8 @@ struct PostActionRow: View, Equatable {
     let saved = engagement.state(row.id, "saved", shown: row.isSaved)
     ActionBar {
       if preferences.voteStyle == .pill, let down = onDownvote {
-        // The vote pill (`EngagementGroup`): the two arrows are adjacent halves of one control (Bloom's ButtonGroup, the watch page's
-        // split pill), so neither press reaches toward the other.
+        // The vote pill (`EngagementGroup`): the two arrows are adjacent halves of one control (Bloom's ButtonGroup), so neither press
+        // reaches toward the other.
         ButtonGroup {
           Action(.arrowUpS, String(localized: "postActions.upvote", defaultValue: "Upvote"))
           .count(likes - live.count(row.id, "downvotes", shown: row.downvotes))
@@ -72,14 +72,7 @@ struct PostActionRow: View, Equatable {
           .onPress { down() }
         }
       } else {
-        // Only the like pops as a press turns it on and rolls its count (`popOnActivate`, `rollCount`).
-        Action(.like, String(localized: "videos.like", defaultValue: "Like"))
-        .count(likes)
-        .active(liked)
-        .tint(.error)
-        .popOnActivate()
-        .rollCount()
-        .onPress { onLike() }
+        PostLikeAction(id: row.id, likes: row.likes, liked: row.isLiked, onLike: onLike)
       }
       if let promotion = boost { BoostAction(boost: promotion) }
       if row.canReply {
@@ -148,6 +141,28 @@ struct PostActionRow: View, Equatable {
       a.boost == b.boost &&
       (a.onTranslateHold == none) == (b.onTranslateHold == none) &&
       (a.onInsights == none) == (b.onInsights == none)
+  }
+}
+
+/// A post's like (PostItem's heart), in an `ActionBar`, whose count format it takes: the heart in the error tone with its count beside it,
+/// popping as a press turns it on and its count rolling (`popOnActivate`, `rollCount`), drawn with the reader's writes over what the post
+/// holds (`PostEngagement`), so a press shows at once wherever the post is drawn. The post's row and Watch's details draw this one.
+public struct PostLikeAction: View {
+  let id: String
+  /// The likes and the reader's like as the post holds them.
+  let likes: Int
+  let liked: Bool
+  let onLike: () -> Void
+  private let engagement = PostEngagement.shared
+
+  var body: some View {
+    Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+    .count(engagement.count(id, "likes", shown: likes))
+    .active(engagement.state(id, "liked", shown: liked))
+    .tint(.error)
+    .popOnActivate()
+    .rollCount()
+    .onPress { onLike() }
   }
 }
 

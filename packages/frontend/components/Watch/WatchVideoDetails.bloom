@@ -1,7 +1,7 @@
 // A video's details under its player, as the owner's reference lays them out (YouTube's watch page in Mention's pieces): the title
 // (20 on 28, bold), the channel row (the avatar, the author's name with their marks and their followers under it, then Oxy's
-// follow button), the actions as Bloom's toolbar islands (`ButtonGroup`: the like and the downvote in one island, the like
-// PostItem's own engagement action with its pop and its rolling count; Share; Ask Alia about the video; Save; the post's menu), the
+// follow button), the actions as Bloom's toolbar islands (`ButtonGroup`: the like, PostItem's own heart (`PostLikeAction`) with its pop
+// and its rolling count; Share; Ask Alia about the video; Save; the post's menu), the
 // description card ("1,234 views  3 hours ago  12 boosts" in bold, then the words closed at three lines with " more" after them),
 // and the replies card, which opens the post's replies under it. A video with captions has Transcript among the actions (YouTube's
 // "Show transcript", `WatchTranscript`): on a wide window under the description, on a phone a sheet over the page. On a phone, a wide window and Android alike; the islands scroll
@@ -37,9 +37,6 @@ public struct WatchVideoDetails: View {
   private let session = MentionSession.shared
   private let state = WatchState.shared
   private let viewport = Viewport.shared
-  /// The reader's writes over the post (a like, a downvote the moment the press lands, over the counters its room said): the like as
-  /// the feed's row draws it (`PostActions`), so a press shows at once, everywhere the post is drawn, and a failed write takes it back.
-  private let engagement = PostEngagement.shared
   /// The comments open: inline under the details on a wide window, a sheet over the page on a phone.
   @State private var showComments: Bool = false
   @State private var expanded: Bool = false
@@ -142,33 +139,23 @@ public struct WatchVideoDetails: View {
     )
   }
 
-  /// The actions as Bloom's toolbar islands (`ButtonGroup`, each a capsule of glass, a hairline between its segments): like |
-  /// downvote in one island, the like PostItem's own engagement action (the heart in the error tone, its pop as a press turns it on,
-  /// its count rolling); then Share, Ask Alia, Save and the post's menu, each its own island. Across the column, scrolling when they
-  /// do not fit.
+  /// The actions as Bloom's toolbar islands (`ButtonGroup`, each a capsule of glass): the like, PostItem's own heart (`PostLikeAction`:
+  /// the error tone, its pop as a press turns it on, its count rolling, the reader's write shown at once wherever the post is drawn); then
+  /// Share, Ask Alia, Save and the post's menu, each its own island. Across the column, scrolling when they do not fit.
   func actions(_ heading: String) -> View {
-    let likes = engagement.count(post.id, "likes", shown: Int(post.engagement.likes ?? 0))
-    let liked = engagement.state(post.id, "liked", shown: post.viewerState.isLiked)
-    let downvoted = engagement.state(post.id, "downvoted", shown: post.viewerState.isDownvoted)
     let saved = saving.saved()
     ScrollArea {
       HStack(alignment: .center, spacing: .sm) {
         ButtonGroup {
           ActionBar {
-            Action(.like, String(localized: "videos.like", defaultValue: "Like"))
-            .count(likes)
-            .active(liked)
-            .tint(.error)
-            .popOnActivate()
-            .rollCount()
-            .onPress { postToggleLike(post) }
+            PostLikeAction(
+              id: post.id,
+              likes: Int(post.engagement.likes ?? 0),
+              liked: post.viewerState.isLiked,
+              onLike: { postToggleLike(post) },
+            )
           }
           .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
-          Button(Icon(.arrowDownS))
-          .iconOnly()
-          .selected(downvoted)
-          .label(String(localized: "postActions.downvote", defaultValue: "Downvote"))
-          .onPress { postToggleDownvote(post) }
         }
         ButtonGroup {
           Button(Icon(.share), Text(String(localized: "videos.share", defaultValue: "Share")))
