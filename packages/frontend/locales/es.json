@@ -2759,7 +2759,8 @@
       "back": "Atrás",
       "done": "Entendido",
       "cancel": "Cancelar"
-    }
+    },
+    "mentionChannels": "Canales de Mention"
   },
   "labelers": {
     "by": "por",

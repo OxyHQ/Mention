@@ -2876,7 +2876,8 @@
       "back": "رجوع",
       "done": "فهمت",
       "cancel": "إلغاء"
-    }
+    },
+    "mentionChannels": "قنوات Mention"
   },
   "labelers": {
     "by": "بواسطة",

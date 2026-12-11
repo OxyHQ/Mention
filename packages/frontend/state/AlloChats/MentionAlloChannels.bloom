@@ -1,0 +1,36 @@
+// Allo's channels inside Mention (Allo's ADR 0004): AlloSDK's `AlloChannels` over the reader's Oxy session, one per signed-in
+// account (and one signed out, which reads only the public channels). The screens are AlloSDK's; `/channels` and
+// `/channels/<handle>` only place them. A channel's admins are the operators of its Oxy account, so "Yours" asks Allo about the
+// reader and the accounts they operate (`GET /accounts`). One for Android, iOS and the web: standard channels need no chat device.
+
+import AlloChannels
+import OxyCore
+import OxyHost
+import Session
+import SettingsAPI
+
+@MainActor
+public final class MentionAlloChannels {
+  public static let shared = MentionAlloChannels()
+
+  var held: [String: AlloChannels] = [:]
+
+  /// The reader's channels, the public reads signed out.
+  public func channels() -> AlloChannels {
+    let session = MentionSession.shared
+    let key = session.accountId ?? ""
+    if let channels = self.held[key] {
+      return channels
+    }
+    var host = AlloChannelsHost.http(readerId: session.accountId, authorization: { await session.account.authorization() })
+    if let reader = session.accountId {
+      host.operatedAccounts = {
+        let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+        return [reader] + operatedAccounts(payload).map { $0.accountId }.filter { $0 != reader }
+      }
+    }
+    let made = AlloChannels(host: host)
+    self.held[key] = made
+    return made
+  }
+}

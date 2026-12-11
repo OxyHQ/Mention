@@ -2720,7 +2720,8 @@
       "back": "पीछे",
       "done": "समझ गए",
       "cancel": "रद्द करें"
-    }
+    },
+    "mentionChannels": "Mention चैनल"
   },
   "labelers": {
     "by": "द्वारा",

@@ -2720,7 +2720,8 @@
       "back": "পূর্ববর্তী",
       "done": "বুঝেছি",
       "cancel": "বাতিল"
-    }
+    },
+    "mentionChannels": "Mention চ্যানেল"
   },
   "labelers": {
     "by": "পরিচালনায়",

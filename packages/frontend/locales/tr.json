@@ -2720,7 +2720,8 @@
       "back": "Geri",
       "done": "Anladım",
       "cancel": "İptal"
-    }
+    },
+    "mentionChannels": "Mention kanalları"
   },
   "labelers": {
     "by": "hazırlayan",

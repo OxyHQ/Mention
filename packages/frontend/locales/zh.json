@@ -2720,7 +2720,8 @@
       "back": "上一步",
       "done": "知道了",
       "cancel": "取消"
-    }
+    },
+    "mentionChannels": "Mention 频道"
   },
   "labelers": {
     "by": "来自",

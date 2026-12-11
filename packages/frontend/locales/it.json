@@ -2759,7 +2759,8 @@
       "back": "Indietro",
       "done": "Ho capito",
       "cancel": "Annulla"
-    }
+    },
+    "mentionChannels": "Canali Mention"
   },
   "labelers": {
     "by": "di",

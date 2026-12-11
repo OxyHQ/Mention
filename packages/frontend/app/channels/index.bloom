@@ -1,0 +1,28 @@
+import AlloChannelScreens
+import AlloChats
+import OperatedAccounts
+import Routes
+import Session
+
+/// `/channels`: Allo's channels (AlloSDK's `AlloChannelsScreen`, Allo's ADR 0004): the ones the reader follows and runs, and
+/// Discover. A channel opens at `/channels/<handle>`. Signed out it is Discover, and following asks for sign-in. The channel
+/// accounts the reader runs in Mention (`ChannelsScreen`) stay one press away in a sheet until they become publications.
+struct Channels: View {
+  @State private var managing = false
+
+  var body: some View {
+    AlloChannelsScreen(
+      channels: MentionAlloChannels.shared.channels(),
+      onOpen: { channel in push(Route.channelPage(handle: channel.handle)) },
+      onSignIn: { MentionSession.shared.signIn() },
+      actions: MentionSession.shared.signedIn
+        ? Button(String(localized: "channels.mentionChannels", defaultValue: "Mention channels")).style(.subtle).size(.sm).onPress { managing = true }
+        : none,
+    )
+    .sheet(
+      managing,
+      { BottomSheet { ChannelsScreen() }.label(String(localized: "channels.mentionChannels", defaultValue: "Mention channels")) },
+      { onDismiss: { managing = false } },
+    )
+  }
+}

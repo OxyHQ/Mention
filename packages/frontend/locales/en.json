@@ -2720,7 +2720,8 @@
       "back": "Back",
       "done": "Got it",
       "cancel": "Cancel"
-    }
+    },
+    "mentionChannels": "Mention channels"
   },
   "labelers": {
     "by": "by",

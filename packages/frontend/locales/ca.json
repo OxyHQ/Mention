@@ -2759,7 +2759,8 @@
       "back": "Enrere",
       "done": "Entesos",
       "cancel": "Cancel·la"
-    }
+    },
+    "mentionChannels": "Canals de Mention"
   },
   "labelers": {
     "by": "de",

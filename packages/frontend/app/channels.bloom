@@ -1,7 +1,0 @@
-import OperatedAccounts
-
-/// `/channels`: the channels the reader operates, and the one place to create another (`ChannelsScreen`). A channel is an account people
-/// follow without following the people who write for it.
-struct Channels: View {
-  var body: some View { ChannelsScreen() }
-}

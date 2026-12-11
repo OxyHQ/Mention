@@ -2798,7 +2798,8 @@
       "back": "Назад",
       "done": "Понятно",
       "cancel": "Отмена"
-    }
+    },
+    "mentionChannels": "Каналы Mention"
   },
   "labelers": {
     "by": "от",

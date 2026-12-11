@@ -2759,7 +2759,8 @@
       "back": "Retour",
       "done": "J'ai compris",
       "cancel": "Annuler"
-    }
+    },
+    "mentionChannels": "Chaînes Mention"
   },
   "labelers": {
     "by": "par",
