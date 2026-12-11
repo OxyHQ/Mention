@@ -1,0 +1,93 @@
+// How a post's replies are read (`hooks/useThreadPreferences.ts`): as a threaded tree or a flat list, and sorted by what
+// (top, oldest, newest). Kept on the device, read by Post detail and set from its toolbar's preferences sheet. One store, so
+// the sheet and the screen never disagree.
+
+/// How replies are ordered (`SortOrder`): the reader's word, and the API's for it (`SORT_TO_API`).
+public enum ThreadSort: String, Codable, CaseIterable {
+  case top
+  case oldest
+  case newest
+
+  /// The `sort` the replies endpoint takes: top is the API's `best`, newest its `recent`.
+  public var api: String {
+    switch self {
+    case .top:
+      return "best"
+    case .oldest:
+      return "oldest"
+    case .newest:
+      return "recent"
+    }
+  }
+
+  /// What the preferences sheet calls it (`SORT_OPTIONS`).
+  public var label: String {
+    switch self {
+    case .top:
+      return String(localized: "replyPreferences.sortTop", defaultValue: "Top replies first")
+    case .oldest:
+      return String(localized: "replyPreferences.sortOldest", defaultValue: "Oldest replies first")
+    case .newest:
+      return String(localized: "replyPreferences.sortNewest", defaultValue: "Newest replies first")
+    }
+  }
+}
+
+/// How a post's like control renders (`VoteStyle`): a heart, or an up/down vote pill.
+public enum VoteStyle: String, Codable, CaseIterable {
+  case heart
+  case pill
+}
+
+/// What is kept: each preference, absent until the reader chose it (the defaults are the original's).
+struct ThreadPreferencesRecord: Codable, Equatable {
+  var treeView: Bool? = none
+  var sortOrder: ThreadSort? = none
+  var voteStyle: VoteStyle? = none
+}
+
+@Observable
+public final class ThreadPreferences {
+  public static let shared = ThreadPreferences()
+
+  /// Replies as a threaded tree (the original's default) rather than a flat list.
+  public private(set) var treeView: Bool = true
+  /// The order replies come in (the original's default: top).
+  public private(set) var sortOrder: ThreadSort = .top
+  /// How the like control renders (the original's default: a heart).
+  public private(set) var voteStyle: VoteStyle = .heart
+
+  private let store = KeyValueStore(name: "mention.thread")
+
+  public init() {
+    if let saved = store.value(ThreadPreferencesRecord.self, for: "record") {
+      treeView = saved.treeView ?? true
+      sortOrder = saved.sortOrder ?? .top
+      voteStyle = saved.voteStyle ?? .heart
+    }
+  }
+
+  public func setTreeView(_ on: Bool) {
+    treeView = on
+    save()
+  }
+
+  public func setSortOrder(_ order: ThreadSort) {
+    sortOrder = order
+    save()
+  }
+
+  public func setVoteStyle(_ style: VoteStyle) {
+    voteStyle = style
+    save()
+  }
+
+  private func save() {
+    store
+    .setValue(
+      ThreadPreferencesRecord.self,
+      ThreadPreferencesRecord(treeView: treeView, sortOrder: sortOrder, voteStyle: voteStyle),
+      for: "record",
+    )
+  }
+}

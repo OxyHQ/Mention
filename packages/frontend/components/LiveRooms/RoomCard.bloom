@@ -1,0 +1,138 @@
+// A room as a card (`components/RoomCard.bloom`): an outlined card (corner 16, 16 in) holding the room's disc (40, the live red with the broadcast
+// glyph for a live room, the quiet secondary surface with the calendar for any other), its title (semibold, one line) over "N listening" or its
+// status and " · topic" (12 on 16, muted, one line), and the arrow when it opens something. And the list's skeleton (`RoomsListSkeleton`).
+
+/// The disc of a room's state (`IconCircle`, 40; 34 compact): the live red under the white broadcast glyph, else the secondary surface under the
+/// calendar in the text's colour.
+struct RoomStatusDisc: View {
+  let live: Bool
+  var size: Double = 40
+
+  var body: some View {
+    if live {
+      VStack { Icon(.broadcast).size("18").foreground(liveRoomTokens.color.onLive) }
+      .frame(width: size, height: size)
+      .background(liveRoomTokens.color.live)
+      .corner(.full)
+      .align(.center)
+      .justify(.center)
+    } else {
+      VStack { Icon(.calendar).size("18").foreground(.foreground) }
+      .frame(width: size, height: size)
+      .background(.muted)
+      .corner(.full)
+      .align(.center)
+      .justify(.center)
+    }
+  }
+}
+
+public struct RoomCard: View {
+  let room: LiveRoomInfo
+  var onPress: (() -> Void)? = none
+
+  var body: some View {
+    let card = Card {
+      HStack(alignment: .center, spacing: .md) {
+        RoomStatusDisc(live: room.status == "live")
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(room.title).weight(.semibold).foreground(.foreground).lineLimit(1)
+          Text(liveRoomCardDetail(room)).font(.xs).leading("16px").foreground(.muted).lineLimit(1)
+        }
+        .grow()
+        .shrink(.normal)
+        if onPress != none { Icon(.arrowRightS).size("18").foreground(.muted) }
+      }
+    }
+    .style(.outline)
+    .radius(.lg)
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .label("\(room.title), \(room.status)")
+    if let onPress {
+      card.role(.button).cursor(.pointer).pressFade("70").onPress { onPress() }
+    } else {
+      card
+    }
+  }
+}
+
+/// The skeletons' sizes (`RoomsListSkeleton`'s lines, discs and pills).
+let SK_18 = 18.0
+let SK_13 = 13.0
+let SK_17 = 17.0
+let SK_20 = 20.0
+let SK_40 = 40.0
+let SK_15 = 15.0
+let SK_36 = 36.0
+let SK_48 = 48.0
+let SK_96 = 96.0
+let SK_120 = 120.0
+let SK_64 = 64.0
+let SK_28 = 28.0
+
+/// The live (featured) card's placeholder: the chip and the count, the title, three speakers, the host's byline and the Join pill, on a
+/// rounded surface (`FeaturedRoomSkeleton`).
+struct FeaturedRoomSkeleton: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: "10") {
+      HStack(alignment: .center, spacing: "6") {
+        Skeleton("box").frame(width: SK_48, height: SK_18).corner(.full)
+        Skeleton("box").frame(width: SK_96, height: SK_13).corner("6")
+      }
+      Skeleton("box").frame(width: "80%", height: SK_17).corner("6")
+      HStack(alignment: .center, spacing: .none) {
+        for index in 0..<3 { Skeleton("circle").frame(width: SK_36, height: SK_36).id(index) }
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        HStack(alignment: .center, spacing: .sm) {
+          Skeleton("circle").frame(width: SK_20, height: SK_20)
+          Skeleton("box").frame(width: SK_120, height: SK_13).corner("6")
+        }
+        Skeleton("box").frame(width: SK_64, height: SK_28).corner(.full)
+      }
+      .justify(.between)
+      .frame(width: .full)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.surface)
+    .border(.border, .thin)
+    .corner(.lg)
+  }
+}
+
+/// A scheduled or ended room's row placeholder: the host's avatar, the title and the date, the hairline under it (`RoomRowSkeleton`).
+struct RoomRowSkeleton: View {
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Skeleton("circle").frame(width: SK_40, height: SK_40)
+      VStack(alignment: .leading, spacing: .xs) {
+        Skeleton("box").frame(width: "65%", height: SK_15).corner("6")
+        Skeleton("box").frame(width: "40%", height: SK_13).corner("6")
+      }
+      .grow()
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// The list's first read (`RoomsListSkeleton`): two featured cards 12 apart, 16 in, then three rows, 16 under the toolbar.
+public struct RoomsListSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .none) {
+        VStack(spacing: .md) {
+          for index in 0..<2 { FeaturedRoomSkeleton().id("featured-\(index)") }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .md)
+        for index in 0..<3 { RoomRowSkeleton().id("row-\(index)") }
+      }
+      .padding(.top, .lg)
+      .frame(width: .full)
+    }
+  }
+}

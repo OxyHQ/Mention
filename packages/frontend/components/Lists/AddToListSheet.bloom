@@ -1,0 +1,218 @@
+// "Add/remove from lists" (`components/Lists/AddToListSheet.tsx`): the reader's own lists (`GET /lists?mine=true`), each with a box saying whether
+// the person is in it; a press puts them in or takes them out at once (`PostEngagement.setListMember`, `POST`/`DELETE /lists/:id/members`), the
+// row waiting while the request is out and going back if the server refuses, with the original's toasts. With no list yet, the empty state offers
+// to create one; New list under the rows does too. Opened from a post's menu (the root's `AddToListSheetHost`).
+
+import Core
+import Illustrations
+import MentionTypes
+import Post
+import Session
+
+/// The lists the sheet shows: their id, title and whether the person was in them when they were read.
+public struct AddToListRow: Equatable {
+  public let id: String
+  public let title: String
+  public let hasPerson: Bool
+}
+
+/// The rows of `GET /lists?mine=true` for `person` (`load`): a list without an id is left out, one without a title reads "Untitled List".
+public func addToListRows(_ body: JSONValue, person: String) -> [AddToListRow] {
+  mentionLists(body)
+  .filter { !$0.id.isEmpty }
+  .map {
+    list in
+    AddToListRow(
+      id: list.id,
+      title: list.title.isEmpty ? String(localized: "lists.untitled", defaultValue: "Untitled List") : list.title,
+      hasPerson: list.memberOxyUserIds.contains(person),
+    )
+  }
+}
+
+/// The sheet's body (`AddToListSheet`): the title and Close, then the skeleton, the error with Try again, the empty state, or the rows and New list.
+public struct AddToListSheet: View {
+  let person: PostUser
+  let onClose: () -> Void
+
+  @State private var rows: [AddToListRow] = []
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @Environment(\.locale) private var locale
+  private let engagement = PostEngagement.shared
+
+  func label() -> String {
+    let handle = postHandle(person)
+    return handle.isEmpty ? String(
+      localized: "lists.addTo.thisUser",
+      defaultValue: "this user",
+    ) : "@\(handle)"
+  }
+
+  func load() async {
+    loading = true
+    failed = false
+    do {
+      let session = MentionSession.shared
+      let body = try await listsSend(
+        ownedListsRequest(),
+        mention: session.client(language: locale.identifier),
+        oxy: session.oxyClient(language: locale.identifier),
+      )
+      rows = addToListRows(body, person: person.id)
+    } catch { failed = true }
+    loading = false
+  }
+
+  func toggle(_ row: AddToListRow) {
+    if engagement.isListPending(row.id, person.id) { return }
+    let member = !engagement.isListMember(row.id, person.id, shown: row.hasPerson)
+    let wire = listMembersRequest(row.id, [person.id], remove: !member)
+    Task {
+      let kept = await engagement.setListMember(
+        row.id,
+        person.id,
+        member: member,
+        request: PostEngagementRequest(method: wire.method, path: wire.path, body: wire.body),
+      )
+      if !kept {
+        toast(
+          String(localized: "lists.addTo.toggleFailed", defaultValue: "Something went wrong"),
+          type: "error",
+        )
+      } else if member {
+        toast(
+          String(
+            localized: "lists.addTo.added",
+            args: ["list": row.title],
+            defaultValue: "Added to {list}",
+          ),
+          type: "success",
+        )
+      } else {
+        toast(
+          String(
+            localized: "lists.addTo.removed",
+            args: ["list": row.title],
+            defaultValue: "Removed from {list}",
+          ),
+          type: "success",
+        )
+      }
+    }
+  }
+
+  func create() {
+    onClose()
+    push(href: "/lists/create")
+  }
+
+  func row(_ row: AddToListRow) -> View {
+    let checked = engagement.isListMember(row.id, person.id, shown: row.hasPerson)
+    let pending = engagement.isListPending(row.id, person.id)
+    // The label and the box are siblings, never one inside the other (a button in a button on the web toggled twice); the box carries the name as its accessible label only (the original's `accessibilityLabel`).
+    return HStack(alignment: .center, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        VStack { Icon(.listUnordered).size("18").foregroundStyle(.foreground) }
+        .align(.center)
+        .justify(.center)
+        .frame(width: "36", height: "36")
+        .background(.muted)
+        .corner(.md)
+        Text(row.title).font(.body).weight(.medium).lineLimit(1).grow()
+      }
+      .grow()
+      .cursor(.pointer)
+      .onPress { toggle(row) }
+      if pending {
+        Loading().style(.inline).size(.sm)
+      } else {
+        Checkbox(Binding(get: checked, set: { _ in toggle(row) })).size(.lg).label(row.title)
+      }
+    }
+      .padding(.vertical, .md)
+      .border(.border, .hairline, .bottom)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      if loading {
+        SkeletonGroup {
+          VStack(alignment: .leading, spacing: .md) {
+            for i in 0..<3 {
+              HStack(spacing: .md) {
+                Skeleton("box").frame(width: "36", height: "36")
+                Skeleton("text").frame(width: "1/2")
+              }
+              .id("\(i)")
+            }
+          }
+          .padding(.vertical, .md)
+        }
+      } else if failed {
+        EmptyState(
+          String(localized: "lists.addTo.loadError", defaultValue: "Could not load your lists"),
+        )
+        .style(.compact)
+        .action(
+          Button(String.common(.retry)).onPress {
+            Task { await load() }
+          },
+        )
+      } else if rows.isEmpty {
+        EmptyState(String(localized: "lists.addTo.empty", defaultValue: "You have no lists yet"))
+        .style(.compact)
+        .illustration(CollectionsIllustration(size: EMPTY_STATE_ART_COMPACT))
+        .action(
+          Button(String(localized: "lists.createList", defaultValue: "Create list")).onPress {
+            create()
+          },
+        )
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: .none) {
+            for item in rows { row(item).id(item.id) }
+            Card {
+              HStack(alignment: .center, spacing: .md) {
+                VStack { Icon(.add).size(.md).foregroundStyle(.white) }
+                .align(.center)
+                .justify(.center)
+                .frame(width: "36", height: "36")
+                .background(.primary)
+                .corner(.md)
+                Text(String(localized: "lists.addTo.newList", defaultValue: "New list"))
+                .font(.body)
+                .weight(.semibold)
+                .foregroundStyle(.primary)
+              }
+              .padding(.vertical, "14")
+            }
+            .style(.plain)
+            .onPress { create() }
+          }
+        }
+        .frame(maxHeight: "360")
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .frame(width: .full)
+    .task(id: person.id) { await load() }
+    .topToolbar(TopToolbar(String(localized: "lists.addTo.title", args: ["user": label()], defaultValue: "Add {user} to list")))
+  }
+}
+
+/// The sheet at the app's root, for the person a post's menu named (`PostMenuState.openLists`).
+public struct AddToListSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let person = state.listsPerson {
+        AddToListSheet(person: person, onClose: { state.dismiss() })
+      }
+    }
+    .label(String(localized: "lists.addTo.menuItem", defaultValue: "Add/remove from lists"))
+  }
+}

@@ -1,0 +1,89 @@
+import Core
+import MentionTypes
+import Post
+import Profile
+import Watch
+
+test("a short description fits closed: no preview") {
+  #expect(watchDescriptionPreview("One line.", more: "more") == none)
+}
+
+test("a long description is cut to the preview and ends with more") {
+  let long = "A description long enough to be cut where a post's body is cut: it runs past the preview's hundred and ten characters, and on."
+  let runs = watchDescriptionPreview(long, more: "more") ?? []
+  #expect(runs.last?.kind == "more")
+  #expect(runs.last?.text == " more")
+}
+
+test("a description of more than three lines keeps three") {
+  let runs = watchDescriptionPreview("a\nb\nc\nd", more: "more") ?? []
+  let text = runs.dropLast().map { $0.text }.joined(separator: "")
+  #expect(text == "a\nb\nc…")
+}
+
+test("the stats line leaves out what the post does not have") {
+  #expect(watchStatsLine(views: none, when: "3 hours ago", boosts: 0) == "3 hours ago")
+}
+
+test("the player offers the suggestion after its own video only, with its title and poster") {
+  let state = WatchState()
+  let item = WatchSuggestion(id: "s1", video: ProfileVideoEntry(postId: "p2", title: "Next one", posterUri: "https://x/n.jpg"))
+  state.offerNext("p1", item)
+  #expect(state.nextAfter("p1")?.id == "s1")
+  #expect(state.nextAfter("p9") == none)
+  let card = watchUpNext(state.nextAfter("p1"))
+  #expect(card?.title == "Next one")
+  #expect(card?.poster == "https://x/n.jpg")
+  #expect(watchUpNext(none) == none)
+}
+
+test("a description's times are runs of their own, never inside a link or past the end") {
+  let runs = linkTimeRuns([LinkRun(text: "Intro 0:00, build 3:12. "), LinkRun(text: "1:00", kind: "url", href: "https://x/1:00")], duration: 600.0)
+  #expect(runs.map { $0.text } == ["Intro ", "0:00", ", build ", "3:12", ". ", "1:00"])
+  #expect(runs[3].kind == "time")
+  #expect(runs[3].href == "192")
+  #expect(runs[5].kind == "url")
+  #expect(linkTimeRuns([LinkRun(text: "at 12:00")], duration: 600.0).count == 1)
+}
+
+test("a video is shared at its watch page, from a time when one is given") {
+  #expect(watchShareLink("p1") == "\(mentionWebBase)/watch/p1")
+  #expect(watchShareLink("p1", index: 2, at: 192.6) == "\(mentionWebBase)/watch/p1/2?t=192")
+  #expect(watchShareLink("p1", at: 0.4) == "\(mentionWebBase)/watch/p1")
+}
+
+test("a comments page's marks: the first page replaces them, a later one adds its hearts") {
+  let marks = CommentMarks()
+  marks.read(ProfileFeedPage(pinnedId: "r1", hearted: ["r2"]), first: true)
+  #expect(marks.pinnedId == "r1")
+  marks.read(ProfileFeedPage(hearted: ["r3", "r2"]), first: false)
+  #expect(marks.hearted == ["r2", "r3"])
+  marks.read(ProfileFeedPage(), first: true)
+  #expect(marks.pinnedId == "")
+  #expect(marks.hearted.isEmpty)
+}
+
+test("a video's caption tracks are the player's: each one served with its file, named by its label") {
+  var item = MediaItem(id: "v1", type: .video)
+  item.captions = [
+    MediaCaption(lang: "es", label: "Español", auto: false, url: "https://cloud.oxy.so/v1?variant=captions_es"),
+    MediaCaption(lang: "en", label: "", auto: true, url: "https://cloud.oxy.so/v1?variant=captions_en"),
+    MediaCaption(lang: "fr", label: "Français", auto: false),
+  ]
+  let tracks = mediaCaptions(item)
+  #expect(tracks.map { $0.url } == ["https://cloud.oxy.so/v1?variant=captions_es", "https://cloud.oxy.so/v1?variant=captions_en"])
+  #expect(tracks.map { $0.lang } == ["es", "en"])
+  #expect(tracks.map { $0.label ?? "-" } == ["Español", "English (auto)"])
+  #expect(captionLanguageName("es") == "Español")
+  #expect(captionLanguageName("xx") == "xx")
+}
+
+test("the suggestions of a video are its end screen's, the first also its next; another video's are not") {
+  let state = WatchState()
+  let one = WatchSuggestion(id: "s1", video: ProfileVideoEntry(postId: "p2", title: "One"))
+  let two = WatchSuggestion(id: "s2", video: ProfileVideoEntry(postId: "p3", title: "Two"))
+  state.offerSuggestions("p1", [one, two])
+  #expect(state.nextAfter("p1")?.id == "s1")
+  #expect(state.suggestionsAfter("p1").map { $0.id } == ["s1", "s2"])
+  #expect(state.suggestionsAfter("p9").isEmpty)
+}

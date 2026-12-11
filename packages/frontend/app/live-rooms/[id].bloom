@@ -1,0 +1,8 @@
+import LiveRooms
+
+/// A room's page (`/live-rooms/<id>`, `LiveRoomScreen`).
+struct LiveRoom: View {
+  let id: String
+
+  var body: some View { LiveRoomScreen(id: id) }
+}

@@ -1,0 +1,343 @@
+// Notifications (`pages/notifications.bloom`) and activity notifications (`pages/notifications/subscriptions.tsx`).
+
+import Cards
+import Core
+import FeedRules
+import Home
+import Illustrations
+import Media
+import MentionTypes
+import Routes
+import Session
+import SettingsAPI
+import SettingsDialog
+import ViewerSettings
+
+/// Notifications (`pages/notifications.bloom`): push notifications, the way to the accounts that notify the viewer when they
+/// post, and the notification types, all saved in the viewer's settings (`notificationPreferences`: painted at once, put back
+/// with a toast when the save fails).
+public struct NotificationSettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  @State private var saving = false
+
+  /// Saves one type (`updatePreference`): only its field; a refused save is put back and says so.
+  func updatePreference(_ key: String, _ on: Bool) {
+    saving = true
+    Task {
+      do {
+        try await settings.update(NOTIFICATION_PREFERENCES_SECTION, notificationPreferencePatch(key, on))
+      } catch {
+        toast(
+          String(localized: "settings.notifications.saveError", defaultValue: "Failed to save notification preference"),
+          type: "error",
+        )
+      }
+      saving = false
+    }
+  }
+
+  /// A row with its toggle (the original's `GroupedSectionItem … .trailing(Toggle(…))`).
+  func toggleRow(_ key: String, _ title: String, _ description: String, _ on: Bool) -> View {
+    GroupedSectionItem(title)
+    .wrapControl()
+    .description(description)
+    .trailing(Toggle(Binding(get: on, set: { value in updatePreference(key, value) })).label(title))
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.notifications.signInRequired", defaultValue: "Sign in to manage notifications"),
+        description: String(localized: "settings.notifications.signInRequiredDesc", defaultValue: "Choose what alerts you receive and how."),
+        illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          content(notificationPreferences(settings.section(NOTIFICATION_PREFERENCES_SECTION)))
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await settings.load() }
+  }
+
+  func content(_ prefs: NotificationPreferences) -> View {
+    VStack(spacing: .lg) {
+      if saving { Loading().style(.inline).size(.sm) }
+      SettingsSection(String(localized: "settings.notifications.sections.general", defaultValue: "General")) {
+        GroupedSection {
+          toggleRow(
+            "pushEnabled",
+            String(localized: "settings.notifications.push", defaultValue: "Push notifications"),
+            String(localized: "settings.notifications.pushDesc", defaultValue: "Receive push notifications on your device"),
+            prefs.pushEnabled,
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.notifications.sections.activity", defaultValue: "Activity from others")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "subscription.list.title", defaultValue: "Activity notifications"))
+          .wrapControl()
+          .description(String(localized: "subscription.list.entryDesc", defaultValue: "Accounts that notify you when they post"))
+          .trailing(
+            Button(String(localized: "common.open", defaultValue: "Open"))
+              .size(.compact)
+              .style(.subtle)
+              .tint(.neutral)
+              .label(String(localized: "subscription.list.title", defaultValue: "Activity notifications"))
+              .onPress { mentionSettings.show("notifications/subscriptions") },
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.notifications.sections.types", defaultValue: "Notification types")) {
+        GroupedSection {
+          toggleRow(
+            "likes",
+            String(localized: "settings.notifications.likes", defaultValue: "Likes"),
+            String(localized: "settings.notifications.likesDesc", defaultValue: "When someone likes your post"),
+            prefs.likes,
+          )
+          toggleRow(
+            "boosts",
+            String(localized: "settings.notifications.reposts", defaultValue: "Boosts"),
+            String(localized: "settings.notifications.repostsDesc", defaultValue: "When someone boosts your post"),
+            prefs.boosts,
+          )
+          toggleRow(
+            "follows",
+            String(localized: "settings.notifications.follows", defaultValue: "New followers"),
+            String(localized: "settings.notifications.followsDesc", defaultValue: "When someone follows you"),
+            prefs.follows,
+          )
+          toggleRow(
+            "mentions",
+            String(localized: "settings.notifications.mentions", defaultValue: "Mentions"),
+            String(localized: "settings.notifications.mentionsDesc", defaultValue: "When someone mentions you in a post"),
+            prefs.mentions,
+          )
+          toggleRow(
+            "replies",
+            String(localized: "settings.notifications.replies", defaultValue: "Replies"),
+            String(localized: "settings.notifications.repliesDesc", defaultValue: "When someone replies to your post"),
+            prefs.replies,
+          )
+          toggleRow(
+            "quotes",
+            String(localized: "settings.notifications.quotes", defaultValue: "Quote posts"),
+            String(localized: "settings.notifications.quotesDesc", defaultValue: "When someone quotes your post"),
+            prefs.quotes,
+          )
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Activity notifications (`pages/notifications/subscriptions.tsx`): the accounts that notify the viewer when they post
+/// (`GET /subscriptions`, 50 a page, "Load more" for the next), under the explanation row. A bell turns one off
+/// (`DELETE /subscriptions/:authorId`): its row leaves at once and comes back where it was if the server refuses; the list is read
+/// again either way. No accounts is the empty state that teaches the bell; a first page that fails is the error with its retry.
+public struct ActivitySubscriptionsSettingsPage: View {
+  private let session = MentionSession.shared
+  @State private var authors: [PostUser] = []
+  @State private var next: String? = none
+  /// The cursors already read (`pageParams`): one handed back again ends the list.
+  @State private var visited: [String] = []
+  @State private var loading = true
+  @State private var loadingMore = false
+  @State private var failed = false
+  @State private var unsubscribing = false
+
+  /// The list from its first page (`useInfiniteQuery`'s first fetch, `refetch`, `invalidateQueries`). A read the page moved on
+  /// from (another account) is cancelled with its task and leaves the state alone.
+  func reload() async {
+    let viewer = session.accountId
+    if !session.signedIn {
+      authors = []
+      next = none
+      visited = []
+      loading = false
+      return
+    }
+    loading = true
+    failed = false
+    do {
+      let page = subscriptionsPage(try await sendWatch(session.client(language: ""), subscriptionsListRequest()).json())
+      if viewer != session.accountId { return }
+      authors = page.authors
+      visited = []
+      next = page.nextCursor
+    } catch {
+      if viewer != session.accountId || isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  /// The next page (`handleLoadMore`), once, while there is one.
+  func loadMore() {
+    if loadingMore { return }
+    guard let cursor = nextUnvisitedSubscriptionsCursor(next, visited: visited) else { return }
+    let viewer = session.accountId
+    loadingMore = true
+    Task {
+      do {
+        let page = subscriptionsPage(
+          try await sendWatch(session.client(language: ""), subscriptionsListRequest(cursor: cursor)).json(),
+        )
+        if viewer == session.accountId {
+          visited = visited + [cursor]
+          authors = authors + page.authors.filter { item in !authors.contains { $0.id == item.id } }
+          next = page.nextCursor
+        }
+      } catch {}
+      loadingMore = false
+    }
+  }
+
+  /// Turns one author's notifications off (`unsubscribeMutation`): the row leaves at once; a refusal puts the list back as it was.
+  func unsubscribe(_ author: PostUser) {
+    if unsubscribing { return }
+    let previous = authors
+    let viewer = session.accountId
+    unsubscribing = true
+    authors = subscriptionsWithout(authors, author.id)
+    Task {
+      var ok = false
+      var message = ""
+      do {
+        let _ = try await sendWatch(session.client(language: ""), subscriptionRequest(author.id, on: false))
+        ok = true
+      } catch let failure as HTTPError {
+        message = (try? failure.response.json())?.object?["message"]?.string ?? ""
+      } catch {}
+      // The account changed meanwhile: the answer belongs to the one before.
+      if viewer != session.accountId {
+        unsubscribing = false
+        return
+      }
+      if ok {
+        // The author's posts rank differently in For You now (`notifyFeedRankingChanged(viewerId, true)`).
+        FeedRanking.shared.changed(tuningOnly: true)
+        toast(String(localized: "subscription.unsubscribed", defaultValue: "Unsubscribed from notifications"), type: "success")
+      } else {
+        authors = previous
+        toast(message.isEmpty ? String(localized: "subscription.error", defaultValue: "Failed to update subscription") : message, type: "error")
+      }
+      unsubscribing = false
+      await reload()
+    }
+  }
+
+  /// A person's profile, out of the settings (`ProfileCard`'s press: `router.push(profileHrefForUser(…))`), when it has a handle.
+  func openProfile(_ author: PostUser) {
+    let handle = author.username ?? ""
+    if handle.isEmpty { return }
+    mentionSettings.leave(Route.profile(username: handle))
+  }
+
+  /// Whether a next page is there to read (`hasNextPage`).
+  func hasMore() -> Bool { nextUnvisitedSubscriptionsCursor(next, visited: visited) != none }
+
+  /// The explanation above the list (`listHeader`).
+  func header() -> View {
+    SettingsSection(none) {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "subscription.list.intro.title", defaultValue: "Activity from others"))
+        .wrapControl()
+        .description(String(localized: "subscription.list.intro.description", defaultValue: "Get notified when these accounts post."))
+      }
+    }
+  }
+
+  func row(_ author: PostUser) -> View {
+    let data = ProfileCardData(
+      id: author.id,
+      username: author.username,
+      displayName: author.name.displayName,
+      avatar: author.avatar,
+      color: author.color,
+      trustScore: author.trustScore,
+      isFederated: author.isFederated,
+      kind: author.kind?.rawValue,
+      instance: author.instance,
+    )
+    return ProfileCard(
+      profile: data,
+      onPress: { openProfile(author) },
+      accessory: Button(Icon(.notification3Fill))
+        .iconOnly()
+        .style(.subtle)
+        .tint(.neutral)
+        .disabled(unsubscribing)
+        .label(unsubscribeLabel(profileCardHandle(data) ?? ""))
+        .onPress { unsubscribe(author) },
+    )
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "subscription.list.signInRequired", defaultValue: "Sign in to manage activity notifications"),
+        description: String(localized: "subscription.list.signInRequiredDesc", defaultValue: "Choose which accounts notify you when they post."),
+        illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+        skeleton: ListSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if failed && authors.isEmpty {
+          EmptyState(String(localized: "subscription.list.error.title", defaultValue: "Failed to load your subscriptions"))
+          .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+          .description(
+            String(
+              localized: "subscription.list.error.message",
+              defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
+            ),
+          )
+          .action(Button(String.common(.retry)).onPress { Task { await reload() } })
+        } else if loading && authors.isEmpty {
+          VStack(spacing: .none) {
+            header()
+            ProfileCardSkeletonList(count: 6)
+          }
+          .frame(width: .full)
+        } else {
+          VStack(spacing: .none) {
+            header()
+            if authors.isEmpty {
+              EmptyState(String(localized: "subscription.list.empty.title", defaultValue: "No activity notifications"))
+              .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
+              .description(
+                String(
+                  localized: "subscription.list.empty.subtitle",
+                  defaultValue: "Open someone's profile and tap the bell to get notified whenever they post.",
+                ),
+              )
+              .padding(.vertical, .xl)
+            } else {
+              for author in authors { row(author).id(author.id) }
+            }
+            // The foot (`listFooter`): the next page's rows while it is read, else 32 of room above "Load more" (or at the end).
+            if loadingMore { ListSkeleton(count: 2) }
+            if hasMore() {
+              VStack(spacing: .none) {
+                Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+                .style(.subtle)
+                .tint(.neutral)
+                .loading(loadingMore)
+                .onPress { loadMore() }
+              }
+              .padding(.top, loadingMore ? .none : .xxl)
+            }
+          }
+          .frame(width: .full)
+          .padding(.bottom, loadingMore || hasMore() ? .none : .xxl)
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await reload() }
+  }
+}

@@ -1,0 +1,114 @@
+// The feed cards' entry (the original's `feedcard/FeedCardModel.kt`, `posts/PostsApi.kt`, `following/FollowingApi.kt`
+// and `FollowingSession.kt`): five posts a card rotates through, one at a time.
+//
+// Trending posts read Explore (`GET /feed/mtn?descriptor=explore`), which answers without a session, so nothing
+// private can reach a home screen through it. Following reads the reader's own timeline with the app's session; with
+// no session it is signed out, and its entry says so and holds no posts: a session that ended takes its timeline off
+// the home screen. A failed read (offline, a refused token) throws, and the card keeps what it had.
+
+import Core
+import OxyHost
+import Session
+
+/// One post as a card draws it.
+public struct WidgetPost: Codable, Equatable {
+  /// The post's id: the card opens `/p/<id>`.
+  public let id: String
+  /// The card's words: a link preview's title where there is one (usually the same sentence as the post), else the
+  /// post's text; a content warning stands for both. May be empty.
+  public let text: String
+  /// The picture behind the card, or none (a third of the feed has neither media nor a preview image).
+  public var image: String? = none
+  public var imageAlt: String? = none
+  /// Never blank: a post whose author has no name is dropped.
+  public let authorName: String
+  /// The handle without its `@`; empty where the author could not be resolved.
+  public var authorHandle: String = ""
+  public var avatar: String? = none
+}
+
+/// What a feed card draws: its rotation, and whether its feed needs a session it does not have.
+public struct FeedWidgetEntry: Codable, Equatable {
+  public let posts: [WidgetPost]
+  public var signedOut: Bool = false
+}
+
+/// The posts a card keeps: five, a rotation a reader can follow.
+let rotationLength = 5
+/// The posts asked for: the feed's own page, enough to choose five with pictures from (about a fifth carry one).
+let feedPageLength = 30
+/// The longest text kept: past what the largest card draws.
+let maxStoredText = 1500
+
+/// The trending-posts card's data: Explore, anonymous.
+public func trendingPostsWidgetData() async throws -> FeedWidgetEntry {
+  let body = try await mentionPublicClient(language: "").get(
+    "feed/mtn",
+    as: JSONValue.self,
+    query: ["descriptor": "explore", "limit": "\(feedPageLength)"],
+  )
+  return FeedWidgetEntry(posts: widgetPosts(body))
+}
+
+/// The following card's data: the reader's timeline, as the reader. No session is a signed-out entry with no posts.
+@MainActor
+public func followingWidgetData() async throws -> FeedWidgetEntry {
+  let session = MentionSession.shared
+  guard await session.account.authorization() != none else {
+    return FeedWidgetEntry(posts: [], signedOut: true)
+  }
+  let body = try await session.client(language: "").get(
+    "feed/mtn",
+    as: JSONValue.self,
+    query: ["descriptor": "following_direct", "limit": "\(feedPageLength)"],
+  )
+  return FeedWidgetEntry(posts: widgetPosts(body))
+}
+
+/// `data.items`' posts as cards, those with a picture first (the picture is the card), order kept within each.
+func widgetPosts(_ body: JSONValue) -> [WidgetPost] {
+  var pictured: [WidgetPost] = []
+  var plain: [WidgetPost] = []
+  for item in body["data"]?["items"]?.array ?? [] {
+    guard let post = widgetPost(item) else { continue }
+    if post.image != none { pictured.append(post) } else { plain.append(post) }
+  }
+  return Array((pictured + plain).prefix(rotationLength))
+}
+
+/// A string member, trimmed; empty when absent.
+func member(_ value: JSONValue?, _ key: String) -> String {
+  (value?[key]?.string ?? "").trimmed()
+}
+
+/// One post's card. A warned post (sensitive, or under a content warning) shows no picture, and its warning stands
+/// for its words: a home screen cannot cover it.
+func widgetPost(_ item: JSONValue) -> WidgetPost? {
+  let id = member(item, "id")
+  let user = item["user"]
+  let name = member(user?["name"], "displayName")
+  if id.isEmpty || name.isEmpty { return none }
+  let metadata = item["metadata"]
+  let warning = member(metadata, "spoilerText")
+  let warned = !warning.isEmpty || metadata?["isSensitive"]?.bool == true
+  let preview = item["documents"]?[0]
+  let media = warned ? none : item["attachments"]?["media"]?[0]
+  let title = warning.isEmpty ? member(preview, "title") : ""
+  let text = warning.isEmpty ? member(item["content"], "text") : warning
+  let chosen = title.isEmpty ? text : title
+  let thumb = member(media, "thumbUrl")
+  let url = member(media, "type") == "image" ? member(media, "url") : ""
+  let previewImage = warned ? "" : member(preview, "image")
+  let image = !thumb.isEmpty ? thumb : !url.isEmpty ? url : previewImage
+  let alt = member(media, "alt")
+  let handle = member(user, "username")
+  return WidgetPost(
+    id: id,
+    text: String(chosen.prefix(maxStoredText)),
+    image: image.isEmpty ? none : image,
+    imageAlt: alt.isEmpty ? none : alt,
+    authorName: name,
+    authorHandle: handle.hasPrefix("@") ? handle.dropFirst() : handle,
+    avatar: oxyImageURL(member(user, "avatar"), variant: "w96"),
+  )
+}

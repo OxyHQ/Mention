@@ -1,0 +1,6 @@
+import Jobs
+
+/// Creating a listing (`app/(app)/jobs/create.tsx`), at `/jobs/create`.
+struct JobCreate: View {
+  var body: some View { JobCreateScreen() }
+}

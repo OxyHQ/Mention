@@ -46,8 +46,8 @@ permissions:
   contents: read
 
 # On a pull request a new push genuinely supersedes the old one, so cancelling
-# is right. On main it is backwards: three deploy workflows (deploy-aws,
-# deploy-frontends, deploy-mcp-aws) trigger on `workflow_run` of this workflow
+# is right. On main it is backwards: the deploy workflows (deploy-aws,
+# deploy-mcp-aws, deploy-web) trigger on `workflow_run` of this workflow
 # and every one of them requires `conclusion == 'success'`, so CI here is not a
 # check — it is the release trigger, and a cancelled run is a release that never
 # happens. Merges land faster than CI completes, so `cancel-in-progress: true`
@@ -71,15 +71,13 @@ permissions:
 # behind it. On 2026-12-01 four commits reached main in two minutes by an admin
 # bypass of the merge queue (21:18-21:20Z); the shared lane cancelled the pending
 # push runs of the middle two before they created a job, so #2324's own commit
-# (4fa917a0e) never ran `Frontend bundle baseline`, which enforces the absolute
-# bundle ceilings on push, and nothing attributed main going 3,027 B over to it.
+# (4fa917a0e) never ran the job that measured it on push, and nothing attributed
+# the regression it carried to it.
 # (`queue: max` would serialize them instead, but GitHub rejects it next to this
 # expression-valued `cancel-in-progress`: "workflow file issue", 0 jobs.)
 # Cost: push runs may overlap. A queue-verified push runs one job (`provenance`
 # skips the suites); an unverified one, the case that needs checking, gets its
-# full run. The baseline job inherits the previous commit's cache when it is
-# already saved and otherwise measures the commit itself, so overlap costs
-# minutes, never correctness. Deploys stay ordered on their own: deploy-aws.yml
+# full run, so overlap costs minutes, never correctness. Deploys stay ordered on their own: deploy-aws.yml
 # skips a commit main has moved past (require-current-main.sh) and diffs from
 # the `deployed/<target>` marker, so an older run never releases over a newer one.
 # A draft's run and a ready pull request's run sit in separate groups. A push
@@ -96,7 +94,7 @@ env:
   BUN_VERSION: '1.4.4'
   NODE_VERSION: '24.21.0'
   # The revision this run is judged against — by the per-package scope, the
-  # lockfile resolve and the frontend coverage ratchet alike. Each event keeps
+  # lockfile resolve alike. Each event keeps
   # it in a different half of the payload, and a `merge_group` event has
   # NEITHER of the two the earlier expression read: `github.base_ref` is empty
   # (it is not a pull_request) and so is `github.event.before` (it is not a
@@ -138,8 +136,7 @@ jobs:
   # jobs created at 02:13:40 started between 02:18:42 and 02:23:14). A second
   # full run per merge is paid for in every other repo's queue time.
   #
-  # So a queue-verified push runs only what exists solely on main — the bundle
-  # baseline that pull requests restore — and `CI complete` accepts the heavy
+  # So a queue-verified push runs only this job and `CI complete`, which accepts the heavy
   # jobs as skipped ONLY when this job says verified. Every other push (admin
   # bypass, direct push, the queue switched off) and every dispatch runs the
   # full suite exactly as before, because this job answers nothing for them.
@@ -222,7 +219,7 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node runtime
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -231,14 +228,7 @@ jobs:
         run: bun run doctor:oxy
       - name: Verify translation keys (ADR 0055)
         run: bun run doctor:i18n
-      - name: Verify Android shared device-session autolinking
-        run: |
-          bun run oxy-doctor-expo-android --project-root=packages/frontend \
-            --require-source=SharedDeviceSessionPublish.kt \
-            --require-source=SharedDeviceSessionSweep.kt \
-            --require-source=OxyDeviceSessionStore.kt
-      # Formatting and linting for every package (biome.jsonc). The frontend's
-      # minimal ESLint (Expo rules Biome lacks) still runs inside `check`.
+      # Formatting and linting for every package (biome.jsonc).
       - name: Biome format and lint
         run: bunx biome ci .
       - name: Verify workspace, build, lint and typecheck
@@ -272,7 +262,6 @@ jobs:
           bash .github/scripts/test-ci-scope.sh
           bash .github/scripts/test-require-current-main.sh
           bash .github/scripts/test-release-provenance.sh
-          bash .github/scripts/test-release-reconcile.sh
           bash .github/scripts/test-deploy-ecs-image.sh
           bash .github/scripts/test-wait-one-shot-task.sh
           bash .github/scripts/test-source-identity-reconciliation.sh
@@ -282,21 +271,9 @@ jobs:
           bash .github/scripts/test-source-identity-request.sh
           bash .github/scripts/test-smoke-mcp.sh
           bash .github/scripts/test-smoke-mention.sh
-          bash .github/scripts/test-smoke-frontend.sh
-          bash .github/scripts/test-carry-previous-static.sh
-          bash .github/scripts/test-archive-retired-static.sh
-          bash .github/scripts/test-gate-candidate.sh
-          bash .github/scripts/test-live-frontend-sha.sh
-          bash .github/scripts/test-capture-live-static.sh
-          bash .github/scripts/test-wait-for-frontend-assets.sh
           bash .github/scripts/test-check-schema-migration-parity.sh
           bun .github/scripts/test-runtime-image-audit.mjs
-          bun .github/scripts/test-shell-worker-retired-static.mjs
-          bun run --cwd packages/frontend coverage:policy-selftest
-          bun run --cwd packages/frontend web-font-preload:selftest
-          bun run --cwd packages/frontend web-layout-preload:selftest
-          bun run --cwd packages/frontend web-theme-prepaint:selftest
-          bun run --cwd packages/frontend web-chunk-guard:selftest
+          bun .github/scripts/test-android-release-triggers.mjs
 
       # The production images' build inputs (each Dockerfile, its context,
       # target and both .dockerignore files) must match the one reviewed pin in
@@ -384,8 +361,7 @@ jobs:
     # The class per entry. shared-types and mcp peaked at 1.4 GB on Seldon
     # (2026-11-28) and take a light 2 GiB VM on the light route
     # (SELDON_CI_LIGHT_ROUTE: the light class's own health, whatever the heavy
-    # pool's load, oxy-infra runbook 70); the
-    # frontend suite (4.5 GB p50, 5.2 GB max, 2026-11-29/30) asks for
+    # pool's load, oxy-infra runbook 70); a heavy entry asks for
     # `seldon-ci-heavy` too, a 10 GiB VM, never a 6 GiB medium one, which
     # registers `seldon-ci` only (oxy-infra runbook 69, "Slot classes and
     # memory"). quality and backend-test (3.6 and 4.5 GB max) stay on plain
@@ -408,7 +384,7 @@ jobs:
     # Declared for every matrix entry, though since the backend moved to its own
     # sharded job below none of these legs connects to it: a `services:`
     # block cannot be made conditional on a matrix value, and an empty `image` is
-    # a hard error. Kept because the frontend and shared-types suites have
+    # a hard error. Kept because the shared-types suite has
     # reached for a database before, and 14s of container start is cheaper than
     # a leg that silently cannot.
     services: &tests-services
@@ -441,9 +417,6 @@ jobs:
         # merge inside `CI complete` below, because it was this matrix's
         # critical path by a factor of two.
         include:
-          - package: frontend
-            scopes: frontend
-            coverage: true
           # shared-types and mcp were two legs of ~45-55s each, most of it
           # checkout, setup and install: on this org's former free plan (20 slots; Team has 60) two queue
           # slots for under a minute of tests between them. One runner now
@@ -456,7 +429,6 @@ jobs:
           # rather than publishing a misleading shared-types/MCP percentage.
           - package: shared-types and mcp
             scopes: shared-types mcp
-            coverage: false
             light: true
     steps: &tests-steps
       - *lane-step
@@ -472,7 +444,7 @@ jobs:
       # It also keeps every check reporting `success` instead of `skipped`,
       # which is what branch protection wants.
       #
-      # One output per scope (`frontend`, `shared-types`, `mcp`), plus `run`:
+      # One output per scope (`shared-types`, `mcp`), plus `run`:
       # true when ANY of this entry's suites must run, which is what the shared
       # setup below keys on. A scope that answers anything but true/false is a
       # red step, never a silent skip.
@@ -505,7 +477,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -515,53 +487,6 @@ jobs:
         id: build_shared
         if: steps.scope.outputs.run == 'true'
         run: bun run build:shared-types
-      - name: Run complete package test suite (frontend)
-        if: steps.scope.outputs.frontend == 'true'
-        run: bun run --cwd packages/frontend test:coverage -- --coverageDirectory="$RUNNER_TEMP/frontend-coverage"
-      # The feed row-cost harness (issue #1103): real rows under the real
-      # providers, gated on structural budgets — per-row element counts, per-row
-      # requests and Query observers, re-renders of unrelated rows, and zero
-      # translation requests during a fling. Its timings are recorded, not gated.
-      - name: Feed row-cost harness
-        if: steps.scope.outputs.frontend == 'true'
-        run: bun run --cwd packages/frontend test:perf
-      # The frontend's critical-path floor and no-regression ratchet. Kept out of
-      # `test:coverage` itself because CI appends `--coverageDirectory` to that
-      # script, and an appended flag lands on the LAST command of a chain — so
-      # `jest && policy` would hand the flag to the policy and instrument nothing.
-      #
-      # `always()`: jest's own thresholds can fail for a reason the policy would
-      # explain — which file, and how to reproduce it — and a step that runs only
-      # after a green suite never gets to say so.
-      #
-      # The base revision is the one the scope step diffs against. It is what
-      # stops a pull request lowering the recorded baseline in the same commit
-      # that removes the tests; the script REFUSES an unresolvable base rather
-      # than skipping, so a shallow clone fails loudly instead of vacuously.
-      #
-      # The ratchet counts UNCOVERED items, which compose: changes that each add
-      # none add none together, so the queue's main + A + B tree is judged the
-      # way A and B were. The one check that does not compose is "the baseline
-      # is stale" (more than the allowance BELOW the recorded counts): two queued
-      # changes that each add tests can bank more together than either did, and
-      # two pull requests that each re-record it conflict. So it only warns
-      # here; coverage-reanchor.yml re-anchors main once a day when it is stale.
-      - name: Enforce the frontend coverage policy
-        if: always() && steps.scope.outputs.frontend == 'true'
-        env:
-          COVERAGE_POLICY_BASE: ${{ env.CI_BASE_REVISION }}
-          COVERAGE_POLICY_STALE_BASELINE: warn
-        run: bun run --cwd packages/frontend coverage:check -- --coverage-dir "$RUNNER_TEMP/frontend-coverage"
-      - name: Upload coverage summary
-        if: always() && matrix.coverage && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mention-${{ matrix.package }}-coverage-${{ github.sha }}
-          path: ${{ runner.temp }}/${{ matrix.package }}-coverage/coverage-summary.json
-          if-no-files-found: error
-          # A rescue (tests-rescue) reruns a leg whose Seldon lane may have uploaded it.
-          overwrite: true
-          retention-days: 14
       # `!cancelled()` plus the build's own outcome: each suite runs when its
       # scope says so and the shared setup succeeded, whatever the other suite
       # did — the two used to be separate legs and must not hide each other.
@@ -657,7 +582,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -748,551 +673,10 @@ jobs:
     strategy: *backend-test-strategy
     steps: *backend-test-steps
 
-  # Populate the baseline from main so every merge-queue entry can restore the
-  # same trusted report instead of each one rebuilding its own. Job shape ported from
-  # bluesky-social/social-app 783dfe2a1 ("Cache main bundle stats for PR checks",
-  # MIT (c) 2023-2026 Bluesky Social PBC).
-  #
-  # This job and frontend-bundle are mutually exclusive on event type, so a main
-  # push still gets exactly one export and the absolute budgets stay enforced on
-  # both paths.
-  frontend-bundle-baseline:
-    name: Frontend bundle baseline
-    # `workflow_dispatch` rides the push path deliberately. A manual run is a
-    # run of `main`, so it should record a baseline exactly as a push does —
-    # and `CI complete` requires the bundle to have run on EXACTLY one of the
-    # two paths, so leaving a third event matching neither made the required
-    # check fail by construction on every dispatch. Measured: baseline=skipped
-    # pull-request=skipped on run 31127222964, with every other job green.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    # Hosted: push and dispatch are never routed to Seldon (pull_request only).
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      # fetch-depth: 0 so the scope diff below has both ends of the comparison.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      # The bundle is built from packages/frontend, so it answers to the same
-      # scope question the frontend test leg does.
-      - name: Decide whether the bundle changed at all
-        id: scope
-        env:
-          CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
-        run: bash .github/scripts/ci-scope.sh frontend
-      # A hit means this exact commit was already measured by an earlier run of
-      # this job, and the cache is only written after the budgets pass, so
-      # skipping the rebuild cannot skip a failing gate.
-      - name: Restore bundle baseline for this commit
-        id: restore_baseline
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mention-bundle-report.json
-          key: mention-bundle-baseline-${{ github.sha }}
-      # Every commit on main has to remain addressable as a baseline, because
-      # that is what frontend-bundle restores against — so a commit that changed
-      # nothing the bundle is built from carries the previous commit's
-      # measurement forward under its own key rather than being skipped
-      # outright. Skipping outright would push the cost onto the next pull
-      # request instead of removing it, by sending it down the fallback path
-      # that exports the base commit itself.
-      #
-      # Nothing here widens what the budgets cover: the scope says frontend when
-      # anything under packages/frontend or packages/shared-types moved, and its
-      # catch-all says frontend for the lockfile, the manifests, tsconfig and
-      # patches too. A miss (an evicted entry, a force push, the first run after
-      # this landed) falls through to the full export.
-      - name: Inherit the previous commit's baseline
-        id: inherit_baseline
-        if: steps.scope.outputs.run != 'true' && !steps.restore_baseline.outputs.cache-hit
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mention-bundle-report.json
-          key: mention-bundle-baseline-${{ github.event.before }}
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: Set up pinned Node bundle runtime
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Install exact dependency graph
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build shared runtime package
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        run: bun run build:shared-types
-      - name: Export production web bundle
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        run: bun run --cwd packages/frontend build:analyze
-        env:
-          NODE_ENV: production
-          EXPO_PUBLIC_ENV: production
-      - name: Validate static hosting contract
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
-      - name: Enforce bundle budgets
-        if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        run: >-
-          bun run --cwd packages/frontend analyze-bundle --
-          --ci
-          --json "${{ runner.temp }}/mention-bundle-report.json"
-          --markdown "${{ runner.temp }}/mention-bundle-summary.md"
-      - name: Publish bundle summary
-        if: always() && !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit
-        run: |
-          if [ -f "$RUNNER_TEMP/mention-bundle-summary.md" ]; then
-            cat "$RUNNER_TEMP/mention-bundle-summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-      # Saves whichever report is on disk — the one just exported, or the one
-      # inherited from the previous commit.
-      - name: Save bundle baseline for this commit
-        if: ${{ !steps.restore_baseline.outputs.cache-hit }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mention-bundle-report.json
-          key: mention-bundle-baseline-${{ github.sha }}
-
-  # Runs on a merge-queue entry. The absolute ceilings in bundle-budgets.json
-  # are the hard gate, and the queue entry is the tree that ships, so it is the
-  # one they must hold for. It is NOT the baseline job's shape: a cache saved
-  # from a `gh-readonly-queue/...` ref is readable by that ref alone, so
-  # recording a baseline there would be work nobody can restore.
-  #
-  # Not on pull_request. It ran on both, ~5 min a run, and this org shares 20
-  # Actions jobs across every repo: 2026-10-15..17 it was 103 runs, 495 runner
-  # minutes, on pull requests whose queue entry then measured the same export
-  # again. A pull request that breaks a ceiling still cannot merge — its queue
-  # entry fails `CI complete` — it just learns so at the queue instead of on the
-  # pull request. Run `bun run --cwd packages/frontend analyze-bundle` locally
-  # for the delta before then.
-  frontend-bundle:
-    name: Frontend bundle budget
-    if: github.event_name == 'merge_group'
-    # Hosted: the merge queue is not routed to Seldon (phase 1 routes pull_request only).
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      # fetch-depth: 0 so the queue's base commit is present for the scope diff
-      # and the baseline lookup below.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Decide whether the bundle changed at all
-        id: scope
-        env:
-          CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
-        run: bash .github/scripts/ci-scope.sh frontend
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        if: steps.scope.outputs.run == 'true'
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: Set up pinned Node bundle runtime
-        if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      # The commit the queue built this entry on, through the same
-      # CI_BASE_REVISION every other base reads: main's tip, which
-      # frontend-bundle-baseline keyed its cache on.
-      - name: Resolve baseline commit
-        id: baseline_commit
-        if: steps.scope.outputs.run == 'true'
-        env:
-          BASE_REVISION: ${{ env.CI_BASE_REVISION }}
-        run: |
-          set -euo pipefail
-          echo "sha=$(git rev-parse --verify "$BASE_REVISION^{commit}")" >> "$GITHUB_OUTPUT"
-          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      # `path` MUST be byte-identical to the one frontend-bundle-baseline SAVES
-      # with (`mention-bundle-report.json`). actions/cache hashes the path list
-      # into the entry's version, so a restore under any other path misses even
-      # when the key matches exactly. It restored under `mention-bundle-baseline.json`
-      # until 2026-09-30: every main commit's baseline sat in the cache never read
-      # (last_accessed == created on all 24 entries), and every pull request
-      # fell through to the ~165-210s rebuild of the base commit below (run
-      # 36712766838: "Cache not found" for a key saved ten hours earlier). The
-      # next step moves it to the name the comparison reads.
-      - name: Restore bundle baseline from the base branch
-        id: restore_baseline
-        if: steps.scope.outputs.run == 'true'
-        # Restore-only: a cache saved from a queue ref is readable by nobody else.
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mention-bundle-report.json
-          key: mention-bundle-baseline-${{ steps.baseline_commit.outputs.sha }}
-      # Out of the way of this run's own report, which the budget step writes to
-      # `mention-bundle-report.json`.
-      - name: Stage the restored baseline
-        if: steps.scope.outputs.run == 'true' && steps.restore_baseline.outputs.cache-hit
-        run: mv "$RUNNER_TEMP/mention-bundle-report.json" "$RUNNER_TEMP/mention-bundle-baseline.json"
-      # A cache miss (an evicted entry, a base that never pushed) is judged on the
-      # ceilings alone, which is exactly what a push to main is judged on: the
-      # comparison is advisory, and rebuilding someone else's commit would put
-      # ~208s (measured, run 36509617655) on the path to main.
-      - name: Install exact dependency graph
-        if: steps.scope.outputs.run == 'true'
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build shared runtime package
-        if: steps.scope.outputs.run == 'true'
-        run: bun run build:shared-types
-      - name: Export production web bundle
-        if: steps.scope.outputs.run == 'true'
-        run: bun run --cwd packages/frontend build:analyze
-        env:
-          NODE_ENV: production
-          EXPO_PUBLIC_ENV: production
-      - name: Validate static hosting contract
-        if: steps.scope.outputs.run == 'true'
-        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
-      # The comparison is advisory and never fails on its own; the absolute
-      # ceilings in bundle-budgets.json remain the only hard gate. `--baseline`
-      # is passed only when one is on disk, i.e. on a cache hit.
-      - name: Enforce bundle budgets and compare against the baseline
-        if: steps.scope.outputs.run == 'true'
-        run: |
-          set -euo pipefail
-          baseline=()
-          if [ -f "$RUNNER_TEMP/mention-bundle-baseline.json" ]; then
-            baseline=(--baseline "$RUNNER_TEMP/mention-bundle-baseline.json")
-          fi
-          bun run --cwd packages/frontend analyze-bundle -- \
-            --ci \
-            --json "$RUNNER_TEMP/mention-bundle-report.json" \
-            "${baseline[@]}" \
-            --markdown "$RUNNER_TEMP/mention-bundle-summary.md"
-      # Step summary rather than a pull request comment: a comment needs
-      # pull-requests: write, which this workflow does not hold.
-      - name: Publish bundle summary
-        if: always() && steps.scope.outputs.run == 'true'
-        run: |
-          if [ -f "$RUNNER_TEMP/mention-bundle-summary.md" ]; then
-            cat "$RUNNER_TEMP/mention-bundle-summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Upload bundle report
-        if: always() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mention-frontend-bundle-${{ github.sha }}
-          path: ${{ runner.temp }}/mention-bundle-report.json
-          if-no-files-found: warn
-          retention-days: 14
-
-  # The Playwright browser gate (packages/e2e), run BEFORE a merge rather than
-  # only after one.
-  #
-  # It used to run solely inside deploy-frontends.yml, against the Pages preview
-  # of a commit already on main. So a pull request that broke it merged green,
-  # and from then on EVERY web deploy failed at the gate until someone landed a
-  # fix: a 36-hour stretch in which no frontend change reached production. The
-  # gate was right each time; it was just placed where being right could only
-  # block releases, never the change that broke them.
-  #
-  # Same suite, same pinned Playwright and Chromium, same production build env
-  # as deploy-frontends.yml, same candidate mechanism: the browser runs at
-  # https://mention.org against the LIVE API, and fixtures.ts answers every
-  # same-origin request from the candidate. Only the candidate's HOST differs —
-  # the export served locally by `wrangler pages dev` (packages/e2e pins the
-  # same wrangler the deploy does) instead of an uploaded Pages preview,
-  # because a pull request, and a fork's above all, gets no Cloudflare
-  # credentials. `pages dev` is the Pages runtime itself: it applies the same
-  # `_redirects` SPA rewrite and `_headers` the preview does, so a missing
-  # chunk answers exactly as it would there.
-  #
-  # The deploy KEEPS its own run. This one proves the change; that one proves
-  # the uploaded artefact, on the host that is about to be promoted.
-  #
-  # Its own jobs, in parallel with everything else. Measured ~6m cold when it
-  # was added; ~16m by 2026-11-28, which is why it is now sharded (below).
-  #
-  # On the merge queue and on push, not on pull_request: 2026-10-15..17 it was
-  # 103 pull-request runs, 527 runner minutes of this org's 20 shared Actions
-  # jobs, each repeated by the queue entry. Running at the queue keeps the
-  # property that matters — a change that breaks it cannot reach main, so it
-  # cannot block a release — and only moves when the author hears about it.
-  # Run `bun run test:e2e` locally first for a frontend change.
-  # Scoped to the frontend leg — the suite gates the web build, and its backend
-  # is production's, which a pull request's backend change cannot reach.
-  # `packages/e2e/*` itself falls through ci-scope.sh's catch-all to every leg.
-  # Sharded (2026-11-29). By 2026-11-28 the suite was 220 flows and ~9.5
-  # minutes of Playwright on two workers behind a ~5.5-minute export: one ~16
-  # minute job, the merge queue's critical path, while every other job of a
-  # merge group finished within ~9 (measured over the merge groups of
-  # 2026-11-28/29). Now `e2e-build` exports the candidate ONCE and every shard
-  # downloads that same artefact, so all three test one build, and each shard
-  # runs a third of the flows (`--shard`) with the same two workers, retries
-  # and timeouts. Together they run exactly the tests the one job ran, and
-  # `CI complete` needs both jobs: a failed build skips the shards, and a
-  # skipped or failed shard fails it. Each shard is its own hosted runner with
-  # its own address, so each spends a third of what the one job spent of the
-  # API's per-address 600-requests-per-900-seconds budget. Building once
-  # rather than per shard keeps the added runner time to ~4 minutes a merge
-  # group on hosted capacity the whole org shares.
-  e2e-build:
-    name: Browser gate (e2e build)
-    needs: provenance
-    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event_name != 'pull_request' }}
-    # Hosted: it never runs on pull_request, the only event routed to Seldon.
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      run: ${{ steps.scope.outputs.run }}
-      digest: ${{ steps.digest.outputs.digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Decide whether the web build changed at all
-        id: scope
-        env:
-          CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
-        run: bash .github/scripts/ci-scope.sh frontend
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        if: steps.scope.outputs.run == 'true'
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: Set up the pinned Node runtime for the browser gate
-        if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Install exact dependency graph
-        if: steps.scope.outputs.run == 'true'
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build shared runtime package
-        if: steps.scope.outputs.run == 'true'
-        run: bun run build:shared-types
-      # Byte-for-byte the environment deploy-frontends.yml builds with, so the
-      # candidate under test is the one that would be promoted.
-      - name: Build frontend
-        if: steps.scope.outputs.run == 'true'
-        run: bun run build:frontend
-        env:
-          NODE_ENV: production
-          EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_OXY_CLIENT_ID: oxy_dk_463c7d9366ca7cfd442da884d4963dc78dca829412fd1125
-      - name: Validate static hosting contract
-        if: steps.scope.outputs.run == 'true'
-        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
-      # The export's tree digest (every file's path and bytes) names it. Each
-      # shard recomputes it before it tests, and deploy-frontends.yml promotes
-      # this very artefact for a queue-merged commit (gate-candidate.sh) after
-      # recomputing it again, so production gets the bytes the gate tested.
-      - name: Fingerprint the candidate
-        id: digest
-        if: steps.scope.outputs.run == 'true'
-        run: echo "digest=$(bash .github/scripts/tree-digest.sh packages/frontend/dist)" >> "$GITHUB_OUTPUT"
-      # Dotfiles included: the export is uploaded whole, as the shards serve it.
-      # Kept 3 days, for a release that waits (a rollout hold); past that the
-      # release builds its own, as it always did.
-      - name: Hand the candidate to the shards
-        if: steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mention-e2e-candidate-${{ github.sha }}-${{ steps.digest.outputs.digest }}
-          path: packages/frontend/dist
-          include-hidden-files: true
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 3
-
-  e2e:
-    name: Browser gate (e2e ${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [provenance, e2e-build]
-    # `needs.e2e-build.result == 'success'` because `!cancelled()` would
-    # otherwise run the shards after a failed build. Skipped, not run empty,
-    # when e2e-build's scope found no web change, so a backend-only merge group
-    # does not wait for three runners to do nothing; `CI complete` accepts
-    # that skip only when e2e-build succeeded and answered exactly 'false'.
-    if: ${{ !cancelled() && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.run == 'true' && needs.provenance.outputs.verified != 'true' && github.event_name != 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: Set up the pinned Node runtime for the browser gate
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Install exact dependency graph
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build shared runtime package
-        run: bun run build:shared-types
-      - name: Download the candidate e2e-build exported
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: mention-e2e-candidate-${{ github.sha }}-${{ needs.e2e-build.outputs.digest }}
-          path: packages/frontend/dist
-      - name: Verify it is byte for byte the candidate e2e-build exported
-        env:
-          TESTED_DIGEST: ${{ needs.e2e-build.outputs.digest }}
-        run: |
-          set -euo pipefail
-          digest="$(bash .github/scripts/tree-digest.sh packages/frontend/dist)"
-          if [[ -z "$TESTED_DIGEST" || "$digest" != "$TESTED_DIGEST" ]]; then
-            echo "::error::The downloaded candidate has digest $digest, not '$TESTED_DIGEST', the one e2e-build exported."
-            exit 1
-          fi
-          echo "Testing tree digest $digest."
-      - name: Validate static hosting contract
-        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
-      - name: Install the Chromium build the browser gate drives
-        run: bun run --cwd packages/e2e install-browser
-      # Readiness is polled on a real request, bounded, and a server that never
-      # answers fails this step by name rather than every flow downstream.
-      # The wrangler is packages/e2e's pinned devDependency, installed above
-      # from bun.lock with the rest of the workspace. It was `bunx wrangler@…`,
-      # which resolved and downloaded wrangler from the registry here, at test
-      # time, and twice on 2026-12-03 hung at "Resolving dependencies" past
-      # the 90 s below and ejected the merge group. The local binary has no
-      # network step left to hang on.
-      - name: Serve the candidate on the Pages runtime
-        env:
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          set -euo pipefail
-          nohup node_modules/.bin/wrangler pages dev packages/frontend/dist \
-            --ip 127.0.0.1 --port 4110 >"$RUNNER_TEMP/wrangler-pages-dev.log" 2>&1 &
-          for attempt in $(seq 1 90); do
-            if curl --silent --fail --output /dev/null http://127.0.0.1:4110/; then
-              echo "Candidate is served at http://127.0.0.1:4110 (after ${attempt}s)."
-              exit 0
-            fi
-            sleep 1
-          done
-          cat "$RUNNER_TEMP/wrangler-pages-dev.log"
-          echo "::error::wrangler pages dev did not serve the candidate within 90 seconds."
-          exit 1
-      - name: Gate the candidate build in a real browser
-        env:
-          MENTION_E2E_CANDIDATE_ORIGIN: http://127.0.0.1:4110
-          # The origins the build above was made for; the gate must route and
-          # assert on the same ones (packages/e2e/environment.ts).
-          MENTION_E2E_APP_ORIGIN: https://mention.org
-          MENTION_E2E_API_ORIGIN: https://api.mention.org
-          SHARD_INDEX: ${{ matrix.shard }}
-          SHARD_TOTAL: ${{ strategy.job-total }}
-        run: bun run --cwd packages/e2e test -- --shard="$SHARD_INDEX/$SHARD_TOTAL"
-      - name: Upload the browser gate report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mention-e2e-report-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.shard }}
-          path: packages/e2e/playwright-report
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # The browser gate on a pull request, for its author: informational, never
-  # required (2026-11-29). The gate proper stays at the merge queue, where
-  # `CI complete` needs it; this job is in no one's `needs`, so it cannot block
-  # a merge, but a change that breaks the suite shows a red check on its own
-  # pull request instead of failing in the queue and evicting the entries
-  # behind it (Bloom 23.11.1, #2147, took #2146 out with it on 2026-11-29).
-  # Hosted, one job (the suite's two workers), and only when the web build
-  # changed. Superseded by the next push like every pull request job.
-  e2e-pr:
-    name: Browser gate (informational)
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft != true }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Decide whether the web build changed at all
-        id: scope
-        env:
-          CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
-        run: bash .github/scripts/ci-scope.sh frontend
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        if: steps.scope.outputs.run == 'true'
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: Set up the pinned Node runtime for the browser gate
-        if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Install exact dependency graph
-        if: steps.scope.outputs.run == 'true'
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build shared runtime package
-        if: steps.scope.outputs.run == 'true'
-        run: bun run build:shared-types
-      # Byte-for-byte the environment deploy-frontends.yml builds with, so the
-      # candidate under test is the one that would be promoted.
-      - name: Build frontend
-        if: steps.scope.outputs.run == 'true'
-        run: bun run build:frontend
-        env:
-          NODE_ENV: production
-          EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_OXY_CLIENT_ID: oxy_dk_463c7d9366ca7cfd442da884d4963dc78dca829412fd1125
-      - name: Validate static hosting contract
-        if: steps.scope.outputs.run == 'true'
-        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
-      - name: Install the Chromium build the browser gate drives
-        if: steps.scope.outputs.run == 'true'
-        run: bun run --cwd packages/e2e install-browser
-      # Readiness is polled on a real request, bounded, and a server that never
-      # answers fails this step by name rather than every flow downstream.
-      # The wrangler is packages/e2e's pinned devDependency, installed above
-      # from bun.lock with the rest of the workspace. It was `bunx wrangler@…`,
-      # which resolved and downloaded wrangler from the registry here, at test
-      # time, and twice on 2026-12-03 hung at "Resolving dependencies" past
-      # the 90 s below and ejected the merge group. The local binary has no
-      # network step left to hang on.
-      - name: Serve the candidate on the Pages runtime
-        if: steps.scope.outputs.run == 'true'
-        env:
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          set -euo pipefail
-          nohup node_modules/.bin/wrangler pages dev packages/frontend/dist \
-            --ip 127.0.0.1 --port 4110 >"$RUNNER_TEMP/wrangler-pages-dev.log" 2>&1 &
-          for attempt in $(seq 1 90); do
-            if curl --silent --fail --output /dev/null http://127.0.0.1:4110/; then
-              echo "Candidate is served at http://127.0.0.1:4110 (after ${attempt}s)."
-              exit 0
-            fi
-            sleep 1
-          done
-          cat "$RUNNER_TEMP/wrangler-pages-dev.log"
-          echo "::error::wrangler pages dev did not serve the candidate within 90 seconds."
-          exit 1
-      - name: Gate the candidate build in a real browser
-        if: steps.scope.outputs.run == 'true'
-        env:
-          MENTION_E2E_CANDIDATE_ORIGIN: http://127.0.0.1:4110
-          # The origins the build above was made for; the gate must route and
-          # assert on the same ones (packages/e2e/environment.ts).
-          MENTION_E2E_APP_ORIGIN: https://mention.org
-          MENTION_E2E_API_ORIGIN: https://api.mention.org
-        run: bun run --cwd packages/e2e test
-      - name: Upload the browser gate report
-        if: always() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mention-e2e-pr-report-${{ github.sha }}-${{ github.run_attempt }}
-          path: packages/e2e/playwright-report
-          if-no-files-found: ignore
-          retention-days: 14
-
   # The single check branch protection should require, so that auto-merge — and
   # the merge queue — have something stable to wait on. Requiring the jobs
-  # themselves does not work here: frontend-bundle-baseline and frontend-bundle
-  # are mutually exclusive on event type, so one of the pair reports `skipped`
-  # on every run, and a required check that reports `skipped` never becomes
+  # themselves does not work here: a rescue job reports `skipped` on every run
+  # it is not needed, and a required check that reports `skipped` never becomes
   # satisfied. It is also the job merge-queue-verified.sh reads: a queue-merged
   # commit ships on push, and skips its second CI, only if THIS job was green in
   # its merge_group run.
@@ -1312,19 +696,7 @@ jobs:
   ci-complete:
     name: CI complete
     needs:
-      [
-        provenance,
-        quality,
-        quality-rescue,
-        tests,
-        tests-rescue,
-        backend-test,
-        backend-test-rescue,
-        e2e-build,
-        e2e,
-        frontend-bundle-baseline,
-        frontend-bundle,
-      ]
+      [provenance, quality, quality-rescue, tests, tests-rescue, backend-test, backend-test-rescue]
     if: always()
     # Hosted: the required check must never wait on Seldon.
     runs-on: ubuntu-latest
@@ -1335,14 +707,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      # A draft pull request skips the test suites and the browser gate, to
+      # A draft pull request skips the test suites, to
       # spare the shared runners (quality still runs); the gate never passes
       # it. Marking it ready for review starts a full run, and the merge group
       # always runs everything.
       - name: Draft pull requests do not pass
         if: github.event.pull_request.draft == true
         run: |
-          echo "::error::Draft pull request: the frontend, backend and browser suites are skipped. Mark it ready for review to run them. If it is ready already, this run was created while it was a draft, and a re-run keeps that: look for the run started by ready_for_review, or push a commit."
+          echo "::error::Draft pull request: the test suites are skipped. Mark it ready for review to run them. If it is ready already, this run was created while it was a draft, and a re-run keeps that: look for the run started by ready_for_review, or push a commit."
           exit 1
       # Per heavy family X (quality, tests, backend-test): passed when X
       # passed, rescued when X failed on Seldon and X-rescue passed, skipped
@@ -1374,7 +746,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -1525,9 +897,7 @@ jobs:
           # the merge queue: those jobs already ran, green, on this tree, and
           # were skipped for that reason alone. Then they must be skipped — a
           # job that ran anyway means the gating broke, and is worth a red.
-          #
-          # e2e does not run on pull_request (see its job), so there it must be
-          # skipped; on every other event it is judged like the rest.
+
           #
           # Seldon-first routing: a heavy job that failed on Seldon and whose
           # hosted rescue passed is a pass, so quality, tests and backend-test
@@ -1539,29 +909,18 @@ jobs:
           [ "$OUTCOME" = success ] || failures+=("the Seldon route verdict is not success: ${OUTCOME:-missing} (${FAMILIES:-no families})")
           families="${FAMILIES:-}"
           [ -n "$families" ] || families='{}'
-          for job in quality tests backend-test e2e-build e2e; do
+          for job in quality tests backend-test; do
             result="$(jq -r --arg job "$job" '.[$job].result' <<<"$RESULTS")"
-            if [ "$job" != e2e ] && [ "$job" != e2e-build ]; then
-              family="$(jq -r --arg job "$job" '.[$job] // "missing"' <<<"$families")"
-              case "$family" in
-                passed | rescued) result=success ;;
-                skipped) result=skipped ;;
-                *)
-                  rescue="$(jq -r --arg job "$job-rescue" '.[$job].result' <<<"$RESULTS")"
-                  result="$family by the Seldon route verdict ($job=$result, $job-rescue=$rescue)"
-                  ;;
-              esac
-            fi
-            # The shards are skipped when e2e-build's scope found no web change:
-            # that, and only that, stands for them having passed.
-            if [ "$job" = e2e ] && [ "$result" = skipped ] && [ "$EVENT_NAME" != pull_request ] && [ "$verified" != true ] &&
-              [ "$(jq -r '."e2e-build".result' <<<"$RESULTS")" = success ] &&
-              [ "$(jq -r '."e2e-build".outputs.run // ""' <<<"$RESULTS")" = false ]; then
-              result=success
-            fi
-            if { [ "$job" = e2e ] || [ "$job" = e2e-build ]; } && [ "$EVENT_NAME" = pull_request ]; then
-              [ "$result" = skipped ] || failures+=("$job ran on pull_request, where it is left to the merge queue: $result")
-            elif [ "$verified" = true ]; then
+            family="$(jq -r --arg job "$job" '.[$job] // "missing"' <<<"$families")"
+            case "$family" in
+              passed | rescued) result=success ;;
+              skipped) result=skipped ;;
+              *)
+                rescue="$(jq -r --arg job "$job-rescue" '.[$job].result' <<<"$RESULTS")"
+                result="$family by the Seldon route verdict ($job=$result, $job-rescue=$rescue)"
+                ;;
+            esac
+            if [ "$verified" = true ]; then
               [ "$result" = skipped ] || failures+=("$job ran on a queue-verified push: $result")
             elif [ "$result" != success ]; then
               failures+=("$job did not pass: $result")
@@ -1571,22 +930,6 @@ jobs:
             echo "::notice::${GITHUB_SHA} passed CI complete in the merge queue on this exact tree; the heavy jobs were not re-run."
           fi
 
-          # The bundle pair runs by event type: the baseline on push and
-          # dispatch, the budget on merge_group, neither on pull_request (the
-          # queue entry measures it). Asserting the exact pair per event, rather
-          # than tolerating skips, is what stops a future `if:` edit retiring the
-          # bundle budget on the queue, the path that gates main.
-          baseline="$(jq -r '."frontend-bundle-baseline".result' <<<"$RESULTS")"
-          budget="$(jq -r '."frontend-bundle".result' <<<"$RESULTS")"
-          case "$EVENT_NAME" in
-            push | workflow_dispatch) expected=success/skipped ;;
-            merge_group) expected=skipped/success ;;
-            *) expected=skipped/skipped ;;
-          esac
-          if [ "$baseline/$budget" != "$expected" ]; then
-            failures+=("the bundle jobs did not run as $EVENT_NAME requires ($expected): baseline=$baseline budget=$budget")
-          fi
-
           if [ ${#failures[@]} -gt 0 ]; then
             for failure in "${failures[@]}"; do
               echo "::error::$failure"
@@ -1594,4 +937,4 @@ jobs:
             exit 1
           fi
 
-          echo 'Every CI job passed, or was skipped by the event type it does not apply to.'
+          echo 'Every CI job passed.'

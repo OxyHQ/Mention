@@ -1,0 +1,218 @@
+// Settings' pages as views (`components/settings/pages/`), one public view per page, and the list of pages (id, title, glyph, group: `settingsPages.bloom`'s
+// navigation) as data. The container is BloomUI's `SettingsDialog`: a dialog on the web (the shell's `MentionSettingsDialog`), the stack's screens on native
+// (`SettingsScreen`, the `/settings` route). Every place that opens the settings calls `mentionSettings.open(page)` (below).
+
+import Core
+import Home
+import Routes
+import Session
+import SettingsDialog
+import lazy { SettingsPageBody } from "./SettingsPageBody"
+
+/// Mention's settings (BloomUI's `SettingsDialog`): whether the web's dialog is open and at which page, and the route the native stack shows them at (`/settings`,
+/// `/settings/<page>`).
+public let mentionSettings = SettingsDialogState(route: { page in settingsRoute(page) }, home: Route.home)
+
+/// The address of a settings page: `/settings/<page>`, or `/settings/<section>/<page>` for a page under a section (`privacy/blocked`).
+public func settingsRoute(_ page: String?) -> Route {
+  if let id = page {
+    let parts = id.components(separatedBy: "/")
+    if parts.count == 2 { return Route.settingsSubpage(section: parts[0], sub: parts[1]) }
+  }
+  return Route.settings(page: page)
+}
+
+/// One entry of the list, by id.
+func settingsPage(_ id: String, _ icon: Glyph) -> SettingsDialogPage {
+  SettingsDialogPage(id: id, title: settingsPageTitle(id) ?? id, icon: icon)
+}
+
+/// The list of pages, as the navigation groups them ("Settings", "Preferences"). Read when drawn, so the titles follow the
+/// language. The pages under a section (`privacy/blocked`, `notifications/subscriptions`, `fediverse/transparency`) are
+/// opened from their section's page and are not listed.
+public func settingsPageGroups() -> [SettingsDialogGroup] {
+  [
+    SettingsDialogGroup(
+      id: "personal",
+      title: String(localized: "settings.title", defaultValue: "Settings"),
+      pages: [
+        settingsPage("commerce", .shoppingBag3),
+        settingsPage("account", .user),
+        settingsPage("plus", .sparkling),
+        settingsPage("edit-profile", .edit),
+        settingsPage("privacy", .eyeOff),
+        settingsPage("notifications", .notification3),
+        settingsPage("fediverse", .earth),
+        settingsPage("connected-ai", .sparkling),
+      ],
+    ),
+    SettingsDialogGroup(
+      id: "preferences",
+      title: String(localized: "settings.preferences.title", defaultValue: "Preferences"),
+      pages: [
+        settingsPage("appearance", .palette),
+        settingsPage("accessibility", .accessibility),
+        settingsPage("deck", .listUnordered),
+        settingsPage("feed", .listUnordered),
+        settingsPage("for-you", .sparkling),
+        settingsPage("live-presence", .broadcast),
+        settingsPage("interests", .heart),
+        settingsPage("external-media", .play),
+        settingsPage("thread-preferences", .chat3),
+        settingsPage("language", .global),
+        settingsPage("about", .information),
+      ],
+    ),
+  ]
+}
+
+/// What the settings say themselves (`MentionSettingsModal`'s `labels`), in the reader's language.
+func settingsLabels() -> SettingsDialogLabels {
+  SettingsDialogLabels(
+    close: String(localized: "common.close", defaultValue: "Close settings"),
+    back: String.common(.back),
+  )
+}
+
+/// A page's title (`useMentionSettingsPages`' entries); none for an id that is no settings page.
+public func settingsPageTitle(_ page: String) -> String? {
+  switch page {
+  case "commerce":
+    return String(localized: "commerce.shop", defaultValue: "Shop")
+  case "deck":
+    return String(localized: "deck.workspace.title", defaultValue: "Deck")
+  case "account":
+    return String(localized: "settings.account.manageAccount", defaultValue: "Account")
+  case "plus":
+    return "Plus"
+  case "edit-profile":
+    return String(localized: "profile.editProfile", defaultValue: "Edit Profile")
+  case "about":
+    return String(localized: "settings.aboutMention.title", defaultValue: "About")
+  case "accessibility":
+    return String(localized: "settings.accessibility.title", defaultValue: "Accessibility")
+  case "appearance":
+    return String(localized: "settings.appearance.title", defaultValue: "Appearance")
+  case "connected-ai":
+    return String(localized: "mcp.connections.title", defaultValue: "Connected AI")
+  case "external-media":
+    return String(localized: "settings.externalMedia.title", defaultValue: "External media")
+  case "fediverse":
+    return String(localized: "fediverse.settings.title", defaultValue: "Fediverse")
+  case "fediverse/transparency":
+    return String(localized: "transparency.title", defaultValue: "Transparency")
+  case "feed":
+    return String(localized: "settings.feed.title", defaultValue: "Feed Settings")
+  case "for-you":
+    return String(localized: "feed.tuning.title", defaultValue: "For You")
+  case "interests":
+    return String(localized: "settings.interests.title", defaultValue: "Your interests")
+  case "language":
+    return String(localized: "settings.language.title", defaultValue: "Language")
+  case "live-presence":
+    return String(localized: "settings.livePresence.title", defaultValue: "Live presence")
+  case "notifications/subscriptions":
+    return String(localized: "subscription.list.title", defaultValue: "Activity notifications")
+  case "notifications":
+    return String(localized: "settings.notifications.title", defaultValue: "Notifications")
+  case "privacy/blocked":
+    return String(localized: "settings.privacy.blockedProfiles", defaultValue: "Blocked profiles")
+  case "privacy/hidden-words":
+    return String(localized: "settings.privacy.hiddenWords", defaultValue: "Hidden Words")
+  case "privacy/hide-counts":
+    return String(localized: "settings.privacy.hideAllCounts", defaultValue: "Hide all counts")
+  case "privacy/muted-accounts":
+    return String(localized: "settings.privacy.mutedAccounts.title", defaultValue: "Muted accounts")
+  case "privacy/muted-lanes":
+    return String(localized: "lanes.muted.title", defaultValue: "Muted lanes")
+  case "privacy/watch-history":
+    return String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history")
+  case "privacy/online-status":
+    return String(localized: "settings.privacy.onlineStatus.title", defaultValue: "Online status")
+  case "privacy/profile-visibility":
+    return String(localized: "settings.privacy.privateProfile", defaultValue: "Private profile")
+  case "privacy/restricted":
+    return String(localized: "settings.privacy.restrictedProfiles", defaultValue: "Restricted profiles")
+  case "privacy/tags-mentions":
+    return String(localized: "settings.privacy.tagsAndMentions", defaultValue: "Tags and mentions")
+  case "privacy":
+    return String(localized: "settings.privacy.title", defaultValue: "Privacy")
+  case "thread-preferences":
+    return String(localized: "settings.threadPreferences.title", defaultValue: "Thread preferences")
+  default:
+    return none
+  }
+}
+
+/// A page's view by its id: what the dialog shows for a page. `onOpenPage` opens another page from inside one (About's
+/// Transparency). An id that is no settings page draws nothing. The pages load with their own file (`SettingsPageBody.bloom`), Bloom's
+/// settings skeleton in the moment they are not there.
+public struct SettingsPageView: View {
+  let id: String
+  var onOpenPage: (String) -> Void = { _ in }
+
+  var body: some View {
+    Deferred { SettingsPageBody(id: id, onOpenPage: onOpenPage) } placeholder: { SettingsSkeleton() }
+  }
+}
+
+/// The settings dialog of the web (`MentionSettingsModal`): drawn once by the shell, shown while `mentionSettings` says. On native it draws nothing (the settings are
+/// the `/settings` route's screens).
+public struct MentionSettingsDialog: View {
+  var body: some View {
+    SettingsDialog(
+      state: mentionSettings,
+      title: String(localized: "settings.title", defaultValue: "Settings"),
+      groups: settingsPageGroups(),
+      page: { id in SettingsPageView(id: id, onOpenPage: { next in mentionSettings.show(next) }) },
+      pageTitle: { id in settingsPageTitle(id) },
+      labels: settingsLabels(),
+    )
+  }
+}
+
+/// `/settings` and `/settings/<page>`: on native the list or the page, a screen of the stack; on the web the address opens the dialog at its page and goes back.
+public struct SettingsScreen: View {
+  let page: String?
+
+  var body: some View {
+    SettingsDialogScreen(
+      state: mentionSettings,
+      page: page,
+      title: String(localized: "settings.title", defaultValue: "Settings"),
+      groups: settingsPageGroups(),
+      content: { id in SettingsPageView(id: id, onOpenPage: { next in mentionSettings.show(next) }) },
+      pageTitle: { id in settingsPageTitle(id) },
+      labels: settingsLabels(),
+    )
+  }
+}
+
+/// An account page whose content is still mention.org's: its prompt signed out (each page's `SignInEmptyState` branch), the notice signed in.
+struct SettingsSignInPage: View {
+  let page: String
+  let label: String
+  var description: String? = none
+
+  var body: some View {
+    SessionGateContent(label: label, description: description, skeleton: SettingsSkeleton(), beforeSignIn: { mentionSettings.close() }) {
+      ComingNotice(path: "/settings/\(page)")
+    }
+  }
+}
+
+/// What a place with no native content yet says: it is coming, and the same place on mention.org (a screen, or a settings page's signed-in content).
+struct ComingNotice: View {
+  let path: String
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "common.comingToApp", defaultValue: "This screen is coming to the app soon.")).foregroundStyle(.muted)
+      Button(String(localized: "common.openOnWeb", defaultValue: "Open on mention.org"))
+      .onPress { webOpener(openURL)(path) }
+      .style(.subtle)
+      .tint(.neutral)
+    }
+  }
+}

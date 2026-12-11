@@ -1,0 +1,100 @@
+// What Connected AI sends and reads, as data (the tests read them): the AI connectors Oxy authorized for the account
+// (`oxyServices.apps.connected.mcpClients()`: `GET /auth/mcp/oauth/grants` on Oxy's API), the ones bound to this deployment's MCP
+// server, and their revocation (`revokeMcpClient`: `DELETE /auth/mcp/oauth/grants/:id`).
+
+import Core
+
+/// This deployment's MCP server (`MCP_RESOURCE_URL`): the resource a connector is authorized for. Oxy lists every connector the
+/// account authorized, for every app; the ones for this resource are the ones that can act on Mention.
+public let mentionMCPResource = "https://mcp.mention.earth"
+
+/// One authorized connector (`ConnectedMcpClient`).
+public struct ConnectedMcpClient: Equatable {
+  public let id: String
+  public var clientId: String = ""
+  public var clientName: String = ""
+  public var resource: String = ""
+  public var createdAt: String? = none
+  public var lastUsedAt: String? = none
+}
+
+/// One request of Connected AI, as data.
+public struct ConnectedAIRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+}
+
+/// `GET /auth/mcp/oauth/grants` (`apps.connected.mcpClients`).
+public func mcpClientsRequest() -> ConnectedAIRequest {
+  ConnectedAIRequest(method: HTTPMethod.get, path: "/auth/mcp/oauth/grants")
+}
+
+/// `DELETE /auth/mcp/oauth/grants/:grantId` (`apps.connected.revokeMcpClient`): the connector and every token of its family.
+public func revokeMcpClientRequest(_ grantId: String) -> ConnectedAIRequest {
+  ConnectedAIRequest(method: HTTPMethod.delete, path: "/auth/mcp/oauth/grants/\(percentEncoded(grantId))")
+}
+
+/// A URL without its trailing slashes (`.replace(/\/+$/, '')`).
+func withoutTrailingSlashes(_ url: String) -> String {
+  var text = url
+  while text.hasSuffix("/") { text = String(text.dropLast()) }
+  return text
+}
+
+/// The connectors of an answer (`{ grants }`, or the grants themselves) bound to `resource`, in the order Oxy sent them.
+public func connectedMcpClients(_ payload: JSONValue?, resource: String = mentionMCPResource) -> [ConnectedMcpClient] {
+  let grants = payload?.object?["grants"]?.array ?? payload?.array ?? []
+  let wanted = withoutTrailingSlashes(resource)
+  var clients: [ConnectedMcpClient] = []
+  for grant in grants {
+    guard let o = grant.object, let id = o["id"]?.string else { continue }
+    let bound = o["resource"]?.string ?? ""
+    if withoutTrailingSlashes(bound) != wanted { continue }
+    clients.append(
+      ConnectedMcpClient(
+        id: id,
+        clientId: o["clientId"]?.string ?? "",
+        clientName: o["clientName"]?.string ?? "",
+        resource: bound,
+        createdAt: o["createdAt"]?.string,
+        lastUsedAt: o["lastUsedAt"]?.string,
+      ),
+    )
+  }
+  return clients
+}
+
+/// The names of the connectors people know (`KNOWN_MCP_CLIENTS`), by client id.
+let KNOWN_MCP_CLIENTS: [String: String] = [
+  "claude": "Claude",
+  "claude-desktop": "Claude",
+  "claude-code": "Claude Code",
+  "chatgpt": "ChatGPT",
+  "cursor": "Cursor",
+]
+
+/// A connector's name (`connectionLabel`): the name it registered, else the known name of its client id, else the id.
+public func mcpConnectionLabel(_ client: ConnectedMcpClient) -> String {
+  if !client.clientName.isEmpty { return client.clientName }
+  return KNOWN_MCP_CLIENTS[client.clientId.lowercased()] ?? client.clientId
+}
+
+/// When a connector was last used, else when it was connected (`timeLine`), written relative to `now`; none when it carries
+/// neither time.
+public func mcpConnectionTimeLine(_ client: ConnectedMcpClient, now: Date = Date.now) -> String? {
+  if let used = client.lastUsedAt.flatMap({ Date.parse(iso8601: $0) }) {
+    return String(
+      localized: "mcp.connections.lastUsed",
+      args: ["time": used.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now)],
+      defaultValue: "Last used {time}",
+    )
+  }
+  if let created = client.createdAt.flatMap({ Date.parse(iso8601: $0) }) {
+    return String(
+      localized: "mcp.connections.connected",
+      args: ["time": created.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now)],
+      defaultValue: "Connected {time}",
+    )
+  }
+  return none
+}

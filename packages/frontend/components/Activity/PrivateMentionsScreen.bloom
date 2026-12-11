@@ -1,0 +1,272 @@
+// Private mentions (`app/(app)/activity/private-mentions.bloom`, `/activity/private-mentions`): the reader's private-mention
+// conversations, newest activity first, a page at a time (`GET /posts/private-mentions`). Each row (`PrivateMentionRow`) says who
+// it is with (up to two names, then "and N more"), the newest post's words (or "Media"), when it last moved and a lock; it opens
+// the conversation's thread (`/p/:rootId`), which only its participants can read. The participants are resolved from Oxy in one
+// lookup. It needs the session (`SessionGate`).
+
+import Core
+import Home
+import Illustrations
+import Profile
+import Session
+
+/// The faces a conversation row draws (`MAX_FACES`).
+let PRIVATE_MENTION_FACES = 4
+
+/// A conversation as its row reads it (`PrivateMentionConversation`).
+public struct PrivateConversation: Equatable, Identifiable {
+  public let id: String
+  public let lastActivityAt: String
+  public let participantIds: [String]
+  /// The newest post's author, its words as a reader reads them and whether it carries media.
+  public var author: NotificationActor? = none
+  public var text: String = ""
+  public var hasMedia: Bool = false
+}
+
+/// A page of conversations (`PrivateMentionConversationsResponse`).
+public struct PrivateConversationsPage: Equatable {
+  public var items: [PrivateConversation] = []
+  public var hasMore: Bool = false
+  public var nextCursor: String? = none
+}
+
+/// Text as a reader reads it (`toReaderText`): each `[@Label](target)` mention is its label.
+func privateReaderText(_ text: String) -> String {
+  linkifyRuns(text).map { $0.text }.joined(separator: "").trimmed()
+}
+
+/// A page of the answer; an item without a root is left out.
+public func privateConversationsPage(_ body: JSONValue?) -> PrivateConversationsPage {
+  let o = body?.object
+  var page = PrivateConversationsPage()
+  for item in o?["items"]?.array ?? [] {
+    guard let c = item.object, let root = activityText(c, "rootId") else { continue }
+    let post = c["latestPost"]?.object
+    let user = post?["user"]
+    let content = post?["content"]?.object
+    page.items.append(
+      PrivateConversation(
+        id: root,
+        lastActivityAt: activityText(c, "lastActivityAt") ?? "",
+        participantIds: (c["participantIds"]?.array ?? []).compactMap { $0.string },
+        author: notificationActor(user),
+        text: privateReaderText(content?["text"]?.string ?? ""),
+        hasMedia: (content?["media"]?.array?.count ?? 0) > 0,
+      ),
+    )
+  }
+  page.hasMore = o?["hasMore"]?.bool ?? false
+  page.nextCursor = activityText(o, "nextCursor")
+  return page
+}
+
+/// A participant's name (`participantName`): the name, else `@handle`; empty with neither.
+func privateParticipantName(_ person: NotificationActor) -> String {
+  if let name = person.name { return name }
+  if let handle = person.username { return "@\(handle)" }
+  return ""
+}
+
+/// The row's title (`name`): up to two names, then "and N more" for everyone not named.
+public func privateConversationTitle(_ names: [String], total: Int) -> String {
+  let named = names.filter { !$0.isEmpty }
+  guard let first = named.first else { return String(localized: "privateMentions.title", defaultValue: "Private mentions") }
+  if named.count < 2 {
+    let others = total - 1
+    return others > 0
+      ? String(localized: "privateMentions.oneAndMore", args: ["first": first, "others": "\(others)"], defaultValue: "{first} and {others} more")
+      : first
+  }
+  let second = named[1]
+  let others = total - 2
+  return others > 0
+    ? String(
+      localized: "privateMentions.manyNames",
+      args: ["first": first, "second": second, "others": "\(others)"],
+      defaultValue: "{first}, {second} and {others} more",
+    )
+    : String(localized: "privateMentions.twoNames", args: ["first": first, "second": second], defaultValue: "{first} and {second}")
+}
+
+/// The screen.
+public struct PrivateMentionsScreen: View {
+  let onPlace: (String) -> Void
+
+  func title() -> String { String(localized: "privateMentions.title", defaultValue: "Private mentions") }
+
+  func toolbar() -> View {
+    TopToolbar(title()).presentation(.floating).backLabel(String.common(.back)).inPage()
+  }
+
+  var body: some View {
+    SessionGate(
+      title: title(),
+      label: String(localized: "privateMentions.signIn", defaultValue: "Sign in to see your private mentions"),
+      illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+      pending: ScrollView { PrivateMentionSkeleton() }.topToolbar(toolbar()),
+    ) {
+      PrivateMentionsList(onPlace: onPlace, toolbar: toolbar())
+    }
+  }
+}
+
+/// The rows while the conversations are read (`List(loading: true)`): a 40 disc and two lines.
+struct PrivateMentionSkeleton: View {
+  var count: Int = 8
+
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .none) {
+        for index in 0..<count {
+          HStack(alignment: .center, spacing: .md) {
+            Skeleton("circle").frame(width: "4xl", height: "4xl")
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("text").frame(width: "45%").leading("20px")
+              Skeleton("text").frame(width: "70%").leading("20px")
+            }
+            .grow()
+          }
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .md)
+          .id(index)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The signed-in list.
+struct PrivateMentionsList: View {
+  let onPlace: (String) -> Void
+  let toolbar: View
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  @State private var items: [PrivateConversation] = []
+  @State private var held: [String: NotificationActor] = [:]
+  @State private var cursor: String? = none
+  @State private var loading: Bool = true
+  @State private var loadingMore: Bool = false
+  @State private var refreshing: Bool = false
+  @State private var failed: Bool = false
+
+  /// The participants, in one Oxy lookup (`prewarmUsersByIds`).
+  func resolveParticipants() async {
+    var ids: [String] = []
+    for c in items {
+      for id in c.participantIds.prefix(PRIVATE_MENTION_FACES) {
+        if held[id] == none && !ids.contains(id) { ids.append(id) }
+      }
+    }
+    for request in activityUsersRequests(ids) {
+      guard let response = try? await sendActivity(oxy, request) else { continue }
+      for item in oxyPayload(try? response.json())?.array ?? [] {
+        if let actor = notificationHeldActor(item), let id = actor.id { held = held.setting(id, actor) }
+      }
+    }
+  }
+
+  func read(_ next: String?) async {
+    let shown = !items.isEmpty
+    if next != none { loadingMore = true }
+    do {
+      let response = try await sendActivity(client, privateMentionsRequest(cursor: next))
+      let page = privateConversationsPage(try response.json())
+      let merged = next == none ? page.items : items + page.items
+      items = merged
+      cursor = page.hasMore ? page.nextCursor : none
+      failed = false
+    } catch {
+      if isCancelled(error) { return }
+      if next == none && !shown { failed = true }
+    }
+    loading = false
+    loadingMore = false
+    refreshing = false
+    await resolveParticipants()
+  }
+
+  func participants(_ c: PrivateConversation) -> [NotificationActor] {
+    c.participantIds.prefix(PRIVATE_MENTION_FACES).map { id in
+      if let person = held[id] { return person }
+      if let author = c.author, author.id == id { return author }
+      return NotificationActor(id: id)
+    }
+  }
+
+  func row(_ c: PrivateConversation, now: Date) -> View {
+    let people = participants(c)
+    let title = privateConversationTitle(people.map { privateParticipantName($0) }, total: c.participantIds.count)
+    let authorId = c.author?.id ?? ""
+    let fromViewer = !authorId.isEmpty && authorId == (session.accountId ?? "")
+    let sender: String? = fromViewer
+      ? String(localized: "privateMentions.you", defaultValue: "You")
+      : (c.participantIds.count > 1 ? c.author.map { privateParticipantName($0) }.flatMap { $0.isEmpty ? none : $0 } : none)
+    let words = !c.text.isEmpty ? c.text : (c.hasMedia ? String(localized: "privateMentions.media", defaultValue: "Media") : "")
+    let preview = sender.map { "\($0): \(words)" } ?? words
+    let time = Date.parse(iso8601: c.lastActivityAt)?.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now) ?? ""
+    let face: View = people.count > 1
+      ? AvatarGroup(people.enumerated().map { (i, p) in
+        NotificationFace(id: "\(i)", uri: oxyImageURL(p.avatar, variant: "thumb"), name: privateParticipantName(p))
+      })
+      .layout(.cluster)
+      : Avatar(oxyImageURL(people.first?.avatar, variant: "thumb") ?? "", { name: title })
+    return ListItem(title)
+    .supporting(preview)
+    .supportingLines(1)
+    .prefix(face)
+    .trailing(
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(.lock).size("14").foregroundStyle(.muted)
+        Text(time).font(.sm).foregroundStyle(.muted).lineLimit(1)
+      },
+    )
+    .label(
+      [title, String(localized: "privateMentions.badge", defaultValue: "Private mention"), preview, time]
+      .filter { !$0.isEmpty }
+      .joined(separator: ", "),
+    )
+    .onPress { onPlace("/p/\(c.id)") }
+  }
+
+  func empty() -> View {
+    if loading {
+      PrivateMentionSkeleton()
+    } else if failed {
+      EmptyState(String(localized: "privateMentions.error.title", defaultValue: "Couldn't load private mentions"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "privateMentions.error.message", defaultValue: "Check your connection and try again."))
+      .action(Button(String.common(.retry)).onPress { Task { await read(none) } })
+    } else {
+      EmptyState(String(localized: "privateMentions.empty.title", defaultValue: "No private mentions yet"))
+      .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
+      .description(
+        String(
+          localized: "privateMentions.empty.subtitle",
+          defaultValue: "Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing \"Private mention\".",
+        ),
+      )
+    }
+  }
+
+  var body: some View {
+    let now = Date.now
+    VirtualList(items, { entry in row(entry.item, now: now) })
+    .itemKey { item, _ in item.id }
+    .estimatedItemSize(72)
+    .onEndReached(cursor != none ? {
+      if !loadingMore { Task { await read(cursor) } }
+    } : none, 0.5)
+    .footerContent(loadingMore ? PrivateMentionSkeleton(count: 2) : VStack(spacing: .none) {})
+    .emptyState(empty())
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      refreshing = true
+      Task { await read(none) }
+    } })
+    .frame(width: .full)
+    .topToolbar(toolbar)
+    .task(id: session.accountId ?? "") { await read(none) }
+  }
+}

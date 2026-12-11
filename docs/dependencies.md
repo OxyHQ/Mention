@@ -67,7 +67,7 @@ move it when the reason goes away.
 
 ESLint is on 10 although `eslint-plugin-react` (7.37.5, its latest) still
 declares `^9.7`: the only ESLint 10 break is its React version detection, so
-`eslint.config.js` states the installed React version instead of `'detect'`,
+`main:packages/frontend/eslint.config.js` states the installed React version instead of `'detect'`,
 and every `react/*` rule the config enables reports on ESLint 10.
 `eslint-plugin-expo` 1.2.1 (its latest) lists `eslint ^9.24.0` as a dependency,
 not a peer, so bun nests an ESLint 9 copy under it; the lint run itself uses

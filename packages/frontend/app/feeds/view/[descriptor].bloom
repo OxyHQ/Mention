@@ -1,0 +1,31 @@
+import Core
+import Feed
+import Home
+import Profile
+import Routes
+
+/// A feed by its descriptor at `/feeds/view/<descriptor>` (`/feeds/view/trending`; the original's `/feeds/view?descriptor=trending`,
+/// MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. A built-in feed relative to the account
+/// (`requiresAuth`: Following, Mutuals…) is the account's own.
+struct FeedView: View {
+  let descriptor: String
+
+  /// A built-in feed's label (MentionFeed's `presetFeeds`), a trend's term (`trend|<term>`, as the feeds screen opens one),
+  /// else the descriptor.
+  func title() -> String {
+    if let preset = presetFeed(descriptor) { return preset.label }
+    if descriptor.hasPrefix("trend|") { return String(descriptor.dropFirst(6)) }
+    return descriptor
+  }
+
+  var body: some View {
+    FeedViewScreen(
+      descriptor: descriptor,
+      title: title(),
+      personal: presetFeed(descriptor)?.requiresAuth ?? false,
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in push(href: personAddress(user)) },
+      onLink: { href in push(href: href) },
+    )
+  }
+}

@@ -1,0 +1,41 @@
+# The welcome (`/welcome`)
+
+The first run of a new account. It keeps the purpose and the data of the Expo app's welcome (topics, people, the profile, and
+`POST /profile/settings/welcome` so it never comes back) and nothing of its UI, which was a form: a progress header with "Step 1 of 3",
+the settings topic grid, Explore's Who to follow list with a card header bolted on, a profile card with one "Edit profile" button, and
+Back / Next / Done at the foot whatever the step held.
+
+Code: `components/Welcome/` (`WelcomeScreen` the flow, `WelcomeTopics`, `WelcomePeople`, `WelcomeProfile`, `WelcomeModel` the
+decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welcomeGate`, `state/ViewerSettings`).
+
+## The flow
+
+| Step                      | One decision                                                                                                                                | Why it pays off                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **What are you into?**    | Tap topics (chips: outlined off, solid ink with a check on). Related topics join the grid as you pick.                                      | A _peek at your feed_ beside the chips (under them on a phone) shows real posts of the last three topics chosen (`topic | <slug>`on`/feed/mtn`, what For You starts from) and reads again as the choice settles. |
+| **Find people to follow** | Follow a starter pack (its members' faces, Follow all in one tap) or people picked for you (one Follow each, one Follow all).               | The bottom toolbar counts what you are about to follow ("12 to follow").                                                |
+| **Make it yours**         | Only while the profile lacks a photo, a name or a bio. The profile as others see it, live, and a row per field that opens Oxy's own editor. | The card changes as soon as Oxy's editor saves.                                                                         |
+| **You're all set**        | Go to my feed.                                                                                                                              | A check pops in, with chips of what the feed now starts from ("4 topics", "12 people").                                 |
+
+- **Never blocking.** _Not now_ sits in the toolbar of every step and goes where the person was going (`?next=`, else Home),
+  recording the flow as finished. The primary action reads _Skip_ while a step holds no choice and _Next_ once it does. Back is the
+  toolbar's back.
+- **Progress always in sight.** One segment per step under the toolbar, read as one progress bar ("Step 2 of 3").
+- **Nothing waits on the network.** A choice is drawn at once and written when the person moves on from the step, in the
+  background: the topics through the follow graph every Oxy app shares (`oxy.topic`, the target asked for first), the people in one
+  request, the packs whose every member was chosen recorded as used. A refusal never keeps anyone in the flow.
+- **Motion.** A step arrives along the shared x axis from the side the person is going (Bloom's `enter`, 300 ms outQuart); none under
+  reduced motion (the keyframes are skipped by the runtime).
+- **First paint.** Each step draws its skeletons in its own geometry (pills, pack cards, person rows, peek posts).
+- **Responsive.** A phone gets the flow full screen (the route is one of the shell's full-screen routes). From `lg` the topics and
+  their peek sit side by side in a 1040 column, the peek sticky; the other steps keep a 600 column.
+
+## Preview
+
+`/welcome?preview=1` runs the whole flow on any account with nothing written: no follow, no pack use, no completion. A _Preview_
+chip in the toolbar says so. The gate never sends anyone to the preview.
+
+## Where it is triggered
+
+The roots read the viewer's settings once per account; while the server answers `welcomeCompletedAt: null` (and only then: loading,
+a failed read and a server without the field all say no), any route is replaced by `/welcome?next=<route>`.

@@ -13,7 +13,7 @@ const cleanFiles = {
   'packages/backend/src/utils/kaana.ts':
     "export const kaana = import('@kaana.ai/sdk').then(({ Kaana }) => new Kaana({ credential: 'token' }));\n",
   // Alia is the intentional chat/agent boundary, not a provider SDK.
-  'packages/frontend/components/AskAliaSheet.tsx':
+  'packages/mcp/lib/askAlia.ts':
     "import { GemieChatSheet } from '@gemies/sdk';\nexport { GemieChatSheet };\n",
   // Claude's MCP client origin is OAuth/browser infrastructure, not inference.
   'packages/mcp/lib/config.ts':
@@ -70,7 +70,6 @@ await runCase(
     'docs/inference-fixture.md':
       'OPENAI_API_KEY=https://kaana.ai and import OpenAI from "openai"\n',
     'packages/backend/src/__tests__/provider.test.ts': 'const key = process.env.GEMINI_API_KEY;\n',
-    'packages/frontend/__tests__/provider.test.ts': 'const key = process.env.ELEVENLABS_API_KEY;\n',
     'packages/mcp/__tests__/provider.test.ts': 'const key = process.env.REPLICATE_API_TOKEN;\n',
   },
   null,
@@ -148,7 +147,7 @@ for (const providerPackage of [
 await runCase(
   'side-effect provider SDK import',
   {
-    'packages/frontend/app/provider-side-effect.ts': "import 'openai/shims/node';\n",
+    'packages/backend/src/provider-side-effect.ts': "import 'openai/shims/node';\n",
   },
   'direct provider SDK import',
 );
@@ -202,9 +201,9 @@ for (const endpoint of [
 }
 
 await runCase(
-  'frontend direct Kaana endpoint',
+  'MCP direct Kaana endpoint',
   {
-    'packages/frontend/app/direct-kaana.ts':
+    'packages/mcp/lib/direct-kaana.ts':
       "export const url = 'https://kaana.ai/internal/v1/inference';\n",
   },
   'direct Kaana/Relay data-plane endpoint',

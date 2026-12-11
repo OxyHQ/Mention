@@ -1,0 +1,12 @@
+import Welcome
+
+/// `/welcome`: the first run the welcome gate sends a new account to, and back to `?next=` after. `?preview=1` runs the whole flow
+/// with nothing written (no follow, no completion), on any account.
+struct WelcomeRoute: View {
+  /// `?next=`: the in-app path the gate interrupted.
+  let next: String?
+  /// `?preview=`: the flow with nothing written.
+  let preview: String?
+
+  var body: some View { WelcomeScreen(next: next, preview: welcomeIsPreview(preview)) }
+}

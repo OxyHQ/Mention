@@ -1,0 +1,20 @@
+import Core
+import Insights
+import Profile
+import Routes
+
+/// A channel's insights, for its operators (`/c/<handle>/insights`, `c/[username]/insights.tsx`).
+struct ChannelInsights: View {
+  let username: String
+
+  var body: some View {
+    ChannelInsightsScreen(
+      handle: username,
+      actions: InsightsActions(
+        onOpen: { id in push(Route.p(id: id)) },
+        onProfile: { user in push(href: personAddress(user)) },
+        onLink: { href in push(href: href) },
+      ),
+    )
+  }
+}

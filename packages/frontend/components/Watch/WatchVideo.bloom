@@ -1,0 +1,211 @@
+// A video's watch page, what it reads from the post (`components/videos/watchVideo.ts` and `videoMetadata.ts`): which of the post's
+// media plays and from where, the heading and the description its words split into, the views and when it was posted. Pure: one
+// source for the web and Android.
+
+import Core
+import Post
+import Profile
+import MentionTypes
+
+/// The description's preview before "Show more" (`VIDEO_DESCRIPTION_PREVIEW_LENGTH`), and the lines it keeps closed.
+public let WATCH_DESCRIPTION_PREVIEW = 110
+public let WATCH_DESCRIPTION_LINES = 3
+
+/// How many lines the description has (`components(separatedBy: "\n")`).
+public func watchLineCount(_ text: String) -> Int {
+  guard let breaks = try? Regex("\\n") else { return 1 }
+  return breaks.split(text).count
+}
+
+/// The video the watch page plays (`watchVideo`): the post's media at `mediaIndex`, where it plays from (`url`: the HLS rendition,
+/// else the original; `fallback`: the original when `url` is the rendition, `VideoPreview.fallbackSource`, tried once if the
+/// rendition fails, as one still transcoding does), its poster, its length, the chapters its description writes and its caption
+/// tracks (`MediaItem.captions`, Oxy's WebVTT files: uploaded by the owner, or written by speech-to-text).
+public struct WatchVideoSource: Equatable {
+  public let postId: String
+  public let mediaIndex: Int
+  public let url: String
+  public var fallback: String? = none
+  public var poster: String? = none
+  public var durationSec: Double? = none
+  public var chapters: [VideoChapter] = []
+  public var captions: [VideoCaption] = []
+}
+
+
+/// Oxy's CDN address of an asset (`assets.publicUrl`): an absolute address as it is.
+func watchAssetURL(_ ref: String) -> String {
+  if ref.hasPrefix("http://") || ref.hasPrefix("https://") { return proxyExternalURL(ref) }
+  return "\(oxyCloudBase)/\(ref)"
+}
+
+/// A media item's width to its height (`readMediaAspectRatio`), 0 when unknown.
+func watchAspectRatio(_ item: MediaItem) -> Double {
+  if let ratio = item.aspectRatio, ratio > 0 { return ratio }
+  if (item.width ?? 0) > 0 && (item.height ?? 0) > 0 { return (item.width ?? 0) / (item.height ?? 1) }
+  return 0
+}
+
+/// `isLandscapeVideo`: wider than tall, or said landscape when its size is unknown.
+func watchLandscape(_ item: MediaItem) -> Bool {
+  let ratio = watchAspectRatio(item)
+  return ratio > 0 ? ratio > 1 : item.orientation == .landscape
+}
+
+/// The post's video at `index` (none: its first wide video), none when that is not a playable video (`watchVideo`).
+public func watchVideoSource(_ post: HydratedPost, index: Int? = none) -> WatchVideoSource? {
+  let media = post.content.media ?? post.attachments.media ?? []
+  var at = -1
+  if let i = index {
+    at = i
+  } else if let i = media.firstIndex(where: { $0.type == .video && watchLandscape($0) }) {
+    at = i
+  }
+  if at < 0 || at >= media.count { return none }
+  let item = media[at]
+  let ref = item.id.isEmpty ? (item.url ?? "") : item.id
+  if ref.isEmpty || (item.type != .video && !mediaVideoExtension(ref)) { return none }
+  let original = item.url ?? (item.id.isEmpty ? "" : watchAssetURL(item.id))
+  let source = item.hlsUrl ?? original
+  if source.isEmpty { return none }
+  let duration = (item.durationSec ?? 0) > 0 ? item.durationSec : none
+  return WatchVideoSource(
+    postId: post.id,
+    mediaIndex: at,
+    url: source,
+    fallback: source != original && !original.isEmpty ? original : none,
+    poster: item.posterUrl ?? item.thumbUrl ?? oxyImageURL(item.id.isEmpty ? none : item.id, variant: "thumb"),
+    durationSec: duration,
+    chapters: watchChapters(post.content.text ?? "", durationSec: duration),
+    captions: mediaCaptions(item),
+  )
+}
+
+/// Whether the post is warned (`isPostWarned`): sensitive, or with a content warning.
+public func watchWarned(_ post: HydratedPost) -> Bool {
+  (post.metadata.isSensitive ?? false) || !watchWarning(post).isEmpty
+}
+
+/// The author's content warning (`postContentWarning`), or empty.
+public func watchWarning(_ post: HydratedPost) -> String {
+  (post.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
+}
+
+/// A video's words as the page shows them (`watchVideoText`): the heading and the description under it.
+public struct WatchVideoText: Equatable {
+  public let heading: String
+  public let description: String
+}
+
+/// `videoTitleText`: the words as a reader reads them (a mention is its label), trimmed and on one line.
+func watchReaderLine(_ value: String) -> String {
+  let line = postReaderText(value).trimmingStart().trimmingEnd()
+  guard let spaces = try? Regex.compile("\\s+", flags: "g") else { return line }
+  return spaces.replacing(in: line, with: " ")
+}
+
+/// The heading and the description (`watchVideoText`): the written title over the caption; a caption whose first line is the
+/// title gives that line to the heading; with no title, the caption's first line is the heading unless it is already long.
+public func watchVideoText(title: String?, text: String?) -> WatchVideoText {
+  let written = (title ?? "").trimmingStart().trimmingEnd()
+  let caption = (text ?? "").trimmingStart().trimmingEnd()
+  let lineBreak = (try? Regex("[\\r\\n]")).flatMap { $0.firstMatch(in: caption) }
+  let firstLine = lineBreak.map { String(caption.prefix($0.start)).trimmingEnd() } ?? caption
+  let remaining = lineBreak.map { String(caption.dropFirst($0.start)).trimmingStart() } ?? ""
+  if !written.isEmpty {
+    let normalized = watchReaderLine(written)
+    if normalized == watchReaderLine(caption) { return WatchVideoText(heading: caption, description: "") }
+    if normalized == watchReaderLine(firstLine) { return WatchVideoText(heading: firstLine, description: remaining) }
+    return WatchVideoText(heading: written, description: caption)
+  }
+  // A long first line is already a description, even when it is the only line.
+  if watchReaderLine(firstLine).characters.count > WATCH_DESCRIPTION_PREVIEW {
+    return WatchVideoText(heading: "", description: caption)
+  }
+  return WatchVideoText(heading: firstLine, description: remaining)
+}
+
+/// When the video was posted (`videoPublicationDate`): "3 hours ago" (the long date from a year back), and the long date.
+public struct WatchPublication: Equatable {
+  public let relative: String
+  public let absolute: String
+}
+
+public func watchPublication(_ createdAt: String) -> WatchPublication {
+  guard let date = try? Date(createdAt, strategy: .iso8601) else { return WatchPublication(relative: "", absolute: "") }
+  let absolute = date.formatted(date: .long, time: .omitted)
+  let yearAgo = Date.now.addingTimeInterval(-365 * 24 * 3600)
+  return WatchPublication(relative: date < yearAgo ? absolute : date.formatted(.relative), absolute: absolute)
+}
+
+/// "1,234 views" (`videoViewCount`), or "1.2K views" compact; empty when the count is unknown.
+public func watchViewCount(_ views: Double?, compact: Bool = false) -> String {
+  guard let count = views else { return "" }
+  let figure = compact ? count.compact(rounding: .towardZero, locale: "en") : Int(count).formatted()
+  return String(
+    localized: "videos.viewCount",
+    args: ["formattedCount": figure],
+    count: count,
+    defaultValue: count == 1 ? "{formattedCount} view" : "{formattedCount} views",
+  )
+}
+
+/// The description closed (the reference's card): its first `WATCH_DESCRIPTION_LINES` lines, cut to
+/// `WATCH_DESCRIPTION_PREVIEW` characters as a post's body is cut (`linkRunsCut`), with " more" after it, which opens it (a `more`
+/// run, as a post's "Read more"); none when the whole description fits closed.
+public func watchDescriptionPreview(_ description: String, more: String) -> [LinkRun]? {
+  let lines = description.components(separatedBy: "\n")
+  let kept = lines.count > WATCH_DESCRIPTION_LINES ? Array(lines.prefix(WATCH_DESCRIPTION_LINES)).joined(separator: "\n") : description
+  let runs = linkifyRuns(kept)
+  var out: [LinkRun] = []
+  if let cut = linkRunsCut(runs, limit: WATCH_DESCRIPTION_PREVIEW) {
+    out = cut
+  } else if lines.count > WATCH_DESCRIPTION_LINES {
+    out = runs
+    if let last = out.last { out[out.count - 1] = LinkRun(text: last.text + "…", kind: last.kind, href: last.href) }
+  } else {
+    return none
+  }
+  out.append(LinkRun(text: " \(more)", kind: "more"))
+  return out
+}
+
+/// The card's first line (the reference's "61,824 views  Dec 8  10K hype points"): the views in full, when it was posted, and
+/// the boosts the post has had, Mention's own measure of a post pushed to more readers; each only when the post has it.
+public func watchStatsLine(views: Double?, when: String, boosts: Double?) -> String {
+  var parts: [String] = []
+  let seen = watchViewCount(views)
+  if !seen.isEmpty { parts.append(seen) }
+  if !when.isEmpty { parts.append(when) }
+  if let count = boosts, count > 0 {
+    parts.append(
+      String(
+        localized: "videos.boostCount",
+        args: ["formattedCount": count.compact(rounding: .towardZero, locale: "en")],
+        count: count,
+        defaultValue: count == 1 ? "{formattedCount} boost" : "{formattedCount} boosts",
+      ),
+    )
+  }
+  return parts.joined(separator: "  ")
+}
+
+
+/// "57.6K followers" (the reference's "subscribers"); empty when the count is unknown.
+public func watchFollowerCount(_ followers: Int?) -> String {
+  guard let count = followers else { return "" }
+  return String(
+    localized: "videos.followerCount",
+    args: ["formattedCount": count.compact(rounding: .towardZero, locale: "en")],
+    count: Double(count),
+    defaultValue: count == 1 ? "{formattedCount} follower" : "{formattedCount} followers",
+  )
+}
+
+/// The address a video is shared at: its watch page on the web (`/watch/<id>`, its index when it is not the post's first wide
+/// video), and from `seconds` in when given (`?t=192`, YouTube's; whole seconds, none under one).
+public func watchShareLink(_ postId: String, index: Int? = none, at seconds: Double? = none) -> String {
+  let page = "\(mentionWebBase)\(watchAddress(postId, index: index))"
+  guard let from = seconds, from >= 1 else { return page }
+  return "\(page)?t=\(Int(from))"
+}

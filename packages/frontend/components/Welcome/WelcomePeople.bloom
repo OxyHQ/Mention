@@ -1,0 +1,274 @@
+// The welcome's people step: the quickest way out of an empty Following feed. A few starter packs, each one tap from following a whole
+// group (its members' faces, so the person sees who), then people picked for the reader (`GET /recommendations`), each with a Follow of
+// its own and one Follow all over them. A Follow here is the person's choice, drawn at once; the follows are sent together when the
+// person moves on (`welcomeApplyPeople`).
+
+import Cards
+import Core
+import Search
+import Session
+import StarterPacks
+
+/// The packs' and the suggestions' skeleton rows.
+let WELCOME_PACK_SKELETONS = 2
+let WELCOME_PEOPLE_SKELETONS = 6
+/// The most member faces a pack shows before its count.
+let WELCOME_PACK_FACES = 5
+/// The pack skeleton's faces and Follow all.
+let WELCOME_PACK_FACES_WIDTH = 120.0
+let WELCOME_PACK_BUTTON_WIDTH = 96.0
+let WELCOME_PACK_BUTTON_HEIGHT = 32.0
+
+/// A section's title and the line under it, with an action at its end (a Follow all): Bloom's section toolbar.
+struct WelcomeSectionHead: View {
+  let title: String
+  var detail: String? = none
+  var action: View? = none
+
+  var body: some View {
+    TopToolbar(
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(title).font(.headline).weight(.semibold)
+        if let detail { Text(detail).font(.body).foregroundStyle(.muted) }
+      },
+    )
+    .presentation(.section)
+    .toolbar { if let action { action } }
+  }
+}
+
+/// The local Follow (Bloom's `FollowButton`): the person's choice, drawn at once; nothing is sent from here.
+func welcomeFollowButton(_ on: Bool, label: String, size: FollowButtonSize, onToggle: () -> Void) -> View {
+  FollowButton(
+    Binding(get: on, set: { _ in onToggle() }),
+    {
+      label: String(localized: "common.follow", defaultValue: "Follow"),
+      followingLabel: String(localized: "common.following", defaultValue: "Following"),
+      accessibilityLabel: label,
+    },
+  )
+  .size(size)
+}
+
+/// A starter pack as the welcome offers it: its members' faces over its name, who made it and how many it holds, and Follow all.
+struct WelcomePackCard: View {
+  let pack: StarterPack
+  let chosen: [String]
+  let onFollowAll: (Bool) -> Void
+
+  func faces() -> [StarterPackFace] {
+    var out: [StarterPackFace] = []
+    for (index, member) in pack.members.prefix(WELCOME_PACK_FACES).enumerated() {
+      out.append(StarterPackFace(id: "\(pack.id)-\(index)", uri: oxyImageURL(member.avatar, variant: "thumb")))
+    }
+    if out.isEmpty {
+      for (index, uri) in pack.memberAvatars.prefix(WELCOME_PACK_FACES).enumerated() {
+        out.append(StarterPackFace(id: "\(pack.id)-\(index)", uri: oxyImageURL(uri, variant: "thumb")))
+      }
+    }
+    return out
+  }
+
+  var body: some View {
+    let all = welcomeHasAll(chosen, pack.memberIds)
+    let count = pack.memberCount > 0 ? pack.memberCount : pack.memberIds.count
+    let members = String(localized: "welcome.people.packMembers", count: count, defaultValue: count == 1 ? "{{count}} account" : "{{count}} accounts")
+    let byline = pack.creator.map { "@\($0.username)" }
+    // The faces and Follow all on one row, the name and the counts under them: the most packs in sight on a phone.
+    VStack(alignment: .stretch, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        AvatarGroup(faces())
+        .size(.lg)
+        .max(WELCOME_PACK_FACES)
+        .total(count)
+        .overflow(.count)
+        .ringColor(.surface)
+        .accessibilityHidden(true)
+        .flex("1")
+        FollowButton(
+          Binding(get: all, set: { _ in onFollowAll(!all) }),
+          {
+            label: String(localized: "welcome.people.followAll", defaultValue: "Follow all"),
+            followingLabel: String(localized: "welcome.people.followingAll", defaultValue: "Following all"),
+            accessibilityLabel: "\(pack.name), \(members)",
+          },
+        )
+        .size(.sm)
+      }
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(pack.name).font(.headline).weight(.semibold).lines(2)
+        Text(byline.map { "\(members) · \($0)" } ?? members).font(.body).foregroundStyle(.muted).lines(1)
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .background(.surface)
+    .corner(.xl)
+  }
+}
+
+/// A pack's loading card, in its geometry.
+struct WelcomePackSkeleton: View {
+  var body: some View {
+    VStack(alignment: .stretch, spacing: .md) {
+      HStack(alignment: .center, spacing: .none) {
+        Skeleton("box").frame(width: WELCOME_PACK_FACES_WIDTH, height: WELCOME_FACE).corner(.full)
+        Skeleton("box").frame(width: WELCOME_PACK_BUTTON_WIDTH, height: WELCOME_PACK_BUTTON_HEIGHT).corner(.full)
+      }
+      .justify(.between)
+      VStack(alignment: .stretch, spacing: "6") {
+        Skeleton("text").frame(width: "70%").leading("22px")
+        Skeleton("text").frame(width: "45%").leading("20px")
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .background(.surface)
+    .corner(.xl)
+  }
+}
+
+/// The people step's content: its heading, the packs, then the suggestions.
+struct WelcomePeopleStep: View {
+  /// The ids chosen, in the order they were chosen.
+  let chosen: [String]
+  /// One person's Follow.
+  let onToggle: (String) -> Void
+  /// A Follow all: these ids in (`true`) or out.
+  let onSetAll: ([String], Bool) -> Void
+  /// The packs once read, which the flow records as used when the person moves on.
+  let onPacks: ([StarterPack]) -> Void
+  let heading: View
+
+  private let session = MentionSession.shared
+
+  @State private var packs: [StarterPack] = []
+  /// `loading`, `failed` or `ready`.
+  @State private var packsPhase: String = "loading"
+  @State private var people: [RecommendedProfile] = []
+  @State private var peoplePhase: String = "loading"
+  @State private var attempt: Int = 0
+
+  func readPacks() async {
+    packsPhase = "loading"
+    do {
+      let read = welcomeStarterPacks(try await starterPackSend(welcomeStarterPacksRequest(), session.client(language: "")))
+      packs = read
+      packsPhase = "ready"
+      onPacks(read)
+    } catch {
+      if !isCancelled(error) { packsPhase = "failed" }
+    }
+  }
+
+  func readPeople() async {
+    peoplePhase = "loading"
+    do {
+      let page = try await fetchRecommendations(
+        client: session.client(language: ""),
+        limit: WELCOME_SUGGESTIONS,
+        excludeTypes: recommendationExclusions(),
+      )
+      people = page.recommendations.filter { $0.id != session.accountId }
+      peoplePhase = "ready"
+    } catch {
+      if !isCancelled(error) { peoplePhase = "failed" }
+    }
+  }
+
+  func retryRow(_ message: String) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Text(message).font(.body).foregroundStyle(.muted).flex("1")
+      Button(String.common(.retry))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.neutral)
+      .onPress { attempt += 1 }
+    }
+    .frame(width: .full)
+  }
+
+  func packsSection() -> View {
+    Group {
+      if packsPhase == "loading" {
+        VStack(alignment: .stretch, spacing: .md) {
+          for index in 0..<WELCOME_PACK_SKELETONS { WelcomePackSkeleton().id(index) }
+        }
+        .accessibilityHidden(true)
+      } else if packsPhase == "failed" {
+        retryRow(String(localized: "welcome.people.loadError", defaultValue: "Starter packs couldn't load."))
+      } else {
+        VStack(alignment: .stretch, spacing: .md) {
+          for pack in packs {
+            WelcomePackCard(pack: pack, chosen: chosen, onFollowAll: { on in onSetAll(pack.memberIds, on) }).id(pack.id)
+          }
+        }
+      }
+    }
+  }
+
+  func person(_ profile: RecommendedProfile) -> View {
+    let card = recommendationCardData(profile)
+    let on = chosen.contains(profile.id)
+    let name = card.displayName ?? card.username.map { "@\($0)" } ?? ""
+    return ProfileCard(
+      profile: card,
+      accessory: welcomeFollowButton(
+        on,
+        label: String(localized: "welcome.people.followNamed", args: ["name": name], defaultValue: "Follow {{name}}"),
+        size: .sm,
+        onToggle: { onToggle(profile.id) },
+      ),
+      showDivider: false,
+    )
+    .id(profile.id)
+  }
+
+  func peopleSection() -> View {
+    let ids = people.map { $0.id }
+    let all = welcomeHasAll(chosen, ids)
+    VStack(alignment: .stretch, spacing: .sm) {
+      WelcomeSectionHead(
+        title: String(localized: "welcome.people.suggestionsTitle", defaultValue: "People you might like"),
+        action: peoplePhase == "ready" && !ids.isEmpty ? Button(
+          all ? String(localized: "welcome.people.followingAll", defaultValue: "Following all") : String(localized: "welcome.people.followAll", defaultValue: "Follow all"),
+        )
+        .size(.compact)
+        .style(all ? .subtle : .solid)
+        .tint(.neutral)
+        .onPress { onSetAll(ids, !all) } : none,
+      )
+      if peoplePhase == "loading" {
+        ProfileCardSkeletonList(count: WELCOME_PEOPLE_SKELETONS, showFollowButton: true)
+      } else if peoplePhase == "failed" {
+        retryRow(String(localized: "welcome.people.peopleError", defaultValue: "Suggestions couldn't load."))
+      } else {
+        VStack(alignment: .stretch, spacing: .none) {
+          for profile in people { person(profile) }
+        }
+        .background(.surface)
+        .corner(.xl)
+        .clipped()
+      }
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .stretch, spacing: "2xl") {
+      heading
+      if packsPhase != "ready" || !packs.isEmpty {
+        VStack(alignment: .stretch, spacing: .sm) {
+          WelcomeSectionHead(
+            title: String(localized: "welcome.people.packsTitle", defaultValue: "Starter packs"),
+            detail: String(localized: "welcome.people.packsDescription", defaultValue: "Follow a whole group at once."),
+          )
+          packsSection()
+        }
+      }
+      peopleSection()
+    }
+    .frame(width: .full)
+    .task(id: "packs|\(attempt)") { await readPacks() }
+    .task(id: "people|\(attempt)|\(session.accountId ?? "")") { await readPeople() }
+  }
+}

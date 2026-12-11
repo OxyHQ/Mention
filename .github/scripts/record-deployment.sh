@@ -5,9 +5,9 @@ set -euo pipefail
 target="${1:-}"
 
 case "$target" in
-  backend | frontend | mcp) ;;
+  backend | mcp | web) ;;
   *)
-    echo "usage: record-deployment.sh <backend|frontend|mcp>" >&2
+    echo "usage: record-deployment.sh <backend|mcp|web>" >&2
     exit 2
     ;;
 esac

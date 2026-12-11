@@ -56,6 +56,6 @@ per-package `README.md` files, onboarding/marketing copy in the frontend,
 and anything else that describes what Mention is to a reader who has not
 used it yet. None of the current first-party copy in this repository was
 found to violate this (audited for issue #704: `README.md`, every workspace
-`package.json`, `app.config.js`, and `docs/`) — this document exists so
+`package.json`, `main:packages/frontend/app.config.js`, and `docs/`) — this document exists so
 future copy has one place to check against, not because anything needed
 fixing.

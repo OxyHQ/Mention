@@ -1,0 +1,35 @@
+// A video's chapters, written in its description as YouTube's are: lines that start with a timestamp and a title ("0:00 Intro",
+// "1:02:03 - The build", "[12:40] Questions"). The player draws them (`Video(…).chapters([…])`: the bar in segments and the chapter
+// pill). YouTube's rules decide whether a description has chapters at all: the first starts at 0:00, there are at least three,
+// they go up, and each lasts at least ten seconds (the last one too, when the video's length is known); a description that breaks
+// one has none. Pure.
+
+/// The fewest chapters a video has (YouTube's three).
+public let WATCH_CHAPTERS_MIN = 3
+/// The shortest a chapter lasts, in seconds (YouTube's ten).
+public let WATCH_CHAPTER_MIN_SECONDS = 10.0
+
+/// A chapter line: the timestamp (hours optional, in brackets or not) at the line's start, then a separator or none, then the title.
+let WATCH_CHAPTER_LINE = "^\\s*[\\[(]?(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{2})[\\])]?\\s*(?:[-–—:|·.]\\s*)?(\\S.*?)\\s*$"
+
+/// The chapters `description` writes, none when it breaks YouTube's rules. `durationSec`: the video's length, when known.
+public func watchChapters(_ description: String, durationSec: Double? = none) -> [VideoChapter] {
+  guard let line = try? Regex(WATCH_CHAPTER_LINE) else { return [] }
+  var chapters: [VideoChapter] = []
+  for text in description.components(separatedBy: "\n") {
+    guard let found = text.firstMatch(of: line) else { continue }
+    let hours = Int(found.group(1) ?? "0") ?? 0
+    guard let minutes = Int(found.group(2) ?? ""), let seconds = Int(found.group(3) ?? "") else { continue }
+    // Past the first field, minutes and seconds stay under 60 ("1:75" is no timestamp).
+    if seconds >= 60 || (found.group(1) != none && minutes >= 60) { continue }
+    let title = found.group(4) ?? ""
+    if title.isEmpty { continue }
+    chapters.append(VideoChapter(title: title, start: Double(hours * 3600 + minutes * 60 + seconds)))
+  }
+  if chapters.count < WATCH_CHAPTERS_MIN || chapters[0].start != 0 { return [] }
+  for i in 1..<chapters.count {
+    if chapters[i].start - chapters[i - 1].start < WATCH_CHAPTER_MIN_SECONDS { return [] }
+  }
+  if let length = durationSec, length > 0, length - chapters[chapters.count - 1].start < WATCH_CHAPTER_MIN_SECONDS { return [] }
+  return chapters
+}

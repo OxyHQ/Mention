@@ -1,0 +1,10 @@
+import Settings
+
+/// A settings page under a section (`/settings/privacy/blocked`, `/settings/notifications/subscriptions`, `/settings/fediverse/transparency`): the same
+/// screen as `/settings/<page>`, its page id the two segments.
+struct SettingsSubpage: View {
+  let section: String
+  let sub: String
+
+  var body: some View { SettingsScreen(page: "\(section)/\(sub)") }
+}

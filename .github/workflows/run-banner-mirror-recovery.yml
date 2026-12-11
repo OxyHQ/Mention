@@ -132,7 +132,7 @@ jobs:
             || { echo '::error::preview_run_id is not a successful dispatch of this workflow on this source'; exit 1; }
           gh run download "$PREVIEW_RUN_ID" --repo "$GITHUB_REPOSITORY" --name banner-mirror-recovery --dir reviewed-preview
       - name: Configure AWS credentials (OIDC, no stored keys)
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}

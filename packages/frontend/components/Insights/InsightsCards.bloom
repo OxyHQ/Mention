@@ -1,0 +1,645 @@
+// The chart cards Insights draws (the original's `@oxy.so/bloom/chart-cards`), composed from Bloom's own nodes so the web and
+// Android draw them alike: the card surface, the headline, the stat tiles, the bar list, the day columns, the line card (Bloom's
+// `Sparkline` as its plot), the weekday heatmap, the stage bars, the score card (Bloom's `MeterRing`) and the publishing grid.
+//
+// The React family draws its plots in SVG. Bloom's DOM and Android renderers draw a line (`Sparkline`), a ring (`MeterRing`) and
+// bars, but no polygon: the radar card's plot has no node to draw it, so `InsightsRadarCard` draws its header and tiles and
+// leaves the plot out rather than imitating it.
+//
+// Pure flow throughout: a bar is a box as wide (or tall) as its share inside its track, laid out by its stack.
+
+import Core
+
+// MARK: - Formatting
+
+/// A whole number in the reader's locale (`maximumFractionDigits: 0`).
+public func insightsWhole(_ value: Double, _ locale: String) -> String { value.formatted(fractionDigits: 0...0, locale: locale) }
+
+/// One decimal at most (`maximumFractionDigits: 1`).
+public func insightsDecimal(_ value: Double, _ locale: String) -> String { value.formatted(fractionDigits: 0...1, locale: locale) }
+
+/// A percentage (`value` in percent) with one decimal at most.
+public func insightsPercent(_ value: Double, _ locale: String) -> String {
+  (value / 100.0).formatted(fractionDigits: 0...1, percent: true, locale: locale)
+}
+
+/// A row's share of the total as the bar list writes it (`shareLabel`): whole percents, `<0.5%` under half one, `0%` for none.
+public func insightsShareLabel(_ value: Double, _ total: Double) -> String {
+  if total <= 0 || value <= 0 { return 0.formatted(percent: true) }
+  let share = value / total
+  if share < 0.005 { return "<\(0.005.formatted(fractionDigits: 0...1, percent: true))" }
+  return share.formatted(percent: true)
+}
+
+/// The largest of `values`, 0 for none.
+func insightsTop(_ values: [Double]) -> Double {
+  var top = 0.0
+  for value in values { if value > top { top = value } }
+  return top
+}
+
+/// The sum of `values`.
+func insightsSum(_ values: [Double]) -> Double {
+  var sum = 0.0
+  for value in values { sum += value }
+  return sum
+}
+
+// The cards' fixed sizes (the React family's own).
+let INSIGHTS_ROW = 36.0
+let INSIGHTS_MORE_WIDTH = 40.0
+let INSIGHTS_PILL = 20.0
+let INSIGHTS_BAR_MAX = 50.0
+let INSIGHTS_AXIS = 44.0
+let INSIGHTS_HEAT_CELL = 28.0
+let INSIGHTS_LABEL_ROW = 16.0
+let INSIGHTS_SWATCH = 12.0
+let INSIGHTS_STAGE_NAME = 88.0
+let INSIGHTS_DAY_CELL_MAX = 32.0
+let INSIGHTS_RING_TEXT = 64.0
+/// The weeks of the publishing grid a phone shows.
+let INSIGHTS_PHONE_WEEKS = 20
+
+// MARK: - Surface, headline, tiles
+
+/// `ChartCardSurface`: the card every chart sits on (radius 16, padding 16 / 16 / 12, its parts `gap` apart, 16 by default).
+public struct InsightsCardSurface: View {
+  var gap: Space = .lg
+  var top: Space = .lg
+  let content: View
+
+  var body: some View {
+    // The card's sides are 8: the tiles reach them (they bleed 8 past the 16 the other parts keep, `marginHorizontal: -8`), and
+    // every other part pads its own 8 more (`insightsInset`).
+    Card {
+      VStack(alignment: .leading, spacing: gap) { content }
+      .padding(.top, top)
+      .padding(.horizontal, .sm)
+      .padding(.bottom, .md)
+      .frame(width: .full)
+    }
+    .radius(.lg)
+    .elevation(.none)
+    .outline(.hairline)
+    .frame(width: .full)
+  }
+}
+
+/// `ChartHeadline`: the label (body, medium, secondary), the number (title 1, medium) and its caption (body 2, medium, tertiary).
+public struct InsightsHeadline: View {
+  let label: String
+  var value: String? = none
+  var caption: String? = none
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: "1") {
+      Text(label).font(.body).weight(.medium).foreground(.muted).lineLimit(1)
+      if let value { Text(value).font(.title1).weight(.medium).lineLimit(1).monospacedDigit() }
+      if let caption { Text(caption).font(.body2).weight(.medium).foreground(.textTertiary).monospacedDigit() }
+    }
+    .padding(.horizontal, .sm)
+    .shrink(.normal)
+  }
+}
+
+/// A tile of `ChartStatTiles`: its label over its value.
+public struct InsightsTile: Equatable {
+  public let label: String
+  public let value: String
+}
+
+/// `ChartStatTiles`: the figures under a chart, three a row from 640 wide and two below it, 8 apart, each a 10-cornered tile on the
+/// card's inner fill, padded 10 / 8, its label (body, secondary) over its value (body, medium). The row bleeds 8 past the card's sides.
+public struct InsightsStatTiles: View {
+  let items: [InsightsTile]
+  private let viewport = Viewport.shared
+
+  func rows() -> [[InsightsTile]] {
+    let per = viewport.fits(640) ? 3 : 2
+    var rows: [[InsightsTile]] = []
+    var row: [InsightsTile] = []
+    for item in items {
+      row.append(item)
+      if row.count == per {
+        rows.append(row)
+        row = []
+      }
+    }
+    if !row.isEmpty { rows.append(row) }
+    return rows
+  }
+
+  var body: some View {
+    VStack(spacing: .sm) {
+      for (index, row) in rows().enumerated() {
+        HStack(spacing: .sm) {
+          for (column, tile) in row.enumerated() {
+            VStack(alignment: .leading, spacing: "1") {
+              Text(tile.label).font(.body).foreground(.muted).lineLimit(1)
+              Text(tile.value).font(.body).weight(.medium).lineLimit(1).monospacedDigit()
+            }
+            .padding(.horizontal, "10")
+            .padding(.vertical, .sm)
+            .frame(width: .full)
+            .grow()
+            .background(.raisedFill)
+            .corner("10")
+            .id(column)
+          }
+        }
+        .frame(width: .full)
+        .id(index)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+// MARK: - Bar list
+
+/// A row of `BarListCard`: its label, value and leading glyph.
+public struct InsightsBarItem: Equatable {
+  public let label: String
+  public let value: Double
+  public var icon: Glyph? = none
+}
+
+/// A tab of `BarListCard`.
+public struct InsightsBarTab: Equatable {
+  public let id: String
+  public let label: String
+  public let items: [InsightsBarItem]
+}
+
+/// `BarListCard`: a header over a rule (the title, or the tabs, and the metric's caption in capitals at its end), the rows 4 apart
+/// (36 tall, corner 8, padded 10: the glyph 8 before the label, the value and its share at the end, behind them a bar as wide as
+/// the row's share of the top row), past `limit` rows a round "more" pill, and the stat tiles under it.
+public struct InsightsBarListCard: View {
+  var title: String = ""
+  var tabs: [InsightsBarTab] = []
+  var items: [InsightsBarItem] = []
+  let metricLabel: String
+  var showShares: Bool = false
+  var limit: Int = 5
+  var stats: [InsightsTile] = []
+  let format: (Double) -> String
+  @State private var tab: String = ""
+  @State private var expanded: Bool = false
+
+  func current() -> [InsightsBarItem] {
+    if tabs.isEmpty { return items }
+    return (tabs.first { $0.id == tab } ?? tabs[0]).items
+  }
+
+  func header() -> View {
+    HStack(spacing: .md) {
+      if tabs.isEmpty {
+        Text(title).font(.body).weight(.medium).lineLimit(1).padding(.horizontal, "10").padding(.vertical, .sm).shrink(.normal)
+      } else {
+        Tabs($tab) {
+          for item in tabs { TabItem(item.id, item.label).id(item.id) }
+        }
+        .style(.underline)
+        .shrink(.normal)
+      }
+      Text(metricLabel)
+      .font(.caption1)
+      .weight(.medium)
+      .textCase(.uppercase)
+      .tracking("0.04em")
+      .foreground(.textTertiary)
+      .lineLimit(1)
+      .padding(.bottom, "10")
+    }
+    .justify(.between)
+    .align(.bottom)
+    .padding(.horizontal, .sm)
+    .border(.surfaceFill, .thin, .bottom)
+  }
+
+  func row(_ item: InsightsBarItem, top: Double, total: Double) -> View {
+    // The bar behind the row: its share of the top row, the accent at a fifth (Bloom's `Meter`, the row's height, on no track).
+    ZStack {
+      Meter(item.value, max(top, 1))
+      .thickness("36")
+      .tint("primary/20")
+      .trackTint(.transparent)
+      .decorative()
+      .frame(width: .full)
+      HStack(spacing: .md) {
+        HStack(spacing: .sm) {
+          if let icon = item.icon { Icon(icon).size(.sm).foreground(.foreground) }
+          Text(item.label).font(.body).lineLimit(1).shrink(.normal)
+        }
+        .shrink(.normal)
+        HStack(spacing: .sm) {
+          Text(format(item.value)).font(.body).weight(.medium).lineLimit(1).monospacedDigit()
+          if showShares {
+            Text(insightsShareLabel(item.value, total)).font(.caption1).weight(.medium).foreground(.muted).monospacedDigit()
+          }
+        }
+      }
+      .justify(.between)
+      .align(.center)
+      .padding(.horizontal, "10")
+      .frame(width: .full, height: INSIGHTS_ROW)
+    }
+    .alignment(.leading)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    let rows = current()
+    let top = insightsTop(rows.map { $0.value })
+    let total = insightsSum(rows.map { $0.value })
+    let shown = expanded || rows.count <= limit ? rows : Array(rows.prefix(limit))
+    InsightsCardSurface(gap: .md, top: .xs) {
+      header()
+      VStack(spacing: .xs) {
+        for (index, item) in shown.enumerated() { row(item, top: top, total: total).id(index) }
+        if rows.count > limit {
+          Button { Icon(expanded ? .arrowUpS : .arrowDownS).size(.xs) }
+          .size(.compact)
+          .style(.outline)
+          .shape(.pill)
+          .label(expanded ? String(localized: "common.showLess", defaultValue: "Show less") : String(localized: "common.showMore", defaultValue: "Show more"))
+          .onPress { expanded = !expanded }
+          .frame(width: INSIGHTS_MORE_WIDTH, height: INSIGHTS_PILL)
+        }
+      }
+      if !stats.isEmpty { InsightsStatTiles(items: stats).padding(.top, .xs) }
+    }
+    .task { if tab.isEmpty, let first = tabs.first { tab = first.id } }
+  }
+}
+
+// MARK: - Day columns (`StepsCard`) and the line (`LineChartCard`)
+
+/// The plot's height in the day-column and line cards.
+let INSIGHTS_PLOT = 180.0
+
+/// `StepsCard`: the headline (the total, its suffix and the range) over a column per day on a neutral track (radius 10), the bar the
+/// day's share of the busiest, its label (12, secondary) 8 under the plot; the stat tiles under it.
+public struct InsightsColumnsCard: View {
+  let title: String
+  let headline: String
+  var caption: String? = none
+  let points: [InsightsPoint]
+  var stats: [InsightsTile] = []
+  let format: (Double) -> String
+
+  var body: some View {
+    let top = insightsTop(points.map { $0.value })
+    InsightsCardSurface {
+      InsightsHeadline(label: title, value: headline, caption: caption)
+      HStack(alignment: .top, spacing: .xs) {
+        for (index, point) in points.enumerated() {
+          VStack(spacing: .sm) {
+            VStack(spacing: .none) {
+              Spacer()
+              HStack { EmptyView() }
+              .frame(width: .full, height: top > 0 ? INSIGHTS_PLOT * point.value / top : 0)
+              .background(.primary)
+              .corner("10")
+            }
+            .frame(width: .full, height: INSIGHTS_PLOT)
+            .background(.surfaceFill)
+            .corner("10")
+            Text(point.label).font(.caption1).foreground(.muted).lineLimit(1)
+          }
+          .grow()
+          .frame(maxWidth: INSIGHTS_BAR_MAX)
+          .id(index)
+        }
+      }
+      .justify(.between)
+      .padding(.horizontal, .sm)
+      .frame(width: .full)
+      if !stats.isEmpty { InsightsStatTiles(items: stats) }
+    }
+  }
+}
+
+/// `LineChartCard`: the headline over the views as one line (Bloom's `Sparkline`, sharp, its area filled), the Y axis's four ticks
+/// beside it and the first, middle and last dates under it; the stat tiles under that. The original's hover readout is not drawn.
+public struct InsightsLineCard: View {
+  let title: String
+  let headline: String
+  let points: [InsightsPoint]
+  var stats: [InsightsTile] = []
+  let axis: (Double) -> String
+  let label: String
+
+  func ticks() -> [Double] {
+    let top = insightsTop(points.map { $0.value }) * 1.1
+    if top <= 0 { return [0] }
+    return [top, top * 2 / 3, top / 3, 0]
+  }
+
+  func dates() -> [String] {
+    if points.isEmpty { return [] }
+    if points.count < 3 { return points.map { $0.label } }
+    return [points[0].label, points[points.count / 2].label, points[points.count - 1].label]
+  }
+
+  var body: some View {
+    InsightsCardSurface(gap: .xl) {
+      InsightsHeadline(label: title, value: headline)
+      VStack(spacing: .sm) {
+        HStack(spacing: .sm) {
+          VStack(alignment: .trailing, spacing: .none) {
+            for (index, tick) in ticks().enumerated() {
+              Text(axis(tick)).font(.caption1).foreground(.muted).id(index)
+            }
+          }
+          .justify(.between)
+          .frame(width: INSIGHTS_AXIS, height: INSIGHTS_PLOT)
+          Sparkline(points.map { $0.value })
+          .shape(.sharp)
+          .filled()
+          .frame(width: .full, height: INSIGHTS_PLOT)
+          .grow()
+        }
+        HStack {
+          for (index, date) in dates().enumerated() { Text(date).font(.caption1).foreground(.muted).id(index) }
+        }
+        .justify(.between)
+        .padding(.leading, "5xl")
+      }
+      .padding(.horizontal, .sm)
+      if !stats.isEmpty { InsightsStatTiles(items: stats) }
+    }
+  }
+}
+
+// MARK: - Heatmap, stage bars, score, publishing grid
+
+/// A row of the heatmap: its label and a value per column.
+public struct InsightsHeatRow: Equatable {
+  public let label: String
+  public let values: [Double]
+}
+
+/// The accent at the share of the busiest cell, an 8% floor so an empty cell still reads as one (`color-mix` 8% → 100%).
+func insightsHeat(_ value: Double, _ top: Double) -> Int {
+  let share = top > 0 ? value / top : 0
+  if share <= 0 { return 0 }
+  if share < 0.25 { return 1 }
+  if share < 0.5 { return 2 }
+  if share < 0.75 { return 3 }
+  return 4
+}
+
+/// A heatmap cell (or a legend swatch) at its level: the accent from faint to full.
+struct InsightsHeatCell: View {
+  let level: Int
+  var swatch: Bool = false
+
+  var body: some View {
+    if level == 0 {
+      cell().background(.primary.opacity(0.1))
+    } else if level == 1 {
+      cell().background(.primary.opacity(0.25))
+    } else if level == 2 {
+      cell().background(.primary.opacity(0.45))
+    } else if level == 3 {
+      cell().background(.primary.opacity(0.75))
+    } else {
+      cell().background(.primary)
+    }
+  }
+
+  func cell() -> some View {
+    if swatch {
+      HStack { EmptyView() }.frame(width: INSIGHTS_SWATCH, height: INSIGHTS_SWATCH).corner(.xs)
+    } else {
+      HStack { EmptyView() }.frame(height: INSIGHTS_HEAT_CELL).grow().corner(.xs)
+    }
+  }
+}
+
+/// `HeatmapChartCard`: the headline, rows × columns of tinted cells (4 apart, corner 4; the row labels in their own column 8 before
+/// them, the column labels under them), "Fewer ▢▢▢▢▢ More" at its end; the stat tiles under it.
+public struct InsightsHeatmapCard: View {
+  let title: String
+  let headline: String
+  var caption: String? = none
+  let columns: [String]
+  let rows: [InsightsHeatRow]
+  var stats: [InsightsTile] = []
+  let legend: [String]
+
+  var body: some View {
+    let top = insightsTop(rows.flatMap { $0.values })
+    InsightsCardSurface {
+      InsightsHeadline(label: title, value: headline, caption: caption)
+      HStack(spacing: .sm) {
+        VStack(alignment: .trailing, spacing: .xs) {
+          for (index, row) in rows.enumerated() {
+            Text(row.label).font(.caption1).weight(.medium).foreground(.textTertiary).lineLimit(1).frame(height: INSIGHTS_HEAT_CELL).id(index)
+          }
+          Text(" ").font(.caption1).frame(height: INSIGHTS_LABEL_ROW)
+        }
+        VStack(spacing: .xs) {
+          for (index, row) in rows.enumerated() {
+            HStack(spacing: .xs) {
+              for (column, value) in row.values.enumerated() {
+                InsightsHeatCell(level: insightsHeat(value, top)).id(column)
+              }
+            }
+            .id(index)
+          }
+          HStack(spacing: .xs) {
+            for (index, column) in columns.enumerated() {
+              Text(column).font(.caption1).weight(.medium).foreground(.textTertiary).lineLimit(1).frame(width: .full).textAlign(.center).grow().id(index)
+            }
+          }
+          .frame(height: INSIGHTS_LABEL_ROW)
+        }
+        .grow()
+      }
+      .padding(.horizontal, .sm)
+      HStack(spacing: "6") {
+        Text(legend.first ?? "").font(.caption1).foreground(.muted)
+        for (index, share) in [0.0, 0.2, 0.4, 0.6, 1.0].enumerated() {
+          InsightsHeatCell(level: insightsHeat(share, 1), swatch: true).id(index)
+        }
+        Text(legend.last ?? "").font(.caption1).foreground(.muted)
+      }
+      .justify(.end)
+      .padding(.horizontal, .sm)
+      .frame(width: .full)
+      if !stats.isEmpty { InsightsStatTiles(items: stats) }
+    }
+  }
+}
+
+/// A stage of `StageBarsCard`.
+public struct InsightsStage: Equatable {
+  public let label: String
+  public let value: Double
+}
+
+/// `StageBarsCard`: the headline, a row per stage 12 apart (its name, a 20-tall pill holding its fill, at least 2% wide, its value
+/// and its share of the total), the stat tiles under it.
+public struct InsightsStageCard: View {
+  let title: String
+  let headline: String
+  var caption: String? = none
+  let stages: [InsightsStage]
+  var stats: [InsightsTile] = []
+  let format: (Double) -> String
+
+  var body: some View {
+    let total = insightsSum(stages.map { $0.value })
+    let top = insightsTop(stages.map { $0.value })
+    InsightsCardSurface {
+      InsightsHeadline(label: title, value: headline, caption: caption)
+      VStack(spacing: .md) {
+        for (index, stage) in stages.enumerated() {
+          HStack(spacing: .md) {
+            Text(stage.label).font(.body).foreground(.muted).lineLimit(1).frame(width: INSIGHTS_STAGE_NAME).textAlign(.end)
+            Meter(stage.value, max(top, 1))
+            .thickness(.lg)
+            .tint(.primary)
+            .trackTint(.surfaceFill)
+            .decorative()
+            .grow()
+            HStack(spacing: "6") {
+              Text(format(stage.value)).font(.body).weight(.medium).monospacedDigit()
+              Text(insightsShareLabel(stage.value, total)).font(.caption1).weight(.medium).foreground(.textTertiary).monospacedDigit()
+            }
+          }
+          .align(.center)
+          .id(index)
+        }
+      }
+      .padding(.vertical, .sm)
+      .padding(.horizontal, .sm)
+      if !stats.isEmpty { InsightsStatTiles(items: stats) }
+    }
+  }
+}
+
+/// A sub-score of the score card: its label, detail and `score` of `max`.
+public struct InsightsScore: Equatable {
+  public let label: String
+  public let detail: String
+  public let score: Int
+  public let max: Int
+}
+
+/// `SleepScoreCard`: the title and range, the ring of the whole (Bloom's `MeterRing`, the score label in its middle), and the panel of
+/// sub-scores (each "Label: detail" and `score/max`, a hairline between rows); the stat tiles under it.
+public struct InsightsScoreCard: View {
+  let title: String
+  var caption: String? = none
+  let scoreLabel: String
+  let metrics: [InsightsScore]
+  var stats: [InsightsTile] = []
+
+  var body: some View {
+    let earned = metrics.map { $0.score }.reduce(0) { a, b in a + b }
+    let possible = metrics.map { $0.max }.reduce(0) { a, b in a + b }
+    InsightsCardSurface {
+      InsightsHeadline(label: title, caption: caption)
+      HStack {
+        // The total in the ring's middle: a stack over the ring (`.content` is not drawn on Android yet).
+        ZStack {
+          MeterRing(Double(earned), Double(max(possible, 1)))
+          .size("96")
+          .thickness("14")
+          .valueText(scoreLabel)
+          Text(scoreLabel).font(.caption1).weight(.medium).textAlign(.center).frame(maxWidth: INSIGHTS_RING_TEXT)
+        }
+        .alignment(.center)
+      }
+      .justify(.center)
+      .frame(width: .full)
+      VStack(spacing: .none) {
+        for (index, metric) in metrics.enumerated() {
+          HStack(spacing: .md) {
+            Text("\(metric.label): \(metric.detail)").font(.body).foreground(.muted).lineLimit(1).shrink(.normal)
+            Text("\(metric.score)/\(metric.max)").font(.body).weight(.medium).monospacedDigit()
+          }
+          .justify(.between)
+          .padding(.vertical, .sm)
+          .padding(.trailing, "10")
+          .border(index < metrics.count - 1 ? .border : .transparent, .hairline, .bottom)
+          .id(index)
+        }
+      }
+      .padding(.leading, "10")
+      .background(.surfaceFill)
+      .corner("10")
+      .padding(.horizontal, .sm)
+      if !stats.isEmpty { InsightsStatTiles(items: stats) }
+    }
+  }
+}
+
+/// `ContributionsCard`: the title and the count, the stat tiles, then the activity line and the grid (a week per column, 7 rows, 4
+/// apart, 13-square cells, corner 3: the accent for a published day, the neutral fill for the rest), scrolled to its end.
+public struct InsightsPublishingCard: View {
+  let title: String
+  let headline: String
+  let activityLabel: String
+  let publishing: InsightsPublishing
+  var stats: [InsightsTile] = []
+  private let viewport = Viewport.shared
+
+  var body: some View {
+    InsightsCardSurface {
+      InsightsHeadline(label: title, value: headline)
+      if !stats.isEmpty { InsightsStatTiles(items: stats) }
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(activityLabel).font(.body2).weight(.medium).foreground(.textTertiary)
+        // The grid's last weeks that fit: every one of them from 640 wide (equal columns, square cells), else the twenty a phone holds.
+        let weeks = viewport.fits(640) ? publishing.columns : INSIGHTS_PHONE_WEEKS
+        HStack(spacing: .xs) {
+          for column in (publishing.columns - weeks)..<publishing.columns {
+            VStack(spacing: .xs) {
+              for row in 0..<7 {
+                let cell = publishing.cells[column * 7 + row]
+                HStack { EmptyView() }
+                .frame(width: .full)
+                .aspectRatio(1)
+                .background(cell.published ? .primary : .surfaceFill)
+                .corner(.xs)
+                .id(row)
+              }
+            }
+            .frame(maxWidth: INSIGHTS_DAY_CELL_MAX)
+            .grow()
+            .id(column)
+          }
+        }
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .sm)
+    }
+  }
+}
+
+/// A rate of the radar card: its axis and its share of views.
+public struct InsightsRate: Equatable {
+  public let label: String
+  public let rate: Double
+}
+
+/// `RadarChartCard` without its plot (no polygon node in Bloom's renderers yet): the title, the headline and range, and a tile per
+/// axis with its rate.
+public struct InsightsRadarCard: View {
+  let title: String
+  let headline: String
+  var caption: String? = none
+  let rates: [InsightsRate]
+  let format: (Double) -> String
+
+  var body: some View {
+    InsightsCardSurface {
+      InsightsHeadline(label: title, value: headline, caption: caption)
+      InsightsStatTiles(items: rates.map { InsightsTile(label: $0.label, value: format($0.rate)) })
+    }
+  }
+}

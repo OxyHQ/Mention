@@ -1,0 +1,192 @@
+// What a post's row can DO, as the app's one set of commands (`components/Feed/postInteractions.tsx` and
+// `PostInteractionsBinder.tsx`): PostItem calls them at press time, so no screen binds a closure per row and
+// every list that draws PostItem (Home, a profile, Post detail, the Deck's panels) gets the same behaviour.
+//
+// Signed out, the reader's writes (like, reply, repost, save) are refused (`requireSession`) and send nothing.
+// Sharing and copying a link are public and work either way. Signed in, like, downvote, save and repost are
+// `PostEngagement`'s (`postsStore.likePost` and the others): the post changes at once wherever it is drawn, the
+// write carries the feed descriptor as the attribution `source` on the positive actions, and a refused write puts
+// the post back. They act on the post the row draws: a repost's original (`postEngagementShown`).
+//
+// The original answers a refused write, and a share that fell back to the clipboard, with a toast: so do these
+// (Bloom's `toast`, on the web and Android).
+
+import AlloLinks
+import Core
+import Session
+import MentionTypes
+import ActionMenu
+import MentionStories
+import Stories
+
+/// A post's public permalink (`postPermalink`): what sharing the post, copying its link or sending it in Allo
+/// hands out.
+public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(postId)" }
+
+/// Whether the reader may write now (`requireSession`'s `canUsePrivateApi`). When not, it toasts "Sign in to
+/// interact with posts." (`postActions.signInRequired`, `id: post-session-required`, type info) and returns false,
+/// as the original does. The original's other text, "Your session is loading. Try again in a moment.", is for a
+/// reader who is authenticated but whose session cannot make a private call yet: `MentionSession.signedIn` is true
+/// only once it can, so the sign-in text is the only one left.
+@MainActor public func postRequireSession() -> Bool {
+  if MentionSession.shared.signedIn { return true }
+  toast(
+    String(localized: "postActions.signInRequired", defaultValue: "Sign in to interact with posts."),
+    type: "info",
+    id: "post-session-required",
+  )
+  return false
+}
+
+/// A write of the reader's (`postWrite`) once the session check lets it through; signed out it sends nothing.
+@MainActor public func postToggle(_ action: PostWriteAction, _ post: HydratedPost, source: String? = none) {
+  if !postRequireSession() { return }
+  Task { _ = await postWrite(action, post, store: PostEngagement.shared, source: source) }
+}
+
+/// Like or unlike (`toggleLike`).
+@MainActor public func postToggleLike(_ post: HydratedPost, source: String? = none) { postToggle(.like, post, source: source) }
+
+/// Downvote or take it back (`toggleDownvote`, the watch page's split pill beside the like).
+@MainActor public func postToggleDownvote(_ post: HydratedPost) { postToggle(.downvote, post) }
+
+/// Save or unsave (`toggleSave`).
+@MainActor public func postToggleSave(_ post: HydratedPost, source: String? = none) { postToggle(.save, post, source: source) }
+
+/// Repost or undo it (`toggleRepost`).
+@MainActor public func postToggleRepost(_ post: HydratedPost, source: String? = none) { postToggle(.repost, post, source: source) }
+
+/// Whether the reader has reposted the post, as drawn now.
+@MainActor public func postIsReposted(_ post: HydratedPost) -> Bool {
+  PostEngagement.shared.current(postEngagementShown(post)).reposted
+}
+
+/// Whether the reader has saved the post, as drawn now (the menu's Save or Unsave).
+@MainActor public func postIsSaved(_ post: HydratedPost) -> Bool {
+  PostEngagement.shared.current(postEngagementShown(post)).saved
+}
+
+/// The repost options (`showRepostMenu`), after the session check: Repost (Undo repost once reposted) and Quote, which opens the
+/// composer quoting the post (`/compose/quote/<id>`); a post whose quotes are off offers only the repost. Both act on the post the
+/// row draws (a repost's original).
+@MainActor public func postOpenRepostMenu(_ post: HydratedPost, source: String? = none) {
+  if !postRequireSession() { return }
+  let shown = postViewPost(post)
+  var items = [
+    ActionMenuItem(
+      id: "repost",
+      label: postIsReposted(post)
+        ? String(localized: "post.undoRepost", defaultValue: "Undo repost")
+        : String(localized: "post.repost", defaultValue: "Repost"),
+      icon: .repeat2,
+    ),
+  ]
+  if !(shown.metadata.quotesDisabled ?? false) {
+    items.append(ActionMenuItem(id: "quote", label: String(localized: "post.quote", defaultValue: "Quote"), icon: .doubleQuotesL))
+  }
+  // The original's `showRepostMenu`: the app's action menu (BloomUI's `ActionMenu`), each item its glyph, dismissed by its backdrop.
+  showActionMenu(
+    label: String(localized: "post.repostOptions", defaultValue: "Repost options"),
+    groups: [items],
+    onSelect: {
+      id in
+      if id == "repost" { postToggleRepost(post, source: source) }
+      if id == "quote" && postRequireSession() { push(href: postQuoteAddress(shown.id)) }
+    },
+  )
+}
+
+/// The author's handle as a share names it (`getNormalizedUserHandle`): a federated account's is
+/// `username@instance` unless its username already names the instance; a route-like value is none.
+public func postHandle(_ user: PostUser) -> String {
+  var name = user.username ?? ""
+  while name.hasPrefix("@") { name = String(name.dropFirst()) }
+  if name.isEmpty || name.contains("/") || name.contains("?") || name.contains("#") { return "" }
+  let federated = user.isFederated ?? false
+  var instance = user.instance ?? user.federation?.domain ?? ""
+  while instance.hasPrefix("@") { instance = String(instance.dropFirst()) }
+  if federated && !instance.isEmpty && !name.contains("@") && !instance.contains("/") {
+    return "\(name)@\(instance)"
+  }
+  return name
+}
+
+/// A post's body as a reader reads it (`toReaderText`): a mention is its label, the rest as written.
+public func postReaderText(_ text: String) -> String {
+  linkifyRuns(text).map { $0.text }.joined(separator: "")
+}
+
+/// What sharing a post says (`sharePost`): "Name (@handle): the text", or "Name (@handle) shared a post"
+/// for one with no text.
+public func postShareMessage(_ post: HydratedPost) -> String {
+  let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+  let name = named.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : named
+  let handle = postHandle(post.user)
+  let who = handle.isEmpty ? name : "\(name) (@\(handle))"
+  let body = postReaderText(post.content.text ?? "")
+  return body.isEmpty ? String(localized: "post.share.sharedPost", args: ["who": who], defaultValue: "{who} shared a post") : "\(who): \(body)"
+}
+
+/// Share the post. Signed in, the share sheet (`PostSendSheet`: "Send to" in Allo over Add to your story, Copy link and Share).
+/// Signed out, where stories are made (Android and iOS, BloomSocial's `STORY_CREATION`) a public post offers "Add to your story"
+/// (the story composer with the post as its card, `StoryShare`) beside the system's sheet; elsewhere, or for a post a story cannot
+/// carry, the system's sheet at once (`postShareOut`).
+@MainActor public func postShare(_ post: HydratedPost) {
+  // Signed in, the share sheet: "Send to" in Allo, then these same actions (`PostSendSheet`).
+  if MentionSession.shared.signedIn {
+    PostSend.shared.start(post)
+    return
+  }
+  let shown = postViewPost(post)
+  if !STORY_CREATION || !storyShareable(shown) {
+    postShareOut(post)
+    return
+  }
+  showActionMenu(
+    label: String(localized: "videos.share", defaultValue: "Share"),
+    groups: [
+      [
+        ActionMenuItem(id: "story", label: String(localized: "stories.addToStory", defaultValue: "Add to your story"), icon: .addCircleLine),
+        ActionMenuItem(id: "share", label: String(localized: "videos.share", defaultValue: "Share"), icon: .shareForwardLine),
+      ],
+    ],
+    onSelect: {
+      id in
+      if id == "story" && postRequireSession() { StoryShare.shared.start(shown) }
+      if id == "share" { postShareOut(post) }
+    },
+  )
+}
+
+/// The system's share of the post (`sharePost`): Bloom's `share` (the system sheet, Web Share, else the message and the link copied),
+/// titled "<name> on Mention", with a toast only when it fell back to the clipboard ("Link copied to clipboard") or failed
+/// (`shareLink`).
+public func postShareOut(_ post: HydratedPost) {
+  let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+  let author = named.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : named
+  let title = String(localized: "seo.post.title", args: ["author": author], defaultValue: "{author} on Mention")
+  Task {
+    shareSaid(await share(url: postPermalink(post.id), title: title, text: postShareMessage(post)))
+  }
+}
+
+/// What a share says once it is done (`shareLink`): "Link copied" when it went to the clipboard, an error when it failed, nothing when
+/// it was shared or the sheet was closed.
+public func shareSaid(_ outcome: ShareOutcome) {
+  if outcome == .copied {
+    toast(String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied to clipboard"), type: "success")
+  } else if outcome == .failed {
+    toast(String(localized: "widgetMenu.shareFailed", defaultValue: "Couldn't share. Please try again."), type: "error")
+  }
+}
+
+/// The menu's Copy link: the permalink on the clipboard, with no toast (`copyLinkAction`).
+public func postCopyLink(_ postId: String) {
+  Task { await Pasteboard.general.setString(postPermalink(postId)) }
+}
+
+/// Allo's share picker with the post's permalink to send (AlloSDK's `alloShareLinks`, its web link): the send plane signed out.
+/// Signed in, the share sheet hands Allo the post itself (`AlloSendSheet`, the installed app first on a phone).
+public func postAlloShareLink(_ postId: String) -> String {
+  alloShareLinks(postPermalink(postId))?.web ?? ALLO_WEB_ORIGIN
+}

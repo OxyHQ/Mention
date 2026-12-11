@@ -1,0 +1,105 @@
+// A page's head inside the app (`PageHead.bloom`): the backend's words, and never more indexable than the backend would be.
+
+import Core
+
+test("a public profile's root is indexed with its canonical; a tab is noindex,follow without one") {
+  let root = profilePageHead(handle: "nate", name: "Nate", bio: "Builds Mention.", visibility: "public", searchEngineIndexing: true)
+  #expect(root.title == "Nate (@nate) on Mention")
+  #expect(root.description == "Builds Mention.")
+  #expect(root.robots == "index,follow")
+  #expect(root.canonical == "https://mention.org/@nate")
+  let tab = profilePageHead(handle: "nate", name: "Nate", bio: none, visibility: "public", searchEngineIndexing: true, tab: "media")
+  #expect(tab.robots == "noindex,follow")
+  #expect(tab.canonical == none)
+  #expect(tab.description == "Nate (@nate) is on Mention. See their posts, replies and media.")
+}
+
+test("an account that opted out of search engines is noindex,follow; a private or unknown one is noindex,nofollow without its words") {
+  let optedOut = profilePageHead(handle: "a", name: "A", bio: "hi", visibility: "public", searchEngineIndexing: false)
+  #expect(optedOut.robots == "noindex,follow")
+  #expect(optedOut.canonical == none)
+  let closed = profilePageHead(handle: "b", name: "B", bio: "secret", visibility: "followers_only", searchEngineIndexing: true)
+  #expect(closed.robots == "noindex,nofollow")
+  #expect(closed.description == "B (@b) is on Mention. See their posts, replies and media.")
+  #expect(profileRobots(visibility: none, searchEngineIndexing: true) == "noindex,nofollow")
+}
+
+test("a federated handle keeps its @ in the canonical, and every profile, a publication's too, is /@") {
+  let remote = profilePageHead(handle: "@alice@remote.example", name: none, bio: none, visibility: "public", searchEngineIndexing: none)
+  #expect(remote.title == "@alice@remote.example on Mention")
+  #expect(remote.canonical == "https://mention.org/@alice@remote.example")
+  #expect(profileCanonical("news") == "https://mention.org/@news")
+  #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, publication: true).canonical == "https://mention.org/@news")
+}
+
+test("a post reached in the app is noindex,nofollow and names only its author") {
+  let post = postPageHead(author: "Nate")
+  #expect(post.title == "Nate on Mention")
+  #expect(post.robots == "noindex,nofollow")
+  #expect(post.description == none)
+  #expect(post.canonical == none)
+}
+
+test("a video page is noindex,follow without a canonical, titled like the backend's") {
+  let video = videoPageHead(words: "Sunset over the bay", author: "Nate")
+  #expect(video.title == "Sunset over the bay — Nate on Mention")
+  #expect(video.robots == "noindex,follow")
+  #expect(video.canonical == none)
+  #expect(videoPageHead(words: none, author: "Nate").title == "Video by Nate — Nate on Mention")
+}
+
+test("a hashtag, home and explore carry the backend's titles and canonicals") {
+  let tag = hashtagPageHead("#Mention")
+  #expect(tag.title == "#mention on Mention")
+  #expect(tag.canonical == "https://mention.org/hashtag/mention")
+  #expect(explorePageHead().canonical == "https://mention.org/explore")
+  #expect(homePageHead().canonical == "https://mention.org/")
+  #expect(appPageHead("Lists").robots == "noindex")
+  #expect(appPageHead("Lists").canonical == none)
+}
+
+test("a long text is cut at a word") {
+  #expect(cutAtWord("short", 10) == "short")
+  #expect(cutAtWord("one two three four", 10) == "one two…")
+}
+
+test("an indexed page carries the backend's structured data; a page that is not indexed carries none") {
+  let home = homePageHead().structuredData ?? ""
+  #expect(home.contains("\"@graph\""))
+  #expect(home.contains("\"@id\":\"https://mention.org/#website\""))
+  #expect(home.contains("search?q={search_term_string}"))
+  let explore = explorePageHead().structuredData ?? ""
+  #expect(explore.contains("\"@type\":\"CollectionPage\""))
+  #expect(explore.contains("\"url\":\"https://mention.org/explore\""))
+  #expect(explore.contains("\"@type\":\"BreadcrumbList\""))
+  let tag = hashtagPageHead("News", indexing: "indexed").structuredData ?? ""
+  #expect(tag.contains("\"name\":\"#news\""))
+  #expect(tag.contains("\"url\":\"https://mention.org/hashtag/news\""))
+  let profile = profilePageHead(handle: "nate", name: "Nate", bio: "Builds \"Mention\".", visibility: "public", searchEngineIndexing: true).structuredData ?? ""
+  #expect(profile.contains("\"@type\":\"ProfilePage\""))
+  #expect(profile.contains("\"@type\":\"Person\""))
+  #expect(profile.contains("\"alternateName\":\"@nate\""))
+  #expect(profile.contains("\"description\":\"Builds \\\"Mention\\\".\""))
+  // A publication's page names an Organization, whoever runs it; so does an organization on the standard page.
+  #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, publication: true).structuredData?.contains("\"@type\":\"Organization\"") == true)
+  #expect(profilePageHead(handle: "acme", name: "Acme", bio: none, visibility: "public", searchEngineIndexing: true, kind: "organization").structuredData?.contains("\"@type\":\"Organization\"") == true)
+  #expect(profileSchemaType(username: "nate", kind: "personal") == "Person")
+  #expect(profileSchemaType(username: "ana@remote.example", kind: "organization", publication: true) == "Person")
+  #expect(profileSchemaType(username: "maker", kind: "project", verified: true) == "Organization")
+  // Not indexed: a tab, a profile kept to followers, a post, an app page.
+  #expect(profilePageHead(handle: "nate", name: "Nate", bio: none, visibility: "public", searchEngineIndexing: true, tab: "media").structuredData == none)
+  #expect(profilePageHead(handle: "b", name: "B", bio: "x", visibility: "followers_only", searchEngineIndexing: true).structuredData == none)
+  #expect(postPageHead(author: "Nate").structuredData == none)
+  #expect(appPageHead("Lists").structuredData == none)
+}
+
+test("a hashtag's robots are the backend's verdict on it; without it the app says noindex,follow") {
+  #expect(hashtagPageHead("news", indexing: "indexed").robots == "index,follow")
+  #expect(hashtagPageHead("news", indexing: "empty").robots == "noindex,follow")
+  #expect(hashtagPageHead("news", indexing: "empty").structuredData != none)
+  #expect(hashtagPageHead("nsfw", indexing: "adult").robots == "noindex,nofollow")
+  #expect(hashtagPageHead("nsfw", indexing: "adult").structuredData == none)
+  #expect(hashtagPageHead("news").robots == "noindex,follow")
+  #expect(hashtagPageHead("news").structuredData == none)
+  #expect(hashtagPageHead("news").canonical == "https://mention.org/hashtag/news")
+}

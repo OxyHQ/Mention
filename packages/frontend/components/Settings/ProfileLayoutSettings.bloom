@@ -1,0 +1,80 @@
+// The profile layout (Settings › Profile › Profile layout): how the account's page at `/@<handle>` looks, Standard (a banner, the
+// avatar rising into it) or Publication (the name centred, no banner; people follow it without following its writers). Mention
+// keeps the choice (`profileLayout` in the account's settings); none chosen is Standard (a former channel's is Publication). One
+// row, drawn by the reader's own Edit profile page and by an operated account's settings.
+
+import Core
+import OxyCore
+import OxyHost
+import Session
+import SettingsDialog
+import ViewerSettings
+
+/// The two layouts (`options`): value, label, description.
+public func profileLayoutChoices() -> [(String, String, String)] {
+  [
+    (
+      PROFILE_LAYOUT_STANDARD,
+      String(localized: "settings.editProfile.layoutStandard", defaultValue: "Standard"),
+      String(localized: "settings.editProfile.layoutStandardDescription", defaultValue: "A banner across the top, with the profile photo rising into it."),
+    ),
+    (
+      PROFILE_LAYOUT_PUBLICATION,
+      String(localized: "settings.editProfile.layoutPublication", defaultValue: "Publication"),
+      String(
+        localized: "settings.editProfile.layoutPublicationDescription",
+        defaultValue: "The name centred, with no banner. People follow it without following the people who write for it.",
+      ),
+    ),
+  ]
+}
+
+/// The row: "Profile layout", the chosen layout's description under it, and the select.
+public struct ProfileLayoutRow: View {
+  let selected: String
+  var disabled: Bool = false
+  let onChange: (String) -> Void
+
+  var body: some View {
+    let choices = profileLayoutChoices()
+    GroupedSectionItem(String(localized: "settings.editProfile.layout", defaultValue: "Profile layout"))
+    .wrapControl()
+    .description(choices.first { $0.0 == selected }?.2 ?? "")
+    .trailing(
+      SettingsSelect(
+        String(localized: "settings.editProfile.layout", defaultValue: "Profile layout"),
+        Binding(get: selected, set: { value in if !disabled && value != selected { onChange(value) } }),
+        choices.map { choice in { value: choice.0, label: choice.1 } },
+      ),
+    )
+  }
+}
+
+/// The reader's own layout, a row of Edit profile's Look: the document's `profileLayout`, else the default (Standard; a former channel's Publication); a
+/// choice is painted at once and put back with a toast when the save fails.
+public struct ViewerProfileLayoutRow: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  @State private var saving = false
+
+  func selected() -> String {
+    let kind = session.account.user?.raw.object?["kind"]?.string
+    return profileLayout(kind: kind, isFederated: false, stored: settings.document["profileLayout"]?.string)
+  }
+
+  func save(_ layout: String) {
+    saving = true
+    Task {
+      do {
+        try await settings.updateField("profileLayout", String.encode(layout))
+      } catch {
+        toast(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."), type: "error")
+      }
+      saving = false
+    }
+  }
+
+  var body: some View {
+    ProfileLayoutRow(selected: selected(), disabled: saving || settings.isLoading, onChange: { layout in save(layout) })
+  }
+}

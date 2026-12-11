@@ -1,0 +1,10 @@
+import Feeds
+
+/// A custom feed's page (`/feeds/<id>`, `app/(app)/feeds/[id].tsx`): its posts, members, topics and reviews.
+struct FeedPage: View {
+  let id: String
+
+  var body: some View {
+    FeedDetailScreen(id: id)
+  }
+}

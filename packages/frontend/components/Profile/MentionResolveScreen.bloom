@@ -1,0 +1,101 @@
+// `/mention?uri=<link>` (`app/(app)/mention.bloom`, `utils/resolveMention.ts`): an imported mention that carries no Oxy id, only its source link
+// (`[@name](https://…)`, `Linkify`'s route run), resolved on demand and never outside Mention. The link is asked of `GET /federation/resolve`;
+// when the server cannot resolve the human page but the link spells an acct (`https://host/@name`), `name@host` is asked once more (a discovery
+// candidate, never the destination). A verified Oxy identity opens its profile in place of this address; anything else is the profile's
+// not-found answer, or its retry when the read failed. One source for the web and Android.
+
+import Core
+import Feed
+
+/// `GET /federation/resolve?handle=` (`feedService.resolveExternalActor`): `{ actor }`, `actor: null` the ordinary "nobody by that handle".
+public func mentionResolveRequest(_ handle: String) -> (path: String, query: [String: String]) {
+  (path: "/federation/resolve", query: ["handle": handle])
+}
+
+/// The handle the profile is routed by, when the answer is a verified Oxy identity (`oxyUserId`) with a handle (`getNormalizedUserHandle`:
+/// no leading `@`); none otherwise.
+public func mentionResolvedHandle(_ body: JSONValue?) -> String? {
+  guard let actor = body?.object?["actor"]?.object else { return none }
+  guard let id = actor["oxyUserId"]?.string, !id.isEmpty else { return none }
+  guard let raw = actor["handle"]?.string else { return none }
+  let handle = raw.hasPrefix("@") ? String(raw.dropFirst()) : raw
+  return handle.isEmpty ? none : handle
+}
+
+/// The link is one the route resolves at all (`^https?://`).
+public func mentionSourceValid(_ source: String) -> Bool {
+  let lower = source.lowercased()
+  return lower.hasPrefix("http://") || lower.hasPrefix("https://")
+}
+
+let MENTION_ACCT_PATH = Regex(pattern: "^/@([a-zA-Z0-9_.-]+(?:@[a-zA-Z0-9.-]+)?)/?$")
+
+/// The acct a link spells (`https://host/@name` → `name@host`, `https://host/@name@other` → `name@other`), the second ask; none for a link
+/// with credentials, a port, a query or a fragment, a host with no dot, or a path that is not `/@handle` (`/users/opaque-id` spells none).
+public func mentionAcctCandidate(_ source: String) -> String? {
+  guard let url = URL.parse(source) else { return none }
+  let afterScheme = source.components(separatedBy: "://").dropFirst().joined(separator: "://")
+  let authority = afterScheme.components(separatedBy: "/").first ?? ""
+  if authority.contains("@") || url.port != none || !url.query.isEmpty || !url.fragment.isEmpty || source.contains("#") { return none }
+  if !url.host.contains(".") { return none }
+  guard let found = MENTION_ACCT_PATH.firstMatch(in: url.path) else { return none }
+  let name: String = found.groups.count > 0 ? (found.groups[0] ?? "") : ""
+  if name.isEmpty { return none }
+  return name.contains("@") ? name : "\(name)@\(url.host)"
+}
+
+/// What the route is doing.
+enum MentionResolvePhase: Equatable {
+  case reading
+  case notFound
+  case failed
+}
+
+public struct MentionResolveScreen: View {
+  let source: String
+  @State private var phase: MentionResolvePhase = .reading
+  @Environment(\.profileClient) private var client
+
+  /// One ask of the server: the handle, none for "nobody", a throw for a fault.
+  func ask(_ handle: String) async throws -> String? {
+    let request = mentionResolveRequest(handle)
+    let body = try (try await client.send(.get, request.path, query: request.query)).json()
+    return mentionResolvedHandle(body)
+  }
+
+  func resolve() async {
+    if !mentionSourceValid(source) {
+      phase = .notFound
+      return
+    }
+    phase = .reading
+    do {
+      var handle = try await ask(source)
+      if handle == none, let acct = mentionAcctCandidate(source) { handle = try await ask(acct) }
+      if let handle {
+        replace(href: "/@\(handle)")
+      } else {
+        phase = .notFound
+      }
+    } catch {
+      phase = .failed
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      if phase == .reading {
+        FeedSkeleton()
+      } else {
+        ProfileUnavailable(notFound: phase == .notFound, onRetry: { Task { await resolve() } }, onBack: { dismiss() })
+      }
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "navigation.profile", defaultValue: "Profile"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    .task(id: source) { await resolve() }
+  }
+}

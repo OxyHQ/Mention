@@ -1,0 +1,6 @@
+import Core
+
+/// Explore's Trending tab (`/explore/trending`).
+struct ExploreTrendingTab: View {
+  var body: some View { RoutedTab(key: "trending") }
+}

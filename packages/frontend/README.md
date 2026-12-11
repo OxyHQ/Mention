@@ -1,109 +1,40 @@
 # @mention/frontend
 
-Universal Mention client for Android, iOS, and the web. It uses Expo Router,
-React Native, React Query, Zustand, Bloom, Socket.IO, and the shared
-`@mention/shared-types` contracts.
+Mention's app in Bloom's own language, laid out as an Expo app is (Bloom ADR 0012): `bloom.json` is the manifest,
+`app/` the screens (file routes), and every folder of `components/`, `lib/` and `state/` a module. Bloom compiles it
+to the web and to Android. The wire types are `MentionTypes`, the package `../shared-types`.
 
-## Runtime boundaries
+## Layout
 
-- Oxy owns authentication and canonical user identity.
-- React Query owns server-state fetching and request cancellation.
-- `stores/` contains client state; private stores and persisted queries are
-  scoped to the current viewer.
-- `db/` provides the native SQLite cache and the bounded in-memory web
-  implementation. Persisted post rows accept only canonical hydrated DTOs.
-- `services/socketService.ts` owns the single Socket.IO connection for the
-  active `{viewerId, token}` identity.
-- LiveKit/Syra runtime code loads only when a live feature is entered.
-
-## Setup
-
-Use the versions pinned at the monorepo root (Bun 1.4.4 and Node 24.21.0):
-
-```bash
-cp packages/frontend/.env.example packages/frontend/.env
-bun install --frozen-lockfile
-bun run doctor
-bun run dev:frontend
-```
-
-Only `EXPO_PUBLIC_*` values are exposed to the client. Never put secrets in the
-frontend environment file. The available variables and production defaults are
-documented in `.env.example`.
-
-Metro development must start from this workspace. The root scripts already use
-the correct working directory.
+- `bloom.json`: the app's identity (id, version, icons, permissions, platforms) and its external dependencies
+  (BloomUI, the Oxy account, `MentionTypes`). Modules and their dependencies are not listed: they are the folders and
+  their imports.
+- `app/`: one file per address (`p/[id]/index.bloom` is `/p/:id`, `@[username]/[[tab]].bloom` is `/@:username` and
+  `/@:username/:tab`). `_layout.web.bloom` is the web's root (the shell), `_layout.native.bloom` Android's (the tabs).
+  Bloom writes the `Route` enum into the module `Routes` (`import Routes`; `push(Route.p(id:))`).
+- `components/<Feature>/`: the views, a module per feature (`import Feed`, `import Profile`…). Tests sit beside
+  the code as `*.test.bloom`.
+- `lib/Core/`: servers, clients and shared helpers. Going somewhere by its address is Bloom's `push(href: "/@nate")`
+  (the app's route; a URL with a scheme opens outside the app).
+- `state/<Store>/`: the session and the stores.
+- `locales/*.json`: the strings, read by Bloom as they are. `assets/images/`: the icons and splash `bloom.json` names.
+  `public/`: files the web build serves as they are (the share image).
 
 ## Commands
 
-From the repository root:
+From this directory, with the `bloom` command:
 
 ```bash
-bun run dev:frontend
-bun run build:frontend
-bun run test:frontend
-bun run lint:frontend
-bun run --cwd packages/frontend typecheck
+bloom check                                  # type-check every module
+bloom test                                   # the *.test.bloom suites
+bloom dev web                                # the web app, rebuilt on save
+../../deploy/web/build.sh                    # the production web build
 ```
-
-From this directory:
-
-```bash
-bun run start
-bun run start:local
-bun run android
-bun run ios
-bun run web
-bun run build
-bun run build:analyze
-bun run analyze-bundle
-bun run test
-bun run test:coverage
-bun run lint
-bun run typecheck
-```
-
-`analyze-bundle` measures `dist/`, exporting it first when it is missing. It
-takes four flags:
-
-| Flag                | Effect                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| `--ci`              | Exit non-zero when a `bundle-budgets.json` ceiling is breached. The only hard gate. |
-| `--json <path>`     | Write the full JSON report.                                                         |
-| `--baseline <path>` | Compare against a previously written JSON report.                                   |
-| `--markdown <path>` | Write a Markdown summary, which CI appends to the job step summary.                 |
-
-Run it with `--source-maps external` output (`bun run build:analyze`), otherwise
-the per-source attribution is empty. The `--baseline` comparison is advisory: a
-missing, unreadable or differently-versioned baseline prints a note and the run
-still succeeds, because a branch with no baseline on record is a normal state
-and only the absolute ceilings decide pass or fail. CI restores that baseline
-from an Actions cache the `main` branch populates; see `.github/workflows/ci.yml`.
-
-Web minification preserves UTF-8 text instead of expanding translated characters
-into Unicode escapes. This reduces locale chunks without changing their strings.
-Hermes native builds skip this JavaScript minifier and use their own bytecode
-compiler.
-
-The coverage gate freezes the current untested-code baseline and applies
-stricter per-file thresholds to the account-switch and viewer-query-key
-boundaries. Jest excludes files with their own thresholds from its reported
-`global` gate, so those residual global values intentionally differ from the
-all-files summary printed above them.
-
-## Native release APK
-
-For the standalone arm64 Android release command and the required
-`NODE_ENV=production` setting, use the repository `AGENTS.md`. A release APK
-must contain `assets/index.android.bundle`; otherwise it is a development
-client that still depends on Metro.
 
 ## Related documentation
 
-- [Repository overview](../../README.md)
-- [User mentions](../../docs/mentions.md)
-- [Theming](../../docs/THEMING.md)
+- [Bloom migration plan](../../docs/bloom-migration-plan.md)
+- [Bloom web port](../../docs/bloom-web-port.md)
 - [Compose intent URL](docs/INTENT_URL.md)
-- [MCP OAuth and linked accounts](../mcp/README.md)
 
 The repository is available under [the Breathe License 1.0](../../LICENSE) — source available, not open source. See the [root README](../../README.md#license).

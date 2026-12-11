@@ -1,0 +1,25 @@
+import Commerce
+
+test("a card reads its item by Mercaria's key, each item once") {
+  #expect(shopReferenceKey(ShopRef(kind: "product", id: "a b")) == "mercaria:product:a%20b")
+  let keys = shopReferenceKeys([ShopRef(kind: "product", id: "1"), ShopRef(kind: "collection", id: "1"), ShopRef(kind: "product", id: "1")])
+  #expect(keys == ["mercaria:product:1", "mercaria:collection:1"])
+}
+
+test("paging stops at a cursor already read or none") {
+  #expect(shopNextCursor("c2", ["c1"]) == "c2")
+  #expect(shopNextCursor("c1", ["c1"]) == none)
+  #expect(shopNextCursor(none, []) == none)
+  #expect(shopNextCursor("", []) == none)
+}
+
+test("Relevance is offered only while searching") {
+  #expect(shopSorts(searching: false) == ["newest", "price_asc", "price_desc"])
+  #expect(shopSorts(searching: true).first == "relevance")
+}
+
+test("only an available store with its store is a shop") {
+  #expect(ShopStorefront(state: "available", store: ShopStore(name: "S", url: "https://m")).available)
+  #expect(!ShopStorefront(state: "available").available)
+  #expect(!ShopStorefront(state: "disconnected").available)
+}

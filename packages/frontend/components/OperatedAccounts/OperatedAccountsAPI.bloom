@@ -1,0 +1,84 @@
+// The requests and rules of the member-operated accounts screens (`OperatedAccountsScreen.tsx`, `communityService.ts`,
+// `useCommunitiesPreview.bloom`, `@mention/shared-types/community`), with no view: creating a channel or a community is
+// `POST /accounts` on Oxy with the reader's own bearer (the call that mints an organization), and a community's bans are
+// Mention's (`/communities/:id/bans`). Pure, so `OperatedAccountsAPI.test.bloom` holds every request without sending one.
+
+import Core
+import Profile
+import SettingsAPI
+
+/// One request of these screens: the method, the path and the body.
+public struct OperatedAccountsRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// The characters a handle may hold: ASCII letters and digits, `_` and `-`.
+public let OPERATED_HANDLE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+
+/// Mirrors Oxy's `username` rule (`HANDLE_REGEX`, `^[a-zA-Z0-9_-]{3,30}$`), so the error comes before the request.
+public func operatedHandleValid(_ handle: String) -> Bool {
+  let trimmed = handle.trimmed()
+  if trimmed.count < 3 || trimmed.count > 30 { return false }
+  for character in trimmed {
+    if !OPERATED_HANDLE_CHARACTERS.contains(String(character)) { return false }
+  }
+  return true
+}
+
+
+/// The handle is typed and breaks the rule: the field says so.
+public func operatedHandleError(_ handle: String) -> Bool {
+  let trimmed = handle.trimmed()
+  return !trimmed.isEmpty && !operatedHandleValid(trimmed)
+}
+
+/// A valid handle and a title: Create may be pressed.
+public func operatedCanCreate(handle: String, title: String) -> Bool {
+  operatedHandleValid(handle) && !title.trimmed().isEmpty
+}
+
+/// `POST /accounts` (`accounts.create`): the kind, the handle and the TITLE as the explicit display name (a channel or a community has
+/// a title, not a given-and-family name). Oxy, not Mention, answers it.
+public func operatedAccountCreateRequest(kind: String, handle: String, title: String) -> OperatedAccountsRequest {
+  OperatedAccountsRequest(
+    method: HTTPMethod.post,
+    path: "/accounts",
+    body: jsonObject([
+      "kind": String.encode(kind),
+      "username": String.encode(handle.trimmed()),
+      "name": jsonObject(["displayName": String.encode(title.trimmed())]),
+    ]),
+  )
+}
+
+/// The handle of the account `POST /accounts` made (`getNormalizedUserHandle(account.account)`), else the one typed.
+public func operatedCreatedHandle(_ payload: JSONValue?, fallback: String) -> String {
+  let node = payload?["account"] ?? payload
+  let username = node?["account"]?["username"]?.string ?? ""
+  let handle = username.hasPrefix("@") ? String(username.dropFirst()) : username
+  return handle.isEmpty ? fallback.trimmed() : handle
+}
+
+/// The page of an account this server hosts: `/@<handle>`, a channel's and a community's alike (a channel's page is how a Publication
+/// profile looks there).
+public func operatedAccountAddress(handle: String) -> String { profileBasePath(handle) }
+
+/// The accounts of `kind` the reader operates, in the list's order (`accounts.filter(kind)`).
+public func operatedAccountsOfKind(_ accounts: [OperatedAccount], kind: String) -> [OperatedAccount] {
+  accounts.filter { account in account.kind == kind }
+}
+
+/// `GET /communities/:id/bans` (`communityService.bans`): the community's bans, for its moderators.
+public func communityBansRequest(_ communityId: String) -> OperatedAccountsRequest {
+  OperatedAccountsRequest(method: HTTPMethod.get, path: "/communities/\(percentEncoded(communityId))/bans")
+}
+
+/// `DELETE /communities/:id/bans/:userId` (`communityService.unban`): lifts one ban.
+public func communityUnbanRequest(_ communityId: String, userId: String) -> OperatedAccountsRequest {
+  OperatedAccountsRequest(
+    method: HTTPMethod.delete,
+    path: "/communities/\(percentEncoded(communityId))/bans/\(percentEncoded(userId))",
+  )
+}

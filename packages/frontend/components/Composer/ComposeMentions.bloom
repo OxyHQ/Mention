@@ -1,0 +1,197 @@
+// Mentions and hashtags in the composer's text (`utils/mentions.ts`, `utils/activeHashtag.ts`, `MentionTextInput.tsx`'s
+// `handleTextChange`, `handleMentionSelect` and `handleHashtagSelect`): pure, the same on the web and Android.
+//
+// A box's text is kept as the author sees it (`@alice`); its registry (`MentionData`) says which account each picked handle is. What
+// is stored and sent is the storage text, where a picked handle is `[mention:<userId>]`, and the post's `mentions` are the ids it
+// names, in order.
+
+/// An account the text names (`MentionData`).
+public struct ComposeMention: Equatable {
+  public let userId: String
+  public let username: String
+  public var displayName: String = ""
+}
+
+/// A character that continues a handle (`HANDLE_CONTINUATION`): a letter, a digit, `_` or `@`.
+let COMPOSE_HANDLE_CHAR = (try? Regex.compile("^[\\p{L}\\p{N}_@]$", flags: "u")) ?? Regex(pattern: "^[A-Za-z0-9_@]$")
+
+func composeContinuesHandle(_ c: String?) -> Bool {
+  guard let ch = c else { return false }
+  return COMPOSE_HANDLE_CHAR.isMatch(ch)
+}
+
+/// The registries merged by id, the later's handle and name filling the earlier's (`mergeMentionData`).
+public func composeMergeMentions(_ registries: [ComposeMention]...) -> [ComposeMention] {
+  var out: [ComposeMention] = []
+  for registry in registries {
+    for m in registry {
+      let id = m.userId.trimmed()
+      if id.isEmpty { continue }
+      let name = m.displayName.trimmed().isEmpty ? m.username.trimmed() : m.displayName.trimmed()
+      if let at = out.firstIndex(where: { $0.userId == id }) {
+        let before = out[at]
+        out[at] = ComposeMention(
+          userId: id,
+          username: m.username.trimmed().isEmpty ? before.username : m.username.trimmed(),
+          displayName: name.isEmpty ? before.displayName : name,
+        )
+      } else {
+        out.append(ComposeMention(userId: id, username: m.username.trimmed(), displayName: name))
+      }
+    }
+  }
+  return out
+}
+
+/// The storage text as the author reads it (`storageTextToDisplayText`): each `[mention:<id>]` its `@handle`.
+public func composeDisplayText(_ storage: String, _ mentions: [ComposeMention]) -> String {
+  var result = storage
+  for m in composeMergeMentions(mentions) {
+    if m.username.isEmpty { continue }
+    result = result.replacingOccurrences(of: "[mention:\(m.userId)]", with: "@\(m.username)")
+  }
+  return result
+}
+
+/// One handle's whole-word occurrences as `[mention:<id>]` (`replaceDisplayMention`): not inside a longer handle, not before one.
+func composeReplaceHandle(_ text: String, _ username: String, _ userId: String) -> String {
+  let needle = "@\(username)"
+  let chars = text.characters.map { String($0) }
+  let n = needle.characters.map { String($0) }
+  if n.count <= 1 { return text }
+  var out = ""
+  var i = 0
+  while i < chars.count {
+    var hit = i + n.count <= chars.count
+    if hit {
+      for k in 0..<n.count { if chars[i + k] != n[k] { hit = false; break } }
+    }
+    if hit {
+      let before: String? = i > 0 ? chars[i - 1] : none
+      let after = i + n.count
+      let next: String? = after < chars.count ? chars[after] : none
+      var continues = composeContinuesHandle(next)
+      if !continues, let c = next, c == "." || c == "-" {
+        continues = composeContinuesHandle(after + 1 < chars.count ? chars[after + 1] : none)
+      }
+      if !composeContinuesHandle(before) && !continues {
+        out += "[mention:\(userId)]"
+        i = after
+        continue
+      }
+    }
+    out += chars[i]
+    i += 1
+  }
+  return out
+}
+
+/// The text as stored and sent (`displayTextToStorageText`): each known handle, the longest first, as `[mention:<id>]`.
+public func composeStorageText(_ display: String, _ mentions: [ComposeMention]) -> String {
+  let known = composeMergeMentions(mentions).filter { !$0.username.isEmpty }.sorted(by: { $0.username.count > $1.username.count })
+  var result = display
+  for m in known { result = composeReplaceHandle(result, m.username, m.userId) }
+  return result
+}
+
+/// The ids a storage text names, in order, each once, only the registry's (`reconcileMentionIds`, at most 50).
+public func composeMentionIds(_ storage: String, _ mentions: [ComposeMention]) -> [String] {
+  let known = mentions.map { $0.userId }
+  var out: [String] = []
+  guard let pattern = try? Regex.compile("\\[mention:([^\\]]+)\\]") else { return [] }
+  for found in pattern.matches(in: storage) {
+    if let group = found.groups.first, let id = group {
+      if known.contains(id) && !out.contains(id) { out.append(id) }
+    }
+  }
+  return Array(out.prefix(50))
+}
+
+/// What the author is typing at the caret: a handle after `@` or a tag after `#`, and where its sign is.
+public enum ComposeTokenKind: Equatable {
+  case mention
+  case hashtag
+}
+
+public struct ComposeToken: Equatable {
+  public let kind: ComposeTokenKind
+  /// The text after the sign up to the caret.
+  public let query: String
+  /// Where the sign is, in characters.
+  public let start: Int
+}
+
+/// The token being typed at `caret` (`handleTextChange`, `activeHashtag`): a mention is the text after the last `@` before the caret
+/// with no space or line in it; a hashtag a `#` that opens a word followed by a tag's letters, the caret not inside a longer word.
+public func composeActiveToken(_ text: String, caret: Int) -> ComposeToken? {
+  let chars = text.characters.map { String($0) }
+  let at = min(max(caret, 0), chars.count)
+  let before: [String] = Array(chars.prefix(at))
+  if let sign = before.lastIndex(where: { $0 == "@" }) {
+    let query = Array(before.dropFirst(sign + 1)).joined(separator: "")
+    if !query.contains(" ") && !query.contains("\n") && !query.isEmpty {
+      return ComposeToken(kind: .mention, query: query, start: sign)
+    }
+  }
+  // A hashtag: the caret must not sit before more of the word.
+  if at < chars.count && composeTagChar(chars[at]) { return none }
+  var i = at - 1
+  while i >= 0 && composeTagChar(chars[i]) { i -= 1 }
+  if i < 0 || chars[i] != "#" || i == at - 1 { return none }
+  let first = chars[i + 1]
+  if !composeTagStart(first) { return none }
+  if i > 0 && (composeTagChar(chars[i - 1]) || chars[i - 1] == "#" || chars[i - 1] == "/") { return none }
+  return ComposeToken(kind: .hashtag, query: Array(chars.dropFirst(i + 1).prefix(at - i - 1)).joined(separator: ""), start: i)
+}
+
+let COMPOSE_TAG_CHAR = (try? Regex.compile("^[\\p{L}\\p{N}\\p{M}_]$", flags: "u")) ?? Regex(pattern: "^[A-Za-z0-9_]$")
+let COMPOSE_TAG_START = (try? Regex.compile("^[\\p{L}\\p{N}_]$", flags: "u")) ?? Regex(pattern: "^[A-Za-z0-9_]$")
+
+func composeTagChar(_ c: String) -> Bool { COMPOSE_TAG_CHAR.isMatch(c) }
+func composeTagStart(_ c: String) -> Bool { COMPOSE_TAG_START.isMatch(c) }
+
+/// The text after choosing a suggestion for `token`, and where the caret goes: a mention `@handle ` (`handleMentionSelect`), a
+/// hashtag `#tag` followed by a space unless one follows already (`handleHashtagSelect`).
+public func composeCompleting(_ text: String, caret: Int, token: ComposeToken, with value: String) -> (String, Int) {
+  let chars = text.characters.map { String($0) }
+  let at = min(max(caret, 0), chars.count)
+  let head = Array(chars.prefix(token.start)).joined(separator: "")
+  let tail = Array(chars.dropFirst(at)).joined(separator: "")
+  if token.kind == .mention {
+    let inserted = "@\(value) "
+    return (head + inserted + tail, token.start + inserted.count)
+  }
+  let inserted = tail.hasPrefix(" ") ? "#\(value)" : "#\(value) "
+  return (head + inserted + tail, token.start + value.count + 2)
+}
+
+/// `text` with `insert` at the caret (`insertTextAtCursor`: an emoji), and the caret after it.
+public func composeInserting(_ text: String, caret: Int, _ insert: String) -> (String, Int) {
+  let chars = text.characters.map { String($0) }
+  let at = min(max(caret, 0), chars.count)
+  return (Array(chars.prefix(at)).joined(separator: "") + insert + Array(chars.dropFirst(at)).joined(separator: ""), at + insert.count)
+}
+
+/// The character index of a UTF-16 offset (a field's caret), clamped to the text.
+public func composeCharIndex(_ text: String, utf16 at: Int) -> Int {
+  var units = 0
+  var index = 0
+  for c in text.characters {
+    if units >= at { return index }
+    units += String(c).utf16.count
+    index += 1
+  }
+  return index
+}
+
+/// The UTF-16 offset of a character index (where a field's caret goes).
+public func composeUTF16Index(_ text: String, chars at: Int) -> Int {
+  var units = 0
+  var index = 0
+  for c in text.characters {
+    if index >= at { return units }
+    units += String(c).utf16.count
+    index += 1
+  }
+  return units
+}

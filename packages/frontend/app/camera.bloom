@@ -1,0 +1,7 @@
+import Camera
+
+/// `/camera` (`app/(app)/(tabs)/camera.tsx`): a module fork, not a route fork. On Android and iOS the system's camera and the
+/// capture's review (`CameraPage.native.bloom`); on the web, where there is none, the composer (`CameraPage.web.bloom`).
+struct CameraRoute: View {
+  var body: some View { CameraPage() }
+}

@@ -1,0 +1,235 @@
+// The canonical public job page (`app/(app)/jobs/[id].tsx`): `GET /jobs/:id` (an id or a slug), open to anyone; the backend decides
+// what a non-operator sees. The status when it is not published, the title, the employer (Oxy's `GET /users/:id`: avatar and name,
+// which open their profile), the badges, the salary, the description, the skills, Apply (the external link, or Mention's own form
+// at `/jobs/:id/apply` while it is published) and Share, and "Report this listing" (the app's report sheet, `reportedType: "job"`).
+// One `view` is recorded per job shown. While it is read, the detail's skeleton under the toolbar. One source for the web and Android.
+
+import Core
+import Illustrations
+import MentionTypes
+import Post
+import Profile
+
+/// The original's size the kit has no rung for: the employer's 28 avatar.
+let jobSizes = defineTokens({
+  avatarSize: { employer: 28 },
+})
+
+let JOB_DETAIL_SKELETON_TITLE = 28.0
+let JOB_DETAIL_SKELETON_LINE = 14.0
+let JOB_DETAIL_SKELETON_BLOCK = 180.0
+
+/// The detail's skeleton (`DetailSkeleton`): a title, a line, a block and five lines, 20 apart, 16 in.
+public struct JobDetailSkeleton: View {
+  public var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "3/4", height: JOB_DETAIL_SKELETON_TITLE).corner(.sm)
+        Skeleton("box").frame(width: "45%", height: JOB_DETAIL_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: .full, height: JOB_DETAIL_SKELETON_BLOCK).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: JOB_DETAIL_SKELETON_LINE).corner("6").id(index)
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The employer as a job page shows them (Oxy's user): the handle that opens them, the name and the picture.
+public struct JobEmployerProfile: Equatable {
+  public var username: String = ""
+  public var name: String = ""
+  public var avatar: String? = none
+}
+
+/// Oxy's `GET /users/:id`, read as the reader; none when it fails.
+public func readJobEmployer(_ oxy: HTTPClient, _ id: String) async -> JobEmployerProfile? {
+  guard let response = try? await oxy.send(.get, "/users/\(percentEncoded(id))"), let body = try? response.json() else { return none }
+  let user = oxyPayload(body) ?? body
+  return JobEmployerProfile(
+    username: user["username"]?.string ?? "",
+    name: user["name"]?["displayName"]?.string ?? "",
+    avatar: user["avatar"]?.string,
+  )
+}
+
+/// A toolbar titled `title` with Back, over `content`'s scroller.
+func jobsPage(_ title: String, _ content: View) -> View {
+  ScrollView { content }
+  .contentGrows()
+  .topToolbar(
+    TopToolbar(title)
+      .presentation(.floating)
+      .backLabel(String.common(.back))
+      .inPage(),
+  )
+}
+
+/// `/jobs/:id`.
+public struct JobDetailScreen: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @Environment(\.openURL) private var openURL
+  @State private var job: MentionJobPosting? = none
+  @State private var loaded: Bool = false
+  @State private var employer: JobEmployerProfile? = none
+  @State private var reporting: Bool = false
+  /// The job this screen recorded a `view` for: one per job shown, not per read.
+  @State private var viewed: String = ""
+
+  func read() async {
+    loaded = false
+    var found: MentionJobPosting? = none
+    do {
+      found = jobFromBody(try await sendJobs(client, jobRequest(id)).json())
+    } catch {
+      if isCancelled(error) { return }
+    }
+    job = found
+    loaded = true
+    if let shown = found {
+      if viewed != shown.id {
+        viewed = shown.id
+        recordJobMetric(client, shown.id, event: "view")
+      }
+      employer = await readJobEmployer(oxy, shown.employerOxyUserId)
+    }
+  }
+
+  func applyExternally(_ shown: MentionJobPosting) {
+    guard let target = shown.externalApplyUrl, let url = URL(string: target) else { return }
+    recordJobMetric(client, shown.id, event: "external_apply_click")
+    openURL(url)
+  }
+
+  func report(_ shown: MentionJobPosting, _ categories: [String], _ details: String?) {
+    Task {
+      let sent = (try? await sendJobs(client, jobReportRequest(shown.id, categories: categories, details: details))) != none
+      toast(
+        sent
+          ? String(localized: "jobs.detail.reportSubmitted", defaultValue: "Thanks — this listing has been reported")
+          : String(localized: "jobs.detail.reportFailed", defaultValue: "Could not submit this report"),
+        type: sent ? "success" : "error",
+      )
+    }
+  }
+
+  func employerName(_ shown: MentionJobPosting) -> String {
+    guard let found = employer else { return shown.employerOxyUserId }
+    return displayNameOrHandle(found.name.isEmpty ? none : found.name, found.username)
+  }
+
+  func content(_ shown: MentionJobPosting) -> View {
+    let published = shown.status == .published
+    let badges = jobPostingBadges(shown)
+    VStack(alignment: .leading, spacing: .none) {
+      if !published {
+        HStack(spacing: .none) {
+          jobStatusBadge(shown.status.rawValue)
+        }
+      }
+      Text(shown.title).font("2xl").weight(.bold).foregroundStyle(.foreground).padding(.top, .sm)
+      HStack(alignment: .center, spacing: .sm) {
+        Avatar(employer?.avatar).size(jobSizes.avatarSize.employer)
+        Text(employerName(shown))
+        .font(.body)
+        .weight(.semibold)
+        .foregroundStyle(.primary)
+        .lineLimit(1)
+        .shrink(.normal)
+        .role(.link)
+        .onPress {
+          if let handle = employer?.username, !handle.isEmpty { push(href: "/@\(handle)") }
+        }
+      }
+      .padding(.top, .sm)
+      if !badges.isEmpty {
+        HStack(spacing: .sm) {
+          for label in badges { jobFactBadge(label).id(label) }
+        }
+        .wrap()
+        .padding(.top, .md)
+      }
+      if let salary = jobSalaryLabel(jobPostingSalary(shown.salary)) {
+        Text(salary).font(.md).weight(.semibold).foregroundStyle(.foreground).padding(.top, .md)
+      }
+      Text(shown.description).font(.body).leading("24px").foregroundStyle(.foreground).padding(.top, .lg)
+      if !shown.skills.isEmpty {
+        VStack(alignment: .leading, spacing: "6") {
+          Text(String(localized: "jobs.detail.skills", defaultValue: "Skills")).font(.sm).foregroundStyle(.muted)
+          HStack(spacing: .sm) {
+            for skill in shown.skills { Chip(Text(skill)).id(skill) }
+          }
+          .wrap()
+        }
+        .padding(.top, .lg)
+      }
+      HStack(spacing: .md) {
+        if shown.applicationMode == .externalCase {
+          Button(String(localized: "jobs.detail.apply", defaultValue: "Apply"))
+          .size(.large)
+          .disabled(shown.externalApplyUrl == none)
+          .onPress { applyExternally(shown) }
+          .grow()
+        } else {
+          Button(String(localized: "jobs.detail.applyOnMention", defaultValue: "Apply on Mention"))
+          .size(.large)
+          .disabled(!published)
+          .onPress { push(href: "/jobs/\(percentEncoded(shown.id))/apply") }
+          .grow()
+        }
+        Button(String(localized: "jobs.detail.share", defaultValue: "Share"))
+        .size(.large)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { Task { await shareLink(title: shown.title, url: shown.canonicalUrl) } }
+      }
+      .padding(.top, "2xl")
+      HStack(spacing: .none) {
+        Button(String(localized: "jobs.detail.report", defaultValue: "Report this listing"))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
+        .onPress { reporting = true }
+      }
+      .justify(.center)
+      .frame(width: .full)
+      .padding(.top, .lg)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .sm)
+    .padding(.bottom, "64")
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    let title = String(localized: "jobs.detail.title", defaultValue: "Job")
+    Group {
+      if !loaded {
+        jobsPage(title, JobDetailSkeleton())
+      } else if let shown = job {
+        jobsPage(title, content(shown))
+        .sheet(
+          reporting,
+          {
+            BottomSheet {
+              ReportSheet(onSubmit: { categories, details in report(shown, categories, details) }, onClose: { reporting = false })
+            }
+            .label(String(localized: "jobs.detail.report", defaultValue: "Report this listing"))
+          },
+          { onDismiss: { reporting = false } },
+        )
+      } else {
+        jobsPage(
+          title,
+          EmptyState(String(localized: "jobs.detail.notFound", defaultValue: "This job could not be found"))
+          .illustration(NotFoundIllustration(size: EMPTY_STATE_ART)),
+        )
+      }
+    }
+    .task(id: id) { await read() }
+  }
+}

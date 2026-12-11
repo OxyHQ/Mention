@@ -1,0 +1,25 @@
+import Core
+import Profile
+
+test("the hover card counts Following, then Followers, each opening its list") {
+  let counts = profilePreviewCounts(
+    ProfileAccountFacts(followersCount: 11000000, followingCount: 461),
+    kind: "personal",
+  )
+  #expect(counts.map { $0.list } == [ConnectionList.following, ConnectionList.followers])
+  #expect(counts.map { $0.label } == ["Following", "Followers"])
+  #expect(counts.map { $0.value } == ["461", "11M"])
+}
+
+test("a community's followers are its Members, and a count the account does not have is left out") {
+  let community = profilePreviewCounts(ProfileAccountFacts(followersCount: 12), kind: "community")
+  #expect(community.map { $0.label } == ["Members"])
+  #expect(community.map { $0.list } == [ConnectionList.followers])
+  #expect(profilePreviewCounts(none, kind: none).isEmpty)
+}
+
+test("a profile's row keeps every category: a count the account does not have reads \"—\", as the original's formatCount") {
+  #expect(profileStatFigure(none) == "—")
+  #expect(profileStatFigure(1200) == "1.2K")
+  #expect(profileStatFigure(0) == "0")
+}

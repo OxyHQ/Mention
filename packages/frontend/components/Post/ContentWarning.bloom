@@ -1,0 +1,62 @@
+// A post's content warning (components/Post/ContentWarning.tsx): closed, a card that stands for the body and everything
+// under it; opened, one line that closes it again.
+
+
+/// The closed card's glyph disc (`size-9`).
+let ITEM_WARNING_DISC = 36.0
+
+/// `ContentWarning`: closed, a card that stands for the post's body and everything under it
+/// ("CONTENT WARNING", the author's words, its "Show" Button); opened, one line that closes it again.
+struct PostWarningGate: View {
+  let warning: String
+  let open: Bool
+  let onToggle: () -> Void
+
+  var body: some View {
+    let label = String(localized: "post.contentWarning", defaultValue: "Content warning")
+    if open {
+      HStack(alignment: .center, spacing: "6") {
+        Icon(.alert).size("13").foregroundStyle(.muted)
+        Text(warning.isEmpty ? label : "\(label) · \(warning)")
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .shrink(.normal)
+        Button(String(localized: "post.contentWarningHide", defaultValue: "Hide")).style(.plain).tint(.accent).size(.compact).onPress { onToggle() }
+      }
+      .padding(.bottom, "6")
+    } else {
+      Card {
+        HStack(alignment: .center, spacing: .md) {
+          ZStack { Icon(.alert).size("18").foregroundStyle(.muted) }
+          .frame(width: ITEM_WARNING_DISC, height: ITEM_WARNING_DISC)
+          .background(.background)
+          .corner(.full)
+          VStack(alignment: .leading, spacing: .xxs) {
+            Text(label)
+            .font(.xs)
+            .weight(.semibold)
+            .foregroundStyle(.muted)
+            .textCase(.uppercase)
+            .tracking(.wide)
+            if !warning.isEmpty {
+              Text(warning).font(.md).weight(.semibold).foregroundStyle(.foreground).lineLimit(3)
+            }
+          }
+          .grow()
+          .shrink(.normal)
+          Button(String(localized: "post.contentWarningShow", defaultValue: "Show")).style(.solid).shape(.pill).size(.compact).onPress { onToggle() }
+        }
+        .padding(.all, .md)
+        .background(.mutedFill)
+        .border(.border, .hairline)
+        .corner(.lg)
+        .padding(.top, .xxs)
+      }
+      .style(.plain)
+      .onPress { onToggle() }
+      // The card spans the column (`flex-row` across it): "Show" at its end.
+      .alignSelf(.stretch)
+    }
+  }
+}

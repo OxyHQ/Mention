@@ -1,0 +1,612 @@
+// Privacy (`pages/privacy.bloom`) and the pages it opens that are its own toggles and choices: profile visibility, tags and mentions,
+// online status and hidden counts. Every switch is a field of the viewer's settings document (`ViewerSettings`' `privacy` section,
+// `PUT /profile/settings` with only that field, painted at once and put back if the save fails); the recommendation filters and the
+// usage statistics consent are kept on the device (`state/SettingsAPI/PrivacyAPI`). The rows that open a list (restricted, muted
+// and blocked accounts, hidden words, muted lanes) only go to their page.
+
+import Core
+import Home
+import Session
+import SettingsDialog
+import SettingsAPI
+import ViewerSettings
+import FeedRules
+import OxyAccountCenter
+import Illustrations
+
+// MARK: - Shared pieces
+
+/// A row's "Open" button (`Button(Text(t("common.open"))).size(.compact).style(.subtle).tint(.neutral)`): goes to `page`.
+func privacyOpenButton(_ label: String, _ page: String, title: String? = none) -> View {
+  Button(title ?? String(localized: "common.open", defaultValue: "Open"))
+  .size(.compact)
+  .style(.subtle)
+  .tint(.neutral)
+  .label(label)
+  .onPress { mentionSettings.show(page) }
+}
+
+/// Saves one change of the `privacy` section (`useViewerSettingsSection("privacy").update`): painted at once, put back if refused.
+/// The original only logs a failure; so does this (the switch going back is what the reader sees).
+func privacySave(_ patch: [String: JSONValue], then: () -> Void = {}) {
+  Task {
+    do {
+      try await ViewerSettings.shared.update("privacy", patch)
+      then()
+    } catch {}
+  }
+}
+
+/// The supervised-account check (`useSupervisionState`, Oxy's live `GET /safety/supervision`), read once per account.
+@MainActor
+@Observable
+final class PrivacySupervision {
+  static let shared = PrivacySupervision()
+
+  private(set) var store = SupervisionStore()
+  @ObservationIgnored private var account: String? = none
+
+  /// Reads the account's supervision unless it is read already (`force` reads it again: the error's retry).
+  func load(force: Bool = false) async {
+    let session = MentionSession.shared
+    if account != session.accountId {
+      store = SupervisionStore()
+      account = session.accountId
+    }
+    if !session.signedIn || (store.loaded && !force) { return }
+    await store.load(session.account)
+  }
+}
+
+let PRIVACY_DETAIL_TITLE = 28.0
+let PRIVACY_DETAIL_LINE = 14.0
+let PRIVACY_DETAIL_BLOCK = 180.0
+
+/// The detail skeleton the gate draws while the account's supervision is read (`DetailSkeleton`): a title, a line, a block and five lines.
+struct PrivacyDetailSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "3/4", height: PRIVACY_DETAIL_TITLE).corner(.sm)
+        Skeleton("box").frame(width: "45%", height: PRIVACY_DETAIL_LINE).corner("6")
+        Skeleton("box").frame(width: .full, height: PRIVACY_DETAIL_BLOCK).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: PRIVACY_DETAIL_LINE).corner("6").id(index)
+        }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// `SupervisedFeatureGate`: a page a supervised account cannot use yet says so instead of drawing; a failed check offers a retry.
+/// Signed out there is nothing to check (the page draws its own prompt).
+struct PrivacySupervisedGate: View {
+  let content: View
+  private let session = MentionSession.shared
+  private let supervision = PrivacySupervision.shared
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if session.resolving {
+        PrivacyDetailSkeleton()
+      } else if !session.signedIn {
+        content
+      } else if supervision.store.failed {
+        EmptyState(String(localized: "safety.checkFailed", defaultValue: "Could not check account availability"))
+        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+        .description(String(localized: "safety.retryDescription", defaultValue: "Try again to load the current account protections."))
+        .action(
+          Button {
+            Icon(.refresh)
+            Text(String.common(.retry))
+          }
+          .onPress { Task { await supervision.load(force: true) } },
+        )
+      } else if !supervision.store.loaded {
+        PrivacyDetailSkeleton()
+      } else if supervision.store.supervised {
+        EmptyState(String(localized: "safety.unavailableTitle", defaultValue: "Unavailable for this account"))
+        .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(
+            localized: "safety.unavailableDescription",
+            defaultValue: "This feature is not available for supervised accounts yet. You can continue reading reviewed posts in your feed.",
+          ),
+        )
+      } else {
+        content
+      }
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await supervision.load() }
+  }
+}
+
+/// Settings → Privacy → "Share anonymous usage statistics" (`AnalyticsConsentSection`): per device and off until turned on; shown
+/// signed in and signed out, since the choice belongs to the device.
+struct AnalyticsConsentSection: View {
+  private let consent = AnalyticsConsent.shared
+
+  var body: some View {
+    SettingsSection(String(localized: "settings.privacy.analytics.section", defaultValue: "Usage statistics")) {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "settings.privacy.analytics.title", defaultValue: "Share anonymous usage statistics"))
+        .wrapControl()
+        .description(
+          String(
+            localized: "settings.privacy.analytics.description",
+            defaultValue: "Count profile visits and link clicks anonymously from this device. Only daily totals are kept, never who you are. Off unless you turn it on.",
+          ),
+        )
+        .trailing(
+          Toggle(Binding(get: consent.granted, set: { on in consent.set(on) }))
+            .label(String(localized: "settings.privacy.analytics.title", defaultValue: "Share anonymous usage statistics")),
+        )
+      }
+    }
+  }
+}
+
+// MARK: - Privacy
+
+/// One recommendation filter's row (`FILTER_TOGGLES`).
+struct PrivacyFilterToggle {
+  let key: String
+  let title: String
+  let description: String
+}
+
+/// The recommendation filters, their words read in the reader's language each time the page draws.
+func privacyFilterToggles() -> [PrivacyFilterToggle] {
+  [
+    PrivacyFilterToggle(
+      key: "showFederated",
+      title: String(localized: "settings.privacy.showFediverse", defaultValue: "Fediverse accounts in suggestions"),
+      description: String(localized: "settings.privacy.showFediverseDesc", defaultValue: "Show accounts from Mastodon and other fediverse instances"),
+    ),
+    PrivacyFilterToggle(
+      key: "showAgents",
+      title: String(localized: "settings.privacy.showAgents", defaultValue: "AI agents in suggestions"),
+      description: String(localized: "settings.privacy.showAgentsDesc", defaultValue: "Show AI-powered bot accounts"),
+    ),
+    PrivacyFilterToggle(
+      key: "showAutomated",
+      title: String(localized: "settings.privacy.showAutomated", defaultValue: "Automated accounts in suggestions"),
+      description: String(localized: "settings.privacy.showAutomatedDesc", defaultValue: "Show scheduled and feed-based accounts"),
+    ),
+  ]
+}
+
+/// Privacy (`pages/privacy.bloom`, `AvailablePrivacySettingsScreen`): who sees the profile, search engines, likes, trends, tags and
+/// mentions and online status; restricted, muted and blocked accounts; hidden words, muted lanes and hidden counts; the content
+/// switches; the recommendation filters; and the usage statistics consent (also signed out).
+public struct PrivacySettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  private let filters = RecommendationFilterStore.shared
+
+  /// A privacy switch's row value.
+  func on(_ field: String) -> Bool { privacyValue(settings.section("privacy"), field) }
+
+  /// Saves a privacy switch (`updatePrivacyToggle`), then tells the caches that depend on it: sensitive content reaches the
+  /// server-filtered feeds and search (`SafetyFilters`); hidden boosts change the feed ranking.
+  func toggle(_ field: String, _ value: Bool) {
+    privacySave(privacyPatch(field, value), then: {
+      if field == "showSensitiveContent" { SafetyFilters.shared.changed() }
+      if field == "hideBoostedPosts" { FeedRanking.shared.changed(tuningOnly: false) }
+    })
+  }
+
+  /// The switch of a privacy field.
+  func privacyToggle(_ field: String, label: String? = none) -> View {
+    if let label {
+      Toggle(Binding(get: on(field), set: { value in toggle(field, value) })).label(label)
+    } else {
+      Toggle(Binding(get: on(field), set: { value in toggle(field, value) }))
+    }
+  }
+
+  /// "Public", "Followers only" or "Private" (`getProfileVisibilityText`).
+  func profileVisibilityText() -> String {
+    switch profileVisibilityValue(settings.section("privacy")) {
+    case "private":
+      return String(localized: "settings.privacy.private", defaultValue: "Private")
+    case "followers_only":
+      return String(localized: "settings.privacy.followersOnly", defaultValue: "Followers only")
+    default:
+      return String(localized: "settings.privacy.public", defaultValue: "Public")
+    }
+  }
+
+  var body: some View {
+    PrivacySupervisedGate(content: page())
+    .task(id: session.accountId ?? "") {
+      filters.load(session.accountId)
+      await settings.load()
+    }
+  }
+
+  func page() -> View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.signInRequired", defaultValue: "Sign in to manage your privacy settings"),
+        description: String(localized: "settings.privacy.signInRequiredDesc", defaultValue: "Control who can see your profile, mention you, and more."),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.privateProfile", defaultValue: "Private profile"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.privateProfileDesc", defaultValue: "Control who can see your profile"))
+              .trailing(
+                privacyOpenButton(
+                  String(localized: "settings.privacy.privateProfile", defaultValue: "Private profile"),
+                  "privacy/profile-visibility",
+                  title: profileVisibilityText(),
+                ),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.searchEngines", defaultValue: "Search engine indexing"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.searchEnginesDesc"))
+              .trailing(privacyToggle("searchEngineIndexing", label: String(localized: "settings.privacy.searchEngines")))
+              GroupedSectionItem(String(localized: "settings.privacy.showLikes"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.showLikesDesc"))
+              .trailing(privacyToggle("showLikes", label: String(localized: "settings.privacy.showLikes")))
+              GroupedSectionItem(String(localized: "settings.privacy.showInTrends"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.showInTrendsDesc"))
+              .trailing(privacyToggle("showInTrends", label: String(localized: "settings.privacy.showInTrends")))
+              GroupedSectionItem(String(localized: "settings.privacy.tagsAndMentions", defaultValue: "Tags and mentions"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.tagsAndMentionsDesc", defaultValue: "Choose who can tag or mention you"))
+              .trailing(
+                privacyOpenButton(String(localized: "settings.privacy.tagsAndMentions", defaultValue: "Tags and mentions"), "privacy/tags-mentions"),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.onlineStatus.title", defaultValue: "Online status"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.onlineStatusDesc", defaultValue: "Show when you are active"))
+              .trailing(
+                privacyOpenButton(String(localized: "settings.privacy.onlineStatus.title", defaultValue: "Online status"), "privacy/online-status"),
+              )
+            }
+          }
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.restrictedProfiles", defaultValue: "Restricted profiles"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.restrictedProfilesDesc", defaultValue: "Limit interactions from specific people"))
+              .trailing(
+                privacyOpenButton(String(localized: "settings.privacy.restrictedProfiles", defaultValue: "Restricted profiles"), "privacy/restricted"),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.mutedAccounts.title", defaultValue: "Muted accounts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.mutedAccounts.entry"))
+              .trailing(
+                privacyOpenButton(String(localized: "settings.privacy.mutedAccounts.title", defaultValue: "Muted accounts"), "privacy/muted-accounts"),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.blockedProfiles", defaultValue: "Blocked profiles"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.blockedProfilesDesc", defaultValue: "People you have blocked"))
+              .trailing(
+                privacyOpenButton(String(localized: "settings.privacy.blockedProfiles", defaultValue: "Blocked profiles"), "privacy/blocked"),
+              )
+            }
+          }
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.hiddenWords", defaultValue: "Hidden Words"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hiddenWordsDesc", defaultValue: "Filter posts containing specific words"))
+              .trailing(privacyOpenButton(String(localized: "settings.privacy.hiddenWords", defaultValue: "Hidden Words"), "privacy/hidden-words"))
+              // Beside hidden words because a reader looking for "stop showing me this" looks in one place, but its own page: a muted
+              // word is a safety filter that reaches search and notifications, a muted lane a timeline preference that reaches feeds only.
+              GroupedSectionItem(String(localized: "lanes.muted.title", defaultValue: "Muted lanes"))
+              .wrapControl()
+              .description(String(localized: "lanes.muted.settingsDesc", defaultValue: "Hide one track of an account you follow"))
+              .trailing(privacyOpenButton(String(localized: "lanes.muted.title", defaultValue: "Muted lanes"), "privacy/muted-lanes"))
+              // The videos the reader watched (Watch's history): the list, its pause and its clear, on a page of its own.
+              GroupedSectionItem(String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.watchHistoryDesc", defaultValue: "See, pause or clear the videos you watched"))
+              .trailing(privacyOpenButton(String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history"), "privacy/watch-history"))
+              GroupedSectionItem(String(localized: "settings.privacy.hideLikeShareCounts", defaultValue: "Hide like and share counts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideLikeShareCountsDesc", defaultValue: "Hide engagement counts on posts"))
+              .trailing(
+                privacyOpenButton(String(localized: "settings.privacy.hideLikeShareCounts", defaultValue: "Hide like and share counts"), "privacy/hide-counts"),
+              )
+            }
+          }
+          SettingsSection(String(localized: "settings.privacy.content")) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.hideBoostedPosts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideBoostedPostsDesc"))
+              .trailing(privacyToggle("hideBoostedPosts", label: String(localized: "settings.privacy.hideBoostedPosts")))
+              GroupedSectionItem(String(localized: "settings.privacy.allowBoostsFromOthers"))
+              .wrapControl()
+              .trailing(privacyToggle("allowBoostsFromOthers", label: String(localized: "settings.privacy.allowBoostsFromOthers")))
+              GroupedSectionItem(String(localized: "settings.privacy.showSensitiveContent"))
+              .wrapControl()
+              .description(
+                String(
+                  localized: "settings.privacy.showSensitiveContentDesc",
+                  defaultValue: "Sensitive and NSFW posts never appear in your feeds. They remain visible on the author's profile.",
+                ),
+              )
+              .trailing(privacyToggle("showSensitiveContent"))
+            }
+          }
+          SettingsSection(none) {
+            GroupedSection {
+              for filter in privacyFilterToggles() {
+                GroupedSectionItem(filter.title)
+                .wrapControl()
+                .description(filter.description)
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: filters.filters.value(filter.key),
+                      set: { value in filters.set(filters.filters.with(filter.key, value), viewerId: session.accountId) },
+                    ),
+                  ),
+                )
+                .id(filter.key)
+              }
+            }
+          }
+          AnalyticsConsentSection()
+        }
+      }
+      // Signed out the page still offers the device's usage statistics consent under the prompt, as the original does.
+      if !session.signedIn && !session.resolving { AnalyticsConsentSection() }
+    }
+  }
+}
+
+// MARK: - Profile visibility
+
+/// Profile visibility (`pages/privacy/profile-visibility.bloom`, `AvailableProfileVisibilityScreen`): one row, Private profile,
+/// whose description is the chosen option's and whose select offers Public, Followers only and Private. A new choice is saved,
+/// confirmed and the page goes back to Privacy; a refused one says the server's error (or the generic one). The same choice goes
+/// straight back.
+public struct ProfileVisibilitySettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  @State private var saving = false
+
+  func current() -> String { profileVisibilityValue(settings.section("privacy")) }
+
+  /// `handleSave`.
+  func save(_ next: String) {
+    if next == current() {
+      mentionSettings.show("privacy")
+      return
+    }
+    saving = true
+    Task {
+      do {
+        try await settings.update("privacy", profileVisibilityPatch(next))
+        saving = false
+        await alert(
+          title: String(localized: "common.success", defaultValue: "Success"),
+          message: String(localized: "settings.privacy.profileVisibilityUpdated"),
+        )
+        try? await sleep(for: .milliseconds(300))
+        mentionSettings.show("privacy")
+      } catch let failure as HTTPError {
+        saving = false
+        await alert(
+          title: String(localized: "common.error", defaultValue: "Error"),
+          message: privacySaveError(try? failure.response.json()) ?? String(localized: "settings.privacy.updateError"),
+        )
+      } catch {
+        saving = false
+        await alert(
+          title: String(localized: "common.error", defaultValue: "Error"),
+          message: String(localized: "settings.privacy.updateError"),
+        )
+      }
+    }
+  }
+
+  /// The three options (`options`): value, label, description.
+  func options() -> [(String, String, String)] {
+    [
+      ("public", String(localized: "settings.privacy.public"), String(localized: "settings.privacy.publicDescription")),
+      ("followers_only", String(localized: "settings.privacy.followersOnly"), String(localized: "settings.privacy.followersOnlyDescription")),
+      ("private", String(localized: "settings.privacy.private"), String(localized: "settings.privacy.privateDescription")),
+    ]
+  }
+
+  var body: some View {
+    PrivacySupervisedGate(content: page())
+    .task(id: session.accountId ?? "") { await settings.load() }
+  }
+
+  func page() -> View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.profileVisibility.signInRequired", defaultValue: "Sign in to set profile visibility"),
+        description: String(localized: "settings.privacy.profileVisibility.signInRequiredDesc", defaultValue: "Choose who can see your profile and posts."),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          let choices = options()
+          let selected = current()
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.privateProfile"))
+              .wrapControl()
+              .description(choices.first { $0.0 == selected }?.2 ?? "")
+              .trailing(
+                SettingsSelect(
+                  String(localized: "settings.privacy.privateProfile"),
+                  Binding(get: selected, set: { value in if !saving { save(value) } }),
+                  choices.map { choice in { value: choice.0, label: choice.1 } },
+                ),
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// MARK: - Tags and mentions
+
+/// Tags and mentions (`pages/privacy/tags-mentions.bloom`): whether others may tag the account in posts and mention it.
+public struct TagsMentionsSettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+
+  func on(_ field: String) -> Bool { privacyValue(settings.section("privacy"), field) }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.tagsMentions.signInRequired", defaultValue: "Sign in to manage tags and mentions"),
+        description: String(localized: "settings.privacy.tagsMentions.signInRequiredDesc", defaultValue: "Control who can tag or mention you in posts."),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.allowTags"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.allowTagsDesc"))
+              .trailing(
+                Toggle(Binding(get: on("allowTags"), set: { value in privacySave(privacyPatch("allowTags", value)) }))
+                  .label(String(localized: "settings.privacy.allowTags")),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.allowMentions"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.allowMentionsDesc"))
+              .trailing(
+                Toggle(Binding(get: on("allowMentions"), set: { value in privacySave(privacyPatch("allowMentions", value)) }))
+                  .label(String(localized: "settings.privacy.allowMentions")),
+              )
+            }
+          }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await settings.load() }
+  }
+}
+
+// MARK: - Online status
+
+/// Online status (`pages/privacy/online-status.bloom`): whether others see when the account is active.
+public struct OnlineStatusSettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.onlineStatus.signInRequired", defaultValue: "Sign in to manage your online status"),
+        description: String(localized: "settings.privacy.onlineStatus.signInRequiredDesc", defaultValue: "Decide whether others see when you are online."),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.showOnlineStatus"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.showOnlineStatusDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: privacyValue(settings.section("privacy"), "showOnlineStatus"),
+                    set: { value in privacySave(privacyPatch("showOnlineStatus", value)) },
+                  ),
+                )
+                .label(String(localized: "settings.privacy.showOnlineStatus")),
+              )
+            }
+          }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await settings.load() }
+  }
+}
+
+// MARK: - Hide counts
+
+/// Hide counts (`pages/privacy/hide-counts.bloom`): "Hide all counts" (the four in one save, on when all four are), then each count
+/// on its own: likes, boosts, replies and saves.
+public struct HideCountsSettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+
+  /// One count's row.
+  func countRow(_ field: String) -> View {
+    GroupedSectionItem(String(localized: "settings.privacy.\(field)"))
+    .wrapControl()
+    .description(String(localized: "settings.privacy.\(field)Desc"))
+    .trailing(
+      Toggle(Binding(get: privacyValue(settings.section("privacy"), field), set: { value in privacySave(privacyPatch(field, value)) }))
+        .label(String(localized: "settings.privacy.\(field)")),
+    )
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "settings.privacy.hideCounts.signInRequired", defaultValue: "Sign in to hide engagement counts"),
+        description: String(localized: "settings.privacy.hideCounts.signInRequiredDesc", defaultValue: "Hide likes, boosts, replies, and saves on your posts."),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if settings.isLoading {
+          SettingsSkeleton()
+        } else {
+          SettingsSection(none) {
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.hideAllCounts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideAllCountsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: privacyAllCountsHidden(settings.section("privacy")),
+                    set: { value in privacySave(hideAllCountsPatch(value)) },
+                  ),
+                )
+                .label(String(localized: "settings.privacy.hideAllCounts")),
+              )
+            }
+          }
+          SettingsSection(String(localized: "settings.privacy.individualSettings")) {
+            GroupedSection {
+              for field in PRIVACY_COUNT_FIELDS { countRow(field).id(field) }
+            }
+          }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await settings.load() }
+  }
+}

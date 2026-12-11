@@ -1,0 +1,246 @@
+// What a topic page, a hashtag page, the trend relations and the topic context notices read, as Bloom values
+// (`services/trendingService.ts`'s `getTrendTopic`, `getTrendDetail` and `getTrendGraph`, and
+// `services/topicContextService.ts`, with no TS): the wire shapes as Codable and the public reads, on the standard
+// library's `HTTPClient`. One source for the web and Android.
+//
+// All of them are public (a signed-out reader gets them). A topic's numbers and description are
+// enrichments of a page that works without them, so their reads swallow a failure and answer an empty value;
+// the graph is the relations screen's whole content, so its read throws and the screen says it failed.
+
+import Core
+import MentionTypes
+
+// MARK: a topic (`GET /trending/topic`, `GET /trending/summary`)
+
+/// A trend that co-occurs with the topic being read (`TrendRelatedDTO`).
+public struct TrendRelated: Codable {
+  /// The retrieval term: the address of its own topic page.
+  public let term: String
+  public var displayName: String? = none
+  public var volume: Double = 0
+  public var authorCount: Double = 0
+}
+
+/// Everything the topic page states about one term (`TrendTopicResponse`): every field but `term` is absent when
+/// the term is not in the current batch.
+public struct TrendTopic: Codable {
+  public let term: String
+  public var displayName: String? = none
+  public var category: String? = none
+  /// When the batch the numbers came from was calculated: the honest "updated".
+  public var updatedAt: String? = none
+  /// The window the counts cover, in hours.
+  public var windowHours: Double? = none
+  public var volume: Double? = none
+  public var authorCount: Double? = none
+  public var momentum: Double? = none
+  /// Recent volume, oldest first; absent below the drawing floor.
+  public var series: [Double]? = none
+  /// The people posting about it most, most posts first.
+  public var topAuthors: [PostUser] = []
+  /// Co-occurring trends, strongest association first.
+  public var related: [TrendRelated] = []
+}
+
+/// A stored description of a trend, when it has one (`TrendDetail`).
+public struct TrendDetail: Codable {
+  public var displayName: String? = none
+  public var category: String? = none
+  public var description: String? = none
+}
+
+/// The numbers a topic page states (`GET /trending/topic`). Never throws: a missing topic answers with its term alone.
+public func fetchTrendTopic(client: HTTPClient, term: String) async -> TrendTopic {
+  do {
+    return try await client.get("trending/topic", as: TrendTopic.self, query: ["term": term])
+  } catch { return TrendTopic(term: term) }
+}
+
+/// A stored description of the trend (`GET /trending/summary`): a missing one is the ordinary case, so a failed read is the same
+/// as one that has none.
+public func fetchTrendDetail(client: HTTPClient, term: String) async -> TrendDetail {
+  do {
+    return try await client.get("trending/summary", as: TrendDetail.self, query: ["term": term])
+  } catch { return TrendDetail() }
+}
+
+// MARK: the relation graph (`GET /trending/graph`)
+
+/// One term of the graph, with the measurements that decide whether it links to anything (`TrendGraphNodeDTO`).
+public struct TrendGraphNode: Codable, Equatable {
+  public let term: String
+  public var displayName: String? = none
+  public var volume: Double = 0
+  public var authorCount: Double = 0
+  /// The term this one was merged into, when it is part of a story.
+  public var story: String? = none
+}
+
+/// Two terms and how many posts carry both (`TrendGraphEdgeDTO`); `linked` says the clusterer accepted the pair.
+public struct TrendGraphEdge: Codable, Equatable {
+  public let a: String
+  public let b: String
+  public var posts: Double = 0
+  public var linked: Bool = false
+}
+
+/// The graph behind one batch, and the filter values its own data supports (`TrendGraphResponse`).
+public struct TrendGraph: Codable, Equatable {
+  public var nodes: [TrendGraphNode] = []
+  public var edges: [TrendGraphEdge] = []
+  public var availableLanguages: [String] = []
+  public var availableRegions: [String] = []
+}
+
+/// The graph, scoped to `language` and `region` when given. It throws: an unreachable graph must not read as an empty one.
+public func fetchTrendGraph(
+  client: HTTPClient,
+  language: String? = none,
+  region: String? = none,
+) async throws -> TrendGraph {
+  var query: [String: String] = [:]
+  if let language { query["language"] = language }
+  if let region { query["region"] = region }
+  return try await client.get("trending/graph", as: TrendGraph.self, query: query)
+}
+
+// MARK: topic context (`GET /topic-context`)
+
+/// Where a notice can appear (`TopicContextSurface`).
+public enum TopicContextSurface: String {
+  case search
+  case hashtag
+  case trend
+  case feed
+}
+
+public struct TopicContextLink: Codable, Equatable {
+  public let label: String
+  public let url: String
+}
+
+/// A figure in a notice's stats row: a number, or the display string as configured (`"1,2 M"`), and its label.
+public struct TopicContextStat: Codable {
+  public let id: String
+  public var value: JSONValue
+  public let label: String
+}
+
+/// A third party's claim: the line names who says it, the link is the document they say it in.
+public struct TopicContextStatement: Codable, Equatable {
+  public let text: String
+  public let source: TopicContextLink
+}
+
+/// What Mention states about a topic (`TopicContext`): the short text, its figures, the date and the sources of any claim.
+public struct TopicContext: Codable, Identifiable {
+  public let id: String
+  public var title: String? = none
+  public let body: String
+  public var statements: [TopicContextStatement]? = none
+  /// `YYYY-MM-DD`.
+  public var asOf: String? = none
+  public var stats: [TopicContextStat] = []
+}
+
+private struct TopicContextResponse: Codable {
+  var topics: [TopicContext] = []
+}
+
+/// The notices that apply to `query` or `hashtag` on `surface` (`topicContextService.match`). A notice is an addition to a screen that works without
+/// it: the caller treats a failed read as none.
+public func fetchTopicContext(
+  client: HTTPClient,
+  surface: TopicContextSurface,
+  query: String,
+  hashtag: String,
+  locale: String,
+) async throws -> [TopicContext] {
+  var params: [String: String] = ["surface": surface.rawValue, "locale": locale]
+  if !query.isEmpty { params["query"] = query }
+  if !hashtag.isEmpty { params["hashtag"] = hashtag }
+  return try await client.get("topic-context", as: TopicContextResponse.self, query: params).topics
+}
+
+/// One account whose posts feed a stat (`TopicContextSourceAccount`): the Mention profile's handle, without `@`.
+public struct TopicContextSourceAccount: Codable, Equatable {
+  public let platform: String
+  public let handle: String
+}
+
+/// What the screen behind a stat shows above its feed (`TopicContextStatDetail`).
+public struct TopicContextStatDetail: Codable {
+  public let id: String
+  public let topicId: String
+  public var value: JSONValue
+  public let label: String
+  /// The exact attribution line shown as the header; absent means the value and the label.
+  public var headerText: String? = none
+  public let sourceName: String
+  public let sourceUrl: String
+  public let asOf: String
+  public var sourceAccounts: [TopicContextSourceAccount] = []
+  /// The feed descriptor of the accounts' posts, when at least one account is readable.
+  public var feedDescriptor: String? = none
+  public var hasReports: Bool = false
+}
+
+/// One ReliefWeb item: a title, a date and a link out, nothing of its text (`TopicContextReport`).
+public struct TopicContextReport: Codable, Equatable {
+  public let title: String
+  public let url: String
+  public var publishedAt: String? = none
+  public let sourceName: String
+}
+
+private struct TopicContextReportsResponse: Codable {
+  var reports: [TopicContextReport] = []
+}
+
+/// A stat's detail (`GET /topic-context/<topic>/stats/<stat>`).
+public func fetchTopicStat(
+  client: HTTPClient,
+  topicId: String,
+  statId: String,
+  locale: String,
+) async throws -> TopicContextStatDetail {
+  try await client.get(
+    "topic-context/\(percentEncoded(topicId))/stats/\(percentEncoded(statId))",
+    as: TopicContextStatDetail.self,
+    query: ["locale": locale],
+  )
+}
+
+/// A stat's latest reports (`GET /topic-context/<topic>/stats/<stat>/reports`).
+public func fetchTopicReports(
+  client: HTTPClient,
+  topicId: String,
+  statId: String,
+) async throws -> [TopicContextReport] {
+  try await client.get(
+    "topic-context/\(percentEncoded(topicId))/stats/\(percentEncoded(statId))/reports",
+    as: TopicContextReportsResponse.self,
+  ).reports
+}
+
+/// A topic reported (`reportService.reportTrend`): `POST /reports {reportedType: "trend", reportedId: term, categories, details?}`, stored for
+/// Mention's moderators. Its method and body, as the tests read them.
+public func trendReportBody(_ term: String, categories: [String], details: String? = none) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "reportedType": String.encode("trend"),
+    "reportedId": String.encode(term),
+    "categories": Array.encode(categories, { String.encode($0) }),
+  ]
+  if let text = details, !text.trimmed().isEmpty { fields["details"] = String.encode(text) }
+  return jsonObject(fields)
+}
+
+/// Sends a topic's report: kept, or already reported (409, which counts as reported).
+public func reportTrend(_ client: HTTPClient, term: String, categories: [String], details: String? = none) async -> Bool {
+  do {
+    let _ = try await client.send(.post, "/reports", json: trendReportBody(term, categories: categories, details: details))
+    return true
+  } catch {
+    return (error as? HTTPError)?.status == 409
+  }
+}

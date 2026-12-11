@@ -1,0 +1,151 @@
+// A profile's Jobs tab (`ProfileTabs.tsx`'s `ProfileJobs`, `components/Jobs/OrganizationJobRow.bloom`, OxyHQ/Mention#952): one
+// organization's or project's own listings, `GET /jobs/organization/:id`. The server decides what the reader sees (the published ones
+// for a stranger, every status for an operator), so the tab draws what it gets. The account's own reader or an operator of it gets
+// "Manage jobs" (`/jobs/mine`). Under the profile's head, with the strip pinned as the list's first row. One source for the web and
+// Android.
+
+import Core
+import Illustrations
+import MentionTypes
+import Profile
+import Session
+import SettingsDialog
+
+/// One listing of the tab (`OrganizationJobRow`): its title (two lines) and, unpublished, its status; where, how and what kind of
+/// work; the salary; when it was published (or created). The whole card opens the job.
+public struct OrganizationJobRow: View {
+  let job: MentionJobPosting
+
+  func dateLabel() -> String {
+    if let published = job.publishedAt, !published.isEmpty {
+      return String(localized: "jobs.mine.publishedAgo", args: ["time": timeAgo(published, now: Date.now)], defaultValue: "Published {time}")
+    }
+    return String(localized: "jobs.mine.createdAgo", args: ["time": timeAgo(job.createdAt, now: Date.now)], defaultValue: "Created {time}")
+  }
+
+  public var body: some View {
+    let badges = jobPostingBadges(job)
+    let salary = jobSalaryLabel(jobPostingSalary(job.salary))
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .start, spacing: .sm) {
+          Text(job.title).font(.headline).weight(.bold).lineLimit(2).grow()
+          if job.status.rawValue != "published" { jobStatusBadge(job.status.rawValue) }
+        }
+        .frame(width: .full)
+        if !badges.isEmpty {
+          HStack(spacing: "6") {
+            for label in badges { jobFactBadge(label).id(label) }
+          }
+          .wrap()
+        }
+        if let line = salary, !line.isEmpty { Text(line).font(.body).weight(.semibold) }
+        Text(dateLabel()).font(.xs).leading("16px").foregroundStyle(.muted)
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+      .border(.border, .thin)
+      .corner(.lg)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .label(job.title)
+    .onPress { push(href: jobPath(job)) }
+  }
+}
+
+/// A row of the tab: the strip, the skeleton, "Manage jobs", the empty state or a listing.
+struct ProfileJobsRow: Identifiable, Equatable {
+  let id: String
+  var job: MentionJobPosting? = none
+
+  /// The first row under the strip: the column's 16 above it.
+  var first: Bool = false
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id && a.first == b.first && a.job?.status == b.job?.status && a.job?.updatedAt == b.job?.updatedAt
+  }
+}
+
+/// The tab of `account` under `head`, its strip pinned: the skeleton while read, then "Manage jobs" for its operators and the listings,
+/// or the empty state.
+public struct ProfileJobs: View {
+  let account: ProfileUser
+  /// The reader's own profile.
+  var owns: Bool = false
+  let head: View
+  let strip: View
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var jobs: [MentionJobPosting] = []
+  @State private var loaded: Bool = false
+  @State private var operates: Bool = false
+
+  /// The listings (`jobsService.getOrganizationJobs`); a failure is the empty tab, as the original's.
+  func read() async {
+    do {
+      jobs = jobsFromBody(try await sendJobs(client, jobsOrganizationRequest(account.id)).json())
+    } catch {
+      if isCancelled(error) { return }
+      jobs = []
+    }
+    loaded = true
+    // `useOperatesAccount`: whether the reader operates this organization (Oxy's account graph), signed in only.
+    if session.signedIn && !owns {
+      operates = (await readOperatedEmployers() ?? []).contains { $0.id == account.id }
+    }
+  }
+
+  func rows() -> [ProfileJobsRow] {
+    var out = [ProfileJobsRow(id: "\u{0}strip")]
+    if !loaded {
+      out.append(ProfileJobsRow(id: "\u{0}loading"))
+      return out
+    }
+    if owns || operates { out.append(ProfileJobsRow(id: "\u{0}manage")) }
+    if jobs.isEmpty { out.append(ProfileJobsRow(id: "\u{0}empty")) }
+    for job in jobs { out.append(ProfileJobsRow(id: "job:\(job.id)", job: job)) }
+    if out.count > 1 { out[1].first = true }
+    return out
+  }
+
+  func inner(_ row: ProfileJobsRow) -> View {
+    if let job = row.job {
+      OrganizationJobRow(job: job).padding(.horizontal, .lg).padding(.bottom, .md)
+    } else if row.id == "\u{0}loading" {
+      ListSkeleton()
+    } else if row.id == "\u{0}manage" {
+      HStack(spacing: .none) {
+        Button(String(localized: "profile.jobs.manage", defaultValue: "Manage jobs"))
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.compact)
+        .onPress { push(href: "/jobs/mine") }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .md)
+    } else if row.id == "\u{0}empty" {
+      EmptyState(String(localized: "profile.jobs.empty", defaultValue: "No jobs yet"))
+      .illustration(WorkIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "profile.jobs.emptyDescription", defaultValue: "Open roles from this organization will appear here."))
+      .padding(.horizontal, .lg)
+    } else {
+      // The strip, pinned (the first row).
+      strip
+    }
+  }
+
+  /// A row (the original's `p-4 gap-3` column: 16 at the sides, 12 between).
+  func cell(_ row: ProfileJobsRow) -> View {
+    VStack(spacing: .none) { inner(row) }.padding(.top, row.first ? .lg : .none).frame(width: .full)
+  }
+
+  var body: some View {
+    VirtualList(rows(), { r in cell(r.item) })
+    .headerContent(head)
+    .stickyIndices([0])
+    .frame(width: .full)
+    .task(id: "\(account.id):\(session.accountId ?? "")") { await read() }
+  }
+}

@@ -44,8 +44,8 @@ applies the shell access gate and serves its ASSETS binding. The
 `OXY_EDGE_ACTIVITY_*` bindings were never provisioned and nothing reads them now;
 if an operator ever finds one on a deployment it can simply be deleted.
 
-The gate itself is covered by `scripts/shell-worker.test.mjs`
-(`bun run test:shell-worker`, part of `check:workspace`).
+The gate itself is the Expo shell Worker's, which lives on `main`
+(`main:packages/frontend/worker/index.js`, tested by `main:scripts/shell-worker.test.mjs`).
 
 ## Package versions
 

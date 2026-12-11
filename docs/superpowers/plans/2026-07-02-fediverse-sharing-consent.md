@@ -25,12 +25,14 @@
 ### Task 1: oxy-api — schema field + public DTO exposure
 
 **Files:**
+
 - Modify: `packages/api/src/models/User.ts` (interface ~line 249-271; schema ~line 548-573)
 - Modify: `packages/api/src/services/user.service.ts` (`formatUserResponse`, ~line 1243-1249)
 - Modify: the zod body schema used by `PUT /users/:userId/privacy` (`updatePrivacyBodySchema` — locate its definition; if it enumerates keys, add `fediverseSharing: z.boolean().optional()`; if it's a passthrough record, no change)
 - Test: `packages/api/src/services/__tests__/formatUserResponse.fediverse.test.ts` (new; follow neighboring service test conventions)
 
 **Interfaces:**
+
 - Consumes: existing `privacySettings` inline subdoc, `formatUserResponse(user, stats?, options?)`.
 - Produces: `IUser.privacySettings.fediverseSharing: boolean` (schema default `true`); every DTO built by `formatUserResponse` carries a PUBLIC top-level `fediverseSharing: boolean` (derived: `privacySettings?.fediverseSharing !== false`). Task 3+ (Mention) relies on this exact DTO field name.
 
@@ -91,10 +93,12 @@ response.fediverseSharing = userAny.privacySettings?.fediverseSharing !== false;
 ### Task 2: @oxy.so/core — type + publish
 
 **Files:**
+
 - Modify: `packages/core/src/models/interfaces.ts` (`PrivacySettings` ~line 76-96)
 - Modify: `packages/core/package.json` (minor version bump)
 
 **Interfaces:**
+
 - Produces: `PrivacySettings.fediverseSharing?: boolean` — so `oxyServices.updatePrivacySettings({ fediverseSharing: false })` typechecks in Mention (Task 7). `User.fediverseSharing` rides the existing `[key: string]: unknown` index signature (no change needed, but add `fediverseSharing?: boolean` to the `User` interface explicitly for discoverability).
 
 - [ ] **Step 1:** Add `fediverseSharing?: boolean;` to `PrivacySettings` AND to `User` (next to `isFederated`).
@@ -107,10 +111,12 @@ response.fediverseSharing = userAny.privacySettings?.fediverseSharing !== false;
 ### Task 3: Mention backend — `services/fediverseSharing.ts` chokepoint
 
 **Files:**
+
 - Create: `packages/backend/src/services/fediverseSharing.ts`
 - Test: `packages/backend/src/__tests__/services/fediverseSharing.test.ts`
 
 **Interfaces:**
+
 - Consumes: `oxy` singleton from `server.js` (late `require`, same pattern as `resolveOxyUser` in `connectors/activitypub/constants.ts:175`), `resolveOxyUser(username)`, Redis helper conventions from `services/userSummaryCache.ts` (`withRedisFallback`, `setEx`).
 - Produces (used by Tasks 4-6):
   - `isFediverseSharingEnabled(oxyUserId: string): Promise<boolean>`
@@ -197,11 +203,13 @@ export async function invalidateFediverseSharing(oxyUserId: string): Promise<voi
 ### Task 4: Mention backend — discovery/AP surface gates (404 when OFF)
 
 **Files:**
+
 - Modify: `packages/backend/src/connectors/activitypub/routes/wellKnown.routes.ts` (webfinger handler, ~line 19)
 - Modify: `packages/backend/src/connectors/activitypub/routes/ap.routes.ts` — actor GET (~:129, after `resolveOxyUser` at ~:168), user inbox POST (~:219), outbox (~:294), followers (~:375), following (~:407)
 - Test: `packages/backend/src/__tests__/connectors/activitypub/fediverseSharingGates.test.ts`
 
 **Interfaces:**
+
 - Consumes: `isFediverseSharingEnabledByUsername(username)` from Task 3.
 - Produces: when OFF, every user-scoped AP/discovery surface returns the SAME 404 shape as an unknown user (no distinguishable body).
 
@@ -224,12 +232,14 @@ For webfinger: after it resolves the local account, before building the JRD. Do 
 ### Task 5: Mention backend — inbound drop + outbound seam gate
 
 **Files:**
+
 - Modify: `packages/backend/src/connectors/activitypub/inbox.service.ts` (`handleIncomingFollow`, right after `localUserId` is resolved ~line 166)
 - Modify: `packages/backend/src/connectors/ConnectorRegistry.ts` (`federateNewPost` ~:43-66 and the `deliver(event)` fan-out — gate on the event's actor)
 - Modify: `packages/backend/src/connectors/activitypub/follow.service.ts` (`federateNewPost` ~:257 — defensive check)
 - Test: extend `packages/backend/src/__tests__/connectors/activitypub/inboundFollowBridge.test.ts` + new `packages/backend/src/__tests__/connectors/connectorRegistrySharingGate.test.ts`
 
 **Interfaces:**
+
 - Consumes: `isFediverseSharingEnabled(oxyUserId)` / `...ByUsername(username)` (Task 3).
 - Produces: inbound Follow for an OFF user is dropped silently (no `FederatedFollow`, no bridge, no Accept, no Reject); no outbound activity (post/like/boost/follow) leaves ANY connector for an OFF actor. `deliverToFollowers` itself stays ungated (Task 6's cleanup Delete must flow through it after the flag flips).
 
@@ -264,6 +274,7 @@ if (!(await isFediverseSharingEnabledByUsername(username))) {
 ### Task 6: Mention backend — `POST /federation/sharing-changed` + cleanup job
 
 **Files:**
+
 - Modify: `packages/backend/src/queue/constants.ts` (add `FEDERATION_SHARING_CLEANUP_QUEUE = 'federation-sharing-cleanup'` + concurrency/retention consts)
 - Modify: `packages/backend/src/queue/queues.ts` (`getSharingCleanupQueue()` — copy `getPeriodicQueue` shape)
 - Modify: `packages/backend/src/queue/producers.ts` (`enqueueSharingCleanup({ oxyUserId, username, nonce })` — jobId `` `sharingcleanup:${shortHash(`${oxyUserId}|${nonce}`)}` ``)
@@ -273,6 +284,7 @@ if (!(await isFediverseSharingEnabledByUsername(username))) {
 - Test: `packages/backend/src/__tests__/connectors/activitypub/sharingCleanup.test.ts`
 
 **Interfaces:**
+
 - Consumes: `followService.deliverToFollowers(activity, senderOxyUserId, senderUsername)` (delivers to inbound-accepted followers — call it BEFORE deleting rows), `getServiceOxyClient().makeServiceRequest('POST','/federation/follow',{followerUserId,targetUserId,action:'unfollow'})` (bridge — same call `inbox.service.ts` uses), `FederatedFollow`, `FederatedActor`, `actorUrl(username)` + `AP_CONTEXT` from activitypub constants, `resolveUserOr401`/`requireAnyConnector` route helpers, `isFediverseSharingEnabled` + `invalidateFediverseSharing` (Task 3).
 - Produces: `runSharingCleanup(oxyUserId: string, username: string): Promise<{ deletesSent: number; followersRemoved: number }>` (idempotent, re-run converges) and the session route `POST /federation/sharing-changed` (no body; 202 `{ status: 'ok', cleanupQueued: boolean }`).
 
@@ -325,6 +337,7 @@ router.post('/sharing-changed', async (req: AuthRequest, res: Response) => {
 ### Task 7: Mention frontend — settings screen, educational sheet, badge, i18n
 
 **Files:**
+
 - Create: `packages/frontend/components/Fediverse/FediverseInfoSheet.tsx`
 - Create: `packages/frontend/components/Fediverse/FediverseBadge.tsx`
 - Create: `packages/frontend/app/(app)/settings/fediverse.tsx`
@@ -334,6 +347,7 @@ router.post('/sharing-changed', async (req: AuthRequest, res: Response) => {
 - Modify: `packages/frontend/locales/en.json`, `es.json`, `it.json` (keys under `fediverse.*`)
 
 **Interfaces:**
+
 - Consumes: `useAuth()` (`user`, `oxyServices`, `isAuthenticated`) from `@oxy.so/services`; `oxyServices.updatePrivacySettings({ fediverseSharing: value })` (Task 2 type); Mention API client (`utils/api.ts` authenticated client) → `POST /federation/sharing-changed`; `BottomSheetContext` (`setBottomSheetContent(node)` + `openBottomSheet(true)` via `useContext`); Bloom: `SettingsListGroup`/`SettingsListItem` (`@oxy.so/bloom/settings-list`), `Switch` (`@oxy.so/bloom/switch`), `Dialog` (`@oxy.so/bloom/dialog`) for the OFF confirmation; `FediverseIcon` from `@/assets/icons/fediverse-icon`; `useTranslation`.
 - Produces: `<FediverseBadge size? className?>` (tap → opens `FediverseInfoSheet` in the global sheet), `<FediverseInfoSheet initialStep? showEnableCta?>`, route `/settings/fediverse`.
 

@@ -1,0 +1,143 @@
+import LiveRooms
+
+test("live rooms: the lists are GET /rooms with the status, the room GET /rooms/:id") {
+  let live = liveRoomsRequest("live")
+  #expect(live.method == HTTPMethod.get)
+  #expect(live.path == "/rooms")
+  #expect(live.query["status"] == "live")
+  #expect(live.body == none)
+  #expect(liveRoomsRequest("scheduled").query["status"] == "scheduled")
+  let room = liveRoomRequest("a/b")
+  #expect(room.method == HTTPMethod.get)
+  #expect(room.path == "/rooms/a%2Fb")
+}
+
+test("live rooms: start, end and leave are POST /rooms/:id/<command> with no body") {
+  for command in ["start", "end", "leave"] {
+    let request = liveRoomCommandRequest("r1", command)
+    #expect(request.method == HTTPMethod.post)
+    #expect(request.path == "/rooms/r1/\(command)")
+    #expect(request.body == none)
+  }
+}
+
+test("live rooms: a report is Mention's POST /reports for a room, details only when given") {
+  let report = liveRoomReportRequest("r1", categories: ["spam", "harassment"], details: "loud")
+  #expect(report.method == HTTPMethod.post)
+  #expect(report.path == "/reports")
+  #expect(report.body?.object?["reportedType"]?.string == "room")
+  #expect(report.body?.object?["reportedId"]?.string == "r1")
+  #expect(report.body?.object?["categories"]?.array?.count == 2)
+  #expect(report.body?.object?["details"]?.string == "loud")
+  #expect(liveRoomReportRequest("r1", categories: ["spam"]).body?.object?["details"] == none)
+}
+
+test("live rooms: the people are one POST /users/by-ids, each id once, none for no id") {
+  let request = liveRoomUsersRequest(["u1", "u2", "u1", " "])
+  #expect(request?.method == HTTPMethod.post)
+  #expect(request?.path == "/users/by-ids")
+  #expect(request?.body?.object?["ids"]?.array?.count == 2)
+  #expect(liveRoomUsersRequest([]) == none)
+  #expect(liveRoomUsersRequest(["", " "]) == none)
+}
+
+test("live rooms: a room parses from rooms, data or a bare list; one missing its id, title, host or status is dropped") {
+  let body = try JSON.parse(
+    "{\"rooms\":[{\"_id\":\"r1\",\"title\":\"Talk\",\"host\":\"h1\",\"status\":\"live\",\"type\":\"podcast\",\"participants\":[\"a\",1,\"b\"],\"topic\":\"AI\"},{\"_id\":\"r2\",\"title\":\"x\",\"host\":\"h\",\"status\":\"draft\"},{\"title\":\"no id\",\"host\":\"h\",\"status\":\"live\"}]}",
+  )
+  let rooms = parseLiveRooms(body)
+  #expect(rooms.count == 1)
+  #expect(rooms[0].id == "r1")
+  #expect(rooms[0].type == "talk")
+  #expect(rooms[0].participants == ["a", "b"])
+  #expect(rooms[0].speakers.isEmpty)
+  #expect(liveRoomCardDetail(rooms[0]) == "2 listening · AI")
+  #expect(parseLiveRooms(try JSON.parse("{\"data\":[{\"_id\":\"r3\",\"title\":\"t\",\"host\":\"h\",\"status\":\"scheduled\",\"type\":\"stage\"}]}"))[0].type == "stage")
+  #expect(parseLiveRooms(try JSON.parse("[{\"_id\":\"r4\",\"title\":\"t\",\"host\":\"h\",\"status\":\"ended\"}]")).count == 1)
+  #expect(parseLiveRooms(try JSON.parse("{}")).isEmpty)
+}
+
+test("live rooms: a room's page reads the room under room or data, its stats too") {
+  let room = parseLiveRoomBody(
+    try JSON.parse("{\"room\":{\"_id\":\"r1\",\"title\":\"T\",\"host\":\"h\",\"status\":\"ended\",\"stats\":{\"peakListeners\":12,\"totalJoined\":40}}}"),
+  )
+  #expect(room?.stats == LiveRoomStats(peakListeners: 12, totalJoined: 40))
+  #expect(liveRoomCardDetail(room!) == "ended")
+  #expect(parseLiveRoomBody(try JSON.parse("{\"data\":{\"_id\":\"r2\",\"title\":\"T\",\"host\":\"h\",\"status\":\"live\"}}"))?.id == "r2")
+  #expect(parseLiveRoomBody(try JSON.parse("{\"error\":\"gone\"}")) == none)
+}
+
+test("live rooms: a person is named by their display name, else the id's first ten characters") {
+  let users = parseLiveRoomUsers(try JSON.parse("[{\"id\":\"u1\",\"username\":\"ana\",\"name\":{\"displayName\":\"Ana\"},\"avatar\":\"f1\"},{\"_id\":\"u2\"}]"))
+  #expect(liveRoomUserName(users["u1"], "u1") == "Ana")
+  #expect(users["u1"]?.username == "ana")
+  #expect(liveRoomUserName(users["u2"], "u2") == "u2")
+  #expect(liveRoomUserName(none, "abcdefghijklmnop") == "abcdefghij")
+}
+
+test("live rooms: creating is POST /rooms with the trimmed words, a broadcast's speakers invited, the start only when scheduled") {
+  var draft = LiveRoomDraft()
+  draft.title = "  Morning talk "
+  draft.description = "   "
+  draft.topic = "AI"
+  draft.speakerPermission = "everyone"
+  draft.scheduledStart = "2026-12-20 14:00"
+  let now = liveRoomCreateRequest(draft)
+  #expect(now.method == HTTPMethod.post)
+  #expect(now.path == "/rooms")
+  #expect(now.body?.object?["title"]?.string == "Morning talk")
+  #expect(now.body?.object?["description"] == none)
+  #expect(now.body?.object?["topic"]?.string == "AI")
+  #expect(now.body?.object?["speakerPermission"]?.string == "everyone")
+  #expect(now.body?.object?["type"]?.string == "talk")
+  #expect(now.body?.object?["ownerType"]?.string == "profile")
+  #expect(now.body?.object?["recordingEnabled"]?.bool == true)
+  #expect(now.body?.object?["scheduledStart"] == none)
+  #expect(liveRoomCreateRequest(draft, schedule: true).body?.object?["scheduledStart"]?.string == "2026-12-20 14:00")
+  draft.type = "broadcast"
+  #expect(liveRoomCreateRequest(draft).body?.object?["speakerPermission"]?.string == "invited")
+}
+
+test("live rooms: a room Syra names by `id` (its answer today) parses as one named by `_id`") {
+  let rooms = parseLiveRooms(
+    try JSON.parse("{\"rooms\":[{\"id\":\"01a1\",\"title\":\"Sample\",\"host\":\"h\",\"type\":\"stage\",\"status\":\"scheduled\",\"speakers\":[\"h\"],\"topic\":\"Technology\"}],\"hasMore\":false}"),
+  )
+  #expect(rooms.count == 1)
+  #expect(rooms[0].id == "01a1")
+  #expect(rooms[0].speakers == ["h"])
+  #expect(liveRoomCardDetail(rooms[0]) == "scheduled · Technology")
+}
+
+test("live rooms API: the host's requests are the original roomsService's verbs and paths") {
+  #expect(liveRoomCommandRequest("r1", "stop").path == "/rooms/r1/stop")
+  #expect(liveRoomDeleteRequest("r 1") == LiveRoomRequest(method: HTTPMethod.delete, path: "/rooms/r%201"))
+  #expect(liveRoomRecordingRequest("r1", start: true).path == "/rooms/r1/recording/start")
+  #expect(liveRoomRecordingRequest("r1", start: false).path == "/rooms/r1/recording/stop")
+  #expect(liveRoomStreamStopRequest("r1") == LiveRoomRequest(method: HTTPMethod.delete, path: "/rooms/r1/stream"))
+  #expect(liveRoomPodcastNextRequest("r1") == LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/r1/stream/podcast/next"))
+  var info = LiveRoomStreamInfo()
+  info.title = "  Night show "
+  info.description = "   "
+  let start = liveRoomStreamStartRequest("r1", url: " https://s/live.m3u8 ", info)
+  #expect(start.method == HTTPMethod.post && start.path == "/rooms/r1/stream")
+  #expect(JSON.stringify(start.body ?? JSONValue.null) == "{\"title\":\"Night show\",\"url\":\"https://s/live.m3u8\"}")
+  let key = liveRoomStreamKeyRequest("r1", LiveRoomStreamInfo())
+  #expect(key.path == "/rooms/r1/stream/rtmp" && JSON.stringify(key.body ?? JSONValue.null) == "{}")
+  let update = liveRoomStreamUpdateRequest("r1", url: none, info)
+  #expect(update.method == HTTPMethod.patch && JSON.stringify(update.body ?? JSONValue.null) == "{\"title\":\"Night show\"}")
+}
+
+test("live rooms API: the stream key, a podcast skip and the room's stream fields parse") {
+  #expect(parseLiveRoomStreamKey(try JSON.parse("{\"rtmpUrl\":\"rtmp://in\",\"streamKey\":\"k\"}")) == LiveRoomStreamKey(rtmpUrl: "rtmp://in", streamKey: "k"))
+  #expect(parseLiveRoomStreamKey(try JSON.parse("{\"rtmpUrl\":\"rtmp://in\"}")) == none)
+  #expect(parseLiveRoomPodcastSkip(try JSON.parse("{\"ended\":true}")) == "ended")
+  #expect(parseLiveRoomPodcastSkip(try JSON.parse("{\"room\":{}}")) == "skipped")
+  #expect(parseLiveRoomPodcastSkip(none) == none)
+  let room = parseLiveRoom(
+    try JSON.parse(
+      "{\"_id\":\"r\",\"title\":\"T\",\"host\":\"h\",\"status\":\"live\",\"startedAt\":\"2026-12-10T10:00:00Z\",\"tags\":[\"a\",1],\"streamTitle\":\"S\",\"streamDurationSec\":90,\"rtmpStreamKey\":\"k\",\"podcastQueue\":[{},{}]}",
+    ),
+  )
+  #expect(room?.startedAt == "2026-12-10T10:00:00Z" && room?.tags == ["a"] && room?.streamTitle == "S")
+  #expect(room?.streamDurationSec == 90.0 && room?.rtmpStreamKey == "k" && room?.podcastQueueCount == 2)
+}

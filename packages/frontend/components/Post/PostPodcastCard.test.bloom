@@ -1,0 +1,16 @@
+import Post
+
+test("a show opens where its address says: Spotify, Podcasts, YouTube or Syra, none for another host") {
+  #expect(postPodcastProvider("https://open.spotify.com/show/x") == "Spotify")
+  #expect(postPodcastProvider("https://podcasts.apple.com/us/podcast/x") == "Podcasts")
+  #expect(postPodcastProvider("https://www.youtube.com/@x") == "YouTube")
+  #expect(postPodcastProvider("https://syra.fm/shows/x") == "Syra")
+  #expect(postPodcastProvider("https://example.com/x") == none)
+  #expect(postPodcastProvider(none) == none)
+}
+
+test("Syra's public cards name each show by its id, skipping a card with none") {
+  let shows = postPodcastShows(try! JSON.parse("{\"items\":[{\"id\":\"a\",\"title\":\"Show\",\"showUrl\":\"https://syra.fm/a\"},{\"title\":\"x\"}]}"))
+  #expect(shows.map { $0.id } == ["a"])
+  #expect(shows[0].showUrl == "https://syra.fm/a")
+}

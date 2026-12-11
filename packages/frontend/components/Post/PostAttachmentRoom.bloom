@@ -1,0 +1,56 @@
+// A post's live room (components/Post/Attachments/PostAttachmentRoom.tsx, RoomCard compact).
+
+import Core
+import MentionTypes
+
+/// RoomCard's live disc: `LIVE_INDICATOR_COLOR` (styles/colors.ts).
+private let roomTokens = defineTokens({ color: { live: "#FF4458" } })
+
+/// A post's room (`PostAttachmentRoom`, RoomCard compact): a 34 disc (the live red with a white
+/// broadcast glyph while live, else the surface with a calendar), the title (14 semibold, one line)
+/// over its detail (12 muted, one line, 2 below), and a chevron (18 muted) when it opens. An outline
+/// card with 16 corners and 12 in; in a strip, the row's height with the content at its top.
+public struct PostRoomCard: View, Equatable {
+  public let room: ItemRoom
+  public var height: Double? = none
+  public var onOpen: () -> Void = {}
+
+  var body: some View {
+    Card {
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .md) {
+          ZStack {
+            Icon(room.live ? .broadcast : .calendar)
+            .size(.sm)
+            .foregroundStyle(room.live ? .white : .foreground)
+          }
+          .frame(width: ITEM_ROOM_DISC, height: ITEM_ROOM_DISC)
+          .background(room.live ? roomTokens.color.live : .surface)
+          .corner(.full)
+          VStack(alignment: .leading, spacing: .none) {
+            Text(room.title).font("14").weight(.semibold).lineLimit(1)
+            Text(room.detail)
+            .font(.xs)
+            .leading("16px")
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+            .padding(.top, "2xs")
+          }
+          .grow()
+          if !room.route.isEmpty { Icon(.arrowRightS).size("18").foregroundStyle(.muted) }
+        }
+        .frame(width: .full)
+      }
+      .padding(.all, .md)
+      .frame(width: .full, height: height)
+      .background(.raisedFill)
+      .border(.border, .thin)
+      .corner(.lg)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress { onOpen() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.room == b.room && a.height == b.height }
+}

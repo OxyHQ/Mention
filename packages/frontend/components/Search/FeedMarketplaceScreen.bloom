@@ -1,0 +1,276 @@
+// The Feed Marketplace (`app/(app)/feeds/marketplace.bloom` with no React): `/feeds/marketplace`. Every public feed, by
+// category (the pills) and sort (Trending, Top Rated, Newest), with a search the toolbar's button opens. One source for
+// the web and Android.
+//
+// A card is the profile's Feeds tab card (MentionProfile's `ProfileCollectionRow`, `mx-4 mt-3`) with the feed's Subscribe
+// button on its right and its rating and subscribers under it; the page is MentionProfile's `marketplacePage`, which the
+// suggested-feeds band reads too. The button is drawn signed out too, as the original's; a press then asks to sign in.
+//
+// Not here: the toast when a subscription fails (the web runtime has no `toast` yet; the button goes back to what it
+// was), pull to refresh.
+
+import Cards
+import Core
+import Profile
+import Session
+
+/// Feeds per page (`PAGE_LIMIT`).
+private let marketplacePageLimit = 20
+
+/// The pill that filters nothing (`ALL_CATEGORY`).
+private let allCategory = "All"
+
+
+/// A category (`styles.pill`): Bloom's outline chip, selected when chosen.
+struct MarketplacePill: View {
+  let name: String
+  let active: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Chip(Text(name == allCategory ? String(localized: "trendGraph.filters.all", defaultValue: "All") : name))
+    .style(.outline)
+    .selected(active)
+    .onPress { onPress() }
+  }
+}
+
+/// `GET /feeds/marketplace/categories`: each category and how many public feeds sit in it.
+private struct MarketplaceCategory: Codable {
+  let category: String
+  var count: Int? = none
+}
+
+private struct MarketplaceCategories: Codable {
+  var categories: [MarketplaceCategory] = []
+}
+
+/// A feed's rating and subscribers under its card (`flex-row items-center gap-3 px-4 pb-2`), when it has either.
+struct MarketplaceFeedStats: View {
+  let feed: MarketplaceFeed
+
+  var body: some View {
+    HStack(spacing: .md) {
+      if feed.averageRating > 0 {
+        // The original is Bloom's `Rating` (stars, `sm`, in the primary colour), which the DOM renderer does not draw
+        // yet (B0960): a star, the value to one digit and the review count, in the same row.
+        HStack(spacing: "3") {
+          Icon(.starFill).size("13").foreground(.primary)
+          Text(feed.averageRating.formatted(fractionDigits: 1)).font(.sm).weight(.semibold)
+          if feed.ratingsCount > 0 {
+            Text("(\(feed.ratingsCount.compact(rounding: .towardZero, locale: "en")))").font(.sm).foreground(.muted)
+          }
+        }
+        .align(.center)
+      }
+      if feed.subscriberCount > 0 {
+        HStack(spacing: "3") {
+          Icon(.group).size("13").foreground(.muted)
+          Text(feed.subscriberCount.compact(rounding: .towardZero, locale: "en")).font(.sm).foreground(.muted)
+        }
+        .align(.center)
+      }
+    }
+    .align(.center)
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .sm)
+  }
+}
+
+public struct FeedMarketplaceScreen: View {
+  /// Opens a feed: the host maps the link to its own route.
+  let onOpen: (MentionLink) -> Unit
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  @State private var category = allCategory
+  @State private var sort = "trending"
+  /// What the field says, and the search it settles on 350 ms after the last keystroke.
+  @State private var query = ""
+  @State private var search = ""
+  @State private var searchVisible = false
+  @State private var categories: [String] = []
+  @State private var feeds: [MarketplaceFeed] = []
+  @State private var total = 0
+  @State private var page = 0
+  @State private var loading = true
+  @State private var loadingMore = false
+  /// The feed whose subscription is on its way, by id.
+  @State private var subscribing: String? = none
+
+  /// The page's query: the page, the sort, and the category and search when there are.
+  func pageQuery(_ number: Int) -> [String: String] {
+    var q: [String: String] = ["page": "\(number)", "limit": "\(marketplacePageLimit)", "sortBy": sort]
+    if category != allCategory { q["category"] = category }
+    let term = search.trimmed()
+    if !term.isEmpty { q["search"] = term }
+    return q
+  }
+
+  /// The next page, near the end of the list, while there is more.
+  func readMore() async {
+    if loading || loadingMore || feeds.count >= total { return }
+    loadingMore = true
+    if let next = await marketplacePage(client, pageQuery(page + 1)) {
+      feeds = feeds + next.feeds
+      total = next.total
+      page += 1
+    }
+    loadingMore = false
+  }
+
+  func setSubscribed(_ id: String, _ subscribed: Bool) {
+    feeds = feeds.map {
+      entry in
+      if entry.id != id { return entry }
+      var updated = entry
+      updated.isLiked = subscribed
+      return updated
+    }
+  }
+
+  /// Subscribes or unsubscribes at once, and goes back if the server refused.
+  func toggle(_ entry: MarketplaceFeed) {
+    if !session.signedIn {
+      session.signIn()
+      return
+    }
+    if subscribing != none { return }
+    let was = entry.isLiked
+    subscribing = entry.id
+    setSubscribed(entry.id, !was)
+    Task {
+      let answer = await setFeedSubscription(client, entry.id, !was)
+      setSubscribed(entry.id, answer ?? was)
+      subscribing = none
+    }
+  }
+
+  func card(_ entry: MarketplaceFeed) -> View {
+    ProfileCollectionRow(
+      card: entry.card,
+      onPlace: { path in onOpen(.place(path: path)) },
+      headerRight: FeedSubscribeButton(
+        isSubscribed: entry.isLiked,
+        isSubscribing: subscribing == entry.id,
+        onPress: { toggle(entry) },
+      ),
+      below: entry.averageRating > 0 || entry.subscriberCount > 0 ? MarketplaceFeedStats(feed: entry) : none,
+    )
+  }
+
+  /// The search field (when open), the category pills and the sort tabs.
+  func header() -> View {
+    VStack(spacing: .md) {
+      if searchVisible {
+        Search($query)
+        .label(String(localized: "marketplace.searchPlaceholder", defaultValue: "Search feeds..."))
+        .autoFocus()
+        .onClearText { query = "" }
+        .padding(.horizontal, .lg)
+      }
+      // The pills (`pillsContent`: 16 at the sides, 8 apart), 12 under the search; the sort row 12 under them, a line across its foot.
+      ScrollArea {
+        HStack(spacing: .sm) {
+          for name in [allCategory] + categories {
+            MarketplacePill(name: name, active: name == category, onPress: { category = name }).id(name)
+          }
+        }
+        .padding(.horizontal, .lg)
+      }
+      // The sorts (`flex-1 items-center py-2.5`): Bloom's underlined tabs.
+      Tabs($sort) {
+        TabItem("trending", String(localized: "feeds.marketplace.trending", defaultValue: "Trending"))
+        TabItem("top_rated", String(localized: "feeds.marketplace.topRated", defaultValue: "Top Rated"))
+        TabItem("newest", String(localized: "feeds.marketplace.newest", defaultValue: "Newest"))
+      }
+      .style(.underline)
+    }
+    .padding(.top, searchVisible ? .sm : .md)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: .none) {
+        if loading && feeds.isEmpty {
+          VStack(spacing: .md) { for index in 0..<4 { FeedCardSkeleton().id(index) } }
+          .padding(.all, .lg)
+        } else {
+          header()
+          if feeds.isEmpty {
+            EmptyState(String(localized: "marketplace.emptyTitle", defaultValue: "No feeds found"))
+            .description(
+              search.trimmed().isEmpty ? String(
+                localized: "marketplace.emptySubtitle",
+                defaultValue: "Be the first to create a feed in this category",
+              ) : String(
+                localized: "marketplace.emptySearchSubtitle",
+                defaultValue: "Try a different search term or category",
+              ),
+            )
+          } else {
+            for entry in feeds { card(entry).id(entry.id) }
+          }
+          if loadingMore {
+            VStack(spacing: .md) {
+              FeedCardSkeleton()
+              FeedCardSkeleton()
+            }
+            .padding(.all, .lg)
+          }
+        }
+      }
+      .padding(.bottom, .xl)
+      .frame(width: .full)
+    }
+    .onEndReached({ Task { await readMore() } })
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "marketplace.title", defaultValue: "Feed Marketplace"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .toolbar(
+          Button(Icon(searchVisible ? .close : .search))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress {
+              if searchVisible { query = "" }
+              searchVisible = !searchVisible
+            }
+            .label(
+              searchVisible ? String.common(.close) : String(
+                localized: "search.title",
+                defaultValue: "Search",
+              ),
+            ),
+        )
+        .inPage(),
+    )
+    // The search settles 350 ms after the last keystroke (the original's debounce).
+    .task(id: query) {
+      if query == search { return }
+      do { try await sleep(for: .milliseconds(350)) } catch { return }
+      search = query
+    }
+    // The first page of a sort, category or search; what is on screen stays until it lands (`keepPreviousData`).
+    .task(id: "\(sort)|\(category)|\(search)|\(session.signedIn)") {
+      loading = true
+      if let first = await marketplacePage(client, pageQuery(1)) {
+        feeds = first.feeds
+        total = first.total
+        page = 1
+      }
+      loading = false
+    }
+    // The categories, read once (public: they rarely change).
+    .task {
+      do {
+        let reply = try await client.get("feeds/marketplace/categories", as: MarketplaceCategories.self)
+        categories = reply.categories.map { $0.category }
+      } catch { if isCancelled(error) { return } }
+    }
+  }
+}

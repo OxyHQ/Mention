@@ -1,0 +1,984 @@
+// `/compose` (`components/Compose/ComposeScreen.tsx`): the composer for a signed-in reader, the signed-out page for anyone else,
+// the composer's skeleton while the session is said. Signed in, it is the original's full screen: the top toolbar (Back, "New post"
+// or "Reply" in the middle, ⋯ for the posting modes and Clear all), the post it answers, the boxes, "Add to thread", and the
+// footer: the batch's settings (when, who can see it, who can reply, the warning), the count of the box in front and Post.
+
+import Core
+import Feed
+import Home
+import Illustrations
+import Post
+import Profile
+import Session
+import MentionTypes
+import OxyAccountCenter
+import OxyHost
+
+/// How a composer was reached (`ComposePresentation`, `useComposeExit`), the only thing its two routes disagree about. `pushed` is
+/// `/compose`, the composer as a destination (a reply, a quote, an edit, a share), left with Back to wherever the reader came from.
+/// `tab` is `/write`, the composer as a place: it reads no intent, it has nothing to go back to, so it closes to Home, and its work
+/// is kept as the reader's draft; after publishing it leaves for Home with no entry of its own to come back to.
+public enum ComposePresentation: Equatable {
+  case pushed
+  case tab
+}
+
+/// The composer for whoever is reading: the session decides (`SessionGate`), and a change of it (a sign-in in Oxy's dialog) redraws.
+public struct ComposeScreen: View {
+  var context: ComposeContext = .fresh
+  var presentation: ComposePresentation = .pushed
+
+  var body: some View {
+    // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing a pushed composer
+    // (`onBack` only for `pushed`: `/write` has nothing to go back to); while the session is read, the composer's own skeleton under its toolbar.
+    SessionGate(
+      title: String(localized: "compose.newPost", defaultValue: "New post"),
+      label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
+      description: String(
+        localized: "compose.signInRequiredDesc",
+        defaultValue: "You need to be signed in to write and publish a post.",
+      ),
+      illustration: JournalIllustration(size: EMPTY_STATE_ART),
+      backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
+      hidesBack: presentation == .tab,
+      pending: ComposeSkeleton(hidesBack: presentation == .tab),
+    ) {
+      ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation)
+    }
+  }
+}
+
+/// What the toolbar says (`compose.newPost`, or `common.reply` for a reply).
+func composeTitle(_ context: ComposeContext) -> String {
+  if context.editId != none { return String(localized: "compose.edit.title", defaultValue: "Edit post") }
+  return context.replyId != none
+    ? String(localized: "common.reply", defaultValue: "Reply")
+    : String(localized: "compose.newPost", defaultValue: "New post")
+}
+
+/// The toolbar's title as the original draws it (`headerTitle`: 18, bold), a heading.
+func composeToolbarTitle(_ title: String) -> some View {
+  Text(title).font("18").weight(.bold).lineLimit(1).role(.header)
+}
+
+/// The skeleton's field and its taller area (`FormSkeleton`).
+let COMPOSE_SKELETON_FIELD = 44.0
+let COMPOSE_SKELETON_AREA = 96.0
+
+/// The composer while the session is read (`FormSkeleton` under the toolbar): never the signed-out page flashing.
+struct ComposeSkeleton: View {
+  var hidesBack: Bool = false
+  var body: some View {
+    ScrollView {
+      SkeletonGroup {
+        VStack(alignment: .leading, spacing: .xl) {
+          for index in 0..<4 {
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("box").frame(width: "34%", height: "14").corner("6")
+              Skeleton("box").frame(width: .full, height: index == 1 ? COMPOSE_SKELETON_AREA : COMPOSE_SKELETON_FIELD).corner(.md)
+            }
+            .id(index)
+          }
+        }
+        .padding(.all, .lg)
+      }
+    }
+    .topToolbar(
+      TopToolbar(composeToolbarTitle(String(localized: "compose.newPost", defaultValue: "New post")))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+        .navigationBarBackButtonHidden(hidesBack)
+        .inPage(),
+    )
+    .replacesBottomBar()
+  }
+}
+
+/// A context as a task's key.
+func composeContextKey(_ context: ComposeContext) -> String {
+  switch context {
+  case let .reply(id):
+    return "reply:\(id)"
+  case let .quote(id):
+    return "quote:\(id)"
+  case let .edit(id):
+    return "edit:\(id)"
+  case .fresh:
+    return ""
+  }
+}
+
+/// The signed-in composer.
+struct ComposeEditor: View {
+  let context: ComposeContext
+  var presentation: ComposePresentation = .pushed
+
+  @State private var store = ComposeStore()
+  /// The box Oxy's file picker adds to while it is open.
+  @State private var picking: String? = none
+  @State private var scheduling: Bool = false
+  /// The image whose description is being written (its box and id).
+  @State private var describing: ComposeMediaRef? = none
+  /// The drafts and scheduled posts sheet (`UnpublishedSheet`).
+  @State private var unpublished: Bool = false
+  /// The box the emoji and GIF pickers add to while one is open.
+  @State private var emojiFor: String? = none
+  @State private var gifFor: String? = none
+  /// The pickers of who and where: Post as, the community, a box's lane, collaborators, the language.
+  /// The box whose account is being chosen (Post as: the root, or a Beast post).
+  @State private var accountFor: String? = none
+  @State private var choosingCommunity: Bool = false
+  @State private var laneFor: String? = none
+  @State private var invitingCollaborators: Bool = false
+  /// The post's languages sheet, and the picker (a language to change, `""` to add one).
+  @State private var languagesOpen: Bool = false
+  @State private var pickingLanguage: String? = none
+  /// Whether the file picker, the ALT sheet and the article sheet edit the language in front (a rendition) rather than the post.
+  @State private var forLanguage: Bool = false
+  /// The box whose article, event or sources are being edited.
+  @State private var articleFor: String? = none
+  @State private var eventFor: String? = none
+  @State private var sourcesFor: String? = none
+  /// The box a room is being created for, whose show, Mercaria items or (the root's) job are being picked.
+  @State private var roomFor: String? = none
+  @State private var podcastFor: String? = none
+  @State private var commerceFor: String? = none
+  @State private var choosingJob: Bool = false
+  @Environment(\.locale) private var locale
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  func viewerId() -> String { session.accountId ?? "" }
+
+  /// Back (`discardControl`): work in the composer is not lost without asking. "Save draft?": Save draft keeps it and leaves,
+  /// Discard deletes its stored copy and leaves, Keep editing stays.
+  func leave() {
+    // The tab closes to Home and loses nothing: its work is kept as the reader's draft now, not two seconds later.
+    if presentation == .tab {
+      store.autosave(viewerId())
+      replace(href: "/")
+      return
+    }
+    // An edit is not a draft: Back leaves it (`!isEditMode`).
+    if !store.hasContent || context.editId != none {
+      dismiss()
+      return
+    }
+    Task {
+      let choice = await composeAskSaveDraft()
+      if choice == .save {
+        store.saveDraft(viewerId())
+        dismiss()
+      } else if choice == .discard {
+        store.discardDraft(viewerId())
+        dismiss()
+      }
+    }
+  }
+
+  /// A draft chosen in the sheet (`onLoadDraft`): the work in front is saved first (`prepareDraftSwitch`), then the draft opens.
+  func openDraft(_ draft: ComposeSavedDraft) {
+    unpublished = false
+    if store.hasContent && store.draftId != draft.id { store.saveDraft(viewerId()) }
+    guard let fresh = ComposeDraftShelf.shared.draft(viewerId(), draft.id) else {
+      toast(String(localized: "compose.draftMissing", defaultValue: "This draft is no longer available."), type: "error")
+      return
+    }
+    store.loadDraft(fresh)
+  }
+
+  /// Clear all (`clearAllControl`): asked first, then a toast.
+  func clearAll() {
+    Task {
+      let clear = await confirm(
+        title: String(localized: "compose.clearAllTitle", defaultValue: "Clear all content?"),
+        message: String(
+          localized: "compose.clearAllDescription",
+          defaultValue: "This will remove all text, media, and attachments from your post.",
+        ),
+        confirmLabel: String(localized: "common.clearAll", defaultValue: "Clear all"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if clear {
+        store.clearAll()
+        toast(String(localized: "common.cleared", defaultValue: "Cleared"), type: "success")
+      }
+    }
+  }
+
+  func publish(now: Bool = false) {
+    Task {
+      if await store.publish(client, viewer: viewerId(), publishNow: now) {
+        // Finished work is nowhere the reader can land on again (`leaveAfterPublish`): the tab gives its place to Home.
+        if presentation == .tab { replace(href: "/") } else { dismiss() }
+      }
+    }
+  }
+
+  /// The files whose preview URL is still to be read: a change reads them.
+  func mediaKey() -> String {
+    store.boxes.flatMap { $0.media }.map { $0.id }.filter { store.mediaURLs[$0] == none }.joined(separator: ",")
+  }
+
+  /// The toolbar's three controls: the posting modes, the drafts and scheduled posts, Clear all.
+  func modesControl() -> View {
+    Button(Icon(.moreFill))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(
+        store.showModes
+          ? String(localized: "compose.hideModeOptions.a11y", defaultValue: "Hide posting mode options")
+          : String(localized: "compose.showModeOptions.a11y", defaultValue: "Show posting mode options"),
+      )
+      .onPress { store.toggleModes() }
+  }
+
+  func draftsControl() -> View {
+    Button(Icon(.draft))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .disabled(store.posting)
+      .label(String(localized: "compose.openDrafts.a11y", defaultValue: "Open drafts and scheduled posts"))
+      .testID("compose-drafts")
+      .onPress { unpublished = true }
+  }
+
+  func clearControl() -> View {
+    Button(Icon(.deleteBin))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "compose.clearAll.a11y", defaultValue: "Clear all content"))
+      .onPress { clearAll() }
+  }
+
+  func toolbar() -> View {
+    // The original's `headerTitle`: 18, bold (`ComposeScreen.styles`), the bar's title view (its own is 16).
+    if presentation == .tab {
+      // The tab has nothing to pop to, so it closes (✕) to Home, the way "done" leaves every tabbed composer: a Back arrow would be a lie
+      // on a root place. Nothing is discarded (`leave`).
+      TopToolbar(composeToolbarTitle(composeTitle(context)))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .onBack(none)
+        .toolbarLeading(
+          Button(Icon(.close))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .label(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+            .testID("compose-close")
+            .onPress { leave() },
+        )
+        .toolbar(modesControl(), draftsControl(), clearControl())
+        .inPage()
+    } else {
+      TopToolbar(composeToolbarTitle(composeTitle(context)))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+        .onBack { leave() }
+        .toolbar(modesControl(), draftsControl(), clearControl())
+        .inPage()
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        if context.editId != none { ComposeEditNotice(store: store) }
+        if store.showModes { ComposeModeRow(store: store) }
+        // The post a reply answers, as the feed draws it (`PostItem`), under a rule; the row's skeleton while it is read.
+        if context.replyId != none {
+          if store.parentLoading {
+            FeedSkeleton(count: 1)
+          } else if let parent = store.parent {
+            PostItem(post: parent, onOpen: { _ in }, onProfile: { _ in }).border(.border, .hairline, .bottom)
+          }
+        }
+        for (index, box) in store.boxes.enumerated() {
+          if !store.variants.editingPrimary {
+            ComposeVariantBox(
+              store: store,
+              box: box,
+              client: client,
+              onPickMedia: {
+                forLanguage = true
+                picking = box.id
+              },
+              onDescribe: { media in
+                forLanguage = true
+                describing = ComposeMediaRef(box: box.id, media: media)
+              },
+              onArticle: {
+                forLanguage = true
+                articleFor = box.id
+              },
+              onGif: { gifFor = box.id },
+              onEmoji: { emojiFor = box.id },
+              onSources: { sourcesFor = box.id },
+              onEvent: { eventFor = box.id },
+            )
+            .id("\(box.id)-\(store.variants.activeTag)")
+          } else {
+          ComposeBoxView(
+            store: store,
+            box: box,
+            first: index == 0,
+            onPickMedia: {
+              forLanguage = false
+              picking = box.id
+            },
+            onGif: { gifFor = box.id },
+            onEmoji: { emojiFor = box.id },
+            onChooseAccount: { accountFor = box.id },
+            onCollaborators: { invitingCollaborators = true },
+            onLane: { laneFor = box.id },
+            onArticle: {
+              forLanguage = false
+              articleFor = box.id
+            },
+            onEvent: { eventFor = box.id },
+            onSources: { sourcesFor = box.id },
+            onRoom: { roomFor = box.id },
+            onCommerce: { commerceFor = box.id },
+            onPodcast: { podcastFor = box.id },
+            onJob: { choosingJob = true },
+            onSchedule: { scheduling = true },
+            onDescribe: { media in
+              forLanguage = false
+              describing = ComposeMediaRef(box: box.id, media: media)
+            },
+          )
+          .id(box.id)
+          }
+        }
+        if context.editId == none { ComposeAddRow(store: store) }
+      }
+      .frame(width: .full)
+    }
+    .documentTitle(composeTitle(context))
+    .topToolbar(toolbar())
+    .bottomToolbar(
+      ComposeFooter(
+        store: store,
+        language: store.variants.activeTag,
+        onSchedule: { scheduling = true },
+        onLanguage: { languagesOpen = true },
+        onCommunity: { choosingCommunity = true },
+        onPublish: { publish() },
+        onPublishNow: { publish(now: true) },
+      ),
+      { placement: "inline", keyboard: "follow" },
+    )
+    .replacesBottomBar()
+    // Oxy's file manager in its picker (`useMediaPicker`: images and videos, several at once, private until published).
+    .sheet(
+      picking != none,
+      {
+        FileManagementScreen(
+          account: session.account,
+          use: .pick,
+          options: OxyFilePickOptions(multiSelect: true, disabledMimeTypes: ["audio/", "application/pdf"], defaultVisibility: "private"),
+          close: { picking = none },
+          picked: { files in
+            if let target = picking {
+              if forLanguage { store.addVariantMedia(target, files) } else { store.addMedia(target, files) }
+            }
+            picking = none
+          },
+        )
+      },
+      { onDismiss: { picking = none } },
+    )
+    .sheet(
+      scheduling,
+      {
+        BottomSheet {
+          ComposeScheduleSheet(
+            scheduledAt: store.scheduledAt,
+            onSelect: { date in
+              store.schedule(date)
+              scheduling = false
+            },
+            onClear: {
+              store.schedule(none)
+              scheduling = false
+            },
+            onClose: { scheduling = false },
+          )
+        }
+      },
+      { onDismiss: { scheduling = false } },
+    )
+    .sheet(
+      describing != none,
+      {
+        BottomSheet {
+          if let target = describing {
+            ComposeAltSheet(
+              imageURL: store.mediaURLs[target.media.id] ?? "",
+              alt: forLanguage ? composeVariantAlt(store.variants.item(store.variants.activeTag, target.box), target.media.id) : target.media.alt,
+              onSave: { alt in
+                if forLanguage { store.setVariantAlt(target.box, target.media.id, alt) } else { store.setAlt(target.box, target.media.id, alt) }
+                describing = none
+              },
+            )
+          }
+        }
+      },
+      { onDismiss: { describing = none } },
+    )
+    .sheet(
+      unpublished,
+      {
+        BottomSheet {
+          ComposeUnpublishedSheet(
+            currentDraftId: store.draftId,
+            onOpenDraft: { draft in openDraft(draft) },
+            onClose: { unpublished = false },
+          )
+        }
+      },
+      { onDismiss: { unpublished = false } },
+    )
+    .sheet(
+      emojiFor != none,
+      {
+        BottomSheet {
+          ComposeEmojiSheet(
+            onSelect: { emoji in if let target = emojiFor { store.insertText(target, emoji) } },
+            onClose: { emojiFor = none },
+          )
+        }
+      },
+      { onDismiss: { emojiFor = none } },
+    )
+    .sheet(
+      gifFor != none,
+      {
+        BottomSheet {
+          ComposeGifSheet(
+            onSelect: { fileId in if let target = gifFor { store.addGif(target, fileId) } },
+            onClose: { gifFor = none },
+          )
+        }
+      },
+      { onDismiss: { gifFor = none } },
+    )
+    .sheet(
+      articleFor != none,
+      {
+        BottomSheet {
+          if let target = articleFor {
+            if forLanguage {
+              ComposeArticleSheet(
+                article: store.variants.item(store.variants.activeTag, target).article,
+                onSave: { a in store.setVariantArticle(target, a) },
+                onClose: { articleFor = none },
+              )
+            } else {
+              ComposeArticleSheet(article: store.box(target)?.article, onSave: { a in store.setArticle(target, a) }, onClose: { articleFor = none })
+            }
+          }
+        }
+      },
+      { onDismiss: { articleFor = none } },
+    )
+    .sheet(
+      eventFor != none,
+      {
+        BottomSheet {
+          if let target = eventFor {
+            ComposeEventSheet(event: store.box(target)?.event, onSave: { e in store.setEvent(target, e) }, onClose: { eventFor = none })
+          }
+        }
+      },
+      { onDismiss: { eventFor = none } },
+    )
+    .sheet(
+      sourcesFor != none,
+      {
+        BottomSheet {
+          if let target = sourcesFor {
+            ComposeSourcesSheet(
+              sources: store.box(target)?.sources ?? [],
+              onAdd: { store.addSource(target) },
+              onUpdate: { id, field, value in store.updateSource(target, id, field, value) },
+              onRemove: { id in store.removeSource(target, id) },
+            )
+          }
+        }
+      },
+      { onDismiss: { sourcesFor = none } },
+    )
+    .sheet(
+      roomFor != none,
+      {
+        BottomSheet {
+          if let target = roomFor {
+            ComposeRoomSheet(onCreated: { room in store.setRoom(target, room) }, onClose: { roomFor = none })
+          }
+        }
+      },
+      { onDismiss: { roomFor = none } },
+    )
+    .sheet(
+      podcastFor != none,
+      {
+        BottomSheet {
+          if let target = podcastFor {
+            ComposePodcastSheet(onSelect: { show in store.setPodcast(target, show) }, onClose: { podcastFor = none })
+          }
+        }
+      },
+      { onDismiss: { podcastFor = none } },
+    )
+    .sheet(
+      commerceFor != none,
+      {
+        BottomSheet {
+          if let target = commerceFor {
+            // The store is the box's publisher's (`target?.publishAs`, `effectiveMainPublishAs`), else the author's.
+            ComposeCommerceSheet(
+              accountId: store.account(target)?.id ?? session.accountId,
+              selected: store.box(target)?.commerce ?? [],
+              onSelect: { key in store.addCommerce(target, key) },
+              onClose: { commerceFor = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { commerceFor = none } },
+    )
+    .sheet(
+      choosingJob,
+      {
+        BottomSheet {
+          if let employer = store.effectivePublishAs {
+            ComposeJobSheet(employer: employer, onSelect: { job in store.setJob(job) }, onClose: { choosingJob = false })
+          }
+        }
+      },
+      { onDismiss: { choosingJob = false } },
+    )
+    .sheet(
+      accountFor != none,
+      {
+        BottomSheet {
+          if let target = accountFor {
+            ComposePublishAsSheet(current: store.account(target)?.id, onSelect: { a in store.setAccount(target, a) }, onClose: { accountFor = none })
+          }
+        }
+      },
+      { onDismiss: { accountFor = none } },
+    )
+    .sheet(
+      choosingCommunity,
+      { BottomSheet { ComposeCommunitySheet(current: store.community?.id, onSelect: { c in store.setCommunity(c) }, onClose: { choosingCommunity = false }) } },
+      { onDismiss: { choosingCommunity = false } },
+    )
+    .sheet(
+      laneFor != none,
+      {
+        BottomSheet {
+          if let target = laneFor {
+            ComposeLaneSheet(
+              current: store.box(target)?.laneId,
+              owner: (store.effectivePublishAs?.owner ?? false) ? store.effectivePublishAs?.id : none,
+              channel: store.effectivePublishAs != none,
+              onSelect: { lane in store.setLane(target, lane) },
+              onClose: { laneFor = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { laneFor = none } },
+    )
+    .sheet(
+      invitingCollaborators,
+      {
+        BottomSheet {
+          ComposeCollaboratorsSheet(chosen: store.collaborators, onAdd: { p in store.addCollaborator(p) }, onClose: { invitingCollaborators = false })
+        }
+      },
+      { onDismiss: { invitingCollaborators = false } },
+    )
+    .sheet(
+      languagesOpen,
+      {
+        BottomSheet {
+          ComposeLanguagesSheet(
+            variants: store.variants,
+            onSelect: { tag in store.setActiveLanguage(tag) },
+            // The picker takes the sheet's place.
+            onEdit: { tag in
+              languagesOpen = false
+              pickingLanguage = tag
+            },
+            onAdd: {
+              languagesOpen = false
+              pickingLanguage = ""
+            },
+            onClose: { languagesOpen = false },
+          )
+        }
+      },
+      { onDismiss: { languagesOpen = false } },
+    )
+    .sheet(
+      pickingLanguage != none,
+      {
+        BottomSheet {
+          if let tag = pickingLanguage {
+            // Empty adds a language; the primary's changes what the post declares; another's re-tags it, promotes or removes it.
+            let secondary = !tag.isEmpty && tag != store.variants.primaryTag
+            ComposeLanguagePickerSheet(
+              used: store.variants.tags,
+              current: tag.isEmpty ? none : tag,
+              onMakeMain: secondary ? { store.makeMainLanguage(tag) } : none,
+              onRemove: secondary ? { store.removeLanguage(tag) } : none,
+              onSelect: { picked in
+                if tag.isEmpty {
+                  store.addLanguage(picked)
+                } else if tag == store.variants.primaryTag {
+                  store.setPrimaryLanguage(picked)
+                } else {
+                  store.renameLanguage(tag, picked)
+                }
+              },
+              onClose: { pickingLanguage = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { pickingLanguage = none } },
+    )
+    .task(id: composeContextKey(context)) {
+      // The composer opens on the app's language (`defaultPrimaryTag`), not declared until the author chooses.
+      store.openLanguages(composeLanguageForLocale(locale.identifier))
+      await store.open(context, client)
+      // What the camera's "Add text" handed over, for a new post only, and never for the `/write` place (`usePendingShareMedia`).
+      if presentation == .pushed && context == .fresh {
+        let handed = ComposePendingMedia.shared.take()
+        if !handed.isEmpty { store.addMedia(COMPOSE_MAIN_ID, handed) }
+      }
+    }
+    // The link cards, half a second after the addresses change (`useLinkDetection`).
+    .task(id: store.linkKey) {
+      do { try await sleep(for: .milliseconds(500.0)) } catch { return }
+      await store.readLinks(client)
+    }
+    // The debounced autosave (two seconds after the last change), armed by any change to what the composer holds.
+    .task(id: store.draftFingerprint) {
+      do { try await sleep(for: .milliseconds(2000.0)) } catch { return }
+      store.autosave(viewerId())
+    }
+    .task(id: mediaKey()) { await store.readMediaURLs(session.oxyClient(language: "")) }
+  }
+}
+
+/// An image of a box: what the ALT sheet describes.
+struct ComposeMediaRef: Equatable {
+  let box: String
+  let media: ComposeMedia
+}
+
+/// The editing notice under the toolbar (`isEditMode`'s band): loading, or which rule the edit is under: a scheduled post and an
+/// account draft have no window, a channel's post keeps a public correction trail, else the window's minutes.
+struct ComposeEditNotice: View {
+  let store: ComposeStore
+
+  func words() -> String {
+    if store.editLoading { return String(localized: "compose.edit.loading", defaultValue: "Loading post...") }
+    guard let edit = store.editing else { return String(localized: "compose.edit.loading", defaultValue: "Loading post...") }
+    if edit.scheduled {
+      return String(
+        localized: "compose.scheduled.editingNotice",
+        defaultValue: "Editing a scheduled post — nobody has seen it yet, so there is no time limit. You can change when it publishes.",
+      )
+    }
+    if edit.serverDraft {
+      return String(
+        localized: "compose.serverDrafts.editingNotice",
+        defaultValue: "Editing a draft saved to your account — nobody has seen it yet, so there is no time limit. Saving keeps it a draft; publish it from your drafts.",
+      )
+    }
+    if edit.channel {
+      return String(
+        localized: "compose.channel.editingNotice",
+        defaultValue: "Editing a published post. There is no time limit, and your change is recorded in this post’s public correction history.",
+      )
+    }
+    if edit.windowMinutes == 1440 {
+      return String(localized: "compose.edit.plusEditingNotice", defaultValue: "Editing post. Save your changes within 24 hours of creation.")
+    }
+    return String(localized: "compose.editingNotice", defaultValue: "Editing post — changes must be saved within 30 minutes of creation.")
+  }
+
+  var body: some View {
+    Text(words())
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.primary)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .border(.border, .thin, .bottom)
+  }
+}
+
+/// The posting modes (`showModeToggle`): "Thread, post as linked thread" and "Beast, post all at once" either side of a switch,
+/// the chosen one in the primary colour, on the muted band under the toolbar.
+struct ComposeModeRow: View {
+  let store: ComposeStore
+
+  func side(_ title: String, _ detail: String, _ on: Bool) -> some View {
+    VStack(alignment: .center, spacing: .xxs) {
+      Text(title).font(.md).weight(.semibold).foregroundStyle(on ? .primary : .foreground)
+      Text(detail).font(.xs).foregroundStyle(.muted).textAlign(.center)
+    }
+    .flex("1")
+  }
+
+  var body: some View {
+    let beast = store.mode == .beast
+    HStack(alignment: .center, spacing: .xl) {
+      side(
+        String(localized: "compose.thread.title", defaultValue: "Thread"),
+        String(localized: "compose.thread.postAsLinked", defaultValue: "Post as linked thread"),
+        !beast,
+      )
+      Toggle(Binding(get: beast, set: { on in store.setMode(on ? .beast : .thread) }))
+        .label(String(localized: "compose.thread.beastMode", defaultValue: "Beast"))
+      side(
+        String(localized: "compose.thread.beastMode", defaultValue: "Beast"),
+        String(localized: "compose.thread.postAllAtOnce", defaultValue: "Post all at once"),
+        beast,
+      )
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// "Add to thread" (thread mode) or "Add another post" (Beast): the reader's avatar and the words, a press adds a box after the
+/// last; in a thread the line from the box above runs into it.
+struct ComposeAddRow: View {
+  let store: ComposeStore
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let thread = store.mode == .thread
+    Card {
+      HStack(alignment: .top, spacing: .md) {
+        ComposeAvatarColumn(fromAbove: thread, toBelow: false)
+        Text(
+          thread
+            ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")
+            : String(localized: "compose.thread.addPost", defaultValue: "Add another post"),
+        )
+        .font(.md)
+        .foregroundStyle(.muted)
+        .padding(.top, thread ? "10" : "14")
+        .grow()
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .md)
+      .padding(.top, thread ? .none : .md)
+      .frame(width: .full)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .label(
+      thread
+        ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")
+        : String(localized: "compose.thread.addPost", defaultValue: "Add another post"),
+    )
+    .onPress { store.addBox() }
+  }
+}
+
+/// The footer (`bottomBar`): the batch's settings in a row that scrolls under its own edge, then the count of the box in front
+/// and Post in a slot of their own; under them what keeps Post from going (a private mention with nobody, a text too long).
+struct ComposeFooter: View {
+  let store: ComposeStore
+  /// The tag the language chip names: the declared one, else the app's.
+  var language: String = "en"
+  let onSchedule: () -> Void
+  var onLanguage: () -> Void = {}
+  var onCommunity: () -> Void = {}
+  let onPublish: () -> Void
+  /// An edited scheduled post's "Post now" beside Save.
+  var onPublishNow: () -> Void = {}
+
+  func submitLabel() -> String {
+    if let edit = store.editing {
+      return edit.scheduled && store.scheduledAt == none
+        ? String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")
+        : String.common(.save)
+    }
+    if store.scheduledAt != none { return String(localized: "compose.schedule.apply", defaultValue: "Schedule") }
+    if store.context.replyId != none { return String(localized: "common.reply", defaultValue: "Reply") }
+    return String(localized: "compose.submit", defaultValue: "Post")
+  }
+
+  var body: some View {
+    let root = store.root
+    let batch = store.mode == .beast && store.boxes.count > 1
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(alignment: .center, spacing: .sm) {
+        ScrollArea {
+          HStack(alignment: .center, spacing: .sm) {
+            ComposeScheduleChip(scheduledAt: store.scheduledAt, disabled: store.posting, onPress: onSchedule)
+            // What language everything written here is in.
+            Chip(Icon(.global), Text(composeLanguage(language).nativeName), Icon(.arrowDownS))
+              .size(.xl)
+              .style(.subtle)
+              .disabled(store.posting)
+              .label(String(localized: "compose.languages.a11y", defaultValue: "Choose the language of this post"))
+              .onPress { onLanguage() }
+            // Where the post is written: a community hosted here, or none.
+            if store.communityEligible {
+              Chip(
+                Icon(.group),
+                Text(store.community.map { "!\($0.username)" } ?? String(localized: "compose.community.chip", defaultValue: "Community")),
+                Icon(.arrowDownS),
+              )
+              .size(.xl)
+              .style(.subtle)
+              .selected(store.community != none)
+              .disabled(store.posting)
+              .label(String(localized: "compose.community.a11y", defaultValue: "Choose a community to post in"))
+              .onPress { onCommunity() }
+            }
+            if store.audienceEligible {
+              ComposeAudienceMenu(audience: store.audience, disabled: store.posting, onChange: { next in store.setAudience(next) })
+            }
+            if !batch {
+              if !store.direct {
+                ComposeReplySettingsMenu(
+                  replyPermission: root.replyPermission,
+                  quotesDisabled: root.quotesDisabled,
+                  size: .xl,
+                  onChange: { permission, quotesOff in
+                    store.setReplyPermission(COMPOSE_MAIN_ID, permission)
+                    store.setQuotesDisabled(COMPOSE_MAIN_ID, quotesOff)
+                  },
+                )
+              }
+              ComposeWarningChip(on: root.sensitive, size: .xl, onPress: { store.toggleSensitive(COMPOSE_MAIN_ID) })
+            }
+          }
+          .padding(.horizontal, .lg)
+        }
+        .axis(.horizontal)
+        .scrollbar(.never)
+        .grow()
+        .shrink(.normal)
+        .label(String(localized: "compose.batchSettings.a11y", defaultValue: "Post settings"))
+        HStack(alignment: .center, spacing: .sm) {
+          ComposeCharacterCount(count: store.charCount)
+          if (store.editing?.scheduled ?? false) && store.scheduledAt != none {
+            Button(Text(String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")))
+              .style(.outline)
+              .tint(.neutral)
+              .disabled(!store.canPost)
+              .testID("compose-publish-now")
+              .onPress { onPublishNow() }
+          }
+          Button(Text(submitLabel()))
+            .tint(.action)
+            .disabled(!store.canPost)
+            .loading(store.posting)
+            .testID("compose-submit")
+            .onPress { onPublish() }
+        }
+        .shrink(.never)
+        .padding(.trailing, .lg)
+      }
+      if store.direct && store.recipientsError {
+        Text(
+          String(
+            localized: "compose.audience.needsRecipient",
+            defaultValue: "Mention at least one person. Only the people you mention will see this post.",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.destructive)
+        .liveRegion(.polite)
+        .padding(.horizontal, .lg)
+      }
+      if store.overlong {
+        Text(
+          String(
+            localized: "compose.textTooLong",
+            args: ["limit": "\(COMPOSE_MAX_TEXT)"],
+            defaultValue: "Each post must be {limit} characters or fewer.",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.destructive)
+        .liveRegion(.polite)
+        .padding(.horizontal, .lg)
+      }
+    }
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .border(.border, .hairline, .top)
+  }
+}
+
+/// The count of the box in front against the limit (`ComposeCharacterCount`): a 20 ring, 2 thick.
+public struct ComposeCharacterCount: View {
+  let count: Int
+
+  var body: some View {
+    MeterRing(Double(count), Double(COMPOSE_MAX_TEXT))
+      .size(.xl)
+      .thickness(.xxs)
+      .label(String(localized: "compose.characterCountLabel", defaultValue: "Characters"))
+      .valueText(
+        String(
+          localized: "compose.characterCountValue",
+          args: ["count": "\(count)", "max": "\(COMPOSE_MAX_TEXT)"],
+          defaultValue: "{count} of {max} characters",
+        ),
+      )
+  }
+}
+
+/// What Back's "Save draft?" was answered.
+enum ComposeLeaveChoice: Equatable {
+  case save
+  case discard
+  case stay
+}
+
+/// "Save draft?" (`discardDraftDialogActions`): Save draft, Discard (destructive), Keep editing (or the dialog dismissed).
+func composeAskSaveDraft() async -> ComposeLeaveChoice {
+  let answer = await choose(
+    title: String(localized: "compose.saveDraftTitle", defaultValue: "Save draft?"),
+    message: String(localized: "compose.saveDraftDescription", defaultValue: "Would you like to save this as a draft to edit later?"),
+    confirmLabel: String(localized: "compose.saveDraft", defaultValue: "Save draft"),
+    alternateLabel: String(localized: "common.discard", defaultValue: "Discard"),
+    cancelLabel: String(localized: "compose.keepEditing", defaultValue: "Keep editing"),
+    destructiveAlternate: true,
+  )
+  switch answer {
+  case .confirm:
+    return .save
+  case .alternate:
+    return .discard
+  case .cancel:
+    return .stay
+  }
+}

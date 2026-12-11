@@ -1,0 +1,158 @@
+import Memberships
+import MentionTypes
+
+test("memberships: the directory, a community's landing and its content are read under /membership-communities") {
+  #expect(membershipsMineRequest() == MembershipRequest(method: HTTPMethod.get, path: "/membership-communities/mine"))
+  #expect(membershipLandingRequest("c 1").path == "/membership-communities/c%201/landing")
+  let first = membershipContentRequest("c1")
+  #expect(first.path == "/membership-communities/c1/content")
+  #expect(first.query.isEmpty)
+  let thread = membershipContentRequest("c1", cursor: "n2", parent: "t1")
+  #expect(thread.query["cursor"] == "n2")
+  #expect(thread.query["parentContentId"] == "t1")
+  #expect(membershipReadContentRequest("t1").path == "/membership-communities/content/t1")
+  #expect(membershipTeaserRequest("t1").path == "/membership-communities/content/t1/teaser")
+  #expect(membershipDirectoryRequest("c1").path == "/membership-communities/c1/directory")
+  #expect(membershipInsightsRequest("c1").path == "/membership-communities/c1/insights")
+  #expect(membershipReportsRequest("c1").path == "/membership-communities/c1/reports")
+  #expect(membershipDownloadRequest("t1", mediaId: "m1").path == "/membership-communities/content/t1/media/m1")
+}
+
+test("memberships: creating a community sends the trimmed fields and its owner") {
+  let create = membershipCreateRequest(owner: "u1", name: " Club ", slug: "club ", description: " About ", visibility: "unlisted")
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/membership-communities")
+  #expect(create.body?["ownerOxyUserId"]?.string == "u1")
+  #expect(create.body?["name"]?.string == "Club")
+  #expect(create.body?["slug"]?.string == "club")
+  #expect(create.body?["description"]?.string == "About")
+  #expect(create.body?["visibility"]?.string == "unlisted")
+}
+
+test("memberships: a community's patch carries only the fields given") {
+  let status = membershipUpdateRequest("c1", status: "paused")
+  #expect(status.method == HTTPMethod.patch)
+  #expect(status.path == "/membership-communities/c1")
+  #expect(status.body?.object?.count == 1)
+  #expect(status.body?["status"]?.string == "paused")
+  let details = membershipUpdateRequest("c1", name: " N ", description: "D", visibility: "public")
+  #expect(details.body?.object?.count == 3)
+  #expect(details.body?["name"]?.string == "N")
+}
+
+test("memberships: joining, leaving and the badge are the membership's own verbs") {
+  let join = membershipJoinRequest("c1", tierId: "t1")
+  #expect(join.method == HTTPMethod.put)
+  #expect(join.path == "/membership-communities/c1/membership")
+  #expect(join.body?["tierId"]?.string == "t1")
+  #expect(membershipLeaveRequest("c1") == MembershipRequest(method: HTTPMethod.delete, path: "/membership-communities/c1/membership"))
+  let badge = membershipBadgeRequest("c1", publicBadge: true)
+  #expect(badge.method == HTTPMethod.patch)
+  #expect(badge.body?["publicBadge"]?.bool == true)
+}
+
+test("memberships: content verbs (vote, report, remove, revoke, resolve)") {
+  let vote = membershipVoteRequest("p1", optionId: "o2")
+  #expect(vote.method == HTTPMethod.put)
+  #expect(vote.path == "/membership-communities/content/p1/vote")
+  #expect(vote.body?["optionId"]?.string == "o2")
+  let report = membershipReportRequest("p1", reason: "spam")
+  #expect(report.method == HTTPMethod.post)
+  #expect(report.path == "/membership-communities/content/p1/reports")
+  #expect(report.body?["reason"]?.string == "spam")
+  #expect(membershipRemoveContentRequest("p1").method == HTTPMethod.delete)
+  #expect(membershipRevokeRequest("c1", memberId: "u 2").path == "/membership-communities/c1/members/u%202")
+  let resolve = membershipResolveReportRequest("c1", reportId: "r1")
+  #expect(resolve.method == HTTPMethod.post)
+  #expect(resolve.path == "/membership-communities/c1/reports/r1/resolve")
+}
+
+test("memberships: a reply carries its parent and never the manager's tiers or teaser") {
+  var draft = MembershipDraft()
+  draft.body = " Hello "
+  draft.teaser = "Public bit"
+  draft.requiredTierIds = ["t1"]
+  let top = membershipCreateContentRequest("c1", draft, manager: true, pollEndsAt: "2026-12-11T00:00:00.000Z")
+  #expect(top.path == "/membership-communities/c1/content")
+  #expect(top.body?["body"]?.string == "Hello")
+  #expect(top.body?["teaser"]?.string == "Public bit")
+  #expect(top.body?["requiredTierIds"]?.array?.count == 1)
+  #expect(top.body?["parentContentId"] == none)
+  #expect(top.body?["poll"] == none)
+  let reply = membershipCreateContentRequest("c1", draft, manager: true, parent: "p1", pollEndsAt: "x")
+  #expect(reply.body?["parentContentId"]?.string == "p1")
+  #expect(reply.body?["teaser"] == none)
+  #expect(reply.body?["requiredTierIds"] == none)
+  let member = membershipCreateContentRequest("c1", draft, manager: false, pollEndsAt: "x")
+  #expect(member.body?["teaser"] == none)
+  #expect(member.body?["requiredTierIds"] == none)
+}
+
+test("memberships: a poll sends its options and when it closes") {
+  var draft = MembershipDraft()
+  draft.kind = "poll"
+  draft.body = "Which?"
+  draft.pollOptions = membershipPollOptions(" A \n\n B \n")
+  #expect(draft.pollOptions == ["A", "B"])
+  #expect(membershipDraftReady(draft))
+  let poll = membershipCreateContentRequest("c1", draft, manager: false, pollEndsAt: "2026-12-11T00:00:00.000Z")
+  #expect(poll.body?["poll"]?["options"]?.array?.count == 2)
+  #expect(poll.body?["poll"]?["endsAt"]?.string == "2026-12-11T00:00:00.000Z")
+  draft.pollOptions = ["only"]
+  #expect(!membershipDraftReady(draft))
+  draft.kind = "discussion"
+  draft.body = "  "
+  #expect(!membershipDraftReady(draft))
+}
+
+test("memberships: tiers are planned as paid drafts and patched with their status only when set") {
+  let create = membershipCreateTierRequest("c1", name: " Gold ", description: "", benefits: ["content_read"])
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/membership-communities/c1/tiers")
+  #expect(create.body?["kind"]?.string == "paid")
+  #expect(create.body?["name"]?.string == "Gold")
+  let update = membershipUpdateTierRequest("c1", tierId: "t1", name: "Gold", description: "", benefits: [])
+  #expect(update.method == HTTPMethod.patch)
+  #expect(update.path == "/membership-communities/c1/tiers/t1")
+  #expect(update.body?["status"] == none)
+  #expect(membershipUpdateTierRequest("c1", tierId: "t1", name: "G", description: "", benefits: [], status: "retired").body?["status"]?.string == "retired")
+}
+
+test("memberships: a community handle is lowercase runs joined by dashes, 3 or more long") {
+  #expect(membershipSlugValid("my-club"))
+  #expect(membershipSlugValid("abc"))
+  #expect(!membershipSlugValid("ab"))
+  #expect(!membershipSlugValid("My-club"))
+  #expect(!membershipSlugValid("club-"))
+  #expect(!membershipSlugValid("a--b"))
+  #expect(!membershipSlugValid("a b c"))
+}
+
+func membershipFixture(_ json: String) -> CommunityMembership {
+  try! CommunityMembership.decode(try! JSON.parse(json), "CommunityMembership")
+}
+
+test("memberships: a membership is current while active, or until its access ends") {
+  let now = Date.parse(iso8601: "2026-12-10T00:00:00Z") ?? Date.now
+  #expect(!membershipIsCurrent(none, now: now))
+  let active = membershipFixture("{\"id\":\"m\",\"communityId\":\"c\",\"tierId\":\"t\",\"state\":\"active\",\"publicBadge\":false,\"startedAt\":\"x\",\"accessEndsAt\":null,\"cancelledAt\":null}")
+  #expect(membershipIsCurrent(active, now: now))
+  let cancelledOpen = membershipFixture("{\"id\":\"m\",\"communityId\":\"c\",\"tierId\":\"t\",\"state\":\"cancelled\",\"publicBadge\":false,\"startedAt\":\"x\",\"accessEndsAt\":\"2026-12-20T00:00:00Z\",\"cancelledAt\":null}")
+  #expect(membershipIsCurrent(cancelledOpen, now: now))
+  let cancelledEnded = membershipFixture("{\"id\":\"m\",\"communityId\":\"c\",\"tierId\":\"t\",\"state\":\"cancelled\",\"publicBadge\":false,\"startedAt\":\"x\",\"accessEndsAt\":\"2026-12-01T00:00:00Z\",\"cancelledAt\":null}")
+  #expect(!membershipIsCurrent(cancelledEnded, now: now))
+  let revoked = membershipFixture("{\"id\":\"m\",\"communityId\":\"c\",\"tierId\":\"t\",\"state\":\"revoked\",\"publicBadge\":false,\"startedAt\":\"x\",\"accessEndsAt\":null,\"cancelledAt\":null}")
+  #expect(!membershipIsCurrent(revoked, now: now))
+}
+
+test("memberships: the answers' parsers") {
+  let mine = membershipsMine(try JSON.parse("{\"owned\":[{\"id\":\"c1\",\"ownerOxyUserId\":\"u\",\"slug\":\"s\",\"name\":\"N\",\"description\":\"D\",\"visibility\":\"public\",\"status\":\"active\",\"createdAt\":\"x\",\"updatedAt\":\"x\"}],\"joined\":[]}"))
+  #expect(mine.owned.count == 1)
+  #expect(mine.owned.first?.name == "N")
+  #expect(mine.joined.isEmpty)
+  let page = membershipContentPage(try JSON.parse("{\"items\":[],\"nextCursor\":\"n2\"}"))
+  #expect(page.nextCursor == "n2")
+  #expect(membershipReports(try JSON.parse("[{\"id\":\"r\",\"contentId\":\"p\",\"reason\":\"spam\",\"createdAt\":\"x\"}]")) == [MembershipReport(id: "r", contentId: "p", reason: "spam")])
+  #expect(membershipInsightLines(try JSON.parse("{\"membershipsByState\":[{\"state\":\"active\",\"total\":3}]}")) == ["active: 3"])
+  #expect(membershipDirectoryIds(try JSON.parse("[{\"oxyUserId\":\"a\"},{\"oxyUserId\":\"b\"}]")) == ["a", "b"])
+}

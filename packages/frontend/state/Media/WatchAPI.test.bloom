@@ -1,0 +1,121 @@
+import Media
+import MentionTypes
+
+test("a position is a PUT of whole seconds with its video and its length") {
+  let request = watchPositionRequest("p 1", position: 192.7, mediaIndex: 1, duration: 600.0)
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/watch/history/p%201")
+  #expect(request.body?.object?["position"]?.int == 192)
+  #expect(request.body?.object?["mediaIndex"]?.int == 1)
+  #expect(request.body?.object?["duration"]?.number == 600.0)
+  #expect(watchPositionRequest("p", position: 3.0).body?.object?["duration"] == none)
+}
+
+test("the history pages, removes one post or all of it, and pauses") {
+  #expect(watchHistoryRequest(after: "c2").query == ["limit": "20", "cursor": "c2"])
+  #expect(watchHistoryRemoveRequest("p1") == WatchRequest(method: HTTPMethod.delete, path: "/watch/history/p1"))
+  #expect(watchHistoryRemoveRequest() == WatchRequest(method: HTTPMethod.delete, path: "/watch/history"))
+  let pause = watchHistoryPauseRequest(true)
+  #expect(pause.method == HTTPMethod.put)
+  #expect(pause.path == "/watch/history/settings")
+  #expect(pause.body?.object?["paused"]?.bool == true)
+}
+
+test("a history page keeps each entry, its post only when it decodes") {
+  let body = try JSON.parse(
+    "{\"items\":[{\"postId\":\"a\",\"mediaIndex\":0,\"position\":42,\"duration\":null,\"updatedAt\":\"2026-12-01T00:00:00Z\",\"post\":{\"id\":1}}],\"hasMore\":true,\"nextCursor\":\"n\"}",
+  )
+  let page = watchHistoryList(from: body)
+  #expect(page.items.count == 1)
+  #expect(page.items[0].id == "a")
+  #expect(page.items[0].position == 42.0)
+  #expect(page.items[0].post == none)
+  #expect(page.next == "n")
+}
+
+test("playlists: create, add, remove, move and delete, Watch later by its path id") {
+  let create = playlistCreateRequest(title: "  Builds  ", visibility: .unlisted)
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/playlists")
+  #expect(create.body?.object?["title"]?.string == "Builds")
+  #expect(create.body?.object?["visibility"]?.string == "unlisted")
+  let add = playlistAddRequest(WATCH_LATER_PLAYLIST_ID, postId: "p1")
+  #expect(add.method == HTTPMethod.post)
+  #expect(add.path == "/playlists/watch-later/items")
+  #expect(add.body?.object?["postId"]?.string == "p1")
+  #expect(playlistRemoveRequest("pl", postId: "p1") == WatchRequest(method: HTTPMethod.delete, path: "/playlists/pl/items/p1"))
+  let move = playlistMoveRequest("pl", postId: "p1", position: 2)
+  #expect(move.method == HTTPMethod.patch)
+  #expect(move.body?.object?["position"]?.int == 2)
+  #expect(playlistDeleteRequest("pl").method == HTTPMethod.delete)
+  #expect(playlistsContainingRequest("p1").path == "/playlists/containing/p1")
+  #expect(userPlaylistsRequest("u1").path == "/playlists/users/u1")
+}
+
+test("the bell rings on and off; the author pins and hearts a comment") {
+  #expect(subscriptionRequest("u1", on: true) == WatchRequest(method: HTTPMethod.post, path: "/subscriptions/u1"))
+  #expect(subscriptionRequest("u1", on: false) == WatchRequest(method: HTTPMethod.delete, path: "/subscriptions/u1"))
+  #expect(subscriptionStatusRequest("u1").path == "/subscriptions/u1/status")
+  let pin = pinReplyRequest("v1", replyId: "r1", pin: true)
+  #expect(pin.method == HTTPMethod.post)
+  #expect(pin.path == "/posts/v1/pin-reply")
+  #expect(pin.body?.object?["replyId"]?.string == "r1")
+  #expect(pinReplyRequest("v1", replyId: "r1", pin: false) == WatchRequest(method: HTTPMethod.delete, path: "/posts/v1/pin-reply"))
+  #expect(creatorHeartRequest("r1", heart: true) == WatchRequest(method: HTTPMethod.post, path: "/posts/r1/creator-heart"))
+  #expect(creatorHeartRequest("r1", heart: false).method == HTTPMethod.delete)
+}
+
+@MainActor
+func cardReads() -> [Double?] {
+  let progress = WatchProgress()
+  var out: [Double?] = []
+  out.append(progress.resumeSeconds("a", mediaIndex: 0, hydrated: 30.0, hydratedIndex: 0))
+  out.append(progress.resumeSeconds("a", mediaIndex: 1, hydrated: 30.0, hydratedIndex: 0))
+  progress.forget("a")
+  out.append(progress.resumeSeconds("a", mediaIndex: 0, hydrated: 30.0, hydratedIndex: 0))
+  progress.forgetAll()
+  out.append(progress.resumeSeconds("b", mediaIndex: 0, hydrated: 12.0))
+  return out
+}
+
+test("a card reads this session's spot before the post's own resume position") {
+  #expect(await cardReads() == [30.0, none, none, none])
+}
+
+/// A client whose requests go nowhere (a closed local port): the store's reports fail quietly.
+func nowhere() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+
+@MainActor
+func reported() -> [Double?] {
+  let progress = WatchProgress()
+  let client = nowhere()
+  var out: [Double?] = []
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 1.0, duration: 300.0, now: 100.0)
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 6.0, duration: 300.0, now: 105.0)
+  out.append(progress.spots["a"]?.position)
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 11.0, duration: 300.0, now: 110.0)
+  out.append(progress.spots["a"]?.position)
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 14.0, duration: 300.0, now: 113.0)
+  progress.finish(client, postId: "a", now: 114.0)
+  out.append(progress.spots["a"]?.position)
+  return out
+}
+
+test("a playing video is reported every ten seconds, and once more as it goes") {
+  #expect(await reported() == [none, 11.0, 14.0])
+}
+
+@MainActor
+func pausedReports() -> Double? {
+  let progress = WatchProgress()
+  progress.setPaused(true)
+  let client = nowhere()
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 50.0, now: 100.0)
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 70.0, now: 120.0)
+  progress.finish(client, postId: "a", now: 121.0)
+  return progress.spots["a"]?.position
+}
+
+test("a paused history reports nothing") {
+  #expect(await pausedReports() == none)
+}

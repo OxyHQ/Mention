@@ -1,0 +1,9 @@
+import Search
+
+/// Explore around its tabs (`/explore`, `/explore/media`, `/explore/trending`, `/explore/who-to-follow`, `/explore/starter-packs`,
+/// `app/(app)/explore/_layout.tsx`): the title, the search button and the strip stay while the tab changes.
+struct ExploreTabs: View {
+  let content: View
+
+  var body: some View { ExploreRoute(page: content) }
+}

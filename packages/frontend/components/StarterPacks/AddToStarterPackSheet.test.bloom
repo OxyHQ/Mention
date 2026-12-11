@@ -1,0 +1,31 @@
+// "Add/remove from starter packs": the reader's packs with the person's membership, and the server's own words when it refuses.
+
+import Core
+import StarterPacks
+
+test("the sheet's rows are the reader's packs, the person's membership read from memberOxyUserIds, a nameless one Untitled Pack") {
+  let body = try JSON.parse("""
+  {"items": [
+    {"id": "a", "name": "Tech", "memberOxyUserIds": ["u1", "u2"]},
+    {"_id": "b", "name": "", "memberOxyUserIds": []},
+    {"name": "no id"}
+  ]}
+  """)
+  let rows = addToStarterPackRows(body, person: "u2")
+  #expect(rows.map { $0.id } == ["a", "b"])
+  #expect(rows.map { $0.hasPerson } == [true, false])
+  #expect(rows[1].name == "Untitled Pack")
+}
+
+func packRefusal(_ body: String) -> Error {
+  do {
+    throw HTTPError(status: 400, body: body, message: "refused", response: HTTPResponse(status: 400, headers: [:], text: body))
+  } catch { return error }
+}
+
+test("a refusal says the server's error (the 150-account cap), else nothing") {
+  #expect(addToStarterPackError(packRefusal("{\"error\":\"A starter pack can hold up to 150 accounts\"}")) == "A starter pack can hold up to 150 accounts")
+  #expect(addToStarterPackError(packRefusal("")) == none)
+  #expect(starterPackMembersRequest("a", ["u1"]).path == "/starter-packs/a/members")
+  #expect(starterPackMembersRequest("a", ["u1"], remove: true).method == HTTPMethod.delete)
+}

@@ -1,0 +1,103 @@
+// One selected video's playback, from its player's positions to its `video_playback` report (`utils/videoPlaybackSession.ts` and
+// `hooks/useVideoPlaybackMetrics.ts`): the Watch page's video, the reel in front on Clips. It counts while the app is in front and
+// the video plays (a position arrives only while it plays; a pause, a seek or a hidden page starts a new span), and when it ends it
+// reports how much of the media played the first time, the time that took, the media's length and, on Clips, whether the viewer
+// swiped to another reel once it could play. Only a signed-in reader is measured.
+
+/// The surfaces a playback is reported from (`VideoPlaybackInteractionInput.surface`).
+public enum PlaybackSurface: String {
+  case watch
+  case clips
+}
+
+/// One video's playback measurement while it is selected.
+@MainActor
+public final class PlaybackSession {
+  public let surface: PlaybackSurface
+  /// The feed the video came from: `videos`, or on Clips `following` (the backend takes no other).
+  public let feedDescriptor: String
+  private let measurement: PlaybackMeasurement
+  /// The video was on screen in front of the viewer at some point: only then is it reported.
+  private var exposed: Bool
+  /// The player could play it (its length or a position arrived): a swipe before that is not a swipe away from it.
+  private var ready: Bool = false
+  private var stopped: Bool = false
+  private var stopLifecycle: (() -> Void)? = none
+  private let report: (FeedInteraction) -> Void
+
+  public init(
+    surface: PlaybackSurface,
+    feedDescriptor: String,
+    durationSec: Double? = none,
+    inFront: Bool = true,
+    report: (FeedInteraction) -> Void,
+  ) {
+    self.surface = surface
+    self.feedDescriptor = feedDescriptor
+    self.measurement = PlaybackMeasurement(durationSec: durationSec)
+    self.exposed = inFront
+    self.report = report
+  }
+
+  /// A session reported to the shared queue for the reader signed in now, following the app's place in front; none when nobody is
+  /// signed in (`useVideoPlaybackMetrics`' `viewerId` gate).
+  public static func start(surface: PlaybackSurface, feedDescriptor: String, durationSec: Double? = none) -> PlaybackSession? {
+    let queue = Telemetry.shared
+    if queue.currentReader.isEmpty { return none }
+    let session = PlaybackSession(
+      surface: surface,
+      feedDescriptor: feedDescriptor,
+      durationSec: durationSec,
+      inFront: AppLifecycle.isForeground,
+      report: { interaction in queue.enqueue(interaction) },
+    )
+    session.stopLifecycle = queue.observe { front in session.lifecycle(front) }
+    return session
+  }
+
+  /// The player is at `seconds` (`.onTimeUpdate`), and its media is `duration` seconds long when it knows (0: not yet).
+  public func position(_ seconds: Double, at now: Double = ContinuousClock.now.milliseconds, duration: Double = 0) {
+    if stopped { return }
+    if duration > 0 && !measurement.hasDuration { measurement.setDuration(duration) }
+    ready = true
+    exposed = true
+    measurement.sample(seconds, at: now)
+  }
+
+  /// The video played to its end (`.onEnded`; a looping one's wrap is seen in its positions).
+  public func ended(at now: Double = ContinuousClock.now.milliseconds) {
+    if stopped { return }
+    measurement.end(at: now)
+  }
+
+  /// A seek, a rate change: the next position starts a new span.
+  public func interrupt() { measurement.interrupt() }
+
+  /// The app came to the front or left it: a new span either way.
+  public func lifecycle(_ front: Bool) {
+    measurement.interrupt()
+    if front { exposed = true }
+  }
+
+  /// The video is no longer selected: its report, when it was exposed. `swipedAway`: the viewer moved to another reel (Clips only).
+  public func finish(swipedAway: Bool = false) {
+    if stopped { return }
+    stopped = true
+    stopLifecycle?()
+    stopLifecycle = none
+    if !exposed { return }
+    let summary = measurement.summary()
+    report(
+      FeedInteraction(
+        feedDescriptor: feedDescriptor,
+        event: "video_playback",
+        surface: surface.rawValue,
+        playedMs: summary.playedMs,
+        activeMs: summary.activeMs,
+        mediaDurationMs: summary.mediaDurationMs,
+        // The Watch page has no swipe (the backend refuses one from it).
+        swipedAway: surface == .clips && swipedAway && (ready || summary.playedMs > 0),
+      ),
+    )
+  }
+}

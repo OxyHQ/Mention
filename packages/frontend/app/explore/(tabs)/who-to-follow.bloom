@@ -1,0 +1,6 @@
+import Core
+
+/// Explore's Who to follow tab (`/explore/who-to-follow`).
+struct ExploreWhoToFollowTab: View {
+  var body: some View { RoutedTab(key: "people") }
+}

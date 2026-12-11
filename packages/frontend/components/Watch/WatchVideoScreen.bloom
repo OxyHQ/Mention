@@ -1,0 +1,265 @@
+// A video's watch page as the owner's reference lays it out (YouTube's watch page in Mention's pieces), inside the app's own shell: the
+// player, the details under it (`WatchVideoDetails`: the title, the channel row, the actions, the description card, the
+// replies) and the suggested videos (`WatchSuggestions`: the chips and the cards). The player runs across the column from its top,
+// edge to edge and square, the screen's toolbar floating over its black; the rest follows it down the page; on a wide window the player and the details are the main panel's and the suggestions the context
+// panel's (the shell's own rail, its width and its surface, sticky in the document), published through `WatchState`. In Deck mode (no context panel) the suggestions
+// follow the details. The post is read as the reader is served it (`GET /posts/:id`); `mediaIndex` picks which of its videos plays
+// (none: its first wide one). While it is read, the skeleton; a post with no playable video, or none at all, says "Video
+// unavailable". One source for the web and Android.
+//
+// The video picks up where the reader stopped (`viewerState.resumePosition`, or what they watched since, `WatchProgress`), saying
+// so under the player with "Start over"; a link's time (`/watch/<id>?t=192`, YouTube's) starts it there instead.
+
+import AppShell
+import Core
+import Media
+import MediaParts
+import Profile
+import MentionTypes
+
+public struct WatchVideoScreen: View {
+  let id: String
+  var mediaIndex: Int? = none
+  /// Where it starts, in seconds (a link's `?t=`): none, where the reader stopped.
+  var startAt: Int? = none
+  /// The playlist played as the page's queue (`?list=`), shuffled once (`&shuffle=1`); none: no queue.
+  var queueId: String? = none
+  var shuffle: Bool = false
+  /// A post (a reply) opens its page; an address (a link, a profile, a suggested video) opens where it leads.
+  var onOpen: (String) -> Void = { _ in }
+  var onPlace: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  private let viewport = Viewport.shared
+  private let shell = ShellState.shared
+  private let state = WatchState.shared
+  private let queue = WatchQueue.shared
+  @State private var post: HydratedPost? = none
+  @State private var loaded: Bool = false
+  /// How many times a video still processing was read again.
+  @State private var processingReads: Int = 0
+
+  func documentHead() -> DocumentHead {
+    guard let shown = post else { return loaded ? missingPostHead() : DocumentHead() }
+    let named = (shown.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+    return videoPageHead(words: shown.content.text, author: named.isEmpty ? shown.user.username : named)
+  }
+
+  /// The suggestions are the context panel's: a wide window outside Deck mode.
+  func hasSidebar() -> Bool { viewport.wide && !shell.deck }
+
+  /// Where the player starts: the link's time, else where the reader stopped (`mediaResumePoint`: never a few seconds in, never
+  /// at the end), else the beginning.
+  func startPlayer(_ shown: HydratedPost, _ source: WatchVideoSource) {
+    if let at = startAt, at > 0 {
+      state.begin(shown.id, at: Double(at))
+      return
+    }
+    // The video playing on in the shell's dock goes on where it is: no start to move it to.
+    if MediaDock.shared.kept(watchKey(source)) != none {
+      state.begin(shown.id, at: 0)
+      return
+    }
+    let stopped = WatchProgress.shared.resumeSeconds(
+      shown.id,
+      mediaIndex: source.mediaIndex,
+      hydrated: shown.viewerState.resumePosition,
+      hydratedIndex: shown.viewerState.resumeMediaIndex,
+    )
+    let from = stopped.flatMap { mediaResumePoint($0, duration: source.durationSec ?? 0) } ?? 0
+    state.begin(shown.id, at: from)
+  }
+
+  func readPost() async {
+    // The next video on the same page (autoplay, a suggestion, when the router keeps the screen) shows the one before until it is
+    // read, so the player, in full screen or not, stays and only changes source.
+    loaded = false
+    let read = (await postByID(client, id))?.post
+    if let shown = read, let source = watchVideoSource(shown, index: mediaIndex) { startPlayer(shown, source) }
+    post = read
+    loaded = true
+  }
+
+  /// The video the player offers when this one ends with autoplay on: the queue's next (none at its end), else the first suggestion.
+  func upNext(_ shown: HydratedPost) -> VideoUpNext? {
+    if queueId != none {
+      guard let coming = queue.next(after: shown.id) else { return none }
+      return VideoUpNext(title: coming.video.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: coming.video.posterUri)
+    }
+    return watchUpNext(state.nextAfter(shown.id))
+  }
+
+  /// The end screen's suggestions (none while a playlist plays: its next video is the queue's).
+  func endScreen(_ shown: HydratedPost) -> [VideoUpNext] {
+    if queueId != none { return [] }
+    return state.suggestionsAfter(shown.id).compactMap { watchUpNext($0) }
+  }
+
+  /// An end screen's suggestion pressed: its page.
+  func openEndScreen(_ shown: HydratedPost, _ index: Int) {
+    let list = state.suggestionsAfter(shown.id)
+    if index >= 0 && index < list.count { onPlace(profileVideoPath(list[index].video)) }
+  }
+
+  /// Autoplay's next video: the queue's, else the suggestion's.
+  func playNext(_ shown: HydratedPost) {
+    if queueId != none {
+      if let coming = queue.next(after: shown.id) { onPlace(queue.address(coming)) }
+      return
+    }
+    if let next = state.nextAfter(shown.id) { onPlace(profileVideoPath(next.video)) }
+  }
+
+  /// What the shell's dock says of the video while it plays on away from the page (`MediaDock`): a public post with no warning (the original's
+  /// `canContinue`: not warned, no recipients, public); none for any other, which stops with its page.
+  func dockInfo(_ shown: HydratedPost) -> WatchDockInfo? {
+    if watchWarned(shown) || !(shown.metadata.recipients ?? []).isEmpty || shown.metadata.visibility != .PUBLIC { return none }
+    let named = (shown.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+    let handle = shown.user.username ?? ""
+    let heading = watchVideoText(title: shown.content.title, text: shown.content.text).heading
+    return WatchDockInfo(
+      title: heading.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : heading,
+      author: !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)"),
+      address: watchAddress(shown.id, index: mediaIndex),
+    )
+  }
+
+  /// A video of the post is just uploaded, its adaptive stream still being made (`MediaItem.processing`).
+  func processing() -> Bool {
+    (post?.content.media ?? []).contains(where: { $0.type == .video && ($0.processing ?? false) })
+  }
+
+  /// The panel draws the suggestions of the post in front while it shows; they go with the page.
+  func publish() {
+    if let shown = post, hasSidebar(), watchVideoSource(shown, index: mediaIndex) != none {
+      state.publish(shown)
+    } else {
+      state.withdraw(id)
+    }
+  }
+
+  var body: some View {
+    let video = post.flatMap { watchVideoSource($0, index: mediaIndex) }
+    let sidebar = hasSidebar()
+    ScrollView {
+      if let shown = post, let playing = video {
+        VStack(alignment: .leading, spacing: .lg) {
+          WatchPlayer(
+            video: playing,
+            concealed: watchWarned(shown) && !state.isRevealed(shown.id),
+            warning: watchWarning(shown),
+            onReveal: { state.reveal(shown.id) },
+            rounded: false,
+            upNext: upNext(shown),
+            onAutoplayNext: { playNext(shown) },
+            endScreen: endScreen(shown),
+            onEndScreen: { index in openEndScreen(shown, index) },
+            dock: dockInfo(shown),
+          )
+          // The playlist played, folded to its next video under the player; a wide window draws it in the context panel.
+          if !sidebar && queueId != none && queue.position(shown.id) >= 0 {
+            WatchQueuePanel(postId: shown.id, onPlace: onPlace, folded: true).padding(.horizontal, .md)
+          }
+          if processing() {
+            // Just uploaded: it plays as uploaded until its adaptive stream is ready, then the page swaps to it.
+            HStack(alignment: .center, spacing: .sm) {
+              ProgressView().size(.sm)
+              Text(
+                String(
+                  localized: "videoUpload.processingNotice",
+                  defaultValue: "Processing… It plays as uploaded for now and in full quality once it’s ready.",
+                ),
+              )
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .grow()
+              .shrink(.normal)
+            }
+            .padding(.horizontal, .lg)
+            .testID("watch-processing")
+          }
+          WatchVideoDetails(post: shown, mediaIndex: mediaIndex, onOpen: onOpen, onLink: onPlace).id(shown.id)
+          if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
+        }
+        .padding(.bottom, "3xl")
+      } else if !loaded {
+        WatchVideoSkeleton()
+      } else {
+        EmptyState(String(localized: "videos.unavailable", defaultValue: "Video unavailable"))
+      }
+    }
+    .frame(width: .full)
+    // The player is the page's first view, across the column from its top, and the toolbar floats over its black (Clips' way): it
+    // reserves no room.
+    .topToolbarPlacement(.overlay)
+    .topToolbar(
+      TopToolbar(String(localized: "videos.reel", defaultValue: "Video"))
+        .presentation(.floating)
+        // Over the picture only the glyphs, light; the title and the glass come once the page has scrolled the player away
+        // from under the toolbar (Bloom's toolbar over media).
+        .tone(.onImage)
+        .titleReveal(.onScroll)
+        .backLabel(String.common(.back)),
+    )
+    // The video's head once the reader has moved inside the app (`PageHead.bloom`): `<words> — <author> on Mention`,
+    // `noindex,follow`, no canonical; on the address the page was served for, the backend's video page stays.
+    .documentTitle(documentHead().title)
+    .documentMeta("description", documentHead().description)
+    .documentMeta("robots", documentHead().robots)
+    .task(id: id) { await readPost() }
+    // The queue follows the address: a playlist read once and kept while the reader moves through it, gone without `list`.
+    .task(id: "\(id)|\(queueId ?? "")|\(shuffle)") {
+      if let list = queueId { await queue.open(client, list, shuffle: shuffle, from: id) } else { queue.close() }
+    }
+    // A video still processing is read again every 10 seconds; once the server says it is ready the player takes its adaptive stream.
+    .task(id: processing() ? "\(id):\(processingReads)" : "") {
+      if !processing() { return }
+      do { try await sleep(for: .milliseconds(10000.0)) } catch { return }
+      if let fresh = (await postByID(client, id))?.post { post = fresh }
+      processingReads += 1
+    }
+    .onChange(of: "\(post?.id ?? "")|\(sidebar)|\(mediaIndex ?? -1)") { before, now in publish() }
+    // The panel shows the suggestions of the page in front: Bloom keeps a page under the next video's (Back returns to it as it was), so the page
+    // publishes when it comes in front and withdraws when it is covered or goes, not only when it is first drawn.
+    .onScreenFocus { publish() }
+    .onScreenBlur { state.withdraw(id) }
+    // Consent lasts as long as this page.
+    .onDisappear { state.conceal(id) }
+  }
+}
+
+/// The player's card of the suggestion offered next: its title (or "Video") and its poster.
+public func watchUpNext(_ item: WatchSuggestion?) -> VideoUpNext? {
+  guard let next = item else { return none }
+  return VideoUpNext(title: next.video.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: next.video.posterUri)
+}
+
+/// The skeleton's heading and its lines (`height: 22`, `height: 13`).
+let WATCH_SKELETON_HEADING = 22.0
+let WATCH_SKELETON_LINE = 13.0
+/// The actions' row (a `ButtonGroup`, 36).
+let WATCH_SKELETON_ACTIONS = 36.0
+/// The channel row's avatar (`.lg`, 40).
+let WATCH_SKELETON_AVATAR = 40.0
+
+/// The page's skeleton: the 16:9 player across the column, then the title, the channel row and the
+/// actions.
+struct WatchVideoSkeleton: View {
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0)
+      VStack(alignment: .leading, spacing: .md) {
+        Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner("6")
+        HStack(alignment: .center, spacing: .md) {
+          Skeleton("circle").frame(width: WATCH_SKELETON_AVATAR, height: WATCH_SKELETON_AVATAR)
+          Skeleton("box").frame(width: "2/5", height: WATCH_SKELETON_LINE)
+        }
+        Skeleton("box").frame(width: .full, height: WATCH_SKELETON_ACTIONS).corner(.full)
+      }
+      .padding(.horizontal, .md)
+    }
+    .padding(.bottom, "3xl")
+    .frame(width: .full)
+  }
+}

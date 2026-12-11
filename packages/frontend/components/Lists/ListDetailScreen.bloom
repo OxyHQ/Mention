@@ -1,0 +1,453 @@
+// A list's page (`app/(app)/lists/[id].tsx`): the toolbar's title (the list's) with Copy link and, on the reader's own, Edit; then its
+// head (the 58 cover with 12 corners, the title, the byline previewing its owner, the description, the members and subscribers, Public
+// or Private, and Follow list on another's) over the Posts and Members tabs. Posts is the list's own feed (`list|<id>`, the members'
+// posts) as every list of posts is drawn, the head and the tabs scrolling away with it; Members is the people in it as the shared row,
+// "Add people" first on the reader's own. Lists need an account (`SessionGate`, the original's `ListDetailAccess`) and a reviewed one
+// (`ListsFeatureGate`). The list is read again when the screen comes back in front, so a member added from the editor shows.
+
+import Cards
+import Core
+import Feed
+import Follows
+import Home
+import Illustrations
+import Profile
+import Session
+import SettingsDialog
+
+/// The toolbar's title before the list is read (`lists.detail.title`).
+func listDetailTitle() -> String { String(localized: "lists.detail.title", defaultValue: "List") }
+
+/// How many placeholder rows the members tab draws while their accounts are read (`MAX_MEMBER_SKELETON_ROWS`).
+let LIST_MEMBERS_SKELETON_ROWS = 8
+
+/// The head's skeleton: the cover and two lines, then the counts, as the head is laid out.
+struct ListHeadSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .md) {
+        HStack(spacing: .md) {
+          Skeleton("circle")
+          .frame(width: listsSizes.space.coverAvatar, height: listsSizes.space.coverAvatar)
+          VStack(alignment: .leading, spacing: .xs) {
+            Skeleton("text").frame(width: "2/3").leading(listsSizes.leading.title)
+            Skeleton("text").frame(width: listsSizes.space.nameLine).leading("20px")
+          }
+          .flex("1")
+        }
+        Skeleton("text").frame(width: "3/4").leading("20px")
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .md)
+      // `pb-2` under the counts' own `mb-1`.
+      .padding(.bottom, .md)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The page while the session, the check or the list is read: the toolbar as the page will have it, over the head's skeleton.
+struct ListDetailSkeletonPage: View {
+  var body: some View {
+    ScrollView { ListHeadSkeleton() }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(listDetailTitle())
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+  }
+}
+
+public struct ListDetailScreen: View {
+  let id: String
+
+  var body: some View {
+    SessionGate(
+      title: listDetailTitle(),
+      label: String(localized: "lists.signInRequired", defaultValue: "Sign in to use lists"),
+      description: String(
+        localized: "lists.signInRequiredDesc",
+        defaultValue: "Sign in to view and manage lists.",
+      ),
+      pending: ListDetailSkeletonPage(),
+    ) {
+      ListsFeatureGate(title: listDetailTitle(), pending: ListDetailSkeletonPage()) {
+        ListDetailPage(id: id)
+      }
+    }
+  }
+}
+
+/// The signed-in page.
+struct ListDetailPage: View {
+  let id: String
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  @State private var list: MentionList? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var tab: String = "posts"
+  /// The members' accounts, once read for these ids (`listMembers`'s query, keyed by the ids).
+  @State private var members: [ListPerson] = []
+  @State private var membersFor: [String]? = none
+
+  func send(_ request: ListsRequest) async throws -> JSONValue {
+    try await listsSend(request, mention: client, oxy: oxy)
+  }
+
+  /// `loadList`: the list, or the error with Retry.
+  func load() async {
+    do {
+      list = mentionList(try await send(listRequest(id)))
+      failed = false
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  /// The members' accounts in ONE bulk lookup (Oxy owns the identities), in the list's order; read again when the ids change.
+  func loadMembers(_ ids: [String]) async {
+    if ids.isEmpty || membersFor == ids { return }
+    var found: [ListPerson] = []
+    for request in listUsersRequests(ids) {
+      if let body = try? await send(request) { found.append(contentsOf: listPeople(body)) }
+    }
+    members = listPeopleInOrder(ids, found)
+    membersFor = ids
+  }
+
+  func own(_ shown: MentionList) -> Bool {
+    if let me = session.accountId, let owner = shown.ownerOxyUserId { return me == owner }
+    return false
+  }
+
+  /// Copy link (Share on Android): the list's address on the web.
+  func share(_ shown: MentionList) {
+    Task {
+      await shareLink(
+        title: shown.title.isEmpty ? String(localized: "lists.shareTitle", defaultValue: "Check out this list") : shown.title,
+        url: listWebAddress(shown.id),
+      )
+      if listShareCopies {
+        toast(
+          String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied"),
+          type: "success",
+        )
+      }
+    }
+  }
+
+  func stat(_ value: Int, _ word: String) -> View {
+    HStack(spacing: .xs) {
+      Text(value.compact(rounding: .towardZero, locale: "en")).font("14").leading("20px").weight(.semibold)
+      Text(word).font("14").leading("20px").foreground(.muted)
+    }
+    .align(.center)
+  }
+
+  /// The head (`renderSubheader`): the cover, the title and the byline, the description, then the counts and Follow list.
+  func head(_ shown: MentionList) -> View {
+    let mine = own(shown)
+    let handle = listOwnerHandle(shown)
+    let memberCount = shown.memberOxyUserIds.count
+    let subscribers = shown.subscriberCount ?? 0
+    return VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .top, spacing: .md) {
+        Avatar(shown.avatar).size(listsSizes.space.coverAvatar)
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(shown.title.isEmpty ? String(localized: "lists.untitled", defaultValue: "Untitled List") : shown.title)
+          .font("2xl")
+          .weight(.bold)
+          .leading(listsSizes.leading.title)
+          .lines(4)
+          if !mine, let owner = handle {
+            ProfileHoverCard(username: owner) {
+              Text(listByline(shown, own: false))
+              .font("14")
+              .leading("20px")
+              .foreground(.muted)
+              .role(.link)
+              .onPress { push(href: "/@\(owner)") }
+            }
+          } else {
+            Text(listByline(shown, own: mine)).font("14").leading("20px").foreground(.muted)
+          }
+        }
+        .flex("1")
+        .justify(.center)
+      }
+      if let description = shown.description { Text(description).font("md").leading("20px") }
+      HStack(spacing: .lg) {
+        HStack(spacing: .lg) {
+          stat(
+            memberCount,
+            memberCount == 1
+              ? String(localized: "lists.memberSingular", defaultValue: "member")
+              : String(localized: "lists.memberPlural", defaultValue: "members"),
+          )
+          stat(
+            subscribers,
+            subscribers == 1 ? String(
+              localized: "lists.subscriberSingular",
+              defaultValue: "subscriber",
+            ) : String(localized: "lists.subscriberPlural", defaultValue: "subscribers"),
+          )
+          HStack(spacing: .xs) {
+            Icon(shown.isPublic ? .global : .lock).size("14").foregroundStyle(.muted)
+            Text(
+              shown.isPublic
+                ? String(localized: "lists.create.publicLabel", defaultValue: "Public")
+                : String(localized: "watch.playlists.private", defaultValue: "Private"),
+            )
+            .font("14")
+            .leading("20px")
+            .foreground(.muted)
+          }
+          .align(.center)
+        }
+        .align(.center)
+        .grow()
+        // `ml-auto`: Follow list at the row's end, on another's list.
+        if !mine {
+          EntityFollowButton(
+            entityType: .list,
+            entityId: shown.id,
+            label: String(localized: "lists.followList", defaultValue: "Follow list"),
+            followingLabel: String(localized: "lists.followingList", defaultValue: "Following"),
+            small: true,
+          )
+        }
+      }
+      .align(.center)
+      .frame(width: .full)
+    }
+      .padding(.horizontal, .lg)
+      .padding(.top, .md)
+      // `pb-2` under the counts' own `mb-1`.
+      .padding(.bottom, .md)
+      .frame(width: .full)
+  }
+
+  func tabs() -> View {
+    Tabs($tab) {
+      TabItem("posts", String(localized: "lists.tabs.posts", defaultValue: "Posts"))
+      TabItem("members", String(localized: "lists.tabs.members", defaultValue: "Members"))
+    }
+    .style(.underline)
+  }
+
+  /// The head and the tabs, the chrome that scrolls away with either tab.
+  func chrome(_ shown: MentionList) -> View {
+    VStack(spacing: .none) {
+      head(shown)
+      tabs()
+    }
+    .frame(width: .full)
+  }
+
+  /// Members (`ListMembers`): "Add people" on the reader's own, then the count and the people, or the empty state.
+  func membersTab(_ shown: MentionList) -> View {
+    let mine = own(shown)
+    let ids = shown.memberOxyUserIds
+    return VStack(spacing: .none) {
+      if mine {
+        Card {
+          HStack(spacing: .md) {
+            ZStack { Icon(.userAddFill).size(.md).foregroundStyle(.white) }
+            .frame(width: listsSizes.space.cardAvatar, height: listsSizes.space.cardAvatar)
+            .background(.primary)
+            .corner(.full)
+            Text(String(localized: "lists.addPeople", defaultValue: "Add people"))
+            .font("md")
+            .weight(.semibold)
+            .foreground(.primary)
+          }
+          .align(.center)
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .md)
+          .border(.border, .thin, .bottom)
+          .frame(width: .full)
+        }
+        .style(.plain)
+        .frame(width: .full)
+        .onPress { push(href: "/lists/\(percentEncoded(shown.id))/edit") }
+      }
+      if ids.isEmpty {
+        EmptyState(String(localized: "lists.emptyMembers", defaultValue: "No members yet"))
+        .illustration(PeopleIllustration(size: EMPTY_STATE_ART))
+        .description(
+          mine ? String(
+            localized: "lists.emptyMembersSubtext",
+            defaultValue: "Add people to curate this list",
+          ) : "",
+        )
+        .padding(.vertical, .xl)
+      } else {
+        VStack(alignment: .leading, spacing: .sm) {
+          Text("\(ids.count) \(ids.count == 1 ? "member" : "members")")
+          .font("14")
+          .foreground(.muted)
+          .padding(.horizontal, .lg)
+          VStack(spacing: .none) {
+            if membersFor != ids {
+              ProfileCardSkeletonList(
+                count: min(ids.count, LIST_MEMBERS_SKELETON_ROWS),
+                showFollowButton: true,
+              )
+            } else {
+              for member in members {
+                ProfileCard(
+                  profile: listPersonCard(member),
+                  onPress: { if !member.username.isEmpty { push(href: "/@\(member.username)") } },
+                  showFollowButton: true,
+                )
+                .id(member.id)
+              }
+            }
+          }
+          .frame(width: .full)
+        }
+        .padding(.top, .sm)
+        .frame(width: .full)
+      }
+    }.frame(width: .full)
+  }
+
+  /// Copy link (Share on Android), its own round button.
+  func shareButton() -> View {
+    if let shown = list {
+      Button(Icon(listShareCopies ? .linkM : .share2))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(
+        listShareCopies ? String(
+          localized: "postActions.copyLink",
+          defaultValue: "Copy link",
+        ) : String(localized: "videos.share", defaultValue: "Share"),
+      )
+      .onPress { share(shown) }
+    } else {
+      EmptyView()
+    }
+  }
+
+  /// Edit, its own round button, on the reader's own list.
+  func editButton() -> View {
+    if let shown = list, own(shown) {
+      Button(Icon(.editBox))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String.common(.edit))
+      .onPress { push(href: "/lists/\(percentEncoded(shown.id))/edit") }
+    } else {
+      EmptyView()
+    }
+  }
+
+  /// The toolbar's title: the list's, once read (`lists.detail.title` before, and for an untitled list).
+  func toolbarTitle() -> String {
+    guard let shown = list, !shown.title.isEmpty else { return listDetailTitle() }
+    return shown.title
+  }
+
+  /// The list's posts or members under the head and the tabs, in one scroller.
+  func scrolled(_ shown: MentionList) -> View {
+    VStack(spacing: .none) {
+      chrome(shown)
+      if tab == "posts" {
+        EmptyState(String(localized: "lists.emptyPosts", defaultValue: "No posts yet"))
+        .illustration(FeedIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(
+            localized: "lists.emptyPostsSubtext",
+            defaultValue: "Add people to this list to see their posts here",
+          ),
+        )
+        .padding(.vertical, .xl)
+      } else {
+        membersTab(shown)
+      }
+    }
+    .frame(width: .full)
+  }
+
+  /// The list that could not be read: the error, or not found, with Retry.
+  /// Centred in the page, as the original's (`contentContainerStyle={{ flex: 1, justifyContent: 'center' }}`).
+  func unavailable() -> View {
+    VStack(alignment: .center, spacing: .none) {
+      EmptyState(
+        failed
+          ? String(localized: "lists.detail.loadError", defaultValue: "Failed to load list")
+          : String(localized: "lists.detail.notFound", defaultValue: "List not found"),
+      )
+      .illustration(
+        failed ? UnavailableIllustration(size: EMPTY_STATE_ART) : NotFoundIllustration(
+          size: EMPTY_STATE_ART,
+        ),
+      )
+      .action(
+        Button(String.common(.retry)).onPress {
+          loading = true
+          Task { await load() }
+        },
+      )
+    }
+    .frame(width: .full)
+    .grow()
+    .justify(.center)
+  }
+
+  var body: some View {
+    Group {
+      if loading {
+        ListDetailSkeletonPage()
+      } else if let shown = list, !failed, tab == "posts" && !shown.memberOxyUserIds.isEmpty {
+        // The list's own feed (`list|<id>`): the members' posts, the head and the tabs scrolling away with it.
+        Feed(
+          feedKey: "list|\(shown.id)|\(shown.memberOxyUserIds.count)",
+          descriptor: "list|\(shown.id)",
+          read: descriptorFeedRead(client, "list|\(shown.id)"),
+          actions: FeedActions(
+            onOpen: { post in push(href: "/p/\(post)") },
+            onProfile: { user in push(href: personAddress(user)) },
+            onLink: { href in push(href: href) },
+          ),
+          header: chrome(shown),
+        )
+        .frame(width: .full)
+        .topToolbar(
+          TopToolbar(toolbarTitle())
+            .presentation(.floating)
+            .backLabel(String.common(.back))
+            .toolbar(shareButton(), editButton())
+            .inPage(),
+        )
+      } else {
+        ScrollView { if let shown = list, !failed { scrolled(shown) } else { unavailable() } }
+        .contentGrows()
+        .frame(width: .full)
+        .topToolbar(
+          TopToolbar(toolbarTitle())
+            .presentation(.floating)
+            .backLabel(String.common(.back))
+            .toolbar(shareButton(), editButton())
+            .inPage(),
+        )
+      }
+    }
+    .task(id: "\(id)|\(session.accountId ?? "")") { await load() }
+    // The members' accounts once the Members tab is open, read again when the ids change.
+    .task(id: "\(tab)|\((list?.memberOxyUserIds ?? []).joined(separator: ","))") {
+      if tab == "members", let shown = list { await loadMembers(shown.memberOxyUserIds) }
+    }
+    .onScreenFocus { if !loading { Task { await load() } } }
+  }
+}

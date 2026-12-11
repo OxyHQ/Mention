@@ -1,0 +1,390 @@
+// A video's details under its player, as the owner's reference lays them out (YouTube's watch page in Mention's pieces): the title
+// (20 on 28, bold), the channel row (the avatar, the author's name with their marks and their followers under it, then Oxy's
+// follow button), the actions as Bloom's toolbar islands (`ButtonGroup`: the like and the downvote in one island, the like
+// PostItem's own engagement action with its pop and its rolling count; Share; Ask Alia about the video; Save; the post's menu), the
+// description card ("1,234 views  3 hours ago  12 boosts" in bold, then the words closed at three lines with " more" after them),
+// and the replies card, which opens the post's replies under it. A video with captions has Transcript among the actions (YouTube's
+// "Show transcript", `WatchTranscript`): on a wide window under the description, on a phone a sheet over the page. On a phone, a wide window and Android alike; the islands scroll
+// across a narrow column as YouTube's do.
+//
+// What the reference shows that Mention has no data for is left out, never made up: the follower count is the author's profile's
+// (`/profile/by-handle`), and the card's third figure is the post's boosts (Mention's measure of a post pushed to more readers)
+// where YouTube counts hype points; with none, nothing.
+
+import ActionMenu
+import AskAlia
+import Core
+import Feed
+import OxyFollow
+import Post
+import MediaParts
+import Profile
+import Session
+import MentionTypes
+
+/// The comments sheet's detent on a phone, a share of the window: the player stays in sight above it.
+let WATCH_COMMENTS_HEIGHT = 0.7
+
+public struct WatchVideoDetails: View {
+  let post: HydratedPost
+  /// Which of the post's videos the page plays (none: its first wide one), for the address Share hands out.
+  var mediaIndex: Int? = none
+  /// A post (a reply) opens its page; a link, a mention or a tag of the words, and the author, open their address.
+  var onOpen: (String) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let state = WatchState.shared
+  private let viewport = Viewport.shared
+  /// The comments open: inline under the details on a wide window, a sheet over the page on a phone.
+  @State private var showComments: Bool = false
+  @State private var expanded: Bool = false
+  @State private var followers: Int? = none
+  /// The comments card's first comment (the top one, the pinned one leading), none until read or when there is none.
+  @State private var topComment: HydratedPost? = none
+  /// Save's sheet (Watch later and the reader's playlists) and what it knows: read as the page opens, so Save says whether the video
+  /// is in one.
+  @State private var saving = SavePlaylistModel()
+  @State private var showSave: Bool = false
+  /// The transcript open: under the description on a wide window, a sheet over the page on a phone.
+  @State private var showTranscript: Bool = false
+
+  /// The video's caption tracks, which the transcript reads.
+  func captions() -> [VideoCaption] { watchVideoSource(post, index: mediaIndex)?.captions ?? [] }
+
+  /// The comments card's first comment: the top one (`sort=best`; the pinned one leads it).
+  func readTopComment() async {
+    topComment = none
+    if (post.engagement.replies ?? 0) <= 0 { return }
+    topComment = (try? await repliesFeedPage(client, post.id, limit: 1, sort: "best"))?.posts.first?.post
+  }
+
+  /// The author's followers, from their profile (a post's author carries no count).
+  func readFollowers() async {
+    followers = none
+    let handle = postHandle(post.user)
+    if handle.isEmpty { return }
+    if let user = try? await profileByHandle(client, handle) {
+      followers = user._count?.followers ?? user.followersCount
+    }
+  }
+
+  /// The channel row: the avatar (40), the name (16 bold) with the author's marks, the followers under it, opening the author's
+  /// Watch tab; then Follow.
+  func channel(_ author: String, _ handle: String) -> View {
+    let count = watchFollowerCount(followers)
+    HStack(alignment: .center, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        // The channel's avatar and name preview it on hover (`ProfileHoverCard`), as a post's author's do.
+        ProfileHoverCard(username: handle) { Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: author }).size(.lg) }
+        VStack(alignment: .leading, spacing: .none) {
+          HStack(alignment: .center, spacing: .none) {
+            ProfileHoverCard(username: handle) {
+              Text(author).font(.lg).leading("22px").weight(.bold).foregroundStyle(.foreground).lineLimit(1)
+            }
+            .shrink(.normal)
+            AccountMarks(
+              trustScore: post.user.trustScore,
+              accountId: post.user.id,
+              isFederated: post.user.isFederated ?? false,
+              kind: post.user.kind?.rawValue,
+            )
+          }
+          if !count.isEmpty {
+            Text(count).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+          } else if !handle.isEmpty && author != "@\(handle)" {
+            Text("@\(handle)").font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+          }
+        }
+        .shrink(.normal)
+      }
+      .grow()
+      .shrink(.normal)
+      // The author's Watch tab (their wide videos, `/@<handle>/watch`); Follow beside it keeps its own press.
+      .onPress { onLink(profileTabAddress(post.user.username ?? "", "watch")) }
+      .role(.link)
+      .label(author)
+      if !post.user.id.isEmpty && post.user.id != session.accountId {
+        OxyFollowButton(account: session.account, userId: post.user.id, username: handle)
+        // The bell beside Follow (YouTube's): every new post of the author notified.
+        SubscribeBell(authorId: post.user.id, name: author)
+      }
+    }
+    .padding(.horizontal, .md)
+  }
+
+  /// Share (YouTube's, with its "Start at"): the app's action menu, the video's watch page copied as it is, or from where the
+  /// player is now (`?t=192`) once it has played a second.
+  func share() {
+    let at = state.positionOf(post.id)
+    var rows = [ActionMenuItem(id: "link", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .linkM)]
+    if at >= 1 {
+      rows.append(
+        ActionMenuItem(
+          id: "time",
+          label: String(localized: "watch.copyLinkAt", args: ["time": mediaDuration(at)], defaultValue: "Copy link at {time}"),
+          icon: .time,
+        ),
+      )
+    }
+    showActionMenu(
+      label: String(localized: "videos.share", defaultValue: "Share"),
+      groups: [rows],
+      onSelect: { id in
+        let link = watchShareLink(post.id, index: mediaIndex, at: id == "time" ? at : none)
+        Task { await Pasteboard.general.setString(link) }
+        toast(String(localized: "videos.link_copied", defaultValue: "Link copied"), type: "info", id: "watch-link-copied")
+      },
+    )
+  }
+
+  /// The actions as Bloom's toolbar islands (`ButtonGroup`, each a capsule of glass, a hairline between its segments): like |
+  /// downvote in one island, the like PostItem's own engagement action (the heart in the error tone, its pop as a press turns it on,
+  /// its count rolling); then Share, Ask Alia, Save and the post's menu, each its own island. Across the column, scrolling when they
+  /// do not fit.
+  func actions(_ heading: String) -> View {
+    let likes = Int(post.engagement.likes ?? 0)
+    let saved = saving.saved()
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        ButtonGroup {
+          ActionBar {
+            Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+            .count(likes)
+            .active(post.viewerState.isLiked)
+            .tint(.error)
+            .popOnActivate()
+            .rollCount()
+            .onPress { postToggleLike(post) }
+          }
+          .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
+          Button(Icon(.arrowDownS))
+          .iconOnly()
+          .selected(post.viewerState.isDownvoted)
+          .label(String(localized: "postActions.downvote", defaultValue: "Downvote"))
+          .onPress { postToggleDownvote(post) }
+        }
+        ButtonGroup {
+          Button(Icon(.share), Text(String(localized: "videos.share", defaultValue: "Share")))
+          .onPress { share() }
+        }
+        // Alia's sparkle (the app's one sheet, the Gemies SDK's `AskAlia`): the question about this video sent as it opens.
+        ButtonGroup {
+          Button(Icon(.sparkling))
+          .iconOnly()
+          .label(String(localized: "videos.askAlia", defaultValue: "Ask Alia about this video"))
+          .onPress {
+            AskAlia.shared.ask(
+              prompt: String(
+                localized: "videos.askAliaPrompt",
+                args: ["title": heading, "link": postPermalink(post.id)],
+                defaultValue: "Tell me about this video on Mention: “{title}” ({link})",
+              ),
+            )
+          }
+        }
+        // The transcript, read from the video's captions (YouTube's "Show transcript"); only where it has some.
+        if !captions().isEmpty {
+          ButtonGroup {
+            Button(Icon(.fileText), Text(String(localized: "watch.transcript.title", defaultValue: "Transcript")))
+            .selected(showTranscript)
+            .onPress { showTranscript = !showTranscript || !viewport.wide }
+            .testID("watch-transcript")
+          }
+        }
+        ButtonGroup {
+          Button(Icon(saved ? .bookmarkFill : .bookmark), Text(String(localized: "videos.save", defaultValue: "Save")))
+          .selected(saved)
+          // YouTube's Save: Watch later and the reader's playlists (the post's bookmark stays its menu's Save).
+          .onPress { if postRequireSession() { showSave = true } }
+        }
+        // The post's menu (PostItem's ⋯), centred in its island: a menu's trigger keeps to the top of what holds it, so a stack of its
+        // own height holds it, the island centring the stack; 4 more a side make it the glyph segment's 44.
+        ButtonGroup {
+          VStack(alignment: .center, spacing: .none) {
+            PostMenuButton(post: post, feedDescriptor: "videos", onArticle: onOpen, onLink: onLink)
+          }
+          .padding(.horizontal, .xs)
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+  }
+
+  /// The description card: the views, when and the boosts in bold, then the words closed at three lines with " more", which
+  /// opens them; open, the long date and "Show less".
+  func description(_ text: String) -> View {
+    let publication = watchPublication(post.metadata.createdAt)
+    let stats = watchStatsLine(views: post.engagement.views, when: publication.relative, boosts: post.engagement.boosts)
+    let more = String(localized: "videos.more", defaultValue: "more")
+    let preview = expanded ? none : watchDescriptionPreview(text, more: more)
+    let length = watchVideoSource(post, index: mediaIndex)?.durationSec ?? 0
+    Card {
+      VStack(alignment: .leading, spacing: .xs) {
+        if !stats.isEmpty {
+          Text(stats).font(.sm).leading("20px").weight(.bold).foregroundStyle(.foreground)
+        }
+        if !text.isEmpty {
+          // A time the words name moves the player there (YouTube's linked timestamps).
+          LinkifiedText(
+            runs: linkTimeRuns(preview ?? linkifyRuns(text), duration: length),
+            onRun: { r in
+              if r.kind == "more" {
+                expanded = true
+              } else if r.kind == "time" {
+                state.seek(post.id, to: Double(r.href) ?? 0)
+              } else {
+                onLink(r.href)
+              }
+            },
+            style: .caption,
+          )
+        }
+        if expanded {
+          if !publication.absolute.isEmpty && publication.absolute != publication.relative {
+            Text(publication.absolute).font(.xs).leading("16px").foregroundStyle(.muted)
+          }
+          Button(String(localized: "common.showLess", defaultValue: "Show less"))
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .onPress { expanded = false }
+        }
+      }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.raisedFill)
+      .corner(.lg)
+      .padding(.horizontal, .md)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    // The closed card opens where it is pressed, as the reference's does; a link in the words keeps its own press.
+    .onPress { if preview != none { expanded = true } }
+  }
+
+  /// The comments card (YouTube's): "Comments 123", then the top comment (the author's avatar and two lines of the words), or
+  /// "Add a comment…" when there is none yet; pressed, the comments open.
+  func commentsCard() -> View {
+    let count = Int(post.engagement.replies ?? 0)
+    Card {
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .center, spacing: .sm) {
+          HStack(alignment: .center, spacing: .sm) {
+            Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground)
+            if count > 0 { Text(count.compact(rounding: .towardZero, locale: "en")).font(.sm).foregroundStyle(.muted) }
+          }
+          .grow()
+          Icon(.arrowDownS).size(.md).foregroundStyle(.muted)
+        }
+        if let top = topComment {
+          HStack(alignment: .center, spacing: .sm) {
+            ProfileHoverCard(username: postHandle(top.user)) {
+              Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+            }
+            Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
+          }
+        } else if session.signedIn && postAcceptsReplies(post.metadata) {
+          Text(String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")).font(.sm).foregroundStyle(.muted)
+        }
+      }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.raisedFill)
+      .corner(.lg)
+      .accessibilityState(expanded: showComments)
+      .padding(.horizontal, .md)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress { showComments = !showComments || !viewport.wide }
+    .label(String(localized: "videos.replies", defaultValue: "Replies"))
+    .testID("watch-replies-card")
+  }
+
+  /// The comments themselves (`VideoComments`): a time a comment names moves this video's player.
+  func comments(inline: Bool) -> View {
+    VideoComments(
+      post: post,
+      count: Int(post.engagement.replies ?? 0),
+      onOpen: onOpen,
+      onLink: onLink,
+      inline: inline,
+      onTime: { seconds in state.seek(post.id, to: seconds) },
+      duration: watchVideoSource(post, index: mediaIndex)?.durationSec ?? 0,
+    )
+  }
+
+  var body: some View {
+    // Until the reader opens it, the warning stands in for the author's words.
+    let warning = state.isRevealed(post.id) ? "" : watchWarning(post)
+    let text = warning.isEmpty ? watchVideoText(title: post.content.title, text: post.content.text) : WatchVideoText(heading: "", description: "")
+    let titleKept = !warning.isEmpty || !(post.content.title ?? "").trimmingStart().trimmingEnd().isEmpty
+    let handle = postHandle(post.user)
+    let named = post.user.name.displayName ?? ""
+    let author = !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)")
+    let heading = !text.heading.isEmpty ? text.heading : (warning.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : warning)
+    let canReply = postAcceptsReplies(post.metadata) || (post.engagement.replies ?? 0) > 0
+    VStack(alignment: .leading, spacing: .md) {
+      // The title, three lines unless the author wrote it.
+      if !text.heading.isEmpty {
+        LinkifiedText(runs: linkifyRuns(text.heading), onRun: { r in onLink(r.href) }, style: .heading, lines: titleKept ? none : 3)
+        .headingLevel(1)
+        .padding(.horizontal, .md)
+      } else {
+        let fallback = Text(heading).font("2xl").leading("28px").weight(.bold).foregroundStyle(.foreground).headingLevel(1)
+        if titleKept { fallback.padding(.horizontal, .md) } else { fallback.lineLimit(3).padding(.horizontal, .md) }
+      }
+      if !author.isEmpty { channel(author, handle) }
+      actions(heading)
+      description(text.description)
+      if showTranscript && viewport.wide {
+        WatchTranscript(postId: post.id, captions: captions(), onClose: { showTranscript = false }, inline: true)
+        .background(.raisedFill)
+        .corner(.lg)
+        .padding(.horizontal, .md)
+      }
+      if canReply {
+        if showComments && viewport.wide { comments(inline: true) } else { commentsCard() }
+      }
+    }
+    .frame(width: .full)
+    .task(id: post.id) { await readTopComment() }
+    .task(id: "\(post.id)|\(session.signedIn)") { if session.signedIn { await saving.read(client, post.id) } }
+    .sheet(
+      showSave,
+      {
+        BottomSheet { SavePlaylistSheet(post: post, model: saving, onClose: { showSave = false }) }
+        .label(String(localized: "watch.save.title", defaultValue: "Save video to…"))
+      },
+      { onDismiss: { showSave = false } },
+    )
+    // On a phone the transcript is a sheet over the page, the video playing above it: a line pressed moves it there.
+    .sheet(
+      showTranscript && !viewport.wide,
+      {
+        BottomSheet { WatchTranscript(postId: post.id, captions: captions()) }
+        .presentationDetents([.fraction(WATCH_COMMENTS_HEIGHT)])
+        .scrollable(false)
+        .label(String(localized: "watch.transcript.title", defaultValue: "Transcript"))
+      },
+      { onDismiss: { showTranscript = false } },
+    )
+    // On a phone the comments are a sheet over the page (YouTube's panel under the player), the video playing above its backdrop.
+    .sheet(
+      showComments && !viewport.wide,
+      {
+        BottomSheet { comments(inline: false) }
+        .presentationDetents([.fraction(WATCH_COMMENTS_HEIGHT)])
+        .scrollable(false)
+        .label(String(localized: "videos.replies", defaultValue: "Replies"))
+      },
+      { onDismiss: { showComments = false } },
+    )
+    .task(id: post.user.id) { await readFollowers() }
+  }
+}

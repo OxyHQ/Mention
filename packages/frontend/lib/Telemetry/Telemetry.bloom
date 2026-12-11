@@ -1,0 +1,161 @@
+// What the reader watched and saw, for the ranking (`utils/feedTelemetry.ts`'s queue and `services/insightsService.ts`'s view): the
+// Watch page, the Clips reel and the feed report through this one module, never on their own.
+//
+// - `POST /feed/mtn/interactions`: a batch of impressions (a post seen, and for how long) and of `video_playback` summaries (how much
+//   of a video played, whether it was finished, whether the viewer swiped away). Everything a surface reports is queued and sent at
+//   most once a second, `FEED_INTERACTION_BATCH_LIMIT` at a time (the backend admits 10 feed requests a second per address; a screenful
+//   crossing the gate together cost one request each). When the app leaves the front the whole queue goes at once, as a beacon
+//   (`HTTPClient.beacon`: the web's keepalive), so closing or hiding the tab never strands it.
+// - `POST /statistics/post/:id/view`: the view of a post its own page shows.
+//
+// Only a signed-in reader reports (an anonymous one has nothing to attribute it to, and the server answers it with nothing), and
+// nothing observed for one account is ever sent with another's credentials: a queued report is dropped when the reader changes.
+
+import Session
+
+/// The most interactions one request carries (`FEED_INTERACTION_BATCH_LIMIT`).
+public let FEED_INTERACTION_BATCH_LIMIT = 50
+/// How long reports wait to be sent together (`FLUSH_INTERVAL_MS`).
+let TELEMETRY_FLUSH_MS = 1000.0
+
+/// One entry of `POST /feed/mtn/interactions` (`FeedInteractionInput`): a ranked interaction with a post (`impression`, `click`…),
+/// or a `video_playback` summary, which names no post.
+public struct FeedInteraction: Codable, Equatable {
+  public let feedDescriptor: String
+  public var postUri: String? = none
+  public let event: String
+  /// An impression's visible time.
+  public var durationMs: Int? = none
+  /// A playback's surface (`clips`, `watch`) and its summary.
+  public var surface: String? = none
+  public var playedMs: Int? = none
+  public var activeMs: Int? = none
+  public var mediaDurationMs: Int? = none
+  public var swipedAway: Bool? = none
+}
+
+/// The request body (`FeedInteractionBatchInput`).
+public struct FeedInteractionBatch: Codable {
+  public let interactions: [FeedInteraction]
+}
+
+/// A queued report and the reader who observed it.
+struct QueuedInteraction {
+  let interaction: FeedInteraction
+  let viewer: String
+}
+
+/// The shared queue's reader: who the session says is signed in.
+@MainActor
+func sessionReader() -> String { MentionSession.shared.accountId ?? "" }
+
+/// The shared queue's sending: the session's client, as a beacon while the app leaves the front.
+@MainActor
+func sessionDeliver(_ batch: [FeedInteraction], _ beacon: Bool) {
+  let body = FeedInteractionBatch.encode(FeedInteractionBatch(interactions: batch))
+  let client = MentionSession.shared.client(language: "")
+  if beacon {
+    Task { await client.beacon("feed/mtn/interactions", json: body) }
+  } else {
+    Task { try? await client.perform(.post, "feed/mtn/interactions", json: body) }
+  }
+}
+
+/// The app's one queue of reports.
+@MainActor
+public final class Telemetry {
+  public static let shared = Telemetry(reader: sessionReader, deliver: sessionDeliver)
+
+  private var pending: [QueuedInteraction] = []
+  private var waiting: Bool = false
+  /// The reader the queue is for: another one drops it.
+  private var viewer: String = ""
+  /// What follows the app's place in front through the queue (the trackers, the playback sessions), told before the queue flushes.
+  private var observers: [Int: (Bool) -> Void] = [:]
+  private var nextObserver: Int = 0
+  private var stopLifecycle: (() -> Void)? = none
+  /// Who is signed in now (`""`: nobody).
+  private let reader: () -> String
+  /// Sends one batch; `beacon` while the app leaves the front.
+  private let deliver: ([FeedInteraction], Bool) -> Void
+
+  public init(reader: () -> String, deliver: ([FeedInteraction], Bool) -> Void) {
+    self.reader = reader
+    self.deliver = deliver
+  }
+
+  /// The reader signed in now, `""` for nobody: what a surface gates its reports on.
+  public var currentReader: String { reader() }
+
+  /// Queues `interaction`, observed for the reader signed in now; nothing when nobody is.
+  public func enqueue(_ interaction: FeedInteraction) {
+    let now = reader()
+    if now.isEmpty { return }
+    if now != viewer {
+      viewer = now
+      pending = []
+    }
+    pending.append(QueuedInteraction(interaction: interaction, viewer: now))
+    schedule()
+  }
+
+  /// Sends one batch now: the queue's first `FEED_INTERACTION_BATCH_LIMIT`, less what another reader observed.
+  public func sendBatch(beacon: Bool = false) {
+    if pending.isEmpty { return }
+    let now = reader()
+    let take = min(pending.count, FEED_INTERACTION_BATCH_LIMIT)
+    let batch = Array(pending.prefix(take)).filter { $0.viewer == now }.map { $0.interaction }
+    pending = Array(pending.dropFirst(take))
+    if !batch.isEmpty { deliver(batch, beacon) }
+  }
+
+  /// Sends the whole queue now (`flushFeedInteractions`): a session that ends, or the app leaving the front (`beacon`).
+  public func flush(beacon: Bool = false) {
+    while !pending.isEmpty { sendBatch(beacon: beacon) }
+  }
+
+  /// How many reports wait.
+  public var queued: Int { pending.count }
+
+  /// The app came to the front (`true`) or left it: each observer is told, then, leaving, the whole queue goes as a beacon (what the
+  /// observers reported on leaving with it).
+  public func lifecycle(_ front: Bool) {
+    for action in Array(observers.values) { action(front) }
+    if !front { flush(beacon: true) }
+  }
+
+  /// Calls `action` each time the app comes to the front (`true`) or leaves it, before the queue flushes; returns what stops it.
+  public func observe(_ action: (Bool) -> Void) -> () -> Void {
+    if stopLifecycle == none {
+      stopLifecycle = AppLifecycle.onChange { front in self.lifecycle(front) }
+    }
+    let key = nextObserver
+    nextObserver = nextObserver + 1
+    observers[key] = action
+    return { self.observers.removeValue(forKey: key) }
+  }
+
+  /// Records a view of the post `postId` its own page shows (`insightsService.trackPostView`), for the reader signed in now.
+  public func recordPostView(_ postId: String) {
+    if postId.isEmpty || reader().isEmpty { return }
+    let client = MentionSession.shared.client(language: "")
+    Task { try? await client.perform(.post, "statistics/post/\(percentEncoded(postId))/view") }
+  }
+
+  /// One flush a window, however many reports come in it. The queue also flushes when the app leaves the front, which needs an
+  /// observer: the first report starts following it.
+  private func schedule() {
+    if stopLifecycle == none {
+      stopLifecycle = AppLifecycle.onChange { front in self.lifecycle(front) }
+    }
+    if waiting { return }
+    waiting = true
+    Task {
+      try? await sleep(for: .milliseconds(TELEMETRY_FLUSH_MS))
+      waiting = false
+      sendBatch()
+      // A batch that hit the limit leaves the rest for the next window.
+      if !pending.isEmpty { schedule() }
+    }
+  }
+}

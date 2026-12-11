@@ -1,0 +1,129 @@
+// A post's article, read in full (`components/Post/PostArticleModal.tsx`): the reader PostItem opens when its article card (or the
+// menu's "Open article") is pressed, over the whole screen: Close at the start of its top row with "Article" centred over it, then the
+// article's title (24/30, bold) and its body (15/22, muted), their links, mentions and tags pressable. The card's own title and body are
+// drawn at once; an article whose body is not on the post is read (`articleService.getArticle`: `GET /articles/:id`), its skeleton
+// meanwhile, never a spinner; a failed read says so, and an article with no body says that instead (`EmptyState`, the writing art).
+
+import Core
+import Illustrations
+import Session
+
+/// The reader's skeleton block and its foot under the article, and the widest the article reads (`articleWrapper`'s 1100).
+let ARTICLE_SKELETON_BLOCK = 180.0
+let ARTICLE_FOOT = 40.0
+let ARTICLE_MAX_WIDTH = 1100.0
+
+/// What `GET /articles/:id` answers (`{ id, postId?, title?, body? }`).
+public struct PostArticle: Codable, Equatable {
+  public var id: String? = none
+  public var postId: String? = none
+  public var title: String? = none
+  public var body: String? = none
+}
+
+/// `GET /articles/:id` (`articleService.getArticle`).
+public func postArticlePath(_ articleId: String) -> String { "/articles/\(percentEncoded(articleId))" }
+
+/// The article as `GET /articles/:id` answers it; none when it cannot be read or does not decode.
+public func readPostArticle(_ client: HTTPClient, _ articleId: String) async -> PostArticle? {
+  guard let response = try? await client.send(.get, postArticlePath(articleId)) else { return none }
+  return try? JSON.decode(PostArticle.self, from: response.text)
+}
+
+/// The reader's title and body: the post's own when it carries the body (`needsFetch` false), else the read article's, each falling back
+/// to the post's.
+public func postArticleShown(title: String?, body: String?, read: PostArticle?) -> PostArticle {
+  let shownTitle = read?.title ?? title ?? ""
+  let shownBody = read?.body ?? body ?? ""
+  return PostArticle(title: shownTitle.trimmingStart().trimmingEnd(), body: shownBody.trimmingStart().trimmingEnd())
+}
+
+/// The full-screen reader of a post's article.
+public struct PostArticleReader: View {
+  let articleId: String?
+  var title: String? = none
+  /// The article's body as the post carries it (its excerpt when it has no body).
+  var text: String? = none
+  /// A link, mention or tag in the article: an address, or the app's path.
+  var onLink: (String) -> Void = { _ in }
+
+  @Environment(\.locale) private var locale
+  /// The article read from the server (only when the post does not carry its body).
+  @State private var read: PostArticle? = none
+  @State private var loading: Bool = false
+  @State private var failed: Bool = false
+
+  /// Read only when there is an article to read and the post does not carry its body (`needsFetch`).
+  func needsRead() -> Bool {
+    guard let id = articleId, !id.isEmpty else { return false }
+    return (text ?? "").trimmingStart().trimmingEnd().isEmpty
+  }
+
+  /// Runs as one text at the article's sizes: its links in the primary ink, pressable.
+  func linked(_ text: String, title: Bool) -> View {
+    let parts = linkifyRuns(text).map { r in r.kind == "" ? Text(r.text) : Text(r.text).foregroundStyle(.primary).onPress { onLink(r.href) } }
+    return title ? Text(..parts).font("24").leading(.close).weight(.bold).foregroundStyle(.foreground)
+      : Text(..parts).font(.md).leading("22px").foregroundStyle(.muted)
+  }
+
+  func skeleton() -> View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "3/4", height: "28").corner(.sm)
+        Skeleton("box").frame(width: "45%", height: "14").corner("6")
+        Skeleton("box").frame(width: .full, height: ARTICLE_SKELETON_BLOCK).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: "14").corner("6").id(index)
+        }
+      }
+      .padding(.lg)
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    let shown = postArticleShown(title: title, body: text, read: read)
+    let shownTitle = shown.title ?? ""
+    let shownBody = shown.body ?? ""
+    VStack(spacing: .none) {
+      if loading {
+        skeleton()
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: .lg) {
+            linked(shownTitle.isEmpty ? String(localized: "post.articleSheet.untitled", defaultValue: "Untitled article") : shownTitle, title: true)
+            if !shownBody.isEmpty {
+              linked(shownBody, title: false)
+            } else if failed {
+              Text(String(localized: "post.articleSheet.loadError", defaultValue: "Failed to load article."))
+              .font("14")
+              .italic()
+              .foregroundStyle(.error)
+            } else {
+              EmptyState(String(localized: "post.articleSheet.emptyBody", defaultValue: "No content provided."))
+              .illustration(WritingIllustration(size: EMPTY_STATE_ART))
+              .style(.compact)
+            }
+          }
+          .padding(.horizontal, .xl)
+          .padding(.top, .xl)
+          .padding(.bottom, ARTICLE_FOOT)
+          .frame(width: .full, maxWidth: ARTICLE_MAX_WIDTH)
+          .alignSelf(.center)
+        }
+        .grow()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .task(id: articleId ?? "") {
+      if !needsRead() { return }
+      loading = true
+      failed = false
+      let found = await readPostArticle(MentionSession.shared.client(language: locale.identifier), articleId ?? "")
+      read = found
+      failed = found == none
+      loading = false
+    }
+    .topToolbar(TopToolbar(String(localized: "post.articleSheet.title", defaultValue: "Article")).titleAlign(.center))
+  }
+}

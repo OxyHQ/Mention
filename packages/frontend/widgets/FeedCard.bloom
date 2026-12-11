@@ -1,0 +1,245 @@
+// The feed card (the original's `feedcard/FeedCardLayout.kt` and `FeedCardStyle.kt`): one post at a time as a full-bleed
+// tonal container, turning over every 30 seconds while the screen is on. Top to bottom: a brand row saying which feed it
+// is, the post's words, and a small byline. The post's picture is the card's background under a 55% scrim, with the
+// words in white over it (the contrast floor for any picture); with no picture the theme's tonal pair stands.
+//
+// Designed per size rather than stretched: under 180dp tall the byline drops the handle; from 320 × 320dp the words are
+// larger. How many lines of words it draws is what its height leaves after the padding, the brand row and the byline,
+// and the brand row is the first thing it gives up for a line.
+
+import Core
+
+/// The card's three designs.
+enum FeedCardSize {
+  case small
+  case medium
+  case large
+}
+
+func feedCardSize(width: Double, height: Double) -> FeedCardSize {
+  if height >= 320 && width >= 320 { return .large }
+  if height >= 180 { return .medium }
+  return .small
+}
+
+/// The words' size per design.
+func feedTextSize(_ size: FeedCardSize) -> Double {
+  switch size {
+  case .small: return 15
+  case .medium: return 17
+  case .large: return 20
+  }
+}
+
+/// What the host keeps of the card's height and Glance does not report (measured on a launcher: 4dp; 8 to spare).
+let hostInset = 8.0
+let avatarSize = 28.0
+let brandMarkSize = 20.0
+let blockSpacing = 8.0
+
+func cardPadding(_ size: FeedCardSize) -> Double {
+  size == .small ? 12 : 16
+}
+
+/// The card's height that is not words: its padding, its byline, and the brand row with its gap when it is drawn.
+func chromeHeight(_ size: FeedCardSize, brandRow: Bool) -> Double {
+  cardPadding(size) * 2 + avatarSize + (brandRow ? brandMarkSize + blockSpacing : 0)
+}
+
+/// One line's height at this design and font scale (a TextView's 1.2 line box).
+func lineHeight(_ size: FeedCardSize, fontScale: Double) -> Double {
+  feedTextSize(size) * (fontScale > 0 ? fontScale : 1) * 1.2
+}
+
+/// Whether the brand row is drawn: only when keeping it costs no line of words.
+func showsBrandRow(_ size: FeedCardSize, height: Double, fontScale: Double) -> Bool {
+  height - hostInset - chromeHeight(size, brandRow: true) >= lineHeight(size, fontScale: fontScale)
+}
+
+/// Lines of words the card has room for; 0 at the smallest placement, where the byline and a picture are the card.
+func textLines(_ size: FeedCardSize, height: Double, fontScale: Double) -> Int {
+  let line = lineHeight(size, fontScale: fontScale)
+  let available = height - hostInset - chromeHeight(size, brandRow: showsBrandRow(size, height: height, fontScale: fontScale))
+  return available < line ? 0 : Int(floor(available / line))
+}
+
+/// `text` cut to what `lines` lines `width` wide hold (0.41em a glyph, measured on prose), at a word where one is near.
+func cardText(_ text: String, _ size: FeedCardSize, width: Double, lines: Int, fontScale: Double) -> String {
+  let glyph = feedTextSize(size) * (fontScale > 0 ? fontScale : 1) * 0.41
+  let budget = Int(floor((width - cardPadding(size) * 2) / glyph)) * lines
+  if budget <= 0 { return "" }
+  if text.count <= budget { return text }
+  let cut = max(0, budget - 1)
+  let head = String(text.prefix(cut))
+  if let space = head.lastIndex(of: " "), Double(space) >= Double(cut) * 0.5 {
+    return "\(String(head.prefix(space)).trimmed())…"
+  }
+  return "\(head.trimmed())…"
+}
+
+/// A feed card: the rotation's post at `tick`, or what stands for it.
+public struct FeedCard: View {
+  let entry: FeedWidgetEntry?
+  let width: Double
+  let height: Double
+  let tick: Int
+  let fontScale: Double
+  /// "TRENDING" or "FOLLOWING".
+  let eyebrow: String
+  /// Before the first read; never in place of a rotation.
+  let emptyMessage: String
+  /// The feed in the app, where the empty and signed-out cards' button goes.
+  let feedURL: String
+
+  var body: some View {
+    let posts = entry?.posts ?? []
+    let size = feedCardSize(width: width, height: height)
+    let pad = cardPadding(size)
+    if entry?.signedOut == true {
+      FeedCardMessage(
+        message: String(localized: "homeWidgets.feed.signedOut", defaultValue: "Sign in to see the accounts you follow"),
+        feedURL: feedURL,
+      ).padding(pad).frame(width: .full, height: .full).background(.primarySubtle)
+    } else if posts.isEmpty {
+      FeedCardMessage(message: emptyMessage, feedURL: feedURL).padding(pad).frame(width: .full, height: .full).background(.primarySubtle)
+    } else {
+      let post = posts[((tick % posts.count) + posts.count) % posts.count]
+      let lines = textLines(size, height: height, fontScale: fontScale)
+      let text = cardText(post.text, size, width: width, lines: lines, fontScale: fontScale)
+      let described = String(
+        localized: "homeWidgets.feed.cardDescription",
+        args: [
+          "text": text.isEmpty ? String(localized: "homeWidgets.feed.noText", defaultValue: "A post with no text") : text,
+          "author": post.authorName,
+        ],
+        defaultValue: "{text}. Posted by {author}.",
+      )
+      // The whole card is one tap target, its press drawn over the whole widget.
+      VStack {
+        ZStack {
+          if let image = post.image {
+            Image(image).contentFit(.cover).frame(width: .full, height: .full).label(post.imageAlt ?? "")
+            VStack {}.frame(width: .full, height: .full).background("black/55")
+          }
+          FeedPost(post: post, text: text, size: size, lines: lines, height: height, fontScale: fontScale, eyebrow: eyebrow, overImage: post.image != none)
+            .padding(pad)
+            .frame(width: .full, height: .full)
+        }.alignment(.topLeading).frame(width: .full, height: .full)
+      }
+        .frame(width: .full, height: .full)
+        .background(.primarySubtle)
+        .link("\(mentionWebBase)/p/\(post.id)")
+        .label(described)
+    }
+  }
+}
+
+/// The brand row, the words and the byline: the words take what the brand row and byline leave.
+struct FeedPost: View {
+  let post: WidgetPost
+  let text: String
+  let size: FeedCardSize
+  let lines: Int
+  let height: Double
+  let fontScale: Double
+  let eyebrow: String
+  let overImage: Bool
+
+  var body: some View {
+    let brand = showsBrandRow(size, height: height, fontScale: fontScale)
+    VStack {
+      if brand {
+        HStack {
+          Text(eyebrow).font(.xs).weight(.medium).foreground(overImage ? .white : .primaryText).lines(1).grow()
+          Image("widget-brand").frame(width: .xl, height: .xl).foreground(overImage ? .white : .primaryText)
+        }.spacing("6").align(.center).frame(width: .full)
+      }
+      VStack {
+        if !text.isEmpty && lines > 0 {
+          Text(text)
+            .font(size == .small ? "md" : size == .medium ? "lg" : "xl")
+            .weight(.medium)
+            .foreground(overImage ? .white : .primaryText)
+            .lines(lines)
+        }
+      }.frame(width: .full).grow()
+      FeedByline(post: post, small: size == .small, overImage: overImage)
+    }.spacing(.sm).frame(width: .full, height: .full)
+  }
+}
+
+/// Who wrote it, small and secondary: the avatar (or nothing), the name, and the handle from the medium design up.
+struct FeedByline: View {
+  let post: WidgetPost
+  let small: Bool
+  let overImage: Bool
+
+  var body: some View {
+    HStack {
+      if let avatar = post.avatar {
+        Image(avatar).contentFit(.cover).frame(width: "28", height: "28").corner(.full)
+      }
+      Text(post.authorName).font(.sm).weight(.medium).foreground(overImage ? .white : .primaryText).lines(1)
+      if !small && !post.authorHandle.isEmpty {
+        Text("@\(post.authorHandle)").font(.xs).foreground(overImage ? .white : .primaryText).lines(1).grow()
+      }
+    }.spacing(.sm).align(.center).frame(width: .full)
+  }
+}
+
+/// The card before its first read, or signed out: what it says, and a button into the app's feed.
+struct FeedCardMessage: View {
+  let message: String
+  let feedURL: String
+
+  var body: some View {
+    VStack {
+      Text(message).font("16").weight(.medium).foreground(.primaryText).textAlign(.center).lines(2)
+      Button(String(localized: "homeWidgets.openApp", defaultValue: "Open Mention")).link(feedURL)
+    }.spacing(.sm).align(.center).justify(.center).frame(width: .full, height: .full)
+  }
+}
+
+/// The trending-posts widget: Explore's rotation.
+public struct TrendingPostsWidget: View {
+  let entry: FeedWidgetEntry?
+  let width: Double
+  let height: Double
+  let tick: Int
+  var fontScale: Double = 1
+
+  var body: some View {
+    FeedCard(
+      entry: entry,
+      width: width,
+      height: height,
+      tick: tick,
+      fontScale: fontScale,
+      eyebrow: String(localized: "homeWidgets.posts.eyebrow", defaultValue: "TRENDING"),
+      emptyMessage: String(localized: "homeWidgets.posts.empty", defaultValue: "No posts yet"),
+      feedURL: "\(mentionWebBase)/explore",
+    )
+  }
+}
+
+/// The following widget: the reader's own timeline, signed in.
+public struct FollowingWidget: View {
+  let entry: FeedWidgetEntry?
+  let width: Double
+  let height: Double
+  let tick: Int
+  var fontScale: Double = 1
+
+  var body: some View {
+    FeedCard(
+      entry: entry,
+      width: width,
+      height: height,
+      tick: tick,
+      fontScale: fontScale,
+      eyebrow: String(localized: "homeWidgets.following.eyebrow", defaultValue: "FOLLOWING"),
+      emptyMessage: String(localized: "homeWidgets.following.empty", defaultValue: "Nothing here yet"),
+      feedURL: "\(mentionWebBase)/",
+    )
+  }
+}

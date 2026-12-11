@@ -1,0 +1,9 @@
+import Composer
+
+/// `/compose`: a new post (the FAB, the sidebar's New Post). Signed in the composer, signed out the sign-in page, the composer's
+/// skeleton while the session is said (`ComposeScreen`).
+struct Compose: View {
+  var body: some View {
+    ComposeScreen()
+  }
+}

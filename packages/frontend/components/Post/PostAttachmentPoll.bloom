@@ -1,0 +1,42 @@
+// A post's own poll with no live poll behind it (components/Post/Attachments/PostAttachmentPoll.tsx, its `pollData` branch;
+// the live one is PostPollLive.bloom's `PostPollCell`).
+
+import Core
+import MentionTypes
+
+/// `PostAttachmentPoll` without a live poll (its `pollData` branch): a `border border-border rounded-[15px]
+/// overflow-hidden` frame holding a `bg-muted p-4` view, the question (`text-base font-bold mb-3`) and each
+/// option in a `bg-card border border-border p-3 rounded-lg mb-2` view (`text-sm`).
+struct PostPollCard: View {
+  let poll: PollData
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      // The question, the options 12 under it and 8 apart; 24 under the last (the TS's 16 and each option's 8).
+      VStack(alignment: .leading, spacing: .md) {
+        Text(poll.question).font("16").leading("24px").weight(.bold)
+        VStack(alignment: .leading, spacing: .sm) {
+        for option in poll.options {
+          VStack(alignment: .leading, spacing: .none) { Text(option).font("14").leading("20px") }
+          .padding(.all, .md)
+          .background(.card)
+          .border(.border, .thin)
+          .corner(.lg)
+          // Each option spans the card (a column's items stretch).
+          .alignSelf(.stretch)
+        }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, "2xl")
+      .background(.mutedFill)
+      .alignSelf(.stretch)
+    }
+    .frame(width: .full)
+    .border(.border, .thin)
+    .corner("15")
+    // `overflow-hidden`.
+    .clipped()
+  }
+}

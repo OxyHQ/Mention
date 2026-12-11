@@ -1,0 +1,143 @@
+// The Videos tab's filters (YouTube's search filters), each one a parameter `GET /search` takes (`services/search/videoSearchFilters.ts`,
+// `@mention/shared-types` `PostSearchVideoFilters`): how long the video is (`duration`: under 4 minutes, 4 to 20, over 20), when it was
+// posted (`uploadDate`: the last hour, today, this week, this month, this year), the order (`sort`: relevance, newest, most viewed) and its
+// shape (`orientation`: wide or tall). The tab asks only for posts with a video (`mediaType=video`). The filters are the screen's own
+// state, never the address's: the address names the search, not how it is narrowed. Pure: one source for the web and Android.
+
+/// A video's length (`VIDEO_SEARCH_DURATIONS`): under 4 minutes, 4 to 20, over 20.
+public enum VideoSearchDuration: String, CaseIterable {
+  case short
+  case medium
+  case long
+}
+
+/// How far back a video was posted (`SEARCH_UPLOAD_DATES`).
+public enum VideoSearchUploadDate: String, CaseIterable {
+  case hour
+  case today
+  case week
+  case month
+  case year
+}
+
+/// The order of the results (`POST_SEARCH_SORTS`): relevance is the server's own and sends nothing.
+public enum VideoSearchSort: String, CaseIterable {
+  case relevance
+  case date
+  case views
+}
+
+/// A video's shape (`VIDEO_SEARCH_ORIENTATIONS`): wide, or tall (a clip).
+public enum VideoSearchOrientation: String, CaseIterable {
+  case landscape
+  case vertical
+}
+
+/// The Videos tab's narrowing; none in a group is "any".
+public struct VideoSearchFilters: Equatable {
+  public var duration: VideoSearchDuration? = none
+  public var uploadDate: VideoSearchUploadDate? = none
+  public var sort: VideoSearchSort = .relevance
+  public var orientation: VideoSearchOrientation? = none
+
+  /// What the cache of a page is keyed by.
+  public var key: String {
+    "\(duration?.rawValue ?? "")|\(uploadDate?.rawValue ?? "")|\(sort.rawValue)|\(orientation?.rawValue ?? "")"
+  }
+
+  /// Whether any group narrows the results or changes their order.
+  public var isActive: Bool { duration != none || uploadDate != none || sort != .relevance || orientation != none }
+}
+
+/// The query parameters of the Videos tab (`videoSearchParams`): posts with a video, then each filter set.
+public func videoSearchParams(_ filters: VideoSearchFilters) -> [String: String] {
+  var params: [String: String] = ["mediaType": "video"]
+  if let duration = filters.duration { params["duration"] = duration.rawValue }
+  if let date = filters.uploadDate { params["uploadDate"] = date.rawValue }
+  if filters.sort != .relevance { params["sort"] = filters.sort.rawValue }
+  if let orientation = filters.orientation { params["orientation"] = orientation.rawValue }
+  return params
+}
+
+/// The filters with the group `group` (`duration`, `uploadDate`, `sort`, `orientation`) set to `value` (empty: any, relevance for the sort);
+/// a value the group does not know leaves it as it was.
+public func videoSearchFiltersSetting(_ filters: VideoSearchFilters, _ group: String, _ value: String) -> VideoSearchFilters {
+  var next = filters
+  switch group {
+  case "duration":
+    next.duration = value.isEmpty ? none : VideoSearchDuration(rawValue: value) ?? filters.duration
+  case "uploadDate":
+    next.uploadDate = value.isEmpty ? none : VideoSearchUploadDate(rawValue: value) ?? filters.uploadDate
+  case "sort":
+    next.sort = value.isEmpty ? .relevance : VideoSearchSort(rawValue: value) ?? filters.sort
+  case "orientation":
+    next.orientation = value.isEmpty ? none : VideoSearchOrientation(rawValue: value) ?? filters.orientation
+  default:
+    break
+  }
+  return next
+}
+
+public func videoDurationLabel(_ value: VideoSearchDuration) -> String {
+  switch value {
+  case .short:
+    return String(localized: "search.videoFilters.short", defaultValue: "Under 4 minutes")
+  case .medium:
+    return String(localized: "search.videoFilters.medium", defaultValue: "4–20 minutes")
+  case .long:
+    return String(localized: "search.videoFilters.long", defaultValue: "Over 20 minutes")
+  }
+}
+
+public func videoUploadDateLabel(_ value: VideoSearchUploadDate) -> String {
+  switch value {
+  case .hour:
+    return String(localized: "search.videoFilters.hour", defaultValue: "Last hour")
+  case .today:
+    return String(localized: "search.videoFilters.today", defaultValue: "Today")
+  case .week:
+    return String(localized: "search.videoFilters.week", defaultValue: "This week")
+  case .month:
+    return String(localized: "search.videoFilters.month", defaultValue: "This month")
+  case .year:
+    return String(localized: "search.videoFilters.year", defaultValue: "This year")
+  }
+}
+
+public func videoSortLabel(_ value: VideoSearchSort) -> String {
+  switch value {
+  case .relevance:
+    return String(localized: "search.videoFilters.relevance", defaultValue: "Relevance")
+  case .date:
+    return String(localized: "search.videoFilters.date", defaultValue: "Upload date")
+  case .views:
+    return String(localized: "search.videoFilters.views", defaultValue: "View count")
+  }
+}
+
+public func videoOrientationLabel(_ value: VideoSearchOrientation) -> String {
+  switch value {
+  case .landscape:
+    return String(localized: "search.videoFilters.landscape", defaultValue: "Horizontal")
+  case .vertical:
+    return String(localized: "search.videoFilters.vertical", defaultValue: "Vertical")
+  }
+}
+
+/// One filter in force, as its chip shows it: the group it belongs to and what it says. Pressing the chip clears its group.
+public struct VideoSearchActiveFilter: Equatable {
+  public let group: String
+  public let label: String
+}
+
+/// The filters in force, in the menu's order (upload date, duration, orientation, then the order when it is not relevance).
+public func videoSearchActiveFilters(_ filters: VideoSearchFilters) -> [VideoSearchActiveFilter] {
+  var out: [VideoSearchActiveFilter] = []
+  if let date = filters.uploadDate { out.append(VideoSearchActiveFilter(group: "uploadDate", label: videoUploadDateLabel(date))) }
+  if let duration = filters.duration { out.append(VideoSearchActiveFilter(group: "duration", label: videoDurationLabel(duration))) }
+  if let orientation = filters.orientation {
+    out.append(VideoSearchActiveFilter(group: "orientation", label: videoOrientationLabel(orientation)))
+  }
+  if filters.sort != .relevance { out.append(VideoSearchActiveFilter(group: "sort", label: videoSortLabel(filters.sort))) }
+  return out
+}

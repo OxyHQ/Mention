@@ -1,0 +1,43 @@
+import Activity
+
+test("pokes: an entry needs its person's id; counts and poke-backs are read") {
+  let body = try JSON.parse(
+    "{\"pokes\":[{\"id\":\"k1\",\"user\":{\"id\":\"u1\",\"username\":\"ana\",\"name\":{\"displayName\":\"Ana\"}},\"pokeCount\":3,\"pokedBack\":true,\"createdAt\":\"2026-12-10T10:00:00.000Z\"},{\"id\":\"k2\",\"user\":{}}]}",
+  )
+  let entries = pokeEntries(body, key: "pokes")
+  #expect(entries.count == 1)
+  #expect(entries[0].person.displayName == "Ana")
+  #expect(entries[0].count == 3)
+  #expect(entries[0].pokedBack == true)
+  let suggested = pokeEntries(try JSON.parse("{\"suggestions\":[{\"user\":{\"id\":\"u2\"}}]}"), key: "suggestions")
+  #expect(suggested[0].id == "u2")
+  #expect(suggested[0].count == 1)
+}
+
+test("private mentions: a page of conversations, the mention markup read as its label") {
+  let body = try JSON.parse(
+    "{\"items\":[{\"rootId\":\"r1\",\"lastActivityAt\":\"2026-12-10T10:00:00.000Z\",\"postCount\":2,\"participantIds\":[\"a\",\"b\"],\"latestPost\":{\"user\":{\"id\":\"a\",\"username\":\"ana\"},\"content\":{\"text\":\"hi [@Bo](https://mention.org/@bo)\"}}},{\"lastActivityAt\":\"\"}],\"hasMore\":true,\"nextCursor\":\"c\"}",
+  )
+  let page = privateConversationsPage(body)
+  #expect(page.items.count == 1)
+  #expect(page.items[0].participantIds == ["a", "b"])
+  #expect(page.items[0].author?.username == "ana")
+  #expect(page.items[0].text.contains("](") == false)
+  #expect(page.nextCursor == "c")
+}
+
+test("a conversation's title names two, then the rest") {
+  #expect(privateConversationTitle(["Ana"], total: 1) == "Ana")
+  #expect(privateConversationTitle(["Ana"], total: 3) == "Ana and 2 more")
+  #expect(privateConversationTitle(["Ana", "@bo"], total: 2) == "Ana and @bo")
+  #expect(privateConversationTitle(["Ana", "@bo"], total: 4) == "Ana, @bo and 2 more")
+  #expect(privateConversationTitle(["", ""], total: 2) == "Private mentions")
+}
+
+test("an invite's state comes from the post's viewer state") {
+  #expect(collabInviteState(["collabInvitePending": Bool.encode(true)]) == "pending")
+  #expect(collabInviteState(["isCollaborator": Bool.encode(true)]) == "accepted")
+  #expect(collabInviteState(["viewerRole": String.encode("collaborator")]) == "declined")
+  #expect(collabInviteState(["viewerRole": String.encode("owner")]) == none)
+  #expect(collabInviteState(none) == none)
+}

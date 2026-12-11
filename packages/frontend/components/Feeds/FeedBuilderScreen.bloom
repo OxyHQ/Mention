@@ -1,0 +1,789 @@
+// The custom-feed builder (`components/feeds/FeedBuilder.tsx`), the one form of `/feeds/new` and `/feeds/<id>/edit`. Its toolbar
+// has the title (New feed, Edit feed) and Create / Save changes. Under it: the title and the description in a card, Visibility (Public),
+// the ranking mode (Ranked, Latest), then the module catalog (`GET /feed/modules`) as cards grouped by category: Sources, Filters, and
+// in ranked mode the ranking signals. A module's switch turns it on and opens its params, each drawn from its descriptor (a switch, a
+// slider, a single choice, chips or a tag field) or, with none, from its schema type. The accounts source is the people picker. Save
+// sends the definition (`POST /feeds`, then `PUT /feeds/:id`), and once saved the feed's preview shows under it.
+//
+// Editing (`app/(app)/feeds/[id]/edit.tsx`) reads the feed first and is its owner's alone ("You can't edit this feed."). Both need an
+// account (`SessionGate`) and sit in the supervised-account gate.
+
+import Core
+import Feed
+import Home
+import Illustrations
+import Lists
+import Profile
+import Session
+import SettingsDialog
+
+let feedBuilderSizes = defineTokens({ space: { check: 20 }, avatarSize: { row: 36 } })
+
+func feedBuilderTitle(editing: Bool) -> String {
+  editing
+    ? String(localized: "feeds.builder.editTitle", defaultValue: "Edit feed")
+    : String(localized: "feeds.builder.createTitle", defaultValue: "New feed")
+}
+
+func feedBuilderSignInLabel() -> String {
+  String(localized: "feeds.builder.signInRequired", defaultValue: "Sign in to build a feed")
+}
+
+func feedBuilderSignInDescription() -> String {
+  String(
+    localized: "feeds.builder.signInRequiredDesc",
+    defaultValue: "Custom feeds are saved to your account, so you can pin and share them.",
+  )
+}
+
+/// A builder page: its scroller under the title and Back, and the toolbar's action when there is one.
+func feedBuilderPage(_ title: String, _ inner: View, action: View? = none) -> View {
+  ScrollView { inner.frame(width: .full) }
+  .frame(width: .full)
+  .topToolbar(
+    TopToolbar(title).presentation(.floating).backLabel(String.common(.back)).toolbar(Group { if let action { action } }).inPage(),
+  )
+}
+
+/// The builder while the session, the check, the feed or the catalog is read (`BuilderLoading`): the form's skeleton.
+struct FeedBuilderSkeletonPage: View {
+  let editing: Bool
+
+  var body: some View { feedBuilderPage(feedBuilderTitle(editing: editing), FormSkeleton().padding(.all, .lg)) }
+}
+
+public struct FeedNewScreen: View {
+  var body: some View {
+    SessionGate(
+      title: feedBuilderTitle(editing: false),
+      label: feedBuilderSignInLabel(),
+      description: feedBuilderSignInDescription(),
+      pending: FeedBuilderSkeletonPage(editing: false),
+    ) {
+      ListsFeatureGate(title: feedBuilderTitle(editing: false), pending: FeedBuilderSkeletonPage(editing: false)) {
+        FeedBuilder(feedId: none, initial: none)
+      }
+    }
+  }
+}
+
+public struct FeedEditScreen: View {
+  let id: String
+
+  var body: some View {
+    SessionGate(
+      title: feedBuilderTitle(editing: true),
+      label: feedBuilderSignInLabel(),
+      description: feedBuilderSignInDescription(),
+      pending: FeedBuilderSkeletonPage(editing: true),
+    ) {
+      ListsFeatureGate(title: feedBuilderTitle(editing: true), pending: FeedBuilderSkeletonPage(editing: true)) {
+        FeedEditLoader(id: id)
+      }
+    }
+  }
+}
+
+/// `EditFeedScreen`: the feed read and its owner checked, then the builder with the stored definition.
+struct FeedEditLoader: View {
+  let id: String
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var feed: FeedDetail? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+
+  func load() async {
+    do {
+      let read = feedDetail(try await feedsSend(feedDetailRequest(id), client))
+      feed = read
+      failed = false
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  func owner(_ shown: FeedDetail) -> Bool {
+    if let me = session.accountId, let owner = shown.ownerOxyUserId { return me == owner }
+    return false
+  }
+
+  func refused(_ inner: View) -> View {
+    ScrollView { inner }
+    .contentGrows()
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(feedBuilderTitle(editing: true))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+  }
+
+  var body: some View {
+    Group {
+      if loading {
+        FeedBuilderSkeletonPage(editing: true)
+      } else if let shown = feed, owner(shown) {
+        FeedBuilder(feedId: id, initial: shown)
+      } else if failed {
+        refused(
+          EmptyState(String(localized: "common.error", defaultValue: "Error"))
+          .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+          .description(String(localized: "common.tryAgain", defaultValue: "Please try again."))
+          .action(
+            Button(String.common(.retry)).onPress {
+              loading = true
+              Task { await load() }
+            },
+          ),
+        )
+      } else {
+        refused(
+          EmptyState(String(localized: "feeds.builder.notAllowed", defaultValue: "You can't edit this feed."))
+          .illustration(PrivacyIllustration(size: EMPTY_STATE_ART)),
+        )
+      }
+    }
+    .task(id: "\(id)|\(session.accountId ?? "")") { await load() }
+  }
+}
+
+/// The builder's state (`FeedBuilder`'s hooks): the form, the three module lists, the tags typed and not committed, the accounts.
+@MainActor
+@Observable
+final class FeedBuilderStore {
+  var title: String = ""
+  var details: String = ""
+  var isPublic: Bool = true
+  var mode: String = "chronological"
+  var sources: [String: FeedModuleState] = [:]
+  var filters: [String: FeedModuleState] = [:]
+  var signals: [String: FeedModuleState] = [:]
+  var drafts: [String: String] = [:]
+  var accounts: [ListPerson] = []
+  var savedId: String? = none
+  var previewKey: Int = 0
+  var saving: Bool = false
+  var catalog: FeedModuleCatalog? = none
+  var catalogLoading: Bool = true
+  /// The authors the stored `accounts` source names, to resolve once.
+  var initialAuthors: [String] = []
+
+  init(feedId: String?, initial: FeedDetail?) {
+    savedId = feedId
+    if let feed = initial {
+      title = feed.title
+      details = feed.description ?? ""
+      isPublic = feed.isPublic
+      mode = feed.mode == "ranked" ? "ranked" : "chronological"
+      sources = feedModuleStates(feed.sources)
+      filters = feedModuleStates(feed.filters)
+      signals = feedModuleStates(feed.signals)
+      initialAuthors = feedStrings(feed.sources.first(where: { $0.module == "accounts" })?.params["authorIds"])
+    }
+  }
+
+  func states(_ kind: String) -> [String: FeedModuleState] {
+    kind == "sources" ? sources : kind == "filters" ? filters : signals
+  }
+
+  func setStates(_ kind: String, _ next: [String: FeedModuleState]) {
+    if kind == "sources" {
+      sources = next
+    } else if kind == "filters" {
+      filters = next
+    } else {
+      signals = next
+    }
+  }
+
+  func toggle(_ kind: String, _ id: String, _ on: Bool) {
+    var next = states(kind)
+    var state = next[id] ?? FeedModuleState()
+    state.enabled = on
+    next[id] = state
+    setStates(kind, next)
+  }
+
+  /// A param changed (`paramSource` and the others): the module turned on with it; none removes the value.
+  func param(_ kind: String, _ id: String, _ key: String, _ value: JSONValue?) {
+    var next = states(kind)
+    var state = next[id] ?? FeedModuleState(enabled: true)
+    if let value { state.params[key] = value } else { state.params[key] = JSONValue.null }
+    next[id] = state
+    setStates(kind, next)
+  }
+
+  func setDraft(_ key: String, _ text: String) {
+    if text.isEmpty {
+      drafts = drafts.filter { $0.key != key }
+    } else {
+      drafts[key] = text
+    }
+  }
+
+  var canSave: Bool { !title.trimmed().isEmpty && catalog != none }
+
+  func loadCatalog(_ client: HTTPClient) async {
+    catalogLoading = true
+    do {
+      catalog = feedModuleCatalog(try await feedsSend(feedModulesRequest(), client))
+    } catch {
+      if isCancelled(error) { return }
+      catalog = none
+    }
+    catalogLoading = false
+  }
+
+  /// The stored `accounts` source's people (`users.getMany`), once.
+  func resolveAuthors(mention: HTTPClient, oxy: HTTPClient) async {
+    if initialAuthors.isEmpty || !accounts.isEmpty { return }
+    var found: [ListPerson] = []
+    for request in listUsersRequests(initialAuthors) {
+      if let body = try? await listsSend(request, mention: mention, oxy: oxy) { found.append(contentsOf: listPeople(body)) }
+    }
+    accounts = listPeopleInOrder(initialAuthors, found)
+  }
+
+  /// `handleSave`: the uncommitted tags folded in, the definition built and sent; the preview read again once saved.
+  func save(_ client: HTTPClient) async {
+    guard let modules = self.catalog else { return }
+    if title.trimmed().isEmpty {
+      toast(String(localized: "feeds.builder.needsTitle", defaultValue: "Give your feed a title"), type: "error")
+      return
+    }
+    let nextSources = feedMergeDrafts("sources", modules.sources, sources, drafts)
+    let nextFilters = feedMergeDrafts("filters", modules.filters, filters, drafts)
+    let nextSignals = feedMergeDrafts("signals", modules.signals, signals, drafts)
+    sources = nextSources
+    filters = nextFilters
+    signals = nextSignals
+    drafts = [:]
+    let sourceRefs = feedModuleRefsJSON(modules.sources, nextSources, authorIds: accounts.map { $0.id })
+    if sourceRefs.isEmpty {
+      toast(String(localized: "feeds.builder.needsSource", defaultValue: "Enable at least one source"), type: "error")
+      return
+    }
+    let payload = feedSavePayload(
+      title: title,
+      description: details,
+      isPublic: isPublic,
+      mode: mode,
+      sources: sourceRefs,
+      signals: feedModuleRefsJSON(modules.signals, nextSignals),
+      filters: feedModuleRefsJSON(modules.filters, nextFilters),
+    )
+    saving = true
+    do {
+      if let id = savedId {
+        let _ = try await feedsSend(updateFeedRequest(id, payload), client)
+      } else {
+        savedId = createdFeedId(try await feedsSend(createFeedRequest(payload), client))
+      }
+      previewKey += 1
+      toast(String(localized: "feeds.builder.saved", defaultValue: "Feed saved"), type: "success")
+    } catch {
+      toast(String(localized: "feeds.builder.saveFailed", defaultValue: "Couldn't save the feed"), type: "error")
+    }
+    saving = false
+  }
+}
+
+/// The form (`FeedBuilder`).
+struct FeedBuilder: View {
+  let feedId: String?
+  let initial: FeedDetail?
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @State private var store: FeedBuilderStore = FeedBuilderStore(feedId: none, initial: none)
+  @State private var ready: Bool = false
+  @State private var search = ListPeopleSearch(limit: 8)
+
+  func saveButton() -> View {
+    Button(
+      store.savedId != none
+        ? String(localized: "feeds.builder.saveChanges", defaultValue: "Save changes")
+        : String(localized: "feeds.builder.create", defaultValue: "Create"),
+    )
+    .size(.compact)
+    .disabled(!store.canSave)
+    .loading(store.saving)
+    .onPress { Task { await store.save(client) } }
+  }
+
+  /// A section's heading and its line (`text-[15px] font-bold mt-4 mb-1`, `text-[13px] text-muted-foreground mb-2`).
+  func heading(_ title: String, _ line: String? = none) -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(title).font(.md).weight(.bold).role(.header)
+      if let line { Text(line).font(.sm).foreground(.muted) }
+    }
+    .padding(.top, .lg)
+    .padding(.bottom, .xs)
+    .frame(width: .full)
+  }
+
+  /// A grouped section with its title above and its note under it (`GroupedSection`'s `title` and `footer`).
+  /// Bloom's grouped-section head: 11, semibold, uppercased and tracked, muted, 20 in; the note 12, muted, 20 in.
+  func grouped(_ title: String, _ footer: String, _ rows: View) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font("11").weight(.semibold).textCase(.uppercase).tracking(.wide).foreground(.muted).padding(.horizontal, .xl).role(.header)
+      rows
+      Text(footer).font(.xs).foreground(.muted).padding(.horizontal, .xl)
+    }
+    .padding(.top, .md)
+    .frame(width: .full)
+  }
+
+  func details() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      listField(
+        String(localized: "feeds.builder.titleLabel", defaultValue: "Title"),
+        TextField($store.title, String(localized: "feeds.builder.titleLabel", defaultValue: "Title"))
+        .placeholder(String(localized: "feeds.builder.titlePlaceholder", defaultValue: "My awesome feed"))
+        .maxLength(FEED_MAX_TITLE),
+      )
+      Divider()
+      listField(
+        String(localized: "feeds.builder.descriptionLabel", defaultValue: "Description"),
+        TextEditor($store.details)
+        .placeholder(String(localized: "feeds.builder.descriptionPlaceholder", defaultValue: "What is this feed about?"))
+        .maxLength(FEED_MAX_DESCRIPTION)
+        .rows(2),
+      )
+    }
+    .padding(.all, .lg)
+    .background(.mutedFill)
+    .corner(.lg)
+    .frame(width: .full)
+  }
+
+  func modeRow(_ value: String, _ label: String) -> View {
+    GroupedSectionItem(label)
+    .trailing(store.mode == value ? Icon(.check).size(.md).foregroundStyle(.primary) : Text("").frame(width: feedBuilderSizes.space.check, height: feedBuilderSizes.space.check))
+    .onPress { store.mode = value }
+  }
+
+  /// The accounts source's picker (`AccountPicker`): the picked people with their remove, the search and its results with Add.
+  func accountPicker() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(String(localized: "feeds.builder.addAccounts", defaultValue: "Add accounts")).font(.sm).weight(.semibold)
+      for person in store.accounts {
+        HStack(alignment: .center, spacing: .md) {
+          Avatar(oxyImageURL(person.avatar, variant: "thumb") ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
+          VStack(alignment: .leading, spacing: .none) {
+            Text(person.displayName ?? person.username).font(.md).weight(.semibold).lines(1)
+            Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)
+          }
+          .flex("1")
+          Button(Icon(.closeCircle))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .shape(.circle)
+          .size(.compact)
+          .label(String(localized: "feeds.builder.removeAccount", args: ["user": person.username], defaultValue: "Remove {user}"))
+          .onPress { store.accounts = store.accounts.filter { $0.id != person.id } }
+        }
+        .id("picked-\(person.id)")
+      }
+      Search($search.query)
+      .label(String(localized: "feeds.builder.searchAccounts", defaultValue: "Search people"))
+      .onClearText { search.query = "" }
+      if search.shown.isEmpty {
+        ListPeopleSearchFeedback(search: search)
+      } else {
+        for person in search.shown {
+          Card {
+            HStack(alignment: .center, spacing: .md) {
+              Avatar(oxyImageURL(person.avatar, variant: "thumb") ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
+              VStack(alignment: .leading, spacing: .none) {
+                Text(person.displayName ?? person.username).font(.md).weight(.semibold).lines(1)
+                Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)
+              }
+              .flex("1")
+              Text(String(localized: "feeds.builder.add", defaultValue: "Add"))
+              .font(.sm)
+              .weight(.semibold)
+              .padding(.horizontal, .md)
+              .padding(.vertical, .xs)
+              .border(.border, .thin)
+              .corner("10")
+            }
+            .padding(.vertical, "6")
+            .frame(width: .full)
+          }
+          .style(.plain)
+          .frame(width: .full)
+          .onPress {
+            if !store.accounts.contains(where: { $0.id == person.id }) { store.accounts.append(person) }
+            search.query = ""
+          }
+          .id("found-\(person.id)")
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  /// A param's label (`useParamLabel`): its catalog key, its English default.
+  func paramLabel(_ descriptor: FeedParamDescriptor) -> String {
+    descriptor.labelKey.isEmpty ? descriptor.label : String(localized: descriptor.labelKey, defaultValue: descriptor.label)
+  }
+
+  /// A boolean param (`BooleanParamRow`): the label and Bloom's switch.
+  func booleanRow(_ label: String, _ on: Bool, _ set: (Bool) -> Void) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Text(label).font(.sm).weight(.semibold).flex("1")
+      Toggle(Binding(get: on, set: { value in set(value) })).label(label)
+    }
+    .frame(width: .full)
+  }
+
+  /// A tag field (`ChipInput`): the committed tags as chips with their remove, and the field whose text Enter or a comma commits; what
+  /// is typed and never committed is kept as the builder's draft, which Save folds in.
+  func tagField(_ kind: String, _ module: String, _ param: String, _ label: String, _ values: [String], max: Int?) -> View {
+    let key = feedDraftKey(kind, module, param)
+    let commit = {
+      if let next = feedCommitTag(values, store.drafts[key] ?? "", max: max) {
+        store.param(kind, module, param, Array.encode(next, { String.encode($0) }))
+      }
+      store.setDraft(key, "")
+    }
+    return listField(
+      label,
+      VStack(alignment: .leading, spacing: .sm) {
+        if !values.isEmpty {
+          HStack(spacing: .xs) {
+            for tag in values {
+              Chip(Text(tag))
+              .size(.sm)
+              .onClose { store.param(kind, module, param, Array.encode(values.filter { $0 != tag }, { String.encode($0) })) }
+              .id(tag)
+            }
+          }
+          .wrap()
+        }
+        TextField(
+          Binding(
+            get: store.drafts[key] ?? "",
+            set: {
+              text in
+              if text.hasSuffix(",") {
+                store.setDraft(key, String(text.dropLast()))
+                commit()
+              } else {
+                store.setDraft(key, text)
+              }
+            },
+          ),
+          label,
+        )
+        .placeholder(String(localized: "feeds.builder.chipPlaceholder", defaultValue: "Type and press enter"))
+        .onSubmit { commit() }
+      },
+    )
+  }
+
+  /// `ParamControl`: the widget its descriptor names.
+  func paramControl(_ kind: String, _ entry: FeedModuleEntry, _ descriptor: FeedParamDescriptor, _ value: JSONValue?) -> View {
+    let label = paramLabel(descriptor)
+    if descriptor.control == "boolean" {
+      return booleanRow(label, value?.bool == true, { on in store.param(kind, entry.id, descriptor.key, Bool.encode(on)) })
+    }
+    if descriptor.control == "number-range" {
+      let low = descriptor.min ?? 0.0
+      let high = descriptor.max ?? 100.0
+      let step = descriptor.step ?? 1.0
+      let fractional = step < 1.0
+      let current = value?.number ?? descriptor.defaultNumber ?? low
+      return Slider(
+        Binding(
+          get: current,
+          set: { v in store.param(kind, entry.id, descriptor.key, Double.encode(fractional ? v : v.rounded())) },
+        ),
+        label,
+      )
+      .bounds(low, high)
+      .step(step)
+      .valueFormat { v in fractional ? v.formatted(fractionDigits: 2) : "\(Int(v.rounded()))" }
+      .frame(width: .full)
+    }
+    if descriptor.control == "enum" {
+      let selected = value?.string
+      return VStack(alignment: .leading, spacing: "6") {
+        Text(label).font(.sm).weight(.semibold)
+        for option in descriptor.options {
+          Card {
+            HStack(alignment: .center, spacing: .sm) {
+              Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label))
+              .font("14")
+              .flex("1")
+              if selected == option.value { Icon(.check).size("18").foregroundStyle(.primary) }
+            }
+            .padding(.vertical, .sm)
+            .frame(width: .full)
+          }
+          .style(.plain)
+          .frame(width: .full)
+          .onPress {
+            store.param(kind, entry.id, descriptor.key, selected == option.value ? none : String.encode(option.value))
+          }
+          .id(option.value)
+        }
+      }
+      .frame(width: .full)
+    }
+    if descriptor.control == "multiselect" {
+      let chosen = feedStrings(value)
+      if !descriptor.options.isEmpty {
+        return VStack(alignment: .leading, spacing: "6") {
+          Text(label).font(.sm).weight(.semibold)
+          HStack(spacing: "6") {
+            for option in descriptor.options {
+              let on = chosen.contains(option.value)
+              Chip(Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label)))
+              .style(.outline)
+              .selected(on)
+              .onPress {
+                if on {
+                  store.param(kind, entry.id, descriptor.key, Array.encode(chosen.filter { $0 != option.value }, { String.encode($0) }))
+                } else if chosen.count < (descriptor.maxItems ?? Int.max) {
+                  store.param(kind, entry.id, descriptor.key, Array.encode(chosen + [option.value], { String.encode($0) }))
+                }
+              }
+              .id(option.value)
+            }
+          }
+          .wrap()
+        }
+        .frame(width: .full)
+      }
+      return tagField(kind, entry.id, descriptor.key, label, chosen, max: descriptor.maxItems)
+    }
+    return EmptyView()
+  }
+
+  /// `SchemaParamField`: a param with no descriptor, edited by its schema type.
+  func schemaField(_ kind: String, _ entry: FeedModuleEntry, _ param: FeedSchemaParam, _ value: JSONValue?) -> View {
+    let label = String(localized: "feeds.modules.\(entry.id).params.\(param.name)", defaultValue: feedHumanize(param.name))
+    if param.type == "array" {
+      return tagField(kind, entry.id, param.name, label, feedStrings(value), max: none)
+    }
+    if param.type == "boolean" {
+      return booleanRow(label, value?.bool == true, { on in store.param(kind, entry.id, param.name, Bool.encode(on)) })
+    }
+    if param.type == "number" {
+      return listField(
+        label,
+        TextField(
+          Binding(
+            get: value?.number.map { n in n == n.rounded() ? "\(Int(n))" : "\(n)" } ?? "",
+            set: {
+              text in
+              let trimmed = text.trimmed()
+              store.param(kind, entry.id, param.name, trimmed.isEmpty ? none : Double(trimmed).map { Double.encode($0) })
+            },
+          ),
+          label,
+        )
+        .placeholder(none)
+        .inputMode(.numeric),
+      )
+    }
+    return listField(
+      label,
+      TextField(Binding(get: value?.string ?? "", set: { text in store.param(kind, entry.id, param.name, String.encode(text)) }), label)
+      .placeholder(none),
+    )
+  }
+
+  /// One module (`ModuleCard`): its title and description beside its switch, and once on, its params under a divider.
+  func moduleCard(_ kind: String, _ entry: FeedModuleEntry) -> View {
+    let state = store.states(kind)[entry.id]
+    let enabled = state?.enabled ?? false
+    let label = entry.labelKey.isEmpty ? (entry.label.isEmpty ? feedHumanize(entry.id) : entry.label) : String(
+      localized: entry.labelKey,
+      defaultValue: entry.label.isEmpty ? feedHumanize(entry.id) : entry.label,
+    )
+    let about = entry.descriptionKey.isEmpty ? entry.description : String(localized: entry.descriptionKey, defaultValue: entry.description)
+    let isAccounts = entry.id == "accounts"
+    let hasParams = !entry.params.isEmpty || !entry.schemaOnly.isEmpty
+    return VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(label).font(.md).weight(.semibold)
+          if !about.isEmpty { Text(about).font(.sm).leading("18px").foreground(.muted) }
+        }
+        .flex("1")
+        Toggle(Binding(get: enabled, set: { on in store.toggle(kind, entry.id, on) })).label(label)
+      }
+      if enabled && (isAccounts || hasParams) {
+        Divider()
+        if isAccounts {
+          accountPicker()
+        } else {
+          for descriptor in entry.params {
+            paramControl(kind, entry, descriptor, state?.params[descriptor.key]).id(descriptor.key)
+          }
+          for param in entry.schemaOnly {
+            schemaField(kind, entry, param, state?.params[param.name]).id(param.name)
+          }
+        }
+      }
+    }
+    .padding(.all, .lg)
+    .background(.mutedFill)
+    .corner(.lg)
+    .frame(width: .full)
+  }
+
+  /// `CategorizedModules`: a kind's modules, under their category's heading when the kind spans more than one.
+  func modules(_ kind: String, _ entries: [FeedModuleEntry]) -> View {
+    let groups = feedModuleGroups(entries)
+    let headed = groups.count > 1
+    return VStack(alignment: .leading, spacing: .sm) {
+      for group in groups {
+        VStack(alignment: .leading, spacing: .sm) {
+          if headed {
+            Text(String(localized: "feeds.categories.\(group.category)", defaultValue: feedHumanize(group.category)))
+            .font(.sm)
+            .weight(.bold)
+            .textCase(.uppercase)
+            .tracking(.wide)
+            .foreground(.muted)
+            .padding(.top, .sm)
+          }
+          for entry in group.entries { moduleCard(kind, entry).id(entry.id) }
+        }
+        .frame(width: .full)
+        .id(group.category)
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func preview() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      heading(String(localized: "feeds.builder.preview", defaultValue: "Preview"))
+      if let id = store.savedId {
+        // Inside the builder's scroller: a preview's worth of rows, never paging (`previewLimit`); the full feed is its page.
+        Feed(
+          feedKey: "\(customFeedDescriptor(id))|\(store.previewKey)",
+          descriptor: customFeedDescriptor(id),
+          read: feedPreviewRead(client, customFeedDescriptor(id)),
+          actions: FeedActions(
+            onOpen: { post in push(href: "/p/\(post)") },
+            onProfile: { user in push(href: personAddress(user)) },
+            onLink: { href in push(href: href) },
+          ),
+        )
+        .frame(width: .full)
+        .border(.border, .thin)
+        .corner(.lg)
+        .clipped()
+      } else {
+        EmptyState(String(localized: "feeds.builder.saveToPreview", defaultValue: "Save the feed to see a live preview."))
+        .style(.compact)
+        .illustration(DiscoveryIllustration(size: EMPTY_STATE_ART_COMPACT))
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func form(_ catalog: FeedModuleCatalog) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      details()
+      grouped(
+        String(localized: "feeds.builder.visibility", defaultValue: "Visibility"),
+        String(localized: "feeds.builder.publicDescription", defaultValue: "Public feeds can be discovered and shared by anyone."),
+        GroupedSection {
+          GroupedSectionItem(String(localized: "feeds.builder.public", defaultValue: "Public"))
+          .trailing(
+            Toggle(Binding(get: store.isPublic, set: { on in store.isPublic = on }))
+            .label(String(localized: "feeds.builder.public", defaultValue: "Public")),
+          )
+        },
+      )
+      grouped(
+        String(localized: "feeds.builder.mode", defaultValue: "Ranking"),
+        String(
+          localized: "feeds.builder.modeDescription",
+          defaultValue: "Ranked orders posts by relevance; Latest shows newest first.",
+        ),
+        GroupedSection {
+          modeRow("ranked", String(localized: "feeds.builder.ranked", defaultValue: "Ranked"))
+          modeRow("chronological", String(localized: "feeds.builder.chronological", defaultValue: "Latest"))
+        },
+      )
+      heading(
+        String(localized: "feeds.builder.sources", defaultValue: "Sources"),
+        String(localized: "feeds.builder.sourcesDescription", defaultValue: "Where posts come from. Enable at least one."),
+      )
+      modules("sources", catalog.sources)
+      heading(
+        String(localized: "feeds.builder.filters", defaultValue: "Filters"),
+        String(localized: "feeds.builder.filtersDescription", defaultValue: "Narrow down which posts appear."),
+      )
+      modules("filters", catalog.filters)
+      if store.mode == "ranked" && !catalog.signals.isEmpty {
+        heading(
+          String(localized: "feeds.builder.signals", defaultValue: "Ranking signals"),
+          String(localized: "feeds.builder.signalsDescription", defaultValue: "Fine-tune how ranked posts are ordered."),
+        )
+        modules("signals", catalog.signals)
+      }
+      preview()
+    }
+    .padding(.all, .lg)
+    .padding(.bottom, "4xl")
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    let title = feedBuilderTitle(editing: feedId != none)
+    Group {
+      if !ready || store.catalogLoading {
+        FeedBuilderSkeletonPage(editing: feedId != none)
+      } else if let catalog = store.catalog {
+        feedBuilderPage(title, form(catalog), action: saveButton())
+      } else {
+        feedBuilderPage(
+          title,
+          EmptyState(String(localized: "feeds.loadError", defaultValue: "Failed to load feed"))
+          .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+          .action(
+            Button(String.common(.retry)).onPress {
+              Task { await store.loadCatalog(client) }
+            },
+          ),
+          action: saveButton(),
+        )
+      }
+    }
+    .task(id: feedId ?? "") {
+      let next = FeedBuilderStore(feedId: feedId, initial: initial)
+      store = next
+      ready = true
+      await next.loadCatalog(client)
+      await next.resolveAuthors(mention: client, oxy: oxy)
+    }
+    .task(id: search.key) { await search.run(mention: client, oxy: oxy) }
+  }
+}
+
+/// The preview's read (`previewLimit`): the feed's first `FEED_PREVIEW_ROWS` posts as plain rows (no threads, no bands) and never a
+/// next page.
+func feedPreviewRead(_ client: HTTPClient, _ descriptor: String) -> FeedPageRead {
+  let read = descriptorFeedRead(client, descriptor)
+  return {
+    cursor in
+    if cursor != none { return FeedPageContent() }
+    let page = try await read(none)
+    return FeedPageContent(items: Array(page.items.prefix(FEED_PREVIEW_ROWS)))
+  }
+}

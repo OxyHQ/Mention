@@ -1,0 +1,71 @@
+import Core
+import OperatedAccounts
+import SettingsAPI
+
+test("a handle is 3 to 30 ASCII letters, digits, _ or -, as Oxy's username rule") {
+  #expect(operatedHandleValid("news") == true)
+  #expect(operatedHandleValid("  news_2-b  ") == true)
+  #expect(operatedHandleValid("ab") == false)
+  #expect(operatedHandleValid("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == false)
+  #expect(operatedHandleValid("noticias.es") == false)
+  #expect(operatedHandleValid("café") == false)
+  #expect(operatedHandleError("") == false)
+  #expect(operatedHandleError("ab") == true)
+  #expect(operatedCanCreate(handle: "news", title: " ") == false)
+  #expect(operatedCanCreate(handle: "news", title: "The News") == true)
+}
+
+test("creating a channel is POST /accounts with the kind, the handle and the title as the display name") {
+  let request = operatedAccountCreateRequest(kind: "channel", handle: " news ", title: " The News ")
+  #expect(request.method == HTTPMethod.post)
+  #expect(request.path == "/accounts")
+  #expect(request.body?["kind"]?.string == "channel")
+  #expect(request.body?["username"]?.string == "news")
+  #expect(request.body?["name"]?["displayName"]?.string == "The News")
+  #expect(request.body?.object?.count == 3)
+}
+
+test("the created account's handle, else the one typed; and its page at /@<handle>") {
+  #expect(operatedCreatedHandle(try JSON.parse("{\"account\":{\"accountId\":\"c1\",\"account\":{\"username\":\"News\"}}}"), fallback: "x") == "News")
+  #expect(operatedCreatedHandle(none, fallback: " news ") == "news")
+  #expect(operatedAccountAddress(handle: "news") == "/@news")
+  #expect(operatedAccountAddress(handle: "forum") == "/@forum")
+}
+
+test("only the accounts of the screen's kind are listed") {
+  let accounts = [
+    OperatedAccount(accountId: "c1", kind: "channel", username: "news"),
+    OperatedAccount(accountId: "m1", kind: "community", username: "forum"),
+  ]
+  #expect(operatedAccountsOfKind(accounts, kind: "channel").map { $0.accountId } == ["c1"])
+  #expect(operatedAccountsOfKind(accounts, kind: "community").map { $0.accountId } == ["m1"])
+}
+
+test("a community's bans are read and lifted on Mention") {
+  #expect(communityBansRequest("m 1") == OperatedAccountsRequest(method: HTTPMethod.get, path: "/communities/m%201/bans"))
+  #expect(communityUnbanRequest("m1", userId: "u/2") == OperatedAccountsRequest(method: HTTPMethod.delete, path: "/communities/m1/bans/u%2F2"))
+}
+
+test("the communities preview is a list of handles, in any case") {
+  #expect(canUseCommunities("Nate") == true)
+  #expect(canUseCommunities(" oxy ") == true)
+  #expect(canUseCommunities("someone") == false)
+  #expect(canUseCommunities(none) == false)
+}
+
+test("a ban row is the banned account and the reason, out of the answer's envelope") {
+  let rows = communityBans(
+    try JSON.parse(
+      "{\"data\":{\"bans\":[{\"user\":{\"id\":\"u1\",\"username\":\"ana\",\"name\":{\"displayName\":\"Ana\"},\"avatar\":\"f1\"},\"reason\":null,\"createdAt\":\"2026-01-01\"},{\"user\":{\"username\":\"x\"}}]}}",
+    ),
+  )
+  #expect(rows.count == 1)
+  #expect(rows.first?.userId == "u1")
+  #expect(rows.first?.username == "ana")
+  #expect(rows.first?.displayName == "Ana")
+  #expect(rows.first?.avatar == "f1")
+  #expect(rows.first?.reason == none)
+  let reasoned = communityBans(try JSON.parse("{\"bans\":[{\"user\":{\"id\":\"u2\"},\"reason\":\"spam\"}]}"))
+  #expect(reasoned.first?.reason == "spam")
+  #expect(communityBans(none).isEmpty)
+}

@@ -1,8 +1,0 @@
-import { LazyConnectionsScreen } from "@/components/sharedRouteScreens"
-
-/// The connections screen, for the who-may-know route.
-public struct WhoMayKnowRoute: Screen {
-  var body: some View {
-    LazyConnectionsScreen().ownScreen()
-  }
-}

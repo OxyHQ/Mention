@@ -1,0 +1,17 @@
+import Core
+import Insights
+import Profile
+import Routes
+
+/// `/insights/weekly_recap` (`insights/weekly_recap.tsx`): the reader's last seven days and the server's summary of them.
+struct WeeklyRecap: View {
+  var body: some View {
+    WeeklyRecapScreen(
+      actions: InsightsActions(
+        onOpen: { id in push(Route.p(id: id)) },
+        onProfile: { user in push(href: personAddress(user)) },
+        onLink: { href in push(href: href) },
+      ),
+    )
+  }
+}

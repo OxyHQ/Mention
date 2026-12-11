@@ -1,0 +1,193 @@
+// bloom:allow B0525 the full-screen camera's close at the top of its card (Instagram's live setup): no stack or sheet toolbar is drawn there
+// The camera's LIVE mode, laid out as Instagram's live setup: the 9:16 card with close at its top, the reader's picture in the middle
+// (Mention's live is an audio room: no camera runs), a title to add over it and who may speak in a row of pills, and the live button
+// at its foot; under the card the makers' carousel. Going live hands the setup to Live Rooms, which creates and starts the room and
+// opens its page.
+
+import Core
+import Session
+import Stories
+
+/// The reader's picture in the middle: 96.
+let LIVE_SETUP_AVATAR = 96.0
+/// The live button: 80 across, as the shutter.
+let LIVE_SETUP_BUTTON = 80.0
+
+struct StoryLiveSetup: View {
+  let onMode: (StoryCameraMode) -> Void
+  let onClose: () -> Void
+
+  @Environment(\.safeAreaInsets) private var insets
+  private let session = MentionSession.shared
+  @State private var title: String = ""
+  /// Who may speak: `everyone`, `followers` or `invited` (Live Rooms' default).
+  @State private var speakers: String = "invited"
+
+  func goLive() {
+    let said = title.trimmed()
+    if said.isEmpty {
+      toast(String(localized: "stories.liveSetup.titleNeeded", defaultValue: "Add a title to go live"), type: "info")
+      return
+    }
+    Haptics.impact(.medium)
+    LiveSetupHandoff.shared.hand(LiveSetup(title: said, speakers: speakers))
+    onClose()
+    push(href: "/live-rooms")
+  }
+
+  func speakerName(_ value: String) -> String {
+    if value == "everyone" { return String(localized: "stories.liveSetup.everyone", defaultValue: "Everyone") }
+    if value == "followers" { return String(localized: "stories.liveSetup.followers", defaultValue: "People you follow") }
+    return String(localized: "stories.liveSetup.invited", defaultValue: "Invited")
+  }
+
+  func pill(_ value: String) -> View {
+    let on = speakers == value
+    Card {
+      Text(speakerName(value))
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(on ? .black : .white)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .xs)
+      .background(on ? .white : .white.opacity(0.2))
+      .corner(.full)
+    }
+    .style(.plain)
+    .label(speakerName(value))
+    .onPress {
+      Haptics.selection()
+      speakers = value
+    }
+  }
+
+  func card() -> View {
+    ZStack {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.close).size(.lg).foregroundStyle(.white))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .label(String(localized: "stories.camera.close", defaultValue: "Close camera"))
+        .onPress { onClose() }
+        Spacer()
+      }
+      .padding(.all, .sm)
+      .frame(width: .full)
+      .layerAlignment(x: 0.5, y: 0.0)
+      VStack(alignment: .center, spacing: .lg) {
+        ZStack {
+          Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
+          .frame(width: LIVE_SETUP_AVATAR, height: LIVE_SETUP_AVATAR)
+          Text(String(localized: "stories.camera.modeLive", defaultValue: "LIVE"))
+          .font(.xs)
+          .weight(.bold)
+          .foregroundStyle(.white)
+          .padding(.horizontal, .xs)
+          .background(.error)
+          .corner(.xs)
+          .layerAlignment(x: 0.5, y: 1.0)
+        }
+        .frame(width: LIVE_SETUP_AVATAR, height: LIVE_SETUP_AVATAR)
+        // The title typed in place over the card, as Instagram's "Add a title": the whole row takes the finger, its hint drawn under
+        // the words while there are none.
+        ZStack {
+          if title.isEmpty {
+            Text(String(localized: "stories.liveSetup.addTitle", defaultValue: "Add a title…"))
+            .font(.lg)
+            .weight(.semibold)
+            .foregroundStyle(.white.opacity(0.6))
+            .allowsHitTesting(false)
+          }
+          TextEditor($title, String(localized: "stories.liveSetup.addTitle", defaultValue: "Add a title…"))
+          .rows(1)
+          .maxLength(100)
+          .font(.lg)
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .textAlign("center")
+          .background(.transparent)
+          // As wide as its words, centred by the row (the text tool's editor): a field the row's width keeps its words at its start.
+          .frame(width: .fit)
+        }
+        .frame(width: .full)
+        VStack(alignment: .center, spacing: .xs) {
+          Text(String(localized: "stories.liveSetup.whoSpeaks", defaultValue: "Who can speak")).font(.sm).foregroundStyle(.white.opacity(0.7))
+          HStack(alignment: .center, spacing: .xs) {
+            pill("everyone")
+            pill("followers")
+            pill("invited")
+          }
+        }
+      }
+      .padding(.horizontal, .xl)
+      .frame(width: .full)
+      .layerAlignment(x: 0.5, y: 0.4)
+      VStack(alignment: .center, spacing: .xs) {
+        Card {
+          ZStack {
+            ZStack {}.frame(width: LIVE_SETUP_BUTTON, height: LIVE_SETUP_BUTTON).border(.white, .thick).corner(.full).layerAlignment(x: 0.5, y: 0.5)
+            ZStack { Icon(.broadcast).size(.xl).foregroundStyle(.white) }
+            .frame(width: "64", height: "64")
+            .background(.error)
+            .corner(.full)
+            .layerAlignment(x: 0.5, y: 0.5)
+          }
+          .frame(width: LIVE_SETUP_BUTTON, height: LIVE_SETUP_BUTTON)
+        }
+        .style(.plain)
+        .label(String(localized: "stories.liveSetup.goLive", defaultValue: "Go live"))
+        .onPress { goLive() }
+        Text(String(localized: "stories.liveSetup.audioRoom", defaultValue: "Your live is an audio room"))
+        .font(.xs)
+        .foregroundStyle(.white.opacity(0.7))
+      }
+      .padding(.bottom, .lg)
+      .layerAlignment(x: 0.5, y: 1.0)
+    }
+    .frame(width: .full)
+    .aspectRatio(STORY_RATIO)
+    .background(.white.opacity(0.1))
+    .corner(.xl)
+    .clipped()
+  }
+
+  func modeName(_ mode: StoryCameraMode) -> String {
+    if mode == .clip { return String(localized: "stories.camera.modeClip", defaultValue: "CLIP") }
+    if mode == .live { return String(localized: "stories.camera.modeLive", defaultValue: "LIVE") }
+    return String(localized: "stories.camera.modeStory", defaultValue: "STORY")
+  }
+
+  func strip() -> View {
+    HStack(alignment: .center, spacing: .lg) {
+      for mode in STORY_CAMERA_CAROUSEL {
+        Card {
+          Text(modeName(mode))
+          .font(.md)
+          .weight(mode == .live ? .bold : .medium)
+          .tracking("wider")
+          .foregroundStyle(mode == .live ? .white : .white.opacity(0.6))
+        }
+        .style(.plain)
+        .label(modeName(mode))
+        .onPress { if mode != .live { onMode(mode) } }
+        .id(mode.rawValue)
+      }
+    }
+    .justify(.center)
+    .padding(.vertical, .md)
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      card()
+      strip().padding(.top, STORY_CAMERA_STRIP_TOP)
+    }
+    .padding(.top, insets.top)
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+  }
+}

@@ -1,0 +1,88 @@
+// The measures and the selection rules of the recommendation bands: `components/Feed/interstitials/
+// interstitialLayout.ts`, pure. How wide a card is, how many suggestions a band needs to be worth
+// drawing, which of the pool a band shows (each its own slice, so the second band of a scroll session
+// never shows the first one's faces), and what a band's events are called.
+
+import MentionTypes
+
+/// How long a band's suggestions stay good, in milliseconds (`INTERSTITIAL_STALE_TIME_MS`): the pools are
+/// shared by every band of a kind, so a scroll session pays for one read.
+public let INTERSTITIAL_STALE_MS = 300000.0
+
+/// How many feeds the marketplace read asks for (`SUGGESTED_FEEDS_FETCH_LIMIT`), and how many profiles
+/// the recommendations read does (`RECOMMENDATIONS_SINGLE_PAGE_SIZE`: one page deep enough to give each
+/// band its own slice).
+public let SUGGESTED_FEEDS_FETCH_LIMIT = 30
+public let SUGGESTED_USERS_FETCH_LIMIT = 50
+
+/// The width of one card, by what it holds (`INTERSTITIAL_CARD_WIDTH`), and the trailing "See more" card's
+/// (`INTERSTITIAL_SEE_MORE_CARD_WIDTH`).
+public let INTERSTITIAL_CARD_PROFILE = 172.0
+public let INTERSTITIAL_CARD_WIDE = 280.0
+public let INTERSTITIAL_CARD_TREND = 220.0
+public let INTERSTITIAL_SEE_MORE_WIDTH = 148.0
+
+/// Placeholders a band draws while its suggestions load (`INTERSTITIAL_SKELETON_ITEMS`).
+public let INTERSTITIAL_SKELETONS_DESKTOP = 4
+public let INTERSTITIAL_SKELETONS_MOBILE = 2
+
+/// How many suggestions a band needs to be worth the interruption, and the most it shows.
+public struct InterstitialLimits: Equatable {
+  public let minItems: Int
+  public let maxItems: Int
+}
+
+/// A band with fewer than this many suggestions draws nothing: an empty band is a worse interruption
+/// than none (`MIN_ITEMS`).
+let INTERSTITIAL_MIN_ITEMS = 4
+
+/// The limits of a kind of band (`resolveInterstitialLimits`).
+public func interstitialLimits(_ kind: FeedInterstitialKind) -> InterstitialLimits {
+  switch kind {
+  case .suggestedUsers, .similarAccounts:
+    return InterstitialLimits(minItems: INTERSTITIAL_MIN_ITEMS, maxItems: 8)
+  case .suggestedFeeds, .suggestedStarterPacks:
+    return InterstitialLimits(minItems: INTERSTITIAL_MIN_ITEMS, maxItems: 6)
+  default:
+    return InterstitialLimits(minItems: INTERSTITIAL_MIN_ITEMS, maxItems: 5)
+  }
+}
+
+/// Whether a band draws anything (`shouldRenderInterstitial`): while it loads it holds its place on
+/// placeholders, then it needs `limits.minItems` suggestions.
+public func interstitialShouldRender(count: Int, loading: Bool, limits: InterstitialLimits) -> Bool {
+  if loading { return true }
+  return count >= limits.minItems
+}
+
+/// The suggestions a band shows (`selectInterstitialWindow`): from `ordinal * maxItems` into the pool,
+/// skipping what the reader dismissed, up to `maxItems`. A band after the pool's end is short, and so draws
+/// nothing.
+public func interstitialWindow<T>(
+  _ pool: [T],
+  ordinal: Int,
+  limits: InterstitialLimits,
+  key: (T) -> String,
+  dismissed: Set<String>,
+) -> [T] {
+  var out: [T] = []
+  var index = ordinal * limits.maxItems
+  while index < pool.count && out.count < limits.maxItems {
+    let item = pool[index]
+    if !dismissed.contains(key(item)) { out.append(item) }
+    index += 1
+  }
+  return out
+}
+
+/// What a reader did with a band (`FeedInterstitialEventName`), reported to `POST
+/// /feed/mtn/interstitial-events`.
+public enum InterstitialEvent: String {
+  case impression
+  case click
+  case follow
+  case subscribe
+  case use
+  case dismiss
+  case seeMore
+}

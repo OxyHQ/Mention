@@ -1,0 +1,89 @@
+// A post's event (components/Post/Attachments/PostAttachmentEvent.tsx).
+
+import Core
+import MentionTypes
+
+/// A post's event (`PostAttachmentEvent`): the date in a 60-wide primary column (the day 28 bold on
+/// a 32 line, the month 11 semibold in capitals, the year 10 medium at 0.9), beside the name (15
+/// semibold on a 20 line, two lines at most), its time (12 muted) and where (11 muted, one line,
+/// after a pin), 12 in. An outline card with 16 corners (its content unclipped), 140 high at the least; the row gives its
+/// width (the column alone, 240 in a strip). Its press opens the event, when it has a route.
+/// The event card's date column (`w-[60px]`) and its least height (`minHeight: 140`).
+let ITEM_EVENT_DATE = 60.0
+let ITEM_EVENT_MIN = 140.0
+/// The room card's disc (RoomCard compact's 34).
+let ITEM_ROOM_DISC = 34.0
+
+struct PostEventCard: View, Equatable {
+  let event: ItemEvent
+  /// Its height in a strip (the row's); alone, 140 at the least.
+  var height: Double = ITEM_EVENT_MIN
+  var onOpen: () -> Void = {}
+
+  var body: some View {
+    Card {
+      HStack(alignment: .top, spacing: .none) {
+        VStack(alignment: .center, spacing: .none) {
+          if !event.day.isEmpty {
+            Text(event.day).font("28").leading("32px").weight(.bold).foregroundStyle(.white)
+            if !event.month.isEmpty {
+              Text(event.month)
+              .font("11")
+              .weight(.semibold)
+              .textCase(.uppercase)
+              .foregroundStyle(.white)
+              .padding(.top, "2xs")
+            }
+            if !event.year.isEmpty {
+              Text(event.year)
+              .font("2xs")
+              .weight(.medium)
+              // `opacity-90` (the TSX's is the text's; one colour, so the same pixels, with no
+              // offscreen layer on Android).
+              .foregroundStyle(.white.opacity(0.9))
+              .padding(.top, "2xs")
+            }
+          }
+        }
+        .padding(.vertical, .md)
+        .padding(.horizontal, .sm)
+        .frame(width: ITEM_EVENT_DATE)
+        .alignSelf(.stretch)
+        .justify(.center)
+        .background(.primary)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(event.name)
+          .font(.md)
+          .leading("20px")
+          .weight(.semibold)
+          .lineLimit(2)
+          .padding(.bottom, .xs)
+          if !event.time.isEmpty {
+            Text(event.time).font(.xs).leading("16px").foregroundStyle(.muted).padding(.bottom, .xs)
+          }
+          if !event.location.isEmpty {
+            Text("\u{1F4CD} \(event.location)")
+            .font("11")
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+            .padding(.top, "2xs")
+          }
+        }
+        .padding(.all, .md)
+        .grow()
+        .alignSelf(.stretch)
+        .justify(.center)
+      }
+      .frame(minHeight: height)
+      // An outline Card's fill: the level above the surface it sits on (Bloom #1455).
+      .background(.raisedFill)
+      .border(.border, .thin)
+      // Card's `clipContent` is off: the date column keeps its square corners over the card's.
+      .corner(.lg)
+    }
+    .style(.plain)
+    .onPress { onOpen() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.event == b.event && a.height == b.height }
+}

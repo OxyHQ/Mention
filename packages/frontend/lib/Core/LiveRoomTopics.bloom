@@ -1,0 +1,40 @@
+// The name of a live room's topic in the reader's language, shared by the room screens and the composer's room
+// sheet; the value a room carries stays the English one the backend takes (`TOPICS`).
+
+/// A topic's name in the reader's language; the value sent stays the English one (`TOPICS`), and one this list does not know reads as is.
+public func liveRoomTopicLabel(_ topic: String) -> String {
+  switch topic {
+  case "Technology":
+    return String(localized: "accounts.accountCategory.technology", defaultValue: "Technology")
+  case "Music":
+    return String(localized: "accounts.accountCategory.music", defaultValue: "Music")
+  case "Sports":
+    return String(localized: "trend.category.sports", defaultValue: "Sports")
+  case "Gaming":
+    return String(localized: "liveRooms.topics.gaming", defaultValue: "Gaming")
+  case "News":
+    return String(localized: "trend.category.news", defaultValue: "News")
+  case "Politics":
+    return String(localized: "trend.category.politics", defaultValue: "Politics")
+  case "Science":
+    return String(localized: "trend.category.science", defaultValue: "Science")
+  case "Art":
+    return String(localized: "liveRooms.topics.art", defaultValue: "Art")
+  case "Business":
+    return String(localized: "accounts.accountCategory.business", defaultValue: "Business")
+  case "Education":
+    return String(localized: "liveRooms.topics.education", defaultValue: "Education")
+  case "Entertainment":
+    return String(localized: "trend.category.pop-culture", defaultValue: "Entertainment")
+  case "Health":
+    return String(localized: "liveRooms.topics.health", defaultValue: "Health")
+  case "Culture":
+    return String(localized: "liveRooms.topics.culture", defaultValue: "Culture")
+  case "Crypto":
+    return String(localized: "liveRooms.topics.crypto", defaultValue: "Crypto")
+  case "AI":
+    return String(localized: "liveRooms.topics.ai", defaultValue: "AI")
+  default:
+    return topic
+  }
+}

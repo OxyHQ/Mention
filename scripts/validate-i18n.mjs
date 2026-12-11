@@ -2,7 +2,7 @@
 
 /**
  * Validates the frontend translation catalogs, and every statically written
- * `t()` key in the app against them.
+ * `String(localized:)` key in the Bloom app against them.
  *
  * Ported in intent from bluesky-social/social-app dcc8b3514 ("Add checks for
  * invalid syntax post-i18n builds", MIT (c) 2023-2026 Bluesky Social PBC), which
@@ -26,26 +26,17 @@ const frontendRoot = resolve(repositoryRoot, 'packages/frontend');
 const localesDirectory = resolve(frontendRoot, 'locales');
 const baselinePath = resolve(repositoryRoot, 'scripts/i18n-known-gaps.json');
 
-/** `en` is both `DEFAULT_LANGUAGE` and i18next's `fallbackLng` (`lib/i18n.ts`). */
+/** `en` is the source language every other catalog translates. */
 const SOURCE_LANGUAGE = 'en';
 
 /**
- * Directories whose code ships to users. Tests are excluded because they assert
- * on keys that deliberately do not exist.
+ * Directories whose code ships to users: the Bloom app's modules. Tests
+ * (`__tests__/`) are excluded because they assert on keys that deliberately do not
+ * exist.
  */
-const SOURCE_DIRECTORIES = [
-  'app',
-  'components',
-  'context',
-  'hooks',
-  'lib',
-  'modules',
-  'services',
-  'stores',
-  'utils',
-];
+const SOURCE_DIRECTORIES = ['app', 'components', 'lib', 'state'];
 
-const SOURCE_EXTENSIONS = /\.(?:tsx?|jsx?)$/;
+const SOURCE_EXTENSIONS = /\.bloom$/;
 const EXCLUDED_PATH =
   /(?:^|\/)(?:node_modules|dist|__tests__|__mocks__)(?:\/|$)|\.(?:test|spec)\.[jt]sx?$/;
 
@@ -79,8 +70,8 @@ const LEGACY_PLURAL_SUFFIX = /_plural$/;
  * in that test's own case for them.
  */
 const fixtureFloors = process.env.I18N_VALIDATOR_FIXTURE_FLOORS === '1';
-const MINIMUM_SCANNED_FILES = fixtureFloors ? 1 : 400;
-const MINIMUM_EXTRACTED_KEYS = fixtureFloors ? 1 : 900;
+const MINIMUM_SCANNED_FILES = fixtureFloors ? 1 : 100;
+const MINIMUM_EXTRACTED_KEYS = fixtureFloors ? 1 : 300;
 const MINIMUM_CATALOG_ENTRIES = fixtureFloors ? 1 : 1000;
 
 const failures = [];
@@ -324,7 +315,8 @@ function readRemainingArguments(source, start) {
 }
 
 /**
- * Every `t('key')` / `i18n.t('key')` written as a literal, plus the static
+ * Every `localized: "key"` (Bloom's `String(localized:)`) and `t('key')` written
+ * as a literal, plus the static
  * prefixes of the keys this app assembles at runtime (`` t(`a.${b}`) ``).
  * Runtime keys cannot be checked statically, but their prefixes tell us which
  * catalog entries are reachable, which is what the orphan check below needs.
@@ -334,17 +326,22 @@ function extractKeys(source) {
   const dynamicPrefixes = [];
 
   for (let index = 0; index < source.length; index += 1) {
-    if (source[index] !== 't' || source[index + 1] !== '(') continue;
+    // Bloom's `String(localized: "key")`: the label names the key, so no
+    // identifier check is needed.
+    const isLocalized =
+      source.startsWith('localized:', index) && !/[A-Za-z0-9_$]/.test(source[index - 1] ?? '');
+    if (!isLocalized && (source[index] !== 't' || source[index + 1] !== '(')) continue;
 
     // `t(`, `.t(` only for `i18n.t(`; never the tail of another identifier.
     const before = source[index - 1];
     const isTranslateCall =
+      isLocalized ||
       before === undefined ||
       (!/[A-Za-z0-9_$]/.test(before) && before !== '.') ||
       source.slice(Math.max(0, index - 5), index) === 'i18n.';
     if (!isTranslateCall) continue;
 
-    let cursor = index + 2;
+    let cursor = index + (isLocalized ? 'localized:'.length : 2);
     while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
     const quote = source[cursor];
     if (quote !== "'" && quote !== '"' && quote !== '`') continue;
@@ -371,6 +368,12 @@ function extractKeys(source) {
     if (quote === '`' && raw.includes('${')) {
       const prefix = raw.slice(0, raw.indexOf('${'));
       if (prefix) dynamicPrefixes.push(unescapeLiteral(prefix));
+      continue;
+    }
+    // Bloom's interpolation, `"a.\(b)"`: a runtime key, like a template literal.
+    if (isLocalized && raw.includes('\\(')) {
+      const prefix = raw.slice(0, raw.indexOf('\\('));
+      if (prefix) dynamicPrefixes.push(prefix);
       continue;
     }
 

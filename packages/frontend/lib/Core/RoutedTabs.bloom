@@ -1,0 +1,40 @@
+// A screen whose tabs are routes (Bloom's `_tabs.bloom`: `app/@[username]/(tabs)`, `app/@[username]/(connections)`,
+// `app/explore/(tabs)`): the screen is the view around them, kept while the tab changes, and the tab in front is its route's
+// page (`RoutedTab`). The screen hands the page what it built once (the head of each tab's list, the strip) and how a tab's
+// list is drawn under them, so neither is drawn again nor read again when the tab changes; the page reports which tab it is,
+// so the strip marks it and the screen reads its rows.
+
+/// What a screen kept around its routed tabs hands the tab in front.
+public struct RoutedTabs {
+  /// The head of each tab's list (a profile's banner and summary; none for a screen whose list has none), built where it is drawn:
+  /// a view is never built at a module's load (the default below is read before any screen exists).
+  public let head: () -> View
+  /// The strip, marking the tab shown (a press pushes the tab's address), built where it is drawn.
+  public let strip: () -> View
+  /// The list of a tab (its key) under the head and the strip.
+  public let list: (String, View, View) -> View
+  /// The tab in front is this one.
+  public let show: (String) -> Void
+}
+
+/// Nothing: what a tab draws outside a screen kept around its tabs.
+private struct NoRoutedTab: View {
+  var body: some View { EmptyView() }
+}
+
+public let routedTabs = EnvironmentKey(
+  "routedTabs",
+  default: RoutedTabs(head: { NoRoutedTab() }, strip: { NoRoutedTab() }, list: { _, _, _ in NoRoutedTab() }, show: { _ in }),
+)
+
+/// A tab as its route draws it (`app/@[username]/(tabs)/media.bloom` is `RoutedTab(key: "media")`): the screen's list for
+/// `key`, under the head and the strip the screen handed down. Bloom keeps a tab's page once it is drawn, so the tab says it is the
+/// one shown each time it comes into focus (chosen, or back in front), not only when it is first drawn.
+public struct RoutedTab: View {
+  let key: String
+  @Environment(\.routedTabs) private var tabs
+
+  public var body: some View {
+    ZStack { tabs.list(key, tabs.head(), tabs.strip()) }.onScreenFocus { tabs.show(key) }
+  }
+}

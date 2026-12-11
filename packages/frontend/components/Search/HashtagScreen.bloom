@@ -1,0 +1,77 @@
+// A hashtag's page (`app/(app)/hashtag/[tag].bloom`): `/hashtag/<tag>`. The tag as a title with its Subscribe button, the notices that
+// apply to it and the hashtag's posts. One source for the web and Android.
+//
+// Its head once the reader has moved inside the app is `hashtagPageHead` (`PageHead.bloom`); on the address the page was served
+// for, the backend's (with its verdict on the tag) stays.
+
+import Core
+import Feed
+import Follows
+import Profile
+import MentionTypes
+
+public struct HashtagScreen: View {
+  /// The tag, as the address spells it (`#` stripped).
+  let tag: String
+  let onOpen: (MentionLink) -> Unit
+
+  @Environment(\.profileClient) private var client
+  /// The backend's verdict on the tag, from the feed's first page: what the head's robots say (`hashtagPageHead`).
+  @State private var indexing: String? = none
+
+  func hashtag() -> String { tag.hasPrefix("#") ? String(tag.dropFirst()) : tag }
+
+  func header() -> View {
+    VStack(spacing: .none) {
+      HStack {
+        Text("#\(hashtag())")
+        .font("28")
+        .leading("32px")
+        .weight(.bold)
+        .flex("1")
+        // The title's own room under its line (the TS's `mb-1`), which the row centres the button against.
+        .padding(.bottom, .xs)
+        EntityFollowButton(
+          entityType: .hashtag,
+          entityId: hashtag(),
+          label: String(localized: "feeds.subscribe", defaultValue: "Subscribe"),
+          followingLabel: String(localized: "feeds.subscribed", defaultValue: "Subscribed"),
+        )
+      }
+      .align(.center)
+      .justify(.between)
+      .padding(.horizontal, .lg)
+      TopicContextNotices(surface: .hashtag, hashtag: hashtag(), onOpen: onOpen, inset: true)
+    }
+    .padding(.bottom, .sm)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    Feed(
+      feedKey: "hashtag:\(hashtag())",
+      descriptor: "hashtag|\(hashtag())",
+      type: FeedType.hashtag,
+      read: {
+        cursor in
+        let page = try await hashtagFeedPage(client, hashtag(), after: cursor)
+        if cursor == none { indexing = page.indexing }
+        return feedPageContent(page)
+      },
+      actions: feedLinkActions(onOpen),
+      header: header(),
+    )
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar("#\(hashtag())")
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    .documentTitle(hashtagPageHead(hashtag(), indexing: indexing).title)
+    .documentMeta("description", hashtagPageHead(hashtag(), indexing: indexing).description)
+    .documentMeta("robots", hashtagPageHead(hashtag(), indexing: indexing).robots)
+    .documentLink("canonical", hashtagPageHead(hashtag(), indexing: indexing).canonical)
+    .documentStructuredData(hashtagPageHead(hashtag(), indexing: indexing).structuredData)
+  }
+}

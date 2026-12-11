@@ -1,0 +1,506 @@
+// The community-note sheets (`components/CommunityNotes/*Sheet.bloom`, their TopToolbar, `NoteTipList`, the rate variant of
+// `CommunityNoteCard`): writing tips → the note form → "submitted"; why a note is (not) helpful; "About this note". One sheet for the
+// app (`CommunityNoteSheet`, the root's), drawing the step `CommunityNotes.shared` is at; each step replaces the one before it.
+
+import Core
+import MentionTypes
+import Post
+import Profile
+
+/// One row of the tips, "submitted" and "about" sheets (`NoteTip`): a glyph, an optional title and the text.
+struct NoteTip {
+  let icon: Glyph
+  var title: String? = none
+  let text: String
+}
+
+/// Glyph and text rows (`NoteTipList`), 20 apart: a titled row's text is muted and 14, an untitled one's 16.
+struct NoteTipList: View {
+  let tips: [NoteTip]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xl) {
+      for tip in tips {
+        HStack(alignment: .top, spacing: .md) {
+          VStack { Icon(tip.icon).size(.md).foregroundStyle(.foreground) }.padding(.top, .xxs)
+          VStack(alignment: .leading, spacing: .xxs) {
+            if let title = tip.title, !title.isEmpty {
+              Text(title).font(.md).weight(.semibold)
+              Text(tip.text).font("14").leading("20px").foregroundStyle(.muted)
+            } else {
+              Text(tip.text).font(.md).leading("20px")
+            }
+          }
+          .grow()
+        }
+        .id(tip.text)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A sheet's large buttons, 8 apart: the accent's solid one over the neutral outline one.
+func noteSheetButtons(_ primary: String, _ onPrimary: () -> Void, _ secondary: String, _ onSecondary: () -> Void) -> View {
+  VStack(spacing: .sm) {
+    Button(Text(primary)).style(.solid).tint(.accent).size(.large).onPress { onPrimary() }
+    Button(Text(secondary)).style(.outline).tint(.neutral).size(.large).onPress { onSecondary() }
+  }
+  .frame(width: .full)
+}
+
+/// The first step of writing a note (`WritingTipsSheet`): what makes one helpful, before the form.
+struct WritingTipsSheet: View {
+  let onContinue: () -> Void
+  let onLearnMore: () -> Void
+
+  var body: some View {
+    VStack(spacing: .none) {
+      VStack(spacing: .xxl) {
+        Text(String(localized: "communityNotes.tips.title", defaultValue: "Write a helpful community note"))
+        .font(.xxl)
+        .weight(.bold)
+        .textAlign(.center)
+        .frame(width: .full)
+        NoteTipList(
+          tips: [
+            NoteTip(
+              icon: .edit,
+              text: String(
+                localized: "communityNotes.tips.context",
+                defaultValue: "Add background for posts that might be misleading or confusing.",
+              ),
+            ),
+            NoteTip(
+              icon: .fileText,
+              text: String(
+                localized: "communityNotes.tips.neutral",
+                defaultValue: "Use language that is neutral, unbiased and easy to understand.",
+              ),
+            ),
+            NoteTip(
+              icon: .linkM,
+              text: String(
+                localized: "communityNotes.tips.source",
+                defaultValue: "Back up what you write with a link to a reliable source.",
+              ),
+            ),
+            NoteTip(
+              icon: .eyeOff,
+              text: String(
+                localized: "communityNotes.tips.anonymous",
+                defaultValue: "Community notes are anonymous. Nobody can see who wrote or rated a note.",
+              ),
+            ),
+          ],
+        )
+        noteSheetButtons(
+          String(localized: "communityNotes.tips.continue", defaultValue: "Continue"),
+          onContinue,
+          String(localized: "communityNotes.learnMore", defaultValue: "Learn more"),
+          onLearnMore,
+        )
+      }
+      .padding(.horizontal, .xl)
+    }
+    .padding(.bottom, .xxl)
+    .topToolbar(TopToolbar())
+  }
+}
+
+/// The note form (`WriteNoteSheet`): the context, a source, and the post it is about, so the writer re-reads what they annotate. A
+/// note cannot be edited once sent, which the footer says before it is.
+struct WriteNoteSheet: View {
+  let post: HydratedPost
+  let onSubmit: (String, String) async -> Bool
+  @State private var text: String = ""
+  @State private var sourceUrl: String = ""
+  @State private var sending: Bool = false
+
+  var body: some View {
+    let sourceInvalid = communityNoteSourceInvalid(sourceUrl)
+    let canSubmit = !text.trimmed().isEmpty && !sourceInvalid && !sending
+    VStack(spacing: .none) {
+      ScrollView {
+        VStack(spacing: .lg) {
+          TextEditor($text, String(localized: "communityNotes.write.noteLabel", defaultValue: "Note"))
+          .placeholder(String(localized: "communityNotes.write.notePlaceholder", defaultValue: "Add helpful context"))
+          .description(
+            String(
+              localized: "communityNotes.write.noteHint",
+              defaultValue: "Background, a clarification or a fact that helps people understand the post.",
+            ),
+          )
+          .rows(4)
+          .autoResize(10)
+          .maxLength(COMMUNITY_NOTE_MAX_LENGTH)
+          // The count the original's `showCount` draws under the field, at its trailing edge.
+          Text("\(text.characters.count)/\(COMMUNITY_NOTE_MAX_LENGTH)")
+          .font(.xs)
+          .foregroundStyle(.muted)
+          .textAlign(.right)
+          .frame(width: .full)
+          VStack(alignment: .leading, spacing: .xs) {
+            TextField($sourceUrl, String(localized: "communityNotes.write.sourceLabel", defaultValue: "Source"))
+            .placeholder("https://")
+            .invalid(sourceInvalid)
+            .autocapitalize(.none)
+            .autocorrect(false)
+            .keyboard(.url)
+            Text(
+              sourceInvalid
+                ? String(localized: "communityNotes.write.sourceInvalid", defaultValue: "Enter a full link, starting with https://")
+                : String(
+                  localized: "communityNotes.write.sourceHint",
+                  defaultValue: "A link to a specific page makes a helpful rating more likely.",
+                ),
+            )
+            .font(.sm)
+            .foregroundStyle(sourceInvalid ? .destructive : .muted)
+          }
+          .frame(width: .full)
+          PostItem(post: post, nested: true, onOpen: { _ in }, onProfile: { _ in }).allowsHitTesting(false)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .lg)
+        .frame(width: .full)
+      }
+      VStack(spacing: .sm) {
+        Button(Text(String(localized: "communityNotes.write.submit", defaultValue: "Submit")))
+        .style(.solid)
+        .tint(.accent)
+        .size(.large)
+        .disabled(!canSubmit)
+        .loading(sending)
+        .onPress {
+          sending = true
+          Task {
+            _ = await onSubmit(text.trimmed(), sourceUrl.trimmed())
+            sending = false
+          }
+        }
+        Text(
+          String(
+            localized: "communityNotes.write.footer",
+            defaultValue: "Community notes are anonymous. You can't edit a note after you submit it.",
+          ),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+        .textAlign(.center)
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .md)
+      .padding(.bottom, .xxl)
+      .border(.border, .thin, .top)
+    }
+    .topToolbar(TopToolbar(String(localized: "communityNotes.write.title", defaultValue: "Write community note")).titleAlign(.center))
+  }
+}
+
+/// After submitting (`NoteSubmittedSheet`): what happens to the note next.
+struct NoteSubmittedSheet: View {
+  let onDone: () -> Void
+  let onManageNotes: () -> Void
+
+  var body: some View {
+    VStack(spacing: .xxl) {
+      VStack(spacing: .xs) {
+        Text(String(localized: "communityNotes.submitted.title", defaultValue: "Your community note was submitted"))
+        .font(.xxl)
+        .weight(.bold)
+        .textAlign(.center)
+        Text(String(localized: "communityNotes.submitted.subtitle", defaultValue: "Here's what happens next"))
+        .font("14")
+        .foregroundStyle(.muted)
+        .textAlign(.center)
+      }
+      .frame(width: .full)
+      NoteTipList(
+        tips: [
+          NoteTip(
+            icon: .thumbUp,
+            title: String(localized: "communityNotes.submitted.ratedTitle", defaultValue: "Your note can be rated"),
+            text: String(
+              localized: "communityNotes.submitted.ratedBody",
+              defaultValue: "Other contributors can see your note and decide if it is helpful.",
+            ),
+          ),
+          NoteTip(
+            icon: .team,
+            title: String(localized: "communityNotes.submitted.shownTitle", defaultValue: "Ratings decide if it is shown"),
+            text: String(
+              localized: "communityNotes.submitted.shownBody",
+              defaultValue: "If people who usually disagree both find it helpful, it's added to the post and you'll get a notification.",
+            ),
+          ),
+          NoteTip(
+            icon: .settings3,
+            title: String(localized: "communityNotes.submitted.manageTitle", defaultValue: "Manage your notes"),
+            text: String(
+              localized: "communityNotes.submitted.manageBody",
+              defaultValue: "See or delete the notes you wrote and rate notes from others.",
+            ),
+          ),
+        ],
+      )
+      noteSheetButtons(
+        String(localized: "communityNotes.submitted.done", defaultValue: "Done"),
+        onDone,
+        String(localized: "communityNotes.submitted.manage", defaultValue: "Manage notes"),
+        onManageNotes,
+      )
+    }
+    .padding(.horizontal, .xl)
+    .padding(.top, .xxl)
+    .padding(.bottom, .xxl)
+  }
+}
+
+/// The second step of rating (`RateNoteSheet`): WHY. The reasons are what makes a rating useful to CrowdSource's scoring, so at least
+/// one is required. A rating is final.
+struct RateNoteSheet: View {
+  let rating: CommunityNoteRating
+  let onSubmit: ([String]) async -> Bool
+  @State private var selected: [String] = []
+  @State private var sending: Bool = false
+
+  var body: some View {
+    let helpful = rating == .helpful
+    let reasons = helpful ? COMMUNITY_NOTE_HELPFUL_REASONS : COMMUNITY_NOTE_NOT_HELPFUL_REASONS
+    VStack(spacing: .none) {
+      VStack(spacing: .xl) {
+        Text(
+          helpful
+            ? String(localized: "communityNotes.rate.helpfulTitle", defaultValue: "Why is the community note helpful?")
+            : String(localized: "communityNotes.rate.notHelpfulTitle", defaultValue: "Why is the community note not helpful?"),
+        )
+        .font("24")
+        .weight(.bold)
+        .frame(width: .full)
+        VStack(spacing: .none) {
+          for (index, reason) in reasons.enumerated() {
+            VStack(alignment: .leading) {
+              Checkbox(
+                Binding(
+                  get: selected.contains(reason),
+                  set: { on in selected = on ? selected + [reason] : selected.filter { $0 != reason } },
+                ),
+                communityNoteReasonLabel(reason),
+              )
+            }
+            .padding(.horizontal, .lg)
+            .padding(.vertical, "14")
+            .frame(width: .full)
+            .when(index > 0) { v in v.border(.border, .thin, .top) }
+            .id(reason)
+          }
+        }
+        .border(.border, .thin)
+        .corner(.lg)
+        .clipped()
+        Button(Text(String(localized: "communityNotes.rate.submit", defaultValue: "Rate")))
+        .style(.solid)
+        .tint(.accent)
+        .size(.large)
+        .disabled(selected.isEmpty || sending)
+        .loading(sending)
+        .onPress {
+          sending = true
+          Task {
+            _ = await onSubmit(selected)
+            sending = false
+          }
+        }
+        Text(String(localized: "communityNotes.rate.final", defaultValue: "You won't be able to change or delete your rating."))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .textAlign(.center)
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .xl)
+    }
+    .padding(.bottom, .xxl)
+    .topToolbar(TopToolbar())
+  }
+}
+
+/// A note as a rater sees it (`CommunityNoteCard`'s `rate` variant): its whole text, its sources as links, and Helpful / Not helpful,
+/// or the rating the reader already gave.
+public struct RateNoteCard: View {
+  let note: CommunityNoteSummary
+  /// None until ratings can be sent: no rating buttons.
+  var onRate: ((CommunityNoteRating) -> Void)? = none
+  @Environment(\.openURL) private var openURL
+
+  func choice(_ rating: CommunityNoteRating, _ icon: Glyph, _ label: String) -> View {
+    Card {
+      HStack(alignment: .center, spacing: "6") {
+        Icon(icon).size(.sm)
+        Text(label).font("14").weight(.semibold)
+      }
+      .justify(.center)
+      .padding(.vertical, .sm)
+      .background(.background)
+      .border(.border, .thin)
+      .corner(.full)
+    }
+    .style(.plain)
+    .grow()
+    .label(label)
+    .onPress { onRate?(rating) }
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Icon(.team).size(.sm).foregroundStyle(.muted)
+        Text(
+          note.status == .needsRatings
+            ? String(localized: "communityNotes.card.needsRatings", defaultValue: "More people need to rate")
+            : String(localized: "communityNotes.card.title", defaultValue: "Community note"),
+        )
+        .font("14")
+        .weight(.semibold)
+        .grow()
+      }
+      Text(note.text).font("14").leading("20px")
+      for url in note.sourceUrls {
+        Text(communityNoteDisplayUrl(url))
+        .font("14")
+        .foregroundStyle(.primary)
+        .lineLimit(2)
+        .onPress { if let address = URL(string: url) { openURL(address) } }
+        .id(url)
+      }
+      if let rating = note.viewerRating {
+        Text(
+          rating == .helpful
+            ? String(localized: "communityNotes.card.ratedHelpful", defaultValue: "You rated this note helpful")
+            : String(localized: "communityNotes.card.ratedNotHelpful", defaultValue: "You rated this note not helpful"),
+        )
+        .font(.sm)
+        .foregroundStyle(.muted)
+      } else if onRate != none {
+        HStack(spacing: .sm) {
+          choice(.notHelpful, .thumbDown, String(localized: "communityNotes.card.notHelpful", defaultValue: "Not helpful"))
+          choice(.helpful, .thumbUp, String(localized: "communityNotes.card.helpful", defaultValue: "Helpful"))
+        }
+        .padding(.top, .xs)
+        .frame(width: .full)
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
+  }
+}
+
+/// "About this note" (`AboutNoteSheet`): how notes get onto posts, and a way in to rating this one.
+struct AboutNoteSheet: View {
+  let note: CommunityNoteSummary
+  var onRate: ((CommunityNoteRating) -> Void)? = none
+
+  var body: some View {
+    VStack(spacing: .none) {
+      ScrollView {
+        VStack(spacing: .xxl) {
+          RateNoteCard(note: note, onRate: onRate)
+          NoteTipList(
+            tips: [
+              NoteTip(
+                icon: .team,
+                title: String(localized: "communityNotes.about.writtenTitle", defaultValue: "Written by people on Mention"),
+                text: String(
+                  localized: "communityNotes.about.writtenBody",
+                  defaultValue: "Contributors add context to posts that could be misleading. Mention does not write or edit notes.",
+                ),
+              ),
+              NoteTip(
+                icon: .thumbUp,
+                title: String(localized: "communityNotes.about.shownTitle", defaultValue: "Shown when different people agree"),
+                text: String(
+                  localized: "communityNotes.about.shownBody",
+                  defaultValue: "A note appears only once people who usually rate differently both find it helpful.",
+                ),
+              ),
+              NoteTip(
+                icon: .eyeOff,
+                title: String(localized: "communityNotes.about.anonymousTitle", defaultValue: "Anonymous"),
+                text: String(
+                  localized: "communityNotes.about.anonymousBody",
+                  defaultValue: "Nobody can see who wrote or rated a note, including the author of the post.",
+                ),
+              ),
+            ],
+          )
+        }
+        .padding(.horizontal, .xl)
+        .padding(.bottom, .xxl)
+        .frame(width: .full)
+      }
+    }
+    .topToolbar(TopToolbar(String(localized: "communityNotes.about.title", defaultValue: "About this note")).titleAlign(.center))
+  }
+}
+
+/// The app's one community-note sheet (`createCommunityNoteSheets`' surface): the step the model is at. The root presents it while
+/// `CommunityNotes.shared.presented`.
+public struct CommunityNoteSheet: View {
+  private let notes = CommunityNotes.shared
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+
+  public init() {}
+
+  func step() -> View {
+    guard let current = notes.step else { return EmptyView() }
+    switch current {
+    case .tips:
+      WritingTipsSheet(
+        onContinue: { notes.continueToForm() },
+        onLearnMore: { if let url = URL(string: COMMUNITY_NOTES_HELP_URL) { openURL(url) } },
+      )
+    case let .write(post):
+      WriteNoteSheet(
+        post: post,
+        onSubmit: { text, source in
+          do {
+            try await notes.submit(post, text: text, source: source, client)
+            return true
+          } catch { return false }
+        },
+      )
+    case .submitted:
+      NoteSubmittedSheet(
+        onDone: { notes.close() },
+        onManageNotes: {
+          notes.close()
+          push(href: COMMUNITY_NOTES_ROUTE)
+        },
+      )
+    case let .rate(note, rating):
+      RateNoteSheet(
+        rating: rating,
+        onSubmit: { reasons in
+          do {
+            try await notes.rate(note, rating, reasons: reasons, client)
+            return true
+          } catch { return false }
+        },
+      )
+    case let .about(note):
+      AboutNoteSheet(
+        note: note,
+        onRate: notes.available ? { rating in notes.openRate(note, rating) } : none,
+      )
+    }
+  }
+
+  public var body: some View {
+    BottomSheet { step() }
+    .label(String(localized: "communityNotes.hub.title", defaultValue: "Community notes"))
+  }
+}

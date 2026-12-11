@@ -1,0 +1,8 @@
+import Search
+
+/// The trend graph (MentionSearch's `TrendGraphScreen`).
+struct TrendGraph: View {
+  var body: some View {
+    TrendGraphScreen(onOpen: { link in push(href: mentionLinkPath(link)) })
+  }
+}

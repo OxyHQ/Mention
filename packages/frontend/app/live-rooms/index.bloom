@@ -1,0 +1,9 @@
+import LiveRooms
+import Routes
+
+/// Live Rooms (`/live-rooms`, MentionLiveRooms' `LiveRoomsScreen`): the reader's live and scheduled Syra rooms; a room opens its page.
+struct LiveRooms: View {
+  var body: some View {
+    LiveRoomsScreen(onOpen: { id in push(Route.liveRoom(id: id)) })
+  }
+}

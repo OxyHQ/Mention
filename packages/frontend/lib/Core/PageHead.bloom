@@ -1,0 +1,295 @@
+// What a page of the app says of itself in the document's head once the reader has moved inside the app (Bloom ADR 0013):
+// its title, description, robots and canonical, by the same rules and in the same words as the backend's page for that
+// address (docs/seo.md; `webShellRenderer.ts`, `videoPage.ts`, `appRoutePolicy.ts` on main), and as the original's `<SEO>`
+// did without the backend's word (`seoHandoff.ts`'s `profileSEOPolicy`, the post screen's `noindex,nofollow`).
+//
+// On the address the page was served for, the backend's head stays: the runtime holds these claims until the first
+// navigation, because the backend reads safety and visibility signals the app never receives. So a rule here never makes a
+// page MORE indexable than the backend would; when the app cannot know, it says `noindex`.
+//
+// One module for every screen: a screen asks for its page's head here (`profilePageHead`, `postPageHead`, …) and applies its
+// five fields as they are, `.documentTitle(head.title).documentMeta("description", head.description)
+// .documentMeta("robots", head.robots).documentLink("canonical", head.canonical)
+// .documentStructuredData(head.structuredData)`; no screen spells a title, a robots value, a canonical or structured data of
+// its own. (A `ViewModifier` would apply them in one call; the DOM renderer draws none yet.) A screen covered by another
+// claims nothing (Bloom's runtime), so what a field leaves none is the build's own head, never the screen underneath's.
+//
+// Structured data is the backend's JSON-LD for the same page (`webShellRenderer.ts`, `siteStructuredData` on main), only on
+// a page the app says is indexed: the site's graph on the homepage, a `CollectionPage` on Explore and a hashtag, a
+// `ProfilePage` on a public profile's root.
+
+/// The brand every title names.
+public let pageBrand = "Mention"
+
+/// A page's head: what is none is not claimed (the head under it stays).
+public struct DocumentHead: Equatable {
+  public var title: String? = none
+  public var description: String? = none
+  public var robots: String? = none
+  public var canonical: String? = none
+  /// The page's JSON-LD (`application/ld+json`), as the backend writes it for that address.
+  public var structuredData: String? = none
+}
+
+/// The site's root, the first crumb of every trail.
+func homeCrumb() -> JSONValue { crumb(1, pageBrand, "\(mentionWebBase)/") }
+
+func crumb(_ position: Int, _ name: String, _ url: String) -> JSONValue {
+  jsonObject([
+    "@type": String.encode("ListItem"),
+    "position": Int.encode(position),
+    "name": String.encode(name),
+    "item": String.encode(url),
+  ])
+}
+
+/// A schema.org `BreadcrumbList` from the site's root to `name` at `url` (the backend's `breadcrumbList`).
+func breadcrumbTo(_ name: String, _ url: String) -> JSONValue {
+  jsonObject([
+    "@type": String.encode("BreadcrumbList"),
+    "itemListElement": Array.encode([homeCrumb(), crumb(2, name, url)], { $0 }),
+  ])
+}
+
+/// A list page of the site (Explore, a hashtag): the backend's `CollectionPage`.
+public func collectionPageData(_ name: String, _ url: String) -> String {
+  JSON.stringify(jsonObject([
+    "@context": String.encode("https://schema.org"),
+    "@type": String.encode("CollectionPage"),
+    "name": String.encode(name),
+    "url": String.encode(url),
+    "breadcrumb": breadcrumbTo(name, url),
+    "isPartOf": jsonObject(["@id": String.encode("\(mentionWebBase)/#website")]),
+  ]))
+}
+
+/// The homepage's graph: the organization, the website (how it is searched) and the web app (`siteStructuredData`).
+public func siteStructuredData() -> String {
+  let url = "\(mentionWebBase)/"
+  let organization = "\(mentionWebBase)/#organization"
+  return JSON.stringify(jsonObject([
+    "@context": String.encode("https://schema.org"),
+    "@graph": Array.encode([
+      jsonObject([
+        "@type": String.encode("Organization"),
+        "@id": String.encode(organization),
+        "name": String.encode(pageBrand),
+        "url": String.encode(url),
+        "logo": jsonObject([
+          "@type": String.encode("ImageObject"),
+          "url": String.encode("\(mentionWebBase)/icons/mention-512.png"),
+          "width": Int.encode(512),
+          "height": Int.encode(512),
+        ]),
+      ]),
+      jsonObject([
+        "@type": String.encode("WebSite"),
+        "@id": String.encode("\(mentionWebBase)/#website"),
+        "name": String.encode(pageBrand),
+        "alternateName": String.encode("mention.org"),
+        "url": String.encode(url),
+        "publisher": jsonObject(["@id": String.encode(organization)]),
+        "potentialAction": jsonObject([
+          "@type": String.encode("SearchAction"),
+          "target": jsonObject([
+            "@type": String.encode("EntryPoint"),
+            "urlTemplate": String.encode("\(mentionWebBase)/search?q={search_term_string}"),
+          ]),
+          "query-input": String.encode("required name=search_term_string"),
+        ]),
+      ]),
+      jsonObject([
+        "@type": String.encode("WebApplication"),
+        "name": String.encode(pageBrand),
+        "url": String.encode(url),
+        "operatingSystem": String.encode("Web"),
+        "applicationCategory": String.encode("SocialNetworkingApplication"),
+        "offers": jsonObject(["@type": String.encode("Offer"), "price": String.encode("0"), "priceCurrency": String.encode("USD")]),
+        "publisher": jsonObject(["@id": String.encode(organization)]),
+      ]),
+    ], { $0 }),
+  ]))
+}
+
+/// The brands Oxy runs, by handle: an `Organization` (the backend's `schemaOrgProfileType`).
+let brandHandles: Set<String> = ["oxy", "mention", "faircoin", "oxyos", "syra", "peable", "homiio"]
+
+/// The kinds a local account is an `Organization` of (the backend's `ORGANIZATION_KINDS`).
+let organizationKinds: Set<String> = ["organization", "bot", "channel", "community"]
+
+/// The schema.org type of a profile's main entity (the backend's `schemaOrgProfileType`): an account from another server is a
+/// `Person` whatever its kind; a local one is an `Organization` when its page is a publication (`publication`), when it is a
+/// brand (Oxy's handles, a verified project) or an organization, bot, channel or community; anyone else a `Person`.
+public func profileSchemaType(username: String, kind: String? = none, verified: Bool = false, publication: Bool = false) -> String {
+  if kind == "project" && verified { return "Organization" }
+  if username.contains("@") { return "Person" }
+  if publication || brandHandles.contains(username.lowercased()) { return "Organization" }
+  if let known = kind { return organizationKinds.contains(known) ? "Organization" : "Person" }
+  return "Person"
+}
+
+/// A public profile's root: the backend's `ProfilePage`, its main entity of `type` (`profileSchemaType`).
+public func profilePageData(username: String, name: String, bio: String, url: String, type: String = "Person") -> String {
+  var entity: [String: JSONValue] = [
+    "@type": String.encode(type),
+    "name": String.encode(name),
+    "alternateName": String.encode("@\(username)"),
+    "url": String.encode(url),
+  ]
+  if !bio.isEmpty { entity["description"] = String.encode(bio) }
+  return JSON.stringify(jsonObject([
+    "@context": String.encode("https://schema.org"),
+    "@type": String.encode("ProfilePage"),
+    "url": String.encode(url),
+    "breadcrumb": breadcrumbTo(name, url),
+    "mainEntity": jsonObject(entity),
+  ]))
+}
+
+/// A profile's address as every canonical spells it: `@` literal, also in a federated `user@host` (docs/seo.md, URLs).
+public func profileCanonical(_ handle: String) -> String {
+  var name = handle
+  while name.hasPrefix("@") { name = String(name.dropFirst()) }
+  return "\(mentionWebBase)/@\(name.components(separatedBy: "@").map { percentEncoded($0) }.joined(separator: "@"))"
+}
+
+/// What the original's `profileSEOPolicy` says without the backend: a profile kept to followers or private is
+/// `noindex,nofollow`; one whose visibility is unknown (not read yet, a failed read) is too; a public one that opted out of
+/// search engines is `noindex,follow`; a public one is `index,follow`.
+public func profileRobots(visibility: String?, searchEngineIndexing: Bool?) -> String {
+  if visibility != "public" { return "noindex,nofollow" }
+  if searchEngineIndexing == false { return "noindex,follow" }
+  return "index,follow"
+}
+
+/// A profile, standard or a publication's (`publication`), at its root (`tab` none or "posts") or one of its tabs.
+///
+/// - Title: `Name (@handle) on Mention`, `@handle on Mention` without a name (the backend's).
+/// - Description: the bio, else `Name (@handle) is on Mention. See their posts, replies and media.`; none of their words
+///   when the profile is not public.
+/// - Robots: `profileRobots`; a tab is never indexed (`noindex,follow` at most): only the root is.
+/// - Structured data: `ProfilePage`, its main entity typed by `profileSchemaType` (an `Organization` for a publication).
+/// - Canonical: the root's address (`/@<handle>`, whatever the layout), only on an indexed root. A tab is a page of its own, never a copy of the root, so it
+///   names none; a `noindex` page never points elsewhere.
+public func profilePageHead(
+  handle: String,
+  name: String?,
+  bio: String?,
+  visibility: String?,
+  searchEngineIndexing: Bool?,
+  tab: String? = none,
+  kind: String? = none,
+  verified: Bool = false,
+  publication: Bool = false,
+) -> DocumentHead {
+  var username = handle
+  while username.hasPrefix("@") { username = String(username.dropFirst()) }
+  let shown = (name ?? "").trimmed()
+  let title = shown.isEmpty ? "@\(username) on \(pageBrand)" : "\(shown) (@\(username)) on \(pageBrand)"
+  let root = tab == none || tab == "posts" || tab == ""
+  var robots = profileRobots(visibility: visibility, searchEngineIndexing: searchEngineIndexing)
+  if !root && robots == "index,follow" { robots = "noindex,follow" }
+  let words = (bio ?? "").trimmed()
+  let generated = shown.isEmpty
+    ? "@\(username) is on \(pageBrand). See their posts, replies and media."
+    : "\(shown) (@\(username)) is on \(pageBrand). See their posts, replies and media."
+  let description = visibility == "public" && !words.isEmpty ? words : generated
+  let indexed = root && robots == "index,follow"
+  let canonical = profileCanonical(username)
+  let type = profileSchemaType(username: username, kind: kind, verified: verified, publication: publication)
+  return DocumentHead(
+    title: title,
+    description: description,
+    robots: robots,
+    canonical: indexed ? canonical : none,
+    structuredData: indexed
+      ? profilePageData(username: username, name: shown.isEmpty ? "@\(username)" : shown, bio: words, url: canonical, type: type)
+      : none,
+  )
+}
+
+/// A profile that could not be read (the original's "Profile unavailable").
+public func unavailableProfileHead() -> DocumentHead {
+  DocumentHead(title: "Profile unavailable", description: "This profile could not be loaded.", robots: "noindex,nofollow")
+}
+
+/// A post reached inside the app: the backend alone knows whether it may be indexed (its safety flags are not in the post
+/// the app reads), so `noindex,nofollow`, and no words of it: the author's name only (`Name on Mention`).
+public func postPageHead(author: String?) -> DocumentHead {
+  let who = (author ?? "").trimmed()
+  return DocumentHead(title: who.isEmpty ? pageBrand : "\(who) on \(pageBrand)", robots: "noindex,nofollow")
+}
+
+/// A post that is not there.
+public func missingPostHead() -> DocumentHead {
+  DocumentHead(title: "Post not found", robots: "noindex,nofollow")
+}
+
+/// A post's video page (`/watch/<id>`, `/clips/<id>`): `<words> — <author> on Mention`, else `Video by <author>`. Its
+/// indexing follows the post's, which the app cannot read: `noindex,follow`, and no canonical (a `noindex` page never
+/// points elsewhere; the backend's canonical, `/watch/<id>`, is on the served address).
+public func videoPageHead(words: String?, author: String?) -> DocumentHead {
+  let who = (author ?? "").trimmed()
+  let text = cutAtWord((words ?? "").trimmed(), 70)
+  let name = text.isEmpty ? (who.isEmpty ? "Video" : "Video by \(who)") : text
+  let title = who.isEmpty ? "\(name) on \(pageBrand)" : "\(name) — \(who) on \(pageBrand)"
+  return DocumentHead(title: title, description: (words ?? "").trimmed().isEmpty ? none : cutAtWord((words ?? "").trimmed(), 200), robots: "noindex,follow")
+}
+
+/// `/hashtag/<tag>`: the backend's `mapHashtagOg`, by its verdict on the tag (`indexing` on the hashtag feed's first page,
+/// `hashtagVerdict.ts`): `indexed` is `index,follow`, `empty` (no post Mention would list carries it) `noindex,follow`, `adult`
+/// `noindex,nofollow` and no structured data. Without the verdict (not read yet, a backend that does not say it) the app cannot
+/// know: `noindex,follow` and no structured data. The tag is lowercase, as the backend normalizes it; the canonical is the page's.
+public func hashtagPageHead(_ tag: String, indexing: String? = none) -> DocumentHead {
+  var name = tag.trimmed()
+  while name.hasPrefix("#") { name = String(name.dropFirst()) }
+  name = name.lowercased()
+  if name.isEmpty { return DocumentHead(title: pageBrand, robots: "noindex,follow") }
+  let url = "\(mentionWebBase)/hashtag/\(percentEncoded(name))"
+  let robots = indexing == "indexed" ? "index,follow" : indexing == "adult" ? "noindex,nofollow" : "noindex,follow"
+  let described = indexing == "indexed" || indexing == "empty"
+  return DocumentHead(
+    title: "#\(name) on \(pageBrand)",
+    description: "The latest posts about #\(name) on \(pageBrand).",
+    robots: robots,
+    canonical: url,
+    structuredData: described ? collectionPageData("#\(name)", url) : none,
+  )
+}
+
+/// The homepage.
+public func homePageHead() -> DocumentHead {
+  DocumentHead(
+    title: "\(pageBrand): a social network connected to the Fediverse",
+    description: "\(pageBrand) is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    robots: "index,follow",
+    canonical: "\(mentionWebBase)/",
+    structuredData: siteStructuredData(),
+  )
+}
+
+/// `/explore`.
+public func explorePageHead() -> DocumentHead {
+  DocumentHead(
+    title: "Explore - \(pageBrand)",
+    description: "Discover trending topics, popular posts, and interesting people on \(pageBrand).",
+    robots: "index,follow",
+    canonical: "\(mentionWebBase)/explore",
+    structuredData: collectionPageData("Explore", "\(mentionWebBase)/explore"),
+  )
+}
+
+/// A page of the app with no page of the backend's (lists, communities, a feed, a signed-in tool…): its title, and
+/// `noindex` as the backend's `X-Robots-Tag` says for it (`appRoutePolicy`), no canonical.
+public func appPageHead(_ title: String) -> DocumentHead {
+  DocumentHead(title: title.isEmpty ? pageBrand : "\(title) - \(pageBrand)", robots: "noindex")
+}
+
+/// `text` cut at the last word that fits `max` characters, with `…` when cut (the backend's `cutAtWord`).
+public func cutAtWord(_ text: String, _ max: Int) -> String {
+  if text.count <= max { return text }
+  let head = String(text.prefix(max - 1))
+  guard let space = head.lastIndex(of: " ") else { return "\(head)…" }
+  let cut = String(head[..<space]).trimmed()
+  return cut.isEmpty ? "\(head)…" : "\(cut)…"
+}

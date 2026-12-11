@@ -1,0 +1,8 @@
+import Jobs
+
+/// Applying on Mention (`app/(app)/jobs/[id]/apply.tsx`), at `/jobs/<id>/apply`.
+struct JobApply: View {
+  let id: String
+
+  var body: some View { JobApplyScreen(id: id) }
+}

@@ -1,0 +1,251 @@
+// What the composer sends, held to the original's builders (`utils/postBuilder.ts`, `utils/attachmentsUtils.ts`,
+// `services/feedService.ts`'s `createPost` and `createReply`) and its validation (`hooks/useComposeValidation.ts`): every
+// request is checked here as the JSON that would leave, nothing is sent.
+
+import Composer
+import MentionTypes
+
+let NOW = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
+
+func box(_ text: String = "", id: String = COMPOSE_MAIN_ID) -> ComposeBox {
+  var b = ComposeBox(id: id)
+  b.text = text
+  return b
+}
+
+/// A text of `count` letters.
+func letters(_ count: Int) -> String {
+  var out = ""
+  for _ in 0..<count { out += "a" }
+  return out
+}
+
+test("an empty composer sends nothing and cannot post") {
+  #expect(composeRequest([box("   ")], mode: .thread, options: ComposeRootOptions(), now: NOW) == none)
+  #expect(!composeCanPost([box("   ")], posting: false))
+  #expect(composeCanPost([box("Hi")], posting: false))
+  #expect(!composeCanPost([box("Hi")], posting: true))
+}
+
+test("a text longer than a post may be cannot be posted") {
+  let long = letters(COMPOSE_MAX_TEXT + 1)
+  #expect(composeOverlong([box(long)]))
+  #expect(!composeCanPost([box(long)], posting: false))
+  #expect(!composeOverlong([box(letters(COMPOSE_MAX_TEXT))]))
+}
+
+test("one box is POST /posts with the original's whitelisted fields") {
+  let request = composeRequest([box("  Hello  ")], mode: .thread, options: ComposeRootOptions(), now: NOW)
+  #expect(request?.path == "/posts")
+  let body = request?.body
+  #expect(body?["content"]?["text"]?.string == "Hello")
+  #expect(body?["content"]?["media"]?.array?.count == 0)
+  #expect(body?["content"]?["attachments"] == none)
+  #expect(body?["visibility"]?.string == "public")
+  #expect(body?["replyPermission"]?.array?.map { $0.string ?? "" } == ["anyone"])
+  #expect(body?["reviewReplies"]?.bool == false)
+  #expect(body?["quotesDisabled"]?.bool == false)
+  #expect(body?["mentions"]?.array?.count == 0)
+  #expect(body?["hashtags"]?.array?.count == 0)
+  #expect(body?["metadata"] == none)
+  #expect(body?["status"] == none)
+}
+
+test("files go as media with an image's ALT and as cards in the author's order") {
+  var b = box("")
+  b.media = [ComposeMedia(id: "a", kind: .image, alt: " A cat "), ComposeMedia(id: "v", kind: .video, alt: "ignored")]
+  b = composeMoving(b, composeMediaKey("v"), left: true)
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body
+  let media = body?["content"]?["media"]?.array ?? []
+  #expect(media.count == 2)
+  #expect(media[0]["alt"]?.string == "A cat")
+  #expect(media[1]["alt"] == none)
+  #expect(media[1]["type"]?.string == "video")
+  let cards = body?["content"]?["attachments"]?.array ?? []
+  #expect(cards.map { $0["id"]?.string ?? "" } == ["v", "a"])
+  #expect(cards[0]["type"]?.string == "media")
+  #expect(cards[0]["mediaType"]?.string == "video")
+}
+
+test("a poll takes its question, else the text, keeps the filled options and closes after its days") {
+  var b = box("Which?")
+  b.showPoll = true
+  b.pollOptions = ["Red", "  ", "Blue"]
+  b.pollDays = 3
+  let poll = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body?["content"]?["poll"]
+  #expect(poll?["question"]?.string == "Which?")
+  #expect(poll?["options"]?.array?.map { $0.string ?? "" } == ["Red", "Blue"])
+  #expect(poll?["endTime"]?.string == "2026-12-12T10:00:00.000Z")
+  #expect(poll?["votes"]?.object?.count == 0)
+  b.pollTitle = " Colour? "
+  let titled = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body?["content"]?["poll"]
+  #expect(titled?["question"]?.string == "Colour?")
+  var empty = box("")
+  empty.pollOptions = ["Yes", "No"]
+  #expect(composeRequest([empty], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body?["content"]?["poll"]?["question"]?.string == "Poll")
+  let cards = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body?["content"]?["attachments"]?.array ?? []
+  #expect(cards.map { $0["type"]?.string ?? "" } == ["poll"])
+}
+
+test("an open poll with empty options publishes no poll") {
+  var b = box("Hi")
+  b.showPoll = true
+  b.pollOptions = ["", ""]
+  #expect(composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body?["content"]?["poll"] == none)
+  #expect(!composeBoxHasContent({ var e = box(""); e.pollOptions = ["", ""]; return e }()))
+}
+
+test("a place is a GeoJSON point, longitude first, and a card") {
+  var b = box("Here")
+  b.location = ComposeLocation(latitude: 40.4, longitude: -3.7, address: "Madrid, Madrid")
+  let content = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body?["content"]
+  #expect(content?["location"]?["type"]?.string == "Point")
+  #expect(content?["location"]?["coordinates"]?.array?.map { $0.number ?? 0.0 } == [-3.7, 40.4])
+  #expect(content?["location"]?["address"]?.string == "Madrid, Madrid")
+  #expect(content?["attachments"]?.array?.map { $0["type"]?.string ?? "" } == ["location"])
+}
+
+test("the interaction settings and the warning ride on the post") {
+  var b = box("Hi")
+  b.replyPermission = [.followers, .mentioned]
+  b.quotesDisabled = true
+  b.sensitive = true
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body
+  #expect(body?["replyPermission"]?.array?.map { $0.string ?? "" } == ["followers", "mentioned"])
+  #expect(body?["quotesDisabled"]?.bool == true)
+  #expect(body?["metadata"]?["isSensitive"]?.bool == true)
+}
+
+test("a quote goes as quoted_post_id at the top of POST /posts, a private mention as direct, a schedule as scheduled") {
+  let at = Date.parse(iso8601: "2026-12-10T08:00:00.000Z")
+  let body = composeRequest(
+    [box("Look")],
+    mode: .thread,
+    options: ComposeRootOptions(quotedPostId: "q1", scheduledAt: at, direct: true),
+    now: NOW,
+  )?.body
+  #expect(body?["quoted_post_id"]?.string == "q1")
+  #expect(body?["quotedPostId"] == none)
+  #expect(body?["visibility"]?.string == "direct")
+  #expect(body?["status"]?.string == "scheduled")
+  #expect(body?["scheduledFor"]?.string == "2026-12-10T08:00:00.000Z")
+}
+
+test("a reply is POST /feed/reply with the parent and the root's content only") {
+  var b = box("Agreed")
+  b.media = [ComposeMedia(id: "m", kind: .image)]
+  b.quotesDisabled = true
+  let request = composeRequest([b], mode: .thread, options: ComposeRootOptions(), replyTo: "p9", now: NOW)
+  #expect(request?.path == "/feed/reply")
+  let body = request?.body
+  #expect(body?["postId"]?.string == "p9")
+  #expect(body?["content"]?["text"]?.string == "Agreed")
+  #expect(body?["content"]?["media"]?.array?.count == 1)
+  #expect(body?["mentions"]?.array?.count == 0)
+  #expect(body?["hashtags"]?.array?.count == 0)
+  #expect(body?["quotesDisabled"] == none)
+  #expect(body?["visibility"] == none)
+  #expect(jsonKeysOf(body ?? JSONValue.null).sorted() == ["content", "hashtags", "mentions", "postId"])
+}
+
+test("several boxes are POST /posts/thread in the mode, empty boxes left out, the schedule once at the top") {
+  let at = Date.parse(iso8601: "2026-12-10T08:00:00.000Z")
+  var second = box("Two", id: "t1")
+  second.sensitive = true
+  let request = composeRequest(
+    [box("One"), box("  ", id: "t0"), second],
+    mode: .beast,
+    options: ComposeRootOptions(quotedPostId: "q1", scheduledAt: at),
+    now: NOW,
+  )
+  #expect(request?.path == "/posts/thread")
+  let body = request?.body
+  #expect(body?["mode"]?.string == "beast")
+  #expect(body?["scheduledFor"]?.string == "2026-12-10T08:00:00.000Z")
+  let posts = body?["posts"]?.array ?? []
+  #expect(posts.count == 2)
+  #expect(posts[0]["content"]?["text"]?.string == "One")
+  // The batch's root is `buildMainPost`'s object as it is: the quote in camel case, the time on it too, no visibility.
+  #expect(posts[0]["quotedPostId"]?.string == "q1")
+  #expect(posts[0]["status"]?.string == "scheduled")
+  #expect(posts[0]["visibility"] == none)
+  #expect(posts[1]["content"]?["text"]?.string == "Two")
+  #expect(posts[1]["metadata"]?["isSensitive"]?.bool == true)
+  #expect(posts[1]["status"] == none)
+  #expect(posts[1]["replyPermission"]?.array?.map { $0.string ?? "" } == ["anyone"])
+}
+
+test("a private mention marks every post of the batch direct") {
+  let posts = composeRequest(
+    [box("@ada one"), box("two", id: "t1")],
+    mode: .thread,
+    options: ComposeRootOptions(direct: true),
+    now: NOW,
+  )?.body?["posts"]?.array ?? []
+  #expect(posts.map { $0["visibility"]?.string ?? "" } == ["direct", "direct"])
+}
+
+test("who can reply: an audience replaces anyone, and none left is anyone again") {
+  let anyone: [ReplyPermission] = [.anyone]
+  let followers: [ReplyPermission] = [.followers]
+  let both: [ReplyPermission] = [.followers, .mentioned]
+  let following: [ReplyPermission] = [.following]
+  #expect(composeToggleAudience(anyone, .followers) == followers)
+  #expect(composeToggleAudience(followers, .mentioned) == both)
+  #expect(composeToggleAudience(followers, .followers) == anyone)
+  #expect(composeToggleAudience([.nobody], .following) == following)
+  #expect(composeAnyoneCanInteract(box("")))
+  var limited = box("")
+  limited.quotesDisabled = true
+  #expect(!composeAnyoneCanInteract(limited))
+}
+
+test("moving a card keeps the author's order and stops at the ends") {
+  var b = box("")
+  b.media = [ComposeMedia(id: "a", kind: .image), ComposeMedia(id: "b", kind: .image), ComposeMedia(id: "c", kind: .image)]
+  #expect(composeOrder(composeMoving(b, composeMediaKey("c"), left: true)) == ["media:a", "media:c", "media:b"])
+  #expect(composeOrder(composeMoving(b, composeMediaKey("a"), left: true)) == ["media:a", "media:b", "media:c"])
+  var moved = composeMoving(b, composeMediaKey("a"), left: false)
+  moved.media = moved.media.filter { $0.id != "b" }
+  #expect(composeOrder(moved) == ["media:a", "media:c"])
+}
+
+test("the count is the focused box's") {
+  #expect(composeCharCount([box("Hello"), box("Hi", id: "t1")], focused: "t1") == 2)
+  #expect(composeCharCount([box("Hello")], focused: COMPOSE_MAIN_ID) == 5)
+}
+
+test("a custom schedule reads a day and a time, and refuses what does not read") {
+  let at = composeDateTime("2026-12-31", "09:05")
+  #expect(at?.components().year == 2026)
+  #expect(at?.components().month == 12)
+  #expect(at?.components().day == 31)
+  #expect(at?.components().hour == 9)
+  #expect(at?.components().minute == 5)
+  #expect(composeDateTime("2026-13-01", "09:00") == none)
+  #expect(composeDateTime("2026-12-31", "24:00") == none)
+  #expect(composeDateTime("tomorrow", "09:00") == none)
+  #expect(composeDateTime("2026-12-31", "") == none)
+}
+
+test("the quick picks are 15 minutes, an hour, three hours and tomorrow at 9, with later today only while it is ahead") {
+  let morning = Date.parse(iso8601: "2026-12-09T08:00:00.000Z") ?? Date.now
+  let picks = composeScheduleOptions(now: morning)
+  #expect(picks[0].key == "15m")
+  #expect(picks[0].date.timeIntervalSince(morning) == 900.0)
+  #expect(picks[1].date.timeIntervalSince(morning) == 3600.0)
+  #expect(picks[2].date.timeIntervalSince(morning) == 10800.0)
+  #expect(picks[3].key == "tomorrow")
+  #expect(picks[3].date.components().hour == 9)
+}
+
+test("a place without an address is named by its coordinates to four places, and is sent as a GeoJSON point") {
+  #expect(composePlaceName(41.385064, 2.173403) == "41.3851, 2.1734")
+  var b = box("Here")
+  b.location = ComposeLocation(latitude: 41.385064, longitude: 2.173403, address: composePlaceName(41.385064, 2.173403))
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body
+  #expect(body?["content"]?["location"]?["type"]?.string == "Point")
+  #expect(body?["content"]?["location"]?["coordinates"]?.array?.first?.number == 2.173403)
+  #expect(body?["content"]?["location"]?["address"]?.string == "41.3851, 2.1734")
+  #expect(body?["content"]?["attachments"]?.array?.first?["type"]?.string == "location")
+}

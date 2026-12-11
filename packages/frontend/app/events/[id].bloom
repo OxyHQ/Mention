@@ -1,0 +1,9 @@
+import Events
+
+/// An event attached to a post (`app/(app)/events/[id].bloom`, Events' `EventScreen`), at `/events/<postId>`: what a post's event card and
+/// an event's notifications open.
+struct EventPage: View {
+  let id: String
+
+  var body: some View { EventScreen(id: id) }
+}

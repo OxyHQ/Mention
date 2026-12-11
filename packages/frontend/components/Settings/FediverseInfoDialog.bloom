@@ -1,0 +1,79 @@
+// The fediverse explainer (`components/Fediverse/FediverseInfoDialogContent.tsx`): three steps (what the fediverse is, how sharing
+// works, staying in control), each with its picture, the dots of where the reader is, and one row of buttons: the way back on the
+// left, the way forward on the right. Bloom's dialog, from the bottom on a narrow window and centred from `md`.
+
+import Illustrations
+
+/// The steps' strings, in order (`STEP_KEYS`).
+let FEDIVERSE_INFO_STEPS: [(String, String)] = [
+  ("fediverse.sheet.step1.title", "fediverse.sheet.step1.body"),
+  ("fediverse.sheet.step2.title", "fediverse.sheet.step2.body"),
+  ("fediverse.sheet.step3.title", "fediverse.sheet.step3.body"),
+]
+
+/// The illustration's square (`IllustrationSlot`'s `size={168}`).
+let FEDIVERSE_INFO_ART = 168.0
+/// A progress dot (`w-2 h-2`).
+let FEDIVERSE_INFO_DOT = 8.0
+
+/// One step of the explainer (`FediverseInfoSteps`): its picture, title and body, the dots, and Back/Cancel beside Next/Got it
+/// (or "Turn on sharing" on the last step when sharing is off, `showEnableCta`).
+struct FediverseInfoSteps: View {
+  let step: Int
+  let showEnableCta: Bool
+  let onPrimary: () -> Void
+  let onSecondary: () -> Void
+
+  func art() -> View {
+    switch step {
+    case 0:
+      FediverseNetworkIllustration(size: FEDIVERSE_INFO_ART)
+    case 1:
+      FediverseVisibilityIllustration(size: FEDIVERSE_INFO_ART)
+    default:
+      FediverseControlIllustration(size: FEDIVERSE_INFO_ART)
+    }
+  }
+
+  func primaryLabel() -> String {
+    if step < 2 { return String(localized: "fediverse.sheet.next", defaultValue: "Next") }
+    if showEnableCta { return String(localized: "fediverse.sheet.enable", defaultValue: "Turn on sharing") }
+    return String(localized: "fediverse.sheet.done", defaultValue: "Got it")
+  }
+
+  func secondaryLabel() -> String {
+    if step == 0 { return String(localized: "fediverse.sheet.cancel", defaultValue: "Cancel") }
+    return String(localized: "fediverse.sheet.back", defaultValue: "Back")
+  }
+
+  var body: some View {
+    let keys = FEDIVERSE_INFO_STEPS[step]
+    VStack(spacing: .none) {
+      VStack(spacing: .lg) {
+        art()
+        Text(String(localized: keys.0)).font(.xl).weight(.bold).textAlign(.center)
+        Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
+      }
+      .align(.center)
+      .padding(.vertical, .lg)
+      HStack(spacing: .sm) {
+        for index in 0..<FEDIVERSE_INFO_STEPS.count {
+          ZStack {}
+          .frame(width: FEDIVERSE_INFO_DOT, height: FEDIVERSE_INFO_DOT)
+          .background(index == step ? .primary : .border)
+          .corner(.full)
+          .id(index)
+        }
+      }
+      .justify(.center)
+      .align(.center)
+      .padding(.vertical, .lg)
+      // The secondary takes only its label's width and gives way first; the primary, with the longest label, takes the rest.
+      HStack(spacing: .md) {
+        Button(secondaryLabel()).style(.plain).tint(.neutral).size(.large).shrink(.normal).onPress { onSecondary() }
+        Button(primaryLabel()).style(.solid).tint(.accent).size(.large).grow().onPress { onPrimary() }
+      }
+      .align(.center)
+    }
+  }
+}

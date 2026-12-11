@@ -1,0 +1,6 @@
+import Core
+
+/// Explore's All tab: the ranked explore feed (`/explore`).
+struct Explore: View {
+  var body: some View { RoutedTab(key: "all") }
+}

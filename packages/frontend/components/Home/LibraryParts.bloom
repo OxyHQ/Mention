@@ -1,0 +1,146 @@
+// What a playlist's page draws a video with: the row of a list (the watch page's suggestion row, `WatchSuggestionCard`, with the
+// row's own menu at its end). A video is the post's video the playlist names (its `mediaIndex`), else its first wide one, else its
+// first. One source for the web and Android.
+
+import Core
+import MentionTypes
+import Profile
+import Watch
+
+/// The card of the post's video `mediaIndex` (none: its first wide video, else its first), where the reader stopped in it when the
+/// history says (`position`); none when the post carries no video.
+public func libraryEntry(_ post: HydratedPost, mediaIndex: Int? = none, position: Double? = none) -> ProfileVideoEntry? {
+  let entries = profileVideoEntries([ProfilePost(id: post.id, post: post)])
+  let chosen = mediaIndex.flatMap { at in entries.first(where: { $0.index == at }) } ?? entries.first(where: { $0.landscape }) ?? entries.first
+  guard let found = chosen else { return none }
+  var entry = found
+  if let seconds = position, mediaIndex == none || mediaIndex == entry.index { entry.resume = seconds }
+  return entry
+}
+
+/// The suggestion row's item for the post's `entry`: the video with its author's name and marks.
+public func librarySuggestion(_ post: HydratedPost, _ entry: ProfileVideoEntry) -> WatchSuggestion {
+  WatchSuggestion(
+    id: post.id,
+    video: entry,
+    author: entry.author ?? "",
+    handle: post.user.username ?? "",
+    authorId: post.user.id,
+    trustScore: post.user.trustScore,
+    isFederated: post.user.isFederated ?? false,
+    kind: post.user.kind?.rawValue,
+  )
+}
+
+/// A video's address from a playlist (`/watch/<id>?list=<playlistId>`): the watch page plays the playlist as its queue. A clip opens
+/// the reel as it is (the queue is the watch page's).
+public func libraryVideoAddress(_ entry: ProfileVideoEntry, playlist: String? = none) -> String {
+  let path = profileVideoPath(entry)
+  guard let list = playlist, entry.landscape else { return path }
+  return "\(path)?list=\(percentEncoded(list))"
+}
+
+/// A page's heading in its skeleton (its bar 22), and a list row's poster (the suggestion row's 168).
+let LIBRARY_SKELETON_HEADING = 22.0
+let LIBRARY_ROW_POSTER = 168.0
+
+/// One action of a row's menu: its id, its words, its glyph, whether it removes something.
+public struct LibraryRowAction: Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public let icon: Glyph
+  public var destructive: Bool = false
+}
+
+/// A row of a list (a playlist): the suggestion row (the 168 poster beside the title, the author and "views · when"),
+/// then its menu (⋯) of `actions`, none drawing no menu. The video opens at `address`; the author keeps their own press.
+public struct LibraryVideoRow: View, Equatable {
+  let item: WatchSuggestion
+  let address: String
+  let onPlace: (String) -> Void
+  var actions: [LibraryRowAction] = []
+  var onAction: (String) -> Void = { _ in }
+
+  var body: some View {
+    let menuLabel = String(localized: "postActions.title", defaultValue: "Post options")
+    HStack(alignment: .top, spacing: .none) {
+      WatchSuggestionCard(item: item, row: true, onPlace: { path in onPlace(path == profileVideoPath(item.video) ? address : path) }).grow().shrink(.normal)
+      if !actions.isEmpty {
+        Menu(
+          Button(Icon(.moreVertical))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .shape(.circle)
+          .size(.compact)
+          .label(menuLabel),
+        ) {
+          for action in actions {
+            if action.destructive {
+              Item(action.label).icon(action.icon).destructive().onPress { onAction(action.id) }
+            } else {
+              Item(action.label).icon(action.icon).onPress { onAction(action.id) }
+            }
+          }
+        }
+        .menuStyle(.dropdown)
+        .label(menuLabel)
+      }
+    }
+    .padding(.horizontal, .sm)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.address == b.address && a.actions == b.actions }
+}
+
+/// The rows of a list while it is read: the suggestion rows' skeletons.
+public struct LibraryListSkeleton: View {
+  var count: Int = 6
+
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .md) {
+        for key in 0..<count {
+          HStack(alignment: .top, spacing: .sm) {
+            Skeleton("box").frame(width: LIBRARY_ROW_POSTER).aspectRatio(16.0 / 9.0).corner(.md)
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("box").frame(width: "4/5", height: VIDEO_SKELETON_TITLE)
+              Skeleton("box").frame(width: "1/2", height: VIDEO_SKELETON_META)
+            }
+            .grow()
+          }
+          .id(key)
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// What a confirmation asks (deleting a playlist): its words, its confirm's label and whether it
+/// destroys. Bloom's `Alert` is not drawn on the DOM yet, so a `Dialog` holds it: the message, then Cancel and the confirm at the end.
+public struct LibraryConfirm: View {
+  let message: String
+  let confirm: String
+  var destructive: Bool = false
+  let onConfirm: () -> Void
+  let onCancel: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xl) {
+      Text(message).font(.md).leading("22px").foregroundStyle(.muted)
+      HStack(alignment: .center, spacing: .sm) {
+        Spacer()
+        Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { onCancel() }
+        if destructive {
+          Button(confirm).tint(.danger).testID("confirm").onPress { onConfirm() }
+        } else {
+          Button(confirm).testID("confirm").onPress { onConfirm() }
+        }
+      }
+      .frame(width: .full)
+    }
+    .padding(.all, .xl)
+  }
+}

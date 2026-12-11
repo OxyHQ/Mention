@@ -1,0 +1,8 @@
+import Jobs
+
+/// The applicant inbox of one job (`app/(app)/jobs/[id]/applications.tsx`), at `/jobs/<id>/applications`: its operators only.
+struct JobApplications: View {
+  let id: String
+
+  var body: some View { JobApplicationsScreen(id: id) }
+}

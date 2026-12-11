@@ -1,0 +1,215 @@
+// Highlights as Mention reads and writes them (`/stories/archive`, `/stories/highlights`, docs/api.mdx "Highlights"): a person's
+// highlights for their profile, a highlight's stories for the viewer, the reader's archive to choose them from, and making, editing
+// and deleting one. The requests are plain values, tested on their own; `HighlightStore` is the one store every profile's row reads.
+
+import Core
+import MentionTypes
+import Stories
+
+/// One highlights request: its verb, its path, its query and its body.
+public struct HighlightRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// A highlight's cover as the editor chose it: one of its stories, an image the reader uploaded to their Oxy files, or neither
+/// (its first story).
+public struct HighlightCoverChoice: Equatable {
+  public var storyId: String? = none
+  public var mediaId: String? = none
+}
+
+/// `GET /stories/highlights/users/:userId`: that person's highlights the reader may see.
+public func highlightsRequest(_ userId: String) -> HighlightRequest {
+  HighlightRequest(method: HTTPMethod.get, path: "/stories/highlights/users/\(percentEncoded(userId))")
+}
+
+/// `GET /stories/highlights/:id`: a highlight and its stories.
+public func highlightRequest(_ id: String) -> HighlightRequest {
+  HighlightRequest(method: HTTPMethod.get, path: "/stories/highlights/\(percentEncoded(id))")
+}
+
+/// `GET /stories/archive`: a page of the reader's own stories, after `cursor`.
+public func storyArchiveRequest(cursor: String? = none) -> HighlightRequest {
+  var query: [String: String] = [:]
+  if let after = cursor { query["cursor"] = after }
+  return HighlightRequest(method: HTTPMethod.get, path: "/stories/archive", query: query)
+}
+
+/// `POST /stories/highlights`: the trimmed title, the stories in order, and the cover when one was chosen.
+public func createHighlightRequest(
+  title: String,
+  storyIds: [String],
+  cover: HighlightCoverChoice,
+) -> HighlightRequest {
+  var fields: [String: JSONValue] = [
+    "title": String.encode(title.trimmed()),
+    "storyIds": Array.encode(storyIds, { String.encode($0) }),
+  ]
+  if let story = cover.storyId { fields["coverStoryId"] = String.encode(story) }
+  if let image = cover.mediaId { fields["coverMediaId"] = String.encode(image) }
+  return HighlightRequest(method: HTTPMethod.post, path: "/stories/highlights", body: jsonObject(fields))
+}
+
+/// `PATCH /stories/highlights/:id` from the editor: the whole of what it shows, the cover's two kinds both written (the one not
+/// chosen as null, so neither left: the first story).
+public func updateHighlightRequest(
+  _ id: String,
+  title: String,
+  storyIds: [String],
+  cover: HighlightCoverChoice,
+) -> HighlightRequest {
+  HighlightRequest(
+    method: HTTPMethod.patch,
+    path: "/stories/highlights/\(percentEncoded(id))",
+    body: jsonObject([
+      "title": String.encode(title.trimmed()),
+      "storyIds": Array.encode(storyIds, { String.encode($0) }),
+      "coverStoryId": cover.storyId.map { String.encode($0) } ?? JSONValue.null,
+      "coverMediaId": cover.mediaId.map { String.encode($0) } ?? JSONValue.null,
+    ]),
+  )
+}
+
+/// "Remove from highlight": `PATCH` with its stories but `storyId`, nothing else touched (a cover that was the story is let go by
+/// the server); none when it is the highlight's only story (the highlight is deleted instead).
+public func removeFromHighlightRequest(
+  _ id: String,
+  storyIds: [String],
+  removing storyId: String,
+) -> HighlightRequest? {
+  let kept = storyIds.filter { $0 != storyId }
+  if kept.isEmpty { return none }
+  return HighlightRequest(
+    method: HTTPMethod.patch,
+    path: "/stories/highlights/\(percentEncoded(id))",
+    body: jsonObject(["storyIds": Array.encode(kept, { String.encode($0) })]),
+  )
+}
+
+/// `DELETE /stories/highlights/:id`.
+public func deleteHighlightRequest(_ id: String) -> HighlightRequest {
+  HighlightRequest(method: HTTPMethod.delete, path: "/stories/highlights/\(percentEncoded(id))")
+}
+
+/// `request` sent as the reader; its answer's body (none for a 204).
+func highlightSend(_ client: HTTPClient, _ request: HighlightRequest) async throws -> JSONValue? {
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status == 204 { return none }
+  return try response.json()
+}
+
+/// A highlight as BloomSocial's row draws it.
+public func storyHighlight(_ highlight: HydratedStoryHighlight) -> StoryHighlight {
+  StoryHighlight(
+    id: highlight.id,
+    title: highlight.title,
+    cover: highlight.coverUrl,
+    background: highlight.coverBackground.map { Color(hex: $0) },
+    count: highlight.itemCount,
+  )
+}
+
+/// The editor's cover as the highlight stores it.
+public func highlightCoverChoice(_ highlight: HydratedStoryHighlight) -> HighlightCoverChoice {
+  HighlightCoverChoice(storyId: highlight.coverStoryId, mediaId: highlight.coverMediaId)
+}
+
+/// `list` with `highlight` in its place, or first (the newest) when it is new.
+public func highlightsPutting(_ list: [HydratedStoryHighlight], _ highlight: HydratedStoryHighlight) -> [HydratedStoryHighlight] {
+  if list.contains(where: { $0.id == highlight.id }) {
+    return list.map { $0.id == highlight.id ? highlight : $0 }
+  }
+  return [highlight] + list
+}
+
+/// What the store knows of people's highlights, for their profiles' rows.
+@Observable
+@MainActor
+public final class HighlightStore {
+  /// The app's one store.
+  public static let shared = HighlightStore()
+
+  /// Each person's highlights the reader may see, by their id, newest first (absent: not read yet).
+  public private(set) var people: [String: [HydratedStoryHighlight]] = [:]
+
+  /// Who the store is for: an answer for a previous reader is dropped.
+  @ObservationIgnored private var reader: String = ""
+
+  /// A new reader (or none): forget everything.
+  public func switchReader(_ id: String) {
+    if id == reader { return }
+    reader = id
+    people = [:]
+  }
+
+  /// `id`'s highlights as last read; none until they are.
+  public func highlights(_ id: String) -> [HydratedStoryHighlight]? { people[id] ?? none }
+
+  /// `GET /stories/highlights/users/:id`, as `readerId` may see them. Signed out there are none to read; a failure leaves what was
+  /// there (none read: the row stays away).
+  public func load(_ client: HTTPClient, _ id: String, reader readerId: String) async {
+    switchReader(readerId)
+    let asked = reader
+    if asked.isEmpty || id.isEmpty { return }
+    do {
+      guard let body = try await highlightSend(client, highlightsRequest(id)) else { return }
+      let reply = try StoryHighlightsResponse.decode(body, "StoryHighlightsResponse")
+      if asked != reader { return }
+      people = people.setting(id, reply.highlights)
+    } catch {
+      if asked != reader { return }
+      if people[id] == none { people = people.setting(id, []) }
+    }
+  }
+
+  /// `GET /stories/highlights/:id`: the highlight and its stories; none when it could not be read.
+  public func read(_ client: HTTPClient, _ id: String) async -> StoryHighlightResponse? {
+    guard let body = try? await highlightSend(client, highlightRequest(id)) else { return none }
+    return try? StoryHighlightResponse.decode(body, "StoryHighlightResponse")
+  }
+
+  /// `GET /stories/archive`: a page of the reader's own stories.
+  public func archive(_ client: HTTPClient, cursor: String? = none) async throws -> StoryArchiveResponse {
+    guard let body = try await highlightSend(client, storyArchiveRequest(cursor: cursor)) else {
+      return StoryArchiveResponse(items: [])
+    }
+    return try StoryArchiveResponse.decode(body, "StoryArchiveResponse")
+  }
+
+  /// A create or an edit sent; the highlight as it now is, in its author's row, or none (the toast says it failed).
+  public func save(_ client: HTTPClient, _ request: HighlightRequest) async -> HydratedStoryHighlight? {
+    do {
+      guard let body = try await highlightSend(client, request) else { return none }
+      let reply = try StoryHighlightResponse.decode(body, "StoryHighlightResponse")
+      let author = reply.user.id
+      people = people.setting(author, highlightsPutting(people[author] ?? [], reply.highlight))
+      return reply.highlight
+    } catch {
+      toast(
+        String(localized: "stories.highlight.saveFailed", defaultValue: "The highlight couldn't be saved. Try again."),
+        type: "error",
+      )
+      return none
+    }
+  }
+
+  /// The reader's highlight `id` deleted, out of their row.
+  public func delete(_ client: HTTPClient, _ id: String) async -> Bool {
+    do {
+      let _ = try await highlightSend(client, deleteHighlightRequest(id))
+      var next: [String: [HydratedStoryHighlight]] = [:]
+      for (person, list) in people { next[person] = list.filter { $0.id != id } }
+      people = next
+      return true
+    } catch {
+      toast(
+        String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."),
+        type: "error",
+      )
+      return false
+    }
+  }
+}

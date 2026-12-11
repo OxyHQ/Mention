@@ -1,0 +1,269 @@
+// Saved Posts (`app/(app)/saved.tsx`): the toolbar's title, and docked under it the search field and the folder tabs ("All", then the
+// reader's folders as the server keeps them); under them the posts the account saved, newest first, read 30 at a time as the list nears
+// its end (`GET /posts/saved`, the search and the folder narrowing it). The rows are the feed's own (`FeedModel`, `FeedList`): the same
+// post rows as every other list of posts.
+//
+// The original draws the same page signed out, with its empty state: the saved posts are the session's, so nothing is read until the
+// session says who is reading. While it is said, and while the first page is read, the rows' skeleton; a read that failed says so with
+// "Try again"; an empty answer says what is empty (the search, the folder or the collection).
+//
+// A signed-in reader has the page's own action, New folder (`primaryAction`, the shell's compose action stepping aside for it), which asks
+// for the folder's name, creates it on the server empty and opens its tab; holding a saved post (500 ms) asks which folder to move it to.
+
+import AppShell
+import Feed
+import Illustrations
+import MentionTypes
+import Profile
+import Session
+
+public struct SavedScreen: View {
+  /// What the field holds, and the search it settled on (`debouncedSearch`, trimmed).
+  @State private var query: String = ""
+  @State private var search: String = ""
+  /// The tab in front: "all" or `folder:<name>`.
+  @State private var tab: String = SAVED_ALL_TAB
+  /// The server's folders, and only those (OxyHQ/Mention#1124).
+  @State private var folders: [String] = []
+  @State private var model = FeedModel(feedType: FeedType.saved)
+  /// New folder's dialog: open, the name typed, and whether the create is on its way.
+  @State private var naming: Bool = false
+  @State private var folderName: String = ""
+  @State private var creating: Bool = false
+  /// The saved post being moved (held down), and whether the move is on its way.
+  @State private var moving: String? = none
+  @State private var moveBusy: Bool = false
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  func folder() -> String? { savedTabFolder(tab) }
+
+  /// One page of the saved posts in front: after the cursor, the search and the folder as they are now.
+  func read() -> FeedPageRead {
+    let term = search
+    let shown = folder()
+    let client = client
+    return { cursor in
+      let page = savedPostsRequest(cursor: cursor, search: term, folder: shown)
+      return savedPostsPage(try await client.send(page.method, page.path, query: page.query).json())
+    }
+  }
+
+  func loadMore() { Task { await model.more(read()) } }
+
+  /// The folders, once the session says who is reading (`foldersQuery`, `retry: false`: a failure leaves the tabs at "All").
+  func readFolders() async {
+    if !session.signedIn { return }
+    let request = savedFoldersRequest()
+    if let answer = try? await client.send(request.method, request.path).json() {
+      folders = savedFolders(answer)
+    }
+  }
+
+  /// Create's press (`handleCreateFolder`): the trimmed name, created on the server empty; it shows at once and its tab opens.
+  func createFolder() {
+    let name = folderName.trimmed()
+    if name.isEmpty || creating { return }
+    creating = true
+    Task {
+      do {
+        let request = savedCreateFolderRequest(name)
+        let answer = try await client.send(request.method, request.path, json: request.body)
+        let folder = savedCreatedFolder(try? answer.json(), asked: name)
+        folders = savedAddingFolder(folders, folder)
+        folderName = ""
+        naming = false
+        tab = savedFolderTab(folder)
+        await readFolders()
+      } catch {
+        toast(String(localized: "saved.createFolderFailed", defaultValue: "Couldn't create the folder. Try again."), type: "error")
+      }
+      creating = false
+    }
+  }
+
+  /// A folder of the move dialog chosen (`handleMoveToFolder`): the post moves there (none: out of every folder), the posts and the
+  /// folders are read again, and the dialog closes whatever the answer.
+  func move(to folder: String?) {
+    guard let postId = moving else { return }
+    if moveBusy { return }
+    moveBusy = true
+    Task {
+      let request = savedMoveRequest(postId, folder: folder)
+      if let _ = try? await client.send(request.method, request.path, json: request.body) {
+        await model.reload(read(), keepRows: true)
+        await readFolders()
+      }
+      moveBusy = false
+      moving = none
+    }
+  }
+
+  /// New folder (the original's `Dialog` with a `TextField`): the name, Cancel and Create.
+  func newFolderDialog() -> View {
+    Dialog(
+      VStack(alignment: .leading, spacing: .lg) {
+        TextField($folderName, String(localized: "saved.folderName", defaultValue: "Folder name"))
+        .autoFocus()
+        .maxLength(100)
+        .submitLabel(.done)
+        .onSubmit { createFolder() }
+        HStack(spacing: .sm) {
+          Button(String.common(.cancel))
+          .style(.subtle)
+          .tint(.neutral)
+          .size(.large)
+          .onPress {
+            naming = false
+            folderName = ""
+          }
+          Button(String(localized: "common.create", defaultValue: "Create"))
+          .size(.large)
+          .disabled(folderName.trimmed().isEmpty || creating)
+          .loading(creating)
+          .onPress { createFolder() }
+        }
+        .justify(.end)
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .xl)
+      .padding(.bottom, .xl),
+    )
+    .title(String(localized: "saved.createFolder", defaultValue: "Create folder"))
+    .label(String(localized: "saved.createFolder", defaultValue: "Create folder"))
+    .presented(Binding(get: naming, set: { on in
+      naming = on
+      if !on { folderName = "" }
+    }))
+  }
+
+  /// Move to folder: "All" (out of every folder), then the reader's folders, and Cancel.
+  func moveDialog() -> View {
+    Dialog(
+      VStack(alignment: .leading, spacing: .none) {
+        ListItem(String(localized: "saved.allBookmarks", defaultValue: "All"))
+        .disabled(moveBusy)
+        .onPress { move(to: none) }
+        for name in folders {
+          ListItem(name).disabled(moveBusy).onPress { move(to: name) }.id(name)
+        }
+      }
+      .padding(.bottom, .md),
+    )
+    .title(String(localized: "saved.moveToFolder", defaultValue: "Move to folder"))
+    .label(String(localized: "saved.moveToFolder", defaultValue: "Move to folder"))
+    .frame(maxWidth: "360")
+    .buttons([{ label: String.common(.cancel), color: "cancel", disabled: moveBusy }])
+    .presented(Binding(get: moving != none, set: { on in if !on && !moveBusy { moving = none } }))
+  }
+
+  func strip() -> View {
+    VStack(spacing: .none) {
+      Search($query)
+      .label(String(localized: "saved.searchPlaceholder", defaultValue: "Search saved posts"))
+      .onClearText { query = "" }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      Tabs($tab) {
+        TabItem(SAVED_ALL_TAB, String(localized: "saved.allBookmarks", defaultValue: "All"))
+        for name in folders {
+          TabItem(savedFolderTab(name), name).id(name)
+        }
+      }
+      .style(.underline)
+      // Pressing the open tab takes its list back to the top and reads it again (`pressOpenTab="reselect"`).
+      .pressOpenTab(.reselect)
+    }
+    .frame(width: .full)
+  }
+
+  /// What a list with no rows draws (`listEmpty`): the skeleton while the session or the first page is read, the error with its retry,
+  /// else what is empty.
+  func empty() -> View {
+    if session.resolving || (session.signedIn && model.loading) {
+      FeedSkeleton()
+    } else if session.signedIn && model.failure != none {
+      EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+      .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "saved.loadError", defaultValue: "Saved posts could not be loaded."))
+      .action(
+        Button {
+          Icon(.refresh)
+          Text(String.common(.retry))
+        }
+        .onPress { Task { await model.reload(read()) } },
+      )
+      .padding(.top, "5xl")
+    } else {
+      let copy = savedEmptyCopy(search: search, folder: folder())
+      // `containerStyle: { paddingTop: 60 }`.
+      EmptyState(copy.title)
+      .illustration(copy.searching ? SearchIllustration(size: EMPTY_STATE_ART) : CollectionsIllustration(size: EMPTY_STATE_ART))
+      .description(copy.subtitle)
+      .padding(.top, "5xl")
+    }
+  }
+
+  /// Under the rows: the next page's skeleton while it is read (`FeedSkeleton count={2}`).
+  func footer() -> View? {
+    model.loading && !model.rows.isEmpty ? FeedSkeleton(count: 2) : none
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      FeedList(
+        rows: session.signedIn ? model.rows : [],
+        actions: FeedActions(
+          onOpen: { id in push(href: "/p/\(id)") },
+          onProfile: { user in push(href: personAddress(user)) },
+          onLink: { href in push(href: href) },
+          onLongPress: session.signedIn ? { id in moving = id } : none,
+        ),
+        onMore: session.signedIn && feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
+        strip: strip(),
+        empty: empty(),
+        footer: footer(),
+        refreshing: model.refreshing,
+        onRefresh: { Task { await model.reload(read(), keepRows: true) } },
+      )
+      .frame(width: .full)
+      .grow()
+      // The page's own action while a reader is signed in (`primaryAction`): the shell shows it where its compose action was.
+      if session.signedIn {
+        ScreenPrimaryAction(
+          icon: .add,
+          label: String(localized: "saved.newFolder", defaultValue: "New folder"),
+          onPress: { naming = true },
+        )
+      }
+      newFolderDialog()
+      moveDialog()
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "screens.saved.title", defaultValue: "Saved Posts"))
+        .presentation(.floating)
+        .inPage(),
+    )
+    .documentTitle(String(localized: "seo.saved.title", defaultValue: "Saved Posts - Mention"))
+    // The search settles 400 ms after the last letter; an emptied field at once.
+    .task(id: query) {
+      let trimmed = query.trimmed()
+      if trimmed == search { return }
+      if !trimmed.isEmpty {
+        do { try await sleep(for: .milliseconds(SAVED_SEARCH_DEBOUNCE_MS)) } catch { return }
+      }
+      search = trimmed
+    }
+    // Another account starts at "All", its own folders read.
+    .task(id: session.accountId ?? "") {
+      tab = SAVED_ALL_TAB
+      folders = []
+      await readFolders()
+    }
+    // The first page of the account, search and folder in front; nothing is read for a signed-out reader.
+    .task(id: "\(session.accountId ?? "")|\(search)|\(tab)") {
+      if session.signedIn { await model.reload(read()) }
+    }
+  }
+}

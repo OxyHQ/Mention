@@ -1,0 +1,107 @@
+// What Activity sends, as data the tests read: the inbox and its writes (`services/notificationService.ts`, each bound to the
+// viewer by `X-Mention-Expected-Viewer`, `expectedViewerHeaders`), a collaboration invite's answer (`feedService`'s
+// `acceptCollabInvite`/`declineCollabInvite`), the private mentions (`usePrivateMentionConversations`), the pokes
+// (`services/pokeService.ts`) and the one Oxy lookup of the actors the server did not populate (`users.getMany`). Every one goes
+// through the session's client (`\.profileClient`, `\.profileOxyClient`): the reader's bearer, never a client of its own.
+
+/// The header that binds a request to the viewer the screen holds (`EXPECTED_VIEWER_HEADER`): the server refuses it for anyone else.
+public let EXPECTED_VIEWER_HEADER = "X-Mention-Expected-Viewer"
+
+/// The inbox's page size (`getNotificationsForViewer`'s `limit`).
+public let NOTIFICATIONS_PAGE = 20
+
+/// One request: its method, path, query, body and the viewer it is bound to.
+public struct ActivityRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+  /// The viewer the request is for (`expectedViewerHeaders`); none for a request bound to no viewer.
+  public var viewer: String? = none
+}
+
+/// Sends a request on the session's client, bound to its viewer when it names one.
+public func sendActivity(_ client: HTTPClient, _ request: ActivityRequest) async throws -> HTTPResponse {
+  let bound = request.viewer.map { client.adding(header: EXPECTED_VIEWER_HEADER, value: $0) } ?? client
+  return try await bound.send(request.method, request.path, query: request.query, json: request.body)
+}
+
+/// `GET /notifications/_viewer/inbox?limit=20[&cursor=]` (`getNotificationsForViewer`).
+public func notificationsInboxRequest(_ viewerId: String, cursor: String? = none, limit: Int = NOTIFICATIONS_PAGE) -> ActivityRequest {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let next = cursor, !next.isEmpty { query = query.setting("cursor", next) }
+  return ActivityRequest(method: HTTPMethod.get, path: "/notifications/_viewer/inbox", query: query, viewer: viewerId)
+}
+
+/// `GET /notifications/_viewer/unread-count` (`getUnreadCountForViewer`): the badge's one source.
+public func notificationsUnreadRequest(_ viewerId: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.get, path: "/notifications/_viewer/unread-count", viewer: viewerId)
+}
+
+/// `PATCH /notifications/_viewer/:id/read` (`markAsRead`).
+public func notificationReadRequest(_ id: String, viewerId: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.patch, path: "/notifications/_viewer/\(percentEncoded(id))/read", viewer: viewerId)
+}
+
+/// `PATCH /notifications/_viewer/read-all` (`markAllAsRead`).
+public func notificationsReadAllRequest(_ viewerId: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.patch, path: "/notifications/_viewer/read-all", viewer: viewerId)
+}
+
+/// `DELETE /notifications/_viewer/:id` (`deleteNotification`).
+public func notificationDeleteRequest(_ id: String, viewerId: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.delete, path: "/notifications/_viewer/\(percentEncoded(id))", viewer: viewerId)
+}
+
+/// `POST /posts/:id/collaborators/_viewer/accept` or `.../decline` (`acceptCollabInvite`, `declineCollabInvite`).
+public func collabAnswerRequest(_ postId: String, accept: Bool, viewerId: String) -> ActivityRequest {
+  ActivityRequest(
+    method: HTTPMethod.post,
+    path: "/posts/\(percentEncoded(postId))/collaborators/_viewer/\(accept ? "accept" : "decline")",
+    viewer: viewerId,
+  )
+}
+
+/// `GET /posts/:id`: the invited post, read fresh for whether the invite still stands (`useStorePost(fresh)`).
+public func collabPostRequest(_ postId: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.get, path: "/posts/\(percentEncoded(postId))")
+}
+
+/// `GET /posts/private-mentions[?cursor=]` (`usePrivateMentionConversations`).
+public func privateMentionsRequest(cursor: String? = none) -> ActivityRequest {
+  var query: [String: String] = [:]
+  if let next = cursor, !next.isEmpty { query = query.setting("cursor", next) }
+  return ActivityRequest(method: HTTPMethod.get, path: "/posts/private-mentions", query: query)
+}
+
+/// `GET /pokes/received`, `/pokes/sent` or `/pokes/suggested` (`pokeService`).
+public func pokesReadRequest(_ which: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.get, path: "/pokes/\(which)")
+}
+
+/// `POST /pokes/:userId` (`poke`), or `DELETE` it (`unpoke`).
+public func pokeRequest(_ userId: String, poke: Bool) -> ActivityRequest {
+  ActivityRequest(method: poke ? HTTPMethod.post : HTTPMethod.delete, path: "/pokes/\(percentEncoded(userId))")
+}
+
+/// How many ids one `POST /users/by-ids` takes (`USERS_BY_IDS_CHUNK_SIZE`).
+public let ACTIVITY_USERS_CHUNK = 100
+
+/// `users.getMany(ids)`: `POST /users/by-ids` on Oxy, `{ ids }`, one request per 100 ids (deduplicated, blank ones dropped).
+public func activityUsersRequests(_ ids: [String]) -> [ActivityRequest] {
+  var unique: [String] = []
+  for id in ids {
+    if !id.trimmed().isEmpty && !unique.contains(id) { unique.append(id) }
+  }
+  var requests: [ActivityRequest] = []
+  var start = 0
+  while start < unique.count {
+    let end = min(start + ACTIVITY_USERS_CHUNK, unique.count)
+    let chunk = Array(unique[start..<end])
+    requests.append(
+      ActivityRequest(method: HTTPMethod.post, path: "/users/by-ids", body: jsonObject(["ids": Array.encode(chunk, { String.encode($0) })])),
+    )
+    start = end
+  }
+  return requests
+}

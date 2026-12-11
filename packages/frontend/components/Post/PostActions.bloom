@@ -1,0 +1,176 @@
+// A post's action bar (components/Post/PostActions.tsx over Bloom's EngagementBar): like, reply, repost, send and share, then
+// save, translate and the owner's insights at the far end. The like is a heart, or with Thread preferences' "Vote style: Pill"
+// (`useVoteStyle`, read live, so the rows on screen change with the setting) the up/down vote pill: up with the score (likes less
+// downvotes), down in red, the two halves of one control whose presses never reach into each other. Its counts are live: while the bar is on screen the post's room is
+// joined (`MentionLive.watchPost`, after a second there), and each count drawn is the newest the room said over the post the row
+// holds (`MentionLive.count`). The reader's own state (liked, reposted, saved) is drawn with their writes over it (`PostEngagement`),
+// which change it the moment a press lands and put it back if the server refuses.
+
+import Core
+import LiveUpdates
+import MentionTypes
+import Payments
+
+/// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
+/// save at the end.
+struct PostActionRow: View, Equatable {
+  let row: ItemData
+  let onLike: () -> Void
+  /// The downvote (PostActions' `onDownvote`): with it, "Vote style: Pill" draws the vote pill in place of the heart.
+  var onDownvote: (() -> Void)? = none
+  let onReply: () -> Void
+  let onRepost: () -> Void
+  let onSend: () -> Void
+  let onShare: () -> Void
+  let onSave: () -> Void
+  /// The post's Boost (PostActions' `promotionAction`, `BoostAction`): the money behind it, after the like, when the post carries a balance.
+  var boost: PostBoost? = none
+  /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate; active while the body is the
+  /// reader's translation, and spinning without a press while one is being asked for (`busy`).
+  var canTranslate: Bool = false
+  var isTranslated: Bool = false
+  var translating: Bool = false
+  var onTranslate: () -> Void = {}
+  /// A long press on it: the picker of every language the post can be read in (`onTranslateLongPress`, "Read in another language").
+  var onTranslateHold: (() -> Void)? = none
+  /// The owner's insights on their focal post (PostActions' `onInsightsPress`), after the translate.
+  var onInsights: (() -> Void)? = none
+  /// At least half of the bar is on screen: the post's room is joined while it is.
+  @State private var onScreen = false
+  /// Mention's realtime: the counters the post's room said.
+  private let live = MentionLive.shared
+  /// The reader's writes: their state on the post as of the last press.
+  private let engagement = PostEngagement.shared
+  /// The reader's like style (Thread preferences' Vote style).
+  private let preferences = ThreadPreferences.shared
+
+  var body: some View {
+    let likes = live.count(row.id, "likes", shown: row.likes)
+    let replies = live.count(row.id, "replies", shown: row.replies)
+    let reposts = live.count(row.id, "reposts", shown: row.reposts)
+    let saves = live.count(row.id, "saves", shown: row.saves)
+    let liked = engagement.state(row.id, "liked", shown: row.isLiked)
+    let reposted = engagement.state(row.id, "reposted", shown: row.isReposted)
+    let saved = engagement.state(row.id, "saved", shown: row.isSaved)
+    ActionBar {
+      if preferences.voteStyle == .pill, let down = onDownvote {
+        // The vote pill (`EngagementGroup`): the two arrows are adjacent halves of one control (Bloom's ButtonGroup, the watch page's
+        // split pill), so neither press reaches toward the other.
+        ButtonGroup {
+          Action(.arrowUpS, String(localized: "postActions.upvote", defaultValue: "Upvote"))
+          .count(likes - live.count(row.id, "downvotes", shown: row.downvotes))
+          .active(liked)
+          .rollCount()
+          .hitSlop(.vertical, "5")
+          .hitSlop(.left, "5")
+          .onPress { onLike() }
+          Action(.arrowDownS, String(localized: "postActions.downvote", defaultValue: "Downvote"))
+          .active(engagement.state(row.id, "downvoted", shown: row.isDownvoted))
+          .tint(.error)
+          .hitSlop(.vertical, "5")
+          .hitSlop(.right, "5")
+          .onPress { down() }
+        }
+      } else {
+        // Only the like pops as a press turns it on and rolls its count (`popOnActivate`, `rollCount`).
+        Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+        .count(likes)
+        .active(liked)
+        .tint(.error)
+        .popOnActivate()
+        .rollCount()
+        .onPress { onLike() }
+      }
+      if let promotion = boost { BoostAction(boost: promotion) }
+      if row.canReply {
+        Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
+        .count(replies)
+        .onPress { onReply() }
+      }
+      Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
+      .count(reposts)
+      .active(reposted)
+      .tint(.success)
+      .onPress { onRepost() }
+      Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo"))
+      .onPress { onSend() }
+      Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { onShare() }
+    }
+    .trailing {
+      Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
+      .count(saves)
+      .active(saved)
+      .onPress { onSave() }
+      if canTranslate {
+        Action(
+          .translate2,
+          String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
+        )
+        .active(isTranslated)
+        .loading(translating)
+        .onPress { onTranslate() }
+        .onLongPress(onTranslateHold)
+      }
+      if let insights = onInsights {
+        Action(.barChartBox, String(localized: "postActions.insights", defaultValue: "Insights"))
+        .onPress { insights() }
+      }
+    }
+    .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
+    // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
+    // and translate sit at its end.
+    .alignSelf(.stretch)
+    .onVisible { visible in onScreen = visible }
+    // The post's room while the bar is on screen (its counters' events), left when it goes or the row draws another post.
+    .task(id: onScreen ? row.id : "") {
+      if !onScreen { return }
+      let stop = live.watchPost(row.id)
+      defer { stop() }
+      await Task.cancellation
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.row.id == b.row.id &&
+      a.row.likes == b.row.likes &&
+      a.row.downvotes == b.row.downvotes &&
+      a.row.isDownvoted == b.row.isDownvoted &&
+      (a.onDownvote == none) == (b.onDownvote == none) &&
+      a.row.replies == b.row.replies &&
+      a.row.reposts == b.row.reposts &&
+      a.row.saves == b.row.saves &&
+      a.row.isLiked == b.row.isLiked &&
+      a.row.isReposted == b.row.isReposted &&
+      a.row.isSaved == b.row.isSaved &&
+      a.canTranslate == b.canTranslate &&
+      a.isTranslated == b.isTranslated &&
+      a.translating == b.translating &&
+      a.boost == b.boost &&
+      (a.onTranslateHold == none) == (b.onTranslateHold == none) &&
+      (a.onInsights == none) == (b.onInsights == none)
+  }
+}
+
+/// A post's action bar outside its row (Watch's details, `WatchVideoDetails`' `PostActions`): the same bar and the same commands
+/// as PostItem's (like, repost, send, share and save, each after the session check); reply is the caller's (`onReply`).
+public struct PostActionsBar: View {
+  let post: HydratedPost
+  var onReply: () -> Void = {}
+  /// The feed the bar is in, the attribution `source` of a like, a repost or a save.
+  var feedDescriptor: String? = none
+
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    PostActionRow(
+      row: itemData(post, now: Date.now, full: false, more: ""),
+      onLike: { postToggleLike(post, source: feedDescriptor) },
+      onDownvote: { postToggleDownvote(post) },
+      onReply: { onReply() },
+      onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
+      onSend: { postSend(post) { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } } },
+      onShare: { postShare(post) },
+      onSave: { postToggleSave(post, source: feedDescriptor) },
+    )
+  }
+}

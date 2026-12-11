@@ -1,0 +1,58 @@
+import Core
+import StarterPacks
+
+test("the directory reads the reader's own packs, a pack its detail") {
+  let mine = ownStarterPacksRequest()
+  #expect(mine.method == HTTPMethod.get)
+  #expect(mine.path == "/starter-packs")
+  #expect(mine.query["mine"] == "true")
+  #expect(starterPackRequest("p 1").path == "/starter-packs/p%201")
+}
+
+test("create and update send the trimmed name, the description only when written, and the members") {
+  let create = createStarterPackRequest(name: "  Tech  ", description: "   ", members: ["a", "b"])
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/starter-packs")
+  #expect(create.body?.object?["name"]?.string == "Tech")
+  #expect(create.body?.object?["description"] == none)
+  #expect(create.body?.object?["memberOxyUserIds"]?.array?.count == 2)
+  let update = updateStarterPackRequest("p1", name: "Tech", description: " Good people ", members: [])
+  #expect(update.method == HTTPMethod.put)
+  #expect(update.path == "/starter-packs/p1")
+  #expect(update.body?.object?["description"]?.string == "Good people")
+}
+
+test("members are added and removed on their own endpoint, the pack deleted and used on its own") {
+  let add = starterPackMembersRequest("p1", ["u1"])
+  #expect(add.method == HTTPMethod.post)
+  #expect(add.path == "/starter-packs/p1/members")
+  #expect(add.body?.object?["userIds"]?.array?.first?.string == "u1")
+  #expect(starterPackMembersRequest("p1", ["u1"], remove: true).method == HTTPMethod.delete)
+  #expect(deleteStarterPackRequest("p1").method == HTTPMethod.delete)
+  let use = starterPackUseRequest("p1")
+  #expect(use.method == HTTPMethod.post)
+  #expect(use.path == "/starter-packs/p1/use")
+}
+
+test("a pack is read with its hydrated members, its count, and a legacy id") {
+  let body = try JSON.parse(
+    "{\"items\":[{\"_id\":\"p1\",\"name\":\"Tech\",\"ownerOxyUserId\":\"o\",\"memberOxyUserIds\":[\"a\",\"b\"],\"useCount\":3,\"members\":[{\"id\":\"a\",\"username\":\"ann\",\"displayName\":\"  \"},{\"id\":\"b\",\"username\":\"bo\",\"displayName\":\"Bo\"}]},{\"name\":\"no id\"}]}",
+  )
+  let packs = starterPacks(body)
+  #expect(packs.count == 1)
+  let pack = packs[0]
+  #expect(pack.id == "p1")
+  #expect(pack.ownerId == "o")
+  #expect(pack.memberCount == 2)
+  #expect(pack.members[0].displayName == "ann")
+  #expect(pack.members[1].displayName == "Bo")
+  #expect(starterPackCard(starterPack(try JSON.parse("{\"id\":\"x\"}"))!).name == "Untitled Pack")
+}
+
+test("the count line and the spots left say it in words") {
+  #expect(starterPackCountLine(members: 1, uses: 0) == "1 account")
+  #expect(starterPackCountLine(members: 2, uses: 1) == "2 accounts · Used by 1 person")
+  #expect(starterPackSpotsLeft(149) == "1 spot left")
+  #expect(starterPackSpotsLeft(10) == "140 spots left")
+  #expect(starterPackUseCount(try JSON.parse("{\"useCount\":7}")) == 7)
+}

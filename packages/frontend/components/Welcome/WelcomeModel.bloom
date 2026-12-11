@@ -1,0 +1,200 @@
+// The first run (`/welcome`), apart from what draws it: its steps, what each choice turns into, and the writes that carry the choices
+// to the server. Choices are kept here, on the device, while the person makes them (a chip lights up, a Follow turns to Following at
+// once) and are written when the person moves on from the step, so the flow never waits on the network and the preview
+// (`/welcome?preview=1`) can run the whole flow without writing anything.
+
+import Core
+import Session
+import SettingsAPI
+import StarterPacks
+import ViewerSettings
+import OxyFollow
+
+/// A step of the flow, in order. `profile` is only offered while the profile lacks something.
+public enum WelcomeStep: String {
+  case topics
+  case people
+  case profile
+  case done
+}
+
+/// The steps for a profile that lacks something (`profileMissing`) or not: topics, people, the profile, then the finish.
+public func welcomeSteps(profileMissing: Bool) -> [WelcomeStep] {
+  profileMissing ? [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.profile, WelcomeStep.done] : [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.done]
+}
+
+/// Where the flow ends: the in-app path the welcome gate interrupted, else Home. Only an app-relative path is honoured, so `next` can
+/// never send anyone off-site.
+public func welcomeDestination(_ next: String?) -> String {
+  guard let path = next, path.hasPrefix("/") && !path.hasPrefix("//") else { return "/" }
+  return path
+}
+
+/// Whether `?preview=` asks for the preview: the whole flow with nothing written (no follow, no completion), for a designer or a QA
+/// pass on an account that has finished it. Any value but `0` or `false` does.
+public func welcomeIsPreview(_ value: String?) -> Bool {
+  guard let v = value else { return false }
+  return v != "0" && v != "false"
+}
+
+/// What the profile still lacks, in the order the step offers it: `avatar`, `displayName`, `bio`.
+public func welcomeMissingProfile(avatar: String?, displayName: String?, bio: String?) -> [String] {
+  var missing: [String] = []
+  if (avatar ?? "").trimmed().isEmpty { missing.append("avatar") }
+  if (displayName ?? "").trimmed().isEmpty { missing.append("displayName") }
+  if (bio ?? "").trimmed().isEmpty { missing.append("bio") }
+  return missing
+}
+
+/// The progress's segments: one per step before the finish (at the finish every one is full).
+public func welcomeProgressCount(_ steps: [WelcomeStep]) -> Int {
+  steps.filter { $0 != WelcomeStep.done }.count
+}
+
+/// `list` with `id` added at its end, or taken out when it is there.
+public func welcomeToggled(_ list: [String], _ id: String) -> [String] {
+  if list.contains(id) { return list.filter { $0 != id } }
+  return list + [id]
+}
+
+/// `list` with every id of `ids` in it (`on`), or none of them.
+public func welcomeWithAll(_ list: [String], _ ids: [String], on: Bool) -> [String] {
+  if !on { return list.filter { !ids.contains($0) } }
+  var out = list
+  for id in ids {
+    if !out.contains(id) { out.append(id) }
+  }
+  return out
+}
+
+/// Whether every id of `ids` is in `list` (a pack's or the suggestions' Follow all reads Following); false for none.
+public func welcomeHasAll(_ list: [String], _ ids: [String]) -> Bool {
+  !ids.isEmpty && ids.allSatisfy { list.contains($0) }
+}
+
+// MARK: - Topics
+
+/// What leaving the topics step writes: the topics chosen that were not followed (by slug: their follow target is asked for first),
+/// and the follows of topics the person took out (by follow target).
+public struct WelcomeTopicPlan: Equatable {
+  public var follow: [String] = []
+  public var unfollow: [String] = []
+}
+
+/// The plan for `chosen` (slugs) against what the person already followed (`followed`: slug to follow target).
+public func welcomeTopicPlan(chosen: [String], followed: [String: String]) -> WelcomeTopicPlan {
+  var plan = WelcomeTopicPlan()
+  for slug in chosen {
+    if followed[slug] == none { plan.follow.append(slug) }
+  }
+  for slug in followed.keys.sorted() {
+    if !chosen.contains(slug), let target = followed[slug] { plan.unfollow.append(target) }
+  }
+  return plan
+}
+
+/// How many topics the feed preview shows posts from, and how many posts.
+public let WELCOME_PEEK_TOPICS = 3
+public let WELCOME_PEEK_POSTS = 3
+
+/// The feeds the preview reads: the last topics chosen, newest first, each as its topic feed (`topic|<slug>` on `/feed/mtn`, the
+/// posts the classifier tagged with it: what For You starts from).
+public func welcomePeekDescriptors(_ chosen: [String]) -> [String] {
+  var out: [String] = []
+  for slug in chosen.reversed() {
+    if out.count == WELCOME_PEEK_TOPICS { break }
+    out.append("topic|\(slug)")
+  }
+  return out
+}
+
+/// One list from several, taking each list's next item in turn (the newest topic first), each id once, `limit` at most: a preview
+/// of three topics shows one post of each before a second of any.
+public func welcomeInterleave(_ lists: [[String]], limit: Int) -> [String] {
+  var out: [String] = []
+  var depth = 0
+  var more = true
+  while more && out.count < limit {
+    more = false
+    for list in lists {
+      if depth < list.count {
+        more = true
+        let id = list[depth]
+        if !out.contains(id) && out.count < limit { out.append(id) }
+      }
+    }
+    depth += 1
+  }
+  return out
+}
+
+// MARK: - People
+
+/// The suggestions the step offers, and the starter packs.
+public let WELCOME_SUGGESTIONS = 12
+public let WELCOME_STARTER_PACKS = 3
+
+/// The packs' read: the ones the reader has not used, as the feed's starter-pack card asks (`GET /starter-packs?excludeUsed=true`).
+public func welcomeStarterPacksRequest() -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.get, path: "/starter-packs", query: ["excludeUsed": "true", "limit": "\(WELCOME_STARTER_PACKS)"])
+}
+
+/// The packs of an answer worth offering: the first three that have someone in them.
+public func welcomeStarterPacks(_ body: JSONValue) -> [StarterPack] {
+  Array(starterPacks(body).filter { !$0.memberIds.isEmpty }.prefix(WELCOME_STARTER_PACKS))
+}
+
+/// The packs every member of which was chosen: the ones the person used (`POST /starter-packs/:id/use`, which ranks packs for
+/// everyone else).
+public func welcomePacksUsed(_ packs: [StarterPack], chosen: [String]) -> [String] {
+  packs.filter { welcomeHasAll(chosen, $0.memberIds) }.map { $0.id }
+}
+
+// MARK: - Writes
+
+// Each write is best effort: a refusal never keeps the person in the flow (what failed can be chosen again from Settings → Interests
+// or a profile).
+
+/// The topics: each new one's follow target asked for (Oxy registers it the first time), then followed; each taken out unfollowed.
+/// Nothing in the preview.
+@MainActor
+public func welcomeApplyTopics(preview: Bool, chosen: [String], followed: [String: String]) async {
+  if preview { return }
+  let session = MentionSession.shared
+  if !session.signedIn { return }
+  let targets = OxyFollowTargets.shared
+  let plan = welcomeTopicPlan(chosen: chosen, followed: followed)
+  for slug in plan.follow {
+    let request = topicFollowTargetRequest(slug)
+    guard let response = try? await session.oxyClient(language: "").send(request.method, request.path) else { continue }
+    guard let body = try? response.json(), let target = topicFollowTargetFrom(body) else { continue }
+    if targets.status(session.account, target) == none { targets.seed(session.account, [target: UNKNOWN_FOLLOW_STATUS]) }
+    let _ = await targets.follow(session.account, target)
+  }
+  for target in plan.unfollow {
+    let _ = await targets.unfollow(session.account, target)
+  }
+}
+
+/// The people, in one request, and the packs they came from recorded as used. Nothing in the preview.
+@MainActor
+public func welcomeApplyPeople(preview: Bool, chosen: [String], packs: [StarterPack]) async {
+  if preview { return }
+  let session = MentionSession.shared
+  if !session.signedIn { return }
+  let ids = followTargets(chosen, me: session.accountId)
+  if ids.isEmpty { return }
+  let _ = try? await OxyFollows.shared.setMany(session.account, ids, following: true)
+  for id in welcomePacksUsed(packs, chosen: ids) {
+    let _ = try? await starterPackSend(starterPackUseRequest(id), session.client(language: ""))
+  }
+}
+
+/// The flow is finished (or left with Not now): recorded once on the server, so it never comes back on any device. Nothing in the
+/// preview.
+@MainActor
+public func welcomeComplete(preview: Bool) async {
+  if preview { return }
+  if !MentionSession.shared.signedIn { return }
+  await ViewerSettings.shared.completeWelcome()
+}

@@ -1,0 +1,1200 @@
+// A person's profile (`components/Profile/ProfileShell.tsx` and `ProfileTabs.tsx`), as pure Bloom:
+// the same file on the web and on Android. The list's header is the banner, the avatar row and the
+// summary. Its first row is the tab strip, pinned once scrolled to. A tab of posts is MentionFeed's
+// `Feed`, the one every list of posts uses; the other tabs (media, watch, clips, collections, writers) are
+// the screen's own rows. The screen reads the profile itself (`profileClient`); the caller gives it
+// what a post's presses do (`actions`) and the presses that leave the screen.
+//
+// A person's tabs are routes (`app/@[username]/(tabs)`, Bloom's `_tabs.bloom`): the screen is the view around them, kept
+// while the tab changes, and each tab's page (Core's `RoutedTab`) draws that tab's list with the head and the strip the
+// screen built once (`RoutedTabs`), so neither is drawn again nor read again.
+//
+// How the page looks is the account's layout (`ProfileLayout`, Settings › Profile › Profile layout), at the same address: the
+// standard page (a banner, the avatar rising into it) or a publication's (`PublicationSummary`: a centred masthead, no
+// banner, a publication's tabs and its Writers).
+
+import AskAlia
+import Cards
+import Core
+import CoverHeader
+import Feed
+import Live
+import Media
+import MentionStories
+import MentionTypes
+import OxyCore
+import OxyHost
+import Session
+import Telemetry
+
+/// A row of a profile tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line
+/// (loading, empty, private, a tab still to come).
+struct ProfileRow: Identifiable, Equatable {
+  let id: String
+  var note: String? = none
+  /// A tab with nothing to show, as React's `EmptyState`.
+  var empty: ProfileEmpty? = none
+  /// A row of the media grid.
+  var cells: [ProfileMediaCell]? = none
+  /// A row of the Watch tab's video cards, or of the Clips tab's clip cards (`clips`).
+  var videos: [ProfileVideoEntry]? = none
+  var clips: Bool = false
+  /// A tab still to come: the same place on mention.org.
+  var web: String? = none
+  /// A card of the Feeds, Lists or Starter Packs tab.
+  var card: ProfileCollectionCard? = none
+  /// The loading rows of that tab (its key).
+  var skeleton: String? = none
+  /// A person a publication has named (the Writers tab).
+  var writer: ChannelWriter? = none
+  /// The line over the Writers tab's list.
+  var caption: String? = none
+  /// The Writers tab's "Load more".
+  var more: Bool = false
+  /// Whether a hairline closes this writer's row (the last one sits under nothing).
+  var divider: Bool = true
+  /// The reader's own Watch or Clips tab: Upload video above the cards (VideosGrid's `gridHeader`).
+  var upload: Bool = false
+  /// A row of the Playlists tab's cards.
+  var playlists: [Playlist]? = none
+  /// They are the reader's own (their own profile): each says its visibility, Watch later among them.
+  var playlistsOwned: Bool = false
+  /// The Watch tab's orders (YouTube's Latest, Popular, Oldest), marking this one.
+  var sorts: String? = none
+  /// The Watch tab's featured video: the pinned post's wide video, across the column above the others.
+  var featured: ProfileVideoEntry? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id &&
+      a.note == b.note &&
+      a.empty == b.empty &&
+      a.cells == b.cells &&
+      a.videos == b.videos &&
+      a.clips == b.clips &&
+      a.web == b.web &&
+      a.card == b.card &&
+      a.skeleton == b.skeleton &&
+      a.writer?.writer.id == b.writer?.writer.id &&
+      a.caption == b.caption &&
+      a.more == b.more &&
+      a.divider == b.divider &&
+      a.upload == b.upload &&
+      a.playlists?.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } == b.playlists?.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } &&
+      a.playlistsOwned == b.playlistsOwned &&
+      a.sorts == b.sorts &&
+      a.featured == b.featured
+  }
+}
+
+/// What a tab of the screen's own rows (Media, Watch, Clips) has read: its posts, its next page, whether it has ended or is reading, the feed its
+/// next page comes from, and why its first page drew nothing. Each tab keeps its own, so a tab shown again (Bloom keeps its page) has its rows.
+struct ProfileTabRead: Equatable {
+  var posts: [ProfilePost] = []
+  /// The first page has been read.
+  var loaded: Bool = false
+  var next: String? = none
+  var ended: Bool = false
+  var reading: Bool = false
+  var paging: String = ""
+  var failure: String? = none
+}
+
+/// What each tab of a profile has read, by its key (the grid tabs' posts, the collection tabs' cards): a model, so a read that ends after another tab's
+/// writes into what is there now, and each tab keeps its rows while another is shown.
+@Observable
+final class ProfileTabReads {
+  private(set) var reads: [String: ProfileTabRead] = [:]
+  private(set) var cards: [String: [ProfileCollectionCard]] = [:]
+  /// The Playlists tab's playlists, none until read.
+  private(set) var playlists: [Playlist]? = none
+  /// The pinned post, for the Watch tab's featured video, once read.
+  private(set) var pinned: ProfilePost? = none
+  private(set) var pinnedRead: Bool = false
+
+  func read(_ key: String) -> ProfileTabRead? { reads[key] }
+  func setRead(_ key: String, _ read: ProfileTabRead) { reads[key] = read }
+  func setCards(_ key: String, _ found: [ProfileCollectionCard]) { cards[key] = found }
+  func setPlaylists(_ found: [Playlist]) { playlists = found }
+  func setPinned(_ post: ProfilePost?) {
+    pinned = post
+    pinnedRead = true
+  }
+  func forget() {
+    reads = [:]
+    cards = [:]
+    playlists = none
+    pinned = none
+    pinnedRead = false
+  }
+}
+
+/// A tab whose list another module draws, handed what it draws it under (the host's `hostedTab`: the Jobs tab, the Shop): its key,
+/// the account, whether it is the reader's own, the summary and the strip.
+public struct ProfileHostedTab {
+  public let key: String
+  public let account: ProfileUser
+  public let owns: Bool
+  public let head: View
+  public let strip: View
+}
+
+/// The tabs a host draws (`ProfileHostedTab`): the organization's Jobs and the account's Shop.
+public let profileHostedTabs: [String] = ["jobs", "shop"]
+
+/// What `GET /commerce/accounts/:id` says of an account's store: the strip has a Shop only while it is `available`.
+struct ProfileStorefrontState: Codable {
+  let state: String
+}
+
+/// The layouts last drawn this session, by handle (`profileHandleKey`): a profile opened again paints its own skeleton from
+/// the first frame (a publication's masthead, not a banner it would then replace), before its account is read again.
+@MainActor
+final class ProfileLayoutMemory {
+  static let shared = ProfileLayoutMemory()
+  private var publications: [String: Bool] = [:]
+
+  func publication(_ handle: String) -> Bool { publications[profileHandleKey(handle)] ?? false }
+  func remember(_ handle: String, publication: Bool) { publications[profileHandleKey(handle)] = publication }
+}
+
+/// What the screen has read of the account.
+enum ProfileLoad: Equatable {
+  case loading
+  case loaded
+  case notFound
+  case failed
+}
+
+/// A person's profile by handle (`nate`, `@nate`, `user@domain`): its tab is the routed page's (`page`), else its own.
+public struct ProfileScreen: View {
+  let username: String
+  /// What a post's presses do (a tab of posts is `Feed`).
+  var actions: FeedActions = FeedActions()
+  /// Open the account's followers or following (the connections route).
+  var onConnections: (ConnectionList) -> Void = { _ in }
+  /// Open the account's about screen (`/@handle/about`).
+  var onAbout: (() -> Void)? = none
+  /// Follow with no reader: ask to sign in.
+  var onSignIn: () -> Void = {}
+  /// Open a post (a grid cell's).
+  var onOpen: (String) -> Void = { _ in }
+  /// Join the live room the account is in (its id), from the live avatar.
+  var onJoinLive: (String) -> Void = { _ in }
+  /// The host's share sheet for the profile's address; none copies the message and the link.
+  var onShare: ((String) -> Void)? = none
+  /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
+  /// web path the host maps to its route. None: the same place on mention.org.
+  var onPlace: ((String) -> Void)? = none
+  /// The signed-in reader's id and handle (none: signed out). The reader's own local profile draws
+  /// Edit profile, Analytics and Settings in place of the follow.
+  var viewerId: String? = none
+  var viewerUsername: String? = none
+  /// Under the summary, another's profile only (the suggestions a follow brings up).
+  var belowSummary: ((ProfileUser) -> View)? = none
+  /// The top bar's actions after Ask Alia on another's profile (the web's bell and Allo message).
+  var headerActions: ((ProfileUser) -> View)? = none
+  /// The header's "…" menu for `account`, drawn by a host with the reader's session; none draws
+  /// `ProfileMenu`, whose account rows ask to sign in.
+  var moreMenu: ((ProfileUser) -> View)? = none
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
+  /// The tab in front, when the tabs are routes (`app/@[username]/(tabs)`): drawn in place of the screen's own list, with
+  /// `RoutedTabs`. None: the screen draws the list of its own tab, chosen in place.
+  var page: View? = none
+  /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
+  /// with Lanes. None: no Lanes tab.
+  var onManageLanes: (() -> Void)? = none
+  /// Where this reader belongs instead (a federated account moved): the host replaces its entry with the path.
+  var onRedirect: ((String) -> Void)? = none
+  /// Draws a tab of `profileHostedTabs` (Jobs, the Shop) from the modules above this one; none: the tab's "Coming soon" line.
+  var hostedTab: ((ProfileHostedTab) -> View)? = none
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
+  @State private var load: ProfileLoad = .loading
+  @State private var user: ProfileUser? = none
+  @State private var design: ProfileDesign? = none
+  /// The tab shown: the one chosen in place (Writers), else the routed page's (`RoutedTab`).
+  @State private var chosen: String? = none
+  @State private var routed: String? = none
+  /// What each tab has read (Media, Watch and Clips' posts, Feeds, Lists and Starter Packs' cards), by its key: a tab keeps its rows while another is shown.
+  @State private var tabReads = ProfileTabReads()
+  /// How many times the reader's own Watch or Clips tab was read again for a video still processing.
+  @State private var processingReads: Int = 0
+  /// The publisher's lanes that have a tab, spliced into the strip after Posts.
+  @State private var lanes: [ProfileLane] = []
+  /// The reader's mutual followers with the account (`useMutualFollowers`): none until read, and
+  /// always none signed out.
+  @State private var mutuals: ProfileMutuals? = none
+  /// A publication's writers: those read so far, whether it names them at all (the tab exists only then), and the next
+  /// page's cursor.
+  @State private var writers: [ChannelWriter] = []
+  @State private var writersDisclosed: Bool = false
+  @State private var writersSettled: Bool = false
+  @State private var writersNext: String? = none
+  @State private var writersReading: Bool = false
+  /// The Watch tab's order (`PROFILE_VIDEO_SORTS`).
+  @State private var videoSort: String = "recent"
+  /// The account has a Mercaria store to show (`useCommerceStorefront`): the strip ends with Shop.
+  @State private var shop: Bool = false
+  /// The reader operates this account (`useOperatesAccount`: an organization, project, bot or channel they may speak as): its "…" menu
+  /// offers no mute or block and its Report is disabled. Read only for an account that could be operated, and no until read.
+  @State private var operates: Bool = false
+
+  /// The environment's client sending the reader's language, as React Native's screens do.
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  /// Whether the page is a publication's (`profileIsPublication`): the account's own layout once read, the one last drawn for
+  /// this handle while it is read.
+  func publication() -> Bool {
+    guard let account = user else { return ProfileLayoutMemory.shared.publication(username) }
+    return profileIsPublication(kind: account.kind, isFederated: profileIsFederated(account), stored: design?.profileLayout)
+  }
+
+  /// Oxy's API as the reader, in the reader's language.
+  func oxyReader() -> HTTPClient { withReaderLanguage(oxy, locale.identifier) }
+
+  /// The tab shown: one chosen in place, else the routed page's (a lane's is `lane:<id>`), else posts.
+  func active() -> String {
+    if let key = chosen { return key }
+    return routed ?? "posts"
+  }
+
+  /// What the document's head says of this profile once the reader has moved inside the app (`PageHead.bloom`, the backend's
+  /// rules): on the address the page was served for, the backend's own head stays.
+  func documentHead() -> DocumentHead {
+    if load == .notFound || load == .failed { return unavailableProfileHead() }
+    guard let account = user else { return DocumentHead() }
+    let shown = profileDisplayName(account.name, account.username)
+    return profilePageHead(
+      handle: account.username,
+      name: shown == account.username ? none : shown,
+      bio: account.bio ?? account.description,
+      visibility: design?.privacy?.profileVisibility,
+      searchEngineIndexing: design?.privacy?.searchEngineIndexing,
+      tab: active(),
+      kind: account.kind,
+      verified: account.verified ?? false,
+      publication: publication(),
+    )
+  }
+
+  /// A tab's address (`profileTabHref`): `posts` is the bare profile, a lane `/@user/lane/<id>`, every other tab `/@user/<tab>`.
+  func tabPath(_ key: String) -> String {
+    let base = "/@\(user?.username ?? profileHandleKey(username))"
+    if let lane = profileTabLane(key) { return "\(base)/lane/\(lane)" }
+    return key == "posts" ? base : "\(base)/\(key)"
+  }
+
+  /// The profile on mention.org (`/@handle`).
+  func profileWebURL() -> String {
+    "https://mention.org\(profileBasePath(user?.username ?? profileHandleKey(username)))"
+  }
+
+  func isPrivate() -> Bool { profileVisibilityIsPrivate(design?.privacy) }
+
+  /// The reader's own profile (`viewerOwnsProfile`): a local account whose id is the reader's.
+  func owns(_ account: ProfileUser) -> Bool {
+    guard let reader = viewerId else { return false }
+    return !profileIsFederated(account) && reader == account.id
+  }
+
+  func isOwn() -> Bool {
+    guard let account = user else { return false }
+    return owns(account)
+  }
+
+  /// Whether the profile withholds its posts from this reader: a private profile does, but never
+  /// from its own owner (`isPrivate && !isOwnProfile`).
+  func withholds(_ account: ProfileUser, _ privacy: ProfilePrivacy?) -> Bool {
+    profileVisibilityIsPrivate(privacy) && !owns(account)
+  }
+
+  /// The header's "…" menu: the host's (with the reader's session), else `ProfileMenu`.
+  func headerMenu(_ account: ProfileUser) -> View {
+    if let host = moreMenu {
+      host(account)
+    } else {
+      ProfileMenu(
+        account: account,
+        isOwnProfile: isOwn(),
+        viewerOperatesAccount: isOwn() || operates,
+        shareUrl: profileWebURL(),
+        onShare: onShare,
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onSignIn: onSignIn,
+        onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
+      )
+    }
+  }
+
+  /// The strip (`buildProfileTabDescriptors`): Likes on the reader's own profile or when the
+  /// account shows them, the lanes after Posts, and Lanes at the end of the reader's own.
+  func tabs() -> [ProfileTabItem] {
+    profileTabs(
+      kind: user?.kind,
+      publication: publication(),
+      showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      disclosesWriters: writersDisclosed,
+      lanes: lanes,
+      manageLanes: isOwn() && onManageLanes != none,
+      shop: shop,
+    )
+  }
+
+  /// The reader's own Watch or Clips tab while a video of it is processing: what its read-again task is keyed by (empty: none).
+  func processingKey() -> String {
+    let key = active()
+    guard isOwn(), key == "watch" || key == "clips", let held = tabReads.read(key) else { return "" }
+    let posts = processingVideoPosts(profileVideoEntries(held.posts))
+    return posts.isEmpty ? "" : "\(key):\(processingReads):\(posts.joined(separator: ","))"
+  }
+
+  /// Whether the tab is a feed of posts (a lane's tab is its posts tab): `Feed` reads and draws it.
+  func isFeedTab(_ key: String) -> Bool { profileFeedTabs.contains(profileTabSurface(key)) }
+
+  /// The next page of a grid tab's media (Media, Watch, Clips: its feed `profileTabFeedFilter`), or its first when the tab changed (`fresh`). A grid
+  /// tab whose own feed is empty shows the posts tab's media (`useProfileMediaFeed`). A read right
+  /// after the account or the tab changed names them (`read`, `tab`, `hidden`): the web's async
+  /// funcs still see the state of the draw that made them until core32's live-state fix.
+  func readPosts(
+    fresh: Bool = false,
+    read: ProfileUser? = none,
+    tab key: String? = none,
+    hidden: Bool? = none,
+  ) async {
+    guard let account = read ?? user else { return }
+    let filter = key ?? active()
+    if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) {
+      return
+    }
+    var held = tabReads.read(filter) ?? ProfileTabRead()
+    if held.reading || (!fresh && (held.ended || !held.loaded)) { return }
+    held.reading = true
+    tabReads.setRead(filter, held)
+    do {
+      let source = fresh ? profileTabFeedFilter(filter) : held.paging
+      var page = try await profileMediaPage(
+        reader(),
+        account.id,
+        source,
+        after: fresh ? none : held.next,
+        sort: filter == "watch" ? profileVideoSortQuery(videoSort) : none,
+      )
+      var paged = source
+      if fresh && page.posts.isEmpty && page.nextCursor == none {
+        page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
+        paged = "posts"
+      }
+      held.posts = fresh ? page.posts : held.posts + page.posts
+      held.loaded = true
+      held.paging = paged
+      held.next = page.nextCursor
+      held.ended = page.nextCursor == none
+      if page.skipped > 0 {
+        print("BLOOM_NATIVE profile skipped \(page.skipped) item(s): \(page.firstError ?? "")")
+        if page.posts.isEmpty && fresh { held.failure = page.firstError }
+      }
+    } catch {
+      print("BLOOM_NATIVE profile posts error \(error.message)")
+      held.ended = true
+      held.loaded = true
+    }
+    held.reading = false
+    tabReads.setRead(filter, held)
+  }
+
+  /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once: a tab shown again keeps them.
+  func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+    guard let account = read ?? user else { return }
+    let key = tab ?? active()
+    if !profileCollectionTabs.contains(key) || (hidden ?? withholds(account, design?.privacy)) {
+      return
+    }
+    let found = await profileCollectionCards(reader(), account.id, key)
+    tabReads.setCards(key, found)
+  }
+
+  /// The Playlists tab's playlists (`GET /playlists/users/:userId`, the account's public ones; on the reader's own profile all of
+  /// theirs, `GET /playlists`, Watch later first: the one place their private playlists and Watch later are listed), and the Watch tab's
+  /// featured video (the pinned post, `GET /feed/user/:id/pinned`), each read once the tab is first shown.
+  func readExtras(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+    guard let account = read ?? user else { return }
+    let key = tab ?? active()
+    if hidden ?? withholds(account, design?.privacy) { return }
+    if key == "playlists" && tabReads.playlists == none {
+      let found = owns(account) ? profileOwnPlaylists((try? await readMyPlaylists(reader()))?.playlists ?? [])
+        : (try? await readUserPlaylists(reader(), account.id))?.playlists ?? []
+      tabReads.setPlaylists(found)
+    }
+    if key == "watch" && !tabReads.pinnedRead {
+      tabReads.setPinned(await profilePinnedPost(reader(), account.id))
+    }
+  }
+
+  /// The Watch tab in another order: read again from its first page, the chips kept above the skeleton.
+  func sortVideos(_ order: String) {
+    if order == videoSort { return }
+    videoSort = order
+    tabReads.setRead("watch", ProfileTabRead())
+    Task { await readPosts(fresh: true, tab: "watch") }
+  }
+
+  /// Reads `key`'s rows the first time it is shown; a tab shown again has them (each tab keeps its own).
+  func readTab(_ key: String) {
+    let posts = profileGridTabs.contains(key) && tabReads.read(key) == none
+    let collection = profileCollectionTabs.contains(key) && tabReads.cards[key] == none
+    let extras = (key == "playlists" && tabReads.playlists == none) || (key == "watch" && !tabReads.pinnedRead)
+    if !posts && !collection && !extras { return }
+    Task {
+      if posts { await readPosts(fresh: true, tab: key) }
+      if collection { await readCards(tab: key) }
+      if extras { await readExtras(tab: key) }
+    }
+  }
+
+  /// The routed page in front is `key`: the strip marks it, and its rows are read the first time it is shown.
+  func showRouted(_ key: String) {
+    if routed == key { return }
+    routed = key
+    chosen = none
+    readTab(key)
+  }
+
+  /// A card's place: the host's route, else the same page on mention.org.
+  func open(_ path: String) {
+    if let place = onPlace {
+      place(path)
+    } else if let url = URL(string: "https://mention.org\(path)") {
+      openURL(url)
+    }
+  }
+
+  /// A publication's writers (`useChannelWriters`): the first page, or the next. The read succeeding is what puts the
+  /// Writers tab in the strip; a refusal is the server's answer "there is no list here", so it is not retried.
+  func readWriters(_ account: ProfileUser, more: Bool = false) async {
+    if writersReading { return }
+    writersReading = true
+    do {
+      let page = try await profileChannelWriters(
+        reader(),
+        account.id,
+        after: more ? writersNext : none,
+      )
+      writers = more ? writers + page.writers : page.writers
+      writersNext = page.nextCursor
+      writersDisclosed = true
+    } catch { if !more { writersDisclosed = false } }
+    writersSettled = true
+    writersReading = false
+  }
+
+  func readProfile() async {
+    load = .loading
+    do {
+      guard let found = try await profileByHandle(reader(), username) else {
+        load = .notFound
+        return
+      }
+      var read: ProfileDesign? = none
+      do { read = try await profileDesign(reader(), found.id) } catch { read = none }
+      // A moved federated account (only when the routed handle is one) goes where it belongs before anything is drawn, and
+      // the entry is replaced, not stacked.
+      if let host = onRedirect {
+        let routed = profileHandleKey(username)
+        if routed.contains("@") {
+          if let moved = profileMovedPath(
+            routedHandle: routed,
+            currentHandle: found.username,
+            move: read?.remote?.movedTo,
+          ) {
+            host(moved)
+            return
+          }
+        }
+      }
+      // Another account's tabs read nothing of this one's.
+      if user?.id != found.id { tabReads.forget() }
+      user = found
+      design = read
+      load = .loaded
+      let isPublication = profileIsPublication(kind: found.kind, isFederated: profileIsFederated(found), stored: read?.profileLayout)
+      ProfileLayoutMemory.shared.remember(username, publication: isPublication)
+      // One anonymous visit of a local profile that is not the reader's own (`useReportProfileVisit`); whether anything is sent at all
+      // is the device's consent, in the reporter.
+      if !owns(found) && !profileIsFederated(found) { TrafficReports.shared.reportProfileVisit(found.id) }
+      let hidden = withholds(found, read?.privacy)
+      await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
+      await readCards(read: found, tab: active(), hidden: hidden)
+      await readExtras(read: found, tab: active(), hidden: hidden)
+      // The lanes' tabs, after the tab's first page: a federated account has none here.
+      lanes = profileIsFederated(found) ? [] : await profileLanes(reader(), found.id)
+      // The Shop, for a local account whose store is available (the original reads it as the reader).
+      shop = !profileIsFederated(found) &&
+        (try? await reader().get("commerce/accounts/\(percentEncoded(found.id))", as: ProfileStorefrontState.self))?.state == "available"
+      // A publication names its writers, or not at all: the tab exists only once the read succeeds.
+      if isPublication { await readWriters(found) }
+      // Whether the reader operates it (`useOperatesAccount`): Oxy's account graph, asked only when the answer can be yes.
+      operates = false
+      if viewerId != none && !owns(found) && profileCouldBeOperated(found.kind) {
+        let graph = try? authPayload(await MentionSession.shared.account.send(.get, "/accounts"))
+        operates = profileOperates(graph ?? none, found.id)
+      }
+      // The social proof of a signed-in reader (the row draws nothing for nobody, or for no mutual).
+      if let reader = viewerId {
+        mutuals = await profileMutuals(oxyReader(), found.id, viewerId: reader)
+      } else {
+        mutuals = none
+      }
+    } catch {
+      print("BLOOM_NATIVE profile error \(error.message)")
+      load = .failed
+    }
+  }
+
+  func select(_ key: String) {
+    // Lanes is a place, not a tab: the reader's lane management.
+    if key == PROFILE_MANAGE_LANES {
+      if let manage = onManageLanes { manage() }
+      return
+    }
+    if key == active() { return }
+    // A profile's tabs are routes: the tab's own address, a history entry (as RouterTabs pushes), the screen kept. Writers
+    // is not one (no route names it, as in the original).
+    if page != none && key != "writers" {
+      push(href: tabPath(key))
+      return
+    }
+    chosen = key
+    readTab(key)
+  }
+
+  /// The list's header: the standard summary (a banner, the avatar rising into it, the counts) or a publication's
+  /// (a centred masthead, no banner).
+  func summary(_ account: ProfileUser) -> View {
+    if publication() {
+      PublicationSummary(
+        user: account,
+        design: design,
+        isOwnProfile: isOwn(),
+        isSelf: isOwn() && viewerUsername == account.username,
+        below: isOwn() ? none : belowSummary,
+        mutuals: mutuals,
+        menu: headerMenu(account),
+        onEditProfile: onEditProfile,
+        onInsights: onInsights,
+        onSettings: onSettings,
+        onConnections: onConnections,
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onTab: { key in select(key) },
+        onLink: {
+          href in
+          if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
+        },
+      )
+    } else {
+      ProfileSummary(
+        user: account,
+        design: design,
+        isOwnProfile: isOwn(),
+        isSelf: isOwn() && viewerUsername == account.username,
+        below: isOwn() ? none : belowSummary,
+        mutuals: mutuals,
+        menu: headerMenu(account),
+        onEditProfile: onEditProfile,
+        onInsights: onInsights,
+        onSettings: onSettings,
+        onJoinLive: onJoinLive,
+        onConnections: onConnections,
+        // The about screen: the host's route, else the same page on mention.org.
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onSignIn: onSignIn,
+        onTab: { key in select(key) },
+        // An address opens outside; a mention or a tag is the app's own place.
+        onLink: {
+          href in
+          if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
+        },
+      )
+    }
+  }
+
+  func rows(_ key: String) -> [ProfileRow] {
+    var out = [ProfileRow(id: "\u{0}tabs")]
+    if isPrivate() && !isOwn() {
+      out
+      .append(
+        ProfileRow(
+          id: "\u{0}empty",
+          empty: ProfileEmpty(
+            title: String(
+              localized: "profile.private.message",
+              defaultValue: "This profile is private",
+            ),
+            subtitle: String(
+              localized: "profile.private.subtext",
+              defaultValue: "Follow this account to see their posts",
+            ),
+            art: .privacy,
+          ),
+        ),
+      )
+    } else if profileCollectionTabs.contains(key) {
+      if let found = tabReads.cards[key] {
+        if found.isEmpty {
+          out.append(ProfileRow(id: "\u{0}empty", empty: profileCollectionEmpty(key)))
+        } else {
+          for (i, card) in found.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
+        }
+      } else {
+        out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
+      }
+    } else if key == "playlists" {
+      if let found = tabReads.playlists {
+        if found.isEmpty {
+          out.append(ProfileRow(id: "\u{0}empty", empty: profilePlaylistsEmpty()))
+        } else {
+          for (i, row) in playlistRows(found, columns: PROFILE_VIDEO_COLUMNS).enumerated() {
+            out.append(ProfileRow(id: "playlists:\(i)", playlists: row, playlistsOwned: isOwn()))
+          }
+        }
+      } else {
+        out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
+      }
+    } else if key == "writers" {
+      if !writersSettled {
+        out.append(ProfileRow(id: "\u{0}writers-loading"))
+      } else if writers.isEmpty {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}empty",
+            empty: ProfileEmpty(
+              title: String(localized: "channels.writers.empty", defaultValue: "No writers yet"),
+              subtitle: String(
+                localized: "channels.writers.emptyDetail",
+                defaultValue: "This publication names the person who wrote each post. None have been published yet.",
+              ),
+            ),
+          ),
+        )
+      } else {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}caption",
+            caption: String(
+              localized: "channels.writers.caption",
+              defaultValue: "The people this publication has named on its posts.",
+            ),
+          ),
+        )
+        for (index, entry) in writers.enumerated() {
+          // The last row's hairline would sit under nothing, unless "Load more" follows it.
+          out
+          .append(
+            ProfileRow(
+              id: "writer:\(entry.writer.id)",
+              writer: entry,
+              divider: writersNext != none || index < writers.count - 1,
+            ),
+          )
+        }
+        if writersNext != none { out.append(ProfileRow(id: "\u{0}more", more: true)) }
+      }
+    } else if !profileGridTabs.contains(key) {
+      out
+      .append(
+        ProfileRow(
+          id: "\u{0}note",
+          note: String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon"),
+          web: "https://mention.org/@\(user?.username ?? profileHandleKey(username))/\(key)",
+        ),
+      )
+    } else if let why = tabReads.read(key)?.failure {
+      out
+      .append(
+        ProfileRow(
+          id: "\u{0}note",
+          // The page loaded; its posts did not read (a value the types don't know yet).
+          note: String(localized: "common.error", defaultValue: "Something went wrong") +
+            "\n\(why)",
+        ),
+      )
+    } else if let held = tabReads.read(key), held.loaded && key == "watch" {
+      // The wide videos (`isLandscapeVideo`), two cards to a row, each opening the watch page (`/watch/<id>`); the reader's own tab
+      // starts with Upload video.
+      if isOwn() { out.append(ProfileRow(id: "\u{0}upload", upload: true)) }
+      let videos = profileVideoEntries(held.posts).filter { $0.landscape }
+      if let featured = profileFeaturedVideo(tabReads.pinned) { out.append(ProfileRow(id: "\u{0}featured", featured: featured)) }
+      if !videos.isEmpty || videoSort != "recent" { out.append(ProfileRow(id: "\u{0}sorts", sorts: videoSort)) }
+      for (i, row) in profileVideoRows(videos).enumerated() {
+        out.append(ProfileRow(id: "videos:\(i * PROFILE_VIDEO_COLUMNS)", videos: row))
+      }
+      if videos.isEmpty && (held.ended || !held.reading) {
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileVideosEmpty()))
+      }
+    } else if let held = tabReads.read(key), held.loaded && key == "clips" {
+      // The tall videos, three clip cards to a row (Watch's clip card), each opening the reel at it (`/clips/<postId>`); the reader's
+      // own tab starts with Upload video.
+      if isOwn() { out.append(ProfileRow(id: "\u{0}upload", upload: true)) }
+      let clips = profileVideoEntries(held.posts).filter { !$0.landscape }
+      for (i, row) in profileVideoRows(clips, columns: PROFILE_CLIP_COLUMNS).enumerated() {
+        out.append(ProfileRow(id: "clips:\(i * PROFILE_CLIP_COLUMNS)", videos: row, clips: true))
+      }
+      if clips.isEmpty && (held.ended || !held.reading) {
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileClipsEmpty()))
+      }
+    } else if let held = tabReads.read(key), held.loaded && profileGridTabs.contains(key) {
+      let grid = profileMediaRows(profileMediaCells(held.posts))
+      for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
+      if grid.isEmpty && (held.ended || !held.reading) {
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileMediaEmpty()))
+      }
+    } else {
+      // A grid tab's first page paints its cells' or cards' skeleton; any other tab the feed's rows'. The Watch tab read again in
+      // another order keeps its chips above it.
+      if key == "watch" && videoSort != "recent" { out.append(ProfileRow(id: "\u{0}sorts", sorts: videoSort)) }
+      out.append(ProfileRow(id: "\u{0}loading", skeleton: profileGridTabs.contains(key) ? key : none))
+    }
+    return out
+  }
+
+  /// The list's head: the summary under the banner, once the account is read.
+  func head() -> View { if let account = user { summary(account) } else { EmptyView() } }
+
+  /// The tab strip, marking the tab shown; a press opens the tab (`select`).
+  func strip() -> View {
+    ProfileTabStrip(tabs: tabs(), active: active(), onSelect: { key in select(key) })
+  }
+
+  /// The list of tab `key` under `head` and `strip`, or what the profile is while it has no account to show (loading, missing,
+  /// failed). A tab opens at the top with the summary showing, as a tab's own route does on the web (`app/(app)/[username]/<tab>`).
+  func tabList(_ key: String, _ head: View, _ strip: View) -> View {
+    if let account = user, isFeedTab(key) && !withholds(account, design?.privacy) {
+      // A tab of posts: the feed every list of posts is, under the summary and the strip.
+      Feed(
+        feedKey: "profile:\(account.id):\(key)",
+        type: FeedType(rawValue: profileTabSurface(key)) ?? FeedType.posts,
+        read: profileFeedRead(reader(), account.id, key),
+        actions: actions,
+        header: head,
+        strip: strip,
+      )
+      .frame(width: .full)
+      .id("list:\(key)")
+    } else if let account = user, let host = hostedTab, profileHostedTabs.contains(key) && !withholds(account, design?.privacy) {
+      // A tab another module draws (Jobs, the Shop), under the same summary and strip.
+      host(ProfileHostedTab(key: key, account: account, owns: isOwn(), head: head, strip: strip)).frame(width: .full).id("list:\(key)")
+    } else if let account = user {
+      VirtualList(
+        rows(key),
+        {
+          r in
+          ProfileListCell(
+            item: r.item,
+            strip: strip,
+            onOpen: onOpen,
+            onWeb: { href in if let url = URL(string: href) { openURL(url) } },
+            onPlace: { path in open(path) },
+            onMore: { Task { await readWriters(account, more: true) } },
+            onSort: { order in sortVideos(order) },
+          )
+        },
+      )
+      .headerContent(head)
+      .stickyIndices([0])
+      .onEndReached({ Task { await readPosts() } }, 2)
+      .frame(width: .full)
+      .id("list:\(key)")
+    } else if load == .notFound {
+      ProfileUnavailable(
+        notFound: true,
+        onRetry: { Task { await readProfile() } },
+        onBack: { dismiss() },
+      )
+    } else if load == .failed {
+      ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
+    } else {
+      // The profile's anatomy while the account loads, which moves nothing when it lands.
+      ProfileSkeleton(publication: publication())
+    }
+  }
+
+  var body: some View {
+    // The head and the strip, built once (the head again when the account changes) and handed to every tab: one summary and
+    // one strip, which go with the tab shown, so choosing a tab draws neither again and a kept tab keeps its list.
+    let shownHead = head()
+    let shownStrip = strip()
+    let pageHead = documentHead()
+    ZStack {
+      // The routed page in front draws its list with the head and the strip built here, once (`routedTabs`, below).
+      if let tab = page { tab } else { tabList(active(), shownHead, shownStrip) }
+    }
+    .environment(
+      routedTabs,
+      RoutedTabs(
+        head: { shownHead },
+        strip: { shownStrip },
+        list: { key, head, strip in tabList(key, head, strip) },
+        show: { key in showRouted(key) },
+      ),
+    )
+    // ProfilePageHeader (ProfileShell's `headerPlacement`): at rest it floats over the banner with its
+    // buttons only; once the tab strip docks under it, it turns opaque with the name by Back, as RN's
+    // `titleReveal="onDock"` header does. A drawn account always has the band; while it loads or
+    // fails the header keeps its room. Its Back is the stack's (Bloom draws it where there is a screen to go back to).
+    // The account's own colour (`ProfileShell`'s `Screen colorPreset` / `seed`, `resolveProfileColor`): this screen, its panel and, outside Deck, the
+    // shell around it, until it leaves.
+    .colorPreset(profilePreset(user?.color))
+    .seed(profileSeed(user?.color))
+    // A publication has no banner to float over: its toolbar keeps its own room, as on a page that fails to load.
+    .topToolbarPlacement(!publication() && (load == .loading || user != nil) ? .overlay : .inset)
+    .topToolbar(
+      // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line, then the
+      // trust seal. The header passes no `isFederated`, so a federated account's name has no
+      // fediverse mark there.
+      TopToolbar(
+        HStack(alignment: .center, spacing: .none) {
+          Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+          .font(.md)
+          .weight(.bold)
+          .lineLimit(1)
+          .shrink(.normal)
+          AccountMarks(trustScore: asTrustScore(user?.trustScore), accountId: user?.id)
+        },
+      )
+        .titleReveal(.onDock)
+        // Over the banner (ProfilePageHeader's `overMedia`): its glyphs alone, light, and the band runs under the status bar, from the
+        // window's top, while the toolbar keeps the status bar's room; it takes its own look as the tab strip docks under it.
+        .tone(!publication() && (load == .loading || user != nil) ? .onImage : .default)
+        .toolbar {
+          // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
+          // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
+          // link and "View on <instance>" moved into the header's "…" menu.
+          // Neither on the reader's own profile.
+          if let account = user {
+            if !isOwn() {
+              // A publication's toolbar carries the host's own actions only (the bell): no Ask Alia.
+              if !publication() {
+                // Alia's launcher, only her mark here, sending the question about the account as her sheet opens.
+                AskAliaButton(
+                  label: String(
+                    localized: "profile.actions.askAlia",
+                    args: ["handle": account.username],
+                    defaultValue: "Ask Alia about @{handle}",
+                  ),
+                  prompt: String(
+                    localized: "profile.askAlia.prompt",
+                    args: ["handle": account.username],
+                  ),
+                  compact: true,
+                )
+              }
+              if let actions = headerActions { actions(account) }
+            }
+          }
+        },
+    )
+    .scrollEdge(.auto)
+    .documentTitle(pageHead.title)
+    .documentMeta("description", pageHead.description)
+    .documentMeta("robots", pageHead.robots)
+    .documentLink("canonical", pageHead.canonical)
+    .documentStructuredData(pageHead.structuredData)
+    .task(id: username) { await readProfile() }
+    // A video just uploaded shows "Processing…" on the creator's own tab, which is read again every 15 seconds until the server
+    // says it is ready (its adaptive stream made).
+    .task(id: processingKey()) {
+      if processingKey().isEmpty { return }
+      do { try await sleep(for: .milliseconds(15000.0)) } catch { return }
+      await readPosts(fresh: true, tab: active())
+      processingReads += 1
+    }
+  }
+}
+
+/// A row of a tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line.
+struct ProfileListCell: View {
+  let item: ProfileRow
+  /// The strip, the first row (pinned).
+  let strip: View
+  let onOpen: (String) -> Void
+  let onWeb: (String) -> Void
+  let onPlace: (String) -> Void
+  /// The Writers tab's "Load more".
+  var onMore: () -> Void = {}
+  /// The Watch tab's order chosen.
+  var onSort: (String) -> Void = { _ in }
+
+  var body: some View {
+    if let row = item.playlists {
+      // The Playlists tab: two cards to a row, 12 under the strip on the first.
+      PlaylistRow(playlists: row, onPlace: onPlace, columns: PROFILE_VIDEO_COLUMNS, owned: item.playlistsOwned)
+      .padding(.top, item.id == "playlists:0" ? .md : .none)
+    } else if let order = item.sorts {
+      // The Watch tab's orders (YouTube's chips), 12 under what is above them.
+      FilterChips(
+        chips: PROFILE_VIDEO_SORTS.map { sort in FilterChip(id: sort, label: profileVideoSortLabel(sort), isOn: sort == order) },
+        onToggle: { sort in onSort(sort) },
+        label: String(localized: "profile.videoSort.label", defaultValue: "Sort videos"),
+      )
+      .padding(.top, .md)
+    } else if let featured = item.featured {
+      // The featured video across the column (YouTube's channel trailer), 12 under the strip.
+      ProfileVideoRow(videos: [featured], onPlace: onPlace, columns: 1, kind: .watch)
+      .padding(.top, .md)
+    } else if let entry = item.writer {
+      ProfileWriterRow(
+        entry: entry,
+        showDivider: item.divider,
+        onOpen: { person in if let path = profileWriterPath(person) { onPlace(path) } },
+      )
+    } else if let caption = item.caption {
+      Text(caption)
+      .font("14")
+      .leading("20px")
+      .foregroundStyle(.muted)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+    } else if item.more {
+      VStack(spacing: .none) {
+        Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { onMore() }
+      }
+      .padding(.all, .lg)
+    } else if item.id == "\u{0}writers-loading" {
+      ProfileCardSkeletonList(count: 5, showFollowButton: true)
+    } else if let card = item.card {
+      ProfileCollectionRow(card: card, onPlace: onPlace)
+    } else if let tab = item.skeleton {
+      if profileGridTabs.contains(tab) {
+        ProfileGridSkeleton(tab: tab)
+      } else if tab == "playlists" {
+        PlaylistGridSkeleton(columns: PROFILE_VIDEO_COLUMNS, rows: 2).padding(.top, .md)
+      } else {
+        ProfileCollectionSkeleton(tab: tab)
+      }
+    } else if let cells = item.cells {
+      ProfileMediaRow(cells: cells, onOpen: onOpen, onPlace: onPlace)
+    } else if let videos = item.videos {
+      if item.clips {
+        // Watch's clip cards (9:16, the title and the views), three to a row, 12 under the strip as the Watch tab's.
+        ProfileVideoRow(
+          videos: videos,
+          onPlace: onPlace,
+          columns: PROFILE_CLIP_COLUMNS,
+          kind: .clip,
+        )
+        .padding(.top, item.id == "clips:0" ? .md : .none)
+      } else {
+        // The first row keeps the 12 above the cards (VideosGrid's `h-3` header) as its own room.
+        ProfileVideoRow(videos: videos, onPlace: onPlace)
+        .padding(.top, item.id == "videos:0" ? .md : .none)
+      }
+    } else if item.upload {
+      // VideosGrid's `gridHeader` on the reader's own profile: Upload video at the end, 12 above it (the first row keeps the 12 under).
+      HStack(alignment: .center, spacing: .none) {
+        Button(String(localized: "videos.upload", defaultValue: "Upload video"))
+          .style(.outline)
+          .tint(.neutral)
+          .size(.compact)
+          .testID("profile-upload-video")
+          .onPress { onPlace("/video-upload") }
+      }
+      .justify(.end)
+      .frame(width: .full)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+    } else if let empty = item.empty {
+      // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the art, the title centred, the line under it.
+      ProfileEmptyState(empty: empty)
+    } else if let note = item.note {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(note).font(.md).foregroundStyle(.muted)
+        if let href = item.web {
+          // The host's own fallback for a place still to come (its ComingScreen).
+          Button(String(localized: "common.openOnWeb", defaultValue: "Open on mention.org")).style(.subtle).tint(.neutral).onPress { onWeb(href) }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
+    } else if item.id == "\u{0}loading" {
+      // A tab's first page paints its rows' skeleton (the feed's), never a spinner the list then replaces.
+      SkeletonGroup { FeedSkeleton(count: PROFILE_SKELETON_ROWS) }.frame(width: .full)
+    } else {
+      strip
+    }
+  }
+}
+
+/// The list's header: the banner band (its picture, or the popover fill without one), the avatar
+/// row rising into it, and the summary.
+struct ProfileSummary: View {
+  /// Who is live in a Syra room: the header wears the live avatar while its owner is in one.
+  private let live = LivePresenceStore.shared
+  @Environment(\.profileClient) private var client
+  /// The signed-in reader: the header reads the account's stories for them, and wears the ring while some are up.
+  private let session = MentionSession.shared
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  var isOwnProfile: Bool = false
+  var isSelf: Bool = false
+  var below: ((ProfileUser) -> View)? = none
+  /// The reader's mutual followers with the account: the "Followed by" row.
+  var mutuals: ProfileMutuals? = none
+  /// The header's "…" menu.
+  var menu: View? = none
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
+  var onJoinLive: (String) -> Void = { _ in }
+  var onConnections: (ConnectionList) -> Void = { _ in }
+  var onAbout: (() -> Void)? = none
+  var onSignIn: () -> Void = {}
+  var onTab: (String) -> Void = { _ in }
+  /// A bio's link, mention or tag (an address, or the app's path).
+  var onLink: (String) -> Void = { _ in }
+
+  /// The avatar in its story ring while the account has stories up the reader may see. It asks only whether they have some
+  /// (`hasStories`): the ring reads the stories itself, so a seen mark or a heart does not draw it, and its open viewer, again.
+  func storyRing() -> View? {
+    guard StoryStore.shared.hasStories(user.id) else { return none }
+    return ProfileStoryRing(
+      client: client,
+      userId: user.id,
+      size: PROFILE_STORY_AVATAR,
+      // The plain avatar's gap round the story ring (`ProfileAvatarDisc`'s), cut out of the banner.
+      outerGap: PROFILE_AVATAR_RING,
+      readerId: session.accountId ?? "",
+      onLink: onLink,
+    )
+  }
+
+  var body: some View {
+    // ProfileShell's `CoverHeader` (Bloom's): the banner band across the column (its picture, or the popover fill) and the
+    // summary rising 45 into it, the skeleton's same header, so nothing moves when the account lands.
+    CoverHeader(
+      image: profileImageURL(design?.profileHeaderImage, variant: "w1280"),
+      height: PROFILE_BANNER_HEIGHT,
+      overlap: PROFILE_AVATAR_OVERLAP,
+      // The avatar's gap cut out of the banner, round the live avatar's larger box while it is live.
+      cutout: profileAvatarCutout(live: live.roomId(user.id) != none),
+    ) {
+      // The header and the summary, 6 apart (the TS header's `mb-1.5`).
+      VStack(alignment: .leading, spacing: "6") {
+        ProfileHeader(
+          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          avatarZoomUri: profileImageURL(user.avatar, variant: "w2048"),
+          shareUrl: user.username.isEmpty ? none : "\(mentionWebBase)\(profileBasePath(user.username))",
+          name: profileDisplayName(user.name, user.username),
+          isOwnProfile: isOwnProfile,
+          isSelf: isSelf,
+          // Signed out, React Native draws no follow (the header's sign-in banner asks instead).
+          hasAccount: true,
+          onEditProfile: onEditProfile,
+          onInsights: onInsights,
+          onSettings: onSettings,
+          moreMenu: menu,
+          account: user,
+          liveAvatar: live.roomId(user.id) == none ? none : LiveAvatar(
+            uri: profileImageURL(user.avatar, variant: "thumb"),
+            name: profileDisplayName(user.name, user.username),
+            userId: user.id,
+            size: profileAvatarSizes.avatarSize.live,
+            onJoin: onJoinLive,
+          ),
+          storyAvatar: storyRing(),
+        )
+        .padding(.horizontal, .lg)
+        ProfileContent(
+          user: user,
+          design: design,
+          isOwnProfile: isOwnProfile,
+          isPrivate: profileVisibilityIsPrivate(design?.privacy),
+          // A channel's posts take no replies, so it has no honest replies count.
+          showReplies: user.kind != "channel",
+          onFollowingPress: { onConnections(.following) },
+          onFollowersPress: { onConnections(.followers) },
+          onPostsPress: { onTab("posts") },
+          onRepostsPress: { onTab("reposts") },
+          onRepliesPress: { onTab("replies") },
+          onAboutPress: onAbout,
+          onLink: onLink,
+          mutuals: mutuals,
+          onMutualsPress: { onConnections(.inCommon) },
+        )
+        // The highlights under the bio, above the tabs (Instagram's place for them).
+        ProfileHighlights(
+          client: client,
+          userId: user.id,
+          readerId: session.accountId ?? "",
+          expected: (design?.highlightsCount ?? 0) > 0,
+          onLink: onLink,
+        )
+      }
+      if let more = below { more(user) }
+    }
+    .background(.surfaceFill)
+    // The account's stories, for the ring its avatar wears while some are up.
+    .task(id: "\(session.accountId ?? ""):\(user.id)") {
+      await StoryStore.shared.loadPerson(client, user.id, reader: session.accountId ?? "")
+    }
+    // A profile header reads presence, which keeps the app's poll of the live list running.
+    .onAppear { live.addReader() }
+    .onDisappear { live.removeReader() }
+  }
+}
+
+/// No profile to show (`ProfileUnavailable`): not found (with Go Back), or the read failed (a
+/// retry, never "not found" for an outage). The web's draws Mention's illustrations (`notFound`,
+/// `offline`) above the words; a pure view has no illustration set yet. Its buttons are the empty
+/// state's (`EmptyState`'s action and retry), in the default style.
+public struct ProfileUnavailable: View {
+  let notFound: Bool
+  var onRetry: () -> Void = {}
+  /// Go Back from "not found"; none draws no button.
+  var onBack: (() -> Void)? = none
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .md) {
+      if notFound {
+        Text(String(localized: "profile.notFound.title", defaultValue: "Profile not found"))
+        .font(.lg)
+        .weight(.bold)
+        Text(
+          String(
+            localized: "profile.notFound.gone",
+            defaultValue: "This account doesn't exist, or it's no longer available.",
+          ),
+        )
+        .foregroundStyle(.muted)
+        if let back = onBack {
+          Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { back() }
+        }
+      } else {
+        Text(String(localized: "common.error", defaultValue: "Something went wrong"))
+        .font(.lg)
+        .weight(.bold)
+        Text(
+          String(
+            localized: "profile.loadFailed",
+            defaultValue: "This profile couldn't be loaded. Check your connection and try again.",
+          ),
+        )
+        .foregroundStyle(.muted)
+        Button(String.common(.retry)).onPress { onRetry() }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, "5xl")
+  }
+}

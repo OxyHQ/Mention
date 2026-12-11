@@ -1,0 +1,105 @@
+// The requests Insights sends and what it reads from the answers (`insightsService.ts`, `insightsSeries.test.ts`).
+
+import Insights
+
+func insightsAnswer(_ json: String) -> JSONValue? { try? JSON.parse(json) }
+
+test("insights: the reader's own reads name no account; a channel's names it, trimmed") {
+  let own = insightsAccountRequest(days: 30)
+  #expect(own.path == "/statistics/user")
+  #expect(own.query == ["days": "30"])
+  #expect(insightsAccountRequest(days: 7, accountId: "  ").query == ["days": "7"])
+  let channel = insightsEngagementRequest(days: 90, accountId: " c1 ")
+  #expect(channel.path == "/statistics/engagement")
+  #expect(channel.query == ["days": "90", "accountId": "c1"])
+  #expect(insightsWeeklySummaryRequest().path == "/statistics/weekly-summary")
+  #expect(insightsWeeklySummaryRequest().query.isEmpty)
+}
+
+test("insights: the top posts are one batch read, blank and repeated ids dropped") {
+  #expect(insightsPostsRequest([]) == none)
+  #expect(insightsPostsRequest(["", "null"]) == none)
+  let request = insightsPostsRequest(["a", "b", "a", "", "c"])
+  #expect(request?.path == "/posts/batch")
+  #expect(request?.query == ["ids": "a,b,c"])
+  #expect(request?.method == HTTPMethod.get)
+}
+
+test("insights: an answer without a period is not insights") {
+  #expect(accountInsights(insightsAnswer("{\"error\":\"nope\"}")) == none)
+  #expect(engagementRatios(insightsAnswer("{\"period\":{}}")) == none)
+}
+
+let SAMPLE = "{\"period\":{\"startDate\":\"2026-11-30T00:00:00.000Z\",\"endDate\":\"2026-12-06T12:00:00.000Z\",\"days\":7},\"overview\":{\"totalPosts\":4,\"totalViews\":20,\"totalInteractions\":9,\"engagementRate\":45,\"averageEngagementPerPost\":2.25},\"interactions\":{\"likes\":4,\"replies\":3,\"boosts\":1,\"shares\":1},\"dailyBreakdown\":[{\"date\":\"2026-11-30\",\"views\":5,\"likes\":2,\"replies\":1,\"boosts\":0,\"interactions\":3},{\"date\":\"2026-12-01\",\"views\":10,\"likes\":1,\"replies\":2,\"boosts\":1,\"interactions\":5},{\"date\":\"2026-12-06\",\"views\":5,\"likes\":1,\"replies\":0,\"boosts\":0,\"interactions\":1}],\"topPosts\":[{\"postId\":\"p1\",\"views\":10}],\"postsByType\":{\"text\":3,\"image\":1,\"video\":0}}"
+
+test("insights: the account's analytics are read from the answer") {
+  let stats = accountInsights(insightsAnswer(SAMPLE))
+  #expect(stats?.period.days == 7)
+  #expect(stats?.totalViews == 20)
+  #expect(stats?.likes == 4)
+  #expect(stats?.dailyBreakdown.count == 3)
+  #expect(stats?.topPosts.first?.postId == "p1")
+  #expect(insightsFormats(stats!).map { $0.kind } == ["text", "image"])
+}
+
+test("insights: views by publication date include both boundary dates, zero where nothing was published") {
+  let stats = accountInsights(insightsAnswer(SAMPLE))!
+  let series = insightsSeries(stats, locale: "en")
+  #expect(series.count == 7)
+  #expect(series.map { $0.value } == [5, 10, 0, 0, 0, 0, 5])
+  // A week's labels are the day's number.
+  #expect(series[0].label == "30")
+  #expect(series[1].label == "1")
+}
+
+test("insights: interactions are summed by the weekday each post was published, shares the rest") {
+  let stats = accountInsights(insightsAnswer(SAMPLE))!
+  let weekdays = insightsWeekdays(stats, locale: "en")
+  #expect(weekdays.columns.count == 7)
+  #expect(weekdays.columns[0] == "Mon")
+  // 30 November 2026 was a Monday, 1 December a Tuesday, 6 December a Sunday.
+  #expect(weekdays.likes == [2, 1, 0, 0, 0, 0, 1])
+  #expect(weekdays.boosts == [0, 1, 0, 0, 0, 0, 0])
+  #expect(weekdays.shares == [0, 1, 0, 0, 0, 0, 0])
+  #expect(weekdays.totals == [3, 5, 0, 0, 0, 0, 1])
+}
+
+test("insights: publishing presence counts days, streaks and weekdays against weekends") {
+  let stats = accountInsights(insightsAnswer(SAMPLE))!
+  let publishing = insightsPublishing(stats)
+  #expect(publishing.cells.count == INSIGHTS_GRID_WEEKS * 7)
+  #expect(publishing.activeDays == 3)
+  #expect(publishing.longestStreak == 2)
+  #expect(publishing.weekdays == InsightsDayShare(active: 2, total: 5))
+  #expect(publishing.weekends == InsightsDayShare(active: 1, total: 2))
+  // The window's last day (a Sunday) is the grid's last cell.
+  #expect(publishing.cells.last?.date == "2026-12-06")
+  #expect(publishing.cells.last?.published == true)
+}
+
+test("insights: the weekly summary is none when blank") {
+  #expect(insightsWeeklySummary(insightsAnswer("{\"summary\":null}")) == none)
+  #expect(insightsWeeklySummary(insightsAnswer("{\"summary\":\"  \"}")) == none)
+  #expect(insightsWeeklySummary(insightsAnswer("{\"summary\":\"A good week.\"}")) == "A good week.")
+}
+
+test("a post's insights: GET /statistics/post/:id, its stats and engagement read (wrapped or not), the rate to a tenth, the reach only when there is one") {
+  #expect(insightsPostRequest("p 1").path == "/statistics/post/p%201")
+  #expect(insightsPostCommerceRequest("p1").path == "/commerce/metrics/posts/p1")
+  let read = postInsights(
+    JSON.parse(
+      "{\"data\":{\"postId\":\"p1\",\"stats\":{\"views\":1200,\"likes\":30,\"replies\":4,\"boosts\":6,\"quotes\":1,\"shares\":2},\"engagement\":{\"totalInteractions\":43,\"engagementRate\":3.58,\"reach\":0}}}",
+    ),
+  )
+  #expect(read?.views == 1200)
+  #expect(read?.reposts == 6)
+  #expect(read?.totalInteractions == 43)
+  #expect(postInsights(JSON.parse("{\"message\":\"Not found\"}")) == none)
+  #expect(postInsightsRate(3.58, locale: "en") == "3.6%")
+  #expect(postInsightsRate(2.0, locale: "en") == "2.0%")
+  #expect(postInsightsRate(3.58, locale: "fr") == "3,6\u{00A0}%")
+  #expect(postInsightsTiles(read ?? PostInsights()).count == 2)
+  var reached = read ?? PostInsights()
+  reached.reach = 900
+  #expect(postInsightsTiles(reached).count == 3)
+}

@@ -1,0 +1,974 @@
+// Clips (`app/(app)/(tabs)/videos.tsx`): the videos feed as full-screen reels, a reel a page, the page in front playing. The
+// toolbar floats over the reel (`PageHeader` floating, its black scrim, the light tone) with "For You" and "Following"
+// (`VideoFeedTabs`) in the title's place and Upload; each reel draws `VideoItem`'s overlay (the author, the music line, the
+// caption on one line until "more") on its gradient, `PostActions`' video column, the cover of a warned reel
+// (`ReelMediaGate`) and `useReelChrome`'s gestures (a tap turns the sound on, then pauses; a double tap likes, with the
+// heart). The feed is read with `descriptorFeedPage` (`feedService.getFeed({ type, limit: 20 })`) through MentionFeed's
+// `FeedModel`; the actions are PostItem's own (`PostInteractions`). One source for the web and Android.
+//
+// The toolbar lays over the reel (`headerPlacement="overlay"`), the reel's progress runs along its foot (the scrubber's track and
+// fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
+//
+// A reel's Reply opens its replies (`ClipReplies`): a sheet over the reel on a phone, the context panel beside it on a wide window.
+//
+// The author's row has Oxy's compact follow button beside it until the reader follows them; the row opens their Clips.
+//
+// The reel in front may float in picture in picture (`allowsPictureInPicture={isWatched}`): on the web the browser's own picture in
+// picture of its video, which the neighbours that only buffer never offer.
+//
+// A reel with caption tracks (`MediaItem.captions`, Oxy's WebVTT) shows its words over the picture as a reel's burned-in captions are
+// drawn (bold white, shadowed, centred above the author's row; Bloom's `Video(…).onCaption`), in the reader's language when the reel has
+// it; the rail's Captions turns them off and on for every reel (`ClipsCaptions`, kept across launches).
+//
+// On Android the reel in front floats in the system's picture in picture as the reader leaves the app (`startsPictureInPictureAutomatically
+// ={isWatched}`, Bloom's `BloomPictureInPicture`), the only video of the app that does, as on the original. Its window has play and pause
+// and the original's previous and next (`usePipTransportActions`): they move the reels under the window, which shows the one in front.
+
+import AppShell
+import Core
+import Feed
+import MediaParts
+import OxyFollow
+import Post
+import Profile
+import Session
+import MentionTypes
+import Telemetry
+
+/// How many posts a page of the reel asks for (`FEED_PAGE_LIMIT`).
+let CLIPS_PAGE = 20
+/// A caption long enough for "more" and "less" (`CAPTION_EXPAND_MIN_CHARS`).
+let CLIPS_CAPTION_EXPAND = 80
+/// The play disc over a paused reel (`reel.space.pauseDisc`), its glyph 44.
+let CLIPS_PLAY_DISC = 88.0
+/// The replies sheet's detent on a phone: its share of the window's height.
+let CLIPS_REPLIES_HEIGHT = 0.7
+/// The skeleton's avatar, name and caption lines (`VideoSkeleton`: 40, 16, 14).
+let CLIPS_SKELETON_AVATAR = 40.0
+let CLIPS_SKELETON_NAME = 16.0
+let CLIPS_SKELETON_LINE = 14.0
+
+/// Whether reels show their captions: on unless the reader turned them off with the rail's Captions, kept across launches.
+@Observable
+public final class ClipsCaptions {
+  public static let shared = ClipsCaptions()
+  public private(set) var on: Bool = true
+  private let store = KeyValueStore(name: "mention.clips")
+
+  public init() {
+    if let saved = store.bool("captions") { on = saved }
+  }
+
+  public func toggle() {
+    on = !on
+    store.setBool(on, for: "captions")
+  }
+}
+
+
+/// The two feeds of the reel (`VideoFeedTab`): everyone's videos, or the videos of the people the reader follows.
+enum ClipsFeed: String {
+  case videos
+  case following
+}
+
+/// One reel: a post's video (its first tall one, else its first), its author, caption and engagement (`VideoPost`).
+struct ClipReel: Identifiable, Equatable {
+  let id: String
+  let post: HydratedPost
+  /// What plays: the adaptive stream when there is one, else the original file.
+  let url: String
+  var poster: String? = none
+  /// Wider than tall: drawn whole on the black (`contentFit: contain`), else it fills the page.
+  var wide: Bool = false
+  let name: String
+  let handle: String
+  var avatar: String? = none
+  var caption: String = ""
+  var expandable: Bool = false
+  var likes: Int = 0
+  var replies: Int = 0
+  var reposts: Int = 0
+  var isLiked: Bool = false
+  var isReposted: Bool = false
+  var isSaved: Bool = false
+  var canReply: Bool = true
+  /// Behind the post's warning: the cover, and no video at all, until revealed.
+  var concealed: Bool = false
+  var warning: String = ""
+  /// Its caption tracks (Oxy's WebVTT), drawn over the picture.
+  var captions: [VideoCaption] = []
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id && a.url == b.url && a.captions == b.captions && a.likes == b.likes && a.replies == b.replies && a.reposts == b.reposts &&
+      a.isLiked == b.isLiked && a.isReposted == b.isReposted && a.isSaved == b.isSaved && a.concealed == b.concealed
+  }
+}
+
+/// The address the reel in front gives the page (`/clips/<postId>`, `/clips/<postId>/<index>` for the target's video when it is not
+/// the post's default one), or none when the page already says it: the address follows the reel, so a copied link is the clip on screen.
+public func clipFollowedAddress(
+  front: String?,
+  addressed: String?,
+  addressedIndex: Int?,
+  targetId: String?,
+  targetIndex: Int?,
+) -> String? {
+  guard let id = front, !id.isEmpty else { return none }
+  let index = id == targetId ? targetIndex : none
+  if id == addressed && index == addressedIndex { return none }
+  return clipAddress(id, index: index)
+}
+
+/// `toVideoPost`: a post as a reel, none when it carries no playable video. Posts that merely contain a video qualify (a
+/// video among pictures); the first tall one is preferred, or the one at `mediaIndex` of the post's media when it is a video
+/// (the video a feed row's press opened).
+func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
+  let media = post.content.media ?? post.attachments.media ?? []
+  let chosen = mediaIndex.flatMap { i in i >= 0 && i < media.count && media[i].type == .video ? media[i] : none }
+  guard let video = chosen ?? clipDefaultMediaIndex(media).map({ media[$0] }) else { return none }
+  guard let url = video.hlsUrl ?? video.url else { return none }
+  if url.isEmpty { return none }
+  let ratio = video.aspectRatio ?? ((video.width ?? 0) > 0 && (video.height ?? 0) > 0 ? (video.width ?? 0) / (video.height ?? 1) : 0)
+  let warning = (post.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
+  let text = (post.content.text ?? "").trimmingStart().trimmingEnd()
+  let caption = warning.isEmpty ? postReaderText(text) : ""
+  return ClipReel(
+    id: post.id,
+    post: post,
+    url: url,
+    poster: video.posterUrl ?? video.thumbUrl ?? oxyImageURL(video.id, variant: "poster"),
+    wide: ratio > 0 ? ratio > 1 : video.orientation == .landscape,
+    name: postUserName(post.user),
+    handle: post.user.username ?? "",
+    avatar: oxyImageURL(post.user.avatar, variant: "thumb"),
+    caption: caption,
+    expandable: caption.characters.count > CLIPS_CAPTION_EXPAND,
+    likes: Int(post.engagement.likes ?? 0),
+    replies: Int(post.engagement.replies ?? 0),
+    reposts: Int(post.engagement.reposts ?? 0),
+    isLiked: post.viewerState.isLiked,
+    isReposted: post.viewerState.isReposted,
+    isSaved: post.viewerState.isSaved,
+    canReply: postAcceptsReplies(post.metadata),
+    concealed: !warning.isEmpty || (post.metadata.isSensitive ?? false),
+    warning: warning,
+    captions: mediaCaptions(video),
+  )
+}
+
+public struct ClipsScreen: View {
+  /// Whether the reader is signed in: "Following" is theirs.
+  var signedIn: Bool = false
+  /// A reel's post opened (its replies).
+  let onOpen: (String) -> Void
+  let onProfile: (PostUser) -> Void
+  /// Upload (`/video-upload`).
+  let onUpload: () -> Void
+  /// "Following" pressed while signed out.
+  let onSignIn: () -> Void
+  /// The post the reel opens at (`/clips/<postId>`, `useVideoFeed`'s `target`), and which of its media (`/clips/<postId>/<index>`).
+  var targetPostId: String? = none
+  var targetMediaIndex: Int? = none
+  /// The page's address to put in place of the one it has, for the reel in front (no new history entry: Back leaves Clips).
+  var onAddress: ((String) -> Void)? = none
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+  @State private var feed: ClipsFeed = .videos
+  @State private var model = FeedModel(feedType: FeedType.other)
+  /// The reel in front, settled (none before the first page settles: the first reel).
+  @State private var current: String? = none
+  /// The warned reels the reader revealed, in this screen.
+  @State private var revealed: [String: Bool] = [:]
+  /// The target post's reel, read on its own (`readTarget`), first in the reel, and which of its media the address named.
+  @State private var target: ClipReel? = none
+  @State private var targetIndex: Int? = none
+  /// The post the screen last wrote into the address (`onAddress`): an address it wrote opens no other reel.
+  @State private var addressed: String? = none
+  /// What the reader saw of the reel (`useReelImpressions`), one session per feed and reader.
+  @State private var seen = ImpressionSession()
+  /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
+  private let replies = ClipRepliesState.shared
+  private let viewport = Viewport.shared
+  /// The reels the reader said "Show less like this" about: gone from this screen.
+  @State private var dismissed: [String: Bool] = [:]
+  /// The server offers "Show less like this" to this reader.
+  @State private var lessLikeThis: Bool = false
+
+  /// A page of the selected feed after `cursor`.
+  func read() -> FeedPageRead {
+    let descriptor = feed.rawValue
+    return { cursor in
+      let page = try await descriptorFeedPage(client, descriptor, after: cursor, limit: CLIPS_PAGE)
+      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
+    }
+  }
+
+  /// A reel as this screen shows it: revealed when the reader revealed it, its replies counting the ones written here.
+  func withLocalState(_ found: ClipReel) -> ClipReel {
+    var reel = found
+    if revealed[reel.id] ?? false { reel.concealed = false }
+    reel.replies = replies.replies(reel.post)
+    return reel
+  }
+
+  func reels() -> [ClipReel] {
+    var out: [ClipReel] = []
+    if let first = target { if !(dismissed[first.id] ?? false) { out.append(withLocalState(first)) } }
+    for post in model.content.items {
+      if post.id == target?.id || (dismissed[post.id] ?? false) { continue }
+      if let found = clipReel(post) { out.append(withLocalState(found)) }
+    }
+    return out
+  }
+
+  /// "Show less like this": said to the server, and the reel leaves the screen once it is kept.
+  func showLess(_ post: HydratedPost) {
+    Task {
+      if await postLessLikeThis(client, post.id) {
+        dismissed = dismissed.setting(post.id, true)
+        toast(String(localized: "postActions.lessLikeThisDone", defaultValue: "Got it. Thanks for telling us."), type: "success")
+      } else {
+        toast(String(localized: "postActions.lessLikeThisFailed", defaultValue: "Could not save that. Try again."), type: "error")
+      }
+    }
+  }
+
+  /// The reel menu's writes: the app's (`postMenuEngagementHandlers`: Save, mute, Report and the owner's rows), with Show less like this
+  /// taking the reel off this screen.
+  func menuHandlers() -> PostMenuHandlers {
+    postMenuEngagementHandlers().binding(.lessLikeThis) { post in showLess(post) }
+  }
+
+  func select(_ next: ClipsFeed) {
+    if next == .following && !signedIn {
+      onSignIn()
+      return
+    }
+    if next == feed { return }
+    feed = next
+    current = none
+  }
+
+  func loadMore() { Task { await model.more(read()) } }
+
+  /// What the page says of itself once the reader has moved inside the app (`PageHead.bloom`): the clip in front is its post's
+  /// video page (`<caption> — <author> on Mention`, `noindex,follow`, no canonical: the backend's canonical, `/watch/<id>`,
+  /// is on the address the page was served for); the reel with no post is a page of the app's own.
+  func documentHead(_ list: [ClipReel]) -> DocumentHead {
+    // The reel in front, found here rather than in the body: the body reads no `current`, so the page in front changing recomposes the
+    // title and the tasks that read it (Bloom's scoped `.documentTitle` and `.task(id:)`), not the whole screen.
+    let id = current ?? list.first?.id
+    let shown = list.first(where: { $0.id == id })
+    if let reel = shown { return videoPageHead(words: reel.caption, author: reel.name) }
+    if targetPostId == none { return appPageHead(String(localized: "videos.clips", defaultValue: "Clips")) }
+    return DocumentHead()
+  }
+
+  /// The reel in front: the one the list settled on, else the first.
+  func front(_ list: [ClipReel]) -> String? { current ?? list.first?.id }
+
+  /// The title's place: the two feeds as plain labels over the video, the selected one white.
+  func tabs() -> View {
+    HStack(alignment: .center, spacing: .xl) {
+      for tab in [ClipsFeed.videos, ClipsFeed.following] {
+        Text(
+          tab == .videos ? String(localized: "videos.tabs.forYou", defaultValue: "For You") : String(
+            localized: "videos.tabs.following",
+            defaultValue: "Following",
+          ),
+        )
+        .font("18")
+        .leading("28px")
+        .weight(.semibold)
+        .foregroundStyle(tab == feed ? .white : .white.opacity(0.6))
+        .frame(height: "44")
+        .role(.tab)
+        .onPress { select(tab) }
+        .id(tab.rawValue)
+      }
+    }
+    .role(.tablist)
+  }
+
+  /// No reel to show: the skeleton while the first page is read, else the empty or failed state with "Try again".
+  func status() -> View {
+    if model.loading {
+      ClipsSkeleton()
+    } else {
+      EmptyState(
+        model.failure != none ? String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos") : String(
+          localized: "videos.no_video_posts_yet",
+          defaultValue: "No video posts yet",
+        ),
+      )
+      .description(
+        model.failure != none ? String(
+          localized: "videos.load_failed_description",
+          defaultValue: "Check your connection and try again.",
+        ) : String(
+          localized: "videos.empty_description",
+          defaultValue: "Videos will appear here when there is something to watch. Check back soon.",
+        ),
+      )
+      .action(
+        Button(String.common(.retry))
+        .tint(.neutral)
+        .onPress { Task { await model.reload(read()) } },
+      )
+      .padding(.all, .xl)
+      .frame(width: .full, height: .full)
+    }
+  }
+
+  /// The reel `by` pages from `id` (the picture-in-picture window's previous and next): the list goes there; none past either end.
+  func step(from id: String, by: Int) {
+    let list = reels()
+    guard let i = list.firstIndex(where: { $0.id == id }) else { return }
+    let j = i + by
+    if j >= 0 && j < list.count { current = list[j].id }
+  }
+
+  /// The feed a reel's playback is reported under (`clipPlaybackFeed`): the selected one, for a signed-in reader, unless the reel is
+  /// theirs or the one the address opened at; none: not measured.
+  func playbackFeed(_ reel: ClipReel) -> String? {
+    let reader = Telemetry.shared.currentReader
+    if reader.isEmpty || reel.post.user.id == reader || reel.id == targetPostId { return none }
+    return feed.rawValue
+  }
+
+  var body: some View {
+    let list = reels()
+    VStack(spacing: .none) {
+      if list.isEmpty {
+        status()
+      } else {
+        VirtualList(list, { row in
+          ClipPage(
+            reel: row.item,
+            active: current.map { $0 == row.item.id } ?? (row.index == 0),
+            playbackFeed: playbackFeed(row.item),
+            onReveal: { revealed = revealed.setting(row.item.id, true) },
+            onProfile: { onProfile(row.item.post.user) },
+            onReplies: { replies.open(row.item.post) },
+            onSend: { postSend(row.item.post) { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } } },
+            menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
+            onPrevious: { step(from: row.item.id, by: -1) },
+            onNext: { step(from: row.item.id, by: 1) },
+          )
+        })
+        .itemKey { row, _ in row.id }
+        // A reel a page, one per fling; the page in front is `current` (none until the first settles).
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $current)
+        .environment(postMenuHandlers, menuHandlers())
+        .onEndReached(feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none, 2)
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(list.isEmpty ? .background : .black)
+    .documentTitle(documentHead(list).title)
+    .documentMeta("description", documentHead(list).description)
+    .documentMeta("robots", documentHead(list).robots)
+    // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
+    .topToolbarPlacement(.overlay)
+    .topToolbar(
+      // The original's header is `tone="onImage"` over the reel: only its glyphs, light, while a reel is under it, and no blurred edge over the
+      // picture as the page scrolls (its black scrim is a Bloom gap).
+      TopToolbar(tabs())
+        .presentation(.floating)
+        .tone(.onImage)
+        .scrollEdge(.none)
+        .titleAlign(.center)
+        .onBack(none)
+        .toolbar(
+          Button(Icon(.video))
+          .iconOnly()
+          .style(.subtle)
+          .tint(.neutral)
+          .label(String(localized: "videos.upload", defaultValue: "Upload video"))
+          .onPress { onUpload() },
+        )
+        .inPage(),
+    )
+    .task(id: feed.rawValue) { await model.reload(read()) }
+    .task(id: signedIn) { lessLikeThis = signedIn ? await lessLikeThisAvailable(client) : false }
+    .task(id: "\(targetPostId ?? "")|\(targetMediaIndex ?? -1)") {
+      // The address the screen wrote for the reel in front is that reel already: nothing to open.
+      if targetPostId != none && targetPostId == addressed { return }
+      target = none
+      targetIndex = targetMediaIndex
+      guard let id = targetPostId else { return }
+      if let found = await postByID(client, id) { target = clipReel(found.post, mediaIndex: targetMediaIndex) }
+    }
+    // A reel's replies over it on a phone; a wide window draws them in the context panel (`ClipsContextPanel`).
+    .sheet(
+      replies.post != none && !viewport.wide,
+      {
+        BottomSheet {
+          if let post = replies.post { ClipReplies(post: post, onOpen: onOpen, onLink: { path in push(href: path) }) }
+        }
+        // Seven tenths of the window (TikTok's comments), its one detent: the reel stays in sight above it, dimmed, and keeps playing.
+        .presentationDetents([.fraction(CLIPS_REPLIES_HEIGHT)])
+        .scrollable(false)
+        .label(String(localized: "videos.replies", defaultValue: "Replies"))
+      },
+      { onDismiss: { replies.close() } },
+    )
+    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`), and for the replies open beside it, which follow it;
+    // taken away when the screen goes.
+    .task(id: front(list) ?? "") {
+      if let id = front(list) {
+        ActiveVideoState.shared.publish(id)
+        if let reel = list.first(where: { $0.id == id }) { replies.follow(reel.post) }
+      }
+      // The address follows the reel in front, in place (`/clips/<postId>`): a copied address is the clip on screen.
+      if let write = onAddress {
+        let wanted = clipFollowedAddress(
+          front: front(list),
+          addressed: addressed ?? targetPostId,
+          addressedIndex: addressed == none ? targetMediaIndex : none,
+          targetId: target?.id,
+          targetIndex: targetIndex,
+        )
+        if let address = wanted {
+          addressed = front(list)
+          write(address)
+        }
+      }
+    }
+    // What the reader saw (`useReelImpressions`): the reel in front, while it is, attributed to the feed it came from.
+    .task(id: "\(feed.rawValue)|\(front(list) ?? "")") {
+      guard let id = front(list) else { return }
+      let tracker = seen.tracker(feed.rawValue)
+      tracker.setVisible(id, at: ContinuousClock.now.milliseconds)
+      // A cancelled task does not run past its `await`; its `defer` does.
+      defer { tracker.setHidden(id, at: ContinuousClock.now.milliseconds) }
+      await Task.cancellation
+    }
+    // Clips lets go the video the shell's dock plays on (the original's Watch playback, discarded on `/videos`).
+    .onScreenFocus { MediaDock.shared.close() }
+    .onDisappear {
+      seen.end()
+      if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }
+      replies.close()
+    }
+  }
+}
+
+/// The first page's skeleton (`VideoSkeleton`): at the page's foot, the avatar and a name, then two caption lines.
+struct ClipsSkeleton: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      HStack(alignment: .center, spacing: .md) {
+        Skeleton("circle").frame(width: CLIPS_SKELETON_AVATAR, height: CLIPS_SKELETON_AVATAR)
+        Skeleton("box").frame(width: "2/5", height: CLIPS_SKELETON_NAME)
+      }
+      Skeleton("box").frame(width: "4/5", height: CLIPS_SKELETON_LINE)
+      Skeleton("box").frame(width: "2/3", height: CLIPS_SKELETON_LINE)
+    }
+    .justify(.end)
+    .padding(.all, .xl)
+    .frame(width: .full, height: .full)
+  }
+}
+
+/// One reel, the viewport's size: the video (or its cover) under the overlay.
+struct ClipPage: View, Equatable {
+  let reel: ClipReel
+  let active: Bool
+  /// The feed its playback is reported under; none: not measured.
+  var playbackFeed: String? = none
+  let onReveal: () -> Void
+  let onProfile: () -> Void
+  /// The reel's replies opened.
+  let onReplies: () -> Void
+  let onSend: () -> Void
+  let menu: ClipMenu
+  /// The reel before and after it, as the picture-in-picture window's previous and next.
+  var onPrevious: () -> Void = {}
+  var onNext: () -> Void = {}
+
+  /// What lies over the reel: the author and caption, the actions.
+  func overlay() -> View {
+    ClipOverlay(reel: reel, active: active, onReplies: onReplies, onProfile: onProfile, onSend: onSend, menu: menu)
+  }
+
+  var body: some View {
+    let post = reel.post
+    ZStack {
+      if reel.concealed {
+        // `ReelMediaGate`: while the reel is behind its warning nothing of its video is mounted, and it has no progress.
+        ClipCover(warning: reel.warning, onReveal: onReveal)
+        overlay()
+      } else if let url = URL.parse(reel.url) {
+        ClipVideo(
+          url: url,
+          poster: reel.poster.flatMap { URL.parse($0) },
+          captions: reel.captions,
+          wide: reel.wide,
+          active: active,
+          playbackFeed: playbackFeed,
+          // A double tap only likes (`handleDoubleTapLike`), never takes a like back.
+          onDoubleTap: {
+            if !PostEngagement.shared.state(reel.id, "liked", shown: reel.isLiked) {
+              postToggleLike(post, source: menu.feedDescriptor)
+            }
+          },
+          overlay: overlay(),
+          onPrevious: onPrevious,
+          onNext: onNext,
+        )
+      }
+    }
+    // The overlay at the page's foot, across the whole page; the video fills it.
+    .alignment(.bottom)
+    .frame(width: .full, height: .full)
+    .background(.black)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.reel == b.reel && a.active == b.active && a.playbackFeed == b.playbackFeed && a.menu == b.menu
+  }
+}
+
+/// What a reel's menu reads besides its post: the feed it is on (Show less like this is a recommendation feed's) and whether the server
+/// offers Show less like this.
+struct ClipMenu: Equatable {
+  let feedDescriptor: String
+  let lessLikeThis: Bool
+}
+
+/// What lies over a reel (`VideoItem`'s overlay): across the whole page at its foot, on `VideoItem`'s shade, the author and the caption
+/// at the start and `PostActions`' video column at the end.
+struct ClipOverlay: View {
+  let reel: ClipReel
+  /// The reel in front: only it shows the reader's repost (`isActive && viewerState.isReposted`).
+  var active: Bool = false
+  let onReplies: () -> Void
+  let onProfile: () -> Void
+  let onSend: () -> Void
+  let menu: ClipMenu
+
+  @Environment(\.openURL) private var openURL
+  /// The reader's writes over the reel's post (its likes, reposts and saves the moment a press lands).
+  private let engagement = PostEngagement.shared
+  private let captions = ClipsCaptions.shared
+
+  var body: some View {
+    let post = reel.post
+    let source = menu.feedDescriptor
+    ZStack {
+      // `VideoItem`'s shade (`GRADIENT_COLORS` at `GRADIENT_LOCATIONS`), as tall as the overlay.
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .clear, location: 0),
+          Gradient.Stop(color: .black.opacity(0.3), location: 0.4),
+          Gradient.Stop(color: .black.opacity(0.8), location: 0.7),
+          Gradient.Stop(color: .black, location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      HStack(alignment: .bottom, spacing: .lg) {
+        VStack(alignment: .leading, spacing: .sm) {
+          // The reader's repost of the reel in front, over the author (`VideoRepostBubble`): their avatar with the repost mark, and "Add a
+          // thought…" to quote it while quotes are open.
+          if active && engagement.state(reel.id, "reposted", shown: reel.isReposted) {
+            ClipRepostBubble(onAddThought: (post.metadata.quotesDisabled ?? false) ? none : { push(href: "/compose/quote/\(percentEncoded(post.id))") })
+          }
+          ClipCaption(
+            reel: reel,
+            onProfile: onProfile,
+            onLink: { address in
+              if address.hasPrefix("/") { push(href: address) } else if let url = URL(string: address) { openURL(url) }
+            },
+          )
+        }
+        .grow()
+        ActionBar {
+          Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+          .count(engagement.count(reel.id, "likes", shown: reel.likes))
+          .active(engagement.state(reel.id, "liked", shown: reel.isLiked))
+          .tint(.error)
+          .onPress { postToggleLike(post, source: source) }
+          // Shown while the post takes replies, or has some to read (`postAcceptsReplies(post) || replies > 0`).
+          if reel.canReply || reel.replies > 0 {
+            Action(.reply, String(localized: "common.reply", defaultValue: "Reply")).count(reel.replies).onPress { onReplies() }
+          }
+          Action(.repost, String(localized: "videos.repost", defaultValue: "Repost"))
+          .count(engagement.count(reel.id, "reposts", shown: reel.reposts))
+          .active(engagement.state(reel.id, "reposted", shown: reel.isReposted))
+          .tint(.success)
+          .onPress { postOpenRepostMenu(post, source: source) }
+          Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo")).onPress { onSend() }
+          Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
+          .active(engagement.state(reel.id, "saved", shown: reel.isSaved))
+          .onPress { postToggleSave(post, source: source) }
+          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
+          // A reel with captions: its words over the picture on or off, for every reel.
+          if !reel.captions.isEmpty {
+            Action(.closedCaptioning, String(localized: "watch.player.captions", defaultValue: "Captions"))
+            .active(captions.on)
+            .onPress { captions.toggle() }
+          }
+        }
+        // `PostActions`' video `trailing`: "More" (a plain large button, its glyph 28), the post's own menu (`PostMenu`): Save, Show
+        // less like this, Report, and Copy link, which copies the reel's address.
+        .trailing(
+          PostMenuButton(
+            post: post,
+            feedDescriptor: menu.feedDescriptor,
+            onArticle: { id in push(href: "/p/\(percentEncoded(id))") },
+            onLink: { address in if let url = URL(string: address) { openURL(url) } },
+            trigger: Button(Icon(.moreFill).size(.xl).foregroundStyle(.white))
+            .iconOnly()
+            .style(.plain)
+            .tint(.neutral)
+            .size(.large)
+            .label(String(localized: "videos.more", defaultValue: "More")),
+            link: "\(mentionWebBase)\(clipAddress(post.id))",
+            lessLikeThisAvailable: menu.lessLikeThis,
+          ),
+        )
+        .size(.lg)
+        .axis(.vertical)
+        .tint(.onImage)
+        .showZeroCounts()
+        .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
+      }
+      // `styles.overlay`: 16 at the sides, 20 above and below, and above the bars the reel runs under (the tab bar, the gesture bar):
+      // the content's safe area, the screen's chrome room (the original's `bottom: tabBarHeight`). The shade still reaches the page's foot.
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
+      .safeAreaPadding(.bottom, .content)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A reel behind its warning (`SensitiveMediaCover`): the eye, the warning (or "Sensitive content") and "Tap to reveal",
+/// the whole page one press that reveals it. The author's row and the actions stay over it.
+struct ClipCover: View {
+  let warning: String
+  let onReveal: () -> Void
+
+  var body: some View {
+    Card {
+      VStack(alignment: .center, spacing: .xs) {
+        Icon(.eyeOff).size(.lg).foregroundStyle(.white)
+        Text(warning.isEmpty ? String(localized: "post.sensitiveContent", defaultValue: "Sensitive content") : warning)
+        .font(.md)
+        .weight(.semibold)
+        .foregroundStyle(.white)
+        .textAlign(.center)
+        Text(String(localized: "post.sensitiveContentTap", defaultValue: "Tap to reveal")).font(.sm).foregroundStyle(.white.opacity(0.6))
+      }
+      .padding(.horizontal, .xxl)
+      .frame(width: .full, height: .full)
+      // #191919 over the page's black: white at 0x19 / 0xff.
+      .background(.white.opacity(0.098))
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress { onReveal() }
+  }
+}
+
+/// The active reel's repost acknowledgement (`components/videos/VideoRepostBubble.bloom`): the reader's own avatar (32) with the repost mark
+/// at its corner, and, while the reel can be quoted, "Add a thought…" in a bubble over it, the whole a press that quotes the reel.
+/// The repost mark at the avatar's corner (`h-4 w-4`).
+let CLIP_REPOST_MARK = 16.0
+
+struct ClipRepostBubble: View {
+  /// Quote the reel; none while quotes are off (the avatar alone, not pressable).
+  var onAddThought: (() -> Void)? = none
+  private let session = MentionSession.shared
+
+  func avatar() -> View {
+    let me = session.profile
+    return ZStack {
+      Avatar(me?.avatar ?? "", { name: me?.displayName ?? me?.username ?? "" }).size(.sm)
+      VStack { Icon(.repeat2).size("10").foregroundStyle(.white) }
+      .align(.center)
+      .justify(.center)
+      .frame(width: CLIP_REPOST_MARK, height: CLIP_REPOST_MARK)
+      .background(.primary)
+      .corner(.full)
+    }
+    .alignment(.bottomTrailing)
+    .accessibilityHidden(true)
+  }
+
+  var body: some View {
+    if session.signedIn {
+      if let quote = onAddThought {
+        let label = String(localized: "videos.addThought", defaultValue: "Add a thought…")
+        Card {
+          VStack(alignment: .center, spacing: .xs) {
+            Text(label).font("2xs").foregroundStyle(.muted).textAlign(.center)
+            .padding(.all, .sm)
+            .frame(width: "64")
+            .background(.mutedFill)
+            .corner(.lg)
+            avatar()
+          }
+          .frame(width: "64")
+        }
+        .style(.plain)
+        .label(label)
+        .onPress { quote() }
+      } else {
+        VStack(alignment: .center) { avatar() }.frame(width: "64")
+      }
+    }
+  }
+}
+
+/// The author (avatar, name, the music line, Oxy's compact follow button) and the caption, one line until "more".
+struct ClipCaption: View {
+  let reel: ClipReel
+  /// The author's row pressed (the screen opens their Clips).
+  let onProfile: () -> Void
+  /// A run of the caption pressed: its address (an app path, or a web address).
+  let onLink: (String) -> Void
+
+  @State private var expanded: Bool = false
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let audio = String(localized: "videos.original_audio", defaultValue: "Original audio")
+    VStack(alignment: .leading, spacing: .xs) {
+      // `userHeaderRow`: the author's press, then the follow button beside it (`onVideoFollow`), 12 apart.
+      HStack(alignment: .center, spacing: .md) {
+        HStack(alignment: .center, spacing: "10") {
+          // The author's avatar and name preview them on hover (`ProfileHoverCard`), as a post's do.
+          ProfileHoverCard(username: reel.handle) { Avatar(reel.avatar ?? "", { name: reel.name }).size(.md) }
+          VStack(alignment: .leading, spacing: .xxs) {
+            // `UserName` (`styles.userFullName`): the name in white over the video (`#FFFFFF`, as the music line), then its marks (the trust seal, the account's kind).
+            HStack(alignment: .center, spacing: .none) {
+              ProfileHoverCard(username: reel.handle) {
+                Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
+              }
+              .shrink(.normal)
+              AccountMarks(
+                trustScore: reel.post.user.trustScore,
+                accountId: reel.post.user.id,
+                isFederated: reel.post.user.isFederated ?? false,
+                kind: reel.post.user.kind?.rawValue,
+                size: 13,
+              )
+            }
+            HStack(alignment: .center, spacing: "6") {
+              Icon(.music2).size("13").foregroundStyle(.white)
+              Text(reel.handle.isEmpty ? audio : "\(audio) · @\(reel.handle)")
+              .font(.xs)
+              .weight(.medium)
+              .foregroundStyle(.white)
+              .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+              .lineLimit(1)
+              .shrink(.normal)
+            }
+          }
+          .grow()
+        }
+        .onPress { onProfile() }
+        .role(.link)
+        .label(reel.name)
+        .shrink(.normal)
+        // Gone once the reader follows them; none on the reader's own reels or signed out.
+        OxyFollowButton(account: session.account, userId: reel.post.user.id, username: reel.handle, presentation: .compact)
+      }
+      // As wide as the caption, so a long name or handle is cut and the button stays beside it.
+      .frame(width: .full)
+      if !reel.caption.isEmpty {
+        if expanded || !reel.expandable {
+          // The caption's tags, mentions and links open their place (`LinkifiedText`): a tag its page, `/hashtag/<tag>`.
+          LinkifiedText(runs: linkifyRuns((reel.post.content.text ?? "").trimmingStart().trimmingEnd()), onRun: { r in onLink(r.href) }, style: .reel)
+        } else {
+          // Closed, one line cut with an ellipsis. Its words as one text: on the DOM a text of several runs keeps wrapping under
+          // `.lineLimit(1)` (each run's own `white-space`), so the runs are pressable once it is open.
+          Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).lineLimit(1).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+        }
+        if reel.expandable {
+          // A plain Button over the clip, in the caption's white.
+          Button(expanded ? String(localized: "videos.less", defaultValue: "less") : String(localized: "videos.more", defaultValue: "more"))
+          .style(.plain)
+          .colors(.transparent, .white)
+          .size(.compact)
+          .alignSelf(.start)
+          .onPress { expanded = !expanded }
+        }
+      }
+    }
+  }
+}
+
+/// The reel's video and the gestures on it (`useReelChrome`): only the page in front plays. While the sound is off a tap
+/// turns it on; with sound, a tap pauses or resumes (the play disc shows while paused), and a double tap likes (never
+/// unlikes) with the heart. Over it, at its foot, the page's overlay and under that the progress along the page's edge (the
+/// scrubber's track, white at a quarter, and its white fill), over the shade as the original's is.
+struct ClipVideo: View {
+  let url: URL
+  let poster: URL?
+  /// Its caption tracks: the words of the one in the reader's language over the picture while the reader keeps captions on.
+  var captions: [VideoCaption] = []
+  let wide: Bool
+  let active: Bool
+  /// The feed its playback is reported under (`useReelChrome`'s `clipPlayback`); none: not measured.
+  var playbackFeed: String? = none
+  let onDoubleTap: () -> Void
+  /// The page's overlay (`ClipOverlay`), above the progress.
+  let overlay: View
+  /// The picture-in-picture window's previous and next (`usePipTransportActions`): the reel before and after.
+  var onPrevious: () -> Void = {}
+  var onNext: () -> Void = {}
+
+  @State private var player = VideoPlayer(url: url)
+  /// A wide window (`isWideWindow`, the desktop): the reel drawn whole in its column (`frameMedia`'s `contain`).
+  private let viewport = Viewport.shared
+  /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
+  @State private var paused: Bool = false
+  /// The double taps that liked, each one the heart's burst (`HeartBurst`).
+  @State private var hearts: Int = 0
+  /// The words of the caption showing now (`.onCaption`), "" between them.
+  @State private var cue: String = ""
+  private let captionsShown = ClipsCaptions.shared
+  /// The app's sound (Bloom's `AudioSession`): a reel plays without it until the reader turns it on, for every video of the app.
+  private let audio = AudioSession.shared
+
+  func sync(front: Bool, held: Bool) {
+    if front && !held { player.play() } else { player.pause() }
+  }
+
+  /// The reel's playback while it is in front (`useVideoPlaybackMetrics`, surface `clips`).
+  @State private var playback: PlaybackSession? = none
+
+  func startPlayback() {
+    if !active || playback != none { return }
+    if let feed = playbackFeed { playback = PlaybackSession.start(surface: .clips, feedDescriptor: feed) }
+  }
+
+  /// The reel leaves the front: its playback is reported, a swipe away when the reader moved to another reel.
+  func stopPlayback(swiped: Bool) {
+    playback?.finish(swipedAway: swiped)
+    playback = none
+  }
+
+  var body: some View {
+    ZStack {
+      // The picture, the play disc and the heart, centred on the page.
+      ZStack {
+        // `MediaBackdrop`: behind a reel drawn whole on a wide window (`nearBackdrop`: only when `wideSlideWidth` is set), its poster fills the page
+        // enlarged and blurred (24 on the web), dimmed by the black under it at 0.3 (the original's `rgba(0, 0, 0, 0.3)` over it), so the bands at its
+        // sides are the picture's colours. A still, never a blur over the video. Enlarged (the original's 48 on each side, a fifth of a phone's page) so
+        // the blur's fade is outside the page, which clips it. On a phone a wide reel is drawn whole on the page's black, with no backdrop.
+        if let still = poster, viewport.wide {
+          Image(still.absoluteString)
+          .contentFit(.cover)
+          .frame(width: .full, height: .full)
+          .blur(24)
+          .scale(.swell)
+          .opacity("70")
+          .accessibilityHidden(true)
+        }
+        Video(player: player)
+        .poster(poster)
+        // Only the reel being watched may float, and floats on its own as the reader leaves (`isWatched`): the preloaded neighbours
+        // buffer but never enter it. Its window's previous and next move the reels under it (the original's `videos.previous` / `.next`).
+        .allowsPictureInPicture(active)
+        .startsPictureInPictureAutomatically(active)
+        .onPreviousVideo { onPrevious() }
+        .onNextVideo { onNext() }
+        .labels({
+          play: String(localized: "videos.play", defaultValue: "Play"),
+          pause: String(localized: "videos.pause", defaultValue: "Pause"),
+          previous: String(localized: "videos.previous", defaultValue: "Previous video"),
+          next: String(localized: "videos.next", defaultValue: "Next video"),
+        })
+        .onTimeUpdate { seconds in playback?.position(seconds, duration: player.duration) }
+        // The captions are the reel's to draw (over the picture, above the author's row): Bloom hands over the words of the one showing.
+        .captions(captions)
+        .onCaption { text in cue = text }
+        // A wide reel is drawn whole on the black; on a wide window a tall one is too (`frameMedia`: a 9:16 clip is far from
+        // the column's shape), centred with the black at its sides, else it fills the page.
+        .videoGravity(wide || viewport.wide ? .fit : .fill)
+        .frame(width: .full, height: .full)
+        // No fill of its own: the bands beside a reel drawn whole are the backdrop over the page's black.
+        .background(.transparent)
+        .onPress {
+          // A tap on a reel playing without sound turns the app's sound on (on the web the tap that unlocks the page does).
+          if audio.isMuted {
+            audio.toggleMuted()
+          } else {
+            let next = !paused
+            paused = next
+            sync(front: active, held: next)
+          }
+        }
+        .onDoubleTap {
+          onDoubleTap()
+          hearts = hearts + 1
+        }
+        // The disc and the heart take no touches (neither has a press), so taps reach the video.
+        if paused {
+          ZStack { Icon(.playFill).size("44").foregroundStyle(.white) }
+          .frame(width: CLIPS_PLAY_DISC, height: CLIPS_PLAY_DISC)
+          .background(.black.opacity(0.55))
+          .corner(.full)
+        }
+        // BloomUI's heart: it bursts in, holds and rises away each time, on the compositor.
+        HeartBurst(trigger: hearts)
+      }
+      .frame(width: .full, height: .full)
+      // The enlarged backdrop stays inside the page.
+      .clipped()
+      // The caption showing, then the overlay, then the progress at the page's very edge, across the page.
+      VStack(spacing: .none) {
+        if captionsShown.on && !cue.isEmpty {
+          // A reel's burned-in captions: bold white words, shadowed so they read over any picture, centred above the author's row.
+          Text(cue)
+          .font(.lg)
+          .leading("24px")
+          .weight(.bold)
+          .foregroundStyle(.white)
+          .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+          .textAlign(.center)
+          .padding(.horizontal, .xxl)
+          .allowsHitTesting(false)
+          .testID("clip-caption")
+        }
+        overlay
+        if player.duration > 0 {
+          // The scrubber (TikTok's, Reels'): a touch grows the bar and shows its knob, a drag moves to where the finger rests.
+          ProgressBar(player.currentTime, player.duration)
+          .tint(.white)
+          .trackTint(.white.opacity(0.25))
+          .thickness("3")
+          .onScrub { seconds in player.seek(to: seconds) }
+        }
+      }
+      .frame(width: .full)
+    }
+    .alignment(.bottom)
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .onChange(of: active) { _, front in
+      // A page that leaves the front forgets its pause.
+      paused = false
+      sync(front: front, held: false)
+      if front { startPlayback() } else { stopPlayback(swiped: true) }
+    }
+    .onAppear {
+      player.loops = true
+      sync(front: active, held: paused)
+      startPlayback()
+    }
+    .onDisappear {
+      player.pause()
+      stopPlayback(swiped: false)
+    }
+  }
+}

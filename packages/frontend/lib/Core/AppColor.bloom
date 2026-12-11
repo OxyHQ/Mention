@@ -1,0 +1,23 @@
+// The colour Mention wears (`lib/colorEntitlement.ts` and `useAccountThemeSync`): the account's own once it is read (oxy's `resolveAccountColor`:
+// `users.color`, else the portable `themePreference.colorPreset`), when the reader may wear it, else Mention's baseline. Who may wear which is the
+// one rule the picker and the code that applies a stored colour share (`isColorEntitled`): a free preset, or the handle preset that is the reader's
+// handle (`oxy` is @oxy's); a premium preset, someone else's handle preset or a name no preset has is never worn.
+
+/// `APP_DEFAULT_COLOR_PRESET`: what the app paints before anyone chooses, and what a colour the reader may not wear falls back to. It is a free
+/// preset: Bloom's own default, `oxy`, is handle-gated.
+public let APP_DEFAULT_COLOR_PRESET = "blue"
+
+/// Whether the reader with `username` (none signed out) may wear the preset named `name` (`isColorEntitled`).
+public func isColorEntitled(_ name: String, username: String?) -> Bool {
+  if !colorPresets().contains(name) || premiumColorPresets().contains(name) { return false }
+  if !handleColorPresets().contains(name) { return true }
+  return (username ?? "").trimmed().lowercased() == name
+}
+
+/// The preset the app wears for a stored colour name (the account's, or the one last worn): that preset when the reader may wear it, else the
+/// baseline.
+public func appColorPreset(_ stored: String?, username: String?) -> ColorPreset {
+  let fallback = namedColorPreset(APP_DEFAULT_COLOR_PRESET) ?? .blue
+  guard let name = stored, isColorEntitled(name, username: username) else { return fallback }
+  return namedColorPreset(name) ?? fallback
+}

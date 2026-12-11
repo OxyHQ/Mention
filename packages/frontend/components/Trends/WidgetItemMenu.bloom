@@ -1,0 +1,51 @@
+// The ⋯ menu on the Trends and Live Rooms items (`components/widgets/WidgetItemMenu.tsx`), shared so
+// the two are identical: "Not interested" and "Share".
+
+/// What the ⋯ menu of a widget item does; the item owns both.
+public struct WidgetItemMenuActions {
+  /// Hide the item from its widget.
+  public let onNotInterested: () -> Unit
+  /// Share the item's deep link.
+  public let onShare: () -> Unit
+}
+
+private let notInterestedGlyph: Glyph = .eyeOff
+private let shareGlyph: Glyph = .upload2
+private let moreGlyph: Glyph = .moreFill
+
+public struct WidgetItemMenu: View {
+  /// What the menu acts on (the trend's name, the room's title).
+  let label: String
+  /// The TSX's own props (`{...getMenuActions(room)}` spreads into them).
+  var onNotInterested: (() -> Unit)? = none
+  var onShare: (() -> Unit)? = none
+  /// The same two as one value, for a `.bloom` caller; either form, or none (the items then do nothing).
+  var actions: WidgetItemMenuActions? = none
+
+  func notInterested() {
+    if let onNotInterested { onNotInterested() } else { actions?.onNotInterested() }
+  }
+
+  func share() { if let onShare { onShare() } else { actions?.onShare() } }
+
+  var body: some View {
+    Menu(
+      // A column, as the TSX's TouchableOpacity is; `p-1` and the pointer are its className's.
+      VStack { Icon(moreGlyph).size(.sm).foreground(.muted) }
+        .padding(.all, .xs)
+        .role(.button)
+        .label(String(localized: "widgetMenu.moreOptions", defaultValue: "More options"))
+        .hitSlop(.lg)
+        .cursor(.pointer),
+    ) {
+      Item(String(localized: "widgetMenu.notInterested", defaultValue: "Not interested"))
+      .icon(notInterestedGlyph)
+      .onPress { notInterested() }
+      Item(String(localized: "widgetMenu.share", defaultValue: "Share"))
+      .icon(shareGlyph)
+      .onPress { share() }
+    }
+    .menuStyle(.dropdown)
+    .label(label)
+  }
+}

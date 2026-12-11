@@ -1,0 +1,7 @@
+import StarterPacks
+
+/// The reader's starter packs (`app/(app)/starter-packs/index.bloom`, StarterPacks' `StarterPacksScreen`): the ones they made; signed out
+/// the sign-in prompt.
+struct StarterPacksPage: View {
+  var body: some View { StarterPacksScreen() }
+}

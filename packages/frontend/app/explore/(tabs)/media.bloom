@@ -1,0 +1,6 @@
+import Core
+
+/// Explore's Media tab (`/explore/media`).
+struct ExploreMediaTab: View {
+  var body: some View { RoutedTab(key: "media") }
+}

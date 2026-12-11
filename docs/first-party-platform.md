@@ -190,7 +190,6 @@ This completes the source composition prerequisite. Full runtime CI, deployment
 and live cross-product/account-revocation canaries remain separate acceptance
 steps. Deploy this receiver before enabling Move PR47.
 
-
 CI follow-up verifies the CrowdSource factory with Mention's shared infrastructure
 provider against real loopback HTTP (workload v2, canonical recipient, no customer
 key mint). Constructing the lazy client does not attest authority; dispatch still
@@ -206,7 +205,6 @@ variables or managed-deployment identity variables. Managed operators must set
 starting this release; it must not use the public Mention receiver identity.
 This inventory is a dated configuration check, not evidence of this branch's
 runtime deployment or completion of the rollout canaries.
-
 
 ## Alia client transport
 
@@ -253,6 +251,7 @@ published source `41da86f21471a44bcee898c6ab93a25a8dbec496`. Registry integrity,
 the public `/live/socket` export, runtime `connectWithOxy` implementation and its
 declarations were verified; Mention's installed JavaScript and declarations
 match the downloaded registry artifact. The supported optional peers are core
+
 > =7.1 <8 and services >=13 <14, satisfied by the existing workspace.
 
 Local composition gates passed: frontend and backend TypeScript, 24 frontend

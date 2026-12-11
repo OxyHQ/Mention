@@ -1,0 +1,298 @@
+// An event's page (`app/(app)/events/[id].bloom`, `EventDetail`), at `/events/<postId>`: the toolbar's "Event", then (in a column 672 at most,
+// centred, 16 in and between) the event's name, when, where and what, the attendance ("{count} attending" / the capacity), "cancelled" when it
+// is; signed out "Sign in to register"; signed in the privacy line, "Show me publicly", Register (or the reader's attendance with "Save
+// visibility choice"), and "Cancel my attendance"; the roster (the organisers' full one, else the public one) a page at a time; and for its
+// organisers "Cancel event" with its confirmation. A failed write says so and reads the event again. Everything is the reader's: the page reads
+// again when the account changes. One source for the web and Android.
+
+import Composer
+import Core
+import Home
+import Profile
+import Session
+
+/// The column the page reads in (`maxWidth: 672`).
+let EVENT_COLUMN = 672.0
+
+/// When the event is, as the original prints it (`toLocaleString`).
+func eventDateText(_ iso: String) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return String(localized: "common.invalidDate", defaultValue: "Invalid Date") }
+  return date.formatted(.dateTime.year().month(.defaultDigits).day().hour().minute().second())
+}
+
+let EVENT_SKELETON_TITLE = 32.0
+let EVENT_SKELETON_LINE = 16.0
+let EVENT_SKELETON_ACTION = 40.0
+
+/// The page while the event is read: the name's line, two shorter ones, the attendance and the action.
+struct EventSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .lg) {
+        Skeleton("box").frame(width: "3/4", height: EVENT_SKELETON_TITLE).corner(.sm)
+        Skeleton("box").frame(width: "1/2", height: EVENT_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "2/3", height: EVENT_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "1/3", height: EVENT_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: .full, height: EVENT_SKELETON_ACTION).corner(.full)
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+public struct EventScreen: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var event: EventState? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var publiclyVisible: Bool? = none
+  @State private var confirmCancel: Bool = false
+  @State private var roster: Bool = false
+  @State private var attendees: [EventAttendee] = []
+  @State private var attendeesNext: String? = none
+  @State private var attendeesLoading: Bool = false
+  @State private var attendeesFailed: Bool = false
+  @State private var busy: Bool = false
+  @State private var saveFailed: Bool = false
+  /// The event being edited (`editing`): the composer's event editor over the page while it is set.
+  @State private var editing: EventState? = none
+
+  func readRoster(_ cursor: String?) async {
+    guard let current = event else { return }
+    attendeesLoading = true
+    do {
+      let page = eventAttendeesPage(try await eventSend(client, eventAttendeesRequest(id, full: current.canManage, cursor: cursor)))
+      attendees = cursor == none ? page.items : attendees + page.items
+      attendeesNext = page.nextCursor
+      attendeesFailed = false
+    } catch {
+      if cursor == none { attendeesFailed = true }
+    }
+    attendeesLoading = false
+  }
+
+  /// The event, uncached (`staleTime: 0`), as whoever is reading.
+  func read() async {
+    if session.resolving { return }
+    do {
+      let next = eventState(try await eventSend(client, eventReadRequest(id)))
+      event = next
+      failed = next == none
+    } catch {
+      if isCancelled(error) { return }
+      event = none
+      failed = true
+    }
+    loading = false
+    if roster { await readRoster(none) }
+  }
+
+  /// One command (`mutation.start`): a success closes the cancel confirmation; either way the event is read again.
+  func run(_ request: EventRequest) async {
+    busy = true
+    saveFailed = false
+    do {
+      let _ = try await eventSend(client, request)
+      confirmCancel = false
+    } catch {
+      saveFailed = true
+    }
+    await read()
+    busy = false
+  }
+
+  /// "Edit event"'s Save (`mutation.start("edit")`): the details the editor holds and the revision being edited; a success closes the editor.
+  func edit(_ current: EventState, _ details: ComposeEvent) async {
+    await run(
+      eventEditRequest(
+        id,
+        name: details.name,
+        date: details.date,
+        location: details.location,
+        description: details.description,
+        capacity: details.capacity,
+        revision: current.revision,
+      ),
+    )
+    if !saveFailed { editing = none }
+  }
+
+  func visibleChoice(_ current: EventState) -> Bool { publiclyVisible ?? current.attendingPublicly }
+
+  func attendance(_ current: EventState, closed: Bool) -> View {
+    VStack(alignment: .leading, spacing: .lg) {
+      if !closed || current.attendingPublicly {
+        Text(
+          String(localized: "events.privacy", defaultValue: "Attendance is private by default. Organizers can see the complete attendee list."),
+        ).font("14")
+        .foregroundStyle(.muted)
+        HStack(spacing: .md) {
+          Toggle(Binding(get: visibleChoice(current), set: { value in publiclyVisible = closed ? false : value }))
+          .label(String(localized: "events.public", defaultValue: "Show me publicly"))
+          Text(String(localized: "events.public", defaultValue: "Show me publicly")).font("14")
+        }
+        .align(.center)
+        if current.attending {
+          Text(
+            current.attendingPublicly
+              ? String(localized: "events.visible", defaultValue: "Your attendance is public.")
+              : String(localized: "events.private", defaultValue: "Your attendance is private."),
+          ).font("14")
+          Button(String(localized: "events.saveVisibility", defaultValue: "Save visibility choice"))
+          .frame(width: .full)
+          .disabled(busy || (closed && visibleChoice(current)))
+          .onPress { Task { await run(eventRegisterRequest(id, publiclyVisible: visibleChoice(current))) } }
+        } else {
+          Button(String(localized: "events.register", defaultValue: "Register"))
+          .frame(width: .full)
+          .disabled(busy || eventFull(current))
+          .onPress { Task { await run(eventRegisterRequest(id, publiclyVisible: visibleChoice(current))) } }
+        }
+      }
+      if current.attending {
+        Button(String(localized: "events.withdraw", defaultValue: "Cancel my attendance"))
+        .frame(width: .full)
+        .disabled(busy)
+        .onPress { Task { await run(eventWithdrawRequest(id)) } }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func rosterList() -> View {
+    VStack(alignment: .leading, spacing: .lg) {
+      if attendeesFailed {
+        Text(String(localized: "events.rosterFailed", defaultValue: "Could not load attendees.")).font("14")
+      } else {
+        for attendee in attendees {
+          Text("\(attendee.displayName ?? String(localized: "events.attendee", defaultValue: "Attendee"))\(attendee.isPublic ? "" : " · \(String(localized: "events.privateLabel", defaultValue: "Private"))")").font("14")
+          .id(attendee.id)
+        }
+      }
+      if let cursor = attendeesNext {
+        Button(String(localized: "events.more", defaultValue: "Load more")).frame(width: .full).disabled(attendeesLoading).onPress { Task { await readRoster(cursor) } }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func details(_ current: EventState) -> View {
+    let closed = eventClosed(current, now: Date.now)
+    VStack(alignment: .leading, spacing: .lg) {
+      Text(current.name).font("24").leading("32px").weight(.bold)
+      Text(eventDateText(current.date)).font("14")
+      if let location = current.location { Text(location).font("14") }
+      if let description = current.description { Text(description).font("14") }
+      Text(
+        "\(String(localized: "events.attendance", count: current.attendingCount, defaultValue: "{count} attending"))\(current.capacity.map { " / \($0)" } ?? "")",
+      ).font("14")
+      .foregroundStyle(.muted)
+      if current.cancelled {
+        Text(String(localized: "events.cancelled", defaultValue: "This event has been cancelled.")).font("14").weight(.bold)
+      }
+      if session.signedIn {
+        attendance(current, closed: closed)
+      } else {
+        Button(String(localized: "events.signIn", defaultValue: "Sign in to register")).frame(width: .full).onPress { session.signIn() }
+      }
+      Button(
+        current.canManage
+          ? String(localized: "events.fullRoster", defaultValue: "View all attendees (organizers only)")
+          : String(localized: "events.publicRoster", defaultValue: "View public attendees"),
+      )
+      .frame(width: .full)
+      .onPress {
+        let open = !roster
+        roster = open
+        if open { Task { await readRoster(none) } }
+      }
+      if roster { rosterList() }
+      if current.canManage && !current.cancelled {
+        Button(String(localized: "events.edit", defaultValue: "Edit event")).frame(width: .full).disabled(busy).onPress { editing = current }
+        Button(String(localized: "events.cancel", defaultValue: "Cancel event")).frame(width: .full).disabled(busy).onPress { confirmCancel = true }
+        if confirmCancel {
+          Text(String(localized: "events.cancelWarning", defaultValue: "Cancellation is permanent. Attendees will be notified.")).font("14")
+          Button(String(localized: "events.confirmCancel", defaultValue: "Confirm cancellation"))
+          .frame(width: .full)
+          .disabled(busy)
+          .onPress { Task { await run(eventCancelRequest(id, revision: current.revision)) } }
+          Button(String(localized: "events.keep", defaultValue: "Keep event")).frame(width: .full).onPress { confirmCancel = false }
+        }
+      }
+      if saveFailed {
+        Text(String(localized: "events.failed", defaultValue: "Could not save. The event may be full, closed, or changed. Refresh and try again.")).font("14").role(.alert)
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading || session.resolving {
+      EventSkeleton()
+    } else if let current = event {
+      details(current)
+    } else {
+      VStack(alignment: .leading, spacing: .lg) {
+        Text(String(localized: "events.unavailable", defaultValue: "This event is unavailable.")).font("14")
+        Button(String(localized: "events.retry", defaultValue: "Try again")).frame(width: .full).onPress {
+          loading = true
+          Task { await read() }
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .leading, spacing: .none) { content() }
+        .padding(.all, .lg)
+        .frame(width: .full, maxWidth: EVENT_COLUMN)
+      }
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "events.title", defaultValue: "Event"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    .sheet(
+      editing != none,
+      {
+        BottomSheet {
+          if let current = editing {
+            ComposeEventSheet(
+              event: ComposeEvent(
+                name: current.name,
+                date: current.date,
+                location: current.location ?? "",
+                description: current.description ?? "",
+                capacity: current.capacity,
+              ),
+              onSave: { details in
+                if let details, !busy { Task { await edit(current, details) } }
+              },
+              onClose: {},
+            )
+          }
+        }
+      },
+      { onDismiss: { editing = none } },
+    )
+    // Account switching starts the private state again (the roster, the choice, the confirmation).
+    .task(id: "\(id)|\(session.accountId ?? "")|\(session.resolving)") {
+      publiclyVisible = none
+      editing = none
+      confirmCancel = false
+      roster = false
+      attendees = []
+      attendeesNext = none
+      await read()
+    }
+  }
+}

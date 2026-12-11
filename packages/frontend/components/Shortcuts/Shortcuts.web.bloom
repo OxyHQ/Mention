@@ -1,0 +1,91 @@
+// The web's keyboard shortcuts (`hooks/useKeyboardShortcuts.ts`) and their `?` help dialog (`components/KeyboardShortcutsModal.bloom`),
+// as the original's root draws them (`KeyboardShortcutsHost`, web only: native has no hardware-keyboard shortcuts). Each key is Bloom's
+// `.keyboardShortcut`: a key typed in a text field is the field's, and while a dialog or a sheet is open the page's keys wait. The
+// help dialog lists the keys from the same constants.
+//
+// `j` / `k` (the next and previous post, the original's `focusAdjacentPost` over the rows' `data-post-uri`) are the feed's own
+// (`FeedList`'s `.keyboardNavigation(.rows)`): Bloom moves the focus between the list's rows, and Enter opens the post.
+
+import Session
+
+/// A shortcut as the help dialog lists it (`SHORTCUTS`): the key as `Kbd` reads it (`"g h"` is g, then h) and what it does.
+public struct KeyboardShortcut: Equatable {
+  public let key: String
+  public let description: String
+}
+
+/// The shortcuts the help dialog lists, in the original's order (its `VISIBLE_SHORTCUTS`: Ctrl+N is not repeated beside N), each
+/// described in the reader's language when the dialog draws.
+public func keyboardShortcuts() -> [KeyboardShortcut] {
+  [
+    KeyboardShortcut(key: "n", description: String(localized: "compose.newPost", defaultValue: "New post")),
+    KeyboardShortcut(key: "/", description: String.common(.search)),
+    KeyboardShortcut(key: "j", description: String(localized: "shortcuts.nextPost", defaultValue: "Next post")),
+    KeyboardShortcut(key: "k", description: String(localized: "shortcuts.previousPost", defaultValue: "Previous post")),
+    KeyboardShortcut(key: "g h", description: String(localized: "shortcuts.goHome", defaultValue: "Go home")),
+    KeyboardShortcut(key: "g n", description: String(localized: "shortcuts.goActivity", defaultValue: "Go to Activity")),
+    KeyboardShortcut(key: "g e", description: String(localized: "shortcuts.goExplore", defaultValue: "Go to explore")),
+    KeyboardShortcut(key: "g s", description: String(localized: "shortcuts.goSaved", defaultValue: "Go to saved")),
+    KeyboardShortcut(key: "g p", description: String(localized: "shortcuts.goProfile", defaultValue: "Go to profile")),
+    KeyboardShortcut(key: "?", description: String(localized: "shortcuts.showHelp", defaultValue: "Show keyboard shortcuts")),
+    KeyboardShortcut(key: "Escape", description: String(localized: "shortcuts.closeModal", defaultValue: "Close modal")),
+  ]
+}
+
+/// The keys and the help dialog, once for the app (the root's main stack). The keys hang on a node that draws nothing.
+public struct KeyboardShortcutsHost: View {
+  @State private var help: Bool = false
+  private let session = MentionSession.shared
+
+  public init() {}
+
+  /// N and Ctrl+N: the composer for a signed-in reader; anyone else (or a session still being read) is offered Oxy's sign-in.
+  func compose() {
+    if session.signedIn { push(href: "/compose") } else { session.signIn() }
+  }
+
+  /// G then P: the reader's own profile, when the session knows their handle.
+  func profile() {
+    if let handle = session.profile?.username, !handle.isEmpty { push(href: "/@\(handle)") }
+  }
+
+  func row(_ shortcut: KeyboardShortcut) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Kbd(shortcut.key)
+      Text(shortcut.description).font("14").leading("20px").foregroundStyle(.muted)
+    }
+    .justify(.between)
+    .padding(.vertical, "10")
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+
+  public var body: some View {
+    Group {
+      VStack {
+        Text("").keyboardShortcut("n") { compose() }
+        Text("").keyboardShortcut("n", .control) { compose() }
+        Text("").keyboardShortcut("/") { push(href: "/search") }
+        Text("").keyboardShortcut("g h") { push(href: "/") }
+        Text("").keyboardShortcut("g n") { push(href: "/activity") }
+        Text("").keyboardShortcut("g e") { push(href: "/explore") }
+        Text("").keyboardShortcut("g s") { push(href: "/saved") }
+        Text("").keyboardShortcut("g p") { profile() }
+        Text("").keyboardShortcut("?") { help = !help }
+      }
+      .hidden()
+      // The `?` sheet: Bloom's dialog owns the backdrop, the close control and Escape; each key is a `Kbd`.
+      Dialog(
+        VStack(spacing: .none) {
+          for shortcut in keyboardShortcuts() { row(shortcut).id(shortcut.key) }
+        }
+        .padding(.horizontal, .xl)
+        .padding(.bottom, .lg),
+      )
+      .title(String(localized: "shortcuts.title", defaultValue: "Keyboard Shortcuts"))
+      .label(String(localized: "shortcuts.label", defaultValue: "Keyboard shortcuts"))
+      .frame(maxWidth: "400")
+      .presented(Binding(get: help, set: { on in help = on }))
+    }
+  }
+}

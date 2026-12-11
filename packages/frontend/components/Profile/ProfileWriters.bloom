@@ -1,97 +1,94 @@
-import { useChannelWriters } from "./hooks/useChannelWriters"
-import { ProfileCard, ProfileCardSkeletonList } from "@/components/ProfileCard"
-import { EmptyState } from "@/components/common/EmptyState"
-import { formatRelativeTime, useBloomLocale } from "@oxy.so/bloom/locale"
+// A CHANNEL's writers (`components/Profile/ProfileWriters.bloom`, `hooks/useChannelWriters.ts`), as pure Bloom: the
+// same file on the web and on Android. The people it has already NAMED on its posts.
+//
+// WHAT THIS LIST IS, because the wrong reading of it is the dangerous one: it is who HAS WRITTEN, derived by the
+// server from the channel's public, published posts. Every name here is already on a post any reader can open, so the
+// tab aggregates a disclosure that has happened and makes no new one. It is NOT the account's member roll, which would
+// name people who have written nothing and consented to nothing. The caption says so on the screen.
+//
+// An EMPTY list and NO TAB AT ALL are different facts. The strip carries the tab only once the server has confirmed the
+// channel discloses (the read SUCCEEDED), because the endpoint refuses with a 404 in every
+// case where there is no list to show (not a channel, a channel that does not sign its posts, a reader who may not see
+// it): one shape for all three, so nothing here re-derives a decision the server made. A disclosing channel that has
+// published nothing signed answers 200 with an empty list, which keeps the tab and says so.
 
-/// A CHANNEL's writers — the people it has already NAMED on its posts.
-///
-/// WHAT THIS LIST IS, because the wrong reading of it is the dangerous one: it is
-/// who HAS WRITTEN, derived by the server from the channel's public, published
-/// posts. Every name here is already on a post any reader can open, so the tab
-/// aggregates a disclosure that has happened rather than making a new one. It is
-/// NOT the account's member roll, which would name people who have written
-/// nothing and consented to nothing. The caption says so on the screen, because a
-/// reader looking at a masthead will otherwise assume the other thing.
-///
-/// An EMPTY list and NO TAB AT ALL are different facts, and they look different.
-/// The strip carries this tab only once the server has confirmed the channel
-/// discloses, so arriving here with nothing to show means the channel names its
-/// writers and has published nothing signed yet — which is what the empty state
-/// says. A channel that does NOT name its writers has no tab to arrive at.
-///
-/// Rows are {@link ProfileCard}, the one user row, taking the canonical
-/// `PostUser` straight from the DTO with no adapter. That is what gives this list
-/// the handle normalization, the avatar resolution (a bare Oxy file id through
-/// Bloom's resolver), the live correction of a profile edited in this session,
-/// and — the one that matters most here — the ghost-handle rule: a writer Oxy
-/// could not resolve arrives with an EMPTY username and renders as "Unknown user"
-/// with no `@handle` line and no profile link, never as a raw id.
-///
-/// Pagination is a BUTTON rather than an `onEndReached` or a scroll sentinel: a
-/// profile tab does not own its scroll (the shell or the feed's list does), so a
-/// list here cannot observe the viewport without nesting a second scroller. The
-/// page is the server's default of 50 and the set is bounded by how many humans
-/// have ever published as this channel, so a second page is rare — and every
-/// other non-feed profile tab fetches exactly one page and stops, which this at
-/// least improves on.
-public struct ProfileWriters: View {
-  var channelOxyUserId: String? = none
-  let locale = useBloomLocale()
-  let { writers, loading, hasMore, loadingMore, loadMore } = useChannelWriters(channelOxyUserId)
+import Cards
+import Core
+import MentionTypes
+
+/// A person a channel has named, and when they last wrote under it (`ChannelWriter`).
+public struct ChannelWriter: Codable {
+  public let writer: PostUser
+  /// ISO 8601: also the pagination sort key, newest first.
+  public let lastPostAt: String
+}
+
+/// One page of a channel's writers, most recently published first (`ChannelWritersResponse`): the absence of
+/// `nextCursor` is the end of the list.
+public struct ChannelWritersPage: Codable {
+  public var writers: [ChannelWriter] = []
+  public var nextCursor: String? = none
+}
+
+/// A page of a channel's writers (`GET /channels/:id/writers`), after `cursor` (none: the first). Throws on the
+/// server's refusal: a 404 is its answer for "there is no list here", never an empty list.
+public func profileChannelWriters(
+  _ client: HTTPClient,
+  _ channelId: String,
+  after cursor: String? = none,
+) async throws -> ChannelWritersPage {
+  var query: [String: String] = [:]
+  if let c = cursor { query = query.setting("cursor", c) }
+  return try await client.get(
+    "/channels/\(percentEncoded(channelId))/writers",
+    as: ChannelWritersPage.self,
+    query: query,
+  )
+}
+
+/// A writer as a person row reads it (`ProfileCard` takes the canonical `PostUser` straight from the DTO). A writer
+/// Oxy could not resolve arrives with an EMPTY username: the row says "Unknown user" and has no handle line and no
+/// link, never a raw id.
+func profileWriterCard(_ user: PostUser) -> ProfileCardData {
+  ProfileCardData(
+    id: user.id,
+    username: user.username,
+    displayName: user.name.displayName,
+    avatar: user.avatar,
+    color: user.color,
+    trustScore: user.trustScore,
+    isFederated: user.isFederated,
+    kind: user.kind?.rawValue,
+    instance: user.instance,
+  )
+}
+
+/// A writer's row: the person and "Last wrote <time>".
+struct ProfileWriterRow: View {
+  let entry: ChannelWriter
+  let showDivider: Bool
+  let onOpen: (PostUser) -> Void
 
   var body: some View {
-    if loading {
-      ProfileCardSkeletonList(count: 5, showFollowButton: true)
-    } else if writers.count == 0 {
-      EmptyState(
-        title: String(localized: "channels.writers.empty", defaultValue: "No writers yet"),
-        subtitle: String(
-          localized: "channels.writers.emptyDetail",
-          defaultValue: "This channel names the person who wrote each post. None have been published yet.",
+    ProfileCard(
+      profile: profileWriterCard(entry.writer),
+      onPress: { onOpen(entry.writer) },
+      showFollowButton: true,
+      meta: ProfileCardMeta(
+        text: String(
+          localized: "channels.writers.lastWrote",
+          args: ["time": timeAgo(entry.lastPostAt, now: Date.now)],
+          defaultValue: "Last wrote {time}",
         ),
-        illustration: "people",
-      )
-    } else {
-      VStack {
-        RawText(
-          String(
-            localized: "channels.writers.caption",
-            defaultValue: "The people this channel has named on its posts.",
-          ),
-        )
-        .padding(.horizontal, .md)
-        .padding(.vertical, .md)
-        .foregroundStyle(.muted)
-        .font("14")
-        .leading("20px")
-        for (index, entry) in writers.enumerated() {
-          ProfileCard(
-            profile: entry.writer,
-            showFollowButton: true,
-            meta: String(
-              localized: "channels.writers.lastWrote",
-              args: [
-                "time": "\(formatRelativeTime(((try? Date(entry.lastPostAt, strategy: .iso8601)) ?? Date(millisecondsSince1970: .nan)), locale, style: "short",))",
-              ],
-              defaultValue: "Last wrote {time}",
-            ), // The last row's hairline would otherwise sit under nothing — unless
-            // the load-more button follows it, which it then separates.
-            showDivider: hasMore || index < writers.count - 1,
-          )
-          .id(entry.writer.id)
-        }
-        if hasMore {
-          VStack {
-            Button(Text(String(localized: "common.loadMore")))
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress(loadMore)
-            .loading(loadingMore)
-          }
-          .padding(.all, .lg)
-        }
-      }
-      .frame(width: .full)
-    }
+      ),
+      showDivider: showDivider,
+    )
   }
+}
+
+/// Where a writer's row opens: their profile (`profileHrefForUser`), none for a writer Oxy could not resolve (an empty
+/// username has no profile link).
+func profileWriterPath(_ user: PostUser) -> String? {
+  let handle = user.username ?? ""
+  return handle.isEmpty ? none : profileBasePath(handle)
 }

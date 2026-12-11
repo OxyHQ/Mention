@@ -1,0 +1,1135 @@
+// Making a story, on every platform, as Instagram's editor: the story's 9:16 canvas on black, its ground a picture or a video from
+// the gallery or the camera, a shared post's card ("Add to your story"), or a gradient; over it the layers placed by hand. Every
+// layer is dragged (it snaps to the middle, the guides drawn while it does), pinched to size and turned with two fingers, brought to
+// the front with a press (words open the text tool again) and deleted by dropping it on the trash at the canvas's foot. Off the
+// layers, a drag moves the shared card and a pinch sizes it. The toolbar above adds words, a drawing, stickers and music, and keeps
+// the draft on the device; the one below picks the audience and shares: the picture or the video and each photo layer are
+// uploaded to the reader's Oxy files, public (stories are served from the CDN), then `POST /stories`. On the web the picture or the video
+// comes from the device's files (the gallery's picker, or dropped onto the editor) and the story is baked the same way, by the browser.
+
+import Core
+import MentionStories
+import MentionTypes
+import OxyAccountCenter
+import Search
+import Session
+import Stories
+
+/// A guide's line across the canvas: 1.
+let STORY_EDITOR_GUIDE = 1.0
+/// The trash's circle at the canvas's foot: 56, larger over it.
+let STORY_EDITOR_TRASH = 56.0
+/// The reader's picture on \"Your story\" and the close friends' star: 22 (Instagram's).
+let STORY_EDITOR_AVATAR = 22.0
+/// A tool's disc, back's, the audience pills' height and the arrow's: 44 (Instagram's).
+let STORY_EDITOR_TOOL = 44.0
+/// The margin round a layer a finger still takes it by: 12.
+let STORY_EDITOR_GRAB = 12.0
+/// The "more tools" chevron's pill: 44 by 28.
+let STORY_EDITOR_CHEVRON = 28.0
+/// The audience strip's room above its pills, under the card: 32 (Instagram's).
+let STORY_EDITOR_BAR_TOP = 32.0
+
+/// What covers the canvas.
+enum StoryEditorTool: Equatable {
+  case closed
+  case text
+  case draw
+  case stickers
+}
+
+public struct StoryComposer: View {
+  /// Mention's API as the reader.
+  let client: HTTPClient
+  /// Closed: shared, or given up.
+  let onDone: () -> Void
+  /// The post or the clip going on the story ("Add to your story"); none: a story of the reader's own.
+  var shared: StorySharedPost? = none
+  /// The "Add yours" prompt this story answers (its sticker's id and words).
+  var respondsTo: StoryDraftPrompt? = none
+  /// Layers the story starts with (a question's answer the author re-shares, an "Add yours" template's layout).
+  var seed: [StoryDraftLayer] = []
+  /// A photo the story starts from (the camera page's shot).
+  var media: PickedDocument? = none
+  /// The colour behind it, when the camera chose one (a Layout's black).
+  var ground: [String]? = none
+  /// It opens on the text tool (the camera's Create: words on a colour).
+  var writing: Bool = false
+  /// The photo is the camera's own 9:16 shot: it fills the frame (a gallery's is drawn whole over its blurred copy).
+  var fill: Bool = false
+
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  private let store = StoryStore.shared
+  private let shelf = StoryDraftShelf.shared
+  @State private var draft = shared.map { storyDraftSharing($0) } ?? StoryDraft(
+    media: media,
+    ground: ground ?? STORY_GROUNDS[0],
+    layers: seed,
+    respondsTo: respondsTo,
+    cover: fill,
+  )
+  @Environment(\.safeAreaInsets) private var insets
+  /// The canvas's size in points, for turning a drag into fractions of it.
+  @State private var canvasWidth: Double = 0.0
+  @State private var canvasHeight: Double = 0.0
+  /// The layer the fingers hold (shown with the guides and the trash), and where it was when the drag and the pinch began.
+  @State private var moving: String? = none
+  @State private var from: StoryCanvasPlacement = StoryCanvasPlacement()
+  @State private var pinchFrom: StoryCanvasPlacement = StoryCanvasPlacement()
+  /// A drag and a pinch of the canvas are under way, and the layer they hold (none: the shared card, or nothing).
+  @State private var dragging: Bool = false
+  @State private var pinching: Bool = false
+  @State private var held: String? = none
+  /// The layer touched last: a pinch that starts with no drag holds it.
+  @State private var touched: String? = none
+  /// Each layer's size as laid out (before its own scale), for finding the one under a finger.
+  @State private var widths: [String: Double] = [:]
+  @State private var heights: [String: Double] = [:]
+  @State private var guideX: Bool = false
+  @State private var guideY: Bool = false
+  /// The safe zone's lines a held layer's edge is caught by (the top's room for the viewer's header, the foot's for its reply bar,
+  /// the sides' margins), shown while it is.
+  @State private var guideTop: Bool = false
+  @State private var guideBottom: Bool = false
+  @State private var guideLeft: Bool = false
+  @State private var guideRight: Bool = false
+  @State private var overTrash: Bool = false
+  /// Where the shared card was, and how wide, when the finger (or the pinch) went down off the layers.
+  @State private var cardFrom: StoryCanvasPlacement = StoryCanvasPlacement(scale: 0.8)
+  @State private var cardHeld: Bool = false
+  @State private var tool: StoryEditorTool = writing ? .text : .closed
+  /// The tray's first page (its chips, or straight to music or a mention from the tools).
+  @State private var trayStart: StoryTrayPage = .chips
+  /// The share sheet (who sees it) and the "more" sheet are open.
+  @State private var sharingSheet: Bool = false
+  @State private var moreSheet: Bool = false
+  /// The tool column shows every tool, each with its name.
+  @State private var allTools: Bool = false
+  /// The words being edited (none: new words).
+  @State private var editing: StoryDraftLayer? = none
+  @State private var sharing: Bool = false
+  /// The story is being baked into the phone's photos.
+  @State private var saving: Bool = false
+  /// The caption is being written (the line at the card's foot opened).
+  @State private var captioning: Bool = false
+  @State private var progress: Double = 0.0
+  @State private var restored: Bool = false
+  /// Records the layers drawn into the story's file (words, the drawing, still stickers, as `storyLayerBaked` says), which sharing
+  /// replays at the file's size.
+  @State private var snapshot = ViewSnapshot()
+  /// One finger swiping across the media off the layers: how far it went (a fifth of the width changes the filter when it lifts).
+  @State private var swipeX: Double = 0.0
+  /// Two fingers came down during this gesture: it moves, sizes and turns the media, never a filter.
+  @State private var twoFingers: Bool = false
+  /// The media held by two fingers: where it was, and where the drag stood when they came down.
+  @State private var mediaHeld: Bool = false
+  @State private var mediaFrom: StoryCanvasPlacement = StoryCanvasPlacement()
+  @State private var mediaPinching: Bool = false
+  @State private var mediaPinchFrom: StoryCanvasPlacement = StoryCanvasPlacement()
+  @State private var dragBaseX: Double = 0.0
+  @State private var dragBaseY: Double = 0.0
+  /// The filter's name, big in the middle for a moment after a swipe changes it (Instagram's).
+  @State private var filterShown: String? = none
+  /// The editor's room, for a card that fits a wide window's height (a desktop browser) as well as a phone's width.
+  @State private var windowWidth: Double = 0.0
+  @State private var windowHeight: Double = 0.0
+
+  /// The card's widest: as wide as a 9:16 card as tall as the room above the audience strip (no limit before the window is measured).
+  func cardMaxWidth() -> Double {
+    windowWidth > 0.0 ? storyEditorCardWidth(windowWidth, windowHeight, top: insets.top) : STORY_EDITOR_UNMEASURED
+  }
+
+  // MARK: The ground
+
+  /// A picture or a video as the story's ground, placed whole in the middle (its gradient read again).
+  func takeMedia(_ picked: PickedDocument) {
+    var next = storyDraftPlacingMedia(draft, StoryCanvasPlacement())
+    next.media = picked
+    next.cover = false
+    next.mediaGround = none
+    draft = next
+  }
+
+  func pick() {
+    Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { takeMedia(picked) } }
+  }
+
+  /// Files dropped onto the editor (the web): the first picture or video becomes the ground.
+  func dropped(_ files: [PickedDocument]) {
+    if sharing || draft.shared != none { return }
+    guard let file = files.first(where: { storyDroppedMedia($0.mimeType) }) else {
+      toast(String(localized: "stories.create.dropOnlyMedia", defaultValue: "Drop a photo or a video"), type: "info")
+      return
+    }
+    takeMedia(file)
+  }
+
+  /// The next gradient behind a colour story.
+  func nextGround() {
+    let index = STORY_GROUNDS.firstIndex(where: { $0 == draft.ground }) ?? -1
+    draft.ground = STORY_GROUNDS[(index + 1) % STORY_GROUNDS.count]
+    draft.sharedBlur = false
+  }
+
+  // MARK: Layers
+
+  func add(_ layer: StoryDraftLayer) {
+    if !storyDraftCanAdd(draft, layer.type) {
+      toast(String(localized: "stories.create.full", defaultValue: "This story can't take more of these"), type: "info")
+      return
+    }
+    draft = storyDraftAdding(draft, layer)
+  }
+
+  func placement(_ layer: StoryDraftLayer) -> StoryCanvasPlacement {
+    StoryCanvasPlacement(x: layer.x, y: layer.y, scale: layer.scale, rotation: layer.rotation)
+  }
+
+  // MARK: The shared card
+
+  func cardPlace(_ current: StoryShared) -> StoryCanvasPlacement {
+    StoryCanvasPlacement(x: current.x, y: current.y, scale: current.scale, rotation: current.rotation)
+  }
+
+  func moveCard(_ dx: Double, _ dy: Double) {
+    guard let current = draft.shared else { return }
+    let began = cardHeld ? cardFrom : cardPlace(current)
+    if !cardHeld {
+      cardHeld = true
+      cardFrom = began
+    }
+    let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
+    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
+    guideX = moved.guideX
+    guideY = moved.guideY
+    var post = current
+    post.x = moved.placement.x
+    post.y = moved.placement.y
+    draft.shared = post
+  }
+
+  func pinchCard(_ scale: Double, _ turn: Double) {
+    guard let current = draft.shared else { return }
+    let began = cardHeld ? cardFrom : cardPlace(current)
+    if !cardHeld {
+      cardHeld = true
+      cardFrom = began
+    }
+    let pinched = storyCanvasPinched(began, scale: scale, rotation: turn)
+    var post = current
+    post.scale = storyDraftScaledCard(1.0, factor: pinched.scale)
+    post.rotation = pinched.rotation
+    draft.shared = post
+  }
+
+  func settleCard() {
+    cardHeld = false
+    guideX = false
+    guideY = false
+  }
+
+  // MARK: The picture or the video
+
+  func mediaPlace() -> StoryCanvasPlacement {
+    StoryCanvasPlacement(x: draft.mediaX, y: draft.mediaY, scale: draft.mediaScale, rotation: draft.mediaRotation)
+  }
+
+  /// Two fingers moving the media: it follows from where it stood when they came down, caught by the middle's guides.
+  func moveMedia(_ dx: Double, _ dy: Double) {
+    let began = mediaHeld ? mediaFrom : mediaPlace()
+    let baseX = mediaHeld ? dragBaseX : dx
+    let baseY = mediaHeld ? dragBaseY : dy
+    if !mediaHeld {
+      mediaHeld = true
+      mediaFrom = began
+      dragBaseX = baseX
+      dragBaseY = baseY
+    }
+    let moved = storyCanvasMoved(began, dx: dx - baseX, dy: dy - baseY, width: canvasWidth, height: canvasHeight)
+    if (moved.guideX && !guideX) || (moved.guideY && !guideY) { Haptics.selection() }
+    guideX = moved.guideX
+    guideY = moved.guideY
+    var placed = mediaPlace()
+    placed.x = moved.placement.x
+    placed.y = moved.placement.y
+    draft = storyDraftPlacingMedia(draft, placed)
+  }
+
+  /// Two fingers pinching and turning the media about its middle, a turn caught square to the frame.
+  func pinchMedia(_ scale: Double, _ turn: Double) {
+    let began = mediaPinching ? mediaPinchFrom : mediaPlace()
+    if !mediaPinching {
+      mediaPinching = true
+      mediaPinchFrom = began
+    }
+    let grown = storyCanvasPinched(began, scale: scale, rotation: turn)
+    if storyRotationSnapped(grown.rotation) && grown.rotation != draft.mediaRotation { Haptics.selection() }
+    var placed = mediaPlace()
+    placed.scale = grown.scale
+    placed.rotation = grown.rotation
+    draft = storyDraftPlacingMedia(draft, placed)
+  }
+
+  /// A swipe across the media let go: past a fifth of the width it steps the filter (towards the start the next one), its name shown.
+  func swiped() {
+    if twoFingers || draft.media == none || canvasWidth <= 0.0 || abs(swipeX) < canvasWidth * STORY_FILTER_SWIPE { return }
+    let next = storyFilterStep(draft.filter, swipeX < 0.0 ? 1 : -1)
+    draft.filter = next
+    Haptics.selection()
+    let name = storyFilter(next).name
+    filterShown = name
+    Task {
+      try? await sleep(for: .milliseconds(900.0))
+      if filterShown == name { filterShown = none }
+    }
+  }
+
+  /// A finger off the layers: the shared card follows it; on a picture or a video one finger swipes the filters and two move the media.
+  func offLayers(_ dx: Double, _ dy: Double) {
+    if draft.shared != none {
+      moveCard(dx, dy)
+    } else if draft.media != none {
+      if pinching { moveMedia(dx, dy) } else { swipeX = dx }
+    }
+  }
+
+  func layer(_ id: String) -> StoryDraftLayer? { draft.layers.first(where: { $0.id == id }) }
+
+  /// A layer's size as laid out, kept when it changes.
+  func sized(_ id: String, _ width: Double, _ height: Double) {
+    if widths[id] != width {
+      var w = widths
+      w[id] = width
+      widths = w
+    }
+    if heights[id] != height {
+      var h = heights
+      h[id] = height
+      heights = h
+    }
+  }
+
+  /// The layer under a point of the canvas (from its top leading corner), the topmost first, with a margin round each for the
+  /// finger; none off every layer (a drawing is never held: it lies under the rest).
+  func layerAt(_ px: Double, _ py: Double) -> String? {
+    // The layers the viewer acts on lie over the ones drawn into the file (as the story shows them), each kind topmost first.
+    let stacked = draft.layers.filter { storyLayerBaked($0) } + draft.layers.filter { !storyLayerBaked($0) }
+    for one in stacked.reversed() {
+      if one.type == .drawing { continue }
+      let w = widths[one.id] ?? 0.0
+      let h = heights[one.id] ?? 0.0
+      if w <= 0.0 || h <= 0.0 { continue }
+      let grown = storyStickerScale(storyDraftOverlay(one), frameWidth: canvasWidth)
+      // `.layerAlignment(x:y:)` puts the layer's own point at x, y of it on the canvas's x, y; its scale grows it about its middle.
+      let cx = one.x * (canvasWidth - w) + w / 2.0
+      let cy = one.y * (canvasHeight - h) + h / 2.0
+      if abs(px - cx) <= w * grown / 2.0 + STORY_EDITOR_GRAB && abs(py - cy) <= h * grown / 2.0 + STORY_EDITOR_GRAB { return one.id }
+    }
+    return none
+  }
+
+  /// A finger moving on the canvas: the layer it went down on follows it (brought to the front, caught by the middle's guides,
+  /// deleted when let go over the trash), or off the layers the shared card does.
+  func dragged(_ dx: Double, _ dy: Double, _ sx: Double, _ sy: Double) {
+    let starting = !dragging
+    let found = starting && !pinching ? layerAt(sx, sy) : held
+    if starting {
+      dragging = true
+      if !pinching { held = found }
+      // A finger that comes down off the layers lets go of the one touched last: two fingers there then hold the media.
+      if !pinching && found == none { touched = none }
+    }
+    guard let id = found, let current = layer(id) else {
+      offLayers(dx, dy)
+      return
+    }
+    let began = starting ? placement(current) : from
+    let base = starting ? storyDraftToFront(draft, id) : draft
+    if starting {
+      moving = id
+      touched = id
+      from = began
+    }
+    let moved = storyCanvasMoved(began, dx: dx, dy: dy, width: canvasWidth, height: canvasHeight)
+    let edges = storyCanvasEdgeSnap(
+      moved.placement,
+      width: widths[id] ?? 0.0,
+      height: heights[id] ?? 0.0,
+      grown: storyStickerScale(storyDraftOverlay(current), frameWidth: canvasWidth),
+      canvasWidth: canvasWidth,
+      canvasHeight: canvasHeight,
+      middleX: moved.guideX,
+      middleY: moved.guideY,
+    )
+    // A tap of the phone as a guide catches the layer (the middle's, a safe zone's edge), and as the finger comes over the trash.
+    let caught = (moved.guideX && !guideX) || (moved.guideY && !guideY) || (edges.top && !guideTop) || (edges.bottom && !guideBottom) ||
+      (edges.left && !guideLeft) || (edges.right && !guideRight)
+    if caught { Haptics.selection() }
+    guideX = moved.guideX
+    guideY = moved.guideY
+    guideTop = edges.top
+    guideBottom = edges.bottom
+    guideLeft = edges.left
+    guideRight = edges.right
+    let fingerX = canvasWidth > 0.0 ? (sx + dx) / canvasWidth : 0.5
+    let fingerY = canvasHeight > 0.0 ? (sy + dy) / canvasHeight : 0.5
+    let trash = storyCanvasOverTrash(fingerX: fingerX, fingerY: fingerY)
+    if trash && !overTrash { Haptics.impact(.medium) }
+    overTrash = trash
+    draft = storyDraftPlacing(base, id, x: edges.x, y: edges.y, scale: current.scale, rotation: current.rotation)
+  }
+
+  /// Two fingers pinching and turning on the canvas: the layer they hold (the dragged one, else the one touched last) grows and
+  /// turns about where it is, snapping square to the frame; off the layers the shared card does.
+  func pinched(_ scale: Double, _ turn: Double) {
+    let starting = !pinching
+    let found = starting && !dragging ? touched : held
+    if starting {
+      pinching = true
+      twoFingers = true
+      if !dragging { held = found }
+    }
+    guard let id = found, let current = layer(id) else {
+      if draft.shared != none { pinchCard(scale, turn) } else if draft.media != none { pinchMedia(scale, turn) }
+      return
+    }
+    let began = starting ? placement(current) : pinchFrom
+    if starting {
+      moving = id
+      pinchFrom = began
+    }
+    let grown = storyCanvasPinched(began, scale: scale, rotation: turn)
+    // A turn caught square to the frame taps the phone once.
+    if storyRotationSnapped(grown.rotation) && grown.rotation != current.rotation { Haptics.selection() }
+    draft = storyDraftPlacing(draft, id, x: current.x, y: current.y, scale: grown.scale, rotation: grown.rotation)
+  }
+
+  /// The fingers lifted: a layer let go over the trash is deleted; the next gesture starts from where things are now.
+  func settle() {
+    if let id = moving, overTrash { draft = storyDraftRemoving(draft, id) }
+    if moving == none { swiped() }
+    swipeX = 0.0
+    twoFingers = false
+    mediaHeld = false
+    mediaPinching = false
+    moving = none
+    held = none
+    guideX = false
+    guideY = false
+    guideTop = false
+    guideBottom = false
+    guideLeft = false
+    guideRight = false
+    overTrash = false
+    settleCard()
+  }
+  func dragEnded() {
+    dragging = false
+    if !pinching { settle() }
+  }
+
+  func pinchEnded() {
+    pinching = false
+    if !dragging { settle() }
+  }
+
+
+
+  func press(_ layer: StoryDraftLayer) {
+    touched = layer.id
+    draft = storyDraftToFront(draft, layer.id)
+    if layer.type == .text {
+      editing = layer
+      tool = .text
+    }
+  }
+
+  /// Words the text tool finished: a new text layer, or the one edited; emptied words remove it.
+  func wrote(_ words: String, _ style: StoryDraftStyle) {
+    let said = words.trimmed()
+    let current = draft
+    var next = current
+    if let old = editing {
+      if said.isEmpty {
+        next = storyDraftRemoving(current, old.id)
+      } else {
+        var changed = old
+        changed.text = said
+        changed.style = style
+        next = storyDraftReplacing(current, changed)
+      }
+    } else if !said.isEmpty {
+      next = storyDraftAdding(
+        current,
+        StoryDraftLayer(id: storyDraftLayerId(current, .text), type: .text, text: said, style: style),
+      )
+    }
+    draft = next
+    editing = none
+    tool = .closed
+  }
+
+  func drew(_ strokes: [StoryDraftStroke]) {
+    draft = storyDraftDrawing(draft, strokes)
+    tool = .closed
+  }
+
+  // MARK: Keeping and sharing
+
+  func keep() {
+    shelf.save(draft)
+    toast(String(localized: "stories.create.draftSaved", defaultValue: "Draft saved"), type: "success")
+  }
+
+  func close() {
+    if sharing { return }
+    if !storyDraftDirty(draft) {
+      onDone()
+      return
+    }
+    // Instagram's three ways, in its order: discard it (in red), keep it as a draft and leave, or keep editing.
+    Task {
+      let choice = await choose(
+        title: String(localized: "stories.create.discardTitle", defaultValue: "Discard this story?"),
+        message: String(
+          localized: "stories.create.discardMessage",
+          defaultValue: "Save it as a draft to finish it later.",
+        ),
+        confirmLabel: String(localized: "stories.create.discard", defaultValue: "Discard"),
+        alternateLabel: String(localized: "stories.create.saveDraft", defaultValue: "Save draft"),
+        cancelLabel: String(localized: "stories.create.keepEditing", defaultValue: "Keep editing"),
+        destructiveConfirm: true,
+      )
+      if choice == .confirm {
+        onDone()
+      } else if choice == .alternate {
+        keep()
+        onDone()
+      }
+    }
+  }
+
+  /// The story's file made on the device, as Instagram's: the media placed and filtered over its gradient (or a colour story's), the
+  /// still layers drawn over it at 1080 × 1920 (a JPEG; a video re-encoded with them, its sound kept). None when it cannot be made:
+  /// the story is then shared as its parts.
+  func bake() async -> StoryBaked? {
+    var overlay: URL? = none
+    if draft.layers.contains(where: { storyLayerBaked($0) }) {
+      // Where the layers cannot be recorded (the web), the media alone is baked and the layers go as they are.
+      if let drawn = await snapshot.image(width: STORY_BAKE_WIDTH, height: STORY_BAKE_HEIGHT) { overlay = drawn.url }
+    }
+    if draft.media == none && overlay == none { return none }
+    guard let made = await MediaRender.compose(
+      draft.media?.url,
+      video: storyDraftKind(draft) == .video,
+      width: STORY_BAKE_WIDTH,
+      height: STORY_BAKE_HEIGHT,
+      layout: storyDraftLayout(draft),
+      ground: storyDraftBakedGround(draft),
+      filter: storyFilter(draft.filter).matrix,
+      overlay: overlay,
+      onProgress: { share in progress = share * 0.5 },
+    ) else { return none }
+    return StoryBaked(
+      media: PickedDocument(url: made.url, name: made.name, size: made.size, mimeType: made.mimeType),
+      drawnIn: overlay != none,
+    )
+  }
+
+  func send() {
+    if sharing || !storyDraftReady(draft) { return }
+    sharing = true
+    progress = 0.0
+    Task {
+      do {
+        // Baked on the device when it can be; else shared as its parts, as before.
+        var story = draft
+        var baked = false
+        if storyDraftBakes(draft), let made = await bake() {
+          story = storyDraftBaked(draft, made.media, drawnIn: made.drawnIn)
+          baked = true
+        }
+        let base = baked ? 0.5 : 0.0
+        let uploads = storyDraftUploads(story)
+        let steps = Double((story.media != none ? 1 : 0) + uploads.count)
+        var done = 0.0
+        var mediaId: String? = none
+        if let media = story.media {
+          let file = try await uploadOxyFile(
+            session.account,
+            media,
+            visibility: "public",
+            onProgress: { share in progress = base + (1.0 - base) * (done + share) / max(1.0, steps) },
+          )
+          guard let uploaded = file else { throw StoryUploadFailed() }
+          mediaId = uploaded.id
+          done += 1.0
+        }
+        var files: [String: String] = [:]
+        for layer in uploads {
+          guard let picture = layer.media else { continue }
+          let file = try await uploadOxyFile(
+            session.account,
+            picture,
+            visibility: "public",
+            onProgress: { share in progress = base + (1.0 - base) * (done + share) / max(1.0, steps) },
+          )
+          guard let uploaded = file else { throw StoryUploadFailed() }
+          files[layer.id] = uploaded.id
+          done += 1.0
+        }
+        let _ = try await client.send(.post, "/stories", json: storyDraftBody(story, mediaId: mediaId, uploads: files))
+        shelf.clear()
+        await store.loadTray(client)
+        toast(String(localized: "stories.create.shared", defaultValue: "Your story is up"), type: "success")
+        onDone()
+      } catch {
+        sharing = false
+        toast(
+          String(localized: "stories.create.failed", defaultValue: "Your story couldn't be shared. Try again."),
+          type: "error",
+        )
+      }
+    }
+  }
+
+  /// Shared to everyone who sees the reader's story, or to their close friends.
+  func publish(closeFriends: Bool) {
+    draft.closeFriends = closeFriends
+    sharingSheet = false
+    send()
+  }
+
+  /// The effects tool: the next colour filter over a picture or a video (its name shown), else the next colour behind a colour story.
+  func nextEffect() {
+    if draft.media == none {
+      nextGround()
+      return
+    }
+    let next = storyFilterStep(draft.filter, 1)
+    draft.filter = next
+    Haptics.selection()
+    let name = storyFilter(next).name
+    filterShown = name
+    Task {
+      try? await sleep(for: .milliseconds(900.0))
+      if filterShown == name { filterShown = none }
+    }
+  }
+
+  /// The story as it will be shared, baked on the phone and saved into its photos (Instagram's download).
+  func saveToPhotos() {
+    if sharing || saving || !storyDraftReady(draft) || draft.shared != none { return }
+    saving = true
+    Task {
+      defer { saving = false }
+      guard let made = await bake(), made.drawnIn || !draft.layers.contains(where: { storyLayerBaked($0) }) else {
+        toast(String(localized: "stories.create.saveFailed", defaultValue: "Your story couldn't be saved"), type: "error")
+        return
+      }
+      let saved = await PhotoLibrary.save(made.media.url, name: made.media.name, mimeType: made.media.mimeType ?? "image/jpeg")
+      if saved {
+        toast(String(localized: "stories.create.savedToPhotos", defaultValue: "Saved to your photos"), type: "success")
+      } else {
+        toast(String(localized: "stories.create.saveFailed", defaultValue: "Your story couldn't be saved"), type: "error")
+      }
+    }
+  }
+
+  // MARK: Drawing
+
+  /// A tool of the column at the canvas's top trailing corner, and back: its white glyph on a dark see-through disc (44, Instagram's),
+  /// over any picture.
+  func toolButton(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
+    Card {
+      ZStack { glyph }
+      .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+      .background(.black.opacity(0.4))
+      .corner(.full)
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func openTray(_ page: StoryTrayPage) {
+    trayStart = page
+    tool = .stickers
+  }
+
+  /// One tool of the column at `height` (the chevron's is a short pill): its glyph on a dark disc, its name to its leading side while the
+  /// column shows every tool; the whole row takes the press (Instagram's).
+  func toolPill(_ glyph: View, _ label: String, _ height: Double, _ action: () -> Void) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        if allTools {
+          Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+        }
+        ZStack { glyph }
+        .frame(width: STORY_EDITOR_TOOL, height: height)
+        .background(.black.opacity(0.4))
+        .corner(.full)
+      }
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  /// A tool of the column, a full disc.
+  func toolRow(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
+    toolPill(glyph, label, STORY_EDITOR_TOOL, action)
+  }
+
+  /// Back at the top leading corner.
+  func backButton() -> View {
+    toolButton(Icon(.arrowLeftLine).size(.lg).foregroundStyle(.white), String.common(.back)) { close() }
+    .padding(.all, .md)
+    .layerAlignment(x: 0.0, y: 0.0)
+  }
+
+  /// Down the trailing side text, stickers and music, and behind the chevron every other tool with its name (mention, draw, save,
+  /// more), as Instagram's: 44 discs 8 apart, 12 in from the card's corner.
+  func toolColumn() -> View {
+    VStack(alignment: .trailing, spacing: .sm) {
+      toolRow(Text("Aa").font(.lg).weight(.bold).foregroundStyle(.white), String(localized: "stories.create.text", defaultValue: "Text")) {
+        editing = none
+        tool = .text
+      }
+      toolRow(Icon(.emotionHappyLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.stickers", defaultValue: "Stickers")) {
+        openTray(.chips)
+      }
+      toolRow(Icon(.music2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.music", defaultValue: "Music")) {
+        openTray(.music)
+      }
+      // Instagram's five before the chevron: words, stickers, music, the brush and the effects (here the colour filters).
+      toolRow(Icon(.brushLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.draw", defaultValue: "Draw")) { tool = .draw }
+      toolRow(Icon(.sparklingLine).size(.lg).foregroundStyle(.white), String(localized: "stories.create.effects", defaultValue: "Effects")) {
+        nextEffect()
+      }
+      if allTools {
+        toolRow(Icon(.at).size(.lg).foregroundStyle(.white), String(localized: "stories.create.sticker.mention", defaultValue: "@mention")) {
+          openTray(.mention)
+        }
+        // Instagram's download: the story as it will be shared, into the phone's photos.
+        toolRow(Icon(.download2Line).size(.lg).foregroundStyle(.white), String(localized: "stories.create.saveToPhotos", defaultValue: "Save")) {
+          saveToPhotos()
+        }
+        toolRow(Icon(.moreFill).size(.lg).foregroundStyle(.white), String(localized: "stories.create.more", defaultValue: "More")) {
+          moreSheet = true
+        }
+      }
+      // The chevron is a short pill under the discs (Instagram's), not a disc of its own.
+      toolPill(
+        Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.md).foregroundStyle(.white),
+        allTools ? String(localized: "stories.create.fewerTools", defaultValue: "Show fewer tools") : String(
+          localized: "stories.create.moreTools",
+          defaultValue: "Show more tools",
+        ),
+        STORY_EDITOR_CHEVRON,
+      ) { allTools = !allTools }
+    }
+    .padding(.all, .md)
+    .layerAlignment(x: 1.0, y: 0.0)
+  }
+
+  /// One of the bar's two pills, Instagram's: a dark grey pill 44 high, its picture and its name.
+  func audiencePill(_ picture: View, _ title: String, _ action: () -> Void) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        picture
+        Text(title).font("14").weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+      }
+      .justify(.center)
+      .padding(.horizontal, .md)
+      .frame(width: .full, height: STORY_EDITOR_TOOL)
+      .background(.white.opacity(0.2))
+      .corner(.full)
+      .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
+    }
+    .style(.plain)
+    .label(title)
+    .onPress { if storyDraftReady(draft) && !sharing { action() } }
+  }
+
+  /// Under the card, as Instagram's: "Your story" and "Close friends" share at once, each with its picture, and the arrow asks who first.
+  func bottomBar() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      if sharing {
+        ProgressBar(progress, 1.0).label(String(localized: "stories.create.sharing", defaultValue: "Sharing…"))
+      }
+      HStack(alignment: .center, spacing: "6") {
+        // The two pills share what the arrow leaves, half each (weights, Compose's and the DOM's flex: 1).
+          audiencePill(
+          Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
+          .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR),
+          String(localized: "stories.create.yourStory", defaultValue: "Your story"),
+        ) { publish(closeFriends: false) }
+        .flex(1)
+        audiencePill(
+          ZStack { Icon(.starFill).size(.sm).foregroundStyle(.white) }
+          .frame(width: STORY_EDITOR_AVATAR, height: STORY_EDITOR_AVATAR)
+          .background(.success)
+          .corner(.full),
+          String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends"),
+        ) { publish(closeFriends: true) }
+        .flex(1)
+        Card {
+          ZStack { Icon(.arrowRightLine).size(.lg).foregroundStyle(.white) }
+          .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+          .background(.accent)
+          .corner(.full)
+          .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
+        }
+        .style(.plain)
+        .label(String(localized: "stories.create.share", defaultValue: "Share"))
+        .onPress { if storyDraftReady(draft) && !sharing { sharingSheet = true } }
+      }
+      .frame(width: .full)
+    }
+    .padding(.horizontal, .md)
+    .padding(.top, STORY_EDITOR_BAR_TOP)
+    .frame(width: .full)
+  }
+
+  /// A layer where it lies: a press brings it to the front (words open the text tool). Its drag and pinch are the canvas's, which
+  /// finds the layer under the fingers: a gesture of the layer's own would get no second finger off it. Its size and press are its
+  /// own, before `.layerAlignment` makes it a layer of the whole canvas.
+  func layerView(_ layer: StoryDraftLayer) -> View {
+    // Measured on a stack of its own: the sticker is a view of BloomSocial's, which the web draws through a reactive region with no
+    // element of its own to measure.
+    ZStack { StoryOverlayContent(overlay: storyDraftOverlay(layer), frameWidth: canvasWidth) }
+    .onLayout { size in sized(layer.id, size.width, size.height) }
+    .onPress { press(layer) }
+    .label(storyOverlayLabel(storyDraftOverlay(layer)))
+    .layerAlignment(x: layer.x, y: layer.y)
+  }
+
+  /// The caption's line at the card's foot: its words, or "Add a caption…" muted; a press writes it.
+  func captionLine() -> View {
+    Card {
+      Text(draft.caption.isEmpty ? String(localized: "stories.create.addCaption", defaultValue: "Add a caption…") : draft.caption)
+      .font(.sm)
+      .foregroundStyle(draft.caption.isEmpty ? .white.opacity(0.7) : .white)
+      .textShadow("0 1px 2px rgb(0 0 0 / 0.8)")
+      .lineLimit(1)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+    }
+    .style(.plain)
+    .label(String(localized: "stories.create.addCaption", defaultValue: "Add a caption…"))
+    .onPress { captioning = true }
+    .layerAlignment(x: 0.0, y: 1.0)
+  }
+
+  /// A guide's line across the canvas at a fraction of it.
+  func guideLine(horizontal: Bool, at: Double) -> View {
+    ZStack {}
+    .frame(width: horizontal ? .full : STORY_EDITOR_GUIDE, height: horizontal ? STORY_EDITOR_GUIDE : .full)
+    .background(.white.opacity(0.8))
+    .allowsHitTesting(false)
+    .layerAlignment(x: horizontal ? 0.5 : at, y: horizontal ? at : 0.5)
+  }
+
+  /// The canvas: the ground, the drawing, the layers, and while a layer moves its guides and the trash.
+  /// The picture or the video as it will be baked: whole (or filling) at size 1 over the gradient read from it, through its filter, then
+  /// moved, sized and turned by two fingers.
+  func mediaGround(_ media: PickedDocument) -> View {
+    let ground = storyDraftBakedGround(draft)
+    ZStack {
+      LinearGradient(colors: [Color(hex: ground[0]), Color(hex: ground.count > 1 ? ground[1] : ground[0])], startPoint: .top, endPoint: .bottom)
+      .frame(width: .full, height: .full)
+      // Placed as the file bakes it (the same `MediaLayout`), through the same filter.
+      Placed(layout: storyDraftLayout(draft)) {
+        Filtered(matrix: storyFilter(draft.filter).matrix) {
+          ZStack {
+            if storyDraftKind(draft) == .video {
+              StoryEditorVideo(url: media.url, fill: draft.cover)
+            } else {
+              Image(media.url.absoluteString).contentFit(draft.cover ? .cover : .contain).frame(width: .full, height: .full)
+            }
+          }
+          .frame(width: .full, height: .full)
+        }
+        .frame(width: .full, height: .full)
+      }
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full, height: .full)
+    .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
+  }
+
+  func canvas() -> View {
+    ZStack {
+      if let media = draft.media, draft.shared == none {
+        mediaGround(media)
+      } else {
+        StoryPreview(item: storyDraftGround(draft))
+        .frame(width: .full, height: .full)
+        .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
+      }
+      if let prompt = draft.respondsTo {
+        HStack(alignment: .center, spacing: .xs) {
+          Icon(.imageAdd).size(.sm).foregroundStyle(.white).accessibilityHidden(true)
+          Text(prompt.prompt).font(.sm).weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .xs)
+        .background(.black.opacity(0.6))
+        .corner(.full)
+        .allowsHitTesting(false)
+        .layerAlignment(x: 0.5, y: 0.04)
+      }
+      // The layers drawn into the story's file, recorded for it; over them the ones the viewer acts on, as the story will show them.
+      SnapshotView(snapshot: snapshot) {
+        ZStack {
+          for layer in draft.layers.filter({ storyLayerBaked($0) }) {
+            if layer.type == .drawing {
+              StoryOverlayContent(overlay: storyDraftOverlay(layer), frameWidth: canvasWidth)
+              .allowsHitTesting(false)
+              .id(layer.id)
+            } else {
+              layerView(layer).id(layer.id)
+            }
+          }
+        }
+        .frame(width: .full, height: .full)
+      }
+      for layer in draft.layers.filter({ !storyLayerBaked($0) }) {
+        layerView(layer).id(layer.id)
+      }
+      if let name = filterShown {
+        // Instagram's: the name in the middle, regular, a little over the words' size.
+        Text(name)
+        .font("24")
+        .weight(.regular)
+        .foregroundStyle(.white)
+        .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+        .allowsHitTesting(false)
+        .layerAlignment(x: 0.5, y: 0.5)
+      }
+      // Instagram's caption line at the card's foot, for a picture or a video: the viewer shows it under the story.
+      if draft.media != none && draft.shared == none && moving == none && tool == .closed {
+        captionLine()
+      }
+      if guideX {
+        ZStack {}.frame(width: STORY_EDITOR_GUIDE, height: .full).background(.white.opacity(0.8)).allowsHitTesting(false).layerAlignment(
+          x: 0.5,
+          y: 0.5,
+        )
+      }
+      if guideY {
+        ZStack {}.frame(width: .full, height: STORY_EDITOR_GUIDE).background(.white.opacity(0.8)).allowsHitTesting(false).layerAlignment(
+          x: 0.5,
+          y: 0.5,
+        )
+      }
+      // The safe zone's lines a layer's edge is caught by.
+      if guideTop { guideLine(horizontal: true, at: STORY_SAFE_TOP) }
+      if guideBottom { guideLine(horizontal: true, at: STORY_SAFE_BOTTOM) }
+      if guideLeft { guideLine(horizontal: false, at: STORY_SAFE_SIDE) }
+      if guideRight { guideLine(horizontal: false, at: 1.0 - STORY_SAFE_SIDE) }
+      if moving != none {
+        ZStack { Icon(.deleteBin).size(.lg).foregroundStyle(.white).accessibilityHidden(true) }
+        .frame(width: STORY_EDITOR_TRASH, height: STORY_EDITOR_TRASH)
+        .background(overTrash ? .error : .black.opacity(0.4))
+        .border(.white, .thin)
+        .corner(.full)
+        .scale(overTrash ? .swell : .full)
+        .allowsHitTesting(false)
+        .layerAlignment(x: 0.5, y: 0.95)
+      }
+      // The tools over the card, its layers (as layers of a stack round it they would fill the window).
+      if moving == none && tool == .closed {
+        backButton()
+        toolColumn()
+      }
+    }
+    // Every gesture on the story is the canvas's (Instagram's): one finger moves the layer it went down on, two pinch and turn it
+    // wherever they are, and off the layers they move and size the shared card.
+    .drag { d in dragged(d.x, d.y, d.startX, d.startY) }
+    .onDragEnded { _ in dragEnded() }
+    .pinch { p in pinched(p.scale, p.rotation) }
+    .onPinchEnded { _ in pinchEnded() }
+    // The window's width at 9:16, at most as wide as a card as tall as its room (a desktop browser, a phone on its side).
+    .frame(width: .full, maxWidth: cardMaxWidth())
+    .aspectRatio(STORY_RATIO)
+    .background(.black)
+    .corner(.xl)
+    .clipped()
+    .onLayout { size in
+      canvasWidth = size.width
+      canvasHeight = size.height
+    }
+  }
+
+  public var body: some View {
+    ZStack {
+      // A picture or a video dropped onto the editor from the desktop is its ground (the web).
+      FileDrop(onDrop: { files in dropped(files) }) {
+        // The phone's Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool).
+        StorySystemBack(action: { close() }) {
+          VStack(alignment: .center, spacing: .none) {
+            // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
+            canvas().padding(.top, insets.top)
+            bottomBar()
+            Spacer()
+          }
+          .frame(width: .full, height: .full)
+          .onLayout { size in
+            windowWidth = size.width
+            windowHeight = size.height
+          }
+        }
+      }
+      if tool == .text {
+        StoryTextTool(
+          words: editing?.text ?? "",
+          style: editing?.style ?? StoryDraftStyle(),
+          onDone: { words, style in wrote(words, style) },
+          onCancel: {
+            editing = none
+            tool = .closed
+          },
+          onMention: { words, style in
+            wrote(words, style)
+            openTray(.mention)
+          },
+          onLocation: { words, style in
+            wrote(words, style)
+            openTray(.location)
+          },
+        )
+      } else if captioning {
+        StoryCaptionTool(
+          words: draft.caption,
+          onDone: { words in
+            draft.caption = words.trimmed()
+            captioning = false
+          },
+        )
+      } else if tool == .draw {
+        StoryDrawTool(
+          ground: storyDraftGround(draft),
+          strokes: draft.layers.first(where: { $0.type == .drawing })?.strokes ?? [],
+          onDone: { strokes in drew(strokes) },
+          onCancel: { tool = .closed },
+        )
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    .sheet(
+      tool == .stickers,
+      {
+        BottomSheet(
+          StoryStickerTray(client: client, draft: draft, onAdd: { layer in add(layer) }, onClose: { tool = .closed }, start: trayStart),
+        )
+        .presentationDetents([.fraction(0.82), .large])
+      },
+      { onDismiss: { if tool == .stickers { tool = .closed } } },
+    )
+    .sheet(
+      sharingSheet,
+      {
+        BottomSheet(
+          StoryShareSheet(
+            closeFriends: draft.closeFriends,
+            avatar: session.profile?.avatar ?? "",
+            name: session.profile?.displayName ?? "",
+            onShare: { friends in publish(closeFriends: friends) },
+            onClose: { sharingSheet = false },
+          ),
+        )
+        // Seven tenths of the window, the story above it, the rows and their lines edge to edge, on an opaque card (Instagram's).
+        .presentationDetents([.fraction(0.7)])
+        .material(.flat)
+        .scrollable(false)
+        .bleed()
+      },
+      { onDismiss: { sharingSheet = false } },
+    )
+    .sheet(
+      moreSheet,
+      {
+        BottomSheet(
+          StoryMoreSheet(
+            hasMedia: draft.media != none,
+            shared: draft.shared != none,
+            onPick: {
+              moreSheet = false
+              pick()
+            },
+            onGround: {
+              moreSheet = false
+              if draft.media == none { nextGround() } else { draft.media = none }
+            },
+            onMention: {
+              moreSheet = false
+              openTray(.mention)
+            },
+            onLink: {
+              moreSheet = false
+              openTray(.link)
+            },
+            onKeep: {
+              moreSheet = false
+              keep()
+            },
+            onClose: { moreSheet = false },
+          ),
+        )
+        .presentationDetents([.medium])
+      },
+      { onDismiss: { moreSheet = false } },
+    )
+    // The gradient behind a picture or a video drawn whole, read from it (Instagram's), each time the media changes.
+    .task(id: draft.media?.url.absoluteString ?? "") {
+      guard let media = draft.media, draft.mediaGround == none else { return }
+      if let read = await MediaRender.probe(media.url, video: storyDraftKind(draft) == .video) {
+        var next = draft
+        next.mediaGround = [read.top, read.bottom]
+        // A picture as tall as the frame or taller (a phone's screenshot, a vertical video) fills it, as Instagram's; a wider one is
+        // drawn whole over its gradient.
+        if storyMediaFills(read.width, read.height) { next.cover = true }
+        draft = next
+      }
+    }
+    .task {
+      // A plain story picks up the draft kept on this device.
+      if restored || shared != none || respondsTo != none || !seed.isEmpty || media != none || writing || ground != none { return }
+      restored = true
+      if let kept = shelf.load(), storyDraftReady(kept) {
+        draft = kept
+        toast(String(localized: "stories.create.draftRestored", defaultValue: "Your draft is back"), type: "info")
+      }
+    }
+  }
+}
+
+/// The upload answered without a file.
+struct StoryUploadFailed: Error {}
+
+/// A story's video in the editor: looping, silent, whole or filling its box.
+struct StoryEditorVideo: View {
+  let url: URL
+  let fill: Bool
+
+  @State private var player = VideoPlayer(url: url)
+
+  var body: some View {
+    ZStack {
+      Video(player: player).videoGravity(fill ? .fill : .fit).frame(width: .full, height: .full).background(.transparent)
+    }
+    .frame(width: .full, height: .full)
+    .onAppear {
+      player.isMuted = true
+      player.loops = true
+      player.play()
+    }
+    .onDisappear { player.pause() }
+  }
+}

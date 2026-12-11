@@ -1,0 +1,76 @@
+// The reader's saved feeds (`hooks/useFeedPreferences.ts`): which feeds are pinned to Home's tab bar, read once per account
+// (`GET /feed/preferences`) and changed in place (`PUT` of the whole layout, the change painted at once and put back if refused). The
+// feeds directory's pin buttons and a feed's page read it. Signed out there is nothing to pin (`canEdit`).
+
+import Core
+import Session
+
+@MainActor
+@Observable
+public final class FeedPins {
+  public static let shared = FeedPins()
+
+  /// The whole layout as stored: every change is computed from it and written back whole.
+  public private(set) var saved: [SavedFeed] = []
+  /// The account `saved` is for, once read.
+  @ObservationIgnored private var account: String? = none
+
+  /// Whether the reader can pin (`canEdit`: signed in).
+  public var canEdit: Bool { MentionSession.shared.signedIn }
+
+  /// Reads the layout unless it is read for this account already.
+  public func load(_ client: HTTPClient) async {
+    let session = MentionSession.shared
+    guard let id = session.accountId else {
+      saved = []
+      account = none
+      return
+    }
+    if account == id { return }
+    if let body = try? await feedsSend(feedPreferencesRequest(), client) {
+      if session.accountId != id { return }
+      saved = savedFeeds(body)
+      account = id
+    }
+  }
+
+  public func isPinned(_ key: String) -> Bool {
+    saved.contains(where: { $0.key == key && $0.pinned })
+  }
+
+  /// Pins or unpins `key` (`pin` / `unpin`): painted at once, put back when the server refuses.
+  public func toggle(_ key: String, descriptor: String, _ client: HTTPClient) {
+    if !canEdit { return }
+    let previous = saved
+    let next = isPinned(key) ? savedFeedsUnpinning(saved, key: key) : savedFeedsPinning(saved, key: key, descriptor: descriptor)
+    saved = next
+    Task {
+      do {
+        let body = try await feedsSend(saveFeedPreferencesRequest(next), client)
+        let stored = savedFeeds(body)
+        if !stored.isEmpty { saved = stored }
+      } catch {
+        saved = previous
+      }
+    }
+  }
+}
+
+/// The directory's pin toggle (`PinButton`): Bloom's Button, round, solid in the accent with a plus while unpinned, subtle with a check
+/// once pinned.
+public struct FeedPinButton: View {
+  let pinned: Bool
+  let label: String
+  let onPress: () -> Void
+
+  var body: some View {
+    Button(Icon(pinned ? .check : .add).size("14"))
+      .iconOnly()
+      .shape(.circle)
+      .style(pinned ? .subtle : .solid)
+      .tint(pinned ? .neutral : .accent)
+      .size(.compact)
+      .label(label)
+      .onPress { onPress() }
+  }
+}

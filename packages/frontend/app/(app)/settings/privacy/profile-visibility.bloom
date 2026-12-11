@@ -1,6 +1,0 @@
-/// The web address of the `privacy/profile-visibility` settings page: it opens the shared settings modal there.
-public struct SettingsPrivacyProfileVisibilityRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "privacy/profile-visibility").ownScreen()
-  }
-}

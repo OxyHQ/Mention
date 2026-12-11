@@ -103,7 +103,7 @@ same account email again.
 ## Catalogue binding
 
 The Mention Plus product, capability and offer identities are public ids that
-ship inside the bundle, so they are constants in `packages/frontend/config.ts`
+ship inside the bundle, so they are constants in `main:packages/frontend/config.ts`
 (`MENTION_PLUS_*`), not build variables: web, native and OTA builds read the same
 values. Change them only after the commercial owner has approved the exact
 standalone product, capability and offer, as a reviewed change that builds and

@@ -1,0 +1,64 @@
+// Which URL a profile page belongs at (`profileUrls` of shared-types), as pure Bloom: the same file on the web and on
+// Android. Every profile is `/@<handle>`: how its page looks (the standard page or a publication's) is the account's
+// layout (`ProfileLayout`), never its address. The channel family (`/c/<handle>`, `/c/<handle>/about`) is gone, with no
+// redirect: those addresses are the app's not-found page. Only a channel operator's settings, insights and shop remain
+// under `/c/<handle>/`.
+
+import Core
+import MentionTypes
+
+/// The route a handle's profile is served at.
+public func profileBasePath(_ handle: String) -> String { "/@\(handle)" }
+
+/// One of an account's sub-surfaces (`about`, `followers`, …).
+public func profileSubPath(_ handle: String, _ subpath: String) -> String { "\(profileBasePath(handle))/\(subpath)" }
+
+/// A fediverse account in its one spelling (`normalizeFederatedAcct`): no `acct:` scheme, no leading `@`, lower
+/// case; none when the value names no `user@host`.
+public func normalizedFederatedAcct(_ acct: String?) -> String? {
+  guard let raw = acct else { return none }
+  var cleaned = raw.trimmed()
+  if cleaned.lowercased().hasPrefix("acct:") { cleaned = String(cleaned.dropFirst(5)) }
+  if cleaned.hasPrefix("@") { cleaned = String(cleaned.dropFirst(1)) }
+  guard let at = cleaned.firstIndex(of: "@") else { return none }
+  let local = String(cleaned.prefix(at)).lowercased()
+  let domain = String(cleaned.dropFirst(at + 1)).lowercased()
+  if local.isEmpty || domain.isEmpty { return none }
+  return "\(local)@\(domain)"
+}
+
+/// Whether `part` can be one side of a `user@host` route segment: no space, `%`, `@`, `/`, `?`, `#` or `\`.
+func profileHandlePartIsClean(_ part: String) -> Bool {
+  if part.isEmpty { return false }
+  for ch in part.characters {
+    if ch == " " || ch == "%" || ch == "@" || ch == "/" || ch == "?" || ch == "#" || ch == "\\" {
+      return false
+    }
+  }
+  return true
+}
+
+/// Where a federated account that moved is now (`movedProfileHref`): the verified destination of its profile, none
+/// when it names none, a malformed one, or the account the reader is already on.
+public func profileMovedPath(
+  routedHandle: String,
+  currentHandle: String,
+  move: RemoteProfileMove?,
+) -> String? {
+  guard let target = normalizedFederatedAcct(move?.handle) else { return none }
+  guard let at = target.firstIndex(of: "@") else { return none }
+  let local = String(target.prefix(at))
+  let domain = String(target.dropFirst(at + 1))
+  if !profileHandlePartIsClean(local) || !profileHandlePartIsClean(domain) { return none }
+  if target == normalizedFederatedAcct(routedHandle) ||
+    target == normalizedFederatedAcct(currentHandle) {
+    return none
+  }
+  return profileBasePath(target)
+}
+
+/// The address of a person a post names: `/@<handle>`; empty without a handle.
+public func personAddress(_ user: PostUser) -> String {
+  let handle = user.username ?? ""
+  return handle.isEmpty ? "" : profileBasePath(handle)
+}

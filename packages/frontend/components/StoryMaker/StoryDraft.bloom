@@ -1,0 +1,794 @@
+// A story being made, as plain data: the canvas the editor draws (`StoryComposer.native.bloom`) and what `POST /stories` receives
+// (`storyDraftBody`). The story's ground is a picture or a video from the gallery or the camera, a shared post's card over its own
+// blurred picture, or a colour or a gradient; over it the layers the person placed by hand (words, a drawing, stickers), each
+// with its centre, size and turn, the last drawn on top. Making a story is the native app's; the web never makes one.
+// bloom:colour-data the palettes a person picks a story's colours from: content, not chrome
+
+import Core
+import MentionStories
+import MentionTypes
+import Stories
+
+/// A colour story's grounds, the first the default: top and bottom of a gradient (the same twice is a plain colour).
+public let STORY_GROUNDS: [[String]] = [
+  ["#6d28d9", "#db2777"],
+  ["#0ea5e9", "#6d28d9"],
+  ["#f97316", "#db2777"],
+  ["#16a34a", "#0ea5e9"],
+  ["#111827", "#374151"],
+  ["#facc15", "#f97316"],
+  ["#0f766e", "#14b8a6"],
+  ["#be123c", "#7c2d12"],
+]
+
+/// The colours words, a drawing and a sticker's tint are picked from.
+public let STORY_INK = [
+  "#ffffff", "#000000", "#ef4444", "#f97316", "#facc15", "#22c55e", "#14b8a6", "#3b82f6", "#6366f1", "#a855f7", "#ec4899",
+  "#a3a3a3",
+]
+
+/// Layers one story carries (the server's `MAX_STORY_OVERLAYS`).
+public let STORY_DRAFT_MAX_LAYERS = 20
+
+/// A layer's smallest and largest size, and its default.
+public let STORY_DRAFT_LAYER_MIN = 0.2
+public let STORY_DRAFT_LAYER_MAX = 5.0
+
+/// What a layer is, as the wire names it.
+public enum StoryLayerType: String, Equatable {
+  case text
+  case drawing
+  case mention
+  case hashtag
+  case location
+  case link
+  case music
+  case photo
+  case gif
+  case sticker
+  case emoji
+  case avatar
+  case poll
+  case question
+  case slider
+  case countdown
+  case addYours = "add_yours"
+  case reveal
+}
+
+/// Whether a layer of `type` is one people answer (one of each per story, as the server takes it).
+public func storyLayerInteractive(_ type: StoryLayerType) -> Bool {
+  type == .poll || type == .question || type == .slider || type == .countdown || type == .addYours || type == .reveal
+}
+
+/// How words are drawn: their face, colour, the plate behind them, how their lines line up and their size.
+public struct StoryDraftStyle: Equatable {
+  /// `classic`, `modern`, `strong`, `serif`, `typewriter` or `neon`.
+  public var font: String = "classic"
+  public var color: String = "#ffffff"
+  /// `none`, `solid` or `translucent`.
+  public var background: String = "none"
+  /// `start`, `center` or `end`.
+  public var align: String = "center"
+  public var size: Double = 28.0
+}
+
+/// One stroke of a drawing: its brush, colour, width (a share of the frame's width) and its points (x, y pairs, fractions).
+public struct StoryDraftStroke: Equatable {
+  /// `pen`, `marker`, `highlighter` or `neon`.
+  public var tool: String = "pen"
+  public var color: String = "#ffffff"
+  public var width: Double = 0.012
+  public var points: [Double] = []
+}
+
+/// One layer the person placed: what it is and shows, where (`x`, `y` its centre as fractions of the frame), how large and how
+/// turned, and what the request needs besides (a person's id, a picture to upload, a song, a place).
+public struct StoryDraftLayer: Equatable, Identifiable {
+  public let id: String
+  public var type: StoryLayerType
+  public var x: Double = 0.5
+  public var y: Double = 0.5
+  public var scale: Double = 1.0
+  public var rotation: Double = 0.0
+  /// The words: a caption, a mention's `@handle`, a tag, a place, a link's label, a song's title, a question, a prompt, an emoji.
+  public var text: String? = none
+  /// A song's artist.
+  public var subtitle: String? = none
+  /// A sticker's or an avatar's picture, a song's cover, a GIF's still.
+  public var image: String? = none
+  /// A link's address; a catalogue sticker's animation (its Lottie JSON).
+  public var url: String? = none
+  /// The person a mention names.
+  public var userId: String? = none
+  public var style: StoryDraftStyle? = none
+  /// A poll's options.
+  public var options: [String] = []
+  /// A slider's emoji.
+  public var emoji: String? = none
+  /// When a countdown ends, in seconds since 1970.
+  public var endsAt: Double? = none
+  /// An "Add yours"' variant: `prompt`, `music` or `template`.
+  public var variant: String? = none
+  /// A photo's frame: `none` or `polaroid` (Frames), its caption and when it was taken (seconds since 1970).
+  public var frame: String? = none
+  public var caption: String? = none
+  public var takenAt: Double? = none
+  /// A shared answer's words (a question re-shared with one of its answers).
+  public var answer: String? = none
+  public var strokes: [StoryDraftStroke] = []
+  /// A photo picked from the gallery or the camera, uploaded when the story is shared.
+  public var media: PickedDocument? = none
+  /// An Oxy file already made (a GIF from `/gifs/use`, an uploaded photo).
+  public var mediaId: String? = none
+  /// A GIF's loop.
+  public var video: String? = none
+  /// A Syra track, its snippet and the second it starts at.
+  public var trackId: String? = none
+  public var previewUrl: String? = none
+  public var startSec: Double = 0.0
+  /// A place from Oxy's location search.
+  public var placeId: String? = none
+  public var lat: Double? = none
+  public var lon: Double? = none
+}
+
+/// The prompt a story answers ("Add yours"), as the editor shows it.
+public struct StoryDraftPrompt: Equatable {
+  public let overlayId: String
+  public let prompt: String
+}
+
+/// What the editor holds.
+public struct StoryDraft: Equatable {
+  /// A picture or a video picked from the gallery or taken now (none: a colour story, or a shared post).
+  public var media: PickedDocument? = none
+  /// A colour story's ground: the top and the bottom of its gradient.
+  public var ground: [String] = STORY_GROUNDS[0]
+  public var layers: [StoryDraftLayer] = []
+  public var closeFriends: Bool = false
+  /// A post or a clip shared from its Share ("Add to your story"), placed by the person.
+  public var shared: StoryShared? = none
+  /// The prompt this story answers.
+  public var respondsTo: StoryDraftPrompt? = none
+  /// The picture fills the frame, cropped (the camera's own 9:16 shot); else it is drawn whole over its blurred copy (a gallery's).
+  public var cover: Bool = false
+  /// A shared post sits over its own picture blurred (Instagram's "Add to story" from a reel); false once a colour is chosen.
+  public var sharedBlur: Bool = true
+  /// Where the picture or the video stands, moved, sized and turned with two fingers (Instagram's): its middle as fractions of the
+  /// frame, its size over its fitted (or filling) size, its turn in degrees.
+  public var mediaX: Double = 0.5
+  public var mediaY: Double = 0.5
+  public var mediaScale: Double = 1.0
+  public var mediaRotation: Double = 0.0
+  /// The gradient behind a picture or a video drawn whole: its top's and its foot's colours, read from it (none until read: black).
+  public var mediaGround: [String]? = none
+  /// The colour filter over the picture or the video (`STORY_FILTERS`' id).
+  public var filter: String = "normal"
+  /// A picture's or a video's caption, which the viewer shows under it (Instagram's "Add a caption").
+  public var caption: String = ""
+}
+
+/// A shared card's smallest and largest width share, as the server takes it.
+public let STORY_DRAFT_CARD_MIN = 0.3
+public let STORY_DRAFT_CARD_MAX = 1.0
+
+/// The draft for "Add to your story" with `post`: its card centred, 80 % of the width, on a ground taken from its picture.
+public func storyDraftSharing(_ post: StorySharedPost) -> StoryDraft {
+  let card = storyShared(post, card: none)
+  return StoryDraft(ground: storyGroundFor(card.image ?? post.id), shared: card)
+}
+
+/// A ground for a picture: one of `STORY_GROUNDS`, the same for the same address (no colour is read from the picture itself).
+public func storyGroundFor(_ address: String) -> [String] {
+  var hash = 0
+  for unit in address.utf16.codeUnits { hash = (hash * 31 + unit) % 1000003 }
+  return STORY_GROUNDS[hash % STORY_GROUNDS.count]
+}
+
+/// The shared card moved by `delta` (across or down) of a preview `length` (its width or its height) from where the finger went
+/// down (`from`), kept on the frame.
+public func storyDraftMovedCard(_ from: Double, dy delta: Double, height length: Double) -> Double {
+  if length <= 0.0 { return from }
+  return min(1.0, max(0.0, from + delta / length))
+}
+
+/// The shared card pinched by `factor` from its width share when the pinch began (`fromScale`), kept within the server's bounds.
+public func storyDraftScaledCard(_ fromScale: Double, factor: Double) -> Double {
+  min(STORY_DRAFT_CARD_MAX, max(STORY_DRAFT_CARD_MIN, fromScale * factor))
+}
+
+/// What the draft is on the wire: a post, a video, a picture, or a colour story (`text`).
+public func storyDraftKind(_ draft: StoryDraft) -> StoryMediaKind {
+  if draft.shared != none { return .post }
+  guard let media = draft.media else { return .text }
+  return (media.mimeType ?? "").hasPrefix("video/") ? .video : .image
+}
+
+/// Whether the draft can be shared: a picture, a video or a shared post, or a colour story with something on it.
+public func storyDraftReady(_ draft: StoryDraft) -> Bool {
+  draft.shared != none || draft.media != none || !draft.layers.isEmpty
+}
+
+/// Whether anything was made (closing asks first).
+public func storyDraftDirty(_ draft: StoryDraft) -> Bool { storyDraftReady(draft) }
+
+/// A link as it is stored: `https://` added to a bare address; none for what is not one.
+public func storyDraftLink(_ written: String) -> String? {
+  let text = written.trimmed()
+  if text.isEmpty || text.contains(" ") { return none }
+  let address = text.hasPrefix("https://") ? text : text.hasPrefix("http://") ? "https://" +
+    String(text.dropFirst(7)) : "https://\(text)"
+  guard let url = URL.parse(address), url.host.contains(".") else { return none }
+  return address
+}
+
+/// A tag as it is stored: without its `#`, letters, digits and `_` only, 50 at most; none when nothing is left.
+public func storyDraftHashtag(_ written: String) -> String? {
+  var tag = ""
+  for ch in written.trimmed().characters {
+    let one = String(ch)
+    if one == "_" || one.isLetter || one.isNumber { tag += one }
+  }
+  if tag.isEmpty { return none }
+  return String(tag.prefix(50))
+}
+
+// MARK: Layers
+
+/// Whether another layer fits (`type` one people answer only when the story has none of that kind yet).
+public func storyDraftCanAdd(_ draft: StoryDraft, _ type: StoryLayerType) -> Bool {
+  if draft.layers.count >= STORY_DRAFT_MAX_LAYERS { return false }
+  if storyLayerInteractive(type) || type == .drawing { return !draft.layers.contains(where: { $0.type == type }) }
+  return true
+}
+
+/// The draft with `layer` added on top (a drawing replaces the drawing).
+public func storyDraftAdding(_ draft: StoryDraft, _ layer: StoryDraftLayer) -> StoryDraft {
+  var next = draft
+  if layer.type == .drawing { next.layers = next.layers.filter { $0.type != .drawing } }
+  if !storyDraftCanAdd(next, layer.type) { return draft }
+  next.layers = next.layers + [layer]
+  return next
+}
+
+/// The draft with the layer `id` brought to the top.
+public func storyDraftToFront(_ draft: StoryDraft, _ id: String) -> StoryDraft {
+  guard let layer = draft.layers.first(where: { $0.id == id }) else { return draft }
+  var next = draft
+  next.layers = draft.layers.filter { $0.id != id } + [layer]
+  return next
+}
+
+/// The draft without the layer `id`.
+public func storyDraftRemoving(_ draft: StoryDraft, _ id: String) -> StoryDraft {
+  var next = draft
+  next.layers = draft.layers.filter { $0.id != id }
+  return next
+}
+
+/// The draft with `layer` in place of the one with its id (kept where it was in the stack), or added when there is none.
+public func storyDraftReplacing(_ draft: StoryDraft, _ layer: StoryDraftLayer) -> StoryDraft {
+  if !draft.layers.contains(where: { $0.id == layer.id }) { return storyDraftAdding(draft, layer) }
+  var next = draft
+  next.layers = draft.layers.map { $0.id == layer.id ? layer : $0 }
+  return next
+}
+
+/// The draft with its drawing's strokes: none removes the drawing; a new one lies under the stickers placed before it.
+public func storyDraftDrawing(_ draft: StoryDraft, _ strokes: [StoryDraftStroke]) -> StoryDraft {
+  var next = draft
+  if strokes.isEmpty {
+    next.layers = draft.layers.filter { $0.type != .drawing }
+    return next
+  }
+  if let old = draft.layers.first(where: { $0.type == .drawing }) {
+    var changed = old
+    changed.strokes = strokes
+    return storyDraftReplacing(draft, changed)
+  }
+  if draft.layers.count >= STORY_DRAFT_MAX_LAYERS { return draft }
+  let drawing = StoryDraftLayer(id: storyDraftLayerId(draft, .drawing), type: .drawing, strokes: strokes)
+  next.layers = [drawing] + draft.layers
+  return next
+}
+
+/// The layer `id`, placed where it now is (`x`, `y`, `scale`, `rotation`), the size kept within its bounds.
+public func storyDraftPlacing(_ draft: StoryDraft, _ id: String, x: Double, y: Double, scale: Double, rotation: Double) -> StoryDraft {
+  var next = draft
+  next.layers = draft.layers.map { layer in
+    if layer.id != id { return layer }
+    var placed = layer
+    placed.x = min(1.0, max(0.0, x))
+    placed.y = min(1.0, max(0.0, y))
+    placed.scale = min(STORY_DRAFT_LAYER_MAX, max(STORY_DRAFT_LAYER_MIN, scale))
+    placed.rotation = storyDraftDegrees(rotation)
+    return placed
+  }
+  return next
+}
+
+/// An angle as the server keeps it: 0 up to 360.
+public func storyDraftDegrees(_ degrees: Double) -> Double {
+  let turned = degrees.truncatingRemainder(dividingBy: 360.0)
+  let positive = turned < 0.0 ? turned + 360.0 : turned
+  return positive >= 360.0 ? 0.0 : positive
+}
+
+/// A new layer's id, unique in the draft.
+public func storyDraftLayerId(_ draft: StoryDraft, _ type: StoryLayerType) -> String {
+  var index = draft.layers.count
+  while draft.layers.contains(where: { $0.id == "\(type.rawValue)-\(index)" }) { index += 1 }
+  return "\(type.rawValue)-\(index)"
+}
+
+/// The size a new layer of `type` starts at: words and small stickers at 1, a photo smaller (its natural size is large).
+public func storyDraftStartScale(_ type: StoryLayerType) -> Double {
+  if type == .photo || type == .gif { return 0.8 }
+  if type == .emoji || type == .avatar || type == .sticker { return 1.2 }
+  return 1.0
+}
+
+// MARK: The request
+
+func storyHex(_ value: String) -> String { value.lowercased() }
+
+func storyISO(_ seconds: Double) -> String { Date(timeIntervalSince1970: seconds).iso8601 }
+
+/// The words of a style as the wire takes them.
+public func storyStyleJSON(_ style: StoryDraftStyle) -> JSONValue {
+  jsonObject([
+    "font": String.encode(style.font),
+    "color": String.encode(storyHex(style.color)),
+    "background": String.encode(style.background),
+    "align": String.encode(style.align),
+    "size": Double.encode(min(96.0, max(12.0, style.size))),
+  ])
+}
+
+/// One layer as `POST /stories` takes it, its photo already uploaded as `mediaId` when it had one to upload.
+public func storyLayerJSON(_ layer: StoryDraftLayer, mediaId uploaded: String? = none) -> JSONValue {
+  var out: [String: JSONValue] = [
+    "kind": String.encode(layer.type.rawValue),
+    "x": Double.encode(min(1.0, max(0.0, layer.x))),
+    "y": Double.encode(min(1.0, max(0.0, layer.y))),
+    "scale": Double.encode(min(STORY_DRAFT_LAYER_MAX, max(STORY_DRAFT_LAYER_MIN, layer.scale))),
+    "rotation": Double.encode(storyDraftDegrees(layer.rotation)),
+  ]
+  let type = layer.type
+  if let words = layer.text?.trimmed(), !words.isEmpty, type != .music, type != .location {
+    out["text"] = String.encode(words)
+  }
+  if let style = layer.style { out["style"] = storyStyleJSON(style) }
+  if type == .mention, let person = layer.userId { out["mentionedUserId"] = String.encode(person) }
+  if type == .link, let address = layer.url { out["url"] = String.encode(address) }
+  // A catalogue sticker's animation (its Lottie on Oxy's CDN): the viewer plays it over the still.
+  if type == .sticker, let animation = layer.url, animation.hasPrefix("https://") { out["url"] = String.encode(animation) }
+  if (type == .sticker || type == .avatar), let picture = layer.image { out["image"] = String.encode(picture) }
+  if type == .photo || type == .gif {
+    if let file = uploaded ?? layer.mediaId { out["mediaId"] = String.encode(file) }
+  }
+  if type == .photo {
+    var photo: [String: JSONValue] = ["frame": String.encode(layer.frame ?? "none")]
+    if let caption = layer.caption?.trimmed(), !caption.isEmpty { photo["caption"] = String.encode(caption) }
+    if let taken = layer.takenAt { photo["takenAt"] = String.encode(storyISO(taken)) }
+    out["photo"] = jsonObject(photo)
+  }
+  if type == .poll { out["poll"] = jsonObject(["options": Array.encode(layer.options.map { $0.trimmed() }, { String.encode($0) })]) }
+  if type == .slider { out["slider"] = jsonObject(["emoji": String.encode(layer.emoji ?? "😍")]) }
+  if type == .countdown, let end = layer.endsAt { out["countdown"] = jsonObject(["endsAt": String.encode(storyISO(end))]) }
+  if type == .addYours { out["addYours"] = jsonObject(["variant": String.encode(layer.variant ?? "prompt")]) }
+  if type == .question, let answer = layer.answer?.trimmed(), !answer.isEmpty {
+    out["question"] = jsonObject(["answer": String.encode(answer)])
+  }
+  if let track = layer.trackId, type == .music || type == .addYours {
+    var song: [String: JSONValue] = [
+      "trackId": String.encode(track),
+      "title": String.encode(type == .music ? (layer.text ?? "") : (layer.caption ?? "")),
+      "artist": String.encode(layer.subtitle ?? ""),
+      "startSec": Double.encode(max(0.0, layer.startSec)),
+    ]
+    if let cover = layer.image, cover.hasPrefix("https://") { song["coverUrl"] = String.encode(cover) }
+    out["music"] = jsonObject(song)
+    if type == .music, let artist = layer.subtitle { out["subtitle"] = String.encode(artist) }
+  }
+  if type == .location {
+    var place: [String: JSONValue] = ["name": String.encode(layer.text ?? "")]
+    if let id = layer.placeId { place["placeId"] = String.encode(id) }
+    if let lat = layer.lat { place["lat"] = Double.encode(lat) }
+    if let lon = layer.lon { place["lon"] = Double.encode(lon) }
+    out["location"] = jsonObject(place)
+  }
+  if type == .drawing {
+    out["drawing"] = jsonObject([
+      "strokes": Array.encode(layer.strokes, { stroke in
+        jsonObject([
+          "tool": String.encode(stroke.tool),
+          "color": String.encode(storyHex(stroke.color)),
+          "width": Double.encode(min(0.1, max(0.002, stroke.width))),
+          "points": Array.encode(stroke.points, { Double.encode(min(1.0, max(0.0, $0))) }),
+        ])
+      }),
+    ])
+  }
+  return jsonObject(out)
+}
+
+/// `POST /stories`'s body for the draft: its picture or video already uploaded as `mediaId`, each photo layer's upload in
+/// `uploads` (by layer id).
+public func storyDraftBody(_ draft: StoryDraft, mediaId: String?, uploads: [String: String] = [:]) -> JSONValue {
+  let kind = storyDraftKind(draft)
+  var out: [String: JSONValue] = [
+    "kind": String.encode(kind.rawValue),
+    "audience": String.encode(draft.closeFriends ? "close_friends" : "everyone"),
+    "overlays": Array.encode(
+      draft.layers.filter { $0.type != .drawing || !$0.strokes.isEmpty },
+      { layer in storyLayerJSON(layer, mediaId: uploads[layer.id]) },
+    ),
+  ]
+  if kind == .post, let post = draft.shared {
+    out["sharedPostId"] = String.encode(post.id)
+    out["card"] = jsonObject([
+      "x": Double.encode(post.x),
+      "y": Double.encode(post.y),
+      "scale": Double.encode(min(STORY_DRAFT_CARD_MAX, max(STORY_DRAFT_CARD_MIN, post.scale))),
+      "rotation": Double.encode(storyDraftDegrees(post.rotation)),
+    ])
+  } else if kind == .image || kind == .video {
+    if let file = mediaId { out["mediaId"] = String.encode(file) }
+    out["fit"] = String.encode(draft.cover ? "cover" : "contain")
+    let caption = draft.caption.trimmed()
+    if !caption.isEmpty { out["text"] = String.encode(String(caption.prefix(STORY_CAPTION_MAX))) }
+  }
+  if kind == .text || (kind == .post && !draft.sharedBlur) {
+    out["background"] = String.encode(storyHex(draft.ground[0]))
+    if draft.ground.count > 1, draft.ground[1] != draft.ground[0] {
+      out["backgroundEnd"] = String.encode(storyHex(draft.ground[1]))
+    }
+  }
+  if let prompt = draft.respondsTo { out["respondsTo"] = jsonObject(["overlayId": String.encode(prompt.overlayId)]) }
+  return jsonObject(out)
+}
+
+/// The photo layers whose picture is still on the device, to upload before the story is sent.
+public func storyDraftUploads(_ draft: StoryDraft) -> [StoryDraftLayer] {
+  draft.layers.filter { $0.type == .photo && $0.media != none && $0.mediaId == none }
+}
+
+// MARK: Baked on the device
+
+/// A caption's longest, in characters (the server's story text limit).
+public let STORY_CAPTION_MAX = 500
+
+/// The story's file is made on the device as Instagram's: 1080 × 1920.
+public let STORY_BAKE_WIDTH = 1080.0
+public let STORY_BAKE_HEIGHT = 1920.0
+
+/// Whether a layer is drawn into the story's picture or video when it is shared (words, a drawing, a still sticker, an avatar, a plain
+/// photo), as Instagram does; the rest stay layers the viewer draws and acts on (a poll, a question, a mention, a link, a place, music,
+/// a GIF and an animated sticker, which keep moving, a reaction, Frames' photo, which develops).
+public func storyLayerBaked(_ layer: StoryDraftLayer) -> Bool {
+  switch layer.type {
+  case .text, .drawing, .avatar:
+    return true
+  case .photo:
+    return layer.frame != "polaroid"
+  case .sticker:
+    return !(layer.url ?? "").hasPrefix("https://")
+  default:
+    return false
+  }
+}
+
+/// Whether the draft is shared as a file made on the device (its media placed and filtered, its still layers drawn in): a story of its
+/// own with a picture, a video or a layer to draw in; a shared post keeps its card.
+public func storyDraftBakes(_ draft: StoryDraft) -> Bool {
+  draft.shared == none && (draft.media != none || draft.layers.contains(where: { storyLayerBaked($0) }))
+}
+
+/// Where the media stands, as `MediaRender.compose` places it.
+public func storyDraftLayout(_ draft: StoryDraft) -> MediaLayout {
+  MediaLayout(x: draft.mediaX, y: draft.mediaY, scale: draft.mediaScale, rotation: draft.mediaRotation, fill: draft.cover)
+}
+
+/// What is behind the media in the file: the gradient read from it (black until read), or a colour story's own.
+public func storyDraftBakedGround(_ draft: StoryDraft) -> [String] {
+  if draft.media != none { return draft.mediaGround ?? ["#000000", "#000000"] }
+  return draft.ground
+}
+
+/// A story's file made on the device, and whether its still layers were drawn into it (not where they cannot be recorded: the web).
+public struct StoryBaked: Equatable {
+  public let media: PickedDocument
+  public var drawnIn: Bool = true
+}
+
+/// The draft once its file is made (`made`): that file filling the frame, and only the layers the viewer draws (every layer when they
+/// were not drawn in).
+public func storyDraftBaked(_ draft: StoryDraft, _ made: PickedDocument, drawnIn: Bool = true) -> StoryDraft {
+  var next = draft
+  next.media = made
+  next.cover = true
+  next.layers = drawnIn ? draft.layers.filter { !storyLayerBaked($0) } : draft.layers
+  next.mediaX = 0.5
+  next.mediaY = 0.5
+  next.mediaScale = 1.0
+  next.mediaRotation = 0.0
+  next.filter = "normal"
+  return next
+}
+
+/// The media moved to `placed` (its middle and turn kept on the frame's rules), its size kept between a fifth and five times.
+public func storyDraftPlacingMedia(_ draft: StoryDraft, _ placed: StoryCanvasPlacement) -> StoryDraft {
+  var next = draft
+  next.mediaX = min(1.0, max(0.0, placed.x))
+  next.mediaY = min(1.0, max(0.0, placed.y))
+  next.mediaScale = min(STORY_DRAFT_LAYER_MAX, max(STORY_DRAFT_LAYER_MIN, placed.scale))
+  next.mediaRotation = storyDraftDegrees(placed.rotation)
+  return next
+}
+
+/// How much wider than 9:16 a picture may be and still fill the frame (cropped at its sides).
+public let STORY_FILL_SLACK = 1.12
+
+/// Whether a picture or a video `width` × `height` fills the story's frame (as tall as 9:16 or near it, or taller), as Instagram does;
+/// a wider one is drawn whole over its gradient.
+public func storyMediaFills(_ width: Double, _ height: Double) -> Bool {
+  if width <= 0.0 || height <= 0.0 { return false }
+  return width / height <= STORY_RATIO * STORY_FILL_SLACK
+}
+
+/// Whether a file dropped onto the editor can be a story's ground: a picture or a video.
+public func storyDroppedMedia(_ mimeType: String?) -> Bool {
+  let type = mimeType ?? ""
+  return type.hasPrefix("image/") || type.hasPrefix("video/")
+}
+
+/// The card's widest before the window is measured: no limit (the window's width).
+public let STORY_EDITOR_UNMEASURED = 100000.0
+
+/// The audience strip's room under the card: its 32 above the pills, the pills' 44 and a little under them.
+public let STORY_EDITOR_STRIP_ROOM = 96.0
+
+/// The editor card's width in a window `width` × `height` (its top inset `top`): the window's width, or the width of a 9:16 card as
+/// tall as what is left above the strip, whichever is narrower; the window's width before it is measured.
+public func storyEditorCardWidth(_ width: Double, _ height: Double, top: Double) -> Double {
+  if width <= 0.0 || height <= 0.0 { return width }
+  return min(width, max(0.0, height - top - STORY_EDITOR_STRIP_ROOM) * STORY_RATIO)
+}
+
+// MARK: Saved on the device
+
+func storyStyleFrom(_ json: JSONValue?) -> StoryDraftStyle? {
+  guard let value = json, value.object != none else { return none }
+  return StoryDraftStyle(
+    font: value["font"]?.string ?? "classic",
+    color: value["color"]?.string ?? "#ffffff",
+    background: value["background"]?.string ?? "none",
+    align: value["align"]?.string ?? "center",
+    size: value["size"]?.number ?? 28.0,
+  )
+}
+
+func storyMediaJSON(_ media: PickedDocument?) -> JSONValue {
+  guard let doc = media else { return JSONValue.null }
+  return jsonObject([
+    "url": String.encode(doc.url.absoluteString),
+    "name": String.encode(doc.name),
+    "mimeType": doc.mimeType.map { String.encode($0) } ?? JSONValue.null,
+  ])
+}
+
+func storyMediaFrom(_ json: JSONValue?) -> PickedDocument? {
+  guard let value = json, let address = value["url"]?.string, let url = URL.parse(address) else { return none }
+  return PickedDocument(url: url, name: value["name"]?.string ?? "", size: none, mimeType: value["mimeType"]?.string)
+}
+
+func storyOptional(_ text: String?) -> JSONValue { text.map { String.encode($0) } ?? JSONValue.null }
+
+func storyOptionalNumber(_ value: Double?) -> JSONValue { value.map { Double.encode($0) } ?? JSONValue.null }
+
+/// The draft as the device keeps it (`mention.story-draft`): everything but a shared post, which is never kept.
+public func storyDraftJSON(_ draft: StoryDraft) -> JSONValue {
+  jsonObject([
+    "media": storyMediaJSON(draft.media),
+    "ground": Array.encode(draft.ground, { String.encode($0) }),
+    "closeFriends": Bool.encode(draft.closeFriends),
+    "cover": Bool.encode(draft.cover),
+    "mediaX": Double.encode(draft.mediaX),
+    "mediaY": Double.encode(draft.mediaY),
+    "mediaScale": Double.encode(draft.mediaScale),
+    "mediaRotation": Double.encode(draft.mediaRotation),
+    "filter": String.encode(draft.filter),
+    "caption": String.encode(draft.caption),
+    "layers": Array.encode(draft.layers, { layer in
+      jsonObject([
+        "id": String.encode(layer.id),
+        "type": String.encode(layer.type.rawValue),
+        "x": Double.encode(layer.x),
+        "y": Double.encode(layer.y),
+        "scale": Double.encode(layer.scale),
+        "rotation": Double.encode(layer.rotation),
+        "text": storyOptional(layer.text),
+        "subtitle": storyOptional(layer.subtitle),
+        "image": storyOptional(layer.image),
+        "url": storyOptional(layer.url),
+        "userId": storyOptional(layer.userId),
+        "style": layer.style.map { storyStyleJSON($0) } ?? JSONValue.null,
+        "options": Array.encode(layer.options, { String.encode($0) }),
+        "emoji": storyOptional(layer.emoji),
+        "endsAt": storyOptionalNumber(layer.endsAt),
+        "variant": storyOptional(layer.variant),
+        "frame": storyOptional(layer.frame),
+        "caption": storyOptional(layer.caption),
+        "takenAt": storyOptionalNumber(layer.takenAt),
+        "answer": storyOptional(layer.answer),
+        "strokes": Array.encode(layer.strokes, { stroke in
+          jsonObject([
+            "tool": String.encode(stroke.tool),
+            "color": String.encode(stroke.color),
+            "width": Double.encode(stroke.width),
+            "points": Array.encode(stroke.points, { Double.encode($0) }),
+          ])
+        }),
+        "media": storyMediaJSON(layer.media),
+        "mediaId": storyOptional(layer.mediaId),
+        "video": storyOptional(layer.video),
+        "trackId": storyOptional(layer.trackId),
+        "previewUrl": storyOptional(layer.previewUrl),
+        "startSec": Double.encode(layer.startSec),
+        "placeId": storyOptional(layer.placeId),
+        "lat": storyOptionalNumber(layer.lat),
+        "lon": storyOptionalNumber(layer.lon),
+      ])
+    }),
+  ])
+}
+
+/// A kept draft read back; none when it does not read (a corrupt write is no draft).
+public func storyDraftFrom(_ text: String) -> StoryDraft? {
+  let parsed: JSONValue
+  do {
+    parsed = try JSON.decode(JSONValue.self, from: text)
+  } catch {
+    return none
+  }
+  if parsed.object == none { return none }
+  var draft = StoryDraft()
+  draft.media = storyMediaFrom(parsed["media"])
+  let ground = (parsed["ground"]?.array ?? []).compactMap { $0.string }
+  if ground.count == 2 { draft.ground = ground }
+  draft.closeFriends = parsed["closeFriends"]?.bool ?? false
+  draft.cover = parsed["cover"]?.bool ?? false
+  draft.mediaX = parsed["mediaX"]?.number ?? 0.5
+  draft.mediaY = parsed["mediaY"]?.number ?? 0.5
+  draft.mediaScale = parsed["mediaScale"]?.number ?? 1.0
+  draft.mediaRotation = parsed["mediaRotation"]?.number ?? 0.0
+  draft.filter = parsed["filter"]?.string ?? "normal"
+  draft.caption = parsed["caption"]?.string ?? ""
+  draft.layers = (parsed["layers"]?.array ?? []).compactMap { value in
+    guard let id = value["id"]?.string, let type = StoryLayerType(rawValue: value["type"]?.string ?? "") else { return none }
+    return StoryDraftLayer(
+      id: id,
+      type: type,
+      x: value["x"]?.number ?? 0.5,
+      y: value["y"]?.number ?? 0.5,
+      scale: value["scale"]?.number ?? 1.0,
+      rotation: value["rotation"]?.number ?? 0.0,
+      text: value["text"]?.string,
+      subtitle: value["subtitle"]?.string,
+      image: value["image"]?.string,
+      url: value["url"]?.string,
+      userId: value["userId"]?.string,
+      style: storyStyleFrom(value["style"]),
+      options: (value["options"]?.array ?? []).compactMap { $0.string },
+      emoji: value["emoji"]?.string,
+      endsAt: value["endsAt"]?.number,
+      variant: value["variant"]?.string,
+      frame: value["frame"]?.string,
+      caption: value["caption"]?.string,
+      takenAt: value["takenAt"]?.number,
+      answer: value["answer"]?.string,
+      strokes: (value["strokes"]?.array ?? []).map { stroke in
+        StoryDraftStroke(
+          tool: stroke["tool"]?.string ?? "pen",
+          color: stroke["color"]?.string ?? "#ffffff",
+          width: stroke["width"]?.number ?? 0.012,
+          points: (stroke["points"]?.array ?? []).compactMap { $0.number },
+        )
+      },
+      media: storyMediaFrom(value["media"]),
+      mediaId: value["mediaId"]?.string,
+      video: value["video"]?.string,
+      trackId: value["trackId"]?.string,
+      previewUrl: value["previewUrl"]?.string,
+      startSec: value["startSec"]?.number ?? 0.0,
+      placeId: value["placeId"]?.string,
+      lat: value["lat"]?.number,
+      lon: value["lon"]?.number,
+    )
+  }
+  return draft
+}
+
+/// The draft kept on this device, one at a time (`mention.story-draft`).
+@MainActor
+public final class StoryDraftShelf {
+  public static let shared = StoryDraftShelf()
+  private let store = KeyValueStore(name: "mention.story-draft")
+
+  public init() {}
+
+  public func load() -> StoryDraft? { store.string("draft").flatMap { storyDraftFrom($0) } }
+
+  public func save(_ draft: StoryDraft) { store.set(JSON.stringify(storyDraftJSON(draft)), for: "draft") }
+
+  public func clear() { store.remove("draft") }
+}
+
+
+/// The safe zone of a story, as fractions of its frame: the top's room the viewer's header and progress cover, the foot's its reply
+/// bar does, and the sides' margins (Instagram's: 250 of 1920 at the top and the foot).
+public let STORY_SAFE_TOP = 0.13
+public let STORY_SAFE_BOTTOM = 0.87
+public let STORY_SAFE_SIDE = 0.06
+/// How near a layer's edge comes to a safe zone's line before it is caught, in points.
+public let STORY_SAFE_CATCH = 6.0
+
+/// Where a moved layer stands once its edges are caught by the safe zone's lines, and which lines caught it.
+public struct StoryEdgeSnap: Equatable {
+  public var x: Double
+  public var y: Double
+  public var top: Bool = false
+  public var bottom: Bool = false
+  public var left: Bool = false
+  public var right: Bool = false
+}
+
+/// `placed` (the layer's alignment fractions, `.layerAlignment(x:y:)`'s) with an edge near a safe zone's line caught on it: the layer
+/// `width` × `height` points as laid out, grown `grown` times about its middle, on a canvas `canvasWidth` × `canvasHeight`. An axis the
+/// middle's guide already holds (`middleX`, `middleY`) stays where it is.
+public func storyCanvasEdgeSnap(
+  _ placed: StoryCanvasPlacement,
+  width: Double,
+  height: Double,
+  grown: Double,
+  canvasWidth: Double,
+  canvasHeight: Double,
+  middleX: Bool,
+  middleY: Bool,
+) -> StoryEdgeSnap {
+  var out = StoryEdgeSnap(x: placed.x, y: placed.y)
+  if width <= 0.0 || height <= 0.0 || canvasWidth <= width || canvasHeight <= height { return out }
+  let halfW = width * grown / 2.0
+  let halfH = height * grown / 2.0
+  if !middleX {
+    let cx = placed.x * (canvasWidth - width) + width / 2.0
+    let left = canvasWidth * STORY_SAFE_SIDE
+    let right = canvasWidth * (1.0 - STORY_SAFE_SIDE)
+    var caught = cx
+    if abs(cx - halfW - left) <= STORY_SAFE_CATCH {
+      caught = left + halfW
+      out.left = true
+    } else if abs(cx + halfW - right) <= STORY_SAFE_CATCH {
+      caught = right - halfW
+      out.right = true
+    }
+    out.x = (caught - width / 2.0) / (canvasWidth - width)
+  }
+  if !middleY {
+    let cy = placed.y * (canvasHeight - height) + height / 2.0
+    let top = canvasHeight * STORY_SAFE_TOP
+    let bottom = canvasHeight * STORY_SAFE_BOTTOM
+    var caught = cy
+    if abs(cy - halfH - top) <= STORY_SAFE_CATCH {
+      caught = top + halfH
+      out.top = true
+    } else if abs(cy + halfH - bottom) <= STORY_SAFE_CATCH {
+      caught = bottom - halfH
+      out.bottom = true
+    }
+    out.y = (caught - height / 2.0) / (canvasHeight - height)
+  }
+  return out
+}

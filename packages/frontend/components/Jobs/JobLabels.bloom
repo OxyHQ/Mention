@@ -1,0 +1,229 @@
+// What a job says about itself (`WORKPLACE_LABELS`, `EMPLOYMENT_LABELS`, `STATUS_TONE`, `formatSalary` and `utils/jobVocabulary.ts`):
+// the labels, the salary line, the locations as a person reads them and the colour of each status. One source for every jobs screen.
+
+import MentionTypes
+
+/// The workplace kinds a filter or the form offers (`MENTION_JOB_WORKPLACE_TYPES`).
+public let JOBS_WORKPLACE_TYPES: [String] = ["onsite", "hybrid", "remote"]
+
+/// The employment kinds a filter or the form offers (`MENTION_JOB_EMPLOYMENT_TYPES`).
+public let JOBS_EMPLOYMENT_TYPES: [String] = ["full_time", "part_time", "contract", "temporary", "internship", "other"]
+
+/// A salary's period (`MENTION_JOB_SALARY_INTERVALS`).
+public let JOBS_SALARY_INTERVALS: [String] = ["hour", "day", "week", "month", "year"]
+
+/// `On-site`, `Hybrid`, `Remote`; none for another value.
+public func jobWorkplaceLabel(_ value: String?) -> String? {
+  switch value ?? "" {
+  case "onsite":
+    return String(localized: "jobs.workplace.onsite", defaultValue: "On-site")
+  case "hybrid":
+    return String(localized: "jobs.workplace.hybrid", defaultValue: "Hybrid")
+  case "remote":
+    return String(localized: "jobs.workplace.remote", defaultValue: "Remote")
+  default:
+    return none
+  }
+}
+
+/// `Full-time` and the others (Clarity's `volunteer` and `per_diem` too); none for another value.
+public func jobEmploymentLabel(_ value: String?) -> String? {
+  switch value ?? "" {
+  case "full_time":
+    return String(localized: "jobs.employment.fullTime", defaultValue: "Full-time")
+  case "part_time":
+    return String(localized: "jobs.employment.partTime", defaultValue: "Part-time")
+  case "contract":
+    return String(localized: "jobs.employment.contract", defaultValue: "Contract")
+  case "temporary":
+    return String(localized: "jobs.employment.temporary", defaultValue: "Temporary")
+  case "internship":
+    return String(localized: "jobs.employment.internship", defaultValue: "Internship")
+  case "volunteer":
+    return String(localized: "jobs.employment.volunteer", defaultValue: "Volunteer")
+  case "per_diem":
+    return String(localized: "jobs.employment.perDiem", defaultValue: "Per diem")
+  case "other":
+    return String(localized: "jobs.employment.other", defaultValue: "Other")
+  default:
+    return none
+  }
+}
+
+/// `Hour`, `Day`, `Week`, `Month`, `Year`.
+public func jobIntervalLabel(_ value: String) -> String {
+  switch value {
+  case "hour":
+    return String(localized: "jobs.interval.hour", defaultValue: "Hour")
+  case "day":
+    return String(localized: "jobs.interval.day", defaultValue: "Day")
+  case "week":
+    return String(localized: "jobs.interval.week", defaultValue: "Week")
+  case "month":
+    return String(localized: "jobs.interval.month", defaultValue: "Month")
+  default:
+    return String(localized: "jobs.interval.year", defaultValue: "Year")
+  }
+}
+
+/// An amount as `toLocaleString()` writes it (`50,000`).
+func jobAmountText(_ value: Double) -> String { value.formatted(fractionDigits: 0...3) }
+
+/// `USD 50,000–70,000 / year`, `USD 50,000+ / year`, `USD Up to 70,000 / year`; none without a bound.
+public func jobSalaryLabel(_ salary: JobsSalary?) -> String? {
+  guard let shown = salary else { return none }
+  var amount = ""
+  if let min = shown.min, let max = shown.max {
+    amount = "\(jobAmountText(min))–\(jobAmountText(max))"
+  } else if let min = shown.min {
+    amount = "\(jobAmountText(min))+"
+  } else if let max = shown.max {
+    amount = String(localized: "jobs.salary.upTo", args: ["amount": jobAmountText(max)], defaultValue: "Up to {amount}")
+  }
+  if amount.isEmpty { return none }
+  return "\(shown.currency) \(amount) / \(shown.interval)"
+}
+
+/// A Mention job's salary as the same line.
+public func jobPostingSalary(_ salary: MentionJobSalary?) -> JobsSalary? {
+  guard let shown = salary else { return none }
+  return JobsSalary(min: shown.min, max: shown.max, currency: shown.currency.rawValue, interval: shown.interval.rawValue)
+}
+
+/// `Spain` where the platform can name it, otherwise the code (`countryName`, whose `Intl.DisplayNames` answers nothing for a code it
+/// does not know): only a code of Clarity's list is named, so an unknown one shows as written, never as "Unknown Region".
+public func jobCountryName(_ code: String) -> String {
+  guard let known = CountryCode(rawValue: code), known != .other else { return code }
+  let name = Locale.current.localizedString(forRegionCode: known.rawValue) ?? ""
+  return name.isEmpty || name == code ? code : name
+}
+
+/// The parts of a location, most specific first, each once (`mentionJobLocationParts`).
+public func jobLocationParts(city: String?, region: String?, countryCode: String) -> [String] {
+  var parts: [String] = []
+  for part in [city ?? "", region ?? "", jobCountryName(countryCode)] {
+    let value = part.trimmed()
+    if !value.isEmpty && !parts.contains(value) { parts.append(value) }
+  }
+  return parts
+}
+
+/// `Barcelona, Catalonia, Spain` for a Mention job (`formatJobLocation`).
+public func jobLocationLabel(_ location: MentionJobLocation) -> String {
+  jobLocationParts(city: location.city, region: location.region, countryCode: location.countryCode.rawValue).joined(separator: ", ")
+}
+
+/// A Clarity listing's first location (`formatClarityJobLocation`): its resolved fields, else the source's own text.
+public func jobClarityLocationLabel(_ location: JobsClarityLocation?) -> String? {
+  guard let place = location else { return none }
+  if let code = place.countryCode, code.count == 2 {
+    return jobLocationParts(city: place.locality, region: place.region, countryCode: code).joined(separator: ", ")
+  }
+  return place.raw.isEmpty ? none : place.raw
+}
+
+/// A Mention job's badges: where, how and what kind of work.
+public func jobPostingBadges(_ job: MentionJobPosting) -> [String] {
+  var badges: [String] = []
+  if let location = job.location {
+    let label = jobLocationLabel(location)
+    if !label.isEmpty { badges.append(label) }
+  }
+  if let workplace = jobWorkplaceLabel(job.workplaceType?.rawValue) { badges.append(workplace) }
+  if let employment = jobEmploymentLabel(job.employmentType?.rawValue) { badges.append(employment) }
+  return badges
+}
+
+/// A job's status as a badge, in the colour it wears (`STATUS_TONE`).
+public func jobStatusBadge(_ status: String) -> View {
+  Badge(status)
+  .style(.subtle)
+  .tint(status == "published" ? .success : status == "paused" ? .warning : status == "closed" || status == "expired" ? .danger : .neutral)
+  .size(.sm)
+}
+
+/// An application's status as a badge, in the colour it wears.
+public func jobApplicationBadge(_ status: String) -> View {
+  Badge(status)
+  .style(.subtle)
+  .tint(
+    status == "new" ? .info : status == "reviewing" ? .accent : status == "interview" ? .warning : status == "hired" ? .success : status == "rejected" ? .danger : .neutral,
+  )
+  .size(.sm)
+}
+
+/// A neutral outlined badge (a location, a kind of work).
+public func jobFactBadge(_ label: String) -> View {
+  Badge(label).style(.outlined).tint(.neutral).size(.sm)
+}
+
+/// A labelled group of controls (Bloom's `Field`): the label above, 14 muted, 6 over its control.
+public func jobField(_ label: String, _ content: View) -> View {
+  VStack(alignment: .leading, spacing: "6") {
+    Text(label).font(.sm).foregroundStyle(.muted)
+    content
+  }
+  .frame(width: .full)
+}
+
+/// A list row (Bloom's `Item`): its title over a muted line, a view at its end, chosen or not; pressable.
+public struct JobRow: View {
+  let title: String
+  var subtitle: String? = none
+  var trailing: View? = none
+  var selected: Bool = false
+  let onPress: () -> Void
+
+  public var body: some View {
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(title).font(.body).lineLimit(1).foregroundStyle(.foreground)
+          if let line = subtitle, !line.isEmpty { Text(line).font(.sm).lineLimit(1).foregroundStyle(.muted) }
+        }
+        .grow()
+        if let end = trailing { end }
+        if selected { Icon(.check).size(.sm).foregroundStyle(.primary) }
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .background(selected ? .mutedFill : .transparent)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .label(title)
+    .onPress { onPress() }
+  }
+}
+
+/// A report reason Clarity takes, as the sheet names it.
+public func jobReportReasonLabel(_ reason: String) -> String {
+  switch reason {
+  case "scam":
+    return String(localized: "jobs.reportReason.scam", defaultValue: "Scam or fraud")
+  case "discriminatory":
+    return String(localized: "jobs.reportReason.discriminatory", defaultValue: "Discriminatory")
+  case "already_filled":
+    return String(localized: "jobs.reportReason.alreadyFilled", defaultValue: "Position already filled")
+  case "duplicate":
+    return String(localized: "jobs.reportReason.duplicate", defaultValue: "Duplicate listing")
+  case "misleading":
+    return String(localized: "jobs.reportReason.misleading", defaultValue: "Misleading information")
+  default:
+    return String(localized: "jobs.reportReason.other", defaultValue: "Other")
+  }
+}
+
+/// The in-app path of a URL on Mention's own web origin (`mentionAppPath`), else none: only such a URL opens as a route.
+public func jobAppPath(_ url: String, home: String) -> String? {
+  guard let target = URL.parse(url), let base = URL.parse(home) else { return none }
+  if target.host != base.host { return none }
+  return target.path.isEmpty ? "/" : target.path
+}
+
+/// Where a job of Mention's opens (`openJob`): its canonical URL's path, else `/jobs/<id>`.
+public func jobPath(_ job: MentionJobPosting) -> String {
+  if let url = URL.parse(job.canonicalUrl), !url.path.isEmpty && url.path != "/" { return url.path }
+  return "/jobs/\(percentEncoded(job.id))"
+}

@@ -1,0 +1,229 @@
+// A playlist played on the watch page (YouTube's `&list=`): `/watch/<postId>?list=<playlistId>` plays the video with the playlist as
+// its queue, and `&shuffle=1` in an order shuffled once. The playlist is read once (`GET /playlists/:id`, page after page up to
+// `WATCH_QUEUE_MOST`), kept while the reader moves through it, so each next video is a new step of the same page and the queue stays
+// as it was. When a video ends with autoplay on, the next of the queue plays (not a suggestion), and the last ends it. The panel
+// (`WatchQueuePanel`): the playlist's title, "3 / 12", previous, next and the videos, the one playing marked; folded to its next
+// video on a phone under the player, open in the context panel above the suggestions on a wide window. One source for the web and
+// Android.
+
+import Core
+import Media
+import Profile
+import MentionTypes
+
+/// The most videos a queue reads of a playlist.
+public let WATCH_QUEUE_MOST = 200
+/// A queue row's index column and its poster's width.
+let WATCH_QUEUE_INDEX = 20.0
+let WATCH_QUEUE_POSTER = 100.0
+
+/// One video of a queue: the post and its video as a card draws it.
+public struct WatchQueueItem: Identifiable, Equatable {
+  public let id: String
+  public let video: ProfileVideoEntry
+}
+
+/// The videos of a playlist's items, in its order: each post's first wide video, else its first video; a post no longer readable,
+/// or with no video, is left out.
+public func watchQueueItems(_ items: [PlaylistItem]) -> [WatchQueueItem] {
+  var out: [WatchQueueItem] = []
+  for item in items {
+    guard let post = item.post else { continue }
+    let shown = [ProfilePost(id: post.id, post: post)]
+    if let video = firstVideoEntries(shown, landscape: true).first ?? profileVideoEntries(shown).first {
+      if !out.contains(where: { $0.id == post.id }) { out.append(WatchQueueItem(id: post.id, video: video)) }
+    }
+  }
+  return out
+}
+
+/// `items` in an order shuffled once (Fisher–Yates), `first` leading when it is one of them (the video the reader opened).
+public func watchQueueShuffled(_ items: [WatchQueueItem], first: String? = none) -> [WatchQueueItem] {
+  var out = items
+  var i = out.count - 1
+  while i > 0 {
+    let j = min(i, Int(Double.random(in: 0.0, to: 1.0) * Double(i + 1)))
+    let held = out[i]
+    out[i] = out[j]
+    out[j] = held
+    i -= 1
+  }
+  if let lead = first, let at = out.firstIndex(where: { $0.id == lead }) {
+    let item = out.remove(at: at)
+    out.insert(item, at: 0)
+  }
+  return out
+}
+
+/// A queue video's address: its watch page (its index when it is not the post's first wide video; a tall one by its index, which the
+/// watch page plays too), with the playlist and the shuffle it is played with.
+public func watchQueueAddress(_ video: ProfileVideoEntry, list: String, shuffle: Bool) -> String {
+  let index = video.landscape ? video.addressIndex : video.index
+  let page = watchAddress(video.postId, index: index)
+  return "\(page)?list=\(percentEncoded(list))\(shuffle ? "&shuffle=1" : "")"
+}
+
+/// The queue the watch page plays: the playlist, its videos in the order played, and whether they were shuffled.
+@Observable
+public final class WatchQueue {
+  public static let shared = WatchQueue()
+
+  public private(set) var playlistId: String = ""
+  public private(set) var playlist: Playlist? = none
+  public private(set) var items: [WatchQueueItem] = []
+  public private(set) var shuffled: Bool = false
+  public private(set) var loading: Bool = false
+
+  public init() {}
+
+  /// The playlist `id` is played, shuffled or not, from the video `postId`: read once, kept while the reader stays in it.
+  public func open(_ client: HTTPClient, _ id: String, shuffle: Bool, from postId: String) async {
+    if id == playlistId && shuffle == shuffled && !items.isEmpty { return }
+    playlistId = id
+    shuffled = shuffle
+    loading = true
+    var read: [PlaylistItem] = []
+    var cursor: String? = none
+    var head: Playlist? = none
+    repeat {
+      guard let page = await readPlaylist(client, id, after: cursor) else { break }
+      head = page.playlist
+      read = read + page.items
+      cursor = page.next
+    } while cursor != none && read.count < WATCH_QUEUE_MOST
+    // Another playlist opened while this one was read: it is that one's.
+    if playlistId != id { return }
+    playlist = head
+    let videos = watchQueueItems(read)
+    items = shuffle ? watchQueueShuffled(videos, first: postId) : videos
+    loading = false
+  }
+
+  /// The page left the playlist (a video opened without `list`): the queue goes.
+  public func close() {
+    playlistId = ""
+    playlist = none
+    items = []
+    shuffled = false
+  }
+
+  /// Where the video `postId` is in the queue, -1 when it is not in it.
+  public func position(_ postId: String) -> Int { items.firstIndex(where: { $0.id == postId }) ?? -1 }
+
+  /// The video after `postId` (none: the last, or not in the queue).
+  public func next(after postId: String) -> WatchQueueItem? {
+    let at = position(postId)
+    return at >= 0 && at + 1 < items.count ? items[at + 1] : none
+  }
+
+  /// The video before `postId` (none: the first, or not in the queue).
+  public func previous(before postId: String) -> WatchQueueItem? {
+    let at = position(postId)
+    return at > 0 ? items[at - 1] : none
+  }
+
+  /// A queue video's address, with the playlist and the shuffle.
+  public func address(_ item: WatchQueueItem) -> String { watchQueueAddress(item.video, list: playlistId, shuffle: shuffled) }
+}
+
+/// The queue's panel: the playlist's title and "3 / 12", previous and next, then its videos (the one playing marked), each opening its
+/// watch page in the queue. `folded`: the phone's, the next video alone until the reader opens it.
+public struct WatchQueuePanel: View {
+  let postId: String
+  let onPlace: (String) -> Void
+  var folded: Bool = false
+
+  private let queue = WatchQueue.shared
+  @State private var open: Bool = false
+
+  func row(_ item: WatchQueueItem, _ index: Int, _ playing: Bool) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .sm) {
+        ZStack {
+          if playing { Icon(.playFill).size(.xs).foregroundStyle(.primary) } else { Text("\(index + 1)").font(.xs).foregroundStyle(.muted) }
+        }
+        .frame(width: WATCH_QUEUE_INDEX)
+        VideoThumbnail(video: item.video, round: .small).frame(width: WATCH_QUEUE_POSTER)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(item.video.title ?? String(localized: "videos.reel", defaultValue: "Video")).font(.sm).weight(.semibold).foregroundStyle(.foreground).lineLimit(2)
+          if let author = item.video.author { Text(author).font(.xs).foregroundStyle(.muted).lineLimit(1) }
+        }
+        .grow()
+        .shrink(.normal)
+      }
+      .padding(.vertical, .xs)
+      .padding(.horizontal, .sm)
+      .background(playing ? .mutedFill : .transparent)
+      .corner(.md)
+      .role(.link)
+    }
+    .style(.plain)
+    .onPress { if !playing { onPlace(queue.address(item)) } }
+    .label(item.video.title ?? String(localized: "videos.reel", defaultValue: "Video"))
+    .id(item.id)
+  }
+
+  var body: some View {
+    let at = queue.position(postId)
+    let total = queue.items.count
+    let previous = queue.previous(before: postId)
+    let next = queue.next(after: postId)
+    let title = queue.playlist.map { playlistTitle($0) } ?? ""
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(title).font(.md).weight(.bold).foregroundStyle(.foreground).lineLimit(1).headingLevel(2)
+          HStack(alignment: .center, spacing: .xs) {
+            if queue.shuffled { Icon(.shuffle).size(.xs).foregroundStyle(.muted) }
+            Text(at >= 0 ? "\(at + 1) / \(total)" : "\(total)").font(.xs).foregroundStyle(.muted)
+            if folded && !open, let coming = next {
+              Text(String(localized: "watch.queue.next", args: ["title": coming.video.title ?? ""], defaultValue: "Next: {title}"))
+              .font(.xs)
+              .foregroundStyle(.muted)
+              .lineLimit(1)
+              .shrink(.normal)
+            }
+          }
+        }
+        .grow()
+        .shrink(.normal)
+        Button(Icon(.skipBackFill))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
+        .disabled(previous == none)
+        .label(String(localized: "videos.previous", defaultValue: "Previous video"))
+        .onPress { if let item = previous { onPlace(queue.address(item)) } }
+        Button(Icon(.skipForwardFill))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
+        .disabled(next == none)
+        .label(String(localized: "videos.next", defaultValue: "Next video"))
+        .onPress { if let item = next { onPlace(queue.address(item)) } }
+        if folded {
+          Button(Icon(open ? .arrowUpS : .arrowDownS))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .label(String(localized: "watch.playlist.title", defaultValue: "Playlist"))
+          .accessibilityState(expanded: open)
+          .onPress { open = !open }
+        }
+      }
+      if !folded || open {
+        VStack(alignment: .leading, spacing: "2xs") {
+          for (index, item) in queue.items.enumerated() { row(item, index, item.id == postId) }
+        }
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.raisedFill)
+    .corner(.lg)
+    .testID("watch-queue")
+  }
+}

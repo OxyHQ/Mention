@@ -1,0 +1,272 @@
+// A list's members, edited by its owner (`app/(app)/lists/[id]/edit.tsx`, "Edit members"): Oxy's people search with each result's Add
+// (a check once in the list), the count, and the members, each with its remove button. Every add and remove is saved at once
+// (`POST`/`DELETE /lists/:id/members`), painted first and put back with a toast if the server refuses; a toast says it was done. The
+// list's own page reads it again when it comes back in front. It needs an account (`SessionGate`) and a reviewed one (`ListsFeatureGate`).
+
+import Core
+import Home
+import Illustrations
+import Profile
+import SettingsDialog
+
+/// The toolbar's title.
+func listEditTitle() -> String {
+  String(localized: "lists.edit.title", defaultValue: "Edit members")
+}
+
+/// The editor's page: its scroller (16 around) under "Edit members" and Back.
+func listEditPage(_ inner: View) -> View {
+  ScrollView {
+    VStack(alignment: .leading, spacing: .none) { inner }.padding(.all, .lg).frame(width: .full)
+  }
+  .contentGrows()
+  .frame(width: .full)
+  .topToolbar(
+    TopToolbar(listEditTitle()).presentation(.floating).backLabel(String.common(.back)).inPage(),
+  )
+}
+
+/// The editor's skeleton page, while the session, the check or the list is read (`FormSkeleton`).
+struct ListEditSkeletonPage: View {
+  var body: some View {
+    listEditPage(FormSkeleton())
+  }
+}
+
+public struct ListMembersEditor: View {
+  let id: String
+
+  var body: some View {
+    SessionGate(
+      title: listEditTitle(),
+      label: String(localized: "lists.signInRequired", defaultValue: "Sign in to use lists"),
+      description: String(
+        localized: "lists.signInRequiredDesc",
+        defaultValue: "Sign in to view and manage lists.",
+      ),
+      pending: ListEditSkeletonPage(),
+    ) {
+      ListsFeatureGate(title: listEditTitle(), pending: ListEditSkeletonPage()) {
+        ListMembersEditorPage(id: id)
+      }
+    }
+  }
+}
+
+/// The signed-in editor.
+struct ListMembersEditorPage: View {
+  let id: String
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var members: [ListPerson] = []
+  @State private var pending: [String] = []
+  @State private var search = ListPeopleSearch(limit: 10)
+
+  func send(_ request: ListsRequest) async throws -> JSONValue {
+    try await listsSend(request, mention: client, oxy: oxy)
+  }
+
+  /// `load`: the list's member ids, then their accounts in one bulk lookup, in the list's order.
+  func load() async {
+    loading = true
+    failed = false
+    do {
+      let ids = mentionList(try await send(listRequest(id)))?.memberOxyUserIds ?? []
+      var found: [ListPerson] = []
+      for request in listUsersRequests(ids) {
+        found.append(contentsOf: listPeople(try await send(request)))
+      }
+      members = listPeopleInOrder(ids, found)
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  /// A save has ended: the row takes presses again.
+  func settle(_ id: String) { pending = pending.filter { $0 != id } }
+
+  func isMember(_ person: ListPerson) -> Bool { members.contains(where: { $0.id == person.id }) }
+
+  /// `addMember`: first in the list at once, saved, a toast; back out with a toast if refused.
+  func add(_ person: ListPerson) async {
+    if isMember(person) || pending.contains(person.id) { return }
+    pending = pending + [person.id]
+    let added = [person] + members
+    members = added
+    do {
+      let _ = try await send(listMembersRequest(id, [person.id]))
+      toast(
+        String(
+          localized: "lists.edit.added",
+          args: ["user": person.username],
+          defaultValue: "Added @{user}",
+        ),
+        type: "success",
+      )
+    } catch {
+      members = added.filter { $0.id != person.id }
+      toast(
+        String(localized: "lists.edit.addFailed", defaultValue: "Failed to add member"),
+        type: "error",
+      )
+    }
+    settle(person.id)
+  }
+
+  /// `removeMember`: out of the list at once, saved, a toast; the list as it was with a toast if refused.
+  func remove(_ person: ListPerson) async {
+    if pending.contains(person.id) { return }
+    pending = pending + [person.id]
+    let previous = members
+    members = previous.filter { $0.id != person.id }
+    do {
+      let _ = try await send(listMembersRequest(id, [person.id], remove: true))
+      toast(
+        String(
+          localized: "lists.edit.removed",
+          args: ["user": person.username],
+          defaultValue: "Removed @{user}",
+        ),
+        type: "success",
+      )
+    } catch {
+      members = previous
+      toast(
+        String(localized: "lists.edit.removeFailed", defaultValue: "Failed to remove member"),
+        type: "error",
+      )
+    }
+    settle(person.id)
+  }
+
+  /// A person's row: the 36 avatar, the handle over the name, and the row's trailing control.
+  func personRow(_ person: ListPerson, trailing: View) -> View {
+    HStack(spacing: .md) {
+      Avatar(
+        oxyImageURL(person.avatar, variant: "thumb") ?? "",
+        { name: person.displayName ?? person.username },
+      )
+      .size(.lg)
+      VStack(alignment: .leading, spacing: .none) {
+        Text("@\(person.username)").weight(.medium).lines(1)
+        Text(person.displayName ?? person.username).font("xs").foreground(.muted).lines(1)
+      }
+      .flex("1")
+      trailing
+    }
+    .align(.center)
+    .padding(.horizontal, .md)
+    .padding(.vertical, "10")
+    .frame(width: .full)
+  }
+
+  /// A result's control: Add, a check once a member, dimmed while saved.
+  func resultRow(_ person: ListPerson) -> View {
+    let already = isMember(person)
+    let busy = pending.contains(person.id)
+    return personRow(
+      person,
+      trailing: already ? Icon(.checkboxCircleFill).size("22").foregroundStyle(.primary) : Text(
+        String(localized: "lists.create.add", defaultValue: "Add"),
+      )
+        .weight(.semibold)
+        .foreground(.primary),
+    )
+      .role(.button)
+      .disabled(already || busy)
+      .onPress { Task { await add(person) } }
+  }
+
+  func memberRow(_ person: ListPerson) -> View {
+    let busy = pending.contains(person.id)
+    return personRow(
+      person,
+      trailing: Button(Icon(.indeterminateCircleFill).size(.lg).foregroundStyle(.error))
+        .iconOnly()
+        .style(.plain)
+        .disabled(busy)
+        .label(String(localized: "lists.create.remove", defaultValue: "Remove"))
+        .onPress { Task { await remove(person) } },
+    )
+  }
+
+  func rows(_ people: [ListPerson], _ row: (ListPerson) -> View) -> View {
+    Card {
+      VStack(spacing: .none) {
+        for (index, person) in people.enumerated() {
+          VStack(spacing: .none) {
+            if index > 0 { Divider() }
+            row(person)
+          }
+          .id(person.id)
+        }
+      }
+    }
+    .style(.outline)
+    .radius(.md)
+  }
+
+  func content() -> View {
+    if loading {
+      FormSkeleton()
+    } else if failed {
+      EmptyState(
+        String(localized: "lists.edit.loadError", defaultValue: "Could not load this list"),
+      )
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .action(Button(String.common(.retry)).onPress { Task { await load() } })
+      .padding(.vertical, "3xl")
+    } else {
+      VStack(alignment: .leading, spacing: .none) {
+        listField(
+          String(localized: "lists.edit.addMembers", defaultValue: "Add members"),
+          Search($search.query)
+            .label(
+              String(
+                localized: "lists.create.searchUsersPlaceholder",
+                defaultValue: "Search users",
+              ),
+            )
+            .onClearText { search.query = "" },
+        )
+        .padding(.bottom, "10")
+        if !search.shown.isEmpty {
+          rows(search.shown, { person in resultRow(person) }).padding(.bottom, .md)
+        } else {
+          ListPeopleSearchFeedback(search: search)
+        }
+        Text(
+          "\(members.count) \(members.count == 1 ? String(localized: "lists.memberSingular", defaultValue: "member") : String(localized: "lists.memberPlural", defaultValue: "members"))",
+        )
+        .font("14")
+        .foreground(.muted)
+        .padding(.top, .xs)
+        .padding(.bottom, "6")
+        if members.isEmpty {
+          EmptyState(
+            String(
+              localized: "lists.emptyMembersSubtext",
+              defaultValue: "Add people to curate this list",
+            ),
+          )
+          .style(.compact)
+          .illustration(PeopleIllustration(size: EMPTY_STATE_ART_COMPACT))
+        } else {
+          rows(members, { person in memberRow(person) })
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    listEditPage(content())
+    .task(id: id) { await load() }
+    .task(id: search.key) { await search.run(mention: client, oxy: oxy) }
+  }
+}

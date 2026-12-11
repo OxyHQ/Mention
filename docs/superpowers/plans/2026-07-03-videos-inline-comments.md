@@ -21,9 +21,11 @@
 ### Task 1: Extend the shared bottom sheet to support non-scrollable content
 
 **Files:**
+
 - Modify: `packages/frontend/context/BottomSheetContext.tsx`
 
 **Interfaces:**
+
 - Produces: `setBottomSheetContent(content: ReactNode, options？: { scrollable?: boolean })` — consumed by Task 4 (mobile wiring).
 
 **Context:** `@oxy.so/bloom/bottom-sheet`'s `BottomSheetProps` already supports a `scrollable?: boolean` prop (`node_modules/@oxy.so/bloom/lib/typescript/module/bottom-sheet/index.d.ts:56`) — "Set to false when the screen owns its own scrolling primitive (e.g. a FlatList... Nesting a VirtualizedList inside the internal ScrollView would break windowing." That is exactly our case (the embedded comments `<Feed>` owns its own list), but `BottomSheetContext.tsx`'s `<BottomSheet>` render never passes this prop through — it's hardcoded to the default (`scrollable: true`). Add a small per-invocation override, defaulting to `true` so all ~118 existing call sites (which pass no second argument) are unaffected.
@@ -169,9 +171,11 @@ git commit -m "feat(frontend): support non-scrollable content in the shared bott
 ### Task 2: Inline reply composer
 
 **Files:**
+
 - Create: `packages/frontend/components/videos/InlineReplyComposer.tsx`
 
 **Interfaces:**
+
 - Produces: `<InlineReplyComposer postId={string} onPosted={() => void} />` — consumed by Task 3.
 
 - [ ] **Step 1: Check `usePostsStore`'s `createReply` export shape**
@@ -292,9 +296,11 @@ git commit -m "feat(frontend): add text-only inline reply composer for video com
 ### Task 3: `VideoComments` — the shared list+composer content
 
 **Files:**
+
 - Create: `packages/frontend/components/videos/VideoComments.tsx`
 
 **Interfaces:**
+
 - Consumes: `InlineReplyComposer` (Task 2), the existing `Feed` component (`@/components/Feed/Feed`, confirm the actual export path via `grep -n "from '@/components/Feed/Feed'" packages/frontend -r` — it's re-exported for both platforms via the standard `.native`/`.web` resolution, import it the same way `p/[id].tsx` does).
 - Produces: `<VideoComments postId={string} onClose={() => void} onCommentPosted={() => void} />` — consumed by Task 4 (mobile sheet) and Task 5 (desktop panel).
 
@@ -403,9 +409,11 @@ git commit -m "feat(frontend): add shared VideoComments list+composer component"
 ### Task 4: Wire the mobile bottom sheet
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/videos.tsx` (the `handleComment` callback, ~line 1206-1208)
 
 **Interfaces:**
+
 - Consumes: `VideoComments` (Task 3), the extended `setBottomSheetContent(content, { scrollable: false })` (Task 1).
 - Produces: nothing new consumed by later tasks.
 
@@ -474,12 +482,14 @@ git commit -m "feat(frontend): open inline comments sheet on mobile instead of n
 ### Task 5: Wire the desktop right panel
 
 **Files:**
+
 - Modify: `packages/frontend/context/VideosRailContext.tsx` (add `commentsOpen`/`commentsPostId` to `VideosRailState`)
 - Modify: `packages/frontend/components/RightBar.tsx` (third branch: comments panel)
 - Modify: `packages/frontend/components/videos/VideosRail.tsx` (remove the 4 action buttons — they now live on-video; keep prev/next arrows, follow button, views count)
 - Modify: `packages/frontend/app/(app)/videos.tsx` (`showOnVideoActions` — always show on-video actions; remove the desktop-only gate)
 
 **Interfaces:**
+
 - Consumes: `VideoComments` (Task 3).
 - Produces: `VideosRailState.commentsOpen: boolean`, `VideosRailState.commentsPostId: string | null` — consumed by Task 4's `handleComment`.
 

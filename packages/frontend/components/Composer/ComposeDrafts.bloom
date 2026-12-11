@@ -1,0 +1,345 @@
+// The composer's drafts (`hooks/useDrafts.ts`, `hooks/useDraftsList.ts`, `hooks/useServerDrafts.ts`, `services/draftsService.ts`,
+// `hooks/useScheduledPosts.ts`): what the composer keeps on this device and what the account keeps unpublished.
+//
+// A device draft is stored in the original's shape (`Draft`: `postContent`, `mediaIds`, `pollOptions`, `threadItems`, …), one list
+// per viewer, newest first, so a draft written by one build reads in another. An account draft is a post the server holds with
+// `status: draft` (usually an automation's), and a scheduled post one with `status: scheduled`: both are read, published and deleted
+// through the API, never stored here.
+
+import Core
+import MentionTypes
+
+/// One draft kept on this device (`Draft`): its boxes (the root first), how several go out, when, and its times (ms since 1970).
+public struct ComposeSavedDraft: Equatable {
+  public let id: String
+  public var boxes: [ComposeBox]
+  public var mode: ComposeMode = .thread
+  public var scheduledAt: Date? = none
+  /// The post's languages and renditions (`languages`), none in a draft older than them.
+  public var languages: JSONValue? = none
+  public var createdAt: Double = 0.0
+  public var updatedAt: Double = 0.0
+
+  public var root: ComposeBox { boxes.first ?? ComposeBox(id: COMPOSE_MAIN_ID) }
+}
+
+/// A new draft's id (`createDraftId`): `draft_<ms>_<nine letters>`.
+public func composeDraftId(now: Date) -> String {
+  "draft_\(Int(now.millisecondsSince1970))_\(SecureRandom.string(length: 9, alphabet: "abcdefghijklmnopqrstuvwxyz0123456789"))"
+}
+
+/// A box's stored fields (`DraftBox`): the files, the poll, the place, the cards' order. The root's text is `postContent`, a
+/// thread item's `text`.
+func composeDraftBoxFields(_ box: ComposeBox) -> [String: JSONValue] {
+  var out: [String: JSONValue] = [
+    "mediaIds": Array.encode(box.media, { m in
+      var entry: [String: JSONValue] = ["id": String.encode(m.id), "type": String.encode(m.kind.rawValue)]
+      if !m.alt.isEmpty { entry["alt"] = String.encode(m.alt) }
+      return jsonObject(entry)
+    }),
+    "pollOptions": Array.encode(box.pollOptions, { String.encode($0) }),
+    "pollTitle": String.encode(box.pollTitle),
+    "pollDurationDays": Int.encode(box.pollDays),
+    "showPollCreator": Bool.encode(box.showPoll),
+    "mentions": Array.encode(box.mentions, { m in
+      jsonObject(["userId": String.encode(m.userId), "handle": String.encode(m.username), "name": String.encode(m.displayName)])
+    }),
+    "attachmentOrder": Array.encode(box.order, { String.encode($0) }),
+  ]
+  // `DraftBox`'s later fields: the sources, the article and the event (an older draft has none).
+  out["sources"] = Array.encode(box.sources, { src in
+    jsonObject(["id": String.encode(src.id), "title": String.encode(src.title), "url": String.encode(src.url)])
+  })
+  out["article"] = box.article.map { a in jsonObject(["title": String.encode(a.title), "body": String.encode(a.body)]) } ?? JSONValue.null
+  out["event"] = box.event.map { e in
+    jsonObject([
+      "name": String.encode(e.name),
+      "date": String.encode(e.date),
+      "location": String.encode(e.location),
+      "description": String.encode(e.description),
+      "capacity": e.capacity.map { Int.encode($0) } ?? JSONValue.null,
+    ])
+  } ?? JSONValue.null
+  // The room, the show (its reference only, `podcastReference`) and the Mercaria items (`readCommerceReferences`).
+  out["room"] = box.room.map { r in
+    var room: [String: JSONValue] = ["roomId": String.encode(r.roomId), "title": String.encode(r.title)]
+    if let status = r.status { room["status"] = String.encode(status) }
+    if let topic = r.topic { room["topic"] = String.encode(topic) }
+    if let host = r.host { room["host"] = String.encode(host) }
+    return jsonObject(room)
+  } ?? JSONValue.null
+  out["podcast"] = box.podcastId.map { jsonObject(["syraPodcastId": String.encode($0)]) } ?? JSONValue.null
+  out["commerce"] = Array.encode(composeCommerceJSON(box.commerce), { $0 })
+  if let place = box.location {
+    var point: [String: JSONValue] = ["latitude": Double.encode(place.latitude), "longitude": Double.encode(place.longitude)]
+    if let address = place.address { point["address"] = String.encode(address) }
+    out["location"] = jsonObject(point)
+  } else {
+    out["location"] = JSONValue.null
+  }
+  return out
+}
+
+/// A draft as stored (`Draft`).
+public func composeDraftJSON(_ draft: ComposeSavedDraft) -> JSONValue {
+  var out = composeDraftBoxFields(draft.root)
+  out["id"] = String.encode(draft.id)
+  // The root's job (`PostJobContent`); thread items carry none.
+  out["job"] = draft.root.job.map { j in
+    jsonObject([
+      "mentionJobId": String.encode(j.id),
+      "title": String.encode(j.title),
+      "employerName": String.encode(j.employerName),
+      "employerOxyUserId": String.encode(j.employerOxyUserId),
+      "status": String.encode(j.status),
+      "canonicalUrl": String.encode(j.canonicalUrl),
+    ])
+  } ?? JSONValue.null
+  out["postContent"] = String.encode(composeStorageText(draft.root.text, draft.root.mentions))
+  out["threadItems"] = Array.encode(Array(draft.boxes.dropFirst()), { box in
+    var item = composeDraftBoxFields(box)
+    item["id"] = String.encode(box.id)
+    item["text"] = String.encode(composeStorageText(box.text, box.mentions))
+    return jsonObject(item)
+  })
+  out["postingMode"] = String.encode(draft.mode.rawValue)
+  out["scheduledAt"] = draft.scheduledAt.map { String.encode($0.iso8601) } ?? JSONValue.null
+  if let languages = draft.languages { out["languages"] = languages }
+  out["createdAt"] = Double.encode(draft.createdAt)
+  out["updatedAt"] = Double.encode(draft.updatedAt)
+  return jsonObject(out)
+}
+
+/// A stored box read back (`DraftBox`), tolerant of a field an older draft never had.
+func composeDraftBox(_ json: JSONValue, id: String, text: String) -> ComposeBox {
+  var box = ComposeBox(id: id)
+  box.mentions = (json["mentions"]?.array ?? []).compactMap { entry in
+    guard let userId = entry["userId"]?.string, !userId.isEmpty else { return none }
+    let handle = entry["handle"]?.string ?? entry["username"]?.string ?? ""
+    return ComposeMention(userId: userId, username: handle, displayName: entry["name"]?.string ?? entry["displayName"]?.string ?? handle)
+  }
+  // Stored as the post's storage text: the author reads `@handle`.
+  box.text = composeDisplayText(text, box.mentions)
+  box.media = (json["mediaIds"]?.array ?? []).compactMap { entry in
+    guard let fileId = entry["id"]?.string, !fileId.isEmpty else { return none }
+    let kind = ComposeMediaKind(rawValue: entry["type"]?.string ?? "image") ?? .image
+    return ComposeMedia(id: fileId, kind: kind, alt: entry["alt"]?.string ?? "")
+  }
+  box.pollOptions = (json["pollOptions"]?.array ?? []).map { $0.string ?? "" }
+  box.pollTitle = json["pollTitle"]?.string ?? ""
+  box.pollDays = json["pollDurationDays"]?.int ?? COMPOSE_POLL_DAYS
+  box.showPoll = json["showPollCreator"]?.bool ?? false
+  if let place = json["location"], let latitude = place["latitude"]?.number, let longitude = place["longitude"]?.number {
+    box.location = ComposeLocation(latitude: latitude, longitude: longitude, address: place["address"]?.string)
+  }
+  box.order = (json["attachmentOrder"]?.array ?? []).compactMap { $0.string }
+  box.sources = (json["sources"]?.array ?? []).enumerated().map { (i, src) in
+    ComposeSource(id: src["id"]?.string ?? "source_\(i)", title: src["title"]?.string ?? "", url: src["url"]?.string ?? "")
+  }
+  if let a = json["article"], a.object != none {
+    box.article = ComposeArticle(title: a["title"]?.string ?? "", body: a["body"]?.string ?? "")
+  }
+  if let e = json["event"], e.object != none {
+    box.event = ComposeEvent(
+      name: e["name"]?.string ?? "",
+      date: e["date"]?.string ?? "",
+      location: e["location"]?.string ?? "",
+      description: e["description"]?.string ?? "",
+      capacity: e["capacity"]?.int,
+    )
+  }
+  if let r = json["room"], let roomId = r["roomId"]?.string, !roomId.isEmpty {
+    box.room = ComposeRoom(roomId: roomId, title: r["title"]?.string ?? "", status: r["status"]?.string, topic: r["topic"]?.string, host: r["host"]?.string)
+  }
+  // An older draft's show snapshot keeps only its id (`podcastReference`).
+  if let show = json["podcast"]?["syraPodcastId"]?.string?.trimmed(), !show.isEmpty, show.count <= 256 { box.podcastId = show }
+  box.commerce = composeCommerceKeysFrom(json["commerce"])
+  if let j = json["job"], let jobId = j["mentionJobId"]?.string, !jobId.isEmpty, id == COMPOSE_MAIN_ID {
+    box.job = ComposeJob(
+      id: jobId,
+      title: j["title"]?.string ?? "",
+      employerName: j["employerName"]?.string ?? "",
+      employerOxyUserId: j["employerOxyUserId"]?.string ?? "",
+      status: j["status"]?.string ?? "published",
+      canonicalUrl: j["canonicalUrl"]?.string ?? "",
+    )
+  }
+  return box
+}
+
+/// A stored draft read back, none when it is not one.
+public func composeDraftFrom(_ json: JSONValue) -> ComposeSavedDraft? {
+  guard let id = json["id"]?.string, !id.isEmpty else { return none }
+  var boxes = [composeDraftBox(json, id: COMPOSE_MAIN_ID, text: json["postContent"]?.string ?? "")]
+  for (index, item) in (json["threadItems"]?.array ?? []).enumerated() {
+    let itemId = item["id"]?.string ?? "thread-draft-\(index)"
+    boxes.append(composeDraftBox(item, id: itemId == COMPOSE_MAIN_ID ? "thread-draft-\(index)" : itemId, text: item["text"]?.string ?? ""))
+  }
+  var draft = ComposeSavedDraft(
+    id: id,
+    boxes: boxes,
+    mode: json["postingMode"]?.string == "beast" ? .beast : .thread,
+    scheduledAt: json["scheduledAt"]?.string.flatMap { Date.parse(iso8601: $0) },
+    createdAt: json["createdAt"]?.number ?? 0.0,
+    updatedAt: json["updatedAt"]?.number ?? 0.0,
+  )
+  if let languages = json["languages"], languages.object != none { draft.languages = languages }
+  return draft
+}
+
+/// A stored list read back, newest first (sorted on read too: an older build's list may not be in order).
+public func composeDraftsFrom(_ text: String) -> [ComposeSavedDraft] {
+  // A list that does not read is no list (a corrupt write is not the reader's to repair).
+  let parsed: JSONValue
+  do {
+    parsed = try JSON.decode(JSONValue.self, from: text)
+  } catch {
+    return []
+  }
+  return (parsed.array ?? []).compactMap { composeDraftFrom($0) }.sorted(by: { $0.updatedAt > $1.updatedAt })
+}
+
+/// The list with `draft` saved in it (created, or replaced in place keeping its creation time), newest first.
+public func composeDraftsSaving(_ drafts: [ComposeSavedDraft], _ draft: ComposeSavedDraft, now: Date) -> [ComposeSavedDraft] {
+  let at = now.millisecondsSince1970
+  var next = draft
+  next.updatedAt = at
+  if let existing = drafts.first(where: { $0.id == draft.id }) {
+    next.createdAt = existing.createdAt
+  } else {
+    next.createdAt = at
+  }
+  return ([next] + drafts.filter { $0.id != draft.id }).sorted(by: { $0.updatedAt > $1.updatedAt })
+}
+
+/// What a draft's row says (`getDraftPreview`): its first hundred letters, else what it holds.
+public func composeDraftPreview(_ draft: ComposeSavedDraft) -> String {
+  let text = draft.root.text.trimmed()
+  if !text.isEmpty { return text.count > 100 ? "\(String(text.prefix(100)))..." : text }
+  if !draft.root.media.isEmpty {
+    return String(localized: "compose.draftWithMedia", count: draft.root.media.count, args: ["count": "\(draft.root.media.count)"], defaultValue: "{count} media")
+  }
+  if !draft.root.pollOptions.isEmpty { return String(localized: "compose.draftWithPoll", defaultValue: "Poll") }
+  if draft.boxes.count > 1 {
+    return String(localized: "compose.draftWithThread", count: draft.boxes.count, args: ["count": "\(draft.boxes.count)"], defaultValue: "Thread ({count} posts)")
+  }
+  return String(localized: "compose.emptyDraft", defaultValue: "Empty draft")
+}
+
+/// What an unpublished post's row says (`getServerDraftPreview`, ScheduledPostsList's `getPreview`): the text, else the article's
+/// title, the files, the poll.
+public func composePostPreview(_ post: HydratedPost) -> String {
+  let text = (post.content.text ?? "").trimmed()
+  if !text.isEmpty { return text.count > 100 ? "\(String(text.prefix(100)))..." : text }
+  let title = (post.content.article?.title ?? "").trimmed()
+  if !title.isEmpty { return title }
+  let files = post.content.media?.count ?? 0
+  if files > 0 { return String(localized: "compose.draftWithMedia", count: files, args: ["count": "\(files)"], defaultValue: "{count} media") }
+  if post.content.poll != none || !(post.content.pollId ?? "").isEmpty { return String(localized: "compose.draftWithPoll", defaultValue: "Poll") }
+  return String(localized: "compose.emptyDraft", defaultValue: "Empty draft")
+}
+
+/// When a draft changed, as its row says it (`formatDate`): just now, minutes, hours or days ago, else the day.
+public func composeDraftAge(_ ms: Double, now: Date) -> String {
+  let minutes = Int((now.millisecondsSince1970 - ms) / 60000.0)
+  let hours = minutes / 60
+  let days = hours / 24
+  if minutes < 1 { return String(localized: "compose.justNow", defaultValue: "Just now") }
+  if minutes < 60 { return String(localized: "compose.minutesAgo", count: minutes, args: ["count": "\(minutes)"], defaultValue: minutes == 1 ? "{count} minute ago" : "{count} minutes ago") }
+  if hours < 24 { return String(localized: "compose.hoursAgo", count: hours, args: ["count": "\(hours)"], defaultValue: hours == 1 ? "{count} hour ago" : "{count} hours ago") }
+  if days < 7 { return String(localized: "compose.daysAgo", count: days, args: ["count": "\(days)"], defaultValue: days == 1 ? "{count} day ago" : "{count} days ago") }
+  return Date(millisecondsSince1970: ms).formatted(DateFormat.dateTime.year().month(.defaultDigits).day())
+}
+
+/// A row of the drafts list (`DraftListItem`): an account draft or a device draft, with its last change.
+public enum ComposeDraftItem: Equatable {
+  case device(ComposeSavedDraft)
+  case server(HydratedPost)
+
+  public var key: String {
+    switch self {
+    case let .device(draft):
+      return "device:\(draft.id)"
+    case let .server(post):
+      return "server:\(post.id)"
+    }
+  }
+
+  public var updatedAt: Double {
+    switch self {
+    case let .device(draft):
+      return draft.updatedAt
+    case let .server(post):
+      let stamp = post.metadata.updatedAt.isEmpty ? post.metadata.createdAt : post.metadata.updatedAt
+      return Date.parse(iso8601: stamp)?.millisecondsSince1970 ?? 0.0
+    }
+  }
+}
+
+/// Both halves as one list, most recently changed first, the account's first on a tie (`mergeDrafts`).
+public func composeDraftItems(_ device: [ComposeSavedDraft], _ server: [HydratedPost]) -> [ComposeDraftItem] {
+  let items = server.map { ComposeDraftItem.server($0) } + device.map { ComposeDraftItem.device($0) }
+  let indexed = items.enumerated().map { ($0.offset, $0.element) }
+  return indexed.sorted(by: { a, b in a.1.updatedAt != b.1.updatedAt ? a.1.updatedAt > b.1.updatedAt : a.0 < b.0 }).map { $0.1 }
+}
+
+/// The device's drafts, per viewer (`useDrafts`' storage): one list under the viewer's id, newest first. Observed, so the composer
+/// and the drafts sheet read the same list.
+@Observable
+@MainActor
+public final class ComposeDraftShelf {
+  public static let shared = ComposeDraftShelf()
+  private let store = KeyValueStore(name: "mention.drafts")
+  /// Bumped on every write, so a list drawn from the shelf reads it again.
+  public private(set) var version: Int = 0
+
+  public init() {}
+
+  public func list(_ viewer: String) -> [ComposeSavedDraft] {
+    if viewer.isEmpty { return [] }
+    let _ = version
+    return composeDraftsFrom(store.string(viewer) ?? "[]")
+  }
+
+  public func draft(_ viewer: String, _ id: String) -> ComposeSavedDraft? { list(viewer).first(where: { $0.id == id }) }
+
+  func write(_ viewer: String, _ drafts: [ComposeSavedDraft]) {
+    store.set(JSON.stringify(Array.encode(drafts, { composeDraftJSON($0) })), for: viewer)
+    version += 1
+  }
+
+  /// Saves `draft` (created or replaced), its times kept by the shelf.
+  public func save(_ viewer: String, _ draft: ComposeSavedDraft, now: Date = Date.now) {
+    if viewer.isEmpty { return }
+    write(viewer, composeDraftsSaving(list(viewer), draft, now: now))
+  }
+
+  public func delete(_ viewer: String, _ id: String) {
+    if viewer.isEmpty { return }
+    write(viewer, list(viewer).filter { $0.id != id })
+  }
+}
+
+/// A list of posts the API answers as `{ posts: [...] }` (`/posts/drafts`, `/posts/scheduled`), each decoded on its own.
+func composePostsAt(_ client: HTTPClient, _ path: String) async throws -> [HydratedPost] {
+  let response = try await client.send(.get, path)
+  let payload = try response.json()
+  let rows = payload["posts"]?.array ?? payload["data"]?["posts"]?.array ?? []
+  return rows.compactMap { try? HydratedPost.decode($0, "HydratedPost") }
+}
+
+/// The account's drafts (`draftsService.list`: `GET /posts/drafts`).
+public func composeServerDrafts(_ client: HTTPClient) async throws -> [HydratedPost] { try await composePostsAt(client, "/posts/drafts") }
+
+/// The account's scheduled posts (`GET /posts/scheduled`).
+public func composeScheduledPosts(_ client: HTTPClient) async throws -> [HydratedPost] { try await composePostsAt(client, "/posts/scheduled") }
+
+/// Publishes an unpublished post now (`POST /posts/:id/publish`): an account draft, or a scheduled post before its time.
+public func composePublishNow(_ client: HTTPClient, _ id: String) async throws {
+  let _ = try await client.send(.post, "/posts/\(percentEncoded(id))/publish")
+}
+
+/// Deletes an unpublished post (`DELETE /posts/:id`): it is never published.
+public func composeDeleteUnpublished(_ client: HTTPClient, _ id: String) async throws {
+  let _ = try await client.send(.delete, "/posts/\(percentEncoded(id))")
+}

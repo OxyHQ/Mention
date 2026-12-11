@@ -1,0 +1,52 @@
+import SettingsAPI
+
+test("a channel's byline is read from and written to its settings document") {
+  let read = channelSettingsReadRequest("u 1")
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/profile/settings/u%201/channel")
+  let write = channelSignPostsRequest("u1", true)
+  #expect(write.method == HTTPMethod.put)
+  #expect(write.path == "/profile/settings/u1")
+  #expect(write.body?["channel"]?["signPosts"]?.bool == true)
+  #expect(write.body?.object?.count == 1)
+}
+
+test("the byline an answer holds, or the requested value when it says nothing") {
+  #expect(channelSignPosts(try JSON.parse("{\"channel\":{\"signPosts\":true}}"), fallback: false) == true)
+  #expect(channelSignPosts(try JSON.parse("{\"data\":{\"channel\":{\"signPosts\":false}}}"), fallback: true) == false)
+  #expect(channelSignPosts(try JSON.parse("{}"), fallback: true) == true)
+  #expect(channelSignPosts(none, fallback: false) == false)
+}
+
+test("deleting a channel previews its posts, then deletes them") {
+  #expect(channelDeletionPreviewRequest("c1") == ChannelSettingsRequest(method: HTTPMethod.get, path: "/channels/c1/deletion-preview"))
+  #expect(channelDeleteContentRequest("c1") == ChannelSettingsRequest(method: HTTPMethod.delete, path: "/channels/c1/content"))
+  let counts = channelDeletionCounts(try JSON.parse("{\"posts\":3,\"boostsByOthers\":1}"))
+  #expect(counts == ChannelDeletionCounts(posts: 3, boostsByOthers: 1))
+  #expect(channelDeletionCounts(none) == ChannelDeletionCounts())
+}
+
+test("the channel a settings address names is one the reader operates, by its handle in any case") {
+  let accounts = operatedAccounts(
+    try JSON.parse(
+      "{\"accounts\":[{\"accountId\":\"c1\",\"kind\":\"channel\",\"account\":{\"username\":\"News\",\"name\":{\"displayName\":\"The News\"}}},{\"accountId\":\"m1\",\"kind\":\"community\",\"account\":{\"username\":\"news\"}}]}",
+    ),
+  )
+  #expect(accounts.count == 2)
+  #expect(operatedAccount(accounts, kind: "channel", handle: "news")?.accountId == "c1")
+  #expect(operatedAccount(accounts, kind: "channel", handle: "@NEWS")?.accountId == "c1")
+  #expect(operatedAccount(accounts, kind: "community", handle: "news")?.accountId == "m1")
+  #expect(operatedAccount(accounts, kind: "channel", handle: "other") == none)
+  #expect(operatedAccount(accounts, kind: "channel", handle: "") == none)
+}
+
+test("an operated account's profile layout is written to its settings document, and read back from the answer") {
+  let write = operatedProfileLayoutRequest("c 1", "standard")
+  #expect(write.method == HTTPMethod.put)
+  #expect(write.path == "/profile/settings/c%201")
+  #expect(write.body?["profileLayout"]?.string == "standard")
+  #expect(write.body?.object?.count == 1)
+  #expect(operatedProfileLayout(try JSON.parse("{\"data\":{\"channel\":{\"signPosts\":true},\"profileLayout\":\"publication\"}}")) == "publication")
+  #expect(operatedProfileLayout(try JSON.parse("{\"profileLayout\":null}")) == none)
+  #expect(operatedProfileLayout(none) == none)
+}

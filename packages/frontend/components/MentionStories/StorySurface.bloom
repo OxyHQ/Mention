@@ -1,0 +1,200 @@
+// What every surface that opens stories does with the viewer (the Home tray, a profile's ring): its "…" menus, where a link or
+// a mention leads, and "Seen by" on the reader's own story. One set of handlers, so the tray and the ring cannot drift.
+
+import Cards
+import Core
+import MentionTypes
+import Stories
+
+/// The "…" menu on other people's stories.
+public func storyMenu() -> [StoryMenuAction] {
+  [
+    StoryMenuAction(
+      id: "mute",
+      label: String(localized: "stories.menu.mute", defaultValue: "Mute stories"),
+    ),
+  ]
+}
+
+/// The "…" menu on the reader's own stories.
+public func storyOwnMenu() -> [StoryMenuAction] {
+  [
+    StoryMenuAction(
+      id: "delete",
+      label: String(localized: "stories.menu.delete", defaultValue: "Delete story"),
+      destructive: true,
+    ),
+  ]
+}
+
+/// A menu action: the reader's own story deleted (asked first), or the person's stories muted.
+@MainActor
+public func storyMenuAction(
+  _ client: HTTPClient,
+  user: String,
+  item: String,
+  action: String,
+) async {
+  let store = StoryStore.shared
+  if action == "delete" {
+    let confirmed = await confirm(
+      title: String(localized: "stories.delete.title", defaultValue: "Delete this story?"),
+      message: String(
+        localized: "stories.delete.message",
+        defaultValue: "It will be removed for everyone.",
+      ),
+      confirmLabel: String.common(.delete),
+      cancelLabel: String.common(.cancel),
+      destructive: true,
+    )
+    if confirmed { await store.delete(client, item) }
+  } else if action == "mute" {
+    await store.mute(client, user)
+  }
+}
+
+/// Where a pressed overlay leads: a link's address, or a mention's profile (`/@handle`, from the label the composer wrote).
+public func storyOverlayTarget(
+  _ users: [StoryUser],
+  user: String,
+  item: String,
+  overlay: String,
+) -> String? {
+  guard let person = users.first(where: { $0.id == user }) else { return none }
+  guard let story = person.items.first(where: { $0.id == item }) else { return none }
+  guard let layer = story.overlays.first(where: { $0.id == overlay }) else { return none }
+  return storyLayerTarget(layer.kind, text: layer.text, url: layer.url)
+}
+
+/// Where a layer of `kind` leads: a link's address, a mention's profile (`/@handle`, from the label the composer wrote), a tag's
+/// page (`/hashtag/<tag>`), a place's search (`/search?q=<name>`); none for the rest.
+public func storyLayerTarget(_ kind: StoryOverlayKind, text: String?, url: String?) -> String? {
+  let label = (text ?? "").trimmed()
+  switch kind {
+  case .link:
+    return url
+  case .mention:
+    let handle = label.hasPrefix("@") ? String(label.dropFirst()) : label
+    return handle.isEmpty ? none : "/@\(handle)"
+  case .hashtag:
+    let tag = label.hasPrefix("#") ? String(label.dropFirst()) : label
+    return tag.isEmpty ? none : "/hashtag/\(percentEncoded(tag))"
+  case .location:
+    return label.isEmpty ? none : "/search?q=\(percentEncoded(label))"
+  default:
+    return none
+  }
+}
+
+/// "Seen by": the people who saw the reader's story, newest first, each with their heart and their emoji.
+public struct StoryViewersSheet: View {
+  let client: HTTPClient
+  let itemId: String
+  let onProfile: (String) -> Void
+
+  @State private var viewers: [StoryViewerEntry] = []
+  @State private var total: Int = 0
+  @State private var loaded: Bool = false
+  @State private var failed: Bool = false
+
+  func read() async {
+    do {
+      let reply = try await readStoryViewers(client, itemId)
+      viewers = reply.viewers
+      total = reply.total
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  func card(_ viewer: StoryViewerEntry) -> View {
+    ProfileCard(
+      profile: ProfileCardData(
+        id: viewer.user.id,
+        username: viewer.user.username,
+        displayName: viewer.user.name.displayName,
+        avatar: viewer.user.avatar,
+        color: viewer.user.color,
+      ),
+      onPress: { onProfile(viewer.user.username ?? viewer.user.id) },
+      accessory: storyViewerMark(viewer),
+    )
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !loaded {
+        ProfileCardSkeletonList(count: 4)
+      } else if failed {
+        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+        .action(
+          Button(String.common(.retry)).onPress {
+            Task { await read() }
+          },
+        )
+      } else if viewers.isEmpty {
+        EmptyState(
+          String(localized: "stories.noViewers", defaultValue: "No one has seen this story yet"),
+        )
+      } else {
+        ScrollView {
+          VStack(spacing: .none) { for viewer in viewers { card(viewer).id(viewer.user.id) } }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: itemId) { await read() }
+    .topToolbar(TopToolbar(String(localized: "stories.seenBy", args: ["count": "\(total)"], defaultValue: "Seen by {count}")))
+  }
+}
+
+/// `content` with "Seen by" over it while `itemId` names one of the reader's stories (closing it empties `itemId`); a person
+/// pressed in the list closes it and opens their profile.
+public struct StoryViewersHost: View {
+  let content: View
+  @Binding var itemId: String
+  let client: HTTPClient
+  /// The app's path a person opens (`/@handle`).
+  let onLink: (String) -> Void
+
+  public var body: some View {
+    content
+    .sheet(
+      !itemId.isEmpty,
+      {
+        BottomSheet {
+          StoryViewersSheet(
+            client: client,
+            itemId: itemId,
+            onProfile: { handle in
+              itemId = ""
+              onLink("/@\(handle)")
+            },
+          )
+        }
+      },
+      { onDismiss: { itemId = "" } },
+    )
+  }
+}
+
+/// A viewer's heart or emoji at the end of their row; none when they did neither.
+func storyViewerMark(_ viewer: StoryViewerEntry) -> View? {
+  if let emoji = viewer.reaction { return Text(emoji).font(.lg) }
+  if viewer.liked {
+    return Icon(.heartFill)
+      .foregroundStyle(.error)
+      .label(String(localized: "stories.liked", defaultValue: "Liked"))
+  }
+  return none
+}
+
+/// Where a shared post's card goes (BloomSocial's `storySharedActions`): a clip to Clips (`/clips/<id>`), a post to its page, the
+/// author's name to their profile. One set for every surface, set once at the app's root.
+@MainActor
+public func storySharedOpeners() -> StorySharedActions {
+  StorySharedActions(
+    open: { post in push(href: post.video != none ? clipAddress(post.id) : "/p/\(percentEncoded(post.id))") },
+    author: { post in if !post.author.isEmpty { push(href: "/@\(percentEncoded(post.author))") } },
+  )
+}

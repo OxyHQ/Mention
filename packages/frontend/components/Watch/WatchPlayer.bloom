@@ -1,0 +1,181 @@
+// The watch page's player (`components/videos/WatchPlayerSurface.tsx` and `WatchPlaybackVideo.tsx`): a 16:9 box, rounded 16, on
+// black, the video drawn whole in it (`contentFit="contain"`) and playing as the page opens (`autoPlay`), with the platform's
+// controls; behind the post's warning the cover instead, and nothing of the video is requested until it is revealed. One source
+// for the web and Android.
+//
+// The controls are Bloom's player (`.controls(.automatic)`): the progress bar over a toolbar of glass islands, the speed in its
+// settings, full screen. Its autoplay switch is the reader's (`WatchState.autoplay`, kept): on, the end of the video offers the
+// suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there; off (or cancelled), the end screen offers the
+// first few suggestions (`endScreen`, YouTube's), and `onEndScreen` goes to the one pressed. The chapters the description writes split
+// its bar (`WatchVideoSource.chapters`).
+//
+// A public video with no warning (the original's `canContinue`, `dock`) plays on as the reader leaves its page (`WatchPlayerSurface.web.tsx`'s
+// `WatchPlaybackProvider`): its player is the page's for the shell's media dock (BloomUI's `MediaDock`), which draws the same player in the
+// context column under the widgets once the page is covered or has scrolled the picture away, on a window with the column; expand comes back
+// here to the same player, playing on where it is. The player is the dock's when it holds this video (`WatchState.player`).
+//
+// The video's caption tracks (`WatchVideoSource.captions`, Oxy's WebVTT) are the player's: its CC button turns them on and off and the
+// settings' Captions menu picks the language, which stays on for the next video the page plays. The controls speak the reader's language
+// (`.labels`).
+//
+// What the reader watches is reported (`WatchPlaybackVideo`'s `useVideoPlaybackMetrics`, surface `watch`, feed `videos`): from the
+// moment the video is shown to the moment it goes, its first-pass progress from the player's positions; and the view of the post.
+// Where the reader is goes to their watch history (`WatchProgress`: every ten seconds while it plays, and as it goes), unless they
+// paused it; the player starts where the page says (`WatchState.startAt`: a resume point, a link's time, a time pressed).
+
+import AppShell
+import Media
+import Post
+import Profile
+import Session
+import Telemetry
+
+public struct WatchPlayer: View {
+  let video: WatchVideoSource
+  /// Behind the post's warning, until the reader reveals it.
+  var concealed: Bool = false
+  var warning: String = ""
+  var onReveal: () -> Void = {}
+  /// Rounded 16 where it sits in a card of its own; the watch page's runs across its column, square, under the floating toolbar.
+  var rounded: Bool = true
+  /// The suggestion offered when the video ends with autoplay on, and going there.
+  var upNext: VideoUpNext? = none
+  var onAutoplayNext: () -> Void = {}
+  /// The suggestions the end screen offers when no next video counts down (autoplay off, cancelled), and going to one.
+  var endScreen: [VideoUpNext] = []
+  var onEndScreen: (Int) -> Void = { _ in }
+  /// What the shell's dock says of the video when it may play on away from the page: none for a video that may not (a warning, a private
+  /// or direct post: the original's `canContinue`).
+  var dock: WatchDockInfo? = none
+
+  @Environment(\.profileClient) private var client
+  private let state = WatchState.shared
+  private let mediaDock = MediaDock.shared
+  /// The playback measured while the video is shown, for a signed-in reader.
+  @State private var playback: PlaybackSession? = none
+
+  var body: some View {
+    ZStack {
+      if concealed {
+        PostMediaCover(onReveal: onReveal, warning: warning).frame(width: .full, height: .full)
+      } else if let url = URL.parse(video.url) {
+        // The HLS rendition, and the original file behind it played if the rendition fails (one still transcoding). The page's player,
+        // the dock's when it holds this video.
+        Video(player: state.player(watchKey(video), url))
+        .poster(video.poster.flatMap { URL.parse($0) })
+        .fallback(video.fallback)
+        .contentFit(.contain)
+        .controls(.automatic)
+        // Never floats (the original's shared `VideoPlayer`: `allowsPictureInPicture={false}`); only a reel does (`ClipsScreen`).
+        .allowsPictureInPicture(false)
+        .autoplay()
+        .autoplayNext(Binding(get: state.autoplay, set: { on in state.setAutoplay(on) }))
+        .upNext(upNext)
+        .onAutoplayNext { onAutoplayNext() }
+        .endScreen(endScreen)
+        .onEndScreen { index in onEndScreen(index) }
+        .chapters(video.chapters)
+        .captions(video.captions)
+        .labels({
+          play: String(localized: "videos.play", defaultValue: "Play"),
+          pause: String(localized: "videos.pause", defaultValue: "Pause"),
+          seek: String(localized: "videos.playbackPosition", defaultValue: "Playback position"),
+          mute: String(localized: "videos.mute", defaultValue: "Mute"),
+          unmute: String(localized: "videos.unmute", defaultValue: "Unmute"),
+          volume: String(localized: "watch.player.volume", defaultValue: "Volume"),
+          fullscreen: String(localized: "videos.fullscreen", defaultValue: "Full screen"),
+          exitFullscreen: String(localized: "watch.player.exitFullscreen", defaultValue: "Exit full screen"),
+          pictureInPicture: String(localized: "watch.player.pictureInPicture", defaultValue: "Picture in picture"),
+          exitPictureInPicture: String(localized: "watch.player.exitPictureInPicture", defaultValue: "Exit picture in picture"),
+          playbackSpeed: String(localized: "watch.player.playbackSpeed", defaultValue: "Playback speed"),
+          skipBack: String(localized: "videos.backTenSeconds", defaultValue: "Back 10 seconds"),
+          skipForward: String(localized: "videos.forwardTenSeconds", defaultValue: "Forward 10 seconds"),
+          unavailable: String(localized: "videos.unavailable", defaultValue: "Video unavailable"),
+          retry: String.common(.retry),
+          settings: String(localized: "watch.player.settings", defaultValue: "Settings"),
+          captions: String(localized: "watch.player.captions", defaultValue: "Captions"),
+          captionsOff: String(localized: "watch.player.off", defaultValue: "Off"),
+          chapters: String(localized: "watch.player.chapters", defaultValue: "Chapters"),
+          autoplay: String(localized: "watch.player.autoplay", defaultValue: "Autoplay"),
+          upNext: String(localized: "watch.player.upNext", defaultValue: "Up next"),
+          cancel: String.common(.cancel),
+          replay: String(localized: "watch.player.replay", defaultValue: "Replay"),
+          playNext: String(localized: "watch.player.playNow", defaultValue: "Play now"),
+          quality: String(localized: "watch.player.quality", defaultValue: "Quality"),
+          qualityAuto: String(localized: "watch.player.auto", defaultValue: "Auto"),
+          loop: String(localized: "watch.player.loop", defaultValue: "Loop"),
+          sleepTimer: String(localized: "watch.player.sleepTimer", defaultValue: "Sleep timer"),
+          sleepTimerOff: String(localized: "watch.player.off", defaultValue: "Off"),
+          endOfVideo: String(localized: "watch.player.endOfVideo", defaultValue: "End of video"),
+        })
+        .startAt(state.startAt(video.postId))
+        .onTimeUpdate { seconds in
+          playback?.position(seconds)
+          state.playing(video.postId, at: seconds)
+          WatchProgress.shared.played(client, postId: video.postId, mediaIndex: video.mediaIndex, seconds: seconds, duration: video.durationSec ?? 0)
+        }
+        .onEnded { playback?.ended() }
+        // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
+        // player in full screen stays there (never an `.id` that would build it again and drop its full screen).
+        .frame(width: .full, height: .full)
+      }
+    }
+    // `aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-black`.
+    .frame(width: .full)
+    .aspectRatio(16.0 / 9.0)
+    .background(.black)
+    .corner(rounded ? .lg : .none)
+    .clipped()
+    // While the video is shown (revealed): its playback, reported when it goes or another takes its place; and the post's view.
+    .task(id: "\(video.postId):\(video.mediaIndex):\(concealed)") {
+      if concealed { return }
+      let session = PlaybackSession.start(surface: .watch, feedDescriptor: "videos", durationSec: video.durationSec)
+      playback = session
+      // Reported as the task ends: a cancelled task does not run past its `await`, its `defer` does. The history keeps the last position.
+      let watching = video.postId
+      defer {
+        session?.finish()
+        WatchProgress.shared.finish(client, postId: watching)
+      }
+      Telemetry.shared.recordPostView(video.postId)
+      // Whether the reader's history is paused, read once per reader.
+      await WatchProgress.shared.prepare(client, reader: MentionSession.shared.accountId ?? "")
+      await Task.cancellation
+    }
+    // The video the page plays is the dock's to keep while it may play on; one that may not lets the dock's go.
+    .task(id: "\(watchKey(video))|\(concealed)|\(dock?.title ?? "-")") { handOver() }
+    // Scrolled away from the picture, the dock takes it (the original's `dockable` page, past the toolbar).
+    .onVisible(0.1) { shown in mediaDock.sight(watchKey(video), shown) }
+    // Covered by another page or gone, the dock takes it where there is room; in front again, the page draws it.
+    .onScreenFocus { mediaDock.arrive(watchKey(video)) }
+    .onScreenBlur { mediaDock.leave(watchKey(video)) }
+    .onDisappear { mediaDock.leave(watchKey(video)) }
+  }
+
+  /// The page's player handed to the dock, or the dock let go, as the video may play on or not.
+  func handOver() {
+    let key = watchKey(video)
+    guard let words = dock, !concealed, let url = URL.parse(video.url) else {
+      mediaDock.drop(key)
+      return
+    }
+    mediaDock.keep(
+      state.player(key, url),
+      key: key,
+      title: words.title,
+      subtitle: words.author,
+      poster: video.poster,
+      address: words.address,
+    )
+  }
+}
+
+/// What the shell's dock says of a video playing on away from its page: its title, its author and its page's address.
+public struct WatchDockInfo: Equatable {
+  public let title: String
+  public let author: String
+  public let address: String
+}
+
+/// Which video a player plays: the post and which of its media (the dock's key).
+public func watchKey(_ video: WatchVideoSource) -> String { "\(video.postId):\(video.mediaIndex)" }

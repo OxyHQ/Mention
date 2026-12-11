@@ -1,0 +1,98 @@
+// The one gate of whatever only means something with a session (the original's `SignInRequired` of `components/common`, the
+// three-way gate the Notifications, Saved, Lists and create screens share, and the settings pages' own branch). It reads the app's
+// one session, `MentionSession` over the Oxy account, and nothing else:
+//
+//   resolving   the cold boot, before the account is known: a skeleton, never a spinner, and never the prompt flashing for a
+//               reader who is signed in;
+//   signed out  `SignInEmptyState`, whose button opens Oxy's sign-in dialog in place;
+//   signed in   the content, with its own reads (Mention's API as the reader, `\.profileClient`).
+//
+// Two shapes of the one gate: `SessionGate` is a page (a route's screen: the toolbar over the skeleton or the prompt, the screen
+// itself signed in), `SessionGateContent` the same three branches inside a host that already draws the frame (a settings page in
+// the settings dialog). Nothing else draws `SignedOutPage` or `SignInEmptyState`: a page that only ever drew the prompt told a
+// signed-in reader to sign in. `scripts/validate-frontend-session.mjs` holds every screen to this.
+
+import Session
+import SettingsDialog
+
+/// A route's screen that needs a session.
+public struct SessionGate: View {
+  /// The toolbar's title while the session is read and signed out (`lists.title`, `channels.title`, ...).
+  let title: String
+  /// The prompt's title and explanation (`lists.signInRequired`, `lists.signInRequiredDesc`).
+  let label: String
+  var description: String? = none
+  /// The prompt's art; `AccessIllustration` when none.
+  var illustration: View? = none
+  /// What Back says to a screen reader (`common.back` when none).
+  var backLabel: String? = none
+  /// No Back on the toolbar: a page that is a place, with nothing to go back to (`/write`, the original's `onBack` left undefined).
+  var hidesBack: Bool = false
+  /// The whole page while the session is read: the screen's own skeleton page (its toolbar as it will be, so nothing moves when
+  /// the content comes), else the title's toolbar over the form's skeleton (the original's `FormSkeleton`).
+  var pending: View? = none
+  /// The screen a signed-in reader sees, toolbar and all.
+  let content: View
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.signedIn {
+      content
+    } else if session.resolving, let pending {
+      pending
+    } else if session.resolving {
+      ScrollView { FormSkeleton().frame(width: .full) }
+      .topToolbar(
+        TopToolbar(title)
+          .presentation(.floating)
+          .backLabel(backLabel ?? String.common(.back))
+          .navigationBarBackButtonHidden(hidesBack)
+          .inPage(),
+      )
+    } else {
+      SignedOutPage(
+        title: title,
+        label: label,
+        description: description,
+        illustration: illustration,
+        backLabel: backLabel,
+        hidesBack: hidesBack,
+        onSignIn: { MentionSession.shared.signIn() },
+      )
+    }
+  }
+}
+
+/// The same gate inside a host that draws its own frame (a settings page): the skeleton, the prompt or the content.
+public struct SessionGateContent: View {
+  /// The prompt's title and explanation.
+  let label: String
+  var description: String? = none
+  /// The prompt's art; `AccessIllustration` when none.
+  var illustration: View? = none
+  /// What the host draws while the session is read (the settings pages' `SettingsSkeleton`, a list's `ListSkeleton`).
+  var skeleton: View? = none
+  /// What Sign in does before Oxy's dialog opens (the settings dialog closes first, so the two never stack).
+  var beforeSignIn: () -> Void = {}
+  /// What a signed-in reader sees.
+  let content: View
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.signedIn {
+      content
+    } else if session.resolving {
+      if let skeleton { skeleton } else { FormSkeleton() }
+    } else {
+      SignInEmptyState(
+        label: label,
+        description: description,
+        illustration: illustration,
+        onSignIn: {
+          beforeSignIn()
+          MentionSession.shared.signIn()
+        },
+      )
+    }
+  }
+}

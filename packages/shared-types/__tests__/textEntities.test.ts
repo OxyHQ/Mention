@@ -536,7 +536,6 @@ describe('Hermes safety', () => {
   // literals, so neither is a boot crash, but it means "zero escapes in the
   // bundle" is not an assertion anyone can hold. The closure walk above is the
   // strongest honest version: zero in everything THIS package ships.
-  // `bun run check:bundle-escapes` re-runs the real-bundle attribution.
 });
 
 // --- shape -------------------------------------------------------------------

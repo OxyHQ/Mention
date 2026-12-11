@@ -41,6 +41,18 @@ function packageScripts() {
   }
 }
 
+/**
+ * Whether a changed file reaches the Android app's build: the app's sources (not a web-only
+ * alternative, `X.web.bloom`, nor a test), its manifest, its assets and the shared wire types.
+ */
+export function reachesAndroid(file) {
+  if (file.startsWith('packages/shared-types/')) return true;
+  if (!file.startsWith('packages/frontend/')) return false;
+  if (/\.(web|test)\.bloom$/.test(file)) return false;
+  if (/\.mdx?$/.test(file)) return false;
+  return true;
+}
+
 /** The checks, each with the changed files that make it relevant. */
 export function buildChecks(scripts, hasFile = existsSync) {
   const checks = [
@@ -72,6 +84,24 @@ export function buildChecks(scripts, hasFile = existsSync) {
       name: 'Secret scan',
       when: () => true,
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
+    });
+  }
+  // The Bloom app against Bloom's origin/main and oxy's and Gemies' origin/bloom, as the beta deploy builds it
+  // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
+  // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
+  // where the Android toolchain is installed), as android-kotlin-bloom.yml does.
+  if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/frontend/bloom.json')) {
+    checks.push({
+      name: 'Bloom app against Bloom main and origin/bloom',
+      when: (files) => files.some((f) => f.startsWith('packages/frontend/')),
+      command: (files) => [
+        'bash',
+        [
+          'scripts/check-bloom-against-origin.sh',
+          '--hook',
+          ...(files.some(reachesAndroid) ? ['--android'] : []),
+        ],
+      ],
     });
   }
   const only = (re) => (files) => files.filter((f) => re.test(f));

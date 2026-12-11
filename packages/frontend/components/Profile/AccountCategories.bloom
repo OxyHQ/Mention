@@ -1,0 +1,84 @@
+// An account's categories (`utils/accountCategories.ts`, `hooks/useAccountCategoryLabel.ts`), as pure
+// Bloom: the same file on the web and on Android. What a channel, an organization, a project or a
+// bot IS, as a list of Oxy's ids with the primary first.
+//
+// The whole model rests on ONE fact: the stored value is an ORDERED list of ids and element 0 is the
+// primary category. There is no sibling `primaryCategory` field at Oxy, so nothing here may sort and
+// nothing may reorder a list on its way to a view. The values are ids, never labels, so the reader's
+// language wins over the writer's: each id is named by `accounts.accountCategory.<id>` of the
+// catalogs, Oxy's own words (`accountCategoryLabel` of `@oxy.so/core`).
+
+/// Every category Oxy names (`ACCOUNT_CATEGORY_IDS` of `@oxy.so/contracts`), withdrawn ids included:
+/// an account that still carries one keeps showing it.
+let ACCOUNT_CATEGORY_IDS: [String] = [
+  "news",
+  "politics",
+  "business",
+  "startup",
+  "finance",
+  "crypto",
+  "marketplace",
+  "retail",
+  "real_estate",
+  "agency",
+  "landlord",
+  "cooperative",
+  "architecture",
+  "technology",
+  "software",
+  "ai",
+  "security",
+  "automation",
+  "science",
+  "education",
+  "books",
+  "health",
+  "fitness",
+  "sports",
+  "gaming",
+  "music",
+  "film",
+  "podcast",
+  "art",
+  "photography",
+  "comedy",
+  "food",
+  "travel",
+  "fashion",
+  "home_garden",
+  "diy",
+  "automotive",
+  "animals",
+  "family",
+  "nonprofit",
+  "government",
+  "community",
+  "activism",
+  "environment",
+  "religion",
+  "other",
+]
+
+/// Whether this build can put a label on `id`. A stored id can be one this build has never heard of
+/// (the vocabulary grows at Oxy), and the account is not wrong for having it.
+func isKnownAccountCategoryId(_ id: String) -> Bool { ACCOUNT_CATEGORY_IDS.contains(id) }
+
+/// The PRIMARY category to show, or none when there is none to name. When element 0 is an id this
+/// build cannot name, the answer is none, NOT the next element: the line means "this account's
+/// primary category", and filling it with another the account also has would state something false.
+public func primaryAccountCategoryId(_ ids: [String]?) -> String? {
+  guard let first = ids?.first else { return none }
+  return isKnownAccountCategoryId(first) ? first : none
+}
+
+/// Every stored id this build can name, in STORED ORDER: filtered, never sorted, since the order is
+/// what carries the primary.
+public func nameableAccountCategoryIds(_ ids: [String]?) -> [String] {
+  (ids ?? []).filter { isKnownAccountCategoryId($0) }
+}
+
+/// An id named in the reader's language (`accountCategoryLabel`). Total over the ids this build
+/// knows; ask `isKnownAccountCategoryId` first.
+public func accountCategoryLabel(_ id: String) -> String {
+  String(localized: "accounts.accountCategory.\(id)")
+}

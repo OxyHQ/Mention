@@ -1,0 +1,7 @@
+import Core
+import Search
+
+/// Who to follow's newest people (`/explore/who-to-follow/new`), a page under that tab of Explore.
+struct ExploreNewUsers: View {
+  var body: some View { RoutedTab(key: EXPLORE_NEWEST) }
+}

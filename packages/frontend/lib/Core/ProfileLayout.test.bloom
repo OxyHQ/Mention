@@ -1,0 +1,19 @@
+import Core
+
+test("a profile is standard until its owner chooses Publication, an organization's included") {
+  #expect(profileLayout(kind: "personal", isFederated: false, stored: none) == "standard")
+  #expect(profileLayout(kind: "organization", isFederated: false, stored: none) == "standard")
+  #expect(profileLayout(kind: "organization", isFederated: false, stored: "publication") == "publication")
+  #expect(profileLayout(kind: "personal", isFederated: false, stored: "magazine") == "standard")
+}
+
+test("a former Mention channel is a publication unless its operators chose the standard page") {
+  #expect(profileLayout(kind: "channel", isFederated: false, stored: none) == "publication")
+  #expect(profileLayout(kind: "channel", isFederated: false, stored: "standard") == "standard")
+  #expect(profileIsPublication(kind: "channel", isFederated: false, stored: none))
+}
+
+test("a remote account is always standard, whatever is stored") {
+  #expect(profileLayout(kind: "channel", isFederated: true, stored: none) == "standard")
+  #expect(!profileIsPublication(kind: "personal", isFederated: true, stored: "publication"))
+}

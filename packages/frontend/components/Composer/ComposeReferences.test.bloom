@@ -1,0 +1,174 @@
+// The live room, the show, Mercaria's items and the job a post points at, held to the original's `buildMainPost`,
+// `buildThreadPost`, `buildAttachmentsPayload`, `roomContent`, `buildCreatePayload` and the pickers' readers: every request is
+// checked as the JSON that would leave, nothing is sent.
+
+import Composer
+
+let T3 = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
+
+func sent(_ boxes: [ComposeBox], mode: ComposeMode = .thread) -> JSONValue? {
+  composeRequest(boxes, mode: mode, options: ComposeRootOptions(), now: T3)?.body
+}
+
+test("a room goes as content.room with its card, trimmed, and alone is a post") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.room = ComposeRoom(roomId: "r1", title: "  Late show ", status: "scheduled", topic: " Music ", host: "u1")
+  #expect(composeBoxHasContent(b))
+  let content = sent([b])?["content"]
+  #expect(content?["room"]?["roomId"]?.string == "r1")
+  #expect(content?["room"]?["title"]?.string == "Late show")
+  #expect(content?["room"]?["topic"]?.string == "Music")
+  #expect(content?["room"]?["status"]?.string == "scheduled")
+  #expect(content?["attachments"]?.array?.map { $0["type"]?.string ?? "" } == ["room"])
+  #expect(!composeHasRoom(ComposeRoom(roomId: "r1", title: "  ")))
+}
+
+test("a show goes by its id only, as content.podcast and a podcast card with the id") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.text = "Listen"
+  b.podcastId = "show-9"
+  let content = sent([b])?["content"]
+  #expect(JSON.stringify(content?["podcast"] ?? JSONValue.null) == "{\"syraPodcastId\":\"show-9\"}")
+  let card = content?["attachments"]?.array?.first
+  #expect(card?["type"]?.string == "podcast")
+  #expect(card?["id"]?.string == "show-9")
+}
+
+test("Mercaria items go as { kind, id }, each once, four at most, each its own card by reference") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  let shoe = composeCommerceKey(kind: "product", id: "p 1")
+  #expect(shoe == "mercaria:product:p%201")
+  #expect(composeCommerceRef(shoe)?.1 == "p 1")
+  #expect(composeCommerceRef("mercaria:store:x") == none)
+  b.commerce = [shoe, shoe, composeCommerceKey(kind: "collection", id: "c"), "nope"]
+  let content = sent([b])?["content"]
+  let refs = content?["commerce"]?.array ?? []
+  #expect(refs.count == 2)
+  #expect(refs[0]["kind"]?.string == "product")
+  #expect(refs[0]["id"]?.string == "p 1")
+  let cards = content?["attachments"]?.array ?? []
+  #expect(cards.map { $0["type"]?.string ?? "" } == ["commerce", "commerce"])
+  #expect(cards[0]["id"]?.string == shoe)
+  let many = ["a", "b", "c", "d", "e"].map { composeCommerceKey(kind: "product", id: $0) }
+  #expect(composeCommerceKeys(many).count == COMPOSE_MAX_COMMERCE)
+}
+
+/// The store's job as sent: posting as oneself, then as an organization.
+@MainActor
+func jobAsSent() -> (Bool, JSONValue?, Bool, JSONValue?) {
+  let store = ComposeStore()
+  store.setJob(ComposeJob(id: "job-1", title: "Engineer"))
+  let mine = (store.canAttachJob, store.request(now: T3)?.body["content"]?["job"])
+  store.setPublishAs(ComposeAccount(id: "org-1", kind: "organization", username: "acme", name: "Acme"))
+  store.setJob(ComposeJob(id: "job-1", title: "Engineer"))
+  return (mine.0, mine.1, store.canAttachJob, store.request(now: T3)?.body["content"]?["job"])
+}
+
+test("a job goes by its id as content.job, and only on the root while it goes out as an employer") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.job = ComposeJob(id: "job-1", title: "Engineer", employerName: "Acme", employerOxyUserId: "org-1")
+  let content = sent([b])?["content"]
+  #expect(JSON.stringify(content?["job"] ?? JSONValue.null) == "{\"mentionJobId\":\"job-1\"}")
+  #expect(content?["attachments"]?.array?.first?["id"]?.string == "job-1")
+  let wire = await jobAsSent()
+  #expect(!wire.0)
+  #expect(wire.1 == none)
+  #expect(wire.2)
+  #expect(wire.3?["mentionJobId"]?.string == "job-1")
+}
+
+test("the cards keep the original's default order: article, event, room, show, job, items, place, sources, files") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.media = [ComposeMedia(id: "m", kind: .image)]
+  b.room = ComposeRoom(roomId: "r", title: "Room")
+  b.podcastId = "s"
+  b.commerce = [composeCommerceKey(kind: "product", id: "p")]
+  b.location = ComposeLocation(latitude: 1.0, longitude: 2.0)
+  b.article = ComposeArticle(title: "A", body: "")
+  let types = sent([b])?["content"]?["attachments"]?.array?.map { $0["type"]?.string ?? "" }
+  #expect(types == ["article", "room", "podcast", "commerce", "location", "media"])
+  // An order the author arranged is kept.
+  b = composeMoving(b, COMPOSE_ROOM_KEY, left: true)
+  #expect(sent([b])?["content"]?["attachments"]?.array?.first?["type"]?.string == "room")
+}
+
+test("a thread's later box carries its own room, show and items") {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.text = "One"
+  var next = ComposeBox(id: "thread-1")
+  next.room = ComposeRoom(roomId: "r2", title: "Two")
+  next.podcastId = "s2"
+  next.commerce = [composeCommerceKey(kind: "collection", id: "c2")]
+  let posts = sent([root, next])?["posts"]?.array ?? []
+  #expect(posts.count == 2)
+  #expect(posts[1]["content"]?["room"]?["roomId"]?.string == "r2")
+  #expect(posts[1]["content"]?["podcast"]?["syraPodcastId"]?.string == "s2")
+  #expect(posts[1]["content"]?["commerce"]?.array?.first?["kind"]?.string == "collection")
+}
+
+test("an edit sends the Mercaria items it keeps, whole") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.text = "Edited"
+  b.commerce = [composeCommerceKey(kind: "product", id: "p")]
+  let body = composeEditRequest(b, postId: "post-1", scheduledAt: none).body
+  #expect(body["content"]?["commerce"]?.array?.first?["id"]?.string == "p")
+  b.commerce = []
+  #expect(composeEditRequest(b, postId: "post-1", scheduledAt: none).body["content"]?["commerce"]?.array?.count == 0)
+}
+
+test("a room is created as the original's payload: a broadcast lets only the invited speak") {
+  let body = composeRoomRequest(title: " Night ", description: "", topic: "Music", type: "broadcast", speakers: "everyone", record: true)
+  #expect(body["title"]?.string == "Night")
+  #expect(body["speakerPermission"]?.string == "invited")
+  #expect(body["type"]?.string == "broadcast")
+  #expect(body["ownerType"]?.string == "profile")
+  #expect(body["recordingEnabled"]?.bool == true)
+  #expect(body["description"] == none)
+  #expect(body["topic"]?.string == "Music")
+  let talk = composeRoomRequest(title: "T", description: " About ", topic: "", type: "talk", speakers: "followers", record: false)
+  #expect(talk["speakerPermission"]?.string == "followers")
+  #expect(talk["description"]?.string == "About")
+  #expect(talk["topic"] == none)
+}
+
+test("the room Syra answers is read under room, data or itself, by _id too, and refused without a status") {
+  let wrapped = try! JSON.parse("{\"room\":{\"_id\":\"r9\",\"title\":\"Hi\",\"host\":\"u\",\"status\":\"scheduled\",\"topic\":\"AI\"}}")
+  #expect(composeCreatedRoom(wrapped)?.roomId == "r9")
+  #expect(composeCreatedRoom(wrapped)?.topic == "AI")
+  let bare = try! JSON.parse("{\"id\":\"r1\",\"title\":\"Hi\",\"host\":\"u\",\"status\":\"live\"}")
+  #expect(composeCreatedRoom(bare)?.status == "live")
+  let broken = try! JSON.parse("{\"id\":\"r1\",\"title\":\"Hi\",\"host\":\"u\"}")
+  #expect(composeCreatedRoom(broken) == none)
+}
+
+test("the pickers read their pages: the catalog's offset by its page size, Mercaria's cursor, the employer's own jobs") {
+  let shows = composeShowsPage(try! JSON.parse("{\"data\":[{\"syraPodcastId\":\"a\",\"title\":\"A\"},{\"title\":\"no id\"}],\"pagination\":{\"hasMore\":true,\"offset\":0,\"limit\":20}}"))
+  #expect(shows.0.count == 1)
+  #expect(shows.1)
+  #expect(shows.2 == 20)
+  let page = composeCommercePage(try! JSON.parse("{\"items\":[{\"ref\":{\"kind\":\"product\",\"id\":\"p\"},\"title\":\"Shoe\"}],\"nextCursor\":\"n\"}"))
+  #expect(page.0.first?.id == "mercaria:product:p")
+  #expect(page.1 == "n")
+  let jobs = composeJobs(
+    try! JSON.parse("{\"jobs\":[{\"id\":\"j1\",\"title\":\"A\",\"employerOxyUserId\":\"org\",\"status\":\"paused\"},{\"id\":\"j2\",\"employerOxyUserId\":\"other\"}]}"),
+    employer: "org",
+    employerName: "Acme",
+  )
+  #expect(jobs.count == 1)
+  #expect(jobs[0].status == "paused")
+  #expect(jobs[0].employerName == "Acme")
+}
+
+test("a draft keeps the room, the show, the items and the root's job") {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.room = ComposeRoom(roomId: "r", title: "Room", status: "live")
+  root.podcastId = "s"
+  root.commerce = [composeCommerceKey(kind: "product", id: "p")]
+  root.job = ComposeJob(id: "j", title: "Job", employerName: "Acme")
+  let draft = ComposeSavedDraft(id: "draft_1", boxes: [root])
+  let back = composeDraftFrom(composeDraftJSON(draft))
+  #expect(back?.root.room?.status == "live")
+  #expect(back?.root.podcastId == "s")
+  #expect(back?.root.commerce == root.commerce)
+  #expect(back?.root.job?.employerName == "Acme")
+}

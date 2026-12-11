@@ -648,10 +648,10 @@
       "editingNotice": "Вы редактируете опубликованный пост. Ограничения по времени нет, а изменение попадёт в публичную историю исправлений этого поста."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Прикрепить вакансию",
+      "title": "Прикрепить вакансию",
+      "loadError": "Не удалось загрузить ваши вакансии",
+      "empty": "У {{employer}} пока нет вакансий. Сначала создайте вакансию в панели «Вакансии»."
     },
     "errors": {
       "publishFailedDetail": "Не удалось опубликовать пост. {{detail}}",
@@ -690,7 +690,8 @@
       "addMoreOptions": "Можно добавить ещё до 2 вариантов",
       "create": "Создать опрос",
       "minOptions": "Нужно минимум 2 варианта",
-      "question": "Вопрос опроса"
+      "question": "Вопрос опроса",
+      "option": "Вариант {{index}}"
     },
     "media": {
       "imageAttached": "Изображение прикреплено",
@@ -717,7 +718,10 @@
       "nobody": "Никто",
       "allowQuotes": "Разрешить цитирование",
       "anyoneCanInteract": "Взаимодействовать может кто угодно",
-      "limited": "Взаимодействие ограничено"
+      "limited": "Взаимодействие ограничено",
+      "followers": "Ваши подписчики",
+      "following": "Люди, на которых вы подписаны",
+      "mentioned": "Упомянутые вами люди"
     },
     "minutesAgo_few": "{{count}} минуты назад",
     "minutesAgo_many": "{{count}} минут назад",
@@ -738,7 +742,32 @@
     "compactLimitHint": "Краткий ответ может содержать не более {{max}} символов. Разверните редактор, чтобы написать больше.",
     "characterCountLabel": "Символы",
     "characterCountValue": "{{count}} из {{max}} символов",
-    "expand": "Открыть полный редактор"
+    "expand": "Открыть полный редактор",
+    "mentionSuggestions": "Люди",
+    "room": {
+      "title": "Создать комнату",
+      "type": "Тип комнаты",
+      "talk": "Беседа",
+      "talkDesc": "Открытый разговор",
+      "stage": "Сцена",
+      "stageDesc": "Панельная дискуссия",
+      "broadcast": "Трансляция",
+      "broadcastDesc": "Один для многих",
+      "titleLabel": "Название *",
+      "titlePlaceholder": "О чём ваша комната?",
+      "topic": "Тема",
+      "description": "Описание",
+      "descriptionPlaceholder": "Расскажите, чего ждать...",
+      "speakers": "Кто может говорить?",
+      "speakersEveryone": "Все",
+      "speakersFollowing": "Те, на кого вы подписаны",
+      "speakersInvited": "Только приглашённые спикеры",
+      "record": "Автозапись",
+      "recordHint": "Записывать звук, когда комната в эфире (до 1 ч, хранится 6 месяцев)",
+      "create": "Создать комнату",
+      "creating": "Создание...",
+      "createFailed": "Не удалось создать комнату. Проверьте подключение и что вы вошли в аккаунт, и попробуйте снова."
+    }
   },
   "post": {
     "loadFailed": "Не удалось загрузить публикацию",
@@ -746,6 +775,7 @@
     "restrictedNotice": "Модерация ограничила этот пост. Другие люди его не видят.",
     "threadPosition": "Публикация {{index}} из {{total}} в ветке",
     "viewConversation": "Посмотреть обсуждение",
+    "showThisThread": "Показать эту ветку",
     "threadContinuation": "Продолжение ветки ({{count}})",
     "repostOptions": "Настройки репоста",
     "repost": "Репост",
@@ -854,10 +884,22 @@
     "inCommunity": "в !{{handle}}",
     "sources": "Источники",
     "imageWithoutAlt": "Изображение",
-    "openPost": "Открыть публикацию"
+    "openPost": "Открыть публикацию",
+    "poll": {
+      "ended": "Завершён",
+      "active": "Идёт",
+      "votes_one": "{{count}} голос",
+      "votes_few": "{{count}} голоса",
+      "votes_many": "{{count}} голосов",
+      "votes_other": "{{count}} голоса"
+    },
+    "share": {
+      "sharedPost": "{{who}} поделился(-ась) постом"
+    }
   },
   "navigation": {
     "menu": "Меню навигации",
+    "close": "Закрыть навигацию",
     "profile": "Профиль"
   },
   "error": {
@@ -988,7 +1030,8 @@
       "posts": "Посты",
       "replies": "Ответы",
       "media": "Медиа",
-      "videos": "Видео",
+      "watch": "Смотреть",
+      "clips": "Клипы",
       "likes": "Нравится",
       "reposts": "Репосты",
       "mentions": "Упоминания",
@@ -997,7 +1040,8 @@
       "lists": "Списки",
       "starter_packs": "Стартовые наборы",
       "jobs": "Jobs",
-      "experience": "Опыт работы"
+      "experience": "Опыт работы",
+      "playlists": "Плейлисты"
     },
     "stats": {
       "posts_one": "Пост",
@@ -1085,7 +1129,8 @@
       "share": "Поделиться…",
       "copyLinkFailed": "Не удалось скопировать ссылку",
       "more": "Другие действия для @{{handle}}",
-      "askAlia": "Спросить Алию о @{{handle}}"
+      "askAlia": "Спросить Алию о @{{handle}}",
+      "analytics": "Аналитика"
     },
     "allo": {
       "notInstalled": "Allo не установлен. Установите Allo, чтобы написать @{{handle}}, или продолжите в браузере."
@@ -1100,6 +1145,12 @@
         "subtitle": "Здесь появятся видео, которыми поделится этот аккаунт."
       }
     },
+    "clips": {
+      "empty": {
+        "title": "Клипов пока нет",
+        "subtitle": "Здесь появятся вертикальные видео, которыми делится этот аккаунт."
+      }
+    },
     "bio": {
       "readMore": "Читать далее"
     },
@@ -1110,7 +1161,8 @@
     "blocked": "@{{username}} заблокирован",
     "feeds": {
       "empty": "Лент пока нет",
-      "emptyDescription": "Здесь появятся ленты, опубликованные этим аккаунтом."
+      "emptyDescription": "Здесь появятся ленты, опубликованные этим аккаунтом.",
+      "untitled": "Без названия"
     },
     "lists": {
       "empty": "Списков пока нет",
@@ -1229,10 +1281,30 @@
       "website": "Сайт",
       "trust": "Доверие",
       "trustScore": "Процент доверия",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "Он/его",
+        "she_her": "Она/её",
+        "they_them": "Они/их",
+        "he_they": "Он/они",
+        "she_they": "Она/они",
+        "it_its": "Оно/его"
+      }
     },
     "connections": {
       "whoMayKnow": "Возможно, вы знакомы"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Плейлистов пока нет",
+        "subtitle": "Здесь появятся открытые плейлисты этого аккаунта."
+      }
+    },
+    "videoSort": {
+      "label": "Сортировка видео",
+      "recent": "Новые",
+      "popular": "Популярные",
+      "oldest": "Старые"
     }
   },
   "podcast": {
@@ -1264,7 +1336,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "Адрес API",
       "systemInfo": "Системная информация",
-      "title": "О приложении"
+      "title": "О приложении",
+      "unknown": "Неизвестно"
     },
     "sections": {
       "supportFeedback": "Поддержка и отзывы"
@@ -1330,6 +1403,12 @@
       "content": "Контент",
       "showSensitiveContent": "Показывать деликатный контент",
       "showSensitiveContentDesc": "Деликатные посты и посты 18+ никогда не появляются в ваших лентах. Они остаются видны в профиле автора.",
+      "showFediverse": "Аккаунты из федиверса в рекомендациях",
+      "showFediverseDesc": "Показывать аккаунты из Mastodon и других инстансов федиверса",
+      "showAgents": "ИИ-агенты в рекомендациях",
+      "showAgentsDesc": "Показывать аккаунты ботов на основе ИИ",
+      "showAutomated": "Автоматические аккаунты в рекомендациях",
+      "showAutomatedDesc": "Показывать аккаунты с запланированными публикациями и на основе лент",
       "searchEngines": "Показывать в поисковых системах",
       "searchEnginesDesc": "Разрешите поисковым системам, например Google, показывать ваш профиль и посты в результатах поиска. Если выключить, они останутся публичными в Mention.",
       "showLikes": "Показывать мои лайки в профиле",
@@ -1422,7 +1501,9 @@
         "section": "Статистика использования",
         "title": "Делиться анонимной статистикой использования",
         "description": "Анонимно учитывает посещения профилей и переходы по ссылкам с этого устройства. Хранятся только суммы за день, а не то, кто вы. Выключено, пока вы не включите."
-      }
+      },
+      "watchHistory": "История просмотра",
+      "watchHistoryDesc": "Смотрите, приостанавливайте или очищайте просмотренные видео"
     },
     "livePresence": {
       "title": "Статус в эфире",
@@ -1491,7 +1572,12 @@
       "notSet": "Не указано",
       "linksCount": "Ссылок: {{count}}",
       "signInRequired": "Войдите, чтобы настроить профиль",
-      "signInRequiredDesc": "Выберите оформление профиля и акцентный цвет."
+      "signInRequiredDesc": "Выберите оформление профиля и акцентный цвет.",
+      "layout": "Оформление профиля",
+      "layoutStandard": "Стандартное",
+      "layoutStandardDescription": "Баннер сверху, на который заходит фото профиля.",
+      "layoutPublication": "Издание",
+      "layoutPublicationDescription": "Имя по центру, без баннера. На издание подписываются, не подписываясь на тех, кто для него пишет."
     },
     "profile": {
       "bio": "О себе",
@@ -1552,7 +1638,11 @@
         "mostRecentDesc": "Сначала самые новые посты",
         "mostEngagedDesc": "Показывать посты с наибольшей вовлечённостью",
         "balancedDesc": "Сбалансированное сочетание свежего и интересного",
-        "diverseDesc": "Максимальное разнообразие авторов и тем"
+        "diverseDesc": "Максимальное разнообразие авторов и тем",
+        "mostRecent": "Самое новое",
+        "mostEngaged": "Самое обсуждаемое",
+        "balanced": "Сбалансированно",
+        "diverse": "Разнообразно"
       },
       "resetToDefaults": "Сбросить настройки",
       "resetToDefaultsMessage": "Вернуть все настройки ленты к значениям по умолчанию?",
@@ -1571,7 +1661,15 @@
     "accessibility": {
       "interaction": "Взаимодействие",
       "title": "Доступность",
-      "media": "Медиа"
+      "media": "Медиа",
+      "haptics": "Тактильный отклик",
+      "hapticsDescription": "Вибрация при взаимодействии",
+      "hapticsUnavailable": "Доступно в мобильном приложении.",
+      "videoAutoplay": "Автовоспроизведение видео",
+      "videoAutoplayDescription": "Видео, которые вы запускаете сами, воспроизводятся всегда.",
+      "autoplayAlways": "Всегда",
+      "autoplayWifi": "Только по Wi-Fi",
+      "autoplayNever": "Никогда"
     },
     "debug": "Отладка",
     "interests": {
@@ -1621,7 +1719,9 @@
       "sortReplies": "Сортировать ответы",
       "title": "Настройки тредов",
       "treeView": "Древовидный вид",
-      "treeViewDesc": "Показывать ответы в виде дерева"
+      "treeViewDesc": "Показывать ответы в виде дерева",
+      "voteStyleHeart": "Сердце",
+      "voteStylePill": "Голос за/против"
     },
     "uploadHeader": "Загрузить изображение шапки",
     "uploadHeaderHint": "Рекомендуется: 1500x500 пикс.",
@@ -1631,7 +1731,141 @@
     "saveFailed": "Не удалось сохранить настройки. Попробуйте ещё раз."
   },
   "liveRooms": {
-    "liveBadge": "ЭФИР"
+    "liveBadge": "ЭФИР",
+    "topics": {
+      "gaming": "Игры",
+      "art": "Искусство",
+      "education": "Образование",
+      "health": "Здоровье",
+      "culture": "Культура",
+      "crypto": "Криптовалюты",
+      "ai": "ИИ"
+    },
+    "create": {
+      "scheduleMissing": "Укажите время начала, чтобы запланировать комнату.",
+      "startFailed": "Комната создана, но запустить её не удалось",
+      "schedule": "Запланировать (необязательно)",
+      "schedulePlaceholder": "например, 2024-03-20 14:00",
+      "startNow": "Начать сейчас",
+      "scheduleRoom": "Запланировать комнату"
+    },
+    "insights": {
+      "current": "Сейчас",
+      "peak": "Пик",
+      "totalJoined": "Всего присоединилось",
+      "breakdown": "Разбивка",
+      "tags": "Теги",
+      "details": "Подробности",
+      "started": "Начало"
+    },
+    "speakers": "Спикеры",
+    "listeners": "Слушатели",
+    "stream": {
+      "copy": "Копировать: {{label}}",
+      "copied": "Скопировано: {{label}}",
+      "started": "Трансляция запущена",
+      "startFailed": "Не удалось запустить трансляцию",
+      "keyFailed": "Не удалось создать ключ трансляции",
+      "urlRequired": "Укажите URL трансляции",
+      "infoUpdated": "Сведения о трансляции обновлены",
+      "infoUpdateFailed": "Не удалось обновить сведения о трансляции",
+      "uploadFailed": "Не удалось загрузить изображение",
+      "urlPlaceholder": "URL трансляции (m3u8, Icecast и т. п.)",
+      "rtmpUrl": "RTMP-адрес",
+      "keyLabel": "Ключ трансляции",
+      "rtmpHint": "Укажите их в OBS или в своём приложении для трансляций. Звук появится в комнате, как только вы начнёте трансляцию.",
+      "regenerate": "Создать новый ключ",
+      "generating": "Создание ключа трансляции...",
+      "infoSection": "Сведения о трансляции (необязательно)",
+      "cover": "Обложка",
+      "save": "Сохранить сведения о трансляции",
+      "start": "Начать трансляцию",
+      "title": "Настройка трансляции",
+      "urlTab": "URL трансляции",
+      "externalTab": "Внешнее приложение",
+      "stopped": "Трансляция остановлена",
+      "stopFailed": "Не удалось остановить трансляцию",
+      "queueFinished": "Очередь подкастов закончилась",
+      "skipped": "Переключено на следующий выпуск",
+      "skipFailed": "Не удалось переключиться на следующий выпуск",
+      "untitled": "Прямая трансляция",
+      "skip": "Следующий выпуск",
+      "stop": "Остановить трансляцию"
+    },
+    "startFailed": "Не удалось запустить комнату",
+    "cannotStart": "Эту комнату нельзя запустить",
+    "settings": {
+      "recordingStarted": "Запись начата",
+      "recordingSaved": "Запись сохранена",
+      "startRecordingFailed": "Не удалось начать запись",
+      "stopRecordingFailed": "Не удалось остановить запись",
+      "deleted": "Комната удалена",
+      "deleteFailed": "Не удалось удалить комнату",
+      "title": "Настройки комнаты",
+      "recording": "Запись",
+      "recordingNow": "Идёт запись (не более 1 ч)",
+      "recordingHint": "Записывать звук комнаты для повтора",
+      "stop": "Остановить",
+      "start": "Начать",
+      "delete": "Удалить комнату",
+      "deleteHint": "Удалить эту комнату навсегда"
+    },
+    "host": "Ведущий",
+    "speaker": "Спикер",
+    "stopFailed": "Не удалось завершить сеанс",
+    "nowLive": "Комната в эфире!",
+    "collapse": "Свернуть",
+    "scheduledBadge": "ЗАПЛАНИРОВАНО",
+    "recBadge": "ЗАП",
+    "endedBadge": "ЗАВЕРШЕНО",
+    "end": "Завершить",
+    "starting": "Запуск...",
+    "goLive": "Выйти в эфир",
+    "micDenied": "Доступ к микрофону запрещён. Разрешите микрофон в настройках браузера, чтобы говорить.",
+    "listenersCount": "Слушатели ({{count}})",
+    "participantsCount": "Участники ({{count}})",
+    "requests": "Запросы на выступление",
+    "approve": "Одобрить",
+    "deny": "Отклонить",
+    "controls": {
+      "mute": "Выкл. микрофон",
+      "unmute": "Вкл. микрофон",
+      "request": "Попросить",
+      "stream": "Трансляция",
+      "leave": "Выйти"
+    },
+    "joinLive": "Присоединиться к эфиру",
+    "startRoom": "Запустить комнату",
+    "notStarted": "Комната ещё не началась",
+    "endRoom": "Завершить комнату",
+    "hasEnded": "Эта комната завершена",
+    "endFailed": "Не удалось завершить комнату",
+    "peakListeners": "Пик слушателей",
+    "totalJoined": "Всего присоединилось",
+    "roomEnded": "Комната завершена",
+    "inRoom_one": "{{count}} в комнате",
+    "inRoom_few": "{{count}} в комнате",
+    "inRoom_many": "{{count}} в комнате",
+    "inRoom_other": "{{count}} в комнате",
+    "speakingCount_one": "{{count}} говорит",
+    "speakingCount_few": "{{count}} говорят",
+    "speakingCount_many": "{{count}} говорят",
+    "speakingCount_other": "{{count}} говорят",
+    "listeningCount_one": "{{count}} слушает",
+    "listeningCount_few": "{{count}} слушают",
+    "listeningCount_many": "{{count}} слушают",
+    "listeningCount_other": "{{count}} слушают",
+    "listeningWithHost_one": "{{count}} слушает · {{host}}",
+    "listeningWithHost_few": "{{count}} слушают · {{host}}",
+    "listeningWithHost_many": "{{count}} слушают · {{host}}",
+    "listeningWithHost_other": "{{count}} слушают · {{host}}",
+    "list": {
+      "create": "Создать",
+      "empty": "Нет доступных комнат",
+      "emptyDescription": "Создайте комнату, чтобы начать живой аудиоразговор, или запланируйте его на потом",
+      "liveSubtitle": "Присоединяйтесь к разговору",
+      "scheduledSubtitle": "Запланированные комнаты"
+    }
   },
   "common": {
     "copied": "Скопировано",
@@ -1639,12 +1873,9 @@
       "terms": "Условия использования",
       "privacy": "Политика конфиденциальности"
     },
-    "remove": "Удалить",
     "tryAgain": "Попробовать снова",
     "loadMore": "Загрузить ещё",
     "saving": "Сохранение...",
-    "cancel": "Отмена",
-    "save": "Сохранить",
     "clear": "Очистить",
     "reset": "Сбросить",
     "success": "Готово",
@@ -1652,15 +1883,10 @@
     "options": "Параметры",
     "clearAll": "Очистить всё",
     "cleared": "Очищено",
-    "edit": "Изменить",
-    "back": "Назад",
-    "retry": "Повторить",
-    "delete": "Удалить",
     "sendFeedback": "Отправить",
     "goBack": "Назад",
     "create": "Создать",
     "discard": "Не сохранять",
-    "done": "Готово",
     "follow": "Подписаться",
     "following": "Вы подписаны",
     "send": "Отправить",
@@ -1668,8 +1894,6 @@
     "unknown": "неизвестно",
     "someone": "Кто-то",
     "close": "Закрыть",
-    "add": "Add",
-    "loading": "Loading…",
     "view": "View",
     "actions": "Действия",
     "manage": "Управление",
@@ -1678,8 +1902,14 @@
       "offline": "Нет соединения. Проверьте сеть и попробуйте снова."
     },
     "reply": "Ответить",
-    "search": "Поиск",
-    "showMore": "Показать ещё"
+    "showMore": "Показать ещё",
+    "moveLeft": "Переместить влево",
+    "moveRight": "Переместить вправо",
+    "searching": "Поиск…",
+    "noResults": "Ничего не найдено",
+    "invalidDate": "Недопустимая дата",
+    "openOnWeb": "Открыть на mention.org",
+    "comingToApp": "Этот экран скоро появится в приложении."
   },
   "fediverse": {
     "sheet": {
@@ -1805,7 +2035,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Новый пост",
-    "communities": "Сообщества"
+    "communities": "Сообщества",
+    "chat": "Чат"
   },
   "header": {
     "askAlia": "Спросить Alia"
@@ -1813,7 +2044,8 @@
   "rightBar": {
     "about": "О нас",
     "oxyTerms": "Условия Oxy",
-    "cookies": "Cookie"
+    "cookies": "Cookie",
+    "madeWith": "Сделано с ❤️ на 🌎 в Oxy™."
   },
   "agora": {
     "noParticipants": "Пока нет участников",
@@ -1848,7 +2080,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Список"
+      "title": "Список",
+      "loadError": "Не удалось загрузить список",
+      "notFound": "Список не найден"
     },
     "tabs": {
       "posts": "Посты",
@@ -1915,7 +2149,14 @@
       "followed": "Списки, на которые вы подписаны"
     },
     "signInRequired": "Войдите, чтобы пользоваться списками",
-    "signInRequiredDesc": "Списки объединяют аккаунты, которые вы хотите читать вместе. Созданные вами и отслеживаемые списки появятся здесь."
+    "signInRequiredDesc": "Списки объединяют аккаунты, которые вы хотите читать вместе. Созданные вами и отслеживаемые списки появятся здесь.",
+    "untitled": "Список без названия",
+    "card": {
+      "by": "Список от @{{user}}",
+      "moderationBy": "Список модерации от @{{user}}"
+    },
+    "byName": "Список от {{name}}",
+    "shareTitle": "Посмотрите этот список"
   },
   "feeds": {
     "marketplace": {
@@ -1930,7 +2171,24 @@
         "topics": "Темы",
         "reviews": "Отзывы"
       },
-      "reviewPlaceholder": "Поделитесь мнением об этой ленте (необязательно)"
+      "reviewPlaceholder": "Поделитесь мнением об этой ленте (необязательно)",
+      "starsOutOfFive": "{{rating}} из 5 звёзд",
+      "rating": "Оценка",
+      "shareMessage": "Посмотрите «{{title}}» в Mention!",
+      "reviewSubmitted": "Отзыв отправлен",
+      "reviewFailed": "Не удалось отправить отзыв",
+      "openInfo": "Открыть информацию о ленте",
+      "pin": "Закрепить ленту",
+      "unpin": "Открепить ленту",
+      "loadMoreReviews": "Загрузить ещё отзывы",
+      "by": "Автор",
+      "reportPrompt": "Что-то не так? Сообщите нам.",
+      "report": "Пожаловаться на ленту",
+      "reportSubmitted": "Жалоба отправлена",
+      "stars_one": "{{count}} звезда",
+      "stars_few": "{{count}} звезды",
+      "stars_many": "{{count}} звёзд",
+      "stars_other": "{{count}} звезды"
     },
     "builder": {
       "notAllowed": "Вы не можете редактировать эту ленту.",
@@ -1966,7 +2224,8 @@
       "saved": "Лента сохранена",
       "saveFailed": "Не удалось сохранить ленту",
       "signInRequired": "Войдите, чтобы создать ленту",
-      "signInRequiredDesc": "Собственные ленты сохраняются в вашем аккаунте, чтобы их можно было закреплять и делиться ими."
+      "signInRequiredDesc": "Собственные ленты сохраняются в вашем аккаунте, чтобы их можно было закреплять и делиться ими.",
+      "removeAccount": "Убрать {{user}}"
     },
     "untitled": "Лента",
     "title": "Ленты",
@@ -2207,7 +2466,24 @@
       "people_many": "{{count}} человек пишут"
     },
     "subscriberCount_few": "{{count}} подписчика",
-    "subscriberCount_many": "{{count}} подписчиков"
+    "subscriberCount_many": "{{count}} подписчиков",
+    "card": {
+      "by": "Лента от @{{user}}",
+      "pinnedBy_one": "Закрепил {{count}} пользователь",
+      "pinnedBy_few": "Закрепили {{count}} пользователя",
+      "pinnedBy_many": "Закрепили {{count}} пользователей",
+      "pinnedBy_other": "Закрепили {{count}} пользователя"
+    },
+    "pinNamed": "Закрепить «{{name}}»",
+    "unpinNamed": "Открепить «{{name}}»",
+    "memberCount_one": "{{count}} участник",
+    "memberCount_few": "{{count}} участника",
+    "memberCount_many": "{{count}} участников",
+    "memberCount_other": "{{count}} участника",
+    "likeCount_one": "{{count}} отметка «нравится»",
+    "likeCount_few": "{{count}} отметки «нравится»",
+    "likeCount_many": "{{count}} отметок «нравится»",
+    "likeCount_other": "{{count}} отметки «нравится»"
   },
   "starterPacks": {
     "title": "Стартовые наборы",
@@ -2228,7 +2504,61 @@
       "newPack": "Новый стартовый набор",
       "loadError": "Не удалось загрузить ваши стартовые наборы",
       "toggleFailed": "Что-то пошло не так"
-    }
+    },
+    "form": {
+      "name": "Название",
+      "namePlaceholder": "например: Люди из IT, на которых стоит подписаться",
+      "addAccountsCount": "Добавить аккаунты ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Редактировать стартовый набор",
+      "loadError": "Не удалось загрузить этот стартовый набор",
+      "notOwner": "Можно редактировать только свои стартовые наборы",
+      "limit": "В стартовом наборе может быть до {{max}} аккаунтов",
+      "updated": "Стартовый набор обновлён",
+      "updateFailed": "Не удалось обновить стартовый набор",
+      "deleteTitle": "Удалить стартовый набор?",
+      "deleteMessage": "Набор будет удалён навсегда. Это действие нельзя отменить.",
+      "deleteFailed": "Не удалось удалить стартовый набор",
+      "added": "Добавлен",
+      "memberAdded": "{{name}} добавлен",
+      "addMember": "Добавить {{name}}",
+      "alreadyAdded": "{{name}} уже добавлен",
+      "removeMember": "Убрать {{name}}",
+      "descriptionPlaceholder": "О чём этот стартовый набор?",
+      "full": "Этот стартовый набор заполнен. Уберите аккаунт, чтобы добавить другой.",
+      "membersCount": "Участники ({{count}})",
+      "emptyMembers": "Найдите людей выше, чтобы добавить их в этот стартовый набор",
+      "delete": "Удалить стартовый набор"
+    },
+    "detail": {
+      "title": "Стартовый набор",
+      "accounts": "Аккаунты в этом наборе",
+      "loadError": "Не удалось загрузить стартовый набор",
+      "joined_one": "Присоединился {{count}}",
+      "joined_few": "Присоединились {{count}}",
+      "joined_many": "Присоединились {{count}}",
+      "joined_other": "Присоединились {{count}}"
+    },
+    "new": "Новый",
+    "emptyDescription": "Создайте стартовый набор, чтобы помочь другим находить интересные аккаунты",
+    "emptyExplore": "Создайте первый стартовый набор и помогите другим находить интересные аккаунты",
+    "card": {
+      "byYou": "Ваш стартовый набор",
+      "by": "Стартовый набор @{{user}}"
+    },
+    "accountCount_one": "{{count}} аккаунт",
+    "accountCount_few": "{{count}} аккаунта",
+    "accountCount_many": "{{count}} аккаунтов",
+    "accountCount_other": "{{count}} аккаунта",
+    "usedBy_one": "Использует {{count}} человек",
+    "usedBy_few": "Используют {{count}} человека",
+    "usedBy_many": "Используют {{count}} человек",
+    "usedBy_other": "Используют {{count}} человека",
+    "spotsLeft_one": "Осталось {{count}} место",
+    "spotsLeft_few": "Осталось {{count}} места",
+    "spotsLeft_many": "Осталось {{count}} мест",
+    "spotsLeft_other": "Осталось {{count}} места"
   },
   "moderation": {
     "show": "Показывать",
@@ -2368,7 +2698,19 @@
   "report": {
     "contextPlaceholder": "Опишите подробнее...",
     "failed": "Не удалось отправить жалобу.",
-    "thankYou": "Спасибо, что помогаете сохранять безопасность сообщества."
+    "thankYou": "Спасибо, что помогаете сохранять безопасность сообщества.",
+    "chooseReason": "Выберите хотя бы одну причину жалобы:",
+    "details": "Дополнительные сведения (необязательно)",
+    "submit": "Отправить жалобу",
+    "categories": {
+      "spam": "Спам",
+      "hate_speech": "Разжигание ненависти",
+      "harassment": "Преследование или травля",
+      "misinformation": "Дезинформация",
+      "explicit_content": "Откровенный контент",
+      "child_safety": "Безопасность детей",
+      "other": "Другое"
+    }
   },
   "widgets": {
     "emptyTrends": "Сейчас нет популярных тем",
@@ -2439,10 +2781,10 @@
       "operatorOnly": "Статистику этого канала видит только оператор"
     },
     "writers": {
-      "caption": "Люди, которых этот канал указал в своих постах.",
+      "caption": "Люди, которых это издание указало в своих постах.",
       "lastWrote": "Последний пост: {{time}}",
       "empty": "Авторов пока нет",
-      "emptyDetail": "Этот канал называет автора каждого поста. Пока ничего не опубликовано."
+      "emptyDetail": "Это издание называет автора каждого поста. Пока ничего не опубликовано."
     },
     "explainer": {
       "title": "О каналах",
@@ -2462,7 +2804,8 @@
       "back": "Назад",
       "done": "Понятно",
       "cancel": "Отмена"
-    }
+    },
+    "mentionChannels": "Каналы Mention"
   },
   "labelers": {
     "by": "от",
@@ -2586,6 +2929,9 @@
   "replyPreferences": {
     "linear": "Линейно",
     "replySorting": "Сортировка ответов",
+    "sortTop": "Сначала лучшие ответы",
+    "sortOldest": "Сначала старые ответы",
+    "sortNewest": "Сначала новые ответы",
     "showRepliesAs": "Показывать ответы",
     "threaded": "Ветками"
   },
@@ -3013,6 +3359,18 @@
     "unsave": "Убрать из сохранённого",
     "share": "Поделиться",
     "sendInAllo": "Отправить в Allo",
+    "askAlia": "Спросить Алию об этом видео",
+    "askAliaPrompt": "Расскажи об этом видео в Mention: «{{title}}» ({{link}})",
+    "fromAuthor": "От {{name}}",
+    "related": "Связанное",
+    "followerCount_one": "{{formattedCount}} подписчик",
+    "followerCount_few": "{{formattedCount}} подписчика",
+    "followerCount_many": "{{formattedCount}} подписчиков",
+    "followerCount_other": "{{formattedCount}} подписчика",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_few": "{{formattedCount}} Boost",
+    "boostCount_many": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "Для вас",
       "following": "Подписки"
@@ -3160,7 +3518,8 @@
       "hashtags": "Хештеги",
       "lists": "Списки",
       "saved": "Сохранённое",
-      "starterPacks": "Стартовые наборы"
+      "starterPacks": "Стартовые наборы",
+      "videos": "Видео"
     },
     "sections": {
       "posts": "Посты",
@@ -3169,7 +3528,8 @@
       "hashtags": "Хештеги",
       "lists": "Списки",
       "saved": "Сохранённое",
-      "starterPacks": "Стартовые наборы"
+      "starterPacks": "Стартовые наборы",
+      "videos": "Видео"
     },
     "external": {
       "follow": "Подписаться",
@@ -3185,6 +3545,30 @@
     "suggestions": {
       "goToProfile": "Перейти к @{{handle}}",
       "completeOperator": "Дополнить {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Фильтры",
+      "active": "Применённые фильтры",
+      "uploadDate": "Дата загрузки",
+      "duration": "Длительность",
+      "orientation": "Ориентация",
+      "sortBy": "Сортировка",
+      "anyTime": "За всё время",
+      "anyDuration": "Любая длительность",
+      "anyOrientation": "Любая ориентация",
+      "short": "Менее 4 минут",
+      "medium": "4–20 минут",
+      "long": "Более 20 минут",
+      "hour": "За последний час",
+      "today": "Сегодня",
+      "week": "На этой неделе",
+      "month": "В этом месяце",
+      "year": "В этом году",
+      "relevance": "По релевантности",
+      "date": "По дате загрузки",
+      "views": "По числу просмотров",
+      "landscape": "Горизонтальные",
+      "vertical": "Вертикальные"
     }
   },
   "connections": {
@@ -3211,7 +3595,8 @@
     "trendHidden": "Тренд скрыт",
     "roomHidden": "Комната скрыта",
     "linkCopied": "Ссылка скопирована в буфер обмена",
-    "shareFailed": "Не удалось поделиться. Попробуйте снова."
+    "shareFailed": "Не удалось поделиться. Попробуйте снова.",
+    "moreOptions": "Другие параметры"
   },
   "user": {
     "unknown": "Неизвестный пользователь"
@@ -3398,6 +3783,56 @@
     "title": "Категории",
     "primary": "Основная"
   },
+  "accounts": {
+    "accountCategory": {
+      "news": "Новости",
+      "politics": "Политика и общество",
+      "business": "Бизнес",
+      "startup": "Стартапы и предпринимательство",
+      "finance": "Финансы и инвестиции",
+      "crypto": "Криптовалюты и Web3",
+      "marketplace": "Маркетплейсы и объявления",
+      "retail": "Ритейл и онлайн-торговля",
+      "real_estate": "Недвижимость",
+      "agency": "Агентство недвижимости",
+      "landlord": "Аренда и управление недвижимостью",
+      "cooperative": "Жилищный кооператив",
+      "architecture": "Архитектура и строительство",
+      "technology": "Технологии",
+      "software": "ПО и разработка",
+      "ai": "ИИ и машинное обучение",
+      "security": "Безопасность и конфиденциальность",
+      "automation": "Автоматизация и инструменты",
+      "science": "Наука и исследования",
+      "education": "Образование и обучение",
+      "books": "Книги и литература",
+      "health": "Здоровье и медицина",
+      "fitness": "Фитнес и благополучие",
+      "sports": "Спорт",
+      "gaming": "Игры и киберспорт",
+      "music": "Музыка",
+      "film": "Кино и ТВ",
+      "podcast": "Подкасты и аудио",
+      "art": "Искусство и дизайн",
+      "photography": "Фотография",
+      "comedy": "Юмор",
+      "food": "Еда и напитки",
+      "travel": "Путешествия и места",
+      "fashion": "Мода и красота",
+      "home_garden": "Дом и сад",
+      "diy": "Своими руками",
+      "automotive": "Автомобили",
+      "animals": "Животные и питомцы",
+      "family": "Семья и дети",
+      "nonprofit": "НКО и благотворительность",
+      "government": "Госорганы и госсектор",
+      "community": "Местное сообщество",
+      "activism": "Активизм и защита интересов",
+      "environment": "Экология и устойчивое развитие",
+      "religion": "Религия и духовность",
+      "other": "Другое"
+    }
+  },
   "camera": {
     "permissionTitle": "Let Mention use the camera",
     "permissionBody": "Photos and videos you take here are only posted when you choose to.",
@@ -3424,7 +3859,9 @@
     "publishFailed": "Не удалось подтвердить публикацию. Проверьте свои публикации, прежде чем повторить попытку. Снимок остался здесь.",
     "preparing": "Подготовка…",
     "recordingFailed": "Не удалось записать видео. Попробуйте ещё раз.",
-    "open": "Открыть камеру"
+    "open": "Открыть камеру",
+    "stopRecording": "Остановить запись",
+    "shutterVideo": "Нажмите для фото, удерживайте для видео"
   },
   "jobs": {
     "detail": {
@@ -3561,6 +3998,7 @@
       "backToEdit": "Edit",
       "submit": "Submit application",
       "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "signInRequired": "Войдите, чтобы откликнуться",
       "addLink": "Add a link",
       "attachResume": "Attach a resume",
       "review": "Review and submit"
@@ -3587,7 +4025,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Войдите, чтобы публиковать вакансии",
-    "signInRequiredDesc": "Вакансии публикуются от имени организации или проекта, которыми вы управляете."
+    "signInRequiredDesc": "Вакансии публикуются от имени организации или проекта, которыми вы управляете.",
+    "workplace": {
+      "onsite": "В офисе",
+      "hybrid": "Гибрид",
+      "remote": "Удалённо"
+    },
+    "employment": {
+      "fullTime": "Полная занятость",
+      "partTime": "Частичная занятость",
+      "contract": "Контракт",
+      "temporary": "Временная работа",
+      "internship": "Стажировка",
+      "volunteer": "Волонтёрство",
+      "perDiem": "Посуточно",
+      "other": "Другое"
+    },
+    "interval": {
+      "hour": "Час",
+      "day": "День",
+      "week": "Неделя",
+      "month": "Месяц",
+      "year": "Год"
+    },
+    "salary": {
+      "upTo": "До {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Мошенничество",
+      "discriminatory": "Дискриминация",
+      "alreadyFilled": "Вакансия уже закрыта",
+      "duplicate": "Повторное объявление",
+      "misleading": "Вводящая в заблуждение информация",
+      "other": "Другое"
+    },
+    "status": {
+      "paused": "Приостановлена",
+      "closed": "Закрыта",
+      "expired": "Истекла",
+      "draft": "Черновик"
+    }
   },
   "notFound": {
     "title": "Этой страницы не существует",
@@ -3615,39 +4092,39 @@
     "free": "Бесплатно"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending",
-    "attendance_few": "{{count}} attending",
-    "attendance_many": "{{count}} attending"
+    "title": "Событие",
+    "loading": "Загрузка события…",
+    "unavailable": "Это событие недоступно.",
+    "retry": "Повторить",
+    "cancelled": "Это событие отменено.",
+    "signIn": "Войдите, чтобы зарегистрироваться",
+    "privacy": "По умолчанию участие скрыто. Организаторы видят полный список участников.",
+    "public": "Показывать меня публично",
+    "visible": "Ваше участие видно всем.",
+    "private": "Ваше участие скрыто.",
+    "saveVisibility": "Сохранить видимость",
+    "register": "Зарегистрироваться",
+    "withdraw": "Отменить моё участие",
+    "fullRoster": "Все участники (только для организаторов)",
+    "publicRoster": "Публичные участники",
+    "rosterFailed": "Не удалось загрузить участников.",
+    "attendee": "Участник",
+    "privateLabel": "Скрыто",
+    "more": "Загрузить ещё",
+    "edit": "Изменить событие",
+    "cancel": "Отменить событие",
+    "cancelWarning": "Отмена необратима. Участники получат уведомление.",
+    "confirmCancel": "Подтвердить отмену",
+    "keep": "Оставить событие",
+    "failed": "Не удалось сохранить. Возможно, мест нет, регистрация закрыта или событие изменилось. Обновите страницу и попробуйте снова.",
+    "noticeUpdated": "обновил(а) событие, в котором вы участвуете",
+    "noticeCancelled": "отменил(а) событие, в котором вы участвуете",
+    "capacity": "Вместимость (оставьте пустым, если без ограничений)",
+    "manage": "Управление описанием и участниками события",
+    "attendance_one": "{{count}} участник",
+    "attendance_other": "{{count}} участника",
+    "attendance_few": "{{count}} участника",
+    "attendance_many": "{{count}} участников"
   },
   "safety": {
     "contentUnavailable": "Этот контент недоступен",
@@ -3707,7 +4184,13 @@
       "starterPacks": "Стартовые наборы"
     },
     "trending": {
-      "title": "Сейчас в трендах"
+      "title": "Сейчас в трендах",
+      "empty": "Нет популярных тем",
+      "yesterday": "Вчера",
+      "dayTrends_one": "{{date}} · {{count}} тренд",
+      "dayTrends_few": "{{date}} · {{count}} тренда",
+      "dayTrends_many": "{{date}} · {{count}} трендов",
+      "dayTrends_other": "{{date}} · {{count}} тренда"
     }
   },
   "discovery": {
@@ -3729,7 +4212,10 @@
       "valueProp": "Подписывайтесь на людей в Mention и по всему федиверсу с одного аккаунта.",
       "subtitle": "Узнайте, что происходит в мире прямо сейчас.",
       "title": "Войти в Mention",
-      "withOxy": "Войти через Oxy"
+      "withOxy": "Войти через Oxy",
+      "commonsMissing": "Нет Commons? Установите приложение, чтобы войти с вашим Oxy ID.",
+      "failed": "Не удалось выполнить вход. Попробуйте ещё раз.",
+      "signOutFailed": "Не удалось выйти. Попробуйте ещё раз."
     },
     "banner": {
       "continueWithOxy": "Продолжить с Oxy",
@@ -3759,14 +4245,46 @@
       "loadError": "Не удалось загрузить стартовые подборки.",
       "signInToFollow": "Войдите, чтобы подписаться на стартовую подборку.",
       "followAll": "Подписаться на всех",
-      "followingAll": "Вы подписаны на всех"
+      "followingAll": "Вы подписаны на всех",
+      "followNamed": "Подписаться на {{name}}",
+      "peopleError": "Не удалось загрузить рекомендации.",
+      "packMembers_one": "{{count}} аккаунт",
+      "packMembers_few": "{{count}} аккаунта",
+      "packMembers_many": "{{count}} аккаунтов",
+      "packMembers_other": "{{count}} аккаунта",
+      "selected_one": "Подписок: {{count}}",
+      "selected_few": "Подписок: {{count}}",
+      "selected_many": "Подписок: {{count}}",
+      "selected_other": "Подписок: {{count}}"
     },
     "profile": {
       "title": "Сделайте профиль своим",
       "description": "Добавьте фото и описание, чтобы люди знали, на кого подписываются.",
       "heading": "Ваш профиль",
       "body": "Фото и короткое описание помогают людям подписаться на вас в ответ. Изменить их можно в любой момент в настройках.",
-      "edit": "Редактировать профиль"
+      "edit": "Редактировать профиль",
+      "bioPlaceholder": "Здесь будет ваше описание.",
+      "photoSet": "Добавлено"
+    },
+    "notNow": "Не сейчас",
+    "preview": "Предпросмотр",
+    "peek": {
+      "title": "Ваша лента пока что",
+      "empty": "Выберите тему, чтобы увидеть, как складывается ваша лента.",
+      "none": "Постов на эти темы пока нет. Попробуйте другую."
+    },
+    "done": {
+      "title": "Всё готово",
+      "body": "Ваша лента готова. Интересы и подписки можно изменить в любое время.",
+      "cta": "Перейти в ленту",
+      "topics_one": "{{count}} тема",
+      "topics_few": "{{count}} темы",
+      "topics_many": "{{count}} тем",
+      "topics_other": "{{count}} темы",
+      "people_one": "{{count}} человек",
+      "people_few": "{{count}} человека",
+      "people_many": "{{count}} человек",
+      "people_other": "{{count}} человека"
     }
   },
   "privateMentions": {
@@ -3876,5 +4394,608 @@
       "reportsError": "Не удалось загрузить отчёты.",
       "unavailable": "Эта информация недоступна."
     }
+  },
+  "stories": {
+    "actionFailed": "Не получилось. Попробуйте ещё раз.",
+    "close": "Закрыть",
+    "create": {
+      "add": "Добавить",
+      "badLink": "Это не похоже на ссылку",
+      "change": "Изменить",
+      "closeFriends": "Только близкие друзья",
+      "failed": "Не удалось опубликовать историю. Попробуйте ещё раз.",
+      "gallery": "Галерея",
+      "link": "Добавить ссылку",
+      "linkField": "example.com",
+      "mention": "Упомянуть кого-нибудь",
+      "mentionSearch": "Поиск людей",
+      "preview": "Ваша история",
+      "removeHint": "Нажмите на упоминание или ссылку, чтобы убрать",
+      "share": "Опубликовать",
+      "shared": "Ваша история опубликована",
+      "sharing": "Публикация…",
+      "text": "Текст",
+      "title": "Новая история",
+      "words": "Ваш текст",
+      "wordsPlaceholder": "Начните печатать…",
+      "cardHint": "Перетащите, чтобы переместить, сведите пальцы, чтобы изменить размер",
+      "face": {
+        "modern": "Современный",
+        "strong": "Жирный",
+        "serif": "С засечками",
+        "typewriter": "Печатная машинка",
+        "neon": "Неон",
+        "classic": "Классический"
+      },
+      "plateSolid": "Сплошной фон",
+      "plateTranslucent": "Полупрозрачный фон",
+      "plateNone": "Без фона",
+      "alignStart": "По началу",
+      "alignEnd": "По концу",
+      "alignCenter": "По центру",
+      "done": "Готово",
+      "textSize": "Размер",
+      "sticker": {
+        "location": "Место",
+        "mention": "@упоминание",
+        "music": "Музыка",
+        "photo": "Фото",
+        "gif": "GIF",
+        "addYours": "Твоя очередь",
+        "frames": "Рамки",
+        "reveal": "Раскрыть",
+        "addYoursMusic": "Твоя очередь с музыкой",
+        "questions": "Вопросы",
+        "avatar": "Аватар",
+        "addYoursTemplates": "Шаблоны «Твоя очередь»",
+        "emoji": "Эмодзи-реакция",
+        "poll": "Опрос",
+        "link": "Ссылка",
+        "slider": "Эмодзи-шкала",
+        "hashtag": "#хештег",
+        "countdown": "Обратный отсчёт",
+        "sticker": "Стикер"
+      },
+      "oneOfEach": "В истории может быть только один такой",
+      "noAvatar": "Сначала добавьте фото профиля",
+      "gifs": "GIF",
+      "stickers": "Стикеры",
+      "traySearch": "Поиск",
+      "pollOptions": "Добавьте в опрос от двух до четырёх вариантов",
+      "countdownWhen": "Дайте название и выберите время в будущем",
+      "placeSearch": "Поиск мест",
+      "noPlaces": "Места не найдены",
+      "noPeople": "Никого не найдено",
+      "prompt": "Призыв",
+      "addYoursMusicPlaceholder": "Добавьте свою песню лета",
+      "songStart": "Начало с",
+      "otherSong": "Выбрать другую песню",
+      "songSearch": "Поиск музыки",
+      "noSongs": "Песни не найдены",
+      "stopSnippet": "Стоп",
+      "playSnippet": "Слушать",
+      "pollQuestion": "Вопрос",
+      "pollQuestionPlaceholder": "Задайте вопрос…",
+      "pollOption": "Вариант {n}",
+      "pollAdd": "Добавить вариант",
+      "sliderQuestion": "Вопрос",
+      "sliderPlaceholder": "Задайте вопрос…",
+      "countdownName": "Название отсчёта",
+      "countdownPlaceholder": "День запуска",
+      "countdownDay": "День",
+      "camera": "Камера",
+      "frameCaption": "Подпись",
+      "frameCaptionPlaceholder": "Добавьте подпись",
+      "hashtagPlaceholder": "#хештег",
+      "questionPrompt": "Вопрос",
+      "questionPlaceholder": "Задайте мне вопрос",
+      "addYoursPlaceholder": "Покажите, что видите прямо сейчас",
+      "templatePlaceholder": "Сделайте по-своему",
+      "templateHint": "Участники начнут с макета этой истории",
+      "revealPrompt": "Призыв",
+      "revealPlaceholder": "Угадай, что это 👀",
+      "revealHint": "История будет размыта, пока вам не напишут сообщение",
+      "full": "В эту историю больше нельзя добавить такие",
+      "draftSaved": "Черновик сохранён",
+      "discardTitle": "Удалить эту историю?",
+      "discardMessage": "Сохраните её как черновик, чтобы закончить позже.",
+      "discard": "Удалить",
+      "keepEditing": "Продолжить",
+      "ground": "Сменить цвет",
+      "removeMedia": "Убрать изображение",
+      "draw": "Рисовать",
+      "saveDraft": "Сохранить черновик",
+      "yourStory": "Ваша история",
+      "draftRestored": "Черновик восстановлен",
+      "brush": {
+        "marker": "Маркер",
+        "highlighter": "Выделитель",
+        "neon": "Неон",
+        "eraser": "Ластик",
+        "pen": "Ручка"
+      },
+      "drawSurface": "Рисуйте на истории",
+      "undo": "Отменить",
+      "brushWidth": "Размер кисти",
+      "allStickers": "Все стикеры",
+      "faces": "Шрифты",
+      "colours": "Цвета",
+      "shareTitle": "Поделиться в",
+      "yourStoryDetail": "Все, кто видит ваши истории",
+      "closeFriendsDetail": "Только люди из списка близких друзей",
+      "save": "Сохранить",
+      "more": "Ещё",
+      "fewerTools": "Показать меньше инструментов",
+      "moreTools": "Показать больше инструментов",
+      "mentionShort": "Упомянуть",
+      "closeFriendsShort": "Близкие друзья",
+      "dropOnlyMedia": "Перетащите фото или видео",
+      "effects": "Эффекты",
+      "saveToPhotos": "Сохранить",
+      "saveFailed": "Не удалось сохранить историю",
+      "savedToPhotos": "Сохранено в ваши фото",
+      "addCaption": "Добавьте подпись…"
+    },
+    "delete": {
+      "message": "Она будет удалена для всех.",
+      "title": "Удалить эту историю?"
+    },
+    "highlight": {
+      "archiveEmpty": "Историй пока нет",
+      "archiveEmptyDesc": "Истории, которыми вы делитесь, остаются здесь после того, как исчезнут, — их можно добавить в актуальное.",
+      "cover": "Обложка",
+      "coverUpload": "Выбрать изображение",
+      "delete": "Удалить из актуального",
+      "deleteLastMessage": "Это единственная история в подборке, поэтому подборка будет удалена. История останется в вашем архиве.",
+      "deleteMessage": "Его истории останутся в вашем архиве.",
+      "deleteTitle": "Удалить эту подборку?",
+      "edit": "Изменить подборку",
+      "newTitle": "Новое актуальное",
+      "next": "Далее",
+      "remove": "Убрать из подборки",
+      "removeMessage": "Она останется в вашем архиве.",
+      "removeTitle": "Убрать эту историю из подборки?",
+      "saveFailed": "Не удалось сохранить подборку. Попробуйте ещё раз.",
+      "selected": "Выбрано: {count}",
+      "titleLabel": "Название"
+    },
+    "highlightLabel": "{title}, актуальное",
+    "highlightNew": "Новое",
+    "highlightNewLabel": "Новое актуальное",
+    "highlights": "Актуальное",
+    "like": "Нравится",
+    "liked": "Понравилось",
+    "live": "ЭФИР",
+    "loading": "Загрузка историй",
+    "menu": {
+      "delete": "Удалить историю",
+      "mute": "Скрыть истории"
+    },
+    "more": "Ещё",
+    "mute": "Выключить звук",
+    "muted": "Вы больше не увидите их истории в ленте",
+    "next": "Следующая история",
+    "noViewers": "Эту историю ещё никто не видел",
+    "now": "сейчас",
+    "pick": "Истории",
+    "position": "История {index} из {count}",
+    "previous": "Предыдущая история",
+    "react": "Реакция",
+    "reactionSent": "Реакция отправлена",
+    "replySent": "Ответ отправлен лично",
+    "seenBy": "Просмотров: {count}",
+    "send": "Отправить",
+    "sendMessage": "Отправить сообщение",
+    "share": "Поделиться",
+    "story": "История",
+    "tileLabel": "История {name}",
+    "tray": "Истории",
+    "unlike": "Убрать отметку",
+    "unmute": "Включить звук",
+    "unseenLabel": "История {name}, не просмотрена",
+    "viewer": "Истории",
+    "yours": "Ваша история",
+    "addToStory": "Добавить в историю",
+    "watchFullClip": "Смотреть клип целиком",
+    "viewPost": "Открыть публикацию",
+    "sharedUnavailable": "Этот клип недоступен",
+    "openShared": "Открыть клип",
+    "camera": {
+      "explainTitle": "Поделитесь моментом в истории",
+      "explainMessage": "Mention использует камеру, чтобы снимать фото для вашей истории. Ничего не записывается, пока вы не нажмёте на спуск.",
+      "allow": "Разрешить камеру",
+      "gallery": "Выбрать из галереи",
+      "blockedTitle": "Доступ к камере выключен",
+      "blockedMessage": "Разрешите Mention использовать камеру в настройках телефона или выберите фото из галереи.",
+      "openSettings": "Открыть настройки",
+      "signInTitle": "Войдите, чтобы делиться историями",
+      "signInMessage": "Ваши истории видят те, кто на вас подписан.",
+      "signIn": "Войти",
+      "title": "Камера историй",
+      "close": "Закрыть камеру",
+      "torch": "Фонарик",
+      "shutter": "Сделать фото",
+      "flip": "Сменить камеру",
+      "flashOn": "Вспышка включена",
+      "flashAuto": "Автовспышка",
+      "flashOff": "Вспышка выключена",
+      "settings": "Настройки камеры",
+      "create": "Создать",
+      "layout": "Макет",
+      "handsFree": "Без рук",
+      "railLess": "Меньше инструментов",
+      "railMore": "Больше инструментов",
+      "layoutCount": "Фото: {count}",
+      "modeClip": "КЛИП",
+      "modeLive": "ЭФИР",
+      "modeStory": "ИСТОРИЯ",
+      "frontFirst": "Начинать с фронтальной камеры",
+      "frontFirstDetail": "Камера открывается, глядя на вас",
+      "recordSound": "Записывать звук",
+      "recordSoundDetail": "Видео, снятые с удержанием затвора, сохраняют звук",
+      "haptics": "Вибрация",
+      "hapticsDetail": "Лёгкий отклик, когда стикер встаёт на место",
+      "backToCamera": "Камера",
+      "addToStory": "Добавить в историю",
+      "recents": "Недавние",
+      "boomerang": "Бумеранг",
+      "loopFailed": "Не удалось создать бумеранг. Попробуйте ещё раз."
+    },
+    "sticker": {
+      "reveal": "Раскрыть",
+      "frames": "Рамки",
+      "addYours": "Твоя очередь",
+      "poll": "Опрос",
+      "questions": "Вопросы",
+      "slider": "Эмодзи-шкала",
+      "countdown": "Обратный отсчёт",
+      "askMe": "Задайте мне вопрос"
+    },
+    "attribution": "{sticker} от Mention",
+    "addYoursApp": "Участвуйте в приложении Mention",
+    "answer": {
+      "field": "Ваш ответ",
+      "placeholder": "Напишите что-нибудь…",
+      "private": "Ваш ответ увидит только автор, если не поделится им."
+    },
+    "responses": {
+      "title": "Ответы · {count}",
+      "share": "Поделиться",
+      "hide": "Скрыть",
+      "none": "Ответов пока нет"
+    },
+    "addYours": {
+      "count": "Участников: {count} · начал(а) {name}",
+      "none": "Станьте первым участником"
+    },
+    "answerSent": "Ответ отправлен",
+    "reminderSet": "Мы напомним, когда отсчёт закончится",
+    "liveSetup": {
+      "titleNeeded": "Добавьте название, чтобы начать эфир",
+      "everyone": "Все",
+      "followers": "Люди, на которых вы подписаны",
+      "invited": "Приглашённые",
+      "addTitle": "Добавьте название…",
+      "whoSpeaks": "Кто может говорить",
+      "goLive": "Начать эфир",
+      "audioRoom": "Ваш эфир — это аудиокомната"
+    }
+  },
+  "videoUpload": {
+    "signIn": "Войдите, чтобы загружать видео",
+    "signInDesc": "Чтобы загрузить и опубликовать видео, нужно войти в аккаунт.",
+    "pickTitle": "Загрузите видео",
+    "pickDescription": "Вертикальные видео появляются в разделе «Клипы», горизонтальные — в разделе «Смотреть». Видео остаётся закрытым, пока вы его не опубликуете.",
+    "pickFailed": "Не удалось открыть выбор файлов",
+    "notVideo": "Выберите видеофайл",
+    "preview": "Ваше видео",
+    "preparing": "Подготовка… {{percent}}",
+    "sending": "Загрузка… {{percent}}",
+    "checking": "Проверка загрузки…",
+    "done": "Загрузка завершена",
+    "progress": "Ход загрузки",
+    "cancel": "Отменить загрузку",
+    "retry": "Попробовать снова",
+    "failed": "Загрузка прервалась. Попробуйте снова, чтобы продолжить её.",
+    "quotaExceeded": "Ваше хранилище Oxy заполнено. Освободите место и попробуйте снова.",
+    "tooLarge": "Это видео слишком большое для загрузки.",
+    "blocked": "Это видео нельзя загрузить.",
+    "unreadable": "Не удаётся прочитать этот файл. Выберите другое видео.",
+    "titlePlaceholder": "Добавьте название, которое описывает ваше видео",
+    "descriptionPlaceholder": "Расскажите зрителям о своём видео",
+    "chaptersHint": "Чтобы разделить видео на главы, добавьте метки времени, каждую на отдельной строке, начиная с 0:00 («0:00 Вступление»).",
+    "toClips": "Вертикальное видео: оно появится в разделе «Клипы».",
+    "toWatch": "Горизонтальное видео: оно появится в разделе «Смотреть».",
+    "visibility": "Кто может смотреть",
+    "followers": "Подписчики",
+    "onlyMe": "Только я",
+    "thumbnail": "Обложка — это кадр, который Oxy берёт из вашего видео.",
+    "discardTitle": "Отказаться от этого видео?",
+    "discardMessage": "Загрузка остановится, а введённый текст будет потерян.",
+    "keepEditing": "Продолжить редактирование",
+    "published": "Видео опубликовано. Оно обрабатывается и скоро будет доступно в полном качестве.",
+    "processing": "Обработка…",
+    "processingNotice": "Обработка… Пока видео воспроизводится в том виде, в котором было загружено, а в полном качестве — когда будет готово.",
+    "coverFailed": "Не удалось установить обложку: у видео останется автоматическая",
+    "cover": "Обложка",
+    "coverFrame": "Кадр обложки",
+    "coverAutomatic": "Автоматически, пока вы не выберете кадр",
+    "coverChosen": "Этот кадр — обложка"
+  },
+  "watch": {
+    "watchLater": "Смотреть позже",
+    "playlists": {
+      "public": "Открытый",
+      "unlisted": "Доступ по ссылке",
+      "private": "Закрытый",
+      "noVideos": "Нет видео",
+      "videoCount_one": "{{count}} видео",
+      "videoCount_few": "{{count}} видео",
+      "videoCount_many": "{{count}} видео",
+      "videoCount_other": "{{count}} видео"
+    },
+    "bell": {
+      "failed": "Не удалось изменить уведомления. Попробуйте ещё раз.",
+      "on": "Вы будете получать уведомления о новых постах {{name}}",
+      "off": "Уведомления от {{name}} отключены",
+      "turnOff": "Отключить уведомления о новых постах",
+      "turnOn": "Получать уведомления о новых постах"
+    },
+    "copyLinkAt": "Копировать ссылку с {{time}}",
+    "replies": {
+      "pinnedBy": "Закреплено автором {{name}}",
+      "heartedBy": "Сердечко от {{name}}",
+      "pin": "Закрепить",
+      "unpin": "Открепить",
+      "heart": "Поставить сердечко",
+      "removeHeart": "Убрать сердечко",
+      "pinFailed": "Не удалось закрепить ответ. Попробуйте ещё раз.",
+      "heartFailed": "Не удалось изменить сердечко. Попробуйте ещё раз."
+    },
+    "save": {
+      "title": "Сохранить видео в…",
+      "added": "Сохранено в «{{name}}»",
+      "removed": "Удалено из «{{name}}»",
+      "failed": "Не удалось сохранить видео. Попробуйте ещё раз.",
+      "loadFailed": "Не удалось загрузить ваши плейлисты",
+      "newPlaylist": "Новый плейлист",
+      "create": "Создать",
+      "createFailed": "Не удалось создать плейлист. Попробуйте ещё раз."
+    },
+    "queue": {
+      "next": "Далее: {{title}}"
+    },
+    "playlist": {
+      "title": "Плейлист",
+      "playAll": "Воспроизвести все",
+      "shuffle": "Перемешать",
+      "edit": "Изменить плейлист",
+      "delete": "Удалить плейлист",
+      "deleteTitle": "Удалить этот плейлист?",
+      "deleteMessage": "Плейлист удалится для всех. Видео останутся.",
+      "empty": "В этом плейлисте пока нет видео",
+      "failed": "Не удалось изменить плейлист. Попробуйте ещё раз.",
+      "moveUp": "Переместить вверх",
+      "moveDown": "Переместить вниз",
+      "remove": "Удалить из «{{name}}»",
+      "titleField": "Название",
+      "visibility": "Доступ",
+      "unavailable": "Этот плейлист недоступен",
+      "unavailableDetail": "Возможно, он закрыт или удалён."
+    },
+    "home": {
+      "continue": "Продолжить просмотр"
+    },
+    "player": {
+      "volume": "Громкость",
+      "exitFullscreen": "Выйти из полноэкранного режима",
+      "pictureInPicture": "Картинка в картинке",
+      "exitPictureInPicture": "Выйти из режима «картинка в картинке»",
+      "playbackSpeed": "Скорость воспроизведения",
+      "settings": "Настройки",
+      "captions": "Субтитры",
+      "off": "Выкл.",
+      "chapters": "Главы",
+      "autoplay": "Автовоспроизведение",
+      "upNext": "Далее",
+      "replay": "Смотреть снова",
+      "playNow": "Смотреть сейчас",
+      "quality": "Качество",
+      "auto": "Автонастройка",
+      "loop": "Повтор",
+      "sleepTimer": "Таймер сна",
+      "endOfVideo": "В конце видео"
+    },
+    "transcript": {
+      "title": "Расшифровка",
+      "language": "Язык расшифровки",
+      "failed": "Не удалось загрузить расшифровку",
+      "noMatches": "Нет строк, соответствующих запросу",
+      "search": "Поиск по расшифровке",
+      "seek": "Смотреть с {{time}}"
+    },
+    "embed": {
+      "sensitive": "Это видео помечено как деликатное.",
+      "unavailable": "Это видео недоступно.",
+      "watchOnMention": "Смотреть в Mention",
+      "openOnMention": "Открыть в Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (автоматические)"
+    },
+    "library": {
+      "failed": "Не удалось изменить историю. Попробуйте ещё раз.",
+      "pausedNote": "История просмотра приостановлена. Видео не добавляются и не продолжаются с места остановки.",
+      "resume": "Включить историю",
+      "pause": "Приостановить историю",
+      "clearAll": "Очистить всю историю",
+      "historyEmptyTitle": "Истории просмотра пока нет",
+      "historyEmpty": "Здесь появятся видео, которые вы смотрите.",
+      "remove": "Удалить из истории",
+      "history": "История",
+      "clearMessage": "Все просмотренные видео будут удалены, и ни одно не продолжится с места остановки.",
+      "clear": "Очистить",
+      "clearTitle": "Очистить всю историю?",
+      "pauseMessage": "Видео, просмотренные во время паузы, не попадают в историю и не продолжаются с места остановки.",
+      "pauseConfirm": "Приостановить",
+      "signedOut": "Следите за тем, что смотрите",
+      "pauseTitle": "Приостановить историю?"
+    }
+  },
+  "colorPreset": {
+    "teal": "Сине-зелёный",
+    "blue": "Синий",
+    "green": "Зелёный",
+    "yellow": "Жёлтый",
+    "red": "Красный",
+    "purple": "Фиолетовый",
+    "pink": "Розовый",
+    "sky": "Небесный",
+    "orange": "Оранжевый",
+    "mint": "Мятный",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Тыквенный",
+    "gray": "Сланцевый",
+    "brown": "Коричневый",
+    "peach": "Персиковый",
+    "rose": "Розовый пудровый",
+    "mono": "Монохромный",
+    "grove": "Роща + Бархатцы",
+    "ember": "Терракота + Шафран",
+    "merlot": "Бычья кровь + Коралловый",
+    "cobalt": "Кобальт + Сигнальный жёлтый",
+    "jade": "Нефрит + Мандарин",
+    "pine": "Сосна + Розовый пудровый",
+    "olive": "Оливковый + Сиреневый",
+    "lagoon": "Сине-зелёный + Коралловый",
+    "navy": "Тёмно-синий + Абрикосовый",
+    "azure": "Небесный + Киноварь",
+    "violet": "Фиалковый + Лайм",
+    "lavender": "Лавандовый + Латунь",
+    "plum": "Сливовый + Аквамарин",
+    "cherry": "Вишнёвый + Пудрово-голубой",
+    "chocolate": "Шоколадный + Голубой",
+    "graphite": "Графитовый + Кислотный",
+    "forest-fire": "Лесной + Малиновый + Бархатцы",
+    "malachite-rush": "Малахит + Медный + Кобальт",
+    "moss-voltage": "Мох + Петроль + Электрический фиолетовый",
+    "viridian-orbit": "Виридиан + Фиолетовый + Сигнальный оранжевый",
+    "acid-canopy": "Кислотная крона + Кобальт + Пурпурный",
+    "pacific-flare": "Тихоокеанский + Охра + Сине-фиолетовый",
+    "reef-pulse": "Риф + Жжёный оранжевый + Малиновый ягодный",
+    "electric-tide": "Электрический синий + Фиалковый + Кислотный лайм",
+    "arctic-signal": "Арктический голубой + Тёмно-синий + Фуксия",
+    "ultramarine-gold": "Ультрамарин + Ржавчина + Золотой",
+    "midnight-citrus": "Полуночный индиго + Сине-зелёный + Цитрусовый",
+    "persimmon-wave": "Хурма + Морской + Солнечный жёлтый",
+    "solar-flux": "Солнечный оранжевый + Пурпурный + Глубокий голубой",
+    "paprika-current": "Паприка + Оливковый + Бирюзовый",
+    "crimson-spark": "Малиновый + Сине-зелёный + Электрический лайм",
+    "flamenco-sun": "Красный фламенко + Изумрудный + Солнечный луч",
+    "saffron-depth": "Шафран + Баклажановый + Королевский синий",
+    "clay-current": "Глина + Золотой + Фуксия",
+    "bronze-neon": "Бронзовый + Изумрудный + Неоновая ягода",
+    "copper-field": "Медный + Изумрудный + Королевский синий",
+    "umber-signal": "Умбра + Океанский голубой + Сигнальное золото",
+    "amethyst-current": "Аметист + Охра + Изумрудный",
+    "ruby-current": "Рубиновый + Фиалковый + Бирюзовый",
+    "orchid-flare": "Орхидея + Жжёный оранжевый + Голубой",
+    "garnet-acid": "Гранатовый + Индиго + Кислотный лайм",
+    "indigo-ember": "Индиго + Тлеющий уголь + Бирюзовый",
+    "raspberry-gold": "Малиновый ягодный + Античное золото + Кобальт",
+    "ink-orange": "Чернильный + Фиолетовый + Сигнальный оранжевый",
+    "charcoal-lime": "Угольный + Кобальт + Электрический лайм",
+    "pewter-current": "Оловянный + Фиолетовый + Бирюзовый",
+    "gemies": "Gemies"
+  },
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Список трендов",
+      "description": "Темы и хэштеги, набирающие популярность в Mention прямо сейчас, по порядку."
+    },
+    "trendsChips": {
+      "label": "Трендовые теги",
+      "description": "Трендовые темы и хэштеги в виде нажимаемых меток."
+    },
+    "trendsCard": {
+      "label": "Главный тренд",
+      "description": "Тема, которая сильнее всего растёт в Mention, и её недавний объём."
+    },
+    "posts": {
+      "label": "Популярные публикации",
+      "description": "По одной популярной публикации из ленты «Обзор» Mention.",
+      "eyebrow": "В ТРЕНДЕ",
+      "empty": "Публикаций пока нет"
+    },
+    "following": {
+      "label": "Подписки",
+      "description": "По одной публикации от аккаунтов, на которые вы подписаны. Нужно войти.",
+      "eyebrow": "ПОДПИСКИ",
+      "empty": "Здесь пока ничего нет"
+    },
+    "trends": {
+      "title": "В тренде",
+      "seeAll": "Все тренды",
+      "eyebrow": "В ТРЕНДЕ",
+      "itemHashtag": "В тренде · {count} публикаций",
+      "itemTopic": "Трендовая тема",
+      "itemGeneric": "В тренде",
+      "empty": "Трендов пока нет"
+    },
+    "feed": {
+      "signedOut": "Войдите, чтобы видеть аккаунты, на которые вы подписаны",
+      "noText": "Публикация без текста",
+      "cardDescription": "{text}. Автор: {author}."
+    },
+    "openApp": "Открыть Mention"
+  },
+  "shortcuts": {
+    "nextPost": "Следующий пост",
+    "previousPost": "Предыдущий пост",
+    "goHome": "На главную",
+    "goActivity": "К активности",
+    "goExplore": "К разделу «Обзор»",
+    "goSaved": "К сохранённому",
+    "goProfile": "К профилю",
+    "showHelp": "Показать сочетания клавиш",
+    "closeModal": "Закрыть окно",
+    "title": "Сочетания клавиш",
+    "label": "Сочетания клавиш"
+  },
+  "termsNotice": {
+    "message": "Мы обновляем Условия использования и Политику конфиденциальности. Изменения вступают в силу {{date}}.",
+    "terms": "Условия",
+    "privacy": "Политика конфиденциальности",
+    "dismiss": "Закрыть"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Удалить последний клип?",
+      "discardPartMessage": "Последняя записанная часть будет удалена.",
+      "joinFailed": "Не удалось создать клип. Попробуйте ещё раз.",
+      "length": "Длина",
+      "speed": "Скорость",
+      "timer": "Таймер",
+      "undo": "Удалить последний клип",
+      "next": "Далее",
+      "gallery": "Добавить видео из галереи",
+      "audio": "Аудио"
+    },
+    "review": {
+      "part": "Клип",
+      "title": "Редактировать клипы",
+      "making": "Создаём клип…",
+      "start": "Начало",
+      "end": "Конец",
+      "earlier": "Переместить раньше",
+      "later": "Переместить позже",
+      "delete": "Удалить"
+    }
+  },
+  "chat": {
+    "title": "Чат",
+    "signIn": "Войдите, чтобы пользоваться чатом",
+    "signInDesc": "Ваши чаты с людьми в Mention и Allo со сквозным шифрованием."
   }
 }

@@ -14,8 +14,8 @@
  * missing document can never again masquerade as the SPA.
  *
  * Both verifiers require the document at exactly this path, with no redirect and
- * a JSON body. `__tests__/appAssociation.test.ts` pins the ids below to
- * `packages/frontend/app.config.js`, so renaming the app cannot silently break
+ * a JSON body. `__tests__/appAssociation.test.ts` pins the native app's id to
+ * `packages/frontend/bloom.json`, so renaming the app cannot silently break
  * verification.
  */
 import express from 'express';

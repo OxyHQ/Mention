@@ -1,8 +1,0 @@
-import { LazyConnectionsScreen } from "@/components/sharedRouteScreens"
-
-/// The connections screen, for the followers route.
-public struct FollowersRoute: Screen {
-  var body: some View {
-    LazyConnectionsScreen().ownScreen()
-  }
-}

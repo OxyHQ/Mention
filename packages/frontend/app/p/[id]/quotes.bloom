@@ -1,0 +1,19 @@
+import Core
+import Home
+import Profile
+import Routes
+
+/// The posts quoting a post (MentionHome's `QuotesScreen`): another post or a person opened as the app's routes, a place a link names
+/// with no native screen yet on mention.org.
+struct Quotes: View {
+  let id: String
+
+  var body: some View {
+    QuotesScreen(
+      id: id,
+      onOpen: { target in push(Route.p(id: target)) },
+      onProfile: { user in push(href: personAddress(user)) },
+      onLink: { href in push(href: href) },
+    )
+  }
+}

@@ -1,0 +1,33 @@
+import Lanes
+import MentionTypes
+
+test("lanes: the manager reads the reader's own lanes") {
+  #expect(lanesMineRequest().method == HTTPMethod.get)
+  #expect(lanesMineRequest().path == "/lanes/mine")
+}
+
+test("lanes: create, rename, mode and delete") {
+  let create = laneCreateRequest("  Travel ")
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/lanes")
+  #expect(create.body?.object?["name"]?.string == "Travel")
+  let rename = laneRenameRequest("l 1", " Trips ")
+  #expect(rename.method == HTTPMethod.patch)
+  #expect(rename.path == "/lanes/l%201")
+  #expect(rename.body?.object?["name"]?.string == "Trips")
+  let mode = laneModeRequest("l1", .hidden)
+  #expect(mode.method == HTTPMethod.patch)
+  #expect(mode.body?.object?["displayMode"]?.string == "hidden")
+  let remove = laneDeleteRequest("l1")
+  #expect(remove.method == HTTPMethod.delete)
+  #expect(remove.path == "/lanes/l1")
+}
+
+test("lanes: the list unwraps the data envelope") {
+  let body = try JSON.parse("{\"data\":[{\"id\":\"l1\",\"ownerId\":\"u\",\"name\":\"A\",\"displayMode\":\"tab\",\"createdAt\":\"x\",\"updatedAt\":\"x\",\"postCount\":3}]}")
+  let lanes = lanesOf(body)
+  #expect(lanes.count == 1)
+  #expect(lanes[0].displayMode == LaneDisplayMode.tab)
+  #expect(lanes[0].postCount == 3)
+  #expect(LANE_MODES == [LaneDisplayMode.mixed, LaneDisplayMode.tab, LaneDisplayMode.hidden])
+}

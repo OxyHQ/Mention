@@ -1,0 +1,576 @@
+// The live sheet's panels (`@syra.fm/sdk`'s `InsightsPanel`, `StreamConfigPanel` and the sheet's Room Settings), each under its
+// `PanelHeader` (back, the title centred). Insights: the room's four numbers (Current, Peak, Total Joined, Duration) on cards two to a row,
+// the speakers and listeners, its tags, when it started and its topic. Stream Setup (the host's): a stream's URL (m3u8, Icecast…) or an
+// external app's RTMP ingest (its URL and key, copied with a press, made again with Regenerate key), the optional title, cover image and
+// description, and Start Stream, or Save Stream Info for a stream already running. The original's Podcast and Music sources (Syra's
+// catalogue pickers) are not drawn here yet. Room Settings (the host's): recording while the room is live (Start, Stop) and Delete Room.
+
+import Core
+
+/// The cards' icon discs (36), the breakdown's (32), the cover's height (100).
+let LIVE_STAT_DISC = 36.0
+let LIVE_BREAKDOWN_DISC = 32.0
+let LIVE_COVER_HEIGHT = 100.0
+
+/// `formatDuration`: how long the room has been live at `now` (`1h 5m`, `5m 3s`, `42s`), `—` before it started.
+public func liveRoomDuration(_ startedAt: String?, now: Date) -> String {
+  guard let iso = startedAt, let start = Date.parse(iso8601: iso) else { return "—" }
+  let diff = now.timeIntervalSince(start)
+  return diff < 0.0 ? "—" : Duration(seconds: diff).unitsText
+}
+
+/// A section's title in a panel (13, semibold, uppercase).
+func livePanelSection(_ text: String) -> some View {
+  Text(text.uppercased()).font(.sm).weight(.semibold).tracking(0.5).foreground(.muted).padding(.bottom, .xs)
+}
+
+/// One of Insights' numbers (`statCard`): the icon on its disc, the value (22, bold) and its label.
+struct LiveStatCard: View {
+  let glyph: Glyph
+  let label: String
+  let value: String
+  let tone: Color
+  let fill: Color
+
+  var body: some View {
+    VStack(alignment: .center, spacing: "6") {
+      ZStack { Icon(glyph).size(.md).foreground(tone) }
+      .alignment(.center)
+      .frame(width: LIVE_STAT_DISC, height: LIVE_STAT_DISC)
+      .background(fill)
+      .corner(.full)
+      Text(value).font("2xl").weight(.bold)
+      Text(label).font(.xs).weight(.medium).foreground(.muted)
+    }
+    .padding(.all, .lg)
+    .background(.card)
+    .border(.border, .thin)
+    .corner("14")
+    .frame(width: .full)
+  }
+}
+
+/// A row of Insights' breakdown (`breakdownRow`): the icon on its disc, the label and the count.
+struct LiveBreakdownRow: View {
+  let glyph: Glyph
+  let label: String
+  let value: Int
+  let tone: Color
+  let fill: Color
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      ZStack { Icon(glyph).size("18").foreground(tone) }
+      .alignment(.center)
+      .frame(width: LIVE_BREAKDOWN_DISC, height: LIVE_BREAKDOWN_DISC)
+      .background(fill)
+      .corner(.full)
+      Text(label).font(.md).weight(.medium).grow().shrink(.normal)
+      Text("\(value)").font(.lg).weight(.bold)
+    }
+    .padding(.all, "14")
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+}
+
+/// A row of Insights' details (`metaRow`): the label and its value at either end.
+struct LiveMetaRow: View {
+  let label: String
+  let value: String
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Text(label).font(.sm).weight(.medium).foreground(.muted)
+      Text(value).font(.sm).weight(.semibold).lineLimit(1).textAlign(.end).grow().shrink(.normal)
+    }
+    .padding(.all, "14")
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+}
+
+/// Insights (`InsightsPanel`).
+public struct LiveInsightsPanel: View {
+  let session: LiveRoomSession
+
+  public var body: some View {
+    let room = session.room
+    let people = session.connection.participants
+    let speakers = people.filter { $0.role == "host" || $0.role == "speaker" }.count
+    let listeners = people.filter { $0.role == "listener" }.count
+    let peak = room?.stats.map { "\($0.peakListeners)" } ?? "—"
+    let joined = room?.stats.map { "\($0.totalJoined)" } ?? "—"
+    VStack(alignment: .leading, spacing: .none) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: .none) {
+          VStack(alignment: .leading, spacing: "10") {
+            HStack(alignment: .start, spacing: "10") {
+              LiveStatCard(glyph: .group, label: String(localized: "liveRooms.insights.current", defaultValue: "Current"), value: "\(people.count)", tone: .primary, fill: .primarySubtle).grow().shrink(.normal)
+              LiveStatCard(glyph: .lineChart, label: String(localized: "liveRooms.insights.peak", defaultValue: "Peak"), value: peak, tone: .warning, fill: .warningSubtle).grow().shrink(.normal)
+            }
+            HStack(alignment: .start, spacing: "10") {
+              LiveStatCard(glyph: .userAdd, label: String(localized: "liveRooms.insights.totalJoined", defaultValue: "Total Joined"), value: joined, tone: .success, fill: .successSubtle)
+              .grow()
+              .shrink(.normal)
+              LiveStatCard(
+                glyph: .time,
+                label: String(localized: "search.videoFilters.duration", defaultValue: "Duration"),
+                value: liveRoomDuration(room?.startedAt, now: Date.now),
+                tone: .tertiary,
+                fill: .tertiarySubtle,
+              )
+              .grow()
+              .shrink(.normal)
+            }
+          }
+          VStack(alignment: .leading, spacing: .sm) {
+            livePanelSection(String(localized: "liveRooms.insights.breakdown", defaultValue: "Breakdown"))
+            LiveBreakdownRow(glyph: .mic, label: String(localized: "liveRooms.speakers", defaultValue: "Speakers"), value: speakers, tone: .primary, fill: .primarySubtle)
+            LiveBreakdownRow(glyph: .headphone, label: String(localized: "liveRooms.listeners", defaultValue: "Listeners"), value: listeners, tone: .warning, fill: .warningSubtle)
+          }
+          .padding(.top, .xl)
+          if let tags = room?.tags, !tags.isEmpty {
+            VStack(alignment: .leading, spacing: .none) {
+              livePanelSection(String(localized: "liveRooms.insights.tags", defaultValue: "Tags"))
+              HStack(alignment: .center, spacing: .sm) {
+                for tag in tags {
+                  Text("#\(tag)").font(.sm).weight(.semibold).foreground(.primary).padding(.horizontal, .md).padding(.vertical, "6").background(.primarySubtle).corner(.full).id(tag)
+                }
+              }
+              .wrap()
+            }
+            .padding(.top, .xl)
+          }
+          if let started = room?.startedAt, let date = Date.parse(iso8601: started) {
+            VStack(alignment: .leading, spacing: .sm) {
+              livePanelSection(String(localized: "liveRooms.insights.details", defaultValue: "Details"))
+              LiveMetaRow(label: String(localized: "liveRooms.insights.started", defaultValue: "Started"), value: date.formatted(DateFormat.dateTime.hour().minute(.twoDigits)))
+              if let topic = room?.topic, !topic.isEmpty { LiveMetaRow(label: String(localized: "compose.room.topic", defaultValue: "Topic"), value: liveRoomTopicLabel(topic)) }
+            }
+            .padding(.top, .xl)
+          }
+        }
+        .padding(.all, .lg)
+        .padding(.bottom, .lg)
+        .frame(width: .full)
+      }
+      .grow()
+    }
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "insights.title", defaultValue: "Insights")).titleAlign(.center).onBack { session.panel = "" })
+  }
+}
+
+/// A mode of Stream Setup (`modeTab`): the glyph and its name on an outline Button, selected while chosen.
+struct LiveModeTab: View {
+  let glyph: Glyph
+  let label: String
+  let chosen: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Button(Icon(glyph), Text(label))
+    .style(.outline)
+    .tint(.neutral)
+    .shape(.rounded)
+    .selected(chosen)
+    .grow()
+    .shrink(.normal)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// A credential of the RTMP ingest (`credRow`): its label, the value in a mono face on one line, and its copy.
+struct LiveCredential: View {
+  let label: String
+  let value: String
+  let onCopy: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(label.uppercased()).font(.xs).weight(.semibold).tracking(0.5).foreground(.muted)
+      HStack(alignment: .center, spacing: .none) {
+        Text(value).font(.sm).font(.mono).lineLimit(1).grow().shrink(.normal)
+        Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.compact).label(String(localized: "liveRooms.stream.copy", args: ["label": label], defaultValue: "Copy {label}")).onPress { onCopy() }
+      }
+      .padding(.leading, "14")
+      .padding(.trailing, .xs)
+      .padding(.vertical, .xs)
+      .background(.card)
+      .border(.border, .thin)
+      .corner("10")
+    }
+  }
+}
+
+/// Stream Setup (`StreamConfigPanel`): a URL stream or an external app's ingest, and the stream's info.
+public struct LiveStreamPanel: View {
+  let session: LiveRoomSession
+  /// `url` or `rtmp` (External App).
+  @State private var mode = ""
+  @State private var streamUrl = ""
+  @State private var key: LiveRoomStreamKey? = none
+  @State private var generating = false
+  @State private var title = ""
+  @State private var details = ""
+  @State private var cover = ""
+  @State private var preview = ""
+  @State private var uploading = false
+  @State private var loading = false
+
+  func info() -> LiveRoomStreamInfo {
+    var info = LiveRoomStreamInfo()
+    info.title = title
+    info.image = cover
+    info.description = details
+    return info
+  }
+
+  /// The mode the room's stream says (`hasExistingKey ? 'rtmp' : 'url'`), its URL and its key.
+  func setUp() {
+    let room = session.room
+    streamUrl = (room?.activeStreamUrl ?? "").trimmed()
+    if let streamKey = room?.rtmpStreamKey, !streamKey.isEmpty {
+      key = LiveRoomStreamKey(rtmpUrl: room?.rtmpUrl ?? "", streamKey: streamKey)
+      mode = "rtmp"
+    } else {
+      mode = "url"
+    }
+  }
+
+  /// A URL stream of a live room is edited, not started again (`isEditingUrlStream`).
+  func editingUrlStream() -> Bool { session.room?.status == "live" && !(session.room?.activeStreamUrl ?? "").trimmed().isEmpty }
+
+  /// `ensureRoomLive`: a scheduled room goes live first.
+  func ensureLive(_ client: HTTPClient) async -> Bool {
+    let status = session.room?.status ?? ""
+    if status == "live" { return true }
+    if status == "scheduled" {
+      if await runLiveRoomCommand(client, session.roomId, "start") { return true }
+      toast.error(String(localized: "liveRooms.startFailed", defaultValue: "Failed to start room"))
+      return false
+    }
+    toast.error(String(localized: "liveRooms.cannotStart", defaultValue: "Room cannot be started"))
+    return false
+  }
+
+  func startUrlStream() {
+    guard let client = session.client(), !streamUrl.trimmed().isEmpty, !loading else { return }
+    loading = true
+    let id = session.roomId
+    Task {
+      if await ensureLive(client) {
+        if await runLiveRoomRequest(client, liveRoomStreamStartRequest(id, url: streamUrl, info())) {
+          toast.success(String(localized: "liveRooms.stream.started", defaultValue: "Stream started"))
+          await session.refresh()
+          session.panel = ""
+        } else {
+          toast.error(String(localized: "liveRooms.stream.startFailed", defaultValue: "Failed to start stream"))
+        }
+      }
+      loading = false
+    }
+  }
+
+  func generateKey() {
+    guard let client = session.client(), !generating else { return }
+    generating = true
+    let id = session.roomId
+    Task {
+      if await ensureLive(client) {
+        if let made = await generateLiveRoomStreamKey(client, id, info()) {
+          key = made
+        } else {
+          toast.error(String(localized: "liveRooms.stream.keyFailed", defaultValue: "Failed to generate stream key"))
+        }
+      }
+      generating = false
+    }
+  }
+
+  func updateInfo() {
+    guard let client = session.client(), !loading else { return }
+    if mode == "url" && streamUrl.trimmed().isEmpty {
+      toast.error(String(localized: "liveRooms.stream.urlRequired", defaultValue: "Stream URL is required"))
+      return
+    }
+    loading = true
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomStreamUpdateRequest(id, url: mode == "url" ? streamUrl : none, info())) {
+        toast.success(String(localized: "liveRooms.stream.infoUpdated", defaultValue: "Stream info updated"))
+        await session.refresh()
+      } else {
+        toast.error(String(localized: "liveRooms.stream.infoUpdateFailed", defaultValue: "Failed to update stream info"))
+      }
+      loading = false
+    }
+  }
+
+  func pickCover() {
+    guard let client = session.client(), !uploading else { return }
+    let id = session.roomId
+    Task {
+      guard let picked = await PhotoPicker.pick(limit: 1).first else { return }
+      preview = picked.url.absoluteString
+      uploading = true
+      if let address = await uploadLiveRoomImage(client, id, picked) {
+        cover = address
+      } else {
+        toast.error(String(localized: "liveRooms.stream.uploadFailed", defaultValue: "Failed to upload image"))
+        preview = ""
+      }
+      uploading = false
+    }
+  }
+
+  func copy(_ text: String, _ label: String) {
+    Task {
+      await Pasteboard.general.setString(text)
+      toast.success(String(localized: "liveRooms.stream.copied", args: ["label": label], defaultValue: "{label} copied"))
+    }
+  }
+
+  func choose(_ next: String) {
+    mode = next
+    // The External App tab makes its ingest as it opens (`useEffect` on `mode`).
+    if next == "rtmp" && key == none { generateKey() }
+  }
+
+  func urlSection() -> View {
+    VStack(alignment: .leading, spacing: "10") {
+      TextField($streamUrl, String(localized: "liveRooms.stream.urlPlaceholder", defaultValue: "Stream URL (m3u8, Icecast, etc.)")).keyboard(.url).autocapitalize(.none).autocorrect(false)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+
+  func rtmpSection() -> View {
+    let rtmpLabel = String(localized: "liveRooms.stream.rtmpUrl", defaultValue: "RTMP URL")
+    let keyLabel = String(localized: "liveRooms.stream.keyLabel", defaultValue: "Stream Key")
+    VStack(alignment: .leading, spacing: "10") {
+      if let made = key {
+        VStack(alignment: .leading, spacing: .md) {
+          LiveCredential(label: rtmpLabel, value: made.rtmpUrl, onCopy: { copy(made.rtmpUrl, rtmpLabel) })
+          LiveCredential(label: keyLabel, value: made.streamKey, onCopy: { copy(made.streamKey, keyLabel) })
+          HStack(alignment: .start, spacing: "6") {
+            Icon(.informationFill).size(.sm).foreground(.muted)
+            Text(String(localized: "liveRooms.stream.rtmpHint", defaultValue: "Use these in OBS or your streaming app. Audio will play in the room once you start streaming."))
+            .font(.sm)
+            .leading("18px")
+            .foreground(.muted)
+            .grow()
+            .shrink(.normal)
+          }
+          Button {
+            Icon(.refresh)
+            Text(String(localized: "liveRooms.stream.regenerate", defaultValue: "Regenerate key"))
+          }
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .disabled(generating)
+          .onPress {
+            key = none
+            generateKey()
+          }
+          .alignSelf(.center)
+        }
+      } else {
+        VStack(alignment: .center, spacing: "10") {
+          ProgressView()
+          Text(String(localized: "liveRooms.stream.generating", defaultValue: "Generating stream key...")).font(.sm).foreground(.muted)
+        }
+        .padding(.vertical, .xl)
+        .frame(width: .full)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+
+  func infoSection() -> View {
+    VStack(alignment: .leading, spacing: "10") {
+      livePanelSection(String(localized: "liveRooms.stream.infoSection", defaultValue: "Stream Info (optional)"))
+      TextField($title, String(localized: "lists.create.titleLabel", defaultValue: "Title")).maxLength(200)
+      Card {
+        ZStack {
+          if !preview.isEmpty {
+            Image(preview).contentFit(.cover).frame(width: .full, height: LIVE_COVER_HEIGHT)
+          } else {
+            VStack(alignment: .center, spacing: .xs) {
+              Icon(.image).size(.lg).foreground(.muted)
+              Text(String(localized: "liveRooms.stream.cover", defaultValue: "Cover image")).font(.sm).weight(.medium).foreground(.muted)
+            }
+          }
+          if uploading { ProgressView() }
+        }
+        .alignment(.center)
+        .frame(width: .full, height: LIVE_COVER_HEIGHT)
+        .background(.card)
+        .border(.border, .thin)
+        .corner("10")
+        .clipped()
+      }
+      .style(.plain)
+      .frame(width: .full)
+      .label(String(localized: "liveRooms.stream.cover", defaultValue: "Cover image"))
+      .onPress { pickCover() }
+      TextEditor($details).placeholder(String(localized: "compose.room.description", defaultValue: "Description")).maxLength(500).rows(2)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+
+  func footer() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if mode == "url" {
+        Button {
+          Icon(editingUrlStream() ? .saveLine : .playFill)
+          Text(
+            editingUrlStream()
+              ? String(localized: "liveRooms.stream.save", defaultValue: "Save Stream Info")
+              : String(localized: "liveRooms.stream.start", defaultValue: "Start Stream"),
+          )
+        }
+        .size(.lg)
+        .loading(loading)
+        .disabled(streamUrl.trimmed().isEmpty)
+        .onPress { if editingUrlStream() { updateInfo() } else { startUrlStream() } }
+        .frame(width: .full)
+      } else if key != none {
+        Button {
+          Icon(.saveLine)
+          Text(String(localized: "liveRooms.stream.save", defaultValue: "Save Stream Info"))
+        }
+        .size(.lg)
+        .loading(loading)
+        .onPress { updateInfo() }
+        .frame(width: .full)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .xl)
+    .padding(.bottom, "4xl")
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: "10") {
+        LiveModeTab(glyph: .link, label: String(localized: "liveRooms.stream.urlTab", defaultValue: "Stream URL"), chosen: mode == "url", onPress: { choose("url") })
+        LiveModeTab(glyph: .key2, label: String(localized: "liveRooms.stream.externalTab", defaultValue: "External App"), chosen: mode == "rtmp", onPress: { choose("rtmp") })
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, .sm)
+      ScrollView {
+        VStack(alignment: .leading, spacing: .none) {
+          if mode == "url" { urlSection() }
+          if mode == "rtmp" { rtmpSection() }
+          infoSection()
+          footer()
+        }
+        .frame(width: .full)
+      }
+      .grow()
+    }
+    .frame(width: .full)
+    .task { if mode.isEmpty { setUp() } }
+    .topToolbar(TopToolbar(String(localized: "liveRooms.stream.title", defaultValue: "Stream Setup")).titleAlign(.center).onBack { session.panel = "" })
+  }
+}
+
+/// Room Settings (the sheet's `settings` panel): recording while the room is live, and Delete Room.
+public struct LiveSettingsPanel: View {
+  let session: LiveRoomSession
+
+  func record(_ start: Bool) {
+    guard let client = session.client() else { return }
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomRecordingRequest(id, start: start)) {
+        toast.success(
+          start
+            ? String(localized: "liveRooms.settings.recordingStarted", defaultValue: "Recording started")
+            : String(localized: "liveRooms.settings.recordingSaved", defaultValue: "Recording saved"),
+        )
+      } else {
+        toast.error(
+          start
+            ? String(localized: "liveRooms.settings.startRecordingFailed", defaultValue: "Failed to start recording")
+            : String(localized: "liveRooms.settings.stopRecordingFailed", defaultValue: "Failed to stop recording"),
+        )
+      }
+    }
+  }
+
+  /// `handleDeleteRoom`: the room goes, and the reader with it.
+  func delete() {
+    guard let client = session.client() else { return }
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomDeleteRequest(id)) {
+        session.leave()
+        toast.success(String(localized: "liveRooms.settings.deleted", defaultValue: "Room deleted"))
+      } else {
+        toast.error(String(localized: "liveRooms.settings.deleteFailed", defaultValue: "Failed to delete room"))
+      }
+    }
+  }
+
+  public var body: some View {
+    let recording = session.connection.isRecording
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .none) {
+        if session.room?.status == "live" {
+          HStack(alignment: .center, spacing: "14") {
+            if recording {
+              Icon(.checkboxBlankCircle).size("22").foreground(.error)
+            } else {
+              Icon(.checkboxBlankCircleLine).size("22").foreground(.foreground)
+            }
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text(String(localized: "liveRooms.settings.recording", defaultValue: "Recording")).font("16").weight(.semibold)
+              Text(
+                recording
+                  ? String(localized: "liveRooms.settings.recordingNow", defaultValue: "Currently recording (max 1h)")
+                  : String(localized: "liveRooms.settings.recordingHint", defaultValue: "Record room audio for replay"),
+              ).font(.sm).foreground(.muted)
+            }
+            .grow()
+            .shrink(.normal)
+            Button(recording ? String(localized: "liveRooms.settings.stop", defaultValue: "Stop") : String(localized: "liveRooms.settings.start", defaultValue: "Start"))
+            .size(.compact)
+            .tint(recording ? .danger : .accent)
+            .onPress { record(!recording) }
+          }
+          .padding(.vertical, "14")
+        }
+        Card {
+          HStack(alignment: .center, spacing: "14") {
+            Icon(.deleteBinLine).size("22").foreground(liveRoomTokens.color.live)
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text(String(localized: "liveRooms.settings.delete", defaultValue: "Delete Room")).font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
+              Text(String(localized: "liveRooms.settings.deleteHint", defaultValue: "Permanently remove this room")).font(.sm).foreground(.muted)
+            }
+            .grow()
+            .shrink(.normal)
+          }
+          .padding(.vertical, "14")
+        }
+        .style(.plain)
+        .label(String(localized: "liveRooms.settings.delete", defaultValue: "Delete Room"))
+        .onPress { delete() }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .grow()
+    }
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "liveRooms.settings.title", defaultValue: "Room Settings")).titleAlign(.center).onBack { session.panel = "" })
+  }
+}

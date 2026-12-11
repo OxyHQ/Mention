@@ -646,10 +646,10 @@
       "editingNotice": "公開済みの投稿を編集しています。時間制限はありませんが、変更内容はこの投稿の公開された修正履歴に記録されます。"
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "求人を添付",
+      "title": "求人を添付",
+      "loadError": "求人を読み込めませんでした",
+      "empty": "{{employer}} にはまだ求人がありません。まず求人ダッシュボードから作成してください。"
     },
     "errors": {
       "publishFailedDetail": "投稿を公開できませんでした。{{detail}}",
@@ -686,7 +686,8 @@
       "addMoreOptions": "選択肢はあと2件まで追加できます",
       "create": "アンケートを作成",
       "minOptions": "選択肢は2件以上必要です",
-      "question": "アンケートの質問"
+      "question": "アンケートの質問",
+      "option": "選択肢 {{index}}"
     },
     "media": {
       "imageAttached": "画像を添付しました",
@@ -713,7 +714,10 @@
       "nobody": "なし",
       "allowQuotes": "引用投稿を許可",
       "anyoneCanInteract": "誰でもやり取りできます",
-      "limited": "やり取りが制限されています"
+      "limited": "やり取りが制限されています",
+      "followers": "あなたのフォロワー",
+      "following": "フォロー中のユーザー",
+      "mentioned": "メンションしたユーザー"
     },
     "audience": {
       "title": "この投稿を見られる人",
@@ -724,7 +728,32 @@
     "compactLimitHint": "簡易返信は{{max}}文字までです。さらに書くにはエディターを広げてください。",
     "characterCountLabel": "文字数",
     "characterCountValue": "{{max}}文字中{{count}}文字",
-    "expand": "全画面のエディターを開く"
+    "expand": "全画面のエディターを開く",
+    "mentionSuggestions": "ユーザー",
+    "room": {
+      "title": "ルームを作成",
+      "type": "ルームの種類",
+      "talk": "トーク",
+      "talkDesc": "オープンな会話",
+      "stage": "ステージ",
+      "stageDesc": "パネルディスカッション",
+      "broadcast": "ブロードキャスト",
+      "broadcastDesc": "一対多の配信",
+      "titleLabel": "タイトル *",
+      "titlePlaceholder": "どんなルームですか？",
+      "topic": "トピック",
+      "description": "説明",
+      "descriptionPlaceholder": "どんな内容か伝えましょう...",
+      "speakers": "誰が話せますか？",
+      "speakersEveryone": "全員",
+      "speakersFollowing": "フォロー中の人",
+      "speakersInvited": "招待したスピーカーのみ",
+      "record": "自動録音",
+      "recordHint": "ルームがライブになったら音声を録音（最大1時間、6か月で期限切れ）",
+      "create": "ルームを作成",
+      "creating": "作成中...",
+      "createFailed": "ルームを作成できませんでした。接続とログイン状態を確認して、もう一度お試しください。"
+    }
   },
   "post": {
     "loadFailed": "投稿を読み込めませんでした",
@@ -732,6 +761,7 @@
     "restrictedNotice": "この投稿はモデレーションにより制限されています。他のユーザーには表示されません。",
     "threadPosition": "スレッド内の投稿 {{index}} / {{total}}",
     "viewConversation": "会話を見る",
+    "showThisThread": "このスレッドを表示",
     "threadContinuation": "スレッドの続き（{{count}}）",
     "repostOptions": "リポストのオプション",
     "repost": "リポスト",
@@ -826,10 +856,20 @@
     "inCommunity": "!{{handle}} にて",
     "sources": "出典",
     "imageWithoutAlt": "画像",
-    "openPost": "投稿を開く"
+    "openPost": "投稿を開く",
+    "poll": {
+      "ended": "終了",
+      "active": "受付中",
+      "votes_one": "{{count}}票",
+      "votes_other": "{{count}}票"
+    },
+    "share": {
+      "sharedPost": "{{who}}さんが投稿をシェアしました"
+    }
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
+    "close": "ナビゲーションを閉じる",
     "profile": "プロフィール"
   },
   "error": {
@@ -960,7 +1000,8 @@
       "posts": "投稿",
       "replies": "返信",
       "media": "メディア",
-      "videos": "動画",
+      "watch": "動画を見る",
+      "clips": "クリップ",
       "likes": "いいね",
       "reposts": "リポスト",
       "mentions": "メンション",
@@ -969,7 +1010,8 @@
       "lists": "リスト",
       "starter_packs": "スターターパック",
       "jobs": "Jobs",
-      "experience": "職歴"
+      "experience": "職歴",
+      "playlists": "再生リスト"
     },
     "stats": {
       "posts_one": "投稿",
@@ -1049,7 +1091,8 @@
       "share": "共有…",
       "copyLinkFailed": "リンクをコピーできませんでした",
       "more": "@{{handle}}のその他の操作",
-      "askAlia": "@{{handle}} についてAliaに聞く"
+      "askAlia": "@{{handle}} についてAliaに聞く",
+      "analytics": "アナリティクス"
     },
     "allo": {
       "notInstalled": "Allo がインストールされていません。@{{handle}} にメッセージを送るには Allo を入手するか、ウェブで続けてください。"
@@ -1064,6 +1107,12 @@
         "subtitle": "このアカウントが共有した動画がここに表示されます。"
       }
     },
+    "clips": {
+      "empty": {
+        "title": "クリップはまだありません",
+        "subtitle": "このアカウントが共有した縦長の動画がここに表示されます。"
+      }
+    },
     "bio": {
       "readMore": "続きを読む"
     },
@@ -1074,7 +1123,8 @@
     "blocked": "@{{username}}をブロックしました",
     "feeds": {
       "empty": "フィードはまだありません",
-      "emptyDescription": "このアカウントが公開したフィードがここに表示されます。"
+      "emptyDescription": "このアカウントが公開したフィードがここに表示されます。",
+      "untitled": "無題"
     },
     "lists": {
       "empty": "リストはまだありません",
@@ -1189,10 +1239,30 @@
       "website": "ウェブサイト",
       "trust": "信頼",
       "trustScore": "信頼スコア",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "彼",
+        "she_her": "彼女",
+        "they_them": "彼ら",
+        "he_they": "彼/彼ら",
+        "she_they": "彼女/彼ら",
+        "it_its": "それ"
+      }
     },
     "connections": {
       "whoMayKnow": "知り合いかも"
+    },
+    "playlists": {
+      "empty": {
+        "title": "再生リストはまだありません",
+        "subtitle": "このアカウントの公開再生リストがここに表示されます。"
+      }
+    },
+    "videoSort": {
+      "label": "動画の並べ替え",
+      "recent": "最新",
+      "popular": "人気",
+      "oldest": "古い順"
     }
   },
   "podcast": {
@@ -1224,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "システム情報",
-      "title": "概要"
+      "title": "概要",
+      "unknown": "不明"
     },
     "sections": {
       "supportFeedback": "サポートとフィードバック"
@@ -1290,6 +1361,12 @@
       "content": "コンテンツ",
       "showSensitiveContent": "センシティブなコンテンツを表示する",
       "showSensitiveContentDesc": "センシティブな投稿やNSFWの投稿はフィードに表示されません。投稿者のプロフィールでは引き続き閲覧できます。",
+      "showFediverse": "おすすめに Fediverse のアカウントを表示",
+      "showFediverseDesc": "Mastodon などの Fediverse インスタンスのアカウントを表示します",
+      "showAgents": "おすすめに AI エージェントを表示",
+      "showAgentsDesc": "AI を使ったボットアカウントを表示します",
+      "showAutomated": "おすすめに自動アカウントを表示",
+      "showAutomatedDesc": "予約投稿やフィードに基づくアカウントを表示します",
       "searchEngines": "検索エンジンに表示する",
       "searchEnginesDesc": "Google などの検索エンジンが、あなたのプロフィールと投稿を検索結果に表示できるようにします。オフにしても、Mention 上では引き続き公開されます。",
       "showLikes": "プロフィールにいいねを表示する",
@@ -1382,7 +1459,9 @@
         "section": "利用統計",
         "title": "匿名の利用統計を共有",
         "description": "このデバイスからのプロフィール訪問とリンクのクリックを匿名で数えます。保存されるのは日ごとの合計だけで、あなたが誰かは保存されません。オンにしない限りオフです。"
-      }
+      },
+      "watchHistory": "再生履歴",
+      "watchHistoryDesc": "視聴した動画の確認、履歴の一時停止や削除"
     },
     "livePresence": {
       "title": "ライブ表示",
@@ -1451,7 +1530,12 @@
       "notSet": "未設定",
       "linksCount": "{{count}}件のリンク",
       "signInRequired": "プロフィールをカスタマイズするにはログインしてください",
-      "signInRequiredDesc": "プロフィールのレイアウトとアクセントカラーを選べます。"
+      "signInRequiredDesc": "プロフィールのレイアウトとアクセントカラーを選べます。",
+      "layout": "プロフィールのレイアウト",
+      "layoutStandard": "標準",
+      "layoutStandardDescription": "上部にバナーがあり、プロフィール写真がそこに重なります。",
+      "layoutPublication": "パブリケーション",
+      "layoutPublicationDescription": "名前が中央に表示され、バナーはありません。書き手をフォローしなくても、パブリケーションをフォローできます。"
     },
     "profile": {
       "bio": "自己紹介",
@@ -1512,7 +1596,11 @@
         "mostRecentDesc": "新しい投稿を優先します",
         "mostEngagedDesc": "反応の多い投稿を表示します",
         "balancedDesc": "新しさと反応のバランスがとれた組み合わせ",
-        "diverseDesc": "さまざまな投稿者と話題を最大限に取り混ぜます"
+        "diverseDesc": "さまざまな投稿者と話題を最大限に取り混ぜます",
+        "mostRecent": "新着順",
+        "mostEngaged": "反応の多い順",
+        "balanced": "バランス",
+        "diverse": "多様"
       },
       "resetToDefaults": "初期設定に戻す",
       "resetToDefaultsMessage": "フィードの設定をすべて初期値に戻しますか？",
@@ -1531,7 +1619,15 @@
     "accessibility": {
       "interaction": "操作",
       "title": "アクセシビリティ",
-      "media": "メディア"
+      "media": "メディア",
+      "haptics": "触覚フィードバック",
+      "hapticsDescription": "操作時の振動",
+      "hapticsUnavailable": "モバイルアプリで利用できます。",
+      "videoAutoplay": "動画の自動再生",
+      "videoAutoplayDescription": "自分で再生した動画は常に再生されます。",
+      "autoplayAlways": "常に",
+      "autoplayWifi": "Wi-Fi 接続時のみ",
+      "autoplayNever": "しない"
     },
     "debug": "デバッグ",
     "interests": {
@@ -1581,7 +1677,9 @@
       "sortReplies": "返信を並べ替える",
       "title": "スレッドの設定",
       "treeView": "ツリー表示",
-      "treeViewDesc": "返信をツリー構造で表示します"
+      "treeViewDesc": "返信をツリー構造で表示します",
+      "voteStyleHeart": "ハート",
+      "voteStylePill": "アップ/ダウン投票"
     },
     "uploadHeader": "ヘッダー画像をアップロード",
     "uploadHeaderHint": "推奨サイズ: 1500x500px",
@@ -1591,7 +1689,133 @@
     "saveFailed": "設定を保存できませんでした。もう一度お試しください。"
   },
   "liveRooms": {
-    "liveBadge": "LIVE"
+    "liveBadge": "LIVE",
+    "topics": {
+      "gaming": "ゲーム",
+      "art": "アート",
+      "education": "教育",
+      "health": "健康",
+      "culture": "カルチャー",
+      "crypto": "暗号資産",
+      "ai": "人工知能"
+    },
+    "create": {
+      "scheduleMissing": "ルームを予約するには開始日時を入力してください。",
+      "startFailed": "ルームは作成されましたが、開始できませんでした",
+      "schedule": "予約（任意）",
+      "schedulePlaceholder": "例: 2024-03-20 14:00",
+      "startNow": "今すぐ開始",
+      "scheduleRoom": "ルームを予約"
+    },
+    "insights": {
+      "current": "現在",
+      "peak": "ピーク",
+      "totalJoined": "参加者合計",
+      "breakdown": "内訳",
+      "tags": "タグ",
+      "details": "詳細",
+      "started": "開始"
+    },
+    "speakers": "スピーカー",
+    "listeners": "リスナー",
+    "stream": {
+      "copy": "{{label}}をコピー",
+      "copied": "{{label}}をコピーしました",
+      "started": "配信を開始しました",
+      "startFailed": "配信を開始できませんでした",
+      "keyFailed": "ストリームキーを生成できませんでした",
+      "urlRequired": "配信URLを入力してください",
+      "infoUpdated": "配信情報を更新しました",
+      "infoUpdateFailed": "配信情報を更新できませんでした",
+      "uploadFailed": "画像をアップロードできませんでした",
+      "urlPlaceholder": "配信URL（m3u8、Icecast など）",
+      "rtmpUrl": "RTMP の URL",
+      "keyLabel": "ストリームキー",
+      "rtmpHint": "OBS や配信アプリでこれらを使用してください。配信を始めるとルームで音声が流れます。",
+      "regenerate": "キーを再生成",
+      "generating": "ストリームキーを生成しています...",
+      "infoSection": "配信情報（任意）",
+      "cover": "カバー画像",
+      "save": "配信情報を保存",
+      "start": "配信を開始",
+      "title": "配信の設定",
+      "urlTab": "配信URL",
+      "externalTab": "外部アプリ",
+      "stopped": "配信を停止しました",
+      "stopFailed": "配信を停止できませんでした",
+      "queueFinished": "ポッドキャストのキューが終了しました",
+      "skipped": "次のエピソードにスキップしました",
+      "skipFailed": "次のエピソードにスキップできませんでした",
+      "untitled": "ライブ配信",
+      "skip": "次のエピソードへ",
+      "stop": "配信を停止"
+    },
+    "startFailed": "ルームを開始できませんでした",
+    "cannotStart": "このルームは開始できません",
+    "settings": {
+      "recordingStarted": "録音を開始しました",
+      "recordingSaved": "録音を保存しました",
+      "startRecordingFailed": "録音を開始できませんでした",
+      "stopRecordingFailed": "録音を停止できませんでした",
+      "deleted": "ルームを削除しました",
+      "deleteFailed": "ルームを削除できませんでした",
+      "title": "ルームの設定",
+      "recording": "録音",
+      "recordingNow": "録音中（最大1時間）",
+      "recordingHint": "ルームの音声を録音してあとで再生",
+      "stop": "停止",
+      "start": "開始",
+      "delete": "ルームを削除",
+      "deleteHint": "このルームを完全に削除します"
+    },
+    "host": "ホスト",
+    "speaker": "スピーカー",
+    "stopFailed": "セッションを終了できませんでした",
+    "nowLive": "ルームがライブになりました！",
+    "collapse": "折りたたむ",
+    "scheduledBadge": "予約済み",
+    "recBadge": "録音中",
+    "endedBadge": "終了",
+    "end": "終了",
+    "starting": "開始しています...",
+    "goLive": "ライブを開始",
+    "micDenied": "マイクへのアクセスが拒否されました。話すにはブラウザの設定でマイクを許可してください。",
+    "listenersCount": "リスナー（{{count}}）",
+    "participantsCount": "参加者（{{count}}）",
+    "requests": "発言リクエスト",
+    "approve": "承認",
+    "deny": "拒否",
+    "controls": {
+      "mute": "ミュート",
+      "unmute": "ミュート解除",
+      "request": "リクエスト",
+      "stream": "配信",
+      "leave": "退出"
+    },
+    "joinLive": "ライブに参加",
+    "startRoom": "ルームを開始",
+    "notStarted": "ルームはまだ始まっていません",
+    "endRoom": "ルームを終了",
+    "hasEnded": "このルームは終了しました",
+    "endFailed": "ルームを終了できませんでした",
+    "peakListeners": "最大リスナー数",
+    "totalJoined": "参加者合計",
+    "roomEnded": "ルームが終了しました",
+    "inRoom_one": "ルームに{{count}}人",
+    "inRoom_other": "ルームに{{count}}人",
+    "speakingCount_one": "{{count}}人が発言中",
+    "speakingCount_other": "{{count}}人が発言中",
+    "listeningCount_one": "{{count}}人が視聴中",
+    "listeningCount_other": "{{count}}人が視聴中",
+    "listeningWithHost_one": "{{count}}人が視聴中 · {{host}}",
+    "listeningWithHost_other": "{{count}}人が視聴中 · {{host}}",
+    "list": {
+      "create": "作成",
+      "empty": "ルームがありません",
+      "emptyDescription": "ルームを作成してライブ音声の会話を始めるか、後で予定しましょう",
+      "liveSubtitle": "会話に参加しよう",
+      "scheduledSubtitle": "予定されたルーム"
+    }
   },
   "common": {
     "copied": "コピーしました",
@@ -1599,12 +1823,9 @@
       "terms": "利用規約",
       "privacy": "プライバシーポリシー"
     },
-    "remove": "削除",
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
     "saving": "保存中...",
-    "cancel": "キャンセル",
-    "save": "保存",
     "clear": "クリア",
     "reset": "リセット",
     "success": "成功",
@@ -1612,15 +1833,10 @@
     "options": "オプション",
     "clearAll": "すべてクリア",
     "cleared": "クリアしました",
-    "edit": "編集",
-    "back": "戻る",
-    "retry": "再試行",
-    "delete": "削除",
     "sendFeedback": "送信",
     "goBack": "戻る",
     "create": "作成",
     "discard": "破棄",
-    "done": "完了",
     "follow": "フォロー",
     "following": "フォロー中",
     "send": "送信",
@@ -1628,8 +1844,6 @@
     "unknown": "不明",
     "someone": "誰か",
     "close": "閉じる",
-    "add": "Add",
-    "loading": "Loading…",
     "view": "View",
     "actions": "操作",
     "manage": "管理",
@@ -1638,8 +1852,14 @@
       "offline": "接続できません。ネットワークを確認してもう一度お試しください。"
     },
     "reply": "返信",
-    "search": "検索",
-    "showMore": "もっと見る"
+    "showMore": "もっと見る",
+    "moveLeft": "左へ移動",
+    "moveRight": "右へ移動",
+    "searching": "検索中…",
+    "noResults": "結果がありません",
+    "invalidDate": "無効な日付",
+    "openOnWeb": "mention.orgで開く",
+    "comingToApp": "この画面はまもなくアプリに登場します。"
   },
   "fediverse": {
     "sheet": {
@@ -1765,7 +1985,8 @@
       "plus": "Mention Plus"
     },
     "compose": "新規投稿",
-    "communities": "コミュニティ"
+    "communities": "コミュニティ",
+    "chat": "チャット"
   },
   "header": {
     "askAlia": "Aliaに聞く"
@@ -1773,7 +1994,8 @@
   "rightBar": {
     "about": "概要",
     "oxyTerms": "Oxyの利用規約",
-    "cookies": "クッキー"
+    "cookies": "クッキー",
+    "madeWith": "Oxy™が🌎で❤️を込めて作りました。"
   },
   "agora": {
     "noParticipants": "参加者はまだいません",
@@ -1808,7 +2030,9 @@
   },
   "lists": {
     "detail": {
-      "title": "リスト"
+      "title": "リスト",
+      "loadError": "リストを読み込めませんでした",
+      "notFound": "リストが見つかりません"
     },
     "tabs": {
       "posts": "投稿",
@@ -1875,7 +2099,14 @@
       "followed": "フォロー中のリスト"
     },
     "signInRequired": "リストを使うにはサインインしてください",
-    "signInRequiredDesc": "リストは、まとめて読みたいアカウントをひとつにまとめます。作成したリストやフォローしているリストがここに表示されます。"
+    "signInRequiredDesc": "リストは、まとめて読みたいアカウントをひとつにまとめます。作成したリストやフォローしているリストがここに表示されます。",
+    "untitled": "無題のリスト",
+    "card": {
+      "by": "@{{user}}のリスト",
+      "moderationBy": "@{{user}}のモデレーションリスト"
+    },
+    "byName": "{{name}}のリスト",
+    "shareTitle": "このリストをチェック"
   },
   "feeds": {
     "marketplace": {
@@ -1890,7 +2121,22 @@
         "topics": "トピック",
         "reviews": "レビュー"
       },
-      "reviewPlaceholder": "このフィードの感想を書きましょう（任意）"
+      "reviewPlaceholder": "このフィードの感想を書きましょう（任意）",
+      "starsOutOfFive": "5つ星中{{rating}}",
+      "rating": "評価",
+      "shareMessage": "Mentionで「{{title}}」をチェック！",
+      "reviewSubmitted": "レビューを送信しました",
+      "reviewFailed": "レビューを送信できませんでした",
+      "openInfo": "フィード情報を開く",
+      "pin": "フィードをピン留め",
+      "unpin": "フィードのピン留めを解除",
+      "loadMoreReviews": "レビューをさらに読み込む",
+      "by": "作成者",
+      "reportPrompt": "問題がありますか？お知らせください。",
+      "report": "フィードを報告",
+      "reportSubmitted": "報告を送信しました",
+      "stars_one": "星{{count}}つ",
+      "stars_other": "星{{count}}つ"
     },
     "builder": {
       "notAllowed": "このフィードは編集できません。",
@@ -1926,7 +2172,8 @@
       "saved": "フィードを保存しました",
       "saveFailed": "フィードを保存できませんでした",
       "signInRequired": "フィードを作成するにはサインインしてください",
-      "signInRequiredDesc": "カスタムフィードはアカウントに保存されるので、ピン留めや共有ができます。"
+      "signInRequiredDesc": "カスタムフィードはアカウントに保存されるので、ピン留めや共有ができます。",
+      "removeAccount": "{{user}}を削除"
     },
     "untitled": "フィード",
     "title": "フィード",
@@ -2163,7 +2410,18 @@
       "subtitle": "進行中の会話",
       "people_one": "{{count}}人が投稿中",
       "people_other": "{{count}}人が投稿中"
-    }
+    },
+    "card": {
+      "by": "@{{user}}のフィード",
+      "pinnedBy_one": "{{count}}人がピン留め",
+      "pinnedBy_other": "{{count}}人がピン留め"
+    },
+    "pinNamed": "{{name}}をピン留め",
+    "unpinNamed": "{{name}}のピン留めを解除",
+    "memberCount_one": "メンバー{{count}}人",
+    "memberCount_other": "メンバー{{count}}人",
+    "likeCount_one": "いいね{{count}}件",
+    "likeCount_other": "いいね{{count}}件"
   },
   "starterPacks": {
     "title": "スターターパック",
@@ -2184,7 +2442,53 @@
       "newPack": "新しいスターターパック",
       "loadError": "スターターパックを読み込めませんでした",
       "toggleFailed": "問題が発生しました"
-    }
+    },
+    "form": {
+      "name": "名前",
+      "namePlaceholder": "例：フォローしたいテック界隈の人たち",
+      "addAccountsCount": "アカウントを追加（{{added}}/{{max}}）"
+    },
+    "edit": {
+      "title": "スターターパックを編集",
+      "loadError": "このスターターパックを読み込めませんでした",
+      "notOwner": "編集できるのは自分のスターターパックだけです",
+      "limit": "スターターパックに入れられるアカウントは最大{{max}}件です",
+      "updated": "スターターパックを更新しました",
+      "updateFailed": "スターターパックを更新できませんでした",
+      "deleteTitle": "スターターパックを削除しますか？",
+      "deleteMessage": "このパックは完全に削除されます。元に戻すことはできません。",
+      "deleteFailed": "スターターパックを削除できませんでした",
+      "added": "追加済み",
+      "memberAdded": "{{name}}を追加済み",
+      "addMember": "{{name}}を追加",
+      "alreadyAdded": "{{name}}は追加済みです",
+      "removeMember": "{{name}}を削除",
+      "descriptionPlaceholder": "このスターターパックについて教えてください",
+      "full": "このスターターパックは上限に達しています。別のアカウントを追加するには、いずれかを削除してください。",
+      "membersCount": "メンバー（{{count}}）",
+      "emptyMembers": "上で検索して、このスターターパックに人を追加しましょう",
+      "delete": "スターターパックを削除"
+    },
+    "detail": {
+      "title": "スターターパック",
+      "accounts": "このパックのアカウント",
+      "loadError": "スターターパックを読み込めませんでした",
+      "joined_one": "{{count}}人が参加",
+      "joined_other": "{{count}}人が参加"
+    },
+    "new": "新規",
+    "emptyDescription": "スターターパックを作成して、ほかの人がすてきなアカウントを見つけられるようにしましょう",
+    "emptyExplore": "最初のスターターパックを作成して、ほかの人がすてきなアカウントを見つけられるようにしましょう",
+    "card": {
+      "byYou": "あなたのスターターパック",
+      "by": "@{{user}}のスターターパック"
+    },
+    "accountCount_one": "{{count}}件のアカウント",
+    "accountCount_other": "{{count}}件のアカウント",
+    "usedBy_one": "{{count}}人が利用",
+    "usedBy_other": "{{count}}人が利用",
+    "spotsLeft_one": "残り{{count}}枠",
+    "spotsLeft_other": "残り{{count}}枠"
   },
   "moderation": {
     "show": "表示",
@@ -2322,7 +2626,19 @@
   "report": {
     "contextPlaceholder": "詳しい状況を入力してください...",
     "failed": "報告を送信できませんでした。",
-    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
+    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
+    "chooseReason": "報告する理由を1つ以上選択してください：",
+    "details": "詳細（任意）",
+    "submit": "報告を送信",
+    "categories": {
+      "spam": "スパム",
+      "hate_speech": "ヘイトスピーチ",
+      "harassment": "嫌がらせ・いじめ",
+      "misinformation": "誤情報",
+      "explicit_content": "露骨なコンテンツ",
+      "child_safety": "児童の安全",
+      "other": "その他"
+    }
   },
   "widgets": {
     "emptyTrends": "現在トレンドのトピックはありません",
@@ -2387,10 +2703,10 @@
       "operatorOnly": "このチャンネルのインサイトを見られるのは運営者だけです"
     },
     "writers": {
-      "caption": "このチャンネルが投稿で名前を挙げた人たちです。",
+      "caption": "このパブリケーションが投稿で名前を挙げた人たちです。",
       "lastWrote": "最終投稿 {{time}}",
       "empty": "ライターはまだいません",
-      "emptyDetail": "このチャンネルは、各投稿を書いた人の名前を明記します。まだ何も公開されていません。"
+      "emptyDetail": "このパブリケーションは、各投稿を書いた人の名前を明記します。まだ何も公開されていません。"
     },
     "explainer": {
       "title": "チャンネルについて",
@@ -2410,7 +2726,8 @@
       "back": "戻る",
       "done": "了解",
       "cancel": "キャンセル"
-    }
+    },
+    "mentionChannels": "Mention のチャンネル"
   },
   "labelers": {
     "by": "提供",
@@ -2534,6 +2851,9 @@
   "replyPreferences": {
     "linear": "時系列",
     "replySorting": "返信の並び順",
+    "sortTop": "注目の返信を先に表示",
+    "sortOldest": "古い返信を先に表示",
+    "sortNewest": "新しい返信を先に表示",
     "showRepliesAs": "返信の表示形式",
     "threaded": "スレッド形式"
   },
@@ -2959,6 +3279,14 @@
     "unsave": "保存を解除",
     "share": "共有",
     "sendInAllo": "Allo で送信",
+    "askAlia": "この動画についてAliaに聞く",
+    "askAliaPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）",
+    "fromAuthor": "{{name}} の動画",
+    "related": "関連",
+    "followerCount_one": "フォロワー {{formattedCount}} 人",
+    "followerCount_other": "フォロワー {{formattedCount}} 人",
+    "boostCount_one": "{{formattedCount}} 件の Boost",
+    "boostCount_other": "{{formattedCount}} 件の Boost",
     "tabs": {
       "forYou": "おすすめ",
       "following": "フォロー中"
@@ -3104,7 +3432,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "sections": {
       "posts": "投稿",
@@ -3113,7 +3442,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "external": {
       "follow": "フォロー",
@@ -3129,6 +3459,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}}へ移動",
       "completeOperator": "{{prefix}}: を補完"
+    },
+    "videoFilters": {
+      "title": "フィルタ",
+      "active": "適用中のフィルタ",
+      "uploadDate": "アップロード日",
+      "duration": "長さ",
+      "orientation": "向き",
+      "sortBy": "並べ替え",
+      "anyTime": "指定なし",
+      "anyDuration": "指定なし",
+      "anyOrientation": "指定なし",
+      "short": "4 分未満",
+      "medium": "4～20 分",
+      "long": "20 分以上",
+      "hour": "1 時間以内",
+      "today": "今日",
+      "week": "今週",
+      "month": "今月",
+      "year": "今年",
+      "relevance": "関連度順",
+      "date": "アップロード日",
+      "views": "視聴回数",
+      "landscape": "横長",
+      "vertical": "縦長"
     }
   },
   "connections": {
@@ -3155,7 +3509,8 @@
     "trendHidden": "トレンドを非表示にしました",
     "roomHidden": "ルームを非表示にしました",
     "linkCopied": "リンクをクリップボードにコピーしました",
-    "shareFailed": "共有できませんでした。もう一度お試しください。"
+    "shareFailed": "共有できませんでした。もう一度お試しください。",
+    "moreOptions": "その他のオプション"
   },
   "user": {
     "unknown": "不明なユーザー"
@@ -3332,6 +3687,56 @@
     "title": "カテゴリ",
     "primary": "主要"
   },
+  "accounts": {
+    "accountCategory": {
+      "news": "ニュース",
+      "politics": "政治",
+      "business": "ビジネス",
+      "startup": "スタートアップ・起業",
+      "finance": "金融・投資",
+      "crypto": "暗号資産・Web3",
+      "marketplace": "マーケットプレイス・掲示板",
+      "retail": "小売・EC",
+      "real_estate": "不動産",
+      "agency": "不動産会社",
+      "landlord": "賃貸・物件管理",
+      "cooperative": "住宅協同組合",
+      "architecture": "建築・建設",
+      "technology": "テクノロジー",
+      "software": "ソフトウェア・開発",
+      "ai": "AI・機械学習",
+      "security": "セキュリティ・プライバシー",
+      "automation": "自動化・ツール",
+      "science": "科学・研究",
+      "education": "教育・研修",
+      "books": "本・執筆",
+      "health": "健康・医療",
+      "fitness": "フィットネス・ウェルビーイング",
+      "sports": "スポーツ",
+      "gaming": "ゲーム・eスポーツ",
+      "music": "音楽",
+      "film": "映画・テレビ",
+      "podcast": "ポッドキャスト・オーディオ",
+      "art": "アート・デザイン",
+      "photography": "写真",
+      "comedy": "お笑い",
+      "food": "フード・ドリンク",
+      "travel": "旅行・スポット",
+      "fashion": "ファッション・美容",
+      "home_garden": "住まい・ガーデニング",
+      "diy": "DIY・ものづくり",
+      "automotive": "クルマ・モビリティ",
+      "animals": "動物・ペット",
+      "family": "家族・子育て",
+      "nonprofit": "非営利・チャリティ",
+      "government": "行政・公共機関",
+      "community": "地域コミュニティ",
+      "activism": "社会運動・アドボカシー",
+      "environment": "環境・サステナビリティ",
+      "religion": "宗教・スピリチュアリティ",
+      "other": "その他"
+    }
+  },
   "camera": {
     "permissionTitle": "Let Mention use the camera",
     "permissionBody": "Photos and videos you take here are only posted when you choose to.",
@@ -3358,7 +3763,9 @@
     "publishFailed": "投稿を確認できませんでした。再試行する前に自分の投稿を確認してください。撮影した内容は残っています。",
     "preparing": "準備中…",
     "recordingFailed": "録画に失敗しました。もう一度お試しください。",
-    "open": "カメラを開く"
+    "open": "カメラを開く",
+    "stopRecording": "録画を停止",
+    "shutterVideo": "タップで写真、長押しで動画"
   },
   "jobs": {
     "detail": {
@@ -3495,6 +3902,7 @@
       "backToEdit": "Edit",
       "submit": "Submit application",
       "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "signInRequired": "応募するにはサインインしてください",
       "addLink": "Add a link",
       "attachResume": "Attach a resume",
       "review": "Review and submit"
@@ -3521,7 +3929,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "求人を掲載するにはサインインしてください",
-    "signInRequiredDesc": "求人は、あなたが運営する組織またはプロジェクトのアカウントから掲載されます。"
+    "signInRequiredDesc": "求人は、あなたが運営する組織またはプロジェクトのアカウントから掲載されます。",
+    "workplace": {
+      "onsite": "出社",
+      "hybrid": "ハイブリッド",
+      "remote": "リモート"
+    },
+    "employment": {
+      "fullTime": "正社員",
+      "partTime": "パートタイム",
+      "contract": "契約",
+      "temporary": "派遣・臨時",
+      "internship": "インターンシップ",
+      "volunteer": "ボランティア",
+      "perDiem": "日雇い",
+      "other": "その他"
+    },
+    "interval": {
+      "hour": "時間",
+      "day": "日",
+      "week": "週",
+      "month": "月",
+      "year": "年"
+    },
+    "salary": {
+      "upTo": "最大 {{amount}}"
+    },
+    "reportReason": {
+      "scam": "詐欺",
+      "discriminatory": "差別的",
+      "alreadyFilled": "募集終了済み",
+      "duplicate": "重複した求人",
+      "misleading": "誤解を招く情報",
+      "other": "その他"
+    },
+    "status": {
+      "paused": "一時停止中",
+      "closed": "締め切り",
+      "expired": "期限切れ",
+      "draft": "下書き"
+    }
   },
   "notFound": {
     "title": "このページは存在しません",
@@ -3549,37 +3996,37 @@
     "free": "無料"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending"
+    "title": "イベント",
+    "loading": "イベントを読み込み中…",
+    "unavailable": "このイベントは利用できません。",
+    "retry": "もう一度試す",
+    "cancelled": "このイベントは中止されました。",
+    "signIn": "サインインして参加登録",
+    "privacy": "参加状況はデフォルトで非公開です。主催者は参加者の一覧をすべて見られます。",
+    "public": "自分の参加を公開する",
+    "visible": "あなたの参加は公開されています。",
+    "private": "あなたの参加は非公開です。",
+    "saveVisibility": "公開設定を保存",
+    "register": "参加登録",
+    "withdraw": "参加を取り消す",
+    "fullRoster": "すべての参加者を見る（主催者のみ）",
+    "publicRoster": "公開参加者を見る",
+    "rosterFailed": "参加者を読み込めませんでした。",
+    "attendee": "参加者",
+    "privateLabel": "非公開",
+    "more": "さらに読み込む",
+    "edit": "イベントを編集",
+    "cancel": "イベントを中止",
+    "cancelWarning": "中止は取り消せません。参加者に通知されます。",
+    "confirmCancel": "中止を確定",
+    "keep": "イベントを続ける",
+    "failed": "保存できませんでした。イベントが満員、締め切り、または変更された可能性があります。再読み込みしてもう一度お試しください。",
+    "noticeUpdated": "あなたが参加するイベントを更新しました",
+    "noticeCancelled": "あなたが参加するイベントを中止しました",
+    "capacity": "定員（無制限の場合は空欄）",
+    "manage": "イベントの詳細と参加者を管理",
+    "attendance_one": "{{count}}人が参加",
+    "attendance_other": "{{count}}人が参加"
   },
   "safety": {
     "contentUnavailable": "このコンテンツは利用できません",
@@ -3639,7 +4086,11 @@
       "starterPacks": "スターターパック"
     },
     "trending": {
-      "title": "いまのトレンド"
+      "title": "いまのトレンド",
+      "empty": "利用できるトレンドはありません",
+      "yesterday": "昨日",
+      "dayTrends_one": "{{date}} · トレンド{{count}}件",
+      "dayTrends_other": "{{date}} · トレンド{{count}}件"
     }
   },
   "discovery": {
@@ -3661,7 +4112,10 @@
       "valueProp": "ひとつのアカウントで、Mentionとフェディバース全体の人をフォローできます。",
       "subtitle": "いま世界で起きていることをのぞいてみましょう。",
       "title": "Mentionにログイン",
-      "withOxy": "Oxyでログイン"
+      "withOxy": "Oxyでログイン",
+      "commonsMissing": "Commons をお持ちでないですか？アプリを入手して Oxy ID でサインインしてください。",
+      "failed": "サインインできませんでした。もう一度お試しください。",
+      "signOutFailed": "サインアウトできませんでした。もう一度お試しください。"
     },
     "banner": {
       "continueWithOxy": "Oxyで続行",
@@ -3691,14 +4145,38 @@
       "loadError": "スターターパックを読み込めませんでした。",
       "signInToFollow": "スターターパックをフォローするにはサインインしてください。",
       "followAll": "すべてフォロー",
-      "followingAll": "すべてフォロー中"
+      "followingAll": "すべてフォロー中",
+      "followNamed": "{{name}}さんをフォロー",
+      "peopleError": "おすすめを読み込めませんでした。",
+      "packMembers_other": "{{count}}件のアカウント",
+      "selected_other": "{{count}}人をフォロー予定",
+      "packMembers_one": "{{count}}件のアカウント",
+      "selected_one": "{{count}}人をフォロー予定"
     },
     "profile": {
       "title": "あなたらしく",
       "description": "写真と自己紹介を追加して、誰をフォローしているかわかるようにしましょう。",
       "heading": "あなたのプロフィール",
       "body": "写真と短い自己紹介があると、フォローを返してもらいやすくなります。設定からいつでも変更できます。",
-      "edit": "プロフィールを編集"
+      "edit": "プロフィールを編集",
+      "bioPlaceholder": "ここに自己紹介が表示されます。",
+      "photoSet": "追加済み"
+    },
+    "notNow": "今はしない",
+    "preview": "プレビュー",
+    "peek": {
+      "title": "今のあなたのフィード",
+      "empty": "トピックを選ぶと、フィードができあがっていく様子が見られます。",
+      "none": "これらのトピックの投稿はまだありません。別のトピックを試してください。"
+    },
+    "done": {
+      "title": "準備完了",
+      "body": "フィードの準備ができました。興味やフォローする人はいつでも変更できます。",
+      "cta": "フィードへ",
+      "topics_other": "{{count}}件のトピック",
+      "people_other": "{{count}}人",
+      "topics_one": "{{count}}件のトピック",
+      "people_one": "{{count}}人"
     }
   },
   "privateMentions": {
@@ -3808,5 +4286,606 @@
       "reportsError": "現在レポートを読み込めませんでした。",
       "unavailable": "この情報は利用できません。"
     }
+  },
+  "stories": {
+    "actionFailed": "うまくいきませんでした。もう一度お試しください。",
+    "close": "閉じる",
+    "create": {
+      "add": "追加",
+      "badLink": "リンクではないようです",
+      "change": "変更",
+      "closeFriends": "親しい友達のみ",
+      "failed": "ストーリーをシェアできませんでした。もう一度お試しください。",
+      "gallery": "ギャラリー",
+      "link": "リンクを追加",
+      "linkField": "example.com",
+      "mention": "メンションする",
+      "mentionSearch": "人を検索",
+      "preview": "あなたのストーリー",
+      "removeHint": "メンションやリンクをタップすると削除できます",
+      "share": "シェア",
+      "shared": "ストーリーを公開しました",
+      "sharing": "シェア中…",
+      "text": "テキスト",
+      "title": "新しいストーリー",
+      "words": "テキスト",
+      "wordsPlaceholder": "入力を始めましょう…",
+      "cardHint": "ドラッグで移動、ピンチでサイズを変更",
+      "face": {
+        "modern": "モダン",
+        "strong": "ストロング",
+        "serif": "セリフ",
+        "typewriter": "タイプライター",
+        "neon": "ネオン",
+        "classic": "クラシック"
+      },
+      "plateSolid": "塗りつぶし背景",
+      "plateTranslucent": "半透明の背景",
+      "plateNone": "背景なし",
+      "alignStart": "先頭揃え",
+      "alignEnd": "末尾揃え",
+      "alignCenter": "中央揃え",
+      "done": "完了",
+      "textSize": "サイズ",
+      "sticker": {
+        "location": "場所",
+        "mention": "@メンション",
+        "music": "音楽",
+        "photo": "写真",
+        "gif": "GIF",
+        "addYours": "あなたの番",
+        "frames": "フレーム",
+        "reveal": "リビール",
+        "addYoursMusic": "あなたの番（音楽）",
+        "questions": "質問",
+        "avatar": "アバター",
+        "addYoursTemplates": "あなたの番テンプレート",
+        "emoji": "絵文字リアクション",
+        "poll": "アンケート",
+        "link": "リンク",
+        "slider": "絵文字スライダー",
+        "hashtag": "#ハッシュタグ",
+        "countdown": "カウントダウン",
+        "sticker": "スタンプ"
+      },
+      "oneOfEach": "ストーリーに追加できるのは1つだけです",
+      "noAvatar": "先にプロフィール写真を追加してください",
+      "gifs": "GIF",
+      "stickers": "スタンプ",
+      "traySearch": "検索",
+      "pollOptions": "アンケートには2〜4個の選択肢を入れてください",
+      "countdownWhen": "名前を付けて、これからの日時を選んでください",
+      "placeSearch": "場所を検索",
+      "noPlaces": "場所が見つかりません",
+      "noPeople": "見つかりませんでした",
+      "prompt": "お題",
+      "addYoursMusicPlaceholder": "あなたの夏の一曲を追加",
+      "songStart": "開始位置",
+      "otherSong": "別の曲を選ぶ",
+      "songSearch": "音楽を検索",
+      "noSongs": "曲が見つかりません",
+      "stopSnippet": "停止",
+      "playSnippet": "再生",
+      "pollQuestion": "質問",
+      "pollQuestionPlaceholder": "質問してみよう…",
+      "pollOption": "選択肢{n}",
+      "pollAdd": "選択肢を追加",
+      "sliderQuestion": "質問",
+      "sliderPlaceholder": "質問してみよう…",
+      "countdownName": "カウントダウン名",
+      "countdownPlaceholder": "発売日",
+      "countdownDay": "日付",
+      "camera": "カメラ",
+      "frameCaption": "キャプション",
+      "frameCaptionPlaceholder": "キャプションを入力",
+      "hashtagPlaceholder": "#ハッシュタグ",
+      "questionPrompt": "質問",
+      "questionPlaceholder": "質問してね",
+      "addYoursPlaceholder": "今見ている景色を見せて",
+      "templatePlaceholder": "自分らしくアレンジ",
+      "templateHint": "参加する人はこのストーリーのレイアウトから始めます",
+      "revealPrompt": "お題",
+      "revealPlaceholder": "これは何でしょう 👀",
+      "revealHint": "誰かがメッセージを送るまで、ストーリーはぼかされたままです",
+      "full": "このストーリーにはこれ以上追加できません",
+      "draftSaved": "下書きを保存しました",
+      "discardTitle": "このストーリーを破棄しますか？",
+      "discardMessage": "下書きとして保存すれば、あとで仕上げられます。",
+      "discard": "破棄",
+      "keepEditing": "編集を続ける",
+      "ground": "色を変更",
+      "removeMedia": "画像を削除",
+      "draw": "描く",
+      "saveDraft": "下書きを保存",
+      "yourStory": "あなたのストーリー",
+      "draftRestored": "下書きを復元しました",
+      "brush": {
+        "marker": "マーカー",
+        "highlighter": "蛍光ペン",
+        "neon": "ネオン",
+        "eraser": "消しゴム",
+        "pen": "ペン"
+      },
+      "drawSurface": "ストーリーに描く",
+      "undo": "元に戻す",
+      "brushWidth": "ブラシのサイズ",
+      "allStickers": "すべてのスタンプ",
+      "faces": "フォント",
+      "colours": "カラー",
+      "shareTitle": "シェア先",
+      "yourStoryDetail": "ストーリーズを見ているすべての人",
+      "closeFriendsDetail": "親しい友達リストの人だけ",
+      "save": "保存",
+      "more": "その他",
+      "fewerTools": "ツールを減らして表示",
+      "moreTools": "ツールをさらに表示",
+      "mentionShort": "メンション",
+      "closeFriendsShort": "親しい友達",
+      "dropOnlyMedia": "写真または動画をドロップしてください",
+      "effects": "エフェクト",
+      "saveToPhotos": "保存",
+      "saveFailed": "ストーリーを保存できませんでした",
+      "savedToPhotos": "写真に保存しました",
+      "addCaption": "キャプションを追加…"
+    },
+    "delete": {
+      "message": "すべての人から削除されます。",
+      "title": "このストーリーを削除しますか？"
+    },
+    "highlight": {
+      "archiveEmpty": "ストーリーはまだありません",
+      "archiveEmptyDesc": "シェアしたストーリーは公開終了後もここに残り、ハイライトにできます。",
+      "cover": "カバー",
+      "coverUpload": "画像を選択",
+      "delete": "ハイライトを削除",
+      "deleteLastMessage": "このハイライトの唯一のストーリーなので、ハイライトは削除されます。ストーリーはアーカイブに残ります。",
+      "deleteMessage": "ストーリーはアーカイブに残ります。",
+      "deleteTitle": "このハイライトを削除しますか？",
+      "edit": "ハイライトを編集",
+      "newTitle": "新しいハイライト",
+      "next": "次へ",
+      "remove": "ハイライトから削除",
+      "removeMessage": "アーカイブには残ります。",
+      "removeTitle": "このストーリーをハイライトから削除しますか？",
+      "saveFailed": "ハイライトを保存できませんでした。もう一度お試しください。",
+      "selected": "{count}件選択中",
+      "titleLabel": "タイトル"
+    },
+    "highlightLabel": "{title}、ハイライト",
+    "highlightNew": "新規",
+    "highlightNewLabel": "新しいハイライト",
+    "highlights": "ハイライト",
+    "like": "いいね",
+    "liked": "いいね済み",
+    "live": "ライブ",
+    "loading": "ストーリーを読み込み中",
+    "menu": {
+      "delete": "ストーリーを削除",
+      "mute": "ストーリーをミュート"
+    },
+    "more": "その他",
+    "mute": "ミュート",
+    "muted": "この人のストーリーはトレイに表示されなくなります",
+    "next": "次のストーリー",
+    "noViewers": "まだ誰もこのストーリーを見ていません",
+    "now": "たった今",
+    "pick": "ストーリー",
+    "position": "ストーリー {index}/{count}",
+    "previous": "前のストーリー",
+    "react": "リアクション",
+    "reactionSent": "リアクションを送信しました",
+    "replySent": "返信を非公開で送信しました",
+    "seenBy": "{count}人が閲覧",
+    "send": "送信",
+    "sendMessage": "メッセージを送信",
+    "share": "シェア",
+    "story": "ストーリー",
+    "tileLabel": "{name}のストーリー",
+    "tray": "ストーリー",
+    "unlike": "いいねを取り消す",
+    "unmute": "ミュート解除",
+    "unseenLabel": "{name}のストーリー（未読）",
+    "viewer": "ストーリー",
+    "yours": "あなたのストーリー",
+    "addToStory": "ストーリーに追加",
+    "watchFullClip": "クリップ全体を見る",
+    "viewPost": "投稿を見る",
+    "sharedUnavailable": "このクリップは利用できません",
+    "openShared": "クリップを開く",
+    "camera": {
+      "explainTitle": "ストーリーで今の瞬間をシェア",
+      "explainMessage": "Mentionはストーリー用の写真を撮るためにカメラを使います。シャッターを押すまで何も記録されません。",
+      "allow": "カメラを許可",
+      "gallery": "ギャラリーから選ぶ",
+      "blockedTitle": "カメラへのアクセスがオフです",
+      "blockedMessage": "スマートフォンの設定でMentionにカメラの使用を許可するか、ギャラリーから写真を選んでください。",
+      "openSettings": "設定を開く",
+      "signInTitle": "ログインしてストーリーをシェア",
+      "signInMessage": "ストーリーはあなたをフォローしている人に届きます。",
+      "signIn": "ログイン",
+      "title": "ストーリーカメラ",
+      "close": "カメラを閉じる",
+      "torch": "ライト",
+      "shutter": "写真を撮る",
+      "flip": "カメラを切り替え",
+      "flashOn": "フラッシュ オン",
+      "flashAuto": "フラッシュ 自動",
+      "flashOff": "フラッシュ オフ",
+      "settings": "カメラ設定",
+      "create": "作成",
+      "layout": "レイアウト",
+      "handsFree": "ハンズフリー",
+      "railLess": "ツールを減らす",
+      "railMore": "ツールを増やす",
+      "layoutCount": "{count}枚の写真",
+      "modeClip": "クリップ",
+      "modeLive": "ライブ",
+      "modeStory": "ストーリーズ",
+      "frontFirst": "インカメラで起動",
+      "frontFirstDetail": "カメラが自分の方を向いて開きます",
+      "recordSound": "音声を録音",
+      "recordSoundDetail": "シャッター長押しで撮った動画に音声を残します",
+      "haptics": "バイブレーション",
+      "hapticsDetail": "スタンプがぴたりと合うと軽く振動します",
+      "backToCamera": "カメラ",
+      "addToStory": "ストーリーに追加",
+      "recents": "最近",
+      "boomerang": "ブーメラン",
+      "loopFailed": "ブーメランを作成できませんでした。もう一度お試しください。"
+    },
+    "sticker": {
+      "reveal": "リビール",
+      "frames": "フレーム",
+      "addYours": "あなたの番",
+      "poll": "アンケート",
+      "questions": "質問",
+      "slider": "絵文字スライダー",
+      "countdown": "カウントダウン",
+      "askMe": "質問してね"
+    },
+    "attribution": "{sticker} by Mention",
+    "addYoursApp": "Mentionアプリから参加",
+    "answer": {
+      "field": "あなたの回答",
+      "placeholder": "何か入力…",
+      "private": "相手がシェアしない限り、回答は相手にだけ表示されます。"
+    },
+    "responses": {
+      "title": "回答 · {count}",
+      "share": "シェア",
+      "hide": "非表示",
+      "none": "まだ回答はありません"
+    },
+    "addYours": {
+      "count": "{count}人が参加 · {name}さんが開始",
+      "none": "最初に参加しよう"
+    },
+    "answerSent": "回答を送信しました",
+    "reminderSet": "終了時にお知らせします",
+    "liveSetup": {
+      "titleNeeded": "ライブを始めるにはタイトルを追加してください",
+      "everyone": "全員",
+      "followers": "フォロー中の人",
+      "invited": "招待された人",
+      "addTitle": "タイトルを追加…",
+      "whoSpeaks": "話せる人",
+      "goLive": "ライブ配信を開始",
+      "audioRoom": "あなたのライブは音声ルームです"
+    }
+  },
+  "videoUpload": {
+    "signIn": "動画をアップロードするにはサインインしてください",
+    "signInDesc": "動画をアップロードして公開するには、サインインが必要です。",
+    "pickTitle": "動画をアップロード",
+    "pickDescription": "縦長の動画は「クリップ」に、横長の動画は「動画を見る」に表示されます。動画は公開するまで非公開のままです。",
+    "pickFailed": "ファイル選択画面を開けませんでした",
+    "notVideo": "動画ファイルを選択してください",
+    "preview": "あなたの動画",
+    "preparing": "準備中… {{percent}}",
+    "sending": "アップロード中… {{percent}}",
+    "checking": "アップロードを確認しています…",
+    "done": "アップロード完了",
+    "progress": "アップロードの進行状況",
+    "cancel": "アップロードをキャンセル",
+    "retry": "再試行",
+    "failed": "アップロードが停止しました。再試行すると再開できます。",
+    "quotaExceeded": "Oxyのストレージがいっぱいです。空き容量を増やしてから、もう一度お試しください。",
+    "tooLarge": "この動画はサイズが大きすぎるため、アップロードできません。",
+    "blocked": "この動画はアップロードできません。",
+    "unreadable": "このファイルを読み込めません。別の動画を選択してください。",
+    "titlePlaceholder": "動画の内容がわかるタイトルを追加",
+    "descriptionPlaceholder": "視聴者に動画の内容を伝えましょう",
+    "chaptersHint": "0:00から始まるタイムスタンプを1行ずつ追加すると（「0:00 イントロ」）、動画をチャプターに分割できます。",
+    "toClips": "縦長の動画：「クリップ」に表示されます。",
+    "toWatch": "横長の動画：「動画を見る」に表示されます。",
+    "visibility": "視聴できる人",
+    "followers": "フォロワー",
+    "onlyMe": "自分のみ",
+    "thumbnail": "サムネイルは、Oxyが動画から取得したフレームです。",
+    "discardTitle": "この動画を破棄しますか？",
+    "discardMessage": "アップロードが停止し、入力した内容は失われます。",
+    "keepEditing": "編集を続ける",
+    "published": "動画を公開しました。現在処理中で、まもなく最高画質で再生できるようになります。",
+    "processing": "処理中…",
+    "processingNotice": "処理中… 現在はアップロードされたままの画質で再生されます。準備ができると最高画質で再生されます。",
+    "coverFailed": "カバーを設定できませんでした。動画は自動のカバーのままです",
+    "cover": "カバー",
+    "coverFrame": "カバーのフレーム",
+    "coverAutomatic": "フレームを選ぶまで自動",
+    "coverChosen": "このフレームがカバーです"
+  },
+  "watch": {
+    "watchLater": "後で見る",
+    "playlists": {
+      "public": "公開",
+      "unlisted": "限定公開",
+      "private": "非公開",
+      "noVideos": "動画はありません",
+      "videoCount_one": "{{count}} 本の動画",
+      "videoCount_other": "{{count}} 本の動画"
+    },
+    "bell": {
+      "failed": "通知を変更できませんでした。もう一度お試しください。",
+      "on": "{{name}} の新しい投稿を通知します",
+      "off": "{{name}} の通知をオフにしました",
+      "turnOff": "新しい投稿の通知をオフにする",
+      "turnOn": "新しい投稿の通知を受け取る"
+    },
+    "copyLinkAt": "{{time}} からのリンクをコピー",
+    "replies": {
+      "pinnedBy": "{{name}} が固定",
+      "heartedBy": "{{name}} がハートを付けました",
+      "pin": "固定",
+      "unpin": "固定を解除",
+      "heart": "ハートを付ける",
+      "removeHeart": "ハートを外す",
+      "pinFailed": "返信を固定できませんでした。もう一度お試しください。",
+      "heartFailed": "ハートを変更できませんでした。もう一度お試しください。"
+    },
+    "save": {
+      "title": "動画の保存先…",
+      "added": "{{name}} に保存しました",
+      "removed": "{{name}} から削除しました",
+      "failed": "動画を保存できませんでした。もう一度お試しください。",
+      "loadFailed": "再生リストを読み込めませんでした",
+      "newPlaylist": "新しい再生リスト",
+      "create": "作成",
+      "createFailed": "再生リストを作成できませんでした。もう一度お試しください。"
+    },
+    "queue": {
+      "next": "次: {{title}}"
+    },
+    "playlist": {
+      "title": "再生リスト",
+      "playAll": "すべて再生",
+      "shuffle": "シャッフル",
+      "edit": "再生リストを編集",
+      "delete": "再生リストを削除",
+      "deleteTitle": "この再生リストを削除しますか？",
+      "deleteMessage": "再生リストは全員に対して削除されます。動画は残ります。",
+      "empty": "この再生リストにはまだ動画がありません",
+      "failed": "この再生リストを変更できませんでした。もう一度お試しください。",
+      "moveUp": "上へ移動",
+      "moveDown": "下へ移動",
+      "remove": "{{name}} から削除",
+      "titleField": "タイトル",
+      "visibility": "公開設定",
+      "unavailable": "この再生リストは利用できません",
+      "unavailableDetail": "非公開か、削除された可能性があります。"
+    },
+    "home": {
+      "continue": "続きを見る"
+    },
+    "player": {
+      "volume": "音量",
+      "exitFullscreen": "全画面表示を終了",
+      "pictureInPicture": "ピクチャー イン ピクチャー",
+      "exitPictureInPicture": "ピクチャー イン ピクチャーを終了",
+      "playbackSpeed": "再生速度",
+      "settings": "設定",
+      "captions": "字幕",
+      "off": "オフ",
+      "chapters": "チャプター",
+      "autoplay": "自動再生",
+      "upNext": "次の動画",
+      "replay": "もう一度見る",
+      "playNow": "今すぐ再生",
+      "quality": "画質",
+      "auto": "自動",
+      "loop": "ループ再生",
+      "sleepTimer": "スリープタイマー",
+      "endOfVideo": "動画の終了時"
+    },
+    "transcript": {
+      "title": "文字起こし",
+      "language": "文字起こしの言語",
+      "failed": "文字起こしを読み込めませんでした",
+      "noMatches": "検索に一致する行はありません",
+      "search": "文字起こしを検索",
+      "seek": "{{time}} から再生"
+    },
+    "embed": {
+      "sensitive": "この動画はセンシティブな内容として指定されています。",
+      "unavailable": "この動画は利用できません。",
+      "watchOnMention": "Mentionで見る",
+      "openOnMention": "Mentionで開く"
+    },
+    "captions": {
+      "auto": "{{language}}（自動）"
+    },
+    "library": {
+      "failed": "履歴を変更できませんでした。もう一度お試しください。",
+      "pausedNote": "視聴履歴は一時停止中です。視聴した動画は追加されず、続きから再生されません。",
+      "resume": "視聴履歴をオンにする",
+      "pause": "視聴履歴を一時停止",
+      "clearAll": "すべての視聴履歴を削除",
+      "historyEmptyTitle": "視聴履歴はまだありません",
+      "historyEmpty": "視聴した動画がここに表示されます。",
+      "remove": "視聴履歴から削除",
+      "history": "履歴",
+      "clearMessage": "視聴したすべての動画が削除され、続きから再生されなくなります。",
+      "clear": "削除",
+      "clearTitle": "すべての視聴履歴を削除しますか？",
+      "pauseMessage": "一時停止中に視聴した動画は履歴に追加されず、続きから再生されません。",
+      "pauseConfirm": "一時停止",
+      "signedOut": "視聴した動画をまとめて管理",
+      "pauseTitle": "視聴履歴を一時停止しますか？"
+    }
+  },
+  "colorPreset": {
+    "teal": "ティール",
+    "blue": "ブルー",
+    "green": "グリーン",
+    "yellow": "イエロー",
+    "red": "レッド",
+    "purple": "パープル",
+    "pink": "ピンク",
+    "sky": "スカイ",
+    "orange": "オレンジ",
+    "mint": "ミント",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "パンプキン",
+    "gray": "スレート",
+    "brown": "ブラウン",
+    "peach": "ピーチ",
+    "rose": "ローズ",
+    "mono": "モノクローム",
+    "grove": "グローブ + マリーゴールド",
+    "ember": "テラコッタ + サフラン",
+    "merlot": "オックスブラッド + コーラル",
+    "cobalt": "コバルト + シグナルイエロー",
+    "jade": "ジェード + タンジェリン",
+    "pine": "パイン + ローズ",
+    "olive": "オリーブ + ライラック",
+    "lagoon": "ティール + コーラル",
+    "navy": "ネイビー + アプリコット",
+    "azure": "スカイ + バーミリオン",
+    "violet": "バイオレット + ライム",
+    "lavender": "ラベンダー + ブラス",
+    "plum": "プラム + アクア",
+    "cherry": "チェリー + パウダーブルー",
+    "chocolate": "チョコレート + シアン",
+    "graphite": "グラファイト + アシッド",
+    "forest-fire": "フォレスト + クリムゾン + マリーゴールド",
+    "malachite-rush": "マラカイト + カッパー + コバルト",
+    "moss-voltage": "モス + ペトロール + エレクトリックパープル",
+    "viridian-orbit": "ビリジアン + パープル + セーフティオレンジ",
+    "acid-canopy": "アシッドキャノピー + コバルト + マゼンタ",
+    "pacific-flare": "パシフィック + オーカー + ブルーバイオレット",
+    "reef-pulse": "リーフ + バーントオレンジ + ラズベリー",
+    "electric-tide": "エレクトリックブルー + バイオレット + アシッドライム",
+    "arctic-signal": "アークティックシアン + ネイビー + フューシャ",
+    "ultramarine-gold": "ウルトラマリン + ラスト + ゴールド",
+    "midnight-citrus": "ミッドナイトインディゴ + ティール + シトラス",
+    "persimmon-wave": "パーシモン + マリン + サンイエロー",
+    "solar-flux": "ソーラーオレンジ + マゼンタ + ディープシアン",
+    "paprika-current": "パプリカ + オリーブ + ターコイズ",
+    "crimson-spark": "クリムゾン + ティール + エレクトリックライム",
+    "flamenco-sun": "フラメンコレッド + エメラルド + サンビーム",
+    "saffron-depth": "サフラン + オーベルジーヌ + ロイヤルブルー",
+    "clay-current": "クレイ + ゴールド + フューシャ",
+    "bronze-neon": "ブロンズ + エメラルド + ネオンベリー",
+    "copper-field": "カッパー + エメラルド + ロイヤルブルー",
+    "umber-signal": "アンバー + オーシャンシアン + シグナルゴールド",
+    "amethyst-current": "アメジスト + オーカー + エメラルド",
+    "ruby-current": "ルビー + バイオレット + ターコイズ",
+    "orchid-flare": "オーキッド + バーントオレンジ + シアン",
+    "garnet-acid": "ガーネット + インディゴ + アシッドライム",
+    "indigo-ember": "インディゴ + エンバー + ターコイズ",
+    "raspberry-gold": "ラズベリー + アンティークゴールド + コバルト",
+    "ink-orange": "インク + パープル + セーフティオレンジ",
+    "charcoal-lime": "チャコール + コバルト + エレクトリックライム",
+    "pewter-current": "ピューター + パープル + ターコイズ",
+    "gemies": "Gemies"
+  },
+  "homeWidgets": {
+    "trendsList": {
+      "label": "トレンド一覧",
+      "description": "いまMentionで話題のトピックとハッシュタグをランキングで。"
+    },
+    "trendsChips": {
+      "label": "トレンドタグ",
+      "description": "話題のトピックとハッシュタグをタップできるチップで。"
+    },
+    "trendsCard": {
+      "label": "トップトレンド",
+      "description": "Mentionでいちばん勢いのあるトピックと最近の投稿数。"
+    },
+    "posts": {
+      "label": "話題の投稿",
+      "description": "Mentionの「見つける」フィードから話題の投稿を1件ずつ。",
+      "eyebrow": "トレンド",
+      "empty": "まだ投稿はありません"
+    },
+    "following": {
+      "label": "フォロー中",
+      "description": "フォローしているアカウントの投稿を1件ずつ。ログインが必要です。",
+      "eyebrow": "フォロー中",
+      "empty": "まだ何もありません"
+    },
+    "trends": {
+      "title": "トレンド",
+      "seeAll": "すべてのトレンドを見る",
+      "eyebrow": "トレンド",
+      "itemHashtag": "トレンド · {count}件の投稿",
+      "itemTopic": "話題のトピック",
+      "itemGeneric": "トレンド",
+      "empty": "まだトレンドはありません"
+    },
+    "feed": {
+      "signedOut": "ログインするとフォロー中のアカウントが表示されます",
+      "noText": "テキストのない投稿",
+      "cardDescription": "{text}。投稿者: {author}。"
+    },
+    "openApp": "Mentionを開く"
+  },
+  "shortcuts": {
+    "nextPost": "次の投稿",
+    "previousPost": "前の投稿",
+    "goHome": "ホームへ移動",
+    "goActivity": "アクティビティへ移動",
+    "goExplore": "話題を検索へ移動",
+    "goSaved": "保存済みへ移動",
+    "goProfile": "プロフィールへ移動",
+    "showHelp": "キーボードショートカットを表示",
+    "closeModal": "ダイアログを閉じる",
+    "title": "キーボードショートカット",
+    "label": "キーボードショートカット"
+  },
+  "termsNotice": {
+    "message": "利用規約とプライバシーポリシーを更新します。変更は{{date}}から適用されます。",
+    "terms": "利用規約",
+    "privacy": "プライバシーポリシー",
+    "dismiss": "閉じる"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "最後のクリップを破棄しますか？",
+      "discardPartMessage": "最後に録画した部分が削除されます。",
+      "joinFailed": "クリップを作成できませんでした。もう一度お試しください。",
+      "length": "長さ",
+      "speed": "速度",
+      "timer": "タイマー",
+      "undo": "最後のクリップを破棄",
+      "next": "次へ",
+      "gallery": "ギャラリーから動画を追加",
+      "audio": "オーディオ"
+    },
+    "review": {
+      "part": "クリップ",
+      "title": "クリップを編集",
+      "making": "クリップを作成中…",
+      "start": "開始",
+      "end": "終了",
+      "earlier": "前へ移動",
+      "later": "後ろへ移動",
+      "delete": "削除"
+    }
+  },
+  "chat": {
+    "title": "チャット",
+    "signIn": "チャットを使うにはログインしてください",
+    "signInDesc": "Mention と Allo の人たちとのチャット。エンドツーエンドで暗号化されています。"
   }
 }

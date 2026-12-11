@@ -1,0 +1,652 @@
+// The story camera before Home on Android and iOS, as Instagram's: the stack's leading page (`NavigationStack(leading:)`), which a swipe
+// towards the start on Home uncovers and Back, or a swipe towards the end, puts away. The camera runs only while the page is settled open
+// (`StoryCamera.open`, the stack's `leadingOpen`): a peek past Home starts nothing, and leaving lets it go. The first time, it says why the
+// camera is asked for before asking; refused, it says where to allow it and offers the gallery. A photo taken (or picked) opens the story
+// composer with it; closing the composer comes back to the camera. The web has no camera page (`StoryCameraPage.web.bloom`).
+
+import Core
+import MediaParts
+import Session
+import Stories
+
+public struct StoryCameraPage: View {
+  private let camera = StoryCamera.shared
+  private let session = MentionSession.shared
+  @Environment(\.locale) private var locale
+  /// The camera's permission, read each time the page settles open.
+  @State private var permission: PermissionStatus? = none
+  /// The in-app gallery (Instagram's "Add to story" grid) is open.
+  @State private var galleryOpen: Bool = false
+  /// The maker the carousel is on: a story, a clip (Reels' camera) or a live room's setup.
+  @State private var mode: StoryCameraMode = .story
+
+  func allow() { Task { permission = await Permissions.request(.camera) } }
+
+  /// The system's picker, where the device's library cannot be read in place.
+  func systemGallery() {
+    Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { camera.compose(picked) } }
+  }
+
+  /// The gallery: the in-app grid of the newest photos and videos (asked for once), else the system's picker.
+  func gallery() {
+    Task {
+      var status = await Permissions.status(.photos)
+      if status == .undetermined { status = await Permissions.request(.photos) }
+      if status == .granted { galleryOpen = true } else { systemGallery() }
+    }
+  }
+
+  /// Words over the dark page, with what the reader can do.
+  func notice(_ title: String, _ message: String, _ actions: View) -> View {
+    VStack(alignment: .center, spacing: .md) {
+      Icon(.camera).size(.xl).foregroundStyle(.white).accessibilityHidden(true)
+      Text(title).font(.xl).weight(.bold).foregroundStyle(.white).textAlign(.center)
+      Text(message).font(.md).foregroundStyle(.white.opacity(0.75)).textAlign(.center)
+      actions
+    }
+    .padding(.all, .xl)
+    .frame(width: .full)
+    .layerAlignment(x: 0.5, y: 0.5)
+  }
+
+  func explainer() -> View {
+    notice(
+      String(localized: "stories.camera.explainTitle", defaultValue: "Share a moment in your story"),
+      String(
+        localized: "stories.camera.explainMessage",
+        defaultValue: "Mention uses your camera to take photos for your story. Nothing is recorded until you press the shutter.",
+      ),
+      VStack(alignment: .center, spacing: .sm) {
+        Button(String(localized: "stories.camera.allow", defaultValue: "Allow camera")).onPress { allow() }
+        Button(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+        .style(.plain)
+        .tint(.neutral)
+        .onPress { gallery() }
+      },
+    )
+  }
+
+  func blockedNotice() -> View {
+    notice(
+      String(localized: "stories.camera.blockedTitle", defaultValue: "Camera access is off"),
+      String(
+        localized: "stories.camera.blockedMessage",
+        defaultValue: "Allow Mention to use the camera in your phone's settings, or choose a photo from your gallery.",
+      ),
+      VStack(alignment: .center, spacing: .sm) {
+        Button(String(localized: "stories.camera.openSettings", defaultValue: "Open settings")).onPress {
+          Task { await Permissions.openSettings() }
+        }
+        Button(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+        .style(.plain)
+        .tint(.neutral)
+        .onPress { gallery() }
+      },
+    )
+  }
+
+  func signedOut() -> View {
+    notice(
+      String(localized: "stories.camera.signInTitle", defaultValue: "Sign in to share stories"),
+      String(localized: "stories.camera.signInMessage", defaultValue: "Your stories go to the people who follow you."),
+      Button(String(localized: "stories.camera.signIn", defaultValue: "Sign in")).onPress { session.signIn() },
+    )
+  }
+
+  public var body: some View {
+    let stage = storyCameraStage(open: camera.open, permission: permission, composing: camera.composing)
+    ZStack {
+      if !session.signedIn {
+        if camera.open { signedOut() }
+      } else if stage == StoryCameraStage.live {
+        if mode == .clip {
+          StoryClipCamera(
+            onMode: { next in mode = next },
+            onClose: { camera.close() },
+            onDone: {
+              // The clip goes to Mention's upload: its caption, where it shows and who sees it.
+              camera.close()
+              mode = .story
+              push(href: "/video-upload")
+            },
+          )
+        } else if mode == .live {
+          StoryLiveSetup(onMode: { next in mode = next }, onClose: { camera.close() })
+        } else {
+          StoryCameraLive(
+            onShot: { photo in camera.compose(photo, filled: true) },
+            onText: { camera.composeText() },
+            onLayout: { photos in camera.composeLayout(photos) },
+            onGallery: { gallery() },
+            onMode: { next in mode = next },
+            onClose: { camera.close() },
+          )
+        }
+      } else if stage == StoryCameraStage.explain {
+        explainer()
+      } else if stage == StoryCameraStage.blocked {
+        blockedNotice()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    .label(String(localized: "stories.camera.title", defaultValue: "Story camera"))
+    .task(id: camera.open) { if camera.open { permission = await Permissions.status(.camera) } }
+    .sheet(
+      camera.composing,
+      {
+        BottomSheet(
+          StoryComposer(
+            client: session.client(language: locale.identifier),
+            onDone: { camera.composed() },
+            seed: camera.seed,
+            media: camera.shot,
+            ground: camera.ground,
+            writing: camera.writing,
+            fill: camera.filled,
+          ),
+        )
+        .sizing(.fullScreen)
+        // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
+        .keyboardAvoiding(false)
+        .scrollable(false)
+        .dragIndicator(.hidden)
+        .bleed()
+      },
+      { onDismiss: { camera.composed() } },
+    )
+    .sheet(
+      galleryOpen,
+      {
+        BottomSheet(
+          StoryGallerySheet(
+            onPick: { picked in
+              galleryOpen = false
+              // The composer's sheet opens once the gallery's has gone (one sheet comes up as the other goes down).
+              Task {
+                try? await sleep(for: .milliseconds(350.0))
+                camera.compose(picked)
+              }
+            },
+            onCamera: { galleryOpen = false },
+          ),
+        )
+        .sizing(.fullScreen)
+        .scrollable(false)
+      },
+      { onDismiss: { galleryOpen = false } },
+    )
+  }
+}
+
+/// The gallery's tile at the strip's leading end: 40, rounded 8, a white rim (Instagram's).
+let STORY_CAMERA_TILE = 40.0
+/// A rail row's glyph box: 28; its row: 44, so the rows are 48 apart (Instagram's 50).
+let STORY_CAMERA_RAIL = 28.0
+let STORY_CAMERA_RAIL_ROW = 44.0
+/// A pinch's zoom, and a held shutter's: 1 to 8.
+let STORY_CAMERA_MAX_ZOOM = 8.0
+
+/// What the rail has switched on.
+enum StoryCameraRailMode: Equatable {
+  case off
+  /// Layout: a grid of photos, taken one after another.
+  case grid
+  /// Hands-free: a tap starts the recording and another stops it.
+  case handsFree
+  /// Boomerang: a tap records a moment that plays forwards and backwards (Instagram's).
+  case loop
+}
+
+/// A boomerang's moment: the shutter records 1.2 seconds and the first second loops.
+let STORY_LOOP_RECORD = 1.2
+
+/// The live camera, as Instagram's: the preview a rounded card from under the status bar, with close, the flash and the settings across
+/// its top, the rail at its leading side (Create, and behind its chevron Layout and Hands-free) and the shutter at its foot (a tap a
+/// photo, held a video of up to 15 seconds); under the card a black strip with the gallery, the makers' carousel and the flip. It
+/// holds the camera while it is drawn and lets it go when it leaves.
+struct StoryCameraLive: View {
+  let onShot: (PickedDocument) -> Void
+  let onText: () -> Void
+  let onLayout: ([PickedDocument]) -> Void
+  let onGallery: () -> Void
+  let onMode: (StoryCameraMode) -> Void
+  let onClose: () -> Void
+
+  @Environment(\.safeAreaInsets) private var insets
+  private let settings = StoryCameraSettings.shared
+  @State private var controller = CameraController(facing: StoryCameraSettings.shared.opensFront() ? .front : .back)
+  @State private var taking: Bool = false
+  /// Seconds recorded, while a video records (updated a few times a second then, never at rest).
+  @State private var elapsed: Double = 0.0
+  @State private var rail: StoryCameraRailMode = .off
+  /// The rail's words beside its glyphs.
+  @State private var railOpen: Bool = false
+  @State private var cells: Int = 4
+  @State private var taken: [PickedDocument] = []
+  /// The last photo taken here, the gallery tile's picture.
+  @State private var lastThumb: String? = none
+  @State private var settingsOpen: Bool = false
+  /// The zoom when a pinch began.
+  @State private var zoomFrom: Double = 1.0
+
+  /// The gallery tile's picture: the device's newest photo, where the library may be read; else the last one taken here.
+  func readLatest() async {
+    if await Permissions.status(.photos) != .granted { return }
+    if let newest = (await PhotoLibrary.recent(limit: 1)).first, (newest.mimeType ?? "").hasPrefix("image/") {
+      lastThumb = newest.url.absoluteString
+    }
+  }
+
+  /// The camera turned round, the lens kept for the next time it opens (Instagram's).
+  func flip() {
+    controller.flip()
+    StoryCameraSettings.shared.turned(front: controller.facing == .front)
+  }
+
+  func pinchZoom(_ factor: Double) {
+    controller.zoom = min(STORY_CAMERA_MAX_ZOOM, max(1.0, zoomFrom * factor))
+  }
+
+  func shoot() {
+    if taking { return }
+    taking = true
+    Haptics.impact(.light)
+    Task {
+      if let photo = await controller.capture() {
+        lastThumb = photo.thumbnail?.absoluteString
+        let document = storyCameraDocument(photo)
+        if rail == .grid {
+          let photos = taken + [document]
+          if photos.count >= cells {
+            taken = []
+            onLayout(photos)
+          } else {
+            taken = photos
+          }
+        } else {
+          onShot(document)
+        }
+      }
+      taking = false
+    }
+  }
+
+  func record() {
+    if controller.isRecording || rail == .grid || rail == .loop { return }
+    Task {
+      // The sound needs the microphone: asked the first time a video records it.
+      if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
+        let _ = await Permissions.request(.microphone)
+      }
+      if await controller.startRecording(audio: settings.recordSound) {
+        Haptics.impact(.medium)
+        elapsed = 0.0
+      }
+    }
+  }
+
+  func stopRecording() {
+    if !controller.isRecording { return }
+    Task {
+      if let video = await controller.stopRecording() { onShot(storyCameraVideo(video)) }
+      elapsed = 0.0
+    }
+  }
+
+  /// Boomerang: a moment recorded (silent), made into a loop that plays forwards and backwards three times, the composer opened with it.
+  func loop() {
+    if taking || controller.isRecording { return }
+    taking = true
+    Task {
+      defer { taking = false }
+      if !(await controller.startRecording(audio: false)) { return }
+      Haptics.impact(.light)
+      do { try await sleep(for: .milliseconds(STORY_LOOP_RECORD * 1000.0)) } catch {}
+      guard let moment = await controller.stopRecording() else { return }
+      guard let looped = await MediaRender.boomerang(moment.url, seconds: 1.0, loops: 3) else {
+        toast(String(localized: "stories.camera.loopFailed", defaultValue: "Your boomerang couldn't be made. Try again."), type: "error")
+        return
+      }
+      onShot(PickedDocument(url: looped.url, name: looped.name, size: looped.size, mimeType: looped.mimeType))
+    }
+  }
+
+  /// A tap of the shutter: a photo, a boomerang, or with Hands-free on the recording started and stopped.
+  func tap() {
+    if rail == .loop {
+      loop()
+      return
+    }
+    if rail == .handsFree {
+      if controller.isRecording { stopRecording() } else { record() }
+    } else {
+      shoot()
+    }
+  }
+
+  func toggleRail(_ mode: StoryCameraRailMode) {
+    Haptics.selection()
+    rail = rail == mode ? .off : mode
+    taken = []
+  }
+
+  func flashLabel() -> String {
+    if controller.flash == .on { return String(localized: "stories.camera.flashOn", defaultValue: "Flash on") }
+    if controller.flash == .auto { return String(localized: "stories.camera.flashAuto", defaultValue: "Flash auto") }
+    return String(localized: "stories.camera.flashOff", defaultValue: "Flash off")
+  }
+
+  /// A white glyph with no plate, over the picture (the card's top row).
+  func plainButton(_ content: View, _ label: String, _ action: () -> Void) -> View {
+    Button(content).iconOnly().style(.plain).tint(.neutral).label(label).onPress { action() }
+  }
+
+  func top() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      plainButton(Icon(.close).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.close", defaultValue: "Close camera")) {
+        onClose()
+      }
+      Spacer()
+      plainButton(
+        ZStack {
+          Icon(controller.flash == .off ? .flashlightLine : .flashlight).size(.lg).foregroundStyle(.white)
+          if controller.flash == .auto {
+            Text("A").font("9").weight(.bold).foregroundStyle(.white).layerAlignment(x: 1.0, y: 1.0)
+          }
+        },
+        flashLabel(),
+      ) {
+        Haptics.selection()
+        controller.flash = storyCameraNextFlash(controller.flash)
+      }
+      Spacer()
+      plainButton(Icon(.settingsLine).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.settings", defaultValue: "Camera settings")) {
+        settingsOpen = true
+      }
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .layerAlignment(x: 0.5, y: 0.0)
+  }
+
+  /// A rail row, Instagram's: a plain white glyph (a white disc only while switched on) and its name beside it; the chevron's name is
+  /// said, not drawn.
+  func railItem(_ glyph: View, _ label: String, on: Bool, showsLabel: Bool = true, _ action: () -> Void) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { glyph }
+        .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
+        .background(on ? .white : .transparent)
+        .corner(.full)
+        if showsLabel {
+          Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+        }
+      }
+      .frame(height: STORY_CAMERA_RAIL_ROW)
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func railView() -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      railItem(
+        Text("Aa").font(.xl).weight(.regular).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)"),
+        String(localized: "stories.camera.create", defaultValue: "Create"),
+        on: false,
+      ) { onText() }
+      if railOpen || rail != .off {
+        railItem(
+          Icon(.layoutGridLine).size(.lg).foregroundStyle(rail == .grid ? .black : .white),
+          String(localized: "stories.camera.layout", defaultValue: "Layout"),
+          on: rail == .grid,
+        ) { toggleRail(.grid) }
+        railItem(
+          Icon(.infinity).size(.lg).foregroundStyle(rail == .loop ? .black : .white),
+          String(localized: "stories.camera.boomerang", defaultValue: "Boomerang"),
+          on: rail == .loop,
+        ) { toggleRail(.loop) }
+        railItem(
+          Icon(.hand).size(.lg).foregroundStyle(rail == .handsFree ? .black : .white),
+          String(localized: "stories.camera.handsFree", defaultValue: "Hands-free"),
+          on: rail == .handsFree,
+        ) { toggleRail(.handsFree) }
+      }
+      railItem(
+        Icon(railOpen ? .arrowUpSLine : .arrowDownSLine).size(.lg).foregroundStyle(.white),
+        railOpen ? String(localized: "stories.camera.railLess", defaultValue: "Fewer tools") : String(
+          localized: "stories.camera.railMore",
+          defaultValue: "More tools",
+        ),
+        on: false,
+        showsLabel: false,
+      ) { railOpen = !railOpen }
+      if rail == .grid {
+        // How many photos the grid takes.
+        VStack(alignment: .leading, spacing: .xs) {
+          for count in STORY_LAYOUT_COUNTS {
+            Button(Text("\(count)").font(.sm).weight(.bold).foregroundStyle(cells == count ? .black : .white))
+            .iconOnly()
+            .shape(.circle)
+            .style(cells == count ? .solid : .glass)
+            .tint(.neutral)
+            .label(String(localized: "stories.camera.layoutCount", args: ["count": "\(count)"], defaultValue: "{count} photos"))
+            .onPress {
+              Haptics.selection()
+              cells = count
+              taken = []
+            }
+            .id("\(count)")
+          }
+        }
+      }
+    }
+    .padding(.leading, .md)
+    // Create stands just under the card's middle and the tools open downwards from it (Instagram's).
+    .layerAlignment(x: 0.0, y: STORY_CAMERA_RAIL_AT)
+  }
+
+  /// One cell of the Layout's grid over the preview: the photo taken for it, else its frame (the next one brighter).
+  func cell(_ index: Int) -> View {
+    ZStack {
+      if index < taken.count {
+        Image(taken[index].url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
+      }
+    }
+    .grow()
+    .frame(height: .full)
+    .border(index == taken.count ? .white : .white.opacity(0.4), index == taken.count ? .thick : .thin)
+    .clipped()
+  }
+
+  func grid() -> View {
+    let shape = storyLayoutShape(cells)
+    VStack(spacing: .none) {
+      for row in 0..<shape.rows {
+        HStack(spacing: .none) {
+          for column in 0..<shape.columns { cell(row * shape.columns + column).id("\(column)") }
+        }
+        .grow()
+        .frame(width: .full)
+        .id("\(row)")
+      }
+    }
+    .frame(width: .full, height: .full)
+    .allowsHitTesting(false)
+  }
+
+  func galleryTile() -> View {
+    Card {
+      ZStack {
+        if let thumb = lastThumb {
+          Image(thumb).contentFit(.cover).frame(width: .full, height: .full)
+        } else {
+          Icon(.galleryLine).foregroundStyle(.white)
+        }
+      }
+      .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
+      .background(.white.opacity(0.1))
+      .border(.white, .thick)
+      .corner(.sm)
+      .clipped()
+    }
+    .style(.plain)
+    .label(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+    .onPress { onGallery() }
+  }
+
+  func modeName(_ mode: StoryCameraMode) -> String {
+    if mode == .clip { return String(localized: "stories.camera.modeClip", defaultValue: "CLIP") }
+    if mode == .live { return String(localized: "stories.camera.modeLive", defaultValue: "LIVE") }
+    return String(localized: "stories.camera.modeStory", defaultValue: "STORY")
+  }
+
+  /// The shutter, at the card's foot.
+  func shutter() -> View {
+    CameraShutter(
+      recording: controller.isRecording,
+      elapsed: elapsed,
+      limit: rail == .grid || rail == .loop ? 0.0 : STORY_RECORD_LIMIT,
+      busy: taking,
+      onPhoto: { tap() },
+      onRecordStart: { record() },
+      onRecordEnd: { stopRecording() },
+      onZoomDrag: { rise in controller.zoom = cameraShutterZoom(rise: rise, maxZoom: STORY_CAMERA_MAX_ZOOM) },
+    )
+    .padding(.bottom, .lg)
+    .layerAlignment(x: 0.5, y: 1.0)
+  }
+
+  /// Under the card: the gallery, the makers (the story's in the middle) and the flip.
+  func strip() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      HStack(spacing: .none) { galleryTile() }.grow()
+      HStack(alignment: .center, spacing: .lg) {
+        for mode in STORY_CAMERA_CAROUSEL {
+          Card {
+            Text(modeName(mode))
+            .font(.md)
+            .weight(mode == .story ? .bold : .medium)
+            .tracking("wider")
+            .foregroundStyle(mode == .story ? .white : .white.opacity(0.6))
+          }
+          .style(.plain)
+          .label(modeName(mode))
+          .onPress { if mode != .story { onMode(mode) } }
+          .id(mode.rawValue)
+        }
+      }
+      HStack(spacing: .none) {
+        Spacer()
+        plainButton(Icon(.cameraSwitch).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.flip", defaultValue: "Switch camera")) {
+          Haptics.selection()
+          flip()
+        }
+      }
+      .grow()
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      ZStack {
+        CameraPreview(camera: controller)
+        .frame(width: .full, height: .full)
+        // Instagram's: a double tap turns the camera round, a pinch zooms.
+        .onDoubleTap {
+          Haptics.selection()
+          flip()
+        }
+        .pinch { p in pinchZoom(p.scale) }
+        .onPinchEnded { _ in zoomFrom = controller.zoom }
+        if rail == .grid { grid() }
+        if !controller.isRecording {
+          top()
+          railView()
+        }
+        shutter()
+      }
+      // The story's own 9:16 under the status bar, as the editor's card and Instagram's; the strip under it.
+      .frame(width: .full)
+      .aspectRatio(STORY_RATIO)
+      .corner(.xl)
+      .clipped()
+      strip().padding(.top, STORY_CAMERA_STRIP_TOP)
+    }
+    .padding(.top, insets.top)
+    .frame(width: .full, height: .full)
+    .background(.black)
+    // While recording, the ring follows the seconds (five times a second) and the longest video stops itself.
+    .task(id: controller.isRecording) {
+      while controller.isRecording {
+        do { try await sleep(for: .milliseconds(200.0)) } catch { return }
+        let next = elapsed + 0.2
+        elapsed = next
+        if cameraShutterDone(elapsed: next, limit: STORY_RECORD_LIMIT) {
+          stopRecording()
+          return
+        }
+      }
+    }
+    .sheet(
+      settingsOpen,
+      { BottomSheet(StoryCameraSettingsSheet()).presentationDetents([.medium]) },
+      { onDismiss: { settingsOpen = false } },
+    )
+    .task { await readLatest() }
+    .onChange(of: controller.isRecording) { _, now in if !now { controller.zoom = 1.0; zoomFrom = 1.0 } }
+    .onDisappear { controller.release() }
+  }
+}
+
+/// The camera's settings, each one a thing the camera does: which camera it opens on, whether a video records its sound, whether
+/// snaps tap the phone.
+struct StoryCameraSettingsSheet: View {
+  private let settings = StoryCameraSettings.shared
+
+  func row(_ title: String, _ detail: String, _ on: Bool, _ change: (Bool) -> Void) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      VStack(alignment: .leading, spacing: .xxs) {
+        Text(title).font(.md).weight(.semibold).lineLimit(2)
+        Text(detail).font(.sm).foregroundStyle(.muted)
+      }
+      .grow()
+      .shrink(.normal)
+      Toggle(Binding(get: on, set: { value in change(value) })).label(title)
+    }
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      row(
+        String(localized: "stories.camera.frontFirst", defaultValue: "Start with the front camera"),
+        String(localized: "stories.camera.frontFirstDetail", defaultValue: "The camera opens facing you"),
+        settings.frontFirst,
+      ) { on in settings.setFrontFirst(on) }
+      row(
+        String(localized: "stories.camera.recordSound", defaultValue: "Record sound"),
+        String(localized: "stories.camera.recordSoundDetail", defaultValue: "Videos you hold the shutter for keep their sound"),
+        settings.recordSound,
+      ) { on in settings.setRecordSound(on) }
+      row(
+        String(localized: "stories.camera.haptics", defaultValue: "Vibration"),
+        String(localized: "stories.camera.hapticsDetail", defaultValue: "A light tap when a sticker snaps into place"),
+        settings.haptics,
+      ) { on in settings.setHaptics(on) }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "stories.camera.settings", defaultValue: "Camera settings")))
+  }
+}

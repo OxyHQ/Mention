@@ -1,0 +1,11 @@
+import Home
+import Profile
+
+/// Who liked a post (MentionHome's `EngagementScreen`): a person opens as their profile.
+struct Likes: View {
+  let id: String
+
+  var body: some View {
+    EngagementScreen(postId: id, kind: "likes", onProfile: { user in push(href: personAddress(user)) }, onHandle: { handle in push(href: "/@\(handle)") })
+  }
+}

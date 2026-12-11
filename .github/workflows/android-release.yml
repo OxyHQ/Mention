@@ -1,23 +1,40 @@
 name: Android release
 
-# Builds and releases the signed Android app on Oxy's build machine whenever
-# packages/frontend's `version` has no GitHub release yet (`android-v<version>`);
-# any other push ends after reading the version, because a JS-only change ships
-# as an OTA update (publish-update.yml). The build environment is the eas.json
-# `production` profile's `env`. oxy docs/engineering/build-and-deploy.md#native-android-releases.
+# Builds and releases Mention for Android on Oxy's build machine: Bloom's Kotlin/Compose host from
+# `.bloom` (`bloomc build android --target native --store`), as `org.mention.app`, on Play's open
+# testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews each
+# release), with no APK on the GitHub release: testers get every update from Play. Its version is
+# bloom.json's `app` (`version`, `build`), its tags `android-native-v<version>`. It runs ONLY when
+# someone dispatches this workflow: a push to main, even one that bumps bloom.json's version, never
+# uploads to Play (.github/scripts/test-android-release-triggers.mjs checks this).
+# oxy docs/engineering/build-and-deploy.md#native-android-releases.
+#
+# Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch. Every beta is a new version
+# with `version` and `build` bumped together; oxy's workflow refuses a build number that isn't the
+# version's, and a versionCode that isn't above every one Play holds for the package.
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      native-track:
+        description: The Play track (`none` builds and archives on seldon only).
+        type: choice
+        options: [beta, none]
+        default: beta
 
 permissions:
   contents: read
 
 jobs:
-  release:
+  release-native:
+    if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
+      builder: bloom-native
+      tag-prefix: android-native
+      play-track: ${{ inputs.native-track || 'beta' }}
+      public-apks: false
+      expect-package: org.mention.app

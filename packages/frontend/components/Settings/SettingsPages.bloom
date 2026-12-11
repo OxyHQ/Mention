@@ -1,0 +1,894 @@
+// The settings pages that draw their own rows (`components/settings/pages/`): account, appearance, language, thread
+// preferences, about and the fediverse transparency page. Each is a page's content alone: the dialog gives it its toolbar.
+
+import Core
+import Home
+import Session
+import Routes
+import SettingsAPI
+import SettingsDialog
+import ViewerSettings
+import OxyHost
+import OxyCore
+import OxyAccountCenter
+
+/// The identity rows (`useOxyIdentityRows`): the photo, the name, the username and, with `full`, the bio, the location and the links.
+/// They belong to the shared Oxy account, so each row opens Oxy's editor of that field (`showBottomSheet({ screen: "EditProfileField" })`)
+/// rather than editing a copy here; the photo opens Oxy's avatar picker.
+struct OxyIdentityRow: View {
+  /// `avatar`, `displayName`, `username`, `bio`, `location` or `links`.
+  let field: String
+  private let session = MentionSession.shared
+
+  func label() -> String {
+    switch field {
+    case "avatar":
+      return String(localized: "settings.profile.photo", defaultValue: "Profile photo")
+    case "displayName":
+      return String(localized: "settings.profile.name", defaultValue: "Name")
+    case "username":
+      return String(localized: "settings.profile.username", defaultValue: "Username")
+    case "bio":
+      return String(localized: "settings.profile.bio", defaultValue: "Bio")
+    case "location":
+      return String(localized: "settings.profile.location", defaultValue: "Location")
+    default:
+      return String(localized: "settings.profile.links", defaultValue: "Links")
+    }
+  }
+
+  /// The field's value, none when it is not set.
+  func value() -> String? {
+    let user = session.account.user
+    switch field {
+    case "displayName":
+      return session.profile?.displayName
+    case "username":
+      return session.profile?.username.map { "@\($0)" }
+    case "bio":
+      return user?.bio
+    case "location":
+      return firstProfileLocation(user)
+    default:
+      let count = initialProfileLinks(user).count
+      if count == 0 { return none }
+      return String(localized: "settings.editProfile.linksCount", count: count, defaultValue: "{count} links")
+    }
+  }
+
+  var body: some View {
+    if field == "avatar" {
+      GroupedSectionItem(label())
+      .wrapControl()
+      .trailing(
+        Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? session.profile?.username })
+        .label(label()),
+      )
+      .chevron(false)
+      .onPress { session.account.showScreen("ChangeAvatar") }
+    } else {
+      let shown = value() ?? ""
+      // The value in its field (`SettingsValue`), muted while not set; the field opens the editor (`EditProfileField`).
+      GroupedSectionItem(label())
+      .trailing(
+        SettingsValue(shown.isEmpty ? String(localized: "settings.editProfile.notSet", defaultValue: "Not set") : shown)
+        .muted(shown.isEmpty),
+      )
+      .chevron(false)
+      .onPress { session.account.showScreen("EditProfileField", props: ["fieldType": field]) }
+    }
+  }
+}
+
+/// Account (`pages/account.bloom`): signed out, the line and "Sign in to Mention"; while the account is read, the skeleton; when it
+/// could not be read, its retry row; signed in, the identity rows (`useOxyIdentityRows`), then Manage account (Oxy's account center),
+/// the data export and Sign out, and the boost contributions that can still be withdrawn.
+public struct AccountSettingsPage: View {
+  private let session = MentionSession.shared
+  @Environment(\.openURL) private var openURL
+
+  func signOut() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.signOut", defaultValue: "Sign out"),
+        message: String(localized: "settings.signOutMessage", defaultValue: "Are you sure you want to sign out?"),
+        confirmLabel: String(localized: "settings.signOut", defaultValue: "Sign out"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !confirmed { return }
+      await session.signOut()
+      // The local appearance goes with the account (`resetAppearance`, `resetTheme`), and home is in front (`navigate("/")`).
+      Appearance.shared.reset()
+      mentionSettings.close()
+      replace(Route.home)
+    }
+  }
+
+  var body: some View {
+    if session.signedIn && session.profile == none && session.account.error != none {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "settings.account.loadFailed", defaultValue: "Could not load your account"))
+        .wrapControl()
+        .trailing(
+          Button(String.common(.retry))
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { Task { await session.account.reloadUser() } },
+        )
+      }
+    } else if session.resolving || (session.signedIn && session.profile == none) {
+      SettingsSkeleton()
+    } else if !session.signedIn {
+      VStack(alignment: .leading, spacing: .lg) {
+        Text(
+          String(
+            localized: "settings.account.signedOutSubtitle",
+            defaultValue: "Sign in to access your privacy, notifications, feed, and personalization settings.",
+          ),
+        )
+        Button(String(localized: "settings.account.signedOutTitle", defaultValue: "Sign in to Mention"))
+        .onPress {
+          mentionSettings.close()
+          MentionSession.shared.signIn()
+        }
+      }
+    } else {
+      VStack(spacing: .lg) {
+        GroupedSection {
+          OxyIdentityRow(field: "avatar")
+          OxyIdentityRow(field: "displayName")
+          OxyIdentityRow(field: "username")
+        }
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.account.manageAccount", defaultValue: "Manage account"))
+          .wrapControl()
+          .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
+          .trailing(
+            Button(String(localized: "common.manage", defaultValue: "Manage"))
+            .size(.compact)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { session.account.showScreen("ManageAccount") },
+          )
+          GroupedSectionItem(String(localized: "settings.account.exportData", defaultValue: "Export your data"))
+          .wrapControl()
+          .description(String(localized: "settings.account.exportDescription"))
+          .trailing(DataExportButton())
+          GroupedSectionItem(String(localized: "settings.signOut", defaultValue: "Sign out"))
+          .wrapControl()
+          .trailing(
+            Button(String(localized: "settings.signOut", defaultValue: "Sign out"))
+            .size(.compact)
+            .style(.subtle)
+            .tint(.danger)
+            .disabled(session.pending)
+            .onPress { signOut() },
+          )
+        }
+        BoostWithdrawalSettings()
+      }
+    }
+  }
+}
+
+/// The data export's button (`DataExportButton.bloom`): `POST /profile/export` (five minutes for a large account's history), the whole
+/// export checked (its settings record last), then saved as `mention-export-<time>.ndjson` (`saveTextFile`: the web downloads it,
+/// Android asks where); "Your data was saved" once it is, "Could not export your data" when the export or the save fails, nothing when
+/// the person backs out of the system's dialog.
+struct DataExportButton: View {
+  private let session = MentionSession.shared
+  @State private var exporting = false
+
+  func run() async throws {
+    let request = dataExportRequest()
+    let response = try await session.client(language: "").timeout(.minutes(5.0)).send(request.method, request.path)
+    let data = response.text
+    if !dataExportComplete(data) { throw DataExportIncomplete() }
+    let stamp = String(Date.now.iso8601.prefix(19)).replacingOccurrences(of: ":", with: "-")
+    if try await saveFile(data: data, name: "mention-export-\(stamp).ndjson", type: "application/x-ndjson") {
+      toast(String(localized: "settings.account.exportSaved", defaultValue: "Your data was saved"), type: "success")
+    }
+  }
+
+  func start() {
+    exporting = true
+    Task {
+      do { try await run() } catch {
+        toast(String(localized: "settings.account.exportFailed", defaultValue: "Could not export your data"), type: "error")
+      }
+      exporting = false
+    }
+  }
+
+  var body: some View {
+    Button(String(localized: "settings.account.exportAction", defaultValue: "Export"))
+    .size(.compact)
+    .style(.subtle)
+    .tint(.neutral)
+    .loading(exporting)
+    .disabled(exporting)
+    .onPress { start() }
+  }
+}
+
+/// An export whose last record is not the settings record: cut off, so not saved as if it were whole.
+struct DataExportIncomplete: Error {}
+
+/// Appearance (`pages/appearance.bloom`): the colour mode (Bloom's appearance, kept on the device, and the Oxy account's portable theme
+/// while "Sync theme with account" is on), how posts and bios read (the viewer's settings, `appearance`: painted at once, put back with a
+/// toast when the save fails), and the gold reputation check (`GoldCheckSettings`).
+public struct AppearanceSettingsPage: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  private let appearance = Appearance.shared
+  @State private var source: String = AccountThemeSource.stored()
+
+  /// `useAccountThemeControls`' effective source: `app` whenever no session can reach the account.
+  func effectiveSource() -> String { session.signedIn ? source : "app" }
+
+  /// The colour the account wears now, for its portable theme.
+  func colorName() -> String { session.accountColor ?? APP_DEFAULT_COLOR_PRESET }
+
+  /// `changeThemeSource`: this device's source; turning `account` on seeds an account with no theme yet from what is shown now.
+  func changeSource(_ on: Bool) {
+    let next = on ? "account" : "app"
+    source = next
+    AccountThemeSource.set(next)
+    let hasTheme = session.account.user?.raw.object?["themePreference"]?.object?["colorPreset"]?.string != none
+    if next != "account" || !session.signedIn || hasTheme { return }
+    Task {
+      _ = try? await session.account.updateProfile(accountThemeUpdate(mode: appearance.mode.rawValue, colorPreset: colorName()))
+    }
+  }
+
+  /// `changeThemeMode`: the mode now, and on the `account` source the account's too.
+  func changeMode(_ mode: String) {
+    let next: AppearanceMode = mode == "light" ? .light : mode == "dark" ? .dark : .system
+    appearance.setMode(next)
+    if effectiveSource() != "account" { return }
+    Task {
+      do {
+        _ = try await session.account.updateProfile(accountThemeUpdate(mode: mode, colorPreset: colorName()))
+      } catch {
+        toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings."))
+      }
+    }
+  }
+
+  /// `saveSettings`: the three reading fields together, a refusal said in a toast (the store puts the old ones back).
+  func save(_ next: AppearanceReading) {
+    Task {
+      do {
+        try await settings.update(APPEARANCE_SECTION, appearanceReadingPatch(next))
+      } catch {
+        toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
+      }
+    }
+  }
+
+  var body: some View {
+    let reading = appearanceReading(settings.section(APPEARANCE_SECTION))
+    VStack(spacing: .lg) {
+      SettingsSection(String(localized: "settings.theme.title", defaultValue: "Color mode")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.theme.source.useAccount", defaultValue: "Sync theme with account"))
+          .wrapControl()
+          .description(String(localized: "settings.theme.source.useAccountDesc", defaultValue: "Use your Oxy account theme on this device"))
+          .trailing(
+            Toggle(Binding(get: effectiveSource() == "account", set: { on in changeSource(on) }))
+            .label(String(localized: "settings.theme.source.useAccount", defaultValue: "Sync theme with account")),
+          )
+          GroupedSectionItem(String(localized: "settings.theme.title", defaultValue: "Color mode"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.theme.title", defaultValue: "Color mode"),
+              Binding(get: appearance.mode.rawValue, set: { value in changeMode(value) }),
+              [
+                { value: "system", label: String(localized: "settings.theme.system", defaultValue: "System") },
+                { value: "light", label: String(localized: "settings.theme.light", defaultValue: "Light") },
+                { value: "dark", label: String(localized: "settings.theme.dark", defaultValue: "Dark") },
+              ],
+            ),
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.appearance.title", defaultValue: "Appearance")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.appearance.postTextLength.title", defaultValue: "Post text length"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.appearance.postTextLength.title", defaultValue: "Post text length"),
+              Binding(
+                get: reading.postTextExpand,
+                set: { value in
+                  var next = reading
+                  next.postTextExpand = value
+                  save(next)
+                },
+              ),
+              [
+                { value: "default", label: String(localized: "settings.appearance.postTextLength.default", defaultValue: "Default") },
+                { value: "more", label: String(localized: "settings.appearance.postTextLength.more", defaultValue: "More") },
+                { value: "muchMore", label: String(localized: "settings.appearance.postTextLength.muchMore", defaultValue: "Much more") },
+                { value: "all", label: String(localized: "settings.appearance.postTextLength.all", defaultValue: "Show all") },
+              ],
+            ),
+          )
+          GroupedSectionItem(String(localized: "settings.appearance.readMoreAction.title", defaultValue: "On \"Read more\" tap"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.appearance.readMoreAction.title", defaultValue: "On \"Read more\" tap"),
+              Binding(
+                get: reading.postReadMoreAction,
+                set: { value in
+                  var next = reading
+                  next.postReadMoreAction = value
+                  save(next)
+                },
+              ),
+              [
+                { value: "openPost", label: String(localized: "settings.appearance.readMoreAction.openPost", defaultValue: "Open post") },
+                { value: "expandInline", label: String(localized: "settings.appearance.readMoreAction.expandInline", defaultValue: "Expand here") },
+              ],
+            ),
+          )
+          GroupedSectionItem(String(localized: "settings.appearance.collapseBio.title", defaultValue: "Profile bios"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.appearance.collapseBio.title", defaultValue: "Profile bios"),
+              Binding(
+                get: reading.collapseLongBio ? "collapse" : "full",
+                set: { value in
+                  var next = reading
+                  next.collapseLongBio = value == "collapse"
+                  save(next)
+                },
+              ),
+              [
+                { value: "collapse", label: String(localized: "settings.appearance.collapseBio.collapse", defaultValue: "Collapse if long") },
+                { value: "full", label: String(localized: "settings.appearance.collapseBio.full", defaultValue: "Always show full") },
+              ],
+            ),
+          )
+        }
+      }
+      GoldCheckSettings()
+    }
+    .frame(width: .full)
+    .task(id: session.accountId ?? "") { await settings.load() }
+  }
+}
+
+/// The gold reputation check switch (`GoldCheckSettings.bloom`): shown only to a viewer whose trust score is 100, whose check the server
+/// shows (`GET /profile/badge/:id`'s `enabled`) and who holds Mention Plus; saved in the viewer's settings (`appearance.goldReputationCheck`,
+/// on until turned off), the badge read again after.
+struct GoldCheckSettings: View {
+  private let session = MentionSession.shared
+  private let settings = ViewerSettings.shared
+  @State private var enabled = false
+  @State private var hasPlus = false
+  @State private var saving = false
+
+  /// The viewer's id when their trust score is 100.
+  func accountId() -> String? {
+    trustScoreOf(session.account.user?.raw) == 100 ? session.accountId : none
+  }
+
+  func read() async {
+    enabled = false
+    hasPlus = false
+    guard let id = accountId() else { return }
+    let badge = reputationBadgeRequest(id)
+    if let response = try? await session.client(language: "").send(badge.method, badge.path) {
+      enabled = reputationCheckEnabled(try? response.json())
+    }
+    let access = plusAccessRequest(id)
+    if let response = try? await session.oxyClient(language: "").send(access.method, access.path) {
+      hasPlus = plusAccessGranted(try? response.json(), accountId: id) == true
+    }
+  }
+
+  func setGold(_ on: Bool) {
+    guard let id = accountId() else { return }
+    saving = true
+    Task {
+      do {
+        try await settings.update(APPEARANCE_SECTION, goldReputationCheckPatch(on))
+        await ReputationChecks.shared.refresh(id)
+      } catch {
+        toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
+      }
+      saving = false
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if accountId() != none && enabled && hasPlus {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.appearance.goldReputationCheck.description",
+              defaultValue: "Show your reputation check in gold while you have Mention Plus.",
+            ),
+          )
+          .trailing(
+            Toggle(Binding(get: settings.bool(APPEARANCE_SECTION, "goldReputationCheck", true), set: { on in setGold(on) }))
+            .label(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
+            .disabled(settings.isLoading || saving),
+          )
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await read() }
+  }
+}
+
+/// Language (`pages/language.bloom`): the app's language is the Oxy account's (its locales signed in, the device's otherwise), shown by
+/// their own names; Open closes the settings and opens Oxy's language selector (`showBottomSheet("LanguageSelector")`).
+public struct LanguageSettingsPage: View {
+  private let session = MentionSession.shared
+
+  func languageDescription() -> String {
+    chosenLanguages(session.account.user, current: Locale.current.identifier)
+    .map { code in nativeLanguageName(code) }
+    .joined(separator: ", ")
+  }
+
+  var body: some View {
+    SettingsSection(String(localized: "settings.language.selectLanguage", defaultValue: "Select Language")) {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "settings.language.title", defaultValue: "Language"))
+        .wrapControl()
+        .description(languageDescription())
+        .trailing(
+          Button(String(localized: "common.open", defaultValue: "Open"))
+          .size(.compact)
+          .style(.subtle)
+          .tint(.neutral)
+          .label(String(localized: "settings.language.title", defaultValue: "Language"))
+          .onPress {
+            mentionSettings.close()
+            session.account.showScreen("LanguageSelector")
+          },
+        )
+      }
+    }
+  }
+}
+
+/// One like style of Thread preferences (`VOTE_STYLE_OPTIONS`): its name and a radio mark, the one in use marked.
+struct VoteStyleRow: View {
+  let style: VoteStyle
+  private let preferences = ThreadPreferences.shared
+
+  func label() -> String {
+    style == .heart ? String(localized: "settings.threadPreferences.voteStyleHeart", defaultValue: "Heart") : String(
+      localized: "settings.threadPreferences.voteStylePill",
+      defaultValue: "Up/down vote",
+    )
+  }
+
+  var body: some View {
+    let selected = preferences.voteStyle == style
+    GroupedSectionItem(label())
+    .wrapControl()
+    // The original's small subtle button holding its radio mark (`RadioIndicator`).
+    .trailing(
+      Button(RadioIndicator(selected))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(label())
+      .onPress { preferences.setVoteStyle(style) },
+    )
+    .chevron(false)
+  }
+}
+
+/// Thread preferences (`pages/thread-preferences.bloom`): reply sorting (the row Post detail's sheet shares), the like style (a heart
+/// or an up/down vote) and the threaded tree, all kept on the device (`ThreadPreferences`).
+public struct ThreadPreferencesSettingsPage: View {
+  private let preferences = ThreadPreferences.shared
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      // In an untitled section, as the kit's GroupedSection keeps its own 16 under it there (in a spaced stack the stack's spacing replaces it).
+      SettingsSection(none) {
+        ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
+      }
+      SettingsSection(String(localized: "settings.threadPreferences.likeStyle", defaultValue: "Like style")) {
+        GroupedSection {
+          VoteStyleRow(style: .heart).id("heart")
+          VoteStyleRow(style: .pill).id("pill")
+        }
+      }
+      SettingsSection(String(localized: "settings.threadPreferences.display", defaultValue: "Display")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.threadPreferences.treeView", defaultValue: "Threaded tree view"))
+          .wrapControl()
+          .description(
+            String(localized: "settings.threadPreferences.treeViewDesc", defaultValue: "Show replies in a threaded tree structure"),
+          )
+          .trailing(
+            Toggle(Binding(get: preferences.treeView, set: { on in preferences.setTreeView(on) }))
+              .label(String(localized: "settings.threadPreferences.treeView", defaultValue: "Threaded tree view")),
+          )
+        }
+      }
+    }
+    // As wide as the page, as the other pages' columns.
+    .frame(width: .full)
+  }
+}
+
+/// About (`pages/about.bloom`): the mark, name and version, the legal pages, the system information (build, platform, the SDKs, the
+/// API), the transparency page, support and the cache. The instance rows (`INSTANCE_SOURCE_URL`) are drawn only by a self-hosted
+/// instance that names its source; mention.org names none.
+public struct AboutSettingsPage: View {
+  /// Opens another settings page (Transparency), as the dialog navigates.
+  var onOpenPage: (String) -> Void = { _ in }
+  @Environment(\.openURL) private var openURL
+
+  func open(_ href: String) { if let url = URL(string: href) { openURL(url) } }
+
+  func clearCache() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.data.clearCache", defaultValue: "Clear cache"),
+        message: String(localized: "settings.data.clearCacheMessage", defaultValue: "This will clear cached files and data."),
+        confirmLabel: String(localized: "common.clear", defaultValue: "Clear"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !confirmed { return }
+      await alert(
+        title: String(localized: "common.success", defaultValue: "Success"),
+        message: String(localized: "settings.data.clearCacheSuccess", defaultValue: "Cache cleared."),
+      )
+    }
+  }
+
+  func sendFeedback() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"),
+        message: String(localized: "settings.supportFeedback.sendFeedbackMessage", defaultValue: "Send feedback to the team."),
+        confirmLabel: String(localized: "common.sendFeedback", defaultValue: "Send"),
+        cancelLabel: String.common(.cancel),
+      )
+      if confirmed {
+        toast(String(localized: "settings.supportFeedback.sendFeedbackThankYou", defaultValue: "Thanks for your feedback!"), type: "success")
+      }
+    }
+  }
+
+  /// A row's subtle button: "Open" unless it names something else (the Oxy SDK's version).
+  func rowButton(_ title: String, label: String, action: () -> Void, tint: Tone = .neutral) -> View {
+    Button(title)
+    .size(.compact)
+    .style(.subtle)
+    .tint(tint)
+    .label(label)
+    .onPress { action() }
+  }
+
+  var body: some View {
+    let openTitle = String(localized: "common.open", defaultValue: "Open")
+    VStack(spacing: .lg) {
+      VStack(alignment: .center, spacing: .xs) {
+        ZStack { MentionMark(size: 32.0).foregroundStyle(.primary) }
+        .frame(width: "64", height: "64")
+        .background("primary/10")
+        .corner(.lg)
+        .padding(.bottom, .sm)
+        Text("Mention").font(.xl).leading("28px").weight(.bold)
+        Text(
+          String(
+            localized: "settings.aboutMention.version",
+            args: ["version": Bundle.main.version],
+            defaultValue: "Version {version}",
+          ),
+        )
+        .font("14")
+        .leading("20px")
+        .foregroundStyle(.muted)
+      }
+      .frame(width: .full)
+      // 24 above and below (`padding(.vertical, .xxl)`), and the block's own 16 under it (its `margin(.bottom, .lg)`) on top of the page's spacing.
+      .padding(.top, .xxl)
+      .padding(.bottom, "4xl")
+      SettingsSection(String(localized: "settings.aboutMention.legal", defaultValue: "Legal")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "common.legal.terms", defaultValue: "Terms of Service"))
+          .lines(0)
+          .onPress { open(mentionTermsURL) }
+          GroupedSectionItem(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"))
+          .lines(0)
+          .onPress { open(mentionPrivacyURL) }
+        }
+      }
+      SettingsSection(String(localized: "settings.aboutMention.systemInfo", defaultValue: "System information")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.aboutMention.build", defaultValue: "Build"))
+          .value("\(Bundle.main.build)")
+          GroupedSectionItem(String(localized: "settings.aboutMention.platform", defaultValue: "Platform"))
+          .value(aboutPlatformName)
+          // The original's Expo SDK row: this app runs on no Expo SDK and has no runtime version, the original's fallback.
+          GroupedSectionItem(String(localized: "settings.aboutMention.expoSDK", defaultValue: "Expo SDK"))
+          .value(String(localized: "settings.aboutMention.unknown", defaultValue: "Unknown"))
+          // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first. Its version is
+          // the build's `oxyVersion`, which this app does not carry: the original's fallback.
+          GroupedSectionItem(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"))
+          .wrapControl()
+          .trailing(
+            rowButton(String(localized: "settings.aboutMention.unknown", defaultValue: "Unknown"), label: String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
+              mentionSettings.close()
+              MentionSession.shared.account.showScreen("AppInfo")
+            }),
+          )
+          GroupedSectionItem(String(localized: "settings.aboutMention.apiUrl", defaultValue: "API URL"))
+          .value(mentionAPIBase)
+        }
+      }
+      SettingsSection(none) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "transparency.title", defaultValue: "Transparency"))
+          .wrapControl()
+          .description(String(localized: "transparency.list.title", defaultValue: "Instances we do not federate with"))
+          .trailing(
+            rowButton(openTitle, label: String(localized: "transparency.title", defaultValue: "Transparency"), action: {
+              onOpenPage("fediverse/transparency")
+            }),
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.sections.supportFeedback", defaultValue: "Support & Feedback")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.supportFeedback.helpSupportDesc",
+              defaultValue: "Browse guides, FAQs, and contact options to get help with the app.",
+            ),
+          )
+          .trailing(
+            rowButton(
+              openTitle,
+              label: String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
+              action: {
+                toast(
+                  String(localized: "settings.supportFeedback.helpSupportMessage", defaultValue: "Get help and support for the app."),
+                  type: "info",
+                )
+              },
+            ),
+          )
+          GroupedSectionItem(String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.supportFeedback.sendFeedbackDesc",
+              defaultValue: "Share ideas, report bugs, or suggest improvements directly to our team.",
+            ),
+          )
+          .trailing(
+            rowButton(openTitle, label: String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"), action: {
+              sendFeedback()
+            }),
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.debug", defaultValue: "Debug")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.data.clearCache", defaultValue: "Clear cache"))
+          .wrapControl()
+          .description(String(localized: "settings.data.clearCacheDesc", defaultValue: "Clear cached data to free space."))
+          .trailing(
+            rowButton(openTitle, label: String(localized: "settings.data.clearCache", defaultValue: "Clear cache"), action: { clearCache() }, tint: .danger),
+          )
+        }
+      }
+    }
+  }
+}
+
+/// One published decision of `GET /federation/blocked-domains` (`PublishedFederationBlock`): a reviewed `policy` entry with
+/// its reason, or an urgent `operational` one with none yet.
+struct FederationBlock: Equatable {
+  let domain: String
+  let source: String
+  let severity: String
+  var category: String = ""
+  var reason: String = ""
+  var since: String = ""
+  var corroboratingSources: [String] = []
+}
+
+/// `severityLabel`: how far the decision goes.
+func federationSeverityLabel(_ severity: String) -> String {
+  severity == "suspend" ? String(localized: "transparency.severity.suspend", defaultValue: "Not federated") : ""
+}
+
+/// `categoryLabel`: the public name of a reason.
+func federationCategoryLabel(_ category: String) -> String {
+  switch category {
+  case "child_safety":
+    return String(localized: "transparency.category.childSafety", defaultValue: "Child safety")
+  case "hate_speech":
+    return String(localized: "transparency.category.hateSpeech", defaultValue: "Hate speech")
+  case "harassment":
+    return String(localized: "transparency.category.harassment", defaultValue: "Targeted harassment")
+  case "spam":
+    return String(localized: "transparency.category.spam", defaultValue: "Spam")
+  case "malware":
+    return String(localized: "transparency.category.malware", defaultValue: "Malware or phishing")
+  case "unmoderated":
+    return String(localized: "transparency.category.unmoderated", defaultValue: "Unmoderated")
+  default:
+    return ""
+  }
+}
+
+/// `GET /federation/blocked-domains`: the published decisions (the server's own list, the same for every reader), read with the session's
+/// client as every other call; none when it could not be read.
+func federationBlocks() async -> [FederationBlock]? {
+  guard let response = try? await MentionSession.shared.client(language: "").send(.get, "/federation/blocked-domains") else { return none }
+  if response.status >= 400 { return none }
+  guard let body = try? response.json() else { return none }
+  var blocks: [FederationBlock] = []
+  for item in body.object?["blocks"]?.array ?? [] {
+    guard let block = item.object, let domain = block["domain"]?.string else { continue }
+    blocks
+    .append(
+      FederationBlock(
+        domain: domain,
+        source: block["source"]?.string ?? "operational",
+        severity: block["severity"]?.string ?? "",
+        category: block["category"]?.string ?? "",
+        reason: block["reason"]?.string ?? "",
+        since: block["since"]?.string ?? "",
+        corroboratingSources: (block["corroboratingSources"]?.array ?? []).compactMap { $0.string },
+      ),
+    )
+  }
+  return blocks
+}
+
+/// One instance's card (`BlockCard`): the domain and how far the block goes, then the reason, its category and date and
+/// who else published it, or the note that an operator blocked it ahead of a written entry.
+struct FederationBlockCard: View {
+  let block: FederationBlock
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .top, spacing: .md) {
+        Text(block.domain).font("16").weight(.semibold).lineLimit(1).grow().shrink(.normal)
+        Badge(federationSeverityLabel(block.severity)).style(.subtle).tint(.neutral).size("label-small")
+      }
+      if block.source == "policy" {
+        Text(block.reason).font("16").leading("24px")
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(
+            String(
+              localized: "transparency.blockMeta",
+              args: ["category": federationCategoryLabel(block.category), "since": block.since],
+              defaultValue: "{category} · Blocked since {since}",
+            ),
+          )
+          .font(.xs)
+          .foregroundStyle(.muted)
+          Text(
+            block.corroboratingSources.isEmpty ? String(
+              localized: "transparency.decidedHere",
+              defaultValue: "Decided from reports and moderation on Mention.",
+            ) : String(
+              localized: "transparency.corroboratedBy",
+              args: ["sources": block.corroboratingSources.joined(separator: ", ")],
+              defaultValue: "Also published by {sources}",
+            ),
+          )
+          .font(.xs)
+          .foregroundStyle(.muted)
+        }
+        .padding(.top, .xs)
+      } else {
+        Text(
+          String(
+            localized: "transparency.operationalBlock",
+            defaultValue: "Blocked urgently by an operator, ahead of a written policy entry. Its reason has not been published yet.",
+          ),
+        )
+        .font("16")
+        .leading("24px")
+        .foregroundStyle(.muted)
+      }
+    }
+    .padding(.lg)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+  }
+}
+
+/// Transparency (`pages/fediverse/transparency.bloom`): what a block does, how a decision is taken, and the instances
+/// Mention does not federate with, as the server publishes them.
+public struct TransparencySettingsPage: View {
+  @State private var blocks: [FederationBlock]? = none
+  @State private var failed = false
+
+  func paragraph(_ text: String) -> View {
+    Text(text).font("16").leading("24px").foregroundStyle(.muted)
+  }
+
+  func heading(_ text: String) -> View {
+    Text(text).font("18").leading("28px").weight(.bold).padding(.top, .xl)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "transparency.heading", defaultValue: "Who we federate with"))
+      .font("24")
+      .leading("32px")
+      .weight(.bold)
+      paragraph(String(localized: "transparency.intro"))
+      paragraph(String(localized: "transparency.introSource"))
+      heading(String(localized: "transparency.whatItDoes.title", defaultValue: "What a block does"))
+      paragraph(String(localized: "transparency.whatItDoes.body"))
+      paragraph(String(localized: "transparency.whatItDoes.bluntness"))
+      paragraph(String(localized: "transparency.whatItDoes.scope"))
+      paragraph(String(localized: "transparency.whatItDoes.limits"))
+      heading(String(localized: "transparency.howWeDecide.title", defaultValue: "How a decision is taken"))
+      paragraph(String(localized: "transparency.howWeDecide.corroboration"))
+      paragraph(String(localized: "transparency.howWeDecide.judgement"))
+      paragraph(String(localized: "transparency.howWeDecide.audit"))
+      heading(String(localized: "transparency.list.title", defaultValue: "Instances we do not federate with"))
+      if let list = blocks {
+        if list.isEmpty {
+          EmptyState(
+            String(
+              localized: "transparency.list.empty",
+              defaultValue: "No instances are blocked. Mention federates with the whole network today; if that changes, every decision will appear here with its reason and the date it took effect.",
+            ),
+          )
+        } else {
+          paragraph(
+            String(
+              localized: "transparency.list.count",
+              count: list.count,
+              defaultValue: list.count == 1 ? "{count} instance is blocked." : "{count} instances are blocked.",
+            ),
+          )
+          for block in list { FederationBlockCard(block: block).id(block.domain) }
+        }
+      } else if failed {
+        paragraph(
+          String(
+            localized: "transparency.list.error",
+            defaultValue: "This list could not be loaded right now. It is served at /federation/blocked-domains if you would rather read it directly.",
+          ),
+        )
+      } else {
+        // ListSkeleton: three cards' worth of rows while the list is read.
+        VStack(spacing: .md) {
+          Skeleton("box").frame(width: .full, height: "96")
+          Skeleton("box").frame(width: .full, height: "96")
+          Skeleton("box").frame(width: .full, height: "96")
+        }
+      }
+    }
+    .task {
+      let read = await federationBlocks()
+      blocks = read
+      failed = read == none
+    }
+  }
+}

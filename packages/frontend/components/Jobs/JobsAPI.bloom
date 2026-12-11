@@ -1,0 +1,604 @@
+// What jobs ask of Mention's API (the original's `services/jobsService.ts` and `services/jobApplicationsService.ts`): the public
+// Clarity-backed discovery (`GET /jobs`), a job's page (`GET /jobs/:id`), the reader's own listings (`GET /jobs/mine`), the job form's
+// place search, creating, editing and the status moves of a listing, its metrics, the applications and their notes, and the reports.
+// Each call is a request a pure function builds (`JobsRequest`, held to the API by `JobsAPI.test.bloom`) and `sendJobs` sends with
+// the reader's client (`\.profileClient`, the session's bearer), so nothing is written that a test has not seen the shape of. The
+// answers are read field by field: one entry the reader cannot read is left out, never the page. The same file on the web and on
+// Android.
+
+import MentionTypes
+
+/// One request to Mention's API: its verb, its path, its query and its JSON body.
+public struct JobsRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// Sends `request` with the reader's client; throws as `HTTPClient.send` does.
+public func sendJobs(_ client: HTTPClient, _ request: JobsRequest) async throws -> HTTPResponse {
+  try await client.send(request.method, request.path, query: request.query, json: request.body)
+}
+
+/// The status a failed call answered (402 entitlement, 403 not an operator, 503 outage), or none for another failure.
+public func jobsFailureStatus(_ error: Error) -> Int? {
+  if let failure = HTTPError.cast(error) { return failure.status }
+  return none
+}
+
+/// The backend's own `{ error }` message of a failure (`getJobErrorMessage`), else `fallback`.
+public func jobsErrorMessage(_ error: Error, fallback: String) -> String {
+  guard let failure = HTTPError.cast(error) else { return fallback }
+  guard let body = try? JSON.parse(failure.body) else { return fallback }
+  let message = body.object?["error"]?.string ?? body.object?["message"]?.string ?? ""
+  return message.trimmed().isEmpty ? fallback : message
+}
+
+// MARK: Discovery
+
+/// How many results a discovery page asks for.
+public let JOBS_DISCOVERY_PAGE = 20
+
+/// When the results may have been published (`DatePosted`).
+public enum JobsDatePosted: String, Equatable {
+  case any
+  case day = "24h"
+  case week = "7d"
+  case month = "30d"
+}
+
+/// What the discovery screen's filters hold (`DraftFilters`): the text as typed, the picks as chosen.
+public struct JobsDiscoveryDraft: Equatable {
+  public var q: String = ""
+  public var location: String = ""
+  /// `onsite`, `hybrid`, `remote`, or "" for any.
+  public var workplaceType: String = ""
+  /// One of `JOBS_EMPLOYMENT_TYPES`, or "" for any.
+  public var employmentType: String = ""
+  public var salaryMin: String = ""
+  public var salaryMax: String = ""
+  public var datePosted: JobsDatePosted = .any
+
+  public init() {}
+}
+
+/// A whole number typed into a salary field, or none (`Number(x)` when finite).
+public func jobsAmount(_ text: String) -> Double? {
+  let trimmed = text.trimmed()
+  if trimmed.isEmpty { return none }
+  return Double(trimmed)
+}
+
+/// `GET /jobs`: the public discovery (`buildDiscoveryFilters`), after `cursor`; `now` dates "Past 24h" and the others.
+public func jobsDiscoveryRequest(_ draft: JobsDiscoveryDraft, cursor: String? = none, now: Date = Date.now) -> JobsRequest {
+  var query: [String: String] = ["limit": "\(JOBS_DISCOVERY_PAGE)"]
+  let q = draft.q.trimmed()
+  if !q.isEmpty { query["q"] = q }
+  let location = draft.location.trimmed()
+  if !location.isEmpty { query["location"] = location }
+  if !draft.workplaceType.isEmpty { query["workplaceType"] = draft.workplaceType }
+  if !draft.employmentType.isEmpty { query["employmentType"] = draft.employmentType }
+  if let min = jobsAmount(draft.salaryMin) { query["salaryMin"] = jobsNumberText(min) }
+  if let max = jobsAmount(draft.salaryMax) { query["salaryMax"] = jobsNumberText(max) }
+  switch draft.datePosted {
+  case .day:
+    query["publishedAfter"] = now.addingTimeInterval(-86400.0).iso8601
+  case .week:
+    query["publishedAfter"] = now.addingTimeInterval(-7.0 * 86400.0).iso8601
+  case .month:
+    query["publishedAfter"] = now.addingTimeInterval(-30.0 * 86400.0).iso8601
+  case .any:
+    break
+  }
+  if let cursor { query["cursor"] = cursor }
+  return JobsRequest(method: .get, path: "/jobs", query: query)
+}
+
+/// A number as a query writes it: `50000`, not `50000.0`.
+public func jobsNumberText(_ value: Double) -> String {
+  let whole = Int(value)
+  return Double(whole) == value ? "\(whole)" : "\(value)"
+}
+
+/// One location of a Clarity listing (`JobLocation`): the source's own text and what Clarity resolved.
+public struct JobsClarityLocation: Equatable {
+  public var raw: String = ""
+  public var countryCode: String? = none
+  public var region: String? = none
+  public var locality: String? = none
+}
+
+/// A Clarity salary (`JobSalary`), and a Mention one (`MentionJobSalary`) read the same way.
+public struct JobsSalary: Equatable {
+  public var min: Double? = none
+  public var max: Double? = none
+  public var currency: String = ""
+  public var interval: String = ""
+}
+
+/// One discovery result (Clarity's `JobSearchResult`): the fields its card reads.
+public struct JobsDiscoveryResult: Identifiable, Equatable {
+  public let id: String
+  public var title: String = ""
+  public var canonicalUrl: String = ""
+  public var applyUrl: String? = none
+  public var employerName: String = ""
+  public var locations: [JobsClarityLocation] = []
+  public var workplaceType: String? = none
+  public var employmentTypes: [String] = []
+  public var salary: JobsSalary? = none
+  public var snippet: String? = none
+  public var publishedAt: String? = none
+  public var sourceType: String = ""
+  public var sourceDomain: String = ""
+  public var sourceCanonicalUrl: String = ""
+  public var sourceApplyUrl: String? = none
+}
+
+func jobsSalary(_ value: JSONValue?) -> JobsSalary? {
+  guard let fields = value?.object else { return none }
+  return JobsSalary(
+    min: fields["min"]?.number,
+    max: fields["max"]?.number,
+    currency: fields["currency"]?.string ?? "",
+    interval: fields["interval"]?.string ?? "",
+  )
+}
+
+/// One result of `GET /jobs`, or none when it has no id.
+public func jobsDiscoveryResult(_ value: JSONValue) -> JobsDiscoveryResult? {
+  guard let fields = value.object, let id = fields["id"]?.string else { return none }
+  let source = fields["source"]?.object ?? [:]
+  return JobsDiscoveryResult(
+    id: id,
+    title: fields["title"]?.string ?? "",
+    canonicalUrl: fields["canonicalUrl"]?.string ?? "",
+    applyUrl: fields["applyUrl"]?.string,
+    employerName: fields["employer"]?.object?["name"]?.string ?? "",
+    locations: (fields["locations"]?.array ?? []).compactMap { entry in
+      guard let place = entry.object else { return none }
+      return JobsClarityLocation(
+        raw: place["raw"]?.string ?? "",
+        countryCode: place["countryCode"]?.string,
+        region: place["region"]?.string,
+        locality: place["locality"]?.string,
+      )
+    },
+    workplaceType: fields["workplaceType"]?.string,
+    employmentTypes: (fields["employmentTypes"]?.array ?? []).compactMap { $0.string },
+    salary: jobsSalary(fields["salary"]),
+    snippet: fields["snippet"]?.string,
+    publishedAt: fields["publishedAt"]?.string,
+    sourceType: source["type"]?.string ?? "",
+    sourceDomain: source["domain"]?.string ?? "",
+    sourceCanonicalUrl: source["canonicalUrl"]?.string ?? "",
+    sourceApplyUrl: source["applyUrl"]?.string,
+  )
+}
+
+/// A page of discovery results and the cursor of the next (`getNextJobPage`: none once it repeats one already read).
+public struct JobsDiscoveryPage: Equatable {
+  public var results: [JobsDiscoveryResult] = []
+  public var next: String? = none
+}
+
+public func jobsDiscoveryPage(_ body: JSONValue, visited: [String] = []) -> JobsDiscoveryPage {
+  let next = body.object?["nextCursor"]?.string
+  return JobsDiscoveryPage(
+    results: (body.object?["data"]?.array ?? []).compactMap { jobsDiscoveryResult($0) },
+    next: next.flatMap { visited.contains($0) || $0.isEmpty ? none : $0 },
+  )
+}
+
+/// `POST /jobs/external/:clarityJobId/report` (`reportExternalJob`): a listing indexed from another site, reported to its source via Clarity.
+public func jobsExternalReportRequest(_ clarityJobId: String, reason: String, detail: String? = none) -> JobsRequest {
+  var fields: [String: JSONValue] = ["reason": String.encode(reason)]
+  if let detail { fields["detail"] = String.encode(detail) }
+  return JobsRequest(method: .post, path: "/jobs/external/\(percentEncoded(clarityJobId))/report", body: jsonObject(fields))
+}
+
+/// Every reason Clarity's own report endpoint accepts (`EXTERNAL_REPORT_REASONS`).
+public let JOBS_EXTERNAL_REPORT_REASONS: [String] = ["scam", "discriminatory", "already_filled", "duplicate", "misleading", "other"]
+
+// MARK: A Mention job
+
+/// `GET /jobs/:id`: the canonical public job page (an id or a slug).
+public func jobRequest(_ idOrSlug: String) -> JobsRequest {
+  JobsRequest(method: .get, path: "/jobs/\(percentEncoded(idOrSlug))")
+}
+
+/// The job of a `{ job }` answer, or none.
+public func jobFromBody(_ body: JSONValue) -> MentionJobPosting? {
+  guard let node = body.object?["job"] else { return none }
+  return try? MentionJobPosting.decode(node, "MentionJobPosting")
+}
+
+/// `GET /jobs/mine`: every job the reader can act on, across the accounts they operate.
+public func jobsMineRequest() -> JobsRequest { JobsRequest(method: .get, path: "/jobs/mine") }
+
+/// `GET /jobs/organization/:employerOxyUserId`: an organization's Jobs tab.
+public func jobsOrganizationRequest(_ employerOxyUserId: String) -> JobsRequest {
+  JobsRequest(method: .get, path: "/jobs/organization/\(percentEncoded(employerOxyUserId))")
+}
+
+/// The jobs of a `{ jobs }` answer, each decoded on its own.
+public func jobsFromBody(_ body: JSONValue) -> [MentionJobPosting] {
+  (body.object?["jobs"]?.array ?? []).compactMap { try? MentionJobPosting.decode($0, "MentionJobPosting") }
+}
+
+/// A status move of the dashboard (`JobAction`): `POST /jobs/:id/publish|pause|close|duplicate`.
+public enum JobAction: String, Equatable {
+  case publish
+  case pause
+  case close
+  case duplicate
+}
+
+public func jobActionRequest(_ id: String, _ action: JobAction) -> JobsRequest {
+  JobsRequest(method: .post, path: "/jobs/\(percentEncoded(id))/\(action.rawValue)")
+}
+
+/// `POST /jobs/:id/metrics` (`recordJobMetric`): one privacy-safe aggregate event (`view`, `apply_start`, `external_apply_click`,
+/// `application_completed`).
+public func jobMetricRequest(_ id: String, event: String) -> JobsRequest {
+  JobsRequest(method: .post, path: "/jobs/\(percentEncoded(id))/metrics", body: jsonObject(["event": String.encode(event)]))
+}
+
+/// Records `event` and forgets it: a dropped analytics ping never reaches the page.
+public func recordJobMetric(_ client: HTTPClient, _ id: String, event: String) {
+  Task { let _ = try? await sendJobs(client, jobMetricRequest(id, event: event)) }
+}
+
+/// `GET /jobs/:id/metrics`: the employer's aggregate counters.
+public func jobMetricsRequest(_ id: String) -> JobsRequest { JobsRequest(method: .get, path: "/jobs/\(percentEncoded(id))/metrics") }
+
+/// The employer-only counters (`MentionJobMetricsSummary`).
+public struct JobMetrics: Equatable {
+  public var views: Int = 0
+  public var applyStarts: Int = 0
+  public var externalApplyClicks: Int = 0
+  public var completedApplications: Int = 0
+}
+
+public func jobMetrics(_ body: JSONValue) -> JobMetrics? {
+  guard let fields = body.object?["metrics"]?.object else { return none }
+  return JobMetrics(
+    views: fields["views"]?.int ?? 0,
+    applyStarts: fields["applyStarts"]?.int ?? 0,
+    externalApplyClicks: fields["externalApplyClicks"]?.int ?? 0,
+    completedApplications: fields["completedApplications"]?.int ?? 0,
+  )
+}
+
+/// `POST /reports` for a Mention-owned job (`reportService.reportJob`): `{ reportedType: "job", reportedId, categories, details }`.
+public func jobReportRequest(_ jobId: String, categories: [String], details: String? = none) -> JobsRequest {
+  var fields: [String: JSONValue] = [
+    "reportedType": String.encode("job"),
+    "reportedId": String.encode(jobId),
+    "categories": Array.encode(categories, { String.encode($0) }),
+  ]
+  if let details { fields["details"] = String.encode(details) }
+  return JobsRequest(method: .post, path: "/reports", body: jsonObject(fields))
+}
+
+// MARK: The form
+
+/// A place `GET /jobs/places/search` answers (`MentionJobPlace`).
+public struct JobPlace: Identifiable, Equatable {
+  public let id: String
+  /// `city` or `region`.
+  public var kind: String = "city"
+  public var name: String = ""
+  public var countryCode: String = ""
+  public var region: String? = none
+}
+
+/// `GET /jobs/places/search?q=`: the location field's autocomplete.
+public func jobPlacesRequest(_ q: String) -> JobsRequest {
+  JobsRequest(method: .get, path: "/jobs/places/search", query: ["q": q])
+}
+
+public func jobPlaces(_ body: JSONValue) -> [JobPlace] {
+  (body.object?["places"]?.array ?? []).compactMap { entry in
+    guard let fields = entry.object, let id = fields["id"]?.string else { return none }
+    return JobPlace(
+      id: id,
+      kind: fields["kind"]?.string ?? "city",
+      name: fields["name"]?.string ?? "",
+      countryCode: fields["countryCode"]?.string ?? "",
+      region: fields["region"]?.string,
+    )
+  }
+}
+
+/// What the form holds for a location (`JobLocationDraft`): never free text.
+public enum JobLocationDraft: Equatable {
+  case unset
+  case place(JobPlace?)
+  case country(String?)
+}
+
+/// The draft's kind, as the location field's control names it.
+public func jobLocationKind(_ draft: JobLocationDraft) -> String {
+  switch draft {
+  case .unset:
+    return "none"
+  case .place:
+    return "place"
+  case .country:
+    return "country"
+  }
+}
+
+/// The stored location as the form's starting draft (`jobLocationDraftFrom`).
+public func jobLocationDraft(_ location: MentionJobLocation?) -> JobLocationDraft {
+  guard let stored = location else { return .unset }
+  guard let placeId = stored.placeId else { return .country(stored.countryCode.rawValue) }
+  return .place(
+    JobPlace(
+      id: placeId,
+      kind: stored.city != none ? "city" : "region",
+      name: stored.city ?? stored.region ?? stored.countryCode.rawValue,
+      countryCode: stored.countryCode.rawValue,
+      region: stored.city != none ? stored.region : none,
+    ),
+  )
+}
+
+/// The body's `location` (`jobLocationInputFrom`): none while the draft names nothing.
+public func jobLocationInput(_ draft: JobLocationDraft) -> JSONValue? {
+  switch draft {
+  case let .place(place):
+    guard let chosen = place else { return none }
+    return jsonObject(["placeId": String.encode(chosen.id)])
+  case let .country(code):
+    guard let chosen = code else { return none }
+    return jsonObject(["countryCode": String.encode(chosen)])
+  case .unset:
+    return none
+  }
+}
+
+/// A chosen kind with nothing picked in it: the form does not submit that silently.
+public func jobLocationIncomplete(_ draft: JobLocationDraft) -> Bool {
+  jobLocationKind(draft) != "none" && jobLocationInput(draft) == none
+}
+
+/// The listing's editable fields (`useJobForm`): the create and edit screens hold them.
+public struct JobFormValues: Equatable {
+  public var title: String = ""
+  public var description: String = ""
+  public var location: JobLocationDraft = .unset
+  public var workplaceType: String = ""
+  public var employmentType: String = ""
+  public var salaryMin: String = ""
+  public var salaryMax: String = ""
+  public var salaryCurrency: String = "USD"
+  public var salaryInterval: String = "year"
+  public var skills: [String] = []
+  public var applicationMode: String = "mention"
+  public var externalApplyUrl: String = ""
+
+  public init() {}
+}
+
+/// The stored job as the form's values (`hydrate`).
+public func jobFormValues(_ job: MentionJobPosting) -> JobFormValues {
+  var values = JobFormValues()
+  values.title = job.title
+  values.description = job.description
+  values.location = jobLocationDraft(job.location)
+  values.workplaceType = job.workplaceType?.rawValue ?? ""
+  values.employmentType = job.employmentType?.rawValue ?? ""
+  values.salaryMin = job.salary?.min.map { jobsNumberText($0) } ?? ""
+  values.salaryMax = job.salary?.max.map { jobsNumberText($0) } ?? ""
+  values.salaryCurrency = job.salary?.currency.rawValue ?? "USD"
+  values.salaryInterval = job.salary?.interval.rawValue ?? "year"
+  values.skills = job.skills
+  values.applicationMode = job.applicationMode.rawValue
+  values.externalApplyUrl = job.externalApplyUrl ?? ""
+  return values
+}
+
+/// Title, description and location are valid: enough to save a draft (`isComplete`).
+public func jobFormComplete(_ values: JobFormValues) -> Bool {
+  !values.title.trimmed().isEmpty && !values.description.trimmed().isEmpty && !jobLocationIncomplete(values.location)
+}
+
+/// An external application has its URL: required to publish (`isApplyReady`).
+public func jobFormApplyReady(_ values: JobFormValues) -> Bool {
+  values.applicationMode != "external" || !values.externalApplyUrl.trimmed().isEmpty
+}
+
+/// The wire salary, or none when neither bound is filled in.
+public func jobFormSalary(_ values: JobFormValues) -> JSONValue? {
+  let min = jobsAmount(values.salaryMin)
+  let max = jobsAmount(values.salaryMax)
+  if values.salaryMin.trimmed().isEmpty && values.salaryMax.trimmed().isEmpty { return none }
+  var fields: [String: JSONValue] = [
+    "currency": String.encode(values.salaryCurrency),
+    "interval": String.encode(values.salaryInterval),
+  ]
+  if let min { fields["min"] = Double.encode(min) }
+  if let max { fields["max"] = Double.encode(max) }
+  return jsonObject(fields)
+}
+
+/// `POST /jobs` (`create`): a cleared field is left out; `publish` publishes at once instead of saving a draft.
+public func jobCreateRequest(employer: String, _ values: JobFormValues, publish: Bool) -> JobsRequest {
+  var fields: [String: JSONValue] = [
+    "employerOxyUserId": String.encode(employer),
+    "title": String.encode(values.title.trimmed()),
+    "description": String.encode(values.description.trimmed()),
+    "applicationMode": String.encode(values.applicationMode),
+    "publish": Bool.encode(publish),
+  ]
+  if let location = jobLocationInput(values.location) { fields["location"] = location }
+  if !values.workplaceType.isEmpty { fields["workplaceType"] = String.encode(values.workplaceType) }
+  if !values.employmentType.isEmpty { fields["employmentType"] = String.encode(values.employmentType) }
+  if let salary = jobFormSalary(values) { fields["salary"] = salary }
+  if !values.skills.isEmpty { fields["skills"] = Array.encode(values.skills, { String.encode($0) }) }
+  let url = values.externalApplyUrl.trimmed()
+  if values.applicationMode == "external" && !url.isEmpty { fields["externalApplyUrl"] = String.encode(url) }
+  return JobsRequest(method: .post, path: "/jobs", body: jsonObject(fields))
+}
+
+/// `PUT /jobs/:id` (`update`): every field sent, a cleared one as an explicit `null` (which clears it; one left out stays).
+public func jobUpdateRequest(_ id: String, _ values: JobFormValues) -> JobsRequest {
+  let url = values.externalApplyUrl.trimmed()
+  return JobsRequest(
+    method: .put,
+    path: "/jobs/\(percentEncoded(id))",
+    body: jsonObject([
+      "title": String.encode(values.title.trimmed()),
+      "description": String.encode(values.description.trimmed()),
+      "location": jobLocationInput(values.location) ?? JSONValue.null,
+      "workplaceType": values.workplaceType.isEmpty ? JSONValue.null : String.encode(values.workplaceType),
+      "employmentType": values.employmentType.isEmpty ? JSONValue.null : String.encode(values.employmentType),
+      "salary": jobFormSalary(values) ?? JSONValue.null,
+      "skills": Array.encode(values.skills, { String.encode($0) }),
+      "applicationMode": String.encode(values.applicationMode),
+      "externalApplyUrl": values.applicationMode == "external" && !url.isEmpty ? String.encode(url) : JSONValue.null,
+    ]),
+  )
+}
+
+/// An account the reader operates that may publish a job (`AccountNode` of `MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS`).
+public struct JobEmployer: Identifiable, Equatable {
+  public let id: String
+  public var kind: String = ""
+  public var username: String = ""
+  public var name: String = ""
+  public var avatar: String? = none
+}
+
+/// The accounts `GET /accounts` lists on Oxy (`accounts.list()`), every kind.
+public func jobOperatedAccounts(_ payload: JSONValue?) -> [JobEmployer] {
+  (payload?["accounts"]?.array ?? []).compactMap { node in
+    guard let id = node["accountId"]?.string else { return none }
+    let row = node["account"] ?? JSONValue.null
+    return JobEmployer(
+      id: id,
+      kind: node["kind"]?.string ?? "",
+      username: row["username"]?.string ?? "",
+      name: row["name"]?["displayName"]?.string ?? "",
+      avatar: row["avatar"]?.string,
+    )
+  }
+}
+
+/// Only an organization or a project may be named as a job's employer: a personal account would always be refused.
+public func jobEligibleEmployers(_ accounts: [JobEmployer]) -> [JobEmployer] {
+  accounts.filter { MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS.contains($0.kind) }
+}
+
+// MARK: Applications
+
+/// What an applicant chooses to share (`SubmitMentionJobApplicationRequest`).
+public struct JobApplicationDraft: Equatable {
+  public var displayName: String = ""
+  public var contactMethod: String = ""
+  public var coverNote: String = ""
+  public var portfolioLinks: [String] = []
+  public var resumeFileId: String? = none
+  public var resumeFileName: String? = none
+
+  public init() {}
+}
+
+/// `POST /jobs/:id/applications` (`submit`): only the fields filled in.
+public func jobApplicationSubmitRequest(_ jobId: String, _ draft: JobApplicationDraft) -> JobsRequest {
+  var fields: [String: JSONValue] = [:]
+  let name = draft.displayName.trimmed()
+  if !name.isEmpty { fields["displayName"] = String.encode(name) }
+  let contact = draft.contactMethod.trimmed()
+  if !contact.isEmpty { fields["contactMethod"] = String.encode(contact) }
+  let note = draft.coverNote.trimmed()
+  if !note.isEmpty { fields["coverNote"] = String.encode(note) }
+  if !draft.portfolioLinks.isEmpty { fields["portfolioLinks"] = Array.encode(draft.portfolioLinks, { String.encode($0) }) }
+  if let file = draft.resumeFileId { fields["resumeFileId"] = String.encode(file) }
+  return JobsRequest(method: .post, path: "/jobs/\(percentEncoded(jobId))/applications", body: jsonObject(fields))
+}
+
+/// A link added to the list once (`addPortfolioLink`): trimmed, never twice, nothing for an empty one.
+public func jobPortfolioAdded(_ links: [String], _ draft: String) -> [String] {
+  let value = draft.trimmed()
+  if value.isEmpty || links.contains(value) { return links }
+  return links + [value]
+}
+
+/// `GET /jobs/:id/applications` (employer-only): a page in one status, or all, after `cursor`.
+public func jobApplicationsRequest(_ jobId: String, status: String? = none, cursor: String? = none) -> JobsRequest {
+  var query: [String: String] = [:]
+  if let status { query["status"] = status }
+  if let cursor { query["cursor"] = cursor }
+  return JobsRequest(method: .get, path: "/jobs/\(percentEncoded(jobId))/applications", query: query)
+}
+
+/// A page of applications and the cursor of the next (`getNextJobApplicationPage`).
+public struct JobApplicationsPage: Equatable {
+  public var applications: [MentionJobApplication] = []
+  public var next: String? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.applications.map { "\($0.id)|\($0.status.rawValue)" } == b.applications.map { "\($0.id)|\($0.status.rawValue)" } && a.next == b.next
+  }
+}
+
+public func jobApplicationsPage(_ body: JSONValue, visited: [String] = []) -> JobApplicationsPage {
+  let more = body.object?["hasMore"]?.bool ?? false
+  let next = more ? body.object?["nextCursor"]?.string : none
+  return JobApplicationsPage(
+    applications: (body.object?["applications"]?.array ?? []).compactMap { try? MentionJobApplication.decode($0, "MentionJobApplication") },
+    next: next.flatMap { visited.contains($0) || $0.isEmpty ? none : $0 },
+  )
+}
+
+/// `PUT /jobs/:id/applications/:applicationId` (employer-only): its status.
+public func jobApplicationStatusRequest(_ jobId: String, _ applicationId: String, status: String) -> JobsRequest {
+  JobsRequest(
+    method: .put,
+    path: "/jobs/\(percentEncoded(jobId))/applications/\(percentEncoded(applicationId))",
+    body: jsonObject(["status": String.encode(status)]),
+  )
+}
+
+/// The application of a `{ application }` answer, or none.
+public func jobApplicationFromBody(_ body: JSONValue) -> MentionJobApplication? {
+  guard let node = body.object?["application"] else { return none }
+  return try? MentionJobApplication.decode(node, "MentionJobApplication")
+}
+
+/// `GET /jobs/:id/applications/:applicationId/notes` (employer-only).
+public func jobApplicationNotesRequest(_ jobId: String, _ applicationId: String) -> JobsRequest {
+  JobsRequest(method: .get, path: "/jobs/\(percentEncoded(jobId))/applications/\(percentEncoded(applicationId))/notes")
+}
+
+/// `POST /jobs/:id/applications/:applicationId/notes` (employer-only, never shown to the applicant).
+public func jobApplicationNoteRequest(_ jobId: String, _ applicationId: String, note: String) -> JobsRequest {
+  JobsRequest(
+    method: .post,
+    path: "/jobs/\(percentEncoded(jobId))/applications/\(percentEncoded(applicationId))/notes",
+    body: jsonObject(["note": String.encode(note)]),
+  )
+}
+
+/// `POST /jobs/:id/applications/:applicationId/withdraw` (the applicant's own).
+public func jobApplicationWithdrawRequest(_ jobId: String, _ applicationId: String) -> JobsRequest {
+  JobsRequest(method: .post, path: "/jobs/\(percentEncoded(jobId))/applications/\(percentEncoded(applicationId))/withdraw")
+}
+
+/// An internal note (`MentionJobApplicationNote`).
+public struct JobApplicationNote: Identifiable, Equatable {
+  public let id: String
+  public var note: String = ""
+  public var createdAt: String = ""
+}
+
+public func jobApplicationNotes(_ body: JSONValue) -> [JobApplicationNote] {
+  (body.object?["notes"]?.array ?? []).compactMap { entry in
+    guard let fields = entry.object, let id = fields["id"]?.string else { return none }
+    return JobApplicationNote(id: id, note: fields["note"]?.string ?? "", createdAt: fields["createdAt"]?.string ?? "")
+  }
+}

@@ -1,0 +1,224 @@
+// A post's menu rows (`postMenuGroups`, `PostMenuContent`/`buildPostMenuActions`'s rules) and what sharing a post says
+// (`sharePost`): pure reads of a post, held to the original's conditions.
+
+import Post
+import MentionTypes
+
+/// A hydrated post as the API sends it, the fields these tests read as parameters.
+func samplePost(
+  owner: Bool = false,
+  text: String = "Hello",
+  kind: String = "personal",
+  parent: String = "",
+  article: Bool = false,
+  sources: Bool = false,
+  lane: Bool = false,
+  community: Bool = false,
+  promoted: Bool = false,
+  insights: Bool? = none,
+  stopSharing: Bool = false,
+  created: String = "2026-12-06T10:00:00.000Z",
+  visibility: String = "public",
+  contentJSON: String? = none,
+) -> HydratedPost {
+  let parentField = parent.isEmpty ? "" : ", \"parentPostId\": \"\(parent)\""
+  let articleField: String = article ? "\"article\": {\"title\": \"A\", \"body\": \"B\"}" : ""
+  let sourcesField: String = sources ? "\"sources\": [{\"url\": \"https://example.com/a\"}]" : ""
+  let attachments = [articleField, sourcesField].filter { !$0.isEmpty }.joined(separator: ", ")
+  let laneField = lane ? ", \"lane\": {\"id\": \"l1\", \"name\": \"Notes\", \"displayMode\": \"tab\"}" : ""
+  let communityField = community ? ", \"community\": {\"id\": \"c1\", \"username\": \"club@lemmy.world\", \"name\": {}, \"kind\": \"community\"}" : ""
+  let promotedField = promoted ? ", \"paidPromotion\": {\"adId\": \"a1\", \"isDonation\": false}" : ""
+  let insightsField = insights ==
+    none ? "" : ", \"canViewInsights\": \(insights == true ? "true" : "false")"
+  let json = """
+  {"id": "p1", "content": \(contentJSON ?? "{\"text\": \"\(text)\"}"), "attachments": {\(attachments)},
+   "user": {"id": "u1", "username": "ada", "name": {"displayName": "Ada"}, "kind": "\(kind)"},
+   "authors": [], "engagement": {"likes": 1, "downvotes": 0, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true, "canStopSharing": \(stopSharing)\(insightsField)},
+   "metadata": {"visibility": "\(visibility)", "createdAt": "\(created)", "updatedAt": "\(created)"}\(parentField)\(laneField)\(communityField)\(promotedField)}
+  """
+  return try! JSON.decode(HydratedPost.self, from: json)
+}
+
+func rows(_ groups: [[PostMenuRow]]) -> [PostMenuRow] { groups.flatMap { $0 } }
+
+test("a signed-out reader is offered only Copy link on an ordinary post") {
+  #expect(postMenuGroups(samplePost(), PostMenuContext()) == [[PostMenuRow.copyLink]])
+}
+
+test("a signed-out reader reads the article, the sources and copies the link, in the original's order") {
+  let groups = postMenuGroups(samplePost(article: true, sources: true), PostMenuContext())
+  #expect(groups == [[PostMenuRow.article], [PostMenuRow.sources], [PostMenuRow.copyLink]])
+}
+
+test("a promoted post's menu opens with Post info") {
+  #expect(
+    rows(postMenuGroups(samplePost(promoted: true), PostMenuContext())).first ==
+      PostMenuRow.postInfo,
+  )
+}
+
+test("a signed-in reader saves, adds the author to a list, mutes and reports someone else's post") {
+  let groups = postMenuGroups(samplePost(), PostMenuContext(signedIn: true))
+  #expect(
+    groups ==
+      [
+        [PostMenuRow.save],
+        [PostMenuRow.addToList],
+        [PostMenuRow.muteUser, PostMenuRow.report],
+        [PostMenuRow.copyLink],
+      ],
+  )
+}
+
+test("a reader's menu on a lane post offers muting the lane before muting the author") {
+  let list = rows(postMenuGroups(samplePost(lane: true), PostMenuContext(signedIn: true)))
+  #expect(list.contains(PostMenuRow.muteLane))
+  #expect(list.firstIndex(of: PostMenuRow.muteLane)! < list.firstIndex(of: PostMenuRow.muteUser)!)
+}
+
+test("the owner's menu has the full set, in the original's groups") {
+  let now = Date.parse(iso8601: "2026-12-06T10:10:00.000Z")!
+  let groups = postMenuGroups(
+    samplePost(owner: true, article: true, sources: true, stopSharing: true),
+    PostMenuContext(signedIn: true, now: now),
+  )
+  #expect(
+    groups ==
+      [
+        [PostMenuRow.insights],
+        [
+          PostMenuRow.save,
+          PostMenuRow.edit,
+          PostMenuRow.pin,
+          PostMenuRow.moveToLane,
+          PostMenuRow.hideCounts,
+          PostMenuRow.replyOptions,
+        ],
+        [PostMenuRow.stopSharing],
+        [PostMenuRow.delete],
+        [PostMenuRow.article],
+        [PostMenuRow.sources],
+        [PostMenuRow.copyLink],
+      ],
+  )
+}
+
+test("editing closes after the edit window, but a channel's posts stay editable") {
+  let late = Date.parse(iso8601: "2026-12-06T11:00:00.000Z")!
+  let context = PostMenuContext(signedIn: true, now: late)
+  #expect(!rows(postMenuGroups(samplePost(owner: true), context)).contains(PostMenuRow.edit))
+  #expect(
+    rows(postMenuGroups(samplePost(owner: true, kind: "channel"), context)).contains(
+      PostMenuRow.edit,
+    ),
+  )
+  #expect(
+    rows(
+      postMenuGroups(
+        samplePost(owner: true),
+        PostMenuContext(signedIn: true, now: late, editWindowMinutes: 120),
+      ),
+    ).contains(PostMenuRow.edit),
+  )
+}
+
+test("a reply cannot be moved to a lane") {
+  let list = rows(
+    postMenuGroups(samplePost(owner: true, parent: "p0"), PostMenuContext(signedIn: true)),
+  )
+  #expect(!list.contains(PostMenuRow.moveToLane))
+  #expect(list.contains(PostMenuRow.pin))
+}
+
+test("a community's moderator may remove a post, and ban its author unless it is themselves") {
+  let post = samplePost(community: true)
+  let moderator = PostMenuContext(signedIn: true, viewerId: "m1", moderatesCommunity: true)
+  #expect(rows(postMenuGroups(post, moderator)).contains(PostMenuRow.communityBan))
+  #expect(rows(postMenuGroups(post, moderator)).contains(PostMenuRow.communityRemove))
+  let author = PostMenuContext(signedIn: true, viewerId: "u1", moderatesCommunity: true)
+  #expect(rows(postMenuGroups(post, author)).contains(PostMenuRow.communityRemove))
+  #expect(!rows(postMenuGroups(post, author)).contains(PostMenuRow.communityBan))
+  #expect(
+    !rows(postMenuGroups(post, PostMenuContext(signedIn: true))).contains(
+      PostMenuRow.communityRemove,
+    ),
+  )
+}
+
+test("Show less like this is only offered on a recommendation feed, to a reader the server offers it") {
+  let on = PostMenuContext(signedIn: true, source: "for_you", lessLikeThisAvailable: true)
+  #expect(rows(postMenuGroups(samplePost(), on)).contains(PostMenuRow.lessLikeThis))
+  let following = PostMenuContext(signedIn: true, source: "following", lessLikeThisAvailable: true)
+  #expect(!rows(postMenuGroups(samplePost(), following)).contains(PostMenuRow.lessLikeThis))
+  let unavailable = PostMenuContext(signedIn: true, source: "for_you")
+  #expect(!rows(postMenuGroups(samplePost(), unavailable)).contains(PostMenuRow.lessLikeThis))
+  let followersOnly = samplePost(visibility: "followers_only")
+  #expect(!rows(postMenuGroups(followersOnly, on)).contains(PostMenuRow.lessLikeThis))
+}
+
+test("a recommendation feed is named by the source before its first bar") {
+  #expect(postIsRecommendationFeed("for_you"))
+  #expect(postIsRecommendationFeed("trending|x"))
+  #expect(!postIsRecommendationFeed("lane|abc"))
+  #expect(!postIsRecommendationFeed(none))
+}
+
+test("a row is drawn only when its write is bound, except the ones that act by themselves") {
+  let empty = PostMenuHandlers()
+  #expect(!empty.offers(PostMenuRow.save))
+  #expect(!empty.offers(PostMenuRow.moveToLane))
+  #expect(empty.offers(PostMenuRow.copyLink))
+  #expect(empty.offers(PostMenuRow.article))
+  #expect(empty.offers(PostMenuRow.sources))
+  let bound = empty.binding(PostMenuRow.save, { _ in })
+  #expect(bound.offers(PostMenuRow.save))
+}
+
+test("reply audiences toggle and fall back to anyone when none is left") {
+  #expect(
+    postToggleAudience([ReplyPermission.anyone], ReplyPermission.followers) ==
+      [ReplyPermission.followers],
+  )
+  #expect(
+    postToggleAudience([ReplyPermission.followers], ReplyPermission.following) ==
+      [ReplyPermission.followers, ReplyPermission.following],
+  )
+  #expect(
+    postToggleAudience([ReplyPermission.followers], ReplyPermission.followers) ==
+      [ReplyPermission.anyone],
+  )
+}
+
+test("a share names the author, then the text with a mention as its label") {
+  let post = samplePost(text: "Hi [@Bob](bob) look")
+  #expect(postShareMessage(post) == "Ada (@ada): Hi Bob look")
+  #expect(postShareMessage(samplePost(text: "")) == "Ada (@ada) shared a post")
+}
+
+test("a post's permalink and its Allo share link") {
+  #expect(postPermalink("p1") == "https://mention.org/p/p1")
+  #expect(
+    postAlloShareLink("p1") == "https://allo.you/share?text=https%3A%2F%2Fmention.org%2Fp%2Fp1",
+  )
+}
+
+test("a federated author's handle carries its instance unless it already does") {
+  var user = samplePost().user
+  user.isFederated = true
+  user.instance = "mastodon.social"
+  #expect(postHandle(user) == "ada@mastodon.social")
+  user.username = "ada@mastodon.social"
+  #expect(postHandle(user) == "ada@mastodon.social")
+  user.username = "/p/1"
+  #expect(postHandle(user) == "")
+}
+
+test("the author of a video reading its replies is offered Pin and Heart first, only on a reply and only when marking") {
+  let reply = samplePost(parent: "v1")
+  let marking = PostMenuContext(signedIn: true, viewerId: "me", marksReplies: true)
+  #expect(postMenuGroups(reply, marking).first == [PostMenuRow.pinReply, PostMenuRow.heartReply])
+  #expect(!postMenuGroups(samplePost(), marking).flatMap { $0 }.contains(PostMenuRow.pinReply))
+  #expect(!postMenuGroups(reply, PostMenuContext(signedIn: true, viewerId: "me")).flatMap { $0 }.contains(PostMenuRow.pinReply))
+}

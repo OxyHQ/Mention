@@ -18,13 +18,6 @@ const failures = [];
 const catalog = (!Array.isArray(rootManifest.workspaces) && rootManifest.workspaces?.catalog) || {};
 const CATALOG_REFERENCE = 'catalog:';
 const expectedBloomVersion = String(catalog['@oxy.so/bloom'] ?? '').replace(/^\^/, '');
-// The Expo SDK line and the React Native release it pairs with. Same rule as
-// Bloom above: bump these two constants when taking a new SDK, and the manifest
-// and installed-copy assertions below follow. They were spelled out inline until
-// SDK 57, which meant an upgrade passed local review and failed here instead.
-const expectedExpoMajor = '58';
-const expectedReactNativeVersion = '0.88.1';
-const expectedReactVersion = '19.3.1';
 
 if (!expectedBunVersion) {
   failures.push('package.json must declare packageManager as bun@<version>.');
@@ -47,7 +40,7 @@ const actualNodeVersion = new TextDecoder()
   .replace(/^v/, '');
 if (nodeVersionResult.exitCode !== 0 || actualNodeVersion !== expectedNodeVersion) {
   failures.push(
-    `Node ${expectedNodeVersion} is required for Jest/Expo, but ${actualNodeVersion || 'no Node runtime'} is available.`,
+    `Node ${expectedNodeVersion} is required for the test runners, but ${actualNodeVersion || 'no Node runtime'} is available.`,
   );
 }
 
@@ -95,31 +88,9 @@ if (Object.keys(rootManifest.dependencies || {}).length > 0) {
   );
 }
 
-const frontendManifest = await readJson('packages/frontend/package.json');
-const installedExpo = await readJson('node_modules/expo/package.json');
+// Bloom's npm package is a peer of the first-party SDKs the backend uses; the
+// root override pins it to the catalog.
 const installedBloom = await readJson('node_modules/@oxy.so/bloom/package.json');
-
-if (!String(frontendManifest.dependencies?.expo || '').startsWith(`~${expectedExpoMajor}.`)) {
-  failures.push(
-    `Mention frontend must target Expo ${expectedExpoMajor} (found ${String(frontendManifest.dependencies?.expo)}).`,
-  );
-}
-if (!String(installedExpo.version || '').startsWith(`${expectedExpoMajor}.`)) {
-  failures.push(
-    `Installed Expo must be version ${expectedExpoMajor}.x (found ${String(installedExpo.version)}).`,
-  );
-}
-if (frontendManifest.dependencies?.react !== expectedReactVersion) {
-  failures.push(
-    `Mention frontend must target React ${expectedReactVersion} (found ${String(frontendManifest.dependencies?.react)}).`,
-  );
-}
-if (frontendManifest.dependencies?.['react-native'] !== expectedReactNativeVersion) {
-  failures.push(
-    `Mention frontend must target React Native ${expectedReactNativeVersion} ` +
-      `(found ${String(frontendManifest.dependencies?.['react-native'])}).`,
-  );
-}
 if (installedBloom.version !== expectedBloomVersion) {
   failures.push(
     `Bloom must be installed at the catalogued ${expectedBloomVersion} (found ${String(installedBloom.version)}).`,
@@ -173,7 +144,7 @@ for (const [name, range] of Object.entries(rootManifest.overrides || {})) {
   );
 }
 
-for (const packageName of ['backend', 'frontend', 'mcp']) {
+for (const packageName of ['backend', 'mcp']) {
   const manifest = await readJson(`packages/${packageName}/package.json`);
   const range =
     manifest.dependencies?.['@mention/shared-types'] ??
@@ -200,7 +171,7 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Mention workspace is reproducible: Bun ${Bun.version}, Node ${actualNodeVersion}, Expo ${installedExpo.version}, ` +
+  `Mention workspace is reproducible: Bun ${Bun.version}, Node ${actualNodeVersion}, ` +
     `Bloom ${installedBloom.version}, workspace dependencies and TypeScript references are aligned.`,
 );
 

@@ -1,0 +1,9 @@
+import Profile
+
+/// `/mention?uri=<link>`: an imported mention resolved to its profile (MentionProfile's `MentionResolveScreen`).
+struct MentionRoute: View {
+  /// `?uri=`: the mention's source link.
+  let uri: String?
+
+  var body: some View { MentionResolveScreen(source: uri ?? "") }
+}

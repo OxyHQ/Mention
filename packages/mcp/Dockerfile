@@ -10,12 +10,10 @@ FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml tsconfig.json ./
-COPY patches/ patches/
 COPY packages/shared-types/package.json packages/shared-types/
 COPY packages/backend/package.json packages/backend/
 COPY packages/mcp/package.json packages/mcp/
 COPY packages/frontend/package.json packages/frontend/
-COPY packages/e2e/package.json packages/e2e/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/sdk/package.json packages/sdk/
 RUN bun install --frozen-lockfile --ignore-scripts --lockfile-only
@@ -37,19 +35,17 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY --from=manifests /app/package.json /app/bun.lock /app/bunfig.toml ./
-COPY --from=manifests /app/patches/ patches/
 COPY --from=manifests /app/packages/shared-types/package.json packages/shared-types/
 COPY --from=manifests /app/packages/mcp/package.json packages/mcp/
 COPY --from=manifests /app/packages/backend/package.json packages/backend/
 COPY --from=manifests /app/packages/frontend/package.json packages/frontend/
-COPY --from=manifests /app/packages/e2e/package.json packages/e2e/
 COPY --from=manifests /app/packages/contracts/package.json packages/contracts/
 COPY --from=manifests /app/packages/sdk/package.json packages/sdk/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
   bun install --frozen-lockfile --omit=dev --omit=peer --omit=optional --ignore-scripts \
     --filter @mention/shared-types --filter @mention/mcp
-RUN rm -rf packages/frontend packages/backend packages/e2e packages/contracts packages/sdk
+RUN rm -rf packages/frontend packages/backend packages/contracts packages/sdk
 
 COPY --from=builder /app/packages/shared-types/dist/ packages/shared-types/dist/
 COPY --from=builder /app/packages/mcp/dist/ packages/mcp/dist/

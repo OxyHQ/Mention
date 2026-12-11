@@ -1,0 +1,430 @@
+// The multilingual compose buffer (`utils/composeVariants.ts`, `hooks/useComposeVariants.ts`): pure values, the same on the web and
+// Android, held to the original by `ComposeVariants.test.bloom`.
+//
+// The buffer is two-dimensional: a composer holds several posts (the root and every later box), and each holds several languages,
+// so a rendition is keyed by (box × language). The primary language's content is not here: it is the boxes themselves, as the
+// primary is the post and a variant a localized rendition of it. A variant inherits everything it does not override: its own
+// images replace the shared set (their descriptions ride on them), else it may describe the shared images in its language.
+
+import MentionTypes
+
+/// The most author languages a post holds, the primary counted (`MAX_AUTHOR_VARIANTS`).
+public let COMPOSE_MAX_LANGUAGES = 3
+
+/// One box in one non-primary language (`ComposeVariantItem`): its body, its own images (none: the shared set, then `alt` describes
+/// those in this language) and its own article (none: the shared one).
+public struct ComposeVariantItem: Equatable {
+  public var text: String = ""
+  public var ownMedia: [ComposeMedia]? = none
+  public var alt: [String: String] = [:]
+  public var article: ComposeArticle? = none
+}
+
+/// The composer's languages (`ComposeVariantsState`): the primary (the one that federates), the others in tab order, the one being
+/// edited across every box, the renditions by language and box, and whether the author declared the primary.
+public struct ComposeVariants: Equatable {
+  public var primaryTag: String
+  public var variantTags: [String] = []
+  public var activeTag: String
+  public var entries: [String: [String: ComposeVariantItem]] = [:]
+  /// The composer opens on the app's locale, a preference and not a declaration: only an author's choice reaches the wire.
+  public var primaryChosen: Bool = false
+
+  public init(primaryTag: String) {
+    self.primaryTag = primaryTag
+    self.activeTag = primaryTag
+  }
+
+  /// Every author language, primary first (`allTags`).
+  public var tags: [String] { [primaryTag] + variantTags }
+
+  public var editingPrimary: Bool { activeTag == primaryTag }
+
+  /// A rendition, never missing (`getVariantItem`).
+  public func item(_ tag: String, _ itemId: String) -> ComposeVariantItem { entries[tag]?[itemId] ?? ComposeVariantItem() }
+
+  /// Every non-primary body of a box, in tab order (`variantTextsForItem`).
+  public func texts(_ itemId: String) -> [String] { variantTags.map { entries[$0]?[itemId]?.text ?? "" } }
+
+  /// The cap counts the primary (`canAddLanguage`).
+  public var canAdd: Bool { tags.count < COMPOSE_MAX_LANGUAGES }
+
+  /// The author declared the post's languages (`hasDeclaredLanguages`): the only case `content.variants` is sent.
+  public var declared: Bool { primaryChosen || !variantTags.isEmpty }
+
+  /// Any non-primary language holds work worth keeping (`hasVariantWork`).
+  public var hasWork: Bool { entries.values.contains(where: { items in items.values.contains(where: { composeVariantHasContent($0) }) }) }
+
+  func with(_ tag: String, _ itemId: String, _ update: (ComposeVariantItem) -> ComposeVariantItem) -> ComposeVariants {
+    if !variantTags.contains(tag) { return self }
+    var next = self
+    var items = entries[tag] ?? [:]
+    items[itemId] = update(items[itemId] ?? ComposeVariantItem())
+    next.entries[tag] = items
+    return next
+  }
+
+  // MARK: The reducer (`variantsReducer`), one function per action
+
+  public func activating(_ tag: String) -> ComposeVariants {
+    if !tags.contains(tag) { return self }
+    var next = self
+    next.activeTag = tag
+    return next
+  }
+
+  public func adding(_ raw: String) -> ComposeVariants {
+    guard let tag = composeCanonicalTag(raw), !tags.contains(tag), canAdd else { return self }
+    var next = self
+    next.variantTags = variantTags + [tag]
+    next.entries[tag] = [:]
+    next.activeTag = tag
+    return next
+  }
+
+  public func removing(_ tag: String) -> ComposeVariants {
+    if !variantTags.contains(tag) { return self }
+    var next = self
+    next.variantTags = variantTags.filter { $0 != tag }
+    next.entries = entries.filter { $0.key != tag }
+    if activeTag == tag { next.activeTag = primaryTag }
+    return next
+  }
+
+  /// Re-tags a rendition in place: the author's work in that tab survives (`rename-language`).
+  public func renaming(_ from: String, _ raw: String) -> ComposeVariants {
+    guard let to = composeCanonicalTag(raw), variantTags.contains(from), !tags.contains(to) else { return self }
+    var next = self
+    next.variantTags = variantTags.map { $0 == from ? to : $0 }
+    next.entries = entries.filter { $0.key != from }
+    next.entries[to] = entries[from] ?? [:]
+    if activeTag == from { next.activeTag = to }
+    return next
+  }
+
+  /// The primary chosen (`set-primary-language`): choosing the language it opened on is the declaration itself.
+  public func settingPrimary(_ raw: String) -> ComposeVariants {
+    guard let tag = composeCanonicalTag(raw), !variantTags.contains(tag) else { return self }
+    var next = self
+    if activeTag == primaryTag { next.activeTag = tag }
+    next.primaryTag = tag
+    next.primaryChosen = true
+    return next
+  }
+
+  public func settingText(_ tag: String, _ itemId: String, _ text: String) -> ComposeVariants {
+    with(tag, itemId) { i in
+      var n = i
+      n.text = text
+      return n
+    }
+  }
+
+  /// One image's description in this language, on the own image or in the shared set's map (`set-media-alt`).
+  public func settingAlt(_ tag: String, _ itemId: String, _ mediaId: String, _ raw: String) -> ComposeVariants {
+    let alt = raw.trimmed()
+    return with(tag, itemId) { i in
+      var n = i
+      if let own = i.ownMedia {
+        n.ownMedia = own.map { m in m.id == mediaId ? ComposeMedia(id: m.id, kind: m.kind, alt: alt) : m }
+      } else {
+        n.alt = i.alt.filter { $0.key != mediaId }
+        if !alt.isEmpty { n.alt[mediaId] = alt }
+      }
+      return n
+    }
+  }
+
+  /// Attaching an image to a rendition replaces its media set, and the shared set's descriptions go with it (`append-media`).
+  public func appendingMedia(_ tag: String, _ itemId: String, _ media: [ComposeMedia]) -> ComposeVariants {
+    with(tag, itemId) { i in
+      var n = i
+      let current = i.ownMedia ?? []
+      n.ownMedia = current + media.filter { m in !current.contains(where: { $0.id == m.id }) }
+      n.alt = [:]
+      return n
+    }
+  }
+
+  /// The last own image removed falls back to the shared set (`remove-media`).
+  public func removingMedia(_ tag: String, _ itemId: String, _ mediaId: String) -> ComposeVariants {
+    with(tag, itemId) { i in
+      guard let own = i.ownMedia else { return i }
+      var n = i
+      let left = own.filter { $0.id != mediaId }
+      n.ownMedia = left.isEmpty ? none : left
+      return n
+    }
+  }
+
+  public func inheritingMedia(_ tag: String, _ itemId: String) -> ComposeVariants {
+    with(tag, itemId) { i in
+      var n = i
+      n.ownMedia = none
+      n.alt = [:]
+      return n
+    }
+  }
+
+  public func settingArticle(_ tag: String, _ itemId: String, _ article: ComposeArticle?) -> ComposeVariants {
+    with(tag, itemId) { i in
+      var n = i
+      n.article = article
+      return n
+    }
+  }
+
+  /// A box removed takes its renditions with it (`remove-item`).
+  public func removingItem(_ itemId: String) -> ComposeVariants {
+    var next = self
+    for (tag, items) in entries { next.entries[tag] = items.filter { $0.key != itemId } }
+    return next
+  }
+}
+
+/// A rendition that holds anything (`hasVariantContent`): an untouched tab is not content.
+public func composeVariantHasContent(_ item: ComposeVariantItem) -> Bool {
+  if !item.text.trimmed().isEmpty { return true }
+  if let a = item.article, !a.title.trimmed().isEmpty || !a.body.trimmed().isEmpty { return true }
+  if let own = item.ownMedia { return !own.isEmpty }
+  return item.alt.values.contains(where: { !$0.trimmed().isEmpty })
+}
+
+/// The first language a body is missing in while it changes something else and the primary has text (`findVariantMissingText`): a
+/// variant's text does not inherit, so it would blank the post for that language. None when every rendition is fine.
+public func composeVariantMissingText(_ state: ComposeVariants, _ primaryTexts: [String: String]) -> String? {
+  for tag in state.variantTags {
+    guard let items = state.entries[tag] else { continue }
+    for (itemId, item) in items {
+      guard let primary = primaryTexts[itemId] else { continue }
+      if !item.text.trimmed().isEmpty || primary.trimmed().isEmpty { continue }
+      if composeVariantHasContent(item) { return tag }
+    }
+  }
+  return none
+}
+
+/// A language tag made canonical (`canonicalizeLanguageTag`): BCP-47's language, script, region and variants only, `es-419`,
+/// `zh-Hant`, `pt-BR`; underscores read as hyphens; none when it is not one.
+public func composeCanonicalTag(_ raw: String) -> String? {
+  let parts = raw.trimmed().replacingOccurrences(of: "_", with: "-").components(separatedBy: "-")
+  guard let first = parts.first else { return none }
+  let letters = try? Regex.compile("^[A-Za-z]+$")
+  let digits = try? Regex.compile("^[0-9]+$")
+  let alnum = try? Regex.compile("^[A-Za-z0-9]+$")
+  func isLetters(_ s: String) -> Bool { letters?.isMatch(s) ?? false }
+  if !isLetters(first) || !((first.count >= 2 && first.count <= 3) || (first.count >= 5 && first.count <= 8)) { return none }
+  var out = first.lowercased()
+  var at = 1
+  if at < parts.count && parts[at].count == 4 && isLetters(parts[at]) {
+    let script = parts[at]
+    out += "-\(script.prefix(1).uppercased())\(script.dropFirst().lowercased())"
+    at += 1
+  }
+  if at < parts.count && ((parts[at].count == 2 && isLetters(parts[at])) || (parts[at].count == 3 && (digits?.isMatch(parts[at]) ?? false))) {
+    out += "-\(parts[at].uppercased())"
+    at += 1
+  }
+  while at < parts.count {
+    let v = parts[at]
+    let long = v.count >= 5 && v.count <= 8 && (alnum?.isMatch(v) ?? false)
+    let short = v.count == 4 && (digits?.isMatch(String(v.prefix(1))) ?? false) && (alnum?.isMatch(v) ?? false)
+    if !long && !short { return none }
+    out += "-\(v.lowercased())"
+    at += 1
+  }
+  return out
+}
+
+/// The primary content of one box, as the boxes hold it (`PromotablePrimary`).
+public struct ComposePrimary: Equatable {
+  public var text: String
+  public var media: [ComposeMedia]
+  public var article: ComposeArticle?
+}
+
+/// The shared images carrying only `localized`'s descriptions (`withLocalizedAlt`).
+func composeLocalizedMedia(_ media: [ComposeMedia], _ localized: [String: String]) -> [ComposeMedia] {
+  media.map { m in ComposeMedia(id: m.id, kind: m.kind, alt: (localized[m.id] ?? "").trimmed()) }
+}
+
+/// A shared set's descriptions as an inheriting variant's map (`sharedAltMap`).
+func composeAltMap(_ media: [ComposeMedia]) -> [String: String] {
+  var out: [String: String] = [:]
+  for m in media where !m.alt.trimmed().isEmpty { out[m.id] = m.alt.trimmed() }
+  return out
+}
+
+/// A secondary language made the primary (`promoteVariantToPrimary`): the old primary becomes a rendition in its tab, every language
+/// keeps showing what it did (one that inherited a set that just changed is pinned to the old set), and the content each box's own
+/// state takes is returned beside the new buffer. The same buffer back when `tag` is not a secondary language.
+public func composePromote(_ state: ComposeVariants, _ raw: String, _ oldPrimaryByItem: [String: ComposePrimary]) -> (ComposeVariants, [String: ComposePrimary]) {
+  guard let promotedTag = composeCanonicalTag(raw), state.variantTags.contains(promotedTag) else { return (state, [:]) }
+  let oldTag = state.primaryTag
+  let promotedEntries = state.entries[promotedTag] ?? [:]
+  var primaryByItem: [String: ComposePrimary] = [:]
+  var demoted: [String: ComposeVariantItem] = [:]
+  for (itemId, variant) in promotedEntries {
+    guard let old = oldPrimaryByItem[itemId], composeVariantHasContent(variant) else { continue }
+    primaryByItem[itemId] = ComposePrimary(
+      text: variant.text,
+      media: variant.ownMedia ?? composeLocalizedMedia(old.media, variant.alt),
+      article: variant.article ?? old.article,
+    )
+    demoted[itemId] = ComposeVariantItem(
+      text: old.text,
+      ownMedia: variant.ownMedia != none ? old.media : none,
+      alt: variant.ownMedia != none ? [:] : composeAltMap(old.media),
+      article: variant.article != none ? old.article : none,
+    )
+  }
+  var entries: [String: [String: ComposeVariantItem]] = [:]
+  for (tag, items) in state.entries where tag != promotedTag {
+    var rebased: [String: ComposeVariantItem] = [:]
+    for (itemId, other) in items {
+      var item = other
+      if let promoted = promotedEntries[itemId], let old = oldPrimaryByItem[itemId], composeVariantHasContent(promoted) {
+        if promoted.ownMedia != none && other.ownMedia == none {
+          item.ownMedia = composeLocalizedMedia(old.media, other.alt)
+          item.alt = [:]
+        }
+        if promoted.article != none && other.article == none { item.article = old.article }
+      }
+      rebased[itemId] = item
+    }
+    entries[tag] = rebased
+  }
+  entries[oldTag] = demoted
+  var next = ComposeVariants(primaryTag: promotedTag)
+  next.variantTags = state.variantTags.map { $0 == promotedTag ? oldTag : $0 }
+  next.entries = entries
+  next.primaryChosen = true
+  return (next, primaryByItem)
+}
+
+/// A file as the wire names it (`toMediaItem`): an image's description when it has one.
+func composeMediaJSON(_ m: ComposeMedia) -> JSONValue {
+  var entry: [String: JSONValue] = ["id": String.encode(m.id), "type": String.encode(m.kind.rawValue)]
+  if m.kind == .image && !m.alt.trimmed().isEmpty { entry["alt"] = String.encode(m.alt.trimmed()) }
+  return jsonObject(entry)
+}
+
+/// One box's `content.variants` (`buildVariantContent`), the primary first (its position names it); renditions the author left
+/// untouched for this box are left out, a reader in that language then served the primary; none when nothing was declared, which
+/// leaves the language to the server's detector.
+public func composeVariantContent(_ state: ComposeVariants, _ itemId: String, primaryText: String, sharedMedia: [String]) -> [JSONValue]? {
+  if !state.declared { return none }
+  var out: [JSONValue] = [jsonObject(["tag": String.encode(state.primaryTag), "source": String.encode("author"), "text": String.encode(primaryText.trimmed())])]
+  for tag in state.variantTags {
+    guard let item = state.entries[tag]?[itemId], composeVariantHasContent(item) else { continue }
+    var entry: [String: JSONValue] = ["tag": String.encode(tag), "source": String.encode("author"), "text": String.encode(item.text.trimmed())]
+    if let own = item.ownMedia {
+      entry["media"] = Array.encode(own, { composeMediaJSON($0) })
+    } else {
+      // A description of an image since removed would describe media this post no longer has.
+      var alt: [String: JSONValue] = [:]
+      for mediaId in sharedMedia {
+        if let text = item.alt[mediaId], !text.trimmed().isEmpty { alt[mediaId] = String.encode(text.trimmed()) }
+      }
+      if !alt.isEmpty { entry["alt"] = jsonObject(alt) }
+    }
+    if let a = item.article, !a.title.trimmed().isEmpty || !a.body.trimmed().isEmpty {
+      var article: [String: JSONValue] = [:]
+      if !a.title.trimmed().isEmpty { article["title"] = String.encode(a.title.trimmed()) }
+      if !a.body.trimmed().isEmpty { article["body"] = String.encode(a.body.trimmed()) }
+      entry["article"] = jsonObject(article)
+    }
+    out.append(jsonObject(entry))
+  }
+  return out
+}
+
+/// The buffer rebuilt from the post being edited (`variantsStateFromPost`): the author renditions only, the first the primary; a
+/// primary with no tag is no declaration, and the composer opens undeclared.
+public func composeVariantsFromPost(_ content: JSONValue, _ itemId: String, fallback: String) -> ComposeVariants {
+  let authored = (content["variants"]?.array ?? []).filter { $0["source"]?.string == "author" }
+  guard let primary = authored.first, let primaryTag = composeCanonicalTag(primary["tag"]?.string ?? "") else { return ComposeVariants(primaryTag: fallback) }
+  var state = ComposeVariants(primaryTag: primaryTag)
+  state.primaryChosen = true
+  for variant in authored.dropFirst() {
+    guard let tag = composeCanonicalTag(variant["tag"]?.string ?? ""), !state.tags.contains(tag) else { continue }
+    if state.variantTags.count + 1 >= COMPOSE_MAX_LANGUAGES { break }
+    var item = ComposeVariantItem(text: variant["text"]?.string ?? "")
+    if let media = variant["media"]?.array {
+      item.ownMedia = media.compactMap { m in
+        guard let id = m["id"]?.string else { return none }
+        let type = m["type"]?.string ?? "image"
+        return ComposeMedia(id: id, kind: type == "video" ? .video : type == "gif" ? .gif : .image, alt: m["alt"]?.string ?? "")
+      }
+    } else {
+      for (mediaId, text) in variant["alt"]?.object ?? [:] { if let t = text.string { item.alt[mediaId] = t } }
+    }
+    if let a = variant["article"], a.object != none { item.article = ComposeArticle(title: a["title"]?.string ?? "", body: a["body"]?.string ?? "") }
+    state.variantTags.append(tag)
+    state.entries[tag] = [itemId: item]
+  }
+  return state
+}
+
+/// The buffer as a draft keeps it (`serializeVariants`, `DraftVariants`): the renditions that hold something.
+public func composeVariantsJSON(_ state: ComposeVariants) -> JSONValue {
+  jsonObject([
+    "primaryTag": String.encode(state.primaryTag),
+    "primaryChosen": Bool.encode(state.primaryChosen),
+    "languages": Array.encode(state.variantTags, { tag in
+      let items = (state.entries[tag] ?? [:]).filter { composeVariantHasContent($0.value) }
+      return jsonObject([
+        "tag": String.encode(tag),
+        "items": Array.encode(Array(items.keys).sorted(), { itemId in
+          let item = items[itemId] ?? ComposeVariantItem()
+          var entry: [String: JSONValue] = ["itemId": String.encode(itemId), "text": String.encode(item.text)]
+          if let own = item.ownMedia {
+            entry["media"] = Array.encode(own, { m in
+              var e: [String: JSONValue] = ["id": String.encode(m.id), "type": String.encode(m.kind.rawValue)]
+              if !m.alt.isEmpty { e["alt"] = String.encode(m.alt) }
+              return jsonObject(e)
+            })
+          } else {
+            var alt: [String: JSONValue] = [:]
+            for (k, v) in item.alt { alt[k] = String.encode(v) }
+            entry["alt"] = jsonObject(alt)
+          }
+          if let a = item.article { entry["article"] = jsonObject(["title": String.encode(a.title), "body": String.encode(a.body)]) }
+          return jsonObject(entry)
+        }),
+      ])
+    }),
+  ])
+}
+
+/// A draft's buffer read back (`deserializeVariants`): never refusing a draft, an older one with none opening as one language.
+public func composeVariantsFrom(_ json: JSONValue?, fallback: String) -> ComposeVariants {
+  guard let value = json, value.object != none else { return ComposeVariants(primaryTag: fallback) }
+  var state = ComposeVariants(primaryTag: composeCanonicalTag(value["primaryTag"]?.string ?? "") ?? fallback)
+  state.primaryChosen = value["primaryChosen"]?.bool ?? false
+  for language in value["languages"]?.array ?? [] {
+    guard let tag = composeCanonicalTag(language["tag"]?.string ?? ""), !state.tags.contains(tag) else { continue }
+    if state.variantTags.count + 1 >= COMPOSE_MAX_LANGUAGES { break }
+    var items: [String: ComposeVariantItem] = [:]
+    for raw in language["items"]?.array ?? [] {
+      guard let itemId = raw["itemId"]?.string, !itemId.isEmpty else { continue }
+      var item = ComposeVariantItem(text: raw["text"]?.string ?? "")
+      if let media = raw["media"]?.array {
+        item.ownMedia = media.compactMap { m in
+          guard let id = m["id"]?.string, !id.isEmpty else { return none }
+          return ComposeMedia(id: id, kind: ComposeMediaKind(rawValue: m["type"]?.string ?? "image") ?? .image, alt: m["alt"]?.string ?? "")
+        }
+      } else {
+        for (k, v) in raw["alt"]?.object ?? [:] { if let t = v.string, !t.trimmed().isEmpty { item.alt[k] = t } }
+      }
+      if let a = raw["article"], a.object != none {
+        let article = ComposeArticle(title: a["title"]?.string ?? "", body: a["body"]?.string ?? "")
+        if !article.title.isEmpty || !article.body.isEmpty { item.article = article }
+      }
+      items[itemId] = item
+    }
+    state.variantTags.append(tag)
+    state.entries[tag] = items
+  }
+  return state
+}

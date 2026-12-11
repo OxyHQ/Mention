@@ -1,0 +1,29 @@
+import LiveRooms
+
+test("live room socket: the audio grant is POST /rooms/:id/token and needs its token and its URL") {
+  #expect(liveRoomTokenRequest("r 1").path == "/rooms/r%201/token")
+  #expect(liveRoomTokenRequest("r1").method == HTTPMethod.post)
+  #expect(
+    parseLiveRoomAudioGrant(try JSON.parse("{\"token\":\"jwt\",\"url\":\"wss://lk.syra.fm\"}")) ==
+      LiveRoomAudioGrant(token: "jwt", url: "wss://lk.syra.fm"),
+  )
+  #expect(parseLiveRoomAudioGrant(try JSON.parse("{\"token\":\"jwt\",\"url\":\"\"}")) == none)
+}
+
+test("live room socket: the participants of an update parse field by field") {
+  let payload = try JSON.parse(
+    "{\"roomId\":\"r1\",\"participants\":[{\"userId\":\"u1\",\"role\":\"host\",\"isMuted\":false},{\"userId\":\"u2\",\"role\":\"odd\"},{\"role\":\"speaker\"}]}",
+  )
+  #expect(
+    parseLiveRoomParticipants(payload["participants"]) == [
+      LiveRoomParticipant(userId: "u1", role: "host", isMuted: false),
+      LiveRoomParticipant(userId: "u2", role: "listener", isMuted: true),
+    ],
+  )
+}
+
+test("live room socket: the room's events are the ones the connection handles") {
+  #expect(LIVE_ROOM_EVENTS.contains("room:participants:update"))
+  #expect(LIVE_ROOM_EVENTS.contains("room:ended"))
+  #expect(LIVE_ROOM_NAMESPACE == "/rooms")
+}

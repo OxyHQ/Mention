@@ -1,0 +1,355 @@
+// What watching asks of Mention's API (docs/api.mdx "Watch history", "Playlists", the subscriptions and a reply's highlights): the
+// reader's watch history (where they stopped in each video, the history page, clearing and pausing it), their playlists ("Watch
+// later" among them), the bell on a channel and the pin and the heart a video's author gives a comment. Each call is a request a
+// pure function builds (`WatchRequest`, held to the API by `WatchAPI.test.bloom`) and one `sendWatch` sends with the reader's
+// client, so nothing is written that a test has not seen the shape of. A page carrying posts decodes each post on its own: one
+// the types do not read yet is left out, never the whole page. The same file on the web and on Android.
+
+import MentionTypes
+
+/// One request to Mention's API: its verb, its path, its query and its JSON body.
+public struct WatchRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// Sends `request` with the reader's client; throws as `HTTPClient.send` does.
+public func sendWatch(_ client: HTTPClient, _ request: WatchRequest) async throws -> HTTPResponse {
+  try await client.send(request.method, request.path, query: request.query, json: request.body)
+}
+
+/// Sends `request` and answers whether the server took it (a failure, signed out among them, is false).
+public func sendWatchWrite(_ client: HTTPClient, _ request: WatchRequest) async -> Bool {
+  do {
+    let _ = try await sendWatch(client, request)
+    return true
+  } catch { return false }
+}
+
+// MARK: Watch history
+
+/// How many entries a history page asks for (`DEFAULT_WATCH_HISTORY_LIMIT`).
+public let WATCH_HISTORY_PAGE = 20
+
+/// `PUT /watch/history/:postId`: the reader is `position` seconds into the post's video `mediaIndex`, `duration` long when known.
+public func watchPositionRequest(_ postId: String, position: Double, mediaIndex: Int = 0, duration: Double? = none) -> WatchRequest {
+  let known = (duration ?? 0) > 0 ? duration : none
+  return WatchRequest(
+    method: .put,
+    path: "/watch/history/\(percentEncoded(postId))",
+    body: UpdateWatchPositionRequest.encode(
+      UpdateWatchPositionRequest(position: Int(max(0, position)), mediaIndex: mediaIndex, duration: known),
+    ),
+  )
+}
+
+/// `GET /watch/history`: a page of what the reader watched, newest first, after `cursor`.
+public func watchHistoryRequest(after cursor: String? = none, limit: Int = WATCH_HISTORY_PAGE) -> WatchRequest {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let cursor { query["cursor"] = cursor }
+  return WatchRequest(method: .get, path: "/watch/history", query: query)
+}
+
+/// `DELETE /watch/history/:postId`, one post taken out of the history; none: `DELETE /watch/history`, all of it.
+public func watchHistoryRemoveRequest(_ postId: String? = none) -> WatchRequest {
+  guard let id = postId else { return WatchRequest(method: .delete, path: "/watch/history") }
+  return WatchRequest(method: .delete, path: "/watch/history/\(percentEncoded(id))")
+}
+
+/// `GET /watch/history/settings`: whether the history is paused.
+public func watchHistorySettingsRequest() -> WatchRequest { WatchRequest(method: .get, path: "/watch/history/settings") }
+
+/// `PUT /watch/history/settings`: pause the history, or record again.
+public func watchHistoryPauseRequest(_ paused: Bool) -> WatchRequest {
+  WatchRequest(
+    method: .put,
+    path: "/watch/history/settings",
+    body: WatchHistorySettings.encode(WatchHistorySettings(paused: paused)),
+  )
+}
+
+/// One video of the history: where the reader stopped in it, and the post when they may still read it.
+public struct WatchHistoryItem: Identifiable, Equatable {
+  public let id: String
+  public let mediaIndex: Int
+  public let position: Double
+  public var duration: Double? = none
+  public let updatedAt: String
+  public var post: HydratedPost? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id && a.position == b.position && a.mediaIndex == b.mediaIndex && a.updatedAt == b.updatedAt
+  }
+}
+
+/// A page of the history and the cursor of the next (none: the last).
+public struct WatchHistoryList: Equatable {
+  public var items: [WatchHistoryItem] = []
+  public var next: String? = none
+}
+
+/// A post of a page, decoded on its own: none when absent or when the types do not read it.
+func watchPost(_ value: JSONValue?) -> HydratedPost? {
+  guard let item = value, item.object != none else { return none }
+  return try? HydratedPost.decode(item, "HydratedPost")
+}
+
+/// `GET /watch/history`'s answer, each entry's post decoded on its own.
+public func watchHistoryList(from body: JSONValue) -> WatchHistoryList {
+  var page = WatchHistoryList()
+  for entry in body.object?["items"]?.array ?? [] {
+    guard let fields = entry.object, let postId = fields["postId"]?.string else { continue }
+    page.items.append(
+      WatchHistoryItem(
+        id: postId,
+        mediaIndex: Int(fields["mediaIndex"]?.number ?? 0),
+        position: fields["position"]?.number ?? 0,
+        duration: fields["duration"]?.number,
+        updatedAt: fields["updatedAt"]?.string ?? "",
+        post: watchPost(fields["post"]),
+      ),
+    )
+  }
+  page.next = (body.object?["hasMore"]?.bool ?? false) ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
+/// A page of the reader's history.
+public func readWatchHistory(_ client: HTTPClient, after cursor: String? = none) async throws -> WatchHistoryList {
+  watchHistoryList(from: try await sendWatch(client, watchHistoryRequest(after: cursor)).json())
+}
+
+/// Whether the reader's history is paused; none when it could not be read (signed out among them).
+public func readWatchHistoryPaused(_ client: HTTPClient) async -> Bool? {
+  guard let body = try? await sendWatch(client, watchHistorySettingsRequest()).json() else { return none }
+  return body.object?["paused"]?.bool
+}
+
+// MARK: Playlists
+
+/// How many playlists or items a page asks for.
+public let PLAYLIST_PAGE = 50
+
+/// `GET /playlists`: the reader's own playlists, "Watch later" among them.
+public func myPlaylistsRequest(after cursor: String? = none) -> WatchRequest {
+  var query: [String: String] = ["limit": "\(PLAYLIST_PAGE)"]
+  if let cursor { query["cursor"] = cursor }
+  return WatchRequest(method: .get, path: "/playlists", query: query)
+}
+
+/// `GET /playlists/users/:userId`: a person's public playlists.
+public func userPlaylistsRequest(_ userId: String, after cursor: String? = none) -> WatchRequest {
+  var query: [String: String] = ["limit": "\(PLAYLIST_PAGE)"]
+  if let cursor { query["cursor"] = cursor }
+  return WatchRequest(method: .get, path: "/playlists/users/\(percentEncoded(userId))", query: query)
+}
+
+/// `GET /playlists/:id`: a playlist and a page of its posts (`watch-later`: the reader's own).
+public func playlistRequest(_ id: String, after cursor: String? = none) -> WatchRequest {
+  var query: [String: String] = ["limit": "\(PLAYLIST_PAGE)"]
+  if let cursor { query["cursor"] = cursor }
+  return WatchRequest(method: .get, path: "/playlists/\(percentEncoded(id))", query: query)
+}
+
+/// `GET /playlists/containing/:postId`: which of the reader's playlists hold the post.
+public func playlistsContainingRequest(_ postId: String) -> WatchRequest {
+  WatchRequest(method: .get, path: "/playlists/containing/\(percentEncoded(postId))")
+}
+
+/// `POST /playlists`: a new playlist of the reader's.
+public func playlistCreateRequest(title: String, visibility: PlaylistVisibility = .privateCase, description: String? = none) -> WatchRequest {
+  let about = (description ?? "").trimmed()
+  return WatchRequest(
+    method: .post,
+    path: "/playlists",
+    body: CreatePlaylistRequest.encode(
+      CreatePlaylistRequest(title: title.trimmed(), description: about.isEmpty ? none : about, visibility: visibility),
+    ),
+  )
+}
+
+/// `PUT /playlists/:id`: its title, description or visibility changed (one left out stays).
+public func playlistUpdateRequest(_ id: String, title: String? = none, description: String? = none, visibility: PlaylistVisibility? = none) -> WatchRequest {
+  WatchRequest(
+    method: .put,
+    path: "/playlists/\(percentEncoded(id))",
+    body: UpdatePlaylistRequest.encode(UpdatePlaylistRequest(title: title, description: description, visibility: visibility)),
+  )
+}
+
+/// `DELETE /playlists/:id`.
+public func playlistDeleteRequest(_ id: String) -> WatchRequest {
+  WatchRequest(method: .delete, path: "/playlists/\(percentEncoded(id))")
+}
+
+/// `POST /playlists/:id/items`: the post added at the end (`watch-later`: the reader's "Watch later").
+public func playlistAddRequest(_ id: String, postId: String) -> WatchRequest {
+  WatchRequest(
+    method: .post,
+    path: "/playlists/\(percentEncoded(id))/items",
+    body: AddPlaylistItemRequest.encode(AddPlaylistItemRequest(postId: postId)),
+  )
+}
+
+/// `DELETE /playlists/:id/items/:postId`: the post taken out.
+public func playlistRemoveRequest(_ id: String, postId: String) -> WatchRequest {
+  WatchRequest(method: .delete, path: "/playlists/\(percentEncoded(id))/items/\(percentEncoded(postId))")
+}
+
+/// `PATCH /playlists/:id/items`: the post moved to `position` (from 0).
+public func playlistMoveRequest(_ id: String, postId: String, position: Int) -> WatchRequest {
+  WatchRequest(
+    method: .patch,
+    path: "/playlists/\(percentEncoded(id))/items",
+    body: ReorderPlaylistItemsRequest.encode(ReorderPlaylistItemsRequest(postId: postId, position: position)),
+  )
+}
+
+/// A playlist and a page of its posts, each decoded on its own (one no longer readable has no post).
+public struct PlaylistPage: Equatable {
+  public let playlist: Playlist
+  public var items: [PlaylistItem] = []
+  public var next: String? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.playlist.id == b.playlist.id &&
+      a.playlist.updatedAt == b.playlist.updatedAt &&
+      a.items.map { $0.postId } == b.items.map { $0.postId } &&
+      a.next == b.next
+  }
+}
+
+/// `GET /playlists/:id`'s answer; none when it holds no playlist the types read.
+public func playlistPage(from body: JSONValue) -> PlaylistPage? {
+  guard let fields = body.object, let head = fields["playlist"], let playlist = try? Playlist.decode(head, "Playlist") else { return none }
+  var page = PlaylistPage(playlist: playlist)
+  for entry in fields["items"]?.array ?? [] {
+    guard let item = entry.object, let postId = item["postId"]?.string else { continue }
+    page.items.append(
+      PlaylistItem(
+        postId: postId,
+        position: Int(item["position"]?.number ?? 0),
+        addedAt: item["addedAt"]?.string ?? "",
+        post: watchPost(item["post"]),
+      ),
+    )
+  }
+  page.next = (fields["hasMore"]?.bool ?? false) ? fields["nextCursor"]?.string : none
+  return page
+}
+
+/// The playlists of a `{ playlists, hasMore, nextCursor }` answer, each decoded on its own, and the cursor of the next page.
+public struct PlaylistList: Equatable {
+  public var playlists: [Playlist] = []
+  public var next: String? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.playlists.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } == b.playlists.map { "\($0.id)|\($0.updatedAt)|\($0.itemCount)" } &&
+      a.next == b.next
+  }
+}
+
+public func playlistList(from body: JSONValue) -> PlaylistList {
+  var list = PlaylistList()
+  for entry in body.object?["playlists"]?.array ?? [] {
+    if let playlist = try? Playlist.decode(entry, "Playlist") { list.playlists.append(playlist) }
+  }
+  list.next = (body.object?["hasMore"]?.bool ?? false) ? body.object?["nextCursor"]?.string : none
+  return list
+}
+
+/// A page of the reader's own playlists.
+public func readMyPlaylists(_ client: HTTPClient, after cursor: String? = none) async throws -> PlaylistList {
+  playlistList(from: try await sendWatch(client, myPlaylistsRequest(after: cursor)).json())
+}
+
+/// A page of a person's public playlists.
+public func readUserPlaylists(_ client: HTTPClient, _ userId: String, after cursor: String? = none) async throws -> PlaylistList {
+  playlistList(from: try await sendWatch(client, userPlaylistsRequest(userId, after: cursor)).json())
+}
+
+/// A playlist and a page of its posts; none when it is not there for this reader.
+public func readPlaylist(_ client: HTTPClient, _ id: String, after cursor: String? = none) async -> PlaylistPage? {
+  guard let body = try? await sendWatch(client, playlistRequest(id, after: cursor)).json() else { return none }
+  return playlistPage(from: body)
+}
+
+/// The ids of the reader's playlists holding the post; none when it could not be read.
+public func readPlaylistsContaining(_ client: HTTPClient, _ postId: String) async -> [String]? {
+  guard let body = try? await sendWatch(client, playlistsContainingRequest(postId)).json() else { return none }
+  return (body.object?["playlistIds"]?.array ?? []).compactMap { $0.string }
+}
+
+/// A new playlist of the reader's, as the server made it; none when it refused.
+public func createPlaylist(_ client: HTTPClient, title: String, visibility: PlaylistVisibility) async -> Playlist? {
+  guard let body = try? await sendWatch(client, playlistCreateRequest(title: title, visibility: visibility)).json() else { return none }
+  guard let head = body.object?["playlist"] else { return none }
+  return try? Playlist.decode(head, "Playlist")
+}
+
+/// What a playlist's visibility says ("Public", "Unlisted", "Private").
+public func playlistVisibilityLabel(_ visibility: PlaylistVisibility) -> String {
+  switch visibility {
+  case .publicCase:
+    return String(localized: "watch.playlists.public", defaultValue: "Public")
+  case .unlisted:
+    return String(localized: "watch.playlists.unlisted", defaultValue: "Unlisted")
+  default:
+    return String(localized: "watch.playlists.private", defaultValue: "Private")
+  }
+}
+
+/// A playlist's name as the reader reads it: "Watch later" in the reader's language for theirs, else its title.
+public func playlistTitle(_ playlist: Playlist) -> String {
+  playlist.kind == .watchLater ? String(localized: "watch.watchLater", defaultValue: "Watch later") : playlist.title
+}
+
+/// "12 videos"; "No videos" when empty.
+public func playlistVideoCount(_ count: Int) -> String {
+  if count == 0 { return String(localized: "watch.playlists.noVideos", defaultValue: "No videos") }
+  return String(
+    localized: "watch.playlists.videoCount",
+    args: ["count": "\(count)"],
+    count: Double(count),
+    defaultValue: count == 1 ? "{count} video" : "{count} videos",
+  )
+}
+
+// MARK: Subscriptions (the bell)
+
+/// `GET /subscriptions/:authorId/status`: whether the reader is told about the author's new posts.
+public func subscriptionStatusRequest(_ authorId: String) -> WatchRequest {
+  WatchRequest(method: .get, path: "/subscriptions/\(percentEncoded(authorId))/status")
+}
+
+/// `POST /subscriptions/:authorId` (on) or `DELETE` (off).
+public func subscriptionRequest(_ authorId: String, on: Bool) -> WatchRequest {
+  WatchRequest(method: on ? .post : .delete, path: "/subscriptions/\(percentEncoded(authorId))")
+}
+
+/// Whether the reader rings the author's bell; none when it could not be read (signed out among them).
+public func readSubscribed(_ client: HTTPClient, _ authorId: String) async -> Bool? {
+  guard let body = try? await sendWatch(client, subscriptionStatusRequest(authorId)).json() else { return none }
+  return body.object?["subscribed"]?.bool
+}
+
+// MARK: A comment's highlights (the video's author's pin and heart)
+
+/// `POST /posts/:postId/pin-reply { replyId }` (pin, replacing the one pinned before) or `DELETE /posts/:postId/pin-reply` (unpin).
+public func pinReplyRequest(_ postId: String, replyId: String, pin: Bool) -> WatchRequest {
+  let path = "/posts/\(percentEncoded(postId))/pin-reply"
+  if !pin { return WatchRequest(method: .delete, path: path) }
+  return WatchRequest(method: .post, path: path, body: PinReplyBody.encode(PinReplyBody(replyId: replyId)))
+}
+
+/// `POST /posts/:postId/pin-reply`'s body.
+struct PinReplyBody: Codable {
+  let replyId: String
+}
+
+/// `POST /posts/:replyId/creator-heart` (heart) or `DELETE` (take it back).
+public func creatorHeartRequest(_ replyId: String, heart: Bool) -> WatchRequest {
+  WatchRequest(method: heart ? .post : .delete, path: "/posts/\(percentEncoded(replyId))/creator-heart")
+}

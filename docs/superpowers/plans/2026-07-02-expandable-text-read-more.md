@@ -22,11 +22,13 @@
 ### Task 1: Backend — `postReadMoreAction` + `collapseLongBio` settings fields
 
 **Files:**
+
 - Modify: `packages/backend/src/models/UserSettings.ts:1-16` (types), `:152-156` (schema)
 - Modify: `packages/backend/src/routes/profileSettings.ts:89-102`
 - Test: `packages/backend/src/__tests__/routes/profileSettingsReadMoreBio.test.ts` (new)
 
 **Interfaces:**
+
 - Produces: `AppearanceSettings.postReadMoreAction?: 'openPost' | 'expandInline'`, `AppearanceSettings.collapseLongBio?: boolean` — the frontend's `store/appearanceStore.ts` (Task 2) mirrors this exact shape.
 
 - [ ] **Step 1: Write the failing route test**
@@ -300,9 +302,11 @@ git commit -m "feat(backend): add postReadMoreAction + collapseLongBio appearanc
 ### Task 2: Frontend — `appearanceStore` type additions
 
 **Files:**
+
 - Modify: `packages/frontend/stores/appearanceStore.ts:27-32`
 
 **Interfaces:**
+
 - Consumes: none (pure type addition).
 - Produces: `export type PostReadMoreAction = 'openPost' | 'expandInline';`, `AppearanceSettings.postReadMoreAction?: PostReadMoreAction`, `AppearanceSettings.collapseLongBio?: boolean` — consumed by Task 4 (settings UI), Task 5 (`PostContentText.tsx`), Task 6 (`ProfileContent.tsx`).
 
@@ -344,11 +348,13 @@ git commit -m "feat(frontend): add postReadMoreAction + collapseLongBio to appea
 ### Task 3: Frontend — expandable-text logic + hook
 
 **Files:**
+
 - Create: `packages/frontend/utils/expandableText.ts`
 - Create: `packages/frontend/utils/__tests__/expandableText.test.ts`
 - Create: `packages/frontend/hooks/useExpandableText.ts`
 
 **Interfaces:**
+
 - Produces:
   - `computeExpandableText(text: string, maxChars: number, isExpanded: boolean): { displayText: string; isTruncated: boolean }`
   - `useExpandableText(text: string, maxChars: number): { displayText: string; isTruncated: boolean; isExpanded: boolean; toggle: () => void }`
@@ -473,9 +479,11 @@ git commit -m "feat(frontend): add shared expandable-text truncation logic + hoo
 ### Task 4: Frontend — Settings UI
 
 **Files:**
+
 - Modify: `packages/frontend/app/(app)/settings/appearance.tsx`
 
 **Interfaces:**
+
 - Consumes: `PostReadMoreAction` type + `AppearanceSettings.postReadMoreAction`/`collapseLongBio` from Task 2 (`@/store/appearanceStore`).
 - Produces: nothing new consumed by later tasks — this is the leaf settings screen.
 
@@ -643,9 +651,11 @@ git commit -m "feat(frontend): add Read-more-tap and bio-collapse controls to Ap
 ### Task 5: Frontend — `PostContentText.tsx` wiring
 
 **Files:**
+
 - Modify: `packages/frontend/components/Post/PostContentText.tsx`
 
 **Interfaces:**
+
 - Consumes: `useExpandableText` from Task 3, `AppearanceSettings.postReadMoreAction` from Task 2.
 - Produces: nothing new consumed by later tasks.
 
@@ -847,9 +857,11 @@ git commit -m "feat(frontend): wire postReadMoreAction into PostContentText"
 ### Task 6: Frontend — Profile bio collapse
 
 **Files:**
+
 - Modify: `packages/frontend/components/Profile/ProfileContent.tsx:1-22` (imports), `:140-147` (bio render)
 
 **Interfaces:**
+
 - Consumes: `useExpandableText` from Task 3, `AppearanceSettings.collapseLongBio` from Task 2.
 - Produces: nothing new consumed by later tasks.
 

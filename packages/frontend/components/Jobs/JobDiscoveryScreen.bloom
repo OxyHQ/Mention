@@ -1,0 +1,442 @@
+// Global job discovery (`app/(app)/jobs/index.tsx`): `GET /jobs`, the public Clarity-backed search, as ONE list whose header is the
+// filters (the search, the location, "More filters": workplace and employment chips, the salary range and when it was posted) and
+// whose rows are the results or one status row (the skeleton, the error with its retry, the empty state), so the scroller never
+// swaps. Typing commits after 500 ms; a pick commits at once. The next page comes near the end. "Save" is a per-device bookmark
+// list kept for the reader (`mention.jobs.saved`), as the original's; "Report" on a listing indexed from another site reports it to
+// its source via Clarity. Anyone may read it. One source for the web and Android.
+
+import Core
+import Illustrations
+import Profile
+import Session
+import SettingsDialog
+
+/// How long typing waits before it becomes a request (`DISCOVERY_DEBOUNCE_MS`).
+let JOBS_DISCOVERY_DEBOUNCE: Duration = .milliseconds(500)
+
+/// A row of the list: a result, or the one status row.
+struct JobsDiscoveryRow: Identifiable, Equatable {
+  let id: String
+  var result: JobsDiscoveryResult? = none
+  /// `loading`, `error` or `empty` for the status row.
+  var state: String = ""
+}
+
+/// The reader's saved listings on this device (`SAVED_JOBS_STORAGE_KEY`, kept per viewer).
+@MainActor
+@Observable
+final class SavedJobsStore {
+  static let shared = SavedJobsStore()
+
+  private(set) var ids: [String] = []
+  @ObservationIgnored private var viewer: String = ""
+  @ObservationIgnored private let store = KeyValueStore(name: "mention.jobs.saved")
+
+  /// Reads the viewer's list (`anonymous` signed out).
+  func load(_ viewerId: String?) {
+    viewer = viewerId ?? "anonymous"
+    let stored = store.string(viewer) ?? ""
+    ids = stored.isEmpty ? [] : stored.components(separatedBy: "\n")
+  }
+
+  /// Saves or forgets `id`; answers whether it is saved now.
+  func toggle(_ id: String) -> Bool {
+    let saving = !ids.contains(id)
+    ids = saving ? ids + [id] : ids.filter { $0 != id }
+    store.set(ids.joined(separator: "\n"), for: viewer)
+    return saving
+  }
+}
+
+/// The reason picker for an EXTERNAL listing (`ExternalJobReportSheet`): Clarity's own narrower vocabulary.
+public struct ExternalJobReportSheet: View {
+  let clarityJobId: String
+  let onClose: () -> Void
+  @Environment(\.profileClient) private var client
+  @State private var submitting: String? = none
+
+  func submit(_ reason: String) async {
+    submitting = reason
+    do {
+      let _ = try await sendJobs(client, jobsExternalReportRequest(clarityJobId, reason: reason))
+      toast(
+        String(localized: "jobs.discovery.reportSubmitted", defaultValue: "Thanks — this listing has been reported"),
+        type: "success",
+      )
+    } catch {
+      toast(String(localized: "jobs.discovery.reportFailed", defaultValue: "Could not submit this report"), type: "error")
+    }
+    submitting = none
+    onClose()
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(
+        String(
+          localized: "jobs.discovery.reportSubtitle",
+          defaultValue: "This job is indexed from another site. Your report goes to its source, via Clarity.",
+        ),
+      )
+      .font("14")
+      .leading("20px")
+      .foregroundStyle(.muted)
+      .padding(.bottom, .md)
+      for reason in JOBS_EXTERNAL_REPORT_REASONS {
+        JobRow(
+          title: jobReportReasonLabel(reason),
+          trailing: submitting == reason ? Loading().size(.sm) : none,
+          onPress: { Task { await submit(reason) } },
+        )
+        .id(reason)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .xxl)
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "jobs.discovery.reportTitle", defaultValue: "Report this listing")))
+    .frame(width: .full)
+  }
+}
+
+/// One result (`JobDiscoveryResultCard`): the title and the employer, Save, the badges, the salary, the excerpt, and the attribution
+/// line ("On Mention", or "<domain> · via Clarity") with the age, Share and, for a listing from another site, Report.
+public struct JobDiscoveryCard: View {
+  let job: JobsDiscoveryResult
+  let saved: Bool
+  let onToggleSave: () -> Void
+  let onReport: () -> Void
+  @Environment(\.openURL) private var openURL
+
+  /// The in-app route of a listing Clarity indexed back from Mention, when its URL is this app's own.
+  func appPath() -> String? {
+    if job.sourceType != "first_party" { return none }
+    return jobAppPath(job.sourceCanonicalUrl.isEmpty ? job.canonicalUrl : job.sourceCanonicalUrl, home: mentionWebBase)
+  }
+
+  func open() {
+    if let path = appPath() {
+      push(href: path)
+      return
+    }
+    let canonical = job.sourceCanonicalUrl.isEmpty ? job.canonicalUrl : job.sourceCanonicalUrl
+    let target: String = job.sourceApplyUrl ?? (job.applyUrl ?? canonical)
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func share() {
+    let url = appPath() != none ? (job.sourceCanonicalUrl.isEmpty ? job.canonicalUrl : job.sourceCanonicalUrl) : job.canonicalUrl
+    Task { await shareLink(title: job.title, url: url) }
+  }
+
+  func badges() -> [String] {
+    var out: [String] = []
+    if let place = jobClarityLocationLabel(job.locations.first) { out.append(place) }
+    if let workplace = jobWorkplaceLabel(job.workplaceType) { out.append(workplace) }
+    for kind in job.employmentTypes {
+      if let label = jobEmploymentLabel(kind) { out.append(label) }
+    }
+    return out
+  }
+
+  func attribution() -> String {
+    let source = appPath() != none
+      ? String(localized: "jobs.discovery.onMention", defaultValue: "On Mention")
+      : String(localized: "jobs.discovery.viaSource", args: ["domain": job.sourceDomain], defaultValue: "{domain} · via Clarity")
+    guard let published = job.publishedAt, !published.isEmpty else { return source }
+    return "\(source) · \(timeAgo(published, now: Date.now))"
+  }
+
+  var body: some View {
+    let labels = badges()
+    let mentionListing = appPath() != none
+    Card {
+      HStack(alignment: .top, spacing: .sm) {
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(job.title).font(.headline).weight(.bold).lineLimit(2).foregroundStyle(.foreground)
+          Text(job.employerName).font(.body2).lineLimit(1).foregroundStyle(.muted)
+        }
+        .grow()
+        Button(Icon(saved ? .bookmarkFill : .bookmark))
+        .style(.plain)
+        .tint(saved ? .accent : .neutral)
+        .size(.compact)
+        .shape(.circle)
+        .label(
+          saved
+            ? String(localized: "jobs.discovery.unsave", defaultValue: "Remove from saved")
+            : String(localized: "jobs.discovery.save", defaultValue: "Save job"),
+        )
+        .onPress { onToggleSave() }
+      }
+      if !labels.isEmpty {
+        HStack(spacing: "6") {
+          for (index, label) in labels.enumerated() {
+            jobFactBadge(label).id("\(label)-\(index)")
+          }
+        }
+        .wrap()
+        .padding(.top, "10")
+      }
+      if let salary = jobSalaryLabel(job.salary) {
+        Text(salary).font(.body).weight(.semibold).foregroundStyle(.foreground).padding(.top, .sm)
+      }
+      if let snippet = job.snippet, !snippet.isEmpty {
+        Text(snippet).font(.body2).lineLimit(2).foregroundStyle(.muted).padding(.top, .sm)
+      }
+      Divider().padding(.top, .md)
+      HStack(alignment: .center, spacing: .md) {
+        HStack(alignment: .center, spacing: "6") {
+          Icon(mentionListing ? .checkboxCircleFill : .global).size("14").foregroundStyle(mentionListing ? .primary : .textTertiary)
+          Text(attribution()).font(.caption1).lineLimit(1).foregroundStyle(.muted).shrink(.normal)
+        }
+        .grow()
+        Button(Icon(.shareForward))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
+        .shape(.circle)
+        .label(String(localized: "jobs.detail.share", defaultValue: "Share"))
+        .onPress { share() }
+        if !mentionListing {
+          Button(Icon(.flag))
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .shape(.circle)
+          .label(String(localized: "jobs.discovery.report", defaultValue: "Report"))
+          .onPress { onReport() }
+        }
+      }
+      .padding(.top, .md)
+    }
+    .style(.outline)
+    .radius(.lg)
+    .padding(.all, .lg)
+    .role(.button)
+    .label(job.title)
+    .onPress { open() }
+  }
+}
+
+/// `/jobs`.
+public struct JobDiscoveryScreen: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let saved = SavedJobsStore.shared
+
+  @State private var draft = JobsDiscoveryDraft()
+  /// The filters the list reads: the draft once typing settles, at once for a pick.
+  @State private var committed = JobsDiscoveryDraft()
+  @State private var moreFilters: Bool = false
+  @State private var results: [JobsDiscoveryResult] = []
+  @State private var next: String? = none
+  @State private var visited: [String] = []
+  @State private var loading: Bool = true
+  @State private var loadingMore: Bool = false
+  @State private var failed: Bool = false
+  @State private var attempt: Int = 0
+  @State private var reporting: String? = none
+
+  /// The first page of the committed filters.
+  func reload() async {
+    loading = true
+    failed = false
+    visited = []
+    do {
+      let page = jobsDiscoveryPage(try await sendJobs(client, jobsDiscoveryRequest(committed)).json())
+      results = page.results
+      next = page.next
+    } catch {
+      if isCancelled(error) { return }
+      results = []
+      next = none
+      failed = true
+    }
+    loading = false
+  }
+
+  /// The next page, once, while there is one.
+  func loadMore() async {
+    guard let cursor = next, !loadingMore, !loading else { return }
+    loadingMore = true
+    let seen = visited + [cursor]
+    visited = seen
+    do {
+      let page = jobsDiscoveryPage(try await sendJobs(client, jobsDiscoveryRequest(committed, cursor: cursor)).json(), visited: seen)
+      let known = Set(results.map { $0.id })
+      results = results + page.results.filter { !known.contains($0.id) }
+      next = page.next
+    } catch {
+      next = none
+    }
+    loadingMore = false
+  }
+
+  /// A pick: the list follows the draft at once (no keystroke to wait for).
+  func commitNow() { committed = draft }
+
+  func toggleSave(_ job: JobsDiscoveryResult) {
+    let now = saved.toggle(job.id)
+    toast(
+      now
+        ? String(localized: "jobs.discovery.saved", defaultValue: "Job saved")
+        : String(localized: "jobs.discovery.unsaved", defaultValue: "Removed from saved"),
+      type: "success",
+    )
+  }
+
+  func rows() -> [JobsDiscoveryRow] {
+    if loading { return [JobsDiscoveryRow(id: "status-loading", state: "loading")] }
+    if failed { return [JobsDiscoveryRow(id: "status-error", state: "error")] }
+    if results.isEmpty { return [JobsDiscoveryRow(id: "status-empty", state: "empty")] }
+    return results.map { JobsDiscoveryRow(id: $0.id, result: $0) }
+  }
+
+  func chips(_ values: [String], selected: String, label: (String) -> String?, pick: (String) -> Void) -> View {
+    HStack(spacing: .sm) {
+      for value in values {
+        Chip(Text(label(value) ?? value))
+        .selected(selected == value)
+        .onPress { pick(selected == value ? "" : value) }
+        .id(value)
+      }
+    }
+    .wrap()
+  }
+
+  func filters() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      Search(Binding(get: draft.q, set: { text in draft.q = text }))
+      .label(String(localized: "jobs.discovery.searchPlaceholder", defaultValue: "Search jobs"))
+      .onClearText { draft.q = "" }
+      .onSubmit { committed = draft }
+      TextField(
+        Binding(get: draft.location, set: { text in draft.location = text }),
+        String(localized: "jobs.discovery.location", defaultValue: "Location"),
+      )
+      Button(
+        moreFilters
+          ? String(localized: "jobs.discovery.hideFilters", defaultValue: "Hide filters")
+          : String(localized: "jobs.discovery.moreFilters", defaultValue: "More filters"),
+      )
+      .size(.compact)
+      .style(.plain)
+      .tint(.accent)
+      .onPress { moreFilters = !moreFilters }
+      if moreFilters {
+        VStack(alignment: .leading, spacing: .md) {
+          jobField(
+            String(localized: "jobs.create.workplaceType", defaultValue: "Workplace type"),
+            chips(JOBS_WORKPLACE_TYPES, selected: draft.workplaceType, label: { jobWorkplaceLabel($0) }, pick: { value in
+              draft.workplaceType = value
+              commitNow()
+            }),
+          )
+          jobField(
+            String(localized: "jobs.create.employmentType", defaultValue: "Employment type"),
+            chips(JOBS_EMPLOYMENT_TYPES, selected: draft.employmentType, label: { jobEmploymentLabel($0) }, pick: { value in
+              draft.employmentType = value
+              commitNow()
+            }),
+          )
+          HStack(spacing: .sm) {
+            TextField(
+              Binding(get: draft.salaryMin, set: { text in draft.salaryMin = text }),
+              String(localized: "jobs.create.salaryMin", defaultValue: "Min salary"),
+            )
+            .keyboard(.numeric)
+            .grow()
+            TextField(
+              Binding(get: draft.salaryMax, set: { text in draft.salaryMax = text }),
+              String(localized: "jobs.create.salaryMax", defaultValue: "Max salary"),
+            )
+            .keyboard(.numeric)
+            .grow()
+          }
+          jobField(
+            String(localized: "jobs.discovery.datePosted", defaultValue: "Date posted"),
+            Segmented(
+              Binding(
+                get: draft.datePosted.rawValue,
+                set: { value in
+                  draft.datePosted = JobsDatePosted(rawValue: value) ?? .any
+                  commitNow()
+                },
+              ),
+            ) {
+              Option("any", String(localized: "jobs.discovery.anyTime", defaultValue: "Any time"))
+              Option("24h", String(localized: "jobs.discovery.past24h", defaultValue: "Past 24h"))
+              Option("7d", String(localized: "jobs.discovery.pastWeek", defaultValue: "Past week"))
+              Option("30d", String(localized: "jobs.discovery.pastMonth", defaultValue: "Past month"))
+            }
+            .size(.sm),
+          )
+        }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .frame(width: .full)
+  }
+
+  func cell(_ row: JobsDiscoveryRow) -> View {
+    if let job = row.result {
+      JobDiscoveryCard(
+        job: job,
+        saved: saved.ids.contains(job.id),
+        onToggleSave: { toggleSave(job) },
+        onReport: { reporting = job.id },
+      )
+    } else if row.state == "loading" {
+      ListSkeleton()
+    } else if row.state == "error" {
+      EmptyState(String(localized: "jobs.discovery.errorTitle", defaultValue: "Could not load jobs"))
+      .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "jobs.discovery.errorMessage", defaultValue: "Check your connection and try again."))
+      .action(Button(String.common(.retry)).onPress { attempt += 1 })
+    } else {
+      EmptyState(String(localized: "jobs.discovery.emptyTitle", defaultValue: "No jobs found"))
+      .illustration(SearchIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "jobs.discovery.emptySubtitle", defaultValue: "Try a different search or clear a filter."))
+      .padding(.top, "4xl")
+    }
+  }
+
+  var body: some View {
+    VirtualList(rows(), { entry in cell(entry.item) })
+    .itemKey { row, _ in row.id }
+    .headerContent(filters())
+    .headerFitsContent()
+    .onEndReached(next == none ? none : { Task { await loadMore() } }, 0.5)
+    .footerContent(VStack(spacing: .none) { if loadingMore { ListSkeleton(count: 2) } }.padding(.vertical, .lg))
+    .topToolbar(
+      TopToolbar(String(localized: "jobs.discovery.title", defaultValue: "Jobs"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    .sheet(
+      reporting != none,
+      {
+        BottomSheet {
+          if let id = reporting { ExternalJobReportSheet(clarityJobId: id, onClose: { reporting = none }) }
+        }
+        .label(String(localized: "jobs.discovery.reportTitle", defaultValue: "Report this listing"))
+      },
+      { onDismiss: { reporting = none } },
+    )
+    .task(id: session.accountId ?? "") { saved.load(session.accountId) }
+    // Typing commits after a pause; a new keystroke cancels the wait.
+    .task(id: "\(draft.q)|\(draft.location)|\(draft.salaryMin)|\(draft.salaryMax)") {
+      if draft == committed { return }
+      do { try await sleep(for: JOBS_DISCOVERY_DEBOUNCE) } catch { return }
+      committed = draft
+    }
+    .task(id: "\(committed.q)|\(committed.location)|\(committed.workplaceType)|\(committed.employmentType)|\(committed.salaryMin)|\(committed.salaryMax)|\(committed.datePosted.rawValue)|\(attempt)|\(session.accountId ?? "")") {
+      await reload()
+    }
+  }
+}

@@ -1,0 +1,7 @@
+import Lanes
+
+/// The author's own lanes (`app/(app)/lanes.tsx`, Lanes' `LanesScreen`): create, rename, where each shows, delete; signed out the
+/// sign-in prompt.
+struct Lanes: View {
+  var body: some View { LanesScreen() }
+}

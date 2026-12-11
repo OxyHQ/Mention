@@ -1,0 +1,21 @@
+// A destination pressed again while it is in front (`reselect={{ refresh }}` of the original's screens, `pressOpenTab="reselect"`): the tab bar
+// (Bloom's `Tab.onReselect` on Android) and the web's sidebar and bar (`go`) say so here, and the screen of that destination listens. On the
+// web a page scrolled down goes back to its top first (`Browser.scrollPageToTop()`) and only a press at the top reaches the screen.
+
+@Observable
+@MainActor
+public final class ScreenReselect {
+  public static let shared = ScreenReselect()
+
+  /// How many times each destination was reselected, by its id (`index` is Home): a screen reacts to a change of its own.
+  public private(set) var generations: [String: Int] = [:]
+
+  public init() {}
+
+  public func generation(_ destination: String) -> Int { generations[destination] ?? 0 }
+
+  /// `destination` reselected: its screen reads itself again.
+  public func fire(_ destination: String) {
+    generations = generations.setting(destination, generation(destination) + 1)
+  }
+}

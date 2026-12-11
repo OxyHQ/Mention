@@ -1,0 +1,132 @@
+// The stories tray at the top of Home, under the toolbar and above the posts, as Instagram's: the reader's own "Your story"
+// first, then the people they follow with stories up, unseen first. Its skeleton while the tray is read. Signed out there is no
+// tray, and on the web (where no story is made) none either when nobody has stories and the reader has none.
+// Until the reader is known at a cold boot (the session still read, or signed in with the profile not read yet), the tray's place is
+// held by its skeleton when the tray was shown last time: the posts are where they will be from the first frame, never pushed down
+// when the reader arrives.
+
+import Core
+import MentionStories
+import MentionTypes
+import Profile
+import Session
+import SettingsDialog
+import Stories
+import StoryMaker
+// The story editor loads when "Add story" first opens it (or at the page's first idle moment), not with Home.
+import lazy { StoryComposer } from "StoryMaker"
+
+public struct HomeStories: View {
+  /// The signed-in reader (none signed out: no tray).
+  let reader: SessionReader?
+  /// A link's address, or the app's path a mention opens (`/@handle`).
+  var onLink: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  private let store = StoryStore.shared
+  private let session = MentionSession.shared
+  /// Whether the tray was shown last time (`shown`), for the cold boot's frames before the reader is known.
+  private let remembered = KeyValueStore(name: "mention.home-stories")
+  /// The story whose "Seen by" is open, by id.
+  @State private var viewersOf: String = ""
+  /// The composer is open (Android and iOS only: the tray's "+").
+  @State private var composing: Bool = false
+
+  /// The reader is not known yet (the session read, or the profile) and the tray was shown last time: its skeleton holds the place.
+  func holding() -> Bool {
+    (session.resolving || session.signedIn) && remembered.bool("shown") == true
+  }
+
+  func shown() -> Bool {
+    guard reader != none else { return holding() }
+    return !store.trayLoaded || !store.tray.isEmpty || STORY_CREATION
+  }
+
+
+  func everyone() -> [StoryUser] {
+    guard let me = reader else { return [] }
+    return [store.own(me)] + store.following()
+  }
+
+  /// The reader's own stories (an empty "Your story" until they post one).
+  func ownStories() -> StoryUser? { reader.map { store.own($0) } }
+
+  public var body: some View {
+    // The branch is a yes or no, and the tray reads the reader and the people through its arguments: a branch that bound the reader
+    // (`if let me = reader`) would draw the tray again each time the store changed (the reader comes as a new value each read), and
+    // the viewer it holds open would go with it.
+    VStack(spacing: .none) {
+      if reader == none && holding() {
+        StoriesTray(users: [], own: none, loading: true)
+      } else if shown() {
+        tray()
+      }
+    }
+    .frame(width: .full)
+    // The reader's tray, then their own stickers' results kept moving while they watch (the author's `story:sticker`), while
+    // signed in, in the tray's one task.
+    .task(id: reader?.id ?? "") {
+      store.switchReader(reader?.id ?? "")
+      StoryStickerStore.shared.reset()
+      await store.loadTray(client)
+      if reader == none { return }
+      let stop = StoryStickerStore.shared.follow()
+      defer { stop() }
+      await Task.cancellation
+    }
+    .onChange(of: reader != none && store.trayLoaded) { _, settled in
+      if settled { remembered.setBool(shown(), for: "shown") }
+    }
+    .onChange(of: session.resolving) { _, reading in
+      if !reading && !session.signedIn { remembered.setBool(false, for: "shown") }
+    }
+  }
+
+  func tray() -> View {
+    StoryStickerSheetsHost(content: StoryViewersHost(
+      content: StoriesTray(
+        users: store.following(),
+        own: ownStories(),
+        loading: !store.trayLoaded,
+        menu: storyMenu(),
+        ownMenu: storyOwnMenu(),
+        onAdd: { composing = true },
+        onSeen: { user, item in if user != reader?.id { store.seen(client, item) } },
+        onReply: { _, item, words in Task { await store.reply(client, item, words) } },
+        onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
+        onLike: { _, item in Task { await store.toggleLike(client, item) } },
+        onMenu: {
+          user, item, action in
+          Task { await storyMenuAction(client, user: user, item: item, action: action) }
+        },
+        onViewers: { _, item in viewersOf = item },
+        onOverlay: {
+          user, item, overlay in
+          if let target = storyOverlayTarget(everyone(), user: user, item: item, overlay: overlay) {
+            onLink(target)
+          }
+        },
+        onClose: { Task { await store.flushSeen(client) } },
+      ),
+      itemId: $viewersOf,
+      client: client,
+      onLink: onLink,
+    ), client: client, onLink: onLink)
+    // Mention's seal after each name in the viewer, and what its stickers do.
+    .environment(storyNameMarks, storyMarks())
+    .environment(storyStickerActions, storyStickerActionsFor(client))
+    // The story holds still under a sheet opened over it (an answer field, the responses, "Seen by").
+    .environment(storyViewerHold, StoryViewerHold(held: { storySheetsHold() || !viewersOf.isEmpty || composing }))
+    .sheet(
+      composing,
+      {
+        BottomSheet(Deferred { StoryComposer(client: client, onDone: { composing = false }) } placeholder: { FormSkeleton() })
+        .sizing(.fullScreen)
+        // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
+        .keyboardAvoiding(false)
+        .scrollable(false)
+      },
+      { onDismiss: { composing = false } },
+    )
+  }
+}

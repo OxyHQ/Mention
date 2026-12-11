@@ -1,0 +1,238 @@
+// Drawing on a story, as Instagram's brushes: over the story's ground, a finger draws with a pen, a marker, a highlighter or neon, or
+// rubs strokes out with the eraser. Across the top undo, the brushes in their circles and Done; the brush's width on a slider up the
+// leading edge; the colours in a row at the foot. Done hands the strokes back (one drawing layer, lying under the stickers). Each stroke's points are fractions of the frame, so it lands where it was drawn at any size.
+
+import Core
+import Stories
+
+/// A stroke's width bounds, as a share of the frame's width.
+let STORY_BRUSH_MIN = 0.004
+let STORY_BRUSH_MAX = 0.06
+/// Points closer than this share of the frame are dropped while drawing.
+let STORY_STROKE_STEP = 0.004
+/// The eraser's reach, a share of the frame's width.
+let STORY_ERASER_REACH = 0.03
+/// A colour swatch: 28.
+let STORY_DRAW_SWATCH = 28.0
+/// A draw toolbar glyph's target: 44; the chosen brush's disc: 36.
+let STORY_DRAW_HIT = 44.0
+let STORY_DRAW_DISC = 36.0
+
+/// The brushes, then the eraser.
+public let STORY_BRUSHES = ["pen", "marker", "highlighter", "neon", "eraser"]
+
+/// A brush's own width when picked (a marker and a highlighter draw wider).
+public func storyBrushWidth(_ tool: String) -> Double {
+  if tool == "marker" { return 0.024 }
+  if tool == "highlighter" { return 0.04 }
+  if tool == "neon" { return 0.016 }
+  return 0.01
+}
+
+/// A finger at `startX`, `startY` (where it went down) moved by `dx`, `dy`, over a canvas `width` × `height`, as fractions of it.
+public func storyDrawPoint(startX: Double, startY: Double, dx: Double, dy: Double, width: Double, height: Double) -> (Double, Double) {
+  if width <= 0.0 || height <= 0.0 { return (0.5, 0.5) }
+  (min(1.0, max(0.0, (startX + dx) / width)), min(1.0, max(0.0, (startY + dy) / height)))
+}
+
+/// `strokes` as BloomSocial draws them.
+public func storyStrokesDrawn(_ strokes: [StoryDraftStroke]) -> [StoryStroke] {
+  strokes.map { stroke in
+    var drawn = StoryStroke()
+    drawn.brush = StoryBrush(rawValue: stroke.tool) ?? .pen
+    drawn.color = stroke.color
+    drawn.width = stroke.width
+    drawn.points = stroke.points
+    return drawn
+  }
+}
+
+/// BloomSocial's strokes back as the draft keeps them.
+public func storyStrokesKept(_ strokes: [StoryStroke]) -> [StoryDraftStroke] {
+  strokes.map { StoryDraftStroke(tool: $0.brush.rawValue, color: $0.color, width: $0.width, points: $0.points) }
+}
+
+struct StoryDrawTool: View {
+  /// The story's ground, drawn under the strokes.
+  let ground: StoryItem
+  let strokes: [StoryDraftStroke]
+  let onDone: ([StoryDraftStroke]) -> Void
+  let onCancel: () -> Void
+
+  @State private var drawn: [StoryDraftStroke] = strokes
+  /// The strokes before each change, for undo.
+  @State private var history: [[StoryDraftStroke]] = []
+  @State private var tool: String = "pen"
+  @State private var colour: String = STORY_PALETTE[0]
+  @State private var width: Double = storyBrushWidth("pen")
+  @State private var current: StoryDraftStroke? = none
+  @State private var canvasWidth: Double = 0.0
+  @State private var canvasHeight: Double = 0.0
+  @Environment(\.safeAreaInsets) private var insets
+
+  func pickTool(_ next: String) {
+    tool = next
+    if next != "eraser" { width = storyBrushWidth(next) }
+  }
+
+  /// The finger moved to `x`, `y` (fractions): the stroke grows, or the eraser rubs out what it passes over.
+  func extend(_ x: Double, _ y: Double) {
+    if tool == "eraser" {
+      if history.isEmpty || history.last != drawn { history = history + [drawn] }
+      drawn = storyStrokesKept(storyStrokesErased(storyStrokesDrawn(drawn), at: [x, y], radius: STORY_ERASER_REACH))
+      return
+    }
+    var stroke = current ?? StoryDraftStroke(tool: tool, color: colour, width: width, points: [])
+    stroke.points = storyStrokeAppending(stroke.points, x: x, y: y, minStep: STORY_STROKE_STEP)
+    current = stroke
+  }
+
+  func lift() {
+    if let stroke = current, stroke.points.count >= 2 {
+      history = history + [drawn]
+      drawn = drawn + [stroke]
+    }
+    current = none
+  }
+
+  func undo() {
+    guard let last = history.last else { return }
+    drawn = last
+    history = Array(history.dropLast())
+  }
+
+  func shown() -> [StoryStroke] { storyStrokesDrawn(drawn + (current.map { [$0] } ?? [])) }
+
+  func brushName(_ one: String) -> String {
+    if one == "marker" { return String(localized: "stories.create.brush.marker", defaultValue: "Marker") }
+    if one == "highlighter" { return String(localized: "stories.create.brush.highlighter", defaultValue: "Highlighter") }
+    if one == "neon" { return String(localized: "stories.create.brush.neon", defaultValue: "Neon") }
+    if one == "eraser" { return String(localized: "stories.create.brush.eraser", defaultValue: "Eraser") }
+    return String(localized: "stories.create.brush.pen", defaultValue: "Pen")
+  }
+
+  func brushGlyph(_ one: String) -> Glyph {
+    if one == "marker" { return .markPen }
+    if one == "highlighter" { return .dropLine }
+    if one == "neon" { return .sparkling2 }
+    if one == "eraser" { return .closeCircle }
+    return .penNib
+  }
+
+  /// A plain white glyph over the story (Instagram's draw toolbar); the chosen brush on a white disc.
+  func glyphButton(_ glyph: Glyph, _ label: String, on: Bool, dim: Bool, _ action: () -> Void) -> View {
+    Card {
+      ZStack {
+        ZStack { Icon(glyph).size(.lg).foregroundStyle(on ? .black : .white) }
+        .frame(width: STORY_DRAW_DISC, height: STORY_DRAW_DISC)
+        .background(on ? .white : .transparent)
+        .corner(.full)
+      }
+      .frame(width: STORY_DRAW_HIT, height: STORY_DRAW_HIT)
+      .opacity(dim ? "half" : "opaque")
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func top() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      glyphButton(.arrowGoBack, String(localized: "stories.create.undo", defaultValue: "Undo"), on: false, dim: history.isEmpty) { undo() }
+      HStack(alignment: .center, spacing: .none) {
+        for one in STORY_BRUSHES {
+          glyphButton(brushGlyph(one), brushName(one), on: tool == one, dim: false) {
+            Haptics.selection()
+            pickTool(one)
+          }
+          .id(one)
+        }
+      }
+      .justify(.center)
+      .flex(1)
+      glyphButton(.check, String(localized: "stories.create.done", defaultValue: "Done"), on: false, dim: false) { onDone(drawn) }
+    }
+    .padding(.horizontal, .xs)
+    .padding(.top, .sm)
+    .frame(width: .full)
+  }
+
+  func canvas() -> View {
+    ZStack {
+      StoryPreview(item: ground).frame(width: .full, height: .full).allowsHitTesting(false)
+      StoryDrawingView(strokes: shown(), width: canvasWidth, height: canvasHeight)
+      // The surface the finger draws on.
+      ZStack {}
+      .frame(width: .full, height: .full)
+      .drag { d in
+        let point = storyDrawPoint(startX: d.startX, startY: d.startY, dx: d.x, dy: d.y, width: canvasWidth, height: canvasHeight)
+        extend(point.0, point.1)
+      }
+      .onDragEnded { _ in lift() }
+      .label(String(localized: "stories.create.drawSurface", defaultValue: "Draw on your story"))
+      if tool != "eraser" {
+        StoryVerticalSlider(
+          share: storySliderShare(width, low: STORY_BRUSH_MIN, high: STORY_BRUSH_MAX),
+          label: String(localized: "stories.create.brushWidth", defaultValue: "Brush size"),
+          onChange: { share in width = storySliderValue(share, low: STORY_BRUSH_MIN, high: STORY_BRUSH_MAX) },
+        )
+        .padding(.leading, .sm)
+        .layerAlignment(x: 0.0, y: 0.5)
+      }
+      // The brushes across the card's top, as Instagram's (a layer of the card: round it, it would fill the window).
+      top().layerAlignment(x: 0.5, y: 0.0)
+    }
+    .frame(width: .full)
+    .aspectRatio(STORY_RATIO)
+    .background(.black)
+    .corner(.xl)
+    .clipped()
+    .onLayout { size in
+      canvasWidth = size.width
+      canvasHeight = size.height
+    }
+  }
+
+  /// The colours at the foot, in one row that scrolls sideways.
+  func palette() -> View {
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        for one in STORY_PALETTE {
+          Card {
+            ZStack {}
+            .frame(width: STORY_DRAW_SWATCH, height: STORY_DRAW_SWATCH)
+            .background(Color(hex: one))
+            .corner(.full)
+            .border(colour.lowercased() == one.lowercased() ? .white : .white.opacity(0.4), colour.lowercased() == one.lowercased() ? .thick : .thin)
+          }
+          .style(.plain)
+          .label(one)
+          .onPress {
+            Haptics.selection()
+            colour = one
+          }
+          .id(one)
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      // The card where it lies in the editor, its brushes over it; the colours in the strip under it (Instagram's). The phone's Back
+      // leaves the brushes with what is drawn (Done), never the whole editor.
+      StorySystemBack(action: { onDone(drawn) }) { canvas() }
+      if tool != "eraser" { palette() }
+      Spacer()
+    }
+    .padding(.top, insets.top)
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+  }
+}

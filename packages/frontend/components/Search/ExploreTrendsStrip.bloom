@@ -1,0 +1,166 @@
+// Explore › All's trends strip (`<TrendsWidget variant="inline" />`, the explore feed's header in
+// `app/(app)/explore/index.tsx`): "Trending", the first five live trends the reader has not hidden,
+// numbered as shown, and "Show more" to Explore › Trending. A press opens through `onOpen`, as the
+// rest of MentionSearch does, so the host maps it to its own route.
+
+import Cards
+import Core
+import LiveUpdates
+import Profile
+import Trends
+
+/// How many trends the strip shows, and the size of "Show more"'s skeleton while it reads.
+private let stripTrendCount = 5
+private let stripSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
+
+public struct ExploreTrendsStrip: View {
+  let onOpen: (MentionLink) -> Unit
+  /// The right rail's widget (`<TrendsWidget />`): on the rail's widget card (`BaseWidget`), with no side room.
+  var widget: Bool = false
+  /// The rule under the widget in the stacked rail (`<TrendsWidget divider />`).
+  var divider: Bool = false
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+
+  @State private var trends: [Trend] = []
+  @State private var summary = ""
+  @State private var settled = false
+  /// The trends the reader chose "Not interested" on this visit, on any surface (`hiddenTrendIds`).
+  private let hidden = HiddenTrends.shared
+  /// Mention's realtime: the `trends:updated` signals.
+  private let live = MentionLive.shared
+
+  /// The widget's press: a person opens their profile, anything else its topic; the press is
+  /// counted (surface `widget`) and never blocks the navigation.
+  func open(_ trend: Trend, position: Int) {
+    if trend.type == .person {
+      guard let handle = trendPersonHandle(trend) else { return }
+      reportTrendPress(
+        client: client,
+        type: "person",
+        surface: "widget",
+        rank: position,
+        recId: trend.recId,
+      )
+      onOpen(.profile(handle: handle))
+      return
+    }
+    if trend.text.isBlank { return }
+    reportTrendPress(
+      client: client,
+      type: trend.type.rawValue,
+      surface: "widget",
+      rank: position,
+      recId: trend.recId,
+    )
+    onOpen(.topic(name: trend.text))
+  }
+
+  /// The rows (or, while it reads, their skeleton: the same five rows and "Show more"'s pill, so what is under it stays put)
+  /// and "Show more", 8 apart.
+  func list(_ shown: [Trend]) -> View {
+    VStack(spacing: .sm) {
+      if !settled {
+        SkeletonGroup {
+          for index in 0..<stripTrendCount {
+            TrendItemRowSkeleton(showBorder: index < stripTrendCount - 1).id(index)
+          }
+        }
+        Skeleton("pill")
+        .frame(width: stripSkeleton.space.showMoreW, height: stripSkeleton.space.showMoreH)
+      } else {
+        // The summary 4 over the rows, which touch (each has its own hairline).
+        VStack(spacing: .xs) {
+          if !summary.isEmpty {
+            Text(summary).font(.caption1).foreground(.muted).lines(2)
+          }
+          VStack {
+            for (index, trend) in shown.enumerated() {
+              TrendItemRow(
+                trend: trend,
+                onPress: { pressed in open(pressed, position: index + 1) },
+                getMenuActions: {
+                  item in
+                  WidgetItemMenuActions(
+                    onNotInterested: { hideTrend(item) },
+                    onShare: { shareTrend(item) },
+                  )
+                },
+                showBorder: index < shown.count - 1,
+                // Inline, every row shows its faces (`showAvatars={variant === 'inline'}`).
+                showAvatars: !widget,
+                ordinal: index + 1,
+              )
+              .id(trend.id)
+            }
+          }
+        }
+        Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+        .style(.plain)
+        .size(.compact)
+        .alignSelf(.start)
+        .onPress { onOpen(.explore(tab: "trending")) }
+      }
+    }
+  }
+
+  var body: some View {
+    let visible = trends.filter { !hidden.isHidden($0.id) }
+    let shown = Array(visible.prefix(stripTrendCount))
+    // A settled read with nothing to show draws nothing: the feed (or the rail) under it closes up. A `Group`, no box of its own.
+    Group {
+      if !settled || !shown.isEmpty {
+        if widget {
+          BaseWidget(
+            title: String(localized: "discovery.trending", defaultValue: "Trending"),
+            divider: divider,
+            content: list(shown),
+          )
+        } else {
+          // Inline (Explore): `title-3-bold` 4 over the rows.
+          VStack(spacing: .xs) {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending")).font(.title3).weight(.bold)
+            list(shown)
+          }
+          .padding(.horizontal, .lg)
+          .padding(.top, .md)
+          .padding(.bottom, .sm)
+          .border(.border, .thin, .bottom)
+        }
+      }
+    }
+    // While shown, the server's `trends:updated` (`/public`, anyone; the original's `PublicRealtimeBridge`): each one, and each
+    // connection after a drop or a pause, reads the trends again, silently, under what is shown.
+    .task {
+      let stop = live.watchTrends()
+      defer { stop() }
+      await Task.cancellation
+    }
+    // Read now, again on each live signal, and every five minutes while shown (the store's poll), in the reader's language
+    // (RN's store sends it as `lang`); a failed refresh keeps what is shown.
+    .task(id: "\(locale.identifier)|\(live.trendsGeneration)") {
+      while true {
+        do {
+          let page = try await fetchTrends(
+            client: client,
+            limit: 10,
+            languages: locale.identifier == "" ? [] : [locale.identifier],
+          )
+          trends = page.trends
+          summary = page.summary
+        } catch { if isCancelled(error) { return } }
+        settled = true
+        do { try await sleep(for: .minutes(5)) } catch { return }
+      }
+    }
+  }
+}
+
+/// The right rail's trends (`<TrendsWidget />`, the card variant): "Trending" on the rail's widget card, the first five
+/// live trends the reader has not hidden, and "Show more".
+public struct TrendsWidget: View {
+  let onOpen: (MentionLink) -> Unit
+  var divider: Bool = false
+
+  var body: some View { ExploreTrendsStrip(onOpen: onOpen, widget: true, divider: divider) }
+}

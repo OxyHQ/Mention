@@ -1,0 +1,64 @@
+// The posts quoting a post (`app/(app)/p/[id]/quotes.bloom`): where the "N quotes" count under a post leads. Quotes are posts, not people, so
+// this is a feed screen (MentionFeed's rows, read a page at a time) rather than the list of people that likes and reposts open. Read signed out.
+
+import Feed
+import Post
+import Profile
+import MentionTypes
+
+public struct QuotesScreen: View {
+  let id: String
+  var onOpen: (String) -> Void = { _ in }
+  var onProfile: (PostUser) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  @State private var model = FeedModel(feedType: FeedType.quotes)
+
+  /// A page of the quotes after `cursor`.
+  func read() -> FeedPageRead {
+    { cursor in
+      let page = try await quotesFeedPage(client, id, after: cursor)
+      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
+    }
+  }
+
+  func loadMore() { Task { await model.more(read()) } }
+
+  var body: some View {
+    FeedList(
+      rows: model.rows,
+      actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
+      feedDescriptor: "quotes",
+      onMore: feedCanAutoLoad(
+        hasMore: model.hasMore,
+        loading: model.loading,
+        loadsOnRequest: false,
+      ) ? loadMore : none,
+      empty: FeedEmptyState(
+        loading: model.loading,
+        failure: model.failure,
+        type: FeedType.quotes,
+        onRetry: { await model.reload(read()) },
+      ),
+      footer: FeedFooter(
+        kind: feedFooterKind(
+          rowCount: model.rows.count,
+          hasMore: model.hasMore,
+          loading: model.loading,
+          failed: model.failure != none,
+          descriptor: "quotes",
+          signedIn: false,
+        ),
+        onLoadMore: loadMore,
+      ),
+    )
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "post.quotes.title", defaultValue: "Quotes"))
+        .presentation(.floating)
+        .backLabel(String.common(.back)),
+    )
+    .task(id: id) { await model.reload(read()) }
+  }
+}

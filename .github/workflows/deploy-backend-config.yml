@@ -89,7 +89,7 @@ jobs:
           echo "CI passed on $DEPLOY_SHA."
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}
@@ -114,13 +114,19 @@ jobs:
       - name: Verify current main before production changes
         run: bash .github/scripts/require-current-main.sh
 
-      # Nothing here writes SSM. Runtime secrets live only in SSM
+      # Nothing here writes SSM but the one create-only step below
+      # (BLOOM_EDGE_KEY when missing). Runtime secrets live only in SSM
       # /oxy/mention/* (SecureString), set with `aws ssm put-parameter
       # --overwrite` by their owner (oxy-infra docs/runbooks/46-app-secrets-in-ssm.md);
       # the new tasks this redeploy starts read the current values at task
       # start. Until 2026-10-10 a step here copied GitHub repo secrets into SSM.
       - name: Re-verify current main before ECS rollout
         run: bash .github/scripts/require-current-main.sh
+
+      # BLOOM_EDGE_KEY (below) is created here when SSM does not have it yet: create-only, from the runner's
+      # CSPRNG, never printed (ensure-bloom-edge-key.sh). It must exist before the task definition names it.
+      - name: Ensure the Bloom edge key exists in SSM
+        run: bash .github/scripts/ensure-bloom-edge-key.sh
 
       - name: Register immutable task definition and deploy
         env:
@@ -135,7 +141,8 @@ jobs:
              "META_GRAPH_ACCESS_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_GRAPH_ACCESS_TOKEN",
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
              "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
-             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY"}
+             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY",
+             "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY"}
           # Same as deploy-aws.yml: the environment is NODE_ENV and the secrets above;
           # the removals carry every name that left.
           TASK_ENV_OVERRIDES_JSON: '{"NODE_ENV":"production"}'

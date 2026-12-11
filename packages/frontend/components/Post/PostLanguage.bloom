@@ -1,0 +1,313 @@
+// Reading a post in another language (`hooks/usePostLanguage.ts`, `utils/postLanguages.ts` and the tags of
+// `@mention/shared-types/language`): the action bar's translate icon, and the body it puts in place of the post's own.
+//
+// The server already resolved ONE body for this reader (`content.text`, in `content.textLang`), so everything here is the
+// reader deliberately overruling that choice. The renditions the post shipped with (`content.variants`: the author's own, and
+// a machine translation for the reader's language when one existed) carry their bodies, so switching to one is a state
+// change, never a request. Any other language is a translate call, which the reader asks for by pressing the icon: nothing
+// here translates on its own (mounting, drawing, scrolling never reach the endpoint).
+//
+// The reader's override lives in `PostLanguageStore`, keyed by the POST: a row that is recycled or drawn again keeps it, and a
+// translation that lands after the row moved on still reaches the post it was asked for. The languages the reader reads are
+// the app's language: the account's own list of languages (`user.languages`) comes with the session.
+//
+// A long press on the icon opens the picker ("Read this post in", `usePostLanguagePicker`, `PostLanguageSheet`): the renditions the post
+// carries, the one on screen ticked, then the whole catalog to translate into. The translate call needs the session (`POST
+// /posts/:id/translate` is on the authenticated router).
+
+import Core
+import Session
+import MentionTypes
+
+/// A BCP-47 language tag, restricted to the subtags content needs (`BCP47_PATTERN`): language, an optional script, region and
+/// variants. Extensions and grandfathered tags are refused: they carry no meaning for "what language is this written in".
+let postLanguagePattern = "^([a-z]{2,3}|[a-z]{5,8})(?:-([a-z]{4}))?(?:-([a-z]{2}|\\d{3}))?((?:-(?:[\\da-z]{5,8}|\\d[\\da-z]{3}))*)$"
+
+/// The base (primary) subtag of a language tag (`toBaseLanguage`): `es-ES` is `es`; none for a tag that is not valid. Matching is
+/// on it, so a reader in `es-MX` is not offered a translation of a post written in `es-ES`.
+public func postLanguageBase(_ tag: String) -> String? {
+  let trimmed = tag.trimmingStart().trimmingEnd().replacingOccurrences(of: "_", with: "-")
+  if trimmed.isEmpty { return none }
+  guard let pattern = try? Regex.compile(postLanguagePattern, flags: "i") else { return none }
+  guard let found = trimmed.wholeMatch(of: pattern) else { return none }
+  guard let base = found.groups[0] else { return none }
+  return base.lowercased()
+}
+
+/// Whether two language tags share a base subtag (`sameBaseLanguage`).
+public func postSameLanguage(_ a: String?, _ b: String?) -> Bool {
+  guard let a, let b else { return false }
+  guard let baseA = postLanguageBase(a), let baseB = postLanguageBase(b) else { return false }
+  return baseA == baseB
+}
+
+/// One rendition of a post the reader can switch to without asking for it (`PostLanguageOption`): the variants the post shipped
+/// with, and anything fetched since. Not a menu of what is possible: any language is.
+public struct PostLanguageOption: Equatable {
+  public let tag: String
+  public let source: PostVariantSource
+  /// The body: shipped with the post, or fetched since.
+  public var text: String? = none
+}
+
+/// The tag the reader is reading, as the server decided (`servedLanguageTag`): what hydration served, the post's declared
+/// language only as the fallback for a post that carries no multilingual fields.
+public func postServedLanguage(_ content: PostContent, _ postLanguage: String?) -> String? {
+  content.textLang ?? postLanguage
+}
+
+/// The renditions the post can be read in right now (`buildPostLanguageOptions`): the variants it shipped with, the body on screen
+/// first (a post with no variants still offers its own language once the reader translates it), then what was fetched.
+public func postLanguageOptions(
+  _ content: PostContent,
+  _ postLanguage: String?,
+  _ fetched: [String: String],
+) -> [PostLanguageOption] {
+  var tags: [String] = []
+  var byTag: [String: PostLanguageOption] = [:]
+  for variant in content.variants ?? [] {
+    guard let tag = variant.tag else { continue }
+    if tag.isEmpty || variant.text.isEmpty { continue }
+    if byTag[tag] == none { tags.append(tag) }
+    byTag[tag] = PostLanguageOption(tag: tag, source: variant.source, text: variant.text)
+  }
+  if let served = postServedLanguage(content, postLanguage) {
+    if byTag[served] == none {
+      tags.append(served)
+      byTag[served] = PostLanguageOption(tag: served, source: .author, text: content.text)
+    }
+  }
+  for (tag, text) in fetched {
+    if let existing = byTag[tag] {
+      byTag[tag] = PostLanguageOption(tag: tag, source: existing.source, text: text)
+    } else {
+      tags.append(tag)
+      byTag[tag] = PostLanguageOption(tag: tag, source: .machine, text: text)
+    }
+  }
+  return tags.compactMap { byTag[$0] }
+}
+
+/// The option a reader of `language` should be offered, the author's own over a machine's (`findOptionForLanguage`).
+public func postLanguageOption(
+  _ options: [PostLanguageOption],
+  for language: String?,
+) -> PostLanguageOption? {
+  guard let language else { return none }
+  let matches = options.filter { postSameLanguage($0.tag, language) }
+  return matches.first(where: { $0.source == .author }) ?? matches.first
+}
+
+/// The tag to translate into for a reader who pressed the icon (`resolveTranslateTarget`): their PRIMARY language, reusing a
+/// rendition the post carries only when it is in that language.
+public func postTranslateTarget(
+  _ options: [PostLanguageOption],
+  _ readerLanguages: [String],
+) -> String? {
+  guard let primary = readerLanguages.first else { return none }
+  return postLanguageOption(options, for: primary)?.tag ?? primary
+}
+
+/// Whether translating would give the reader anything (`shouldOfferTranslation`): it decides whether the bar has the icon at all. Not on
+/// the reader's own post, nor with no text, nor on one already written in a language they read, nor one the author also wrote in one.
+/// It stays true once the reader has translated (the served tag is not moved by an override), so the icon survives to undo itself.
+public func postShouldOfferTranslation(
+  _ content: PostContent,
+  _ postLanguage: String?,
+  _ readerLanguages: [String],
+  _ options: [PostLanguageOption],
+  isOwnPost: Bool,
+) -> Bool {
+  if isOwnPost { return false }
+  if readerLanguages.isEmpty { return false }
+  if (content.text ?? "").trimmingStart().trimmingEnd().isEmpty { return false }
+  let served = postServedLanguage(content, postLanguage)
+  if readerLanguages.contains(where: { postSameLanguage(served, $0) }) { return false }
+  let authored = options.contains(
+    where: {
+      option in
+      option.source == .author &&
+        readerLanguages.contains(where: { postSameLanguage(option.tag, $0) })
+    },
+  )
+  return !authored
+}
+
+/// The languages offered to translate into (`translateTargets`): the whole catalog less the renditions the post already carries. The
+/// catalog is offered whole, never an inventory of the translations that happen to exist: the server takes any valid tag.
+public func postTranslateTargets(_ options: [PostLanguageOption]) -> [ComposeLanguage] {
+  COMPOSE_LANGUAGES.filter { language in !options.contains(where: { $0.tag == language.tag }) }
+}
+
+/// A tag's name in its own language (`languageLabel`): the catalog's entry, else its base language's, else the tag itself.
+public func postLanguageLabel(_ tag: String) -> String {
+  let exact = composeLanguage(tag).nativeName
+  if exact != tag { return exact }
+  if let base = postLanguageBase(tag) {
+    let named = composeLanguage(base).nativeName
+    if named != base { return named }
+  }
+  return tag
+}
+
+/// What the picker offers for one post: its renditions and the one on screen (`activeTag`: the reader's choice, else the server's).
+public struct PostLanguagePicking: Equatable {
+  public var options: [PostLanguageOption] = []
+  public var activeTag: String? = none
+}
+
+/// What the reader chose for one post (`PostTranslationState`): the language on screen when it is not the server's, the bodies
+/// fetched, and a translation being asked for.
+public struct PostTranslationState: Equatable {
+  /// The tag the reader switched to; none: the server's own resolution is on screen.
+  public var selectedTag: String? = none
+  /// Bodies fetched since the post was read, by the tag the server stored them under.
+  public var fetched: [String: String] = [:]
+  public var translating: Bool = false
+}
+
+/// What the reader reads of one post (`PostLanguageState`): the body to draw in place of the post's own (none: the post's), whether it is
+/// a machine's, and whether the icon is offered.
+public struct PostLanguageView: Equatable {
+  public var displayText: String? = none
+  public var isTranslated: Bool = false
+  public var canTranslate: Bool = false
+  public var translating: Bool = false
+}
+
+/// The body of a translate request (`{ targetLanguage }`).
+struct PostTranslateBody: Codable, Equatable {
+  let targetLanguage: String
+}
+
+/// The reader's overrides, by post (`readerStateStore`'s `translation`).
+@Observable
+public final class PostLanguageStore {
+  public static let shared = PostLanguageStore()
+
+  public private(set) var states: [String: PostTranslationState] = [:]
+
+  public init() {}
+
+  func state(_ postId: String) -> PostTranslationState { states[postId] ?? PostTranslationState() }
+
+  func patch(_ postId: String, _ change: (PostTranslationState) -> PostTranslationState) {
+    states[postId] = change(state(postId))
+  }
+
+  /// What the reader reads of `post`: read at draw time, so the row follows a change.
+  public func reading(_ post: HydratedPost, readerLanguages: [String]) -> PostLanguageView {
+    let held = state(post.id)
+    let options = postLanguageOptions(post.content, post.metadata.language, held.fetched)
+    let served = postServedLanguage(post.content, post.metadata.language)
+    let active = held.selectedTag ?? served
+    let option = options.first(where: { $0.tag == active })
+    return PostLanguageView(
+      displayText: held.selectedTag != none ? option?.text : none,
+      isTranslated: held.selectedTag != none && option?.source == .machine,
+      canTranslate: postShouldOfferTranslation(
+        post.content,
+        post.metadata.language,
+        readerLanguages,
+        options,
+        isOwnPost: post.viewerState.isOwner,
+      ),
+      translating: held.translating,
+    )
+  }
+
+  /// The icon pressed: back to the server's body when translated, else into the reader's primary language (`toggleReaderTranslation`).
+  public func toggle(_ post: HydratedPost, readerLanguages: [String], language: String) {
+    let held = state(post.id)
+    if held.selectedTag != none {
+      patch(post.id) { previous in
+        var next = previous
+        next.selectedTag = none
+        return next
+      }
+      return
+    }
+    let options = postLanguageOptions(post.content, post.metadata.language, held.fetched)
+    if let target = postTranslateTarget(options, readerLanguages) {
+      select(post, target, options: options, language: language)
+    }
+  }
+
+  /// What the picker offers for `post` (`usePostLanguage`'s `options` and `activeTag`).
+  public func picking(_ post: HydratedPost) -> PostLanguagePicking {
+    let held = state(post.id)
+    return PostLanguagePicking(
+      options: postLanguageOptions(post.content, post.metadata.language, held.fetched),
+      activeTag: held.selectedTag ?? postServedLanguage(post.content, post.metadata.language),
+    )
+  }
+
+  /// A language chosen in the picker (`selectLanguage`).
+  public func choose(_ post: HydratedPost, _ tag: String, language: String) {
+    let held = state(post.id)
+    select(post, tag, options: postLanguageOptions(post.content, post.metadata.language, held.fetched), language: language)
+  }
+
+  /// A language chosen (`selectLanguage`): the server's own is no override; a rendition on hand is switched to without a request;
+  /// any other is asked for.
+  func select(
+    _ post: HydratedPost,
+    _ tag: String,
+    options: [PostLanguageOption],
+    language: String,
+  ) {
+    if tag == postServedLanguage(post.content, post.metadata.language) {
+      patch(post.id) { previous in
+        var next = previous
+        next.selectedTag = none
+        return next
+      }
+      return
+    }
+    patch(post.id) { previous in
+      var next = previous
+      next.selectedTag = tag
+      return next
+    }
+    if let known = options.first(where: { $0.tag == tag }) { if known.text != none { return } }
+    Task { await translate(post.id, tag, language: language) }
+  }
+
+  /// `POST /posts/:id/translate`: the server answers from its cache or from a model, and the reader cannot tell which. The body is kept
+  /// under the tag the SERVER stored it under (`es` asked may come back `es-ES`), and the selection follows it. A refused or failed
+  /// translation puts the post back on its own body; the original says so in a toast ("Translation failed. Try again later.",
+  /// `translation.failed`; "Too many translation requests. Please wait.", `translation.rateLimited`, for a 429).
+  @MainActor func translate(_ postId: String, _ tag: String, language: String) async {
+    patch(postId) { previous in
+      var next = previous
+      next.translating = true
+      return next
+    }
+    do {
+      let client = MentionSession.shared.client(language: language)
+      let response = try await client.send(
+        .post,
+        "/posts/\(postId)/translate",
+        json: PostTranslateBody.encode(PostTranslateBody(targetLanguage: tag)),
+      )
+      let body = try response.json()
+      if let text = body.object?["translatedText"]?.string, !text.isEmpty {
+        let stored = body.object?["tag"]?.string ?? tag
+        patch(postId) { previous in
+          var next = previous
+          next.fetched[stored] = text
+          next.selectedTag = stored
+          next.translating = false
+          return next
+        }
+        return
+      }
+    } catch {}
+    patch(postId) { previous in
+      var next = previous
+      next.selectedTag = none
+      next.translating = false
+      return next
+    }
+  }
+}

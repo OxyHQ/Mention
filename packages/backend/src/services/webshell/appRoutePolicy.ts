@@ -27,14 +27,11 @@
  *   under it remain ({@link CHANNEL_OPERATOR_PAGES}).
  *
  * {@link APP_ROUTE_FIRST_SEGMENTS} must list every first segment of the app's
- * routes. `appRoutePolicy.test.ts` derives that set from
- * `packages/frontend/app` and fails when a route is added without it, so a new
- * page cannot start life as a 404.
+ * routes, so a new page cannot start life as a 404.
  */
 
 /**
- * The first path segment of every static app route (`packages/frontend/app`,
- * route groups removed). A profile (`/@user`) is the one dynamic first segment
+ * The first path segment of every static app route. A profile (`/@user`) is the one dynamic first segment
  * and is matched separately.
  */
 export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
@@ -42,6 +39,7 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
   'c',
   'camera',
   'channels',
+  'chat',
   'checkout-playground',
   'communities',
   'community-notes',

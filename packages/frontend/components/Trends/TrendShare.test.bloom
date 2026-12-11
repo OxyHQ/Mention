@@ -1,0 +1,14 @@
+// A trend's ⋯ Share (`useTrendItemMenu`): its address and the name it is shared by.
+
+import Trends
+
+test("a trend is shared by its name: a hashtag with one #, a person by name, a term as it is; its address is its feed") {
+  var tag = Trend(id: "hashtag:bloom", type: .hashtag, text: "bloom", displayName: "bloom")
+  tag.hashtag = "#bloom"
+  #expect(trendShareName(tag) == "#bloom")
+  #expect(trendShareName(Trend(id: "hashtag:x", type: .hashtag, text: "x", displayName: "x")) == "#x")
+  #expect(trendShareName(Trend(id: "person:u1", type: .person, text: "u1", displayName: "Ada")) == "Ada")
+  let topic = Trend(id: "topic:solar power", type: .topic, text: "solar power", displayName: "Solar power")
+  #expect(trendShareName(topic) == "solar power")
+  #expect(trendURL(topic) == "https://mention.org/t/solar%20power")
+}

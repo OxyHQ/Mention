@@ -1,0 +1,21 @@
+// Search's screens open what a feed's row presses as a `MentionLink` (the host maps it to its own route).
+
+import Core
+import Feed
+import MentionTypes
+
+/// The address a person opens: a channel at its own page, anyone else at `/@handle`.
+func postUserLink(_ user: PostUser) -> MentionLink? {
+  let handle = user.username ?? ""
+  if handle.isEmpty { return none }
+  return .profile(handle: handle)
+}
+
+/// A feed's presses as links: a post, a person, a body link.
+func feedLinkActions(_ onOpen: (MentionLink) -> Unit) -> FeedActions {
+  FeedActions(
+    onOpen: { id in onOpen(.post(id: id)) },
+    onProfile: { user in if let link = postUserLink(user) { onOpen(link) } },
+    onLink: { href in onOpen(.place(path: href)) },
+  )
+}

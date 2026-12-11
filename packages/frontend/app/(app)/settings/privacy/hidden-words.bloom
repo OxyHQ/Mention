@@ -1,6 +1,0 @@
-/// The web address of the `privacy/hidden-words` settings page: it opens the shared settings modal there.
-public struct SettingsPrivacyHiddenWordsRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "privacy/hidden-words").ownScreen()
-  }
-}

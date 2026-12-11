@@ -1,0 +1,36 @@
+// A row of filter chips that scrolls sideways (`ChipRow` of the original's trend-relations filters and of
+// `PostSearchFilterChips`): the chips 8 apart, the row inset 16 each side, no scrollbar. The DOM renderer does not draw Bloom's
+// `ChipRow` yet (Bloom gap), so this is the same row built of a horizontal scroller and Bloom's `Chip`s.
+
+/// One chip: what it says and whether it is on.
+public struct FilterChip: Identifiable, Equatable {
+  public let id: String
+  public let label: String
+  public let isOn: Bool
+}
+
+public struct FilterChips: View {
+  let chips: [FilterChip]
+  /// A press on a chip, by its id.
+  let onToggle: (String) -> Unit
+  var label: String = ""
+
+  var body: some View {
+    ScrollArea {
+      HStack(spacing: .sm) {
+        for chip in chips {
+          // `Chip variant="subtle"`: the tint at rest, the accent's tint once on.
+          Chip(Text(chip.label))
+          .style(.subtle)
+          .toggle(Binding(get: chip.isOn, set: { _ in onToggle(chip.id) }))
+          .id(chip.id)
+        }
+      }
+      .padding(.horizontal, .lg)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+    .label(label)
+  }
+}

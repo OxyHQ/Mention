@@ -1,0 +1,298 @@
+// The reader's writes on a post (`PostEngagement`, `postsStore.likePost` and the others): the original's requests, the post changed
+// the moment a press lands, the server's counts over it, and the post back as it was when the server refuses.
+
+import MentionTypes
+import Post
+
+/// A post as the API sends it, liked or not, saved or not; `repostOf` makes it a repost of that post's id.
+func engagementPost(
+  liked: Bool = false,
+  saved: Bool = false,
+  likes: Int = 3,
+  repostOf: String? = none,
+) -> HydratedPost {
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": \(liked), \"isDownvoted\": false, \"isReposted\": false, \"isSaved\": \(saved)"
+  let base = """
+  "content": {"text": "Hi"}, "attachments": {}, "user": {"id": "u1", "username": "ada", "name": {}, "kind": "personal"},
+  "authors": [], "engagement": {"likes": \(likes), "downvotes": 0, "reposts": 1, "replies": 0, "saves": 2},
+  "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+  "metadata": {"visibility": "public", "createdAt": "2026-12-10T08:00:00.000Z", "updatedAt": "2026-12-10T08:00:00.000Z"}
+  """
+  var repost = ""
+  if let original = repostOf {
+    repost = ", \"repost\": {\"actor\": {\"id\": \"u2\", \"username\": \"bo\", \"name\": {}, \"kind\": \"personal\"}, \"originalPost\": {\"id\": \"\(original)\", \(base)}}"
+  }
+  return try! JSON.decode(HydratedPost.self, from: "{\"id\": \"p1\", \(base)\(repost)}")
+}
+
+/// The server, faked: every request it was sent, and what it answers (a body, or a refusal).
+final class EngagementWire {
+  var sent: [PostEngagementRequest] = []
+  var answer: JSONValue? = none
+  var refuse: Bool = false
+  /// What the row drew while the request was on the wire.
+  var drawnDuring: [Bool] = []
+}
+
+struct EngagementRefused: Error {}
+
+@MainActor
+func engagementStore(_ wire: EngagementWire) -> PostEngagement {
+  let store = PostEngagement(counts: LiveCounters())
+  store.send = { request in
+    wire.sent.append(request)
+    wire.drawnDuring.append(await store.state("p1", "liked", shown: false))
+    if wire.refuse { throw EngagementRefused() }
+    return wire.answer
+  }
+  return store
+}
+
+test("a like and its undo are the original's requests: POST and DELETE /posts/:id/like, the feed as the source of the like only") {
+  let like = postVoteRequest("p 1", value: 1, source: "for_you")
+  #expect(like.method == HTTPMethod.post)
+  #expect(like.path == "/posts/p%201/like")
+  #expect(like.body?["value"]?.int == 1)
+  #expect(like.body?["source"]?.string == "for_you")
+  #expect(postVoteRequest("p1", value: -1).body?.object?.count == 1)
+  #expect(postVoteRequest("p1", value: -1).body?["value"]?.int == -1)
+  #expect(
+    postUnvoteRequest("p1") ==
+      PostEngagementRequest(method: HTTPMethod.delete, path: "/posts/p1/like"),
+  )
+}
+
+test("a save, a repost and their undoes are the original's requests") {
+  #expect(postSaveRequest("p1").method == HTTPMethod.post)
+  #expect(postSaveRequest("p1").path == "/posts/p1/save")
+  #expect(postSaveRequest("p1").body == none)
+  #expect(postSaveRequest("p1", source: "videos").body?["source"]?.string == "videos")
+  #expect(
+    postUnsaveRequest("p1") ==
+      PostEngagementRequest(method: HTTPMethod.delete, path: "/posts/p1/save"),
+  )
+  let repost = postRepostRequest("p1", source: "explore")
+  #expect(repost.method == HTTPMethod.post)
+  #expect(repost.path == "/feed/repost")
+  #expect(repost.body?["originalPostId"]?.string == "p1")
+  #expect(repost.body?["content"]?.string == "")
+  #expect(repost.body?["mentions"]?.array?.count == 0)
+  #expect(repost.body?["hashtags"]?.array?.count == 0)
+  #expect(repost.body?["source"]?.string == "explore")
+  #expect(postRepostRequest("p1").body?["source"] == none)
+  #expect(
+    postUnrepostRequest("p1") ==
+      PostEngagementRequest(method: HTTPMethod.delete, path: "/feed/p1/repost"),
+  )
+}
+
+test("a repost's actions act on its original, as its row draws it") {
+  let shown = postEngagementShown(engagementPost(liked: true, repostOf: "orig"))
+  #expect(shown.id == "orig")
+  #expect(shown.liked)
+  #expect(shown.likes == 3)
+  #expect(shown.saves == 2)
+  #expect(shown.reposts == 1)
+}
+
+@MainActor
+func everyWrite() async -> [String] {
+  var paths: [String] = []
+  for action in POST_WRITE_ACTIONS {
+    let wire = EngagementWire()
+    let store = engagementStore(wire)
+    let kept = await postWrite(action, engagementPost(), store: store, source: "for_you")
+    paths
+    .append(
+      "\(kept) \(wire.sent.count) \(wire.sent.first?.method == HTTPMethod.post) \(wire.sent.first?.path ?? "")",
+    )
+  }
+  return paths
+}
+
+test("every action a post's row draws sends its one write") {
+  #expect(
+    await everyWrite() ==
+      [
+        "true 1 true /posts/p1/like",
+        "true 1 true /posts/p1/like",
+        "true 1 true /posts/p1/save",
+        "true 1 true /feed/repost",
+      ],
+  )
+}
+
+@MainActor
+func likeKept() async -> (Bool, Bool, Bool, Int, Bool, Int) {
+  let wire = EngagementWire()
+  wire.answer = JSON.parse(
+    "{\"message\":\"Post liked successfully\",\"likesCount\":42,\"downvotesCount\":0,\"liked\":true,\"downvoted\":false}",
+  )
+  let store = engagementStore(wire)
+  let kept = await store.toggleLike(postEngagementShown(engagementPost()), source: "for_you")
+  return (
+    kept,
+    wire.drawnDuring.first ?? false,
+    store.state("p1", "liked", shown: false),
+    store.count("p1", "likes", shown: 3),
+    wire.sent.first?.body?["source"]?.string == "for_you",
+    wire.sent.count,
+  )
+}
+
+test("a like is drawn the moment it is pressed, and the likes the server counts are drawn once it answers") {
+  let (kept, during, liked, likes, attributed, sent) = await likeKept()
+  #expect(kept)
+  #expect(during)
+  #expect(liked)
+  #expect(likes == 42)
+  #expect(attributed)
+  #expect(sent == 1)
+}
+
+@MainActor
+func likeRefused() async -> (Bool, Bool, Bool, Int) {
+  let wire = EngagementWire()
+  wire.refuse = true
+  let store = engagementStore(wire)
+  let kept = await store.toggleLike(postEngagementShown(engagementPost()))
+  return (
+    kept,
+    wire.drawnDuring.first ?? false,
+    store.state("p1", "liked", shown: false),
+    store.count("p1", "likes", shown: 3),
+  )
+}
+
+test("a like the server refuses is drawn while it is on the wire and put back after") {
+  let (kept, during, liked, likes) = await likeRefused()
+  #expect(!kept)
+  #expect(during)
+  #expect(!liked)
+  #expect(likes == 3)
+}
+
+@MainActor
+func likeThenUnlike() async -> (String, String, Bool, Int) {
+  let wire = EngagementWire()
+  let store = engagementStore(wire)
+  let post = postEngagementShown(engagementPost())
+  _ = await store.toggleLike(post)
+  _ = await store.toggleLike(post)
+  return (
+    "\(wire.sent[0].method == HTTPMethod.post) \(wire.sent[0].path)",
+    "\(wire.sent[1].method == HTTPMethod.delete) \(wire.sent[1].path)",
+    store.state("p1", "liked", shown: false),
+    store.count("p1", "likes", shown: 3),
+  )
+}
+
+test("a second press reads the post as drawn: a like, then its undo, back to the row's count") {
+  let (first, second, liked, likes) = await likeThenUnlike()
+  #expect(first == "true /posts/p1/like")
+  #expect(second == "true /posts/p1/like")
+  #expect(!liked)
+  #expect(likes == 3)
+}
+
+@MainActor
+func pressedTwiceInFlight() async -> (Int, Bool) {
+  let wire = EngagementWire()
+  let store = PostEngagement(counts: LiveCounters())
+  var second = true
+  store.send = { request in
+    wire.sent.append(request)
+    second = await store.toggleLike(postEngagementShown(engagementPost()))
+    return none
+  }
+  _ = await store.toggleLike(postEngagementShown(engagementPost()))
+  return (wire.sent.count, second)
+}
+
+test("a second press of the same action (its undo too) while the first is on the wire is ignored") {
+  let (sent, second) = await pressedTwiceInFlight()
+  #expect(sent == 1)
+  #expect(!second)
+}
+
+@MainActor
+func saveSettled() async -> (Bool, Int, Bool, Int) {
+  let wire = EngagementWire()
+  wire.answer = JSON.parse("{\"message\":\"Post saved\",\"savesCount\":9}")
+  let store = engagementStore(wire)
+  _ = await store.toggleSave(postEngagementShown(engagementPost()), source: "videos")
+  let saved = store.state("p1", "saved", shown: false)
+  let saves = store.count("p1", "saves", shown: 2)
+  wire.answer = JSON.parse("{\"message\":\"Post unsaved\",\"savesCount\":8}")
+  _ = await store.toggleSave(postEngagementShown(engagementPost()))
+  return (
+    saved,
+    saves,
+    store.state("p1", "saved", shown: false),
+    store.count("p1", "saves", shown: 2),
+  )
+}
+
+test("a save takes the saves the server counts, its state the call's") {
+  let (saved, saves, unsaved, after) = await saveSettled()
+  #expect(saved)
+  #expect(saves == 9)
+  #expect(!unsaved)
+  #expect(after == 8)
+}
+
+@MainActor
+func repostRefused() async -> (Bool, Bool, Int) {
+  let wire = EngagementWire()
+  let store = engagementStore(wire)
+  _ = await store.toggleRepost(postEngagementShown(engagementPost()))
+  let reposted = store.state("p1", "reposted", shown: false)
+  wire.refuse = true
+  _ = await store.toggleRepost(postEngagementShown(engagementPost()))
+  return (
+    reposted,
+    store.state("p1", "reposted", shown: false),
+    store.count("p1", "reposts", shown: 1),
+  )
+}
+
+test("a repost is drawn at once, and an undo the server refuses leaves it reposted") {
+  let (reposted, still, reposts) = await repostRefused()
+  #expect(reposted)
+  #expect(still)
+  #expect(reposts == 2)
+}
+
+@MainActor
+func otherViewer() async -> (Bool, Bool) {
+  let wire = EngagementWire()
+  let store = PostEngagement(counts: LiveCounters())
+  store.send = { request in
+    wire.sent.append(request)
+    await store.viewerChanged()
+    throw EngagementRefused()
+  }
+  let kept = await store.toggleLike(postEngagementShown(engagementPost()))
+  return (kept, wire.sent.count == 1)
+}
+
+test("a write answered after the account changed changes nothing") {
+  let (kept, sent) = await otherViewer()
+  #expect(!kept)
+  #expect(sent)
+}
+
+test("a vote's answer: the server's likes and state, a hidden count leaving what was drawn") {
+  var drawn = PostEngagementShown(id: "p1")
+  drawn.liked = true
+  drawn.likes = 4
+  let settled = postVoteSettled(
+    drawn,
+    JSON.parse("{\"likesCount\":10,\"downvotesCount\":2,\"liked\":true,\"downvoted\":false}"),
+  )
+  #expect(settled.likes == 10)
+  #expect(settled.downvotes == 2)
+  #expect(settled.liked)
+  #expect(postVoteSettled(drawn, JSON.parse("{\"likesCount\":null,\"liked\":true}")) == drawn)
+  #expect(postVoteSettled(drawn, none) == drawn)
+}

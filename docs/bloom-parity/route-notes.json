@@ -1,0 +1,40 @@
+{
+  "/checkout-playground": {
+    "status": "n/a",
+    "why": "dev-only",
+    "note": "developer fixture for the checkout UI; the route draws 'Not available' outside __DEV__"
+  },
+  "/camera": {
+    "blocker": "bloom:video capture; native:camera",
+    "note": "native root tab (Camera/CameraPage.native.bloom, web variant CameraPage.web.bloom); std Camera takes photos only"
+  },
+  "/write": {
+    "blocker": "session; bloom:text editor with mention and hashtag tokens",
+    "note": "the composer as a root tab on native; see the Composer area"
+  },
+  "/compose": {
+    "blocker": "session; bloom:text editor with mention and hashtag tokens",
+    "note": "new app draws the sign-in gate only; the whole composer is the Composer area"
+  },
+  "/welcome": {
+    "blocker": "session",
+    "note": "first-run flow after sign-up (topic picker, starter packs); needs a new account to reach"
+  },
+  "/mention": {
+    "blocker": "api:resolveMention",
+    "note": "resolves an imported mention URI to a profile, then redirects"
+  },
+  "/settings": {
+    "note": "Settings is a modal in the original (settingsRoutes.ts); signed out '/settings' falls back to Home with the modal over it; new app draws a ComingScreen. Pages are in the settings table"
+  },
+  "/videos": {
+    "blocker": "bloom:video reel (paging, PiP, HLS quality); web has no Clips screen",
+    "note": "Clips: 2201-line screen; Android has the VideosIsland reel, web draws ComingScreen"
+  },
+  "/search": {
+    "note": "1559-line screen with tabs, filters, typeahead and recent searches"
+  },
+  "/search/:query": {
+    "note": "new app serves it through search(query:)"
+  }
+}

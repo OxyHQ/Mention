@@ -1,0 +1,274 @@
+// The accounts of one member-operated kind the reader operates, and the one place to create another (`OperatedAccountsScreen.tsx`): the
+// Channels screen and the Communities screen are this, with their own words. Channels no longer offer the form: they are moving to Allo
+// (WhatsApp-like channels), and an existing channel is a Publication profile at `/@<handle>`; the screen lists them until Allo's view
+// replaces it. Both are Oxy ACCOUNTS (`kind: channel | community`), so it
+// reads the account graph (`GET /accounts`) rather than a Mention table, and creating one is `POST /accounts` with the reader's own bearer,
+// the call that mints an organization: a child under their own tree with them as its owner, born with no login.
+//
+//   top      "Create a channel" (18, bold) over its explanation (13, muted), 16 in, 16 above and 8 under;
+//   form     16 in, 12 apart: the handle with its `@` (the rule's error under it once typed), the title (the kind's longest name), and
+//            Create, a row the form enables once both are good;
+//   yours    "Your channels" (18, bold), 32 above and 8 under; the list's skeleton while read, the compact empty state with the people's
+//            art when there is none, else a row per account (its name, its handle under it) opening its page.
+//
+// The session decides through `SessionGate`: the form's skeleton under the toolbar while it is read, the sign-in prompt signed out.
+
+import Core
+import Home
+import Illustrations
+import OxyCore
+import OxyAccountCenter
+import OxyHost
+import Session
+import SettingsAPI
+import SettingsDialog
+
+/// The words one kind's screen speaks in (`OperatedAccountsCopy`).
+public struct OperatedAccountsCopy {
+  public let title: String
+  public let signInRequired: String
+  public let signInRequiredDesc: String
+  public let yours: String
+  public let none: String
+  /// The create form's words; none: the kind offers no form (channels).
+  public var createTitle: String? = none
+  public var createSubtitle: String = ""
+  public var handleLabel: String = ""
+  public var titleLabel: String = ""
+  public var create: String = ""
+  public var created: String = ""
+  public var createFailed: String = ""
+}
+
+/// The screen (`OperatedAccountsScreen`): the session's gate around the signed-in form and list.
+public struct OperatedAccountsScreen: View {
+  /// `channel` or `community`.
+  let kind: String
+  let copy: OperatedAccountsCopy
+
+  var body: some View {
+    SessionGate(title: copy.title, label: copy.signInRequired, description: copy.signInRequiredDesc) {
+      OperatedAccountsContent(kind: kind, copy: copy)
+    }
+  }
+}
+
+/// The signed-in screen: the create form (for a kind that offers one) over the accounts of the kind the reader operates.
+struct OperatedAccountsContent: View {
+  let kind: String
+  let copy: OperatedAccountsCopy
+  private let session = MentionSession.shared
+  @State private var accounts: [OperatedAccount]? = none
+  @State private var handle: String = ""
+  @State private var name: String = ""
+  @State private var creating = false
+
+  /// `accounts.list()` as the reader.
+  func load() async {
+    guard let payload = try? authPayload(await session.account.send(.get, "/accounts")) else {
+      if accounts == none { accounts = [] }
+      return
+    }
+    accounts = operatedAccounts(payload)
+  }
+
+  /// `accounts.create`, then the list again, the toast and the new account's page; a refusal is the failure toast.
+  func create() {
+    if !operatedCanCreate(handle: handle, title: name) || creating { return }
+    let request = operatedAccountCreateRequest(kind: kind, handle: handle, title: name)
+    let typed = handle
+    creating = true
+    Task {
+      do {
+        let payload = try authPayload(await session.account.send(request.method, request.path, json: request.body))
+        handle = ""
+        name = ""
+        await load()
+        toast(copy.created, type: "success")
+        push(href: operatedAccountAddress(handle: operatedCreatedHandle(payload, fallback: typed)))
+      } catch {
+        toast(copy.createFailed, type: "error")
+      }
+      creating = false
+    }
+  }
+
+  func heading(_ text: String) -> some View {
+    Text(text).font("18").leading("28px").weight(.bold)
+  }
+
+  func list() -> View {
+    if let accounts {
+      let ofKind = operatedAccountsOfKind(accounts, kind: kind)
+      if ofKind.isEmpty {
+        EmptyState(copy.none).illustration(PeopleIllustration(size: EMPTY_STATE_ART)).style(.compact)
+      } else {
+        VStack(spacing: .none) {
+          for account in ofKind {
+            let at = account.username.isEmpty ? "" : "@\(account.username)"
+            operatedAccountRow(displayNameOrHandle(account.name, at), subtitle: at)
+            .onPress {
+              if !account.username.isEmpty { push(href: operatedAccountAddress(handle: account.username)) }
+            }
+            .id(account.accountId)
+          }
+        }
+        .frame(width: .full)
+      }
+    } else {
+      ListSkeleton().padding(.vertical, "3xl")
+    }
+  }
+
+  /// The create form: its heading, the handle, the title and Create.
+  func form(_ createTitle: String) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .xs) {
+        heading(createTitle)
+        Text(copy.createSubtitle).font(.body2).leading(.tight).foregroundStyle(.muted)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, .sm)
+      .frame(width: .full)
+      VStack(alignment: .leading, spacing: .md) {
+        VStack(alignment: .leading, spacing: .xs) {
+          TextField($handle, copy.handleLabel)
+          .prefix("@")
+          .placeholder(String(localized: "channels.handlePlaceholder", defaultValue: "handle"))
+          .autocapitalize(.none)
+          .autocorrect(false)
+          .invalid(operatedHandleError(handle))
+          .frame(width: .full)
+          if operatedHandleError(handle) {
+            Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: letters, numbers, _ or -"))
+            .font(.sm)
+            .foregroundStyle(.destructive)
+          }
+        }
+        .frame(width: .full)
+        TextField($name, copy.titleLabel)
+        .placeholder(copy.titleLabel)
+        .maxLength(managedNameMaxLength(kind))
+        .frame(width: .full)
+        operatedAccountRow(creating ? String(localized: "channels.creating", defaultValue: "Creating…") : copy.create)
+        .disabled(!operatedCanCreate(handle: handle, title: name) || creating)
+        .onPress { create() }
+      }
+      .padding(.horizontal, .lg)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        if let createTitle = copy.createTitle { form(createTitle) }
+        heading(copy.yours)
+        .padding(.horizontal, .lg)
+        .padding(.top, copy.createTitle == none ? .lg : "3xl")
+        .padding(.bottom, .sm)
+        list()
+      }
+      .padding(.bottom, "4xl")
+      .frame(width: .full)
+    }
+    .topToolbar(TopToolbar(copy.title).presentation(.floating).backLabel(String.common(.back)).inPage())
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}
+
+/// A row as the original's kit `Item` draws it: the title (14, regular) over the subtitle (13, muted), 8 above and under it, 12 in.
+/// Bloom's list row in its compact rhythm, padded as the kit's row is.
+func operatedAccountRow(_ title: String, subtitle: String = "") -> View {
+  ListItem(title)
+  .density(.compact)
+  .content(
+    VStack(alignment: .leading, spacing: .none) {
+      Text(title).font(.body).lineLimit(1)
+      if !subtitle.isEmpty { Text(subtitle).font(.body2).foregroundStyle(.muted).lineLimit(1) }
+    },
+  )
+  .padding(.horizontal, .md)
+  .padding(.vertical, .sm)
+}
+
+/// The channels the reader operates (`/channels`).
+public struct ChannelsScreen: View {
+  var body: some View {
+    OperatedAccountsScreen(
+      kind: "channel",
+      copy: OperatedAccountsCopy(
+        title: String(localized: "channels.title", defaultValue: "Channels"),
+        signInRequired: String(localized: "channels.signInRequired", defaultValue: "Sign in to manage your channels"),
+        signInRequiredDesc: String(
+          localized: "channels.signInRequiredDesc",
+          defaultValue: "A channel is an account people follow without following the people who write for it.",
+        ),
+        yours: String(localized: "channels.yours", defaultValue: "Your channels"),
+        none: String(localized: "channels.none", defaultValue: "You do not operate any channel yet."),
+      ),
+    )
+  }
+}
+
+/// The communities the reader moderates (`/communities`): a forum people join and post in, relayed to the fediverse as a Lemmy-style
+/// `Group`; only the accounts in the preview have the page.
+public struct CommunitiesScreen: View {
+  var body: some View {
+    CommunitiesPreviewGate {
+      OperatedAccountsScreen(
+        kind: "community",
+        copy: OperatedAccountsCopy(
+          title: String(localized: "communities.title", defaultValue: "Communities"),
+          signInRequired: String(localized: "communities.signInRequired", defaultValue: "Sign in to manage your communities"),
+          signInRequiredDesc: String(
+            localized: "communities.signInRequiredDesc",
+            defaultValue: "A community is a forum: people join it and post in it, and you moderate it.",
+          ),
+          yours: String(localized: "communities.yours", defaultValue: "Communities you moderate"),
+          none: String(localized: "communities.none", defaultValue: "You do not moderate any community yet."),
+          createTitle: String(localized: "communities.createTitle", defaultValue: "Create a community"),
+          createSubtitle: String(
+            localized: "communities.createSubtitle",
+            defaultValue: "Anyone can join and post in it, here and from the fediverse. You and the moderators you invite keep it on topic.",
+          ),
+          handleLabel: String(localized: "communities.handleLabel", defaultValue: "Community handle"),
+          titleLabel: String(localized: "communities.titleLabel", defaultValue: "Community name"),
+          create: String(localized: "communities.create", defaultValue: "Create community"),
+          created: String(localized: "communities.created", defaultValue: "Community created"),
+          createFailed: String(localized: "communities.createFailed", defaultValue: "Failed to create the community"),
+        ),
+      )
+    }
+  }
+}
+
+/// A communities page (`CommunitiesPreviewGate`): the page that does not exist for anyone outside the preview. While the session or the
+/// account is still being read the page draws (its gate's skeleton), so a reader in the preview never sees "does not exist" flash.
+public struct CommunitiesPreviewGate: View {
+  let content: View
+  private let session = MentionSession.shared
+
+  func undecided() -> Bool { session.resolving || (session.signedIn && session.profile == none) }
+
+  var body: some View {
+    if undecided() || canUseCommunities(session.profile?.username) {
+      content
+    } else {
+      // `NotFoundScreen`: Bloom's empty state with its catalogue art, centred in the page, and one way out, home.
+      ScrollView {
+        VStack(alignment: .center) {
+          EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
+          .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+          .description(String(localized: "notFound.subtitle", defaultValue: "The link may be broken, or the page may have moved."))
+          .action(Button(String(localized: "notFound.goHome", defaultValue: "Go to home")).onPress { replace(href: "/") })
+        }
+        .justify(.center)
+        .flex("1")
+      }
+      .contentGrows()
+    }
+  }
+}

@@ -1,0 +1,10 @@
+import Core
+
+/// The profile's Watch tab (`/@user/watch`): the author's wide videos, each opening its watch page.
+struct ProfileWatchTab: View {
+  let username: String
+
+  var body: some View {
+    RoutedTab(key: "watch")
+  }
+}

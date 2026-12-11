@@ -1,0 +1,25 @@
+import AlloChats
+import Home
+import Routes
+
+/// Chat (`/chat`, Allo's end-to-end encrypted chats inside Mention): the recent chats, and `/chat/<id>` one conversation. The
+/// screens are AlloSDK's, placed by its rule (`MentionChatsScreen`): AlloSDK's screens over Mention's own device, on the web as on
+/// Android and iOS, or Allo itself when it is installed on the phone. This route only hands in Mention's navigation: a conversation
+/// is pushed over the list, a person opens their profile. Signed out it is the sign-in prompt.
+struct Chats: View {
+  let id: String?
+
+  var body: some View {
+    SessionGate(
+      title: String(localized: "chat.title", defaultValue: "Chat"),
+      label: String(localized: "chat.signIn", defaultValue: "Sign in to use Chat"),
+      description: String(localized: "chat.signInDesc", defaultValue: "Your chats with people on Mention and Allo, end-to-end encrypted."),
+    ) {
+      MentionChatsScreen(
+        conversationId: id,
+        onOpen: { conversation in push(Route.chats(id: conversation)) },
+        onProfile: { person in if !person.handle.isEmpty { push(Route.profile(username: person.handle)) } },
+      )
+    }
+  }
+}

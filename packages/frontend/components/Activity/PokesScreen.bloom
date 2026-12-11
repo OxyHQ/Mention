@@ -1,0 +1,311 @@
+// Pokes (`app/(app)/activity/pokes.tsx`, `/activity/pokes`): who poked the reader (poke back, or undo it), whom the reader poked
+// (three, then "See all"), people to poke (five, then "See all"), then "People you may know" (`SuggestedUsers`, the shared
+// recommendations). Each person is THE person row (`ProfileCard`) with the poke's time as its extra line and the round poke button
+// at its end. The list's skeleton while it is read; an error with Try again; with nothing at all, the empty state over the
+// suggestions. It needs the session (`SessionGate`). Poking is `POST /pokes/:id`, undoing it `DELETE` (`pokeService`).
+
+import Cards
+import Core
+import Home
+import Illustrations
+import Profile
+import Search
+import Session
+
+/// The sent and suggested rows shown before "See all" (`SENT_PREVIEW_COUNT`, `SUGGESTED_PREVIEW_COUNT`).
+let POKES_SENT_PREVIEW = 3
+let POKES_SUGGESTED_PREVIEW = 5
+/// "People you may know" (`maxCards`).
+let POKES_SUGGESTIONS = 10
+
+/// A person of a poke (`PokeUser`).
+public struct PokePerson: Equatable {
+  public let id: String
+  public var username: String? = none
+  public var displayName: String? = none
+  public var avatar: String? = none
+}
+
+/// A poke as a row reads it: its person, when it happened, how many times and whether the reader poked back (`ReceivedPoke`, `SentPoke`,
+/// `SuggestedPoke`).
+public struct PokeEntry: Equatable {
+  public let id: String
+  public let person: PokePerson
+  public var createdAt: String? = none
+  public var count: Int = 1
+  public var pokedBack: Bool = false
+}
+
+/// The pokes of an answer (`{ pokes }` or `{ suggestions }`): an entry without a person id is left out.
+public func pokeEntries(_ body: JSONValue?, key: String) -> [PokeEntry] {
+  var entries: [PokeEntry] = []
+  for item in body?.object?[key]?.array ?? [] {
+    guard let o = item.object, let user = o["user"]?.object else { continue }
+    guard let userId = activityText(user, "id") else { continue }
+    let person = PokePerson(
+      id: userId,
+      username: activityText(user, "username"),
+      displayName: activityText(user["name"]?.object, "displayName"),
+      avatar: activityText(user, "avatar"),
+    )
+    entries.append(
+      PokeEntry(
+        id: activityText(o, "id") ?? userId,
+        person: person,
+        createdAt: activityText(o, "createdAt"),
+        count: Int(o["pokeCount"]?.number ?? 1.0),
+        pokedBack: o["pokedBack"]?.bool ?? false,
+      ),
+    )
+  }
+  return entries
+}
+
+/// The poke's line (`meta`): "3 hr. ago", with " · 2 pokes" when it is more than one.
+func pokeMeta(_ entry: PokeEntry, now: Date, counted: Bool) -> String? {
+  guard let iso = entry.createdAt, let date = Date.parse(iso8601: iso) else { return none }
+  let time = date.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now)
+  if counted && entry.count > 1 { return "\(time) \u{00B7} \(entry.count) \(String(localized: "pokes.count", defaultValue: "pokes"))" }
+  return time
+}
+
+/// The screen.
+public struct PokesScreen: View {
+  let onPlace: (String) -> Void
+
+  func title() -> String { String(localized: "pokes.title", defaultValue: "Pokes") }
+
+  var body: some View {
+    SessionGate(
+      title: title(),
+      label: String(localized: "pokes.signIn", defaultValue: "Sign in to see your pokes"),
+      illustration: ActivityIllustration(size: EMPTY_STATE_ART),
+      pending: ScrollView { ProfileCardSkeletonList(count: 6) }
+      .topToolbar(TopToolbar(title()).presentation(.floating).backLabel(String.common(.back)).inPage()),
+    ) {
+      PokesList(onPlace: onPlace)
+    }
+  }
+}
+
+/// The signed-in pokes.
+struct PokesList: View {
+  let onPlace: (String) -> Void
+  @Environment(\.profileClient) private var client
+  @State private var received: [PokeEntry] = []
+  @State private var sent: [PokeEntry] = []
+  @State private var suggested: [PokeEntry] = []
+  @State private var people: [RecommendedProfile] = []
+  @State private var loading: Bool = true
+  @State private var refreshing: Bool = false
+  @State private var failed: Bool = false
+  @State private var allSent: Bool = false
+  @State private var allSuggested: Bool = false
+  @State private var poking: Bool = false
+
+  func read(_ which: String, key: String) async -> [PokeEntry]? {
+    guard let response = try? await sendActivity(client, pokesReadRequest(which)) else { return none }
+    return pokeEntries(try? response.json(), key: key)
+  }
+
+  /// The three reads (`received`, `sent`, `suggested`) and the suggestions; a failed received read is the error.
+  func load() async {
+    let r = await read("received", key: "pokes")
+    let s = await read("sent", key: "pokes")
+    let g = await read("suggested", key: "suggestions")
+    failed = r == none
+    received = r ?? []
+    sent = s ?? []
+    suggested = g ?? []
+    people = (try? await fetchRecommendations(client: client, limit: POKES_SUGGESTIONS))?.recommendations ?? []
+    loading = false
+    refreshing = false
+  }
+
+  /// Pokes, or undoes a poke; the lists are read again after it.
+  func poke(_ userId: String, undo: Bool) {
+    if poking { return }
+    poking = true
+    Task {
+      do {
+        let _ = try await sendActivity(client, pokeRequest(userId, poke: !undo))
+        toast(
+          undo ? String(localized: "poke.undone", defaultValue: "Poke undone") : String(localized: "poke.sent", defaultValue: "Poked!"),
+          type: "success",
+        )
+        await load()
+      } catch {
+        toast(
+          undo
+            ? String(localized: "poke.undoError", defaultValue: "Failed to undo poke")
+            : String(localized: "poke.error", defaultValue: "Failed to poke"),
+          type: "error",
+        )
+      }
+      poking = false
+    }
+  }
+
+  /// The round poke button (`renderPokeButton`): Bloom's Button, round, outlined to poke, solid in the accent to poke back or undo.
+  func button(_ userId: String, _ variant: String) -> View {
+    let undo = variant == "undo"
+    Button(Icon(.hand).size(.sm))
+      .iconOnly()
+      .shape(.circle)
+      .style(variant == "poke" ? .outline : .solid)
+      .tint(variant == "poke" ? .neutral : .accent)
+      .size(.regular)
+      .disabled(poking)
+      .label(undo ? String(localized: "poke.undoAction", defaultValue: "Unpoke") : String(localized: "poke.action", defaultValue: "Poke"))
+      .onPress { poke(userId, undo: undo) }
+  }
+
+  /// The poke's extra line under the handle, when it has one.
+  func metaLine(_ text: String?) -> View? {
+    guard let line = text else { return none }
+    return ProfileCardMeta(text: line)
+  }
+
+  /// A poke's person as the row reads them.
+  func card(_ person: PokePerson) -> ProfileCardData {
+    ProfileCardData(id: person.id, username: person.username, displayName: person.displayName, avatar: person.avatar)
+  }
+
+  func row(_ entry: PokeEntry, meta: String?, variant: String) -> View {
+    ProfileCard(
+      profile: card(entry.person),
+      onPress: {
+        if let handle = profileCardHandle(card(entry.person)) { onPlace("/@\(handle)") }
+      },
+      meta: metaLine(meta),
+      accessory: button(entry.person.id, variant),
+    )
+  }
+
+  /// A section's heading (`renderSectionHeader`), Bloom's section toolbar: its title (15 bold) with its count, and "See all" / "Show less".
+  func heading(_ title: String, count: Int? = none, all: Bool = false, onToggle: (() -> Void)? = none) -> View {
+    VStack(spacing: .none) {
+      TopToolbar(
+        HStack(spacing: .none) {
+          Text(title).font(.md).weight(.bold).lines(1).shrink(.normal)
+          if let n = count, n > 0 { Text(" (\(n))").font(.md).foregroundStyle(.muted) }
+        },
+      )
+      .presentation(.section)
+      .toolbar {
+        if let toggle = onToggle {
+          Button(all ? String(localized: "pokes.showLess", defaultValue: "Show less") : String(localized: "pokes.seeAll", defaultValue: "See all"))
+          .style(.plain)
+          .tint(.accent)
+          .size(.compact)
+          .onPress { toggle() }
+        }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .xs)
+    .frame(width: .full)
+  }
+
+  /// "People you may know" (`SuggestedUsers`): its heading, then each person with Follow.
+  func suggestions() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if !people.isEmpty {
+        Text(String(localized: "pokes.peopleToFollow", defaultValue: "People you may know"))
+        .font(.md)
+        .weight(.bold)
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .xs)
+        for person in people.prefix(POKES_SUGGESTIONS) {
+          ProfileCard(
+            profile: recommendationCardData(person),
+            onPress: {
+              if let handle = profileCardHandle(recommendationCardData(person)) { onPlace("/@\(handle)") }
+            },
+            showFollowButton: true,
+          )
+          .id(person.id)
+        }
+      }
+    }
+    .padding(.top, .md)
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    let now = Date.now
+    if loading {
+      ProfileCardSkeletonList(count: 6)
+    } else if failed {
+      EmptyState(String(localized: "pokes.error.load", defaultValue: "Failed to load pokes"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "pokes.error.message", defaultValue: "Unable to fetch your pokes. Please try again."))
+      .action(Button(String.common(.retry)).onPress { Task { await load() } })
+    } else if received.isEmpty && sent.isEmpty && suggested.isEmpty {
+      VStack(spacing: .none) {
+        EmptyState(String(localized: "pokes.empty.title", defaultValue: "No pokes yet"))
+        .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(
+            localized: "pokes.empty.subtitle",
+            defaultValue: "When someone pokes you, it will show up here. Poke your followers to get started!",
+          ),
+        )
+        suggestions()
+      }
+      .frame(width: .full)
+    } else {
+      VStack(alignment: .leading, spacing: .none) {
+        if !received.isEmpty {
+          heading(String(localized: "pokes.receivedTitle", defaultValue: "Followers who poked you"))
+          for entry in received {
+            row(entry, meta: pokeMeta(entry, now: now, counted: true), variant: entry.pokedBack ? "undo" : "pokeBack").id("r:\(entry.id)")
+          }
+        }
+        if !sent.isEmpty {
+          heading(
+            String(localized: "pokes.sentTitle", defaultValue: "Followers you poked"),
+            count: sent.count,
+            all: allSent,
+            onToggle: sent.count > POKES_SENT_PREVIEW ? { allSent = !allSent } : none,
+          )
+          for entry in allSent ? sent : Array(sent.prefix(POKES_SENT_PREVIEW)) {
+            row(entry, meta: pokeMeta(entry, now: now, counted: false), variant: "undo").id("s:\(entry.id)")
+          }
+        }
+        if !suggested.isEmpty {
+          heading(
+            String(localized: "pokes.suggestedTitle", defaultValue: "Suggested"),
+            all: allSuggested,
+            onToggle: suggested.count > POKES_SUGGESTED_PREVIEW ? { allSuggested = !allSuggested } : none,
+          )
+          // No meta line: the row already shows the suggestion's @handle.
+          for entry in allSuggested ? suggested : Array(suggested.prefix(POKES_SUGGESTED_PREVIEW)) {
+            row(entry, meta: none, variant: "poke").id("g:\(entry.person.id)")
+          }
+        }
+        suggestions()
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      content().padding(.bottom, "4xl")
+    }
+    .contentGrows()
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      refreshing = true
+      Task { await load() }
+    } })
+    .topToolbar(
+      TopToolbar(String(localized: "pokes.title", defaultValue: "Pokes"))
+      .presentation(.floating)
+      .backLabel(String.common(.back))
+      .inPage(),
+    )
+    .task { await load() }
+  }
+}

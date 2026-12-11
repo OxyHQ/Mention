@@ -1,0 +1,182 @@
+// What the Starter Packs screens (`app/(app)/starter-packs/index.bloom`, `[id].tsx`, `[id]/edit.tsx`, `create.tsx`) send and read, as
+// data: the requests of `services/starterPacksService.ts`, which the tests read, and the answers' parsers. Every request goes out on
+// the reader's Mention client (`\.profileClient`); the account search of the forms is the Lists module's (`ListPeopleSearch`, Oxy's).
+
+import Cards
+import Core
+
+/// One request of the Starter Packs screens, as data: the method, the path, the query and the body.
+public struct StarterPackRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// The most accounts a pack holds (`MAX_MEMBERS`), and how long its name and description may be
+/// (`STARTER_PACK_MAX_NAME_LENGTH`, `STARTER_PACK_MAX_DESCRIPTION_LENGTH`).
+public let STARTER_PACK_MAX_MEMBERS = 150
+public let STARTER_PACK_MAX_NAME = 100
+public let STARTER_PACK_MAX_DESCRIPTION = 500
+
+func starterPackPath(_ id: String) -> String { "/starter-packs/\(percentEncoded(id))" }
+
+/// `starterPacksService.list({ mine: true })`: `GET /starter-packs?mine=true`, the reader's own packs.
+public func ownStarterPacksRequest() -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.get, path: "/starter-packs", query: ["mine": "true"])
+}
+
+/// `starterPacksService.get(id)`: `GET /starter-packs/:id`, the pack with its members hydrated.
+public func starterPackRequest(_ id: String) -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.get, path: starterPackPath(id))
+}
+
+/// The write body (`StarterPackWriteBody`): the trimmed name, the description when there is one, the members' ids.
+func starterPackBody(name: String, description: String, members: [String]) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "name": String.encode(name.trimmed()),
+    "memberOxyUserIds": Array.encode(members, { String.encode($0) }),
+  ]
+  let text = description.trimmed()
+  if !text.isEmpty { fields["description"] = String.encode(text) }
+  return jsonObject(fields)
+}
+
+/// `starterPacksService.create(...)`: `POST /starter-packs`.
+public func createStarterPackRequest(name: String, description: String, members: [String]) -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.post, path: "/starter-packs", body: starterPackBody(name: name, description: description, members: members))
+}
+
+/// `starterPacksService.update(id, ...)`: `PUT /starter-packs/:id`.
+public func updateStarterPackRequest(_ id: String, name: String, description: String, members: [String]) -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.put, path: starterPackPath(id), body: starterPackBody(name: name, description: description, members: members))
+}
+
+/// `starterPacksService.remove(id)`: `DELETE /starter-packs/:id`.
+public func deleteStarterPackRequest(_ id: String) -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.delete, path: starterPackPath(id))
+}
+
+/// `addMembers` / `removeMembers`: `POST` / `DELETE /starter-packs/:id/members` with `{ userIds }`.
+public func starterPackMembersRequest(_ id: String, _ userIds: [String], remove: Bool = false) -> StarterPackRequest {
+  StarterPackRequest(
+    method: remove ? HTTPMethod.delete : HTTPMethod.post,
+    path: "\(starterPackPath(id))/members",
+    body: jsonObject(["userIds": Array.encode(userIds, { String.encode($0) })]),
+  )
+}
+
+/// `starterPacksService.use(id)`: `POST /starter-packs/:id/use`, counted once the reader followed the pack's accounts.
+public func starterPackUseRequest(_ id: String) -> StarterPackRequest {
+  StarterPackRequest(method: HTTPMethod.post, path: "\(starterPackPath(id))/use")
+}
+
+/// Sends `request` on the reader's Mention client; a status outside 200–299 throws (`HTTPError`). A body-less answer is `null`.
+public func starterPackSend(_ request: StarterPackRequest, _ client: HTTPClient) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status == 204 { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+/// A member as the detail hydrates it (`StarterPackMember`): the shown name falls back to the handle (`displayNameOrHandle`).
+public struct StarterPackMember: Equatable {
+  public let id: String
+  public var username: String = ""
+  public var displayName: String = ""
+  public var avatar: String? = none
+}
+
+/// A pack as the API returns it (`StarterPackSummary`), the fields the screens read.
+public struct StarterPack: Equatable {
+  public let id: String
+  public var name: String = ""
+  public var description: String? = none
+  public var avatar: String? = none
+  public var ownerId: String? = none
+  public var memberIds: [String] = []
+  public var memberCount: Int = 0
+  public var memberAvatars: [String] = []
+  public var members: [StarterPackMember] = []
+  public var useCount: Int = 0
+  public var creator: StarterPackCreator? = none
+}
+
+/// `displayNameOrHandle`: the name when it is not blank, else the handle.
+func shownName(_ name: String?, _ handle: String) -> String {
+  let text = (name ?? "").trimmed()
+  return text.isEmpty ? handle : text
+}
+
+/// One pack (`id`, or a legacy `_id`); none without an id.
+public func starterPack(_ value: JSONValue) -> StarterPack? {
+  guard let node = value.object else { return none }
+  let id = node["id"]?.string ?? node["_id"]?.string ?? ""
+  if id.isEmpty { return none }
+  let ids = (node["memberOxyUserIds"]?.array ?? []).compactMap { $0.string }
+  let members: [StarterPackMember] = (node["members"]?.array ?? []).compactMap {
+    member in
+    guard let m = member.object, let memberId = m["id"]?.string, !memberId.isEmpty else { return none }
+    let username = m["username"]?.string ?? ""
+    return StarterPackMember(id: memberId, username: username, displayName: shownName(m["displayName"]?.string, username), avatar: m["avatar"]?.string)
+  }
+  let creator: StarterPackCreator? = node["creator"]?.object.map {
+    c in
+    StarterPackCreator(
+      id: c["id"]?.string,
+      username: c["username"]?.string ?? c["handle"]?.string ?? "",
+      displayName: c["displayName"]?.string ?? c["name"]?.object?["displayName"]?.string,
+      avatar: c["avatar"]?.string,
+    )
+  }
+  return StarterPack(
+    id: id,
+    name: node["name"]?.string ?? "",
+    description: node["description"]?.string,
+    avatar: node["avatar"]?.string,
+    ownerId: node["ownerOxyUserId"]?.string,
+    memberIds: ids,
+    memberCount: node["memberCount"]?.int ?? ids.count,
+    memberAvatars: (node["memberAvatars"]?.array ?? []).compactMap { $0.string },
+    members: members,
+    useCount: node["useCount"]?.int ?? 0,
+    creator: creator,
+  )
+}
+
+/// The packs of a collection answer (`{ items }`).
+public func starterPacks(_ body: JSONValue) -> [StarterPack] {
+  (body.object?["items"]?.array ?? []).compactMap { starterPack($0) }
+}
+
+/// The new use count of `POST /starter-packs/:id/use` (`{ useCount }`).
+public func starterPackUseCount(_ body: JSONValue) -> Int? { body.object?["useCount"]?.int }
+
+/// What every list of packs hands `StarterPackCard` (`starterPackCardData`): "Untitled Pack" for a nameless one.
+public func starterPackCard(_ pack: StarterPack) -> StarterPackCardData {
+  StarterPackCardData(
+    id: pack.id,
+    name: pack.name.isEmpty ? String(localized: "starterPacks.addTo.untitled", defaultValue: "Untitled Pack") : pack.name,
+    description: pack.description,
+    avatar: pack.avatar,
+    creator: pack.creator,
+    memberCount: pack.memberCount,
+    useCount: pack.useCount,
+    // The list answers the faces as Oxy file ids: their 96 renditions (`MEDIA_VARIANT_AVATAR`).
+    memberAvatars: pack.memberAvatars.compactMap { oxyImageURL($0, variant: "w96") },
+    totalMembers: pack.memberCount,
+    memberIds: pack.memberIds,
+  )
+}
+
+/// The detail's count line: "N account(s)", and " · Used by N person/people" once used.
+public func starterPackCountLine(members: Int, uses: Int) -> String {
+  let accounts = String(localized: "starterPacks.accountCount", count: members, args: ["count": "\(members)"], defaultValue: members == 1 ? "{count} account" : "{count} accounts")
+  if uses <= 0 { return accounts }
+  return "\(accounts) · \(String(localized: "starterPacks.usedBy", count: uses, args: ["count": uses.compact(rounding: .towardZero, locale: "en")], defaultValue: uses == 1 ? "Used by {count} person" : "Used by {count} people"))"
+}
+
+/// The editor's "N spot(s) left" under the members' heading.
+public func starterPackSpotsLeft(_ count: Int) -> String {
+  let left = max(STARTER_PACK_MAX_MEMBERS - count, 0)
+  return String(localized: "starterPacks.spotsLeft", count: left, args: ["count": "\(left)"], defaultValue: left == 1 ? "{count} spot left" : "{count} spots left")
+}

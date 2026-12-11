@@ -1,0 +1,71 @@
+// Whether an account wears the gold reputation check (`hooks/useReputationCheck.ts`): one read of
+// `GET /profile/badge/:accountId` per account, shared by every name on screen that asks about it.
+// The TS hook is a react-query cache keyed by account id; this is the same cache as a store, so a
+// feed of fifty posts by one account makes one request, not fifty.
+
+/// `GET /profile/badge/:accountId`'s answer: `enabled` is whether the server shows the check at
+/// all, `gold` whether this account wears it.
+struct ReputationCheck: Codable, Equatable {
+  var enabled: Bool = false
+  var gold: Bool = false
+}
+
+/// The answer in the API's envelope.
+struct ReputationCheckAnswer: Codable, Equatable {
+  var data: ReputationCheck? = none
+}
+
+/// How long an answer is fresh (`staleTime` of the hook): a name drawn again inside it reuses it.
+let REPUTATION_CHECK_FRESH_MS = 30000.0
+
+@Observable
+public final class ReputationChecks {
+  /// The app's one cache.
+  public static let shared = ReputationChecks()
+
+  /// Whether each account wears the gold check, by account id; absent until the first answer. A
+  /// failed read is `false`: the seal, as the hook's `isError` draws it.
+  public private(set) var gold: [String: Bool] = [:]
+
+  /// When each account was last asked (milliseconds), so a name that draws again while the answer
+  /// is fresh, or while it is in flight, asks nothing. A failed read is not retried inside the
+  /// window either (`retry: false`).
+  @ObservationIgnored private var asked: [String: Double] = [:]
+
+  /// Mention's API as the reader (the session's client, which the root hands over with `connect`); none until then, and nothing is asked.
+  public private(set) var client: HTTPClient? = none
+
+  /// The root hands over the session's client once (`MentionSession.client`), as it does to `EntityFollowStore`.
+  public func connect(_ client: HTTPClient) {
+    self.client = client
+  }
+
+  private func set(_ accountId: String, _ wearsIt: Bool) {
+    var next = gold
+    next[accountId] = wearsIt
+    gold = next
+  }
+
+  /// Reads the account's check unless it was read lately: one request for every name of it. Before the root connects the session's client
+  /// nothing is asked (a name's task asks again once it is: it keys on `connected`).
+  public func read(_ accountId: String) async {
+    guard let reader = self.client else { return }
+    if accountId.isEmpty { return }
+    let now = Date().millisecondsSince1970
+    if let last = asked[accountId] { if now - last < REPUTATION_CHECK_FRESH_MS { return } }
+    asked[accountId] = now
+    do {
+      let answer = try await reader.get(
+        "/profile/badge/\(percentEncoded(accountId))",
+        as: ReputationCheckAnswer.self,
+      )
+      set(accountId, answer.data?.gold ?? false)
+    } catch { set(accountId, false) }
+  }
+
+  /// Reads the account's check again now (`invalidateQueries` after the gold switch is saved).
+  public func refresh(_ accountId: String) async {
+    asked.removeValue(forKey: accountId)
+    await read(accountId)
+  }
+}

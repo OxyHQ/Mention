@@ -1,0 +1,336 @@
+// The feeds directory (`app/(app)/feeds.tsx` with no TS): `/feeds`. The built-in feeds, the live trends as feeds under
+// them, the public custom feeds with their search, and the reader's own feeds. One source for the web and Android.
+//
+// Its rows are the screen's own (`PresetRow`, `TrendFeedRow`, `FeedRow`): the 36 glyph or avatar, the title over its muted lines, 12
+// above and below and a hairline under, in the page's 16 inset. A row opens the feed: a built-in feed or a trend by its descriptor
+// (`/feeds/view/<descriptor>`), a custom feed at `/feeds/<id>`.
+//
+// Signed in, every row has its pin button beside it (`canEdit`: the reader's saved feeds, `FeedPins`), and the toolbar has Create
+// feed (`/feeds/new`; the original's page FAB, which the shell has no slot for). A signed-out reader gets neither, as in the original.
+// Not here yet: a minor's account being offered no ranked feed (`useAgeProtections`), the trends the reader hid on another screen
+// (the trends store), the accent folding of the search (`foldSearchText`: it compares lowercased), pull to refresh.
+
+import Cards
+import Core
+import Feed
+import Profile
+import Search
+import Session
+import Trends
+
+/// How many live trends the directory offers (`TREND_FEED_LIMIT`): enough to say what is happening, the trending
+/// page is one tap away for the rest.
+private let feedsTrendLimit = 5
+
+/// The rows' glyph circle and avatar (`w-9 h-9`, `size={36}`).
+private let feedsRowSizes = defineTokens({ space: { glyph: 36, lastHeading: 28, endRoom: 80 }, avatarSize: { row: 36 } })
+
+/// A built-in feed's glyph (`PRESET_ICONS`), in a 36 circle: Bloom's Remix icons, the catalog's Lucide names mapped.
+func presetFeedIcon(_ id: String) -> View {
+  ZStack {
+    if id == "following" {
+      Icon(.group).size(.md).foreground(.primary)
+    } else if id == "trending" {
+      Icon(.fire).size(.md).foreground(.primary)
+    } else if id == "explore" {
+      Icon(.earth).size(.md).foreground(.primary)
+    } else if id == "mutuals" {
+      Icon(.userCommunity).size(.md).foreground(.primary)
+    } else if id == "friends_popular" {
+      Icon(.heart).size(.md).foreground(.primary)
+    } else if id == "trend" {
+      Icon(.lineChart).size(.md).foreground(.primary)
+    } else {
+      Icon(.sparkling).size(.md).foreground(.primary)
+    }
+  }
+  .frame(width: feedsRowSizes.space.glyph, height: feedsRowSizes.space.glyph)
+  .background(.mutedFill)
+  .corner(.full)
+}
+
+/// A row of the directory (`styles.feedRow`): the leading 36, 12 from the text, 12 above and below, a hairline under; the row's body
+/// opens the feed and the pin button, when there is one, is its own press beside it.
+func feedsRow(_ leading: View, _ text: View, onPress: () -> Unit, pin: View? = none) -> View {
+  HStack(alignment: .center, spacing: .md) {
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        leading
+        text.flex("1")
+      }
+    }
+    .style(.plain)
+    .flex("1")
+    .onPress { onPress() }
+    if let pin { pin }
+  }
+  .padding(.vertical, .md)
+  .border(.border, "0.5", .bottom)
+}
+
+/// A row's title (`text-[15px] font-semibold`, one line).
+func feedsRowTitle(_ title: String) -> View {
+  Text(title).font(.md).weight(.semibold).lines(1)
+}
+
+/// A row's muted line (`text-[13px] leading-[18px] text-muted-foreground`).
+func feedsRowLine(_ text: String, lines: Int = 1) -> View {
+  Text(text).font(.sm).leading("18px").foreground(.muted).lines(lines)
+}
+
+public struct FeedsScreen: View {
+  /// Opens a feed, a trend's feed or the feed settings: the host maps the link to its own route.
+  let onOpen: (MentionLink) -> Unit
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  private let pins = FeedPins.shared
+
+  @State private var publicFeeds: [ProfileCollectionCard] = []
+  @State private var myFeeds: [ProfileCollectionCard] = []
+  @State private var trends: [Trend] = []
+  @State private var loading = true
+  @State private var failed = false
+  @State private var query = ""
+  @State private var attempt = 0
+
+  /// The built-in feeds this reader is offered: the ones relative to an account (`requiresAuth`) need one.
+  func presets() -> [PresetFeed] {
+    presetFeeds().filter { session.signedIn || !$0.requiresAuth }
+  }
+
+  /// The public feeds the search keeps: a match in the title, the description or the owner's handle.
+  func filtered() -> [ProfileCollectionCard] {
+    let term = query.trimmed().lowercased()
+    if term.isEmpty { return publicFeeds }
+    return publicFeeds.filter {
+      card in
+      guard let feed = card.feed else { return false }
+      return feed.displayName.lowercased().contains(term) ||
+        (feed.description ?? "").lowercased().contains(term) ||
+        (feed.creator?.username ?? "").lowercased().contains(term)
+    }
+  }
+
+  /// The pin button of a row (`PinButton`), signed in only (`canEdit`).
+  func pin(_ key: String, _ descriptor: String, _ name: String) -> View? {
+    if !pins.canEdit { return none }
+    let pinned = pins.isPinned(key)
+    return FeedPinButton(
+      pinned: pinned,
+      label: pinned
+        ? String(localized: "feeds.unpinNamed", args: ["name": name], defaultValue: "Unpin {name}")
+        : String(localized: "feeds.pinNamed", args: ["name": name], defaultValue: "Pin {name}"),
+      onPress: { pins.toggle(key, descriptor: descriptor, client) },
+    )
+  }
+
+  /// A feed by its descriptor (`/feeds/view/<descriptor>`): the viewer reads it without pinning it.
+  func openDescriptor(_ descriptor: String) {
+    onOpen(.place(path: feedAddress(descriptor)))
+  }
+
+  /// A trend opens as the feed of its term (`trend|<term>`), the press counted on the feeds surface.
+  func openTrend(_ trend: Trend, rank: Int) {
+    reportTrendPress(
+      client: client,
+      type: trend.type.rawValue,
+      surface: "feeds",
+      rank: rank,
+      recId: trend.recId,
+    )
+    openDescriptor("trend|\(trend.text)")
+  }
+
+  /// A trend's line: how many people post about it, when that is known.
+  func trendLine(_ trend: Trend) -> String {
+    if let people = trend.authorCount, people > 0 {
+      return String(
+        localized: "feeds.trending.people",
+        count: Int(people),
+        defaultValue: "{count} people posting",
+      )
+    }
+    return String(localized: "feeds.trending.subtitle", defaultValue: "A live conversation")
+  }
+
+  /// A section's heading (`text-[15px] font-bold`, `mt-2`/`mt-6`/`mt-7 mb-1`), in the page's inset with the rows.
+  func heading(_ title: String, place: Int = 1) -> View {
+    let text = Text(title).font(.md).weight(.bold).padding(.bottom, .xs)
+    if place == 0 {
+      text.padding(.top, .sm)
+    } else if place == 2 {
+      text.padding(.top, feedsRowSizes.space.lastHeading)
+    } else {
+      text.padding(.top, "2xl")
+    }
+  }
+
+  /// A custom feed's line (`FeedRow`): `@owner`, its members and its likes.
+  func customByline(_ feed: FeedCardData) -> String {
+    var line = ""
+    if let owner = feed.creator?.username { line = "@\(owner)" }
+    if let members = feed.memberCount, members > 0 {
+      line += " · \(String(localized: "feeds.memberCount", count: members, args: ["count": members.compact(rounding: .towardZero, locale: "en")], defaultValue: members == 1 ? "{count} member" : "{count} members"))"
+    }
+    if let likes = feed.likeCount, likes > 0 {
+      line += " · \(String(localized: "feeds.likeCount", count: likes, args: ["count": likes.compact(rounding: .towardZero, locale: "en")], defaultValue: likes == 1 ? "{count} like" : "{count} likes"))"
+    }
+    return line
+  }
+
+  /// A custom feed (`FeedRow`): its avatar, the title, the owner's line and, under it, the description on up to two lines.
+  func customRow(_ card: ProfileCollectionCard) -> View {
+    VStack(spacing: .none) {
+      if let feed = card.feed {
+        feedsRow(
+          Avatar(oxyImageURL(feed.avatar, variant: "thumb") ?? "", { name: feed.displayName }).size(feedsRowSizes.avatarSize.row),
+          VStack(alignment: .leading, spacing: .xxs) {
+            feedsRowTitle(feed.displayName)
+            Text(customByline(feed)).font(.sm).foreground(.muted).lines(1)
+            if let description = feed.description, !description.isEmpty { feedsRowLine(description, lines: 2) }
+          },
+          onPress: { onOpen(.place(path: card.path)) },
+          pin: pin(customFeedPinKey(feed.id), customFeedDescriptor(feed.id), feed.displayName),
+        )
+      }
+    }
+  }
+
+  func discover() -> View {
+    let shown = filtered()
+    VStack(spacing: .none) {
+      heading(String(localized: "feeds.discoverNew.title", defaultValue: "Discover New Feeds"))
+      Search($query)
+      .label(String(localized: "feeds.searchPlaceholder", defaultValue: "Search feeds"))
+      .onClearText { query = "" }
+      .padding(.top, .sm)
+      .padding(.bottom, .xs)
+      if loading && publicFeeds.isEmpty {
+        ProfileCollectionSkeleton(tab: "feeds")
+      } else if failed && publicFeeds.isEmpty {
+        EmptyState(String(localized: "feed.empty.title", defaultValue: "Couldn't load posts"))
+        .style(.compact)
+        .action(
+          Button(Text(String.common(.retry))).onPress {
+            attempt += 1
+          },
+        )
+      } else if shown.isEmpty {
+        if query.trimmed().isEmpty {
+          EmptyState(String(localized: "marketplace.emptyTitle", defaultValue: "No feeds found"))
+          .style(.compact)
+        } else {
+          EmptyState(String(localized: "marketplace.emptyTitle", defaultValue: "No feeds found"))
+          .style(.compact)
+          .description(
+            String(
+              localized: "marketplace.emptySearchSubtitle",
+              defaultValue: "Try a different search term or category",
+            ),
+          )
+        }
+      } else {
+        for card in shown { customRow(card).id(card.path) }
+      }
+    }
+  }
+
+  var body: some View {
+    let offered = presets()
+    ScrollView {
+      VStack(spacing: .none) {
+        heading(String(localized: "feeds.presets.title", defaultValue: "Built-in feeds"), place: 0)
+        for preset in offered {
+          feedsRow(
+            presetFeedIcon(preset.id),
+            VStack(alignment: .leading, spacing: .xxs) {
+              feedsRowTitle(preset.label)
+              feedsRowLine(preset.description, lines: 2)
+            },
+            onPress: { openDescriptor(preset.id) },
+            pin: pin(preset.id, preset.id, preset.label),
+          )
+          .id(preset.id)
+        }
+        // The live trends, under the curated feeds and never above them.
+        if !trends.isEmpty {
+          heading(String(localized: "feeds.trending.title", defaultValue: "Trending now"))
+          for (index, trend) in trends.enumerated() {
+            feedsRow(
+              presetFeedIcon("trend"),
+              VStack(alignment: .leading, spacing: .xxs) {
+                feedsRowTitle(trend.displayName)
+                feedsRowLine(trendLine(trend))
+              },
+              onPress: { openTrend(trend, rank: index + 1) },
+              pin: pin("trend:\(trend.text)", "trend|\(trend.text)", trend.displayName),
+            )
+            .id(trend.id)
+          }
+        }
+        discover()
+        if !myFeeds.isEmpty {
+          heading(String(localized: "feeds.yourFeeds.title", defaultValue: "Your Feeds"), place: 2)
+          for card in myFeeds { customRow(card).id("mine-\(card.path)") }
+        }
+      }
+      // `scrollContent`'s 16 at the sides, and the `h-20` room after the last row.
+      .padding(.horizontal, .lg)
+      .padding(.bottom, feedsRowSizes.space.endRoom)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "feeds.title", defaultValue: "Feeds"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .toolbar(
+          HStack(spacing: .none) {
+            if pins.canEdit {
+              Button(Icon(.add))
+              .shape(.circle)
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { onOpen(.place(path: "/feeds/new")) }
+              .label(String(localized: "feeds.create.title", defaultValue: "Create feed"))
+            }
+            Button(Icon(.settings3))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onOpen(.place(path: "/settings/feed")) }
+            .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
+          },
+        )
+        .inPage(),
+    )
+    // The public feeds, and the reader's own when signed in (`GET /feeds?mine=true`), which the public list leaves out.
+    .task(id: "\(attempt)|\(session.signedIn)") {
+      loading = true
+      failed = false
+      let mine: [ProfileCollectionCard] = session.signedIn ? (await customFeedCards(client, ["mine": "true"]) ?? []) : []
+      if let all = await customFeedCards(client, ["publicOnly": "true"]) {
+        let mineIds = Set(mine.compactMap { $0.feed?.id })
+        publicFeeds = all.filter { !mineIds.contains($0.feed?.id ?? "") }
+        myFeeds = mine
+      } else {
+        failed = true
+      }
+      loading = false
+    }
+    // The reader's saved feeds, for the pins (`useFeedPreferences`), read once per account.
+    .task(id: session.accountId ?? "") { await pins.load(client) }
+    // The live trends in the reader's language (the trends store's read); a failed read leaves the section out.
+    .task(id: locale.identifier) {
+      do {
+        let page = try await fetchTrends(
+          client: client,
+          languages: locale.identifier == "" ? [] : [locale.identifier],
+        )
+        trends = Array(page.trends.prefix(feedsTrendLimit))
+      } catch { if isCancelled(error) { return } }
+    }
+  }
+}

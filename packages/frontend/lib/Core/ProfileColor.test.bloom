@@ -1,0 +1,22 @@
+// A profile's colour as the screen's claim (`resolveProfileColor`): a preset by name, a seed by hex, and none for no colour, so the app's own
+// colour cascades into a profile that has none instead of a fixed blue.
+
+import Core
+
+test("a profile with no colour claims none: the app's colour reaches its screens") {
+  #expect(profilePreset(none) == none)
+  #expect(profileSeed(none) == none)
+  #expect(profilePreset("not-a-preset") == none)
+}
+
+test("a preset name is that preset, amber is yellow, in any case") {
+  #expect(profilePreset("teal") == "teal")
+  #expect(profilePreset(" Amber ") == "yellow")
+  #expect(profileSeed("teal") == none)
+}
+
+test("a hex is a seed over no preset, #rgb widened") {
+  #expect(profilePreset("#ff6a00") == none)
+  #expect(profileSeed("#FF6A00") == "#ff6a00")
+  #expect(profileSeed("#f60") == "#ff6600")
+}

@@ -1,0 +1,244 @@
+// A video's transcript (YouTube's "Show transcript"), read from its caption tracks (Oxy's WebVTT, `WatchVideoSource.captions`): a row per
+// line with the time it starts, a search that keeps the lines holding its words, and the language among the tracks when there are several
+// (the reader's own first). A line pressed moves the watch page's player there (`WatchState.seek`). On a wide window it sits on the page
+// under the description, which scrolls it; on a phone it is a sheet over the page, its list scrolling inside it.
+
+import Core
+import Media
+import MediaParts
+import Profile
+
+/// A line of a transcript: its place in the list, where it starts and ends (seconds) and its words.
+public struct TranscriptCue: Equatable, Identifiable {
+  public let id: String
+  public let start: Double
+  public let end: Double
+  public let text: String
+}
+
+/// A WebVTT time ("01:02:03.500", "02:03.500") in seconds; none when it is not one.
+public func vttSeconds(_ stamp: String) -> Double? {
+  let parts = stamp.trimmingStart().trimmingEnd().components(separatedBy: ":")
+  if parts.count < 2 || parts.count > 3 { return none }
+  var total = 0.0
+  for part in parts {
+    guard let n = Double(part) else { return none }
+    if n < 0 { return none }
+    total = total * 60 + n
+  }
+  return total
+}
+
+/// A cue's line as words: its markup (`<v Nate>`, `<i>`, `<c.yellow>`, a time) left out, the entities WebVTT writes read as text.
+public func vttPlain(_ line: String) -> String {
+  var out = line
+  if let tags = try? Regex.compile("<[^>]*>", flags: "g") { out = tags.replacing(in: out, with: "") }
+  for (entity, text) in [("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", " "), ("&lrm;", ""), ("&rlm;", ""), ("&amp;", "&")] {
+    out = out.components(separatedBy: entity).joined(separator: text)
+  }
+  return out.trimmingStart().trimmingEnd()
+}
+
+/// A WebVTT file's cues, in order: each one's times and its lines joined. A cue with no words is left out, and one that only repeats
+/// the line before it (speech-to-text's rolling lines) runs on from it instead.
+public func parseWebVTT(_ text: String) -> [TranscriptCue] {
+  let lines = text.components(separatedBy: "\n").map { $0.trimmingEnd() }
+  var cues: [TranscriptCue] = []
+  var i = 0
+  while i < lines.count {
+    let line = lines[i]
+    i += 1
+    if !line.contains("-->") { continue }
+    let halves = line.components(separatedBy: "-->")
+    // The end's time is followed by the cue's settings ("00:05.000 align:start position:10%").
+    let endWord = halves.count > 1 ? (halves[1].trimmingStart().components(separatedBy: " ").first ?? "") : ""
+    var words: [String] = []
+    while i < lines.count && !lines[i].trimmingStart().isEmpty {
+      let plain = vttPlain(lines[i])
+      if !plain.isEmpty { words.append(plain) }
+      i += 1
+    }
+    guard let start = vttSeconds(halves[0]), let end = vttSeconds(endWord) else { continue }
+    let joined = words.joined(separator: " ")
+    if joined.isEmpty { continue }
+    if let last = cues.last, last.text == joined {
+      cues[cues.count - 1] = TranscriptCue(id: last.id, start: last.start, end: end, text: last.text)
+      continue
+    }
+    cues.append(TranscriptCue(id: "\(cues.count)", start: start, end: end, text: joined))
+  }
+  return cues
+}
+
+/// The lines holding `query`'s words (case aside); all of them for an empty query.
+public func transcriptMatches(_ cues: [TranscriptCue], query: String) -> [TranscriptCue] {
+  let wanted = query.trimmingStart().trimmingEnd().lowercased()
+  if wanted.isEmpty { return cues }
+  return cues.filter { $0.text.lowercased().contains(wanted) }
+}
+
+/// Which of the tracks a reader of `language` reads first: the same tag, else the same language, else the first.
+public func transcriptTrack(_ captions: [VideoCaption], language: String) -> Int {
+  if captions.isEmpty { return -1 }
+  let want = language.lowercased()
+  if let exact = captions.firstIndex(where: { $0.lang.lowercased() == want }) { return exact }
+  let base = want.components(separatedBy: "-").first ?? want
+  if let same = captions.firstIndex(where: { ($0.lang.lowercased().components(separatedBy: "-").first ?? "") == base }) { return same }
+  return 0
+}
+
+public struct WatchTranscript: View {
+  let postId: String
+  let captions: [VideoCaption]
+  /// The panel's close (a sheet closes by its handle, its backdrop and Escape).
+  var onClose: (() -> Void)? = none
+  /// Part of the page (a wide window): no scroller of its own.
+  var inline: Bool = false
+
+  @Environment(\.locale) private var locale
+  private let state = WatchState.shared
+  /// The track read (-1 until chosen: the reader's language).
+  @State private var chosen: Int = -1
+  @State private var cues: [TranscriptCue] = []
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var query: String = ""
+
+  func track() -> Int { chosen >= 0 && chosen < captions.count ? chosen : transcriptTrack(captions, language: locale.identifier) }
+
+  /// The chosen track's file, read and parsed.
+  func read() async {
+    let at = track()
+    cues = []
+    failed = false
+    loading = true
+    guard at >= 0, let url = URL.parse(captions[at].url) else {
+      loading = false
+      failed = true
+      return
+    }
+    do {
+      let reply = try await HTTPClient(baseURL: url).send(.get, "")
+      cues = parseWebVTT(reply.text)
+    } catch {
+      failed = true
+    }
+    loading = false
+  }
+
+  /// The language, when there are several.
+  func languageMenu() -> View {
+    if captions.count > 1 {
+      Menu(
+        Button(Icon(.translate2), Text(captions[max(0, track())].label ?? captions[max(0, track())].lang))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact),
+      ) {
+        Section {
+          for (i, caption) in captions.enumerated() { Item(caption.label ?? caption.lang).tag("\(i)") }
+        }
+        .selection(Binding(get: "\(track())", set: { value in chosen = Int(value) ?? 0 }))
+      }
+      .menuStyle(.dropdown)
+      .label(String(localized: "watch.transcript.language", defaultValue: "Transcript language"))
+    } else {
+      EmptyView()
+    }
+  }
+
+  func title() -> String { String(localized: "watch.transcript.title", defaultValue: "Transcript") }
+
+  /// On the page: the title, the language and the panel's close, a row of the page's.
+  func pageRow() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Text(title())
+      .font(.md)
+      .weight(.bold)
+      .foregroundStyle(.foreground)
+      .headingLevel(2)
+      .grow()
+      languageMenu()
+      if let close = onClose {
+        Button(Icon(.close))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
+        .label(String.common(.close))
+        .onPress { close() }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  /// The lines, or the skeleton while the file is read, or why there are none.
+  func rows() -> View {
+    let shown = transcriptMatches(cues, query: query)
+    VStack(alignment: .leading, spacing: .none) {
+      if loading {
+        VStack(alignment: .leading, spacing: .md) {
+          Skeleton("box").frame(width: "4/5", height: "14")
+          Skeleton("box").frame(width: "3/5", height: "14")
+          Skeleton("box").frame(width: "2/3", height: "14")
+          Skeleton("box").frame(width: "1/2", height: "14")
+        }
+        .padding(.all, .lg)
+      } else if failed || cues.isEmpty {
+        EmptyState(String(localized: "watch.transcript.failed", defaultValue: "Couldn’t load the transcript"))
+        .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await read() } })
+        .padding(.all, .lg)
+      } else if shown.isEmpty {
+        Text(String(localized: "watch.transcript.noMatches", defaultValue: "No lines match your search"))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .padding(.all, .lg)
+      } else {
+        for cue in shown {
+          // A line pressed moves the player to it.
+          ListItem()
+          .content(Text(cue.text).font(.sm).leading("20px").foregroundStyle(.foreground))
+          .prefix(Text(mediaDuration(cue.start)).font(.sm).weight(.semibold).foregroundStyle(.muted).monospacedDigit())
+          .density(.compact)
+          .onPress { state.seek(postId, to: cue.start) }
+          .label(String(localized: "watch.transcript.seek", args: ["time": mediaDuration(cue.start)], defaultValue: "Play from {time}"))
+          .id(cue.id)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func search() -> View {
+    Search($query)
+    .placeholder(String(localized: "watch.transcript.search", defaultValue: "Search transcript"))
+    .onClearText { query = "" }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .sm)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if inline {
+        pageRow()
+        search()
+        rows()
+      } else {
+        // In a sheet: its toolbar (Bloom's one, ADR 0018 of Bloom) is the title, the language, then the sheet's close.
+        VStack(alignment: .leading, spacing: .none) {
+          search()
+          ScrollView { rows() }.grow().shrink(.normal)
+        }
+        .frame(width: .full, height: .full)
+        .topToolbar(TopToolbar(title()).toolbar { languageMenu() })
+        // The screen is the column's width, whatever the column aligns its views to.
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+    .when(!inline) { v in v.frame(height: .full) }
+    .task(id: "\(postId)|\(track())") { await read() }
+  }
+}

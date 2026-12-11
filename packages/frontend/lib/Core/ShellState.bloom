@@ -1,0 +1,108 @@
+// The app shell's state: the compact drawer (the sidebar over the screen below `lg`) and whether Deck mode is on.
+// One store, so a screen's toolbar button and the shell never disagree (`useAppShell()` and `deckEnabled` of the React app).
+// The columns themselves, their order, widths and history, are BloomUI's `DeckState`, saved by Bloom under a key.
+
+/// What is saved of the shell: the Deck mode of each viewer (`layoutModes` of `mention:deck:workspace`) and the viewer the last session ended with.
+struct ShellRecord: Codable, Equatable {
+  var modes: [String: Bool]
+  var viewer: String
+  /// The viewers who opened Deck as their home screen (`homeScreen` of the workspace).
+  var homes: [String: Bool] = [:]
+  /// The viewers who turned the workspace's sync off (`syncEnabled`, on until chosen).
+  var unsynced: [String: Bool] = [:]
+}
+
+@Observable
+public final class ShellState {
+  public static let shared = ShellState()
+
+  public var drawerOpen: Bool = false
+  /// Deck mode is on (`deckEnabled`, device-local, kept for each viewer): the main slot is the columns, from `lg`.
+  public var deck: Bool = false
+  /// Whose workspace this is: `user:<id>`, or `anonymous` (`useDeckSync`'s `viewer`). Until the session says who it is, the viewer the last session ended with: the layout of a
+  /// reload is the one it had, drawn from the first frame, and it changes only if the session turns out to be somebody else.
+  public private(set) var viewer: String = "anonymous"
+  /// Deck is this viewer's home screen (`homeScreen`, desktop web): opening `/` in a window from `lg` turns Deck mode on (`DeckHomeEntry`).
+  public private(set) var homeScreen: Bool = false
+
+  /// Whether the workspace is saved to the account and shared between devices (`syncEnabled`, on until the viewer turns it off in the Deck settings).
+  public private(set) var syncEnabled: Bool = true
+  /// How the sync stands (`DeckSyncStatus`: local, loading, saving, saved, error): what the Deck settings say under the switch.
+  public private(set) var syncStatus: String = "local"
+
+  private let store = KeyValueStore(name: "mention.shell")
+  private var modes: [String: Bool] = [:]
+  private var homes: [String: Bool] = [:]
+  private var unsynced: [String: Bool] = [:]
+
+  public init() {
+    if let saved = store.value(ShellRecord.self, for: "record") {
+      modes = saved.modes
+      homes = saved.homes
+      unsynced = saved.unsynced
+      syncEnabled = !(saved.unsynced[saved.viewer] ?? false)
+      viewer = saved.viewer
+      deck = saved.modes[saved.viewer] ?? false
+      homeScreen = saved.homes[saved.viewer] ?? false
+    }
+  }
+
+  public func toggleDrawer() { drawerOpen = !drawerOpen }
+
+  public func closeDrawer() { drawerOpen = false }
+
+  /// The mode of the viewer in front (`setDeckEnabled`), kept for that viewer.
+  public func setDeck(_ on: Bool) {
+    deck = on
+    modes[viewer] = on
+    save()
+  }
+
+  /// Deck as the home screen, kept for the viewer in front; turned off, it turns Deck mode off too (`setHomeScreen`).
+  public func setHomeScreen(_ on: Bool) {
+    homeScreen = on
+    homes[viewer] = on
+    if !on {
+      deck = false
+      modes[viewer] = false
+    }
+    save()
+  }
+
+  /// Sync on or off for the viewer in front (`setSyncEnabled`), kept for that viewer; `DeckSync` sends the change to the account.
+  public func setSyncEnabled(_ on: Bool) {
+    syncEnabled = on
+    unsynced[viewer] = !on
+    save()
+  }
+
+  /// A change of the workspace the account holds (another device's `homeScreen`, a received `syncEnabled`), taken as it came: kept, not sent back.
+  public func receive(homeScreen on: Bool?, syncEnabled sync: Bool) {
+    if let home = on, home != homeScreen {
+      homeScreen = home
+      homes[viewer] = home
+    }
+    syncEnabled = sync
+    unsynced[viewer] = !sync
+    save()
+  }
+
+  /// How the sync stands (`setStatus`).
+  public func setSyncStatus(_ status: String) { syncStatus = status }
+
+  /// The session says who is in front (`useDeckSync`'s `activate`): the Deck mode they last had. Returns whether the viewer changed.
+  public func activate(_ next: String) -> Bool {
+    if next == viewer { return false }
+    viewer = next
+    deck = modes[next] ?? false
+    homeScreen = homes[next] ?? false
+    syncEnabled = !(unsynced[next] ?? false)
+    syncStatus = next == "anonymous" ? "local" : "loading"
+    save()
+    return true
+  }
+
+  private func save() {
+    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer, homes: homes, unsynced: unsynced), for: "record")
+  }
+}

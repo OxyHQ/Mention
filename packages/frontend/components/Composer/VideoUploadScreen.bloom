@@ -1,0 +1,497 @@
+// `/video-upload` (`app/(app)/video-upload.bloom`): uploading a video in the app, never on mention.org. Signed out, the sign-in page;
+// signed in, the original's form grown as Watch's roadmap asks:
+// - no file yet: the prompt to choose one (the system's picker, videos only) and, where Mention+ is enforced, the plan's limits;
+// - a file: its card (the video itself, its name and size, the upload's phase and share, Cancel, and Try again after a failure, which
+//   resumes), then the title (the file's name offered), the description (its timestamps make chapters), where it will show (Clips
+//   for a tall video, Watch for a wide one, by its frame) and who sees it;
+// - the bottom toolbar as the composer's: when it goes out (the composer's schedule sheet), who may reply, the warning, and Publish,
+//   pressable once the upload is done and the title says something. Publishing opens the video where it shows, processing first.
+//
+// Back with a file picked asks before the upload is discarded.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import OxyAccountCenter
+import Profile
+import Session
+import StoryMaker
+
+/// The upload screen for whoever is reading: the session decides (`SessionGate`), and a sign-in in Oxy's dialog redraws.
+public struct VideoUploadScreen: View {
+  var body: some View {
+    SessionGate(
+      title: String(localized: "videos.upload", defaultValue: "Upload video"),
+      label: String(localized: "videoUpload.signIn", defaultValue: "Sign in to upload videos"),
+      description: String(
+        localized: "videoUpload.signInDesc",
+        defaultValue: "You need to be signed in to upload and publish a video.",
+      ),
+      illustration: JournalIllustration(size: EMPTY_STATE_ART),
+      pending: ComposeSkeleton(),
+    ) {
+      VideoUploadEditor()
+    }
+  }
+}
+
+/// The preview's height: the video fits inside it on black, whatever its shape (a box sized by the video's own ratio under a
+/// height cap, with the player's controls, lays itself out again without end).
+let VIDEO_UPLOAD_PREVIEW_HEIGHT = 240.0
+
+/// The signed-in form.
+struct VideoUploadEditor: View {
+  @State private var store = VideoUploadStore()
+  @State private var scheduling: Bool = false
+  /// Mention+'s switch and the reader's plan (`GET /plus/features`), for the limits line.
+  @State private var plus: JSONValue? = none
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  /// Back: a picked file is not discarded without asking.
+  func leave() {
+    if !store.holdsWork {
+      dismiss()
+      return
+    }
+    Task {
+      let sure = await confirm(
+        title: String(localized: "videoUpload.discardTitle", defaultValue: "Discard this video?"),
+        message: String(
+          localized: "videoUpload.discardMessage",
+          defaultValue: "The upload stops and what you wrote is lost.",
+        ),
+        confirmLabel: String(localized: "common.discard", defaultValue: "Discard"),
+        cancelLabel: String(localized: "videoUpload.keepEditing", defaultValue: "Keep editing"),
+        destructive: true,
+      )
+      if sure {
+        store.discard()
+        dismiss()
+      }
+    }
+  }
+
+  func publish() {
+    Task {
+      if let address = await store.publish(client) {
+        await store.applyCover(session.account)
+        replace(href: address)
+      }
+    }
+  }
+
+  /// The plan's limits (`videos.freeUploadLimits`, `videos.plusUploadLimits`) where Mention+ is enforced; none elsewhere.
+  func limits() -> String? {
+    guard plus?["enforced"]?.bool == true else { return none }
+    return plus?["hasPlus"]?.bool == true ? String(
+      localized: "videos.plusUploadLimits",
+      defaultValue: "Upload videos up to 20 minutes and 1080p.",
+    ) : String(
+      localized: "videos.freeUploadLimits",
+      defaultValue: "Upload videos up to 3 minutes and 720p.",
+    )
+  }
+
+  func toolbar() -> View {
+    TopToolbar(String(localized: "videos.upload", defaultValue: "Upload video"))
+    .presentation(.floating)
+    .titleAlign(.center)
+    .onBack { leave() }
+    .inPage()
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .xl) {
+        if let picked = store.document {
+          VideoUploadCard(
+            store: store,
+            document: picked,
+            onCancel: { store.discard() },
+            onRetry: { store.upload(session.account) },
+            onReplace: { Task { await store.choose(session.account) } },
+          )
+          // The cover, a frame of the video (Instagram's cover picker), once its length is known.
+          if (store.video?.duration ?? 0.0) > 0.0 { VideoUploadCover(store: store, document: picked) }
+          VideoUploadDetails(store: store)
+        } else {
+          VideoUploadPrompt(
+            choosing: store.choosing,
+            limits: limits(),
+            onChoose: { Task { await store.choose(session.account) } },
+          )
+        }
+      }
+      .frame(width: .full)
+      .padding(.all, .lg)
+    }
+    .documentTitle(String(localized: "videos.upload", defaultValue: "Upload video"))
+    .testID("video-upload-screen")
+    .topToolbar(toolbar())
+    .bottomToolbar(
+      VideoUploadFooter(store: store, onSchedule: { scheduling = true }, onPublish: { publish() }),
+      { placement: "inline", keyboard: "follow" },
+    )
+    .replacesBottomBar()
+    .sheet(
+      scheduling,
+      {
+        BottomSheet {
+          ComposeScheduleSheet(
+            scheduledAt: store.draft.scheduledAt,
+            onSelect: { date in
+              store.setSchedule(date)
+              scheduling = false
+            },
+            onClear: {
+              store.setSchedule(none)
+              scheduling = false
+            },
+            onClose: { scheduling = false },
+          )
+        }
+      },
+      { onDismiss: { scheduling = false } },
+    )
+    .task { plus = try? await client.send(.get, "/plus/features").json() }
+    // A clip made in the camera (its CLIP mode) arrives with its video: its upload starts at once.
+    .task { if let clip = ClipHandoff.shared.take() { await store.start(session.account, clip) } }
+  }
+}
+
+/// No file yet: the art, what to do, Choose video file, and the plan's limits.
+struct VideoUploadPrompt: View {
+  let choosing: Bool
+  let limits: String?
+  let onChoose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      EmptyState(String(localized: "videoUpload.pickTitle", defaultValue: "Upload a video"))
+      .description(
+        String(
+          localized: "videoUpload.pickDescription",
+          defaultValue: "Tall videos appear in Clips, wide ones in Watch. Your video stays private until you publish it.",
+        ),
+      )
+      .action(
+        Button(
+          Icon(.upload2),
+          Text(String(localized: "videos.chooseFile", defaultValue: "Choose video file")),
+        )
+          .tint(.action)
+          .loading(choosing)
+          .testID("video-upload-choose")
+          .onPress { onChoose() },
+      )
+      if let line = limits { Text(line).font(.sm).foregroundStyle(.muted).textAlign(.center) }
+    }
+    .frame(width: .full)
+    .padding(.vertical, .xl)
+  }
+}
+
+/// The picked file: the video itself, its name and size, and the upload's phase and share with Cancel; a failure says why with Try
+/// again; once uploaded, Change video file.
+struct VideoUploadCard: View {
+  let store: VideoUploadStore
+  let document: PickedDocument
+  let onCancel: () -> Void
+  let onRetry: () -> Void
+  let onReplace: () -> Void
+
+  func phaseText() -> String {
+    switch store.state {
+    case .uploaded:
+      return String(localized: "videoUpload.done", defaultValue: "Upload complete")
+    case let .failed(why):
+      return why
+    default:
+      guard let step = store.progress else { return "" }
+      let share = videoUploadPercent(step.fraction)
+      switch step.phase {
+      case .hash:
+        return String(
+          localized: "videoUpload.preparing",
+          args: ["percent": share],
+          defaultValue: "Preparing… {percent}",
+        )
+      case .upload:
+        return String(
+          localized: "videoUpload.sending",
+          args: ["percent": share],
+          defaultValue: "Uploading… {percent}",
+        )
+      case .verify:
+        return String(localized: "videoUpload.checking", defaultValue: "Checking the upload…")
+      }
+    }
+  }
+
+  var body: some View {
+    let failed = store.state != .uploading && store.state != .uploaded && store.state != .idle
+    VStack(alignment: .leading, spacing: .none) {
+      VideoUploadPreview(url: document.url.absoluteString)
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .center, spacing: .sm) {
+          VStack(alignment: .leading, spacing: "2xs") {
+            Text(document.name).font(.sm).weight(.semibold).lineLimit(1)
+            Text(phaseText())
+            .font(.xs)
+            .foregroundStyle(failed ? .destructive : .muted)
+            .liveRegion(.polite)
+            .testID("video-upload-phase")
+          }
+          .grow()
+          .shrink(.normal)
+          if let size = document.size {
+            Text(videoUploadSize(size)).font(.xs).foregroundStyle(.muted).shrink(.never)
+          }
+          if store.state == .uploading {
+            Button(Icon(.close))
+            .iconOnly()
+            .style(.subtle)
+            .tint(.neutral)
+            .size(.compact)
+            .label(String(localized: "videoUpload.cancel", defaultValue: "Cancel upload"))
+            .testID("video-upload-cancel")
+            .onPress { onCancel() }
+          }
+        }
+        if store.state == .uploading {
+          ProgressBar(store.progress?.fraction ?? 0.0, 1.0)
+          .label(String(localized: "videoUpload.progress", defaultValue: "Upload progress"))
+        }
+        if failed {
+          HStack(alignment: .center, spacing: .sm) {
+            Button(Text(String(localized: "videoUpload.retry", defaultValue: "Try again")))
+            .style(.outline)
+            .tint(.neutral)
+            .size(.compact)
+            .testID("video-upload-retry")
+            .onPress { onRetry() }
+            Button(Text(String.common(.cancel)))
+            .style(.subtle)
+            .tint(.neutral)
+            .size(.compact)
+            .onPress { onCancel() }
+          }
+        }
+        if store.state == .uploaded {
+          Button(Text(String(localized: "videos.replaceFile", defaultValue: "Change video file")))
+          .style(.outline)
+          .tint(.neutral)
+          .size(.compact)
+          .disabled(store.posting)
+          .onPress { onReplace() }
+        }
+      }
+      .padding(.all, .md)
+    }
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
+    .clipped()
+  }
+}
+
+/// The details: the title and its count, the description and the chapters hint, where it will show, and who sees it.
+struct VideoUploadDetails: View {
+  let store: VideoUploadStore
+
+  func caption(_ text: String) -> some View {
+    Text(text).font(.sm).weight(.semibold).foregroundStyle(.foreground)
+  }
+
+  func shelfLine() -> String {
+    let length = (store.video?.duration ?? 0.0)
+      > 0.0 ? " · \(Duration(seconds: store.video?.duration ?? 0.0).clockText)" : ""
+    let text = store.shelf == .clips ? String(
+      localized: "videoUpload.toClips",
+      defaultValue: "Vertical video: it will appear in Clips.",
+    ) : String(
+      localized: "videoUpload.toWatch",
+      defaultValue: "Wide video: it will appear in Watch.",
+    )
+    return text + length
+  }
+
+  var body: some View {
+    let posting = store.posting
+    VStack(alignment: .leading, spacing: .lg) {
+      VStack(alignment: .leading, spacing: .sm) {
+        caption(String(localized: "videos.uploadTitle", defaultValue: "Video title"))
+        TextField(
+          Binding(get: store.draft.title, set: { value in store.draft.title = value }),
+          String(localized: "videos.uploadTitle", defaultValue: "Video title"),
+        )
+        .placeholder(
+          String(
+            localized: "videoUpload.titlePlaceholder",
+            defaultValue: "Add a title that describes your video",
+          ),
+        )
+        .maxLength(VIDEO_UPLOAD_TITLE_MAX)
+        .disabled(posting)
+        .testID("video-upload-title")
+        .frame(width: .full)
+        Text("\(store.draft.title.count)/\(VIDEO_UPLOAD_TITLE_MAX)")
+        .font(.xs)
+        .foregroundStyle(.muted)
+      }
+      VStack(alignment: .leading, spacing: .sm) {
+        caption(String(localized: "videos.uploadDescription", defaultValue: "Description"))
+        TextEditor(
+          Binding(get: store.draft.description, set: { value in store.draft.description = value }),
+          String(localized: "videos.uploadDescription", defaultValue: "Description"),
+        )
+        .placeholder(
+          String(
+            localized: "videoUpload.descriptionPlaceholder",
+            defaultValue: "Tell viewers about your video",
+          ),
+        )
+        .maxLength(COMPOSE_MAX_TEXT)
+        .rows(4)
+        .autoResize(12)
+        .disabled(posting)
+        .testID("video-upload-description")
+        .frame(width: .full)
+        Text(
+          String(
+            localized: "videoUpload.chaptersHint",
+            defaultValue: "Add timestamps on their own lines, starting at 0:00 (“0:00 Intro”), to split the video into chapters.",
+          ),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        Icon(store.shelf == .clips ? .smartphone : .tv).size(.sm).foregroundStyle(.muted)
+        Text(shelfLine())
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .grow()
+        .shrink(.normal)
+        .testID("video-upload-shelf")
+      }
+      VStack(alignment: .leading, spacing: .sm) {
+        caption(String(localized: "videoUpload.visibility", defaultValue: "Who can watch"))
+        Segmented(
+          Binding(
+            get: store.draft.visibility.rawValue,
+            set: {
+              value in
+              store.draft.visibility = VideoUploadVisibility(rawValue: value) ?? .everyone
+            },
+          ),
+          Option(
+            VideoUploadVisibility.everyone.rawValue,
+            String(localized: "compose.audience.public", defaultValue: "Everyone"),
+          ),
+          Option(
+            VideoUploadVisibility.followers.rawValue,
+            String(localized: "videoUpload.followers", defaultValue: "Followers"),
+          ),
+          Option(
+            VideoUploadVisibility.onlyMe.rawValue,
+            String(localized: "videoUpload.onlyMe", defaultValue: "Only me"),
+          ),
+        )
+        .frame(width: .full)
+        .size(.sm)
+        .disabled(posting)
+        .label(String(localized: "videoUpload.visibility", defaultValue: "Who can watch"))
+        Text(
+          String(
+            localized: "videoUpload.thumbnail",
+            defaultValue: "The thumbnail is a frame Oxy takes from your video.",
+          ),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The bottom toolbar, the composer's: when it goes out, who may reply, the warning, and Publish (Schedule once a time is set).
+struct VideoUploadFooter: View {
+  let store: VideoUploadStore
+  let onSchedule: () -> Void
+  let onPublish: () -> Void
+
+  var body: some View {
+    let draft = store.draft
+    HStack(alignment: .center, spacing: .sm) {
+      ScrollArea {
+        HStack(alignment: .center, spacing: .sm) {
+          ComposeScheduleChip(
+            scheduledAt: draft.scheduledAt,
+            disabled: store.posting,
+            onPress: onSchedule,
+          )
+          ComposeReplySettingsMenu(
+            replyPermission: draft.replyPermission,
+            quotesDisabled: draft.quotesDisabled,
+            size: .xl,
+            onChange: { permission, quotesOff in
+              store.draft.replyPermission = permission
+              store.draft.quotesDisabled = quotesOff
+            },
+          )
+          ComposeWarningChip(
+            on: draft.sensitive,
+            size: .xl,
+            onPress: { store.draft.sensitive = !store.draft.sensitive },
+          )
+        }
+        .padding(.horizontal, .lg)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .grow()
+      .shrink(.normal)
+      .label(String(localized: "compose.batchSettings.a11y", defaultValue: "Post settings"))
+      VStack(spacing: .none) {
+        Button(
+          Text(
+            draft.scheduledAt != none ? String(
+              localized: "compose.schedule.apply",
+              defaultValue: "Schedule",
+            ) : String(localized: "videos.publish", defaultValue: "Publish video"),
+          ),
+        )
+        .tint(.action)
+        .disabled(!store.canPublish)
+        .loading(store.posting)
+        .testID("video-upload-publish")
+        .onPress { onPublish() }
+      }
+      .shrink(.never)
+      .padding(.trailing, .lg)
+    }
+    .padding(.vertical, .sm)
+  }
+}
+
+/// The picked video itself, played on black inside a box of a fixed height whatever its shape. Its own view, equal while its file
+/// is, so the upload's progress redrawing the card never builds the player again.
+struct VideoUploadPreview: View, Equatable {
+  let url: String
+
+  var body: some View {
+    Video(url: url)
+    .contentFit(.contain)
+    .controls(.automatic)
+    .muted(true)
+    .frame(width: .full, height: VIDEO_UPLOAD_PREVIEW_HEIGHT)
+    .background(.black)
+    .label(String(localized: "videoUpload.preview", defaultValue: "Your video"))
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.url == b.url }
+}

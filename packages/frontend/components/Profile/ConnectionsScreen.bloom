@@ -1,0 +1,337 @@
+// An account's connections (`components/Profile/ConnectionsScreen.tsx` and `ConnectionsHeader`), as
+// pure Bloom: the same file on the web and on Android. The header names the account and the list.
+// Its tabs (followers, following, in common, who may know) sit over the people, a page at a time
+// (`profileConnections`). In common and who may know are the signed-in reader's: signed out, they
+// ask to sign in.
+
+import Cards
+import Core
+import Illustrations
+import Post
+import Session
+
+/// The skeleton rows while a list loads (`SKELETON_ROW_COUNT`).
+let CONNECTIONS_SKELETON_ROWS = 8
+
+/// The tab's label.
+public func connectionListLabel(_ list: ConnectionList) -> String {
+  switch list {
+  case .followers:
+    return String(localized: "profile.followers", defaultValue: "Followers")
+  case .following:
+    return String(localized: "common.following", defaultValue: "Following")
+  case .inCommon:
+    return String(localized: "connections.tabs.inCommon", defaultValue: "In common")
+  case .whoMayKnow:
+    return String(localized: "profile.connections.whoMayKnow", defaultValue: "Who May Know")
+  }
+}
+
+/// A person of the list: the account with its id (VirtualList's rows are Identifiable).
+struct ConnectionRow: Identifiable, Equatable {
+  let id: String
+  var user: ConnectionUser? = none
+  /// The list's empty state: its title and explanation.
+  var note: String? = none
+  var detail: String? = none
+}
+
+/// A person of the list as the shared row reads it (`toProfileCardData`): the handle, the display name only when the account has one, the
+/// avatar, the bio (`item.profile?.bio || item.bio`) and the fediverse marker. Like the original's, it carries no trust score or kind, so
+/// the row draws no seal.
+func connectionCardData(_ user: ConnectionUser) -> ProfileCardData {
+  let bio = (user.profile?.bio ?? "").isEmpty ? user.bio : user.profile?.bio
+  return ProfileCardData(
+    id: user.id,
+    username: user.username,
+    displayName: user.name?.displayName,
+    avatar: user.avatar,
+    color: user.color,
+    description: bio,
+    isFederated: user.isFederated,
+  )
+}
+
+/// What one list of an account's connections (followers, following) has read: its people, its next page, whether it has ended or is reading.
+struct ConnectionRead: Equatable {
+  var people: [ConnectionUser] = []
+  var loaded: Bool = false
+  var next: String? = none
+  var ended: Bool = false
+  var reading: Bool = false
+}
+
+/// Each list's read, by the list: a model, so a read that ends after another list's writes into what is there now, and each list keeps its people
+/// while another is shown (Bloom keeps the list's page).
+@Observable
+final class ConnectionReads {
+  private(set) var lists: [String: ConnectionRead] = [:]
+
+  func read(_ which: ConnectionList) -> ConnectionRead? { lists[which.rawValue] }
+  func set(_ which: ConnectionList, _ read: ConnectionRead) { lists[which.rawValue] = read }
+  func forget() { lists = [:] }
+}
+
+/// An account's followers or following by handle, on the `list` tab.
+public struct ConnectionsScreen: View {
+  let username: String
+  /// The list in front: its route's page (`app/@[username]/(connections)`, Core's `RoutedTab`), drawn with the strip built here.
+  let page: View
+  /// Open a person's profile (by handle).
+  var onProfile: (String) -> Void = { _ in }
+  var onSignIn: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var account: ProfileUser? = none
+  @State private var missing: Bool = false
+  /// The list the routed page in front is.
+  @State private var routed: ConnectionList? = none
+  /// What each list has read: a list keeps its people while another is shown.
+  @State private var reads = ConnectionReads()
+
+  func active() -> ConnectionList { routed ?? .followers }
+
+  /// The environment's client sending the reader's language, as React Native's screens do.
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  func readPage(fresh: Bool = false, list: ConnectionList? = none, read: ProfileUser? = none) async {
+    guard let a = read ?? account else { return }
+    let which = list ?? active()
+    if which != .followers && which != .following { return }
+    var held = reads.read(which) ?? ConnectionRead()
+    if held.reading || (!fresh && (held.ended || !held.loaded)) { return }
+    held.reading = true
+    reads.set(which, held)
+    do {
+      let page = try await profileConnections(reader(), a.id, which, after: fresh ? none : held.next)
+      held.people = fresh ? page.users : held.people + page.users
+      held.loaded = true
+      held.next = page.nextCursor
+      held.ended = !page.hasMore || page.nextCursor == none
+    } catch {
+      print("BLOOM_NATIVE connections page error \(error.message)")
+      held.ended = true
+      held.loaded = true
+    }
+    held.reading = false
+    reads.set(which, held)
+  }
+
+  func readAccount() async {
+    do {
+      let found = try await profileByHandle(reader(), username)
+      if account?.id != found?.id { reads.forget() }
+      account = found
+      missing = found == none
+      await readPage(fresh: true, read: found)
+    } catch {
+      print("BLOOM_NATIVE connections error \(error.message)")
+      missing = true
+    }
+  }
+
+  /// A press on the strip: the list's own address (`/@user/following`), a history entry, as the original's `router.push`.
+  func select(_ key: String) {
+    guard let which = ConnectionList(rawValue: key) else { return }
+    if which == active() { return }
+    push(href: "/@\(account?.username ?? username)/\(which.rawValue)")
+  }
+
+  /// The routed page in front is `key`: the strip marks it, and its people are read the first time it is shown (a list shown again has them).
+  func showRouted(_ key: String) {
+    guard let which = ConnectionList(rawValue: key), which != routed else { return }
+    routed = which
+    if reads.read(which) == none { Task { await readPage(fresh: true, list: which) } }
+  }
+
+  func rows(_ which: ConnectionList) -> [ConnectionRow] {
+    var out = [ConnectionRow(id: "\u{0}tabs")]
+    if which != .followers && which != .following {
+      // Who may know opens with the invitation to bring people from the reader's contacts (`renderInviteBanner`, its list's header).
+      if which == .whoMayKnow { out.append(ConnectionRow(id: "\u{0}invite")) }
+      // In common and who may know are the signed-in reader's: signed out the list stays empty (`renderEmpty`).
+      out
+      .append(
+        which == .inCommon ? ConnectionRow(
+          id: "\u{0}note",
+          note: String(localized: "connections.emptyInCommon", defaultValue: "No mutual followers"),
+          detail: String(
+            localized: "connections.emptyInCommonSubtitle",
+            defaultValue: "People you follow who also follow this account will appear here.",
+          ),
+        ) : ConnectionRow(
+          id: "\u{0}note",
+          note: String(localized: "connections.emptyRecommendations", defaultValue: "No recommendations available"),
+          detail: String(
+            localized: "connections.emptyRecommendationsSubtitle",
+            defaultValue: "Check back later for suggestions.",
+          ),
+        ),
+      )
+    } else if let held = reads.read(which), held.loaded {
+      for u in held.people { out.append(ConnectionRow(id: u.id, user: u)) }
+      if held.people.isEmpty && held.ended {
+        let name = account?.name?.displayName ?? ""
+        out
+        .append(
+          ConnectionRow(
+            id: "\u{0}note",
+            note: which == .followers ? String(
+              localized: "connections.emptyFollowers",
+              defaultValue: "No followers yet",
+            ) : String(
+              localized: "connections.emptyFollowing",
+              defaultValue: "Not following anyone yet",
+            ),
+            detail: name.isEmpty ? none : (which == .followers ? String(
+              localized: "connections.emptyFollowersSubtitle",
+              args: ["name": name],
+              defaultValue: "When people follow {{name}}, they'll appear here.",
+            ) : String(
+              localized: "connections.emptyFollowingSubtitle",
+              args: ["name": name],
+              defaultValue: "When {{name}} follows people, they'll appear here.",
+            )),
+          ),
+        )
+      }
+    } else {
+      out.append(ConnectionRow(id: "\u{0}loading"))
+    }
+    return out
+  }
+
+  /// The strip: the four lists, marking the one shown.
+  func strip() -> View {
+    ProfileTabStrip(
+      tabs: [
+        ProfileTabItem(key: ConnectionList.followers.rawValue, label: connectionListLabel(.followers)),
+        ProfileTabItem(key: ConnectionList.following.rawValue, label: connectionListLabel(.following)),
+        ProfileTabItem(key: ConnectionList.inCommon.rawValue, label: connectionListLabel(.inCommon)),
+        ProfileTabItem(key: ConnectionList.whoMayKnow.rawValue, label: connectionListLabel(.whoMayKnow)),
+      ],
+      active: active().rawValue,
+      onSelect: { key in select(key) },
+    )
+  }
+
+  /// The list `key` under the strip (pinned), or the account's absence.
+  func list(_ key: String, _ strip: View) -> View {
+    if missing {
+      ProfileUnavailable(notFound: true)
+    } else {
+      VirtualList(
+        rows(ConnectionList(rawValue: key) ?? .followers),
+        { r in ConnectionCell(item: r.item, strip: strip, onProfile: onProfile, onSignIn: onSignIn) },
+      )
+      .stickyIndices([0])
+      .onEndReached({ Task { await readPage() } }, 2)
+      .frame(width: .full)
+      .id("connections:\(key)")
+    }
+  }
+
+  func title() -> String {
+    let label = connectionListLabel(active())
+    guard let a = account else { return label }
+    if active() == .followers || active() == .following {
+      return "\(profileDisplayName(a.name, a.username)) \(label)"
+    }
+    return label
+  }
+
+  var body: some View {
+    // The routed page in front draws its list with the strip built here, once (`routedTabs`).
+    ZStack { page }
+    .environment(
+      routedTabs,
+      RoutedTabs(
+        head: { EmptyView() },
+        strip: { strip() },
+        list: { key, _, strip in list(key, strip) },
+        show: { key in showRouted(key) },
+      ),
+    )
+    .title(title())
+    // The account's own colour, as its profile wears it (`ProfileShell`'s `resolveProfileColor`, the connections screen's `colorPreset` / `seed`).
+    .colorPreset(profilePreset(account?.color))
+    .seed(profileSeed(account?.color))
+    .task(id: username) { await readAccount() }
+  }
+}
+
+/// A row: the strip, a person, or a line.
+struct ConnectionCell: View {
+  let item: ConnectionRow
+  /// The strip, the first row (pinned).
+  let strip: View
+  let onProfile: (String) -> Void
+  let onSignIn: () -> Void
+
+  var body: some View {
+    if let u = item.user {
+      ProfileCard(profile: connectionCardData(u), onPress: { onProfile(u.username ?? u.id) }, showFollowButton: true)
+    } else if let note = item.note {
+      EmptyState(note).illustration(PeopleIllustration(size: EMPTY_STATE_ART)).description(item.detail ?? "")
+    } else if item.id == "\u{0}invite" {
+      ConnectionsInviteBanner()
+    } else if item.id == "\u{0}loading" {
+      // Both waits (the account, then its page) paint the rows' skeletons, never a spinner the list then replaces.
+      ProfileCardSkeletonList(count: CONNECTIONS_SKELETON_ROWS, showFollowButton: true)
+    } else {
+      strip
+    }
+  }
+}
+
+/// The invitation at the head of Who may know (`renderInviteBanner`): the group glyph on the accent's disc, "Invite friends & family" over
+/// "Share Mention with people you know", and the chevron; a press shares Mention with the reader's name and handle (`handleInviteFriends`,
+/// `shareLink`'s toasts).
+struct ConnectionsInviteBanner: View {
+  private let session = MentionSession.shared
+
+  func invite() {
+    let name = session.profile?.displayName ?? ""
+    let handle = session.profile?.username ?? ""
+    let viewer = name.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : name
+    let message = handle.isEmpty ? String(
+      localized: "settings.inviteContacts.shareMessage",
+      args: ["name": viewer, "url": mentionWebBase],
+      defaultValue: "Join me on Mention! {{name}}\n{{url}}",
+    ) : String(
+      localized: "settings.inviteContacts.shareMessageWithHandle",
+      args: ["name": viewer, "handle": handle, "url": mentionWebBase],
+      defaultValue: "Join me on Mention! {{name}} (@{{handle}})\n{{url}}",
+    )
+    let title = String(localized: "settings.inviteContacts.inviteTitle", defaultValue: "Join me on Mention")
+    Task { shareSaid(await share(url: mentionWebBase, title: title, text: message)) }
+  }
+
+  var body: some View {
+    Card {
+      HStack(alignment: .center, spacing: "10") {
+        IconCircle(.groupFill).size(.md)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(String(localized: "settings.inviteContacts.inviteBannerTitle", defaultValue: "Invite friends from your contacts"))
+          .font(.md)
+          .weight(.semibold)
+          .lineLimit(1)
+          Text(String(localized: "settings.inviteContacts.inviteBannerSubtitle", defaultValue: "Share Mention and grow your community."))
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .lineLimit(2)
+        }
+        .grow()
+        .shrink(.normal)
+        Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
+      }
+      .padding(.all, .md)
+    }
+    .style(.outline)
+    .onPress { invite() }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+  }
+}

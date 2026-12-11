@@ -1,0 +1,77 @@
+// The profile's screens as the routes draw them (`app/@[username]`): a person's profile around its
+// tabs (`app/@[username]/(tabs)`, each tab a route), an account's about page and its connections (`app/@[username]/(connections)`,
+// each list a route). Every press goes by its address (`push(href:)`).
+
+import Core
+import Feed
+import Session
+
+/// A person's profile by handle (`ProfileScreen`, the web's own source), around the tab its route draws (`page`, the routed
+/// tab in front), read signed out: its posts as MentionPost's rows, a post or a person opened by address, the account's
+/// followers and following as their own pages. A place a card names that has no native screen yet opens on mention.org.
+public struct ProfileRoute: View {
+  let username: String
+  /// The tab in front (`TabContent` of `app/@[username]/(tabs)/_tabs.bloom`).
+  var page: View? = none
+  /// Draws the tabs the modules above this one own (Jobs, the Shop): `ProfileScreen`'s `hostedTab`.
+  var hostedTab: ((ProfileHostedTab) -> View)? = none
+  /// The reader: their own profile draws Edit profile, Analytics and Settings (`isOwnProfile`), and the "…" menu's writes are theirs.
+  private let session = MentionSession.shared
+
+  public var body: some View {
+    ProfileScreen(
+      username: username,
+      actions: FeedActions(
+        onOpen: { id in push(href: "/p/\(id)") },
+        onProfile: { user in push(href: personAddress(user)) },
+        onLink: { href in push(href: href) },
+      ),
+      // The original's address for a list of an account's people: `/@user/followers`, `/@user/following`.
+      onConnections: { list in push(href: "/@\(username)/\(list.rawValue)") },
+      onAbout: { push(href: "/@\(username)/about") },
+      onSignIn: { session.signIn() },
+      onOpen: { id in push(href: "/p/\(id)") },
+      // The live room an account is in has no screen of its own yet: the same page on mention.org.
+      onJoinLive: { room in push(href: "/live-rooms/live/\(room)") },
+      onPlace: { path in push(href: path) },
+      viewerId: session.accountId,
+      viewerUsername: session.profile?.username,
+      // The owner's controls (`ProfileHeader.tsx`): Edit profile is Settings' page, Analytics the insights, then Settings.
+      onEditProfile: { push(href: "/settings/edit-profile") },
+      onInsights: { push(href: "/insights") },
+      onSettings: { push(href: "/settings") },
+      page: page,
+      onManageLanes: { push(href: "/lanes") },
+      onRedirect: { path in replace(href: path) },
+      hostedTab: hostedTab,
+    )
+  }
+}
+
+/// The old address of the reposts tab (`/@name/boosts`): links already out there keep working, and the entry is replaced, so
+/// it leaves none of its own.
+public struct ProfileBoostsRedirect: View {
+  let username: String
+
+  public var body: some View {
+    EmptyView().task { replace(href: "/@\(username)/reposts") }
+  }
+}
+
+/// An account's about page (`ProfileAboutScreen`, `/@<handle>/about`).
+public struct AboutRoute: View {
+  let username: String
+
+  public var body: some View { ProfileAboutScreen(username: username) }
+}
+
+/// An account's people around the list its route draws (`page`: followers, following, in common, who may know, each its own
+/// address under `app/@[username]/(connections)`), a person opened as their profile.
+public struct ConnectionsRoute: View {
+  let username: String
+  let page: View
+
+  public var body: some View {
+    ConnectionsScreen(username: username, page: page, onProfile: { handle in push(href: "/@\(handle)") })
+  }
+}

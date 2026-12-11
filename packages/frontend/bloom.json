@@ -1,0 +1,152 @@
+{
+  "$schema": "https://unpkg.com/@oxy.so/bloom-language-compiler/schema/bloom.schema.json",
+  // Mention's frontend as a Bloom package laid out by its folders (Bloom ADR 0012): app/ is the routes,
+  // components/, lib/ and state/ the modules (each folder is one, `import Feed`), locales/ the strings.
+  "name": "Mention",
+  "app": {
+    "id": "org.mention.app",
+    "version": "2.2.0",
+    "build": 2002000,
+    "displayName": "Mention",
+    "schemes": ["mention"],
+    // Android App Links: these hosts' https links (`/@handle`, `/p/<id>`, `/clips/<id>`, …) open the app, verified against
+    // each host's /.well-known/assetlinks.json (mention.org: the backend; beta.mention.org: the backend's, through the Worker
+    // `bloom build web` generates). On Android 11 and below one host that fails verification fails them all, so each listed
+    // host must serve it.
+    "links": ["mention.org", "beta.mention.org"],
+    "icon": "assets/images/mention-icon.png",
+    // Android's adaptive icon, one source for every Android build (Bloom scales each layer to the launcher's densities).
+    "adaptiveIcon": {
+      "foreground": "assets/images/mention-icon_foreground.png",
+      "background": "assets/images/mention-icon_background.png",
+      "monochrome": "assets/images/mention-icon_monochrome.png",
+    },
+    "splash": "#0B0B0F",
+    "splashImage": "assets/images/splash-logo.png",
+    "permissions": [
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "vibrate",
+      "camera",
+      // The story camera's gallery tile and its in-app "Add to story" grid read the newest photos in place (PhotoLibrary).
+      "photos",
+      "microphone",
+      "android.permission.MODIFY_AUDIO_SETTINGS",
+      "location",
+      "so.oxy.permission.IDENTITY",
+      "so.oxy.permission.DEVICE_SESSION",
+    ],
+    // The six providers the Oxy session reads, and Allo's package, which Android 11+ hides unless `<queries>` lists them.
+    "queries": [
+      { "provider": "so.oxy.commons.identity" },
+      { "provider": "so.oxy.commons.dev.identity" },
+      { "provider": "so.oxy.commons.devicesession" },
+      { "provider": "so.oxy.commons.dev.devicesession" },
+      { "provider": "so.oxy.accounts.devicesession" },
+      { "provider": "so.oxy.accounts.dev.devicesession" },
+      // Allo: whether it is installed decides where `/chat` opens (AlloSDK's `alloChatPlaceHere`: in Allo when it is, in Mention
+      // when it is not) and whether Mention's device takes chat notifications.
+      { "package": "you.allo.app" },
+      // The same on iOS: the `allo` scheme Allo opens (`LSApplicationQueriesSchemes`).
+      { "scheme": "allo" },
+    ],
+    "platforms": { "ios": 17, "android": 26, "web": true },
+    // The home-screen widgets (Bloom's docs/home-screen-widgets.mdx), the original app's five (`modules/mention-widgets`):
+    // three shapes of one trends read (public, every 30 minutes, the backend's own recalculation), and two feed cards
+    // turning over one post every 30 seconds while the screen is on: Explore's (public) and the reader's own timeline
+    // (the app's session; signed out, it says so and holds nothing). Views and data are `widgets/`.
+    "widgets": [
+      {
+        "name": "TrendsList",
+        "view": "TrendsListWidget",
+        "data": "trendsWidgetData",
+        "label": "homeWidgets.trendsList.label",
+        "description": "homeWidgets.trendsList.description",
+        "cells": [4, 3],
+        "minResize": [110, 72],
+        "maxResize": [320, 320],
+        "refresh": 30,
+        "colorPreset": "blue",
+      },
+      {
+        "name": "TrendsChips",
+        "view": "TrendsChipsWidget",
+        "data": "trendsWidgetData",
+        "label": "homeWidgets.trendsChips.label",
+        "description": "homeWidgets.trendsChips.description",
+        "cells": [4, 3],
+        "minResize": [110, 110],
+        "maxResize": [320, 320],
+        "refresh": 30,
+        "colorPreset": "blue",
+      },
+      {
+        "name": "TrendsCard",
+        "view": "TrendsCardWidget",
+        "data": "trendsWidgetData",
+        "label": "homeWidgets.trendsCard.label",
+        "description": "homeWidgets.trendsCard.description",
+        "cells": [4, 2],
+        "minResize": [110, 72],
+        "maxResize": [320, 320],
+        "refresh": 30,
+        "colorPreset": "blue",
+      },
+      {
+        "name": "TrendingPosts",
+        "view": "TrendingPostsWidget",
+        "data": "trendingPostsWidgetData",
+        "label": "homeWidgets.posts.label",
+        "description": "homeWidgets.posts.description",
+        "cells": [4, 3],
+        "minResize": [110, 72],
+        "maxResize": [320, 320],
+        "refresh": 30,
+        "rotate": 30,
+        "colorPreset": "blue",
+      },
+      {
+        "name": "Following",
+        "view": "FollowingWidget",
+        "data": "followingWidgetData",
+        "label": "homeWidgets.following.label",
+        "description": "homeWidgets.following.description",
+        "cells": [4, 3],
+        "minResize": [110, 72],
+        "maxResize": [320, 320],
+        "refresh": 30,
+        "rotate": 30,
+        "colorPreset": "blue",
+      },
+    ],
+  },
+  // The web's documents (Bloom ADR 0013): `bloom build web` writes the Worker (`.bloom/dist/web-worker/index.js`, run by
+  // `deploy/web/wrangler.toml`) that answers every address that is no file of the build by asking the backend for that
+  // page of mention.org (`X-Bloom-Document: parts`) and merging its head, first frame and status into the build's page.
+  // The backend stays the one authority on what a search engine is told (docs/seo.md: titles, JSON-LD, noindex, canonicals,
+  // real 404s, the canonical-spelling 301s); robots.txt, the sitemaps, oEmbed, `/.well-known/…` and ActivityPub are its
+  // answers, relayed. `host` is mention.org on every host, so beta.mention.org shows production's canonicals (and stays
+  // `noindex` as a beta).
+  "web": {
+    "documents": { "origin": "https://api.mention.org", "host": "mention.org" },
+    // Clips' addresses that are no page, as main's backend answers them (`appRoutePolicy`: only `/clips/<postId>` is one): the bare
+    // `/clips`, which the app sends on to the first clip, and a clip's media index. 404 with `noindex`, the body still the app.
+    "notFound": ["/clips", "/clips/[postId]/[mediaIndex]"],
+  },
+  "dependencies": {
+    "Bloom": "3.0.0",
+    // BloomUI (AppShell, Deck, Sidebar, SettingsDialog) and the Oxy account (oxy's core package: OxyCore, OxyClient, OxyHost) from the
+    // checkouts beside this one: OxyHQ/Bloom and OxyHQ/oxy.
+    "BloomUI": { "path": "../../../../../Bloom/ui" },
+    // BloomSocial (Bloom's optional social pieces): the stories tray, the viewer and the ring a profile's avatar wears.
+    "BloomSocial": { "path": "../../../../../Bloom/ui/social" },
+    "OxyCore": { "path": "../../../oxy/packages/core" },
+    // Oxy's sign-in dialog (oxy's services package: OxyAccountUI's screens and the OxyAccountSheet every "Sign in" opens).
+    "OxyServices": { "path": "../../../oxy/packages/services" },
+    // Alia (the Gemies SDK's Bloom package: `AskAlia`, the API client and the chat model) from the Gemies checkout beside these.
+    "GemiesSDK": { "path": "../../../../../Gemies/packages/sdk/bloom" },
+    // Allo (Allo's SDK Bloom package: the share sheet's "Send to" grid and the links into Allo) from the Allo checkout beside these.
+    "AlloSDK": { "path": "../../../../../Allo/packages/sdk/bloom" },
+    // The wire types the backend and the frontend share (`scripts/generateBloomTypes.mjs` writes them).
+    "MentionTypes": { "path": "../shared-types" },
+  },
+}

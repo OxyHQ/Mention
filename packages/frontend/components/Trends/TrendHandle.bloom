@@ -1,0 +1,23 @@
+// A trend actor's handle (`@oxy.so/core`'s `getNormalizedUserHandle`), on its own: the row and the
+// reader both read it, and a file of its own keeps the row's imports free of the reader's HTTP and
+// JSON decoding (the web's boot chunk draws the row).
+
+/// The handle an account is shown and routed by (`@oxy.so/core`'s `getNormalizedUserHandle`): the
+/// username without its leading `@`, `user@instance` for a federated one, none for a route-like value.
+public func normalizedUserHandle(_ actor: TrendActor) -> String? {
+  func part(_ value: String?) -> String? {
+    guard let value else { return none }
+    var trimmed = value.trimmed()
+    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
+    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") {
+      return none
+    }
+    return trimmed
+  }
+  guard let username = part(actor.username) else { return none }
+  let federated = actor.isFederated == true || actor.type == "federated"
+  if federated, let instance = part(actor.instance), !username.contains("@") {
+    return "\(username)@\(instance)"
+  }
+  return username
+}

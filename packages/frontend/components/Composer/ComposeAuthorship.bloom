@@ -1,0 +1,339 @@
+// Who the post is by and where it goes (`PublishAsDialog.tsx`, `CommunityPickerSheet.bloom`, `LanePickerSheet.bloom`,
+// `CollaboratorPicker.bloom`, `LanguagePickerSheet.bloom`, `constants/contentLanguages.ts`, `composeEligibility.ts`): the account it is
+// published as (one the author operates in Oxy's account graph), the community it is written in, the publisher's lane, the
+// collaborators invited to co-author it, and the language it is declared in. Each picker is one sheet of rows (`ComposeChoiceSheet`).
+
+import Core
+import Search
+import Session
+import MentionTypes
+import OxyCore
+import OxyHost
+import Profile
+
+/// The catalog's tag closest to a locale (`contentLanguageForLocale`): the exact tag, the bare language, the first of the same
+/// language, else English.
+public func composeLanguageForLocale(_ locale: String) -> String {
+  let canonical = locale.replacingOccurrences(of: "_", with: "-")
+  if canonical.isEmpty { return "en" }
+  if COMPOSE_LANGUAGES.contains(where: { $0.tag == canonical }) { return canonical }
+  let base = (canonical.components(separatedBy: "-").first ?? canonical).lowercased()
+  if COMPOSE_LANGUAGES.contains(where: { $0.tag == base }) { return base }
+  if let same = COMPOSE_LANGUAGES.first(where: { ($0.tag.components(separatedBy: "-").first ?? "").lowercased() == base }) { return same.tag }
+  return canonical
+}
+
+/// An account the author may publish as (`AccountNode`): its id, kind, handle, name, avatar and whether they own it.
+public struct ComposeAccount: Equatable, Identifiable {
+  public let id: String
+  public let kind: String
+  public let username: String
+  public let name: String
+  public var avatar: String? = none
+  public var owner: Bool = false
+}
+
+/// The accounts of Oxy's graph the author may publish as (`accounts.list()`, less the author and communities).
+public func composeAccounts(_ payload: JSONValue?, me: String) -> [ComposeAccount] {
+  (payload?["accounts"]?.array ?? []).compactMap { node in
+    guard let id = node["accountId"]?.string, id != me else { return none }
+    let kind = node["kind"]?.string ?? ""
+    if kind == "community" { return none }
+    let row = node["account"] ?? JSONValue.null
+    let handle = row["username"]?.string ?? ""
+    let name = (row["name"]?["displayName"]?.string ?? "").trimmed()
+    return ComposeAccount(
+      id: id,
+      kind: kind,
+      username: handle,
+      name: name.isEmpty ? handle : name,
+      avatar: row["avatar"]?.string,
+      owner: node["relationship"]?.string == "owner" || node["callerMembership"]?["role"]?.string == "owner",
+    )
+  }
+}
+
+/// A community the author joined (`communityService.joined`: `GET /communities/joined`'s `data.communities`).
+public struct ComposeCommunity: Equatable, Identifiable {
+  public let id: String
+  public let username: String
+  public let name: String
+  public var avatar: String? = none
+}
+
+public func composeCommunities(_ payload: JSONValue) -> [ComposeCommunity] {
+  (payload["data"]?["communities"]?.array ?? payload["communities"]?.array ?? []).compactMap { c in
+    guard let id = c["id"]?.string else { return none }
+    let handle = c["username"]?.string ?? ""
+    let name = (c["name"]?["displayName"]?.string ?? "").trimmed()
+    return ComposeCommunity(id: id, username: handle, name: name.isEmpty ? handle : name, avatar: c["avatar"]?.string)
+  }
+}
+
+/// A collaborator invited (`CollaboratorUser`).
+public struct ComposeCollaborator: Equatable, Identifiable {
+  public let id: String
+  public let username: String
+  public let name: String
+  public var avatar: String? = none
+}
+
+/// A lane of the publisher (`Lane`): its id, name and how many posts it holds.
+public struct ComposeLane: Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public var postCount: Int = 0
+}
+
+public func composeLanes(_ payload: JSONValue) -> [ComposeLane] {
+  (payload.array ?? payload["data"]?.array ?? []).compactMap { l in
+    guard let id = l["id"]?.string else { return none }
+    return ComposeLane(id: id, name: l["name"]?.string ?? "", postCount: l["postCount"]?.int ?? 0)
+  }
+}
+
+/// The publisher's lanes (`usePublisherLanes`): the author's own (`GET /lanes/mine`), or an account they own (`?ownerId=`).
+public func composeReadLanes(_ client: HTTPClient, owner: String?) async -> [ComposeLane] {
+  let query: [String: String] = owner.map { ["ownerId": $0] } ?? [:]
+  guard let response = try? await client.send(.get, "/lanes/mine", query: query) else { return [] }
+  guard let payload = try? response.json() else { return [] }
+  return composeLanes(payload)
+}
+
+/// One row of a picker.
+struct ComposeChoice: Equatable, Identifiable {
+  let id: String
+  let title: String
+  var subtitle: String? = none
+  var avatar: String? = none
+}
+
+/// A picker (the original's `Header` and `Row`s): the title and ×, the none row, the rows with "Current" on the chosen one, what
+/// shows without rows, and a search when it has one.
+struct ComposeChoiceSheet: View {
+  let title: String
+  /// The none row ("Myself", "No community", "No lane"), when the picker has one.
+  var noneTitle: String? = none
+  var noneSubtitle: String? = none
+  let rows: [ComposeChoice]
+  let current: String?
+  var loading: Bool = false
+  var empty: String = ""
+  var search: Binding<String>? = none
+  var searchLabel: String = ""
+  let onSelect: (String?) -> Void
+  let onClose: () -> Void
+
+  func row(_ id: String?, _ title: String, _ subtitle: String?, _ avatar: String?) -> some View {
+    let chosen = id == current
+    return HStack(alignment: .center, spacing: .md) {
+      if let picture = avatar { Avatar(picture, { name: title }).frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR) }
+      VStack(alignment: .leading, spacing: .xxs) {
+        Text(title).font(.md).weight(.semibold).lineLimit(1)
+        if let line = subtitle { Text(line).font(.sm).foregroundStyle(.muted).lineLimit(2) }
+      }
+      .grow()
+      .shrink(.normal)
+      if chosen {
+        Text(String(localized: "compose.publishAs.current", defaultValue: "Current")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .role(.option)
+    .accessibilityState(selected: chosen)
+    .pressFade()
+    .onPress {
+      onSelect(id)
+      onClose()
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let field = search {
+        Search(field).label(searchLabel).padding(.horizontal, .lg).padding(.bottom, .sm)
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: .none) {
+          if let label = noneTitle { row(none, label, noneSubtitle, none).id("none") }
+          if loading {
+            SkeletonGroup {
+              for index in 0..<3 {
+                HStack(alignment: .center, spacing: .md) {
+                  Skeleton("circle").frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+                  Skeleton("box").frame(width: "50%", height: "14").corner("6")
+                }
+                .padding(.horizontal, .lg)
+                .padding(.vertical, .md)
+                .id(index)
+              }
+            }
+          } else if rows.isEmpty {
+            if !empty.isEmpty { Text(empty).font(.sm).foregroundStyle(.muted).padding(.horizontal, .lg).padding(.vertical, .md) }
+          } else {
+            for r in rows { row(r.id, r.title, r.subtitle, r.avatar).id(r.id) }
+          }
+        }
+        .frame(width: .full)
+      }
+      .frame(maxHeight: "480")
+    }
+    .frame(width: .full)
+    .padding(.bottom, .md)
+    .topToolbar(TopToolbar(title))
+  }
+}
+
+/// "Post as" (`PublishAsDialog`): Myself, then the accounts the author operates.
+struct ComposePublishAsSheet: View {
+  let current: String?
+  let onSelect: (ComposeAccount?) -> Void
+  let onClose: () -> Void
+
+  @State private var accounts: [ComposeAccount] = []
+  @State private var loading: Bool = true
+  private let session = MentionSession.shared
+
+  var body: some View {
+    ComposeChoiceSheet(
+      title: String(localized: "compose.publishAs.title", defaultValue: "Post as"),
+      noneTitle: String(localized: "compose.publishAs.none", defaultValue: "Myself"),
+      noneSubtitle: String(localized: "compose.publishAs.noneSubtitle", defaultValue: "The post goes out under your own name, as always"),
+      rows: accounts.map { a in ComposeChoice(id: a.id, title: a.name, subtitle: a.username.isEmpty ? none : "@\(a.username)", avatar: oxyImageURL(a.avatar, variant: "thumb") ?? "") },
+      current: current,
+      loading: loading,
+      empty: String(
+        localized: "compose.publishAs.empty",
+        defaultValue: "You do not operate any other account yet. A channel is one people follow without following the people who write for it.",
+      ),
+      onSelect: { id in onSelect(accounts.first(where: { $0.id == id })) },
+      onClose: onClose,
+    )
+    .task {
+      let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+      accounts = composeAccounts(payload ?? none, me: session.accountId ?? "")
+      loading = false
+    }
+  }
+}
+
+/// "Post in a community" (`CommunityPickerSheet`): No community, then the ones the author joined.
+struct ComposeCommunitySheet: View {
+  let current: String?
+  let onSelect: (ComposeCommunity?) -> Void
+  let onClose: () -> Void
+
+  @State private var communities: [ComposeCommunity] = []
+  @State private var loading: Bool = true
+  @Environment(\.profileClient) private var client
+
+  var body: some View {
+    ComposeChoiceSheet(
+      title: String(localized: "compose.community.title", defaultValue: "Post in a community"),
+      noneTitle: String(localized: "compose.community.none", defaultValue: "No community"),
+      noneSubtitle: String(localized: "compose.community.noneSubtitle", defaultValue: "The post appears on your profile, as always"),
+      rows: communities.map { c in ComposeChoice(id: c.id, title: c.name, subtitle: "!\(c.username)", avatar: oxyImageURL(c.avatar, variant: "thumb") ?? "") },
+      current: current,
+      loading: loading,
+      empty: String(localized: "compose.community.empty", defaultValue: "Join a community to post in it."),
+      onSelect: { id in onSelect(communities.first(where: { $0.id == id })) },
+      onClose: onClose,
+    )
+    .task {
+      if let response = try? await client.send(.get, "/communities/joined") {
+        if let payload = try? response.json() { communities = composeCommunities(payload) }
+      }
+      loading = false
+    }
+  }
+}
+
+/// "Post lane" (`LanePickerSheet`): No lane, then the publisher's lanes with their post counts.
+struct ComposeLaneSheet: View {
+  let current: String?
+  /// The publisher whose lanes are offered when it is not the author (an account they own).
+  let owner: String?
+  let channel: Bool
+  let onSelect: (String?) -> Void
+  let onClose: () -> Void
+
+  @State private var lanes: [ComposeLane] = []
+  @State private var loading: Bool = true
+  @Environment(\.profileClient) private var client
+
+  var body: some View {
+    ComposeChoiceSheet(
+      title: String(localized: "lanes.picker.title", defaultValue: "Post lane"),
+      noneTitle: String(localized: "lanes.picker.none", defaultValue: "No lane"),
+      noneSubtitle: channel
+        ? String(localized: "lanes.picker.noneSubtitleChannel", defaultValue: "The post appears on the channel’s main tab")
+        : String(localized: "lanes.picker.noneSubtitle", defaultValue: "The post appears on your main profile tab"),
+      rows: lanes.map { l in
+        ComposeChoice(
+          id: l.id,
+          title: l.name,
+          subtitle: String(localized: "lanes.postCount", count: l.postCount, args: ["count": "\(l.postCount)"], defaultValue: l.postCount == 1 ? "{count} post" : "{count} posts"),
+        )
+      },
+      current: current,
+      loading: loading,
+      empty: String(
+        localized: "lanes.picker.empty",
+        defaultValue: "Lanes let you keep separate tracks of your posts and decide which ones reach your profile.",
+      ),
+      onSelect: onSelect,
+      onClose: onClose,
+    )
+    .task {
+      lanes = await composeReadLanes(client, owner: owner)
+      loading = false
+    }
+  }
+}
+
+/// "Invite collaborators" (`CollaboratorPicker`): Oxy's people search; a press invites (five at most).
+struct ComposeCollaboratorsSheet: View {
+  let chosen: [ComposeCollaborator]
+  let onAdd: (ComposeCollaborator) -> Void
+  let onClose: () -> Void
+
+  @State private var query: String = ""
+  @State private var people: [ComposeCollaborator] = []
+  @State private var loading: Bool = false
+  @Environment(\.profileOxyClient) private var oxyClient
+  private let session = MentionSession.shared
+
+  var body: some View {
+    ComposeChoiceSheet(
+      title: String(localized: "collab.inviteCollaborators", defaultValue: "Invite collaborators"),
+      rows: people.filter { p in !chosen.contains(where: { $0.id == p.id }) }.map { p in
+        ComposeChoice(id: p.id, title: p.name, subtitle: "@\(p.username)", avatar: oxyImageURL(p.avatar, variant: "thumb") ?? "")
+      },
+      current: none,
+      loading: loading,
+      empty: query.trimmed().isEmpty ? "" : String(localized: "collab.noResults", defaultValue: "No users found"),
+      search: $query,
+      searchLabel: String(localized: "collab.searchPlaceholder", defaultValue: "Search people to collaborate with"),
+      onSelect: { id in if let person = people.first(where: { $0.id == id }) { onAdd(person) } },
+      onClose: onClose,
+    )
+    .task(id: query.trimmed()) {
+      let q = query.trimmed()
+      if q.isEmpty {
+        people = []
+        return
+      }
+      loading = true
+      do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+      let found = (try? await searchPeople(oxyClient, q, limit: 10))?.results.users ?? []
+      people = found.compactMap { u in
+        guard let handle = u.username ?? u.handle, !handle.isEmpty, u.id != (session.accountId ?? "") else { return none }
+        let name = (u.name?.displayName ?? "").trimmed()
+        return ComposeCollaborator(id: u.id, username: handle, name: name.isEmpty ? handle : name, avatar: u.avatar)
+      }
+      loading = false
+    }
+  }
+}

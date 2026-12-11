@@ -1,0 +1,218 @@
+// The composer's pickers from its attachment toolbar: emojis (`EmojiPickerSheet.bloom`, over BloomUI's `EmojiPanel`) and GIFs
+// (`GifPickerSheet.tsx`: Klipy through Mention's API, `GET /gifs/trending` or `/gifs/search`, and `POST /gifs/use`, which makes the
+// chosen GIF an Oxy file the post attaches as a looping muted mp4).
+
+import Core
+import Illustrations
+import Profile
+import EmojiPicker
+
+/// "Emojis" (`EmojiPickerSheet`): the picker, its recent emojis kept where the original kept them (`@mention/recent_emojis`).
+struct ComposeEmojiSheet: View {
+  let onSelect: (String) -> Void
+  let onClose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      EmojiPanel(
+        onSelect: { emoji in
+          onSelect(emoji)
+          onClose()
+        },
+        store: "mention",
+        key: "recent_emojis",
+      )
+    }
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "compose.emoji.title", defaultValue: "Emojis")))
+  }
+}
+
+/// The GIF grid's height in the sheet.
+let COMPOSE_GIF_HEIGHT = 460.0
+
+/// One GIF the search answered (`GifItem`).
+public struct ComposeGif: Equatable, Identifiable {
+  public let id: String
+  public let klipyId: String
+  public let slug: String
+  public let title: String
+  /// The full mp4 the post attaches, and the small looping one the grid plays.
+  public let mp4Url: String
+  public let previewUrl: String
+  public let width: Double
+  public let height: Double
+}
+
+/// The search's path (`/gifs/search` with a query, else `/gifs/trending`).
+public func composeGifPath(_ query: String) -> String { query.trimmed().isEmpty ? "/gifs/trending" : "/gifs/search" }
+
+/// Its parameters: the query when there is one, the first page of 20.
+public func composeGifQuery(_ query: String) -> [String: String] {
+  let q = query.trimmed()
+  var out: [String: String] = ["page": "1", "per_page": "20"]
+  if !q.isEmpty { out["q"] = q }
+  return out
+}
+
+/// The GIFs an answer holds (`{ gifs: [...] }`).
+public func composeGifs(_ payload: JSONValue) -> [ComposeGif] {
+  (payload["gifs"]?.array ?? []).compactMap { g in
+    let id = g["id"]?.string ?? g["id"]?.number.map { "\(Int($0))" } ?? ""
+    if id.isEmpty { return none }
+    return ComposeGif(
+      id: id,
+      klipyId: g["klipyId"]?.string ?? g["klipyId"]?.number.map { "\(Int($0))" } ?? "",
+      slug: g["slug"]?.string ?? "",
+      title: g["title"]?.string ?? "",
+      mp4Url: g["mp4Url"]?.string ?? "",
+      previewUrl: g["previewUrl"]?.string ?? "",
+      width: g["width"]?.number ?? 0.0,
+      height: g["height"]?.number ?? 0.0,
+    )
+  }
+}
+
+/// What choosing a GIF sends (`POST /gifs/use`): the GIF as the search described it.
+public func composeGifUseBody(_ gif: ComposeGif) -> JSONValue {
+  jsonObject([
+    "klipyId": String.encode(gif.klipyId),
+    "slug": String.encode(gif.slug),
+    "title": String.encode(gif.title),
+    "mp4Url": String.encode(gif.mp4Url),
+    "previewUrl": String.encode(gif.previewUrl),
+    "width": Double.encode(gif.width),
+    "height": Double.encode(gif.height),
+  ])
+}
+
+/// "Select a GIF" (`GifPickerSheet`): the search (half a second after the last letter), the trending GIFs without one, three
+/// across, each playing its small loop; a press makes it a file (`/gifs/use`) and hands its id to the composer.
+struct ComposeGifSheet: View {
+  /// The GIF's Oxy file id, once the server made it one.
+  let onSelect: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var query: String = ""
+  @State private var gifs: [ComposeGif] = []
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @State private var choosing: String? = none
+  @State private var attempt: Int = 0
+  @Environment(\.profileClient) private var client
+
+  func read(_ q: String) async {
+    loading = true
+    do {
+      let response = try await client.send(.get, composeGifPath(q), query: composeGifQuery(q))
+      gifs = composeGifs(try response.json())
+      failed = false
+    } catch {
+      failed = true
+    }
+    loading = false
+  }
+
+  func choose(_ gif: ComposeGif) {
+    if choosing != none { return }
+    choosing = gif.id
+    Task {
+      defer { choosing = none }
+      do {
+        let response = try await client.send(.post, "/gifs/use", json: composeGifUseBody(gif))
+        let payload = try response.json()
+        guard let fileId = payload["fileId"]?.string ?? payload["data"]?["fileId"]?.string, !fileId.isEmpty else {
+          toast(String(localized: "compose.gif.addFailed", defaultValue: "Failed to add GIF"), type: "error")
+          return
+        }
+        onSelect(fileId)
+        onClose()
+      } catch {
+        toast(String(localized: "compose.gif.addFailed", defaultValue: "Failed to add GIF"), type: "error")
+      }
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Search($query)
+        .label(String(localized: "compose.gif.searchPlaceholder", defaultValue: "Search GIFs..."))
+        .onClearText { query = "" }
+        .padding(.horizontal, .lg)
+        .padding(.top, .md)
+        .padding(.bottom, .sm)
+      ScrollView {
+        if loading {
+          VStack(alignment: .center, spacing: .md) {
+            SkeletonGroup {
+              Grid {
+                for index in 0..<9 { Skeleton("box").aspectRatio(1.0).frame(width: .full).id(index) }
+              }
+              .columns(3)
+              .spacing(.none)
+            }
+            Text(String(localized: "compose.gif.loading", defaultValue: "Loading GIFs...")).font(.sm).foregroundStyle(.muted)
+          }
+          .frame(width: .full)
+        } else if failed {
+          EmptyState(String(localized: "compose.gif.loadFailed", defaultValue: "Failed to load GIFs"))
+            .illustration(UnavailableIllustration(size: 96.0))
+            .action(
+              Button {
+                Icon(.refresh)
+                Text(String.common(.retry))
+              }
+              .onPress { attempt += 1 },
+            )
+            .padding(.vertical, .xl)
+        } else if gifs.isEmpty {
+          EmptyState(String(localized: "compose.gif.empty", defaultValue: "No GIFs found"))
+            .illustration(query.trimmed().isEmpty ? MediaIllustration(size: 96.0) : SearchIllustration(size: 96.0))
+            .description(String(localized: "emptyStates.gifSearch", defaultValue: "Try a different word, reaction, or phrase."))
+            .padding(.vertical, .xl)
+        } else {
+          Grid {
+            for gif in gifs {
+              Card {
+                ZStack {
+                  if let preview = URL.parse(gif.previewUrl) {
+                    Video(url: preview).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+                  }
+                  if choosing == gif.id {
+                    VStack(alignment: .center, spacing: .none) { Loading().size(.sm) }
+                      .frame(width: .full, height: .full)
+                      .background(.black.opacity(0.6))
+                  }
+                }
+                .aspectRatio(1.0)
+                .frame(width: .full)
+                .background(.mutedFill)
+                .border(choosing == gif.id ? .primary : .border, .thin)
+                .opacity(choosing == gif.id ? "70" : "opaque")
+                .clipped()
+              }
+              .style(.plain)
+              .frame(width: .full)
+              .label(gif.title.isEmpty ? String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF") : gif.title)
+              .disabled(choosing != none)
+              .onPress { choose(gif) }
+              .id(gif.id)
+            }
+          }
+          .columns(3)
+          .spacing(.none)
+        }
+      }
+      .frame(height: COMPOSE_GIF_HEIGHT)
+    }
+    .frame(width: .full)
+    .task(id: "\(query.trimmed())|\(attempt)") {
+      if !query.trimmed().isEmpty {
+        loading = true
+        do { try await sleep(for: .milliseconds(500.0)) } catch { return }
+      }
+      await read(query)
+    }
+    .topToolbar(TopToolbar(String(localized: "compose.gif.title", defaultValue: "Select a GIF")))
+  }
+}

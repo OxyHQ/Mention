@@ -1,0 +1,10 @@
+import Activity
+import Core
+
+/// Activity (`app/(app)/(tabs)/activity.tsx`, MentionActivity's `ActivityScreen`), at `/activity`: the case keeps the name the tab bar
+/// gives it, `Route.notifications`. A notification's post, profile or event, Pokes and the private mentions open as the app's routes.
+struct Notifications: View {
+  var body: some View {
+    ActivityScreen(onPlace: { path in push(href: path) })
+  }
+}

@@ -1,0 +1,654 @@
+// The forms a sticker chip opens inside the tray: a place (Oxy's location search), a person, a tag, a link, a song (Syra, through
+// Mention's song search, its snippet heard before it is chosen), a poll, a question, a slider, a countdown, an "Add yours" prompt
+// (plain, with a song, or as a template), a reveal's prompt, a reaction's emoji, and a framed photo. Each hands back its layer.
+
+import Core
+import MentionTypes
+import Search
+import Session
+import Stories
+
+/// People and places one search offers.
+let STORY_FORM_RESULTS = 8
+/// A print's turn in the Frames form: 356 (4 degrees back).
+let STORY_FRAME_TILT = 356.0
+
+struct StoryStickerForm: View {
+  let client: HTTPClient
+  let page: StoryTrayPage
+  let draft: StoryDraft
+  let onAdd: (StoryDraftLayer) -> Void
+  let onBack: () -> Void
+
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+
+  @State private var words: String = ""
+  @State private var search: String = ""
+  @State private var options: [String] = ["", ""]
+  @State private var emoji: String = STORY_STICKER_EMOJI[0]
+  @State private var day: Date? = none
+  @State private var time: String? = none
+  @State private var places: [StoryPlace] = []
+  @State private var people: [SearchUser] = []
+  @State private var songs: [StorySong] = []
+  @State private var song: StorySong? = none
+  @State private var start: Double = 0.0
+  @State private var photo: PickedDocument? = none
+  @State private var searched: Bool = false
+  /// The snippet heard in the list, by the song's id.
+  @State private var hearing: String? = none
+  @State private var player: VideoPlayer? = none
+
+  func id(_ type: StoryLayerType) -> String { storyDraftLayerId(draft, type) }
+
+  func layer(_ type: StoryLayerType) -> StoryDraftLayer { storyStickerLayer(id(type), type) }
+
+  func title() -> String {
+    if page == .location { return String(localized: "stories.create.sticker.location", defaultValue: "Location") }
+    if page == .mention { return String(localized: "stories.create.sticker.mention", defaultValue: "@mention") }
+    if page == .hashtag { return String(localized: "stories.create.sticker.hashtag", defaultValue: "#hashtag") }
+    if page == .link { return String(localized: "stories.create.sticker.link", defaultValue: "Link") }
+    if page == .music { return String(localized: "stories.create.sticker.music", defaultValue: "Music") }
+    if page == .addYoursMusic { return String(localized: "stories.create.sticker.addYoursMusic", defaultValue: "Add yours music") }
+    if page == .poll { return String(localized: "stories.create.sticker.poll", defaultValue: "Poll") }
+    if page == .question { return String(localized: "stories.create.sticker.questions", defaultValue: "Questions") }
+    if page == .slider { return String(localized: "stories.create.sticker.slider", defaultValue: "Emoji slider") }
+    if page == .countdown { return String(localized: "stories.create.sticker.countdown", defaultValue: "Countdown") }
+    if page == .addYours { return String(localized: "stories.create.sticker.addYours", defaultValue: "Add yours") }
+    if page == .addYoursTemplate {
+      return String(localized: "stories.create.sticker.addYoursTemplates", defaultValue: "Add yours templates")
+    }
+    if page == .reveal { return String(localized: "stories.create.sticker.reveal", defaultValue: "Reveal") }
+    if page == .emoji { return String(localized: "stories.create.sticker.emoji", defaultValue: "Emoji reaction") }
+    return String(localized: "stories.create.sticker.frames", defaultValue: "Frames")
+  }
+
+  // MARK: Searches
+
+  func find(_ text: String) async {
+    let term = text.trimmed()
+    if page == .location {
+      if term.count < 3 {
+        places = []
+        searched = false
+        return
+      }
+      do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+      let found = (try? await session.oxyClient(language: locale.identifier).send(
+        .get,
+        "/location-search/search",
+        query: ["query": term, "limit": "\(STORY_FORM_RESULTS)"],
+      ).json()).map { storyPlaces($0) } ??
+        []
+      if term == search.trimmed() {
+        places = found
+        searched = true
+      }
+    } else if page == .mention {
+      if term.isEmpty {
+        people = []
+        searched = false
+        return
+      }
+      do { try await sleep(for: .milliseconds(250.0)) } catch { return }
+      let found = (try? await searchPeople(
+        session.oxyClient(language: locale.identifier),
+        term,
+        limit: STORY_FORM_RESULTS,
+      ))?.results.users ??
+        []
+      if term == search.trimmed() {
+        people = found
+        searched = true
+      }
+    } else if page == .music || page == .addYoursMusic {
+      if term.isEmpty {
+        songs = []
+        searched = false
+        return
+      }
+      do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+      let found = (try? await client.send(.get, "/profile/media/search", query: ["type": "song", "q": term]).json()).map {
+        storySongs($0)
+      } ??
+        []
+      if term == search.trimmed() {
+        songs = found
+        searched = true
+      }
+    }
+  }
+
+  // MARK: Snippets
+
+  func hear(_ one: StorySong) {
+    if hearing == one.id {
+      player?.pause()
+      hearing = none
+      return
+    }
+    player?.pause()
+    guard let address = one.preview, let url = URL.parse(address) else { return }
+    let next = VideoPlayer(url: url)
+    next.loops = true
+    next.play()
+    player = next
+    hearing = one.id
+  }
+
+  func silence() {
+    player?.pause()
+    player = none
+    hearing = none
+  }
+
+  // MARK: Adding
+
+  func addPlace(_ place: StoryPlace) {
+    var next = layer(.location)
+    next.text = place.name
+    next.placeId = place.id
+    next.lat = place.lat
+    next.lon = place.lon
+    onAdd(next)
+  }
+
+  func addPerson(_ person: SearchUser) {
+    let handle = person.username ?? person.handle ?? person.id
+    var next = layer(.mention)
+    next.text = "@\(handle)"
+    next.userId = person.id
+    onAdd(next)
+  }
+
+  func addHashtag() {
+    guard let tag = storyDraftHashtag(words) else { return }
+    var next = layer(.hashtag)
+    next.text = tag
+    onAdd(next)
+  }
+
+  func addLink() {
+    guard let address = storyDraftLink(words) else {
+      toast(String(localized: "stories.create.badLink", defaultValue: "That doesn't look like a link"), type: "error")
+      return
+    }
+    var next = layer(.link)
+    next.url = address
+    next.text = URL.parse(address)?.host ?? address
+    onAdd(next)
+  }
+
+  func addSong() {
+    guard let chosen = song else { return }
+    silence()
+    if page == .addYoursMusic {
+      let prompt = words.trimmed()
+      if prompt.isEmpty { return }
+      var next = layer(.addYours)
+      next.text = String(prompt.prefix(80))
+      next.variant = "music"
+      next.trackId = chosen.id
+      next.caption = chosen.title
+      next.subtitle = chosen.artist
+      next.image = chosen.cover
+      next.previewUrl = chosen.preview
+      next.startSec = start
+      onAdd(next)
+      return
+    }
+    var next = layer(.music)
+    next.text = chosen.title
+    next.subtitle = chosen.artist
+    next.image = chosen.cover
+    next.trackId = chosen.id
+    next.previewUrl = chosen.preview
+    next.startSec = start
+    onAdd(next)
+  }
+
+  func addPoll() {
+    guard let chosen = storyPollOptions(options) else {
+      toast(String(localized: "stories.create.pollOptions", defaultValue: "Give the poll two to four options"), type: "error")
+      return
+    }
+    var next = layer(.poll)
+    let question = words.trimmed()
+    next.text = question.isEmpty ? none : String(question.prefix(80))
+    next.options = chosen
+    onAdd(next)
+  }
+
+  func addPrompt(_ type: StoryLayerType, variant: String? = none, limit: Int = 80) {
+    let prompt = words.trimmed()
+    if prompt.isEmpty && type != .reveal && type != .slider { return }
+    var next = layer(type)
+    next.text = prompt.isEmpty ? none : String(prompt.prefix(limit))
+    next.variant = variant
+    if type == .slider { next.emoji = emoji }
+    onAdd(next)
+  }
+
+  func addCountdown() {
+    let name = words.trimmed()
+    guard !name.isEmpty, let end = storyCountdownEnd(day, time, now: Date.now) else {
+      toast(String(localized: "stories.create.countdownWhen", defaultValue: "Name it and pick a time in the future"), type: "error")
+      return
+    }
+    var next = layer(.countdown)
+    next.text = String(name.prefix(40))
+    next.endsAt = end
+    onAdd(next)
+  }
+
+  func addEmoji(_ chosen: String) {
+    var next = layer(.emoji)
+    next.text = chosen
+    onAdd(next)
+  }
+
+  func pickFrame(camera: Bool) {
+    Task {
+      if let picked = (await PhotoPicker.pick(limit: 1, source: camera ? .camera : .library)).first { photo = picked }
+    }
+  }
+
+  func addFrame() {
+    guard let picked = photo else { return }
+    var next = layer(.photo)
+    next.media = picked
+    next.image = picked.url.absoluteString
+    next.frame = "polaroid"
+    let caption = words.trimmed()
+    next.caption = caption.isEmpty ? none : String(caption.prefix(40))
+    next.takenAt = Date.now.timeIntervalSince1970
+    next.rotation = 356.0
+    onAdd(next)
+  }
+
+  // MARK: Pieces
+
+  func field(_ label: String, _ placeholder: String, limit: Int) -> View {
+    TextField($words, label).placeholder(placeholder).maxLength(limit).autoFocus()
+  }
+
+  func row(_ picture: String?, _ name: String, _ line: String, glyph: Glyph) -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      if let image = picture {
+        Avatar(image, { name: name }).frame(width: STORY_TRAY_ROW_PICTURE, height: STORY_TRAY_ROW_PICTURE)
+      } else {
+        ZStack { Icon(glyph).size(.md).foregroundStyle(.muted).accessibilityHidden(true) }
+        .frame(width: STORY_TRAY_ROW_PICTURE, height: STORY_TRAY_ROW_PICTURE)
+        .background(.mutedFill)
+        .corner(.full)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        Text(name).weight(.semibold).lineLimit(1)
+        if !line.isEmpty { Text(line).font(.sm).foregroundStyle(.muted).lineLimit(1) }
+      }
+      .grow()
+      .shrink(.normal)
+    }
+    .padding(.vertical, .xs)
+    .frame(width: .full)
+  }
+
+  func searching(_ label: String, _ empty: String) -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      Search($search).label(label).onClearText { search = "" }
+      if searched && places.isEmpty && people.isEmpty && songs.isEmpty {
+        Text(empty).font(.sm).foregroundStyle(.muted).padding(.vertical, .md)
+      }
+    }
+  }
+
+  func locationForm() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      searching(
+        String(localized: "stories.create.placeSearch", defaultValue: "Search places"),
+        String(localized: "stories.create.noPlaces", defaultValue: "No places found"),
+      )
+      for place in places {
+        row(none, place.name, place.detail, glyph: .mapPin).role(.button).label(place.name).onPress { addPlace(place) }.id(place.id)
+      }
+    }
+  }
+
+  func mentionForm() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      searching(
+        String(localized: "stories.create.mentionSearch", defaultValue: "Search people"),
+        String(localized: "stories.create.noPeople", defaultValue: "No one found"),
+      )
+      for person in people {
+        row(
+          oxyImageURL(person.avatar, variant: "thumb"),
+          displayNameOrHandle(person.name?.displayName, person.username ?? ""),
+          "@\(person.username ?? person.handle ?? "")",
+          glyph: .user,
+        )
+        .role(.button)
+        .label(person.username ?? person.id)
+        .onPress { addPerson(person) }
+        .id(person.id)
+      }
+    }
+  }
+
+  func songForm() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      if page == .addYoursMusic {
+        field(
+          String(localized: "stories.create.prompt", defaultValue: "Prompt"),
+          String(localized: "stories.create.addYoursMusicPlaceholder", defaultValue: "Add your song of the summer"),
+          limit: 80,
+        )
+      }
+      if let chosen = song {
+        row(chosen.cover, chosen.title, chosen.artist, glyph: .music2)
+        if storySongLatestStart(chosen) > 0.0 {
+          Slider($start, String(localized: "stories.create.songStart", defaultValue: "Starts at"))
+          .bounds(0.0, storySongLatestStart(chosen))
+          .step(1.0)
+          .valueFormat { v in storyClipLength(v) }
+        }
+        Button(String(localized: "stories.create.otherSong", defaultValue: "Choose another song"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress {
+          song = none
+          start = 0.0
+        }
+      } else {
+        searching(
+          String(localized: "stories.create.songSearch", defaultValue: "Search music"),
+          String(localized: "stories.create.noSongs", defaultValue: "No songs found"),
+        )
+        for one in songs {
+          HStack(alignment: .center, spacing: .sm) {
+            row(one.cover, one.title, one.artist, glyph: .music2)
+            .grow()
+            .shrink(.normal)
+            .role(.button)
+            .label("\(one.title), \(one.artist)")
+            .onPress {
+              silence()
+              song = one
+              start = 0.0
+            }
+            if one.preview != none {
+              Button(Icon(hearing == one.id ? .pauseFill : .playFill))
+              .iconOnly()
+              .shape(.circle)
+              .style(.subtle)
+              .tint(.neutral)
+              .label(
+                hearing == one.id ? String(localized: "stories.create.stopSnippet", defaultValue: "Stop") : String(
+                  localized: "stories.create.playSnippet",
+                  defaultValue: "Play",
+                ),
+              )
+              .onPress { hear(one) }
+            }
+          }
+          .id(one.id)
+        }
+      }
+    }
+  }
+
+  func pollForm() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      field(
+        String(localized: "stories.create.pollQuestion", defaultValue: "Question"),
+        String(localized: "stories.create.pollQuestionPlaceholder", defaultValue: "Ask a question…"),
+        limit: 80,
+      )
+      for index in 0..<options.count {
+        TextField(
+          Binding(get: options[index], set: { value in options = options.enumerated().map { $0.offset == index ? value : $0.element } }),
+          String(localized: "stories.create.pollOption", args: ["n": "\(index + 1)"], defaultValue: "Option {n}"),
+        )
+        .maxLength(40)
+        .id("option-\(index)")
+      }
+      if options.count < STORY_POLL_MAX {
+        Button(
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.add)
+            Text(String(localized: "stories.create.pollAdd", defaultValue: "Add an option"))
+          },
+        )
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { options = options + [""] }
+      }
+    }
+  }
+
+  func sliderForm() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      field(
+        String(localized: "stories.create.sliderQuestion", defaultValue: "Question"),
+        String(localized: "stories.create.sliderPlaceholder", defaultValue: "Ask a question…"),
+        limit: 80,
+      )
+      StoryEmojiGrid(selected: emoji, onPick: { chosen in emoji = chosen })
+    }
+  }
+
+  func countdownForm() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      field(
+        String(localized: "stories.create.countdownName", defaultValue: "Countdown name"),
+        String(localized: "stories.create.countdownPlaceholder", defaultValue: "Launch day"),
+        limit: 40,
+      )
+      HStack(alignment: .bottom, spacing: .md) {
+        DatePicker($day)
+        .bounds(Calendar.current.startOfDay(Date.now), none)
+        .placeholder(String(localized: "stories.create.countdownDay", defaultValue: "Day"))
+        .grow()
+        TimeField($time).step(5).placeholder("20:00")
+      }
+    }
+  }
+
+  func framesForm() -> View {
+    VStack(alignment: .center, spacing: .md) {
+      if let picked = photo {
+        // The photo as its frame prints it: white round it, the caption and the time under it.
+        VStack(alignment: .leading, spacing: .xs) {
+          Image(picked.url.absoluteString).contentFit(.cover).aspectRatio(1.0).frame(width: .full)
+          Text(words.trimmed().isEmpty ? " " : words.trimmed()).font(.md).foregroundStyle(.black).lineLimit(1)
+        }
+        .padding(.all, .sm)
+        .padding(.bottom, .md)
+        .background(.white)
+        .frame(width: "60%")
+        .rotation(STORY_FRAME_TILT)
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        Button(
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.image)
+            Text(String(localized: "stories.create.gallery", defaultValue: "Gallery"))
+          },
+        )
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { pickFrame(camera: false) }
+        Button(
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.camera)
+            Text(String(localized: "stories.create.camera", defaultValue: "Camera"))
+          },
+        )
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { pickFrame(camera: true) }
+      }
+      field(
+        String(localized: "stories.create.frameCaption", defaultValue: "Caption"),
+        String(localized: "stories.create.frameCaptionPlaceholder", defaultValue: "Write a caption"),
+        limit: 40,
+      )
+    }
+  }
+
+  func done() -> (() -> Void)? {
+    if page == .hashtag { return { addHashtag() } }
+    if page == .link { return { addLink() } }
+    if page == .music || page == .addYoursMusic { return { addSong() } }
+    if page == .poll { return { addPoll() } }
+    if page == .question { return { addPrompt(.question) } }
+    if page == .slider { return { addPrompt(.slider) } }
+    if page == .countdown { return { addCountdown() } }
+    if page == .addYours { return { addPrompt(.addYours, variant: "prompt") } }
+    if page == .addYoursTemplate { return { addPrompt(.addYours, variant: "template") } }
+    if page == .reveal { return { addPrompt(.reveal, limit: 60) } }
+    if page == .frames { return { addFrame() } }
+    return none
+  }
+
+  func ready() -> Bool {
+    let said = !words.trimmed().isEmpty
+    if page == .hashtag { return storyDraftHashtag(words) != none }
+    if page == .link { return storyDraftLink(words) != none }
+    if page == .music { return song != none }
+    if page == .addYoursMusic { return song != none && said }
+    if page == .poll { return storyPollOptions(options) != none }
+    if page == .countdown { return said && storyCountdownEnd(day, time, now: Date.now) != none }
+    if page == .question || page == .addYours || page == .addYoursTemplate { return said }
+    if page == .frames { return photo != none }
+    return true
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: .md) {
+          if page == .location {
+            locationForm()
+          } else if page == .mention {
+            mentionForm()
+          } else if page == .hashtag {
+            TextField($words, String(localized: "stories.create.sticker.hashtag", defaultValue: "#hashtag"))
+            .placeholder(String(localized: "stories.create.hashtagPlaceholder", defaultValue: "#hashtag"))
+            .maxLength(51)
+            .autoFocus()
+            .submitLabel(.done)
+            .onSubmit { addHashtag() }
+          } else if page == .link {
+            TextField($words, String(localized: "stories.create.link", defaultValue: "Add a link"))
+            .placeholder(String(localized: "stories.create.linkField", defaultValue: "example.com"))
+            .maxLength(500)
+            .autoFocus()
+            .submitLabel(.done)
+            .onSubmit { addLink() }
+          } else if page == .music || page == .addYoursMusic {
+            songForm()
+          } else if page == .poll {
+            pollForm()
+          } else if page == .question {
+            field(
+              String(localized: "stories.create.questionPrompt", defaultValue: "Question"),
+              String(localized: "stories.create.questionPlaceholder", defaultValue: "Ask me a question"),
+              limit: 80,
+            )
+          } else if page == .slider {
+            sliderForm()
+          } else if page == .countdown {
+            countdownForm()
+          } else if page == .addYours || page == .addYoursTemplate {
+            field(
+              String(localized: "stories.create.prompt", defaultValue: "Prompt"),
+              page == .addYours ? String(
+                localized: "stories.create.addYoursPlaceholder",
+                defaultValue: "Show your view right now",
+              ) : String(localized: "stories.create.templatePlaceholder", defaultValue: "Make it yours"),
+              limit: 80,
+            )
+            if page == .addYoursTemplate {
+              Text(
+                String(
+                  localized: "stories.create.templateHint",
+                  defaultValue: "People who add theirs start from this story's layout",
+                ),
+              )
+              .font(.sm)
+              .foregroundStyle(.muted)
+            }
+          } else if page == .reveal {
+            field(
+              String(localized: "stories.create.revealPrompt", defaultValue: "Prompt"),
+              String(localized: "stories.create.revealPlaceholder", defaultValue: "Guess what this is 👀"),
+              limit: 60,
+            )
+            Text(
+              String(
+                localized: "stories.create.revealHint",
+                defaultValue: "Your story stays blurred until someone sends you a message",
+              ),
+            )
+            .font(.sm)
+            .foregroundStyle(.muted)
+          } else if page == .emoji {
+            StoryEmojiGrid(selected: none, onPick: { chosen in addEmoji(chosen) })
+          } else if page == .frames {
+            framesForm()
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .xl)
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+    // The sheet's toolbar (Bloom's one): Back to the stickers, the sticker's name, Done where the sticker is made here.
+    .topToolbar(
+      TopToolbar(title())
+      .onBack {
+        silence()
+        onBack()
+      }
+      .toolbar {
+        if let finish = done() {
+          Button(String(localized: "stories.create.done", defaultValue: "Done")).disabled(!ready()).onPress { finish() }
+        }
+      },
+    )
+    // The screen is the tray's width, whatever the tray aligns its views to.
+    .frame(width: .full)
+    .task(id: search) { await find(search) }
+    .onDisappear { silence() }
+  }
+}
+
+/// The emoji a reaction sticker or a slider is made with, wrapped and centred; the chosen one on the muted fill.
+struct StoryEmojiGrid: View {
+  let selected: String?
+  let onPick: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      for one in STORY_STICKER_EMOJI {
+        Card {
+          Text(one)
+          .font("30")
+          .padding(.all, .xs)
+          .background(selected == one ? .mutedFill : .transparent)
+          .corner(.md)
+        }
+        .style(.plain)
+        .label(one)
+        .onPress { onPick(one) }
+        .id(one)
+      }
+    }
+    .wrap()
+    .justify(.center)
+    .frame(width: .full)
+  }
+}

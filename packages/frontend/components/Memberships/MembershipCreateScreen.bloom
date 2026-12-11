@@ -1,0 +1,133 @@
+// Create a membership community (`app/(app)/memberships/create.tsx`): what it is, who owns it ("My account" or one of the organisations,
+// projects or channels the reader operates, Oxy's `GET /accounts`), its name, handle and description, the visibility line and its toggle
+// (public or unlisted), the failure line, and "Create draft", which opens the new community in place of this screen. Signed out it is the
+// sign-in prompt (`SessionGate`). One source for the web and Android.
+
+import Core
+import Home
+import OxyCore
+import OxyHost
+import Profile
+import Session
+import SettingsAPI
+import SettingsDialog
+
+/// The account kinds that may own a community besides the reader (`['organization', 'project', 'channel']`).
+let MEMBERSHIP_OWNER_KINDS: [String] = ["organization", "project", "channel"]
+
+func membershipCreateTitle() -> String { String(localized: "memberships.create", defaultValue: "Create community") }
+
+/// The form's page while the session is read: the same toolbar over the form's skeleton.
+struct MembershipCreateSkeletonPage: View {
+  var body: some View {
+    membershipsPage(membershipCreateTitle(), FormSkeleton())
+  }
+}
+
+public struct MembershipCreateScreen: View {
+  var body: some View {
+    SessionGate(
+      title: membershipCreateTitle(),
+      label: String(localized: "memberships.signIn", defaultValue: "Sign in to join a community"),
+      description: String(localized: "memberships.privateHelp", defaultValue: "Only authorized members can read community posts and files."),
+      pending: MembershipCreateSkeletonPage(),
+    ) {
+      MembershipCreateForm()
+    }
+  }
+}
+
+/// The signed-in form.
+struct MembershipCreateForm: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var owner: String? = none
+  @State private var accounts: [OperatedAccount] = []
+  @State private var name: String = ""
+  @State private var slug: String = ""
+  @State private var description: String = ""
+  @State private var visibility: String = "public"
+  @State private var pending: Bool = false
+  @State private var failure: String? = none
+
+  /// `oxyServices.accounts.list()`: the accounts the reader operates, of the kinds that may own a community.
+  func readAccounts() async {
+    guard let payload = try? authPayload(await session.account.send(.get, "/accounts")) else { return }
+    let me = session.accountId ?? ""
+    accounts = operatedAccounts(payload).filter { $0.accountId != me && MEMBERSHIP_OWNER_KINDS.contains($0.kind) }
+  }
+
+  /// `membershipsService.create`, then the new community in this screen's place.
+  func create() async {
+    guard let me = session.accountId else { return }
+    pending = true
+    failure = none
+    do {
+      let request = membershipCreateRequest(owner: owner ?? me, name: name, slug: slug, description: description, visibility: visibility)
+      let community = try await membershipSend(client, request)
+      if let id = community["id"]?.string { replace(href: "/memberships/\(percentEncoded(id))") }
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  func ownerButton(_ label: String, chosen: Bool, _ pick: () -> Void) -> View {
+    Button(label).style(chosen ? .solid : .outline).frame(width: .full).onPress { pick() }
+  }
+
+  func form() -> View {
+    let me = session.accountId
+    VStack(alignment: .leading, spacing: .lg) {
+      Text(
+        String(
+          localized: "memberships.createDescription",
+          defaultValue: "Build a community with private discussions, articles and polls. Start free; your draft stays unpublished until you activate it.",
+        ),
+      ).font("14")
+      .foregroundStyle(.muted)
+      Text(String(localized: "memberships.owner", defaultValue: "Community owner")).font("14").weight(.semibold)
+      ownerButton(String(localized: "memberships.myAccount", defaultValue: "My account"), chosen: owner == none || owner == me) { owner = none }
+      for account in accounts {
+        ownerButton(account.name.isEmpty ? account.username : account.name, chosen: owner == account.accountId) { owner = account.accountId }
+        .id(account.accountId)
+      }
+      TextField($name, String(localized: "memberships.name", defaultValue: "Community name")).maxLength(120)
+      TextField($slug, String(localized: "memberships.slug", defaultValue: "Community handle")).autocapitalize(.none).maxLength(80)
+      TextEditor($description)
+      .placeholder(String(localized: "memberships.description", defaultValue: "Description"))
+      .label(String(localized: "memberships.description", defaultValue: "Description"))
+      .maxLength(5000)
+      .rows(5)
+      Text(
+        String(
+          localized: "memberships.visibilityHelp",
+          defaultValue: "Community name and description can be shared publicly, independently of your profile privacy. Posts and files are only available to authorized members.",
+        ),
+      ).font("14")
+      .foregroundStyle(.muted)
+      Button(
+        visibility == "public"
+          ? String(localized: "memberships.public", defaultValue: "Public community")
+          : String(localized: "memberships.unlisted", defaultValue: "Unlisted community"),
+      )
+      .style(.outline)
+      .frame(width: .full)
+      .onPress { visibility = visibility == "public" ? "unlisted" : "public" }
+      if let failure {
+        Text(failure).font("14").foregroundStyle(.destructive).role(.alert)
+      }
+      Button(String(localized: "memberships.createDraft", defaultValue: "Create draft"))
+      .frame(width: .full)
+      .disabled(name.trimmed().isEmpty || !membershipSlugValid(slug))
+      .loading(pending)
+      .onPress { Task { await create() } }
+    }
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    membershipsPage(membershipCreateTitle(), form())
+    .task(id: session.accountId ?? "") { await readAccounts() }
+  }
+}

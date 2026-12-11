@@ -1,91 +1,90 @@
-import { languageLabel, translateTargets, type PostLanguageOption } from "@/utils/postLanguages"
+// Reading a post in a language nobody asked the action bar for (`components/Post/PostLanguageSheet.bloom`, opened by
+// `usePostLanguagePicker` from a long press on the translate icon).
+//
+// The icon answers the only question most readers have, "put this in MY language", in one tap. This sheet is the rest: the
+// renditions the post already carries, and the whole language catalog under them. It has no standing surface: a multilingual post
+// is still one post and grows no toolbar.
 
-// The renditions this post can be read in right now.
-// The one on screen, ticked.
+import Core
 
-/// Reading a post in a language nobody asked the action bar for.
-///
-/// The action bar's translate icon answers the only question most readers have —
-/// "put this in MY language" — in one tap. This sheet is the rest: the renditions
-/// the post already carries, and the whole language catalog under them. It has no
-/// standing surface, because a multilingual post is still one post and must not
-/// grow a toolbar; `usePostLanguagePicker` is what opens it.
-///
-/// The catalog is offered whole, never an inventory of the translations that
-/// happen to exist: the server takes any valid tag and decides for itself whether
-/// serving it costs a cache read or a model call. A reader is never shown a
-/// shorter menu because a cache is cold.
+/// "Read this post in": the post's renditions (a machine's says "Translated" under its name, the one on screen is ticked), then
+/// "Translate to" and every catalog language the post does not carry, its own name and its English one. A row chosen closes the
+/// sheet, then switches to it (`onSelect`).
 public struct PostLanguageSheet: View {
   let options: [PostLanguageOption]
   let activeTag: String?
-  let onSelect: (String) -> Unit
+  let onSelect: (String) -> Void
 
   var body: some View {
-    VStack {
-      RawText(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in"))
-      .padding(.horizontal, .xs)
-      .foregroundStyle(.foreground)
-      .margin(.bottom, .sm)
-      .font(.md)
-      .weight(.semibold)
-      for option in options {
-        HStack {
-          VStack {
-            RawText(languageLabel(option.tag))
-            .foregroundStyle(.foreground)
-            .font("16")
-            .leading(.normal)
-            .weight(.medium)
-            if option.source == "machine" {
-              RawText(String(localized: "post.language.machine", defaultValue: "Translated"))
-              .foregroundStyle(.muted)
-              .font(.sm)
+    // The original's rows are 4 apart, the headings 8 above their rows and "Translate to" 16 below the last rendition.
+    VStack(alignment: .leading, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .sm) {
+        VStack(alignment: .leading, spacing: .xs) {
+          for option in options {
+            Card {
+              HStack(alignment: .center, spacing: .sm) {
+                VStack(alignment: .leading, spacing: .none) {
+                  Text(postLanguageLabel(option.tag)).font("16").weight(.medium).foregroundStyle(.foreground)
+                  if option.source == .machine {
+                    Text(String(localized: "post.language.machine", defaultValue: "Translated")).font(.sm).foregroundStyle(.muted)
+                  }
+                }
+                .grow()
+                if option.tag == activeTag {
+                  Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary)
+                }
+              }
+              .padding(.horizontal, "14")
+              .padding(.vertical, .md)
+              .frame(width: .full)
+              .background(.surface)
+              .corner(.lg)
             }
-          }
-          if option.tag == activeTag {
-            Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary)
+            .style(.plain)
+            .frame(width: .full)
+            .label(postLanguageLabel(option.tag))
+            .onPress { onSelect(option.tag) }
+            .pressFade("70")
+            .id(option.tag)
           }
         }
-        .padding(.horizontal, "14")
-        .padding(.vertical, .md)
-        .background(.surface)
-        .corner(.lg)
-        .margin(.bottom, .xs)
-        .align(.center)
-        .justify(.between)
-        .onPress { onSelect(option.tag) }
-        .pressFade("70")
-        .id(option.tag)
       }
-      RawText(String(localized: "post.language.translateTo", defaultValue: "Translate to"))
-      .padding(.horizontal, .xs)
-      .foregroundStyle(.muted)
-      .margin(.bottom, .sm)
-      .margin(.top, .lg)
-      .font(.sm)
-      .weight(.semibold)
-      for language in translateTargets(options) {
-        HStack {
-          RawText(language.nativeName)
-          .foregroundStyle(.foreground)
-          .font("16")
-          .leading(.normal)
-          .weight(.medium)
-          RawText(language.englishName).foregroundStyle(.muted).font(.sm)
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(String(localized: "post.language.translateTo", defaultValue: "Translate to"))
+        .font(.sm)
+        .weight(.semibold)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .xs)
+        .role(.header)
+        VStack(alignment: .leading, spacing: .xs) {
+          for language in postTranslateTargets(options) {
+            Card {
+              HStack(alignment: .center, spacing: .sm) {
+                Text(language.nativeName).font("16").weight(.medium).foregroundStyle(.foreground).lineLimit(1).grow().shrink(.normal)
+                Text(language.englishName).font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.first)
+              }
+              .padding(.horizontal, "14")
+              .padding(.vertical, .md)
+              .frame(width: .full)
+              .background(.surface)
+              .corner(.lg)
+            }
+            .style(.plain)
+            .frame(width: .full)
+            .label(language.nativeName)
+            .onPress { onSelect(language.tag) }
+            .pressFade("70")
+            .id(language.tag)
+          }
         }
-        .padding(.horizontal, "14")
-        .padding(.vertical, .md)
-        .background(.surface)
-        .corner(.lg)
-        .margin(.bottom, .xs)
-        .align(.center)
-        .justify(.between)
-        .onPress { onSelect(language.tag) }
-        .pressFade("70")
-        .id(language.tag)
       }
     }
-    .padding(.all, .lg)
+    .padding(.horizontal, .lg)
+    .padding(.top, .lg)
+    .padding(.bottom, .xl)
+    .frame(width: .full)
     .background(.background)
+    .topToolbar(TopToolbar(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in")))
+    .frame(width: .full)
   }
 }

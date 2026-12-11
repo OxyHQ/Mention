@@ -1,0 +1,135 @@
+// What a person's "…" menu writes (`PersonProfileMoreMenu` and `ProfileMoreMenu` of the original), as data the tests hold to the
+// original's requests: the poke (`pokeService`: `GET /pokes/:id/status`, `POST|DELETE /pokes/:id`), the mute (`muteService.muteUser`:
+// `POST /mute {mutedId}`), the block (Oxy's `privacy.block`: `POST /privacy/blocked/:id` on Oxy, then `POST /privacy/refresh` on Mention
+// so the feed acts on it now, `refreshPrivacyLists`) and the report (`reportService.reportUser`: `POST /reports {reportedType: "user"}`,
+// a 409, already reported, counting as reported). Each goes through the profile's clients (`\.profileClient`, `\.profileOxyClient`),
+// the reader's session on every request.
+
+import Core
+
+/// One write of the menu: on Oxy's API (`oxy`) or Mention's, its method, path and body.
+public struct ProfileModerationRequest: Equatable {
+  public let oxy: Bool
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// `GET /pokes/:id/status` (`pokeService.getStatus`), answered `{ poked }`.
+public func profilePokeStatusRequest(_ userId: String) -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: false, method: .get, path: "/pokes/\(percentEncoded(userId))/status")
+}
+
+/// `POST /pokes/:id` (`pokeService.poke`) or, `poke` false, `DELETE` (`unpoke`).
+public func profilePokeRequest(_ userId: String, poke: Bool) -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: false, method: poke ? .post : .delete, path: "/pokes/\(percentEncoded(userId))")
+}
+
+/// `POST /mute {mutedId}` (`muteService.muteUser`).
+public func profileMuteRequest(_ userId: String) -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: false, method: .post, path: "/mute", body: jsonObject(["mutedId": String.encode(userId)]))
+}
+
+/// `POST /privacy/blocked/:id` on Oxy (`oxyServices.privacy.block`): blocks belong to Oxy.
+public func profileBlockRequest(_ userId: String) -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: true, method: .post, path: "/privacy/blocked/\(percentEncoded(userId))")
+}
+
+/// `POST /privacy/refresh` on Mention (`refreshPrivacyLists`): drops the reader's held Oxy lists, so the feed stops showing a person
+/// just blocked now rather than when its window expires. Best effort: the block has already been kept.
+public func profilePrivacyRefreshRequest() -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: false, method: .post, path: "/privacy/refresh")
+}
+
+/// `POST /reports {reportedType: "user", reportedId, categories, details?}` (`reportService.reportUser`).
+public func profileReportRequest(_ userId: String, categories: [String], details: String? = none) -> ProfileModerationRequest {
+  var fields: [String: JSONValue] = [
+    "reportedType": String.encode("user"),
+    "reportedId": String.encode(userId),
+    "categories": Array.encode(categories, { String.encode($0) }),
+  ]
+  if let text = details, !text.trimmed().isEmpty { fields["details"] = String.encode(text) }
+  return ProfileModerationRequest(oxy: false, method: .post, path: "/reports", body: jsonObject(fields))
+}
+
+/// The answer of a poke's status or of the poke itself: `{ poked }`, none when it says nothing.
+public func profilePokedOf(_ body: JSONValue?) -> Bool? { body?.object?["poked"]?.bool }
+
+/// Sends `request` on Oxy's client or Mention's: the answer's JSON (none for an empty body); throws when the server refuses it, as
+/// `HTTPClient.send` does.
+public func profileModerationSend(
+  _ request: ProfileModerationRequest,
+  mention: HTTPClient,
+  oxy: HTTPClient,
+) async throws -> JSONValue? {
+  let client = request.oxy ? oxy : mention
+  let response = try await client.send(request.method, request.path, json: request.body)
+  if response.text.isEmpty { return none }
+  return try? response.json()
+}
+
+/// Whether a refused write still counts as kept: a report the reader already made (409).
+public func profileModerationKept(_ request: ProfileModerationRequest, _ error: Error) -> Bool {
+  request.path == "/reports" && (error as? HTTPError)?.status == 409
+}
+
+/// What a poke's press left: the state drawn, and whether the server kept the write.
+public struct ProfilePokeOutcome: Equatable {
+  public let poked: Bool
+  public let kept: Bool
+}
+
+/// A poke pressed (`useDeferredToggle`'s `toggle`): which way it goes is the state drawn now (`poked`, read from the server when it was
+/// not read yet), the label flips at once, and a refusal puts it back. What the menu draws after the press, and whether the server kept it.
+public func profilePokeToggle(
+  _ userId: String,
+  poked: Bool?,
+  send: (ProfileModerationRequest) async throws -> JSONValue?,
+  drawn: (Bool) -> Void,
+) async -> ProfilePokeOutcome {
+  var was = poked ?? false
+  if poked == none {
+    // Not read yet: read it now and act on what it says.
+    if let read = try? await send(profilePokeStatusRequest(userId)), let known = profilePokedOf(read) { was = known }
+  }
+  drawn(!was)
+  do {
+    let _ = try await send(profilePokeRequest(userId, poke: !was))
+    return ProfilePokeOutcome(poked: !was, kept: true)
+  } catch {
+    drawn(was)
+    return ProfilePokeOutcome(poked: was, kept: false)
+  }
+}
+
+/// What a refused write says (`normalizeApiError(error).message`): the server's `message`, else its `error`, else `fallback`.
+public func profileModerationError(_ error: Error, _ fallback: String) -> String {
+  guard let failure = error as? HTTPError else { return fallback }
+  guard let body = try? JSON.parse(failure.body), let object = body.object else { return fallback }
+  if let text = object["message"]?.string, !text.isEmpty { return text }
+  if let text = object["error"]?.string, !text.isEmpty { return text }
+  return fallback
+}
+
+/// Whether an account of `kind` may be operated by someone other than its own login (`useOperatesAccount`'s `couldBeOperated`): any
+/// kind but `personal`, a kind Oxy adds later included. Unknown (no kind yet) is no.
+public func profileCouldBeOperated(_ kind: String?) -> Bool {
+  guard let k = kind, !k.isEmpty else { return false }
+  return k != "personal"
+}
+
+/// Whether the reader OPERATES `accountId` (`operatesAccount` over `GET /accounts`'s nodes): its node's membership is active, and for
+/// an account an application may act as (organization, project, bot, `isDelegatedActAsEligibleKind`) it holds `account:act_as`; a
+/// channel's active member operates it. No node, no membership or a list not read is no: Block and Report stay offered.
+public func profileOperates(_ payload: JSONValue?, _ accountId: String) -> Bool {
+  if accountId.isEmpty { return false }
+  for node in payload?["accounts"]?.array ?? [] {
+    if node["accountId"]?.string != accountId { continue }
+    guard let membership = node["callerMembership"]?.object else { return false }
+    if membership["status"]?.string != "active" { return false }
+    let kind = node["kind"]?.string ?? ""
+    if kind != "organization" && kind != "project" && kind != "bot" { return true }
+    return (membership["permissions"]?.array ?? []).contains(where: { $0.string == "account:act_as" })
+  }
+  return false
+}

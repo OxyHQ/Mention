@@ -1,0 +1,267 @@
+// The quiet marks beside an account's name, written once for every surface that draws a name: the
+// trust seal and the account's kind (`components/AccountBadge.tsx`) after the name, in the order
+// `components/UserName.tsx`'s name row has them. A surface draws its own name text, at its own
+// size, and puts `AccountMarks` after it; the marks take that size in pixels, as `UserName`'s
+// `iconSize` (the name's font size, rounded) does.
+//
+// Each mark carries its own gap from what comes before it (the name row's `gap-1`), inside its
+// own branch: an account with no mark leaves no empty box, and so no stray gap, after its name.
+
+/// The reputation percentage (0..100) Oxy serves on a user, or none for anything else
+/// (`asTrustScore` of `utils/trustScore.ts`): an integer in range. Junk is dropped, never clamped
+/// into a badge.
+public func asTrustScore(_ value: Double?) -> Double? {
+  guard let score = value else { return none }
+  return score >= 0.0 && score <= 100.0 && Double(Int(score)) == score ? score : none
+}
+
+/// Whether the account is a channel of this server (`isMentionChannel` of
+/// `shared-types/profileUrls`): a local one. A remote account is never a channel.
+public func isMentionChannel(kind: String?, isFederated: Bool) -> Bool {
+  kind == "channel" && !isFederated
+}
+
+/// Bloom's icon token of a size in pixels: the scale's own sizes, which are the ones names are set
+/// in (12, 15, 16, 18, 20, 24…). Any other size draws at 20.
+func iconToken(_ px: Int) -> IconSize {
+  switch px {
+  case 8:
+    return "2xs"
+  case 10:
+    return "10"
+  case 11:
+    return "11"
+  case 12:
+    return "xs"
+  case 13:
+    return "13"
+  case 14:
+    return "14"
+  case 15:
+    return "15"
+  case 16:
+    return "sm"
+  case 17:
+    return "17"
+  case 18:
+    return "18"
+  case 21:
+    return "21"
+  case 22:
+    return "22"
+  case 24:
+    return "lg"
+  case 28:
+    return "xl"
+  case 31:
+    return "31"
+  case 32:
+    return "2xl"
+  case 40:
+    return "40"
+  case 44:
+    return "44"
+  case 48:
+    return "3xl"
+  case 64:
+    return "64"
+  case 96:
+    return "96"
+  default:
+    return "md"
+  }
+}
+
+/// The gold check's side for a name set at `px` (`GoldCheck`'s `side` of `bloomSizeFor`): Bloom's
+/// badge size nearest the text, 14, 16, 18 or 22.
+func goldCheckSide(_ px: Int) -> Double {
+  if px <= 14 { return 14.0 }
+  if px <= 16 { return 16.0 }
+  if px <= 19 { return 18.0 }
+  return 22.0
+}
+
+/// The marks' own colours, named once (the original's): the trust seal's blue, and the gold check in each scheme.
+private let markTokens = defineTokens({ color: { trust: "#0095F6", goldLight: "#9b6b00", goldDark: "#e5b544" } })
+
+/// The seal at `size` (`TrustSeal`): the verified badge, tinted from the muted tone toward blue as
+/// the score rises (a score of 1 is the muted tone, 100 is `#0095F6`). Not a control: no surface
+/// we draw passes `onExplainTrust`, so it is a labelled image.
+struct TrustSeal: View {
+  let score: Double
+  let size: Int
+
+  var body: some View {
+    Icon(.verifiedFill)
+    .size(iconToken(size))
+    .foregroundStyle(Color(mix: .muted, with: markTokens.color.trust, by: (score - 1.0) / 99.0))
+    .role(.image)
+    .label(
+      String(
+        localized: "trust.explainer.thisAccount",
+        args: ["score": "\(Int(score))"],
+        defaultValue: "This account has earned {score}% trust.",
+      ),
+    )
+  }
+}
+
+/// The gold check of a Mention+ account (`GoldCheck`), light and dark as the original draws it.
+/// Its label is the image's name; the original also shows it as a tooltip on hover, which the DOM
+/// renderer does not draw yet (`Tooltip` is B0960 there), so until it does the check is a labelled
+/// image, not a button that opens nothing.
+struct GoldCheck: View {
+  let size: Int
+
+  var body: some View {
+    Icon(.verifiedFill)
+    .size(iconToken(Int(goldCheckSide(size))))
+    .foregroundStyle(Color(light: markTokens.color.goldLight, dark: markTokens.color.goldDark))
+    .role(.image)
+    .label(
+      String(
+        localized: "profile.reputationCheck.plusLabel",
+        defaultValue: "Verified by reputation · Plus subscriber",
+      ),
+    )
+  }
+}
+
+/// At a full score on a known account the check may be gold: the gold check replaces the seal,
+/// never the other way (`VerifiedSeal`). The seal draws while the answer is read, and an account
+/// that is not gold keeps it. Both sit in a box of the gold check's side, so the answer arriving
+/// moves nothing.
+struct VerifiedSeal: View {
+  let accountId: String
+  let score: Double
+  let size: Int
+  private let checks = ReputationChecks.shared
+
+  var body: some View {
+    let side = goldCheckSide(size)
+    ZStack {
+      if checks.gold[accountId] == true {
+        GoldCheck(size: size)
+      } else {
+        TrustSeal(score: score, size: size)
+      }
+    }
+    .frame(width: side, height: side)
+    .task(id: "\(accountId)|\(checks.client != none)") { await checks.read(accountId) }
+  }
+}
+
+/// The same ringless trust seal on names and cards (`AccountTrustBadge`). A missing score, 0 or a
+/// negative one draws nothing; a score past 100 is 100. At 100 on an account with an id, the
+/// reputation check may make it gold; a remote account has no id here and always draws the seal.
+/// Inert, a labelled image, unless a surface opts it in with `onPress` (the profile's page, where a
+/// reader asking "what is this?" gets the explainer).
+public struct AccountTrustBadge: View {
+  let score: Double?
+  let accountId: String?
+  let size: Int
+  var onPress: (() -> Void)? = none
+
+  var body: some View {
+    if let raw = score {
+      if raw.isFinite && raw > 0.0 {
+        let level = raw < 100.0 ? raw : 100.0
+        let seal = HStack(alignment: .center, spacing: .none) {
+          if let id = accountId {
+            if !id.isEmpty && level == 100.0 {
+              VerifiedSeal(accountId: id, score: level, size: size)
+            } else {
+              TrustSeal(score: level, size: size)
+            }
+          } else {
+            TrustSeal(score: level, size: size)
+          }
+        }
+        .padding(.leading, .xs)
+        if let press = onPress { seal.onPress { press() }.role(.button) } else { seal }
+      }
+    }
+  }
+}
+
+/// The marker that says what KIND of account it is (`AccountBadge`): every remote account draws
+/// the fediverse icon, whichever network it lives on, and a channel of this server the megaphone.
+/// ONE marker, never two, and nothing for an ordinary local account. A statement, not a control:
+/// the row it sits in is already a tap, and only an account's own page explains it, by passing
+/// `onPress` (the handler of the marker it draws: the network's or the channel's).
+struct AccountBadge: View {
+  let kind: String?
+  let isFederated: Bool
+  let size: Int
+  var onPress: (() -> Void)? = none
+
+  var body: some View {
+    if isFederated {
+      let mark = Icon(.fediverse)
+      .size(iconToken(size))
+      .foregroundStyle(.foreground)
+      .role(.image)
+      .label(
+        String(
+          localized: "fediverse.remoteBadge.a11yLabel",
+          defaultValue: "This account is from another network",
+        ),
+      )
+      .padding(.leading, .xs)
+      if let press = onPress { mark.onPress { press() }.role(.button) } else { mark }
+    } else if isMentionChannel(kind: kind, isFederated: isFederated) {
+      let mark = Icon(.megaphone)
+      .size(iconToken(size))
+      .foregroundStyle(.foreground)
+      .role(.image)
+      .label(
+        String(localized: "channels.badge.a11yLabel", defaultValue: "This account is a channel"),
+      )
+      .padding(.leading, .xs)
+      if let press = onPress { mark.onPress { press() }.role(.button) } else { mark }
+    }
+  }
+}
+
+/// What follows a name in `UserName`'s name row: the trust seal, the one identity marker (remote
+/// or channel), then the agent and automated marks. `size` is the name's font size in pixels.
+public struct AccountMarks: View {
+  var trustScore: Double? = none
+  /// The Oxy account the score belongs to (`UserName` drops it for a remote account). At a score of
+  /// 100 it lets a Mention+ account wear the gold check instead of the seal.
+  var accountId: String? = none
+  var isFederated: Bool = false
+  /// The Oxy account kind (`personal`, `channel`, `organization`, `bot`…).
+  var kind: String? = none
+  var isAgent: Bool = false
+  var isAutomated: Bool = false
+  var size: Int = 15
+  /// The account's own page opts the marks in as controls (`onExplainTrust`, `onExplainNetwork`,
+  /// `onExplainChannel` of `UserName`): every other surface leaves them inert.
+  var onExplainTrust: (() -> Void)? = none
+  var onExplainNetwork: (() -> Void)? = none
+  var onExplainChannel: (() -> Void)? = none
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      AccountTrustBadge(
+        score: trustScore,
+        accountId: isFederated ? none : accountId,
+        size: size,
+        onPress: onExplainTrust,
+      )
+      AccountBadge(
+        kind: kind,
+        isFederated: isFederated,
+        size: size,
+        onPress: isFederated ? onExplainNetwork : onExplainChannel,
+      )
+      if isAgent {
+        Icon(.sparkling).size(iconToken(size)).foregroundStyle(.muted).padding(.leading, .xs)
+      }
+      if isAutomated {
+        Icon(.robot2).size(iconToken(size)).foregroundStyle(.muted).padding(.leading, .xs)
+      }
+    }
+  }
+}

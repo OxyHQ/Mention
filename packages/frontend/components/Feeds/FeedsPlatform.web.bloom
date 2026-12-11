@@ -1,0 +1,2 @@
+// Share copies the address on the web (a toast says so); Android opens the share sheet.
+let feedShareCopies = true

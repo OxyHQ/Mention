@@ -1,0 +1,118 @@
+import Media
+import SettingsAPI
+import ViewerSettings
+
+test("notification types are all on unless stored off") {
+  let defaults = notificationPreferences([:])
+  #expect(defaults == NotificationPreferences())
+  #expect(defaults.pushEnabled && defaults.likes && defaults.boosts && defaults.follows && defaults.mentions && defaults.replies && defaults.quotes)
+  let stored = notificationPreferences(["likes": Bool.encode(false), "pushEnabled": Bool.encode(false), "quotes": Bool.encode(true)])
+  #expect(stored.likes == false)
+  #expect(stored.pushEnabled == false)
+  #expect(stored.quotes == true)
+  #expect(stored.boosts == true)
+}
+
+test("a notification toggle saves only its field of notificationPreferences") {
+  let request = viewerSettingsSaveRequest(NOTIFICATION_PREFERENCES_SECTION, notificationPreferencePatch("boosts", false))
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/profile/settings")
+  #expect(request.body?.object?.count == 1)
+  #expect(request.body?.object?["notificationPreferences"]?.object?.count == 1)
+  #expect(request.body?.object?["notificationPreferences"]?.object?["boosts"]?.bool == false)
+}
+
+test("subscriptions are read 50 at a time, the next page by its cursor") {
+  let first = subscriptionsListRequest()
+  #expect(first.method == HTTPMethod.get)
+  #expect(first.path == "/subscriptions")
+  #expect(first.query == ["limit": "50"])
+  let next = subscriptionsListRequest(cursor: "abc")
+  #expect(next.query == ["limit": "50", "cursor": "abc"])
+}
+
+test("turning off an author's notifications is DELETE /subscriptions/:authorId") {
+  let request = subscriptionRequest("a-1", on: false)
+  #expect(request.method == HTTPMethod.delete)
+  #expect(request.path == "/subscriptions/a-1")
+  #expect(request.query.isEmpty)
+}
+
+test("a subscriptions page reads its authors and its cursor") {
+  let body = try JSON.parse(
+    "{\"subscriptions\":[{\"author\":{\"id\":\"a-1\",\"username\":\"ada\",\"name\":{\"displayName\":\"Ada Lovelace\"},\"avatar\":null},\"createdAt\":\"2026-07-01T00:00:00.000Z\"},{\"author\":{\"id\":\"ghost\",\"username\":\"\",\"name\":{\"displayName\":\"Unknown user\"},\"avatar\":null},\"createdAt\":\"2026-07-02T00:00:00.000Z\"}],\"nextCursor\":\"c2\"}",
+  )
+  let page = subscriptionsPage(body)
+  #expect(page.authors.count == 2)
+  #expect(page.authors[0].id == "a-1")
+  #expect(page.authors[0].name.displayName == "Ada Lovelace")
+  #expect(page.authors[1].username == "")
+  #expect(page.nextCursor == "c2")
+  let last = subscriptionsPage(try JSON.parse("{\"subscriptions\":[]}"))
+  #expect(last.authors.isEmpty)
+  #expect(last.nextCursor == none)
+}
+
+test("a cursor already read ends the list") {
+  #expect(nextUnvisitedSubscriptionsCursor("second", visited: ["first"]) == "second")
+  #expect(nextUnvisitedSubscriptionsCursor("first", visited: ["first", "second"]) == none)
+  #expect(nextUnvisitedSubscriptionsCursor(none, visited: []) == none)
+  #expect(nextUnvisitedSubscriptionsCursor("", visited: []) == none)
+}
+
+test("the bell's name carries the handle when there is one") {
+  #expect(unsubscribeLabel("ada") == "Turn off notifications for @ada")
+  #expect(unsubscribeLabel("") == "Turn off notifications")
+}
+
+test("fediverse sharing is the Oxy account's privacy flag") {
+  let request = fediverseSharingRequest("u 1", false)
+  #expect(request.method == HTTPMethod.patch)
+  #expect(request.path == "/privacy/u%201/privacy")
+  #expect(request.body?.object?.count == 1)
+  #expect(request.body?.object?["fediverseSharing"]?.bool == false)
+  let notice = fediverseSharingChangedRequest()
+  #expect(notice.method == HTTPMethod.post)
+  #expect(notice.path == "/federation/sharing-changed")
+  #expect(notice.body == none)
+}
+
+test("sharing is on unless the account says off; the handle is on the federation domain") {
+  #expect(fediverseSharingOf(none))
+  #expect(fediverseSharingOf(try JSON.parse("{\"id\":\"u\"}")))
+  #expect(fediverseSharingOf(try JSON.parse("{\"fediverseSharing\":true}")))
+  #expect(!fediverseSharingOf(try JSON.parse("{\"fediverseSharing\":false}")))
+  #expect(localFederatedHandle("ada") == "@ada@mention.earth")
+}
+
+test("connected AI lists only the connectors bound to Mention's MCP server") {
+  let payload = try JSON.parse(
+    "{\"grants\":[{\"id\":\"grant-claude\",\"clientId\":\"claude\",\"clientName\":\"Claude\",\"resource\":\"https://mcp.mention.earth\",\"createdAt\":\"2026-10-01T10:00:00.000Z\",\"lastUsedAt\":\"2026-10-02T10:00:00.000Z\"},{\"id\":\"grant-cursor\",\"clientId\":\"cursor\",\"clientName\":\"\",\"resource\":\"https://mcp.mention.earth/\"},{\"id\":\"grant-other-app\",\"clientId\":\"claude\",\"clientName\":\"Claude for Other\",\"resource\":\"https://mcp.other.example\"}]}",
+  )
+  let clients = connectedMcpClients(payload)
+  #expect(clients.map { $0.id } == ["grant-claude", "grant-cursor"])
+  #expect(clients.map { mcpConnectionLabel($0) } == ["Claude", "Cursor"])
+  #expect(mcpConnectionLabel(ConnectedMcpClient(id: "x", clientId: "acme-bot")) == "acme-bot")
+}
+
+test("connected AI reads and revokes through Oxy's grants") {
+  let read = mcpClientsRequest()
+  #expect(read.method == HTTPMethod.get)
+  #expect(read.path == "/auth/mcp/oauth/grants")
+  let revoke = revokeMcpClientRequest("grant-claude")
+  #expect(revoke.method == HTTPMethod.delete)
+  #expect(revoke.path == "/auth/mcp/oauth/grants/grant-claude")
+}
+
+test("a connector's time line is its last use, else when it was connected") {
+  let now = Date.parse(iso8601: "2026-10-03T10:00:00.000Z") ?? Date.now
+  let used = ConnectedMcpClient(id: "a", createdAt: "2026-10-01T10:00:00.000Z", lastUsedAt: "2026-10-02T10:00:00.000Z")
+  #expect(mcpConnectionTimeLine(used, now: now)?.hasPrefix("Last used ") == true)
+  let fresh = ConnectedMcpClient(id: "b", createdAt: "2026-10-01T10:00:00.000Z")
+  #expect(mcpConnectionTimeLine(fresh, now: now)?.hasPrefix("Connected ") == true)
+  #expect(mcpConnectionTimeLine(ConnectedMcpClient(id: "c"), now: now) == none)
+  // The original's short words by its steps (`formatRelativeTime`, `style: "short"`): days up to 26, never "last week".
+  let week = Date.parse(iso8601: "2026-10-10T10:00:00.000Z") ?? Date.now
+  #expect(mcpConnectionTimeLine(fresh, now: week) == "Connected 9 days ago")
+  #expect(mcpConnectionTimeLine(used, now: week) == "Last used 8 days ago")
+}

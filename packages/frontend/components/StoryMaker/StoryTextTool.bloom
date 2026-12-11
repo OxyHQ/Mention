@@ -1,0 +1,334 @@
+// Writing words on a story, as Instagram's text tool: over the dimmed editor, the words typed where they will stand, in their face,
+// colour, alignment and plate (Bloom's editor drawn as the story draws them, its caret in the words' ink), and Done at the top
+// trailing corner; the size on a slider up the leading edge; just above the keyboard the faces in a row (the colours there instead
+// while they are open), under it the tools (faces, colours, how the lines line up, the plate behind them), and a mention and a
+// place to add. Done (or Back) hands the words and their style back (emptied words remove the layer).
+
+import Core
+import Stories
+
+struct StoryTextTool: View {
+  let words: String
+  let style: StoryDraftStyle
+  let onDone: (String, StoryDraftStyle) -> Void
+  let onCancel: () -> Void
+  /// The words kept, then a mention's or a place's sticker asked for.
+  let onMention: (String, StoryDraftStyle) -> Void
+  let onLocation: (String, StoryDraftStyle) -> Void
+
+  @State private var text: String = words
+  @State private var look: StoryDraftStyle = style
+  /// The colours are open in the row above the keyboard, in place of the faces.
+  @State private var colours: Bool = false
+  /// The words hold the keyboard while the tool is open: they are typed into the story itself, as Instagram's.
+  @State private var typing: Bool = true
+  /// Whether the keyboard came up since the tool opened, and whether the words were handed back.
+  @State private var keyboardSeen: Bool = false
+  @State private var finished: Bool = false
+  @Environment(\.safeAreaInsets) private var insets
+
+  /// How the lines line up, as the story's text sticker reads it.
+  func align() -> TextAlign { look.align == "start" ? "start" : look.align == "end" ? "end" : "center" }
+
+  /// The words' ink, as the sticker draws them (`StoryPlainSticker`): on a solid plate black or white against it, on a see-through
+  /// one white, without one their colour.
+  func ink() -> Color {
+    if look.background == "solid" { return storyColourIsLight(look.color) ? .black : .white }
+    if look.background == "translucent" { return .white }
+    return Color(hex: look.color)
+  }
+
+  /// The plate behind the words: their colour, solid or see-through, or none.
+  func plate() -> Color {
+    if look.background == "solid" { return Color(hex: look.color) }
+    if look.background == "translucent" { return Color(hex: "\(look.color)8C") }
+    return .transparent
+  }
+
+  /// The words in their face, typed in place: Bloom's editor in the sticker's face, size, weight, ink and alignment, as wide as its
+  /// longest line on its plate; empty, its caret alone.
+  func words() -> View {
+    ZStack {
+      if look.font == "serif" {
+        TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+        .rows(1)
+        .autoResize(8)
+        .maxLength(500)
+        .autoFocus()
+        .focused($typing)
+        .font(.title1)
+        .foregroundStyle(ink())
+        .textAlign(align())
+        .background(.transparent)
+        .frame(width: .fit)
+      } else if look.font == "typewriter" {
+        TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+        .rows(1)
+        .autoResize(8)
+        .maxLength(500)
+        .autoFocus()
+        .focused($typing)
+        .font("28")
+        .font(.mono)
+        .foregroundStyle(ink())
+        .textAlign(align())
+        .background(.transparent)
+        .frame(width: .fit)
+      } else {
+        // Classic, modern, strong (in capitals) and neon: one face at their own weights; neon's glow under it.
+        if look.font == "neon" && !text.isEmpty {
+          Text(text).font("28").weight(.bold).foregroundStyle(Color(hex: look.color)).textAlign(align()).blur(6.0).allowsHitTesting(false)
+        }
+        TextEditor($text, String(localized: "stories.create.words", defaultValue: "Your words"))
+        .rows(1)
+        .autoResize(8)
+        .maxLength(500)
+        .autoFocus()
+        .focused($typing)
+        .autocapitalize(look.font == "strong" ? .characters : .sentences)
+        .font("28")
+        .weight(look.font == "modern" ? .light : look.font == "strong" ? .extrabold : look.font == "neon" ? .semibold : .bold)
+        .foregroundStyle(look.font == "neon" ? .white : ink())
+        .textAlign(align())
+        .background(.transparent)
+        .frame(width: .fit)
+      }
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .xxs)
+    .background(plate())
+    .corner(.sm)
+    .scale(max(0.4, min(3.5, look.size / 28.0)))
+  }
+
+  func plateLabel() -> String {
+    if look.background == "solid" { return String(localized: "stories.create.plateSolid", defaultValue: "Solid background") }
+    if look.background == "translucent" {
+      return String(localized: "stories.create.plateTranslucent", defaultValue: "See-through background")
+    }
+    return String(localized: "stories.create.plateNone", defaultValue: "No background")
+  }
+
+  func alignLabel() -> String {
+    if look.align == "start" { return String(localized: "stories.create.alignStart", defaultValue: "Aligned to the start") }
+    if look.align == "end" { return String(localized: "stories.create.alignEnd", defaultValue: "Aligned to the end") }
+    return String(localized: "stories.create.alignCenter", defaultValue: "Centred")
+  }
+
+  /// A tool of the row above the keyboard: its glyph on a dark disc (white while it is the one open), Instagram's.
+  func topButton(_ content: View, _ label: String, pressed: Bool, _ action: () -> Void) -> View {
+    Card {
+      ZStack { content }
+      .frame(width: STORY_TEXT_TOOL, height: STORY_TEXT_TOOL)
+      .background(.white.opacity(0.1))
+      .border(pressed ? .white : .transparent, .thin)
+      .corner(.full)
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  /// The words handed back once (a keyboard going down and a press can both ask).
+  func handBack() {
+    if finished { return }
+    finished = true
+    onDone(text, look)
+  }
+
+  /// The keyboard rises over the editor (its sheet keeps its height, Instagram's card stays put) and the tool pads its room itself
+  /// (the safe area's foot is the keyboard's top while it is up): once it has been up, the keyboard going down (Back, its own key) is
+  /// Done, as Instagram's.
+  func keyboardMoved(_ foot: Double) {
+    let up = foot > STORY_TEXT_KEYBOARD
+    let seen = keyboardSeen || up
+    keyboardSeen = seen
+    if seen && !up { handBack() }
+  }
+
+  func top() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Spacer()
+      Card {
+        Text(String(localized: "stories.create.done", defaultValue: "Done"))
+        .font(.lg)
+        .weight(.bold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, .md)
+        .frame(height: STORY_TEXT_DONE)
+      }
+      .style(.plain)
+      .label(String(localized: "stories.create.done", defaultValue: "Done"))
+      .onPress { handBack() }
+    }
+    .padding(.horizontal, .xs)
+    .padding(.top, insets.top)
+    .frame(width: .full)
+  }
+
+  /// Under the row above the keyboard: the faces, the colours, how the lines line up and the plate behind the words.
+  func tools() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      topButton(Text("Aa").font(.md).weight(.bold).foregroundStyle(.white), String(localized: "stories.create.faces", defaultValue: "Fonts"), pressed: !colours) {
+        colours = false
+      }
+      .grow()
+      topButton(
+        ZStack {}.frame(width: STORY_TEXT_SWATCH, height: STORY_TEXT_SWATCH).background(Color(hex: look.color)).border(.white, .thick).corner(.full),
+        String(localized: "stories.create.colours", defaultValue: "Colours"),
+        pressed: colours,
+      ) { colours = !colours }
+      .grow()
+      topButton(
+        Icon(.menuLine).size(.lg).foregroundStyle(.white),
+        alignLabel(),
+        pressed: false,
+      ) {
+        Haptics.selection()
+        look.align = storyNextAlign(look.align)
+      }
+      .grow()
+      topButton(
+        Text("A").font(.lg).weight(.bold).foregroundStyle(look.background == "none" ? .white : .black),
+        plateLabel(),
+        pressed: look.background != "none",
+      ) {
+        Haptics.selection()
+        look.background = storyNextPlate(look.background)
+      }
+      .grow()
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .xs)
+    .frame(width: .full)
+    // Instagram's strip under the tools, darker than the dimmed story.
+    .background(.black.opacity(0.4))
+  }
+
+  /// A mention's and a place's stickers, added beside the words: two halves of a row, each its glyph and its name (Instagram's).
+  func quickItem(_ glyph: Glyph, _ title: String, _ action: () -> Void) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(glyph).size(.md).foregroundStyle(.white).accessibilityHidden(true)
+        Text(title).font(.md).weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+      }
+      .justify(.center)
+      .frame(width: .full, height: STORY_TEXT_CHIP)
+    }
+    .style(.plain)
+    .label(title)
+    .onPress { action() }
+  }
+
+  func quick() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      quickItem(.at, String(localized: "stories.create.mentionShort", defaultValue: "Mention")) { onMention(text, look) }
+      .flex(1)
+      quickItem(.mapPinLine, String(localized: "stories.create.sticker.location", defaultValue: "Location")) { onLocation(text, look) }
+      .flex(1)
+    }
+    .frame(width: .full)
+    // The darkest strip, just over the keyboard (Instagram's).
+    .background(.black.opacity(0.6))
+  }
+
+  /// The size, up the leading edge: a drag up makes the words larger.
+  func sizeSlider() -> View {
+    StoryVerticalSlider(
+      share: storySliderShare(look.size, low: STORY_TEXT_MIN_SIZE, high: STORY_TEXT_MAX_SIZE),
+      label: String(localized: "stories.create.textSize", defaultValue: "Size"),
+      onChange: { share in look.size = storySliderValue(share, low: STORY_TEXT_MIN_SIZE, high: STORY_TEXT_MAX_SIZE).rounded() },
+    )
+  }
+
+  /// A face's name on its chip, drawn in that face.
+  func faceName(_ face: StoryTextFace, chosen: Bool) -> View {
+    ZStack {
+      if face == .serif {
+        Text(storyFaceName(face)).font(.title3).foregroundStyle(chosen ? .black : .white)
+      } else if face == .typewriter {
+        Text(storyFaceName(face)).font(.md).font(.mono).foregroundStyle(chosen ? .black : .white)
+      } else if face == .modern {
+        Text(storyFaceName(face)).font(.md).weight(.light).foregroundStyle(chosen ? .black : .white)
+      } else if face == .strong {
+        Text(storyFaceName(face).uppercased()).font(.md).weight(.extrabold).foregroundStyle(chosen ? .black : .white)
+      } else {
+        Text(storyFaceName(face)).font(.md).weight(.bold).foregroundStyle(chosen ? .black : .white)
+      }
+    }
+  }
+
+  /// Just above the keyboard: the faces, or the colours while they are open.
+  func keyboardRow() -> View {
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        if colours {
+          for colour in STORY_PALETTE {
+            Card {
+              ZStack {}
+              .frame(width: STORY_TEXT_SWATCH, height: STORY_TEXT_SWATCH)
+              .background(Color(hex: colour))
+              .corner(.full)
+              .border(look.color.lowercased() == colour.lowercased() ? .white : .white.opacity(0.4), look.color.lowercased() == colour.lowercased() ? .thick : .thin)
+            }
+            .style(.plain)
+            .label(colour)
+            .onPress {
+              Haptics.selection()
+              look.color = colour
+            }
+            .id(colour)
+          }
+        } else {
+          for face in STORY_TEXT_FACES {
+            // Each face's name in that face, the chosen one white with black words (Instagram's).
+            Card {
+              faceName(face, chosen: look.font == face.rawValue)
+              .padding(.horizontal, .lg)
+              .frame(height: STORY_TEXT_CHIP)
+              .background(look.font == face.rawValue ? .white : .black.opacity(0.4))
+              .border(look.font == face.rawValue ? .transparent : .white.opacity(0.3), .thin)
+              .corner(.full)
+            }
+            .style(.plain)
+            .label(storyFaceName(face))
+            .onPress {
+              Haptics.selection()
+              look.font = face.rawValue
+            }
+            .id(face.rawValue)
+          }
+        }
+      }
+      .padding(.horizontal, .md)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      // The phone's Back with the keyboard already down leaves the tool with the words kept, as Done; never the whole editor.
+      StorySystemBack(action: { handBack() }) { top() }
+      // The words in the middle of what is left (a tap off them is Done, Instagram's), the size slider over the leading edge.
+      ZStack {
+        ZStack { words().layerAlignment(x: 0.5, y: 0.5) }
+        .frame(width: .full, height: .full)
+        .onPress { handBack() }
+        sizeSlider().padding(.leading, .sm).layerAlignment(x: 0.0, y: 0.5)
+      }
+      .grow()
+      .frame(width: .full)
+      keyboardRow()
+      tools()
+      quick()
+    }
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full, height: .full)
+    .background(.black.opacity(0.6))
+    .colorScope(.dark)
+    .onChange(of: insets.bottom) { _, foot in keyboardMoved(foot) }
+  }
+}

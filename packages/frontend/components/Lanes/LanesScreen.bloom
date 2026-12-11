@@ -1,0 +1,458 @@
+// The author's own lanes (`app/(app)/lanes.tsx`, at `/lanes`): create, rename, decide where each one shows, delete. A lane is a LENS,
+// not a destination: nothing here changes who receives a post or where it federates, only the author's own showcase, which is why the
+// display mode reads as three plain statements about the profile. `hidden` says exactly what it does, including that the posts stay in
+// everybody's feeds and open by link: curation, not privacy. One source for the web and Android.
+
+import ActionMenu
+import Core
+import FeedRules
+import Home
+import Illustrations
+import MentionTypes
+import Profile
+import Session
+
+/// The most lanes an owner may have (`MAX_LANES_PER_OWNER`) and the longest name (`MAX_LANE_NAME_LENGTH`).
+public let LANES_MAX_PER_OWNER = 20
+public let LANES_MAX_NAME = 40
+
+/// The three showcase modes, in the original's order (`LANE_DISPLAY_MODES`).
+public let LANE_MODES: [LaneDisplayMode] = [.mixed, .tab, .hidden]
+
+/// One request of the lanes screen, as data.
+public struct LanesRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// `lanesService.listMine()`: `GET /lanes/mine`, the reader's lanes with their post counts.
+public func lanesMineRequest() -> LanesRequest { LanesRequest(method: HTTPMethod.get, path: "/lanes/mine") }
+
+/// `lanesService.create({ name })`: `POST /lanes`.
+public func laneCreateRequest(_ name: String) -> LanesRequest {
+  LanesRequest(method: HTTPMethod.post, path: "/lanes", body: jsonObject(["name": String.encode(name.trimmed())]))
+}
+
+/// `lanesService.update(id, { name })`: `PATCH /lanes/:id`.
+public func laneRenameRequest(_ id: String, _ name: String) -> LanesRequest {
+  LanesRequest(
+    method: HTTPMethod.patch,
+    path: "/lanes/\(percentEncoded(id))",
+    body: jsonObject(["name": String.encode(name.trimmed())]),
+  )
+}
+
+/// `lanesService.update(id, { displayMode })`: `PATCH /lanes/:id`.
+public func laneModeRequest(_ id: String, _ mode: LaneDisplayMode) -> LanesRequest {
+  LanesRequest(
+    method: HTTPMethod.patch,
+    path: "/lanes/\(percentEncoded(id))",
+    body: jsonObject(["displayMode": String.encode(mode.rawValue)]),
+  )
+}
+
+/// `lanesService.remove(id)`: `DELETE /lanes/:id`.
+public func laneDeleteRequest(_ id: String) -> LanesRequest {
+  LanesRequest(method: HTTPMethod.delete, path: "/lanes/\(percentEncoded(id))")
+}
+
+/// The lanes of `GET /lanes/mine` (`{ data: Lane[] }`); a lane that does not decode is left out.
+public func lanesOf(_ body: JSONValue) -> [Lane] {
+  var lanes: [Lane] = []
+  for item in body.object?["data"]?.array ?? body.array ?? [] {
+    if let lane = try? Lane.decode(item, "Lane") { lanes.append(lane) }
+  }
+  return lanes
+}
+
+/// A mode as a statement about the profile (`modeLabel`).
+public func laneModeLabel(_ mode: LaneDisplayMode) -> String {
+  switch mode {
+  case .tab:
+    return String(localized: "lanes.mode.tab", defaultValue: "Its own tab only")
+  case .hidden:
+    return String(localized: "lanes.mode.hidden", defaultValue: "Off your profile")
+  default:
+    return String(localized: "lanes.mode.mixed", defaultValue: "On your main tab")
+  }
+}
+
+/// What a mode does (`modeDescription`).
+public func laneModeDescription(_ mode: LaneDisplayMode) -> String {
+  switch mode {
+  case .tab:
+    return String(localized: "lanes.mode.tabDesc", defaultValue: "Off the main tab. Readers find these posts on the lane’s own tab.")
+  case .hidden:
+    return String(
+      localized: "lanes.mode.hiddenDesc",
+      defaultValue: "Off your profile entirely, including for you. The posts still reach feeds and still open by link — this is curation, not privacy.",
+    )
+  default:
+    return String(localized: "lanes.mode.mixedDesc", defaultValue: "These posts sit on your main tab like any other.")
+  }
+}
+
+/// The glyph each mode is recognised by, on this screen and nowhere else (`MODE_ICON`).
+public func laneModeGlyph(_ mode: LaneDisplayMode) -> Glyph {
+  switch mode {
+  case .tab:
+    return .nodeTree
+  case .hidden:
+    return .eyeOff
+  default:
+    return .gitMerge
+  }
+}
+
+/// A lane's line (`description`): its post count and its mode.
+public func laneLine(_ lane: Lane) -> String {
+  let count = lane.postCount ?? 0
+  return "\(String(localized: "lanes.postCount", count: count, defaultValue: "{count} posts")) · \(laneModeLabel(lane.displayMode))"
+}
+
+let LANES_SKELETON_ICON = 20.0
+let LANES_SKELETON_TITLE = 15.0
+let LANES_SKELETON_LINE = 12.0
+
+/// The lanes' rows while they are read (`ListSkeleton`).
+struct LanesSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .none) {
+        for index in 0..<3 {
+          HStack(alignment: .center, spacing: .md) {
+            Skeleton("box").frame(width: LANES_SKELETON_ICON, height: LANES_SKELETON_ICON).corner(.full)
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("box").frame(width: "1/3", height: LANES_SKELETON_TITLE).corner("6")
+              Skeleton("box").frame(width: "1/2", height: LANES_SKELETON_LINE).corner("6")
+            }
+            .grow()
+          }
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .md)
+          .id(index)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The screen's toolbar: "Lanes" with Back.
+func lanesToolbar() -> View {
+  TopToolbar(String(localized: "lanes.title", defaultValue: "Lanes"))
+    .backLabel(String.common(.back))
+    .inPage()
+}
+
+/// `/lanes`: signed out the sign-in prompt (`lanes.signInRequired`, the discovery art), else the lanes.
+public struct LanesScreen: View {
+  public init() {}
+
+  public var body: some View {
+    SessionGate(
+      title: String(localized: "lanes.title", defaultValue: "Lanes"),
+      label: String(localized: "lanes.signInRequired", defaultValue: "Sign in to manage your lanes"),
+      description: String(
+        localized: "lanes.signInRequiredDesc",
+        defaultValue: "Lanes let you keep separate tracks of your posts and decide which ones reach your profile.",
+      ),
+      illustration: DiscoveryIllustration(size: EMPTY_STATE_ART),
+      pending: ScrollView { LanesSkeleton().padding(.vertical, .sm) }.topToolbar(lanesToolbar()),
+    ) {
+      LanesManager()
+    }
+  }
+}
+
+/// The signed-in screen: the explanation, the new lane's field, the lanes, and what each mode means.
+struct LanesManager: View {
+  private let session = MentionSession.shared
+  @Environment(\.profileClient) private var client
+  @State private var lanes: [Lane] = []
+  @State private var loaded: Bool = false
+  @State private var failed: Bool = false
+  @State private var input: String = ""
+  @State private var creating: Bool = false
+  @State private var editingId: String? = none
+  @State private var editingName: String = ""
+  @State private var deleting: Lane? = none
+
+  func send(_ request: LanesRequest) async throws -> JSONValue {
+    let response = try await client.send(request.method, request.path, json: request.body)
+    if response.status == 204 { return JSONValue.null }
+    return (try? response.json()) ?? JSONValue.null
+  }
+
+  func read() async {
+    failed = false
+    do {
+      lanes = lanesOf(try await send(lanesMineRequest()))
+    } catch {
+      failed = true
+    }
+    loaded = true
+  }
+
+  func failure(_ message: String) { toast(message, type: "error") }
+
+  func add() {
+    let name = input.trimmed()
+    if name.isEmpty || creating || lanes.count >= LANES_MAX_PER_OWNER { return }
+    creating = true
+    Task {
+      do {
+        _ = try await send(laneCreateRequest(name))
+        input = ""
+        toast(String(localized: "lanes.created", defaultValue: "Lane created"), type: "success")
+        await read()
+      } catch {
+        failure(String(localized: "lanes.createFailed", defaultValue: "Failed to create lane"))
+      }
+      creating = false
+    }
+  }
+
+  func saveRename(_ lane: Lane) {
+    let name = editingName.trimmed()
+    if name.isEmpty || name == lane.name {
+      editingId = none
+      editingName = ""
+      return
+    }
+    Task {
+      do {
+        _ = try await send(laneRenameRequest(lane.id, name))
+        editingId = none
+        editingName = ""
+        await read()
+      } catch {
+        failure(String(localized: "lanes.renameFailed", defaultValue: "Failed to rename lane"))
+      }
+    }
+  }
+
+  func changeMode(_ lane: Lane, _ mode: LaneDisplayMode) {
+    if mode == lane.displayMode { return }
+    Task {
+      do {
+        _ = try await send(laneModeRequest(lane.id, mode))
+        // Which posts the profile's tabs CONTAIN just changed: the feed caches hear about it.
+        LaneEdits.shared.changed(.assignment)
+        await read()
+      } catch {
+        failure(String(localized: "lanes.displayModeFailed", defaultValue: "Failed to update lane"))
+      }
+    }
+  }
+
+  func remove(_ lane: Lane) {
+    Task {
+      do {
+        _ = try await send(laneDeleteRequest(lane.id))
+        // Its posts come off it, so everything it kept off the profile comes back.
+        LaneEdits.shared.changed(.assignment)
+        toast(String(localized: "lanes.deleted", defaultValue: "Lane deleted"), type: "success")
+        await read()
+      } catch {
+        failure(String(localized: "lanes.deleteFailed", defaultValue: "Failed to delete lane"))
+      }
+    }
+  }
+
+  /// A lane pressed (`openLaneMenu`): Rename; the three modes; Delete lane.
+  func openMenu(_ lane: Lane) {
+    showActionMenu(
+      label: lane.name,
+      groups: [
+        [ActionMenuItem(id: "rename", label: String(localized: "lanes.rename", defaultValue: "Rename"), icon: .editBox)],
+        LANE_MODES.map { mode in ActionMenuItem(id: "mode:\(mode.rawValue)", label: laneModeLabel(mode), icon: laneModeGlyph(mode)) },
+        [
+          ActionMenuItem(
+            id: "delete",
+            label: String(localized: "lanes.delete", defaultValue: "Delete lane"),
+            icon: .deleteBin,
+            destructive: true,
+          ),
+        ],
+      ],
+      onSelect: { id in
+        if id == "rename" {
+          editingId = lane.id
+          editingName = lane.name
+        } else if id == "delete" {
+          deleting = lane
+        } else if id.hasPrefix("mode:") {
+          if let mode = LaneDisplayMode(rawValue: String(id.dropFirst(5))) { changeMode(lane, mode) }
+        }
+      },
+    )
+  }
+
+  func laneRow(_ lane: Lane) -> View {
+    if editingId == lane.id {
+      HStack(alignment: .center, spacing: .md) {
+        Icon(.editBox).size(.md).foregroundStyle(.muted)
+        TextField(
+          Binding(get: editingName, set: { value in editingName = value }),
+          String(localized: "lanes.rename", defaultValue: "Rename"),
+        )
+        .maxLength(LANES_MAX_NAME)
+        .autocorrect(false)
+        .autoFocus()
+        .submitLabel(.done)
+        .onSubmit { saveRename(lane) }
+        .grow()
+        .shrink(.normal)
+        Button(String.common(.save))
+        .style(.plain)
+        .size(.compact)
+        .onPress { saveRename(lane) }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+    } else {
+      GroupedSectionItem(lane.name)
+      .leadingView(Icon(laneModeGlyph(lane.displayMode)).size(.md).foregroundStyle(.muted))
+      .description(laneLine(lane))
+      .onPress { openMenu(lane) }
+    }
+  }
+
+  func lanesSection() -> View {
+    if !loaded {
+      LanesSkeleton()
+    } else if failed {
+      EmptyState(String(localized: "lanes.loadFailed", defaultValue: "Failed to load your lanes"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "common.tryAgain", defaultValue: "Try again"))
+      .action(Button(String.common(.retry)).onPress { Task { await read() } })
+      .padding(.vertical, .lg)
+    } else if lanes.isEmpty {
+      EmptyState(String(localized: "lanes.empty", defaultValue: "No lanes yet"))
+      .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
+      .padding(.vertical, .lg)
+    } else {
+      VStack(spacing: .none) {
+        for lane in lanes { laneRow(lane).id(lane.id) }
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    let atCap = lanes.count >= LANES_MAX_PER_OWNER
+    let empty = input.trimmed().isEmpty
+    Group {
+    ScrollView {
+      VStack(spacing: .lg) {
+        GroupedSection {
+          HStack(alignment: .center, spacing: .md) {
+            Icon(.informationFill).size(.md).foregroundStyle(.primary)
+            Text(
+              String(
+                localized: "lanes.description",
+                defaultValue: "Keep separate tracks of your posts and decide which ones reach your profile.",
+              ),
+            )
+            .font(.sm)
+            .grow()
+          }
+          .padding(.horizontal, .lg)
+          .padding(.vertical, "14")
+        }
+        GroupedSection {
+          HStack(alignment: .center, spacing: .md) {
+            Icon(.nodeTree).size(.md).foregroundStyle(.muted)
+            TextField($input, String(localized: "lanes.namePlaceholder", defaultValue: "Lane name"))
+            .placeholder(String(localized: "lanes.namePlaceholder", defaultValue: "Lane name"))
+            .maxLength(LANES_MAX_NAME)
+            .autocorrect(false)
+            .editable(!creating && !atCap)
+            .submitLabel(.done)
+            .onSubmit { add() }
+            .grow()
+            .shrink(.normal)
+            Button { Icon(.addCircle).size(.lg).foregroundStyle(empty || atCap ? .muted : .primary) }
+            .iconOnly()
+            .size(.sm)
+            .style(.subtle)
+            .tint(.neutral)
+            .label(String(localized: "lanes.addLane", defaultValue: "New lane"))
+            .disabled(empty || atCap || creating)
+            .loading(creating)
+            .onPress { add() }
+          }
+          .padding(.horizontal, .lg)
+          .padding(.vertical, .md)
+          if atCap {
+            Text(String(localized: "lanes.atCap", args: ["count": "\(LANES_MAX_PER_OWNER)"], defaultValue: "You can have at most {count} lanes."))
+            .font(.sm)
+            .foregroundStyle(.muted)
+            .padding(.horizontal, .lg)
+            .padding(.bottom, .md)
+          }
+        }
+        .title(String(localized: "lanes.addLane", defaultValue: "New lane"))
+        GroupedSection { lanesSection() }
+        .title(String(localized: "lanes.yourLanes", defaultValue: "Your lanes"))
+        VStack(alignment: .leading, spacing: .xs) {
+          for mode in LANE_MODES {
+            Text(
+              Text(laneModeLabel(mode)).weight(.semibold),
+              Text(" — \(laneModeDescription(mode))"),
+            )
+            .font(.xs)
+            .foregroundStyle(.muted)
+            .id(mode.rawValue)
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, .sm)
+        .padding(.bottom, .xl)
+        .frame(width: .full)
+      }
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+    }
+    .topToolbar(lanesToolbar())
+    // Delete lane's confirmation (`confirmDialog`, destructive).
+    Dialog(
+      VStack(alignment: .leading, spacing: .xl) {
+        Text(
+          String(
+            localized: "lanes.deleteConfirm",
+            args: ["lane": deleting?.name ?? ""],
+            defaultValue: "Delete «{lane}»? Its posts stay exactly where they are — they simply stop being on a lane, and any of them you were keeping off your profile come back.",
+          ),
+        )
+        .font(.md)
+        .foregroundStyle(.muted)
+        HStack(spacing: .sm) {
+          Button(String.common(.cancel))
+          .style(.outline)
+          .tint(.neutral)
+          .grow()
+          .onPress { deleting = none }
+          Button(String(localized: "lanes.delete", defaultValue: "Delete lane"))
+          .style(.solid)
+          .tint(.danger)
+          .grow()
+          .onPress {
+            if let lane = deleting { remove(lane) }
+            deleting = none
+          }
+        }
+        .frame(width: .full)
+      }
+      .padding(.horizontal, .xl)
+      .padding(.bottom, .xl),
+    )
+    .title(String(localized: "lanes.delete", defaultValue: "Delete lane"))
+    .label(String(localized: "lanes.delete", defaultValue: "Delete lane"))
+    .presented(Binding(get: deleting != none, set: { on in if !on { deleting = none } }))
+    }
+    .task(id: session.accountId ?? "") { await read() }
+  }
+}

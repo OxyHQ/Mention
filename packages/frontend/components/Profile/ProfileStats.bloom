@@ -1,0 +1,152 @@
+// A profile's counts (`components/Profile/ProfileStats.tsx`), as pure views: the same file on the web
+// and on Android. One row under the name: Followers, Following, Posts, Replies, Reposts, Reputation
+// and the join year (#2325 folded the activity row into it).
+
+import Cards
+import Core
+
+/// The year an account joined (`getUTCFullYear`), or none for an unknown or unreadable date.
+public func profileJoinedYear(_ createdAt: String?) -> Int? {
+  guard let raw = createdAt else { return none }
+  guard let date = try? Date(raw, strategy: .iso8601) else { return none }
+  return date.components(utc: true).year
+}
+
+/// "—": a count the account doesn't have (ProfileStats' `UNAVAILABLE_STAT`).
+let PROFILE_STAT_UNAVAILABLE = "—"
+
+/// A count as the row says it (`formatCount`): compact, or "—" when there is none.
+public func profileStatFigure(_ value: Int?) -> String {
+  value.map { $0.compact(rounding: .towardZero, locale: "en") } ?? PROFILE_STAT_UNAVAILABLE
+}
+
+/// The summary's counts (`ProfileStats`), in a row that wraps 20 apart: Followers (Members for a
+/// community), Following, Posts, Replies, Reposts, Reputation and the year it joined. Every category is drawn even when the
+/// account has no figure for it ("Keep the categories visible even when an account has missing data"): its figure is "—".
+public struct ProfileStats: View {
+  var followingCount: Int? = none
+  var followerCount: Int? = none
+  /// `community` names its followers Members.
+  var accountKind: String? = none
+  var postsCount: Int? = none
+  /// ISO 8601: when the account joined.
+  var createdAt: String? = none
+  /// Open the connections screen (the host's route); none leaves the count unpressable.
+  var onFollowingPress: (() -> Void)? = none
+  var onFollowersPress: (() -> Void)? = none
+  var onPostsPress: () -> Void = {}
+  var boostsCount: Int = 0
+  var repliesCount: Int = 0
+  var reputationTotal: Int? = none
+  /// Replies open their tab (the original's `canOpenReplies`): a channel's count is drawn and opens nothing.
+  var showReplies: Bool = true
+  var onRepostsPress: () -> Void = {}
+  var onRepliesPress: () -> Void = {}
+  /// Open About from the join year; none leaves it unpressable.
+  var onJoinedPress: (() -> Void)? = none
+
+  var body: some View {
+    HStack(alignment: .top) {
+      StatItem(
+        figure: profileStatFigure(followerCount),
+        label: accountKind == "community" ? String(
+          localized: "profile.members",
+          defaultValue: "Members",
+        ) : String(localized: "profile.followers", defaultValue: "Followers"),
+      )
+      .onPress { if let open = onFollowersPress { open() } }
+      .disabled(onFollowersPress == none)
+      .role(.link)
+      StatItem(
+        figure: profileStatFigure(followingCount),
+        label: String(localized: "profile.following", defaultValue: "Following"),
+      )
+      .onPress { if let open = onFollowingPress { open() } }
+      .disabled(onFollowingPress == none)
+      .role(.link)
+      StatItem(
+        figure: profileStatFigure(postsCount),
+        label: String(
+          localized: "profile.stats.posts",
+          count: postsCount ?? 0,
+          defaultValue: "Posts",
+        ),
+      )
+      .onPress { onPostsPress() }
+      StatItem(
+        figure: profileStatFigure(repliesCount),
+        label: String(
+          localized: "profile.stats.replies",
+          count: repliesCount,
+          defaultValue: "Replies",
+        ),
+      )
+      .onPress { if showReplies { onRepliesPress() } }
+      .disabled(!showReplies)
+      StatItem(
+        figure: profileStatFigure(boostsCount),
+        label: String(
+          localized: "profile.stats.reposts",
+          count: boostsCount,
+          defaultValue: "Reposts",
+        ),
+      )
+      .onPress { onRepostsPress() }
+      StatItem(
+        figure: profileStatFigure(reputationTotal),
+        label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
+      )
+      StatItem(
+        figure: profileJoinedYear(createdAt).map { "\($0)" } ?? PROFILE_STAT_UNAVAILABLE,
+        label: String(localized: "profile.joined", defaultValue: "Joined"),
+      )
+      .onPress { if let open = onJoinedPress { open() } }
+      .disabled(onJoinedPress == none)
+      .role(.link)
+    }
+    .wrap()
+    .horizontalSpacing(.xl)
+    .verticalSpacing(.sm)
+    .testID("profile-stats")
+  }
+}
+
+/// A count of the hover card (`ProfilePreview`): what it counts, its value and the list a press opens.
+public struct ProfilePreviewCount: Equatable {
+  public var list: ConnectionList
+  public var label: String
+  public var value: String
+}
+
+/// The counts under the bio: Following, then Followers (Members for a community), each opening its list; a count the account does not have is left
+/// out, never drawn as 0 (`ProfileStats`).
+public func profilePreviewCounts(
+  _ facts: ProfileAccountFacts?,
+  kind: String?,
+) -> [ProfilePreviewCount] {
+  var counts: [ProfilePreviewCount] = []
+  if let following = facts?.followingCount {
+    counts
+    .append(
+      ProfilePreviewCount(
+        list: .following,
+        label: String(localized: "profile.following", defaultValue: "Following"),
+        value: following.compact(rounding: .towardZero, locale: "en"),
+      ),
+    )
+  }
+  if let followers = facts?.followersCount {
+    counts
+    .append(
+      ProfilePreviewCount(
+        list: .followers,
+        label: kind == "community" ? String(
+          localized: "profile.members",
+          defaultValue: "Members",
+        ) : String(localized: "profile.followers", defaultValue: "Followers"),
+        value: followers.compact(rounding: .towardZero, locale: "en"),
+      ),
+    )
+  }
+  return counts
+}

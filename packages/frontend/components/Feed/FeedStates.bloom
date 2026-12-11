@@ -1,0 +1,300 @@
+// What a feed draws when it is not rows: its loading skeleton (`components/loading/ContentSkeleton`'s
+// `FeedSkeleton`), what it says when there is nothing to show (`components/Feed/FeedEmptyState.bloom`),
+// its footer (`FeedFooter.bloom`: the next page's skeleton, "Load more" after a page failed, "You're all
+// caught up") and the "N new posts" pill (`NewPostsPill.bloom`). Pure: what a press does is the caller's.
+// An empty state draws Mention's art above its words (`feedEmptyIllustration`): media, conversation, discover,
+// collections or feed by the kind of feed, and the connection art when the device is offline.
+
+import Illustrations
+import MentionTypes
+
+/// The skeleton row's measures (`FeedSkeleton`): the avatar (`POST_ITEM_SPACING.AVATAR_SIZE`), a line's
+/// height, an action dot.
+let FEED_SKELETON_AVATAR = 40.0
+let FEED_SKELETON_LINE = 14.0
+let FEED_SKELETON_DOT = 18.0
+
+/// The post row's skeleton, as `FeedSkeleton` draws it (`px-3 py-3 gap-3`, the avatar's 40, three lines,
+/// four action dots), `count` times: `components/loading/ContentSkeleton.tsx`. Bloom owns the animation
+/// and the announcement.
+public struct FeedSkeleton: View {
+  var count: Int = 5
+
+  var body: some View {
+    SkeletonGroup {
+      for index in 0..<count {
+        FeedSkeletonRow(odd: index % 2 == 1).id(index)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+struct FeedSkeletonRow: View {
+  let odd: Bool
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      Skeleton("circle").frame(width: FEED_SKELETON_AVATAR, height: FEED_SKELETON_AVATAR)
+      VStack(alignment: .leading, spacing: .sm) {
+        Skeleton("box").frame(width: "48%", height: FEED_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "94%", height: FEED_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: odd ? "68%" : "82%", height: FEED_SKELETON_LINE).corner("6")
+        // `flex-row justify-between pt-3`: the four action dots spread across the column.
+        HStack(spacing: .none) {
+          for dot in 0..<4 { Skeleton("circle").frame(width: FEED_SKELETON_DOT, height: FEED_SKELETON_DOT).id(dot) }
+        }
+        .justify(.between)
+        .frame(width: .full)
+        .padding(.top, .md)
+      }
+      .flex("1")
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// What an empty feed says, as one title and subtitle pair per kind of feed (`emptyCopyKeys`): the pair
+/// is written together (a thread with no replies read "No posts yet" over "No replies yet" once). A
+/// thread's replies and a profile's Replies tab are both `replies` feeds, and only the thread can invite
+/// a reply. English here is the catalog's (`feed.emptyState.*`).
+public struct FeedEmptyCopy: Equatable {
+  public let title: String
+  public let subtitle: String
+}
+
+public func feedEmptyCopy(_ type: FeedType?, isThread: Bool = false) -> FeedEmptyCopy {
+  switch type ?? FeedType.other {
+  case .posts:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.posts.title"),
+      subtitle: String(localized: "feed.emptyState.posts.subtitle"),
+    )
+  case .media:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.media.title"),
+      subtitle: String(localized: "feed.emptyState.media.subtitle"),
+    )
+  case .replies:
+    if isThread {
+      return FeedEmptyCopy(
+        title: String(localized: "feed.emptyState.thread.title"),
+        subtitle: String(localized: "feed.emptyState.thread.subtitle"),
+      )
+    }
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.replies.title"),
+      subtitle: String(localized: "feed.emptyState.replies.subtitle"),
+    )
+  case .reposts:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.reposts.title"),
+      subtitle: String(localized: "feed.emptyState.reposts.subtitle"),
+    )
+  case .mentions:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.mentions.title"),
+      subtitle: String(localized: "feed.emptyState.mentions.subtitle"),
+    )
+  case .likes:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.likes.title"),
+      subtitle: String(localized: "feed.emptyState.likes.subtitle"),
+    )
+  case .explore:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.explore.title"),
+      subtitle: String(localized: "feed.emptyState.explore.subtitle"),
+    )
+  case .forYou:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.forYou.title"),
+      subtitle: String(localized: "feed.emptyState.forYou.subtitle"),
+    )
+  case .custom:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.custom.title"),
+      subtitle: String(localized: "feed.emptyState.custom.subtitle"),
+    )
+  case .saved:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.saved.title"),
+      subtitle: String(localized: "feed.emptyState.saved.subtitle"),
+    )
+  default:
+    return FeedEmptyCopy(
+      title: String(localized: "feed.emptyState.following.title"),
+      subtitle: String(localized: "feed.emptyState.following.subtitle"),
+    )
+  }
+}
+
+/// The art of an empty feed, a profile's tab or a thread (`feedEmptyIllustration`), at the empty state's 120.
+func feedEmptyIllustration(_ type: FeedType?) -> View {
+  switch type ?? FeedType.other {
+  case .media, .videos:
+    return MediaIllustration(size: EMPTY_STATE_ART)
+  case .replies, .mentions, .likes:
+    return ConversationIllustration(size: EMPTY_STATE_ART)
+  case .explore:
+    return DiscoverIllustration(size: EMPTY_STATE_ART)
+  case .saved:
+    return CollectionsIllustration(size: EMPTY_STATE_ART)
+  default:
+    return FeedIllustration(size: EMPTY_STATE_ART)
+  }
+}
+
+/// A feed with no rows: its skeleton while a read is in flight, "Couldn't load posts" with "Try again"
+/// when the read failed and there is nothing to show, else the copy of its kind (`FeedEmptyState`).
+///
+/// A failure is deliberately quiet: the title and the button, no alarm-red icon, because "the server
+/// had a moment" is not the reader's problem to solve. A device that is offline is the exception, the
+/// one the reader can act on, so it says so. By the time this draws the read has been retried and given
+/// up (`withFeedRetry`), and `loading` covered every attempt, so a passing blip never gets here.
+public struct FeedEmptyState: View {
+  let loading: Bool
+  let failure: FeedFailureKind?
+  var type: FeedType? = none
+  var isThread: Bool = false
+  /// "Try again": the first page read again.
+  var onRetry: () async -> Void = {}
+
+  @State private var retrying: Bool = false
+
+  var body: some View {
+    if loading {
+      FeedSkeleton()
+    } else if let failure {
+      EmptyState(String(localized: "feed.empty.title"))
+        // The connection art only offline, the one failure the reader can act on; a passing failure draws none.
+        .illustration(failure == .offline ? OfflineIllustration(size: EMPTY_STATE_ART) : none)
+        .description(
+          failure == .offline ? String(
+            localized: "common.errors.offline",
+            defaultValue: "No connection. Check your network and try again.",
+          ) : String(localized: "feed.empty.message"),
+        )
+        .action(
+          Button {
+            Icon(.refresh)
+            Text(String.common(.retry))
+          }
+          .loading(retrying)
+            .onPress {
+              retrying = true
+              Task {
+                await onRetry()
+                retrying = false
+              }
+            },
+        )
+    } else {
+      let copy = feedEmptyCopy(type, isThread: isThread)
+      EmptyState(copy.title).illustration(feedEmptyIllustration(type)).description(copy.subtitle)
+    }
+  }
+}
+
+/// What the footer says under the rows (`FeedFooter`), by what the feed is doing.
+public enum FeedFooterKind: Equatable {
+  /// Nothing under the rows.
+  case empty
+  /// The next page's skeleton: two rows, in the room it will take.
+  case loading
+  /// The next page failed: the rows stay and the reader can ask again.
+  case retry
+  /// A feed that loads on request (a minor's account, oxy ADR 0068): the page is offered, not fetched.
+  case offer
+  /// A home timeline read to its end: "You're all caught up."
+  case caughtUp
+}
+
+/// Which footer a feed draws (`useFeedCore`): `rowCount` is what is presented; the error is reported
+/// only while nothing is in flight, so with rows on screen it is the next page that failed.
+public func feedFooterKind(
+  rowCount: Int,
+  hasMore: Bool,
+  loading: Bool,
+  failed: Bool,
+  descriptor: String,
+  signedIn: Bool,
+  loadsOnRequest: Bool = false,
+) -> FeedFooterKind {
+  let hasRows = rowCount > 0
+  if loading && hasRows { return .loading }
+  if failed && hasRows && hasMore { return .retry }
+  if loadsOnRequest && hasRows && hasMore && !loading { return .offer }
+  if hasRows && signedIn && !hasMore && !loading && !failed && feedShowsCaughtUp(descriptor) {
+    return .caughtUp
+  }
+  return .empty
+}
+
+/// The footer under a feed's rows (`FeedFooter`).
+public struct FeedFooter: View {
+  let kind: FeedFooterKind
+  /// "Load more": the next page asked for.
+  var onLoadMore: () -> Void = {}
+
+  var body: some View {
+    switch kind {
+    case .loading:
+      FeedSkeleton(count: 2)
+    case .retry, .offer:
+      VStack(alignment: .center, spacing: .none) {
+        Button(Text(String(localized: "common.loadMore", defaultValue: "Load more")))
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { onLoadMore() }
+      }
+      .frame(width: .full)
+      .padding(.vertical, .lg)
+    case .caughtUp:
+      VStack(alignment: .center, spacing: .none) {
+        Text(String(localized: "feed.caughtUp", defaultValue: "You're all caught up."))
+          .font(.md)
+          .foregroundStyle(.muted)
+          .textAlign(.center)
+      }
+      .frame(width: .full)
+      .padding(.vertical, .xxl)
+      .padding(.horizontal, .xl)
+    case .empty:
+      VStack(spacing: .none) {}
+    }
+  }
+}
+
+/// "N new posts", floating at the head of a timeline (`NewPostsPill`); "N+ new posts" when the check's
+/// page was all new. The feed positions it; the wrapper lets touches through everywhere but the button.
+public struct NewPostsPill: View {
+  let count: Int
+  let overflow: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    if count != 0 {
+      VStack(alignment: .center, spacing: .none) {
+        Button {
+          Icon(.arrowUp)
+          Text(
+            overflow ? String(localized: "feed.newPostsOverflow", count: count) : String(
+              localized: "feed.newPosts",
+              count: count,
+            ),
+          )
+        }
+        .size(.sm)
+        .tint(.accent)
+        .onPress { onPress() }
+      }
+      .frame(width: .full)
+      .allowsHitTesting(.children)
+      .liveRegion(.polite)
+    }
+  }
+}

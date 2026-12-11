@@ -1,0 +1,93 @@
+// The built-in feeds (`PRESET_FEEDS` of `@mention/shared-types/mtn/presetFeeds`): the one catalog the feeds screen lists
+// and a feed's page reads its title from. The order is the original's display order; each preset's descriptor is its id.
+
+/// A built-in feed: its descriptor, its label and line, whether it needs a signed-in reader (`requiresAuth`: a feed
+/// relative to the account) and whether it is ranked by engagement (`ranked`: a minor's account is served none).
+public struct PresetFeed: Equatable {
+  public let id: String
+  public let label: String
+  public let description: String
+  public var requiresAuth: Bool = false
+  public var ranked: Bool = false
+}
+
+/// Every built-in feed, in the original's order.
+public func presetFeeds() -> [PresetFeed] {
+  [
+    PresetFeed(
+      id: "for_you",
+      label: String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
+      description: String(
+        localized: "feeds.presets.for_you.description",
+        defaultValue: "A personalized mix tuned to what you engage with.",
+      ),
+      ranked: true,
+    ),
+    PresetFeed(
+      id: "following",
+      label: String(localized: "feeds.presets.following.label", defaultValue: "Following"),
+      description: String(
+        localized: "feeds.presets.following.description",
+        defaultValue: "The latest posts from people you follow.",
+      ),
+      requiresAuth: true,
+    ),
+    PresetFeed(
+      id: "trending",
+      label: String(localized: "feeds.presets.trending.label", defaultValue: "Trending"),
+      description: String(
+        localized: "feeds.presets.trending.description",
+        defaultValue: "What's popular across Mention right now.",
+      ),
+      ranked: true,
+    ),
+    PresetFeed(
+      id: "explore",
+      label: String(localized: "feeds.presets.explore.label", defaultValue: "Discover"),
+      description: String(
+        localized: "feeds.presets.explore.description",
+        defaultValue: "Fresh posts and people from across the network.",
+      ),
+      ranked: true,
+    ),
+    PresetFeed(
+      id: "mutuals",
+      label: String(localized: "feeds.presets.mutuals.label", defaultValue: "Mutuals"),
+      description: String(
+        localized: "feeds.presets.mutuals.description",
+        defaultValue: "Posts from people you follow who follow you back.",
+      ),
+      requiresAuth: true,
+    ),
+    PresetFeed(
+      id: "friends_popular",
+      label: String(
+        localized: "feeds.presets.friends_popular.label",
+        defaultValue: "Popular with Friends",
+      ),
+      description: String(
+        localized: "feeds.presets.friends_popular.description",
+        defaultValue: "Posts your friends are engaging with.",
+      ),
+      requiresAuth: true,
+      ranked: true,
+    ),
+    PresetFeed(
+      id: "friends_of_friends",
+      label: String(
+        localized: "feeds.presets.friends_of_friends.label",
+        defaultValue: "Friends of Friends",
+      ),
+      description: String(
+        localized: "feeds.presets.friends_of_friends.description",
+        defaultValue: "Posts from accounts your follows follow.",
+      ),
+      requiresAuth: true,
+    ),
+  ]
+}
+
+/// The built-in feed a descriptor names, if it is one.
+public func presetFeed(_ descriptor: String) -> PresetFeed? {
+  presetFeeds().first(where: { $0.id == descriptor })
+}

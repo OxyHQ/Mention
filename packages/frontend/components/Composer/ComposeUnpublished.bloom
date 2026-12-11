@@ -1,0 +1,755 @@
+// "Unpublished" (`components/Compose/UnpublishedSheet.tsx`, `DraftsList.bloom`, `ScheduledPostsList.bloom`, `DraftPreview.bloom`,
+// `ServerDraftPreview.bloom`, `ScheduledPostPreview.bloom`, `PostPreviewSurface.bloom`): everything the reader wrote and has not
+// published, behind the composer's drafts button. Two tabs: Drafts (the account's and this device's as one list, newest first) and
+// Scheduled (with its count). A row opens its post (a device draft into the composer, an account draft or a scheduled post into the
+// composer's edit), previews it as the feed will draw it, publishes it now (an account draft) and deletes it; previewing replaces the
+// sheet's body, as the original's does.
+
+import Core
+import Feed
+import Illustrations
+import Post
+import Session
+import MentionTypes
+import OxyClient
+import OxyAccountCenter
+import OxyHost
+import Profile
+
+/// What the sheet previews in place of its body.
+enum ComposeUnpublishedPreview: Equatable {
+  case device(ComposeSavedDraft)
+  case server(String)
+  case scheduled(String)
+}
+
+/// One row (DraftsList's and ScheduledPostsList's `renderItem`, one row for both): what heads it (the time, its marks), the preview
+/// text in two lines, the counts, the chevron, then its buttons.
+struct ComposeUnpublishedRow: View {
+  /// The row's head: the time and the marks after it.
+  let head: View
+  let preview: String
+  let files: Int
+  let posts: Int
+  let poll: Bool
+  let current: Bool
+  let busy: Bool
+  let openLabel: String
+  let onOpen: () -> Void
+  /// The buttons after the chevron (preview, publish, edit), each `ComposeRowButton`.
+  let buttons: View
+  let deleteLabel: String
+  let onDelete: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      Card {
+        HStack(alignment: .center, spacing: .md) {
+          VStack(alignment: .leading, spacing: .xs) {
+            head
+            Text(preview).font("14").leading("20px").lineLimit(2)
+            if files > 0 || posts > 0 || poll {
+              HStack(alignment: .center, spacing: .md) {
+                if files > 0 {
+                  HStack(alignment: .center, spacing: .xs) {
+                    Icon(.image).size("14").foregroundStyle(.muted)
+                    Text("\(files)").font(.xs).leading("16px").foregroundStyle(.muted)
+                  }
+                }
+                if posts > 0 {
+                  HStack(alignment: .center, spacing: .xs) {
+                    Icon(.fileCopy).size("14").foregroundStyle(.muted)
+                    Text("\(posts)").font(.xs).leading("16px").foregroundStyle(.muted)
+                  }
+                }
+                if poll { Icon(.listCheck3).size("14").foregroundStyle(.muted) }
+              }
+            }
+          }
+          .grow()
+          .shrink(.normal)
+          Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
+        }
+      }
+      .style(.plain)
+      .grow()
+      .shrink(.normal)
+      .label(openLabel)
+      .disabled(busy)
+      .pressFade()
+      .onPress { onOpen() }
+      buttons
+      ComposeRowButton(icon: .deleteBin, label: deleteLabel, busy: busy, onPress: onDelete)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(current ? .primary.opacity(0.1) : .transparent)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// A row's round button (the eye, the paper plane, the pencil, the bin): an 18 glyph with 4 around it, a spinner while busy.
+struct ComposeRowButton: View {
+  let icon: Glyph
+  let label: String
+  var tint: Color = .muted
+  var busy: Bool = false
+  var spins: Bool = false
+  let onPress: () -> Void
+
+  var body: some View {
+    Card {
+      VStack(alignment: .center, spacing: .none) {
+        if busy && spins { Loading().size(.sm) } else { Icon(icon).size("18").foregroundStyle(tint) }
+      }
+      .padding(.all, .xs)
+      .hitSlop(.lg)
+    }
+    .style(.plain)
+    .label(label)
+    .disabled(busy)
+    .pressFade("70")
+    .onPress { onPress() }
+  }
+}
+
+/// A small caption of a row's head.
+func composeRowCaption(_ text: String) -> some View {
+  Text(text).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+}
+
+/// The sheet.
+struct ComposeUnpublishedSheet: View {
+  let currentDraftId: String?
+  /// A device draft chosen: the composer saves its work and opens it.
+  let onOpenDraft: (ComposeSavedDraft) -> Void
+  let onClose: () -> Void
+
+  @State private var tab: String = "drafts"
+  @State private var server: [HydratedPost] = []
+  @State private var serverLoading: Bool = true
+  @State private var serverFailed: Bool = false
+  @State private var scheduled: [HydratedPost] = []
+  @State private var scheduledLoading: Bool = true
+  @State private var scheduledFailed: Bool = false
+  @State private var busy: String? = none
+  @State private var preview: ComposeUnpublishedPreview? = none
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let shelf = ComposeDraftShelf.shared
+
+  func viewerId() -> String { session.accountId ?? "" }
+
+  func readServer() async {
+    serverLoading = true
+    do {
+      server = try await composeServerDrafts(client)
+      serverFailed = false
+    } catch {
+      serverFailed = true
+    }
+    serverLoading = false
+  }
+
+  func readScheduled() async {
+    scheduledLoading = true
+    do {
+      scheduled = try await composeScheduledPosts(client)
+      scheduledFailed = false
+    } catch {
+      scheduledFailed = true
+    }
+    scheduledLoading = false
+  }
+
+  /// An account draft or a scheduled post into the composer's edit (`editPost`: `/compose?editPostId=`).
+  func edit(_ post: HydratedPost) {
+    onClose()
+    push(href: composeEditAddress(post.id))
+  }
+
+  func deleteDevice(_ draft: ComposeSavedDraft) {
+    Task {
+      let sure = await confirm(
+        title: String(localized: "compose.deleteDraft", defaultValue: "Delete draft"),
+        message: String(localized: "compose.deleteDraftConfirm", defaultValue: "Are you sure you want to delete this draft?"),
+        confirmLabel: String.common(.delete),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !sure { return }
+      shelf.delete(viewerId(), draft.id)
+      toast(String(localized: "compose.draftDeleted", defaultValue: "Draft deleted"), type: "success")
+    }
+  }
+
+  /// Publishes an account draft (`confirmAndPublishDraft`): asked first; the row leaves at once and comes back if it failed.
+  func publishServer(_ post: HydratedPost) {
+    Task {
+      let sure = await confirm(
+        title: String(localized: "compose.serverDrafts.publishTitle", defaultValue: "Publish draft"),
+        message: String(
+          localized: "compose.serverDrafts.publishConfirm",
+          defaultValue: "This draft will be published now, and everyone who can see your posts will see it.",
+        ),
+        confirmLabel: String(localized: "compose.serverDrafts.publish", defaultValue: "Publish"),
+        cancelLabel: String.common(.cancel),
+      )
+      if !sure { return }
+      busy = post.id
+      defer { busy = none }
+      let before = server
+      server = server.filter { $0.id != post.id }
+      do {
+        try await composePublishNow(client, post.id)
+        toast(String(localized: "compose.serverDrafts.published", defaultValue: "Draft published"), type: "success")
+        if preview == .server(post.id) { preview = none }
+      } catch {
+        server = before
+        toast(String(localized: "compose.serverDrafts.publishError", defaultValue: "Could not publish the draft"), type: "error")
+      }
+    }
+  }
+
+  func deleteServer(_ post: HydratedPost) {
+    Task {
+      let sure = await confirm(
+        title: String(localized: "compose.deleteDraft", defaultValue: "Delete draft"),
+        message: String(
+          localized: "compose.serverDrafts.deleteConfirm",
+          defaultValue: "This draft will be deleted from your account and never published.",
+        ),
+        confirmLabel: String.common(.delete),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !sure { return }
+      busy = post.id
+      defer { busy = none }
+      let before = server
+      server = server.filter { $0.id != post.id }
+      do {
+        try await composeDeleteUnpublished(client, post.id)
+        toast(String(localized: "compose.draftDeleted", defaultValue: "Draft deleted"), type: "success")
+        if preview == .server(post.id) { preview = none }
+      } catch {
+        server = before
+        toast(String(localized: "compose.deleteDraftError", defaultValue: "Failed to delete draft"), type: "error")
+      }
+    }
+  }
+
+  /// Publishes a scheduled post before its time (`publishScheduledPostNow`), asked first.
+  func publishScheduled(_ post: HydratedPost) {
+    Task {
+      let sure = await confirm(
+        title: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
+        message: String(
+          localized: "compose.scheduled.publishNowConfirm",
+          defaultValue: "This post goes out immediately instead of at its scheduled time.",
+        ),
+        confirmLabel: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
+        cancelLabel: String.common(.cancel),
+      )
+      if !sure { return }
+      busy = post.id
+      defer { busy = none }
+      do {
+        try await composePublishNow(client, post.id)
+        scheduled = scheduled.filter { $0.id != post.id }
+        toast(String(localized: "compose.scheduled.published", defaultValue: "Post published"), type: "success")
+        if preview == .scheduled(post.id) { preview = none }
+      } catch {
+        toast(String(localized: "compose.scheduled.publishError", defaultValue: "Could not publish the post"), type: "error")
+      }
+    }
+  }
+
+  /// Cancels a scheduled post (`confirmAndCancel`): it is deleted, never published.
+  func cancelScheduled(_ post: HydratedPost) {
+    Task {
+      let pastDue = composeScheduledPastDue(post, now: Date.now)
+      let sure = await confirm(
+        title: String(localized: "compose.scheduled.cancelTitle", defaultValue: "Cancel scheduled post"),
+        message: pastDue
+          ? String(
+            localized: "compose.scheduled.cancelConfirmPastDue",
+            defaultValue: "Its time has passed, so it may already have been published. Either way this post will be deleted.",
+          )
+          : String(localized: "compose.scheduled.cancelConfirm", defaultValue: "This post will be deleted and never published."),
+        confirmLabel: String(localized: "compose.scheduled.cancelConfirmAction", defaultValue: "Cancel post"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !sure { return }
+      busy = post.id
+      defer { busy = none }
+      do {
+        try await composeDeleteUnpublished(client, post.id)
+        scheduled = scheduled.filter { $0.id != post.id }
+        toast(String(localized: "compose.scheduled.cancelled", defaultValue: "Scheduled post cancelled"), type: "success")
+        if preview == .scheduled(post.id) { preview = none }
+      } catch {
+        toast(String(localized: "compose.scheduled.cancelError", defaultValue: "Failed to cancel the scheduled post"), type: "error")
+      }
+    }
+  }
+
+  func draftRow(_ item: ComposeDraftItem) -> some View {
+    let now = Date.now
+    switch item {
+    case let .device(draft):
+      let current = draft.id == currentDraftId
+      return ComposeUnpublishedRow(
+        head: HStack(alignment: .center, spacing: .sm) {
+          if current {
+            Text(String(localized: "compose.current", defaultValue: "Current"))
+              .font(.xxs)
+              .weight(.semibold)
+              .foregroundStyle(.card)
+              .padding(.horizontal, "6")
+              .padding(.vertical, .xxs)
+              .background(.primary)
+              .corner(.xs)
+          }
+          composeRowCaption(composeDraftAge(draft.updatedAt, now: now))
+          composeRowCaption(String(localized: "compose.draftOnThisDevice", defaultValue: "On this device"))
+        },
+        preview: composeDraftPreview(draft),
+        files: draft.root.media.count,
+        posts: draft.boxes.count > 1 ? draft.boxes.count : 0,
+        poll: false,
+        current: current,
+        busy: busy == draft.id,
+        openLabel: String(localized: "compose.draftPreviewEdit", defaultValue: "Continue writing"),
+        onOpen: { onOpenDraft(draft) },
+        buttons: ComposeRowButton(
+          icon: .eye,
+          label: String(localized: "compose.draftPreviewA11y", defaultValue: "Preview draft"),
+          busy: busy == draft.id,
+          onPress: { preview = .device(draft) },
+        ),
+        deleteLabel: String(localized: "compose.deleteDraft", defaultValue: "Delete draft"),
+        onDelete: { deleteDevice(draft) },
+      )
+    case let .server(post):
+      let mine = post.user.id == viewerId()
+      let name = (post.user.name.displayName ?? "").trimmed()
+      return ComposeUnpublishedRow(
+        head: HStack(alignment: .center, spacing: .sm) {
+          composeRowCaption(composeDraftAge(item.updatedAt, now: now))
+          // Whose draft it is, only for a channel the reader operates (the scheduled list's "queued for" rule).
+          if !mine { composeRowCaption(name.isEmpty ? postHandle(post.user) : name) }
+        },
+        preview: composePostPreview(post),
+        files: post.content.media?.count ?? 0,
+        posts: 0,
+        poll: false,
+        current: false,
+        busy: busy == post.id,
+        openLabel: String(localized: "compose.serverDrafts.edit", defaultValue: "Edit draft"),
+        onOpen: { edit(post) },
+        buttons: HStack(alignment: .center, spacing: .xs) {
+          ComposeRowButton(
+            icon: .sendPlane,
+            label: String(localized: "compose.serverDrafts.publishTitle", defaultValue: "Publish draft"),
+            tint: .primary,
+            busy: busy == post.id,
+            onPress: { publishServer(post) },
+          )
+          ComposeRowButton(
+            icon: .eye,
+            label: String(localized: "compose.draftPreviewA11y", defaultValue: "Preview draft"),
+            busy: busy == post.id,
+            onPress: { preview = .server(post.id) },
+          )
+        },
+        deleteLabel: String(localized: "compose.deleteDraft", defaultValue: "Delete draft"),
+        onDelete: { deleteServer(post) },
+      )
+    }
+  }
+
+  func scheduledRow(_ post: HydratedPost) -> some View {
+    let now = Date.now
+    let mine = post.user.id == viewerId()
+    let name = (post.user.name.displayName ?? "").trimmed()
+    let queuedFor = name.isEmpty ? postHandle(post.user) : name
+    return ComposeUnpublishedRow(
+      head: HStack(alignment: .center, spacing: "6") {
+        Icon(.calendar).size("14").foregroundStyle(.primary)
+        Text(composeScheduledLabel(post, now: now)).font(.xs).leading("16px").weight(.semibold).foregroundStyle(.primary)
+        if !mine {
+          composeRowCaption(queuedFor)
+            .label(String(localized: "compose.scheduled.queuedForA11y", args: ["account": queuedFor], defaultValue: "Queued for {account}"))
+        }
+      },
+      preview: composePostPreview(post),
+      files: post.content.media?.count ?? 0,
+      posts: 0,
+      poll: post.content.poll != none || !(post.content.pollId ?? "").isEmpty,
+      current: false,
+      busy: busy == post.id,
+      openLabel: String(localized: "compose.scheduled.previewA11y", defaultValue: "Preview scheduled post"),
+      onOpen: { preview = .scheduled(post.id) },
+      buttons: ComposeRowButton(
+        icon: .edit,
+        label: String(localized: "compose.scheduled.edit", defaultValue: "Edit scheduled post"),
+        busy: busy == post.id,
+        onPress: { edit(post) },
+      ),
+      deleteLabel: String(localized: "compose.scheduled.cancelTitle", defaultValue: "Cancel scheduled post"),
+      onDelete: { cancelScheduled(post) },
+    )
+  }
+
+  /// A half that failed beside the rows (`EmptyState compact`): its words and Try again.
+  func failure(_ title: String, _ retry: () async -> Void) -> some View {
+    EmptyState(title)
+      .illustration(UnavailableIllustration(size: 96.0))
+      .action(
+        Button {
+          Icon(.refresh)
+          Text(String.common(.retry))
+        }
+        .onPress { Task { await retry() } },
+      )
+      .padding(.vertical, .lg)
+  }
+
+  func draftsTab() -> some View {
+    let items = composeDraftItems(shelf.list(viewerId()), server)
+    return VStack(alignment: .leading, spacing: .none) {
+      // The account half reports beside the rows rather than instead of them.
+      if serverFailed {
+        failure(
+          String(localized: "compose.serverDrafts.loadError", defaultValue: "We couldn't load the drafts saved to your account"),
+          { await readServer() },
+        )
+      } else if serverLoading {
+        FeedSkeleton(count: 2)
+      }
+      if items.isEmpty && !serverLoading && !serverFailed {
+        EmptyState(String(localized: "compose.noDrafts", defaultValue: "No drafts yet"))
+          .illustration(JournalIllustration(size: EMPTY_STATE_ART))
+          .description(String(localized: "compose.noDraftsDescription", defaultValue: "Your saved drafts will appear here"))
+          .padding(.vertical, .xxl)
+      } else {
+        for item in items { draftRow(item).id(item.key) }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func scheduledTab() -> some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if scheduledLoading {
+        FeedSkeleton()
+      } else if scheduledFailed {
+        failure(String(localized: "compose.scheduled.loadError", defaultValue: "We couldn't load your scheduled posts"), { await readScheduled() })
+      } else if scheduled.isEmpty {
+        EmptyState(String(localized: "compose.scheduled.empty", defaultValue: "No scheduled posts"))
+          .illustration(JournalIllustration(size: EMPTY_STATE_ART))
+          .description(
+            String(
+              localized: "compose.scheduled.emptyDescription",
+              defaultValue: "Posts you schedule will wait here until it is time to publish them.",
+            ),
+          )
+          .padding(.vertical, .xxl)
+      } else {
+        for post in scheduled { scheduledRow(post).id(post.id) }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let shown = preview {
+        ComposePreviewSurface(
+          preview: shown,
+          server: server,
+          scheduled: scheduled,
+          busy: busy,
+          onBack: { preview = none },
+          onOpenDraft: onOpenDraft,
+          onEdit: { post in edit(post) },
+          onPublishServer: { post in publishServer(post) },
+          onDeleteServer: { post in deleteServer(post) },
+          onPublishScheduled: { post in publishScheduled(post) },
+          onCancelScheduled: { post in cancelScheduled(post) },
+        )
+      } else {
+        VStack(alignment: .leading, spacing: .none) {
+          Tabs($tab) {
+            TabItem("drafts", String(localized: "compose.drafts", defaultValue: "Drafts"))
+            TabItem("scheduled", String(localized: "compose.scheduled.tab", defaultValue: "Scheduled")).count(scheduled.count)
+          }
+          .style(.underline)
+          .fullWidth()
+          ScrollView {
+            if tab == "drafts" { draftsTab() } else { scheduledTab() }
+          }
+          .frame(maxHeight: "540")
+        }
+        .frame(width: .full)
+        // The sheet's toolbar (Bloom's one): the title, then the sheet's close.
+        .topToolbar(TopToolbar(String(localized: "compose.unpublished", defaultValue: "Unpublished")))
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+    .task {
+      await readServer()
+    }
+    .task {
+      await readScheduled()
+    }
+  }
+}
+
+/// How an unpublished post will look once it goes out (`PostPreviewSurface`): its title and Back, the post as the feed draws it
+/// (inert: an unpublished post has no page and nothing to like), and its own actions.
+struct ComposePreviewSurface: View {
+  let preview: ComposeUnpublishedPreview
+  let server: [HydratedPost]
+  let scheduled: [HydratedPost]
+  let busy: String?
+  let onBack: () -> Void
+  let onOpenDraft: (ComposeSavedDraft) -> Void
+  let onEdit: (HydratedPost) -> Void
+  let onPublishServer: (HydratedPost) -> Void
+  let onDeleteServer: (HydratedPost) -> Void
+  let onPublishScheduled: (HydratedPost) -> Void
+  let onCancelScheduled: (HydratedPost) -> Void
+
+  @State private var fileURLs: [String: String] = [:]
+  private let session = MentionSession.shared
+
+  func surface(_ post: HydratedPost?, title: String, subtitle: String?, notice: String?, actions: View) -> some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let words = notice {
+        Text(words).font(.sm).foregroundStyle(.muted).padding(.horizontal, .lg).padding(.vertical, .sm).frame(width: .full).background(.mutedFill)
+      }
+      ScrollView {
+        if let shown = post {
+          PostItem(post: shown, onOpen: { _ in }, onProfile: { _ in }).allowsHitTesting(false)
+        }
+      }
+      .frame(maxHeight: "440")
+      actions
+    }
+    .frame(width: .full)
+    // The sheet's toolbar: Back to the list, the title and its line, then the sheet's close.
+    .topToolbar(TopToolbar(title).subtitle(subtitle).onBack { onBack() })
+    .frame(width: .full)
+  }
+
+  func strip(_ content: View) -> some View {
+    HStack(alignment: .center, spacing: .sm) { content }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .border(.border, .thin, .top)
+  }
+
+  var body: some View {
+    switch preview {
+    case let .device(draft):
+      surface(
+        composeDraftPreviewPost(draft, author: session.account.user, fileURLs: fileURLs),
+        title: String(localized: "compose.draftPreviewTitle", defaultValue: "Draft preview"),
+        subtitle: draft.boxes.count > 1
+          ? String(
+            localized: "compose.draftPreviewThread",
+            count: draft.boxes.count - 1,
+            args: ["count": "\(draft.boxes.count - 1)"],
+            defaultValue: "First post of {count} more in this thread",
+          )
+          : none,
+        notice: none,
+        actions: strip(
+          Button {
+            Icon(.edit)
+            Text(String(localized: "compose.draftPreviewEdit", defaultValue: "Continue writing"))
+          }
+          .size(.lg)
+          .grow()
+          .onPress { onOpenDraft(draft) },
+        ),
+      )
+      .task(id: draft.id) {
+        fileURLs = await composeFileURLs(session.oxyClient(language: ""), draft.root.media)
+      }
+    case let .server(id):
+      if let post = server.first(where: { $0.id == id }) {
+        surface(
+          post,
+          title: String(localized: "compose.draftPreviewTitle", defaultValue: "Draft preview"),
+          subtitle: String(localized: "compose.serverDrafts.title", defaultValue: "Saved to your account"),
+          notice: none,
+          actions: strip(
+            HStack(alignment: .center, spacing: .sm) {
+              Button(Text(String(localized: "compose.serverDrafts.edit", defaultValue: "Edit draft"))).style(.outline).tint(.neutral).size(.large).grow().onPress { onEdit(post) }
+              Button(Text(String(localized: "compose.serverDrafts.publish", defaultValue: "Publish")))
+                .tint(.action)
+                .size(.large)
+                .grow()
+                .loading(busy == post.id)
+                .onPress { onPublishServer(post) }
+              Button(Icon(.deleteBin))
+                .shape(.circle)
+                .style(.subtle)
+                .tint(.danger)
+                .label(String(localized: "compose.deleteDraft", defaultValue: "Delete draft"))
+                .onPress { onDeleteServer(post) }
+            },
+          ),
+        )
+      }
+    case let .scheduled(id):
+      if let post = scheduled.first(where: { $0.id == id }) {
+        let now = Date.now
+        surface(
+          post,
+          title: String(localized: "compose.scheduled.previewTitle", defaultValue: "Preview"),
+          subtitle: String(
+            localized: "compose.scheduled.publishesAt",
+            args: ["time": composeScheduledLabel(post, now: now)],
+            defaultValue: "Publishes {time}",
+          ),
+          notice: composeScheduledPastDue(post, now: now)
+            ? String(
+              localized: "compose.scheduled.pastDueNotice",
+              defaultValue: "Its time has passed — it may already be live. Reopen this list to refresh.",
+            )
+            : none,
+          actions: strip(
+            HStack(alignment: .center, spacing: .sm) {
+              Button(Text(String(localized: "compose.scheduled.edit", defaultValue: "Edit scheduled post"))).style(.outline).tint(.neutral).size(.large).grow().onPress { onEdit(post) }
+              Button(Text(String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")))
+                .tint(.action)
+                .size(.large)
+                .grow()
+                .loading(busy == post.id)
+                .onPress { onPublishScheduled(post) }
+              Button(Icon(.deleteBin))
+                .shape(.circle)
+                .style(.subtle)
+                .tint(.danger)
+                .label(String(localized: "compose.scheduled.cancelTitle", defaultValue: "Cancel scheduled post"))
+                .onPress { onCancelScheduled(post) }
+            },
+          ),
+        )
+      }
+    }
+  }
+}
+
+/// When a scheduled post goes out (`scheduledDate`): its `scheduledFor`, none when it has none that reads.
+public func composeScheduledDate(_ post: HydratedPost) -> Date? {
+  Date.parse(iso8601: post.metadata.scheduledFor ?? "")
+}
+
+/// Its time has passed (`isPastDue`): it may already be live.
+public func composeScheduledPastDue(_ post: HydratedPost, now: Date) -> Bool {
+  guard let at = composeScheduledDate(post) else { return false }
+  return at.timeIntervalSince(now) <= 0.0
+}
+
+/// A scheduled post's time as its row says it: the time short, "Publishing now…" once it has passed, "Time unavailable" without one.
+public func composeScheduledLabel(_ post: HydratedPost, now: Date) -> String {
+  guard let at = composeScheduledDate(post) else {
+    return String(localized: "compose.scheduled.unknownTime", defaultValue: "Time unavailable")
+  }
+  if at.timeIntervalSince(now) <= 0.0 { return String(localized: "compose.scheduled.publishing", defaultValue: "Publishing now…") }
+  return composeScheduleLabel(at)
+}
+
+/// The composer's edit of an existing post (the original's `/compose?editPostId=`).
+public func composeEditAddress(_ id: String) -> String { "/compose/edit/\(percentEncoded(id))" }
+
+/// The preview URLs of private files (`usePrivateMediaUrls`: `POST /assets/batch-access`, an image at `w640`), by id.
+public func composeFileURLs(_ oxy: HTTPClient, _ media: [ComposeMedia]) async -> [String: String] {
+  if media.isEmpty { return [:] }
+  let request = jsonObject([
+    "files": Array.encode(media, { m in
+      var entry: [String: JSONValue] = ["fileId": String.encode(m.id)]
+      if m.kind == .image { entry["variant"] = String.encode("w640") }
+      return jsonObject(entry)
+    }),
+    "context": String.encode("mention-compose"),
+  ])
+  guard let response = try? await oxy.send(.post, "/assets/batch-access", json: request) else { return [:] }
+  guard let payload = try? response.json() else { return [:] }
+  return readOxyFileURLs(oxyPayload(payload) ?? payload)
+}
+
+/// A device draft as the feed would draw it (`draftToPreviewPost`): the reader is its author, its first post's text, files, poll
+/// (no votes, no end) and place; nothing on it can be acted on.
+public func composeDraftPreviewPost(_ draft: ComposeSavedDraft, author: OxyUser?, fileURLs: [String: String]) -> HydratedPost? {
+  let root = draft.root
+  let stamp = Date.now.iso8601
+  var content: [String: JSONValue] = ["text": String.encode(root.text)]
+  if !root.media.isEmpty {
+    content["media"] = Array.encode(root.media, { m in
+      jsonObject(["id": String.encode(m.id), "type": String.encode(m.kind.rawValue), "url": String.encode(fileURLs[m.id] ?? "")])
+    })
+  }
+  let options = root.pollOptions.filter { !$0.trimmed().isEmpty }
+  if root.showPoll && !options.isEmpty {
+    content["poll"] = jsonObject([
+      "question": String.encode(root.pollTitle.trimmed()),
+      "options": Array.encode(options, { String.encode($0) }),
+      "endTime": String.encode(""),
+      "votes": jsonObject([:]),
+      "userVotes": jsonObject([:]),
+    ])
+  }
+  if let place = root.location {
+    var point: [String: JSONValue] = [
+      "type": String.encode("Point"),
+      "coordinates": Array.encode([place.longitude, place.latitude], { Double.encode($0) }),
+    ]
+    if let address = place.address { point["address"] = String.encode(address) }
+    content["location"] = jsonObject(point)
+  }
+  var user: [String: JSONValue] = [
+    "id": String.encode(author?.id ?? ""),
+    "username": String.encode(author?.username ?? ""),
+    "name": jsonObject([:]),
+  ]
+  if let avatar = author?.avatar { user["avatar"] = String.encode(avatar) }
+  let post = jsonObject([
+    "id": String.encode("draft:\(draft.id)"),
+    "content": jsonObject(content),
+    "attachments": jsonObject([:]),
+    "user": jsonObject(user),
+    "authors": Array.encode([String](), { String.encode($0) }),
+    "engagement": jsonObject(["likes": Double.encode(0.0), "downvotes": Double.encode(0.0), "reposts": Double.encode(0.0), "replies": Double.encode(0.0)]),
+    "viewerState": jsonObject([
+      "isOwner": Bool.encode(true),
+      "isCollaborator": Bool.encode(false),
+      "isLiked": Bool.encode(false),
+      "isDownvoted": Bool.encode(false),
+      "isReposted": Bool.encode(false),
+      "isSaved": Bool.encode(false),
+    ]),
+    "permissions": jsonObject([
+      "canReply": Bool.encode(false),
+      "canDelete": Bool.encode(true),
+      "canPin": Bool.encode(false),
+      "canViewSources": Bool.encode(true),
+    ]),
+    "metadata": jsonObject([
+      "visibility": String.encode("public"),
+      "createdAt": String.encode(stamp),
+      "updatedAt": String.encode(stamp),
+      "status": String.encode("draft"),
+    ]),
+  ])
+  return try? HydratedPost.decode(post, "HydratedPost")
+}

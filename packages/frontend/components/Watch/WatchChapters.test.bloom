@@ -1,0 +1,38 @@
+import Watch
+
+test("a description's timestamp lines are its chapters") {
+  let description = "What we build today.\n\n0:00 Intro\n1:05 - The build\n[12:40] Questions and answers\n\nThanks for watching."
+  #expect(watchChapters(description) == [
+    VideoChapter(title: "Intro", start: 0),
+    VideoChapter(title: "The build", start: 65),
+    VideoChapter(title: "Questions and answers", start: 760),
+  ])
+}
+
+test("hours count, and a padded timestamp reads the same") {
+  let chapters = watchChapters("00:00 Start\n0:45 Middle\n1:02:03 Late")
+  #expect(chapters.map { $0.start } == [0, 45, 3723])
+}
+
+test("the first chapter starts at 0:00") {
+  #expect(watchChapters("0:05 Intro\n1:00 Two\n2:00 Three").isEmpty)
+}
+
+test("fewer than three is no chapters") {
+  #expect(watchChapters("0:00 Intro\n1:00 Two").isEmpty)
+}
+
+test("chapters go up, ten seconds apart at least") {
+  #expect(watchChapters("0:00 Intro\n2:00 Two\n1:00 Three").isEmpty)
+  #expect(watchChapters("0:00 Intro\n0:09 Two\n1:00 Three").isEmpty)
+  #expect(watchChapters("0:00 Intro\n0:10 Two\n0:20 Three").count == 3)
+}
+
+test("the last chapter lasts ten seconds when the length is known") {
+  #expect(watchChapters("0:00 Intro\n1:00 Two\n2:00 Three", durationSec: 125).isEmpty)
+  #expect(watchChapters("0:00 Intro\n1:00 Two\n2:00 Three", durationSec: 130).count == 3)
+}
+
+test("a line that is not a timestamp and a title is not a chapter") {
+  #expect(watchChapters("0:00 Intro\n1:75 Broken\n1:00\n2:00 Two\nat 3:00 Three\n4:00 Four").map { $0.title } == ["Intro", "Two", "Four"])
+}

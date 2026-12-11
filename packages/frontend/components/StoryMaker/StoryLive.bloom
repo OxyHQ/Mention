@@ -1,0 +1,27 @@
+// The camera's LIVE mode hands its setup to Live Rooms: Mention's live is an audio room (Syra), so the camera's setup (a title and
+// who may speak, Instagram's live setup) is created and started by Live Rooms' own request, which opens the room's page.
+
+import Core
+
+/// What the camera's live setup asks for.
+public struct LiveSetup: Equatable {
+  public let title: String
+  /// `everyone`, `followers` or `invited`.
+  public let speakers: String
+}
+
+/// The setup waiting for Live Rooms, taken once.
+@Observable
+@MainActor
+public final class LiveSetupHandoff {
+  public static let shared = LiveSetupHandoff()
+  public private(set) var pending: LiveSetup? = none
+
+  public func hand(_ setup: LiveSetup) { pending = setup }
+
+  public func take() -> LiveSetup? {
+    let setup = pending
+    pending = none
+    return setup
+  }
+}

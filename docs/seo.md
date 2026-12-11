@@ -31,7 +31,7 @@ theme tokens, as a fixed layer over `#root` — never inside it, because React's
 first commit clears its container and the app first draws its loading states.
 
 The app boots underneath, untouched. When the route has committed the same
-content (`<SEO ready>`) and its own `<h1>` is on screen, `packages/frontend/lib/prerender.ts`
+content (`<SEO ready>`) and its own `<h1>` is on screen, `main:packages/frontend/lib/prerender.ts`
 fades the layer out (160 ms) and removes it; navigating elsewhere first, or
 eight seconds after the app mounts, removes it too. A reader without
 JavaScript keeps the layer. Measured on a local production export through the
@@ -138,16 +138,18 @@ key configured, none presented, a wrong one) the three headers are removed and
 nothing else changes, so a header anyone can send never counts. They are never
 logged; `bloom_edge_identity_total{result="trusted"|"refused"}` counts them.
 
-The owner provisions it once: one random value (at least 32 characters) in SSM
-`/oxy/mention/BLOOM_EDGE_KEY` for the ECS task, and as the Worker secret
-`BLOOM_EDGE_KEY` (the beta deploy pushes it from the GitHub secret
-`MENTION_BLOOM_EDGE_KEY`). Until both exist nothing changes: the Worker sends
-no identity and the backend drops any it sees.
+CI provisions it: `.github/scripts/ensure-bloom-edge-key.sh` creates SSM
+`/oxy/mention/BLOOM_EDGE_KEY` once when it is missing (64 hex characters from
+the runner's CSPRNG, create-only, never printed) before `deploy-aws.yml` names
+it in the ECS task, and `deploy-web.yml` pipes the same value to the production
+Worker's secret `BLOOM_EDGE_KEY`. A rotation is the owner's `aws ssm
+put-parameter --overwrite` (oxy-infra runbook 46) followed by both deploys. The
+beta Worker has no key: it sends no identity and the backend drops any it sees.
 
 ## Theme before JavaScript
 
 The exported `index.html` starts with Bloom's theme bootstrap
-(`packages/frontend/scripts/web-theme-prepaint.mjs`: `getThemeBootstrap`, the default preset in
+(`main:packages/frontend/scripts/web-theme-prepaint.mjs`: `getThemeBootstrap`, the default preset in
 light and dark plus a 1.5 KB script that reads the saved theme), and the
 provider adopts it (`prepaintTheme={THEME_PREPAINT}`). `global.css` no longer
 paints a fixed `#0b0b0f`, and the web splash stays light on a light document.
@@ -159,7 +161,7 @@ backend change, and a missing hash only leaves the OS preference to decide.
 
 A post page preloads its first image at the exact URL the media card requests
 (`<link rel="preload" as="image" fetchpriority="high" data-mention-lcp>`), and
-that card loads it eagerly at high priority (`packages/frontend/lib/lcpImage.ts`) instead of
+that card loads it eagerly at high priority (`main:packages/frontend/lib/lcpImage.ts`) instead of
 expo-image's default `loading="lazy"`. Every image without author alt text is
 labelled "Image".
 
@@ -307,7 +309,7 @@ and that it is gone once the route is ready.
 Assert a single title/canonical/robots/description after readiness, no transient
 home pathname on deep-link loads, and removal of stale metadata after navigation,
 and that a profile renders one `<h1>` and anchors to its posts
-(`packages/e2e/tests/seo-handoff.spec.ts`).
+(`main:packages/e2e/tests/seo-handoff.spec.ts`).
 
 ## Eligibility
 

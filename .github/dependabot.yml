@@ -19,7 +19,6 @@
 # Deliberately conservative:
 #   * Oxy packages are proposed together as one update, checked daily, and
 #     auto-merged once `CI complete` is green; third-party stays manual.
-#   * Expo, React and the native toolchain remain manually coordinated.
 #   * Everything else is grouped to keep PR volume low.
 version: 2
 
@@ -71,62 +70,6 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
-    # MANUALLY managed — do NOT let Dependabot touch the pinned toolchains.
-    ignore:
-      # Expo SDK + toolchain — locked to the Expo SDK release train.
-      - dependency-name: 'expo'
-      - dependency-name: 'expo-*'
-      - dependency-name: '@expo/*'
-      - dependency-name: 'jest-expo'
-      - dependency-name: 'eslint-plugin-expo'
-      # React / React Native core — version-locked via root `overrides`.
-      - dependency-name: 'react'
-      - dependency-name: 'react-dom'
-      - dependency-name: 'react-native'
-      - dependency-name: 'react-native-web'
-      # The React Native toolchain packages ship on RN's own release train, so
-      # they are only correct at the RN minor this app is on — Dependabot
-      # offered `@react-native/jest-preset` and `@react-native/metro-config`
-      # 0.87.0 against RN 0.86.
-      - dependency-name: '@react-native/*'
-      # Pinned to the exact `react` version, never to its own latest: a
-      # `react-test-renderer` ahead of `react` renders against a reconciler the
-      # app does not ship (offered 19.2.8 against react 19.2.3).
-      - dependency-name: 'react-test-renderer'
-      # Third-party native modules that the Expo SDK itself version-pins. These
-      # are named individually rather than as `react-native-*` on purpose: the
-      # list below is exactly `packages/frontend`'s dependencies intersected
-      # with `expo/bundledNativeModules.json`, and a `react-native-*` wildcard
-      # would also freeze react-native-compressor, react-native-css,
-      # react-native-nitro-modules, react-native-popup-menu and
-      # react-native-qrcode-svg, none of which Expo pins. Bump these with
-      # `bunx expo install` at SDK-upgrade time, never one at a time.
-      - dependency-name: '@react-native-async-storage/async-storage'
-      - dependency-name: '@react-native-community/netinfo'
-      - dependency-name: '@shopify/flash-list'
-      - dependency-name: 'react-native-gesture-handler'
-      - dependency-name: 'react-native-keyboard-controller'
-      - dependency-name: 'react-native-safe-area-context'
-      - dependency-name: 'react-native-screens'
-      - dependency-name: 'react-native-svg'
-      - dependency-name: 'react-native-webview'
-      # Metro / RN build + animation stack — must move in lockstep with Expo.
-      - dependency-name: 'react-native-reanimated'
-      - dependency-name: 'react-native-worklets'
-      - dependency-name: 'react-native-worklets-core'
-      - dependency-name: 'nativewind'
-      - dependency-name: 'tailwindcss'
-      - dependency-name: '@tailwindcss/*'
-      - dependency-name: 'lightningcss'
-      - dependency-name: 'lightningcss-*'
-      # AI SDK — intentionally pinned (breaking changes between minors).
-      - dependency-name: 'ai'
-      # The environment behind `@jest-environment jsdom` test files. 30's
-      # unforgeable `window` makes React Native's jest setup (which every file
-      # runs, jsdom ones included) throw "Cannot redefine property: window";
-      # see docs/dependencies.md.
-      - dependency-name: 'jest-environment-jsdom'
-        update-types: ['version-update:semver-major']
 
   # ---------------------------------------------------------------------------
   # GitHub Actions — keep workflow action versions current.

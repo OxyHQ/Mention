@@ -1,0 +1,649 @@
+// The sticker tray, as Instagram's: a sheet over the story with a search, the stickers as white chips centred in rows, each with
+// its coloured glyph, then GIFs (Klipy, through Mention's `/gifs`) and stickers (Oxy's sticker catalogue). A chip that needs
+// something first (a place, a person, a song, a question) opens its form in the same sheet; the rest add their layer at once.
+// Whatever is chosen comes back as a layer at the centre of the story (`onAdd`), placed by hand afterwards.
+// bloom:colour-data each chip's glyph colour and the emoji a slider offers: content, not chrome
+
+import Core
+import MentionTypes
+import Search
+import Session
+import Stories
+
+/// The forms the tray opens.
+public enum StoryTrayPage: Equatable {
+  case chips
+  case location
+  case mention
+  case hashtag
+  case link
+  case music
+  case addYoursMusic
+  case poll
+  case question
+  case slider
+  case countdown
+  case addYours
+  case addYoursTemplate
+  case reveal
+  case emoji
+  case frames
+}
+
+/// One chip of the tray: what it adds, its words, glyph and the glyph's colour.
+public struct StoryStickerChip: Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public let glyph: Glyph
+  public let tint: String
+}
+
+/// The chips, in the tray's order.
+public func storyStickerChips() -> [StoryStickerChip] {
+  [
+    StoryStickerChip(id: "location", label: String(localized: "stories.create.sticker.location", defaultValue: "Location"), glyph: .mapPin, tint: "#8b5cf6"),
+    StoryStickerChip(id: "mention", label: String(localized: "stories.create.sticker.mention", defaultValue: "@mention"), glyph: .at, tint: "#f97316"),
+    StoryStickerChip(id: "music", label: String(localized: "stories.create.sticker.music", defaultValue: "Music"), glyph: .music2, tint: "#ec4899"),
+    StoryStickerChip(id: "photo", label: String(localized: "stories.create.sticker.photo", defaultValue: "Photo"), glyph: .image, tint: "#22c55e"),
+    StoryStickerChip(id: "gif", label: String(localized: "stories.create.sticker.gif", defaultValue: "GIF"), glyph: .fileGif, tint: "#10b981"),
+    StoryStickerChip(id: "addYours", label: String(localized: "stories.create.sticker.addYours", defaultValue: "Add yours"), glyph: .imageAdd, tint: "#e11d48"),
+    StoryStickerChip(id: "frames", label: String(localized: "stories.create.sticker.frames", defaultValue: "Frames"), glyph: .gallery, tint: "#0ea5e9"),
+    StoryStickerChip(id: "reveal", label: String(localized: "stories.create.sticker.reveal", defaultValue: "Reveal"), glyph: .eyeOff, tint: "#d946ef"),
+    StoryStickerChip(id: "addYoursMusic", label: String(localized: "stories.create.sticker.addYoursMusic", defaultValue: "Add yours music"), glyph: .music2, tint: "#c026d3"),
+    StoryStickerChip(id: "question", label: String(localized: "stories.create.sticker.questions", defaultValue: "Questions"), glyph: .question, tint: "#a855f7"),
+    StoryStickerChip(id: "avatar", label: String(localized: "stories.create.sticker.avatar", defaultValue: "Avatar"), glyph: .userSmile, tint: "#f59e0b"),
+    StoryStickerChip(id: "addYoursTemplate", label: String(localized: "stories.create.sticker.addYoursTemplates", defaultValue: "Add yours templates"), glyph: .layoutGrid, tint: "#f97316"),
+    StoryStickerChip(id: "emoji", label: String(localized: "stories.create.sticker.emoji", defaultValue: "Emoji reaction"), glyph: .emotion, tint: "#facc15"),
+    StoryStickerChip(id: "poll", label: String(localized: "stories.create.sticker.poll", defaultValue: "Poll"), glyph: .barChartHorizontal, tint: "#d946ef"),
+    StoryStickerChip(id: "link", label: String(localized: "stories.create.sticker.link", defaultValue: "Link"), glyph: .link, tint: "#0ea5e9"),
+    StoryStickerChip(id: "slider", label: String(localized: "stories.create.sticker.slider", defaultValue: "Emoji slider"), glyph: .equalizer, tint: "#ec4899"),
+    StoryStickerChip(id: "hashtag", label: String(localized: "stories.create.sticker.hashtag", defaultValue: "#hashtag"), glyph: .hashtag, tint: "#c026d3"),
+    StoryStickerChip(id: "countdown", label: String(localized: "stories.create.sticker.countdown", defaultValue: "Countdown"), glyph: .timer, tint: "#a21caf"),
+  ]
+}
+
+/// The chips whose words hold `query` (all of them for none), ignoring case and a leading `#` or `@`.
+public func storyStickerChipsMatching(_ chips: [StoryStickerChip], _ query: String) -> [StoryStickerChip] {
+  var term = query.trimmed().lowercased()
+  if term.hasPrefix("#") || term.hasPrefix("@") { term = String(term.dropFirst()) }
+  if term.isEmpty { return chips }
+  return chips.filter { $0.label.lowercased().contains(term) || $0.id.lowercased().contains(term) }
+}
+
+/// The layer type a chip adds.
+public func storyChipType(_ id: String) -> StoryLayerType {
+  if id == "location" { return .location }
+  if id == "mention" { return .mention }
+  if id == "music" { return .music }
+  if id == "photo" || id == "frames" { return .photo }
+  if id == "gif" { return .gif }
+  if id == "addYours" || id == "addYoursMusic" || id == "addYoursTemplate" { return .addYours }
+  if id == "reveal" { return .reveal }
+  if id == "question" { return .question }
+  if id == "avatar" { return .avatar }
+  if id == "emoji" { return .emoji }
+  if id == "poll" { return .poll }
+  if id == "link" { return .link }
+  if id == "slider" { return .slider }
+  if id == "hashtag" { return .hashtag }
+  return .countdown
+}
+
+/// The emoji a reaction sticker or a slider offers.
+public let STORY_STICKER_EMOJI = ["😍", "😂", "😮", "😢", "🔥", "👏", "🥳", "😎", "🤯", "💯", "❤️", "👀", "🙌", "🤔", "😭", "✨"]
+
+/// A poll's options, as many as it takes (2 to 4).
+public let STORY_POLL_MIN = 2
+public let STORY_POLL_MAX = 4
+
+/// A place from Oxy's location search.
+public struct StoryPlace: Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  /// The line under it (its town and country).
+  public var detail: String = ""
+  public var lat: Double? = none
+  public var lon: Double? = none
+}
+
+/// The places Oxy's `GET /location-search/search` answered (`{ results: [...] }`, or under `data`).
+public func storyPlaces(_ payload: JSONValue) -> [StoryPlace] {
+  let rows = payload["results"]?.array ?? payload["data"]?["results"]?.array ?? []
+  var index = 0
+  var out: [StoryPlace] = []
+  for row in rows {
+    let name = row["name"]?.string ?? ""
+    if name.isEmpty { continue }
+    let id = row["metadata"]?["placeId"]?.string ?? row["metadata"]?["placeId"]?.number.map { "\(Int($0))" } ?? row["id"]?.string ??
+      "place-\(index)"
+    let full = row["displayName"]?.string ?? ""
+    var detail = full.hasPrefix(name) ? String(full.dropFirst(name.count)).trimmed() : full
+    if detail.hasPrefix(",") { detail = String(detail.dropFirst()).trimmed() }
+    out.append(
+      StoryPlace(
+        id: id,
+        name: String(name.prefix(80)),
+        detail: detail,
+        lat: row["coordinates"]?["lat"]?.number,
+        lon: row["coordinates"]?["lon"]?.number,
+      ),
+    )
+    index += 1
+  }
+  return out
+}
+
+/// A song from Syra, as Mention's song search answers it.
+public struct StorySong: Equatable, Identifiable {
+  public let id: String
+  public let title: String
+  public let artist: String
+  public var cover: String? = none
+  public var preview: String? = none
+  public var seconds: Double = 0.0
+}
+
+/// The songs `GET /profile/media/search?type=song` answered (`{ data: [...] }`), those with a snippet only.
+public func storySongs(_ payload: JSONValue) -> [StorySong] {
+  let rows = payload["data"]?.array ?? payload["items"]?.array ?? []
+  return rows.compactMap { row in
+    guard let id = row["syraTrackId"]?.string ?? row["id"]?.string else { return none }
+    if row["previewAvailable"]?.bool == false { return none }
+    return StorySong(
+      id: id,
+      title: row["title"]?.string ?? "",
+      artist: row["artist"]?.string ?? row["artistName"]?.string ?? "",
+      cover: row["artworkUrl"]?.string,
+      preview: row["previewUrl"]?.string,
+      seconds: row["durationSec"]?.number ?? 0.0,
+    )
+  }
+}
+
+/// The furthest a song's snippet may start: 15 s before its end, never below 0.
+public func storySongLatestStart(_ song: StorySong) -> Double { max(0.0, song.seconds - 15.0) }
+
+/// A sticker of Oxy's catalogue: its id, its still picture and its animation (a Lottie JSON on Oxy's CDN; none: the still alone).
+public struct StoryCatalogueSticker: Equatable, Identifiable {
+  public let id: String
+  public let image: String
+  public var animation: String? = none
+}
+
+/// The stickers a catalogue answer holds: `{ stickers }` (a search) or a pack's `{ stickers }`, either under `data`.
+public func storyCatalogueStickers(_ payload: JSONValue) -> [StoryCatalogueSticker] {
+  let rows = payload["stickers"]?.array ?? payload["data"]?["stickers"]?.array ?? []
+  return rows.compactMap { row in
+    guard let id = row["id"]?.string, let image = row["fallback"]?["url"]?.string, image.hasPrefix("https://") else { return none }
+    let animation = row["animation"]?["url"]?.string
+    return StoryCatalogueSticker(id: id, image: image, animation: animation?.hasPrefix("https://") == true ? animation : none)
+  }
+}
+
+/// A catalogue sticker as the tray shows it: its animation looping over its still (the still alone until it loads, under reduced
+/// motion, or for a sticker without one). Only the stickers on screen play; the button it is drawn as names it.
+public func storyCatalogueStickerView(_ sticker: StoryCatalogueSticker) -> View {
+  let still = Image(sticker.image).contentFit(.contain)
+  if let animation = sticker.animation {
+    return Lottie(animation).loop().fallback(still)
+  }
+  return still
+}
+
+/// The published packs' slugs a `GET /stickers/packs` answered (`{ data: [...] }` or `{ items }`).
+public func storyCataloguePacks(_ payload: JSONValue) -> [String] {
+  let rows = payload["data"]?.array ?? payload["items"]?.array ?? payload["data"]?["items"]?.array ?? []
+  return rows.compactMap { $0["slug"]?.string }
+}
+
+/// A poll's options as they are sent: trimmed, the empty ones dropped; none when fewer than two are left or one is too long.
+public func storyPollOptions(_ written: [String]) -> [String]? {
+  let options = written.map { $0.trimmed() }.filter { !$0.isEmpty }
+  if options.count < STORY_POLL_MIN || options.count > STORY_POLL_MAX { return none }
+  if options.contains(where: { $0.count > 40 }) { return none }
+  return options
+}
+
+/// When a countdown set to `day` (its local midnight, as the date picker gives it) at `time` ("HH:mm") ends, in seconds since 1970;
+/// none unless it is in the future and within a year.
+public func storyCountdownEnd(_ day: Date?, _ time: String?, now: Date) -> Double? {
+  guard let date = day, let at = time else { return none }
+  let parts = at.components(separatedBy: ":")
+  guard parts.count == 2, let hours = parts[0].toInt(), let minutes = parts[1].toInt(), hours >= 0, hours < 24, minutes >= 0,
+    minutes < 60 else { return none }
+  let seconds = date.timeIntervalSince1970 + Double(hours) * 3600.0 + Double(minutes) * 60.0
+  let from = now.timeIntervalSince1970
+  if seconds <= from + 60.0 || seconds > from + 366.0 * 86400.0 { return none }
+  return seconds
+}
+
+/// A GIF the search offered (Mention's `/gifs`, Klipy's): the small loop the grid plays and what choosing it sends.
+public struct StoryGif: Equatable, Identifiable {
+  public let id: String
+  public let klipyId: String
+  public let slug: String
+  public let title: String
+  public let mp4Url: String
+  public let previewUrl: String
+  public let width: Double
+  public let height: Double
+}
+
+/// The search's path (`/gifs/search` with a query, else `/gifs/trending`) and its parameters (the first page).
+public func storyGifPath(_ query: String) -> String { query.trimmed().isEmpty ? "/gifs/trending" : "/gifs/search" }
+
+public func storyGifQuery(_ query: String) -> [String: String] {
+  let q = query.trimmed()
+  var out: [String: String] = ["page": "1", "per_page": "\(STORY_TRAY_GRID)"]
+  if !q.isEmpty { out["q"] = q }
+  return out
+}
+
+/// The GIFs an answer holds (`{ gifs: [...] }`), those Mention already keeps (an id).
+public func storyGifs(_ payload: JSONValue) -> [StoryGif] {
+  (payload["gifs"]?.array ?? []).compactMap { g in
+    let id = g["id"]?.string ?? g["id"]?.number.map { "\(Int($0))" } ?? ""
+    if id.isEmpty { return none }
+    return StoryGif(
+      id: id,
+      klipyId: g["klipyId"]?.string ?? g["klipyId"]?.number.map { "\(Int($0))" } ?? "",
+      slug: g["slug"]?.string ?? "",
+      title: g["title"]?.string ?? "",
+      mp4Url: g["mp4Url"]?.string ?? "",
+      previewUrl: g["previewUrl"]?.string ?? "",
+      width: g["width"]?.number ?? 0.0,
+      height: g["height"]?.number ?? 0.0,
+    )
+  }
+}
+
+/// What choosing a GIF sends (`POST /gifs/use`), as the post composer sends it.
+public func storyGifUseBody(_ gif: StoryGif) -> JSONValue {
+  jsonObject([
+    "klipyId": String.encode(gif.klipyId),
+    "slug": String.encode(gif.slug),
+    "title": String.encode(gif.title),
+    "mp4Url": String.encode(gif.mp4Url),
+    "previewUrl": String.encode(gif.previewUrl),
+    "width": Double.encode(gif.width),
+    "height": Double.encode(gif.height),
+  ])
+}
+
+/// A layer of `type` with `id`, at the centre at its starting size.
+public func storyStickerLayer(_ id: String, _ type: StoryLayerType) -> StoryDraftLayer {
+  StoryDraftLayer(id: id, type: type, scale: storyDraftStartScale(type))
+}
+
+/// Up to this many GIFs and stickers under the chips.
+let STORY_TRAY_GRID = 9
+/// The slider chip's track: its filled part, the rest, its thickness.
+let STORY_CHIP_FILL = 48.0
+let STORY_CHIP_REST = 40.0
+let STORY_CHIP_TRACK = 6.0
+/// The GIFs' and the stickers' cards under the chips: 156 wide (Instagram's).
+let STORY_TRAY_CARD = 156.0
+/// A chip's glyph: 20. A form's people and songs: 40.
+let STORY_TRAY_ROW_PICTURE = 40.0
+
+/// The tray. `draft` says what still fits (one poll, one question… per story); `onAdd` hands back the layer chosen.
+public struct StoryStickerTray: View {
+  /// Mention's API as the reader.
+  let client: HTTPClient
+  let draft: StoryDraft
+  let onAdd: (StoryDraftLayer) -> Void
+  let onClose: () -> Void
+  /// The page it opens on: its chips, or one sticker's form (music, a mention, a link, from the editor's tools).
+  var start: StoryTrayPage = .chips
+  /// The form it opens on is all it is (the CLIP camera's song): its back closes the tray instead of showing the chips.
+  var formOnly: Bool = false
+
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+
+  @State private var page: StoryTrayPage = start
+  @State private var query: String = ""
+  @State private var gifs: [StoryGif] = []
+  @State private var stickers: [StoryCatalogueSticker] = []
+  @State private var gridLoaded: Bool = false
+  @State private var choosing: String? = none
+  /// The grid opened from its card under the chips: `gifs` or `stickers`; empty: the two cards.
+  @State private var opened: String = ""
+
+  func id(_ type: StoryLayerType) -> String { storyDraftLayerId(draft, type) }
+
+  func add(_ layer: StoryDraftLayer) {
+    onAdd(layer)
+    onClose()
+  }
+
+  func open(_ chip: StoryStickerChip) {
+    let type = storyChipType(chip.id)
+    if !storyDraftCanAdd(draft, type) {
+      toast(String(localized: "stories.create.oneOfEach", defaultValue: "A story takes one of these"), type: "info")
+      return
+    }
+    if chip.id == "photo" {
+      Task {
+        if let picked = (await PhotoPicker.pick(limit: 1)).first {
+          var layer = storyStickerLayer(id(.photo), .photo)
+          layer.media = picked
+          layer.image = picked.url.absoluteString
+          layer.frame = "none"
+          add(layer)
+        }
+      }
+    } else if chip.id == "avatar" {
+      guard let picture = session.profile?.avatar else {
+        toast(String(localized: "stories.create.noAvatar", defaultValue: "Add a profile picture first"), type: "info")
+        return
+      }
+      var layer = storyStickerLayer(id(.avatar), .avatar)
+      layer.image = picture
+      add(layer)
+    } else if chip.id == "gif" {
+      query = ""
+    } else if chip.id == "location" {
+      page = .location
+    } else if chip.id == "mention" {
+      page = .mention
+    } else if chip.id == "hashtag" {
+      page = .hashtag
+    } else if chip.id == "link" {
+      page = .link
+    } else if chip.id == "music" {
+      page = .music
+    } else if chip.id == "addYoursMusic" {
+      page = .addYoursMusic
+    } else if chip.id == "poll" {
+      page = .poll
+    } else if chip.id == "question" {
+      page = .question
+    } else if chip.id == "slider" {
+      page = .slider
+    } else if chip.id == "countdown" {
+      page = .countdown
+    } else if chip.id == "addYours" {
+      page = .addYours
+    } else if chip.id == "addYoursTemplate" {
+      page = .addYoursTemplate
+    } else if chip.id == "reveal" {
+      page = .reveal
+    } else if chip.id == "emoji" {
+      page = .emoji
+    } else if chip.id == "frames" {
+      page = .frames
+    }
+  }
+
+  func chooseGif(_ gif: StoryGif) {
+    if choosing != none { return }
+    choosing = gif.id
+    Task {
+      defer { choosing = none }
+      do {
+        let response = try await client.send(.post, "/gifs/use", json: storyGifUseBody(gif))
+        let payload = try response.json()
+        guard let fileId = payload["fileId"]?.string ?? payload["data"]?["fileId"]?.string, !fileId.isEmpty else {
+          toast(String(localized: "compose.gif.addFailed", defaultValue: "Failed to add GIF"), type: "error")
+          return
+        }
+        var layer = storyStickerLayer(id(.gif), .gif)
+        layer.mediaId = fileId
+        layer.video = payload["mp4Url"]?.string ?? payload["data"]?["mp4Url"]?.string ?? gif.mp4Url
+        layer.image = gif.previewUrl
+        add(layer)
+      } catch {
+        toast(String(localized: "compose.gif.addFailed", defaultValue: "Failed to add GIF"), type: "error")
+      }
+    }
+  }
+
+  func chooseSticker(_ sticker: StoryCatalogueSticker) {
+    var layer = storyStickerLayer(id(.sticker), .sticker)
+    layer.image = sticker.image
+    layer.url = sticker.animation
+    add(layer)
+  }
+
+  /// The GIFs and the stickers under the chips: trending and the catalogue's first packs, or what the search names.
+  func readGrid(_ term: String) async {
+    let oxy = session.oxyClient(language: locale.identifier)
+    let foundGifs = (try? await client.send(.get, storyGifPath(term), query: storyGifQuery(term)).json()).map { storyGifs($0) } ??
+      []
+    var found: [StoryCatalogueSticker] = []
+    if term.trimmed().isEmpty {
+      let packs = (try? await oxy.send(.get, "/stickers/packs", query: ["limit": "3"]).json()).map { storyCataloguePacks($0) } ?? []
+      for slug in packs {
+        if found.count >= STORY_TRAY_GRID { break }
+        let pack = (try? await oxy.send(.get, "/stickers/packs/\(percentEncoded(slug))").json()).map { storyCatalogueStickers($0) } ??
+          []
+        found = found + pack
+      }
+    } else {
+      found = (try? await oxy.send(.get, "/stickers/search", query: ["q": term.trimmed(), "limit": "\(STORY_TRAY_GRID)"]).json()).map {
+        storyCatalogueStickers($0)
+      } ??
+        []
+    }
+    if term != query.trimmed() { return }
+    gifs = Array(foundGifs.prefix(STORY_TRAY_GRID))
+    stickers = Array(found.prefix(STORY_TRAY_GRID))
+    gridLoaded = true
+  }
+
+  func chip(_ chip: StoryStickerChip) -> View {
+    let type = storyChipType(chip.id)
+    let fits = storyDraftCanAdd(draft, type)
+    if chip.id == "emoji" {
+      return Card {
+        ZStack { Text("😍").font("28") }
+        .padding(.all, .sm)
+        .background(.white)
+        .corner(.full)
+        .opacity(fits ? "opaque" : "40")
+      }
+        .style(.plain)
+        .label(chip.label)
+        .onPress { open(chip) }
+    }
+    if chip.id == "slider" {
+      return Card {
+        HStack(alignment: .center, spacing: .none) {
+          ZStack {}.frame(width: STORY_CHIP_FILL, height: STORY_CHIP_TRACK).background(Color(hex: chip.tint)).corner(.full)
+          Text("😍").font("24")
+          ZStack {}.frame(width: STORY_CHIP_REST, height: STORY_CHIP_TRACK).background(.black.opacity(0.1)).corner(.full)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .sm)
+        .background(.white)
+        .corner(.md)
+        .opacity(fits ? "opaque" : "40")
+      }
+      .style(.plain)
+      .label(chip.label)
+      .onPress { open(chip) }
+    }
+    return Card {
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(chip.glyph).size(.md).foregroundStyle(Color(hex: chip.tint)).accessibilityHidden(true)
+        Text(chip.label).font(.lg).weight(.medium).foregroundStyle(.black).lineLimit(1)
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .background(.white)
+      .corner(.md)
+      .opacity(fits ? "opaque" : "40")
+    }
+    .style(.plain)
+    .label(chip.label)
+    .onPress { open(chip) }
+  }
+
+  func grids() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      if !gridLoaded {
+        SkeletonGroup {
+          Grid {
+            for index in 0..<6 { Skeleton("box").aspectRatio(1.0).frame(width: .full).corner(.md).id(index) }
+          }
+          .columns(3)
+          .spacing(.xs)
+        }
+      } else {
+        if !gifs.isEmpty && opened != "stickers" {
+          Text(String(localized: "stories.create.gifs", defaultValue: "GIFs")).font(.sm).weight(.semibold).foregroundStyle(.muted)
+          Grid {
+            for gif in gifs {
+              Card {
+                ZStack {
+                  if let preview = URL.parse(gif.previewUrl) {
+                    Video(url: preview).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+                  }
+                }
+                .aspectRatio(1.0)
+                .frame(width: .full)
+                .background(.mutedFill)
+                .corner(.md)
+                .opacity(choosing == gif.id ? "half" : "opaque")
+                .clipped()
+              }
+              .style(.plain)
+              .label(gif.title.isEmpty ? String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF") : gif.title)
+              .disabled(choosing != none)
+              .onPress { chooseGif(gif) }
+              .id(gif.id)
+            }
+          }
+          .columns(3)
+          .spacing(.xs)
+        }
+        if !stickers.isEmpty && opened != "gifs" {
+          Text(String(localized: "stories.create.stickers", defaultValue: "Stickers")).font(.sm).weight(.semibold).foregroundStyle(.muted)
+          Grid {
+            for sticker in stickers {
+              storyCatalogueStickerView(sticker)
+              .aspectRatio(1.0)
+              .frame(width: .full)
+              .padding(.all, .xs)
+              .role(.button)
+              .label(String(localized: "stories.create.sticker.sticker", defaultValue: "Sticker"))
+              .onPress { chooseSticker(sticker) }
+              .id(sticker.id)
+            }
+          }
+          .columns(3)
+          .spacing(.xs)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  /// One picture of a card's two-by-two preview: a GIF looping, or a sticker.
+  func preview(_ id: String, _ index: Int) -> View {
+    ZStack {
+      if id == "gifs" && index < gifs.count, let address = URL.parse(gifs[index].previewUrl) {
+        Video(url: address).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+      } else if id == "stickers" && index < stickers.count {
+        storyCatalogueStickerView(stickers[index]).frame(width: .full, height: .full)
+      }
+    }
+    .aspectRatio(1.0)
+    .frame(width: .full)
+    .clipped()
+  }
+
+  /// One of the two cards under the chips: four of its pictures two by two on a dark tile, its name under it; a press opens its grid.
+  func card(_ id: String, _ title: String) -> View {
+    Card {
+      VStack(alignment: .center, spacing: .sm) {
+        Grid {
+          for index in 0..<4 { preview(id, index).id(index) }
+        }
+        .columns(2)
+        .spacing(.xs)
+        .padding(.all, .sm)
+        .background(.white.opacity(0.1))
+        .corner(.xl)
+        Text(title).font(.md).weight(.medium)
+      }
+    }
+    .style(.plain)
+    .frame(width: STORY_TRAY_CARD)
+    .label(title)
+    .onPress { opened = id }
+  }
+
+  /// The two cards at their own width from the start, 16 apart (Instagram's), not halves of the row.
+  func cards() -> View {
+    HStack(alignment: .start, spacing: .lg) {
+      card("gifs", String(localized: "stories.create.gifs", defaultValue: "GIFs"))
+      card("stickers", String(localized: "stories.create.stickers", defaultValue: "Stickers"))
+    }
+    .justify(.start)
+    .frame(width: .full)
+  }
+
+  func chips() -> View {
+    // Leading: the GIFs' and the stickers' cards start at the tray's leading edge (Instagram's); the chips centre themselves.
+    VStack(alignment: .leading, spacing: .lg) {
+      Search($query)
+      .label(String(localized: "stories.create.traySearch", defaultValue: "Search"))
+      .onClearText { query = "" }
+      HStack(alignment: .center, spacing: .sm) {
+        for one in storyStickerChipsMatching(storyStickerChips(), query) { chip(one).id(one.id) }
+      }
+      .wrap()
+      .justify(.center)
+      .frame(width: .full)
+      if !gridLoaded || !query.trimmed().isEmpty {
+        grids()
+      } else if opened.isEmpty {
+        cards()
+      } else {
+        VStack(alignment: .leading, spacing: .sm) {
+          Button(
+            HStack(alignment: .center, spacing: .xs) {
+              Icon(.arrowLeftSLine)
+              Text(String(localized: "stories.create.allStickers", defaultValue: "All stickers"))
+            },
+          )
+          .style(.plain)
+          .tint(.neutral)
+          .onPress { opened = "" }
+          grids()
+        }
+        .frame(width: .full)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xl)
+    .frame(width: .full)
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if page == .chips {
+        ScrollView { chips() }
+      } else {
+        StoryStickerForm(
+          client: client,
+          page: page,
+          draft: draft,
+          onAdd: { layer in add(layer) },
+          onBack: { if formOnly { onClose() } else { page = .chips } },
+        )
+      }
+    }
+    .frame(width: .full)
+    .colorScope(.dark)
+    .task(id: page == .chips ? query.trimmed() : "") {
+      if page != .chips { return }
+      if !query.trimmed().isEmpty {
+        do { try await sleep(for: .milliseconds(400.0)) } catch { return }
+      }
+      await readGrid(query.trimmed())
+    }
+  }
+}

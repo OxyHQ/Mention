@@ -1,0 +1,8 @@
+import Jobs
+
+/// Editing a listing (`app/(app)/jobs/[id]/edit.tsx`), at `/jobs/<id>/edit`.
+struct JobEdit: View {
+  let id: String
+
+  var body: some View { JobEditScreen(id: id) }
+}

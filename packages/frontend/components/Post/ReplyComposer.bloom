@@ -1,0 +1,163 @@
+// The compact reply composer (`components/Post/CompactReplyComposer.tsx`): the reader's avatar and one field in BloomUI's message pill,
+// which grows to four lines and sends with its own disc. It replies to the post it is opened on, or to one of its replies the reader
+// chose ("Replying to @name" over the field, with a way back), writes it with `POST /feed/reply` and clears itself once the server
+// confirmed the reply. The one reply composer of the app: a reel's replies use it, and Post detail's reply bar is the same view.
+//
+// Text only, as the original's first inline composer was: pictures and GIFs stay the full composer's. A reply is at most
+// `REPLY_TEXT_LIMIT` characters (`COMPACT_REPLY_TEXT_LIMIT`, counted as Compose and the backend count them).
+
+import ChatComposer
+import Core
+import Session
+import MentionTypes
+
+/// The longest compact reply (`COMPACT_REPLY_TEXT_LIMIT`).
+public let REPLY_TEXT_LIMIT = 250
+
+/// What `POST /feed/reply` takes (`feedService.createReply`'s `backendRequest`).
+struct ReplyContentInput: Codable {
+  let text: String
+}
+
+struct ReplyInput: Codable {
+  let postId: String
+  let content: ReplyContentInput
+  var mentions: [String] = []
+  var hashtags: [String] = []
+}
+
+/// The text a reply sends: trimmed, none when empty or over the limit.
+public func replySendableText(_ draft: String) -> String? {
+  let text = draft.trimmingStart().trimmingEnd()
+  if text.isEmpty || text.characters.count > REPLY_TEXT_LIMIT { return none }
+  return text
+}
+
+/// Writes a reply to `postId` (`POST /feed/reply`) and returns the reply as the server hydrated it for the reader, or none when it
+/// answered without one (the original's `PublicationUnconfirmedError`). Throws what the request threw.
+public func postCreateReply(_ client: HTTPClient, _ postId: String, _ text: String) async throws -> HydratedPost? {
+  let response = try await client.send(
+    .post,
+    "/feed/reply",
+    json: ReplyInput.encode(ReplyInput(postId: postId, content: ReplyContentInput(text: text))),
+  )
+  let body = try response.json()
+  if body.object?["success"]?.bool != true { return none }
+  guard let reply = body.object?["reply"] else { return none }
+  return try? HydratedPost.decode(reply, "HydratedPost")
+}
+
+/// The composer. `postId` is the post a reply goes under unless `replyingTo` names one of its replies; `onPosted` hears the reply
+/// once it is confirmed.
+public struct ReplyComposer: View {
+  /// Mention's API as the reader (the screen's `profileClient`).
+  let client: HTTPClient
+  let postId: String
+  /// The reply the reader is answering (a reply's Reply pressed), none for the post itself.
+  var replyingTo: HydratedPost? = none
+  /// Back to replying to the post.
+  var onCancelReplyingTo: () -> Void = {}
+  var placeholder: String? = none
+  var onPosted: (HydratedPost?) -> Void = { _ in }
+
+  private let session = MentionSession.shared
+  @State private var draft: String = ""
+  @State private var sending: Bool = false
+
+  func send(_ text: String) {
+    guard let body = replySendableText(text) else { return }
+    if sending { return }
+    sending = true
+    let target = replyingTo?.id ?? postId
+    Task {
+      do {
+        let reply = try await postCreateReply(client, target, body)
+        if reply == none {
+          toast(
+            String(
+              localized: "compose.replyUnconfirmed",
+              defaultValue: "Could not confirm your reply. Check the conversation before trying again.",
+            ),
+            type: "error",
+          )
+        } else {
+          // Cleared only when nothing was typed meanwhile (`clearIfUnchanged`).
+          if draft == text { draft = "" }
+          onCancelReplyingTo()
+          onPosted(reply)
+        }
+      } catch {
+        toast(
+          String(
+            localized: "compose.replyUnconfirmed",
+            defaultValue: "Could not confirm your reply. Check the conversation before trying again.",
+          ),
+          type: "error",
+        )
+      }
+      sending = false
+    }
+  }
+
+  var body: some View {
+    let over = draft.characters.count > REPLY_TEXT_LIMIT
+    let hint = placeholder ?? String(localized: "videos.addComment", defaultValue: "Add a comment...")
+    VStack(alignment: .leading, spacing: .xs) {
+      if let parent = replyingTo {
+        // "Replying to @name" and the way back to the post (`ComposerBanner`'s reply kind, in the app's own words).
+        HStack(alignment: .center, spacing: .xs) {
+          Text("\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(postHandle(parent.user))")
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .shrink(.normal)
+          .grow()
+          Button(Icon(.close))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .label(String.common(.cancel))
+          .onPress { onCancelReplyingTo() }
+        }
+        .padding(.horizontal, .sm)
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        Avatar(oxyImageURL(session.profile?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? "" }).size(.md)
+        PortableComposer(
+          draft: $draft,
+          layout: "pill",
+          autoGrow: true,
+          expandOnFocus: false,
+          maxLines: 4,
+          placeholder: hint,
+          sendLabel: String(localized: "common.reply", defaultValue: "Reply"),
+          stopLabel: "",
+          disabled: over,
+          busy: sending,
+          onSubmit: { text in send(text) },
+          onStop: none,
+          accessoryLabel: "",
+          onAccessory: none,
+          microphoneLabel: "",
+          onMicrophone: none,
+          leading: none,
+          modeControl: none,
+          compactModeControl: none,
+          trailing: none,
+          emptyAction: none,
+          above: none,
+          outside: none,
+          recordingRow: none,
+          hasAttachments: false,
+        )
+        .grow()
+        .shrink(.normal)
+      }
+      if over {
+        Text("\(draft.characters.count)/\(REPLY_TEXT_LIMIT)").font(.xs).foregroundStyle(.error).padding(.horizontal, .sm)
+      }
+    }
+    .frame(width: .full)
+  }
+}

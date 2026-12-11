@@ -1,14 +1,13 @@
 #!/usr/bin/env bun
 
 /**
- * Enforces the source rules that `docs/frontend-rules.md` and the backend
- * conventions state in prose and nothing else checked.
+ * Enforces the source rules that the backend conventions state in prose and
+ * nothing else checked.
  *
  * Each rule is one entry in `RULES`: where it applies, and a function that
  * reads a parsed file and returns the offending nodes. Matching is done on the
  * TypeScript AST, so a rule that is only mentioned in a comment (the places that
- * explain WHY the rule exists) never fires, and every syntactic form of the
- * thing a rule forbids is covered: static import, `import()`, `require()`.
+ * explain WHY the rule exists) never fires.
  *
  * Rules, and the sentence of the docs each one turns into a check:
  *
@@ -17,23 +16,6 @@
  *   `console.error` stay allowed; `runtime/globalErrorHandlers.ts` uses them
  *   deliberately before the logger can be trusted. Operator CLIs under
  *   `src/scripts/` print to a terminal on purpose and are out of scope.
- * - `no-react-virtual`: "Do not add an app-local virtualizer"; lists are
- *   Bloom's `VirtualList` (a direct `@tanstack/react-virtual` caller freezes
- *   under the React Compiler, see `frontend-compiler-notes.md`).
- * - `hls-single-import`: "a second `import('hls.js')` anywhere in the app would
- *   silently make the demuxer ..." (`lib/hlsPlayback.web.ts`): the one dynamic
- *   import is the only one, and nothing imports the package statically.
- * - `no-can-play-type`: HLS support is gated on `isTypeSupported`, never on
- *   `canPlayType`, which answers "maybe" for streams the element cannot play.
- * - `no-router-singleton`: "Use `useRouter()`, never the global `router`
- *   singleton in reusable screens": the singleton ignores the Deck panel router.
- * - `no-viewport-height-literal`: "Do not use `100vh`": it adds the classic
- *   scrollbar height back into the Deck host.
- *
- * Not covered here on purpose: the `@mention/shared-types` root-versus-subpath
- * rule. Whether an imported name is a runtime value or a type is a question for
- * the type checker, and a syntactic version would flag every type-only import
- * written without `type`. `sharedTypesEntryIsolation.test.ts` checks the bundle.
  *
  * Gate-writing rules this follows: a vacuity floor per rule (a traversal that
  * silently stops finding files would otherwise report clean forever), comments
@@ -56,36 +38,7 @@ const ALWAYS_EXCLUDED = /(?:^|\/)(?:node_modules|dist|build|\.expo|android|ios|_
 const TEST_OR_HARNESS =
   /(?:^|\/)(?:__tests__|__perf__|test-support)(?:\/|$)|\.(?:test|spec|perf)\.[cm]?[jt]sx?$/;
 
-const FRONTEND = 'packages/frontend';
 const BACKEND_SRC = 'packages/backend/src';
-
-/** Stringified module specifier of an import/export/require/import() node, or null. */
-function moduleSpecifierOf(node) {
-  if (
-    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-    node.moduleSpecifier &&
-    ts.isStringLiteral(node.moduleSpecifier)
-  ) {
-    return node.moduleSpecifier.text;
-  }
-  if (
-    ts.isCallExpression(node) &&
-    node.arguments.length >= 1 &&
-    ts.isStringLiteralLike(node.arguments[0]) &&
-    (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-      (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
-  ) {
-    return node.arguments[0].text;
-  }
-  return null;
-}
-
-/** True for `import type …` and `export type …`, which erase at build time. */
-function isTypeOnlyDeclaration(node) {
-  if (ts.isImportDeclaration(node)) return node.importClause?.isTypeOnly === true;
-  if (ts.isExportDeclaration(node)) return node.isTypeOnly;
-  return false;
-}
 
 function walk(source, visit) {
   const recurse = (node) => {
@@ -124,88 +77,6 @@ const RULES = [
         }
         return null;
       }),
-  },
-  {
-    id: 'no-react-virtual',
-    roots: [FRONTEND],
-    minimumFiles: 800,
-    check: (source) =>
-      collect(source, (node) =>
-        moduleSpecifierOf(node) === '@tanstack/react-virtual'
-          ? 'app-local virtualizer: use Bloom VirtualList (a missing capability goes into Bloom)'
-          : null,
-      ),
-  },
-  {
-    id: 'hls-single-import',
-    roots: [FRONTEND],
-    minimumFiles: 800,
-    check: (source, path) =>
-      collect(source, (node) => {
-        if (moduleSpecifierOf(node) !== 'hls.js') return null;
-        if (isTypeOnlyDeclaration(node)) return null;
-        const isDynamicImport =
-          ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
-        if (isDynamicImport && path === `${FRONTEND}/lib/hlsPlayback.web.ts`) return null;
-        return "hls.js must be loaded only by the one import('hls.js') in lib/hlsPlayback.web.ts";
-      }),
-    /** The single allowed site must still exist, or the rule is checking nothing. */
-    floor: (files) => {
-      const site = `${FRONTEND}/lib/hlsPlayback.web.ts`;
-      return files.has(site) ? null : `${site} is missing: the hls.js rule has no anchor`;
-    },
-  },
-  {
-    id: 'no-can-play-type',
-    roots: [FRONTEND],
-    minimumFiles: 800,
-    check: (source) =>
-      collect(source, (node) =>
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'canPlayType'
-          ? 'canPlayType() answers "maybe" for streams the element cannot play: gate on isTypeSupported'
-          : null,
-      ),
-  },
-  {
-    id: 'no-router-singleton',
-    roots: [FRONTEND],
-    minimumFiles: 800,
-    check: (source) =>
-      collect(source, (node) => {
-        if (
-          !ts.isImportDeclaration(node) ||
-          node.importClause?.isTypeOnly ||
-          moduleSpecifierOf(node) !== 'expo-router'
-        ) {
-          return null;
-        }
-        const bindings = node.importClause?.namedBindings;
-        if (!bindings || !ts.isNamedImports(bindings)) return null;
-        const imported = bindings.elements.some(
-          (element) =>
-            !element.isTypeOnly && (element.propertyName ?? element.name).text === 'router',
-        );
-        return imported
-          ? 'global router singleton: use useRouter() (it follows the Deck panel router)'
-          : null;
-      }),
-  },
-  {
-    id: 'no-viewport-height-literal',
-    roots: [FRONTEND],
-    minimumFiles: 800,
-    check: (source) =>
-      collect(source, (node) =>
-        (ts.isStringLiteralLike(node) ||
-          ts.isTemplateHead(node) ||
-          ts.isTemplateMiddle(node) ||
-          ts.isTemplateTail(node)) &&
-        /\b100vh\b/.test(node.text)
-          ? '100vh adds the scrollbar height back into the Deck host: use 100% or 100dvh with a bounded parent'
-          : null,
-      ),
   },
 ];
 

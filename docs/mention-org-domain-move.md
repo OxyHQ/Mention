@@ -6,6 +6,7 @@ This document is the inventory, the plan and the record of what was done. Every 
 and reversible, and its rollback is next to it.
 
 Status (2026-11-28, 20:00 UTC):
+
 - **Phase 0 (inventory):** done.
 - **Phase 2:** live. mention.org is canonical, and the mention.earth 301 has been live since 19:27 UTC.
 - **Phase 1 (dual-host):** live on 2026-11-28 through a temporary bridge, with the final routing in
@@ -16,6 +17,7 @@ Status (2026-11-28, 20:00 UTC):
 
 mention.org becomes the domain people see: the web app, share links, canonical URLs, search
 results and new app links. mention.earth remains Mention's **federation identity**, permanently:
+
 - ActivityPub actor IDs, object IDs, inboxes, key IDs and `@user@mention.earth` stay on
   mention.earth. They are served there and never redirected.
 - `api.mention.earth`, `mcp.mention.earth` and `cloud.mention.earth` keep answering forever.
@@ -60,29 +62,29 @@ Cloudflare's API and with `curl`.
   (`services/webshell/webShellRenderer.ts`, `seoSitemap.ts`). `robots.txt` names
   `Sitemap: https://mention.earth/sitemap.xml`. Switching the canonical is a configuration change
   plus the alias.
-- **The client-side canonical.** `packages/frontend/components/SEO.tsx` builds `canonical`,
+- **The client-side canonical.** `main:packages/frontend/components/SEO.tsx` builds `canonical`,
   `og:url` and `twitter:url` from `window.location.origin`. On mention.org that would rewrite the
   canonical to mention.org after hydration, and Googlebot renders JavaScript. Phase 1 pins it to
   `WEB_BASE_URL`.
-- **Sign-in redirect.** `packages/frontend/config.ts`: `OXY_AUTH_REDIRECT_URI` is a build-time
+- **Sign-in redirect.** `main:packages/frontend/config.ts`: `OXY_AUTH_REDIRECT_URI` is a build-time
   constant (`https://mention.earth`). On web it must follow the page's origin when that origin is
   a known Mention origin.
 - **Single-host constants.** The frontend hard-codes `https://mention.earth` in
-  `utils/postPermalink.ts`, `components/SEO.tsx`, `ChannelScreen.tsx`, `WhoToFollowTab.tsx`,
-  `Profile/ConnectionsScreen.tsx`, `Profile/hooks/usePersonProfileView.tsx`, `lists/[id].tsx`,
-  `live-rooms/[id].tsx` and `CommunityNotes/useCommunityNoteSheets.tsx`. Everything else reads
+  `main:packages/frontend/utils/postPermalink.ts`, `main:packages/frontend/components/SEO.tsx`, `main:packages/frontend/components/ChannelScreen.tsx`, `main:packages/frontend/components/WhoToFollowTab.tsx`,
+  `main:packages/frontend/components/Profile/ConnectionsScreen.tsx`, `main:packages/frontend/components/Profile/hooks/usePersonProfileView.tsx`, `lists/[id].tsx`,
+  `live-rooms/[id].tsx` and `main:packages/frontend/components/CommunityNotes/useCommunityNoteSheets.tsx`. Everything else reads
   `WEB_BASE_URL` (`EXPO_PUBLIC_WEB_BASE_URL`). These links still work after Phase 2 because the
   301 sends them to mention.org. Phase 2 moves them to `WEB_BASE_URL`.
 - **The fediverse handle shown in settings** is `@user@${WEB_BASE_URL host}`
   (`components/settings/pages/fediverse/index.bloom`). It must read the federation domain before
   `WEB_BASE_URL` changes, or people would be shown `@user@mention.org`, which WebFinger refused
   until Phase 1.
-- **Own-link recognition.** `utils/ownProfileLinks.ts` (frontend) and `OWN_DOMAINS`
+- **Own-link recognition.** `main:packages/frontend/utils/ownProfileLinks.ts` (frontend) and `OWN_DOMAINS`
   (`connectors/activitypub/ownDomain.ts`), `utils/clarityDocuments.ts` (backend) know one host.
   Both hosts must count as "ours", or a pasted mention.org link would be fetched as a remote
   instance.
 - **Web shell origin.** `shell.mention.earth` (`packages/frontend/wrangler.toml`,
-  `worker/index.js`) is reached only by the backend. Nothing changes.
+  `main:packages/frontend/worker/index.js`) is reached only by the backend. Nothing changes.
 - **Post-page edge purge** (#2103, open) purges `${config.web.origin}/p/<id>` in **one zone**
   (`config.edgePurge.zoneId` = mention.earth) with a token that can purge **mention.earth only**
   (runbook 73). Consequence: mention.org does not get the `/p/*` edge-cache rule in Phase 1. In
@@ -91,7 +93,7 @@ Cloudflare's API and with `curl`.
   `FEDERATION_DOMAIN`, `ACTOR_DOMAIN`, `MENTION_WEB_ORIGIN` and `FRONTEND_URL` to share one host.
   Production does not set `MENTION_DEPLOYMENT_CONFIG`, but this must be decoupled before anyone
   does.
-- **Workflows and smoke scripts** default to mention.earth (`deploy-frontends.yml`
+- **Workflows and smoke scripts** default to mention.earth (`main:.github/workflows/deploy-frontends.yml`
   `EXPO_PUBLIC_API_URL`, `smoke-mention.sh`, `smoke-frontend.sh`). They stay valid, since
   mention.earth keeps serving. Phase 2 adds mention.org checks.
 
@@ -99,6 +101,7 @@ Cloudflare's API and with `curl`.
 
 Measured: from `https://mention.org`, `api.syra.fm/api/rooms/live-users` was blocked by CORS. The
 same single-origin allowlists are in:
+
 - Syra `OxyHQ/Syra:packages/backend/src/middleware/apiCors.ts`
 - Homiio `OxyHQ/Homiio:packages/backend/middlewares/publicCaseCors.ts`
 - Peable `OxyHQ/Peable:packages/backend/src/config.ts` (Mention+ payments)
@@ -116,6 +119,7 @@ second registrable domain breaks no session. Each origin keeps its own device cr
 through the browser bridge on first sign-in, so a person is not signed out of Oxy. What gates
 mention.org is **data on Mention's application row** (`6a2f851751b784a86fd0e916`,
 `OxyHQ/oxy:packages/api/src/scripts/seedOxyApplicationsSpecs.ts`):
+
 - **`redirectUris`.** It feeds credentialed CORS and Socket.IO CORS on `api.oxy.so`, the CSRF
   origin guard, `requireOfficialOrigin` on every sign-in route, the OAuth `redirect_uri` exact
   match, the browser bridge, the Commons QR `originVerified`, linked-account `returnTo` and app
@@ -156,6 +160,7 @@ mention.org is **data on Mention's application row** (`6a2f851751b784a86fd0e916`
 ### Federation (the big risk)
 
 How it is built (measured in code):
+
 - Every outward identifier comes from `FEDERATION_DOMAIN` and `ACTOR_DOMAIN` (both default to
   `mention.earth`, `config/index.ts:346-347, 855`) through `@oxy.so/federation`'s URL builders,
   computed per request:
@@ -178,6 +183,7 @@ How it is built (measured in code):
 - `Move`: inbound only. Mention has no outbound `Move`/`movedTo` for local users.
 
 How the ecosystem handles a domain change (research, sources below):
+
 - **Mastodon says `LOCAL_DOMAIN` "cannot be safely changed later".** Remote servers treat changed
   actor IDs as new accounts. Redirects do not move followers.
 - **A whole-server move means a `Move` per account.** Only followers move, and only on software
@@ -195,6 +201,7 @@ How the ecosystem handles a domain change (research, sources below):
   in place (`process_account_service.rb`, `rename_account!`), and follows and history stay.
 
 **Recommendation (the owner's default, confirmed):**
+
 1. **Actor and object IDs stay on `https://mention.earth/ap/...` permanently.** They are served
    there and never redirected. `FEDERATION_DOMAIN` and `ACTOR_DOMAIN` stay `mention.earth`, and the
    `ACTOR_DOMAIN` ≠ `FEDERATION_DOMAIN` split is not used.
@@ -216,6 +223,7 @@ How the ecosystem handles a domain change (research, sources below):
    301s.
 
 **A real move is feasible, at this cost:**
+
 - a `Move` for every account, in batches under the 7-day/30-day limits;
 - our people's follows re-sent by hand;
 - followers on Lemmy, PeerTube and Threads lost;
@@ -225,6 +233,7 @@ How the ecosystem handles a domain change (research, sources below):
 It loses data for a cosmetic gain. **Not recommended.**
 
 Sources:
+
 - <https://docs.joinmastodon.org/admin/config/>
 - <https://docs.joinmastodon.org/spec/webfinger/>
 - <https://docs.joinmastodon.org/user/moving/>
@@ -245,7 +254,7 @@ Sources:
 ### Apps
 
 - **Android**
-  - `app.config.js` has an `autoVerify` intent filter for `https://mention.earth` only. The
+  - `main:packages/frontend/app.config.js` has an `autoVerify` intent filter for `https://mention.earth` only. The
     package moves to `org.mention.app` (#2061, open), and `earth.mention.app` stays in every Oxy
     allowlist and in `/.well-known/assetlinks.json` (`RETIRING_MENTION_APP_IDS`) until the owner's phones move.
   - Live `/.well-known/assetlinks.json` names only `earth.mention.app` with one fingerprint. The repository
@@ -285,6 +294,7 @@ Sources:
 
 mention.org serves the same app and API as mention.earth. The canonical stays mention.earth
 everywhere. Verified on 2026-11-28 before the final routing:
+
 - mention.org pages carry `<link rel="canonical" href="https://mention.earth/...">` and `og:url`
   on mention.earth;
 - `robots.txt` names `Sitemap: https://mention.earth/sitemap.xml`;
@@ -293,6 +303,7 @@ everywhere. Verified on 2026-11-28 before the final routing:
 ### 1a. Cloudflare zone mention.org (applied with the API, logged)
 
 All of these are additions to a zone that served nothing.
+
 1. Settings: `ssl=strict`, `min_tls_version=1.2`, `http3=on`, `opportunistic_encryption=off`,
    `replace_insecure_js=on`, `brotli=off`, Smart Tiered Cache on, managed `robots.txt` and the AI
    training block, all as on mention.earth.
@@ -316,6 +327,7 @@ All of these are additions to a zone that served nothing.
 
 Cloudflare refused a Host-header Origin Rule on the Pro zone, and the ALB did not route mention.org
 yet. So mention.org went live through:
+
 - **Worker `mention-org-bridge`**, routes `mention.org/*` and `www.mention.org/*`, DNS AAAA `100::`
   proxied for both.
   - It proxies every request to `https://mention.earth` (same path, method, headers and body) and
@@ -333,6 +345,7 @@ yet. So mention.org went live through:
   - mention.earth is not affected by either.
 
 Measured through the bridge:
+
 - `/`, `/@nate` and a post page: 200, the app;
 - the feed loads in Chromium: `api.mention.earth/feed/mtn` 200, `/trending` 200, media 302;
 - `/.well-known/assetlinks.json` 200;
@@ -377,7 +390,7 @@ Before the Oxy registration, sign-in from mention.org was blocked by CORS on `ap
 - [ ] notifications and the socket;
 - [ ] a push notification's link;
 - [ ] Android: `adb shell pm verify-app-links --re-verify`, then `pm get-app-links` on a build
-  carrying both hosts (Pixel 10 Pro through hangar, install only; the Pixel 8a is on hold);
+      carrying both hosts (Pixel 10 Pro through hangar, install only; the Pixel 8a is on hold);
 - [ ] WebFinger for `acct:<qa>@mention.org` and `@mention.earth`;
 - [ ] a follow from a Mastodon QA account to `@<qa>@mention.org`;
 - [ ] `smoke-mention.sh` with `WEB_ORIGIN=https://mention.org`.
@@ -462,7 +475,7 @@ profile):
 | Area                                           | Today                                                                                                                                                                                                       | Phase 2 target                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 301s                                           | none (no other host existed)                                                                                                                                                                                | one edge hop, path and query kept, exemptions above. Measured as `curl -I` = one 301, then 200                                                                                                                                                                                                                                                                                                               |
-| Canonical                                      | server-rendered on `/p/<id>`, `/@u`, `/`, `/hashtag/<t>` (`data-mention-seo`). The client `SEO.tsx` rewrote it from `window.location` (fixed in Phase 1)                                                    | `https://mention.org/...` from config on server and client. Self-canonical, never through a redirect                                                                                                                                                                                                                                                                                                         |
+| Canonical                                      | server-rendered on `/p/<id>`, `/@u`, `/`, `/hashtag/<t>` (`data-mention-seo`). The client `main:packages/frontend/components/SEO.tsx` rewrote it from `window.location` (fixed in Phase 1)                  | `https://mention.org/...` from config on server and client. Self-canonical, never through a redirect                                                                                                                                                                                                                                                                                                         |
 | hreflang                                       | none                                                                                                                                                                                                        | Mention serves one URL per page in the viewer's language, so there are no language variants to link. Emit `hreflang="x-default"` only once per-language URLs exist. Do not invent alternates (a wrong hreflang is worse than none)                                                                                                                                                                           |
 | Sitemaps                                       | index plus 128 post shards (40,000 URLs each) and 64 profile shards. Profile shards list **federated** profiles (`/@x@mastodon.social`, about 4,200 of about 4,260 in shard 00)                             | index plus per-type shards on mention.org (posts, local profiles, channels, hashtags), submitted on the mention.org property. Federated profiles removed from sitemaps: they are copies of other servers' pages, and they spend crawl budget                                                                                                                                                                 |
 | Structured data                                | `SocialMediaPosting` with Person author and `InteractionCounter` on posts; `ProfilePage` + Person on profiles; `WebSite` + `Organization` on home; `CollectionPage` on hashtags. **No `SearchAction`**      | the same with mention.org `@id`s; `WebSite.potentialAction` = `SearchAction` to `/search?q={search_term_string}`; `DiscussionForumPosting` for threads with replies; `Organization` with `sameAs`. Validate with the Rich Results Test                                                                                                                                                                       |
@@ -588,6 +601,7 @@ only through a quick tunnel inside the VM. A sandbox account `mastoqa` and the O
 used. The VM is kept until the QA switch after 03:00 UTC, then deleted.
 
 Measured (all directions work, unlike GoToSocial):
+
 - Mastodon follows `@qa@mention.earth`: accepted within 5 s, and Mention's followers count is 1.
 - Mention's QA account follows `@mastoqa`: delivered within seconds.
 - A Mention post reaches the Mastodon home timeline within 15 s. Mastodon's like and boost reach
@@ -627,6 +641,7 @@ relationship mutual.
 still had both variables and the QA account still answered `@mention.org`.
 
 To roll the handle back:
+
 1. Remove `FEDERATION_HANDLE_DOMAIN*` from `TASK_ENV_OVERRIDES_JSON` **and add both names to
    `TASK_ENV_REMOVALS`**, in `deploy-aws.yml` and `deploy-backend-config.yml` (#2153).
 2. A change to workflow files only skips the backend rollout, so dispatch `deploy-backend-config.yml`.
@@ -671,6 +686,7 @@ change that sets them. A name cannot be both set and removed; the deploy refuses
 ## Owner steps (en castellano claro)
 
 Hazlos cuando puedas. Los que dicen "ya" se pueden hacer ahora mismo.
+
 1. **Google Search Console (ya).** Añade la propiedad de dominio `mention.org`. Google te da un
    texto `google-site-verification=...`: pásamelo y lo pongo en Cloudflare, o añádelo tú en
    Cloudflare > mention.org > DNS como registro TXT en `mention.org`. Todavía no uses "Cambio de

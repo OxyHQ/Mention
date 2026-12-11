@@ -1,0 +1,47 @@
+import Moderation
+
+test("labelers: the list, a search and a labeler are read on Mention's API") {
+  #expect(labelersListRequest() == LabelerRequest(method: HTTPMethod.get, path: "/labelers"))
+  #expect(labelersListRequest(search: " spam ").query == ["search": "spam"])
+  #expect(labelerReadRequest("l 1").path == "/labelers/l%201")
+}
+
+test("labelers: subscribing posts, unsubscribing deletes") {
+  #expect(labelerSubscriptionRequest("l1", subscribe: true) == LabelerRequest(method: HTTPMethod.post, path: "/labelers/l1/subscribe"))
+  #expect(labelerSubscriptionRequest("l1", subscribe: false).method == HTTPMethod.delete)
+}
+
+test("labelers: the settled actions are saved together, in order") {
+  let save = labelerPreferencesRequest("l1", [("nsfw", "blur"), ("spam", "hide")])
+  #expect(save.method == HTTPMethod.put)
+  #expect(save.path == "/labelers/preferences")
+  let rows = save.body?["labelActions"]?.array ?? []
+  #expect(rows.count == 2)
+  #expect(rows.first?["labelerId"]?.string == "l1")
+  #expect(rows.first?["labelSlug"]?.string == "nsfw")
+  #expect(rows.last?["action"]?.string == "hide")
+}
+
+test("labelers: a labeler, its toggle and the actions it starts at") {
+  let body = try JSON.parse(
+    "{\"items\":[{\"_id\":\"l1\",\"name\":\"Safety\",\"subscriberCount\":4,\"isOfficial\":true,\"isSubscribed\":false,\"createdBy\":{\"username\":\"ana\"},\"labelDefinitions\":[{\"slug\":\"nsfw\",\"name\":\"Adult\",\"severity\":\"high\",\"defaultAction\":\"blur\"},{\"slug\":\"spam\",\"name\":\"Spam\"}]}]}",
+  )
+  let list = parseLabelers(body)
+  #expect(list.count == 1)
+  let first = list[0]
+  #expect(first.creator == "ana")
+  #expect(first.labels.count == 2)
+  #expect(first.labels[1].severity == "low")
+  #expect(labelerActions(first) == ["nsfw": "blur", "spam": "warn"])
+  let flipped = labelerToggled(first)
+  #expect(flipped.isSubscribed)
+  #expect(flipped.subscriberCount == 5)
+  #expect(labelerToggled(flipped).subscriberCount == 4)
+  let own = parseLabeler(try JSON.parse("{\"id\":\"l2\",\"userPreferences\":{\"nsfw\":\"hide\"}}"))
+  #expect(own.map { labelerActions($0) } == ["nsfw": "hide"])
+  #expect(parseLabeler(try JSON.parse("{}")) == none)
+}
+
+test("labelers: a severity's badge text") {
+  #expect(labelSeverityText("medium") == "Medium")
+}

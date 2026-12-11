@@ -1,0 +1,93 @@
+// A link's card (components/Post/Attachments/PostAttachmentLink.tsx, Bloom's `LinkPreviewCard`).
+
+import Core
+
+/// The card's cover height, and its text's least height under a cover (`ARTICLE_TEXT_MIN_HEIGHT`: the padding, the site,
+/// two lines of title and two of description, and their gaps).
+let ITEM_LINK_COVER = 160.0
+let ITEM_LINK_TEXT_MIN = 128.0
+
+/// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title and the
+/// description.
+public struct PostLinkCard: View, Equatable {
+  public let link: ItemLink
+  /// In the carousel beside media: the cover fills what the text leaves of the cell.
+  public var fill: Bool = false
+  public var onPress: () -> Void = {}
+
+  var body: some View {
+    card().onPress { onPress() }
+  }
+
+  /// LinkPreviewCard is an outline Card that clips its content (`clipContent`): the ring, then its
+  /// fill one pixel inside it at the ring's radius, clipping the content (the Card clips at 19, a
+  /// radius Bloom has no token for: a cover's corner differs by its antialiasing). The cover's slot
+  /// is `popover` until its picture comes.
+  func card() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .none) {
+        if let image = link.image {
+          if fill {
+            // `coverFill`'s `flex: 1` (grow, shrink, a zero basis): the cover takes only what the text leaves of the
+            // cell, its picture's own height never counting, so the text keeps its whole block and the cover shrinks.
+            Image(image).contentFit(.cover).frame(width: .full).flex("1").background(.popover)
+          } else {
+            Image(image)
+            .contentFit(.cover)
+            .frame(width: .full, height: ITEM_LINK_COVER)
+            .background(.popover)
+          }
+        }
+        VStack(alignment: .leading, spacing: .xs) {
+          if !link.site.isEmpty {
+            // `caption-1-medium` (12/16), uppercased by the mapper.
+            Text(link.site)
+            .font(.xs)
+            .leading("16px")
+            .weight(.medium)
+            // Uppercase and tracked wide (`SITE_NAME_LETTER_SPACING`, 0.025em).
+            .textCase(.uppercase)
+            .tracking(.wide)
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+          }
+          // `headline-semibold`'s 22 line at 15, its `xs` above it even with no site over it.
+          Text(link.title)
+          .font(.md)
+          .leading("22px")
+          .weight(.semibold)
+          .lineLimit(2)
+          .padding(.top, link.site.isEmpty ? .xs : .none)
+          if let description = link.description {
+            // `body-2-regular` (13/18).
+            Text(description).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(2)
+          }
+          if !link.author.isEmpty {
+            // The byline, `caption-1-medium` (12/16): a quiet footer under the text it credits.
+            Text(link.author)
+            .font(.xs)
+            .leading("16px")
+            .weight(.medium)
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+          }
+        }
+        .padding(.md)
+        .frame(minHeight: link.image == none ? 0.0 : ITEM_LINK_TEXT_MIN)
+      }
+      // A height, not `.grow()`: a weight in a column of unbounded height (a feed row on Android)
+      // measures to nothing.
+      .frame(width: .full, height: fill ? .full : .auto)
+      .background(.mutedFill)
+      .corner(.xl)
+      .clipped()
+    }
+    // In the strip the card is the cell (`coverFill`): its cover takes what the text leaves, and a
+    // card with no cover still spans the cell's height. Across the column it is the column's width.
+    .frame(width: .full, height: fill ? .full : .auto)
+    .border(.border, .thin)
+    .corner(.xl)
+  }
+
+  public static func == (a: Self, b: Self) -> Bool { a.link == b.link && a.fill == b.fill }
+}

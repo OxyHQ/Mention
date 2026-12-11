@@ -1,0 +1,249 @@
+// The pieces the Lists screens share: the supervised-account gate every list screen sits in (`SupervisedFeatureGate`), a list card's
+// skeleton, a section's heading, and the people search of the create form and the members editor (`useAccountPickerSearch` with its
+// `AccountPickerSearchFeedback`).
+
+import Core
+import Illustrations
+import OxyAccountCenter
+import Session
+import SettingsDialog
+
+/// The supervised-account check (`useSupervisionState`, Oxy's live `GET /safety/supervision`), read once per account.
+@MainActor
+@Observable
+final class ListsSupervision {
+  static let shared = ListsSupervision()
+
+  private(set) var store = SupervisionStore()
+  @ObservationIgnored private var account: String? = none
+
+  /// Reads the account's supervision unless it is read already (`force` reads it again: the error's retry).
+  func load(force: Bool = false) async {
+    let session = MentionSession.shared
+    if account != session.accountId {
+      store = SupervisionStore()
+      account = session.accountId
+    }
+    if !session.signedIn || (store.loaded && !force) { return }
+    await store.load(session.account)
+  }
+}
+
+/// `SupervisedFeatureGate`: unreviewed surfaces are unavailable to a supervised account, which is told so; a failed check offers a
+/// retry; while it is read the screen's own skeleton page (`pending`). It sits inside `SessionGate`, so the reader is signed in.
+public struct ListsFeatureGate: View {
+  /// The toolbar's title of the unavailable and failed pages.
+  let title: String
+  /// The screen's skeleton page while the check is read.
+  let pending: View
+  let content: View
+  private let supervision = ListsSupervision.shared
+  private let session = MentionSession.shared
+
+  func page(_ inner: View) -> View {
+    ScrollView { inner.frame(width: .full) }
+    .contentGrows()
+    .topToolbar(TopToolbar(title).presentation(.floating).backLabel(String.common(.back)).inPage())
+  }
+
+  var body: some View {
+    Group {
+      if supervision.store.failed {
+        page(
+          EmptyState(
+            String(
+              localized: "safety.checkFailed",
+              defaultValue: "Could not check account availability",
+            ),
+          )
+            .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+            .description(
+              String(
+                localized: "safety.retryDescription",
+                defaultValue: "Try again to load the current account protections.",
+              ),
+            )
+            .action(
+              Button {
+                Icon(.refresh)
+                Text(String.common(.retry))
+              }.onPress { Task { await supervision.load(force: true) } },
+            ),
+        )
+      } else if !supervision.store.loaded {
+        pending
+      } else if supervision.store.supervised {
+        page(
+          EmptyState(
+            String(
+              localized: "safety.unavailableTitle",
+              defaultValue: "Unavailable for this account",
+            ),
+          )
+            .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+            .description(
+              String(
+                localized: "safety.unavailableDescription",
+                defaultValue: "This feature is not available for supervised accounts yet. You can continue reading reviewed posts in your feed.",
+              ),
+            ),
+        )
+      } else {
+        content
+      }
+    }
+    .task(id: session.accountId ?? "") { await supervision.load() }
+  }
+}
+
+/// The sizes the Lists screens share.
+let listsSizes = defineTokens(
+  {
+    space: { cardAvatar: 40, nameLine: 140, bylineLine: 100, statLine: 120, coverAvatar: 58 },
+    // The list title's line (`leading-[26px]`).
+    leading: { title: 26 },
+  },
+)
+
+/// A `ListCard`'s placeholder in its geometry (the card's 16 in, the 40 avatar, the name and byline, the counts), so the directory never
+/// moves when the lists land.
+public struct ListCardSkeleton: View {
+  var body: some View {
+    VStack(spacing: .lg) {
+      HStack(spacing: .md) {
+        Skeleton("circle")
+        .frame(width: listsSizes.space.cardAvatar, height: listsSizes.space.cardAvatar)
+        VStack(spacing: .xs) {
+          Skeleton("text").frame(width: listsSizes.space.nameLine).leading("20px")
+          Skeleton("text").frame(width: listsSizes.space.bylineLine).leading("18px")
+        }
+        .flex("1")
+      }
+      .align(.center)
+      Skeleton("text").frame(width: listsSizes.space.statLine).leading("24px")
+    }
+    .frame(width: .full)
+    .padding(.all, .lg)
+    .background(.card)
+    .corner(.lg)
+    .border(.border, .thin)
+  }
+}
+
+/// A section's heading of the directory ("Your lists", "Followed lists"): 12, semibold, uppercased and widely tracked, muted, 12 in.
+public func listsSectionHeading(_ title: String) -> View {
+  Text(title)
+  .font("xs")
+  .leading("16px")
+  .weight(.semibold)
+  .textCase(.uppercase)
+  .tracking(.wide)
+  .foreground(.muted)
+  .padding(.horizontal, .md)
+  .role(.header)
+}
+
+/// A labelled control (Bloom's `Field`: the label above its control, 8 apart), as the forms draw their fields.
+public func listField(_ label: String, _ control: View) -> View {
+  VStack(alignment: .leading, spacing: .sm) {
+    Text(label).font("14").weight(.medium)
+    control
+  }
+  .frame(width: .full)
+}
+
+/// Oxy's people matching what the reader types (`useAccountPickerSearch`): asked 300 ms after the last keystroke, `limit` at most; a
+/// search the reader has moved past is dropped, and a failed one can be asked again.
+@MainActor
+@Observable
+public final class ListPeopleSearch {
+  public let limit: Int
+  public var query: String = ""
+  public private(set) var results: [ListPerson] = []
+  /// The query whose answer `results` holds (`settled`), and whether that answer failed.
+  public private(set) var settled: String? = none
+  public private(set) var failed: Bool = false
+  /// Bumped by Retry: the same query asked again.
+  public private(set) var revision: Int = 0
+
+  public init(limit: Int) { self.limit = limit }
+
+  /// A query is typed and not yet answered.
+  public var loading: Bool {
+    let text = query.trimmed()
+    return !text.isEmpty && settled != text
+  }
+
+  /// The results of the query in front, none while it is asked or when it is empty.
+  public var shown: [ListPerson] {
+    settled == query.trimmed() && !query.trimmed().isEmpty ? results : []
+  }
+
+  public func retry() {
+    settled = none
+    revision = revision + 1
+  }
+
+  /// The search's key for `.task(id:)`.
+  public var key: String {
+    "\(query.trimmed())|\(revision)"
+  }
+
+  public func run(mention: HTTPClient, oxy: HTTPClient) async {
+    let text = query.trimmed()
+    if text.isEmpty { return }
+    do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+    do {
+      let found = listPeople(
+        try await listsSend(
+          listPeopleSearchRequest(text, limit: limit),
+          mention: mention,
+          oxy: oxy,
+        ),
+      )
+      if text != query.trimmed() { return }
+      results = found
+      failed = false
+    } catch {
+      if isCancelled(error) || text != query.trimmed() { return }
+      results = []
+      failed = true
+    }
+    settled = text
+  }
+}
+
+/// What the search says when it shows no results (`AccountPickerSearchFeedback`): nothing for an empty query, two rows' skeleton while
+/// it is asked, the error with Retry, else "No users found".
+public struct ListPeopleSearchFeedback: View {
+  let search: ListPeopleSearch
+
+  var body: some View {
+    if search.query.trimmed().isEmpty {
+      EmptyView()
+    } else if search.loading {
+      ListSkeleton(count: 2)
+    } else if search.failed {
+      EmptyState(String(localized: "search.error.title", defaultValue: "Search failed"))
+      .style(.compact)
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART_COMPACT))
+      .description(
+        String(
+          localized: "emptyStates.tryAgain",
+          defaultValue: "Check your connection and try again.",
+        ),
+      )
+      .action(Button(String.common(.retry)).onPress { search.retry() })
+    } else {
+      EmptyState(String(localized: "settings.privacy.noUsersFound", defaultValue: "No users found"))
+      .style(.compact)
+      .illustration(SearchIllustration(size: EMPTY_STATE_ART_COMPACT))
+      .description(
+        String(
+          localized: "emptyStates.accountsSearch",
+          defaultValue: "Try a different name or the exact username.",
+        ),
+      )
+    }
+  }
+}

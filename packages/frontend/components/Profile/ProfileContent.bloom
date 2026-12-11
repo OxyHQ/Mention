@@ -1,0 +1,282 @@
+// A profile's summary under its banner (`components/Profile/ProfileContent.tsx` and the identity
+// block `ProfileShell` gives it), as a pure view: the same file on the web and on Android. The name
+// over the handle, the counts, the bio and the meta line. The screen gives it values and presses.
+
+import Core
+
+/// A profile picture or banner at a rendition (`assets.renderUrl`).
+public func profileImageURL(_ ref: String?, variant: String) -> String? {
+  oxyImageURL(ref, variant: variant)
+}
+
+/// The name over the handle (`ProfileShell`'s identity): the name at 24 bold with its marks (the
+/// trust seal, the fediverse mark of a federated account), then `@handle` (a federated account's
+/// copies on a press) and, when the account follows the reader, the "Follows you" pill; under them
+/// what the account is (its category, the Community label, a remote account's Memorial and Locked)
+/// and, on a private profile, the Private badge.
+public struct ProfileIdentity: View, Equatable {
+  let name: String
+  let handle: String
+  /// Oxy's reputation percentage, valid (`trustScoreOf`): the trust seal.
+  var trustScore: Double? = none
+  /// The Oxy account, for the reputation check at a full score.
+  var accountId: String? = none
+  var isFederated: Bool = false
+  var kind: String? = none
+  var followsYou: Bool = false
+  /// The account's categories, the primary first: the line under the name.
+  var accountCategories: [String]? = none
+  /// What a federated account's origin says about it.
+  var memorial: Bool = false
+  var locked: Bool = false
+  /// The account's privacy, when it withholds its posts: the Private badge.
+  var privacy: ProfilePrivacy? = none
+  /// A press on the seal or on the network mark explains it: the host's dialogs.
+  var onExplainTrust: (() -> Void)? = none
+  var onExplainNetwork: (() -> Void)? = none
+
+  /// A federated handle copies on a press (`copyableHandle`), with the toast of `UserName`.
+  func copyHandle() {
+    Task {
+      await Pasteboard.general.setString("@\(handle)")
+      toast(String(localized: "common.copied", defaultValue: "Copied"), type: "success")
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .none) {
+        Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
+        AccountMarks(
+          trustScore: trustScore,
+          accountId: accountId,
+          isFederated: isFederated,
+          kind: kind,
+          size: 24,
+          onExplainTrust: onExplainTrust,
+          onExplainNetwork: onExplainNetwork,
+        )
+      }
+      .padding(.top, .xs)
+      .padding(.bottom, .xs)
+      HStack(alignment: .center, spacing: .sm) {
+        if isFederated {
+          Card {
+            Text("@\(handle)")
+            .font(.md)
+            .leading("20px")
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+          }
+          .style(.plain)
+          .shrink(.normal)
+          .onPress { copyHandle() }
+          .label("@\(handle)")
+        } else {
+          Text("@\(handle)")
+          .font(.md)
+          .leading("20px")
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .shrink(.normal)
+        }
+        if followsYou {
+          // A quiet label beside the handle: Bloom's Badge, as the Community label is.
+          Badge(String(localized: "profile.followsYou", defaultValue: "Follows you")).style(.subtle).tint(.neutral).size("label-small")
+        }
+      }
+      .padding(.bottom, "10")
+      // What the account is, 12 apart and 12 over what follows (the TS's `mb-3` on each).
+      if primaryAccountCategoryId(accountCategories) != none || kind == "community" || memorial || locked {
+        VStack(alignment: .leading, spacing: .md) {
+          AccountCategoryLine(accountCategories: accountCategories)
+          if kind == "community" { CommunityLabel() }
+          RemoteAccountStates(memorial: memorial, locked: locked)
+        }
+        .padding(.bottom, .md)
+      }
+      // The Private badge's room: 4 above and under it.
+      if profileVisibilityIsPrivate(privacy) {
+        VStack(alignment: .leading, spacing: .none) { PrivateBadge(privacy: privacy) }.padding(.vertical, .xs)
+      }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.name == b.name &&
+      a.handle == b.handle &&
+      a.trustScore == b.trustScore &&
+      a.accountId == b.accountId &&
+      a.isFederated == b.isFederated &&
+      a.kind == b.kind &&
+      a.followsYou == b.followsYou &&
+      a.accountCategories == b.accountCategories &&
+      a.memorial == b.memorial &&
+      a.locked == b.locked &&
+      a.privacy == b.privacy
+  }
+}
+
+/// Everything between the avatar row and the tab strip (`ProfileContent`): the identity, the
+/// counts (hidden on a private profile that isn't the reader's), the bio, the link pills, the
+/// meta line, a pinned song, the mutual followers, the communities and a pinned show.
+public struct ProfileContent: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  var isOwnProfile: Bool = false
+  var isPrivate: Bool = false
+  /// A publication (or a channel) has no honest replies count (`showReplies`).
+  var showReplies: Bool = true
+  var onFollowingPress: (() -> Void)? = none
+  var onFollowersPress: (() -> Void)? = none
+  var onPostsPress: () -> Void = {}
+  var onRepostsPress: () -> Void = {}
+  var onRepliesPress: () -> Void = {}
+  var onAboutPress: (() -> Void)? = none
+  /// A link, mention or tag of the bio: an address (`https://…`) or the app's path (`/@name`).
+  var onLink: (String) -> Void = { _ in }
+  /// The reader's "Collapse long bios" (`appearance.collapseLongBio`, on by default): the adapter
+  /// reads the setting and passes it.
+  var collapseLongBio: Bool = true
+  /// The reader's mutual followers with this account (`useMutualFollowers`): the screen reads them
+  /// with the signed-in reader's Oxy client; none signed out.
+  var mutuals: ProfileMutuals? = none
+  /// Opens the In common list (`/@handle/in-common`).
+  var onMutualsPress: () -> Void = {}
+  /// A press on the trust seal or the network mark explains it (`showTrustInfo`,
+  /// `showFediverseInfo`): the profile is the one surface that opts them in.
+  var onExplainTrust: (() -> Void)? = none
+  var onExplainNetwork: (() -> Void)? = none
+  /// The owner's pinned-media picker (`openProfileMediaPicker`); none draws no pencil.
+  var onEditMedia: (() -> Void)? = none
+  /// A publication's name and handle are its masthead's (`PublicationHeader`), above this: the summary starts at the counts.
+  var showsIdentity: Bool = true
+
+  var body: some View {
+    let facts = profileAccountFacts(user, design)
+    VStack(alignment: .leading, spacing: .none) {
+      if showsIdentity {
+      ProfileIdentity(
+        name: profileDisplayName(user.name, user.username),
+        handle: user.username,
+        trustScore: asTrustScore(user.trustScore),
+        accountId: user.id,
+        isFederated: profileIsFederated(user),
+        kind: user.kind,
+        followsYou: user.relationship?.followsYou ?? false,
+        accountCategories: user.accountCategories,
+        memorial: design?.remote?.memorial ?? false,
+        locked: design?.remote?.locked ?? false,
+        privacy: design?.privacy,
+        onExplainTrust: onExplainTrust,
+        onExplainNetwork: onExplainNetwork,
+      )
+      }
+      // The sections, 12 apart (`mb-3` on each in the TS); the room under the last one is the summary's own.
+      VStack(alignment: .leading, spacing: .md) {
+      if !isPrivate || isOwnProfile {
+        ProfileStats(
+          followingCount: facts.followingCount,
+          followerCount: facts.followersCount,
+          accountKind: user.kind,
+          postsCount: facts.postsCount ?? 0,
+          createdAt: facts.createdAt,
+          onFollowingPress: onFollowingPress,
+          onFollowersPress: onFollowersPress,
+          onPostsPress: onPostsPress,
+          boostsCount: design?.boostsCount ?? 0,
+          repliesCount: design?.repliesCount ?? 0,
+          reputationTotal: design?.reputationTotal,
+          showReplies: showReplies,
+          onRepostsPress: onRepostsPress,
+          onRepliesPress: onRepliesPress,
+          onJoinedPress: onAboutPress,
+        )
+      }
+      if let bio = user.bio {
+        if !bio.isEmpty { ProfileBio(bio: bio, collapse: collapseLongBio, onLink: onLink) }
+      }
+      ProfileLinkChips(links: profileLinks(user), onOpen: onLink)
+      // A private profile keeps its public join date in the meta line; else it is the stats' year.
+      ProfileMeta(
+        location: user.primaryLocation,
+        createdAt: (!isPrivate || isOwnProfile) ? none : facts.createdAt,
+        onAboutPress: onAboutPress,
+      )
+      if !isPrivate || isOwnProfile {
+        ProfilePinnedMediaView(
+          media: design?.profileMedia,
+          kind: "song",
+          isOwnProfile: isOwnProfile,
+          onEdit: onEditMedia,
+          onOpen: onLink,
+        )
+      }
+      if let m = mutuals { ProfileFollowedBy(mutuals: m, onPress: onMutualsPress) }
+      if !isPrivate || isOwnProfile {
+        ProfileCommunities(communities: profileCommunities(user), onOpen: onLink)
+        ProfilePinnedMediaView(
+          media: design?.profileMedia,
+          kind: "podcast",
+          isOwnProfile: isOwnProfile,
+          onEdit: onEditMedia,
+          onOpen: onLink,
+        )
+      }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xl)
+  }
+}
+
+/// Where a long bio is cut (`BIO_COLLAPSE_CHARS`), and how far past it a bio may run uncut
+/// (`computeExpandableText`'s 10% tolerance).
+let PROFILE_BIO_COLLAPSE = 200
+let PROFILE_BIO_TOLERANCE = 0.1
+
+/// The bio's runs (`useExpandableText`): with `collapse` on, a long one cut at 200 with "Read
+/// more", or whole with "Show less" once opened; with it off, always whole.
+func profileBioRuns(_ bio: String, expanded: Bool, collapse: Bool = true) -> [LinkRun] {
+  if !collapse { return linkifyRuns(bio) }
+  let long = Double(bio.characters.count)
+    > Double(PROFILE_BIO_COLLAPSE) * (1.0 + PROFILE_BIO_TOLERANCE)
+  if !long { return linkifyRuns(bio) }
+  if expanded {
+    var whole = linkifyRuns(bio)
+    whole
+    .append(
+      LinkRun(
+        text: " \(String(localized: "common.showLess", defaultValue: "Show less"))",
+        kind: "more",
+      ),
+    )
+    return whole
+  }
+  var cut = linkifyRuns(bio.prefix(PROFILE_BIO_COLLAPSE).trimmingEnd() + "…")
+  cut
+  .append(
+    LinkRun(
+      text: " \(String(localized: "profile.bio.readMore", defaultValue: "Read more"))",
+      kind: "more",
+    ),
+  )
+  return cut
+}
+
+/// The bio (`LinkifiedText` with the read-more suffix): links, mentions and tags pressable.
+struct ProfileBio: View {
+  let bio: String
+  var collapse: Bool = true
+  let onLink: (String) -> Void
+  @State private var expanded: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      LinkifiedText(
+        runs: profileBioRuns(bio, expanded: expanded, collapse: collapse),
+        onRun: { r in if r.kind == "more" { expanded = !expanded } else { onLink(r.href) } },
+      )
+    }
+  }
+}

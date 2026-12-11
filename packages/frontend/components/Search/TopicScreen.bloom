@@ -1,0 +1,379 @@
+// A topic's page (`app/(app)/t/[name].tsx`, `components/topic/TopicWidgets.bloom`): `/t/<term>`. The TERM is the whole
+// address; everything shown about the trend (its label, category, numbers, description) is read from it, never carried
+// alongside it. The title block (category, heading, notices, updated, stats, summary and the topic's widgets), the Top and
+// Latest sort tabs and the trend's posts. One source for the web and Android.
+//
+// The feed is `trend|<term>`, NOT `topic|<term>`: the trend feed matches the same union of extracted terms, hashtags and
+// topic slugs that detection counted, so a trend detected purely from prose still opens onto its posts. The `|top`
+// suffix ranks the same posts; latest is the bare descriptor.
+//
+// The topic's widgets (the people, how it is moving, what is related) are the right rail's on the web, above the shared ones
+// (`TopicRailWidgets`, which the rail draws for the term this screen publishes in `TopicRailState`), and the screen's own
+// where there is no rail (Android: `TopicInlineWidgets`), as the original does (`!IS_WEB`).
+//
+// The header's Report opens the report sheet (`reportService.reportTrend`, stored for Mention's moderators) and Share shares the page.
+// While the term is one of the live trends (`listed`, read from `GET /trending` as the rail reads it) the group ends with the original's ⋯
+// menu: "Not interested" (hidden everywhere for the visit) and Share.
+
+import Cards
+import Core
+import Feed
+import Post
+import Profile
+import Session
+import Trends
+import MentionTypes
+
+/// The people posting most about the topic, how it is moving and the trends that co-occur with it: each widget draws
+/// nothing when it has nothing to say, and the stack nothing for a term that is not in the current batch.
+private struct TopicWidget: View {
+  let title: String
+  let content: View
+
+  // The rail's widget card (`BaseWidget`, `divider: true`): the title 15 on 24, the content 8 under it, the rule 16 under that.
+  var body: some View { BaseWidget(title: title, divider: true, content: content) }
+}
+
+private struct TopicStat: View {
+  let value: String
+  let label: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(value).font("18").weight(.bold)
+      Text(label).font(.xs).leading("16px").foreground(.muted)
+    }
+  }
+}
+
+private func profileCardData(_ user: PostUser) -> ProfileCardData {
+  ProfileCardData(
+    id: user.id,
+    username: user.username,
+    displayName: user.name.displayName,
+    avatar: user.avatar,
+    color: user.color,
+    trustScore: user.trustScore,
+    isFederated: user.isFederated,
+    kind: user.kind?.rawValue,
+    instance: user.instance,
+  )
+}
+
+struct TopicWidgets: View {
+  let topic: TrendTopic
+  let onOpen: (MentionLink) -> Unit
+
+  func people() -> View {
+    TopicWidget(
+      title: String(localized: "trend.topic.people", defaultValue: "Relevant people"),
+      content: VStack(spacing: .sm) {
+        for user in topic.topAuthors {
+          ProfileCard(
+            profile: profileCardData(user),
+            onPress: { if let link = postUserLink(user) { onOpen(link) } },
+            showDivider: false,
+            size: "sm",
+          )
+          .id(user.id)
+        }
+      },
+    )
+  }
+
+  func movement() -> View {
+    let series = topic.series ?? []
+    let momentum = ((topic.momentum ?? 0.0) * 100.0).rounded()
+    return TopicWidget(
+      title: String(localized: "trend.topic.movement", defaultValue: "How it's moving"),
+      content: VStack(spacing: .md) {
+        // The chart is the one view the Kotlin backend does not draw yet (Bloom gap: chart views).
+        if series.count > 1 {
+          Sparkline(series, { width: 240, height: 48 }).shape(.sharp).tint(.accent)
+        }
+        HStack {
+          TopicStat(
+            value: (topic.volume ?? 0).compact(rounding: .towardZero, locale: "en"),
+            label: String(localized: "trend.topic.statPosts", defaultValue: "posts"),
+          )
+          TopicStat(
+            value: (topic.authorCount ?? 0).compact(rounding: .towardZero, locale: "en"),
+            label: String(localized: "trend.topic.statPeople", defaultValue: "people"),
+          )
+          TopicStat(
+            value: Int(momentum).formatted(percent: true),
+            label: String(localized: "trend.topic.statMomentum", defaultValue: "momentum"),
+          )
+        }
+        .justify(.between)
+      },
+    )
+  }
+
+  func related() -> View {
+    TopicWidget(
+      title: String(localized: "trend.topic.related", defaultValue: "Related"),
+      content: VStack(spacing: .sm) {
+        for item in topic.related {
+          VStack(alignment: .leading, spacing: .none) {
+            Text(item.displayName ?? item.term).font(.md).weight(.bold).lines(1)
+            Text(
+              String(
+                localized: "trend.topic.relatedPosts",
+                count: Int(item.volume),
+                args: ["count": "\(Int(item.volume))"],
+                defaultValue: "{count} posts",
+              ),
+            )
+            .font(.xs)
+            .leading("16px")
+            .foreground(.muted)
+          }
+          .role(.link)
+          .onPress { onOpen(.topic(name: item.term)) }
+          .id(item.term)
+        }
+      },
+    )
+  }
+
+  var body: some View {
+    // A `Group`, no box of its own: the widgets are children of the column that holds them (the rail's, 16 apart), and a topic
+    // that is not in the live batch keeps no room.
+    Group {
+      if topic.updatedAt != none {
+        if !topic.topAuthors.isEmpty { people() }
+        movement()
+        if !topic.related.isEmpty { related() }
+      }
+    }
+  }
+}
+
+/// Publishes the topic the page shows for as long as the page lasts (`useTopicRailStore.setTerm`, cleared on unmount): the rail draws that topic's widgets while it is set. It wraps the
+/// content it lasts with (a `ZStack` is the node with the lifetime hooks), so it is no box of its own in the flow.
+struct TopicRailPublisher: View {
+  let term: String
+  let content: View
+  var body: some View {
+    ZStack { content }
+    .frame(width: .full)
+    .onAppear { TopicRailState.shared.open(term) }
+    .onDisappear { TopicRailState.shared.close(term) }
+  }
+}
+
+/// The topic's widgets are the right rail's (the web has one): the host says so, and the screen then draws none of its own. Where there is no rail (Android) they sit under the heading.
+public let topicWidgetsInRail = EnvironmentKey("topicWidgetsInRail", default: false)
+
+/// The widgets of a topic by its term (`TopicWidgetStack`): each reads its own data, so whoever draws them, the screen or the rail, hands over only the term.
+struct TopicWidgetStack: View {
+  let term: String
+  let onOpen: (MentionLink) -> Unit
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var topic: TrendTopic? = none
+
+  var body: some View {
+    // No box of its own (a `Group`): until the numbers land, and for a term out of the batch, the rail keeps no room.
+    Group {
+      if let numbers = topic { TopicWidgets(topic: numbers, onOpen: onOpen) }
+    }
+    .task(id: "\(term)|\(locale.identifier)") {
+      topic = none
+      topic = await fetchTrendTopic(client: withReaderLanguage(client, locale.identifier), term: term)
+    }
+  }
+}
+
+/// Right rail, above the shared widgets, on the web.
+public struct TopicRailWidgets: View {
+  let term: String
+  var onOpen: (MentionLink) -> Unit = { _ in }
+  var body: some View { TopicWidgetStack(term: term, onOpen: onOpen) }
+}
+
+public struct TopicScreen: View {
+  /// The term, the address's whole content.
+  let term: String
+  let onOpen: (MentionLink) -> Unit
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @Environment(\.topicWidgetsInRail) private var widgetsInRail
+  @State private var topic: TrendTopic? = none
+  @State private var detail: TrendDetail? = none
+  /// `top` (the default, as on the mock) or `latest`.
+  @State private var sort = "top"
+  /// The report sheet is open.
+  @State private var reporting: Bool = false
+  /// The live trend this term is (`useTrendsStore`'s `trends.find(trend.text === term)`), none when it is not trending now.
+  @State private var listed: Trend? = none
+
+  func descriptor() -> String { sort == "top" ? "trend|\(term)|top" : "trend|\(term)" }
+
+  func heading() -> String { topic?.displayName ?? listed?.displayName ?? detail?.displayName ?? term }
+
+  /// The title block: category (or "Trending"), the heading, the notices, how recently it was updated, its numbers,
+  /// a stored description and the topic's widgets.
+  func summary() -> View {
+    let category = topic?.category ?? listed?.category ?? detail?.category
+    var categoryLabel = ""
+    if let name = category {
+      categoryLabel = String(localized: "trend.category.\(name)", defaultValue: "")
+    }
+    // `topicSummary` (`px-4 pb-2`): each line keeps its own room under it as the original's text styles do (the label 4, the heading 8,
+    // the update time 12, the numbers and the description 8), and the block 8 under the last; a line that is not there takes none.
+    let header = VStack(alignment: .leading, spacing: .none) {
+      Text(
+        categoryLabel.isEmpty ? String(
+          localized: "trend.trendingLabel",
+          defaultValue: "Trending",
+        ) : categoryLabel,
+      )
+      .font(.xs)
+      .leading("16px")
+      .weight(.medium)
+      .tracking(.wide)
+      .textCase(.uppercase)
+      .foreground(.muted)
+      .padding(.bottom, .xs)
+      Text(heading()).font("28").leading("32px").weight(.bold).padding(.bottom, .sm)
+      TopicContextNotices(surface: .trend, query: term, onOpen: onOpen)
+      if let updated = topic?.updatedAt {
+        Text(
+          String(
+            localized: "trend.topic.updated",
+            args: ["time": timeAgo(updated, now: Date.now)],
+            defaultValue: "Updated {time}",
+          ),
+        )
+        .font(.xs)
+        .leading("16px")
+        .foreground(.muted)
+        .padding(.bottom, .md)
+      }
+      if let numbers = topic, let authors = numbers.authorCount, let posts = numbers.volume {
+        Text(
+          String(
+            localized: "trend.topic.stats",
+            args: [
+              "authors": "\(Int(authors))",
+              "posts": "\(Int(posts))",
+              "hours": "\(Int(numbers.windowHours ?? 0))",
+            ],
+            defaultValue: "{authors} people, {posts} posts in the last {hours} h",
+          ),
+        )
+        .font("14")
+        .leading("20px")
+        .padding(.bottom, .sm)
+      }
+      if let description = detail?.description, !description.isEmpty {
+        Text(description).font("14").leading("20px").foreground(.muted).padding(.bottom, .sm)
+      }
+      // Under the heading where there is no rail (`TopicInlineWidgets`): the widgets 16 apart, and 8 under the last (`pb-2`).
+      if let numbers = topic, !widgetsInRail {
+        VStack(spacing: .lg) { TopicWidgets(topic: numbers, onOpen: onOpen) }.padding(.bottom, .sm)
+      }
+    }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .sm)
+      .frame(width: .full)
+    return TopicRailPublisher(term: term, content: header)
+  }
+
+  func sortTabs() -> View {
+    Tabs($sort) {
+      TabItem("top", String(localized: "trend.topic.sortTop", defaultValue: "Top"))
+      TabItem("latest", String(localized: "trend.topic.sortLatest", defaultValue: "Latest"))
+    }
+    .pressOpenTab(.reselect)
+    .style(.underline)
+    .label(String(localized: "trend.topic.order", defaultValue: "Order"))
+  }
+
+  var body: some View {
+    Feed(
+      feedKey: "trend:\(term):\(sort)",
+      descriptor: descriptor(),
+      type: FeedType.trend,
+      read: descriptorFeedRead(client, descriptor()),
+      actions: feedLinkActions(onOpen),
+      header: summary(),
+      strip: sortTabs(),
+    )
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(heading())
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .toolbar(
+          // `Button.Group` (`trend.topic.actions`): Report, then Share.
+          ButtonGroup {
+            Button(Icon(.flag))
+              .onPress { if MentionSession.shared.signedIn { reporting = true } else { MentionSession.shared.signIn() } }
+              .label(String(localized: "trend.topic.report", defaultValue: "Report"))
+            Button(Icon(.share2))
+              .onPress {
+                Task {
+                  await shareLink(
+                    title: heading(),
+                    url: "\(mentionWebBase)/t/\(percentEncoded(term))",
+                  )
+                }
+              }
+              .label(String(localized: "widgetMenu.share", defaultValue: "Share"))
+            // The ⋯ menu acts on a trend row (hide it from the rail), so it is there only while the term is in the live batch.
+            if let trend = listed {
+              Menu(Button(Icon(.moreFill)).label(String(localized: "trend.topic.more", defaultValue: "More"))) {
+                Item(String(localized: "widgetMenu.notInterested", defaultValue: "Not interested")).onPress { hideTrend(trend) }
+                Item(String(localized: "widgetMenu.share", defaultValue: "Share")).onPress { shareTrend(trend) }
+              }
+              .label(heading())
+            }
+          }
+          .label(String(localized: "trend.topic.actions", defaultValue: "Actions")),
+        )
+        .inPage(),
+    )
+    // A topic reported (`reportTopic`): the report sheet, said with the original's toasts.
+    .sheet(
+      reporting,
+      {
+        BottomSheet {
+          ReportSheet(
+            onSubmit: { categories, details in
+              let reader = client
+              let reported = term
+              Task {
+                if await reportTrend(reader, term: reported, categories: categories, details: details) {
+                  toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
+                } else {
+                  toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
+                }
+              }
+            },
+            onClose: { reporting = false },
+          )
+        }
+        .label(String(localized: "trend.topic.report", defaultValue: "Report"))
+      },
+      { onDismiss: { reporting = false } },
+    )
+    // The numbers and the stored description, each its own read: a page is complete without either.
+    .task(id: "\(term)|\(locale.identifier)") {
+      let reader = withReaderLanguage(client, locale.identifier)
+      topic = none
+      detail = none
+      listed = none
+      topic = await fetchTrendTopic(client: reader, term: term)
+      detail = await fetchTrendDetail(client: reader, term: term)
+      // Whether the term is trending now: the live batch, in the reader's language, as the rail reads it.
+      let languages = locale.identifier.isEmpty ? [String]() : [locale.identifier]
+      if let page = try? await fetchTrends(client: client, limit: 20, languages: languages) {
+        listed = page.trends.first(where: { $0.text == term })
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+// The signed-out banner: what a reader with no session sees under the page (the web's shell and Android's bottom toolbar), with its way in.
+
+import Session
+
+/// The signed-out banner (React Native's `SignInBanner`, Bloom's `BottomPromo`): the title, the
+/// subtitle with the sign-up legal notice under it (`SignupLegalNotice`: its two links open in the
+/// browser), and Continue with Oxy, which opens Oxy sign-in (`signInAccount`, #2464).
+public struct SignInBanner: View {
+  @Environment(\.safeAreaInsets) private var safeArea
+  /// React Native's `paddingBottom: Math.max(20, safeAreaBottom)`.
+  func bottomRoom() -> Double {
+    let inset: Double = safeArea.bottom
+    return max(20.0, inset)
+  }
+
+  private let session = MentionSession.shared
+
+  var body: some View {
+    // Only once the session has said nobody is signed in (`bottomBarContent`'s `isAuthResolved`): a restoring session never flashes it.
+    if !session.resolving && !session.signedIn { block() }
+  }
+
+  /// The fade of the posts that run under the banner is the bottom toolbar's own edge (Bloom draws it for every bottom toolbar): the banner is only its block.
+  func block() -> View {
+    VStack(spacing: .lg) {
+      VStack(spacing: .xs) {
+        Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
+        .font(.title2)
+        .weight(.bold)
+        .textAlign(.center)
+        .frame(width: .full)
+        VStack(spacing: .none) {
+          Text(
+            String(
+              localized: "auth.banner.subtitle",
+              defaultValue: "People on Mention are the first to know.",
+            ),
+          )
+          .font(.body)
+          .foregroundStyle(.muted)
+          .textAlign(.center)
+          .frame(width: .full)
+          SignupLegalNotice(lineHeight: "20px")
+        }
+      }
+      Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
+      .onPress { MentionSession.shared.signIn() }
+      .tint(.neutral)
+      .inverted()
+      .size(.lg)
+      .frame(width: .full)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, bottomRoom())
+    .background(.surfaceFill)
+  }
+}
+
+/// The signed-out banner, and nothing once the reader is signed in (Android's per-screen bottom toolbar).
+public struct SignedOutFooter: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if !session.signedIn { SignInBanner() }
+  }
+}

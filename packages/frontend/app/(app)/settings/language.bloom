@@ -1,6 +1,0 @@
-/// The web address of the `language` settings page: it opens the shared settings modal there.
-public struct SettingsLanguageRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "language").ownScreen()
-  }
-}

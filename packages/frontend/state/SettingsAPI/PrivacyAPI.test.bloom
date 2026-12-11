@@ -1,0 +1,105 @@
+import SettingsAPI
+import ViewerSettings
+
+test("privacy: a switch saves only its field in the privacy section") {
+  let request = privacySaveRequest(privacyPatch("showLikes", true))
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/profile/settings")
+  #expect(request.body?.object?.count == 1)
+  #expect(request.body?.object?["privacy"]?.object?.count == 1)
+  #expect(request.body?.object?["privacy"]?.object?["showLikes"]?.bool == true)
+}
+
+test("privacy: each switch's default when the account never set it") {
+  let empty: [String: JSONValue] = [:]
+  #expect(privacyValue(empty, "searchEngineIndexing"))
+  #expect(!privacyValue(empty, "showLikes"))
+  #expect(privacyValue(empty, "showInTrends"))
+  #expect(!privacyValue(empty, "hideBoostedPosts"))
+  #expect(privacyValue(empty, "allowBoostsFromOthers"))
+  #expect(!privacyValue(empty, "showSensitiveContent"))
+  #expect(privacyValue(empty, "allowTags"))
+  #expect(privacyValue(empty, "allowMentions"))
+  #expect(privacyValue(empty, "showOnlineStatus"))
+  #expect(!privacyValue(empty, "hideLikeCounts"))
+  #expect(privacyValue(["showLikes": Bool.encode(true)], "searchEngineIndexing"))
+  #expect(privacyValue(["showLikes": Bool.encode(true)], "showLikes"))
+  #expect(!privacyValue(["showInTrends": Bool.encode(false)], "showInTrends"))
+}
+
+test("privacy: hide all counts saves the four count fields in one PUT") {
+  let request = privacySaveRequest(hideAllCountsPatch(true))
+  let privacy = request.body?.object?["privacy"]?.object ?? [:]
+  #expect(privacy.count == 4)
+  #expect(privacy["hideLikeCounts"]?.bool == true)
+  #expect(privacy["hideShareCounts"]?.bool == true)
+  #expect(privacy["hideReplyCounts"]?.bool == true)
+  #expect(privacy["hideSaveCounts"]?.bool == true)
+  #expect(hideAllCountsPatch(false)["hideSaveCounts"]?.bool == false)
+}
+
+test("privacy: all counts read as hidden only when the four are") {
+  #expect(!privacyAllCountsHidden([:]))
+  #expect(privacyAllCountsHidden(hideAllCountsPatch(true)))
+  var three = hideAllCountsPatch(true)
+  three["hideReplyCounts"] = Bool.encode(false)
+  #expect(!privacyAllCountsHidden(three))
+}
+
+test("privacy: profile visibility defaults to public and saves its value") {
+  #expect(profileVisibilityValue([:]) == "public")
+  #expect(profileVisibilityValue(["profileVisibility": String.encode("")]) == "public")
+  #expect(profileVisibilityValue(["profileVisibility": String.encode("followers_only")]) == "followers_only")
+  let request = privacySaveRequest(profileVisibilityPatch("private"))
+  #expect(request.body?.object?["privacy"]?.object?["profileVisibility"]?.string == "private")
+  #expect(request.body?.object?["privacy"]?.object?.count == 1)
+}
+
+test("privacy: a refused save's message is the server's error, if it gave one") {
+  #expect(privacySaveError(try JSON.parse("{\"error\":\"Not allowed\"}")) == "Not allowed")
+  #expect(privacySaveError(try JSON.parse("{\"error\":\"\"}")) == none)
+  #expect(privacySaveError(try JSON.parse("{}")) == none)
+  #expect(privacySaveError(none) == none)
+}
+
+test("privacy: recommendation filters map to the endpoint's excludeTypes") {
+  #expect(recommendationExcludeTypes(RecommendationFilters()).isEmpty)
+  #expect(recommendationExcludeTypes(RecommendationFilters(showFederated: false)) == ["federated"])
+  #expect(recommendationExcludeTypes(RecommendationFilters(showFederated: false, showAgents: false, showAutomated: false)) == ["federated", "agent", "automated"])
+  #expect(RecommendationFilters().with("showAgents", false).value("showAgents") == false)
+  #expect(RecommendationFilters().with("showAgents", false).value("showFederated"))
+}
+
+test("privacy: kept recommendation filters merge over the defaults") {
+  #expect(recommendationFiltersRead(none) == RecommendationFilters())
+  #expect(recommendationFiltersRead(StoredRecommendationFilters(showAutomated: false)) == RecommendationFilters(showAutomated: false))
+}
+
+test("privacy: recommendation filters are kept per account, never for none") {
+  let store = RecommendationFilterStore()
+  store.set(RecommendationFilters(showAgents: false), viewerId: "viewer-1")
+  store.load("viewer-2")
+  #expect(store.filters == RecommendationFilters())
+  store.load("viewer-1")
+  #expect(store.filters == RecommendationFilters(showAgents: false))
+  #expect(store.excludeTypes == ["agent"])
+  store.set(RecommendationFilters(showFederated: false), viewerId: "  ")
+  store.load("  ")
+  #expect(store.filters == RecommendationFilters())
+  store.forget("viewer-1")
+  store.load("viewer-1")
+  #expect(store.filters == RecommendationFilters())
+}
+
+test("privacy: usage statistics consent is off until chosen and kept on the device") {
+  let record = analyticsConsentRecord(true, at: Date(millisecondsSince1970: 0))
+  #expect(record.granted)
+  #expect(record.decidedAt == "1970-01-01T00:00:00.000Z")
+  let consent = AnalyticsConsent()
+  consent.set(true)
+  #expect(consent.granted)
+  #expect(consent.decided)
+  #expect(AnalyticsConsent().granted)
+  consent.set(false)
+  #expect(!AnalyticsConsent().granted)
+}

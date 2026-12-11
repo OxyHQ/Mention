@@ -1,0 +1,181 @@
+// A starter pack as a row (`components/StarterPackCard.tsx`, the one every list of packs draws: the directory, a profile's tab,
+// Search, the feed's suggestions): the pack's picture or its members' faces (40, the conversation cluster, four at most), then the
+// name, "Starter pack by @handle" (by you on the reader's own), the description and the counts, over the row's bottom hairline; an
+// action (a Follow all) sits under the details, in line with them.
+import Core
+import Session
+
+/// The most faces in the cluster before the count (`MAX_ROW_AVATARS`).
+private let maxRowAvatars = 4
+
+/// A member face, as Bloom's `AvatarGroup` reads one.
+public struct StarterPackFace {
+  public var id: String
+  public var uri: String? = none
+}
+
+/// A pack's creator, as the byline reads it.
+public struct StarterPackCreator: Equatable {
+  public var id: String? = none
+  public var username: String = ""
+  public var displayName: String? = none
+  public var avatar: String? = none
+}
+
+/// What every list of packs hands `StarterPackCard` (`StarterPackCardData`).
+public struct StarterPackCardData: Equatable {
+  public let id: String
+  public let name: String
+  public var description: String? = none
+  /// The picture assigned to the pack, drawn in place of the faces.
+  public var avatar: String? = none
+  public var creator: StarterPackCreator? = none
+  public var memberCount: Int = 0
+  public var useCount: Int = 0
+  /// Avatar URIs for the face stack.
+  public var memberAvatars: [String] = []
+  /// The member total for the `+N` chip (the member count when absent).
+  public var totalMembers: Int? = none
+  /// The members' Oxy ids (`memberOxyUserIds`), which "Follow all" follows.
+  public var memberIds: [String] = []
+}
+
+public struct StarterPackCard: View {
+  let pack: StarterPackCardData
+  var onPress: (() -> Unit)? = none
+  /// A press on the byline, with the creator's username; their profile when none.
+  var onCreatorPress: ((String) -> Unit)? = none
+  /// The reader made this pack (also known from the creator's id and the session): the byline reads "Starter pack by you" and is not pressable.
+  var isOwner: Bool = false
+  /// The member faces, in place of the URI cluster. The web's adapter passes the faces drawn from `memberProfiles` (each face's
+  /// kind and character) until `AvatarGroup` takes identities.
+  var faces: View? = none
+  /// Hides the description (the compact variant notifications use).
+  var noDescription: Bool = false
+  /// An action under the details (a Follow all).
+  var footer: View? = none
+
+  func own() -> Bool {
+    if isOwner { return true }
+    guard let id = pack.creator?.id, !id.isEmpty else { return false }
+    return id == MentionSession.shared.accountId
+  }
+
+  func byline() -> String? {
+    guard let creator = pack.creator else { return none }
+    return own()
+      ? String(localized: "starterPacks.card.byYou", defaultValue: "Starter pack by you")
+      : String(localized: "starterPacks.card.by", args: ["user": creator.username], defaultValue: "Starter pack by @{user}")
+  }
+
+  /// What a screen reader hears (`accessibilityLabel`): the name, the byline, the accounts and the uses.
+  func spoken() -> String {
+    var parts = [pack.name]
+    if let line = byline() { parts.append(line) }
+    parts.append(String(localized: "starterPacks.accountCount", count: pack.memberCount, args: ["count": "\(pack.memberCount)"], defaultValue: pack.memberCount == 1 ? "{count} account" : "{count} accounts"))
+    if pack.useCount > 0 { parts.append(String(localized: "starterPacks.usedBy", count: pack.useCount, args: ["count": "\(pack.useCount)"], defaultValue: pack.useCount == 1 ? "Used by {count} person" : "Used by {count} people")) }
+    return parts.joined(separator: ", ")
+  }
+
+  func picture() -> View? {
+    if let avatar = pack.avatar, !avatar.isEmpty {
+      return Avatar(avatar).size(.xl)
+    }
+    if let faces { return faces }
+    if pack.memberAvatars.isEmpty { return none }
+    let memberFaces = pack.memberAvatars
+      .enumerated()
+      .map { (index, uri) in StarterPackFace(id: "\(pack.id)-avatar-\(index)", uri: uri) }
+    return AvatarGroup(memberFaces)
+    .layout(.conversation)
+    .overflow(.count)
+    .size(.xl)
+    .max(maxRowAvatars)
+    .total(pack.totalMembers ?? pack.memberCount)
+    .initials()
+  }
+
+  var body: some View {
+    let members = String(localized: "starterPacks.accountCount", count: pack.memberCount, args: ["count": pack.memberCount.compact(rounding: .towardZero, locale: "en")], defaultValue: pack.memberCount == 1 ? "{count} account" : "{count} accounts")
+    let used = pack.useCount
+      > 0 ? " · \(String(localized: "starterPacks.usedBy", count: pack.useCount, args: ["count": pack.useCount.compact(rounding: .towardZero, locale: "en")], defaultValue: pack.useCount == 1 ? "Used by {count} person" : "Used by {count} people"))" : ""
+    VStack(spacing: .none) {
+      Card {
+        HStack(alignment: .top, spacing: .md) {
+          if let picture = picture() { picture }
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(pack.name).font("16").leading("20px").weight(.semibold).lines(2)
+            if let byline = byline() {
+              if own() {
+                Text(byline).font(.body).foreground(.muted).lines(1)
+              } else if let creator = pack.creator {
+                // The byline previews its creator on hover (`ProfileHoverCard`) and opens their profile.
+                ProfileHoverCard(username: creator.username) {
+                  Card {
+                    Text(byline)
+                    .font(.body)
+                    .foreground(.muted)
+                    .lines(1)
+                  }
+                  .style(.plain)
+                  .onPress {
+                    if let onCreatorPress { onCreatorPress(creator.username) } else { push(href: "/@\(creator.username)") }
+                  }
+                  .pressFade("60")
+                }
+              }
+            }
+            if !noDescription, let description = pack.description, !description.isEmpty {
+              Text(description).font(.body).foreground(.muted).lines(2)
+            }
+            Text("\(members)\(used)").font(.body2).weight(.medium).foreground(.muted)
+          }
+          .flex("1")
+        }
+        .padding(.all, .md)
+        .frame(width: .full)
+      }
+      .style(.plain)
+      .frame(width: .full)
+      .label(spoken())
+      .testID("starterpack-\(pack.id)")
+      .onPress { if let onPress { onPress() } }
+      // The footer lines up with the details: 64 in (12 + the 40 picture + 12), 12 at the end and under it.
+      if let footer {
+        VStack(alignment: .leading, spacing: .none) { footer }
+        .padding(.leading, "64")
+        .padding(.trailing, .md)
+        .padding(.bottom, .md)
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// The skeleton's disc (`PACK_AVATAR_SIZE`) and its lines' heights.
+let STARTER_PACK_SKELETON_DISC = 40.0
+let STARTER_PACK_SKELETON_TITLE = 16.0
+let STARTER_PACK_SKELETON_LINE = 12.0
+let STARTER_PACK_SKELETON_TEXT = 14.0
+let STARTER_PACK_SKELETON_COUNT = 90.0
+
+/// The loading placeholder in the row's geometry: the 40 disc and four lines, over the same hairline.
+public struct StarterPackCardSkeleton: View {
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      Skeleton("circle").frame(width: STARTER_PACK_SKELETON_DISC, height: STARTER_PACK_SKELETON_DISC)
+      VStack(alignment: .leading, spacing: "6") {
+        Skeleton("box").frame(width: "65%", height: STARTER_PACK_SKELETON_TITLE).corner(.xs)
+        Skeleton("box").frame(width: "45%", height: STARTER_PACK_SKELETON_LINE).corner(.xs)
+        Skeleton("box").frame(width: "80%", height: STARTER_PACK_SKELETON_TEXT).corner(.xs)
+        Skeleton("box").frame(width: STARTER_PACK_SKELETON_COUNT, height: STARTER_PACK_SKELETON_LINE).corner(.xs)
+      }
+      .flex("1")
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .thin, .bottom)
+  }
+}

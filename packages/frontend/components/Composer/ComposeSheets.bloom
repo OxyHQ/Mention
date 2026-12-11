@@ -1,0 +1,214 @@
+// The composer's sheets: when the batch goes out (`ScheduleSheet.bloom` with `useScheduleManager`'s quick picks) and an image's
+// description (`AltTextSheet.bloom`, one language: the composer writes one).
+
+import Core
+
+/// The time field's width (`styles.timeField`).
+let COMPOSE_TIME_FIELD = 112.0
+
+/// A quick pick of the schedule (`ScheduleOption`).
+public struct ComposeScheduleOption: Equatable {
+  public let key: String
+  public let label: String
+  public let date: Date
+}
+
+/// The quick picks from `now` (`getScheduleOptions`): in 15 minutes, an hour, three hours, tomorrow at 9, and today at 17 while
+/// that is still ahead.
+public func composeScheduleOptions(now: Date) -> [ComposeScheduleOption] {
+  let today = now.components()
+  let calendar = Calendar.current
+  let tomorrow = calendar.date(year: today.year, month: today.month, day: today.day + 1, hour: 9, minute: 0)
+  let later = calendar.date(year: today.year, month: today.month, day: today.day, hour: 17, minute: 0)
+  var options = [
+    ComposeScheduleOption(key: "15m", label: String(localized: "compose.schedule.option.15m", defaultValue: "In 15 minutes"), date: now.addingTimeInterval(15.0 * 60.0)),
+    ComposeScheduleOption(key: "1h", label: String(localized: "compose.schedule.option.1h", defaultValue: "In 1 hour"), date: now.addingTimeInterval(60.0 * 60.0)),
+    ComposeScheduleOption(key: "3h", label: String(localized: "compose.schedule.option.3h", defaultValue: "In 3 hours"), date: now.addingTimeInterval(180.0 * 60.0)),
+    ComposeScheduleOption(key: "tomorrow", label: String(localized: "compose.schedule.option.tomorrow", defaultValue: "Tomorrow morning"), date: tomorrow),
+  ]
+  if later.timeIntervalSince(now) > 0.0 {
+    options.append(ComposeScheduleOption(key: "later", label: String(localized: "compose.schedule.option.later", defaultValue: "Later today"), date: later))
+  }
+  return options
+}
+
+/// A "YYYY-MM-DD" day and an "HH:MM" time as one local instant (`parseDateTime`), none when either does not read.
+public func composeDateTime(_ day: String, _ time: String) -> Date? {
+  let date = day.components(separatedBy: "-").map { $0.trimmed() }
+  let clock = time.components(separatedBy: ":").map { $0.trimmed() }
+  if date.count != 3 || clock.count < 2 { return none }
+  guard let year = Int(date[0]), let month = Int(date[1]), let dayOfMonth = Int(date[2]) else { return none }
+  guard let hours = Int(clock[0]), let minutes = Int(clock[1]) else { return none }
+  if month < 1 || month > 12 || dayOfMonth < 1 || dayOfMonth > 31 { return none }
+  if hours < 0 || hours > 23 || minutes < 0 || minutes > 59 { return none }
+  return Calendar.current.date(year: year, month: month, day: dayOfMonth, hour: hours, minute: minutes)
+}
+
+/// Two digits.
+func composeTwo(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
+
+/// An instant's day as the date field writes it: "YYYY-MM-DD".
+func composeDayInput(_ date: Date) -> String {
+  let c = date.components()
+  return "\(c.year)-\(composeTwo(c.month))-\(composeTwo(c.day))"
+}
+
+/// An instant's time as the time field writes it (`formatTimeInput`): "HH:MM".
+func composeTimeInput(_ date: Date) -> String {
+  let c = date.components()
+  return "\(composeTwo(c.hour)):\(composeTwo(c.minute))"
+}
+
+/// "Schedule post" (`ScheduleSheet`): the time it is set for and Clear, the quick picks three to a row, a custom day and time,
+/// and Close and Schedule.
+struct ComposeScheduleSheet: View {
+  let scheduledAt: Date?
+  let onSelect: (Date) -> Void
+  let onClear: () -> Void
+  let onClose: () -> Void
+
+  @State private var day: Date? = none
+  @State private var time: String? = none
+  @State private var started: Bool = false
+
+  func apply() {
+    guard let date = day, let clock = time, let picked = composeDateTime(composeDayInput(date), clock) else {
+      toast(String(localized: "compose.schedule.invalidDate", defaultValue: "Enter a valid date and time"), type: "error")
+      return
+    }
+    if picked.timeIntervalSince(Date.now) <= 0.0 {
+      toast(String(localized: "compose.schedule.futureRequired", defaultValue: "Pick a future time"), type: "error")
+      return
+    }
+    onSelect(picked)
+  }
+
+  func caption(_ text: String) -> some View {
+    Text(text).font(.xs).textCase(.uppercase).tracking(.wide).foregroundStyle(.muted).padding(.bottom, "10")
+  }
+
+  var body: some View {
+    let now = Date.now
+    VStack(alignment: .leading, spacing: .none) {
+      if let at = scheduledAt {
+        HStack(alignment: .center, spacing: .md) {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(String(localized: "compose.schedule.current", defaultValue: "Currently scheduled")).font(.sm).foregroundStyle(.muted)
+            Text(composeScheduleLabel(at)).font(.md).weight(.medium)
+          }
+          .grow()
+          Button(Text(String(localized: "compose.schedule.clear", defaultValue: "Clear")))
+            .style(.subtle)
+            .tint(.danger)
+            .size(.compact)
+            .onPress { onClear() }
+        }
+        .padding(.vertical, .md)
+        .padding(.horizontal, "14")
+        .background(.mutedFill)
+        .corner(.lg)
+        .padding(.bottom, .lg)
+      }
+      caption(String(localized: "compose.schedule.quickPick", defaultValue: "Quick picks"))
+      // Three to a row, wrapping (`HStack.wrap()` of cards 31% wide, 1.6 to 1).
+      HStack(alignment: .top, spacing: "10") {
+        for option in composeScheduleOptions(now: now) {
+          Card {
+            VStack(alignment: .leading, spacing: "6") {
+              Text(option.label).font(.md).weight(.semibold)
+              Text(composeScheduleLabel(option.date)).font("11").leading("14px").foregroundStyle(.muted)
+            }
+            .padding(.all, "10")
+            .frame(width: "31%")
+            .aspectRatio(1.6)
+            .justify(.center)
+            .border(.border, .hairline)
+            .corner(.lg)
+          }
+          .style(.plain)
+          .label("\(option.label), \(composeScheduleLabel(option.date))")
+          .onPress { onSelect(option.date) }
+          .id(option.key)
+        }
+      }
+      .wrap()
+      .padding(.bottom, .xl)
+      caption(String(localized: "compose.schedule.pickCustom", defaultValue: "Pick custom time"))
+      HStack(alignment: .bottom, spacing: .md) {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(String(localized: "compose.schedule.dateLabel", defaultValue: "Date")).font(.sm).weight(.medium)
+          DatePicker($day)
+            // From today (`minDate: today`), a local-midnight day.
+            .bounds(Calendar.current.startOfDay(Date.now), none)
+            .placeholder(String(localized: "compose.schedule.dateLabel", defaultValue: "Date"))
+        }
+        .grow()
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(String(localized: "compose.schedule.timeLabel", defaultValue: "Time")).font(.sm).weight(.medium)
+          TimeField($time).step(5).placeholder("09:00")
+        }
+        .frame(width: COMPOSE_TIME_FIELD)
+      }
+      .padding(.bottom, .xl)
+      HStack(alignment: .center, spacing: .md) {
+        Button(Text(String(localized: "compose.schedule.cancel", defaultValue: "Close"))).style(.outline).tint(.neutral).size(.large).grow().onPress { onClose() }
+        Button(Text(String(localized: "compose.schedule.apply", defaultValue: "Schedule"))).tint(.action).size(.large).grow().onPress { apply() }
+      }
+      .padding(.vertical, .md)
+    }
+    .padding(.horizontal, .xl)
+    .padding(.top, .md)
+    .task {
+      if !started {
+        started = true
+        let start = scheduledAt ?? Date.now.addingTimeInterval(15.0 * 60.0)
+        day = Calendar.current.startOfDay(start)
+        time = composeTimeInput(start)
+      }
+    }
+    .topToolbar(TopToolbar(String(localized: "compose.schedule.title", defaultValue: "Schedule post")))
+    .frame(width: .full)
+  }
+}
+
+/// "Alt text" (`AltTextSheet`): what the description is for, the image, the description (2000 at most, its count), Done.
+struct ComposeAltSheet: View {
+  let imageURL: String
+  let alt: String
+  let onSave: (String) -> Void
+
+  @State private var text: String = ""
+  @State private var started: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(
+        String(
+          localized: "compose.altText.help",
+          defaultValue: "Describe this image for people who are blind or have low vision, and to add context for everyone.",
+        ),
+      )
+      .font(.sm)
+      .foregroundStyle(.muted)
+      if !imageURL.isEmpty {
+        Image(imageURL).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg).border(.border, .thin)
+      }
+      TextEditor($text, String(localized: "compose.altText.heading", defaultValue: "Alt text"))
+        .placeholder(String(localized: "compose.altText.placeholder", defaultValue: "Describe this image…"))
+        .maxLength(2000)
+        .rows(5)
+        .autoResize(12)
+        .autoFocus()
+      Button(Text(String.common(.done))).size(.large).onPress { onSave(text.trimmed()) }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxl)
+    .task {
+      if !started {
+        started = true
+        text = alt
+      }
+    }
+    .topToolbar(TopToolbar(String(localized: "compose.altText.heading", defaultValue: "Alt text")).titleAlign(.center))
+  }
+}

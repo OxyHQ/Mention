@@ -1,0 +1,599 @@
+// The pieces of a membership community's page (`components/Memberships/*.bloom` of the original): a piece of member content
+// (`MembershipContentCard`), the composer (`MembershipComposer`), a tier's editor (`MembershipTierEditor`), the public member directory
+// (`MembershipDirectory`) and the manager's panel (`MembershipManagement` of `memberships/[id].tsx`). Every write goes out on the reader's
+// client and asks the page to read again (`onChange`); a failure is the piece's own alert line.
+
+import Cards
+import Core
+import Illustrations
+import Lists
+import MentionTypes
+import Profile
+
+/// When a poll closes, as the original prints it (`toLocaleString`).
+func membershipDateText(_ iso: String) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return String(localized: "common.invalidDate", defaultValue: "Invalid Date") }
+  return date.formatted(.dateTime.year().month(.defaultDigits).day().hour().minute().second())
+}
+
+/// The composer's kinds, in its order (`DISCUSSION_POST_ARTICLE_POLL`).
+let MEMBERSHIP_KINDS = ["discussion", "post", "article", "poll"]
+
+func membershipKindLabel(_ kind: String) -> String {
+  switch kind {
+  case "post":
+    return String(localized: "memberships.post", defaultValue: "Post")
+  case "article":
+    return String(localized: "memberships.article", defaultValue: "Article")
+  case "poll":
+    return String(localized: "memberships.poll", defaultValue: "Poll")
+  default:
+    return String(localized: "memberships.discussion", defaultValue: "Discussion")
+  }
+}
+
+/// A small plain action of a card's foot (`size="sm" appearance="plain"`).
+func membershipPlainAction(_ label: String, disabled: Bool = false, _ press: () -> Void) -> View {
+  Button(label).size(.compact).style(.plain).disabled(disabled).onPress { press() }
+}
+
+/// The retry of a read that failed (`EmptyState`'s `error.onRetry`): the refresh mark before "Try again".
+func membershipRetry(_ press: () -> Void) -> View {
+  Button {
+    Icon(.refresh)
+    Text(String.common(.retry))
+  }
+  .onPress { press() }
+}
+
+/// One piece of member content: its title, its text, a poll's options (each its votes; the reader's pick solid), its attachments, and its
+/// foot (Discussion, Report, Remove for its author or a manager, Revoke membership for a manager on someone else's).
+public struct MembershipContentCard: View {
+  let content: MembershipContent
+  let viewerId: String
+  let manager: Bool
+  let benefits: [MembershipBenefit]
+  let onChange: () async -> Void
+  var onThread: (() -> Void)? = none
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+  @State private var pending: Bool = false
+  @State private var failure: String? = none
+  @State private var report: String? = none
+  @State private var reported: Bool = false
+
+  /// One write, then the page read again; a failure is the card's alert.
+  func run(_ request: MembershipRequest, then: () -> Void = {}) async {
+    pending = true
+    failure = none
+    do {
+      let _ = try await membershipSend(client, request)
+      then()
+      await onChange()
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  /// An attachment's link lives for this press only: never kept on the row.
+  func open(_ media: MembershipContentMedia) async {
+    pending = true
+    failure = none
+    do {
+      let answer = try await membershipSend(client, membershipDownloadRequest(content.id, mediaId: media.id))
+      if let link = answer["url"]?.string, let url = URL.parse(link) {
+        openURL(url)
+      } else {
+        failure = String(localized: "memberships.failed", defaultValue: "The action could not be completed.")
+      }
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  func pollClosed(_ poll: MembershipContentPoll) -> Bool {
+    guard let ends = Date.parse(iso8601: poll.endsAt) else { return true }
+    return ends.millisecondsSince1970 <= Date.now.millisecondsSince1970
+  }
+
+  var body: some View {
+    membershipCard(
+      VStack(alignment: .leading, spacing: .md) {
+        if let title = content.title, !title.isEmpty {
+          Text(title).font("18").leading("28px").weight(.semibold)
+        }
+        Text(content.body).font("14").selectable()
+        if let poll = content.poll {
+          VStack(alignment: .leading, spacing: .sm) {
+            for option in poll.options {
+              Button("\(option.text) · \(Int(option.votes))")
+              .style(poll.selectedOptionId == option.id ? .solid : .outline)
+              .frame(width: .full)
+              .disabled(pending || !benefits.contains(MembershipBenefit.pollsVote) || pollClosed(poll))
+              .onPress { Task { await run(membershipVoteRequest(content.id, optionId: option.id)) } }
+              .id(option.id)
+            }
+            Text(String(localized: "memberships.pollEnds", args: ["date": membershipDateText(poll.endsAt)], defaultValue: "Closes {date}")).font("14")
+            .foregroundStyle(.muted)
+          }
+          .frame(width: .full)
+        }
+        for (index, media) in content.media.enumerated() {
+          Button(String(localized: "memberships.openAttachment", args: ["number": "\(index + 1)"], defaultValue: "Open attachment {number}"))
+          .style(.outline)
+          .frame(width: .full)
+          .disabled(pending || !benefits.contains(MembershipBenefit.mediaDownload))
+          .onPress { Task { await open(media) } }
+          .id(media.id)
+        }
+        HStack(spacing: .sm) {
+          if let onThread {
+            membershipPlainAction(String(localized: "memberships.discussion", defaultValue: "Discussion")) { onThread() }
+          }
+          membershipPlainAction(
+            reported
+              ? String(localized: "memberships.reported", defaultValue: "Reported")
+              : String(localized: "memberships.report", defaultValue: "Report"),
+            disabled: pending || reported,
+          ) { report = "" }
+          if viewerId == content.authorOxyUserId || manager {
+            membershipPlainAction(String(localized: "memberships.removeAction", defaultValue: "Remove"), disabled: pending) {
+              Task {
+                let sure = await confirm(
+                  title: String(localized: "memberships.remove", defaultValue: "Remove content?"),
+                  message: String(localized: "memberships.removeHelp", defaultValue: "Members will no longer be able to open this content."),
+                  confirmLabel: String(localized: "memberships.removeAction", defaultValue: "Remove"),
+                  cancelLabel: String.common(.cancel),
+                  destructive: true,
+                )
+                if sure { await run(membershipRemoveContentRequest(content.id)) }
+              }
+            }
+          }
+          if manager && viewerId != content.authorOxyUserId {
+            membershipPlainAction(String(localized: "memberships.revokeAction", defaultValue: "Revoke membership"), disabled: pending) {
+              Task {
+                let sure = await confirm(
+                  title: String(localized: "memberships.revoke", defaultValue: "Revoke membership?"),
+                  message: String(
+                    localized: "memberships.revokeHelp",
+                    defaultValue: "This member will lose access and cannot rejoin on their own.",
+                  ),
+                  confirmLabel: String(localized: "memberships.revokeAction", defaultValue: "Revoke membership"),
+                  cancelLabel: String.common(.cancel),
+                  destructive: true,
+                )
+                if sure { await run(membershipRevokeRequest(content.communityId, memberId: content.authorOxyUserId)) }
+              }
+            }
+          }
+        }
+        .wrap()
+        if let reason = report {
+          VStack(alignment: .leading, spacing: .sm) {
+            TextEditor(Binding(get: reason, set: { next in report = next }))
+            .label(String(localized: "memberships.reportReason", defaultValue: "Reason for report"))
+            .maxLength(2000)
+            .rows(3)
+            Button(String(localized: "memberships.sendReport", defaultValue: "Send report"))
+            .frame(width: .full)
+            .disabled(reason.trimmed().isEmpty || pending)
+            .onPress {
+              Task {
+                await run(membershipReportRequest(content.id, reason: reason)) {
+                  report = none
+                  reported = true
+                }
+              }
+            }
+            Button(String.common(.cancel))
+            .style(.plain)
+            .frame(width: .full)
+            .onPress { report = none }
+          }
+          .frame(width: .full)
+        }
+        if let failure { Text(failure).font("14").foregroundStyle(.destructive).role(.alert) }
+      },
+    )
+  }
+}
+
+/// The composer (`MembershipComposer`): "Share with members" (a reply's "Reply to this discussion"), a manager's kinds, a title for anything
+/// but a discussion, the message, a manager's public teaser, a poll's options, the tiers a manager's post is for, and "Publish to members".
+public struct MembershipComposer: View {
+  let communityId: String
+  let manager: Bool
+  var parentContentId: String? = none
+  let tiers: [MembershipTier]
+  let onCreated: () async -> Void
+  @Environment(\.profileClient) private var client
+  @State private var draft = MembershipDraft()
+  @State private var options: String = ""
+  @State private var pending: Bool = false
+  @State private var failure: String? = none
+
+  func reply() -> Bool { !(parentContentId ?? "").isEmpty }
+
+  func ready() -> MembershipDraft {
+    var next = draft
+    next.pollOptions = membershipPollOptions(options)
+    return next
+  }
+
+  func publish() async {
+    pending = true
+    failure = none
+    do {
+      // A poll stays open for 24 hours (`Date.now + 86400000`).
+      let ends = Date(millisecondsSince1970: Date.now.millisecondsSince1970 + 86400000).iso8601
+      let request = membershipCreateContentRequest(communityId, ready(), manager: manager, parent: parentContentId, pollEndsAt: ends)
+      let _ = try await membershipSend(client, request)
+      draft = MembershipDraft(kind: draft.kind, requiredTierIds: draft.requiredTierIds)
+      options = ""
+      await onCreated()
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  var body: some View {
+    let top = manager && !reply()
+    membershipCard(
+      VStack(alignment: .leading, spacing: .md) {
+        Text(
+          reply()
+            ? String(localized: "memberships.reply", defaultValue: "Reply to this discussion")
+            : String(localized: "memberships.write", defaultValue: "Share with members"),
+        ).font("14")
+        .weight(.semibold)
+        if top {
+          HStack(spacing: .sm) {
+            for kind in MEMBERSHIP_KINDS {
+              Button(membershipKindLabel(kind)).size(.compact).style(draft.kind == kind ? .solid : .outline).onPress { draft.kind = kind }.id(kind)
+            }
+          }
+          .wrap()
+        }
+        if draft.kind != "discussion" {
+          TextField(Binding(get: draft.title, set: { next in draft.title = next }), String(localized: "memberships.contentTitle", defaultValue: "Title")).maxLength(200)
+        }
+        TextEditor(Binding(get: draft.body, set: { next in draft.body = next })).label(String(localized: "memberships.body", defaultValue: "Message for members")).maxLength(50000).rows(5)
+        if top {
+          TextEditor(Binding(get: draft.teaser, set: { next in draft.teaser = next }))
+          .label(String(localized: "memberships.teaser", defaultValue: "Optional public teaser"))
+          .placeholder(String(localized: "memberships.teaser", defaultValue: "Optional public teaser"))
+          .maxLength(1000)
+          .rows(2)
+        }
+        if draft.kind == "poll" {
+          TextEditor($options).label(String(localized: "memberships.pollOptions", defaultValue: "One option per line (2–10)")).maxLength(2010).rows(4)
+          Text(String(localized: "memberships.pollDuration", defaultValue: "Voting stays open for 24 hours.")).font("14").foregroundStyle(.muted)
+        }
+        if top {
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(String(localized: "memberships.tiers", defaultValue: "Membership tiers")).font("14").foregroundStyle(.muted)
+            Button(String(localized: "explore.tabs.all", defaultValue: "All"))
+            .style(draft.requiredTierIds.isEmpty ? .solid : .outline)
+            .frame(width: .full)
+            .onPress { draft.requiredTierIds = [] }
+            for tier in tiers {
+              Button(tier.name)
+              .style(draft.requiredTierIds.contains(tier.id) ? .solid : .outline)
+              .frame(width: .full)
+              .onPress {
+                draft.requiredTierIds = draft.requiredTierIds.contains(tier.id)
+                  ? draft.requiredTierIds.filter { $0 != tier.id }
+                  : draft.requiredTierIds + [tier.id]
+              }
+              .id(tier.id)
+            }
+          }
+          .frame(width: .full)
+        }
+        if let failure { Text(failure).font("14").foregroundStyle(.destructive).role(.alert) }
+        Button(String(localized: "memberships.publishContent", defaultValue: "Publish to members"))
+        .frame(width: .full)
+        .loading(pending)
+        .disabled(!membershipDraftReady(ready()))
+        .onPress { Task { await publish() } }
+      },
+    )
+  }
+}
+
+/// A tier's editor (`MembershipTierEditor`): its name (or "Plan a paid tier" for a new one), the name and description fields, a toggle per
+/// benefit, the paid-draft line, Save, and for a saved tier Activate (a free draft) and "Stop new memberships".
+public struct MembershipTierEditor: View {
+  let communityId: String
+  var tier: MembershipTier? = none
+  let onChange: () async -> Void
+  @Environment(\.profileClient) private var client
+  @State private var name: String = ""
+  @State private var description: String = ""
+  @State private var benefits: [String] = ["content_read"]
+  @State private var started: Bool = false
+  @State private var pending: Bool = false
+  @State private var failure: String? = none
+
+  func save(_ status: String? = none) async {
+    pending = true
+    failure = none
+    do {
+      if let tier {
+        let _ = try await membershipSend(
+          client,
+          membershipUpdateTierRequest(communityId, tierId: tier.id, name: name, description: description, benefits: benefits, status: status),
+        )
+      } else {
+        let _ = try await membershipSend(client, membershipCreateTierRequest(communityId, name: name, description: description, benefits: benefits))
+        name = ""
+        description = ""
+      }
+      await onChange()
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  var body: some View {
+    membershipCard(
+      VStack(alignment: .leading, spacing: .md) {
+        Text(tier?.name ?? String(localized: "memberships.draftTier", defaultValue: "Plan a paid tier")).font("14").weight(.semibold)
+        TextField($name, String(localized: "memberships.tierName", defaultValue: "Tier name")).maxLength(120)
+        TextEditor($description).label(String(localized: "memberships.description", defaultValue: "Description")).maxLength(5000).rows(3)
+        for benefit in MEMBERSHIP_BENEFITS {
+          Button(membershipBenefitLabel(benefit))
+          .size(.compact)
+          .style(benefits.contains(benefit) ? .solid : .outline)
+          .frame(width: .full)
+          .onPress { benefits = benefits.contains(benefit) ? benefits.filter { $0 != benefit } : benefits + [benefit] }
+          .id(benefit)
+        }
+        if tier.map({ $0.kind == MembershipTierKind.paid }) ?? true {
+          Text(
+            String(
+              localized: "memberships.paidDraftOnly",
+              defaultValue: "Saved as a draft. Payment terms and billing must be configured before a paid tier can accept members.",
+            ),
+          ).font("14")
+          .foregroundStyle(.muted)
+        }
+        Button(String.common(.save))
+        .frame(width: .full)
+        .disabled(name.trimmed().isEmpty || benefits.isEmpty)
+        .loading(pending)
+        .onPress { Task { await save() } }
+        if let tier {
+          HStack(spacing: .sm) {
+            if tier.kind == MembershipTierKind.free && tier.status != MembershipTierStatus.active {
+              Button(String(localized: "memberships.activate", defaultValue: "Activate")).style(.outline).disabled(pending).onPress { Task { await save("active") } }
+            }
+            if tier.status != MembershipTierStatus.retired {
+              Button(String(localized: "memberships.retire", defaultValue: "Stop new memberships"))
+              .style(.outline)
+              .disabled(pending)
+              .onPress { Task { await save("retired") } }
+            }
+          }
+        }
+        if let failure { Text(failure).font("14").foregroundStyle(.destructive).role(.alert) }
+      },
+    )
+    .task {
+      if !started {
+        started = true
+        name = tier?.name ?? ""
+        description = tier?.description ?? ""
+        benefits = tier.map { $0.benefits.map { $0.rawValue } } ?? ["content_read"]
+      }
+    }
+  }
+}
+
+/// The public member directory (`MembershipDirectory`): only the members who chose to show their membership, looked up on Oxy.
+public struct MembershipDirectory: View {
+  let communityId: String
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @State private var members: [ListPerson]? = none
+
+  func read() async {
+    guard let body = try? await membershipSend(client, membershipDirectoryRequest(communityId)) else { return }
+    let ids = membershipDirectoryIds(body)
+    var people: [ListPerson] = []
+    for request in listUsersRequests(ids) {
+      if let answer = try? await listsSend(request, mention: client, oxy: oxy) { people.append(contentsOf: listPeople(answer)) }
+    }
+    members = listPeopleInOrder(ids, people)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(String(localized: "memberships.directory", defaultValue: "Public member directory")).font("14").weight(.semibold)
+      Text(
+        String(localized: "memberships.directoryHelp", defaultValue: "Only members who choose to show their membership appear here."),
+      ).font("14")
+      .foregroundStyle(.muted)
+      for member in members ?? [] {
+        ProfileCard(
+          profile: listPersonCard(member),
+          onPress: { push(href: "/@\(member.username)") },
+          showFollowButton: false,
+          accessory: Text(String(localized: "memberships.memberBadge", defaultValue: "Member")).font("14").foregroundStyle(.muted),
+        )
+        .id(member.id)
+      }
+    }
+    .frame(width: .full)
+    .task(id: communityId) { await read() }
+  }
+}
+
+/// The manager's panel (`MembershipManagement`): the name, description and visibility with Save, the status changes (Close asks first), the
+/// free-only line, the members by state, the tiers' editors and a new one, and the open reports with "Review reported content" and "Mark
+/// resolved".
+public struct MembershipManagement: View {
+  let landing: MembershipLandingResponse
+  let onChange: () async -> Void
+  @Environment(\.profileClient) private var client
+  @State private var name: String = ""
+  @State private var description: String = ""
+  @State private var visibility: String = "public"
+  @State private var started: Bool = false
+  @State private var pending: Bool = false
+  @State private var failure: String? = none
+  @State private var insights: [String]? = none
+  @State private var reports: [MembershipReport]? = none
+  @State private var reportsFailed: Bool = false
+  @State private var resolving: Bool = false
+  @State private var resolveFailed: Bool = false
+
+  func id() -> String { landing.community.id }
+
+  func read() async {
+    if let body = try? await membershipSend(client, membershipInsightsRequest(id())) { insights = membershipInsightLines(body) }
+    do {
+      reports = membershipReports(try await membershipSend(client, membershipReportsRequest(id())))
+      reportsFailed = false
+    } catch {
+      reportsFailed = true
+    }
+  }
+
+  func update(_ request: MembershipRequest) async {
+    pending = true
+    failure = none
+    do {
+      let _ = try await membershipSend(client, request)
+      await onChange()
+    } catch {
+      failure = membershipErrorMessage(error)
+    }
+    pending = false
+  }
+
+  func setStatus(_ status: String) async {
+    if status == "closed" {
+      let sure = await confirm(
+        title: String(localized: "memberships.close", defaultValue: "Close community?"),
+        message: String(localized: "memberships.closeHelp", defaultValue: "Members will lose access until the community is activated again."),
+        confirmLabel: String(localized: "memberships.closeAction", defaultValue: "Close"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !sure { return }
+    }
+    await update(membershipUpdateRequest(id(), status: status))
+  }
+
+  func resolve(_ report: MembershipReport) async {
+    resolving = true
+    resolveFailed = false
+    do {
+      let _ = try await membershipSend(client, membershipResolveReportRequest(id(), reportId: report.id))
+      await onChange()
+      await read()
+    } catch {
+      resolveFailed = true
+    }
+    resolving = false
+  }
+
+  func statusLabel(_ status: String) -> String {
+    if status == "active" { return String(localized: "memberships.activate", defaultValue: "Activate") }
+    if status == "paused" { return String(localized: "memberships.pause", defaultValue: "Pause joining") }
+    return String(localized: "memberships.closeAction", defaultValue: "Close")
+  }
+
+  var body: some View {
+    membershipCard(
+      VStack(alignment: .leading, spacing: .md) {
+        Text(String(localized: "memberships.manage", defaultValue: "Manage community")).font("18").leading("28px").weight(.semibold)
+        TextField($name, String(localized: "memberships.name", defaultValue: "Community name")).maxLength(120)
+        TextEditor($description).label(String(localized: "memberships.description", defaultValue: "Description")).maxLength(5000).rows(4)
+        Text(
+          String(
+            localized: "memberships.visibilityHelp",
+            defaultValue: "Community name and description can be shared publicly, independently of your profile privacy. Posts and files are only available to authorized members.",
+          ),
+        ).font("14")
+        .foregroundStyle(.muted)
+        Button(
+          visibility == "public"
+            ? String(localized: "memberships.public", defaultValue: "Public community")
+            : String(localized: "memberships.unlisted", defaultValue: "Unlisted community"),
+        )
+        .style(.outline)
+        .frame(width: .full)
+        .onPress { visibility = visibility == "public" ? "unlisted" : "public" }
+        Button(String.common(.save))
+        .frame(width: .full)
+        .disabled(name.trimmed().isEmpty)
+        .loading(pending)
+        .onPress { Task { await update(membershipUpdateRequest(id(), name: name, description: description, visibility: visibility)) } }
+        HStack(spacing: .sm) {
+          for status in ["active", "paused", "closed"] {
+            if status != landing.community.status.rawValue {
+              Button(statusLabel(status)).style(.outline).disabled(pending).onPress { Task { await setStatus(status) } }.id(status)
+            }
+          }
+        }
+        .wrap()
+        Text(String(localized: "memberships.freeOnly", defaultValue: "Free memberships are available. Paid subscriptions are not enabled.")).font("14")
+        .foregroundStyle(.muted)
+        for line in insights ?? [] { Text(line).font("14").id(line) }
+        Text(String(localized: "memberships.tiers", defaultValue: "Membership tiers")).font("14").weight(.semibold)
+        for tier in landing.tiers {
+          MembershipTierEditor(communityId: id(), tier: tier, onChange: onChange).id(tier.id)
+        }
+        MembershipTierEditor(communityId: id(), onChange: onChange)
+        Text(String(localized: "memberships.reports", defaultValue: "Content reports")).font("14").weight(.semibold)
+        if reportsFailed {
+          Text(String(localized: "memberships.reportsUnavailable", defaultValue: "Reports could not be loaded.")).font("14").foregroundStyle(.muted)
+        } else if let rows = reports {
+          if rows.isEmpty {
+            EmptyState(String(localized: "memberships.noReports", defaultValue: "No reports"))
+            .style(.compact)
+            .illustration(PrivacyIllustration(size: EMPTY_STATE_ART_COMPACT))
+            .description(String(localized: "emptyStates.noReports", defaultValue: "Reports will appear here."))
+          } else {
+            for report in rows {
+              VStack(alignment: .leading, spacing: .sm) {
+                Text(report.reason).font("14")
+                Button(String(localized: "memberships.reviewReport", defaultValue: "Review reported content"))
+                .style(.outline)
+                .frame(width: .full)
+                .onPress { push(href: "/memberships/\(percentEncoded(id()))?thread=\(percentEncoded(report.contentId))") }
+                Button(String(localized: "memberships.resolveReport", defaultValue: "Mark resolved"))
+                .style(.outline)
+                .frame(width: .full)
+                .disabled(resolving)
+                .onPress { Task { await resolve(report) } }
+              }
+              .frame(width: .full)
+              .id(report.id)
+            }
+          }
+        }
+        if resolveFailed {
+          Text(String(localized: "memberships.resolveFailed", defaultValue: "The report could not be resolved.")).font("14").foregroundStyle(.destructive).role(.alert)
+        }
+        if let failure { Text(failure).font("14").foregroundStyle(.destructive).role(.alert) }
+      },
+    )
+    .task(id: id()) {
+      if !started {
+        started = true
+        name = landing.community.name
+        description = landing.community.description
+        visibility = landing.community.visibility.rawValue
+      }
+      await read()
+    }
+  }
+}

@@ -1,124 +1,100 @@
-import { AccountAvatarGroup } from "@/components/ui/AccountAvatarGroup"
-import { useKnownLikers } from "@/hooks/useKnownLikers"
-import { displayNameOrHandle } from "@/utils/displayName"
-import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
-import { getNormalizedUserHandle } from "@oxy.so/core"
-import { Pressable, type StyleProp, type ViewStyle } from "react-native"
+// The social proof on a focused post (`components/Post/KnownLikersRow.bloom` on main, `useKnownLikers`): "Liked by Ana, Luis and
+// 12 others" over up to three faces, for the likers the signed-in reader follows. It mirrors the profile's "Followed by" row
+// (ProfileFollowedBy): the same faces, the same one/two/many sentence, and nothing drawn (no room held) when there is no one to show.
+// The screen reads the likers with the reader's client and gives them here; a signed-out reader gives none.
 
-/// Diameter of each stacked avatar, matching the profile's "Followed by" row.
-private let AVATAR_SIZE = 20
+import Core
+import MentionTypes
 
-/// Names spelled out before the count takes over.
-private let MAX_NAMES = 2
+/// Names spelled out before the count takes over (`MAX_NAMES`).
+let KNOWN_LIKERS_NAMES = 2
+/// A spelled-out name's longest (`MAX_NAME_LENGTH`): one very long name never pushes "and N others" off the row.
+let KNOWN_LIKER_NAME_MAX = 20
 
-/// Cap on a single spelled-out name. One pathologically long display name would
-/// otherwise push the rest of the sentence — including the "and N others" tail,
-/// the part that carries the actual magnitude — off the row.
-///
-/// Ported from bluesky-social/social-app `enforceLen` usage in commit
-/// `821e1b838` ("Social proof text is truncated on mobile"), which hit exactly
-/// this on narrow screens.
-private let MAX_NAME_LENGTH = 20
-
-private func capName(_ name: String) -> String {
-  name.utf16.count
-    > MAX_NAME_LENGTH ? "\(name.utf16.slice(0, MAX_NAME_LENGTH).trimmingEnd())…" : name
+/// `GET /posts/:id/likes/known` (`feedService.getKnownPostLikers`): the likers the reader follows, and how many in all.
+public struct PostKnownLikers: Codable, Equatable {
+  public var likers: [PostUser] = []
+  public var total: Int = 0
 }
 
-// Post whose likers are intersected with the viewer's follow graph.
-// Opens the likes engagement list.
-// The shared row chrome from `PostDetailStats` — full-width top hairline plus
-// the horizontal padding its sibling rows use. Passed in rather than applied
-// by the parent because this row renders nothing most of the time, and an
-// outer wrapper would leave a stray rule behind when it does.
+/// The known likers of `postId`, read with the reader's client; an error, or a reader who is signed out, reads as none.
+public func postKnownLikers(_ client: HTTPClient, _ postId: String) async -> PostKnownLikers {
+  if postId.isEmpty { return PostKnownLikers() }
+  let page = try? await client.get("/posts/\(percentEncoded(postId))/likes/known", as: PostKnownLikers.self)
+  return page ?? PostKnownLikers()
+}
 
-/// Social proof on a focused post — "Liked by Ana, Luis and 12 others" with
-/// overlapping avatars — for the likers the viewer follows.
-///
-/// The profile analogue is `Profile/FollowedByRow`, and this deliberately mirrors
-/// it: same avatar size, same one/two/many copy shape, same "render nothing
-/// rather than reserve height" rule. Renders null for signed-out viewers, zero
-/// known likers, and while the first fetch is in flight (all surfaced through
-/// {@link useKnownLikers}), so the block never changes height mid-load.
-///
-/// Layout follows bluesky-social/social-app `44b1ab08b`: the social proof gets
-/// its OWN full-width row rather than being folded into the like counter. The
-/// sentence wraps to a second line instead of clipping, so a narrow phone
-/// viewport degrades by re-flowing rather than truncating mid-name.
-public struct KnownLikersRow: View {
-  let postId: String
-  var onPress: (() -> Unit)? = none
-  var rowStyle: StyleProp<ViewStyle>? = none
-  let { likers, total, isPending } = useKnownLikers(postId)
+/// A liker's name in the sentence (`displayNameOrHandle(name.displayName, handle)`), cut at 20 with an ellipsis (`capName`).
+public func knownLikerName(_ user: PostUser) -> String {
+  let shown = (user.name.displayName ?? "").trimmed()
+  let name = shown.isEmpty ? (user.username ?? "") : shown
+  if name.characters.count <= KNOWN_LIKER_NAME_MAX { return name }
+  return "\(String(name.prefix(KNOWN_LIKER_NAME_MAX)).trimmingEnd())…"
+}
 
-  // One pass serves both the face pile and the sentence, so a name can never
-  // disagree with the avatar it sits next to. A degraded author resolves to an
-  // EMPTY handle, never a raw id — its `name.displayName` already carries the
-  // neutral fallback.
-  let avatarItems = likers.map { liker in
-    let handle = getNormalizedUserHandle(liker) ?? ""
-    return {
-      id: liker.id,
-      uri: liker.avatar,
-      kind: liker.kind,
-      character: liker.character,
-      color: liker.color,
-      displayName: displayNameOrHandle(liker.name.displayName, handle),
-      username: (!handle.isEmpty ? handle : none),
-    }
+/// The sentence: "Liked by Ana", "… Ana and Luis", or "… Ana, Luis and N others".
+public func knownLikersLabel(_ known: PostKnownLikers) -> String {
+  let names = known.likers.prefix(KNOWN_LIKERS_NAMES).map { knownLikerName($0) }
+  let name1 = names.first ?? ""
+  let name2 = names.count > 1 ? names[1] : ""
+  if known.total == 1 || name2.isEmpty {
+    return String(localized: "post.likedBy.one", args: ["name1": name1], defaultValue: "Liked by {name1}")
   }
+  if known.total == 2 {
+    return String(
+      localized: "post.likedBy.two",
+      args: ["name1": name1, "name2": name2],
+      defaultValue: "Liked by {name1} and {name2}",
+    )
+  }
+  return String(
+    localized: "post.likedBy.many",
+    args: ["name1": name1, "name2": name2],
+    count: Double(known.total - 2),
+    defaultValue: "Liked by {name1}, {name2} and {count} others",
+  )
+}
 
-  var body: some View {
-    if !((total == 0 || avatarItems.count == 0) || isPending) {
-      let names = avatarItems[0..<MAX_NAMES].map { item in capName(item.displayName) }
-      let label = {
-        if total == 1 || names.count < 2 {
-          return String(
-            localized: "post.likedBy.one",
-            args: ["name1": "\(names[0])"],
-            defaultValue: "Liked by {name1}",
-          )
-        } else if total == 2 {
-          return String(
-            localized: "post.likedBy.two",
-            args: ["name1": "\(names[0])", "name2": "\(names[1])"],
-            defaultValue: "Liked by {name1} and {name2}",
-          )
-        } else {
-          return String(
-            localized: "post.likedBy.many",
-            count: total - 2,
-            args: ["name1": "\(names[0])", "name2": "\(names[1])"],
-            defaultValue: "Liked by {name1}, {name2} and {count} others",
-          )
+/// A face of the row (Bloom's `AvatarGroupItem`).
+struct KnownLikerFace: Equatable {
+  var id: String
+  var uri: String? = none
+  var displayName: String? = none
+  var username: String? = none
+}
+
+/// The row (`KnownLikersRow`): the faces and the sentence (two lines, so "and N others" stays readable on a phone), under a
+/// hairline, 12 above and below; a press opens the likes list. Nothing without a known liker.
+public struct KnownLikersRow: View {
+  let known: PostKnownLikers
+  let onPress: () -> Void
+
+  public var body: some View {
+    if known.total > 0 && !known.likers.isEmpty {
+      let label = knownLikersLabel(known)
+      VStack(alignment: .leading, spacing: .none) {
+        Card {
+          HStack(alignment: .center, spacing: .sm) {
+            AvatarGroup(
+              known.likers.map {
+                u in
+                KnownLikerFace(id: u.id, uri: itemRenderURL(u.avatar, variant: "w96"), displayName: knownLikerName(u), username: u.username)
+              },
+            )
+            .size(.xs)
+            .max(3)
+            .total(known.total)
+            Text(label).foreground(.muted).font("14").shrink(.normal).lineLimit(2)
+          }
+          .padding(.horizontal, .md)
+          .padding(.vertical, .md)
         }
-      }()
-      Pressable(
-        className: "flex-row items-center gap-2 border-border",
-        style: rowStyle,
-        onPress: onPress,
-        disabled: onPress == none,
-        accessibilityRole: "button",
-        accessibilityLabel: label,
-      ) {
-        AccountAvatarGroup(
-          items: avatarItems,
-          size: AVATAR_SIZE,
-          max: 3,
-          total: total,
-          variant: MEDIA_VARIANT_AVATAR,
-        )
-        RawText(
-          // Two lines, not one: on a phone the sentence does not fit beside the
-          // avatars, and wrapping keeps the "and N others" tail readable where
-          // `numberOfLines={1}` would clip it mid-name.
-          label,
-        )
-        .foregroundStyle(.muted)
-        .font("14")
-        .shrink(.normal)
-        .lineLimit(2)
+        .style(.plain)
+        .onPress { onPress() }
+        .label(label)
       }
+      .alignSelf(.stretch)
+      .border(.border, .hairline, .top)
     }
   }
 }

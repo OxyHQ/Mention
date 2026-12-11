@@ -1,0 +1,7 @@
+import Memberships
+
+/// The reader's membership communities (`app/(app)/memberships/index.tsx`, Memberships' `MembershipsScreen`): the ones they own and have
+/// joined; signed out the sign-in prompt.
+struct Memberships: View {
+  var body: some View { MembershipsScreen() }
+}

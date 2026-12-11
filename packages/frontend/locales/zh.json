@@ -646,10 +646,10 @@
       "editingNotice": "正在编辑已发布的帖子。没有时间限制，你的更改会记入这条帖子的公开更正记录。"
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "附加职位",
+      "title": "附加职位",
+      "loadError": "无法加载你的职位",
+      "empty": "{{employer}} 还没有职位。请先在职位面板中创建一个。"
     },
     "errors": {
       "publishFailedDetail": "你的帖子未能发布。{{detail}}",
@@ -686,7 +686,8 @@
       "addMoreOptions": "最多还可添加 2 个选项",
       "create": "创建投票",
       "minOptions": "至少需要 2 个选项",
-      "question": "投票问题"
+      "question": "投票问题",
+      "option": "选项 {{index}}"
     },
     "media": {
       "imageAttached": "已附加图片",
@@ -713,7 +714,10 @@
       "nobody": "任何人都不可以",
       "allowQuotes": "允许引用发帖",
       "anyoneCanInteract": "任何人都可以互动",
-      "limited": "互动受限"
+      "limited": "互动受限",
+      "followers": "你的关注者",
+      "following": "你关注的人",
+      "mentioned": "你提及的人"
     },
     "audience": {
       "title": "谁可以看到这条帖子",
@@ -724,7 +728,32 @@
     "compactLimitHint": "简短回复最多可输入 {{max}} 个字符。展开编辑器以输入更多内容。",
     "characterCountLabel": "字符数",
     "characterCountValue": "{{max}} 个字符中的 {{count}} 个",
-    "expand": "打开完整编辑器"
+    "expand": "打开完整编辑器",
+    "mentionSuggestions": "用户",
+    "room": {
+      "title": "创建房间",
+      "type": "房间类型",
+      "talk": "闲聊",
+      "talkDesc": "开放式对话",
+      "stage": "舞台",
+      "stageDesc": "小组讨论",
+      "broadcast": "广播",
+      "broadcastDesc": "一对多直播",
+      "titleLabel": "标题 *",
+      "titlePlaceholder": "你的房间是关于什么的？",
+      "topic": "话题",
+      "description": "描述",
+      "descriptionPlaceholder": "告诉大家可以期待什么...",
+      "speakers": "谁可以发言？",
+      "speakersEveryone": "所有人",
+      "speakersFollowing": "你关注的人",
+      "speakersInvited": "仅受邀发言人",
+      "record": "自动录音",
+      "recordHint": "房间直播时录制音频（最长 1 小时，6 个月后过期）",
+      "create": "创建房间",
+      "creating": "正在创建...",
+      "createFailed": "无法创建房间。请检查网络连接并确认已登录，然后重试。"
+    }
   },
   "post": {
     "loadFailed": "无法加载帖子",
@@ -732,6 +761,7 @@
     "restrictedNotice": "此帖子已被审核限制，其他人无法看到。",
     "threadPosition": "帖子串中的第 {{index}} / {{total}} 条帖子",
     "viewConversation": "查看对话",
+    "showThisThread": "显示此帖子串",
     "threadContinuation": "帖子串后续（{{count}}）",
     "repostOptions": "转发选项",
     "repost": "转发",
@@ -826,10 +856,20 @@
     "inCommunity": "发布于 !{{handle}}",
     "sources": "来源",
     "imageWithoutAlt": "图片",
-    "openPost": "打开帖子"
+    "openPost": "打开帖子",
+    "poll": {
+      "ended": "已结束",
+      "active": "进行中",
+      "votes_one": "{{count}} 票",
+      "votes_other": "{{count}} 票"
+    },
+    "share": {
+      "sharedPost": "{{who}} 分享了一条帖子"
+    }
   },
   "navigation": {
     "menu": "导航菜单",
+    "close": "关闭导航",
     "profile": "个人资料"
   },
   "error": {
@@ -960,7 +1000,8 @@
       "posts": "帖子",
       "replies": "回复",
       "media": "媒体",
-      "videos": "视频",
+      "watch": "观看",
+      "clips": "短片",
       "likes": "喜欢",
       "reposts": "转发",
       "mentions": "提及",
@@ -969,7 +1010,8 @@
       "lists": "列表",
       "starter_packs": "入门合集",
       "jobs": "Jobs",
-      "experience": "工作经历"
+      "experience": "工作经历",
+      "playlists": "播放列表"
     },
     "stats": {
       "posts_one": "帖子",
@@ -1049,7 +1091,8 @@
       "share": "分享…",
       "copyLinkFailed": "无法复制链接",
       "more": "@{{handle}} 的更多选项",
-      "askAlia": "向 Alia 询问 @{{handle}}"
+      "askAlia": "向 Alia 询问 @{{handle}}",
+      "analytics": "数据分析"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"
@@ -1064,6 +1107,12 @@
         "subtitle": "此账号分享的视频将显示在这里。"
       }
     },
+    "clips": {
+      "empty": {
+        "title": "暂无短片",
+        "subtitle": "此账号分享的竖版视频将显示在这里。"
+      }
+    },
     "bio": {
       "readMore": "阅读更多"
     },
@@ -1074,7 +1123,8 @@
     "blocked": "已屏蔽 @{{username}}",
     "feeds": {
       "empty": "暂无信息流",
-      "emptyDescription": "此账号发布的信息流将显示在这里。"
+      "emptyDescription": "此账号发布的信息流将显示在这里。",
+      "untitled": "无标题"
     },
     "lists": {
       "empty": "暂无列表",
@@ -1189,10 +1239,30 @@
       "website": "网站",
       "trust": "信任",
       "trustScore": "信任分数",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "他",
+        "she_her": "她",
+        "they_them": "他们",
+        "he_they": "他/他们",
+        "she_they": "她/他们",
+        "it_its": "它"
+      }
     },
     "connections": {
       "whoMayKnow": "你可能认识的人"
+    },
+    "playlists": {
+      "empty": {
+        "title": "还没有播放列表",
+        "subtitle": "此账号的公开播放列表会显示在这里。"
+      }
+    },
+    "videoSort": {
+      "label": "视频排序",
+      "recent": "最新",
+      "popular": "热门",
+      "oldest": "最早"
     }
   },
   "podcast": {
@@ -1224,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
-      "title": "关于"
+      "title": "关于",
+      "unknown": "未知"
     },
     "sections": {
       "supportFeedback": "支持与反馈"
@@ -1290,6 +1361,12 @@
       "content": "内容",
       "showSensitiveContent": "显示敏感内容",
       "showSensitiveContentDesc": "敏感内容和成人内容帖子不会出现在你的信息流中，但仍会显示在作者的个人主页上。",
+      "showFediverse": "在推荐中显示联邦宇宙账号",
+      "showFediverseDesc": "显示来自 Mastodon 和其他联邦宇宙实例的账号",
+      "showAgents": "在推荐中显示 AI 智能体",
+      "showAgentsDesc": "显示由 AI 驱动的机器人账号",
+      "showAutomated": "在推荐中显示自动化账号",
+      "showAutomatedDesc": "显示定时发布和基于订阅源的账号",
       "searchEngines": "在搜索引擎中显示",
       "searchEnginesDesc": "允许 Google 等搜索引擎在搜索结果中显示你的个人主页和帖子。关闭后，它们在 Mention 上仍然公开。",
       "showLikes": "在我的主页显示我的点赞",
@@ -1382,7 +1459,9 @@
         "section": "使用统计",
         "title": "分享匿名使用统计",
         "description": "以匿名方式统计此设备上的个人资料访问和链接点击。只保存每日总数，绝不保存你是谁。除非你开启，否则保持关闭。"
-      }
+      },
+      "watchHistory": "观看记录",
+      "watchHistoryDesc": "查看、暂停或清除你看过的视频"
     },
     "livePresence": {
       "title": "直播状态",
@@ -1451,7 +1530,12 @@
       "notSet": "未设置",
       "linksCount": "{{count}} 个链接",
       "signInRequired": "登录后即可自定义你的主页",
-      "signInRequiredDesc": "选择你的主页布局和强调色。"
+      "signInRequiredDesc": "选择你的主页布局和强调色。",
+      "layout": "个人资料布局",
+      "layoutStandard": "标准",
+      "layoutStandardDescription": "顶部有横幅，头像叠在横幅上。",
+      "layoutPublication": "刊物",
+      "layoutPublicationDescription": "名称居中，没有横幅。关注它无需关注为它撰稿的人。"
     },
     "profile": {
       "bio": "简介",
@@ -1512,7 +1596,11 @@
         "mostRecentDesc": "优先展示最新的帖子",
         "mostEngagedDesc": "展示互动最多的帖子",
         "balancedDesc": "在最新内容和热门内容之间取得平衡",
-        "diverseDesc": "最大化不同作者和话题的多样性"
+        "diverseDesc": "最大化不同作者和话题的多样性",
+        "mostRecent": "最新",
+        "mostEngaged": "互动最多",
+        "balanced": "均衡",
+        "diverse": "多样"
       },
       "resetToDefaults": "恢复默认设置",
       "resetToDefaultsMessage": "要将所有信息流设置恢复为默认值吗？",
@@ -1531,7 +1619,15 @@
     "accessibility": {
       "interaction": "交互",
       "title": "无障碍",
-      "media": "媒体"
+      "media": "媒体",
+      "haptics": "触感反馈",
+      "hapticsDescription": "交互时振动",
+      "hapticsUnavailable": "可在移动应用中使用。",
+      "videoAutoplay": "自动播放视频",
+      "videoAutoplayDescription": "你自己开始播放的视频始终会播放。",
+      "autoplayAlways": "始终",
+      "autoplayWifi": "仅限 Wi-Fi",
+      "autoplayNever": "从不"
     },
     "debug": "调试",
     "interests": {
@@ -1581,7 +1677,9 @@
       "sortReplies": "回复排序",
       "title": "串文偏好",
       "treeView": "树状串联视图",
-      "treeViewDesc": "以树状串联结构展示回复"
+      "treeViewDesc": "以树状串联结构展示回复",
+      "voteStyleHeart": "爱心",
+      "voteStylePill": "赞成/反对投票"
     },
     "uploadHeader": "上传头图",
     "uploadHeaderHint": "建议尺寸：1500x500 像素",
@@ -1591,7 +1689,133 @@
     "saveFailed": "无法保存设置。请重试。"
   },
   "liveRooms": {
-    "liveBadge": "直播中"
+    "liveBadge": "直播中",
+    "topics": {
+      "gaming": "游戏",
+      "art": "艺术",
+      "education": "教育",
+      "health": "健康",
+      "culture": "文化",
+      "crypto": "加密货币",
+      "ai": "人工智能"
+    },
+    "create": {
+      "scheduleMissing": "请输入开始时间以安排房间。",
+      "startFailed": "房间已创建，但未能开始",
+      "schedule": "定时（可选）",
+      "schedulePlaceholder": "例如：2024-03-20 14:00",
+      "startNow": "立即开始",
+      "scheduleRoom": "安排房间"
+    },
+    "insights": {
+      "current": "当前",
+      "peak": "峰值",
+      "totalJoined": "累计加入",
+      "breakdown": "细分",
+      "tags": "标签",
+      "details": "详情",
+      "started": "开始时间"
+    },
+    "speakers": "发言人",
+    "listeners": "听众",
+    "stream": {
+      "copy": "复制{{label}}",
+      "copied": "已复制{{label}}",
+      "started": "直播已开始",
+      "startFailed": "无法开始直播",
+      "keyFailed": "无法生成推流密钥",
+      "urlRequired": "需要填写直播地址",
+      "infoUpdated": "直播信息已更新",
+      "infoUpdateFailed": "无法更新直播信息",
+      "uploadFailed": "无法上传图片",
+      "urlPlaceholder": "直播地址（m3u8、Icecast 等）",
+      "rtmpUrl": "RTMP 地址",
+      "keyLabel": "推流密钥",
+      "rtmpHint": "请在 OBS 或你的直播应用中使用这些信息。开始推流后，音频会在房间中播放。",
+      "regenerate": "重新生成密钥",
+      "generating": "正在生成推流密钥...",
+      "infoSection": "直播信息（可选）",
+      "cover": "封面图片",
+      "save": "保存直播信息",
+      "start": "开始直播",
+      "title": "直播设置",
+      "urlTab": "直播地址",
+      "externalTab": "外部应用",
+      "stopped": "直播已停止",
+      "stopFailed": "无法停止直播",
+      "queueFinished": "播客队列已播完",
+      "skipped": "已跳到下一集",
+      "skipFailed": "无法跳到下一集",
+      "untitled": "直播",
+      "skip": "跳到下一集",
+      "stop": "停止直播"
+    },
+    "startFailed": "无法开始房间",
+    "cannotStart": "无法开始此房间",
+    "settings": {
+      "recordingStarted": "已开始录制",
+      "recordingSaved": "录制已保存",
+      "startRecordingFailed": "无法开始录制",
+      "stopRecordingFailed": "无法停止录制",
+      "deleted": "房间已删除",
+      "deleteFailed": "无法删除房间",
+      "title": "房间设置",
+      "recording": "录制",
+      "recordingNow": "正在录制（最长 1 小时）",
+      "recordingHint": "录制房间音频以便回放",
+      "stop": "停止",
+      "start": "开始",
+      "delete": "删除房间",
+      "deleteHint": "永久删除此房间"
+    },
+    "host": "主持人",
+    "speaker": "发言人",
+    "stopFailed": "无法结束会话",
+    "nowLive": "房间已开播！",
+    "collapse": "收起",
+    "scheduledBadge": "已预约",
+    "recBadge": "录制中",
+    "endedBadge": "已结束",
+    "end": "结束",
+    "starting": "正在开始...",
+    "goLive": "开播",
+    "micDenied": "麦克风访问被拒绝。请在浏览器设置中允许使用麦克风后再发言。",
+    "listenersCount": "听众（{{count}}）",
+    "participantsCount": "参与者（{{count}}）",
+    "requests": "发言申请",
+    "approve": "批准",
+    "deny": "拒绝",
+    "controls": {
+      "mute": "静音",
+      "unmute": "取消静音",
+      "request": "申请",
+      "stream": "直播",
+      "leave": "离开"
+    },
+    "joinLive": "加入直播",
+    "startRoom": "开始房间",
+    "notStarted": "房间尚未开始",
+    "endRoom": "结束房间",
+    "hasEnded": "此房间已结束",
+    "endFailed": "无法结束房间",
+    "peakListeners": "听众峰值",
+    "totalJoined": "累计加入",
+    "roomEnded": "房间已结束",
+    "inRoom_one": "房间内 {{count}} 人",
+    "inRoom_other": "房间内 {{count}} 人",
+    "speakingCount_one": "{{count}} 人正在发言",
+    "speakingCount_other": "{{count}} 人正在发言",
+    "listeningCount_one": "{{count}} 人正在收听",
+    "listeningCount_other": "{{count}} 人正在收听",
+    "listeningWithHost_one": "{{count}} 人正在收听 · {{host}}",
+    "listeningWithHost_other": "{{count}} 人正在收听 · {{host}}",
+    "list": {
+      "create": "创建",
+      "empty": "暂无房间",
+      "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",
+      "liveSubtitle": "加入对话",
+      "scheduledSubtitle": "已安排的房间"
+    }
   },
   "common": {
     "copied": "已复制",
@@ -1599,12 +1823,9 @@
       "terms": "服务条款",
       "privacy": "隐私政策"
     },
-    "remove": "移除",
     "tryAgain": "重试",
     "loadMore": "加载更多",
     "saving": "保存中…",
-    "cancel": "取消",
-    "save": "保存",
     "clear": "清除",
     "reset": "重置",
     "success": "成功",
@@ -1612,15 +1833,10 @@
     "options": "选项",
     "clearAll": "全部清除",
     "cleared": "已清除",
-    "edit": "编辑",
-    "back": "返回",
-    "retry": "重试",
-    "delete": "删除",
     "sendFeedback": "发送",
     "goBack": "返回",
     "create": "创建",
     "discard": "放弃",
-    "done": "完成",
     "follow": "关注",
     "following": "已关注",
     "send": "发送",
@@ -1628,8 +1844,6 @@
     "unknown": "未知",
     "someone": "某人",
     "close": "关闭",
-    "add": "Add",
-    "loading": "Loading…",
     "view": "View",
     "actions": "操作",
     "manage": "管理",
@@ -1638,8 +1852,14 @@
       "offline": "无网络连接，请检查网络后重试。"
     },
     "reply": "回复",
-    "search": "搜索",
-    "showMore": "显示更多"
+    "showMore": "显示更多",
+    "moveLeft": "左移",
+    "moveRight": "右移",
+    "searching": "正在搜索…",
+    "noResults": "无结果",
+    "invalidDate": "无效日期",
+    "openOnWeb": "在 mention.org 上打开",
+    "comingToApp": "此页面即将在应用中推出。"
   },
   "fediverse": {
     "sheet": {
@@ -1765,7 +1985,8 @@
       "plus": "Mention Plus"
     },
     "compose": "发新帖",
-    "communities": "社区"
+    "communities": "社区",
+    "chat": "聊天"
   },
   "header": {
     "askAlia": "问 Alia"
@@ -1773,7 +1994,8 @@
   "rightBar": {
     "about": "关于",
     "oxyTerms": "Oxy 条款",
-    "cookies": "Cookie"
+    "cookies": "Cookie",
+    "madeWith": "Oxy™ 在 🌎 用 ❤️ 打造。"
   },
   "agora": {
     "noParticipants": "暂无参与者",
@@ -1808,7 +2030,9 @@
   },
   "lists": {
     "detail": {
-      "title": "列表"
+      "title": "列表",
+      "loadError": "无法加载列表",
+      "notFound": "未找到列表"
     },
     "tabs": {
       "posts": "帖子",
@@ -1875,7 +2099,14 @@
       "followed": "已关注的列表"
     },
     "signInRequired": "登录后即可使用列表",
-    "signInRequiredDesc": "列表把你想一起阅读的账号归在一起。你创建或关注的列表会显示在这里。"
+    "signInRequiredDesc": "列表把你想一起阅读的账号归在一起。你创建或关注的列表会显示在这里。",
+    "untitled": "未命名列表",
+    "card": {
+      "by": "@{{user}} 的列表",
+      "moderationBy": "@{{user}} 的审核列表"
+    },
+    "byName": "{{name}} 的列表",
+    "shareTitle": "看看这个列表"
   },
   "feeds": {
     "marketplace": {
@@ -1890,7 +2121,22 @@
         "topics": "话题",
         "reviews": "评价"
       },
-      "reviewPlaceholder": "分享你对这个信息流的看法（可选）"
+      "reviewPlaceholder": "分享你对这个信息流的看法（可选）",
+      "starsOutOfFive": "{{rating}} 星（满分 5 星）",
+      "rating": "评分",
+      "shareMessage": "在 Mention 上看看“{{title}}”！",
+      "reviewSubmitted": "评价已提交",
+      "reviewFailed": "无法提交评价",
+      "openInfo": "打开信息流信息",
+      "pin": "置顶信息流",
+      "unpin": "取消置顶信息流",
+      "loadMoreReviews": "加载更多评价",
+      "by": "作者",
+      "reportPrompt": "有问题？请告诉我们。",
+      "report": "举报信息流",
+      "reportSubmitted": "举报已提交",
+      "stars_one": "{{count}} 星",
+      "stars_other": "{{count}} 星"
     },
     "builder": {
       "notAllowed": "你无法编辑此信息流。",
@@ -1926,7 +2172,8 @@
       "saved": "信息流已保存",
       "saveFailed": "无法保存该信息流",
       "signInRequired": "登录后即可创建信息流",
-      "signInRequiredDesc": "自定义信息流会保存到你的账号中，方便你置顶和分享。"
+      "signInRequiredDesc": "自定义信息流会保存到你的账号中，方便你置顶和分享。",
+      "removeAccount": "移除 {{user}}"
     },
     "untitled": "信息流",
     "title": "信息流",
@@ -2163,7 +2410,18 @@
       "subtitle": "实时进行的对话",
       "people_one": "{{count}} 人正在发帖",
       "people_other": "{{count}} 人正在发帖"
-    }
+    },
+    "card": {
+      "by": "@{{user}} 的信息流",
+      "pinnedBy_one": "{{count}} 位用户已置顶",
+      "pinnedBy_other": "{{count}} 位用户已置顶"
+    },
+    "pinNamed": "置顶 {{name}}",
+    "unpinNamed": "取消置顶 {{name}}",
+    "memberCount_one": "{{count}} 位成员",
+    "memberCount_other": "{{count}} 位成员",
+    "likeCount_one": "{{count}} 个赞",
+    "likeCount_other": "{{count}} 个赞"
   },
   "starterPacks": {
     "title": "入门合集",
@@ -2184,7 +2442,53 @@
       "newPack": "新建入门合集",
       "loadError": "无法加载你的入门合集",
       "toggleFailed": "出了点问题"
-    }
+    },
+    "form": {
+      "name": "名称",
+      "namePlaceholder": "例如：值得关注的科技人士",
+      "addAccountsCount": "添加账号（{{added}}/{{max}}）"
+    },
+    "edit": {
+      "title": "编辑入门合集",
+      "loadError": "无法加载此入门合集",
+      "notOwner": "你只能编辑自己的入门合集",
+      "limit": "一个入门合集最多可包含 {{max}} 个账号",
+      "updated": "入门合集已更新",
+      "updateFailed": "无法更新入门合集",
+      "deleteTitle": "删除入门合集？",
+      "deleteMessage": "这会永久删除该入门合集，且无法撤销。",
+      "deleteFailed": "无法删除入门合集",
+      "added": "已添加",
+      "memberAdded": "已添加 {{name}}",
+      "addMember": "添加 {{name}}",
+      "alreadyAdded": "{{name}} 已添加",
+      "removeMember": "移除 {{name}}",
+      "descriptionPlaceholder": "这个入门合集是关于什么的？",
+      "full": "此入门合集已满。请先移除一个账号再添加其他账号。",
+      "membersCount": "成员（{{count}}）",
+      "emptyMembers": "在上方搜索以将用户添加到此入门合集",
+      "delete": "删除入门合集"
+    },
+    "detail": {
+      "title": "入门合集",
+      "accounts": "此合集中的账号",
+      "loadError": "无法加载入门合集",
+      "joined_one": "{{count}} 人已加入",
+      "joined_other": "{{count}} 人已加入"
+    },
+    "new": "新建",
+    "emptyDescription": "创建一个入门合集，帮助他人发现优质账号",
+    "emptyExplore": "成为第一个创建入门合集的人，帮助他人发现优质账号",
+    "card": {
+      "byYou": "你创建的入门合集",
+      "by": "@{{user}} 创建的入门合集"
+    },
+    "accountCount_one": "{{count}} 个账号",
+    "accountCount_other": "{{count}} 个账号",
+    "usedBy_one": "{{count}} 人使用过",
+    "usedBy_other": "{{count}} 人使用过",
+    "spotsLeft_one": "还剩 {{count}} 个名额",
+    "spotsLeft_other": "还剩 {{count}} 个名额"
   },
   "moderation": {
     "show": "显示",
@@ -2322,7 +2626,19 @@
   "report": {
     "contextPlaceholder": "补充更多说明…",
     "failed": "提交举报失败。",
-    "thankYou": "感谢你帮助维护社区安全。"
+    "thankYou": "感谢你帮助维护社区安全。",
+    "chooseReason": "请至少选择一个举报原因：",
+    "details": "补充说明（可选）",
+    "submit": "提交举报",
+    "categories": {
+      "spam": "垃圾内容",
+      "hate_speech": "仇恨言论",
+      "harassment": "骚扰或欺凌",
+      "misinformation": "虚假信息",
+      "explicit_content": "露骨内容",
+      "child_safety": "儿童安全",
+      "other": "其他"
+    }
   },
   "widgets": {
     "emptyTrends": "暂时没有热门话题",
@@ -2387,10 +2703,10 @@
       "operatorOnly": "只有运营者才能查看此频道的数据洞察"
     },
     "writers": {
-      "caption": "此频道在帖子上标注过的撰稿人。",
+      "caption": "此刊物在帖子上标注过的撰稿人。",
       "lastWrote": "最近撰稿于 {{time}}",
       "empty": "暂无撰稿人",
-      "emptyDetail": "此频道会标注每条帖子的撰稿人。目前还没有发布过任何内容。"
+      "emptyDetail": "此刊物会标注每条帖子的撰稿人。目前还没有发布过任何内容。"
     },
     "explainer": {
       "title": "关于频道",
@@ -2410,7 +2726,8 @@
       "back": "上一步",
       "done": "知道了",
       "cancel": "取消"
-    }
+    },
+    "mentionChannels": "Mention 频道"
   },
   "labelers": {
     "by": "来自",
@@ -2534,6 +2851,9 @@
   "replyPreferences": {
     "linear": "平铺",
     "replySorting": "回复排序",
+    "sortTop": "热门回复优先",
+    "sortOldest": "最早的回复优先",
+    "sortNewest": "最新的回复优先",
     "showRepliesAs": "回复显示方式",
     "threaded": "嵌套"
   },
@@ -2959,6 +3279,14 @@
     "unsave": "取消收藏",
     "share": "分享",
     "sendInAllo": "通过 Allo 发送",
+    "askAlia": "向 Alia 询问这个视频",
+    "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）",
+    "fromAuthor": "来自 {{name}}",
+    "related": "相关",
+    "followerCount_one": "{{formattedCount}} 位粉丝",
+    "followerCount_other": "{{formattedCount}} 位粉丝",
+    "boostCount_one": "{{formattedCount}} 次 Boost",
+    "boostCount_other": "{{formattedCount}} 次 Boost",
     "tabs": {
       "forYou": "为你推荐",
       "following": "已关注"
@@ -3104,7 +3432,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "sections": {
       "posts": "帖子",
@@ -3113,7 +3442,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "external": {
       "follow": "关注",
@@ -3129,6 +3459,30 @@
     "suggestions": {
       "goToProfile": "前往 @{{handle}}",
       "completeOperator": "补全 {{prefix}}："
+    },
+    "videoFilters": {
+      "title": "筛选",
+      "active": "已应用的筛选",
+      "uploadDate": "上传日期",
+      "duration": "时长",
+      "orientation": "方向",
+      "sortBy": "排序方式",
+      "anyTime": "任何时间",
+      "anyDuration": "任何时长",
+      "anyOrientation": "任何方向",
+      "short": "4 分钟以下",
+      "medium": "4-20 分钟",
+      "long": "20 分钟以上",
+      "hour": "过去 1 小时",
+      "today": "今天",
+      "week": "本周",
+      "month": "本月",
+      "year": "今年",
+      "relevance": "相关度",
+      "date": "上传日期",
+      "views": "观看次数",
+      "landscape": "横屏",
+      "vertical": "竖屏"
     }
   },
   "connections": {
@@ -3155,7 +3509,8 @@
     "trendHidden": "已隐藏该趋势",
     "roomHidden": "已隐藏该房间",
     "linkCopied": "链接已复制到剪贴板",
-    "shareFailed": "无法分享，请重试。"
+    "shareFailed": "无法分享，请重试。",
+    "moreOptions": "更多选项"
   },
   "user": {
     "unknown": "未知用户"
@@ -3332,6 +3687,56 @@
     "title": "分类",
     "primary": "主分类"
   },
+  "accounts": {
+    "accountCategory": {
+      "news": "新闻",
+      "politics": "政治与政策",
+      "business": "商业",
+      "startup": "创业",
+      "finance": "金融与投资",
+      "crypto": "加密货币与 Web3",
+      "marketplace": "市集与分类信息",
+      "retail": "零售与电商",
+      "real_estate": "房地产",
+      "agency": "房产中介",
+      "landlord": "房东与物业管理",
+      "cooperative": "住房合作社",
+      "architecture": "建筑与施工",
+      "technology": "科技",
+      "software": "软件与开发",
+      "ai": "AI 与机器学习",
+      "security": "安全与隐私",
+      "automation": "自动化与工具",
+      "science": "科学与研究",
+      "education": "教育与培训",
+      "books": "图书与写作",
+      "health": "健康与医疗",
+      "fitness": "健身与身心健康",
+      "sports": "体育",
+      "gaming": "游戏与电竞",
+      "music": "音乐",
+      "film": "影视",
+      "podcast": "播客与音频",
+      "art": "艺术与设计",
+      "photography": "摄影",
+      "comedy": "喜剧",
+      "food": "美食与饮品",
+      "travel": "旅行与地点",
+      "fashion": "时尚与美妆",
+      "home_garden": "家居与园艺",
+      "diy": "DIY 与手作",
+      "automotive": "汽车",
+      "animals": "动物与宠物",
+      "family": "家庭与育儿",
+      "nonprofit": "非营利与慈善",
+      "government": "政府与公共部门",
+      "community": "本地社区",
+      "activism": "行动主义与倡导",
+      "environment": "环境与可持续发展",
+      "religion": "宗教与灵性",
+      "other": "其他"
+    }
+  },
   "camera": {
     "permissionTitle": "Let Mention use the camera",
     "permissionBody": "Photos and videos you take here are only posted when you choose to.",
@@ -3358,7 +3763,9 @@
     "publishFailed": "无法确认是否发布。请先检查你的帖子，再重试。你的拍摄内容仍在这里。",
     "preparing": "正在准备…",
     "recordingFailed": "录制失败，请重试。",
-    "open": "打开相机"
+    "open": "打开相机",
+    "stopRecording": "停止录制",
+    "shutterVideo": "轻点拍照，按住录像"
   },
   "jobs": {
     "detail": {
@@ -3495,6 +3902,7 @@
       "backToEdit": "Edit",
       "submit": "Submit application",
       "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "signInRequired": "登录后即可申请",
       "addLink": "Add a link",
       "attachResume": "Attach a resume",
       "review": "Review and submit"
@@ -3521,7 +3929,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "登录后即可发布职位",
-    "signInRequiredDesc": "职位由你管理的组织或项目账号发布。"
+    "signInRequiredDesc": "职位由你管理的组织或项目账号发布。",
+    "workplace": {
+      "onsite": "坐班",
+      "hybrid": "混合办公",
+      "remote": "远程"
+    },
+    "employment": {
+      "fullTime": "全职",
+      "partTime": "兼职",
+      "contract": "合同工",
+      "temporary": "临时",
+      "internship": "实习",
+      "volunteer": "志愿者",
+      "perDiem": "按日计酬",
+      "other": "其他"
+    },
+    "interval": {
+      "hour": "小时",
+      "day": "天",
+      "week": "周",
+      "month": "月",
+      "year": "年"
+    },
+    "salary": {
+      "upTo": "最高 {{amount}}"
+    },
+    "reportReason": {
+      "scam": "诈骗",
+      "discriminatory": "歧视性内容",
+      "alreadyFilled": "职位已招满",
+      "duplicate": "重复发布",
+      "misleading": "误导性信息",
+      "other": "其他"
+    },
+    "status": {
+      "paused": "已暂停",
+      "closed": "已关闭",
+      "expired": "已过期",
+      "draft": "草稿"
+    }
   },
   "notFound": {
     "title": "此页面不存在",
@@ -3549,37 +3996,37 @@
     "free": "免费"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending"
+    "title": "活动",
+    "loading": "正在加载活动…",
+    "unavailable": "此活动不可用。",
+    "retry": "重试",
+    "cancelled": "此活动已取消。",
+    "signIn": "登录后报名",
+    "privacy": "参与情况默认不公开。组织者可以查看完整的参与者名单。",
+    "public": "公开显示我",
+    "visible": "你的参与是公开的。",
+    "private": "你的参与是不公开的。",
+    "saveVisibility": "保存可见性设置",
+    "register": "报名",
+    "withdraw": "取消我的报名",
+    "fullRoster": "查看所有参与者（仅限组织者）",
+    "publicRoster": "查看公开参与者",
+    "rosterFailed": "无法加载参与者。",
+    "attendee": "参与者",
+    "privateLabel": "不公开",
+    "more": "加载更多",
+    "edit": "编辑活动",
+    "cancel": "取消活动",
+    "cancelWarning": "取消后无法恢复，参与者会收到通知。",
+    "confirmCancel": "确认取消",
+    "keep": "保留活动",
+    "failed": "无法保存。活动可能已满、已关闭或已更改。请刷新后重试。",
+    "noticeUpdated": "更新了你将参加的活动",
+    "noticeCancelled": "取消了你将参加的活动",
+    "capacity": "人数上限（留空表示不限）",
+    "manage": "管理活动详情和参与者",
+    "attendance_one": "{{count}} 人参加",
+    "attendance_other": "{{count}} 人参加"
   },
   "safety": {
     "contentUnavailable": "此内容暂不可用",
@@ -3639,7 +4086,11 @@
       "starterPacks": "入门合集"
     },
     "trending": {
-      "title": "正在热议"
+      "title": "正在热议",
+      "empty": "暂无热门话题",
+      "yesterday": "昨天",
+      "dayTrends_one": "{{date}} · {{count}} 个趋势",
+      "dayTrends_other": "{{date}} · {{count}} 个趋势"
     }
   },
   "discovery": {
@@ -3661,7 +4112,10 @@
       "valueProp": "用一个账号关注 Mention 和整个联邦宇宙中的人。",
       "subtitle": "看看此刻世界正在发生什么。",
       "title": "登录 Mention",
-      "withOxy": "使用 Oxy 登录"
+      "withOxy": "使用 Oxy 登录",
+      "commonsMissing": "没有 Commons？获取该应用，用你的 Oxy ID 登录。",
+      "failed": "我们无法让你登录。请重试。",
+      "signOutFailed": "我们无法让你退出登录。请重试。"
     },
     "banner": {
       "continueWithOxy": "使用 Oxy 继续",
@@ -3691,14 +4145,38 @@
       "loadError": "无法加载入门合集。",
       "signInToFollow": "登录后即可关注入门合集。",
       "followAll": "全部关注",
-      "followingAll": "已全部关注"
+      "followingAll": "已全部关注",
+      "followNamed": "关注 {{name}}",
+      "peopleError": "无法加载推荐。",
+      "packMembers_other": "{{count}} 个账号",
+      "selected_other": "将关注 {{count}} 人",
+      "packMembers_one": "{{count}} 个账号",
+      "selected_one": "将关注 {{count}} 人"
     },
     "profile": {
       "title": "打造你的主页",
       "description": "添加头像和简介，让大家知道他们关注的是谁。",
       "heading": "你的个人资料",
       "body": "头像和简短的简介能让别人更愿意回关你。你可以随时在设置中修改。",
-      "edit": "编辑个人资料"
+      "edit": "编辑个人资料",
+      "bioPlaceholder": "你的简介会显示在这里。",
+      "photoSet": "已添加"
+    },
+    "notNow": "以后再说",
+    "preview": "预览",
+    "peek": {
+      "title": "你目前的动态",
+      "empty": "选择一个话题，看看你的动态如何成形。",
+      "none": "这些话题还没有帖子。试试别的话题。"
+    },
+    "done": {
+      "title": "一切就绪",
+      "body": "你的动态已准备好。你可以随时更改兴趣和关注的人。",
+      "cta": "前往我的动态",
+      "topics_other": "{{count}} 个话题",
+      "people_other": "{{count}} 人",
+      "topics_one": "{{count}} 个话题",
+      "people_one": "{{count}} 人"
     }
   },
   "privateMentions": {
@@ -3808,5 +4286,606 @@
       "reportsError": "目前无法加载报告。",
       "unavailable": "此信息不可用。"
     }
+  },
+  "stories": {
+    "actionFailed": "操作未完成，请重试。",
+    "close": "关闭",
+    "create": {
+      "add": "添加",
+      "badLink": "这看起来不像链接",
+      "change": "更换",
+      "closeFriends": "仅密友",
+      "failed": "无法分享你的快拍，请重试。",
+      "gallery": "相册",
+      "link": "添加链接",
+      "linkField": "example.com",
+      "mention": "提及某人",
+      "mentionSearch": "搜索用户",
+      "preview": "你的快拍",
+      "removeHint": "点按提及或链接即可移除",
+      "share": "分享",
+      "shared": "你的快拍已发布",
+      "sharing": "正在分享…",
+      "text": "文字",
+      "title": "新快拍",
+      "words": "你的文字",
+      "wordsPlaceholder": "开始输入…",
+      "cardHint": "拖动以移动，双指缩放以调整大小",
+      "face": {
+        "modern": "现代",
+        "strong": "粗体",
+        "serif": "衬线",
+        "typewriter": "打字机",
+        "neon": "霓虹",
+        "classic": "经典"
+      },
+      "plateSolid": "实色背景",
+      "plateTranslucent": "半透明背景",
+      "plateNone": "无背景",
+      "alignStart": "起始对齐",
+      "alignEnd": "末尾对齐",
+      "alignCenter": "居中",
+      "done": "完成",
+      "textSize": "大小",
+      "sticker": {
+        "location": "位置",
+        "mention": "@提及",
+        "music": "音乐",
+        "photo": "照片",
+        "gif": "GIF",
+        "addYours": "轮到你了",
+        "frames": "相框",
+        "reveal": "揭晓",
+        "addYoursMusic": "轮到你了（音乐）",
+        "questions": "提问",
+        "avatar": "头像",
+        "addYoursTemplates": "轮到你了模板",
+        "emoji": "表情回应",
+        "poll": "投票",
+        "link": "链接",
+        "slider": "表情滑块",
+        "hashtag": "#话题",
+        "countdown": "倒计时",
+        "sticker": "贴纸"
+      },
+      "oneOfEach": "一条快拍只能添加一个",
+      "noAvatar": "请先添加头像",
+      "gifs": "GIF",
+      "stickers": "贴纸",
+      "traySearch": "搜索",
+      "pollOptions": "投票需要二到四个选项",
+      "countdownWhen": "起个名字并选择一个未来的时间",
+      "placeSearch": "搜索地点",
+      "noPlaces": "未找到地点",
+      "noPeople": "未找到任何人",
+      "prompt": "话题",
+      "addYoursMusicPlaceholder": "添加你的夏日之歌",
+      "songStart": "开始于",
+      "otherSong": "选择其他歌曲",
+      "songSearch": "搜索音乐",
+      "noSongs": "未找到歌曲",
+      "stopSnippet": "停止",
+      "playSnippet": "播放",
+      "pollQuestion": "问题",
+      "pollQuestionPlaceholder": "提个问题…",
+      "pollOption": "选项 {n}",
+      "pollAdd": "添加选项",
+      "sliderQuestion": "问题",
+      "sliderPlaceholder": "提个问题…",
+      "countdownName": "倒计时名称",
+      "countdownPlaceholder": "发布日",
+      "countdownDay": "日期",
+      "camera": "相机",
+      "frameCaption": "说明",
+      "frameCaptionPlaceholder": "写点说明",
+      "hashtagPlaceholder": "#话题",
+      "questionPrompt": "问题",
+      "questionPlaceholder": "向我提问",
+      "addYoursPlaceholder": "展示你此刻看到的",
+      "templatePlaceholder": "做出你的版本",
+      "templateHint": "参与者将从这条快拍的布局开始",
+      "revealPrompt": "话题",
+      "revealPlaceholder": "猜猜这是什么 👀",
+      "revealHint": "在有人给你发消息之前，你的快拍会保持模糊",
+      "full": "这条快拍无法再添加更多",
+      "draftSaved": "草稿已保存",
+      "discardTitle": "要舍弃这条快拍吗？",
+      "discardMessage": "存为草稿，稍后再完成。",
+      "discard": "舍弃",
+      "keepEditing": "继续编辑",
+      "ground": "更换颜色",
+      "removeMedia": "移除图片",
+      "draw": "画笔",
+      "saveDraft": "保存草稿",
+      "yourStory": "你的快拍",
+      "draftRestored": "草稿已恢复",
+      "brush": {
+        "marker": "马克笔",
+        "highlighter": "荧光笔",
+        "neon": "霓虹",
+        "eraser": "橡皮擦",
+        "pen": "钢笔"
+      },
+      "drawSurface": "在快拍上画画",
+      "undo": "撤销",
+      "brushWidth": "笔刷大小",
+      "allStickers": "所有贴纸",
+      "faces": "字体",
+      "colours": "颜色",
+      "shareTitle": "分享到",
+      "yourStoryDetail": "所有能看到你快拍的人",
+      "closeFriendsDetail": "仅你的密友名单中的人",
+      "save": "保存",
+      "more": "更多",
+      "fewerTools": "收起工具",
+      "moreTools": "显示更多工具",
+      "mentionShort": "提及",
+      "closeFriendsShort": "密友",
+      "dropOnlyMedia": "拖入照片或视频",
+      "effects": "特效",
+      "saveToPhotos": "保存",
+      "saveFailed": "无法保存你的快拍",
+      "savedToPhotos": "已保存到你的相册",
+      "addCaption": "添加说明…"
+    },
+    "delete": {
+      "message": "将对所有人删除。",
+      "title": "删除这条快拍？"
+    },
+    "highlight": {
+      "archiveEmpty": "还没有快拍",
+      "archiveEmptyDesc": "你分享的快拍到期后会保留在这里，可以随时加入精选。",
+      "cover": "封面",
+      "coverUpload": "选择图片",
+      "delete": "删除精选",
+      "deleteLastMessage": "这是该精选中唯一的快拍，因此精选将被删除。快拍会保留在你的存档中。",
+      "deleteMessage": "其中的快拍会保留在你的存档中。",
+      "deleteTitle": "要删除这个精选吗？",
+      "edit": "编辑精选",
+      "newTitle": "新建精选",
+      "next": "下一步",
+      "remove": "从精选中移除",
+      "removeMessage": "它会保留在你的存档中。",
+      "removeTitle": "要将这条快拍从精选中移除吗？",
+      "saveFailed": "无法保存精选，请重试。",
+      "selected": "已选择 {count} 个",
+      "titleLabel": "标题"
+    },
+    "highlightLabel": "{title}，精选",
+    "highlightNew": "新建",
+    "highlightNewLabel": "新建精选",
+    "highlights": "精选",
+    "like": "赞",
+    "liked": "已赞",
+    "live": "直播",
+    "loading": "正在加载快拍",
+    "menu": {
+      "delete": "删除快拍",
+      "mute": "隐藏快拍"
+    },
+    "more": "更多",
+    "mute": "关闭声音",
+    "muted": "你将不会再在快拍栏中看到他们的快拍",
+    "next": "下一条快拍",
+    "noViewers": "还没有人看过这条快拍",
+    "now": "刚刚",
+    "pick": "快拍",
+    "position": "第 {index}/{count} 条快拍",
+    "previous": "上一条快拍",
+    "react": "回应",
+    "reactionSent": "已发送回应",
+    "replySent": "已私下发送回复",
+    "seenBy": "{count} 人看过",
+    "send": "发送",
+    "sendMessage": "发送消息",
+    "share": "分享",
+    "story": "快拍",
+    "tileLabel": "{name}的快拍",
+    "tray": "快拍",
+    "unlike": "取消赞",
+    "unmute": "打开声音",
+    "unseenLabel": "{name}的快拍，未看",
+    "viewer": "快拍",
+    "yours": "你的快拍",
+    "addToStory": "添加到你的快拍",
+    "watchFullClip": "观看完整片段",
+    "viewPost": "查看帖子",
+    "sharedUnavailable": "此片段不可用",
+    "openShared": "打开片段",
+    "camera": {
+      "explainTitle": "在快拍中分享此刻",
+      "explainMessage": "Mention 会使用你的相机为快拍拍照。在你按下快门之前不会记录任何内容。",
+      "allow": "允许使用相机",
+      "gallery": "从相册选择",
+      "blockedTitle": "相机权限已关闭",
+      "blockedMessage": "请在手机设置中允许 Mention 使用相机，或从相册中选择一张照片。",
+      "openSettings": "打开设置",
+      "signInTitle": "登录后分享快拍",
+      "signInMessage": "你的快拍会展示给关注你的人。",
+      "signIn": "登录",
+      "title": "快拍相机",
+      "close": "关闭相机",
+      "torch": "手电筒",
+      "shutter": "拍照",
+      "flip": "切换相机",
+      "flashOn": "闪光灯开",
+      "flashAuto": "闪光灯自动",
+      "flashOff": "闪光灯关",
+      "settings": "相机设置",
+      "create": "创建",
+      "layout": "布局",
+      "handsFree": "免手持",
+      "railLess": "收起工具",
+      "railMore": "更多工具",
+      "layoutCount": "{count} 张照片",
+      "modeClip": "短片",
+      "modeLive": "直播",
+      "modeStory": "快拍",
+      "frontFirst": "以前置摄像头开启",
+      "frontFirstDetail": "相机打开时朝向你",
+      "recordSound": "录制声音",
+      "recordSoundDetail": "按住快门拍摄的视频保留声音",
+      "haptics": "振动",
+      "hapticsDetail": "贴纸对齐时轻触反馈",
+      "backToCamera": "相机",
+      "addToStory": "添加到快拍",
+      "recents": "最近项目",
+      "boomerang": "回旋镖",
+      "loopFailed": "无法生成你的回旋镖，请重试。"
+    },
+    "sticker": {
+      "reveal": "揭晓",
+      "frames": "相框",
+      "addYours": "轮到你了",
+      "poll": "投票",
+      "questions": "提问",
+      "slider": "表情滑块",
+      "countdown": "倒计时",
+      "askMe": "向我提问"
+    },
+    "attribution": "Mention 的{sticker}",
+    "addYoursApp": "请在 Mention 应用中参与",
+    "answer": {
+      "field": "你的回答",
+      "placeholder": "写点什么…",
+      "private": "只有对方能看到你的回答，除非对方分享。"
+    },
+    "responses": {
+      "title": "回复 · {count}",
+      "share": "分享",
+      "hide": "隐藏",
+      "none": "暂无回复"
+    },
+    "addYours": {
+      "count": "{count} 人参与 · 由 {name} 发起",
+      "none": "成为第一个参与的人"
+    },
+    "answerSent": "回答已发送",
+    "reminderSet": "结束时我们会提醒你",
+    "liveSetup": {
+      "titleNeeded": "添加标题即可开始直播",
+      "everyone": "所有人",
+      "followers": "你关注的人",
+      "invited": "受邀者",
+      "addTitle": "添加标题…",
+      "whoSpeaks": "谁可以发言",
+      "goLive": "开始直播",
+      "audioRoom": "你的直播是语音房间"
+    }
+  },
+  "videoUpload": {
+    "signIn": "登录后即可上传视频",
+    "signInDesc": "你需要登录才能上传和发布视频。",
+    "pickTitle": "上传视频",
+    "pickDescription": "竖屏视频会显示在“短片”中，横屏视频会显示在“观看”中。视频在你发布之前保持私密。",
+    "pickFailed": "无法打开文件选择器",
+    "notVideo": "请选择视频文件",
+    "preview": "你的视频",
+    "preparing": "正在准备… {{percent}}",
+    "sending": "正在上传… {{percent}}",
+    "checking": "正在检查上传…",
+    "done": "上传完成",
+    "progress": "上传进度",
+    "cancel": "取消上传",
+    "retry": "重试",
+    "failed": "上传已中断。请重试以继续上传。",
+    "quotaExceeded": "你的 Oxy 存储空间已满。请释放一些空间后重试。",
+    "tooLarge": "此视频太大，无法上传。",
+    "blocked": "此视频无法上传。",
+    "unreadable": "无法读取此文件。请选择其他视频。",
+    "titlePlaceholder": "添加一个描述视频内容的标题",
+    "descriptionPlaceholder": "向观众介绍你的视频",
+    "chaptersHint": "每行添加一个时间戳，从 0:00 开始（“0:00 开场”），即可将视频分成多个章节。",
+    "toClips": "竖屏视频：将显示在“短片”中。",
+    "toWatch": "横屏视频：将显示在“观看”中。",
+    "visibility": "谁可以观看",
+    "followers": "粉丝",
+    "onlyMe": "仅自己",
+    "thumbnail": "缩略图是 Oxy 从你的视频中截取的一帧画面。",
+    "discardTitle": "要放弃这个视频吗？",
+    "discardMessage": "上传将停止，你填写的内容也会丢失。",
+    "keepEditing": "继续编辑",
+    "published": "视频已发布。正在处理中，稍后即可以最高画质播放。",
+    "processing": "处理中…",
+    "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。",
+    "coverFailed": "无法设置封面：视频保留自动封面",
+    "cover": "封面",
+    "coverFrame": "封面画面",
+    "coverAutomatic": "选择画面前为自动",
+    "coverChosen": "此画面为封面"
+  },
+  "watch": {
+    "watchLater": "稍后观看",
+    "playlists": {
+      "public": "公开",
+      "unlisted": "不公开列出",
+      "private": "私享",
+      "noVideos": "没有视频",
+      "videoCount_one": "{{count}} 个视频",
+      "videoCount_other": "{{count}} 个视频"
+    },
+    "bell": {
+      "failed": "无法更改通知。请重试。",
+      "on": "{{name}} 发布新帖子时会通知你",
+      "off": "已关闭 {{name}} 的通知",
+      "turnOff": "关闭新帖子通知",
+      "turnOn": "接收新帖子通知"
+    },
+    "copyLinkAt": "复制 {{time}} 处的链接",
+    "replies": {
+      "pinnedBy": "由 {{name}} 置顶",
+      "heartedBy": "{{name}} 点了爱心",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "heart": "点亮爱心",
+      "removeHeart": "取消爱心",
+      "pinFailed": "无法置顶回复。请重试。",
+      "heartFailed": "无法更改爱心。请重试。"
+    },
+    "save": {
+      "title": "将视频保存到…",
+      "added": "已保存到 {{name}}",
+      "removed": "已从 {{name}} 移除",
+      "failed": "无法保存视频。请重试。",
+      "loadFailed": "无法加载你的播放列表",
+      "newPlaylist": "新建播放列表",
+      "create": "创建",
+      "createFailed": "无法创建播放列表。请重试。"
+    },
+    "queue": {
+      "next": "下一个：{{title}}"
+    },
+    "playlist": {
+      "title": "播放列表",
+      "playAll": "全部播放",
+      "shuffle": "随机播放",
+      "edit": "编辑播放列表",
+      "delete": "删除播放列表",
+      "deleteTitle": "要删除此播放列表吗？",
+      "deleteMessage": "播放列表将对所有人删除，视频会保留。",
+      "empty": "此播放列表中还没有视频",
+      "failed": "无法更改此播放列表，请重试。",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "remove": "从 {{name}} 中移除",
+      "titleField": "标题",
+      "visibility": "可见性",
+      "unavailable": "此播放列表不可用",
+      "unavailableDetail": "它可能是私享的，或已被删除。"
+    },
+    "home": {
+      "continue": "继续观看"
+    },
+    "player": {
+      "volume": "音量",
+      "exitFullscreen": "退出全屏",
+      "pictureInPicture": "画中画",
+      "exitPictureInPicture": "退出画中画",
+      "playbackSpeed": "播放速度",
+      "settings": "设置",
+      "captions": "字幕",
+      "off": "关闭",
+      "chapters": "章节",
+      "autoplay": "自动播放",
+      "upNext": "接下来播放",
+      "replay": "重新播放",
+      "playNow": "立即播放",
+      "quality": "画质",
+      "auto": "自动",
+      "loop": "循环播放",
+      "sleepTimer": "睡眠定时器",
+      "endOfVideo": "视频结束时"
+    },
+    "transcript": {
+      "title": "转写文稿",
+      "language": "转写文稿语言",
+      "failed": "无法加载转写文稿",
+      "noMatches": "没有与搜索匹配的内容",
+      "search": "搜索转写文稿",
+      "seek": "从 {{time}} 开始播放"
+    },
+    "embed": {
+      "sensitive": "此视频已被标记为敏感内容。",
+      "unavailable": "此视频不可用。",
+      "watchOnMention": "在 Mention 上观看",
+      "openOnMention": "在 Mention 上打开"
+    },
+    "captions": {
+      "auto": "{{language}}（自动）"
+    },
+    "library": {
+      "failed": "无法更改你的记录，请重试。",
+      "pausedNote": "你的观看记录已暂停。观看的视频不会被加入，也不会从上次停下的位置继续。",
+      "resume": "开启观看记录",
+      "pause": "暂停观看记录",
+      "clearAll": "清除所有观看记录",
+      "historyEmptyTitle": "还没有观看记录",
+      "historyEmpty": "你观看的视频会显示在这里。",
+      "remove": "从观看记录中移除",
+      "history": "历史记录",
+      "clearMessage": "你看过的所有视频都会被移除，也不会再从上次停下的位置继续播放。",
+      "clear": "清除",
+      "clearTitle": "要清除所有观看记录吗？",
+      "pauseMessage": "暂停期间观看的视频不会加入历史记录，也不会从上次停下的位置继续。",
+      "pauseConfirm": "暂停",
+      "signedOut": "记录你观看的内容",
+      "pauseTitle": "要暂停观看记录吗？"
+    }
+  },
+  "colorPreset": {
+    "teal": "蓝绿色",
+    "blue": "蓝色",
+    "green": "绿色",
+    "yellow": "黄色",
+    "red": "红色",
+    "purple": "紫色",
+    "pink": "粉色",
+    "sky": "天蓝色",
+    "orange": "橙色",
+    "mint": "薄荷绿",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "南瓜色",
+    "gray": "石板灰",
+    "brown": "棕色",
+    "peach": "桃色",
+    "rose": "玫瑰色",
+    "mono": "单色",
+    "grove": "林荫绿 + 金盏花",
+    "ember": "赤陶色 + 藏红花",
+    "merlot": "牛血红 + 珊瑚色",
+    "cobalt": "钴蓝 + 信号黄",
+    "jade": "翡翠 + 橘色",
+    "pine": "松绿 + 玫瑰色",
+    "olive": "橄榄色 + 丁香紫",
+    "lagoon": "蓝绿色 + 珊瑚色",
+    "navy": "藏青色 + 杏色",
+    "azure": "天蓝色 + 朱红",
+    "violet": "紫罗兰 + 青柠色",
+    "lavender": "薰衣草紫 + 黄铜色",
+    "plum": "梅紫 + 水蓝",
+    "cherry": "樱桃红 + 粉蓝",
+    "chocolate": "巧克力色 + 青色",
+    "graphite": "石墨灰 + 酸性绿",
+    "forest-fire": "森林绿 + 绯红 + 金盏花",
+    "malachite-rush": "孔雀石绿 + 铜色 + 钴蓝",
+    "moss-voltage": "苔藓绿 + 石油蓝 + 电光紫",
+    "viridian-orbit": "铬绿 + 紫色 + 安全橙",
+    "acid-canopy": "酸性树冠 + 钴蓝 + 品红",
+    "pacific-flare": "太平洋蓝 + 赭石 + 蓝紫色",
+    "reef-pulse": "珊瑚礁 + 焦橙 + 覆盆子红",
+    "electric-tide": "电光蓝 + 紫罗兰 + 酸性青柠",
+    "arctic-signal": "极地青 + 藏青色 + 紫红",
+    "ultramarine-gold": "群青 + 铁锈红 + 金色",
+    "midnight-citrus": "午夜靛蓝 + 蓝绿色 + 柑橘色",
+    "persimmon-wave": "柿子橙 + 海军蓝 + 阳光黄",
+    "solar-flux": "太阳橙 + 品红 + 深青",
+    "paprika-current": "红椒色 + 橄榄色 + 绿松石",
+    "crimson-spark": "绯红 + 蓝绿色 + 电光青柠",
+    "flamenco-sun": "弗拉门戈红 + 祖母绿 + 阳光",
+    "saffron-depth": "藏红花 + 茄紫 + 宝蓝",
+    "clay-current": "陶土色 + 金色 + 紫红",
+    "bronze-neon": "青铜色 + 祖母绿 + 霓虹莓",
+    "copper-field": "铜色 + 祖母绿 + 宝蓝",
+    "umber-signal": "赭褐 + 海洋青 + 信号金",
+    "amethyst-current": "紫水晶 + 赭石 + 祖母绿",
+    "ruby-current": "红宝石 + 紫罗兰 + 绿松石",
+    "orchid-flare": "兰花紫 + 焦橙 + 青色",
+    "garnet-acid": "石榴红 + 靛蓝 + 酸性青柠",
+    "indigo-ember": "靛蓝 + 余烬红 + 绿松石",
+    "raspberry-gold": "覆盆子红 + 古金色 + 钴蓝",
+    "ink-orange": "墨色 + 紫色 + 安全橙",
+    "charcoal-lime": "炭灰 + 钴蓝 + 电光青柠",
+    "pewter-current": "锡灰 + 紫色 + 绿松石",
+    "gemies": "Gemies"
+  },
+  "homeWidgets": {
+    "trendsList": {
+      "label": "趋势列表",
+      "description": "Mention 上当前热门的话题和标签，按排名显示。"
+    },
+    "trendsChips": {
+      "label": "热门标签",
+      "description": "以可点按标签的形式显示热门话题和标签。"
+    },
+    "trendsCard": {
+      "label": "头号趋势",
+      "description": "Mention 上增长最快的话题及其近期热度。"
+    },
+    "posts": {
+      "label": "热门帖子",
+      "description": "每次显示一条来自 Mention “探索”动态的热门帖子。",
+      "eyebrow": "趋势",
+      "empty": "还没有帖子"
+    },
+    "following": {
+      "label": "关注中",
+      "description": "每次显示一条你关注的账号发布的帖子。需要登录。",
+      "eyebrow": "关注中",
+      "empty": "这里还没有内容"
+    },
+    "trends": {
+      "title": "趋势",
+      "seeAll": "查看全部趋势",
+      "eyebrow": "趋势",
+      "itemHashtag": "趋势 · {count} 条帖子",
+      "itemTopic": "热门话题",
+      "itemGeneric": "趋势",
+      "empty": "还没有趋势"
+    },
+    "feed": {
+      "signedOut": "登录后查看你关注的账号",
+      "noText": "没有文字的帖子",
+      "cardDescription": "{text}。由 {author} 发布。"
+    },
+    "openApp": "打开 Mention"
+  },
+  "shortcuts": {
+    "nextPost": "下一条帖子",
+    "previousPost": "上一条帖子",
+    "goHome": "前往首页",
+    "goActivity": "前往动态",
+    "goExplore": "前往探索",
+    "goSaved": "前往收藏",
+    "goProfile": "前往个人资料",
+    "showHelp": "显示键盘快捷键",
+    "closeModal": "关闭对话框",
+    "title": "键盘快捷键",
+    "label": "键盘快捷键"
+  },
+  "termsNotice": {
+    "message": "我们正在更新条款和隐私政策。变更将于 {{date}} 生效。",
+    "terms": "条款",
+    "privacy": "隐私政策",
+    "dismiss": "关闭"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "要丢弃最后一个片段吗？",
+      "discardPartMessage": "你最后录制的部分将被删除。",
+      "joinFailed": "无法生成你的片段，请重试。",
+      "length": "时长",
+      "speed": "速度",
+      "timer": "定时器",
+      "undo": "丢弃最后一个片段",
+      "next": "下一步",
+      "gallery": "从相册添加视频",
+      "audio": "音频"
+    },
+    "review": {
+      "part": "片段",
+      "title": "编辑片段",
+      "making": "正在生成你的片段…",
+      "start": "开始于",
+      "end": "结束于",
+      "earlier": "向前移",
+      "later": "向后移",
+      "delete": "删除"
+    }
+  },
+  "chat": {
+    "title": "聊天",
+    "signIn": "登录以使用聊天",
+    "signInDesc": "你在 Mention 和 Allo 上与他人的聊天，经过端到端加密。"
   }
 }

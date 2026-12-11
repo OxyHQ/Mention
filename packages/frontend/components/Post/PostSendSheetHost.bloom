@@ -1,0 +1,31 @@
+// The root's one share sheet (`PostSend`, `PostSendSheet.bloom`): Allo's "Send to" grid over the post that opened it, the actions
+// under it, and Send through the reader's own chat device (`MentionAllo`, AlloSDK's `AlloChat`). A file of its own so the web's root
+// draws it as a lazy view (a chunk that loads when a sheet opens, or once the page is idle), and the chat device's code with it,
+// never with the first page; the engine itself loads only when Send first needs it.
+
+import AlloChats
+import AlloSendSheet
+import Core
+
+/// The share sheet over `PostSend.shared`'s post.
+public struct PostSendSheetHost: View {
+  private let send = PostSend.shared
+  @Environment(\.locale) private var locale
+
+  var body: some View {
+    BottomSheet {
+      if let post = send.post {
+        AlloSendSheet(
+          link: postPermalink(post.id),
+          people: postSendPeople(language: locale.identifier),
+          actions: postSendActions(post, close: { send.close() }),
+          onSent: { send.close() },
+          direct: MentionAllo.shared.direct(),
+        )
+        .id(post.id)
+      }
+    }
+    .presentationDetents([.medium, .large])
+    .label(String(localized: "videos.share", defaultValue: "Share"))
+  }
+}

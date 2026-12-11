@@ -62,10 +62,14 @@ in each `metadata` for audit.
   emergency page, not the transparency page) and Acción contra el Hambre. No
   UNICEF or UNRWA links. The button labels ("Donar a …", "Donate to …") were
   written from the organisation names and need Legal's confirmation.
-- **Match words**, approved by Nate and Legalus on 3 Dec 2026. Terms: Gaza,
-  Franja de Gaza, Palestina, Cisjordania, Rafah, Israel (Spanish); Gaza, Gaza
-  Strip, Palestine, West Bank, Rafah, Israel (English). Hashtags: #Gaza,
-  #Palestina, #Palestine, #FreePalestine, #Israel. Israel is listed as a country;
+- **Match words**, approved by Nate and Legalus on 3 Dec 2026; Netanyahu, IDF
+  and the hashtags #Genocide/#Genocidio added at Nate's request. Terms: Gaza,
+  Franja de Gaza, Palestina, Cisjordania, Rafah, Israel, Netanyahu, IDF
+  (Spanish); Gaza, Gaza Strip, Palestine, West Bank, Rafah, Israel, Netanyahu, IDF
+  (English). Hashtags: #Gaza, #Palestina, #Palestine, #FreePalestine, #Israel,
+  #Genocide, #Genocidio, #Netanyahu, #IDF. "Genocide"/"genocidio" are hashtags
+  only, never terms: a search for another genocide (Rwanda, Armenia) must not
+  show this card. Israel is listed as a country;
   religious and ethnic terms (judío, judía, Jewish, Jew and the like) are never
   listed and never match, and a test holds that. Matching is whole-term and case-
   and accent-insensitive, so `israelí`, `Israeli` and `Palestinian` do not match.

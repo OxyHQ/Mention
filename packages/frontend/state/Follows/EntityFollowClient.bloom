@@ -1,0 +1,42 @@
+// What the store asks of the server (`services/entityFollowService.ts`, `/entity-follows`): the three calls over the viewer's
+// client, set on the store once as the app starts. They need a session: signed out the server answers 401 and the store puts
+// the button back, as the original's does.
+
+private struct EntityFollowBody: Codable {
+  let entityType: String
+  let entityId: String
+}
+
+private struct EntityFollowStatus: Codable {
+  var isFollowing: Bool? = none
+}
+
+extension EntityFollowStore {
+  /// Hands the store the server: Mention's API as the viewer.
+  public func connect(_ client: HTTPClient) {
+    readStatus = { kind, id in
+      let reply = try await client.get(
+        "entity-follows/status",
+        as: EntityFollowStatus.self,
+        query: ["entityType": kind.rawValue, "entityId": id],
+      )
+      return reply.isFollowing ?? false
+    }
+    follow = {
+      kind, id in
+      try await client.perform(
+        .post,
+        "entity-follows",
+        json: EntityFollowBody.encode(EntityFollowBody(entityType: kind.rawValue, entityId: id)),
+      )
+    }
+    unfollow = {
+      kind, id in
+      try await client.perform(
+        .delete,
+        "entity-follows",
+        json: EntityFollowBody.encode(EntityFollowBody(entityType: kind.rawValue, entityId: id)),
+      )
+    }
+  }
+}

@@ -1,0 +1,55 @@
+import Activity
+
+test("the inbox read is bound to its viewer, with its page size and cursor") {
+  let first = notificationsInboxRequest("v1")
+  #expect(first.method == HTTPMethod.get)
+  #expect(first.path == "/notifications/_viewer/inbox")
+  #expect(first.query == ["limit": "20"])
+  #expect(first.viewer == "v1")
+  #expect(notificationsInboxRequest("v1", cursor: "c2").query == ["limit": "20", "cursor": "c2"])
+  #expect(notificationsUnreadRequest("v1").path == "/notifications/_viewer/unread-count")
+}
+
+test("the inbox's writes: read one, read all, delete one, each bound to the viewer") {
+  let read = notificationReadRequest("n/1", viewerId: "v1")
+  #expect(read.method == HTTPMethod.patch)
+  #expect(read.path == "/notifications/_viewer/n%2F1/read")
+  #expect(read.viewer == "v1")
+  let all = notificationsReadAllRequest("v1")
+  #expect(all.method == HTTPMethod.patch)
+  #expect(all.path == "/notifications/_viewer/read-all")
+  let delete = notificationDeleteRequest("n1", viewerId: "v1")
+  #expect(delete.method == HTTPMethod.delete)
+  #expect(delete.path == "/notifications/_viewer/n1")
+  #expect(delete.viewer == "v1")
+}
+
+test("a collaboration invite's answer and the invited post") {
+  let accept = collabAnswerRequest("p1", accept: true, viewerId: "v1")
+  #expect(accept.method == HTTPMethod.post)
+  #expect(accept.path == "/posts/p1/collaborators/_viewer/accept")
+  #expect(accept.viewer == "v1")
+  #expect(collabAnswerRequest("p1", accept: false, viewerId: "v1").path == "/posts/p1/collaborators/_viewer/decline")
+  #expect(collabPostRequest("p1").method == HTTPMethod.get)
+}
+
+test("private mentions and pokes") {
+  #expect(privateMentionsRequest().path == "/posts/private-mentions")
+  #expect(privateMentionsRequest().query == [:])
+  #expect(privateMentionsRequest(cursor: "c").query == ["cursor": "c"])
+  #expect(pokesReadRequest("received").path == "/pokes/received")
+  #expect(pokeRequest("u1", poke: true).method == HTTPMethod.post)
+  #expect(pokeRequest("u1", poke: false).method == HTTPMethod.delete)
+  #expect(pokeRequest("u1", poke: false).path == "/pokes/u1")
+}
+
+test("the actors' lookup is one POST /users/by-ids per 100 ids, deduplicated") {
+  var ids: [String] = ["a", "a", " "]
+  for index in 0..<150 { ids.append("u\(index)") }
+  let requests = activityUsersRequests(ids)
+  #expect(requests.count == 2)
+  #expect(requests[0].method == HTTPMethod.post)
+  #expect(requests[0].path == "/users/by-ids")
+  #expect(requests[0].body?.object?["ids"]?.array?.count == 100)
+  #expect(requests[1].body?.object?["ids"]?.array?.count == 51)
+}

@@ -1,0 +1,128 @@
+// Anonymous traffic reports (`lib/trafficReporter.ts`, OxyHQ/Mention#2371): a profile visit and a click on a link in a post, sent to
+// `POST /statistics/events` ONLY from a device whose owner turned on "Share anonymous usage statistics" (Settings → Privacy,
+// `AnalyticsConsent`). With the consent off nothing is queued and nothing leaves the device.
+//
+// Fire and forget: a report returns at once and never delays the navigation or the link it describes. Reports wait two seconds and go
+// together (`TRAFFIC_EVENT_BATCH_MAX` a request); the consent is asked again when they are sent, so turning it off drops what waits,
+// and a send that fails is dropped (best-effort counters, not a log). Signed in or not: the session's client sends the bearer when
+// there is one, and the route takes both.
+
+import Session
+import SettingsAPI
+
+/// The most events one request carries (`TRAFFIC_EVENT_BATCH_MAX`).
+public let TRAFFIC_EVENT_BATCH_MAX = 20
+/// How long reports wait to go together (`FLUSH_DELAY_MS`).
+let TRAFFIC_FLUSH_MS = 2000.0
+/// The same profile visit (from the same post) is not sent again within this window (`REPEAT_WINDOW_MS`).
+let TRAFFIC_REPEAT_MS = 30.0 * 60.0 * 1000.0
+/// How long a post's press is remembered as the origin of the profile visit it opens (`ORIGIN_TTL_MS`).
+let TRAFFIC_ORIGIN_MS = 15000.0
+
+/// One event (`TrafficEvent`): `profile_visit` names the profile and, when a post's author was pressed, that post; `link_click` the
+/// post whose link was opened.
+public struct TrafficEvent: Codable, Equatable {
+  public let type: String
+  public var profileId: String? = none
+  public var fromPostId: String? = none
+  public var postId: String? = none
+}
+
+/// The request body (`TrafficEventBatch`).
+public struct TrafficEventBatch: Codable {
+  public let events: [TrafficEvent]
+}
+
+/// The post a profile visit is about to come from: noted as its author is pressed, read once by the profile it opens.
+struct TrafficOrigin {
+  let profileId: String
+  let postId: String
+  let at: Double
+}
+
+/// Whether the person allowed usage statistics on this device.
+@MainActor
+func trafficConsent() -> Bool { AnalyticsConsent.shared.granted }
+
+/// Sends a batch with the session's client (the bearer when someone is signed in).
+@MainActor
+func trafficDeliver(_ events: [TrafficEvent]) async {
+  let body = TrafficEventBatch.encode(TrafficEventBatch(events: events))
+  _ = try? await MentionSession.shared.client(language: "").perform(.post, "statistics/events", json: body)
+}
+
+/// The app's one queue of traffic reports.
+@MainActor
+public final class TrafficReports {
+  public static let shared = TrafficReports(consent: trafficConsent, deliver: trafficDeliver)
+
+  private var queue: [TrafficEvent] = []
+  private var waiting: Bool = false
+  private var lastSent: [String: Double] = [:]
+  private var origin: TrafficOrigin? = none
+  private let consent: () -> Bool
+  private let deliver: ([TrafficEvent]) async -> Void
+
+  public init(consent: () -> Bool, deliver: ([TrafficEvent]) async -> Void) {
+    self.consent = consent
+    self.deliver = deliver
+  }
+
+  /// A post's author was pressed (`noteProfileVisitOrigin`): the profile it opens credits that post with the visit.
+  public func noteProfileVisitOrigin(_ profileId: String, postId: String) {
+    if profileId.isEmpty || postId.isEmpty { return }
+    origin = TrafficOrigin(profileId: profileId, postId: postId, at: Date.now.millisecondsSince1970)
+  }
+
+  /// A local profile was opened (`reportProfileVisit`): the caller leaves out the reader's own profile and a remote one.
+  public func reportProfileVisit(_ profileId: String) {
+    if profileId.isEmpty { return }
+    let from = takeOrigin(profileId)
+    enqueue(TrafficEvent(type: "profile_visit", profileId: profileId, fromPostId: from), repeatKey: "visit:\(profileId):\(from ?? "")")
+  }
+
+  /// A link in a post's text or its link card was opened (`reportLinkClick`).
+  public func reportLinkClick(_ postId: String) {
+    if postId.isEmpty { return }
+    enqueue(TrafficEvent(type: "link_click", postId: postId))
+  }
+
+  /// How many reports wait.
+  public var queued: Int { queue.count }
+
+  /// Sends what waits now, if the consent still holds (the queue empties either way).
+  public func flush() async {
+    let events = queue
+    queue = []
+    if events.isEmpty || !consent() { return }
+    var start = 0
+    while start < events.count {
+      await deliver(Array(events.dropFirst(start).prefix(TRAFFIC_EVENT_BATCH_MAX)))
+      start = start + TRAFFIC_EVENT_BATCH_MAX
+    }
+  }
+
+  private func takeOrigin(_ profileId: String) -> String? {
+    let noted = origin
+    origin = none
+    guard let held = noted, held.profileId == profileId, Date.now.millisecondsSince1970 - held.at <= TRAFFIC_ORIGIN_MS else { return none }
+    return held.postId
+  }
+
+  private func enqueue(_ event: TrafficEvent, repeatKey: String? = none) {
+    if !consent() { return }
+    if let key = repeatKey {
+      let now = Date.now.millisecondsSince1970
+      if let previous = lastSent[key], now - previous < TRAFFIC_REPEAT_MS { return }
+      lastSent[key] = now
+    }
+    queue.append(event)
+    if waiting { return }
+    waiting = true
+    Task {
+      try? await sleep(for: .milliseconds(TRAFFIC_FLUSH_MS))
+      waiting = false
+      await flush()
+    }
+  }
+}

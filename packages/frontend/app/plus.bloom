@@ -1,0 +1,6 @@
+import Payments
+
+/// Mention Plus (`/plus`, MentionPayments' `PlusScreen`): the account menu's "Mention Plus" opens it.
+struct Plus: View {
+  var body: some View { PlusScreen() }
+}

@@ -1,0 +1,39 @@
+// A post's share sheet (`PostSendSheet`): the actions under Allo's grid, the sheet's store, and the link the grid hands Allo. The grid's
+// own reads and sends are Allo's SDK's, held there over a faked Oxy (AlloSDK's AlloShare.test.bloom); nothing here reaches a server.
+
+import AlloLinks
+import Post
+import MentionTypes
+import Stories
+
+@MainActor
+func shareActionIds(_ post: HydratedPost) -> [String] {
+  postSendActions(post, close: {}).map { $0.id }
+}
+
+test("the actions under the grid: Add to your story for a public post where stories are made, then Copy link and Share") {
+  let story: [String] = STORY_CREATION ? ["story"] : []
+  #expect(await shareActionIds(samplePost()) == story + ["copy", "share"])
+  #expect(await shareActionIds(samplePost(visibility: "followers_only")) == ["copy", "share"])
+}
+
+@MainActor
+func storeOpenAndClose() -> [String] {
+  let send = PostSend()
+  var out: [String] = ["\(send.open)"]
+  send.start(samplePost())
+  out.append("\(send.open)|\(send.post?.id ?? "")")
+  send.close()
+  out.append("\(send.open)|\(send.post?.id ?? "none")")
+  return out
+}
+
+test("the sheet's store opens over a post and closes empty") {
+  #expect(await storeOpenAndClose() == ["false", "true|p1", "false|none"])
+}
+
+test("what the grid hands Allo for the post: its permalink after the words, to one person or several") {
+  let text = alloShareText("look", link: postPermalink("p1"))
+  #expect(alloSendLinks(text, to: ["u1"])?.web == "https://allo.you/c/u1?text=look%0Ahttps%3A%2F%2Fmention.org%2Fp%2Fp1")
+  #expect(alloSendLinks(text, to: ["u1", "u2"])?.app == "allo://share?text=look%0Ahttps%3A%2F%2Fmention.org%2Fp%2Fp1&to=u1,u2")
+}

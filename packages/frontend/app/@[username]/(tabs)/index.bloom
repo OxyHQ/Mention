@@ -1,0 +1,8 @@
+import Core
+
+/// The profile's Posts tab (`/@user`).
+struct Profile: View {
+  let username: String
+
+  var body: some View { RoutedTab(key: "posts") }
+}

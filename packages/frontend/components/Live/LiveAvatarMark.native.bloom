@@ -1,0 +1,10 @@
+// How an avatar of a user who is live in a room is drawn where Bloom draws `Avatar`'s `.live()` (Android): the
+// live ring and LIVE pill, and a press joins the room (`LiveAvatar.tsx`). The web's file is `LiveAvatarMark.bloom`.
+
+func liveAvatarMark(
+  _ uri: String?,
+  _ name: String,
+  _ size: AvatarSize,
+  _ room: String,
+  _ onJoin: (String) -> Void,
+) -> View { Avatar(uri, { name: name }).size(size).live().onPress { onJoin(room) } }

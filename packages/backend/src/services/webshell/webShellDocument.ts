@@ -25,7 +25,7 @@ import { metrics } from '../../utils/metrics';
 
 /**
  * Header the shell Worker requires before it serves a byte
- * (`packages/frontend/worker/index.js`). Re-exported by the apex proxy, which is
+ * (`main:packages/frontend/worker/index.js`). Re-exported by the apex proxy, which is
  * where callers have always imported it from.
  */
 export const SHELL_ACCESS_HEADER = 'X-Mention-Shell-Key';

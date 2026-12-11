@@ -1,0 +1,10 @@
+import Core
+
+// The web has no camera page, so no gallery of the device's own (`StoryGallerySheet.native.bloom` is the real one).
+struct StoryGallerySheet: View {
+  let onPick: (PickedDocument) -> Void
+  let onCamera: () -> Void
+  let onClose: () -> Void
+
+  var body: some View { VStack {}.onAppear { onClose() } }
+}

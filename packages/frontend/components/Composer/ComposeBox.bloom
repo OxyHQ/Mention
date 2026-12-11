@@ -1,0 +1,992 @@
+// One box of the composer (the root's block of `ComposeScreen.tsx` and `ComposeThreadItem.tsx`, one view for both): the identity row
+// the published post will carry (`ComposeIdentityHeader`: the reader's avatar, name, handle and, in the time's place, when the batch
+// goes out), the text, the attachments row (the files, each removable, movable and described), the poll editor, the attachment
+// toolbar, the quoted post (the root's), and in Beast mode each post's own interaction settings.
+//
+// Its geometry is the composer's (`composeLayout.ts`): 16 in, the 40 avatar, 12 to the column, so everything under the row starts at
+// 68 (`BOTTOM_LEFT_PAD`). In a thread the line runs from under the avatar to the box's foot and on into the next box, in the
+// avatar's column, by flow.
+
+import Core
+import Post
+import Session
+import MentionTypes
+import OxyClient
+import OxyHost
+
+/// The composer's avatar (`AVATAR_SIZE`) and the column's gap after it (`AVATAR_GAP`).
+let COMPOSE_AVATAR = 40.0
+let COMPOSE_AVATAR_GAP = 12.0
+/// An attachment card (`MEDIA_CARD_WIDTH`, `MEDIA_CARD_HEIGHT`, `MEDIA_CARD_RADIUS`).
+let COMPOSE_CARD_WIDTH = 280.0
+let COMPOSE_CARD_HEIGHT = 180.0
+let COMPOSE_CARD_RADIUS = 15.0
+/// The thread line (`THREAD_LINE_WIDTH`), and the part of it above a box's avatar (`itemConnectorLineAbove`: 12 of padding less
+/// the 8 of gap).
+let COMPOSE_LINE = 2.0
+let COMPOSE_LINE_ABOVE = 4.0
+/// A poll option's number and "Add option"'s plus (`w-6 h-6`), and a skeleton line of the quoted card.
+let COMPOSE_BADGE = 24.0
+let COMPOSE_SKELETON_LINE = 12.0
+
+/// The reader's picture at the composer's size: their avatar, else their initial.
+struct ComposeAvatar: View {
+  /// The account the post goes out as, when it is not the reader (`publishAs`).
+  var account: ComposeAccount? = none
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let user = session.account.user
+    if let other = account {
+      Avatar(oxyImageURL(other.avatar, variant: "thumb") ?? "", { name: other.name }).frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+    } else {
+      Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
+        .frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+    }
+  }
+}
+
+/// The avatar's column: the line from the box above (`itemConnectorLineAbove`), the avatar, and the line down to the box's foot
+/// (`itemConnectorLine`), the lines in the primary at a fifth (`bg-primary/20`).
+struct ComposeAvatarColumn: View {
+  let fromAbove: Bool
+  let toBelow: Bool
+  var account: ComposeAccount? = none
+  /// The avatar chooses who the post is by (`publishAs`: "WHO the post is by is the box's own avatar"), where that may change.
+  var onChooseAccount: (() -> Void)? = none
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .sm) {
+      if fromAbove {
+        VStack(spacing: .none) {}.frame(width: COMPOSE_LINE, height: COMPOSE_LINE_ABOVE).background(.primary.opacity(0.2)).corner(.full)
+      }
+      if let choose = onChooseAccount {
+        Card {
+          ComposeAvatar(account: account)
+        }
+        .style(.plain)
+        .label(String(localized: "compose.publishAs.title", defaultValue: "Post as"))
+        .pressFade()
+        .onPress { choose() }
+      } else {
+        ComposeAvatar(account: account)
+      }
+      if toBelow {
+        VStack(spacing: .none) {}.frame(width: COMPOSE_LINE).grow().background(.primary.opacity(0.2)).corner(.full)
+      }
+    }
+    .padding(.top, fromAbove ? 0.0 : 12.0)
+    .alignSelf(.stretch)
+    .shrink(.never)
+  }
+}
+
+/// The identity row (`ComposeIdentityHeader` through `PostHeader`): the name and its marks, the handle (the first to give way: the
+/// reader sees their own), and in the time's place when the batch goes out (`ComposeScheduleIndicator`: "now", or the time),
+/// which opens the schedule.
+struct ComposeIdentityLine: View {
+  var account: ComposeAccount? = none
+  let scheduledAt: Date?
+  let disabled: Bool
+  let onSchedule: () -> Void
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let user = session.account.user
+    let handle = account?.username ?? user?.username ?? ""
+    let name = account?.name ?? session.profile?.displayName ?? handle
+    HStack(alignment: .bottom, spacing: .sm) {
+      HStack(alignment: .bottom, spacing: .none) {
+        HStack(alignment: .center, spacing: .none) {
+          Text(name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+          AccountMarks(trustScore: asTrustScore(user?.raw.object?["trustScore"]?.number), accountId: user?.id, kind: user?.kind)
+        }
+        .shrink(.normal)
+        if !handle.isEmpty {
+          Text("\u{00A0}@\(handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.first)
+        }
+      }
+      .shrink(.normal)
+      Card {
+        Text("· \(scheduledAt.map { composeScheduleLabel($0) } ?? timeAgo(none, now: Date.now))")
+          .font(.md)
+          .leading(.close)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .opacity(disabled ? "half" : "opaque")
+      }
+      .style(.plain)
+      .shrink(.never)
+      .label(
+          scheduledAt.map {
+            String(localized: "compose.schedule.chipA11y", args: ["time": composeScheduleLabel($0)], defaultValue: "Scheduled for {time}. Tap to change.")
+          } ?? String(localized: "compose.schedule.a11y", defaultValue: "Schedule this post"),
+        )
+      .onPress { if !disabled { onSchedule() } }
+    }
+  }
+}
+
+/// One box.
+struct ComposeBoxView: View {
+  let store: ComposeStore
+  let box: ComposeBox
+  let first: Bool
+  let onPickMedia: () -> Void
+  var onGif: () -> Void = {}
+  var onEmoji: () -> Void = {}
+  let onSchedule: () -> Void
+  let onDescribe: (ComposeMedia) -> Void
+  var onChooseAccount: () -> Void = {}
+  var onCollaborators: () -> Void = {}
+  var onLane: () -> Void = {}
+  var onArticle: () -> Void = {}
+  var onEvent: () -> Void = {}
+  var onSources: () -> Void = {}
+  var onRoom: () -> Void = {}
+  var onCommerce: () -> Void = {}
+  var onPodcast: () -> Void = {}
+  var onJob: () -> Void = {}
+
+  var body: some View {
+    let thread = store.mode == .thread
+    let several = store.boxes.count > 1
+    let focused = store.focused == box.id
+    let batch = store.mode == .beast && several
+    HStack(alignment: .top, spacing: .md) {
+      ComposeAvatarColumn(
+        fromAbove: thread && !first,
+        toBelow: thread,
+        account: store.account(box.id),
+        onChooseAccount: store.accountEligible(box.id) ? onChooseAccount : none,
+      )
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .sm) {
+          VStack(alignment: .leading, spacing: .xxs) {
+            ComposeIdentityLine(account: store.account(box.id), scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
+            if first && store.communityEligible && store.community != none {
+              // A community post's optional title, one plain line over the text (`postTitle`).
+              TextEditor(
+                Binding(get: store.title, set: { value in store.setTitle(value.replacingOccurrences(of: "\n", with: " ")) }),
+                String(localized: "compose.community.titlePlaceholder", defaultValue: "Title (optional)"),
+              )
+              .placeholder(String(localized: "compose.community.titlePlaceholder", defaultValue: "Title (optional)"))
+              .rows(1)
+              .autoResize(2)
+              .background(.transparent)
+              .font(.lg)
+              .weight(.semibold)
+              .maxLength(COMMUNITY_POST_TITLE_MAX_LENGTH)
+              .label(String(localized: "compose.community.titleLabel", defaultValue: "Post title"))
+              .padding(.vertical, .xs)
+              .testID("compose-title")
+            }
+            ComposeTextInput(
+              store: store,
+              box: box,
+              placeholder: first
+                ? (store.context.replyId != none
+                  ? String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")
+                  : String(localized: "compose.placeholder", defaultValue: "What's new?"))
+                : String(localized: "compose.thread.placeholder", defaultValue: "Say more..."),
+              rows: first ? 2 : 1,
+              testID: first ? "compose-text" : "compose-text-\(box.id)",
+            )
+          }
+          .grow()
+          .shrink(.normal)
+          if !first {
+            // `removeThreadBtn`: the box's ×, at its top end.
+            Button(Icon(.close))
+              .iconOnly()
+              .style(.plain)
+              .tint(.neutral)
+              .size(.compact)
+              .label(String.common(.remove))
+              .onPress { store.removeBox(box.id) }
+          }
+        }
+        if !box.media.isEmpty {
+          ComposeMediaRow(store: store, box: box, onDescribe: onDescribe).padding(.top, .md)
+        }
+        if first && store.collaboratorsEligible && !store.collaborators.isEmpty {
+          // The invited co-authors (`CollaboratorPicker`'s chosen chips), each removable.
+          ScrollArea {
+            HStack(alignment: .center, spacing: .sm) {
+              for person in store.collaborators {
+                Chip(Text(person.name), Icon(.close))
+                  .size(.sm)
+                  .style(.subtle)
+                  .label("\(person.name), \(String.common(.remove))")
+                  .onPress { store.removeCollaborator(person.id) }
+                  .id(person.id)
+              }
+            }
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .padding(.top, .sm)
+        }
+        if composeHasArticle(box.article), let article = box.article {
+          ComposeKindCard(
+            icon: .fileList2,
+            title: article.title.isEmpty ? String(localized: "compose.draftWithArticle", defaultValue: "Draft with article") : article.title,
+            detail: String(article.body.prefix(280)),
+            onOpen: onArticle,
+            onRemove: { store.setArticle(box.id, none) },
+          )
+          .padding(.top, .md)
+        }
+        if composeCompleteEvent(box.event), let event = box.event {
+          ComposeKindCard(
+            icon: .calendarEvent,
+            title: event.name,
+            detail: [Date.parse(iso8601: event.date).map { composeScheduleLabel($0) } ?? "", event.location].filter { !$0.isEmpty }.joined(separator: " · "),
+            onOpen: onEvent,
+            onRemove: { store.setEvent(box.id, none) },
+          )
+          .padding(.top, .md)
+        }
+        if composeHasRoom(box.room), let room = box.room {
+          ComposeRoomCard(room: room, onRemove: { store.setRoom(box.id, none) }).padding(.top, .md)
+        }
+        if let show = box.podcastId, !show.isEmpty {
+          ComposePodcastCard(showId: show, onOpen: onPodcast, onRemove: { store.setPodcast(box.id, none) }).padding(.top, .md)
+        }
+        if first && store.canAttachJob, let job = box.job {
+          ComposeJobCard(job: job, onOpen: onJob, onRemove: { store.setJob(none) }).padding(.top, .md)
+        }
+        if !box.commerce.isEmpty {
+          ScrollArea {
+            HStack(alignment: .top, spacing: .md) {
+              for key in box.commerce { ComposeCommerceCard(key: key, onRemove: { store.removeCommerce(box.id, key) }).id(key) }
+            }
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .alignSelf(.stretch)
+          .padding(.top, .md)
+        }
+        if let cards = store.linkCards[box.id], !cards.isEmpty {
+          VStack(alignment: .leading, spacing: .sm) {
+            for card in cards {
+              ZStack {
+                PostLinkCard(link: card)
+                VStack(alignment: .leading, spacing: .none) {
+                  HStack(alignment: .center, spacing: .none) {
+                    Spacer()
+                    ComposeCardButton(icon: .close, label: String.common(.remove), onPress: { store.removeLink(box.id, card) })
+                  }
+                  Spacer()
+                }
+                .padding(.all, .sm)
+                .frame(width: .full, height: .full)
+              }
+              .id(card.url)
+            }
+          }
+          .padding(.top, .md)
+        }
+        if box.location != none || store.locating == box.id {
+          ComposeLocationCard(location: box.location, locating: store.locating == box.id, onRemove: { store.removeLocation(box.id) })
+            .padding(.top, .sm)
+        }
+        if box.showPoll { ComposePollCreator(store: store, box: box).padding(.top, .md) }
+        ComposeToolbar(
+          hasMedia: !box.media.isEmpty,
+          hasPoll: box.showPoll,
+          disabled: store.posting,
+          onMedia: onPickMedia,
+          onGif: onGif,
+          onEmoji: onEmoji,
+          onPoll: { store.openPoll(box.id) },
+          hasSources: !box.sources.isEmpty,
+          sourcesInvalid: box.sources.contains(where: { !$0.url.trimmed().isEmpty && composeSourceURL($0.url) == none }),
+          onSources: onSources,
+          hasArticle: composeHasArticle(box.article),
+          onArticle: onArticle,
+          hasEvent: composeCompleteEvent(box.event),
+          onEvent: onEvent,
+          hasRoom: composeHasRoom(box.room),
+          onRoom: onRoom,
+          onCommerce: onCommerce,
+          hasPodcast: composeHasPodcast(box),
+          onPodcast: onPodcast,
+          job: first && store.canAttachJob ? box.job != none : none,
+          onJob: onJob,
+          collaborators: first && store.collaboratorsEligible ? store.collaborators.count : none,
+          onCollaborators: onCollaborators,
+          hasLane: box.laneId != none,
+          laneEligible: store.laneEligible(box.id),
+          onLane: onLane,
+          hasLocation: box.location != none,
+          locating: store.locating == box.id,
+          onLocation: { Task { await store.locate(box.id) } },
+        )
+        .padding(.top, .xs)
+        if first {
+          if store.quoteLoading || store.quoted != none {
+            ComposeQuoteCard(post: store.quoted, loading: store.quoteLoading, onDismiss: { store.clearQuote() }).padding(.top, .md)
+          }
+        }
+        if batch {
+          ComposeInteractionPills(
+            box: box,
+            onReplySettings: { permission, quotesOff in
+              store.setReplyPermission(box.id, permission)
+              store.setQuotesDisabled(box.id, quotesOff)
+            },
+            onWarning: { store.toggleSensitive(box.id) },
+          )
+        }
+      }
+      .padding(.vertical, .md)
+      .grow()
+      .shrink(.normal)
+    }
+    .padding(.horizontal, .lg)
+    .frame(width: .full)
+    // While several boxes are written, the ones not in front dim (`unfocusedItem`); Beast posts are divided as the feed divides
+    // posts (`beastSeparator`) instead of joined by the line.
+    .opacity(several && !focused ? "40" : "opaque")
+    .when(!thread && several) { v in v.border(.border, .hairline, .bottom) }
+    .onPress { store.focus(box.id) }
+  }
+}
+
+/// The attachment toolbar (`ComposeToolbar`): the icons the composer can act on, 20 glyphs as plain neutral buttons 8 apart, the
+/// one whose attachment is on in the primary. Files and a poll exclude each other, as the original's do.
+struct ComposeToolbar: View {
+  let hasMedia: Bool
+  let hasPoll: Bool
+  let disabled: Bool
+  let onMedia: () -> Void
+  var onGif: () -> Void = {}
+  var onEmoji: () -> Void = {}
+  let onPoll: () -> Void
+  var hasSources: Bool = false
+  var sourcesInvalid: Bool = false
+  var onSources: () -> Void = {}
+  var hasArticle: Bool = false
+  var onArticle: () -> Void = {}
+  var hasEvent: Bool = false
+  var onEvent: () -> Void = {}
+  var hasRoom: Bool = false
+  var onRoom: () -> Void = {}
+  var onCommerce: () -> Void = {}
+  var hasPodcast: Bool = false
+  var onPodcast: () -> Void = {}
+  /// Whether the post has a job, none where it may attach none (`onJobPress` omitted: not an employer).
+  var job: Bool? = none
+  var onJob: () -> Void = {}
+  /// How many collaborators the post names, none where it may name none.
+  var collaborators: Int? = none
+  var onCollaborators: () -> Void = {}
+  var hasLane: Bool = false
+  var laneEligible: Bool = false
+  var onLane: () -> Void = {}
+  var hasLocation: Bool = false
+  var locating: Bool = false
+  var onLocation: () -> Void = {}
+
+  var body: some View {
+    // A row that scrolls sideways (`ScrollView horizontal`): with more icons than the column is wide, the last ones are a
+    // scroll away, never clipped, and the last clears the edge by the composer's gutter.
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.mediaAttachment))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .disabled(disabled || hasPoll)
+          .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
+          .testID("compose-media")
+          .onPress { onMedia() }
+        Button(Icon(.fileGif))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF"))
+          .testID("compose-gif")
+          .onPress { onGif() }
+        Button(Icon(.emotionHappy))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.emoji", defaultValue: "Add an emoji"))
+          .testID("compose-emoji")
+          .onPress { onEmoji() }
+        Button(Icon(.barChartHorizontal))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasPoll ? .accent : .neutral)
+          .disabled(disabled || hasMedia)
+          .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
+          .testID("compose-poll")
+          .onPress { onPoll() }
+        Button(Icon(.links))
+          .iconOnly()
+          .style(.plain)
+          .tint(sourcesInvalid ? .danger : hasSources ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.sources", defaultValue: "Add sources"))
+          .testID("compose-sources")
+          .onPress { onSources() }
+        Button(Icon(.fileList2))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasArticle ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.article", defaultValue: "Write an article"))
+          .testID("compose-article")
+          .onPress { onArticle() }
+        Button(Icon(.calendarEvent))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasEvent ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.event", defaultValue: "Add an event"))
+          .testID("compose-event")
+          .onPress { onEvent() }
+        Button(Icon(.broadcast))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasRoom ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.room", defaultValue: "Attach a live room"))
+          .testID("compose-room")
+          .onPress { onRoom() }
+        Button(Icon(.shoppingBag3))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .disabled(disabled)
+          .label(String(localized: "commerce.attach", defaultValue: "Add products or collections"))
+          .testID("compose-commerce")
+          .onPress { onCommerce() }
+        Button(Icon(.mic2))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasPodcast ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.podcast", defaultValue: "Add a podcast"))
+          .testID("compose-podcast")
+          .onPress { onPodcast() }
+        if let attached = job {
+          Button(Icon(.briefcase4))
+            .iconOnly()
+            .style(.plain)
+            .tint(attached ? .accent : .neutral)
+            .disabled(disabled)
+            .label(String(localized: "compose.job.add", defaultValue: "Attach a job"))
+            .testID("compose-job")
+            .onPress { onJob() }
+        }
+        if let count = collaborators {
+          Button(Icon(count > 0 ? .groupFill : .group))
+            .iconOnly()
+            .style(.plain)
+            .tint(count > 0 ? .accent : .neutral)
+            .disabled(disabled || count >= MAX_POST_COLLABORATORS)
+            .label(String(localized: "collab.inviteCollaborators", defaultValue: "Invite collaborators"))
+            .testID("compose-collaborators")
+            .onPress { onCollaborators() }
+        }
+        if laneEligible {
+          Button(Icon(.nodeTree))
+            .iconOnly()
+            .style(.plain)
+            .tint(hasLane ? .accent : .neutral)
+            .disabled(disabled)
+            .label(String(localized: "lanes.compose.choose", defaultValue: "Choose a lane"))
+            .testID("compose-lane")
+            .onPress { onLane() }
+        }
+        // The place, last on the row (`onLocationPress`): a spinner while it is read.
+        Button(Icon(.mapPin))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasLocation ? .accent : .neutral)
+          .disabled(disabled)
+          .loading(locating)
+          .label(String(localized: "compose.toolbar.location", defaultValue: "Add your location"))
+          .testID("compose-location")
+          .onPress { onLocation() }
+      }
+      .padding(.vertical, .sm)
+      .padding(.trailing, .lg)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+    .keyboardTaps(.handled)
+  }
+}
+
+/// The box's files, in the author's order, in a row that scrolls sideways (`attachmentOrder.map`).
+struct ComposeMediaRow: View {
+  let store: ComposeStore
+  let box: ComposeBox
+  let onDescribe: (ComposeMedia) -> Void
+
+  var body: some View {
+    let keys = composeOrder(box).filter { $0.hasPrefix("media:") }
+    ScrollArea {
+      HStack(alignment: .top, spacing: .md) {
+        for (index, key) in keys.enumerated() {
+          if let media = box.media.first(where: { composeMediaKey($0.id) == key }) {
+            ComposeMediaCard(
+              media: media,
+              url: store.mediaURLs[media.id] ?? "",
+              index: index,
+              total: keys.count,
+              onMove: { left in store.moveCard(box.id, key, left: left) },
+              onRemove: { store.removeMedia(box.id, media.id) },
+              onDescribe: { onDescribe(media) },
+            )
+            .id(key)
+          }
+        }
+      }
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+  }
+}
+
+/// A round control over a card (`AttachmentCarouselItem`'s buttons): Bloom's Button, glass and round over the media, its glyph 14.
+struct ComposeCardButton: View {
+  let icon: Glyph
+  let label: String
+  var disabled: Bool = false
+  let onPress: () -> Void
+
+  var body: some View {
+    Button(Icon(icon).size("14"))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .size(.compact)
+      .disabled(disabled)
+      .label(label)
+      .onPress { onPress() }
+  }
+}
+
+/// One file's card (`AttachmentCarouselItem` around `ComposeMediaPreview`): 280 by 180, its corner 15 and a hairline, the picture
+/// (or the video, looping and muted) filling it; × at the top end, ALT at the foot's start (an image's, raised over the arrows
+/// when there are several), and the arrows that move it.
+struct ComposeMediaCard: View {
+  let media: ComposeMedia
+  let url: String
+  let index: Int
+  let total: Int
+  let onMove: (Bool) -> Void
+  let onRemove: () -> Void
+  let onDescribe: () -> Void
+
+  var body: some View {
+    ZStack {
+      if url.isEmpty {
+        Skeleton("box").frame(width: .full, height: .full)
+      } else if media.kind == .image {
+        Image(url).contentFit(.cover).frame(width: .full, height: .full)
+      } else if let stream = URL.parse(url) {
+        Video(url: stream).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .none) {
+          Spacer()
+          ComposeCardButton(icon: .close, label: String.common(.remove), onPress: onRemove)
+        }
+        Spacer()
+        if media.kind == .image {
+          // The ALT pill (`ComposeAltButton`): filled in the primary once the image is described.
+          Card {
+            HStack(alignment: .center, spacing: .xxs) {
+              if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
+              Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+            }
+            .padding(.horizontal, "6")
+            .padding(.vertical, .xxs)
+            .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
+            .corner(.xs)
+            .padding(.bottom, total > 1 ? .sm : .none)
+          }
+          .style(.plain)
+          .label(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
+          .onPress { onDescribe() }
+        }
+        if total > 1 {
+          HStack(alignment: .center, spacing: .none) {
+            ComposeCardButton(icon: .arrowLeft, label: String(localized: "common.moveLeft", defaultValue: "Move left"), disabled: index == 0, onPress: { onMove(true) })
+            Spacer()
+            ComposeCardButton(icon: .arrowRightS, label: String(localized: "common.moveRight", defaultValue: "Move right"), disabled: index == total - 1, onPress: { onMove(false) })
+          }
+        }
+      }
+      .padding(.all, .sm)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: COMPOSE_CARD_WIDTH, height: COMPOSE_CARD_HEIGHT)
+    .background(.mutedFill)
+    .corner("15")
+    .border(.border, .thin)
+    .clipped()
+  }
+}
+
+/// "1 day", "3 days" (`compose.poll.days`).
+func composePollDays(_ n: Int) -> String {
+  String(localized: "compose.poll.days", count: n, args: ["count": "\(n)"], defaultValue: n == 1 ? "{count} day" : "{count} days")
+}
+
+/// The poll editor (`PollCreator`): "Create a poll" and its ×, the question (200 at most, its count), the options (two to four,
+/// each numbered, a third or fourth removable), "Add option", the length, and the hint, in a card 12 in and a hairline.
+struct ComposePollCreator: View {
+  let store: ComposeStore
+  let box: ComposeBox
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .none) {
+        HStack(alignment: .center, spacing: "6") {
+          Icon(.barChartHorizontal).size("18").foregroundStyle(.primary)
+          Text(String(localized: "compose.poll.create", defaultValue: "Create a poll")).font(.md).weight(.bold)
+        }
+        Spacer()
+        Button(Icon(.close))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .size(.compact)
+          .label(String.common(.remove))
+          .onPress { store.removePoll(box.id) }
+      }
+      .frame(width: .full)
+      .padding(.bottom, "10")
+      TextEditor(
+        Binding(get: box.pollTitle, set: { value in store.setPollTitle(box.id, value) }),
+        String(localized: "compose.poll.question", defaultValue: "Poll question"),
+      )
+      .placeholder(String(localized: "compose.poll.question", defaultValue: "Poll question"))
+      .maxLength(200)
+      .rows(1)
+      .autoResize(4)
+      .frame(width: .full)
+      .padding(.bottom, "10")
+      VStack(alignment: .leading, spacing: .sm) {
+        for (index, option) in box.pollOptions.enumerated() {
+          HStack(alignment: .center, spacing: .sm) {
+            VStack(alignment: .center, spacing: .none) { Text("\(index + 1)").font(.xs).weight(.bold).foregroundStyle(.muted) }
+              .frame(width: COMPOSE_BADGE, height: COMPOSE_BADGE)
+              .background(.mutedFill)
+              .corner(.full)
+              .shrink(.never)
+            TextField(
+              Binding(get: option, set: { value in store.setPollOption(box.id, index, value) }),
+              String(localized: "compose.poll.option", args: ["index": "\(index + 1)"], defaultValue: "Option {index}"),
+            )
+            .maxLength(50)
+            .grow()
+            .shrink(.normal)
+            if box.pollOptions.count > COMPOSE_POLL_MIN_OPTIONS {
+              Button(Icon(.close))
+                .iconOnly()
+                .style(.plain)
+                .tint(.neutral)
+                .size(.compact)
+                .label(String.common(.remove))
+                .onPress { store.removePollOption(box.id, index) }
+            }
+          }
+          .frame(width: .full)
+          .id(index)
+        }
+      }
+      .frame(width: .full)
+      .padding(.bottom, .sm)
+      if box.pollOptions.count < COMPOSE_POLL_MAX_OPTIONS {
+        Card {
+          HStack(alignment: .center, spacing: .sm) {
+            VStack(alignment: .center, spacing: .none) { Icon(.add).size(.sm).foregroundStyle(.primary) }
+              .frame(width: COMPOSE_BADGE, height: COMPOSE_BADGE)
+              .background(.mutedFill)
+              .corner(.full)
+            Text(String(localized: "compose.poll.addOption", defaultValue: "Add option")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+          }
+          .padding(.vertical, "10")
+          .padding(.horizontal, .md)
+          .frame(width: .full)
+          .border(.border, .thin)
+          .corner("10")
+          .padding(.bottom, "6")
+        }
+        .style(.plain)
+        .frame(width: .full)
+        .label(String(localized: "compose.poll.addOption", defaultValue: "Add option"))
+        .onPress { store.addPollOption(box.id) }
+      }
+      VStack(alignment: .leading, spacing: "6") {
+        Text(String(localized: "compose.poll.duration", defaultValue: "Poll length")).font(.xs).weight(.semibold).foregroundStyle(.muted)
+        // The offered lengths, written out (the DOM draws a `Segmented`'s options as its direct children).
+        Segmented(
+          Binding(get: "\(box.pollDays)", set: { value in store.setPollDays(box.id, Int(value) ?? COMPOSE_POLL_DAYS) }),
+          Option("1", composePollDays(1)),
+          Option("3", composePollDays(3)),
+          Option("7", composePollDays(7)),
+          Option("14", composePollDays(14)),
+        )
+        .frame(width: .full)
+        .label(String(localized: "compose.poll.duration", defaultValue: "Poll length"))
+        .size(.sm)
+      }
+      .padding(.vertical, .sm)
+      Text(
+        box.pollOptions.count == COMPOSE_POLL_MIN_OPTIONS
+          ? String(localized: "compose.poll.addMoreOptions", defaultValue: "Add up to 2 more options")
+          : String(localized: "compose.poll.minOptions", defaultValue: "Minimum 2 options required"),
+      )
+      .font("11")
+      .foregroundStyle(.textTertiary)
+      .padding(.top, .xxs)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+}
+
+/// The quoted post (`QuoteCard`): the author's 28 avatar, name and handle, three lines of the text, and its × at the top end; a
+/// skeleton row while it is read.
+struct ComposeQuoteCard: View {
+  let post: HydratedPost?
+  let loading: Bool
+  let onDismiss: () -> Void
+
+  var body: some View {
+    if loading {
+      VStack(alignment: .leading, spacing: .sm) {
+        SkeletonGroup {
+          HStack(alignment: .top, spacing: "10") {
+            Skeleton("circle").frame(width: "28", height: "28")
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("box").frame(width: "48%", height: COMPOSE_SKELETON_LINE).corner("6")
+              Skeleton("box").frame(width: .full, height: COMPOSE_SKELETON_LINE).corner("6")
+            }
+            .grow()
+          }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .border(.border, .thin)
+      .corner(.lg)
+    } else if let quoted = post {
+      let name = (quoted.user.name.displayName ?? "").trimmed()
+      let handle = postHandle(quoted.user)
+      let text = postReaderText(quoted.content.text ?? "")
+      HStack(alignment: .top, spacing: "10") {
+        Avatar(oxyImageURL(quoted.user.avatar, variant: "thumb") ?? "", { name: name.isEmpty ? handle : name }).frame(width: "28", height: "28")
+        VStack(alignment: .leading, spacing: .xs) {
+          HStack(alignment: .center, spacing: .xs) {
+            if !name.isEmpty { Text(name).font(.sm).weight(.semibold).lineLimit(1).shrink(.normal) }
+            if !handle.isEmpty { Text("@\(handle)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.first) }
+          }
+          if !text.isEmpty { Text(text).font(.sm).lineLimit(3) }
+        }
+        .grow()
+        .shrink(.normal)
+        ComposeCardButton(
+          icon: .close,
+          label: String(localized: "compose.quote.dismiss", defaultValue: "Remove quoted post"),
+          onPress: onDismiss,
+        )
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .border(.border, .thin)
+      .corner(.lg)
+    }
+  }
+}
+
+/// Each post's own settings in Beast mode (`InteractionSettingsPills`): who can interact and the warning, as small pills.
+struct ComposeInteractionPills: View {
+  let box: ComposeBox
+  let onReplySettings: ([ReplyPermission], Bool) -> Void
+  let onWarning: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      ComposeReplySettingsMenu(replyPermission: box.replyPermission, quotesDisabled: box.quotesDisabled, size: .sm, onChange: onReplySettings)
+      ComposeWarningChip(on: box.sensitive, size: .sm, onPress: onWarning)
+    }
+    .padding(.vertical, .xs)
+  }
+}
+
+/// When the batch goes out (the footer's first chip): "Now", or the time short, the filled clock once set.
+struct ComposeScheduleChip: View {
+  let scheduledAt: Date?
+  let disabled: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Chip(
+      Icon(scheduledAt != none ? .timeFill : .time),
+      Text(scheduledAt.map { composeScheduleLabel($0) } ?? String(localized: "compose.schedule.now", defaultValue: "Now")),
+      Icon(.arrowDownS),
+    )
+    .size(.xl)
+    .style(.subtle)
+    .selected(scheduledAt != none)
+    .disabled(disabled)
+    .label(String(localized: "compose.schedule.a11y", defaultValue: "Schedule this post"))
+    .onPress { onPress() }
+  }
+}
+
+/// Who can see it (`AudienceMenu`): everyone, or only the people it mentions.
+struct ComposeAudienceMenu: View {
+  let audience: ComposeAudience
+  let disabled: Bool
+  let onChange: (ComposeAudience) -> Void
+
+  var body: some View {
+    let direct = audience == .direct
+    let label = String(localized: "compose.audience.title", defaultValue: "Who can see this post")
+    Menu(
+      Chip(
+        Icon(direct ? .lock : .earth),
+        Text(
+          direct
+            ? String(localized: "privateMentions.badge", defaultValue: "Private mention")
+            : String(localized: "compose.audience.public", defaultValue: "Everyone"),
+        ),
+        Icon(.arrowDownS),
+      )
+      .size(.xl)
+      .style(.subtle)
+      .selected(direct)
+      .disabled(disabled)
+      .testID("compose-audience"),
+    ) {
+      Section {
+        Item(String(localized: "compose.audience.public", defaultValue: "Everyone")).tag("public")
+        Item(String(localized: "compose.audience.direct", defaultValue: "Private mention: only the people you mention")).tag("direct")
+      }
+      .selection(Binding(get: audience.rawValue, set: { value in onChange(value == "direct" ? .direct : .everyone) }))
+    }
+    .menuStyle(.dropdown)
+    .label(label)
+  }
+}
+
+/// Who can reply and whether it may be quoted (`ReplySettingsMenu` and its items): anyone or nobody, then the audiences, then
+/// quotes; every row keeps the menu open, so several are chosen in one visit.
+struct ComposeReplySettingsMenu: View {
+  let replyPermission: [ReplyPermission]
+  let quotesDisabled: Bool
+  let size: ChipSize
+  let onChange: ([ReplyPermission], Bool) -> Void
+
+  var body: some View {
+    let anyone = replyPermission.contains(.anyone) && !quotesDisabled
+    Menu(
+      Chip(
+        Icon(anyone ? .earth : .group),
+        Text(
+          anyone
+            ? String(localized: "compose.replySettings.anyoneCanInteract", defaultValue: "Anyone can interact")
+            : String(localized: "compose.replySettings.limited", defaultValue: "Interaction limited"),
+        ),
+        Icon(.arrowDownS),
+      )
+      .size(size)
+      .style(.subtle),
+    ) {
+      Section {
+        Item(String(localized: "compose.replySettings.anyone", defaultValue: "Anyone")).tag("anyone").keepOpen()
+        Item(String(localized: "compose.replySettings.nobody", defaultValue: "Nobody")).tag("nobody").keepOpen()
+      }
+      .selection(
+        Binding(
+          get: replyPermission.contains(.anyone) ? "anyone" : replyPermission.contains(.nobody) ? "nobody" : none,
+          set: { value in onChange([value == "nobody" ? .nobody : .anyone], quotesDisabled) },
+        ),
+      )
+      Divider()
+      Item(String(localized: "compose.replySettings.followers", defaultValue: "Your followers"))
+        .checked(replyPermission.contains(.followers))
+        .keepOpen()
+        .onPress { onChange(composeToggleAudience(replyPermission, .followers), quotesDisabled) }
+      Item(String(localized: "compose.replySettings.following", defaultValue: "People you follow"))
+        .checked(replyPermission.contains(.following))
+        .keepOpen()
+        .onPress { onChange(composeToggleAudience(replyPermission, .following), quotesDisabled) }
+      Item(String(localized: "compose.replySettings.mentioned", defaultValue: "People you mention"))
+        .checked(replyPermission.contains(.mentioned))
+        .keepOpen()
+        .onPress { onChange(composeToggleAudience(replyPermission, .mentioned), quotesDisabled) }
+      Divider()
+      Item(String(localized: "compose.replySettings.allowQuotes", defaultValue: "Allow quote posts"))
+        .checked(!quotesDisabled)
+        .keepOpen()
+        .onPress { onChange(replyPermission, !quotesDisabled) }
+    }
+    .menuStyle(.dropdown)
+    .label(String(localized: "compose.replySettings.title", defaultValue: "Post interaction settings"))
+  }
+}
+
+/// The content warning (`isSensitive`): "CW", "CW: On" in the error colour once on.
+struct ComposeWarningChip: View {
+  let on: Bool
+  let size: ChipSize
+  let onPress: () -> Void
+
+  var body: some View {
+    Chip(
+      Icon(on ? .alertFill : .alert),
+      Text(on ? String(localized: "compose.sensitive.on", defaultValue: "CW: On") : String(localized: "compose.sensitive.off", defaultValue: "CW")),
+    )
+    .size(size)
+    .style(.subtle)
+    .tint(on ? .danger : none)
+    .selected(on)
+    .onPress { onPress() }
+  }
+}
+
+/// Where the post was written (`LocationDisplay`): the pin and the place, its ×; "Getting location..." while it is read.
+struct ComposeLocationCard: View {
+  let location: ComposeLocation?
+  let locating: Bool
+  let onRemove: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.mapPin).size(.sm).foregroundStyle(.primary)
+      if locating {
+        Loading().size(.sm)
+        Text(String(localized: "compose.location.getting", defaultValue: "Getting location...")).font("14").weight(.medium).foregroundStyle(.muted).grow()
+      } else {
+        Text(location?.address ?? "").font("14").weight(.medium).grow()
+        ComposeCardButton(icon: .close, label: String(localized: "compose.location.removed", defaultValue: "Location removed"), onPress: onRemove)
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .border(.border, .thin)
+    .corner(.sm)
+  }
+}

@@ -1,0 +1,121 @@
+// What the watch page shares with the context panel beside it (`components/videos/videoContextRailState.ts`'s `useWatchDetails` and
+// `videoWarning.ts`'s `useRevealedVideos`): the post whose details the panel draws while the page is in front with the panel shown,
+// and the videos the reader chose to open behind their warning, which the player and the details read in different panels; and the
+// player's autoplay: whether the next suggestion plays when a video ends (kept across launches, on by default as YouTube's), and the
+// suggestion the page offers next (the first of the suggestions' chip in front); and where the player starts or is sent (a resume
+// point, a link's `?t=`, a time pressed in the description or a comment) and where it is now (Share's "Start at").
+
+import AppShell
+import MentionTypes
+
+@Observable
+public final class WatchState {
+  public static let shared = WatchState()
+
+  /// The post of the watch page in front, while its details are the context panel's (`usePublishWatchDetails`).
+  public private(set) var post: HydratedPost? = none
+  /// The videos opened behind their warning, for as long as their page stays (`revealVideo`, `concealVideo`).
+  public private(set) var revealed: [String] = []
+  /// Whether the next suggestion plays when a video ends (the player's autoplay switch).
+  public private(set) var autoplay: Bool = true
+  /// The suggestion offered after the video `nextFor` (the first of its suggestions' chip in front).
+  public private(set) var nextFor: String = ""
+  public private(set) var next: WatchSuggestion? = none
+  /// The suggestions of the chip in front, which the player's end screen offers when no next video counts down.
+  public private(set) var offered: [WatchSuggestion] = []
+
+  /// Where the player of the video `startFor` starts, or was sent since (`Video(…).startAt`), in seconds.
+  public private(set) var startFor: String = ""
+  public private(set) var startSeconds: Double = 0
+  /// Where the player of `positionFor` is now: read at a press (Share's "Start at"), never drawn, so it is not observed.
+  @ObservationIgnored public private(set) var positionFor: String = ""
+  @ObservationIgnored public private(set) var position: Double = 0
+  /// A press on the time already set moves the player again: the value it is given differs by a thousandth each time.
+  @ObservationIgnored private var nudged: Bool = false
+  /// The player of the video the page plays (`watchKey`) and which it is: the same for every build of the page, the dock's when it holds it.
+  @ObservationIgnored private var playerKey: String = ""
+  @ObservationIgnored private var current: VideoPlayer? = none
+
+  private let store = KeyValueStore(name: "mention.watch")
+
+  public init() {
+    if let saved = store.bool("autoplay") { autoplay = saved }
+  }
+
+  public func setAutoplay(_ on: Bool) {
+    autoplay = on
+    store.setBool(on, for: "autoplay")
+  }
+
+  /// The suggestions of the video `postId` offer `item` next (none: nothing to go to).
+  public func offerNext(_ postId: String, _ item: WatchSuggestion?) {
+    nextFor = postId
+    next = item
+  }
+
+  /// The suggestions of the video `postId` (the chip in front): the first is offered next, the first few at its end screen.
+  public func offerSuggestions(_ postId: String, _ items: [WatchSuggestion]) {
+    nextFor = postId
+    next = items.first
+    offered = items
+  }
+
+  /// The suggestions offered at the end of the video `postId`.
+  public func suggestionsAfter(_ postId: String) -> [WatchSuggestion] { nextFor == postId ? offered : [] }
+
+  /// The suggestion offered after the video `postId`, while its suggestions offer one.
+  public func nextAfter(_ postId: String) -> WatchSuggestion? { nextFor == postId ? next : none }
+
+  /// The page publishes its post when its details move to the panel. (Written through methods: an assignment through `.shared`
+  /// from another module is dropped by the compiler.)
+  public func publish(_ next: HydratedPost) { post = next }
+
+  /// The page that goes takes its post away, unless another page has already published its own.
+  public func withdraw(_ id: String) {
+    if post?.id == id { post = none }
+  }
+
+  /// The player of the video `key` (`watchKey`): the one the shell's dock keeps for it (the page coming back to the video playing on in the
+  /// dock), else the page's own, made once.
+  public func player(_ key: String, _ url: URL) -> VideoPlayer {
+    if key == playerKey, let made = current { return made }
+    let made = MediaDock.shared.kept(key) ?? VideoPlayer(url: url)
+    playerKey = key
+    current = made
+    return made
+  }
+
+  /// The video `postId` starts at `seconds` as its page opens: a link's time (`?t=`), else where the reader stopped.
+  public func begin(_ postId: String, at seconds: Double) {
+    startFor = postId
+    startSeconds = seconds
+  }
+
+  /// A time pressed (the description's, a reply's): the player of `postId` moves there, playing or not.
+  public func seek(_ postId: String, to seconds: Double) {
+    nudged = !nudged
+    startFor = postId
+    startSeconds = max(0, seconds) + (nudged ? 0.001 : 0)
+  }
+
+  /// Where the player of `postId` starts (0: the beginning).
+  public func startAt(_ postId: String) -> Double { startFor == postId ? startSeconds : 0 }
+
+  /// The player of `postId` is at `seconds` (`.onTimeUpdate`).
+  public func playing(_ postId: String, at seconds: Double) {
+    positionFor = postId
+    position = seconds
+  }
+
+  /// Where the player of `postId` is now, 0 when it has not played.
+  public func positionOf(_ postId: String) -> Double { positionFor == postId ? position : 0 }
+
+  public func isRevealed(_ id: String) -> Bool { revealed.contains(id) }
+
+  public func reveal(_ id: String) {
+    if !revealed.contains(id) { revealed = revealed + [id] }
+  }
+
+  /// Consent lasts as long as the page, for this reader.
+  public func conceal(_ id: String) { revealed = revealed.filter { $0 != id } }
+}

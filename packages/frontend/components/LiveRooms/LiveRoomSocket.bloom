@@ -1,0 +1,65 @@
+// Syra's room socket (`@syra.fm/sdk`'s `RoomSocketService`, socket.io-client on `wss://api.syra.fm/rooms`): the namespace `/rooms` on
+// Bloom's one connection to Syra (`SocketIOClient.shared(syraSocketBase)`, which speaks the protocol, reconnects and hands the session's
+// bearer as each connection's `auth: { token }`, as the SDK's `connectWithOxy` does). Here are the room's own words: the events it
+// sends, its participants, the LiveKit grant.
+
+import Core
+
+/// Syra's socket server (`SYRA_SOCKET_URL`).
+public let syraSocketBase = "wss://api.syra.fm"
+
+/// The namespace of the rooms' control plane (roles, speaker requests, mute state).
+public let LIVE_ROOM_NAMESPACE = "/rooms"
+
+/// The room's events a joined reader listens to (`RoomSocketService`'s listeners).
+public let LIVE_ROOM_EVENTS = [
+  "room:participants:update", "room:participant:mute", "speaker:request:received", "speaker:removed", "room:ended",
+  "room:stream:started", "room:stream:stopped", "room:recording:started", "room:recording:stopped",
+]
+
+/// An event the server emitted: its name and its first argument.
+public struct LiveRoomSocketEvent: Equatable {
+  public let name: String
+  public var payload: JSONValue? = none
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.name == b.name && JSON.stringify(a.payload ?? JSONValue.null) == JSON.stringify(b.payload ?? JSONValue.null)
+  }
+}
+
+/// A person in a room as the control plane knows them (`RoomParticipant`): their id, their role (`host`, `speaker` or `listener`) and
+/// whether they are muted.
+public struct LiveRoomParticipant: Equatable {
+  public let userId: String
+  public var role: String = "listener"
+  public var isMuted: Bool = true
+}
+
+/// The participants of `room:participants:update` or of the join's answer; one that does not parse is left out.
+public func parseLiveRoomParticipants(_ value: JSONValue?) -> [LiveRoomParticipant] {
+  (value?.array ?? []).compactMap { row in
+    guard let person = row.object, let id = person["userId"]?.string else { return none }
+    let role = person["role"]?.string ?? "listener"
+    return LiveRoomParticipant(
+      userId: id,
+      role: role == "host" || role == "speaker" ? role : "listener",
+      isMuted: person["isMuted"]?.bool ?? true,
+    )
+  }
+}
+
+/// The LiveKit grant `POST /rooms/:id/token` answers (`{ token, url }`); none when either is missing.
+public struct LiveRoomAudioGrant: Equatable {
+  public let token: String
+  public let url: String
+}
+
+public func parseLiveRoomAudioGrant(_ body: JSONValue?) -> LiveRoomAudioGrant? {
+  guard let token = body?["token"]?.string, !token.isEmpty, let url = body?["url"]?.string, !url.isEmpty else { return none }
+  return LiveRoomAudioGrant(token: token, url: url)
+}
+
+/// `getRoomToken`: `POST /rooms/:id/token` on Syra, the participant's LiveKit token and the server's URL.
+public func liveRoomTokenRequest(_ id: String) -> LiveRoomRequest {
+  LiveRoomRequest(method: HTTPMethod.post, path: "/rooms/\(percentEncoded(id))/token")
+}

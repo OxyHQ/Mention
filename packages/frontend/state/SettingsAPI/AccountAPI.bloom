@@ -1,0 +1,370 @@
+// What the account and app pages of Settings send and read, as data (the tests read them): the data export (`services/dataExportService.ts`),
+// the boost withdrawals of Account (`BoostWithdrawalSettings.tsx`, `BoostControls.tsx`), Mention Plus (`pages/plus.bloom`,
+// `lib/payments/plusSettings.ts`, `plusBilling.ts`, `useMentionPlusAccess.ts`), the shop (`StorefrontSettings.tsx`, `services/commerceService.ts`),
+// the gold reputation check (`GoldCheckSettings.bloom`, `useReputationCheck.ts`), the account's colour and theme (oxy's `useAccountColorSave`,
+// `useAccountThemeControls`) and the profile header (`BannerSection.bloom`).
+
+import Core
+import ViewerSettings
+
+/// One request of these pages, as data: which API (`oxy`: Oxy's, else Mention's), the method, the path, the query and the body.
+public struct AccountSettingsRequest: Equatable {
+  public var oxy: Bool = false
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+// MARK: - Data export
+
+/// `POST /profile/export` (`fetchDataExport`): everything Mention holds that the viewer wrote or chose, as newline-delimited JSON.
+public func dataExportRequest() -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.post, path: "/profile/export")
+}
+
+/// Whether an export is whole: the server writes the settings record last, so a body whose last line is not it was cut off.
+public func dataExportComplete(_ text: String) -> Bool {
+  let lines = text.trimmed().components(separatedBy: "\n")
+  return (lines.last ?? "").hasPrefix("{\"type\":\"settings\"")
+}
+
+// MARK: - Boost withdrawals
+
+/// One of the viewer's boost contributions that can still be withdrawn (`WithdrawableContribution`).
+public struct WithdrawableContribution: Equatable {
+  public let id: String
+  public let amount: Double
+  public let currency: String
+  public let contributedAt: String
+}
+
+/// A page of them (`WithdrawableBoostPage`) and the cursor of the next.
+public struct WithdrawableBoostPage: Equatable {
+  public var contributions: [WithdrawableContribution] = []
+  public var nextCursor: String? = none
+}
+
+/// `GET /posts/boost/contributions/withdrawable`, after `cursor` when given.
+public func boostWithdrawalsRequest(cursor: String? = none) -> AccountSettingsRequest {
+  var query: [String: String] = [:]
+  if let c = cursor { query["cursor"] = c }
+  return AccountSettingsRequest(method: HTTPMethod.get, path: "/posts/boost/contributions/withdrawable", query: query)
+}
+
+/// `POST /posts/boost/contributions/:id/withdrawal`.
+public func boostWithdrawRequest(_ contributionId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.post, path: "/posts/boost/contributions/\(percentEncoded(contributionId))/withdrawal")
+}
+
+/// The page an answer holds (in the API's `{ data }` envelope or not).
+public func withdrawableBoostPage(_ body: JSONValue?) -> WithdrawableBoostPage {
+  let doc = body?["data"]?.object != none ? body?["data"] : body
+  var page = WithdrawableBoostPage()
+  for item in doc?["withdrawableContributions"]?.array ?? [] {
+    guard let id = item["id"]?.string, let currency = item["currency"]?.string else { continue }
+    page.contributions.append(
+      WithdrawableContribution(
+        id: id,
+        amount: item["amount"]?.number ?? 0.0,
+        currency: currency,
+        contributedAt: item["contributedAt"]?.string ?? "",
+      ),
+    )
+  }
+  page.nextCursor = doc?["withdrawalsNextCursor"]?.string
+  return page
+}
+
+/// What a refused withdrawal says (`promotion.withdrawUnavailable` for a 503 or `payment_unavailable`, else `promotion.withdrawFailed`).
+public func boostWithdrawFailureKey(status: Int, code: String?) -> String {
+  status == 503 || code == "payment_unavailable" ? "withdrawUnavailable" : "withdrawFailed"
+}
+
+// MARK: - Mention Plus
+
+/// The offers that are Mention Plus (`mentionOfferIds`).
+public let MENTION_PLUS_OFFER_IDS: [String] = ["mention_plus_monthly", "mention_plus_annual"]
+/// Mention Plus as a product and its capability (`MENTION_PLUS_PRODUCT_ID`, `MENTION_PLUS_CAPABILITY_KEY`).
+public let MENTION_PLUS_PRODUCT_ID = "mention"
+public let MENTION_PLUS_CAPABILITY_KEY = "plus"
+
+/// One named commercial source (`ProductSubscriptionSummary`), as much of it as the page reads.
+public struct PlusSubscription: Equatable {
+  public let sourceId: String
+  public var status: String = ""
+  public var canCancel: Bool = false
+  public var cancelAtPeriodEnd: Bool = false
+  public var periodEnd: String = ""
+  /// The current offer (`offers.at(-1)`): its display name, id, origin and products.
+  public var offerName: String? = none
+  public var offerId: String = ""
+  public var offerOrigin: String = ""
+  public var offerProducts: [String] = []
+}
+
+/// One withdrawal the viewer may ask for or asked for (`requestedAt`).
+public struct PlusWithdrawal: Equatable {
+  public let sourceId: String
+  public var requestedAt: String? = none
+}
+
+/// `GET /billing/product-subscriptions?expectedSubjectAccountId=` on Oxy (`billing.productSubscriptions(accountId)`).
+public func plusSubscriptionsRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    oxy: true,
+    method: HTTPMethod.get,
+    path: "/billing/product-subscriptions",
+    query: ["expectedSubjectAccountId": accountId],
+  )
+}
+
+/// `GET /billing/mention-plus/withdrawals?expectedSubjectAccountId=` on Oxy (`getPlusWithdrawals`).
+public func plusWithdrawalsRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    oxy: true,
+    method: HTTPMethod.get,
+    path: "/billing/mention-plus/withdrawals",
+    query: ["expectedSubjectAccountId": accountId],
+  )
+}
+
+/// `POST /billing/product-subscriptions/cancel` on Oxy (`cancelProductSubscriptionWithStatus`): the source, the request's id (kept across
+/// retries) and the account it must belong to.
+public func plusCancelRequest(_ sourceId: String, accountId: String, actionId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    oxy: true,
+    method: HTTPMethod.post,
+    path: "/billing/product-subscriptions/cancel",
+    body: jsonObject([
+      "sourceId": String.encode(sourceId),
+      "actionId": String.encode(actionId),
+      "expectedSubjectAccountId": String.encode(accountId),
+    ]),
+  )
+}
+
+/// `POST /billing/mention-plus/withdrawals` on Oxy (`withdrawPlus`).
+public func plusWithdrawRequest(_ accountId: String, sourceId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    oxy: true,
+    method: HTTPMethod.post,
+    path: "/billing/mention-plus/withdrawals",
+    body: jsonObject(["expectedSubjectAccountId": String.encode(accountId), "sourceId": String.encode(sourceId)]),
+  )
+}
+
+/// `GET /v1/products/mention/access/:accountId` on Oxy (`billing.productAccess`): whether the viewer holds Plus.
+public func plusAccessRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    oxy: true,
+    method: HTTPMethod.get,
+    path: "/v1/products/\(percentEncoded(MENTION_PLUS_PRODUCT_ID))/access/\(percentEncoded(accountId))",
+  )
+}
+
+/// Whether an access answer for `accountId` grants Plus (`includesPlus`): none when it is another account's or product's ("Account changed").
+public func plusAccessGranted(_ body: JSONValue?, accountId: String) -> Bool? {
+  guard let doc = oxyPayload(body) else { return none }
+  if doc["subjectAccountId"]?.string != accountId || doc["productId"]?.string != MENTION_PLUS_PRODUCT_ID { return none }
+  for capability in doc["capabilities"]?.array ?? [] {
+    if capability["key"]?.string == MENTION_PLUS_CAPABILITY_KEY && !(capability["grantIds"]?.array ?? []).isEmpty { return true }
+  }
+  return false
+}
+
+/// The sources an answer lists (`{ subscriptions }`).
+public func plusSubscriptions(_ body: JSONValue?) -> [PlusSubscription] {
+  var sources: [PlusSubscription] = []
+  for item in oxyPayload(body)?["subscriptions"]?.array ?? [] {
+    guard let sourceId = item["sourceId"]?.string else { continue }
+    let offer = item["offers"]?.array?.last
+    sources.append(
+      PlusSubscription(
+        sourceId: sourceId,
+        status: item["status"]?.string ?? "",
+        canCancel: item["canCancel"]?.bool ?? false,
+        cancelAtPeriodEnd: item["cancelAtPeriodEnd"]?.bool ?? false,
+        periodEnd: item["period"]?["end"]?.string ?? "",
+        offerName: offer?["displayName"]?.string,
+        offerId: offer?["offerId"]?.string ?? "",
+        offerOrigin: offer?["origin"]?.string ?? "",
+        offerProducts: (offer?["products"]?.array ?? []).compactMap { $0["id"]?.string },
+      ),
+    )
+  }
+  return sources
+}
+
+/// The withdrawals an answer lists (`{ withdrawals }`).
+public func plusWithdrawals(_ body: JSONValue?) -> [PlusWithdrawal] {
+  var list: [PlusWithdrawal] = []
+  for item in oxyPayload(body)?["withdrawals"]?.array ?? [] {
+    guard let sourceId = item["sourceId"]?.string else { continue }
+    list.append(PlusWithdrawal(sourceId: sourceId, requestedAt: item["requestedAt"]?.string))
+  }
+  return list
+}
+
+/// A subscription the viewer bought for themselves whose current offer is Mention Plus (`isMentionPlusSource`).
+public func isMentionPlusSource(_ source: PlusSubscription) -> Bool {
+  source.offerOrigin == "individual" && MENTION_PLUS_OFFER_IDS.contains(source.offerId)
+    && source.offerProducts.contains(MENTION_PLUS_PRODUCT_ID)
+}
+
+/// The sources the page lists: Mention Plus ones, less those canceled or expired unless a withdrawal is open for them.
+public func visiblePlusSources(_ sources: [PlusSubscription], _ withdrawals: [PlusWithdrawal]) -> [PlusSubscription] {
+  sources.filter { source in
+    isMentionPlusSource(source)
+      && (!["canceled", "incomplete_expired"].contains(source.status) || withdrawals.contains { $0.sourceId == source.sourceId })
+  }
+}
+
+/// Which line a subscription's row says (`plus.settings.<key>`): withdrawn, scheduled to end, renewing, or its plain status.
+public func plusDescriptionKey(_ source: PlusSubscription, scheduled: Bool, withdrawn: Bool) -> String {
+  if withdrawn { return "withdrawalReceived" }
+  if scheduled { return "canceled" }
+  if source.status == "active" || source.status == "trialing" { return "renews" }
+  return "status"
+}
+
+// MARK: - The shop
+
+/// What `GET /commerce/accounts/:id` says of an account's store (`StorefrontState`): its state and, available, the store's name.
+public struct StorefrontState: Equatable {
+  public let state: String
+  public var storeName: String = ""
+}
+
+/// The last 30 days of a store (`commerceService.metrics`).
+public struct StorefrontMetrics: Equatable {
+  public var minimumOpens: Int = 0
+  public var suppressed: Bool = false
+  public var opens: Int? = none
+  public var handoffs: Int? = none
+}
+
+/// `GET /commerce/accounts/:id`.
+public func storefrontReadRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.get, path: "/commerce/accounts/\(percentEncoded(accountId))")
+}
+
+/// `PUT /commerce/accounts/:id` `{ handle }` (the handle trimmed).
+public func storefrontConnectRequest(_ accountId: String, handle: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    method: HTTPMethod.put,
+    path: "/commerce/accounts/\(percentEncoded(accountId))",
+    body: jsonObject(["handle": String.encode(handle.trimmed())]),
+  )
+}
+
+/// `DELETE /commerce/accounts/:id`.
+public func storefrontDisconnectRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.delete, path: "/commerce/accounts/\(percentEncoded(accountId))")
+}
+
+/// `GET /commerce/metrics/stores/:id`.
+public func storefrontMetricsRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.get, path: "/commerce/metrics/stores/\(percentEncoded(accountId))")
+}
+
+/// The state an answer holds; none when it holds none.
+public func storefrontState(_ body: JSONValue?) -> StorefrontState? {
+  let doc = body?["data"]?["state"]?.string != none ? body?["data"] : body
+  guard let state = doc?["state"]?.string else { return none }
+  return StorefrontState(state: state, storeName: doc?["store"]?["name"]?.string ?? "")
+}
+
+/// The metrics an answer holds; none when it holds none.
+public func storefrontMetrics(_ body: JSONValue?) -> StorefrontMetrics? {
+  let doc = body?["data"]?["suppressed"] != none ? body?["data"] : body
+  guard let suppressed = doc?["suppressed"]?.bool else { return none }
+  return StorefrontMetrics(
+    minimumOpens: doc?["minimumOpens"]?.int ?? 0,
+    suppressed: suppressed,
+    opens: doc?["opens"]?.int,
+    handoffs: doc?["handoffs"]?.int,
+  )
+}
+
+// MARK: - Appearance
+
+/// The section of the viewer's settings document Appearance reads and writes.
+public let APPEARANCE_SECTION = "appearance"
+
+/// The reading preferences of Appearance, with the original's defaults (`postTextExpand ?? "default"`, `postReadMoreAction ?? "openPost"`,
+/// `collapseLongBio ?? true`).
+public struct AppearanceReading: Equatable {
+  public var postTextExpand: String = "default"
+  public var postReadMoreAction: String = "openPost"
+  public var collapseLongBio: Bool = true
+}
+
+/// The stored section over the defaults.
+public func appearanceReading(_ section: [String: JSONValue]) -> AppearanceReading {
+  AppearanceReading(
+    postTextExpand: section["postTextExpand"]?.string ?? "default",
+    postReadMoreAction: section["postReadMoreAction"]?.string ?? "openPost",
+    collapseLongBio: section["collapseLongBio"]?.bool ?? true,
+  )
+}
+
+/// What one choice saves (`updateMySettings({ appearance: { postTextExpand, postReadMoreAction, collapseLongBio } })`): the three fields together.
+public func appearanceReadingPatch(_ reading: AppearanceReading) -> [String: JSONValue] {
+  [
+    "postTextExpand": String.encode(reading.postTextExpand),
+    "postReadMoreAction": String.encode(reading.postReadMoreAction),
+    "collapseLongBio": Bool.encode(reading.collapseLongBio),
+  ]
+}
+
+/// The gold reputation check switch (`update({ goldReputationCheck })`): on unless the viewer turned it off.
+public func goldReputationCheckPatch(_ on: Bool) -> [String: JSONValue] {
+  ["goldReputationCheck": Bool.encode(on)]
+}
+
+/// `GET /profile/badge/:accountId` (`useReputationCheck`): whether the check is shown at all and whether the account wears gold.
+public func reputationBadgeRequest(_ accountId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.get, path: "/profile/badge/\(percentEncoded(accountId))")
+}
+
+/// Whether a badge answer says the check is enabled (in the API's `{ data }` envelope or not).
+public func reputationCheckEnabled(_ body: JSONValue?) -> Bool {
+  (body?["data"]?["enabled"] ?? body?["enabled"])?.bool ?? false
+}
+
+/// The reputation percentage Oxy serves on a user (`trustScoreOf`): an integer 0…100, none for anything else.
+public func trustScoreOf(_ raw: JSONValue?) -> Int? {
+  guard let value = raw?["trustScore"]?.int else { return none }
+  return value >= 0 && value <= 100 ? value : none
+}
+
+/// The account's colour mode as its portable theme stores it (`toPortableMode`): light, dark, else system.
+public func portableThemeMode(_ mode: String) -> String {
+  mode == "light" || mode == "dark" ? mode : "system"
+}
+
+/// `PUT /users/me` on Oxy for the account's colour (`useAccountColorSave`'s `saveColor`): `color` and the portable theme together, the
+/// account's mode kept.
+public func accountColorUpdate(_ name: String, mode: String) -> JSONValue {
+  jsonObject([
+    "color": String.encode(name),
+    "themePreference": jsonObject(["mode": String.encode(portableThemeMode(mode)), "colorPreset": String.encode(name)]),
+  ])
+}
+
+/// `PUT /users/me` on Oxy for the account's theme (`useAccountThemeControls`' `persist`): its mode and colour.
+public func accountThemeUpdate(mode: String, colorPreset: String) -> JSONValue {
+  jsonObject(["themePreference": jsonObject(["mode": String.encode(portableThemeMode(mode)), "colorPreset": String.encode(colorPreset)])])
+}
+
+// MARK: - Profile header
+
+/// `PUT /profile/settings` `{ profileHeaderImage }` (`updateMySettings`): the banner's file id, `""` removing it.
+public func profileHeaderImageRequest(_ fileId: String) -> AccountSettingsRequest {
+  AccountSettingsRequest(
+    method: HTTPMethod.put,
+    path: "/profile/settings",
+    body: jsonObject(["profileHeaderImage": String.encode(fileId)]),
+  )
+}

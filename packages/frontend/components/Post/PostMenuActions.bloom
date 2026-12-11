@@ -1,0 +1,461 @@
+// What the rows of a post's ⋯ menu do (`postMenuActions.tsx`'s `buildPostMenuActions` and its submenus), bound once at the app's root for every
+// PostItem: each write is `PostEngagement`'s (the post changes at once wherever it is drawn and goes back if the server refuses), each asks first
+// where the original asks (delete, stop sharing, mute, mute a lane, a community's removal and ban), and each says how it went with the original's toast.
+// The sheets a row opens (Report, Post info) are the root's (`PostReportSheetHost`, `PostInfoSheetHost`), since the menu that opened them is gone once a row is chosen.
+
+import Core
+import MentionTypes
+import Payments
+import Session
+
+/// What the menu's rows need besides the post: the sheet a row opened, the reader's lanes ("Move to lane"), and whether the server offers "Show
+/// less like this" to this reader.
+@Observable
+@MainActor
+public final class PostMenuState {
+  public static let shared = PostMenuState()
+
+  /// The post being reported: its Report sheet is open while there is one.
+  public private(set) var reporting: HydratedPost? = none
+  /// The reader's own post whose Insights are open (`PostInsightsSheet`).
+  public private(set) var insightsPost: HydratedPost? = none
+  /// The person being added to or removed from the reader's lists (`AddToListSheet`).
+  public private(set) var listsPerson: PostUser? = none
+  /// The person being added to or removed from the reader's starter packs (`AddToStarterPackSheet`, a profile's menu).
+  public private(set) var starterPacksPerson: PostUser? = none
+  /// The promoted post whose "Post info" is open.
+  public private(set) var postInfo: PaidPromotion? = none
+  /// The reader's lanes (`usePublisherLanes`: `GET /lanes/mine`).
+  public private(set) var lanes: [LaneSummary] = []
+  /// `GET /posts/less-like-this/availability` for this reader.
+  public private(set) var lessLikeThis: Bool = false
+
+  public init() {}
+
+  /// Opens the Report sheet on `post`.
+  public func report(_ post: HydratedPost) {
+    reporting = post
+  }
+
+  /// Opens a promoted post's Post info.
+  public func showInfo(_ promotion: PaidPromotion?) {
+    guard let shown = promotion else { return }
+    postInfo = shown
+  }
+
+  /// Opens the Insights of the reader's own post (the menu's Insights, the focal post's action).
+  public func openInsights(_ post: HydratedPost) {
+    insightsPost = post
+  }
+
+  /// Opens "Add/remove from lists" for `person`.
+  public func openLists(_ person: PostUser) {
+    if person.id.isEmpty { return }
+    listsPerson = person
+  }
+
+  /// Opens "Add/remove from starter packs" for `person`.
+  public func openStarterPacks(_ person: PostUser) {
+    if person.id.isEmpty { return }
+    starterPacksPerson = person
+  }
+
+  /// Closes whichever sheet is open.
+  public func dismiss() {
+    reporting = none
+    postInfo = none
+    insightsPost = none
+    listsPerson = none
+    starterPacksPerson = none
+  }
+
+  /// What the rows read for the signed-in reader, once per account; signed out, nothing.
+  public func load(_ client: HTTPClient, signedIn: Bool) async {
+    if !signedIn {
+      lanes = []
+      lessLikeThis = false
+      return
+    }
+    lessLikeThis = await lessLikeThisAvailable(client)
+    do {
+      let body = try await client.send(.get, "/lanes/mine").json()
+      lanes = postMenuLanes(body)
+    } catch { lanes = [] }
+  }
+}
+
+/// The lanes of `GET /lanes/mine` (`{ data: Lane[] }`) as the menu lists them; one that does not decode is left out.
+public func postMenuLanes(_ body: JSONValue) -> [LaneSummary] {
+  var out: [LaneSummary] = []
+  for item in body["data"]?.array ?? body.array ?? [] {
+    if let lane = try? JSON.decode(LaneSummary.self, from: JSON.stringify(item)) {
+      out.append(lane)
+    }
+  }
+  return out
+}
+
+/// The author's name as the menu's words say it ("Mute @name").
+func postMenuWho(_ post: HydratedPost) -> String {
+  let handle = postHandle(post.user)
+  if !handle.isEmpty { return handle }
+  let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+  return named.isEmpty ? String(localized: "lists.addTo.thisUser", defaultValue: "this user") : named
+}
+
+/// A sheet a row opens, once the menu that was pressed has closed: opened in the same press, the menu's own closing dismissed it at once.
+func postMenuPresent(_ open: () -> Void) {
+  Task {
+    try? await sleep(for: .milliseconds(80.0))
+    open()
+  }
+}
+
+/// A write's toast: `done` when kept (none: silent), `failed` when refused.
+func postMenuSaid(_ kept: Bool, done: String?, failed: String) {
+  if kept {
+    if let text = done { toast(text, type: "success") }
+  } else {
+    toast(failed, type: "error")
+  }
+}
+
+/// Every row of the menu, bound at the root (`PostInteractionsBinder`'s menu half): the reader's own writes, the owner's, the moderator's, and the
+/// sheets. "Add community note" is CommunityNotes' (`communityNoteMenuHandlers`), bound over these.
+@MainActor
+public func postMenuEngagementHandlers() -> PostMenuHandlers {
+  let store = PostEngagement.shared
+  var handlers = PostMenuHandlers()
+    .binding(.save) { post in postToggleSave(post) }
+    .binding(.edit) { post in push(href: "/compose/edit/\(percentEncoded(post.id))") }
+    .binding(.postInfo) {
+      post in
+      postMenuPresent { PostMenuState.shared.showInfo(post.paidPromotion) }
+    }
+    .binding(.pin) { post in
+      let pinned = store.overlaid(post).metadata.isPinned ?? false
+      Task {
+        postMenuSaid(
+          await store.togglePin(post),
+          done: none,
+          failed: pinned ? String(
+            localized: "postActions.failedToUnpinPost",
+            defaultValue: "Failed to unpin post",
+          ) : String(localized: "postActions.failedToPinPost", defaultValue: "Failed to pin post"),
+        )
+      }
+    }
+    .binding(.hideCounts) {
+      post in
+      Task {
+        postMenuSaid(
+          await store.toggleHideCounts(post),
+          done: none,
+          failed: String(
+            localized: "postActions.failedToUpdateEngagement",
+            defaultValue: "Failed to update engagement count visibility",
+          ),
+        )
+      }
+    }
+    .binding(.stopSharing) {
+      post in
+      Task {
+        let sure = await confirm(
+          title: String(
+            localized: "collab.stopSharingTitle",
+            defaultValue: "Stop sharing this post?",
+          ),
+          message: String(
+            localized: "collab.stopSharingMessage",
+            defaultValue: "This post will be removed from your profile. Other collaborators can still see it.",
+          ),
+          confirmLabel: String(localized: "collab.stopSharing", defaultValue: "Stop sharing"),
+          cancelLabel: String(localized: "postActions.cancel", defaultValue: "Cancel"),
+          destructive: true,
+        )
+        if !sure { return }
+        postMenuSaid(
+          await store.stopSharing(post),
+          done: String(
+            localized: "collab.stopSharingSuccess",
+            defaultValue: "You stopped sharing this post",
+          ),
+          failed: String(
+            localized: "collab.stopSharingFailed",
+            defaultValue: "Failed to stop sharing",
+          ),
+        )
+      }
+    }
+    .binding(.delete) {
+      post in
+      Task {
+        let sure = await confirm(
+          title: String(localized: "postActions.deletePost", defaultValue: "Delete post"),
+          message: String(
+            localized: "postActions.deleteConfirmMessage",
+            defaultValue: "Are you sure you want to delete this post? This action cannot be undone.",
+          ),
+          confirmLabel: String(localized: "postActions.delete", defaultValue: "Delete"),
+          cancelLabel: String(localized: "postActions.cancel", defaultValue: "Cancel"),
+          destructive: true,
+        )
+        if !sure { return }
+        postMenuSaid(
+          await store.delete(post),
+          done: none,
+          failed: String(
+            localized: "postActions.failedToDeletePost",
+            defaultValue: "Failed to delete post",
+          ),
+        )
+      }
+    }
+    .bindingWithFeed(
+      .lessLikeThis,
+      { post, feed in
+        guard let source = feed else { return }
+        Task {
+          postMenuSaid(
+            await store.lessLikeThis(post, feed: source),
+            done: String(
+              localized: "postActions.lessLikeThisDone",
+              defaultValue: "Got it. Thanks for telling us.",
+            ),
+            failed: String(
+              localized: "postActions.lessLikeThisFailed",
+              defaultValue: "Could not save that. Try again.",
+            ),
+          )
+        }
+      },
+    )
+    .binding(.muteLane) { post in
+      guard let lane = post.lane else { return }
+      let who = postMenuWho(post)
+      Task {
+        let sure = await confirm(
+          title: String(
+            localized: "lanes.postActions.muteLane",
+            args: ["lane": lane.name, "username": who],
+            defaultValue: "Mute «{lane}» from @{username}",
+          ),
+          message: String(
+            localized: "lanes.postActions.muteLaneConfirm",
+            args: ["lane": lane.name, "username": who],
+            defaultValue: "Posts on «{lane}» stop appearing in your feeds. You keep following @{username}, and everything else they post still reaches you.",
+          ),
+          confirmLabel: String(localized: "postActions.mute", defaultValue: "Mute"),
+          cancelLabel: String(localized: "postActions.cancel", defaultValue: "Cancel"),
+        )
+        if !sure { return }
+        postMenuSaid(
+          await store.muteLane(post),
+          done: String(
+            localized: "lanes.postActions.laneMuted",
+            args: ["lane": lane.name],
+            defaultValue: "«{lane}» muted",
+          ),
+          failed: String(
+            localized: "lanes.postActions.muteLaneFailed",
+            defaultValue: "Failed to mute this lane",
+          ),
+        )
+      }
+    }
+    .binding(.muteUser) { post in
+      let who = postMenuWho(post)
+      if post.user.id.isEmpty {
+        toast(
+          String(localized: "postActions.unableToMuteUser", defaultValue: "Unable to mute user"),
+          type: "error",
+        )
+        return
+      }
+      Task {
+        let sure = await confirm(
+          title: String(
+            localized: "postActions.muteUser",
+            args: ["username": who],
+            defaultValue: "Mute @{username}",
+          ),
+          message: String(
+            localized: "postActions.muteConfirmMessage",
+            args: ["username": who],
+            defaultValue: "You won't see posts from @{username} in your timeline. You can unmute them later from settings.",
+          ),
+          confirmLabel: String(localized: "postActions.mute", defaultValue: "Mute"),
+          cancelLabel: String(localized: "postActions.cancel", defaultValue: "Cancel"),
+        )
+        if !sure { return }
+        postMenuSaid(
+          await store.muteAuthor(post),
+          done: String(
+            localized: "postActions.userMuted",
+            args: ["username": who],
+            defaultValue: "@{username} has been muted",
+          ),
+          failed: String(
+            localized: "postActions.failedToMuteUser",
+            defaultValue: "Failed to mute user",
+          ),
+        )
+      }
+    }
+    .binding(.report) { post in postMenuPresent { PostMenuState.shared.report(post) } }
+    .binding(.insights) { post in postMenuPresent { PostMenuState.shared.openInsights(post) } }
+    .binding(.addToList) { post in postMenuPresent { PostMenuState.shared.openLists(post.user) } }
+    .binding(.communityRemove) {
+      post in
+      Task {
+        let sure = await confirm(
+          title: String(
+            localized: "communities.postActions.removeTitle",
+            defaultValue: "Remove this post from the community?",
+          ),
+          message: String(
+            localized: "communities.postActions.removeMessage",
+            defaultValue: "It stays on its author’s profile, but leaves the community and its members’ feeds, here and on the fediverse.",
+          ),
+          confirmLabel: String(
+            localized: "communities.postActions.removeConfirm",
+            defaultValue: "Remove",
+          ),
+          cancelLabel: String(localized: "postActions.cancel", defaultValue: "Cancel"),
+          destructive: true,
+        )
+        if !sure { return }
+        postMenuSaid(
+          await store.removeFromCommunity(post),
+          done: String(
+            localized: "communities.postActions.removed",
+            defaultValue: "Removed from the community",
+          ),
+          failed: String(
+            localized: "communities.postActions.removeFailed",
+            defaultValue: "Could not remove the post",
+          ),
+        )
+      }
+    }
+    .binding(.communityBan) { post in
+      let who = postMenuWho(post)
+      Task {
+        let sure = await confirm(
+          title: String(
+            localized: "communities.postActions.banTitle",
+            args: ["username": who],
+            defaultValue: "Ban @{username}?",
+          ),
+          message: String(
+            localized: "communities.postActions.banMessage",
+            defaultValue: "They can no longer post or reply in this community. What they already posted stays until you remove it.",
+          ),
+          confirmLabel: String(
+            localized: "communities.postActions.banConfirm",
+            defaultValue: "Ban",
+          ),
+          cancelLabel: String(localized: "postActions.cancel", defaultValue: "Cancel"),
+          destructive: true,
+        )
+        if !sure { return }
+        postMenuSaid(
+          await store.banFromCommunity(post),
+          done: String(
+            localized: "communities.postActions.banned",
+            defaultValue: "Banned from the community",
+          ),
+          failed: String(
+            localized: "communities.postActions.banFailed",
+            defaultValue: "Could not ban them",
+          ),
+        )
+      }
+    }
+  // "Move to lane" (`PostLaneSubmenu`): the reader's lanes, and Manage lanes.
+  var lanes = PostMenuLanes()
+  lanes.lanes = PostMenuState.shared.lanes
+  lanes.move = { post, laneId in
+    let lane = laneId.flatMap { id in PostMenuState.shared.lanes.first { l in l.id == id } }
+    Task {
+      postMenuSaid(
+        await store.moveToLane(post, lane),
+        done: none,
+        failed: String(
+          localized: "lanes.postActions.moveFailed",
+          defaultValue: "Failed to move this post",
+        ),
+      )
+    }
+  }
+  lanes.manage = { push(href: "/lanes") }
+  handlers.lanes = lanes
+  // "Reply options" (`PostReplySettingsSubmenu`): each change at once, back with its toast when refused.
+  var replies = PostMenuReplySettings()
+  replies.change = { post, permission, quotesOff in
+    let quotesChanged = (store.overlaid(post).metadata.quotesDisabled ?? false) != quotesOff
+    Task {
+      postMenuSaid(
+        await store.setReplySettings(post, permission, quotesDisabled: quotesOff),
+        done: none,
+        failed: quotesChanged ? String(
+          localized: "postActions.failedToUpdateQuoteSettings",
+          defaultValue: "Failed to update quote settings",
+        ) : String(
+          localized: "postActions.failedToUpdateReplyPermissions",
+          defaultValue: "Failed to update reply permissions",
+        ),
+      )
+    }
+  }
+  handlers.replySettings = replies
+  return handlers
+}
+
+/// The Report sheet a menu row opened, at the app's root (`.sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() })`): its write is
+/// `PostEngagement.report`, said with the original's toast.
+public struct PostReportSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let post = state.reporting {
+        ReportSheet(
+          onSubmit: { categories, details in
+            state.dismiss()
+            Task {
+              postMenuSaid(
+                await PostEngagement.shared.report(post, categories: categories, details: details),
+                done: String(
+                  localized: "postActions.thankYouReport",
+                  defaultValue: "Thank you for helping keep our community safe.",
+                ),
+                failed: String(
+                  localized: "postActions.failedToSubmitReport",
+                  defaultValue: "Failed to submit report. Please try again.",
+                ),
+              )
+            }
+          },
+          onClose: { state.dismiss() },
+        )
+      }
+    }
+    .label(String(localized: "postActions.reportPost", defaultValue: "Report post"))
+  }
+}
+
+/// A promoted post's "Post info" a menu row opened, at the app's root.
+public struct PostInfoSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let promotion = state.postInfo {
+        PostBoostInfo(promotion: promotion, onClose: { state.dismiss() })
+      }
+    }
+    .label(String(localized: "promotion.postInfo", defaultValue: "Post info"))
+  }
+}

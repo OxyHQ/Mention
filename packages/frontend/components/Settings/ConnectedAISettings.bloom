@@ -1,0 +1,159 @@
+// Connected AI (`pages/connected-ai.tsx`): the AI apps connected to the account.
+
+import Core
+import Home
+import Illustrations
+import OxyCore
+import OxyHost
+import Session
+import SettingsAPI
+import SettingsDialog
+
+/// What a refused revocation says when the server gives no reason.
+func revokeErrorLine() -> String {
+  String(localized: "mcp.connections.revokeError", defaultValue: "Couldn't revoke access. Please try again.")
+}
+
+/// Connected AI (`pages/connected-ai.tsx`): the AI connectors Oxy authorized for the account and bound to Mention's MCP server
+/// (`GET /auth/mcp/oauth/grants` on Oxy's API), each with when it was last used and Revoke (asked first, then
+/// `DELETE /auth/mcp/oauth/grants/:id` and the list read again). A list skeleton while it is read, the error with its retry when
+/// it fails, the empty state when there are none.
+public struct ConnectedAISettingsPage: View {
+  private let session = MentionSession.shared
+  @State private var connections: [ConnectedMcpClient] = []
+  @State private var loading = true
+  @State private var failed = false
+  /// The connector being revoked (`revokeMutation.variables` while pending): its row shows the inline spinner, every Revoke waits.
+  @State private var revoking: String? = none
+
+  /// Reads the connectors (`mcpClients()`, filtered to `MCP_RESOURCE_URL`).
+  func load() async {
+    if !session.signedIn {
+      connections = []
+      loading = false
+      return
+    }
+    let viewer = session.accountId
+    failed = false
+    let request = mcpClientsRequest()
+    do {
+      let payload = try authPayload(await session.account.send(request.method, request.path))
+      if viewer != session.accountId { return }
+      connections = connectedMcpClients(payload)
+    } catch {
+      if viewer != session.accountId || isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  /// Revoke (`handleRevoke`): asks, then revokes through Oxy; a success says so and reads the list again, a failure says why.
+  func revoke(_ connection: ConnectedMcpClient) {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "mcp.connections.revokeConfirm.title", defaultValue: "Revoke access?"),
+        message: String(
+          localized: "mcp.connections.revokeConfirm.message",
+          args: ["client": mcpConnectionLabel(connection)],
+          defaultValue: "{client} will no longer be able to access your Mention account until you authorize it again.",
+        ),
+        confirmLabel: String(localized: "mcp.connections.revoke", defaultValue: "Revoke"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !confirmed { return }
+      revoking = connection.id
+      let request = revokeMcpClientRequest(connection.id)
+      do {
+        let _ = try authPayload(await session.account.send(request.method, request.path))
+        revoking = none
+        toast(String(localized: "mcp.connections.revoked", defaultValue: "Access revoked"), type: "success")
+        await load()
+      } catch let failure as SignInFailure {
+        revoking = none
+        // `getErrorMessage(error, fallback)`: what the server said, else the page's line.
+        let reason = failure.detail ?? ""
+        toast(reason.isEmpty ? revokeErrorLine() : reason, type: "error")
+      } catch {
+        revoking = none
+        toast(revokeErrorLine(), type: "error")
+      }
+    }
+  }
+
+  /// A row's trailing control: the inline spinner while it is revoked, else Revoke (waiting while another is revoked).
+  func revokeControl(_ connection: ConnectedMcpClient) -> View {
+    if revoking == connection.id {
+      Loading().style(.inline).size(.sm)
+    } else {
+      Button(String(localized: "mcp.connections.revoke", defaultValue: "Revoke"))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.neutral)
+      .disabled(revoking != none)
+      .onPress { revoke(connection) }
+    }
+  }
+
+  func row(_ connection: ConnectedMcpClient) -> View {
+    GroupedSectionItem(mcpConnectionLabel(connection))
+    .wrapControl()
+    .description(mcpConnectionTimeLine(connection) ?? "")
+    .trailing(revokeControl(connection))
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SessionGateContent(
+        label: String(localized: "mcp.connections.signInRequired", defaultValue: "Sign in to manage connected apps"),
+        description: String(
+          localized: "mcp.connections.signInRequiredDesc",
+          defaultValue: "Sign in to review and revoke AI apps connected to your Mention account.",
+        ),
+        skeleton: SettingsSkeleton(),
+        beforeSignIn: { mentionSettings.close() },
+      ) {
+        if loading {
+          ListSkeleton()
+        } else if failed {
+          EmptyState(String(localized: "mcp.connections.loadError", defaultValue: "Couldn't load connected apps"))
+          .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
+          .description(String(localized: "common.tryAgain", defaultValue: "Try again"))
+          .action(
+            Button(String.common(.retry)).onPress {
+              Task {
+                loading = true
+                await load()
+              }
+            },
+          )
+        } else if connections.isEmpty {
+          EmptyState(String(localized: "mcp.connections.empty.title", defaultValue: "No connected apps"))
+          .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+          .description(
+            String(
+              localized: "mcp.connections.empty.description",
+              defaultValue: "AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.",
+            ),
+          )
+        } else {
+          SettingsSection(none) {
+            GroupedSection {
+              for connection in connections { row(connection).id(connection.id) }
+            }
+          }
+          .description(
+            String(
+              localized: "mcp.connections.footer",
+              defaultValue: "These apps can access your Mention account on your behalf. Revoke any you no longer use.",
+            ),
+          )
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") {
+      loading = true
+      await load()
+    }
+  }
+}

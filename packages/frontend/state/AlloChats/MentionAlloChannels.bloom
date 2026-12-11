@@ -1,0 +1,65 @@
+// Allo's channels inside Mention (Allo's ADR 0004): AlloSDK's `AlloChannels` over the reader's Oxy session, one per signed-in
+// account (and one signed out, which reads only the public channels). The screens are AlloSDK's; `/channels` and
+// `/channels/<handle>` only place them. A channel's admins are the operators of its Oxy account, so the accounts a channel can
+// belong to are the reader and the accounts they operate (`GET /accounts`). Photos, videos and a channel's picture come from
+// the same file selector Mention's composer uses, Oxy services' FileManagementScreen over Oxy Files, made public because a
+// standard channel is read by anyone. One for Android, iOS and the web: standard channels need no chat device, so Mention
+// gives no private-channel maker yet.
+
+import AlloChannels
+import Core
+import OxyAccountCenter
+import OxyCore
+import OxyHost
+import Session
+import SettingsAPI
+
+/// The post picker's options: images and videos, several, public once picked.
+let MENTION_CHANNEL_MEDIA_PICK = OxyFilePickOptions(multiSelect: true, maxSelection: 10, disabledMimeTypes: ["audio/", "application/"], defaultVisibility: "public")
+
+/// One picked Oxy file as a channel post's medium: its Oxy Cloud address (an image at its large rendition).
+public func mentionChannelMedium(_ file: OxyFile) -> AlloChannelMedia {
+  let kind = file.contentType.hasPrefix("image/") ? "image" : (file.contentType.hasPrefix("video/") ? "video" : "file")
+  let url = kind == "image" ? (oxyImageURL(file.id, variant: "w1280") ?? "") : "https://cloud.oxy.so/\(percentEncoded(file.id))"
+  return AlloChannelMedia(kind: kind, url: url, mime: file.contentType)
+}
+
+@MainActor
+public final class MentionAlloChannels {
+  public static let shared = MentionAlloChannels()
+
+  var held: [String: AlloChannels] = [:]
+
+  /// The reader's channels, the public reads signed out.
+  public func channels() -> AlloChannels {
+    let session = MentionSession.shared
+    let key = session.accountId ?? ""
+    if let channels = self.held[key] {
+      return channels
+    }
+    var host = AlloChannelsHost.http(readerId: session.accountId, authorization: { await session.account.authorization() })
+    if let reader = session.accountId {
+      host.operatedAccounts = {
+        let me = await session.profile
+        let you = AlloChannelOwner(id: reader, name: me?.displayName ?? me?.username ?? reader, handle: me?.username ?? "")
+        let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+        let others = operatedAccounts(payload).filter { $0.accountId != reader }.map { account in
+          AlloChannelOwner(id: account.accountId, name: account.name.isEmpty ? account.username : account.name, handle: account.username)
+        }
+        return [you] + others
+      }
+      host.media = AlloChannelMediaPicker(view: { use, done, cancel in
+        FileManagementScreen(
+          account: session.account,
+          use: .pick,
+          options: use == "avatar" ? OXY_AVATAR_PICK : MENTION_CHANNEL_MEDIA_PICK,
+          close: { cancel() },
+          picked: { files in done(files.map { mentionChannelMedium($0) }) },
+        )
+      })
+    }
+    let made = AlloChannels(host: host)
+    self.held[key] = made
+    return made
+  }
+}

@@ -13,7 +13,7 @@
  * So each case below breaks exactly one thing and requires the gate to fail,
  * with words that identify the right rule. The cases that must PASS matter
  * just as much: this repository documents every id pattern it has REMOVED, in
- * prose that quotes the pattern, and it keeps four redaction sites that match
+ * prose that quotes the pattern, and it keeps three redaction sites that match
  * ids on purpose. A gate that fired on either would be turned off the same day.
  *
  * Fixtures are real trees with a real `git init`, so the gate's own file listing
@@ -59,7 +59,7 @@ async function runAgainst(files, { realFloors = false } = {}) {
 }
 
 /**
- * The four live `KNOWN_EXCEPTIONS` files, each carrying the text its entry
+ * The live `KNOWN_EXCEPTIONS` files, each carrying the text its entry
  * excuses. Every fixture tree needs them: an entry that matches nothing is a
  * failure, so a tree without them fails for a reason no case is testing.
  */
@@ -67,7 +67,6 @@ function cleanTree(extra = {}) {
   const redaction = 'export const ID = /\\b[0-9a-f]{24}\\b/gi;\n';
   return {
     'packages/backend/src/utils/logger.ts': redaction,
-    'packages/frontend/lib/logging/sanitize.ts': redaction,
     'packages/mcp/lib/logger.ts': redaction,
     'packages/backend/src/utils/oxyMetrics.ts': redaction,
     ...extra,
@@ -101,7 +100,7 @@ function check(name, condition, detail) {
 {
   const { exitCode, output } = await runAgainst(
     cleanTree({
-      'packages/frontend/thing.ts':
+      'packages/backend/src/thing.ts':
         'export const RE = /\\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\b/g;\n',
     }),
   );
@@ -116,7 +115,7 @@ function check(name, condition, detail) {
   // excludes every pre-cutover id, and the next version after it.
   const { exitCode, output } = await runAgainst(
     cleanTree({
-      'packages/frontend/thing.ts':
+      'packages/backend/src/thing.ts':
         'export const RE = /\\b[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\b/g;\n',
     }),
   );

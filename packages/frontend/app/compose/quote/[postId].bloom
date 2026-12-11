@@ -1,0 +1,10 @@
+import Composer
+
+/// `/compose/quote/<postId>`: a post quoting another (the original's `/compose?quote=`): its card under the text.
+struct ComposeQuote: View {
+  let postId: String
+
+  var body: some View {
+    ComposeScreen(context: .quote(postId))
+  }
+}

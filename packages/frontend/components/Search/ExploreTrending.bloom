@@ -1,0 +1,312 @@
+// Explore › Trending (`app/(app)/explore/trending.tsx` with no TS): one source for the web (React
+// and the DOM) and Android.
+//
+// Two surfaces in one list, so nothing is lost:
+//  - "Trending now": the live trends (`GET /trending`, the reader `TrendsWidget` and Search share),
+//    the batch's summary above them;
+//  - past days: the trending history (`GET /trending/history`), grouped by day, five days a page;
+//    today's day is skipped, the live section already covers it.
+//
+// "Not interested" hides a trend on every surface for the visit (`HiddenTrends`). Gaps against React, each with its owner: pull to refresh and sticky day headings (the list on Kotlin), and the realtime
+// socket (the screen reads on open and on retry).
+
+import Cards
+import Core
+import Profile
+import Trends
+
+/// History days per request.
+private let historyPageSize = 5
+
+/// A day's trend as the history sends it (`TrendingTopic`, the fields a row reads).
+private struct TrendingTopicItem: Codable {
+  let name: String
+  var type: String? = none
+  var displayName: String? = none
+  var category: String? = none
+  var description: String? = none
+  var volume: Double? = none
+  var momentum: Double? = none
+  var authorCount: Double? = none
+  var startedAt: String? = none
+  var firstSeenAt: String? = none
+  var status: String? = none
+  var actors: [TrendActor]? = none
+  var score: Double? = none
+  var rank: Double? = none
+  var calculatedAt: String? = none
+}
+
+private struct TrendingDayItem: Codable {
+  let date: String
+  var trends: [TrendingTopicItem] = []
+}
+
+private struct TrendingHistoryResponse: Codable {
+  var days: [TrendingDayItem] = []
+  var page: Int = 1
+  var totalPages: Int = 0
+}
+
+/// A history topic as the rows read it (`topicToTrend`): the label resolved once, no batch token
+/// (a press on history is not a press on a recommendation).
+private func topicTrend(_ topic: TrendingTopicItem) -> Trend {
+  let type = TrendType(rawValue: topic.type ?? "") ?? .hashtag
+  let label = topic.displayName?.trimmed() ?? ""
+  return Trend(
+    id: topic.name,
+    type: type,
+    text: topic.name,
+    displayName: label.isEmpty ? topic.name : label,
+    category: topic.category,
+    startedAt: (topic.startedAt ?? "").isEmpty ? none : topic.startedAt,
+    firstSeenAt: (topic.firstSeenAt ?? "").isEmpty ? none : topic.firstSeenAt,
+    status: topic.status,
+    authorCount: topic.authorCount,
+    actors: (topic.actors ?? []).isEmpty ? none : topic.actors,
+    description: topic.description ?? "",
+    volume: topic.volume ?? 0,
+    momentum: topic.momentum ?? 0,
+    direction: trendDirection(topic.momentum ?? 0),
+    hashtag: type == .hashtag ? "#\(topic.name)" : topic.name,
+    score: topic.score ?? 0,
+    rank: topic.rank ?? 0,
+    created_at: topic.calculatedAt ?? "",
+  )
+}
+
+/// One section of the list: its key (`now`, or the day's date), its heading and its trends.
+private struct TrendSection {
+  let key: String
+  let title: String
+  let trends: [Trend]
+}
+
+/// The local `YYYY-MM-DD` of today, to drop the history day the live section covers.
+private func localTodayKey() -> String {
+  let now = Date.now.components()
+  let month = "\(now.month)".paddingStart(to: 2, with: "0")
+  let day = "\(now.day)".paddingStart(to: 2, with: "0")
+  return "\(now.year)-\(month)-\(day)"
+}
+
+/// A day's heading: Today, Yesterday, else the short month and day.
+private func dayLabel(_ date: String) -> String {
+  guard let parsed = Date.parse(iso8601: "\(date)T00:00:00") else { return date }
+  let today = Calendar.current.startOfDay(Date.now)
+  let target = Calendar.current.startOfDay(parsed)
+  let dayMs = 86400000.0
+  if target.millisecondsSince1970 == today.millisecondsSince1970 { return String(localized: "notification.section.today", defaultValue: "Today") }
+  if target.millisecondsSince1970 == today.millisecondsSince1970 - dayMs { return String(localized: "explore.trending.yesterday", defaultValue: "Yesterday") }
+  return parsed.formatted(.dateTime.month(.abbreviated).day())
+}
+
+public struct ExploreTrending: View {
+  /// Opens a trend, a profile or the trend graph: the host maps the link to its own route.
+  let onOpen: (MentionLink) -> Unit
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+
+  @State private var live: [Trend] = []
+  /// The trends the reader chose "Not interested" on this visit, on any surface (`hiddenTrendIds`).
+  private let hidden = HiddenTrends.shared
+  @State private var summary = ""
+  @State private var days: [TrendingDayItem] = []
+  @State private var page = 0
+  @State private var totalPages = 1
+  @State private var loading = true
+  @State private var loadingMore = false
+  @State private var attempt = 0
+
+  /// The live section is a recommendation (`explore`, with its batch); a past day is history.
+  func open(_ trend: Trend, section: String, position: Int) {
+    let surface = section == "now" ? "explore" : "history"
+    if trend.type == .person {
+      guard let handle = trendPersonHandle(trend) else { return }
+      reportTrendPress(
+        client: client,
+        type: "person",
+        surface: surface,
+        rank: position,
+        recId: trend.recId,
+      )
+      onOpen(.profile(handle: handle))
+      return
+    }
+    if trend.text.isBlank { return }
+    reportTrendPress(
+      client: client,
+      type: trend.type.rawValue,
+      surface: surface,
+      rank: position,
+      recId: trend.recId,
+    )
+    onOpen(.topic(name: trend.text))
+  }
+
+  func loadMore() async {
+    let current = page
+    if loadingMore || current >= totalPages { return }
+    loadingMore = true
+    do {
+      let reply = try await client.get(
+        "trending/history",
+        as: TrendingHistoryResponse.self,
+        query: ["page": "\(current + 1)", "limit": "\(historyPageSize)"],
+      )
+      days = days + reply.days
+      page = reply.page
+      totalPages = reply.totalPages
+    } catch { totalPages = current }
+    loadingMore = false
+  }
+
+  /// A row's ⋯ menu (`useTrendItemMenu`): "Not interested" hides the trend from the live section;
+  /// Share hands its address to the system's sheet, else copies it (`shareTrend`).
+  func menuActions(_ trend: Trend) -> WidgetItemMenuActions {
+    WidgetItemMenuActions(onNotInterested: { hideTrend(trend) }, onShare: { shareTrend(trend) })
+  }
+
+  func sections() -> [TrendSection] {
+    var result: [TrendSection] = []
+    let visible = live.filter { !hidden.isHidden($0.id) }
+    if !visible.isEmpty {
+      result
+      .append(
+        TrendSection(
+          key: "now",
+          title: String(localized: "explore.trending.title", defaultValue: "Trending now"),
+          trends: visible,
+        ),
+      )
+    }
+    let todayKey = localTodayKey()
+    for day in days {
+      if day.date == todayKey { continue }
+      let trends = day.trends.map { topicTrend($0) }
+      if trends.isEmpty { continue }
+      let count = trends.count
+      result
+      .append(
+        TrendSection(
+          key: day.date,
+          title: String(
+            localized: "explore.trending.dayTrends",
+            count: count,
+            args: ["date": dayLabel(day.date), "count": "\(count)"],
+            defaultValue: count == 1 ? "{date} · {count} trend" : "{date} · {count} trends",
+          ),
+          trends: trends,
+        ),
+      )
+    }
+    return result
+  }
+
+  /// The way into the relation graph, ON the list it explains, with the batch's summary above.
+  /// Its texts and the section bands are RN's `FONT_SIZES.sm`, 12 px: Bloom's `.xs` (`.sm` is 13).
+  func header() -> View {
+    VStack(spacing: .sm) {
+      if !summary.isEmpty { Text(summary).font(.xs).leading("18px").foreground(.muted) }
+      Button {
+        Icon(.nodeTree)
+        Text(String(localized: "trendGraph.openLink", defaultValue: "How these trends relate"))
+      }
+      .style(.plain)
+      .tint(.accent)
+      .size(.compact)
+      .alignSelf(.start)
+      .onPress { onOpen(.trendGraph) }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .xs)
+  }
+
+  var body: some View {
+    let all = sections()
+    VStack {
+      if loading && all.isEmpty {
+        VStack { for index in 0..<8 { TrendItemRowSkeleton(showBorder: index < 7).id(index) } }
+        .padding(.horizontal, .lg)
+      } else {
+        header()
+        if all.isEmpty {
+          EmptyState(
+            String(
+              localized: "explore.trending.empty",
+              defaultValue: "No trending topics available",
+            ),
+          )
+        } else {
+          for section in all {
+            VStack {
+              // The band (`px-4 py-2` on the surface's fill) stretches across the list as the TSX heading's View does in its column.
+              VStack {
+                Text(section.title).font(.xs).weight(.medium).foreground(.muted)
+              }
+              .padding(.horizontal, .lg)
+              .padding(.vertical, .sm)
+              .background(.surface)
+              for (index, trend) in section.trends.enumerated() {
+                TrendItemRow(
+                  trend: trend,
+                  onPress: { pressed in open(pressed, section: section.key, position: index + 1) },
+                  getMenuActions: { item in menuActions(item) },
+                  showBorder: true,
+                  size: "large",
+                  ordinal: index + 1,
+                )
+                .padding(.horizontal, .lg)
+                .id("\(section.key)-\(trend.id)-\(index)")
+              }
+            }
+            .id(section.key)
+          }
+          if page < totalPages {
+            if loadingMore {
+              VStack {
+                TrendItemRowSkeleton(showBorder: true)
+                TrendItemRowSkeleton()
+              }
+              .padding(.horizontal, .lg)
+            } else {
+              // The button's room in the column: 12 above and under it.
+              VStack(alignment: .center) {
+                Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+                .style(.plain)
+                .size(.compact)
+                .onPress { Task { await loadMore() } }
+              }
+              .frame(width: .full)
+              .padding(.vertical, .md)
+            }
+          }
+        }
+      }
+    }
+    .padding(.bottom, "64")
+    // The live batch and the first history page, in the reader's language; a failed read leaves
+    // its section out, as the TS store and query do.
+    .task(id: (locale.identifier, attempt)) {
+      loading = true
+      do {
+        // RN's store sends the reader's languages as `lang` (signed out: the interface language),
+        // which selects the list server-side.
+        let current = try await fetchTrends(
+          client: client,
+          limit: 10,
+          languages: locale.identifier == "" ? [] : [locale.identifier],
+        )
+        live = current.trends
+        summary = current.summary
+      } catch { if isCancelled(error) { return } }
+      days = []
+      page = 0
+      totalPages = 1
+      await loadMore()
+      loading = false
+    }
+  }
+}

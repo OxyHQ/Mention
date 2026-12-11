@@ -1,0 +1,10 @@
+// Chat (`/chat`, `app/chat/[[id]].bloom`): the recent chats at `/chat` and one conversation at `/chat/<id>` belong to the sidebar's
+// destination. (The route's own addresses are the generated table's, `@route("/chat/:id")`.)
+
+import Shell
+
+test("the recent chats and every conversation belong to Chat; another path starting with the letters does not") {
+  #expect(destinationOf("/chat") == "chat")
+  #expect(destinationOf("/chat/0190f2a4-6b1c-7e2a-9c3d-1f2e3a4b5c6d") == "chat")
+  #expect(destinationOf("/chats") == "")
+}

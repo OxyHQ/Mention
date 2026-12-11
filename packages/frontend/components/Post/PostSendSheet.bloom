@@ -1,0 +1,82 @@
+// A post's share sheet, Instagram's: "Send to" a grid of people (Allo's SDK, `AlloSendSheet`: the people the reader sent to lately,
+// then the ones they follow, or Oxy's directory while they search), and under it the actions: Add to your story where stories are made,
+// Copy link and Share (the system's sheet). Choosing people swaps the actions for a message line and Send, which sends the post's
+// permalink and the words to each of them at once, Instagram Direct's way: Mention is a device of the reader's Allo chats
+// (`MentionAllo`, Allo's ADR 0003, on the web as on a phone), registered silently the first time. Whoever has no device yet is
+// handed to Allo instead (one person opens their conversation with it as a draft, several open Allo's picker). The send
+// plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's own picker and Share the system's
+// sheet, as before.
+
+import AlloLinks
+import AlloSendSheet
+import AlloChats
+import AlloShare
+import Core
+import MentionStories
+import MentionTypes
+import Session
+import Stories
+
+/// The post being shared, while the sheet is open.
+@Observable
+@MainActor
+public final class PostSend {
+  public static let shared = PostSend()
+
+  public private(set) var post: HydratedPost? = none
+  /// The sheet is open (a sheet's condition is a Bool of its own).
+  public private(set) var open: Bool = false
+
+  public func start(_ post: HydratedPost) {
+    self.post = post
+    open = true
+  }
+
+  public func close() {
+    open = false
+    post = none
+  }
+}
+
+/// The send plane and Share of a post: the share sheet, signed in; signed out, `signedOut` (Allo's picker, or the system's sheet).
+@MainActor public func postSend(_ post: HydratedPost, signedOut: () -> Void) {
+  if MentionSession.shared.signedIn {
+    PostSend.shared.start(post)
+  } else {
+    signedOut()
+  }
+}
+
+/// Oxy as the reader, as Allo's grid reads it (`mentionAlloPeople`, the chats' too).
+@MainActor public func postSendPeople(language: String) -> AlloPeople {
+  mentionAlloPeople(language: language)
+}
+
+/// The actions under the grid for `post`: Add to your story (where stories are made, for a public post), Copy link and Share. Each
+/// closes the sheet first; `close` is the host's.
+@MainActor public func postSendActions(_ post: HydratedPost, close: () -> Void) -> [AlloShareAction] {
+  let shown = postViewPost(post)
+  var actions: [AlloShareAction] = []
+  if STORY_CREATION && storyShareable(shown) {
+    actions.append(
+      AlloShareAction(id: "story", label: String(localized: "stories.addToStory", defaultValue: "Add to your story"), icon: .addCircleLine, onPress: {
+        close()
+        StoryShare.shared.start(shown)
+      }),
+    )
+  }
+  actions.append(
+    AlloShareAction(id: "copy", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .linkM, onPress: {
+      close()
+      postCopyLink(post.id)
+      shareSaid(.copied)
+    }),
+  )
+  actions.append(
+    AlloShareAction(id: "share", label: String(localized: "videos.share", defaultValue: "Share"), icon: .shareForwardLine, onPress: {
+      close()
+      postShareOut(post)
+    }),
+  )
+  return actions
+}

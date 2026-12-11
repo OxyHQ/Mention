@@ -33,7 +33,7 @@ Always URL-encode parameter values (`encodeURIComponent` in JS).
   the composer.
 - **iOS / Android (native app installed)**: Mention appears in the OS share
   sheet through `expo-share-intent` (needs `expo prebuild` after install).
-  Entry point: `lib/shareIntent.native.ts` on native, `lib/shareIntent.ts`
+  Entry point: `main:packages/frontend/lib/shareIntent.native.ts` on native, `main:packages/frontend/lib/shareIntent.ts`
   on web. Shared text and URLs route to the same intent endpoint.
 - **Image / video share**: shared media files are uploaded and attached to the
   composer automatically (a media-only share opens the composer with the
@@ -44,7 +44,7 @@ Always URL-encode parameter values (`encodeURIComponent` in JS).
 All parameters are optional. Unknown keys are silently dropped (logged in dev
 builds). Invalid values are dropped without breaking the rest of the intent.
 
-Parsed by `packages/frontend/utils/composeIntent.ts`.
+Parsed by `main:packages/frontend/utils/composeIntent.ts`.
 
 | Param              | Type                   | Notes                                                                                                                      |
 | ------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ https://mention.earth/compose?quotePostId=abc123&text=My%20take
 ```
 
 Composer renders a quote card for `abc123` (or appends the share URL if the
-post is missing/private). Implementation: `hooks/useQuoteManager.ts` +
+post is missing/private). Implementation: `main:packages/frontend/hooks/useQuoteManager.ts` +
 `components/Compose/QuoteCard.bloom`. Wire format is `quoted_post_id`,
 top-level snake_case (not nested under `content`).
 

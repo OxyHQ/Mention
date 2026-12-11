@@ -1,0 +1,17 @@
+import AlloChannelScreens
+import AlloChats
+import Session
+
+/// `/channels/<handle>`: one Allo channel (AlloSDK's `AlloChannelScreen`): its posts, Follow, mute and reactions, and the
+/// composer for its admins.
+struct ChannelPage: View {
+  let handle: String
+
+  var body: some View {
+    AlloChannelScreen(
+      channels: MentionAlloChannels.shared.channels(),
+      handle: handle,
+      onSignIn: { MentionSession.shared.signIn() },
+    )
+  }
+}

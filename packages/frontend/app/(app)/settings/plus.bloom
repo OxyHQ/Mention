@@ -1,6 +1,0 @@
-/// The web address of the `plus` settings page: it opens the shared settings modal there.
-public struct SettingsPlusRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "plus").ownScreen()
-  }
-}

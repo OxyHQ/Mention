@@ -1,9 +1,0 @@
-import { LazyNewUsersTab } from "@/components/sharedRouteScreens"
-
-/// Explore › Who to follow › New (route `/explore/who-to-follow/new`) — the
-/// newest people on Oxy, in sign-up order. Not linked from the tab strip.
-public struct ExploreNewUsersScreen: Screen {
-  var body: some View {
-    LazyNewUsersTab().ownScreen()
-  }
-}

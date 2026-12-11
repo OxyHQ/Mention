@@ -1,0 +1,307 @@
+// The post menu's writes (`postMenuActions.tsx`): the original's requests, the post changed at once and put back when the server refuses, the
+// posts that leave the screens, and every row the original offers bound at the root.
+
+import MentionTypes
+import Post
+
+/// A post as the API sends it; `owner`: the reader's own; `lane` and `community` when it has them.
+func menuPost(
+  owner: Bool = false,
+  pinned: Bool = false,
+  lane: Bool = false,
+  community: Bool = false,
+) -> HydratedPost {
+  let laneField = lane ? ", \"lane\": {\"id\": \"l1\", \"name\": \"Notes\", \"displayMode\": \"tab\"}" : ""
+  let communityField = community ? ", \"community\": {\"id\": \"c1\", \"username\": \"club\", \"name\": {}, \"kind\": \"community\"}" : ""
+  let json = """
+  {"id": "p1", "content": {"text": "Hi"}, "attachments": {},
+   "user": {"id": "u1", "username": "ada", "name": {}, "kind": "personal"},
+   "authors": [], "engagement": {"likes": 1, "downvotes": 0, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+   "metadata": {"visibility": "public", "isPinned": \(pinned), "createdAt": "2026-12-10T08:00:00.000Z", "updatedAt": "2026-12-10T08:00:00.000Z"}\(laneField)\(communityField)}
+  """
+  return try! JSON.decode(HydratedPost.self, from: json)
+}
+
+/// The server, faked: what it was sent, whether it refuses (and with which status), and what the post looked like while the request was out.
+final class MenuWire {
+  var sent: [PostEngagementRequest] = []
+  var status: Int = 200
+  var answer: JSONValue? = none
+  var during: [Bool] = []
+}
+
+@MainActor
+func menuStore(
+  _ wire: MenuWire,
+  watch: (PostEngagement) -> Bool = { _ in false },
+) -> PostEngagement {
+  let store = PostEngagement(counts: LiveCounters())
+  store.send = { request in
+    wire.sent.append(request)
+    wire.during.append(watch(store))
+    if wire.status >= 300 {
+      throw HTTPError(
+        status: wire.status,
+        body: "",
+        message: "refused",
+        response: HTTPResponse(status: wire.status, headers: [:], text: ""),
+      )
+    }
+    return wire.answer
+  }
+  return store
+}
+
+test("the menu's requests are the original's") {
+  let pin = postSettingsRequest("p1", isPinned: true)
+  #expect(pin.method == HTTPMethod.patch)
+  #expect(pin.path == "/posts/p1/settings")
+  #expect(pin.body?.object?.count == 1)
+  #expect(pin.body?["isPinned"]?.bool == true)
+  let replies = postSettingsRequest(
+    "p1",
+    replyPermission: [ReplyPermission.followers, ReplyPermission.mentioned],
+    quotesDisabled: true,
+  )
+  #expect(
+    replies.body?["replyPermission"]?.array?.map { $0.string ?? "" } == ["followers", "mentioned"],
+  )
+  #expect(replies.body?["quotesDisabled"]?.bool == true)
+  #expect(postLaneRequest("p1", laneId: "l1").body?["laneId"]?.string == "l1")
+  #expect(
+    JSON.stringify(postLaneRequest("p1", laneId: none).body ?? JSONValue.null) ==
+      "{\"laneId\":null}",
+  )
+  #expect(postLaneRequest("p1", laneId: none).method == HTTPMethod.patch)
+  #expect(
+    postDeleteRequest("p1") == PostEngagementRequest(method: HTTPMethod.delete, path: "/posts/p1"),
+  )
+  #expect(postStopSharingRequest("p1").path == "/posts/p1/collaborators/stop-sharing")
+  #expect(postLessLikeThisRequest("p1").method == HTTPMethod.post)
+  #expect(postLessLikeThisRequest("p1", undo: true).method == HTTPMethod.delete)
+  #expect(postMuteUserRequest("u1").path == "/mute")
+  #expect(postMuteUserRequest("u1").body?["mutedId"]?.string == "u1")
+  #expect(postMuteLaneRequest("l1").path == "/lanes/l1/mute")
+  #expect(postCommunityRemovalRequest("c1", "p1").path == "/communities/c1/posts/p1/removal")
+  #expect(postCommunityBanRequest("c1", "u1").body?["userId"]?.string == "u1")
+  let report = postReportRequest("p1", categories: ["spam"], details: " ")
+  #expect(report.path == "/reports")
+  #expect(report.body?["reportedType"]?.string == "post")
+  #expect(report.body?["categories"]?.array?.count == 1)
+  #expect(report.body?["details"] == none)
+}
+
+@MainActor
+func pinKeptAndRefused() async -> (Bool, Bool, Bool, Bool) {
+  let wire = MenuWire()
+  let store = menuStore(wire, watch: { s in s.overlaid(menuPost()).metadata.isPinned ?? false })
+  let kept = await store.togglePin(menuPost())
+  let pinned = store.overlaid(menuPost()).metadata.isPinned ?? false
+  wire.status = 500
+  _ = await store.togglePin(menuPost())
+  return (kept, wire.during[0], pinned, store.overlaid(menuPost()).metadata.isPinned ?? false)
+}
+
+test("pin shows at once, stays once kept, and an unpin the server refuses leaves it pinned") {
+  let (kept, during, pinned, still) = await pinKeptAndRefused()
+  #expect(kept)
+  #expect(during)
+  #expect(pinned)
+  #expect(still)
+}
+
+@MainActor
+func deleteRefused() async -> (Bool, Bool, Bool, Int) {
+  let wire = MenuWire()
+  wire.status = 500
+  let store = menuStore(wire, watch: { s in s.isRemoved("p1") })
+  let kept = await store.delete(menuPost(owner: true))
+  return (kept, wire.during[0], store.isRemoved("p1"), wire.sent.count)
+}
+
+test("a delete takes the post off every screen at once and puts it back when the server refuses") {
+  let (kept, during, removed, sent) = await deleteRefused()
+  #expect(!kept)
+  #expect(during)
+  #expect(!removed)
+  #expect(sent == 1)
+}
+
+@MainActor
+func lessLikeThisInOneFeed() async -> (Bool, Bool, Bool, Bool) {
+  let wire = MenuWire()
+  let store = menuStore(wire, watch: { s in s.isRemoved("p1", feed: "for_you") })
+  _ = await store.lessLikeThis(menuPost(), feed: "for_you")
+  let gone = store.isRemoved("p1", feed: "for_you")
+  let elsewhere = store.isRemoved("p1", feed: "following") || store.isRemoved("p1")
+  _ = await store.takeBackLessLikeThis(menuPost(), feed: "for_you")
+  return (wire.during[0], gone, elsewhere, store.isRemoved("p1", feed: "for_you"))
+}
+
+test("less like this leaves only the feed it was said in, once the server kept it, and its undo brings it back") {
+  let (during, gone, elsewhere, after) = await lessLikeThisInOneFeed()
+  #expect(!during)
+  #expect(gone)
+  #expect(!elsewhere)
+  #expect(!after)
+}
+
+@MainActor
+func moved() async -> (String?, String?) {
+  let wire = MenuWire()
+  let store = menuStore(wire)
+  let lane = try! JSON.decode(
+    LaneSummary.self,
+    from: "{\"id\": \"l2\", \"name\": \"Dev\", \"displayMode\": \"tab\"}",
+  )
+  _ = await store.moveToLane(menuPost(lane: true), lane)
+  let into = store.overlaid(menuPost(lane: true)).lane?.id
+  _ = await store.moveToLane(menuPost(lane: true), none)
+  return (into, store.overlaid(menuPost(lane: true)).lane?.id)
+}
+
+test("a post moved between lanes, and out of its lane") {
+  let (into, out) = await moved()
+  #expect(into == "l2")
+  #expect(out == none)
+}
+
+@MainActor
+func repliesRefused() async -> ([ReplyPermission]?, Bool?) {
+  let wire = MenuWire()
+  wire.status = 500
+  let store = menuStore(wire)
+  _ = await store.setReplySettings(menuPost(), [ReplyPermission.nobody], quotesDisabled: true)
+  let p = store.overlaid(menuPost())
+  return (p.metadata.replyPermission, p.metadata.quotesDisabled)
+}
+
+test("reply options the server refuses go back") {
+  let (who, quotes) = await repliesRefused()
+  #expect(who == none)
+  #expect(quotes == none)
+}
+
+@MainActor
+func reportedTwice() async -> (Bool, Bool) {
+  let wire = MenuWire()
+  wire.status = 409
+  let store = menuStore(wire)
+  let again = await store.report(menuPost(), categories: ["spam"])
+  wire.status = 500
+  let failed = await store.report(menuPost(), categories: ["spam"])
+  return (again, failed)
+}
+
+test("a post already reported (409) counts as reported; another refusal does not") {
+  let (again, failed) = await reportedTwice()
+  #expect(again)
+  #expect(!failed)
+}
+
+@MainActor
+func moderated() async -> (Bool, String, Bool) {
+  let wire = MenuWire()
+  let store = menuStore(wire)
+  let removed = await store.removeFromCommunity(menuPost(community: true))
+  let ban = await store.banFromCommunity(menuPost(community: true))
+  return (
+    removed && store.overlaid(menuPost(community: true)).community == none,
+    wire.sent.map { $0.path }.joined(separator: " "),
+    ban,
+  )
+}
+
+test("a moderator's removal and ban") {
+  let (removed, paths, ban) = await moderated()
+  #expect(removed)
+  #expect(paths == "/communities/c1/posts/p1/removal /communities/c1/bans")
+  #expect(ban)
+}
+
+@MainActor
+func otherReader() async -> (Bool, Bool) {
+  let wire = MenuWire()
+  let store = menuStore(wire)
+  _ = await store.togglePin(menuPost())
+  _ = await store.delete(menuPost())
+  store.viewerChanged()
+  return (store.overlaid(menuPost()).metadata.isPinned ?? false, store.isRemoved("p1"))
+}
+
+test("another reader starts with none of the previous one's changes") {
+  let (pinned, removed) = await otherReader()
+  #expect(!pinned)
+  #expect(!removed)
+}
+
+@MainActor
+func boundRows() -> [String] {
+  let handlers = postMenuEngagementHandlers()
+  return [
+    PostMenuRow.postInfo,
+    PostMenuRow.insights,
+    PostMenuRow.save,
+    PostMenuRow.edit,
+    PostMenuRow.pin,
+    PostMenuRow.moveToLane,
+    PostMenuRow.hideCounts,
+    PostMenuRow.replyOptions,
+    PostMenuRow.stopSharing,
+    PostMenuRow.delete,
+    PostMenuRow.article,
+    PostMenuRow.sources,
+    PostMenuRow.communityRemove,
+    PostMenuRow.communityBan,
+    PostMenuRow.lessLikeThis,
+    PostMenuRow.muteLane,
+    PostMenuRow.muteUser,
+    PostMenuRow.addToList,
+    PostMenuRow.report,
+    PostMenuRow.copyLink,
+  ]
+    .filter { !handlers.offers($0) }
+    .map { $0.rawValue }
+}
+
+test("every row the original's menu offers is bound at the root (the community note is CommunityNotes', bound over these)") {
+  #expect(await boundRows() == [])
+}
+
+@MainActor
+func listToggles() async -> (Bool, Bool, Bool, Bool, String) {
+  let wire = MenuWire()
+  let store = menuStore(wire, watch: { s in s.isListPending("a", "u1") })
+  let add = PostEngagementRequest(
+    method: HTTPMethod.post,
+    path: "/lists/a/members",
+    body: JSON.parse("{\"userIds\":[\"u1\"]}"),
+  )
+  let kept = await store.setListMember("a", "u1", member: true, request: add)
+  let inList = store.isListMember("a", "u1", shown: false)
+  wire.status = 500
+  let remove = PostEngagementRequest(
+    method: HTTPMethod.delete,
+    path: "/lists/a/members",
+    body: JSON.parse("{\"userIds\":[\"u1\"]}"),
+  )
+  _ = await store.setListMember("a", "u1", member: false, request: remove)
+  return (
+    kept,
+    wire.during[0],
+    inList,
+    store.isListMember("a", "u1", shown: false),
+    "\(wire.sent.count) \(store.isListPending("a", "u1"))",
+  )
+}
+
+test("a person put in a list shows at once and waits while it is sent; a removal the server refuses leaves them in") {
+  let (kept, waited, inList, still, rest) = await listToggles()
+  #expect(kept)
+  #expect(waited)
+  #expect(inList)
+  #expect(still)
+  #expect(rest == "2 false")
+}

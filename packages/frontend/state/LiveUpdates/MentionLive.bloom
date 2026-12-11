@@ -1,0 +1,123 @@
+// Mention's realtime (the original's `socketService`, `useRealtimeNotifications` and `publicRealtimeService`) on Bloom's one
+// connection per server (`SocketIOClient.shared`): `wss://api.mention.org/socket.io/`, its namespaces multiplexed over it.
+//
+// - `/`, as the signed-in reader (`auth: { token }`, the session's bearer, asked anew on every connection): the post rooms
+//   (`joinPost`/`leavePost` while a post's actions are on screen), whose `post:liked`, `post:reposted`, `post:replied`,
+//   `post:saved` and their undoes carry each counter whole (`counters`), and `feed:updated`, which every socket hears
+//   (`followingGeneration`, the Following timeline's "new posts" check).
+// - `/notifications` is ActivityStore's (the inbox and its badge).
+// - `/public`, anyone, while a trends widget is shown: `trends:updated` (`trendsGeneration`, the widget reads again).
+//
+// The connection pauses in the background and comes back at once, reading again what it missed (each namespace's resumed
+// connection), and waits while the device is offline: Bloom's `SocketIOClient` does it all.
+
+import Core
+import OxyHost
+import Session
+
+/// The engagement events of a post's room (`POST_ENGAGEMENT_EVENTS`).
+let MENTION_ENGAGEMENT_EVENTS = [
+  "post:liked", "post:unliked", "post:reposted", "post:unreposted", "post:saved", "post:unsaved", "post:replied",
+]
+
+/// The counters an engagement event carries (`readEngagementCounts`), by the field the rows draw: each the value the database
+/// holds; one left out is hidden by its author and stays as it is drawn. `boostsCount` is the duplicate an older server sends alone.
+public func mentionEngagementCounts(_ data: JSONValue) -> [String: Int] {
+  var counts: [String: Int] = [:]
+  if let likes = data["likesCount"]?.int { counts["likes"] = likes }
+  if let downvotes = data["downvotesCount"]?.int { counts["downvotes"] = downvotes }
+  if let reposts = data["repostsCount"]?.int ?? data["boostsCount"]?.int { counts["reposts"] = reposts }
+  if let replies = data["repliesCount"]?.int { counts["replies"] = replies }
+  if let saves = data["savesCount"]?.int { counts["saves"] = saves }
+  return counts
+}
+
+/// A post's room (`post:<id>`): joined with `joinPost <id>`, left with `leavePost <id>`.
+public func mentionPostRoom(_ id: String) -> SocketIORoom {
+  SocketIORoom(key: "post:\(id)", join: "joinPost", leave: "leavePost", payload: String.encode(id))
+}
+
+@Observable
+@MainActor
+public final class MentionLive {
+  public static let shared = MentionLive()
+
+  /// Every post's counters as the events said them; a row draws them over the post it holds (`count(_:_:shown:)`).
+  public let counters = LiveCounters()
+  /// One more for each `trends:updated` (and each resumed `/public` connection): the trends widget reads again.
+  public private(set) var trendsGeneration: Int = 0
+  /// One more for each `feed:updated` of the Following timeline: its "new posts" check runs.
+  public private(set) var followingGeneration: Int = 0
+  /// The connection to Mention's server, the app's one.
+  @ObservationIgnored public let socket = SocketIOClient.shared(mentionAPIBase)
+  @ObservationIgnored private var configured = false
+  @ObservationIgnored private var viewer: String? = none
+
+  public init() {}
+
+  /// The session's bearer as every namespace's `auth`, read anew on each connection (`mentionSocketSession`); `{}` with none.
+  public func configure() {
+    if configured { return }
+    configured = true
+    let client = socket
+    client.auth = {
+      guard let authorization = await MentionSession.shared.account.authorization() else { return jsonObject([:]) }
+      var token = authorization
+      if token.hasPrefix("Bearer ") { token = String(token.dropFirst(7)) }
+      return jsonObject(["token": String.encode(token)])
+    }
+  }
+
+  /// The signed-in `viewer`'s live updates, until the call it returns (the root's task, per account): the engagement events into
+  /// `counters` and the feed signals. Another account connects again, with its own bearer.
+  public func follow(viewer: String) -> () -> Void {
+    configure()
+    if let held = self.viewer, held != viewer { socket.reconnect() }
+    self.viewer = viewer
+    var stops: [() -> Void] = []
+    for event in MENTION_ENGAGEMENT_EVENTS {
+      stops.append(socket.on(event) { data in self.engaged(data) })
+    }
+    stops.append(socket.on("feed:updated") { data in
+      if data["type"]?.string == "following" { self.followingGeneration += 1 }
+    })
+    return {
+      for stop in stops { stop() }
+      if self.viewer == viewer { self.viewer = none }
+    }
+  }
+
+  /// An engagement event: each counter it carries, newest by the write's time.
+  public func engaged(_ data: JSONValue) {
+    guard let id = data["postId"]?.string else { return }
+    let version = liveVersion(data["timestamp"])
+    for (field, value) in mentionEngagementCounts(data) {
+      _ = counters.set(id, field, value, version: version)
+    }
+  }
+
+  /// The post's room while its actions are on screen and someone is signed in (the room is the signed-in namespace's), after a
+  /// second on screen (a row scrolled past is never joined); the call it returns leaves it.
+  public func watchPost(_ id: String) -> () -> Void {
+    if viewer == none || id.isEmpty { return {} }
+    configure()
+    return socket.subscribe(mentionPostRoom(id), settle: 1.0)
+  }
+
+  /// The trends signal while a trends widget is shown, for anyone (`/public`, no account): each one, and each connection after a
+  /// drop or a pause, is a read of the trends again.
+  public func watchTrends() -> () -> Void {
+    configure()
+    let stopSignal = socket.on("trends:updated", namespace: "/public") { _ in self.trendsGeneration += 1 }
+    let stopConnection = socket.onConnection(namespace: "/public", connected: { resumed in
+      if resumed { self.trendsGeneration += 1 }
+    })
+    return {
+      stopSignal()
+      stopConnection()
+    }
+  }
+
+  /// The count of `field` on post `id` to draw, over `shown` (the post the row holds).
+  public func count(_ id: String, _ field: String, shown: Int) -> Int { counters.count(id, field, shown: shown) }
+}

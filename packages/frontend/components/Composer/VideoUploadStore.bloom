@@ -1,0 +1,265 @@
+// `/video-upload`'s state while it is open: the picked file, its frame and length, its upload to Oxy (straight to storage, resumable,
+// private until the post is published: `uploadLargeOxyFile`), the details (`VideoUploadDraft`) and publishing. One store per screen.
+//
+// The upload starts as soon as a file is picked, as YouTube's does, while the details are written; Publish waits for it. Cancel stops
+// it and discards what Oxy received; a failed upload resumes from the parts Oxy already holds when tried again.
+
+import Core
+import MentionTypes
+import OxyAccountCenter
+import OxyCore
+import OxyHost
+
+/// Where the picked file's upload is.
+public enum VideoUploadState: Equatable {
+  /// No file yet.
+  case idle
+  /// Hashing, sending or being verified, as `progress` says.
+  case uploading
+  /// Oxy holds it: `fileId` is the file.
+  case uploaded
+  /// It stopped: the message says why, and trying again resumes it.
+  case failed(String)
+}
+
+@Observable
+@MainActor
+public final class VideoUploadStore {
+  public private(set) var document: PickedDocument? = none
+  /// The file's frame and length, once read (none: unknown, or not read yet).
+  public private(set) var video: VideoMetadata? = none
+  public private(set) var state: VideoUploadState = .idle
+  public private(set) var progress: OxyUploadProgress? = none
+  public private(set) var fileId: String? = none
+  public private(set) var posting: Bool = false
+  /// The system's picker is open.
+  public private(set) var choosing: Bool = false
+  public var draft: VideoUploadDraft = VideoUploadDraft()
+  /// The second the clip's cover is taken from (Instagram's cover picker); none: Oxy's automatic poster.
+  public var coverAt: Double? = none
+  private var running: Task<Unit>? = none
+
+  public init() {}
+
+  public var shelf: VideoUploadShelf {
+    videoUploadShelf(video)
+  }
+
+  public var canPublish: Bool {
+    videoUploadCanPublish(draft, fileId: fileId, posting: posting)
+  }
+
+  /// Something would be lost by leaving: a file picked and not yet published.
+  public var holdsWork: Bool {
+    document != none
+  }
+
+  /// The system's picker for one video (`openMediaPicker({ videoOnly: true })`); a pick starts its upload.
+  public func choose(_ account: OxyAccount) async {
+    if choosing || posting { return }
+    choosing = true
+    defer { choosing = false }
+    do {
+      let picked = try await DocumentPicker.pick([.video])
+      if let chosen = picked.first { await start(account, chosen) }
+    } catch {
+      toast(
+        String(localized: "videoUpload.pickFailed", defaultValue: "Couldn’t open the file picker"),
+        type: "error",
+      )
+    }
+  }
+
+  /// A picked file replaces the one before (whose upload stops), its title offered from its name, its frame read, its upload started.
+  public func start(_ account: OxyAccount, _ picked: PickedDocument) async {
+    if let type = picked.mimeType, !type.hasPrefix("video/") {
+      toast(
+        String(localized: "videoUpload.notVideo", defaultValue: "Choose a video file"),
+        type: "error",
+      )
+      picked.release()
+      return
+    }
+    discard()
+    document = picked
+    if draft.title.trimmed().isEmpty { draft.title = videoUploadTitle(picked.name) }
+    upload(account)
+    video = await VideoProbe.metadata(of: picked.url)
+  }
+
+  /// Sends the picked file to Oxy, private until the post is published; a failure says why and keeps what Oxy received.
+  public func upload(_ account: OxyAccount) {
+    guard let picked = document else { return }
+    running?.cancel()
+    state = .uploading
+    progress = OxyUploadProgress(phase: .hash, done: 0, total: picked.size ?? 0)
+    running = Task.run {
+      signal in
+      do {
+        let file = try await uploadLargeOxyFile(
+          account,
+          picked,
+          visibility: "private",
+          cancellation: signal,
+          onProgress: { step in if !signal.aborted { self.progress = step } },
+        )
+        if signal.aborted { return }
+        self.fileId = file.id
+        self.state = .uploaded
+      } catch let failure as OxyUploadFailure {
+        if signal.aborted { return }
+        self.state = .failed(videoUploadFailureText(failure.code))
+      } catch {
+        if signal.aborted { return }
+        self.state = .failed(videoUploadFailureText(""))
+      }
+    }
+  }
+
+  /// Cancel (the card's ×): the upload stops and Oxy discards what it received; the file is let go and the form is empty of it.
+  /// The cover chosen, set on the uploaded file as its poster (Oxy's `PUT /assets/:id/poster`, a frame at `coverAt`), which Mention's
+  /// posts read; a failure keeps the automatic poster and says so.
+  public func applyCover(_ account: OxyAccount) async {
+    guard let at = coverAt, let file = fileId, let base = URL.parse(account.apiURL) else { return }
+    let client = account.client(HTTPClient(baseURL: base))
+    do {
+      let _ = try await client.send(.put, "/assets/\(file)/poster", json: jsonObject(["timeSec": Double.encode(max(0.0, at))]))
+    } catch {
+      toast(String(localized: "videoUpload.coverFailed", defaultValue: "The cover couldn't be set: the video keeps its automatic one"), type: "error")
+    }
+  }
+
+  public func discard() {
+    running?.cancel()
+    running = none
+    document?.release()
+    document = none
+    video = none
+    fileId = none
+    progress = none
+    state = .idle
+  }
+
+  public func setSchedule(_ at: Date?) { draft.scheduledAt = at }
+
+  /// Publishes (the original's `publish`): `POST /posts` with the uploaded video and the details. The address the video opens at, once
+  /// the server confirmed it; none after a refusal, which is said.
+  public func publish(_ client: HTTPClient) async -> String? {
+    guard canPublish, let file = fileId else { return none }
+    posting = true
+    defer { posting = false }
+    let sending = videoUploadRequest(draft, fileId: file)
+    do {
+      let response = try await client.send(.post, sending.path, json: sending.body)
+      let answer = try? response.json()
+      guard let postId = videoUploadPostId(answer) else {
+        toast(composeUnconfirmed(), type: "error")
+        return none
+      }
+      let shelf = self.shelf
+      // The file now belongs to the post: leaving no longer asks.
+      running = none
+      document?.release()
+      document = none
+      if let at = draft.scheduledAt {
+        toast(composeSuccess(context: .fresh, scheduledAt: at), type: "success")
+      } else {
+        toast(
+          String(
+            localized: "videoUpload.published",
+            defaultValue: "Video published. It’s processing and will play in full quality shortly.",
+          ),
+          type: "success",
+        )
+      }
+      return videoUploadAddress(postId, shelf: shelf)
+    } catch let failure as HTTPError {
+      let answer = try? JSON.parse(failure.body)
+      let code = answer?["code"]?.string ?? answer?["error"]?["code"]?.string ?? ""
+      let detail = answer?["message"]?.string ?? answer?["error"]?["message"]?.string ?? ""
+      if code == "MENTION_PLUS_REQUIRED" {
+        toast(
+          String(
+            localized: "compose.schedule.requiresPlus",
+            defaultValue: "Scheduling posts requires Mention+",
+          ),
+          type: "error",
+        )
+      } else if failure.status == 429 {
+        toast(
+          String(
+            localized: "compose.errors.rateLimited",
+            defaultValue: "You're posting too fast. Please wait a moment and try again.",
+          ),
+          type: "error",
+        )
+      } else if failure.status >= 400 && failure.status < 500 {
+        toast(
+          String(
+            localized: "compose.errors.publishFailedDetail",
+            args: ["detail": detail],
+            defaultValue: "Your post could not be published. {detail}",
+          ),
+          type: "error",
+        )
+      } else {
+        toast(
+          String(
+            localized: "compose.errors.publishFailed",
+            defaultValue: "Something went wrong publishing your post. Please try again.",
+          ),
+          type: "error",
+        )
+      }
+      return none
+    } catch {
+      toast(
+        String(
+          localized: "common.errors.offline",
+          defaultValue: "No connection. Check your network and try again.",
+        ),
+        type: "error",
+      )
+      return none
+    }
+  }
+}
+
+/// A file's name offered as the video's title: without its extension, its separators as spaces ("my_trip-2026.mp4" → "my trip 2026").
+public func videoUploadTitle(_ filename: String) -> String {
+  var base = filename
+  if let dot = filename.lastIndex(of: "."), dot > 0 { base = filename.prefix(dot) }
+  let spaced = base
+    .replacingOccurrences(of: "_", with: " ")
+    .replacingOccurrences(of: "-", with: " ")
+    .trimmed()
+  return String(spaced.prefix(VIDEO_UPLOAD_TITLE_MAX))
+}
+
+/// What a stopped upload says, by Oxy's reason.
+public func videoUploadFailureText(_ code: String) -> String {
+  switch code {
+  case "STORAGE_QUOTA_EXCEEDED":
+    return String(
+      localized: "videoUpload.quotaExceeded",
+      defaultValue: "Your Oxy storage is full. Free some space and try again.",
+    )
+  case "FILE_TOO_LARGE", "PAYLOAD_TOO_LARGE", "HTTP_413":
+    return String(
+      localized: "videoUpload.tooLarge",
+      defaultValue: "This video is too large to upload.",
+    )
+  case "CONTENT_BLOCKED", "HTTP_451":
+    return String(localized: "videoUpload.blocked", defaultValue: "This video can’t be uploaded.")
+  case "NO_SIZE":
+    return String(
+      localized: "videoUpload.unreadable",
+      defaultValue: "This file can’t be read. Choose another video.",
+    )
+  default:
+    return String(
+      localized: "videoUpload.failed",
+      defaultValue: "The upload stopped. Try again to resume it.",
+    )
+  }
+}

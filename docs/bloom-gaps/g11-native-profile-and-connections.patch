@@ -1,0 +1,118 @@
+diff --git a/packages/frontend/Package.bloom b/packages/frontend/Package.bloom
+index 74740f9d9..a52a2867f 100644
+--- a/packages/frontend/Package.bloom
++++ b/packages/frontend/Package.bloom
+@@ -74,7 +74,7 @@ let package = Package(
+     // host's routes and screens, on the islands' views. Built only by the native host
+     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
+     // imports it.
+-    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "PostDetailIsland", "VideosIsland"]),
++    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "MentionPost", "MentionProfile", "MentionTypes", "PostDetailIsland", "VideosIsland"]),
+     // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
+     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
+     // app. Its presses are the caller's closures.
+diff --git a/packages/frontend/Sources/MentionNative/App.bloom b/packages/frontend/Sources/MentionNative/App.bloom
+index 76f70cf16..982163f84 100644
+--- a/packages/frontend/Sources/MentionNative/App.bloom
++++ b/packages/frontend/Sources/MentionNative/App.bloom
+@@ -76,8 +76,8 @@ public struct MentionApp: View {
+       case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
+       case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
+       case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
+-      case .profile(let username, _): ComingScreen(title: "@\(username)", path: "/@\(username)")
+-      case .connections(let username, let list): ComingScreen(title: "@\(username)", path: "/@\(username)/\(list)")
++      case .profile(let username, let tab): ProfileRoute(username: username, tab: tab)
++      case .connections(let username, let list): ConnectionsRoute(username: username, list: list)
+       case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
+       }
+     }
+diff --git a/packages/frontend/Sources/MentionNative/Screens.bloom b/packages/frontend/Sources/MentionNative/Screens.bloom
+index ff97a8c8d..5942b26d7 100644
+--- a/packages/frontend/Sources/MentionNative/Screens.bloom
++++ b/packages/frontend/Sources/MentionNative/Screens.bloom
+@@ -1,4 +1,7 @@
+ import FeedIsland
++import MentionPost
++import MentionProfile
++import MentionTypes
+ import PostDetailIsland
+ import VideosIsland
+ 
+@@ -253,3 +256,77 @@ struct SignInBanner: View {
+     }
+   }
+ }
++
++/// A person's profile by handle (MentionProfile's `ProfileScreen`, the web's own source), read signed out:
++/// its posts as MentionPost's rows, a post or a person opened as the app's routes, the account's
++/// followers and following as the connections route. A place a card names that has no native screen
++/// yet opens on mention.org.
++struct ProfileRoute: View {
++  let username: String
++  var tab: String? = none
++  @Environment(\.openURL) private var openURL
++
++  func openWeb(_ path: String) {
++    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
++    if let url = URL(string: target) { openURL(url) }
++  }
++
++  /// A person: a channel is `/c/<handle>` (no native screen yet), anyone else this app's profile.
++  func openPerson(_ user: PostUser) {
++    let handle = user.username ?? ""
++    if handle.isEmpty { return }
++    if user.kind == .channel {
++      openWeb("/c/\(handle)")
++    } else {
++      push(Route.profile(username: handle, tab: none))
++    }
++  }
++
++  func openPlace(_ path: String) {
++    if path.hasPrefix("/@") {
++      let handle = String(path.dropFirst(2))
++      if !handle.contains("/") && !handle.isEmpty {
++        push(Route.profile(username: handle, tab: none))
++      } else {
++        openWeb(path)
++      }
++    } else {
++      openWeb(path)
++    }
++  }
++
++  var body: some View {
++    ProfileScreen(
++      username: username,
++      tab: tab,
++      row: { post in
++        PostItem(
++          post: post,
++          onOpen: { id in push(Route.p(id: id)) },
++          onProfile: { user in openPerson(user) },
++          onLink: { href in openPlace(href) },
++        )
++      },
++      onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
++      onBack: { dismiss() },
++      onOpen: { id in push(Route.p(id: id)) },
++      onShare: { handle in openWeb("/@\(handle)") },
++      onPlace: { path in openPlace(path) },
++    )
++  }
++}
++
++/// An account's followers or following (MentionProfile's `ConnectionsScreen`), a person opened as their profile.
++struct ConnectionsRoute: View {
++  let username: String
++  let list: String
++
++  var body: some View {
++    ConnectionsScreen(
++      username: username,
++      list: ConnectionList(rawValue: list) ?? .followers,
++      onProfile: { handle in push(Route.profile(username: handle, tab: none)) },
++      onBack: { dismiss() },
++    )
++  }
++}

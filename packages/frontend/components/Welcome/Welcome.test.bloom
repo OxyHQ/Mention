@@ -1,0 +1,74 @@
+import Welcome
+import StarterPacks
+
+test("the welcome only goes back to an in-app path") {
+  #expect(welcomeDestination("/explore") == "/explore")
+  #expect(welcomeDestination(none) == "/")
+  #expect(welcomeDestination("//evil.example") == "/")
+  #expect(welcomeDestination("https://evil.example") == "/")
+}
+
+test("?preview= runs the flow with nothing written unless it says 0 or false") {
+  #expect(welcomeIsPreview("1"))
+  #expect(welcomeIsPreview("true"))
+  #expect(welcomeIsPreview(""))
+  #expect(!welcomeIsPreview(none))
+  #expect(!welcomeIsPreview("0"))
+  #expect(!welcomeIsPreview("false"))
+}
+
+test("the profile step is only offered while the profile lacks something") {
+  #expect(welcomeSteps(profileMissing: false) == [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.done])
+  #expect(welcomeSteps(profileMissing: true) == [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.profile, WelcomeStep.done])
+  #expect(welcomeMissingProfile(avatar: "a", displayName: "Nate", bio: "hi") == [])
+  #expect(welcomeMissingProfile(avatar: none, displayName: "  ", bio: "hi") == ["avatar", "displayName"])
+  #expect(welcomeMissingProfile(avatar: "", displayName: "Nate", bio: none) == ["avatar", "bio"])
+}
+
+test("the progress has a segment per step, never one for the finish") {
+  #expect(welcomeProgressCount(welcomeSteps(profileMissing: true)) == 3)
+  #expect(welcomeProgressCount(welcomeSteps(profileMissing: false)) == 2)
+}
+
+test("a choice toggles in order, and a Follow all takes a group in or out") {
+  #expect(welcomeToggled(["a"], "b") == ["a", "b"])
+  #expect(welcomeToggled(["a", "b"], "a") == ["b"])
+  #expect(welcomeWithAll(["a"], ["a", "b", "c"], on: true) == ["a", "b", "c"])
+  #expect(welcomeWithAll(["a", "b", "x"], ["a", "b"], on: false) == ["x"])
+  #expect(welcomeHasAll(["a", "b", "c"], ["a", "c"]))
+  #expect(!welcomeHasAll(["a"], ["a", "c"]))
+  #expect(!welcomeHasAll(["a"], []))
+}
+
+test("leaving the topics follows the new ones by slug and unfollows the ones taken out by target") {
+  let plan = welcomeTopicPlan(chosen: ["art", "music", "tech"], followed: ["music": "t-music", "sports": "t-sports"])
+  #expect(plan.follow == ["art", "tech"])
+  #expect(plan.unfollow == ["t-sports"])
+  #expect(welcomeTopicPlan(chosen: [], followed: [:]) == WelcomeTopicPlan())
+}
+
+test("the peek reads the last three topics chosen, newest first, as topic feeds") {
+  #expect(welcomePeekDescriptors([]) == [])
+  #expect(welcomePeekDescriptors(["a", "b", "c", "d"]) == ["topic|d", "topic|c", "topic|b"])
+}
+
+test("the peek shows one post of each topic before a second of any, each once") {
+  #expect(welcomeInterleave([["1", "2"], ["3", "1"], ["4"]], limit: 3) == ["1", "3", "4"])
+  #expect(welcomeInterleave([["1", "2", "5"], []], limit: 3) == ["1", "2", "5"])
+  #expect(welcomeInterleave([], limit: 3) == [])
+}
+
+test("the packs' read asks for the ones the reader has not used, and offers three with members") {
+  let request = welcomeStarterPacksRequest()
+  #expect(request.method == HTTPMethod.get)
+  #expect(request.path == "/starter-packs")
+  #expect(request.query["excludeUsed"] == "true")
+  let answer = try JSON.parse("{\"items\":[{\"id\":\"a\",\"memberOxyUserIds\":[\"u1\"]},{\"id\":\"e\",\"memberOxyUserIds\":[]},{\"id\":\"b\",\"memberOxyUserIds\":[\"u2\"]},{\"id\":\"c\",\"memberOxyUserIds\":[\"u3\"]},{\"id\":\"d\",\"memberOxyUserIds\":[\"u4\"]}]}")
+  #expect(welcomeStarterPacks(answer).map { $0.id } == ["a", "b", "c"])
+}
+
+test("a pack is recorded as used only when every member was chosen") {
+  let packs = [StarterPack(id: "p1", memberIds: ["a", "b"]), StarterPack(id: "p2", memberIds: ["a", "c"])]
+  #expect(welcomePacksUsed(packs, chosen: ["a", "b"]) == ["p1"])
+  #expect(welcomePacksUsed(packs, chosen: ["a"]) == [])
+}

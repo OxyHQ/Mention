@@ -1,0 +1,10 @@
+import Search
+
+/// A topic's page (MentionSearch's `TopicScreen`).
+struct T: View {
+  let name: String
+
+  var body: some View {
+    TopicScreen(term: name, onOpen: { link in push(href: mentionLinkPath(link)) })
+  }
+}

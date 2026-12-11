@@ -1,0 +1,556 @@
+// What the custom-feed screens ask of Mention's API (`services/customFeedsService.ts`, `services/feedPreferencesService.ts`,
+// `hooks/useFeedModules.ts`) as pure request builders, and what they read back: a feed's page (`GET /feeds/:id`), its reviews, the
+// builder's module catalog (`GET /feed/modules`) and the reader's saved feeds (`GET /feed/preferences`). Every request is sent on the
+// reader's client (`\.profileClient`, the session's bearer); the builders are what the tests read.
+//
+// The builder's own rules live here too (`components/feeds/FeedBuilder.tsx`): a stored definition seeding the module states, the
+// params cleaned of empty values, a tag typed and never committed folded in on Save, and the definition the write sends.
+
+import Core
+import Lists
+
+/// One request of the feed screens.
+public struct FeedsRequest {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// How many reviews a page of the Reviews tab holds (`REVIEWS_PAGE_SIZE`).
+public let FEED_REVIEWS_PAGE = 20
+/// How many rows the builder's preview shows (`FEED_PREVIEW_ROWS`).
+public let FEED_PREVIEW_ROWS = 10
+/// The title's and the description's caps (`maxLength`).
+public let FEED_MAX_TITLE = 100
+public let FEED_MAX_DESCRIPTION = 500
+
+func feedPath(_ id: String) -> String { "/feeds/\(percentEncoded(id))" }
+
+/// `customFeedsService.get(id)`: the feed, its owner and its members resolved, and the reader's subscription.
+public func feedDetailRequest(_ id: String) -> FeedsRequest {
+  FeedsRequest(method: HTTPMethod.get, path: feedPath(id))
+}
+
+/// `customFeedsService.create(payload)`: `POST /feeds`.
+public func createFeedRequest(_ payload: JSONValue) -> FeedsRequest {
+  FeedsRequest(method: HTTPMethod.post, path: "/feeds", body: payload)
+}
+
+/// `customFeedsService.update(id, payload)`: `PUT /feeds/:id`.
+public func updateFeedRequest(_ id: String, _ payload: JSONValue) -> FeedsRequest {
+  FeedsRequest(method: HTTPMethod.put, path: feedPath(id), body: payload)
+}
+
+/// Subscribing is liking (`likeFeed` / `unlikeFeed`): `POST` or `DELETE /feeds/:id/like`, the one subscription every list of feeds reads.
+public func feedSubscriptionRequest(_ id: String, subscribe: Bool) -> FeedsRequest {
+  FeedsRequest(method: subscribe ? HTTPMethod.post : HTTPMethod.delete, path: "\(feedPath(id))/like")
+}
+
+/// `customFeedsService.getReviews(id, { page, limit })`.
+public func feedReviewsRequest(_ id: String, page: Int) -> FeedsRequest {
+  FeedsRequest(
+    method: HTTPMethod.get,
+    path: "\(feedPath(id))/reviews",
+    query: ["page": "\(page)", "limit": "\(FEED_REVIEWS_PAGE)"],
+  )
+}
+
+/// `customFeedsService.submitReview(id, { rating, reviewText })`: the text trimmed, left out when empty.
+public func submitFeedReviewRequest(_ id: String, rating: Int, text: String) -> FeedsRequest {
+  var fields: [String: JSONValue] = ["rating": Int.encode(rating)]
+  let trimmed = text.trimmed()
+  if !trimmed.isEmpty { fields["reviewText"] = String.encode(trimmed) }
+  return FeedsRequest(method: HTTPMethod.post, path: "\(feedPath(id))/reviews", body: jsonObject(fields))
+}
+
+/// `useFeedModules`: the builder's catalog, `GET /feed/modules`.
+public func feedModulesRequest() -> FeedsRequest {
+  FeedsRequest(method: HTTPMethod.get, path: "/feed/modules")
+}
+
+/// `feedPreferencesService.get()`: the reader's saved feeds, `GET /feed/preferences`.
+public func feedPreferencesRequest() -> FeedsRequest {
+  FeedsRequest(method: HTTPMethod.get, path: "/feed/preferences")
+}
+
+/// `feedPreferencesService.update(savedFeeds)`: the whole layout, `PUT /feed/preferences`.
+public func saveFeedPreferencesRequest(_ saved: [SavedFeed]) -> FeedsRequest {
+  FeedsRequest(
+    method: HTTPMethod.put,
+    path: "/feed/preferences",
+    body: jsonObject(["savedFeeds": Array.encode(saved, { savedFeedJSON($0) })]),
+  )
+}
+
+/// Sends `request` on the reader's client; a refusal throws. A body-less answer is `null`.
+public func feedsSend(_ request: FeedsRequest, _ client: HTTPClient) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, query: request.query, json: request.body)
+  if response.status >= 400 { throw FeedsRequestFailed(status: response.status) }
+  if response.status == 204 { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+/// A refusal of the API (a status of 400 or more).
+public struct FeedsRequestFailed: Error {
+  public let status: Int
+}
+
+/// The API's `{ data: … }` envelope, which the original's client unwraps (the catalog and the preferences answer in it).
+public func feedsEnvelope(_ body: JSONValue) -> JSONValue {
+  if let data = body.object?["data"], data.object != none { return data }
+  return body
+}
+
+// MARK: - A feed's page
+
+/// A feed as its page reads it (`CustomFeedDetail`).
+public struct FeedDetail {
+  public let id: String
+  public var title: String = ""
+  public var description: String? = none
+  public var coverImage: String? = none
+  public var ownerOxyUserId: String? = none
+  public var owner: ListPerson? = none
+  public var members: [ListPerson] = []
+  public var keywords: [String] = []
+  public var isPublic: Bool = true
+  /// The reader's subscription and the feed's subscribers (`isLiked`, `likeCount`).
+  public var isLiked: Bool = false
+  public var likeCount: Int = 0
+  /// The stored definition the builder edits.
+  public var mode: String = "chronological"
+  public var sources: [FeedModuleRefState] = []
+  public var signals: [FeedModuleRefState] = []
+  public var filters: [FeedModuleRefState] = []
+}
+
+/// One module of a stored definition (`FeedModuleRef`).
+public struct FeedModuleRefState {
+  public let module: String
+  public var enabled: Bool = true
+  public var params: [String: JSONValue] = [:]
+}
+
+func feedModuleRefs(_ value: JSONValue?) -> [FeedModuleRefState] {
+  (value?.array ?? []).compactMap {
+    item in
+    guard let node = item.object, let module = node["module"]?.string else { return none }
+    return FeedModuleRefState(module: module, enabled: node["enabled"]?.bool ?? true, params: node["params"]?.object ?? [:])
+  }
+}
+
+/// The feed of `GET /feeds/:id`; none without an id.
+public func feedDetail(_ body: JSONValue) -> FeedDetail? {
+  guard let node = body.object else { return none }
+  guard let id = node["id"]?.string ?? node["_id"]?.string, !id.isEmpty else { return none }
+  let definition = node["definition"]?.object
+  let description = node["description"]?.string
+  return FeedDetail(
+    id: id,
+    title: node["title"]?.string ?? "",
+    description: description?.isEmpty == true ? none : description,
+    coverImage: node["coverImage"]?.string,
+    ownerOxyUserId: node["ownerOxyUserId"]?.string,
+    owner: node["owner"].flatMap { listPerson($0) },
+    members: (node["members"]?.array ?? []).compactMap { listPerson($0) },
+    keywords: (node["keywords"]?.array ?? []).compactMap { $0.string },
+    isPublic: node["isPublic"]?.bool ?? true,
+    isLiked: node["isLiked"]?.bool ?? false,
+    likeCount: node["likeCount"]?.int ?? 0,
+    mode: definition?["mode"]?.string ?? "chronological",
+    sources: feedModuleRefs(definition?["sources"]),
+    signals: feedModuleRefs(definition?["signals"]),
+    filters: feedModuleRefs(definition?["filters"]),
+  )
+}
+
+/// The subscription a like or an unlike answers (`{ liked, likeCount }`), none when it says neither.
+public func feedSubscriptionAnswer(_ body: JSONValue) -> (Bool, Int)? {
+  guard let node = body.object, let liked = node["liked"]?.bool else { return none }
+  return (liked, node["likeCount"]?.int ?? 0)
+}
+
+/// `@handle` of a feed's owner or a reviewer (`profileHandle`), empty when there is none.
+public func feedPersonHandle(_ person: ListPerson?) -> String {
+  guard let person, !person.username.isEmpty else { return "" }
+  return "@\(person.username)"
+}
+
+/// The feed's address on the web, which Share hands out.
+public func feedWebAddress(_ id: String) -> String { "\(mentionWebBase)/feeds/\(percentEncoded(id))" }
+
+// MARK: - Reviews
+
+/// One review (`CustomFeedReview`).
+public struct FeedReview {
+  public let id: String
+  public var rating: Double = 0.0
+  public var text: String? = none
+  public var createdAt: String? = none
+  public var reviewer: ListPerson? = none
+}
+
+/// A page of `GET /feeds/:id/reviews` (`{ reviews, total, page, totalPages }`).
+public struct FeedReviewsPage {
+  public var reviews: [FeedReview] = []
+  public var page: Int = 1
+  public var totalPages: Int = 0
+
+  /// The next page, while there is one.
+  public var next: Int? { page < totalPages ? page + 1 : none }
+}
+
+public func feedReviewsPage(_ body: JSONValue) -> FeedReviewsPage {
+  let node = body.object ?? [:]
+  let reviews: [FeedReview] = (node["reviews"]?.array ?? []).compactMap {
+    item in
+    guard let review = item.object else { return none }
+    guard let id = review["id"]?.string ?? review["_id"]?.string else { return none }
+    let text = review["reviewText"]?.string
+    return FeedReview(
+      id: id,
+      rating: review["rating"]?.number ?? 0.0,
+      text: text?.isEmpty == true ? none : text,
+      createdAt: review["createdAt"]?.string,
+      reviewer: review["reviewer"].flatMap { listPerson($0) },
+    )
+  }
+  return FeedReviewsPage(reviews: reviews, page: node["page"]?.int ?? 1, totalPages: node["totalPages"]?.int ?? 0)
+}
+
+/// A reviewer's name (`displayNameOrHandle`): their name, else their handle, else "Anonymous".
+public func feedReviewerName(_ reviewer: ListPerson?) -> String {
+  if let name = reviewer?.displayName, !name.isEmpty { return name }
+  let handle = feedPersonHandle(reviewer)
+  return handle.isEmpty ? String(localized: "communityNotes.about.anonymousTitle", defaultValue: "Anonymous") : handle
+}
+
+// MARK: - Saved feeds (pins)
+
+/// One feed of the reader's layout (`SavedFeed`).
+public struct SavedFeed: Equatable {
+  public let key: String
+  public let descriptor: String
+  public var pinned: Bool = false
+  public var order: Int = 0
+}
+
+func savedFeedJSON(_ feed: SavedFeed) -> JSONValue {
+  jsonObject([
+    "key": String.encode(feed.key),
+    "descriptor": String.encode(feed.descriptor),
+    "pinned": Bool.encode(feed.pinned),
+    "order": Int.encode(feed.order),
+  ])
+}
+
+/// The layout of `GET /feed/preferences` (its envelope unwrapped), in the server's order.
+public func savedFeeds(_ body: JSONValue) -> [SavedFeed] {
+  (feedsEnvelope(body).object?["savedFeeds"]?.array ?? []).compactMap {
+    item in
+    guard let node = item.object, let key = node["key"]?.string, let descriptor = node["descriptor"]?.string else { return none }
+    return SavedFeed(key: key, descriptor: descriptor, pinned: node["pinned"]?.bool ?? false, order: node["order"]?.int ?? 0)
+  }
+}
+
+/// `pin`: the feed pinned where it is saved, else added at the end of the layout, pinned.
+public func savedFeedsPinning(_ saved: [SavedFeed], key: String, descriptor: String) -> [SavedFeed] {
+  if saved.contains(where: { $0.key == key }) {
+    return saved.map { feed in feed.key == key ? SavedFeed(key: feed.key, descriptor: feed.descriptor, pinned: true, order: feed.order) : feed }
+  }
+  return saved + [SavedFeed(key: key, descriptor: descriptor, pinned: true, order: saved.count)]
+}
+
+/// `unpin`: kept saved, off the tab bar.
+public func savedFeedsUnpinning(_ saved: [SavedFeed], key: String) -> [SavedFeed] {
+  saved.map { feed in feed.key == key ? SavedFeed(key: feed.key, descriptor: feed.descriptor, pinned: false, order: feed.order) : feed }
+}
+
+/// The pin key and descriptor of a custom feed (`custom:<id>`, `custom|<id>`).
+public func customFeedPinKey(_ id: String) -> String { "custom:\(id)" }
+public func customFeedDescriptor(_ id: String) -> String { "custom|\(id)" }
+
+// MARK: - The builder's catalog
+
+/// A choice of an `enum` or `multiselect` param (`ModuleParamOption`).
+public struct FeedParamOption {
+  public let value: String
+  public var labelKey: String = ""
+  public var label: String = ""
+}
+
+/// A param's widget and its hints (`ModuleParamDescriptor`).
+public struct FeedParamDescriptor {
+  public let key: String
+  /// `boolean`, `number-range`, `enum` or `multiselect`.
+  public let control: String
+  public var labelKey: String = ""
+  public var label: String = ""
+  public var min: Double? = none
+  public var max: Double? = none
+  public var step: Double? = none
+  public var options: [FeedParamOption] = []
+  public var maxItems: Int? = none
+  public var defaultNumber: Double? = none
+}
+
+/// A param the schema has and no descriptor draws (`ModuleParamProperty`): edited by its type.
+public struct FeedSchemaParam {
+  public let name: String
+  /// `string`, `number`, `boolean` or `array`.
+  public let type: String
+}
+
+/// One module of the catalog (`ModuleCatalogEntry`).
+public struct FeedModuleEntry {
+  public let id: String
+  public var category: String = ""
+  public var labelKey: String = ""
+  public var descriptionKey: String = ""
+  public var label: String = ""
+  public var description: String = ""
+  public var params: [FeedParamDescriptor] = []
+  /// The schema's params with no descriptor, in the schema's order.
+  public var schemaOnly: [FeedSchemaParam] = []
+  /// Every param the schema names (descriptor or not).
+  public var schemaKeys: [String] = []
+}
+
+/// The catalog by kind (`ModuleCatalog`).
+public struct FeedModuleCatalog {
+  public var sources: [FeedModuleEntry] = []
+  public var signals: [FeedModuleEntry] = []
+  public var filters: [FeedModuleEntry] = []
+}
+
+func feedParamDescriptor(_ value: JSONValue) -> FeedParamDescriptor? {
+  guard let node = value.object, let key = node["key"]?.string, let control = node["control"]?.string else { return none }
+  return FeedParamDescriptor(
+    key: key,
+    control: control,
+    labelKey: node["labelKey"]?.string ?? "",
+    label: node["label"]?.string ?? "",
+    min: node["min"]?.number,
+    max: node["max"]?.number,
+    step: node["step"]?.number,
+    options: (node["options"]?.array ?? []).compactMap {
+      option in
+      guard let o = option.object, let v = o["value"]?.string else { return none }
+      return FeedParamOption(value: v, labelKey: o["labelKey"]?.string ?? "", label: o["label"]?.string ?? v)
+    },
+    maxItems: node["maxItems"]?.int,
+    defaultNumber: node["default"]?.number,
+  )
+}
+
+func feedModuleEntry(_ value: JSONValue) -> FeedModuleEntry? {
+  guard let node = value.object, let id = node["id"]?.string else { return none }
+  let params = (node["params"]?.array ?? []).compactMap { feedParamDescriptor($0) }
+  let described = Set(params.map { $0.key })
+  let properties = node["paramsSchema"]?.object?["properties"]
+  let keys = properties.map { jsonKeysOf($0) } ?? []
+  let schemaOnly: [FeedSchemaParam] = keys.filter { !described.contains($0) }.map {
+    name in FeedSchemaParam(name: name, type: properties?.object?[name]?.object?["type"]?.string ?? "string")
+  }
+  return FeedModuleEntry(
+    id: id,
+    category: node["category"]?.string ?? "",
+    labelKey: node["labelKey"]?.string ?? "",
+    descriptionKey: node["descriptionKey"]?.string ?? "",
+    label: node["label"]?.string ?? "",
+    description: node["description"]?.string ?? "",
+    params: params,
+    schemaOnly: schemaOnly,
+    schemaKeys: keys,
+  )
+}
+
+/// The catalog of `GET /feed/modules` (its envelope unwrapped); none when it is not one.
+public func feedModuleCatalog(_ body: JSONValue) -> FeedModuleCatalog? {
+  guard let node = feedsEnvelope(body).object, node["sources"]?.array != none else { return none }
+  return FeedModuleCatalog(
+    sources: (node["sources"]?.array ?? []).compactMap { feedModuleEntry($0) },
+    signals: (node["signals"]?.array ?? []).compactMap { feedModuleEntry($0) },
+    filters: (node["filters"]?.array ?? []).compactMap { feedModuleEntry($0) },
+  )
+}
+
+/// The categories in the builder's order (`CATEGORY_ORDER`); one the order does not name comes after, as it first appears.
+public let FEED_CATEGORY_ORDER: [String] = [
+  "quality",
+  "engagement",
+  "media",
+  "network",
+  "language",
+  "topics",
+  "authors",
+  "safety",
+  "recency",
+  "source",
+  "ranking",
+]
+
+/// One heading's modules (`ModuleCategoryGroup`).
+public struct FeedModuleGroup {
+  public let category: String
+  public var entries: [FeedModuleEntry] = []
+}
+
+/// `groupEntriesByCategory`: the modules under their categories, in `FEED_CATEGORY_ORDER` and then the rest.
+public func feedModuleGroups(_ entries: [FeedModuleEntry]) -> [FeedModuleGroup] {
+  var seen: [String] = []
+  for entry in entries {
+    if !seen.contains(entry.category) { seen.append(entry.category) }
+  }
+  let ordered = FEED_CATEGORY_ORDER.filter { seen.contains($0) } + seen.filter { !FEED_CATEGORY_ORDER.contains($0) }
+  return ordered.map { category in FeedModuleGroup(category: category, entries: entries.filter { $0.category == category }) }
+}
+
+/// A readable fallback of a camelCase or snake_case id (`humanize`): `minFollowers` → "Min Followers".
+public func feedHumanize(_ id: String) -> String {
+  var out = ""
+  var previous: Character? = none
+  for char in id {
+    if char == "_" || char == "-" {
+      out += " "
+    } else {
+      if let p = previous, char.isUppercase, p.isLowercase || p.isNumber { out += " " }
+      out += String(char)
+    }
+    previous = char
+  }
+  guard let first = out.first else { return out }
+  return String(first).uppercased() + String(out.dropFirst())
+}
+
+// MARK: - The builder's rules
+
+/// One module's state in the builder (`ModuleState`): on or off, and its params as typed.
+public struct FeedModuleState {
+  public var enabled: Bool = false
+  public var params: [String: JSONValue] = [:]
+}
+
+/// `statesFromRefs`: a stored definition's modules as the builder's states.
+public func feedModuleStates(_ refs: [FeedModuleRefState]) -> [String: FeedModuleState] {
+  var out: [String: FeedModuleState] = [:]
+  for ref in refs { out[ref.module] = FeedModuleState(enabled: ref.enabled, params: ref.params) }
+  return out
+}
+
+/// `cleanParams`: no empty, null or not-a-number value, and an array keeps its non-empty items (an emptied one is left out).
+public func feedCleanParams(_ params: [String: JSONValue]) -> [String: JSONValue] {
+  var out: [String: JSONValue] = [:]
+  for (key, value) in params {
+    if jsonIsAbsentOrNull(value) { continue }
+    if let text = value.string {
+      if text.isEmpty { continue }
+      out[key] = value
+    } else if let items = value.array {
+      let kept = items.filter { item in !jsonIsAbsentOrNull(item) && item.string != "" }
+      if !kept.isEmpty { out[key] = Array.encode(kept, { $0 }) }
+    } else if let number = value.number {
+      if number.isNaN { continue }
+      out[key] = value
+    } else {
+      out[key] = value
+    }
+  }
+  return out
+}
+
+/// Where a tag field's uncommitted text lives (`chipDraftKey`): the kind, the module and the param.
+public func feedDraftKey(_ kind: String, _ module: String, _ param: String) -> String { "\(kind)|\(module)|\(param)" }
+
+/// `commitTag`: the trimmed tag added, none when it is empty, already there (in any case) or the list is full.
+public func feedCommitTag(_ list: [String], _ raw: String, max: Int? = none) -> [String]? {
+  let tag = raw.trimmed()
+  if tag.isEmpty { return none }
+  if list.contains(where: { $0.lowercased() == tag.lowercased() }) { return none }
+  if let max, list.count >= max { return none }
+  return list + [tag]
+}
+
+/// A param's strings (an array param's value), whatever else it holds dropped.
+public func feedStrings(_ value: JSONValue?) -> [String] {
+  (value?.array ?? []).compactMap { $0.string }
+}
+
+/// `mergeChipDrafts`: every tag typed into a field of `kind` and never committed folded into its list, by the field's rule. The same
+/// states when there was nothing to fold.
+public func feedMergeDrafts(
+  _ kind: String,
+  _ entries: [FeedModuleEntry],
+  _ states: [String: FeedModuleState],
+  _ drafts: [String: String],
+) -> [String: FeedModuleState] {
+  var next = states
+  for entry in entries {
+    var keys = entry.params.map { $0.key }
+    for key in entry.schemaKeys {
+      if !keys.contains(key) { keys.append(key) }
+    }
+    for param in keys {
+      guard let draft = drafts[feedDraftKey(kind, entry.id, param)], !draft.isEmpty else { continue }
+      let current = feedStrings(next[entry.id]?.params[param])
+      let max = entry.params.first(where: { $0.key == param })?.maxItems
+      guard let merged = feedCommitTag(current, draft, max: max) else { continue }
+      var state = next[entry.id] ?? FeedModuleState(enabled: true)
+      state.params[param] = Array.encode(merged, { String.encode($0) })
+      next[entry.id] = state
+    }
+  }
+  return next
+}
+
+/// `buildRefs`: the modules that are on, in the catalog's order, with their cleaned params (left out when none); the `accounts`
+/// source carries the picked accounts as its `authorIds`.
+public func feedModuleRefsJSON(
+  _ entries: [FeedModuleEntry],
+  _ states: [String: FeedModuleState],
+  authorIds: [String] = [],
+) -> [JSONValue] {
+  var refs: [JSONValue] = []
+  for entry in entries {
+    guard let state = states[entry.id], state.enabled else { continue }
+    var params = feedCleanParams(state.params)
+    if entry.id == "accounts" { params["authorIds"] = Array.encode(authorIds, { String.encode($0) }) }
+    var ref: [String: JSONValue] = ["module": String.encode(entry.id), "enabled": Bool.encode(true)]
+    if !params.isEmpty { ref["params"] = jsonObject(params) }
+    refs.append(jsonObject(ref))
+  }
+  return refs
+}
+
+/// What a save sends (`POST` or `PUT /feeds`): the trimmed title, the description when there is one, the visibility and the
+/// definition (signals only in ranked mode).
+public func feedSavePayload(
+  title: String,
+  description: String,
+  isPublic: Bool,
+  mode: String,
+  sources: [JSONValue],
+  signals: [JSONValue],
+  filters: [JSONValue],
+) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "title": String.encode(title.trimmed()),
+    "visibility": String.encode(isPublic ? "public" : "private"),
+    "definition": jsonObject([
+      "mode": String.encode(mode),
+      "sources": Array.encode(sources, { $0 }),
+      "signals": Array.encode(mode == "ranked" ? signals : [], { $0 }),
+      "filters": Array.encode(filters, { $0 }),
+    ]),
+  ]
+  let about = description.trimmed()
+  if !about.isEmpty { fields["description"] = String.encode(about) }
+  return jsonObject(fields)
+}
+
+/// The id a create answers with (`created.id ?? created._id`).
+public func createdFeedId(_ body: JSONValue) -> String? {
+  let id = body.object?["id"]?.string ?? body.object?["_id"]?.string ?? ""
+  return id.isEmpty ? none : id
+}

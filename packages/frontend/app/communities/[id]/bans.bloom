@@ -1,0 +1,8 @@
+import OperatedAccounts
+
+/// `/communities/<id>/bans`: who a community's moderators banned from posting in it, and the way to lift a ban (`CommunityBansScreen`).
+struct CommunityBans: View {
+  let id: String
+
+  var body: some View { CommunityBansScreen(communityId: id) }
+}

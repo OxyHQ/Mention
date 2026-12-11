@@ -1,0 +1,9 @@
+import Lists
+
+/// The reader's lists (`app/(app)/lists.tsx`, Lists' `ListsScreen`): the ones they made and the ones they follow; signed out the
+/// sign-in prompt.
+struct Lists: View {
+  var body: some View {
+    ListsScreen()
+  }
+}

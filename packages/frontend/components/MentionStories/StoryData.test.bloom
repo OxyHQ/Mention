@@ -1,0 +1,252 @@
+// Stories as the API answers them, turned into what BloomSocial draws: an item, a person, the seen and liked marks, a delete, the
+// seen batches and where a pressed overlay leads.
+
+import MentionStories
+import MentionTypes
+import Stories
+
+func trayEntry(_ id: String, own: Bool = false, seen: Bool = false) -> StoryTrayUser {
+  let json = """
+  {"user": {"id": "\(id)", "username": "\(id)", "name": {"displayName": "Name \(id)"}, "avatar": "file-\(id)"},
+   "isOwn": \(own), "closeFriends": false, "allSeen": \(seen),
+   "items": [
+     {"id": "\(id)-1", "kind": "image", "url": "https://cdn.test/\(id)-1", "fit": "cover", "audience": "everyone",
+      "overlays": [{"id": "o1", "kind": "mention", "x": 0.5, "y": 0.6, "text": "@lena", "mentionedUserId": "u-lena", "rotation": 0},
+                   {"id": "o2", "kind": "link", "x": 0.5, "y": 0.8, "text": "bloom.so", "url": "https://bloom.so/", "rotation": 0}],
+      "createdAt": "2026-12-09T10:00:00.000Z", "expiresAt": "2026-12-10T10:00:00.000Z", "seen": \(seen), "liked": false},
+     {"id": "\(id)-2", "kind": "text", "text": "Hello", "background": "#6d28d9", "fit": "cover", "audience": "close_friends",
+      "overlays": [], "createdAt": "2026-12-09T11:00:00.000Z", "expiresAt": "2026-12-10T11:00:00.000Z",
+      "seen": \(seen), "liked": false, "viewerCount": 4}
+   ]}
+  """
+  return try! JSON.decode(StoryTrayUser.self, from: json)
+}
+
+test("a person's stories become BloomSocial's, with their name, picture, kinds and times") {
+  let user = storyUser(trayEntry("ana"))
+  #expect(user.id == "ana")
+  #expect(user.name == "Name ana")
+  #expect(user.avatar == "https://cloud.oxy.so/file-ana?variant=thumb")
+  #expect(user.items.count == 2)
+  #expect(user.items[0].kind == StoryKind.image)
+  #expect(user.items[0].overlays[0].kind == StoryOverlayKind.mention)
+  #expect(user.items[1].kind == StoryKind.text)
+  #expect(user.items[1].text == "Hello")
+  #expect(user.items[1].viewers == 4)
+  #expect(user.items[0].createdAt == 1796810400.0)
+}
+
+test("an item marked seen or liked is marked wherever it is, and the rings follow") {
+  let entries = [trayEntry("ana"), trayEntry("bo")]
+  let seen = storyEntriesMarking(entries, "ana-2") { item in
+    var next = item
+    next.seen = true
+    return next
+  }
+  #expect(seen[0].items[1].seen)
+  #expect(!seen[0].items[0].seen)
+  #expect(!seen[0].allSeen)
+  #expect(!seen[0].closeFriends)
+  #expect(!seen[1].items[1].seen)
+}
+
+test("a deleted item leaves, and a person with none left leaves the tray") {
+  let one = storyEntriesRemoving([trayEntry("ana")], "ana-1")
+  #expect(one.count == 1)
+  #expect(one[0].items.count == 1)
+  #expect(storyEntriesRemoving(one, "ana-2").isEmpty)
+}
+
+test("who has stories up is the tray's and the profiles' people with items, once each, and a seen mark leaves it as it was") {
+  let tray = [trayEntry("bo"), trayEntry("ana")]
+  let people: [String: StoryTrayUser] = ["ana": trayEntry("ana"), "cy": trayEntry("cy")]
+  #expect(storyPeopleWithStories(tray, people) == ["ana", "bo", "cy"])
+  let seen = storyEntriesMarking(tray, "ana-1") { item in
+    var next = item
+    next.seen = true
+    return next
+  }
+  #expect(storyPeopleWithStories(seen, people) == ["ana", "bo", "cy"])
+  let gone = storyEntriesRemoving(storyEntriesRemoving(tray, "bo-1"), "bo-2")
+  #expect(storyPeopleWithStories(gone, [:]) == ["ana"])
+}
+
+test("what was seen is sent a hundred at a time") {
+  var ids: [String] = []
+  for index in 0..<130 { ids.append("s\(index)") }
+  let first = storySeenBatch(ids)
+  #expect(first.send.count == 100)
+  #expect(first.rest.count == 30)
+  #expect(storySeenBatch(first.rest).rest.isEmpty)
+}
+
+test("a link leads to its address and a mention to the person's profile") {
+  let users = [storyUser(trayEntry("ana"))]
+  #expect(
+    storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "o2") == "https://bloom.so/",
+  )
+  #expect(storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "o1") == "/@lena")
+  #expect(storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "none") == none)
+}
+
+func sharedEntry(available: Bool) -> StoryTrayUser {
+  let post = available ? """
+  {"id": "clip-1", "available": true,
+   "user": {"id": "u-elena", "username": "elena.reines", "name": {"displayName": "Elena"}, "avatar": "file-elena"},
+   "text": "A clip",
+   "media": {"id": "m1", "type": "video", "url": "https://cdn.test/clip.mp4", "posterUrl": "https://cdn.test/clip.jpg",
+             "width": 1080, "height": 1920, "durationSec": 41}}
+  """ : """
+  {"id": "clip-1", "available": false}
+  """
+  let json = """
+  {"user": {"id": "sharer", "username": "sharer", "name": {"displayName": "Sharer"}},
+   "isOwn": false, "closeFriends": false, "allSeen": false,
+   "items": [
+     {"id": "s-1", "kind": "post", "fit": "cover", "audience": "everyone", "overlays": [], "duration": 41,
+      "sharedPost": \(post), "card": {"x": 0.45, "y": 0.4, "scale": 0.75, "rotation": 0},
+      "createdAt": "2026-12-09T10:00:00.000Z", "expiresAt": "2026-12-10T10:00:00.000Z", "seen": false, "liked": false}
+   ]}
+  """
+  return try! JSON.decode(StoryTrayUser.self, from: json)
+}
+
+test("a shared clip becomes a shared card: its author's handle, the clip over its still, its shape and where it sits") {
+  let item = storyUser(sharedEntry(available: true)).items[0]
+  #expect(item.kind == StoryKind.shared)
+  let card = item.shared!
+  #expect(card.id == "clip-1")
+  #expect(card.available)
+  #expect(card.author == "elena.reines")
+  #expect(card.authorId == "u-elena")
+  #expect(card.video == "https://cdn.test/clip.mp4")
+  #expect(card.image == "https://cdn.test/clip.jpg")
+  #expect(abs((card.aspect ?? 0.0) - 0.5625) < 0.0001)
+  #expect(card.duration == 41.0)
+  #expect(card.x == 0.45)
+  #expect(card.y == 0.4)
+  #expect(card.scale == 0.75)
+}
+
+test("a shared post the reader may no longer see is a card that says so, with nothing of it") {
+  let card = storyUser(sharedEntry(available: false)).items[0].shared!
+  #expect(!card.available)
+  #expect(card.author.isEmpty)
+  #expect(card.video == none)
+  #expect(card.image == none)
+}
+
+func stickerStory(_ layers: String, extra: String = "") -> HydratedStory {
+  let json = """
+  {"id": "s1", "kind": "image", "url": "https://cdn.test/s1", "fit": "cover", "audience": "everyone",
+   "overlays": [\(layers)], "createdAt": "2026-12-09T10:00:00.000Z", "expiresAt": "2026-12-10T10:00:00.000Z",
+   "seen": false, "liked": false\(extra)}
+  """
+  return try! JSON.decode(HydratedStory.self, from: json)
+}
+
+test("a story's stickers become BloomSocial's: kinds, size, a styled text, a poll and its votes, a slider, a countdown") {
+  let story = stickerStory(
+    """
+    {"id": "t", "kind": "text", "x": 0.2, "y": 0.3, "rotation": 15, "scale": 1.5, "text": "Hi",
+     "style": {"font": "neon", "color": "#22C55E", "background": "translucent", "align": "end", "size": 40}},
+    {"id": "p", "kind": "poll", "x": 0.5, "y": 0.5, "rotation": 0, "text": "Tea?", "poll": {"options": ["Yes", "No"]},
+     "state": {"counts": [3, 1], "voted": 0}},
+    {"id": "sl", "kind": "slider", "x": 0.5, "y": 0.6, "rotation": 0, "text": "Hot?", "slider": {"emoji": "🔥"},
+     "state": {"average": 0.75, "value": 0.5, "responders": 4}},
+    {"id": "c", "kind": "countdown", "x": 0.5, "y": 0.7, "rotation": 0, "text": "Launch",
+     "countdown": {"endsAt": "2026-12-11T10:00:00.000Z"}, "state": {"reminded": true}}
+    """,
+  )
+  let item = storyItem(story)
+  let text = item.overlays[0]
+  #expect(text.kind == StoryOverlayKind.text)
+  #expect(text.scale == 1.5)
+  #expect(text.rotation == 15.0)
+  #expect(text.sticker.style?.face == StoryTextFace.neon)
+  #expect(text.sticker.style?.color == "#22C55E")
+  #expect(text.sticker.style?.size == 40.0)
+  let poll = item.overlays[1]
+  #expect(poll.kind == StoryOverlayKind.poll)
+  #expect(poll.sticker.options == ["Yes", "No"])
+  #expect(poll.sticker.state?.counts == [3, 1])
+  #expect(poll.sticker.state?.voted == 0)
+  let slider = item.overlays[2]
+  #expect(slider.sticker.emoji == "🔥")
+  #expect(slider.sticker.state?.average == 0.75)
+  #expect(slider.sticker.state?.responders == 4)
+  let countdown = item.overlays[3]
+  #expect(countdown.kind == StoryOverlayKind.countdown)
+  #expect(countdown.sticker.endsAt == 1796983200.0)
+  #expect(countdown.sticker.state?.reminded == true)
+  #expect(item.attribution == "Poll by Mention")
+}
+
+test("a song, a place, a print, a GIF, a drawing and a shared answer are drawn from their settings") {
+  let story = stickerStory(
+    """
+    {"id": "m", "kind": "music", "x": 0.5, "y": 0.2, "rotation": 0,
+     "music": {"trackId": "t1", "title": "Song", "artist": "Band", "coverUrl": "https://cdn.test/c", "startSec": 30,
+               "previewUrl": "https://api.syra.fm/api/preview/t1.mp3?start=30"}},
+    {"id": "l", "kind": "location", "x": 0.5, "y": 0.3, "rotation": 0, "text": "Lisbon", "location": {"name": "Lisbon"}},
+    {"id": "f", "kind": "photo", "x": 0.5, "y": 0.5, "rotation": 6, "image": "https://cdn.test/p",
+     "photo": {"frame": "polaroid", "caption": "TBT", "takenAt": "2026-12-09T10:00:00.000Z"}},
+    {"id": "g", "kind": "gif", "x": 0.3, "y": 0.6, "rotation": 0, "image": "https://cdn.test/g.jpg",
+     "videoUrl": "https://cdn.test/g.mp4"},
+    {"id": "d", "kind": "drawing", "x": 0.5, "y": 0.5, "rotation": 0,
+     "drawing": {"strokes": [{"tool": "highlighter", "color": "#FACC15", "width": 0.04, "points": [0.1, 0.1, 0.2, 0.2]}]}},
+    {"id": "q", "kind": "question", "x": 0.5, "y": 0.8, "rotation": 0, "text": "Ask me", "question": {"answer": "Yes!"}}
+    """,
+    extra: """
+    , "music": {"title": "Song", "artist": "Band", "previewUrl": "https://api.syra.fm/api/preview/t1.mp3?start=30"}
+    """,
+  )
+  let item = storyItem(story)
+  #expect(item.overlays[0].text == "Song")
+  #expect(item.overlays[0].subtitle == "Band")
+  #expect(item.overlays[0].image == "https://cdn.test/c")
+  #expect(item.overlays[0].sticker.previewUrl == "https://api.syra.fm/api/preview/t1.mp3?start=30")
+  #expect(item.music?.previewUrl == "https://api.syra.fm/api/preview/t1.mp3?start=30")
+  #expect(item.overlays[1].text == "Lisbon")
+  #expect(item.overlays[2].sticker.frame == StoryPhotoFrame.polaroid)
+  #expect(item.overlays[2].sticker.caption == "TBT")
+  #expect(item.overlays[2].sticker.takenAt == 1796810400.0)
+  #expect(item.overlays[3].video == "https://cdn.test/g.mp4")
+  #expect(item.overlays[4].sticker.strokes.count == 1)
+  #expect(item.overlays[4].sticker.strokes[0].brush == StoryBrush.highlighter)
+  #expect(item.overlays[5].sticker.answer == "Yes!")
+  #expect(item.attribution == "Frames by Mention")
+}
+
+test("a story still to reveal comes blurred and is named by its reveal; an unlocked one is whole") {
+  let locked = stickerStory(
+    """
+    {"id": "r", "kind": "reveal", "x": 0.6, "y": 0.4, "rotation": 0, "text": "new whip, who dis?"}
+    """,
+    extra: ", \"revealed\": false, \"blurUrl\": \"https://cdn.test/s1?variant=thumb\"",
+  )
+  let item = storyItem(locked)
+  #expect(!item.revealed)
+  #expect(item.blur == "https://cdn.test/s1?variant=thumb")
+  #expect(item.attribution == "Reveal by Mention")
+  #expect(storyLocked(locked))
+  #expect(storyItem(stickerStory("")).revealed)
+  #expect(storyItem(stickerStory("")).attribution == none)
+}
+
+test("an answer to an Add yours prompt is named by it") {
+  let answer = stickerStory(
+    "",
+    extra: ", \"respondsTo\": {\"storyId\": \"s0\", \"overlayId\": \"a0\", \"prompt\": \"Your pet\"}",
+  )
+  #expect(storyItem(answer).attribution == "Add yours by Mention")
+}
+
+test("a tag opens its page, a place its search, a mention its profile, a link its address") {
+  #expect(storyLayerTarget(.hashtag, text: "#bloom", url: none) == "/hashtag/bloom")
+  #expect(storyLayerTarget(.hashtag, text: "bloom", url: none) == "/hashtag/bloom")
+  #expect(storyLayerTarget(.location, text: "Lisbon", url: none) == "/search?q=Lisbon")
+  #expect(storyLayerTarget(.mention, text: "@lena", url: none) == "/@lena")
+  #expect(storyLayerTarget(.link, text: "bloom.so", url: "https://bloom.so/") == "https://bloom.so/")
+  #expect(storyLayerTarget(.poll, text: "Tea?", url: none) == none)
+}

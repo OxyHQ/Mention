@@ -25,7 +25,7 @@ post is classified and ranked once it exists.
   a sentence (`I love #Apple`, even as the last word) stays. Every tag still
   lands in the `hashtags` column (derived from the RAW body) and federates in
   the Note's `tag` array. So a post ending in a link ends with that link, and
-  the card alone shows it (`frontend/utils/postLinkCards.ts`). Any word,
+  the card alone shows it (`main:packages/frontend/utils/postLinkCards.ts`). Any word,
   emoji, mention or punctuation on a hashtag line keeps the whole line, and a
   post is never emptied: a body of nothing but hashtags stays as written. The
   composer's edit sends no `hashtags`, so an edit keeps the stored tags it

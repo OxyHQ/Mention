@@ -1,0 +1,189 @@
+// The composer's text with its `@` and `#` suggestions (`components/MentionTextInput.tsx`, `MentionPicker.bloom`, `HashtagPicker.bloom`,
+// `hooks/useMentionSearchResults.ts`, `hooks/useHashtagSuggestions.ts`): typing a handle after `@` offers the accounts Oxy's search
+// finds (after 300 ms), typing a tag that opens a word offers the tags in use (`GET /hashtags/search`, after 200 ms, five at most, only
+// once there are some), in Bloom's `SuggestionList` in a popover above the text; the arrows move the highlighted row, Enter or Tab
+// choose it, Escape closes it, and moving the caret through old text opens nothing. A chosen account is remembered in the box's
+// registry, so the text sends `[mention:<id>]`.
+
+import Core
+import Profile
+import Search
+
+/// One row of the list (`ChatComposerSuggestion`): an account, or a tag with how many posts use it.
+struct ComposeSuggestion: Equatable, Identifiable {
+  let id: String
+  let label: String
+  var handle: String? = none
+  var description: String? = none
+  var avatar: String? = none
+  /// What choosing it writes: the account's handle or the tag.
+  let value: String
+  var displayName: String = ""
+}
+
+/// The mention picker's rows (`MentionPicker`): the name, else the handle, with the handle under a name.
+func composePeopleRows(_ users: [SearchUser]) -> [ComposeSuggestion] {
+  users.compactMap { user in
+    guard let handle = user.username ?? user.handle, !handle.isEmpty else { return none }
+    let name = (user.name?.displayName ?? "").trimmed()
+    return ComposeSuggestion(
+      id: user.id,
+      label: name.isEmpty ? "@\(handle)" : name,
+      handle: name.isEmpty ? none : "@\(handle)",
+      avatar: oxyImageURL(user.avatar, variant: "thumb"),
+      value: handle,
+      displayName: name,
+    )
+  }
+}
+
+/// The hashtag picker's rows (`HashtagPicker`): `#tag` and "N posts", five at most.
+func composeTagRows(_ tags: [SearchHashtag]) -> [ComposeSuggestion] {
+  Array(tags.prefix(5)).map { tag in
+    let n = Int(tag.count)
+    return ComposeSuggestion(
+      id: tag.tag,
+      label: "#\(tag.tag)",
+      description: String(localized: "compose.hashtagPosts", count: n, args: ["count": "\(n)"], defaultValue: n == 1 ? "{count} post" : "{count} posts"),
+      value: tag.tag,
+    )
+  }
+}
+
+/// A box's text field.
+struct ComposeTextInput: View {
+  let store: ComposeStore
+  let box: ComposeBox
+  let placeholder: String
+  let rows: Int
+  let testID: String
+
+  /// Where the caret is, in UTF-16 units (the field's own measure).
+  @State private var caret: Int = 0
+  /// A token was typed (not reached by moving the caret): the list may open (`showMentionPicker`, `hashtagOpen`).
+  @State private var armed: Bool = false
+  @State private var active: Int = 0
+  @State private var rowsFound: [ComposeSuggestion] = []
+  @State private var searching: Bool = false
+  @State private var answered: String = ""
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxyClient
+
+  func token() -> ComposeToken? {
+    if !armed { return none }
+    return composeActiveToken(box.text, caret: composeCharIndex(box.text, utf16: caret))
+  }
+
+  func tokenKey() -> String {
+    guard let t = token() else { return "" }
+    return "\(t.kind == .mention ? "@" : "#")\(t.query)"
+  }
+
+  /// The list is shown: a handle is being typed (with its search's lines), or a tag that has suggestions.
+  func open() -> Bool {
+    guard let t = token() else { return false }
+    if t.kind == .mention { return true }
+    return answered == tokenKey() && !rowsFound.isEmpty
+  }
+
+  func choose(_ row: ComposeSuggestion) {
+    guard let t = token() else { return }
+    let at = composeCharIndex(box.text, utf16: caret)
+    let (text, next) = composeCompleting(box.text, caret: at, token: t, with: row.value)
+    if t.kind == .mention {
+      store.addMention(box.id, ComposeMention(userId: row.id, username: row.value, displayName: row.displayName))
+    }
+    store.setText(box.id, text)
+    caret = composeUTF16Index(text, chars: next)
+    armed = false
+  }
+
+  /// The list takes this key (`handleKeyPress`): Escape while it is open, the arrows, Enter and Tab while it has rows.
+  func takes(_ name: String) -> Bool {
+    if !open() { return false }
+    if name == "Escape" { return true }
+    let count = answered == tokenKey() ? rowsFound.count : 0
+    return count > 0 && (name == "ArrowDown" || name == "ArrowUp" || name == "Enter" || name == "Tab")
+  }
+
+  /// What a taken key does: Escape closes, the arrows move the highlighted row, Enter and Tab choose it.
+  func act(_ name: String) {
+    let count = rowsFound.count
+    let at = active
+    if name == "Escape" {
+      armed = false
+    } else if name == "ArrowDown" {
+      active = (at + 1) % count
+    } else if name == "ArrowUp" {
+      active = (at - 1 + count) % count
+    } else {
+      choose(rowsFound[min(at, count - 1)])
+    }
+  }
+
+  var body: some View {
+    let mention = token()?.kind == .mention
+    let shown = answered == tokenKey() ? rowsFound : []
+    TextEditor(
+      Binding(get: box.text, set: { value in
+        store.setText(box.id, value)
+        armed = true
+      }),
+      placeholder,
+    )
+    .placeholder(placeholder)
+    .rows(rows)
+    .autoResize()
+    .background(.transparent)
+    .caret($caret)
+    .onKeyCommand { name in
+      let take = takes(name)
+      if take { act(name) }
+      return take
+    }
+    .focused(Binding(get: store.focused == box.id, set: { on in if on { store.focus(box.id) } }))
+    .autoFocus()
+    .testID(testID)
+    .popover(
+      Binding(get: open(), set: { on in if !on { armed = false } }),
+      Popover {
+        SuggestionList(
+          mention ? "mention" : "command",
+          shown,
+          {
+            onSelectSuggestion: { row, _ in choose(row) },
+            onActiveIndexChange: { i in active = i },
+            activeIndex: active,
+            loading: mention && searching,
+            showEmpty: mention,
+            loadingLabel: String(localized: "common.searching", defaultValue: "Searching…"),
+            emptyLabel: String(localized: "common.noResults", defaultValue: "No results"),
+            maxHeight: 232,
+            label: mention
+              ? String(localized: "compose.mentionSuggestions", defaultValue: "People")
+              : String(localized: "compose.hashtagSuggestions", defaultValue: "Hashtag suggestions"),
+          },
+        )
+        .activeIndex(active)
+      }
+      .side(.top, .start),
+    )
+    .task(id: tokenKey()) {
+      let keyNow = tokenKey()
+      guard let t = token() else { return }
+      active = 0
+      searching = true
+      do { try await sleep(for: .milliseconds(t.kind == .mention ? 300.0 : 200.0)) } catch { return }
+      if t.kind == .mention {
+        // Oxy's profile search (`users.search(query, { limit: 10 })`: `GET /profiles/search`).
+        let users = (try? await searchPeople(oxyClient, t.query, limit: 10))?.results.users ?? []
+        rowsFound = composePeopleRows(users)
+      } else {
+        let page = try? await searchHashtags(client, t.query)
+        rowsFound = composeTagRows(page?.results.hashtags ?? [])
+      }
+      answered = keyNow
+      searching = false
+    }
+  }
+}

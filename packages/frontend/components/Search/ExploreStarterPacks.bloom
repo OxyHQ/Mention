@@ -1,0 +1,90 @@
+// Explore › Starter packs (`components/StarterPacksTab.bloom`): one source for the web and Android.
+//
+// The packs are read for a signed-in reader (`starterPacksService.list()`, `GET /starter-packs`, authenticated), again when the
+// account changes, so the read waits for the session on a cold boot. Signed out there is nothing to read: the empty state with no
+// action. Then the packs are `StarterPackCard` rows under "Create Starter Pack", each opening its pack; none is the empty state with
+// "Create Starter Pack". A failed read only leaves what was shown (the original logs it).
+
+import Cards
+import Core
+import Illustrations
+import Profile
+import Session
+
+/// `GET /starter-packs` with no filter (`starterPacksService.list()`): the packs the server lists for the reader.
+private struct ExploreStarterPacksResponse: Codable {
+  var items: [SearchStarterPack]? = none
+}
+
+public struct ExploreStarterPacks: View {
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var loading = true
+  @State private var packs: [StarterPackCardData] = []
+
+  func read() async {
+    if !session.signedIn {
+      packs = []
+      // The session's cold boot is not "signed out": the skeleton stays until it is known.
+      loading = session.resolving
+      return
+    }
+    loading = true
+    if let reply = try? await withReaderLanguage(client, locale.identifier).get("starter-packs", as: ExploreStarterPacksResponse.self) {
+      packs = (reply.items ?? []).compactMap { starterPackCardData($0) }
+    }
+    loading = false
+  }
+
+  func create() { push(href: "/starter-packs/create") }
+
+  var body: some View {
+    Group {
+      if loading {
+        SkeletonGroup {
+          VStack(spacing: .none) {
+            for index in 0..<3 { StarterPackCardSkeleton().id(index) }
+          }
+          .frame(width: .full)
+        }
+        .padding(.top, .sm)
+        .padding(.bottom, .xxxl)
+      } else if packs.isEmpty {
+        // The strings are the original's own (`illustration: 'collections'`, 36 above and below, 20 at the sides).
+        EmptyState(String(localized: "profile.starterPacks.empty", defaultValue: "No starter packs yet"))
+        .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
+        .description(String(localized: "starterPacks.emptyExplore", defaultValue: "Be the first to create a starter pack and help others discover great accounts"))
+        .action(
+          Group {
+            if session.signedIn {
+              Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { create() }
+            }
+          },
+        )
+        .padding(.vertical, "36")
+        .padding(.horizontal, .xl)
+      } else {
+        VStack(spacing: .none) {
+          // The list's head: "Create Starter Pack" across the column, Bloom's large solid Button (16 at the sides, 8 under it).
+          VStack(spacing: .none) {
+            Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack"))
+              .style(.solid)
+              .size(.large)
+              .frame(width: .full)
+              .onPress { create() }
+          }
+          .padding(.horizontal, .lg)
+          .padding(.bottom, .sm)
+          for pack in packs {
+            StarterPackCard(pack: pack, onPress: { push(href: "/starter-packs/\(percentEncoded(pack.id))") }).id(pack.id)
+          }
+        }
+        .padding(.top, .sm)
+        .padding(.bottom, .xxxl)
+        .frame(width: .full)
+      }
+    }
+    .task(id: "\(session.resolving):\(session.accountId ?? "")") { await read() }
+  }
+}

@@ -1,0 +1,92 @@
+// A post's title and body (components/Post/PostContentText.tsx, and PostItem.tsx's headline and thread-position chip).
+
+import Core
+import MentionTypes
+
+/// The chip's text: the place, a space on each side (` 1/3 `), so the fill reaches past the digits.
+func itemThreadChip(_ p: PostThreadPosition) -> String { " \(p.index)/\(p.total) " }
+
+/// What assistive technology reads for the chip: `post.threadPosition` ("Post {index} of {total} in
+/// thread") with the place filled in.
+func itemThreadLabel(_ p: PostThreadPosition, _ template: String) -> String {
+  template
+  .replacingOccurrences(of: "{index}", with: "\(p.index)")
+  .replacingOccurrences(of: "{total}", with: "\(p.total)")
+}
+
+/// The post's headline (`content.title`, BloomText `headline-semibold`: 16/22 semibold), a link to
+/// the address the post is about when it has one.
+struct PostTitle: View, Equatable {
+  let title: String
+  let link: String?
+  let onLink: (String) -> Void
+
+  var body: some View {
+    if let url = link {
+      Text(title).font("16").leading("22px").weight(.semibold).role(.link).onPress { onLink(url) }
+    } else {
+      Text(title).font("16").leading("22px").weight(.semibold)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.link == b.link }
+}
+/// The handle a mention's run previews on hover (LinkifiedText's `ProfileHoverCard` around a `@mention` and a federated `user@host` handle): the run that is a
+/// place of the app at `/@<handle>`. A hashtag, a cashtag, a link, and a `/mention?uri=` run (a source address, not a handle) have none.
+func mentionPreview(_ run: LinkRun) -> String? {
+  if run.kind != "route" || !run.href.hasPrefix("/@") { return none }
+  let handle = String(run.href.dropFirst(2))
+  return handle.isEmpty || handle.contains("/") ? none : handle
+}
+
+/// The body, as runs: links, mentions and tags in the primary ink, each opening its own place; the prose between them is inline
+/// Markdown (PostContentText's `InlineMarkdown`: `**strong**`, `*emphasis*`, `~~strike~~`, `` `code` ``), Bloom's own parser and runs.
+struct PostBody: View, Equatable {
+  let runs: [LinkRun]
+  let onRun: (LinkRun) -> Void
+  /// Post detail's focal post (PostContentText's `detail`): 17/22.
+  var large: Bool = false
+  /// The post's place in its author's thread: after the runs, a no-break space and the chip
+  /// (PostItem.tsx's `trailingContent`: " 1/3 ", 11 muted on the surface, fully rounded).
+  var position: PostThreadPosition? = none
+
+  var body: some View {
+    let label = String(
+      localized: "post.threadPosition",
+      defaultValue: "Post {index} of {total} in thread",
+    )
+    // The chip rides as two runs of its own after the body's: the no-break space, then the place
+    // (kind `position`, its `href` what it reads).
+    let shown = position.map {
+      p in
+      runs +
+        [
+          LinkRun(text: "\u{00A0}"),
+          LinkRun(text: itemThreadChip(p), kind: "position", href: itemThreadLabel(p, label)),
+        ]
+    } ??
+      runs
+    Text(
+      ..shown.map {
+        r in
+        r.kind == "position" ? Text(r.text)
+          .font("11")
+          .foregroundStyle(.muted)
+          .background(.surface)
+          .corner(.full)
+          .label(r.href) : mentionPreview(r) != none ? ProfileHoverCard(
+          username: mentionPreview(r),
+        ) { Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } } : r.kind != "" ? Text(r.text)
+          .foregroundStyle(.primary)
+          .onPress { onRun(r) } : InlineMarkdown(r.text)
+      },
+    )
+    // PostContentText's 15/20, or 17/22 on the focal post.
+    .font(large ? .lg : .md)
+    .leading(large ? "22px" : "20px")
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.runs == b.runs && a.large == b.large && a.position == b.position
+  }
+}

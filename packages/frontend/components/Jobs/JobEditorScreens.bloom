@@ -1,0 +1,319 @@
+// Creating a listing (`app/(app)/jobs/create.tsx`) and editing one (`app/(app)/jobs/[id]/edit.tsx`). Create: "Publish as" (the
+// organization or project accounts the reader operates, Oxy's `GET /accounts`: a personal account can never be named), the listing's
+// fields, then "Save draft" and "Publish", two submits so a draft is never published by mistake (`POST /jobs`, `publish` false or
+// true); a published job opens, a draft goes to the dashboard. Edit: the employer's aggregate counters, the same fields prefilled once
+// (a refetch never stomps on typing) and "Save changes" (`PUT /jobs/:id`, a cleared field as `null`), then the dashboard. Both need a
+// session (`SessionGate`); while it is read, the form's skeleton under the same toolbar. One source for the web and Android.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import Profile
+import Session
+import SettingsDialog
+
+/// A form page: its toolbar titled `title` over `content`'s scroller.
+func jobsFormPage(_ title: String, _ content: View) -> View {
+  ScrollView { content }
+  .contentGrows()
+  .keyboardTaps(.handled)
+  .topToolbar(
+    TopToolbar(title)
+      .presentation(.floating)
+      .backLabel(String.common(.back))
+      .inPage(),
+  )
+}
+
+/// The form's body padding (16 at the sides, 8 above, 64 under).
+func jobsFormBody(_ content: View) -> View {
+  VStack(alignment: .leading, spacing: .none) { content }
+  .padding(.horizontal, .lg)
+  .padding(.top, .sm)
+  .padding(.bottom, "64")
+  .frame(width: .full)
+}
+
+/// "Publish as" (`EmployerPickerDialog`): the eligible accounts, no "Myself" row.
+struct JobEmployerPickerDialog: View {
+  let accounts: [JobEmployer]
+  let selectedId: String?
+  @Binding var open: Bool
+  let onSelect: (JobEmployer) -> Void
+
+  var body: some View {
+    let title = String(localized: "jobs.create.employerPickerTitle", defaultValue: "Publish as")
+    Dialog(
+      VStack(alignment: .leading, spacing: .none) {
+        if accounts.isEmpty {
+          EmptyState(
+            String(
+              localized: "jobs.create.noEmployers",
+              defaultValue: "You do not operate an organization or project account yet. Create one to publish a job.",
+            ),
+          )
+          .style(.compact)
+          .illustration(WorkIllustration(size: EMPTY_STATE_ART))
+        } else {
+          for account in accounts {
+            HStack(alignment: .center, spacing: .md) {
+              Avatar(account.avatar).size(.lg)
+              JobRow(
+                title: displayNameOrHandle(account.name.isEmpty ? none : account.name, "@\(account.username)"),
+                subtitle: "@\(account.username) · \(account.kind)",
+                selected: account.id == selectedId,
+                onPress: { onSelect(account) },
+              )
+              .grow()
+            }
+            .padding(.leading, .lg)
+            .id(account.id)
+          }
+        }
+      },
+    )
+    .title(title)
+    .label(title)
+    .presented($open)
+  }
+}
+
+/// `/jobs/create`.
+public struct JobCreateScreen: View {
+  var body: some View {
+    let title = String(localized: "jobs.create.title", defaultValue: "Create job")
+    SessionGate(
+      title: title,
+      label: String(localized: "jobs.signInRequired", defaultValue: "Sign in to publish jobs"),
+      description: String(
+        localized: "jobs.signInRequiredDesc",
+        defaultValue: "Jobs are published by an organization or project account you operate.",
+      ),
+      illustration: WorkIllustration(size: EMPTY_STATE_ART),
+      pending: jobsFormPage(title, FormSkeleton().padding(.all, .lg)),
+    ) {
+      JobCreateForm()
+    }
+  }
+}
+
+struct JobCreateForm: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var form = JobForm()
+  @State private var accounts: [JobEmployer] = []
+  @State private var accountsLoading: Bool = true
+  @State private var employer: JobEmployer? = none
+  @State private var picking: Bool = false
+  /// The submit running: `draft`, `publish`, or none.
+  @State private var saving: String? = none
+
+  func submit(_ publish: Bool) async {
+    guard let chosen = employer, jobFormComplete(form.values) else { return }
+    saving = publish ? "publish" : "draft"
+    do {
+      let created = jobFromBody(try await sendJobs(client, jobCreateRequest(employer: chosen.id, form.values, publish: publish)).json())
+      saving = none
+      if let job = created, job.status == .published {
+        toast(String(localized: "jobs.create.published", defaultValue: "Job published"), type: "success")
+        replace(href: jobPath(job))
+        return
+      }
+      toast(String(localized: "jobs.create.savedDraft", defaultValue: "Draft saved"), type: "success")
+      replace(href: "/jobs/mine")
+    } catch {
+      saving = none
+      let fallback = jobsFailureStatus(error) == 402
+        ? String(localized: "jobs.create.entitlementFailed", defaultValue: "This account cannot publish a job right now")
+        : String(localized: "jobs.create.failed", defaultValue: "Could not save this job")
+      toast(jobsErrorMessage(error, fallback: fallback), type: "error")
+    }
+  }
+
+  func employerRow() -> View {
+    let subtitle: String? = employer.map { "@\($0.username)" }
+    let title = employer.map { displayNameOrHandle($0.name.isEmpty ? none : $0.name, "@\($0.username)") } ??
+      (accountsLoading
+        ? String.common(.loading)
+        : String(localized: "jobs.create.selectEmployer", defaultValue: "Select an organization or project"))
+    HStack(alignment: .center, spacing: .none) {
+      if let chosen = employer {
+        Avatar(chosen.avatar).size(.lg).padding(.leading, .lg)
+      }
+      JobRow(title: title, subtitle: subtitle, onPress: { picking = true }).grow()
+    }
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+    .clipped()
+  }
+
+  var body: some View {
+    let complete = employer != none && jobFormComplete(form.values)
+    let busy = saving != none
+    jobsFormPage(
+      String(localized: "jobs.create.title", defaultValue: "Create job"),
+      jobsFormBody(
+        VStack(alignment: .leading, spacing: .none) {
+          jobField(String(localized: "jobs.create.employer", defaultValue: "Publish as"), employerRow())
+          JobEmployerPickerDialog(
+            accounts: jobEligibleEmployers(accounts),
+            selectedId: employer?.id,
+            open: $picking,
+            onSelect: { account in
+              employer = account
+              picking = false
+            },
+          )
+          JobFormFields(form: form)
+          HStack(spacing: .md) {
+            Button(String(localized: "jobs.create.saveDraft", defaultValue: "Save draft"))
+            .size(.large)
+            .style(.subtle)
+            .tint(.neutral)
+            .loading(saving == "draft")
+            .disabled(!complete || busy)
+            .onPress { Task { await submit(false) } }
+            .grow()
+            Button(String(localized: "jobs.create.publish", defaultValue: "Publish"))
+            .size(.large)
+            .loading(saving == "publish")
+            .disabled(!complete || !jobFormApplyReady(form.values) || busy)
+            .onPress { Task { await submit(true) } }
+            .grow()
+          }
+          .padding(.top, "2xl")
+          if accountsLoading { ListSkeleton(count: 2) }
+        },
+      ),
+    )
+    .task(id: session.accountId ?? "") {
+      accountsLoading = true
+      accounts = await readOperatedEmployers() ?? []
+      accountsLoading = false
+    }
+  }
+}
+
+/// `/jobs/:id/edit`.
+public struct JobEditScreen: View {
+  let id: String
+
+  var body: some View {
+    let title = String(localized: "jobs.edit.title", defaultValue: "Edit job")
+    SessionGate(
+      title: title,
+      label: String(localized: "jobs.signInRequired", defaultValue: "Sign in to publish jobs"),
+      description: String(
+        localized: "jobs.signInRequiredDesc",
+        defaultValue: "Jobs are published by an organization or project account you operate.",
+      ),
+      illustration: WorkIllustration(size: EMPTY_STATE_ART),
+      pending: jobsFormPage(title, FormSkeleton().padding(.all, .lg)),
+    ) {
+      JobEditForm(id: id)
+    }
+  }
+}
+
+/// One aggregate counter (the metrics strip): the figure 18 bold over its 11 muted name.
+func jobMetric(_ value: Int, _ label: String) -> View {
+  VStack(alignment: .leading, spacing: .none) {
+    Text("\(value)").font("18").weight(.bold).foregroundStyle(.foreground)
+    Text(label).font("11").foregroundStyle(.muted)
+  }
+}
+
+struct JobEditForm: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  @State private var form = JobForm()
+  @State private var hydrated: Bool = false
+  @State private var failed: Bool = false
+  @State private var attempt: Int = 0
+  @State private var metrics: JobMetrics? = none
+  @State private var saving: Bool = false
+
+  func read() async {
+    failed = false
+    do {
+      if let job = jobFromBody(try await sendJobs(client, jobRequest(id)).json()) {
+        // Prefilled once: a later read never stomps on what the operator is typing.
+        if !hydrated {
+          form.values = jobFormValues(job)
+          hydrated = true
+        }
+      } else {
+        failed = true
+      }
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    if let body = try? await sendJobs(client, jobMetricsRequest(id)).json() { metrics = jobMetrics(body) }
+  }
+
+  func save() async {
+    if !jobFormComplete(form.values) { return }
+    saving = true
+    do {
+      let _ = try await sendJobs(client, jobUpdateRequest(id, form.values))
+      saving = false
+      toast(String(localized: "jobs.edit.saved", defaultValue: "Job updated"), type: "success")
+      replace(href: "/jobs/mine")
+    } catch {
+      saving = false
+      toast(
+        jobsErrorMessage(error, fallback: String(localized: "jobs.edit.failed", defaultValue: "Could not save these changes")),
+        type: "error",
+      )
+    }
+  }
+
+  func content() -> View {
+    if failed && !hydrated {
+      EmptyState(String(localized: "jobs.edit.loadFailed", defaultValue: "Could not load this job"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .action(Button(String.common(.retry)).onPress { attempt += 1 })
+    } else if !hydrated {
+      FormSkeleton().padding(.all, .lg)
+    } else {
+      jobsFormBody(
+        VStack(alignment: .leading, spacing: .none) {
+          if let shown = metrics {
+            HStack(spacing: .lg) {
+              jobMetric(shown.views, String(localized: "jobs.edit.metricsViews", defaultValue: "Views"))
+              jobMetric(shown.applyStarts, String(localized: "jobs.edit.metricsApplyStarts", defaultValue: "Apply starts"))
+              jobMetric(shown.externalApplyClicks, String(localized: "jobs.edit.metricsExternalClicks", defaultValue: "External clicks"))
+              jobMetric(
+                shown.completedApplications,
+                String(localized: "jobs.edit.metricsCompleted", defaultValue: "Completed applications"),
+              )
+            }
+            .wrap()
+            .padding(.all, .md)
+            .background(.mutedFill)
+            .corner(.md)
+            .frame(width: .full)
+            .padding(.bottom, .lg)
+          }
+          JobFormFields(form: form)
+          VStack(spacing: .none) {
+            Button(String(localized: "jobs.edit.save", defaultValue: "Save changes"))
+            .size(.large)
+            .loading(saving)
+            .disabled(!jobFormComplete(form.values) || !jobFormApplyReady(form.values) || saving)
+            .onPress { Task { await save() } }
+          }
+          .padding(.top, "2xl")
+        },
+      )
+    }
+  }
+
+  var body: some View {
+    jobsFormPage(String(localized: "jobs.edit.title", defaultValue: "Edit job"), content())
+    .task(id: "\(id)|\(attempt)") { await read() }
+  }
+}

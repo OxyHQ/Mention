@@ -1,0 +1,243 @@
+// The viewer's own settings document (`lib/viewerSettings.ts`, `hooks/useViewerSettings.ts`): what `GET /profile/settings/me` and
+// `PUT /profile/settings` answer, the backend's `UserSettings` record (appearance, privacy, notification preferences, feed settings,
+// external embeds…). One store, read once per account, so every settings page shares the one answer and a save paints every
+// page at once.
+
+import Session
+
+/// One request the store sends, as data (what the tests read).
+public struct ViewerSettingsRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// `GET /profile/settings/me`: the viewer's document.
+public func viewerSettingsReadRequest() -> ViewerSettingsRequest {
+  ViewerSettingsRequest(method: HTTPMethod.get, path: "/profile/settings/me")
+}
+
+/// `PUT /profile/settings` with only the changed fields of one section (the server merges them field by field):
+/// `{ "privacy": { "showLikes": true } }`.
+public func viewerSettingsSaveRequest(_ section: String, _ patch: [String: JSONValue]) -> ViewerSettingsRequest {
+  ViewerSettingsRequest(method: HTTPMethod.put, path: "/profile/settings", body: jsonObject([section: jsonObject(patch)]))
+}
+
+/// `PUT /profile/settings` with one field of the document's top level (`{ "profileLayout": "publication" }`); `null` puts it back
+/// to its default.
+public func viewerSettingsFieldRequest(_ key: String, _ value: JSONValue) -> ViewerSettingsRequest {
+  ViewerSettingsRequest(method: HTTPMethod.put, path: "/profile/settings", body: jsonObject([key: value]))
+}
+
+/// `POST /profile/settings/welcome`: the viewer finished or skipped `/welcome` (`useCompleteWelcome`), idempotent on the server.
+public func viewerWelcomeRequest() -> ViewerSettingsRequest {
+  ViewerSettingsRequest(method: HTTPMethod.post, path: "/profile/settings/welcome")
+}
+
+/// Whether the document says the first-run flow is unfinished (`selectNeedsWelcome`): only a `welcomeCompletedAt` the server
+/// answered as `null`. A document that does not carry the field at all (a server that predates the flow) says no.
+public func viewerNeedsWelcome(_ document: [String: JSONValue]) -> Bool {
+  guard let value = document["welcomeCompletedAt"] else { return document.keys.contains("welcomeCompletedAt") }
+  return jsonIsAbsentOrNull(value)
+}
+
+/// The document an answer carries: the API's `{ data }` envelope or the document itself; none when it holds no object.
+public func viewerSettingsDocument(_ body: JSONValue) -> [String: JSONValue]? {
+  if let data = body.object?["data"]?.object { return data }
+  return body.object
+}
+
+/// The document with `patch` merged into `section`, field by field (`useViewerSettingsSection`'s optimistic paint).
+public func viewerSettingsMerged(
+  _ document: [String: JSONValue],
+  _ section: String,
+  _ patch: [String: JSONValue],
+) -> [String: JSONValue] {
+  var members = document[section]?.object ?? [:]
+  for (key, value) in patch { members[key] = value }
+  var next = document
+  next[section] = jsonObject(members)
+  return next
+}
+
+@MainActor
+@Observable
+public final class ViewerSettings {
+  /// The app's one store.
+  public static let shared = ViewerSettings()
+
+  /// The document as last read or saved; empty until read (every reader treats a missing field as its default).
+  public private(set) var document: [String: JSONValue] = [:]
+  /// Whether the document of the account in front has been read (a viewer with none yet reads as `{}`).
+  public private(set) var loaded: Bool = false
+  /// Whether the read failed (the pages show their defaults and a save still goes through).
+  public private(set) var failed: Bool = false
+
+  /// The account the document is for, and a counter that drops an answer meant for a previous one.
+  @ObservationIgnored private var viewer: String? = none
+  @ObservationIgnored private var reading: Bool = false
+  @ObservationIgnored private var epoch: Int = 0
+
+  /// One section's members (`privacy`, `notificationPreferences`, `appearance`, `feedSettings`, `externalEmbeds`).
+  public func section(_ name: String) -> [String: JSONValue] { document[name]?.object ?? [:] }
+
+  /// A Boolean field of a section, or `fallback` when it is not set (the original's `?? default`).
+  public func bool(_ section: String, _ key: String, _ fallback: Bool) -> Bool {
+    self.section(section)[key]?.bool ?? fallback
+  }
+
+  /// A string field of a section, or `fallback`.
+  public func string(_ section: String, _ key: String, _ fallback: String) -> String {
+    self.section(section)[key]?.string ?? fallback
+  }
+
+  /// Whether the document is being read for the account in front: what a page draws its skeleton for.
+  public var isLoading: Bool {
+    MentionSession.shared.signedIn && !loaded && !failed
+  }
+
+  /// Reads the document once per account (`viewerSettingsQuery`); `force` reads it again. Signed out it forgets everything.
+  public func load(force: Bool = false) async {
+    let session = MentionSession.shared
+    guard let id = session.accountId else {
+      reset()
+      return
+    }
+    if viewer != id { reset() }
+    if reading || (loaded && !force) { return }
+    viewer = id
+    reading = true
+    let mine = epoch
+    let request = viewerSettingsReadRequest()
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path)
+      if mine != epoch { return }
+      document = viewerSettingsDocument(try response.json()) ?? [:]
+      loaded = true
+      failed = false
+    } catch let failure as HTTPError {
+      if mine != epoch { return }
+      // No document yet: all defaults.
+      if failure.response.status == 404 {
+        document = [:]
+        loaded = true
+      } else {
+        failed = true
+      }
+    } catch {
+      if mine != epoch { return }
+      failed = true
+    }
+    reading = false
+  }
+
+  /// Saves the changed fields of one section (`useViewerSettingsSection().update`): paints them at once, sends only them, keeps the
+  /// saved document the server answers with, and puts the previous document back if the save fails, rethrowing so the page can
+  /// say so.
+  public func update(_ section: String, _ patch: [String: JSONValue]) async throws {
+    let session = MentionSession.shared
+    let previous = document
+    let mine = epoch
+    document = viewerSettingsMerged(document, section, patch)
+    let request = viewerSettingsSaveRequest(section, patch)
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+      if mine != epoch { return }
+      if let saved = viewerSettingsDocument(try response.json()) {
+        if !saved.isEmpty { document = saved }
+      }
+    } catch {
+      if mine == epoch { document = previous }
+      throw error
+    }
+  }
+
+  /// Saves one field of the document's top level (`profileLayout`), as `update` saves a section's: painted at once, the saved
+  /// document kept, the previous one put back if the save fails (rethrown).
+  public func updateField(_ key: String, _ value: JSONValue) async throws {
+    let session = MentionSession.shared
+    let previous = document
+    let mine = epoch
+    var next = document
+    next[key] = value
+    document = next
+    let request = viewerSettingsFieldRequest(key, value)
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+      if mine != epoch { return }
+      if let saved = viewerSettingsDocument(try response.json()) {
+        if !saved.isEmpty { document = saved }
+      }
+    } catch {
+      if mine == epoch { document = previous }
+      throw error
+    }
+  }
+
+  /// Whether this account has not been through `/welcome` (`useWelcomeStatus().needsWelcome`): true only once the server has
+  /// answered so. Loading, signed out and a failed read all say false: nobody is sent to `/welcome` on a guess.
+  public var needsWelcome: Bool {
+    MentionSession.shared.signedIn && loaded && viewerNeedsWelcome(document)
+  }
+
+  /// Records that the viewer finished or skipped `/welcome` (`useCompleteWelcome`). A failed write does not trap the person in the
+  /// flow either: this session treats it as done, and the server asks again the next time it is read.
+  public func completeWelcome() async {
+    let session = MentionSession.shared
+    let request = viewerWelcomeRequest()
+    var completedAt: JSONValue? = none
+    if let response = try? await session.client(language: "").send(request.method, request.path) {
+      if let body = try? response.json() {
+        completedAt = (body.object?["data"]?.object ?? body.object)?["welcomeCompletedAt"]
+      }
+    }
+    var next = document
+    if let answered = completedAt, answered != JSONValue.null {
+      next["welcomeCompletedAt"] = answered
+    } else if next["welcomeCompletedAt"] == none || next["welcomeCompletedAt"] == JSONValue.null {
+      next["welcomeCompletedAt"] = String.encode(Date.now.iso8601)
+    }
+    document = next
+  }
+
+  /// Paints a change the server already holds (another screen saved it) without sending anything.
+  public func paint(_ section: String, _ patch: [String: JSONValue]) {
+    document = viewerSettingsMerged(document, section, patch)
+  }
+
+  /// A new account (or none): forget the document and drop answers still in flight.
+  public func reset() {
+    epoch = epoch + 1
+    viewer = none
+    reading = false
+    document = [:]
+    loaded = false
+    failed = false
+  }
+}
+
+// MARK: - The welcome gate
+
+// `components/WelcomeRedirectGate.tsx`: an account that has not been through `/welcome` is sent there, once, and back to where it was
+// going afterwards (`?next=`). It never touches the home screen itself: the flow is its own route. The roots run it, with nothing but
+// this store, so the welcome's own screens stay out of the first load.
+
+/// Where the gate sends a reader at `pathname`, or none: the welcome (with `next` unless it is home) while the server has answered that
+/// this account has not been through it; nothing on `/welcome` itself.
+/// `pathname` is the address of the screen in front, its query included (`/welcome?next=…`): the welcome is recognised by its path, or
+/// the gate would send the welcome to itself.
+public func welcomeGatePath(_ pathname: String, needsWelcome: Bool) -> String? {
+  if !needsWelcome || routePath(pathname) == "/welcome" { return none }
+  return pathname == "/" ? "/welcome" : "/welcome?next=\(percentEncoded(pathname))"
+}
+
+/// An address's path, without its query (`/welcome?preview=1` is `/welcome`).
+public func routePath(_ address: String) -> String {
+  address.components(separatedBy: "?").first ?? address
+}
+
+/// The gate at `pathname`: the welcome in place of the page, leaving no entry of its own.
+@MainActor
+public func welcomeGate(_ pathname: String) {
+  if let path = welcomeGatePath(pathname, needsWelcome: ViewerSettings.shared.needsWelcome) { replace(href: path) }
+}

@@ -1,6 +1,0 @@
-/// The web address of the `privacy/online-status` settings page: it opens the shared settings modal there.
-public struct SettingsPrivacyOnlineStatusRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "privacy/online-status").ownScreen()
-  }
-}

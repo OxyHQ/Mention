@@ -1,0 +1,101 @@
+// The right rail (`components/RightBar.tsx`): the search box, then the home widgets (`WidgetManager screenId="home"`: live rooms,
+// the open topic page's widgets (`TopicRailState`), trends and who to follow, each its own widget on the rail's card) and, on the
+// web, the footer. It is the `context` panel's content: the shell hands it a column 350 wide, 14 in on each side and 16 from its
+// top. The children are a column 16 apart (the TS's `mb-4` on each), stretched across it; a widget with nothing to show is no box
+// and keeps no room. Pure Bloom for the web and for Android; a press opens through `onOpen`, so the host maps it to its own route.
+
+import Core
+import Search
+
+/// The rail's search box (`components/SearchBar.bloom`): the same field the Search screen draws,
+/// pinned to the top of the rail. Submitting opens Search seeded with the term.
+struct RailSearchBar: View {
+  let onSearch: (String) -> Unit
+  @State private var query = ""
+
+  var body: some View {
+    VStack {
+      Search($query)
+      .label(String(localized: "searchBar.placeholder", defaultValue: "Search"))
+      .onClearText { query = "" }
+      .onSubmit { onSearch(query.trimmed()) }
+    }
+    .frame(width: .full)
+    // Opaque in the rail's own colour (`SearchBar`'s "the surface it is actually on"): the rail is no panel, it is on the window's
+    // background.
+    .background(.background)
+    .sticky(.top)
+  }
+}
+
+/// A footer link: a page of Oxy's, opened outside the app.
+struct RailFooterLink: View {
+  let label: String
+  let url: String
+
+  var body: some View {
+    Text(label)
+    .font("12.5")
+    .foreground(.muted)
+    .padding(.trailing, .md)
+    .padding(.bottom, .xs)
+    .link(url)
+  }
+}
+
+/// Oxy's pages about Mention, then the credit line (`components/rail/RightBarFooter.bloom`).
+struct RailFooter: View {
+  var body: some View {
+    VStack {
+      HStack {
+        RailFooterLink(
+          label: String(localized: "rightBar.about", defaultValue: "About"),
+          url: "https://oxy.so/mention",
+        )
+        RailFooterLink(
+          label: String(localized: "common.legal.terms", defaultValue: "Terms of Service"),
+          url: "https://oxy.so/transparency/legal/terms/#section-24",
+        )
+        RailFooterLink(
+          label: String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"),
+          url: "https://oxy.so/transparency/legal/privacy/#section-11",
+        )
+        RailFooterLink(
+          label: String(localized: "rightBar.oxyTerms", defaultValue: "Oxy Terms"),
+          url: "https://oxy.so/transparency/legal/terms/",
+        )
+        RailFooterLink(
+          label: String(localized: "rightBar.cookies", defaultValue: "Cookies"),
+          url: "https://oxy.so/company/transparency/policies/cookies",
+        )
+        RailFooterLink(label: "Oxy", url: "https://oxy.so/")
+        RailFooterLink(label: "CrowdSource", url: "https://crowdsource.oxy.so/")
+      }
+      .wrap()
+      Text(String(localized: "rightBar.madeWith", defaultValue: "Made with ❤️ in the 🌎 by Oxy™.")).font("12.5").foreground(.muted).padding(.top, "2xs")
+    }
+    .padding(.bottom, .md)
+  }
+}
+
+public struct RightBar: View {
+  private let topicRail = TopicRailState.shared
+  let onOpen: (MentionLink) -> Unit
+  var onSearch: (String) -> Unit = { _ in }
+  /// The footer is the web's.
+  var footer: Bool = true
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      RailSearchBar(onSearch: onSearch)
+      LiveRoomsWidget(onOpen: onOpen, divider: true)
+      // The open topic page's own widgets, above the shared ones (`WidgetManager`'s `topicTerm`).
+      if let term = topicRail.term { TopicRailWidgets(term: term, onOpen: onOpen) }
+      TrendsWidget(onOpen: onOpen, divider: true)
+      WhoToFollowWidget(onOpen: onOpen)
+      if footer { RailFooter() }
+    }
+    .padding(.horizontal, "14")
+    .padding(.top, .lg)
+  }
+}

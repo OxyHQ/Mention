@@ -1,0 +1,477 @@
+// A room's page (`app/(app)/live-rooms/[id].tsx`): the toolbar ("Room" until the room is read) with its ⋯ (Share room; Leave room for a
+// listener who joined; Report room for anyone but the host), and the room: its state (LIVE on the live red, SCHEDULED or ENDED on the muted
+// fill), the title (20 on 28, bold), the topic and the description; Host (the host's 48 squircle, name and @handle, their hover card); the
+// participants and the speakers as avatar piles (ten faces, then "+N"); and, once it has run, its numbers
+// (peak listeners, total joined) on an outlined card. At its foot the room's actions: Start Room and End Room for the host, "Room not started
+// yet" for anyone else while it waits, "This room has ended" once it has.
+//
+// Join Live joins the room (`joinLiveRoom`): the app's `LiveRoomSession` takes it (Syra's room socket and its LiveKit audio), opens its
+// sheet and, collapsed, keeps its mini bar at the foot of every page as the reader goes on through the app; leaving this page leaves
+// nothing. Signed out it asks to sign in. Start Room starts the room (Syra's `POST /rooms/:id/start`) and joins it.
+
+import Core
+import Illustrations
+import Post
+import Profile
+import Session
+
+/// The participant pile stays glanceable (`MAX_PARTICIPANT_AVATARS`): the rest collapse into "+N".
+let LIVE_ROOM_MAX_FACES = 10
+/// The host's picture (`Avatar size={48}`), the LIVE dot (`w-2 h-2`), the stats' divider (40 tall).
+let LIVE_ROOM_HOST_AVATAR = 48.0
+let LIVE_ROOM_DOT = 8.0
+let LIVE_ROOM_STATS_DIVIDER = 40.0
+/// The detail skeleton's parts (`DetailSkeleton`): the title, a line, the block.
+let LIVE_ROOM_SKELETON_TITLE = 28.0
+let LIVE_ROOM_SKELETON_LINE = 14.0
+let LIVE_ROOM_SKELETON_BLOCK = 180.0
+
+/// A face of a pile (Bloom's `AvatarGroupItem`).
+public struct LiveRoomFace: Equatable {
+  public var id: String
+  public var uri: String? = none
+  public var displayName: String? = none
+  public var username: String? = none
+}
+
+/// The room while it is read (`DetailSkeleton`): a title, a line, a block and five lines, 20 apart, 16 in.
+struct LiveRoomSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "75%", height: LIVE_ROOM_SKELETON_TITLE).corner(.sm)
+        Skeleton("box").frame(width: "45%", height: LIVE_ROOM_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: .full, height: LIVE_ROOM_SKELETON_BLOCK).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: LIVE_ROOM_SKELETON_LINE).corner("6").id(index)
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A section's heading (16 on 24, semibold, 12 above what it heads).
+func liveRoomHeading(_ text: String) -> some View {
+  Text(text).font("16").leading("24px").weight(.semibold).role(.header)
+}
+
+/// The room's state as a chip (`px-3 py-1.5`, round): LIVE on the live red with its white dot, SCHEDULED with the calendar, ENDED, on the muted fill.
+struct LiveRoomStatusChip: View {
+  let status: String
+
+  var body: some View {
+    if status == "live" {
+      HStack(alignment: .center, spacing: "6") {
+        VStack {}.frame(width: LIVE_ROOM_DOT, height: LIVE_ROOM_DOT).background(.white).corner(.full)
+        Text(String(localized: "liveRooms.liveBadge", defaultValue: "LIVE")).font(.xs).weight(.bold).foreground(.white)
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, "6")
+      .background(liveRoomTokens.color.live)
+      .corner(.full)
+    } else if status == "scheduled" {
+      HStack(alignment: .center, spacing: "6") {
+        Icon(.calendar).size("14").foreground(.foreground)
+        Text(String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED")).font(.xs).weight(.bold).foreground(.foreground)
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, "6")
+      .background(.mutedFill)
+      .corner(.full)
+    } else {
+      Text(String(localized: "liveRooms.endedBadge", defaultValue: "ENDED"))
+      .font(.xs)
+      .weight(.bold)
+      .foreground(.muted)
+      .padding(.horizontal, .md)
+      .padding(.vertical, "6")
+      .background(.mutedFill)
+      .corner(.full)
+    }
+  }
+}
+
+/// A pile of the room's people: ten faces, the rest as "+N". The original's hover card on each face (`hoverCard`), the Follow in it
+/// (`renderItemAction`) and the press on a face (`onPressItem`) wait on the DOM renderer drawing `.hoverCard`, `.itemAction` and `.onPressItem`.
+struct LiveRoomPile: View {
+  let ids: [String]
+  let users: [String: LiveRoomUser]
+
+  func faces() -> [LiveRoomFace] {
+    Array(ids.prefix(LIVE_ROOM_MAX_FACES)).map { id in
+      let user = users[id]
+      LiveRoomFace(
+        id: id,
+        uri: oxyImageURL(user?.avatar, variant: "thumb"),
+        displayName: liveRoomUserName(user, id),
+        username: user?.username,
+      )
+    }
+  }
+
+  var body: some View {
+    AvatarGroup(faces())
+    .size(.md)
+    .max(LIVE_ROOM_MAX_FACES)
+    .total(ids.count)
+    .ringColor(.background)
+  }
+}
+
+/// The signed-in page.
+struct LiveRoomPage: View {
+  let id: String
+  @State private var room: LiveRoomInfo? = none
+  @State private var loading = true
+  @State private var joined = false
+  @State private var acting = false
+  @State private var reporting = false
+  @State private var users: [String: LiveRoomUser] = [:]
+  @Environment(\.locale) private var locale
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+
+  func syra() -> HTTPClient { session.syraClient(language: locale.identifier) }
+
+  /// `loadRoom`: the room, whether the reader is in it, and then who everyone is.
+  func load() async {
+    if id.isEmpty { return }
+    loading = true
+    let read = await fetchLiveRoom(syra(), id)
+    room = read
+    if let read, let me = session.accountId { joined = read.participants.contains(me) }
+    loading = false
+    if let read {
+      users = await lookupLiveRoomUsers(oxy, [read.host] + read.participants + read.speakers)
+    }
+  }
+
+  func isHost() -> Bool {
+    guard let shown = room, let me = session.accountId else { return false }
+    return shown.host == me
+  }
+
+  /// `joinLiveRoom`: the app's room becomes this one and its sheet opens; signed out, the sign-in.
+  func joinLive() {
+    guard let me = session.accountId else {
+      session.signIn()
+      return
+    }
+    LiveRoomSession.shared.join(id, me: me, syra: syra(), oxy: oxy)
+  }
+
+  /// `handleStartRoom`: start it, then join it, as the original's host did.
+  func start() {
+    if room == none || acting { return }
+    acting = true
+    Task {
+      if await runLiveRoomCommand(syra(), id, "start") {
+        await load()
+        joinLive()
+      } else {
+        toast.error(String(localized: "liveRooms.startFailed", defaultValue: "Failed to start room"))
+      }
+      acting = false
+    }
+  }
+
+  /// `handleEndRoom`: end it and leave the page.
+  func end() {
+    if room == none || acting { return }
+    acting = true
+    Task {
+      if await runLiveRoomCommand(syra(), id, "end") {
+        acting = false
+        dismiss()
+      } else {
+        toast.error(String(localized: "liveRooms.endFailed", defaultValue: "Failed to end room"))
+        acting = false
+      }
+    }
+  }
+
+  /// `handleLeave`: asked first, then left and read again.
+  func leave() {
+    Task {
+      let sure = await confirm(
+        title: String(localized: "agora.leaveRoomConfirmTitle", defaultValue: "Leave room"),
+        message: String(localized: "agora.leaveRoomConfirmMessage", defaultValue: "Are you sure you want to leave this room?"),
+        confirmLabel: String(localized: "agora.leaveRoom", defaultValue: "Leave room"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if !sure { return }
+      acting = true
+      if await runLiveRoomCommand(syra(), id, "leave") {
+        joined = false
+        Task { await load() }
+        toast.success(String(localized: "agora.leftRoom", defaultValue: "You have left the room"))
+      } else {
+        toast.error(String(localized: "agora.leaveRoomFailed", defaultValue: "Failed to leave room"))
+      }
+      acting = false
+    }
+  }
+
+  /// `handleShareRoom`: the room's address on Mention's web.
+  func share() {
+    guard let shown = room else { return }
+    Task { await shareLink(title: shown.title, url: "\(mentionWebBase)/live-rooms/\(percentEncoded(id))") }
+  }
+
+  func report(_ categories: [String], _ details: String?) {
+    Task {
+      if await reportLiveRoom(client, id, categories: categories, details: details) {
+        toast.success(String(localized: "agora.reportThankYou", defaultValue: "Thank you for helping keep our community safe."))
+      } else {
+        toast.error(String(localized: "agora.reportFailed", defaultValue: "Failed to submit report."))
+      }
+    }
+  }
+
+  func optionsMenu() -> View {
+    let label = String(localized: "common.options", defaultValue: "Options")
+    Menu(Button(Icon(.moreFill)).shape(.circle).style(.subtle).tint(.neutral).label(label)) {
+      Item(String(localized: "agora.shareRoom", defaultValue: "Share room")).icon(.shareForward).onPress { share() }
+      if joined && !isHost() {
+        Item(String(localized: "agora.leaveRoom", defaultValue: "Leave room")).icon(.logoutBoxR).destructive().onPress { leave() }
+      }
+      if !isHost() {
+        Item(String(localized: "agora.reportRoom", defaultValue: "Report room")).icon(.flag).destructive().onPress { reporting = true }
+      }
+    }
+    .menuStyle(.dropdown)
+    .label(label)
+  }
+
+  func toolbar() -> View {
+    if room != none {
+      TopToolbar("")
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .toolbar(optionsMenu())
+        .inPage()
+    } else {
+      TopToolbar(String(localized: "agora.room", defaultValue: "Room"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage()
+    }
+  }
+
+  /// The room's actions at its foot (`PageFooter`): a live host's Join and End side by side.
+  func footer(_ shown: LiveRoomInfo) -> View {
+    let live = shown.status == "live"
+    let scheduled = shown.status == "scheduled"
+    let host = isHost()
+    HStack(alignment: .center, spacing: .sm) {
+      if live {
+        Button {
+          Icon(.broadcast)
+          Text(String(localized: "liveRooms.joinLive", defaultValue: "Join Live"))
+        }
+        .onPress { joinLive() }
+        .grow()
+        .shrink(.normal)
+      }
+      if host && scheduled {
+        Button {
+          Icon(.playFill)
+          Text(String(localized: "liveRooms.startRoom", defaultValue: "Start Room"))
+        }
+        .loading(acting)
+        .onPress { start() }
+        .grow()
+        .shrink(.normal)
+      }
+      if !host && scheduled {
+        Button {
+          Icon(.time)
+          Text(String(localized: "liveRooms.notStarted", defaultValue: "Room not started yet"))
+        }
+        .style(.subtle)
+        .tint(.neutral)
+        .disabled(true)
+        .grow()
+        .shrink(.normal)
+      }
+      if host && live {
+        Button {
+          Icon(.stopFill)
+          Text(String(localized: "liveRooms.endRoom", defaultValue: "End Room"))
+        }
+        .tint(.danger)
+        .loading(acting)
+        .onPress { end() }
+        .grow()
+        .shrink(.normal)
+      }
+      if shown.status == "ended" {
+        Button {
+          Icon(.checkboxCircle)
+          Text(String(localized: "liveRooms.hasEnded", defaultValue: "This room has ended"))
+        }
+        .style(.subtle)
+        .tint(.neutral)
+        .disabled(true)
+        .grow()
+        .shrink(.normal)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+  }
+
+  func details(_ shown: LiveRoomInfo) -> View {
+    let host = users[shown.host]
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .none) { LiveRoomStatusChip(status: shown.status) }
+      .padding(.horizontal, .lg)
+      .padding(.top, .sm)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(shown.title).font(.xl).leading("28px").weight(.bold).role(.header).padding(.bottom, .sm)
+        if let topic = shown.topic, !topic.isEmpty {
+          Text(liveRoomTopicLabel(topic)).font("16").foreground(.muted).padding(.bottom, .sm)
+        }
+        if let description = shown.description, !description.isEmpty {
+          Text(description).font(.md).leading("22px").foreground(.foreground).padding(.top, .sm)
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      VStack(alignment: .leading, spacing: .md) {
+        liveRoomHeading(String(localized: "liveRooms.host", defaultValue: "Host"))
+        ProfileHoverCard(username: host?.username) {
+          HStack(alignment: .center, spacing: .md) {
+            Avatar(oxyImageURL(host?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(host, shown.host) })
+            .frame(width: LIVE_ROOM_HOST_AVATAR, height: LIVE_ROOM_HOST_AVATAR)
+            .shape(.squircle)
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text(liveRoomUserName(host, shown.host)).font("16").leading("24px").weight(.semibold)
+              if let handle = host?.username, !handle.isEmpty { Text("@\(handle)").font("14").foreground(.muted) }
+            }
+            .grow()
+            .shrink(.normal)
+          }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, "2xl")
+      VStack(alignment: .leading, spacing: .md) {
+        liveRoomHeading(String(localized: "liveRooms.participantsCount", args: ["count": "\(shown.participants.count)"], defaultValue: "Participants ({count})"))
+        if shown.participants.isEmpty {
+          EmptyState(String(localized: "agora.noParticipants", defaultValue: "No participants yet"))
+          .style(.compact)
+          .illustration(PeopleIllustration(size: EMPTY_STATE_ART))
+        } else {
+          LiveRoomPile(ids: shown.participants, users: users)
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, "2xl")
+      if !shown.speakers.isEmpty {
+        VStack(alignment: .leading, spacing: .md) {
+          liveRoomHeading(String(localized: "liveRooms.speakers", defaultValue: "Speakers"))
+          LiveRoomPile(ids: shown.speakers, users: users)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, "2xl")
+      }
+      if let stats = shown.stats {
+        // The numbers (`Card radius-12 outline`, 16 from the sides, 24 under what is above, 16 in): two halves around a 40-tall rule.
+        VStack(spacing: .none) {
+          Card {
+            HStack(alignment: .center, spacing: .lg) {
+              VStack(alignment: .center, spacing: .xs) {
+                Text("\(stats.peakListeners)").font("24").weight(.semibold)
+                Text(String(localized: "liveRooms.peakListeners", defaultValue: "Peak listeners")).font(.sm).leading("18px").foreground(.muted)
+              }
+              .grow()
+              .shrink(.normal)
+              Divider().frame(height: LIVE_ROOM_STATS_DIVIDER)
+              VStack(alignment: .center, spacing: .xs) {
+                Text("\(stats.totalJoined)").font("24").weight(.semibold)
+                Text(String(localized: "liveRooms.totalJoined", defaultValue: "Total joined")).font(.sm).leading("18px").foreground(.muted)
+              }
+              .grow()
+              .shrink(.normal)
+            }
+            .frame(width: .full)
+          }
+          .style(.outline)
+          .radius(.md)
+          .padding(.all, .lg)
+          .frame(width: .full)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, "2xl")
+        .frame(width: .full)
+      }
+    }
+    .padding(.bottom, .xl)
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading && room == none {
+      LiveRoomSkeleton()
+    } else if let shown = room {
+      details(shown)
+    } else {
+      EmptyState(String(localized: "agora.roomUnavailableTitle", defaultValue: "Couldn't load this room"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "agora.roomUnavailableMessage", defaultValue: "The room may have ended, or your connection dropped."))
+      .action(
+        Button {
+          Icon(.refresh)
+          Text(String.common(.retry))
+        }
+        .onPress { Task { await load() } },
+      )
+    }
+  }
+
+  func page() -> View {
+    ScrollView { content().frame(width: .full) }
+    .contentGrows()
+    .topToolbar(toolbar())
+    .documentTitle(room?.title ?? String(localized: "agora.room", defaultValue: "Room"))
+  }
+
+  var body: some View {
+    Group {
+      if !loading, let shown = room {
+        page().bottomToolbar(footer(shown))
+      } else {
+        page()
+      }
+    }
+    .task(id: "\(id)|\(session.accountId ?? "")") { await load() }
+    // The app's room left (Leave, the room ended): the page reads the room again, as the original's did after its sheet closed.
+    .onChange(of: LiveRoomSession.shared.roomId) { before, now in
+      if before == id && now.isEmpty { Task { await load() } }
+    }
+    .sheet(
+      reporting,
+      {
+        BottomSheet {
+          ReportSheet(onSubmit: { categories, details in report(categories, details) }, onClose: { reporting = false })
+        }
+        .label(String(localized: "agora.reportRoom", defaultValue: "Report room"))
+      },
+      { onDismiss: { reporting = false } },
+    )
+  }
+}
+
+/// `/live-rooms/<id>`: the room. The original reads it whoever is reading (no sign-in gate): Syra answers a signed-out reader too, and the page
+/// reads it again once the session says who is in front.
+public struct LiveRoomScreen: View {
+  let id: String
+
+  var body: some View { LiveRoomPage(id: id) }
+}

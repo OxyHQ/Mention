@@ -1,0 +1,227 @@
+// A post's pictures and videos (components/Post/Attachments/PostAttachmentMedia.tsx): the single media box at the column's
+// width, a strip cell's video, the sensitive cover, the preview's mute button, the hairline inset rule and the ALT chip.
+
+import Core
+import MediaParts
+import MentionTypes
+import SettingsDialog
+
+/// PostAttachmentMedia's box: at most 420 tall, at least 100 wide.
+let ITEM_MEDIA_MAX = 420.0
+let ITEM_MEDIA_MIN = 100.0
+/// VideoPlayer's preview mute button: its inset from the video's corner.
+let ITEM_MUTE_INSET = 10.0
+
+/// `SensitiveMediaCover` as Android draws it (no blur: opaque #191919), the media's own size: the
+/// eye, "Sensitive content" (or the post's content warning, `warning`) and "Tap to reveal". Its press reveals the item.
+public struct PostMediaCover: View {
+  let onReveal: () -> Void
+  var warning: String = ""
+
+  var body: some View {
+    Card {
+      VStack(alignment: .center, spacing: .xs) {
+        Icon(.eyeOff).size(.lg).foregroundStyle(.white)
+        Text(warning.isEmpty ? String(localized: "post.sensitiveContent", defaultValue: "Sensitive content") : warning)
+        .font(.md)
+        .weight(.semibold)
+        .foregroundStyle(.white)
+        .textAlign(.center)
+        Text(String(localized: "post.sensitiveContentTap", defaultValue: "Tap to reveal"))
+        .font(.sm)
+        .foregroundStyle(.white.opacity(0.6))
+      }
+      .padding(.horizontal, .xxl)
+      .frame(width: .full, height: .full)
+      // #191919: white at 0x19 / 0xff over black.
+      .background(.white.opacity(0.098))
+      .background(.black)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress { onReveal() }
+  }
+}
+
+/// VideoPlayer's preview mute button: Bloom's `MuteButton` (glass and round, its glyph 18), 10 in from the video's bottom and trailing
+/// edges. The sound is the app's (Bloom's `AudioSession`, the original's `videoMuteStore`): a press unmutes every video, now and at the
+/// next launch. Its press is its own: the post and the video under it never hear it.
+struct PostMuteButton: View {
+  var body: some View {
+    VStack(spacing: .none) {
+      MuteButton(
+        mute: String(localized: "videos.mute", defaultValue: "Mute"),
+        unmute: String(localized: "videos.unmute", defaultValue: "Unmute"),
+      )
+    }
+    .padding(.all, ITEM_MUTE_INSET)
+  }
+}
+
+/// The hairline rule inside a picture's or a video's corners (Bloom's MediaInsetBorder, which the
+/// Kotlin backend doesn't draw yet): the border colour at 60%, over the media (it has no press: the media's own is around it).
+/// The colour carries the 60%, not the view: a view's opacity is an offscreen layer on Android, one
+/// per picture in the feed.
+struct PostInsetRule: View {
+  var body: some View {
+    // The media box is a ZStack: the rule fills its cell, over the media.
+    VStack(spacing: .none) {}
+    .border("border/60", .hairline)
+    .corner("15")
+    .frame(maxWidth: .full, maxHeight: .full)
+  }
+}
+
+/// The "ALT" chip on a picture with alt text (PostAttachmentMedia's `hasAlt`): white 10 bold on
+/// black at 60%, 4 in from the bottom leading corner (no press of its own).
+struct PostAltBadge: View {
+  var body: some View {
+    // A column that fills the media box's cell and holds the chip at its bottom leading corner, 4 in.
+    VStack(alignment: .leading, spacing: .none) {
+      Text("ALT")
+      .font("2xs")
+      .weight(.bold)
+      .foregroundStyle(.white)
+      .padding(.horizontal, .xs)
+      .padding(.vertical, "2xs")
+      .background(.black.opacity(0.6))
+      .corner(.xs)
+    }
+    .justify(.end)
+    .frame(maxWidth: .full, maxHeight: .full)
+    .padding(.all, .xs)
+  }
+}
+
+/// A picture alone in the row, or a media covered by the sensitive veil: across the column up to its cap (`mediaBoxStyle`: never taller than
+/// 420, so a tall one is narrower). A video alone is `PostVideoBox`.
+struct PostMediaBox: View, Equatable {
+  let media: ItemMedia
+  var concealed: Bool = false
+  var onReveal: () -> Void = {}
+
+  var body: some View {
+    let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
+    ZStack {
+      if concealed {
+        // Nothing of it is requested or played while covered.
+        PostMediaCover(onReveal: onReveal).frame(width: .full).aspectRatio(aspect)
+      } else {
+        Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
+        PostInsetRule()
+        if !media.alt.isEmpty { PostAltBadge() }
+      }
+    }
+    .alignment(.bottomTrailing)
+    // Across the column up to its cap: the picture's width is the box's, not its own.
+    .alignSelf(.stretch)
+    // React Native's `maxWidth` narrows a stretched box and leaves it at the column's start: the box says its alignment (`.stretch`), so the
+    // frame does not centre it.
+    .frame(maxWidth: max(ITEM_MEDIA_MAX * aspect, ITEM_MEDIA_MIN))
+    .background(.surface)
+    .corner("15")
+    // The picture takes the box's corners (the TSX box clips it).
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.media == b.media && a.concealed == b.concealed
+  }
+}
+
+/// A video (or a native gif: an mp4 that plays looping and muted, no poster, no mute button) alone in the row (`PostAttachmentVideo`,
+/// `mediaBoxStyle`): its own width under the 420 ceiling, never wider than the column, never narrower than 100, and the height that
+/// width gives, so a tall video is narrow, not a wide box with black bars. Its shape is the server's from the first paint, else the
+/// video's once it loads (Bloom's `Video` under `.frame(maxHeight:)`); the box hugs it. It plays looping while it is on screen,
+/// its poster until the first frame.
+struct PostVideoBox: View, Equatable {
+  let media: ItemMedia
+  let url: URL
+  /// Whether the mute button is drawn (a quote card's video has none).
+  var mutable: Bool = false
+
+  var body: some View {
+    let gif = media.kind == "gif"
+    ZStack {
+      Video(url: url, poster: gif ? none : URL.parse(media.url))
+      // PostAttachmentVideo's `contentFit="contain"`.
+      .contentFit(.contain)
+      // A gif is always silent; a video sounds as the app's audio session says.
+      .muted(gif)
+      .loops()
+      // Never floats in picture in picture (the original's `VideoPlayer`: `allowsPictureInPicture={false}`).
+      .allowsPictureInPicture(false)
+      // Settings' Accessibility: never starts it by itself when the viewer said so (`useMediaAutoplay`).
+      .autoplay(BloomPreferences.shared.autoplaysMedia)
+      .frame(minWidth: ITEM_MEDIA_MIN, maxHeight: ITEM_MEDIA_MAX)
+      // The server's shape when it has one (0: none, the video's own once it loads).
+      .aspectRatio(media.shaped ? media.aspect : 0.0)
+      PostInsetRule()
+      if mutable && !gif { PostMuteButton() }
+    }
+    .alignment(.bottomTrailing)
+    // As wide as the video in it, at the column's start.
+    .frame(width: .fit)
+    .alignSelf(.leading)
+    .background(.surface)
+    .corner("15")
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.media == b.media && a.url == b.url && a.mutable == b.mutable
+  }
+}
+
+/// A video (or a native gif) in a strip's cell: the cell's box, the stream `contain`ed in it (its poster until
+/// the first frame; a gif has none and no sound), the hairline rule and, on a video, the mute button.
+struct PostStripVideo: View {
+  let media: ItemMedia
+
+  var body: some View {
+    let gif = media.kind == "gif"
+    let stream = media.video.flatMap { URL.parse($0) }
+    ZStack {
+      if let url = stream {
+        Video(url: url, poster: gif ? none : URL.parse(media.url))
+        .contentFit(.contain)
+        .muted(gif)
+        .loops()
+        .allowsPictureInPicture(false)
+        .autoplay(BloomPreferences.shared.autoplaysMedia)
+        .frame(width: .full, height: .full)
+        PostInsetRule()
+        if !gif { PostMuteButton() }
+      }
+    }
+    .alignment(.bottomTrailing)
+  }
+}
+
+/// A caption language's own name (`composeLanguage`): the tag's entry, else its base language's name without the region (`es`:
+/// "Español"), else the tag itself.
+public func captionLanguageName(_ lang: String) -> String {
+  let exact = composeLanguage(lang)
+  if exact.nativeName != lang { return exact.nativeName }
+  let base = lang.components(separatedBy: "-").first ?? lang
+  guard let entry = COMPOSE_LANGUAGES.first(where: { ($0.tag.components(separatedBy: "-").first ?? $0.tag) == base }) else { return lang }
+  return entry.nativeName.components(separatedBy: " (").first ?? entry.nativeName
+}
+
+/// A video's caption tracks as Bloom's player takes them (`Video(…).captions`): each one the server served with its WebVTT file's address
+/// (`MediaItem.captions`, Oxy's: uploaded by the owner, or written by speech-to-text), named by its label (the language's own name unless
+/// the owner named it), else its language. A track speech-to-text wrote (`auto`) says so after its name, "English (auto)", as YouTube's
+/// "English (auto-generated)": the reader tells it from the owner's own.
+public func mediaCaptions(_ item: MediaItem) -> [VideoCaption] {
+  var out: [VideoCaption] = []
+  for caption in item.captions ?? [] {
+    guard let url = caption.url, !url.isEmpty, !caption.lang.isEmpty else { continue }
+    var label: String? = caption.label.isEmpty ? none : caption.label
+    if caption.auto {
+      let name = label ?? captionLanguageName(caption.lang)
+      label = String(localized: "watch.captions.auto", args: ["language": name], defaultValue: "{language} (auto)")
+    }
+    out.append(VideoCaption(url: url, lang: caption.lang, label: label))
+  }
+  return out
+}

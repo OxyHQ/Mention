@@ -1,0 +1,108 @@
+// How much of a video a viewer actually watched (`utils/videoPlaybackMeasurement.ts`): the first pass of its media, counted from the
+// player's position as it reports it, never from a timer of its own. A jump (a seek), a gap (a background tab, a stalled decoder) or
+// a replay adds nothing; a loop that wraps from the end to the start is the video's end. Pure: the position and the clock are given.
+
+/// The longest a single foreground exposure may report (`MAX_VIDEO_PLAYBACK_MS`): an hour.
+public let MAX_VIDEO_PLAYBACK_MS = 3_600_000.0
+/// The longest gap between two positions still read as playback (`MAX_SAMPLE_GAP_MS`): the players report about every 250 ms.
+let PLAYBACK_MAX_SAMPLE_GAP_MS = 750.0
+/// How far a position may run ahead of the clock and still be playback, not a seek (`SEEK_TOLERANCE_MS`).
+let PLAYBACK_SEEK_TOLERANCE_MS = 125.0
+
+/// What a measurement reports (`video_playback`'s `playedMs`, `activeMs`, `mediaDurationMs`).
+public struct PlaybackSummary: Equatable {
+  /// Media played in the first pass, without jumps or repeats.
+  public let playedMs: Int
+  /// The wall-clock time that played it.
+  public let activeMs: Int
+  /// The media's length, when known.
+  public var mediaDurationMs: Int? = none
+}
+
+/// One video's first-pass progress (`VideoPlaybackMeasurement`).
+public final class PlaybackMeasurement {
+  /// The last position and when it was read (none after an interruption: the next sample starts a new span).
+  private var lastAt: Double? = none
+  private var lastPositionMs: Double = 0.0
+  private var highWaterMs: Double = 0.0
+  private var playedMs: Double = 0.0
+  private var activeMs: Double = 0.0
+  private var finished: Bool = false
+  private var durationMs: Double? = none
+
+  public init(durationSec: Double? = none) {
+    setDuration(durationSec)
+  }
+
+  /// The media's length, in seconds; ignored unless it is more than 0 and at most `MAX_VIDEO_PLAYBACK_MS`.
+  public func setDuration(_ seconds: Double?) {
+    guard let s = seconds else { return }
+    let ms = (s * 1000.0).rounded()
+    if ms > 0 && ms <= MAX_VIDEO_PLAYBACK_MS { durationMs = ms }
+  }
+
+  /// Whether the media's length is known.
+  public var hasDuration: Bool { durationMs != none }
+
+  /// A seek, a rate change, a hidden page: the next sample starts a new span.
+  public func interrupt() { lastAt = none }
+
+  /// The player at `seconds` at `timeMs` on a monotonic clock, playing at `rate`.
+  public func sample(_ seconds: Double, at timeMs: Double, rate: Double = 1.0) {
+    if !seconds.isFinite || seconds < 0 || !timeMs.isFinite || finished { return }
+    let positionMs = min(seconds * 1000.0, durationMs ?? MAX_VIDEO_PLAYBACK_MS)
+    let previousAt = lastAt
+    let previousPositionMs = lastPositionMs
+    lastAt = timeMs
+    lastPositionMs = positionMs
+    guard let before = previousAt else { return }
+    // A looping video never ends: its wrap from the last quarter to the first, between two uninterrupted samples, is its end.
+    if let duration = durationMs, positionMs < previousPositionMs, previousPositionMs >= duration * 0.75, positionMs <= duration * 0.25 {
+      finish(at: timeMs, rate: rate, fromAt: before, fromPositionMs: previousPositionMs)
+      return
+    }
+    addPlayed(fromAt: before, fromPositionMs: previousPositionMs, positionMs: positionMs, timeMs: timeMs, rate: rate)
+  }
+
+  /// The video played to its end at `timeMs`: the last span runs to the media's length, and nothing after counts.
+  public func end(at timeMs: Double, rate: Double = 1.0) {
+    guard let before = lastAt else {
+      finished = true
+      return
+    }
+    finish(at: timeMs, rate: rate, fromAt: before, fromPositionMs: lastPositionMs)
+  }
+
+  /// What it measured, rounded to whole milliseconds.
+  public func summary() -> PlaybackSummary {
+    PlaybackSummary(
+      playedMs: Int(min(playedMs, durationMs ?? MAX_VIDEO_PLAYBACK_MS).rounded()),
+      activeMs: Int(min(activeMs, MAX_VIDEO_PLAYBACK_MS).rounded()),
+      mediaDurationMs: durationMs.map { Int($0) },
+    )
+  }
+
+  private func finish(at timeMs: Double, rate: Double, fromAt: Double, fromPositionMs: Double) {
+    if finished { return }
+    finished = true
+    if let duration = durationMs {
+      addPlayed(fromAt: fromAt, fromPositionMs: fromPositionMs, positionMs: duration, timeMs: timeMs, rate: rate)
+    }
+  }
+
+  private func addPlayed(fromAt: Double, fromPositionMs: Double, positionMs: Double, timeMs: Double, rate: Double) {
+    let elapsedMs = timeMs - fromAt
+    let deltaMs = positionMs - fromPositionMs
+    let budgetMs = elapsedMs * rate
+    if elapsedMs <= 0 || elapsedMs > PLAYBACK_MAX_SAMPLE_GAP_MS || !budgetMs.isFinite || budgetMs <= 0 || deltaMs <= 0 ||
+      deltaMs > budgetMs + PLAYBACK_SEEK_TOLERANCE_MS {
+      return
+    }
+    // After a backward seek, the replayed part cannot make up a completion.
+    let freshMs = max(0.0, positionMs - max(fromPositionMs, highWaterMs))
+    highWaterMs = max(highWaterMs, positionMs)
+    let acceptedMs = min(freshMs, budgetMs)
+    playedMs += acceptedMs
+    activeMs += acceptedMs / rate
+  }
+}

@@ -1,0 +1,597 @@
+// What Activity reads, as data the tests read: a notification as `/notifications/_viewer/inbox` sends it (`ZRawNotification` of
+// `types/validation.ts`, a row missing a field the contract requires is dropped as `validateNotifications` drops it), the
+// groups the list draws (`utils/groupNotifications.ts`), the filter tabs and their types (`TAB_TYPES`), the time sections
+// (`timeBucketOf`) and how each type is drawn (`components/notifications/notificationDescriptors.ts`).
+
+import Core
+
+/// The actor's id a system notification names: no Oxy account (`SYSTEM_NOTIFICATION_ACTOR_ID`).
+public let SYSTEM_NOTIFICATION_ACTOR_ID = "system"
+
+/// The types grouped when they share their subject (`GROUPABLE_TYPES`); a mention or a reply carries its own words and stays alone.
+public let GROUPABLE_NOTIFICATION_TYPES: [String] = ["like", "repost", "boost", "follow", "quote"]
+
+/// How close in time a group's notifications are (`GROUP_WINDOW_MS`): a day.
+public let NOTIFICATION_GROUP_WINDOW = 86400.0
+
+/// The actors a group keeps (`MAX_GROUP_ACTORS`): the strip shows three, the opened list all of them.
+public let NOTIFICATION_GROUP_ACTORS = 8
+
+/// The actors the collapsed strip shows before "+N" (`COLLAPSED_STRIP_LIMIT`).
+public let NOTIFICATION_STRIP_ACTORS = 3
+
+/// An account a notification names (`ZActor`, `actorId_populated` or `recipientId_populated`), or one Oxy resolved for it.
+public struct NotificationActor: Equatable {
+  /// Its Oxy id; none when the notification carried none (a malformed payload, never a sentinel).
+  public var id: String? = none
+  /// Its display name; none when nothing resolved one (never the id in its place).
+  public var name: String? = none
+  public var username: String? = none
+  /// The avatar's file id or URL.
+  public var avatar: String? = none
+  /// The Oxy account kind (`personal`, `channel`...), for the marks beside a name.
+  public var kind: String? = none
+  public var color: String? = none
+  public var trustScore: Double? = none
+  public var isFederated: Bool = false
+  public var instance: String? = none
+}
+
+/// A notification (`TRawNotification`), with what the row reads of the post it embeds.
+public struct NotificationRecord: Equatable {
+  public let id: String
+  public let recipientId: String
+  public let actorId: String
+  public let type: String
+  public let entityId: String
+  public let entityType: String
+  public var read: Bool = false
+  public let createdAt: String
+  /// The server's preview of the post's words.
+  public var preview: String? = none
+  /// The embedded post's words, its first still (a video's poster, never its stream) and whether it is warned.
+  public var postText: String? = none
+  public var postThumbnail: String? = none
+  public var postWarned: Bool = false
+  /// The actor as the server populated it.
+  public var actor: NotificationActor? = none
+  /// The channel this arrived for, when it is not the reader's own inbox.
+  public var recipient: NotificationActor? = none
+}
+
+/// A row of the list (`GroupedNotification`): one notification, or the ones that share a type and a subject within a day.
+public struct NotificationGroup: Equatable {
+  public let key: String
+  public let type: String
+  public let entityId: String
+  public let entityType: String
+  public var hasUnread: Bool
+  public var createdAt: String
+  public var actors: [NotificationActor]
+  public var totalActors: Int
+  public var ids: [String]
+  public var lead: NotificationRecord
+  public var isGroup: Bool = false
+  /// The row can show more than its strip ("Show all").
+  public var expandable: Bool = false
+}
+
+/// What the list draws: a time section's heading ("Today"), or a group.
+public struct ActivityListItem: Equatable, Identifiable {
+  public let id: String
+  public var header: String? = none
+  public var group: NotificationGroup? = none
+}
+
+/// A trimmed, non-empty string field.
+func activityText(_ o: [String: JSONValue]?, _ key: String) -> String? {
+  guard let value = o?[key]?.string else { return none }
+  let trimmed = value.trimmed()
+  return trimmed.isEmpty ? none : trimmed
+}
+
+/// An id field: a string, or an object's `_id`/`id`.
+func activityId(_ value: JSONValue?) -> String? {
+  if let text = value?.string { return text.isEmpty ? none : text }
+  if let o = value?.object { return activityText(o, "_id") ?? activityText(o, "id") }
+  return none
+}
+
+/// An account a notification populated (`ZActor`).
+public func notificationActor(_ value: JSONValue?, id: String? = none) -> NotificationActor? {
+  guard let o = value?.object else { return none }
+  return NotificationActor(
+    id: id ?? activityText(o, "id") ?? activityText(o, "_id"),
+    name: activityText(o["name"]?.object, "displayName"),
+    username: activityText(o, "username"),
+    avatar: activityText(o, "avatar"),
+    kind: activityText(o, "kind"),
+    color: activityText(o, "color"),
+  )
+}
+
+/// The embedded post's first still (`postThumbnailUrl`): `thumbUrl`, then `posterUrl`, then a picture's `url`; a video gives its still only.
+public func notificationPostThumbnail(_ content: [String: JSONValue]?) -> String? {
+  for entry in content?["media"]?.array ?? [] {
+    guard let item = entry.object else { continue }
+    let still = activityText(item, "thumbUrl") ?? activityText(item, "posterUrl")
+    let url = item["type"]?.string == "video" ? still : (still ?? activityText(item, "url"))
+    if let found = url { return found }
+  }
+  return none
+}
+
+/// Whether a post must not show its media uncovered (`isPostWarned`): flagged sensitive, or carrying a content warning.
+public func notificationPostWarned(_ post: [String: JSONValue]?) -> Bool {
+  let metadata = post?["metadata"]?.object
+  if metadata?["isSensitive"]?.bool == true { return true }
+  return (metadata?["spoilerText"]?.string ?? "").trimmed().count > 0
+}
+
+/// One notification of the inbox, or none when it lacks a field the contract requires (`ZRawNotification`).
+public func notificationRecord(_ value: JSONValue) -> NotificationRecord? {
+  guard let o = value.object else { return none }
+  guard let id = o["_id"]?.string,
+    let recipientId = o["recipientId"]?.string,
+    let actorId = o["actorId"]?.string,
+    let type = o["type"]?.string,
+    let entityId = o["entityId"]?.string,
+    let entityType = o["entityType"]?.string,
+    let createdAt = o["createdAt"]?.string else { return none }
+  let post = o["post"]?.object
+  let content = post?["content"]?.object
+  return NotificationRecord(
+    id: id,
+    recipientId: recipientId,
+    actorId: actorId,
+    type: type,
+    entityId: entityId,
+    entityType: entityType,
+    read: o["read"]?.bool ?? false,
+    createdAt: createdAt,
+    preview: activityText(o, "preview"),
+    postText: activityText(content, "text"),
+    postThumbnail: notificationPostThumbnail(content),
+    postWarned: notificationPostWarned(post),
+    actor: notificationActor(o["actorId_populated"], id: actorId.isEmpty ? none : actorId),
+    recipient: notificationActor(o["recipientId_populated"]),
+  )
+}
+
+/// A page of the inbox (`NotificationsResponse`).
+public struct NotificationsPage: Equatable {
+  public var notifications: [NotificationRecord] = []
+  public var unreadCount: Int = 0
+  public var hasMore: Bool = false
+  public var nextCursor: String? = none
+}
+
+/// An inbox answer read as a page: the rows that hold to the contract, the unread total, and the next page's cursor.
+public func notificationsPage(_ body: JSONValue) -> NotificationsPage {
+  let o = body.object
+  var page = NotificationsPage()
+  for item in o?["notifications"]?.array ?? [] {
+    if let record = notificationRecord(item) { page.notifications.append(record) }
+  }
+  page.unreadCount = Int(o?["unreadCount"]?.number ?? 0.0)
+  page.hasMore = o?["hasMore"]?.bool ?? false
+  page.nextCursor = activityText(o, "nextCursor")
+  return page
+}
+
+/// The next page's cursor unless it was read already (`getNextNotificationPage`, `nextUnvisitedCursor`): a cursor handed back twice ends the list.
+public func nextNotificationCursor(_ page: NotificationsPage, visited: [String]) -> String? {
+  if !page.hasMore { return none }
+  guard let cursor = page.nextCursor else { return none }
+  return visited.contains(cursor) ? none : cursor
+}
+
+/// The actor of a notification (`extractActor`): the populated one, else its bare id.
+func notificationLeadActor(_ n: NotificationRecord) -> NotificationActor {
+  if let actor = n.actor { return actor }
+  return NotificationActor(id: n.actorId.isEmpty ? none : n.actorId)
+}
+
+/// Seconds since the epoch of an ISO time; none when it does not parse.
+func notificationTime(_ iso: String) -> Double? {
+  Date.parse(iso8601: iso)?.timeIntervalSince1970
+}
+
+private struct NotificationOpenGroup {
+  let row: Int
+  let ordinal: Int
+}
+
+/// The rows of the list (`groupNotifications`): a like, repost, follow or quote merges with the open group of its recipient, type
+/// and subject while it is within a day of the group's newest; anything else stays alone. Newest first.
+public func groupNotifications(_ notifications: [NotificationRecord], window: Double = NOTIFICATION_GROUP_WINDOW) -> [NotificationGroup] {
+  var rows: [NotificationGroup] = []
+  var times: [Double] = []
+  var seenActors: [[String]] = []
+  var open: [String: NotificationOpenGroup] = [:]
+  for n in notifications {
+    let time = notificationTime(n.createdAt) ?? 0.0
+    let actor = notificationLeadActor(n)
+    if !GROUPABLE_NOTIFICATION_TYPES.contains(n.type) {
+      rows.append(
+        NotificationGroup(
+          key: n.id,
+          type: n.type,
+          entityId: n.entityId,
+          entityType: n.entityType,
+          hasUnread: !n.read,
+          createdAt: n.createdAt,
+          actors: [actor],
+          totalActors: 1,
+          ids: [n.id],
+          lead: n,
+        ),
+      )
+      times.append(time)
+      seenActors.append([actor.id ?? ""])
+      continue
+    }
+    // The recipient is part of the key: a person following both you and your channel is two rows, not one.
+    let groupKey = "\(n.recipientId):\(n.type):\(n.entityId)"
+    if let current = open[groupKey], abs(times[current.row] - time) <= window {
+      var group = rows[current.row]
+      let actorKey = actor.id ?? ""
+      if !seenActors[current.row].contains(actorKey) {
+        seenActors[current.row].append(actorKey)
+        if group.actors.count < NOTIFICATION_GROUP_ACTORS { group.actors.append(actor) }
+        group.totalActors += 1
+      }
+      group.ids.append(n.id)
+      if !n.read { group.hasUnread = true }
+      if time > times[current.row] {
+        group.createdAt = n.createdAt
+        group.lead = n
+        times[current.row] = time
+      }
+      group.isGroup = true
+      group.expandable = group.totalActors > group.actors.count || group.ids.count > 1
+      rows[current.row] = group
+      continue
+    }
+    let ordinal = open[groupKey].map { $0.ordinal + 1 } ?? 0
+    rows.append(
+      NotificationGroup(
+        key: "group:\(groupKey)#\(ordinal)",
+        type: n.type,
+        entityId: n.entityId,
+        entityType: n.entityType,
+        hasUnread: !n.read,
+        createdAt: n.createdAt,
+        actors: [actor],
+        totalActors: 1,
+        ids: [n.id],
+        lead: n,
+      ),
+    )
+    times.append(time)
+    seenActors.append([actor.id ?? ""])
+    open[groupKey] = NotificationOpenGroup(row: rows.count - 1, ordinal: ordinal)
+  }
+  var order = Array(0..<rows.count)
+  order.sort { a, b in times[a] > times[b] }
+  return order.map { rows[$0] }
+}
+
+/// The filter tabs (`NotificationTab`), in order.
+public let ACTIVITY_TABS: [String] = ["all", "mentions", "follows", "likes", "posts", "pokes"]
+
+/// The types a tab shows (`TAB_TYPES`); `all` shows every one.
+public func activityTabTypes(_ tab: String) -> [String] {
+  switch tab {
+  case "mentions":
+    return ["mention", "reply", "private_mention"]
+  case "follows":
+    return ["follow"]
+  case "likes":
+    // `boost` is the old name of `repost` (docs/repost-rename.md).
+    return ["like", "repost", "boost", "quote"]
+  case "posts":
+    return ["post"]
+  case "pokes":
+    return ["poke"]
+  default:
+    return []
+  }
+}
+
+/// The notifications a tab shows.
+public func activityFiltered(_ notifications: [NotificationRecord], tab: String) -> [NotificationRecord] {
+  if tab == "all" { return notifications }
+  let types = activityTabTypes(tab)
+  return notifications.filter { types.contains($0.type) }
+}
+
+/// A tab's unread count from the rows loaded (`tabUnreadCounts`); `all` is the server's total, passed in.
+public func activityTabUnread(_ notifications: [NotificationRecord], tab: String, total: Int) -> Int {
+  if tab == "all" { return total }
+  let types = activityTabTypes(tab)
+  return notifications.filter { !$0.read && types.contains($0.type) }.count
+}
+
+/// The section a time falls in (`timeBucketOf`): `today` from the local start of today, `this_week` within the seven days before,
+/// else `earlier` (an unreadable time too, so it sinks).
+public func activityTimeBucket(_ iso: String, now: Date) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return "earlier" }
+  let startOfToday = Calendar.current.startOfDay(now).timeIntervalSince1970
+  let time = date.timeIntervalSince1970
+  if time >= startOfToday { return "today" }
+  if time >= startOfToday - 7.0 * 86400.0 { return "this_week" }
+  return "earlier"
+}
+
+/// A section's heading (`notification.section.*`).
+public func activitySectionLabel(_ bucket: String) -> String {
+  switch bucket {
+  case "today":
+    return String(localized: "notification.section.today", defaultValue: "Today")
+  case "this_week":
+    return String(localized: "notification.section.this_week", defaultValue: "This week")
+  default:
+    return String(localized: "notification.section.earlier", defaultValue: "Earlier")
+  }
+}
+
+/// The list of a tab (`sectionedItems`): its groups, each key once, with a heading where the section changes.
+public func activityListItems(_ notifications: [NotificationRecord], tab: String, now: Date) -> [ActivityListItem] {
+  var seen: [String] = []
+  var items: [ActivityListItem] = []
+  var bucket: String? = none
+  for group in groupNotifications(activityFiltered(notifications, tab: tab)) {
+    if seen.contains(group.key) { continue }
+    seen.append(group.key)
+    let next = activityTimeBucket(group.createdAt, now: now)
+    if next != bucket {
+      bucket = next
+      items.append(ActivityListItem(id: "section:\(next)", header: activitySectionLabel(next)))
+    }
+    items.append(ActivityListItem(id: group.key, group: group))
+  }
+  return items
+}
+
+/// The colour role of a type's badge (`colorToken`): `success` for likes and reposts, `warning` for replies, pokes and a
+/// cancelled event, else `primary`.
+public func notificationBadgeRole(_ type: String) -> String {
+  if type == "like" || type == "repost" || type == "boost" { return "success" }
+  if type == "reply" || type == "poke" || type == "event_cancelled" { return "warning" }
+  return "primary"
+}
+
+/// Whether a type previews its post's words (`hasPreview`).
+public func notificationHasPreview(_ type: String) -> Bool {
+  let types: [String] = ["event_updated", "event_cancelled", "like", "repost", "boost", "reply", "mention", "private_mention", "quote", "post", "collab_invite"]
+  return types.contains(type)
+}
+
+/// A type's action phrase, without a name (`actionPhrase`): the byline above it names who.
+public func notificationActionPhrase(_ type: String) -> String {
+  switch type {
+  case "event_updated":
+    return String(localized: "events.noticeUpdated", defaultValue: "updated an event you are attending")
+  case "event_cancelled":
+    return String(localized: "events.noticeCancelled", defaultValue: "cancelled an event you are attending")
+  case "like":
+    return String(localized: "notification.action.like", defaultValue: "liked your post")
+  case "repost", "boost":
+    return String(localized: "notification.action.repost", defaultValue: "reposted your post")
+  case "reply":
+    return String(localized: "notification.action.reply", defaultValue: "replied to your post")
+  case "mention":
+    return String(localized: "notification.action.mention", defaultValue: "mentioned you")
+  case "private_mention":
+    return String(localized: "notification.action.privateMention", defaultValue: "sent you a private mention")
+  case "quote":
+    return String(localized: "notification.action.quote", defaultValue: "quoted your post")
+  case "follow":
+    return String(localized: "notification.action.follow", defaultValue: "started following you")
+  case "post":
+    return String(localized: "notification.action.post", defaultValue: "posted a new update")
+  case "poke":
+    return String(localized: "notification.action.poke", defaultValue: "poked you")
+  case "collab_invite":
+    return String(localized: "collab.actionInvite", defaultValue: "invited you to collaborate on a post")
+  case "collab_accepted":
+    return String(localized: "collab.actionAccepted", defaultValue: "accepted your collaboration invite")
+  case "collab_declined":
+    return String(localized: "collab.actionDeclined", defaultValue: "declined your collaboration invite")
+  case "welcome":
+    return String(localized: "notification.welcome.body", defaultValue: "")
+  default:
+    return String(localized: "notification.action.default", defaultValue: "interacted with your content")
+  }
+}
+
+/// An actor's handle as a profile routes by it (`getNormalizedUserHandle`): `user@instance` for a federated account.
+public func notificationActorHandle(_ actor: NotificationActor) -> String? {
+  guard let username = actor.username else { return none }
+  var trimmed = username.trimmed()
+  while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
+  if trimmed.isEmpty { return none }
+  if actor.isFederated, let instance = actor.instance, !trimmed.contains("@") { return "\(trimmed)@\(instance)" }
+  return trimmed
+}
+
+/// An actor's label (`actorLabel`): the name, else `@handle`, else "Someone".
+public func notificationActorLabel(_ actor: NotificationActor) -> String {
+  if let name = actor.name { return name }
+  if let handle = notificationActorHandle(actor) { return "@\(handle)" }
+  return String(localized: "notification.someone", defaultValue: "Someone")
+}
+
+/// A group's byline (`buildActorString`): "Alice", "Alice and Bob", "Alice, Bob and 3 more".
+public func notificationActorsLine(_ actors: [NotificationActor], total: Int) -> String {
+  let someone = String(localized: "notification.someone", defaultValue: "Someone")
+  let names = actors.map { notificationActorLabel($0) }
+  let first = names.first ?? someone
+  let second = names.count > 1 ? names[1] : someone
+  let remaining = total - names.count
+  if names.count == 1 && remaining == 0 { return first }
+  if names.count == 2 && remaining == 0 {
+    return String(
+      localized: "notification.group.two_actors",
+      args: ["actor1": first, "actor2": second],
+      defaultValue: "{actor1} and {actor2}",
+    )
+  }
+  if remaining > 0 {
+    return String(
+      localized: "notification.group.many_actors",
+      args: ["actors": names.prefix(2).joined(separator: ", "), "count": "\(remaining)"],
+      defaultValue: "{actors} and {count} more",
+    )
+  }
+  return names.joined(separator: ", ")
+}
+
+/// Where a notification leads (`notificationSubjectHref`): an event, a post, or a profile notice's actor; none otherwise.
+public func notificationAddress(_ group: NotificationGroup, actor: NotificationActor) -> String? {
+  if !group.entityId.isEmpty {
+    if group.type == "event_updated" || group.type == "event_cancelled" { return "/events/\(group.entityId)" }
+    if group.entityType == "post" || group.entityType == "reply" { return "/p/\(group.entityId)" }
+  }
+  if group.entityType == "profile" { return notificationProfileAddress(actor) }
+  return none
+}
+
+/// An actor's profile (`profileHrefForUser`): `/@<handle>`; none without a handle.
+public func notificationProfileAddress(_ actor: NotificationActor) -> String? {
+  guard let handle = notificationActorHandle(actor) else { return none }
+  return "/@\(handle)"
+}
+
+/// The actors whose names the server did not populate (`unpopulatedActorIds`): the ones Oxy is asked for in one lookup.
+public func unpopulatedActorIds(_ notifications: [NotificationRecord]) -> [String] {
+  var ids: [String] = []
+  for n in notifications {
+    if n.actor?.name != none || n.actor?.username != none { continue }
+    let id = n.actorId
+    if id.isEmpty || id == SYSTEM_NOTIFICATION_ACTOR_ID || ids.contains(id) { continue }
+    ids.append(id)
+  }
+  return ids
+}
+
+/// Every actor the rows name, once (the rows read each one's held account, `useUserById`): Oxy is asked for all of them in one lookup,
+/// never the system actor. The server's copy lacks what only Oxy holds (the reputation behind the check).
+public func notificationActorIds(_ notifications: [NotificationRecord]) -> [String] {
+  var ids: [String] = []
+  for n in notifications {
+    let id = n.actorId
+    if id.isEmpty || id == SYSTEM_NOTIFICATION_ACTOR_ID || ids.contains(id) { continue }
+    ids.append(id)
+  }
+  return ids
+}
+
+/// An actor merged with the account Oxy holds for it (`mergeActor`): Oxy's fields win, the notification's are the floor.
+public func notificationResolvedActor(_ actor: NotificationActor, _ held: NotificationActor?) -> NotificationActor {
+  guard let user = held else { return actor }
+  return NotificationActor(
+    id: actor.id ?? user.id,
+    name: user.name ?? actor.name,
+    username: user.username ?? actor.username,
+    avatar: user.avatar ?? actor.avatar,
+    kind: user.kind ?? actor.kind,
+    color: user.color ?? actor.color,
+    trustScore: user.trustScore,
+    isFederated: user.isFederated,
+    instance: user.instance,
+  )
+}
+
+/// An Oxy account of a `POST /users/by-ids` answer, as a notification's actor.
+public func notificationHeldActor(_ value: JSONValue) -> NotificationActor? {
+  guard let o = value.object else { return none }
+  guard let id = activityText(o, "id") ?? activityText(o, "_id") else { return none }
+  let name = o["name"]?.object
+  return NotificationActor(
+    id: id,
+    name: activityText(name, "displayName") ?? activityText(name, "full"),
+    username: activityText(o, "username"),
+    avatar: activityText(o, "avatar"),
+    kind: activityText(o, "kind"),
+    color: activityText(o, "color"),
+    trustScore: asTrustScore(o["trustScore"]?.number),
+    isFederated: o["isFederated"]?.bool ?? false,
+    instance: activityText(o, "instance") ?? activityText(o["federation"]?.object, "domain"),
+  )
+}
+
+/// The channel line of a row addressed to a channel the reader operates (`notification.forChannel`): its name, else `@handle`.
+public func notificationChannelLine(_ record: NotificationRecord) -> String? {
+  guard let recipient = record.recipient else { return none }
+  let label = recipient.name ?? recipient.username.map { "@\($0)" }
+  guard let channel = label else { return none }
+  return String(localized: "notification.forChannel", args: ["channel": channel], defaultValue: "For {channel}")
+}
+
+/// The words a row previews (`previewText`): the server's preview, else the embedded post's words; none for a type without one.
+public func notificationPreviewText(_ group: NotificationGroup) -> String? {
+  if !notificationHasPreview(group.type) { return none }
+  return group.lead.preview ?? group.lead.postText
+}
+
+/// The still at the row's end (`thumbnailUrl`): none for a warned post, which the row has no way to cover.
+public func notificationThumbnail(_ group: NotificationGroup) -> String? {
+  group.lead.postWarned ? none : group.lead.postThumbnail
+}
+
+/// The rows marked read (`markNotificationsRead`): the ids given turn read, the rest stay as they are.
+public func notificationsMarkedRead(_ notifications: [NotificationRecord], _ ids: [String]) -> [NotificationRecord] {
+  notifications.map { n in
+    if !ids.contains(n.id) || n.read { return n }
+    var next = n
+    next.read = true
+    return next
+  }
+}
+
+/// How many of `ids` are still unread (what the badge loses when they are read or removed).
+public func notificationsUnreadAmong(_ notifications: [NotificationRecord], _ ids: [String]) -> Int {
+  notifications.filter { ids.contains($0.id) && !$0.read }.count
+}
+
+/// The inbox and its unread total as the realtime events leave them.
+public struct ActivityLive: Equatable {
+  public var notifications: [NotificationRecord] = []
+  public var unread: Int = 0
+}
+
+/// One event of the reader's `/notifications` namespace applied (`useRealtimeNotifications`): a new notification goes first, once
+/// (by id), and counts when unread; an update flips a held one's read state and the total with it, only when it changed; a deletion
+/// takes it out (and off the total when unread); "all read" marks every row read and the total 0. Anything else changes nothing.
+public func activityLiveApplied(_ state: ActivityLive, _ event: String, _ data: JSONValue) -> ActivityLive {
+  var next = state
+  switch event {
+  case "notification":
+    guard let record = notificationRecord(data) else { return state }
+    if state.notifications.contains(where: { $0.id == record.id }) { return state }
+    next.notifications = [record] + state.notifications
+    if !record.read { next.unread = state.unread + 1 }
+  case "notificationUpdated":
+    guard let record = notificationRecord(data), let held = state.notifications.first(where: { $0.id == record.id }) else { return state }
+    if held.read == record.read { return state }
+    next.notifications = state.notifications.map { n in
+      if n.id != record.id { return n }
+      var changed = n
+      changed.read = record.read
+      return changed
+    }
+    next.unread = max(0, state.unread + (record.read ? -1 : 1))
+  case "notificationDeleted":
+    guard let id = data.string ?? data["_id"]?.string, let held = state.notifications.first(where: { $0.id == id }) else { return state }
+    next.notifications = state.notifications.filter { $0.id != id }
+    if !held.read { next.unread = max(0, state.unread - 1) }
+  case "allNotificationsRead":
+    next.notifications = notificationsMarkedRead(state.notifications, state.notifications.map { $0.id })
+    next.unread = 0
+  default:
+    return state
+  }
+  return next
+}

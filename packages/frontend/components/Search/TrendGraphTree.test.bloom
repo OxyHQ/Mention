@@ -1,0 +1,66 @@
+import Search
+
+// `buildTrendTree` (`utils/__tests__/trendGraphTree.test.ts`'s cases): the graph as the tree it contains.
+
+private func node(_ term: String, volume: Double, story: String? = none) -> TrendGraphNode {
+  TrendGraphNode(term: term, volume: volume, authorCount: 1, story: story)
+}
+
+test("a representative is a story's root and its members hang from it") {
+  let nodes = [
+    node("storm", volume: 50, story: "storm"),
+    node("hurricane", volume: 30, story: "storm"),
+    node("flood", volume: 40, story: "storm"),
+  ]
+  let tree = buildTrendTree(nodes, [])
+  #expect(tree.stories.count == 1)
+  #expect(tree.stories[0].root.node.term == "storm")
+  // largest first, so a member is not reordered by the order the server sent
+  #expect(tree.stories[0].children.map { $0.node.term } == ["flood", "hurricane"])
+  #expect(tree.ungrouped.isEmpty)
+}
+
+test("a member is reached through its story and not repeated at the top level") {
+  let nodes = [node("a", volume: 9, story: "a"), node("b", volume: 8, story: "a")]
+  let tree = buildTrendTree(nodes, [])
+  #expect(tree.stories.count == 1)
+  #expect(tree.ungrouped.isEmpty)
+}
+
+test("a term with no story stands alone, largest first and then by term") {
+  let nodes = [node("zeta", volume: 5), node("alpha", volume: 5), node("big", volume: 9)]
+  let tree = buildTrendTree(nodes, [])
+  #expect(tree.stories.isEmpty)
+  #expect(tree.ungrouped.map { $0.root.node.term } == ["big", "alpha", "zeta"])
+}
+
+test("an unmerged edge hangs under both terms it failed to join, strongest first") {
+  let nodes = [
+    TrendGraphNode(term: "a", displayName: "Alpha", volume: 3, authorCount: 1),
+    node("b", volume: 2),
+    node("c", volume: 1),
+  ]
+  let edges = [
+    TrendGraphEdge(a: "a", b: "b", posts: 4, linked: false),
+    TrendGraphEdge(a: "a", b: "c", posts: 7, linked: false),
+    TrendGraphEdge(a: "b", b: "c", posts: 9, linked: true),
+  ]
+  let tree = buildTrendTree(nodes, edges)
+  let a = tree.ungrouped.first { $0.root.node.term == "a" }!
+  #expect(a.root.related.map { $0.term } == ["c", "b"])
+  let b = tree.ungrouped.first { $0.root.node.term == "b" }!
+  // the label of a related term is its node's display name, when it has one
+  #expect(b.root.related.map { $0.displayName ?? $0.term } == ["Alpha"])
+  // a merged pair (linked) is no near miss
+  let c = tree.ungrouped.first { $0.root.node.term == "c" }!
+  #expect(c.root.related.map { $0.term } == ["a"])
+}
+
+test("a topic's report names the trend by its term, its reasons, and its words only when there are some") {
+  let body = trendReportBody("solar power", categories: ["spam"], details: " ")
+  #expect(body["reportedType"]?.string == "trend")
+  #expect(body["reportedId"]?.string == "solar power")
+  #expect(body["categories"]?.array?.count == 1)
+  #expect(body["details"] == none)
+  #expect(trendReportBody("x", categories: ["other"], details: "why")["details"]?.string == "why")
+}

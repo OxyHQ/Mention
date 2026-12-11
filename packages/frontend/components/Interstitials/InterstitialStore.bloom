@@ -1,0 +1,229 @@
+// What the recommendation bands share across the feed's rows: the suggestions each kind reads (one read
+// serves every band of its kind, kept for `INTERSTITIAL_STALE_MS`, per viewer), what the reader dismissed
+// in this session, and the reports of what they did. The bands are rows of a virtualized list, recycled
+// and remounted as it scrolls, so none of this may live in a band: `viewerQueryKeys.feedInterstitial`'s
+// query cache and `stores/readerStateStore`'s `dismissedInterstitialItems`, in one observable store.
+
+// This file imports MentionProfile and not MentionTypes, so a kind is its raw value here: both declare
+// `RemoteProfileMove`, and a file that sees both cannot use a codec (B0807).
+
+import Core
+import Profile
+import Search
+import Trends
+
+/// A kind's suggestions, who they were read for and when.
+public struct InterstitialPool<T> {
+  public var items: [T] = []
+  /// The reader the pool is for (`""` signed out): another reader starts from nothing.
+  public var viewer: String = ""
+  /// When it was read, in milliseconds since 1970; 0 before the first read.
+  public var at: Double = 0.0
+  /// A read is in flight: the band holds its place on placeholders.
+  public var loading: Bool = false
+  /// The first read ended, with suggestions or without.
+  public var settled: Bool = false
+
+  /// Whether to read for `viewer` at `now` (`staleTime`): never read, another reader's, or stale.
+  func needsRead(_ viewer: String, _ now: Double) -> Bool {
+    if loading { return false }
+    return !settled || self.viewer != viewer || now - at >= INTERSTITIAL_STALE_MS
+  }
+}
+
+@Observable
+public final class InterstitialStore {
+  /// The app's one store.
+  public static let shared = InterstitialStore()
+
+  /// The ids the reader dismissed this session, by kind. A refresh brings the suggestion back: it is
+  /// never sent to the backend.
+  public private(set) var dismissedItems: [String: Set<String>] = [:]
+  public private(set) var users: InterstitialPool<RecommendedProfile> = InterstitialPool()
+  /// Suggested feeds, as the marketplace sends them (MentionProfile's `MarketplaceFeed`).
+  public private(set) var feeds: InterstitialPool<MarketplaceFeed> = InterstitialPool()
+  public private(set) var packs: InterstitialPool<ProfileCollectionCard> = InterstitialPool()
+  public private(set) var trends: InterstitialPool<Trend> = InterstitialPool()
+  /// Similar accounts, by the account they are similar to.
+  public private(set) var similar: [String: InterstitialPool<RecommendedProfile>] = [:]
+
+  /// What the reader dismissed of a kind (`FeedInterstitialKind`'s raw value).
+  public func dismissed(_ kind: String) -> Set<String> {
+    dismissedItems[kind] ?? Set()
+  }
+
+  public func dismiss(_ kind: String, _ id: String) {
+    var ids = dismissed(kind)
+    ids.insert(id)
+    dismissedItems[kind] = ids
+  }
+
+  /// The reader the pools and dismissals belong to.
+  private var viewer: String = ""
+
+  /// The reader is `id` (`""` signed out): another one than before starts from nothing
+  /// (`AccountSwitchReset`: nothing of the last reader's suggestions or dismissals is kept).
+  public func switchViewer(_ id: String) {
+    if id == viewer { return }
+    viewer = id
+    reset()
+  }
+
+  private func reset() {
+    dismissedItems = [:]
+    users = InterstitialPool()
+    feeds = InterstitialPool()
+    packs = InterstitialPool()
+    trends = InterstitialPool()
+    similar = [:]
+  }
+
+  /// "Who to follow": one page of `GET /recommendations`, public.
+  public func readUsers(_ client: HTTPClient, viewer: String) async {
+    let now = Date.now.millisecondsSince1970
+    if !users.needsRead(viewer, now) { return }
+    users.loading = true
+    var next = InterstitialPool<RecommendedProfile>(viewer: viewer, at: now, settled: true)
+    do {
+      let page = try await fetchRecommendations(client: client, limit: SUGGESTED_USERS_FETCH_LIMIT, excludeTypes: recommendationExclusions())
+      next.items = page.recommendations
+    } catch {
+      // A failed read is no band: the pool keeps what it had (nothing) and is read again when asked.
+      next.at = 0.0
+      next.items = users.items
+    }
+    users = next
+  }
+
+  /// The feeds the reader does not subscribe to yet: `GET /feeds/marketplace?excludeSubscribed=true`. The
+  /// exclusion is the server's, where the subscriptions are, which is why only a signed-in reader reads.
+  public func readFeeds(_ client: HTTPClient, viewer: String) async {
+    let now = Date.now.millisecondsSince1970
+    if !feeds.needsRead(viewer, now) { return }
+    feeds.loading = true
+    var next = InterstitialPool<MarketplaceFeed>(viewer: viewer, at: now, settled: true)
+    let query = ["excludeSubscribed": "true", "limit": "\(SUGGESTED_FEEDS_FETCH_LIMIT)"]
+    if let page = await marketplacePage(client, query) {
+      next.items = page.feeds
+    } else {
+      next.at = 0.0
+      next.items = feeds.items
+    }
+    feeds = next
+  }
+
+  /// Subscribes to a feed (`POST /feeds/:id/like`) and keeps the answer in the pool, so the subscription
+  /// outlives the band, which is a row recycled or unmounted on scroll. Whether it went through.
+  public func subscribe(_ client: HTTPClient, _ id: String) async -> Bool {
+    guard let liked = await setFeedSubscription(client, id, true) else { return false }
+    var next = feeds
+    next.items = feeds.items.map { entry in
+      if entry.id != id { return entry }
+      var updated = entry
+      updated.isLiked = liked
+      return updated
+    }
+    feeds = next
+    return true
+  }
+
+  /// The starter packs the reader has not used: `GET /starter-packs?excludeUsed=true`, signed in only.
+  public func readPacks(_ client: HTTPClient, viewer: String) async {
+    let now = Date.now.millisecondsSince1970
+    if !packs.needsRead(viewer, now) { return }
+    packs.loading = true
+    var next = InterstitialPool<ProfileCollectionCard>(viewer: viewer, at: now, settled: true)
+    do {
+      let response = try await client.send(.get, "/starter-packs", query: ["excludeUsed": "true"])
+      for item in try response.json().object?["items"]?.array ?? [] {
+        if let card = profileStarterPackCard(item) { next.items.append(card) }
+      }
+    } catch {
+      next.at = 0.0
+      next.items = packs.items
+    }
+    packs = next
+  }
+
+  /// Counts a starter pack as used (`POST /starter-packs/:id/use`), which the bulk follow does: dropped
+  /// when it fails, as the original logs and goes on.
+  public func recordUse(_ client: HTTPClient, _ id: String) {
+    Task { try? await client.perform(.post, "/starter-packs/\(percentEncoded(id))/use") }
+  }
+
+  /// Accounts like `subjectId` (Oxy's `GET /profiles/:id/similar`, by co-follower overlap).
+  public func readSimilar(_ oxy: HTTPClient, subject: String, viewer: String) async {
+    let now = Date.now.millisecondsSince1970
+    let held = similar[subject] ?? InterstitialPool()
+    if !held.needsRead(viewer, now) { return }
+    var loadingPool = held
+    loadingPool.loading = true
+    similar[subject] = loadingPool
+    var next = InterstitialPool<RecommendedProfile>(viewer: viewer, at: now, settled: true)
+    do {
+      let response = try await oxy.send(.get, "/profiles/\(percentEncoded(subject))/similar")
+      for item in oxyPayload(try response.json())?.array ?? [] {
+        if let profile = try? RecommendedProfile.decode(item, "RecommendedProfile") {
+          if !profile.id.isEmpty && profile.id != subject { next.items.append(profile) }
+        }
+      }
+    } catch {
+      next.at = 0.0
+      next.items = held.items
+    }
+    similar[subject] = next
+  }
+
+  /// What is trending: `GET /trending`, read like the other pools (the original shares the rail's store, which polls).
+  public func readTrends(_ client: HTTPClient, languages: [String], viewer: String) async {
+    let now = Date.now.millisecondsSince1970
+    if !trends.needsRead(viewer, now) { return }
+    trends.loading = true
+    var next = InterstitialPool<Trend>(viewer: viewer, at: now, settled: true)
+    do {
+      next.items = try await fetchTrends(client: client, languages: languages).trends
+    } catch {
+      next.at = 0.0
+      next.items = trends.items
+    }
+    trends = next
+  }
+}
+
+/// The body of `POST /feed/mtn/interstitial-events`.
+struct InterstitialEventInput: Codable {
+  let feedDescriptor: String
+  let slotKey: String
+  let kind: String
+  let event: String
+  var position: Int? = none
+}
+
+/// Reports what the reader did with a band (`reportInterstitialEvent`), fire-and-forget and fail-silent:
+/// a lost counter never reaches the reader. A card outside a real feed (no descriptor) or a slot with no
+/// key could not be attributed to anything, so nothing is sent. Card events are counters about the
+/// cards, and nothing else reads them: they never reach post ranking.
+public func reportInterstitialEvent(
+  _ client: HTTPClient,
+  feedDescriptor: String?,
+  slotKey: String,
+  kind: String,
+  event: String,
+  position: Int? = none,
+) {
+  guard let feedDescriptor, !feedDescriptor.isEmpty, !slotKey.isEmpty else { return }
+  let input = InterstitialEventInput(
+    feedDescriptor: feedDescriptor,
+    slotKey: slotKey,
+    kind: kind,
+    event: event,
+    position: position,
+  )
+  Task {
+    try? await client.perform(
+      .post,
+      "/feed/mtn/interstitial-events",
+      json: InterstitialEventInput.encode(input),
+    )
+  }
+}

@@ -1,0 +1,8 @@
+import Moderation
+
+/// A labeler's page (`app/(app)/moderation/labelers/[id].tsx`, Moderation's `LabelerDetailScreen`): its labels and the reader's action for each.
+struct LabelerPage: View {
+  let id: String
+
+  var body: some View { LabelerDetailScreen(id: id) }
+}

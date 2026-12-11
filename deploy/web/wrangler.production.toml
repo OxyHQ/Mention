@@ -1,0 +1,33 @@
+# The Bloom web app on https://mention.org: the production twin of `wrangler.toml` (the beta), released by
+# `deploy-web.yml` from `main`. The same build, the same Bloom Worker (Bloom ADR 0013), another Worker name, so a
+# push that still deploys the beta (`deploy-web-beta.yml`) never touches production's routes or code.
+#
+# A zone route, not a custom domain: `mention.org` keeps its proxied DNS record (the CNAME to the edge), and this
+# route puts the Worker in front of it. Taking the route off (`wrangler delete` of this Worker, or deleting the route
+# in the dashboard) hands mention.org back to that record at once: the backend's `apexFrontendProxy` and the Expo
+# shell Worker `mention-frontend` stay deployed for exactly that rollback (the pull request that released this says
+# how). `www.mention.org` is not this Worker's: it keeps its redirect to the apex.
+#
+# `.github/scripts/check-web-worker-targets.mjs` fails CI if the name or the route changes.
+name = "mention-web-production"
+main = "../../packages/frontend/.bloom/dist/web-worker/index.js"
+compatibility_date = "2026-09-09"
+
+workers_dev = false
+preview_urls = false
+
+# Who is asking (Bloom ADR 0013, "Edge identity"): the zone's verified-bot header, passed to the backend beside the
+# reader's address, both only with the secret `BLOOM_EDGE_KEY`, which `deploy-web.yml` puts on this Worker from SSM
+# `/oxy/mention/BLOOM_EDGE_KEY` (the backend's copy of the same value).
+[vars]
+BLOOM_EDGE_BOT_HEADER = "x-verified-bot"
+
+[assets]
+binding = "ASSETS"
+directory = "../../packages/frontend/.bloom/dist/web"
+run_worker_first = true
+not_found_handling = "none"
+
+[[routes]]
+pattern = "mention.org/*"
+zone_name = "mention.org"

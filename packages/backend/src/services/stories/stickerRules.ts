@@ -207,6 +207,8 @@ export function parseStickerContent(
     case 'sticker':
       if (!image) bad(`${field} has no image`);
       content.image = image;
+      // A catalogue sticker's animation (its Lottie JSON on Oxy's CDN), played over the still.
+      content.url = url ?? null;
       break;
     case 'link':
       if (!url) bad(`${field} has no url`);

@@ -1,0 +1,12 @@
+import Core
+
+/// The original's address of Clips, `/videos?postId=&mediaIndex=`, kept for the links already shared: it takes the reader to the same
+/// reel at its own address (`/clips`, `/clips/<postId>`, `/clips/<postId>/<index>`) in its place, leaving no entry of its own.
+struct Videos: View {
+  let postId: String?
+  let mediaIndex: String?
+
+  var body: some View {
+    Redirect(to: clipAddress(postId, index: mediaIndex.flatMap { Int($0) }))
+  }
+}

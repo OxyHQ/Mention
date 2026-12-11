@@ -1,6 +1,0 @@
-/// The web address of the `appearance` settings page: it opens the shared settings modal there.
-public struct SettingsAppearanceRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "appearance").ownScreen()
-  }
-}

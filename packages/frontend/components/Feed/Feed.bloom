@@ -1,0 +1,114 @@
+// The feed (the original's `components/Feed/Feed`): ONE component every screen that lists posts uses, Home, a hashtag, Explore, a
+// topic, a profile's tabs. A screen gives it what to read and what goes above the posts; the feed does the rest: `FeedModel` reads it
+// (the first page with its retries, "Try again", the page again on a pull, the next page two viewports before the end, empty pages
+// read past) and `FeedList` draws the server's slices as threads and repost lines, with the skeleton, the empty and error states and
+// the footer around the rows. What a press does is the screen's (`actions`).
+
+import Session
+import MentionTypes
+import FeedRules
+import LiveUpdates
+
+public struct Feed: View {
+  /// What the feed is: another key reads it again from its first page.
+  let feedKey: String
+  /// The feed's descriptor (`for_you`, `explore`, `trend|<term>`): what its footer and its rows' lane chip ask; empty: none.
+  var descriptor: String = ""
+  /// What an empty feed says (`feed.emptyState.<kind>`).
+  var type: FeedType = FeedType.other
+  /// One page, after the cursor (none: the first).
+  let read: FeedPageRead
+  /// What the reader's presses do.
+  var actions: FeedActions = FeedActions()
+  /// A recommendation card, by its placement and its ordinal among the feed's cards. None: the feed draws no cards.
+  var card: ((FeedInterstitialSlot, Int) -> View)? = none
+  /// Above the posts, scrolling away with them (a hashtag's title, a topic's summary, Home's and Explore's tabs).
+  var header: View? = none
+  /// A row that docks under the toolbar once the list scrolls to it (a profile's tabs, a topic's order).
+  var strip: View? = none
+  /// Under the header and the strip, scrolling away with the posts (Explore's trends).
+  var after: View? = none
+  /// A change reads the first page again, keeping the rows until it lands (`reloadKey`: the screen reselected).
+  var reloadKey: Int = 0
+
+  private let session = MentionSession.shared
+  /// Mention's realtime: the Following timeline's `feed:updated` signals.
+  private let live = MentionLive.shared
+  /// The viewer's feed ranking (Settings → Feed, Settings → For You): a save the server accepted reads the first page again.
+  private let ranking = FeedRanking.shared
+  @State private var model = FeedModel(feedType: type)
+  /// What the last "new posts" check found above the page (`useNewPosts`), and when the feed was last read for it.
+  @State private var found: [String] = []
+  @State private var lastRead = Date.now.millisecondsSince1970
+
+  func loadMore() { Task { await model.more(read) } }
+
+  /// Whether this feed says when there is something new above (`useFeedCore`'s `newPosts`): the home Following timeline, signed in.
+  func checksNewPosts() -> Bool { feedChecksNewPosts(descriptor) && session.signedIn }
+
+  /// The check a `feed:updated` schedules (`useNewPosts`' `schedule`): at most one a minute since the feed was last read, spread by
+  /// up to five seconds, never in the background; it reads the head and keeps the posts newer than the newest loaded.
+  func checkNewPosts() async {
+    let since = Date.now.millisecondsSince1970 - lastRead
+    let wait = feedNewPostsWaitMs(sinceLastReadMs: since, jitter: Double.random(in: 0.0, to: 1.0))
+    do { try await sleep(for: .milliseconds(Int(wait))) } catch { return }
+    if !AppLifecycle.isForeground { return }
+    guard let head = try? await read(none) else { return }
+    lastRead = Date.now.millisecondsSince1970
+    found = feedNewPostIds(head: head.items, loaded: model.content.items)
+  }
+
+  /// The pill pressed: the first page read again, the new posts at the top.
+  func showNewPosts() {
+    found = []
+    lastRead = Date.now.millisecondsSince1970
+    Task { await model.reload(read, keepRows: true) }
+  }
+
+  var body: some View {
+    let newCount = checksNewPosts() ? feedNewPostsCount(found: found, loaded: model.content.items) : 0
+    FeedList(
+      rows: model.rows,
+      actions: actions,
+      feedDescriptor: descriptor.isEmpty ? none : descriptor,
+      card: card,
+      onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
+      header: header,
+      // "N new posts" floats at the head of the timeline, pinned under the toolbar while the reader is further down (`NewPostsPill`).
+      strip: newCount > 0
+        ? NewPostsPill(count: newCount, overflow: found.count >= FEED_NEW_POSTS_PROBE_LIMIT, onPress: { showNewPosts() })
+        : strip,
+      after: after,
+      empty: FeedEmptyState(
+        loading: model.loading,
+        failure: model.failure,
+        type: type,
+        onRetry: { await model.reload(read) },
+      ),
+      footer: FeedFooter(
+        kind: feedFooterKind(
+          rowCount: model.rows.count,
+          hasMore: model.hasMore,
+          loading: model.loading,
+          failed: model.failure != none,
+          descriptor: descriptor,
+          signedIn: session.signedIn,
+        ),
+        onLoadMore: loadMore,
+      ),
+      refreshing: model.refreshing,
+      onRefresh: { Task { await model.reload(read, keepRows: true) } },
+    )
+    .task(id: feedKey) { await model.reload(read) }
+    // Each `feed:updated` of the Following timeline schedules one check (a newer signal starts its wait again).
+    .task(id: checksNewPosts() ? "\(feedKey)|\(live.followingGeneration)" : "") {
+      if !checksNewPosts() || live.followingGeneration == 0 { return }
+      await checkNewPosts()
+    }
+    // `subscribeToFeedRankingChanges`: the feed settings reach every feed, the For You tuning only For You; the rows stay until
+    // the new first page lands.
+    .onChange(of: ranking.generation(forYou: descriptor == "for_you")) { _, _ in Task { await model.reload(read, keepRows: true) } }
+    // The screen reselected (`reloadKey`): the first page again, the rows kept until it lands.
+    .onChange(of: reloadKey) { _, _ in Task { await model.reload(read, keepRows: true) } }
+  }
+}

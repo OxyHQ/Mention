@@ -22,7 +22,7 @@ import { networkUrlOf } from './federation/mirrorTransports';
  * The hosts whose `/@alice` URLs name a user in OUR namespace.
  *
  * These must be the same hosts the app recognises
- * (`packages/frontend/utils/ownProfileLinks.ts`, which derives its list from the
+ * (`main:packages/frontend/utils/ownProfileLinks.ts`, which derives its list from the
  * app's `WEB_BASE_URL` and is shared by the reader's linkifier and the composer's
  * mention summary), because the decisions are halves of one behaviour: the
  * renderer turns such a URL into a mention, and {@link previewableUrls} withholds

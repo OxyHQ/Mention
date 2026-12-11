@@ -1,0 +1,36 @@
+// The root's one sheet's content for the story composer opened from elsewhere (`StoryShare`): "Add to your story" with the post as
+// its card, "Add yours" answering a story's prompt, or a question's answer the author re-shares as a new story. Made afresh each time
+// it opens (the composer reads what it starts with once). The sheet itself, full screen, is the root's (`_layout.native.bloom`): a
+// sheet's options are read where `.sheet` names its BottomSheet, never through a view of the app's.
+
+import Core
+import MentionStories
+import MentionTypes
+import Session
+
+public struct StoryShareSheetHost: View {
+  private let share = StoryShare.shared
+  private let session = MentionSession.shared
+  @Environment(\.locale) private var locale
+
+  var body: some View {
+    ZStack {
+      if share.open {
+        StoryComposer(
+          client: session.client(language: locale.identifier),
+          onDone: { share.close() },
+          shared: share.post.map { storySharedPost($0) },
+          respondsTo: share.promptOverlay.map { StoryDraftPrompt(overlayId: $0, prompt: share.promptText) },
+          seed: storyAnswerSeed(share.answerQuestion, answer: share.answerText),
+        )
+      }
+    }
+    .frame(width: .full, height: .full)
+  }
+}
+
+/// A question re-shared with one of its answers: the question's sticker, the answer under it, a little above the middle.
+public func storyAnswerSeed(_ question: String?, answer: String) -> [StoryDraftLayer] {
+  guard let asked = question else { return [] }
+  return [StoryDraftLayer(id: "answer", type: .question, y: 0.45, text: asked, answer: answer)]
+}

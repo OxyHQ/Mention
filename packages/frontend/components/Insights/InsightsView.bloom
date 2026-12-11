@@ -1,0 +1,641 @@
+// The Insights dashboard (the original's `components/insights/InsightsView.tsx` and `InsightsDashboard.tsx`): the Overview,
+// Engagement and Publishing tabs, the period control, and the cards of the tab in front. One implementation for whoever the
+// numbers are about: the reader's own at `/insights` (`accountId` none) and a channel's at `/c/<handle>/insights`. The weekly
+// recap belongs to a person, so its button shows only on the reader's own: offered on a channel it would address one operator
+// as though the channel's week were theirs.
+
+import Core
+import Illustrations
+import MentionTypes
+import Post
+import Profile
+import Session
+
+let INSIGHTS_SKELETON_PILL = 220.0
+let INSIGHTS_SKELETON_PLOT = 160.0
+let INSIGHTS_SKELETON_LINE = 16.0
+let INSIGHTS_SPARK_WIDTH = 96.0
+let INSIGHTS_SPARK_HEIGHT = 40.0
+
+/// The Overview, Engagement and Publishing tabs.
+public enum InsightsTab: String, Equatable {
+  case overview
+  case engagement
+  case publishing
+}
+
+/// `InsightsSkeleton`: the period control's pill, then four card shapes (a label, a number, the plot, two tiles), never a spinner.
+public struct InsightsSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .lg) {
+        Skeleton("box").frame(width: INSIGHTS_SKELETON_PILL, height: "36").corner(.full)
+        Grid {
+          for index in 0..<4 {
+            VStack(alignment: .leading, spacing: .lg) {
+              Skeleton("box").frame(width: "45%", height: INSIGHTS_SKELETON_LINE).corner("6")
+              Skeleton("box").frame(width: "35%", height: "36").corner(.sm)
+              Skeleton("box").frame(width: .full, height: INSIGHTS_SKELETON_PLOT).corner(.md)
+              HStack(spacing: .lg) {
+                Skeleton("box").frame(width: "40%", height: "28").corner(.sm)
+                Skeleton("box").frame(width: "40%", height: "28").corner(.sm)
+              }
+            }
+            .padding(.all, .xl)
+            .border(.border, .thin)
+            .corner(.xl)
+            .id(index)
+          }
+        }
+        .stretchItems()
+        .spacing(.lg)
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+
+/// What a post, a person and a link in the top posts open.
+public struct InsightsActions {
+  public var onOpen: (String) -> Void = { _ in }
+  public var onProfile: (PostUser) -> Void = { _ in }
+  public var onLink: (String) -> Void = { _ in }
+  public var onWeeklyRecap: () -> Void = {}
+
+}
+
+/// A failed read says so, with its retry (`EmptyState`'s `error`): an empty panel would read as an account with no activity.
+public struct InsightsError: View {
+  let onRetry: () -> Void
+
+  var body: some View {
+    EmptyState(String(localized: "insights.unavailable.title", defaultValue: "Insights unavailable"))
+    .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+    .description(
+      String(
+        localized: "insights.unavailable.message",
+        defaultValue: "These insights could not be loaded. You may not have access to this account, or the service may be temporarily unavailable.",
+      ),
+    )
+    .action(
+      Button {
+        Icon(.refresh)
+        Text(String.common(.retry))
+      }
+      .onPress { onRetry() },
+    )
+  }
+}
+
+/// The tabs, the period, and the tab's cards for `accountId` (none: the reader).
+public struct InsightsView: View {
+  var accountId: String? = none
+  var actions: InsightsActions = InsightsActions()
+  @State private var store = InsightsStore()
+  @State private var period: Int = INSIGHTS_DEFAULT_PERIOD
+  @State private var tab: String = InsightsTab.overview.rawValue
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  func load() async {
+    await store.load(client, reader: session.accountId ?? "", accountId: accountId, days: period)
+  }
+
+  func content() -> View {
+    if store.loading {
+      InsightsSkeleton()
+    } else if store.failed && store.data == none {
+      InsightsError(onRetry: { Task { await load() } })
+    } else if let data = store.data, let engagement = data.engagement {
+      InsightsDashboard(
+        data: data,
+        engagement: engagement,
+        own: accountId == none,
+        period: $period,
+        tab: InsightsTab(rawValue: tab) ?? .overview,
+        fetching: store.fetching,
+        actions: actions,
+      )
+    } else {
+      EmptyState(String(localized: "insights.weeklyRecap.noDataAvailable", defaultValue: "No data available"))
+      .illustration(AnalyticsIllustration(size: EMPTY_STATE_ART))
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      Tabs($tab) {
+        TabItem(InsightsTab.overview.rawValue, String(localized: "insights.tabs.overview", defaultValue: "Overview"))
+        TabItem(InsightsTab.engagement.rawValue, String(localized: "insights.tabs.engagement", defaultValue: "Engagement"))
+        TabItem(InsightsTab.publishing.rawValue, String(localized: "insights.publishing", defaultValue: "Publishing"))
+      }
+      .style(.underline)
+      content()
+    }
+    .frame(width: .full)
+    .task(id: "\(session.accountId ?? "")|\(accountId ?? "")|\(period)") { await load() }
+  }
+}
+
+/// The figures every tab shares, worked out once from the read (`InsightsDashboard`'s derived values).
+struct InsightsFigures {
+  let locale: String
+  let stats: AccountInsights
+  let engagement: EngagementRatios
+  let series: [InsightsPoint]
+  let publishing: InsightsPublishing
+  let weekdays: InsightsWeekdays
+  let formats: [InsightsTypeCount]
+  let range: String
+
+  init(_ stats: AccountInsights, _ engagement: EngagementRatios, locale: String) {
+    self.locale = locale
+    self.stats = stats
+    self.engagement = engagement
+    series = insightsSeries(stats, locale: locale)
+    publishing = insightsPublishing(stats)
+    weekdays = insightsWeekdays(stats, locale: locale)
+    formats = insightsFormats(stats)
+    range = "\(insightsShortDate(stats.period.startDate, locale)) – \(insightsShortDate(stats.period.endDate, locale))"
+  }
+
+  func whole(_ value: Double) -> String { insightsWhole(value, locale) }
+  func decimal(_ value: Double) -> String { insightsDecimal(value, locale) }
+  func percent(_ value: Double) -> String { insightsPercent(value, locale) }
+
+  /// Likes, replies, reposts and shares with their glyphs.
+  func interactions() -> [InsightsBarItem] {
+    [
+      InsightsBarItem(label: String(localized: "insights.post.likes", defaultValue: "Likes"), value: stats.likes, icon: .heart3),
+      InsightsBarItem(label: String(localized: "insights.post.replies", defaultValue: "Replies"), value: stats.replies, icon: .chat3),
+      InsightsBarItem(label: String(localized: "insights.post.reposts", defaultValue: "Reposts"), value: stats.boosts, icon: .repeat2),
+      InsightsBarItem(label: String(localized: "insights.post.shares", defaultValue: "Shares"), value: stats.shares, icon: .upload2),
+    ]
+  }
+
+  /// The interaction with the most, "—" when none has any.
+  func topInteraction() -> String {
+    var best: InsightsBarItem? = none
+    for item in interactions() { if item.value > (best?.value ?? -1) { best = item } }
+    guard let top = best, top.value > 0 else { return "—" }
+    return top.label
+  }
+
+  /// The day with the most views.
+  func peak() -> InsightsPoint? {
+    var best: InsightsPoint? = none
+    for point in series { if point.value > (best?.value ?? -1) { best = point } }
+    return best
+  }
+
+  func coverage() -> Double {
+    publishing.calendarDays > 0 ? Double(publishing.activeDays) / Double(publishing.calendarDays) * 100 : 0
+  }
+
+  func postsPerActiveDay() -> String {
+    decimal(publishing.activeDays > 0 ? stats.totalPosts / Double(publishing.activeDays) : 0)
+  }
+
+  func postsPerDay() -> String { decimal(stats.period.days > 0 ? stats.totalPosts / Double(stats.period.days) : 0) }
+
+  func streak() -> String {
+    String(localized: "insights.dayCount", count: publishing.longestStreak, defaultValue: publishing.longestStreak == 1 ? "{count} day" : "{count} days")
+  }
+
+  func dayRatio() -> String {
+    String(
+      localized: "insights.publishedDayRatio",
+      count: publishing.activeDays,
+      args: ["total": "\(publishing.calendarDays)"],
+      defaultValue: "{count} of {total} days",
+    )
+  }
+
+  func formatName(_ kind: String) -> String { String(localized: "insights.postType.\(kind)", defaultValue: kind) }
+
+  /// The days with publications (`ContributionsCard`).
+  func publishingCard(daysWithoutPosts: Bool = false) -> View {
+    InsightsPublishingCard(
+      title: String(localized: "insights.publishingDays", defaultValue: "Days with publications"),
+      headline: whole(Double(publishing.activeDays)),
+      activityLabel: String(localized: "insights.publishingScope", defaultValue: "Publishing frequency within the selected period."),
+      publishing: publishing,
+      stats: daysWithoutPosts
+        ? [
+          InsightsTile(label: String(localized: "insights.posts", defaultValue: "Posts"), value: whole(stats.totalPosts)),
+          InsightsTile(
+            label: String(localized: "insights.daysWithoutPosts", defaultValue: "Days without posts"),
+            value: whole(Double(publishing.calendarDays - publishing.activeDays)),
+          ),
+          InsightsTile(label: String(localized: "insights.longestStreak", defaultValue: "Longest streak"), value: streak()),
+          InsightsTile(label: String(localized: "insights.postsPerActiveDay", defaultValue: "Posts / active day"), value: postsPerActiveDay()),
+        ]
+        : [
+          InsightsTile(label: String(localized: "insights.publishingCoverage", defaultValue: "Days published"), value: percent(coverage())),
+          InsightsTile(label: String(localized: "insights.posts", defaultValue: "Posts"), value: whole(stats.totalPosts)),
+          InsightsTile(label: String(localized: "insights.longestStreak", defaultValue: "Longest streak"), value: streak()),
+          InsightsTile(label: String(localized: "insights.postsPerActiveDay", defaultValue: "Posts / active day"), value: postsPerActiveDay()),
+        ],
+    )
+  }
+
+  /// The strongest publication dates, by interactions or views (`BarListCard`'s tabs).
+  func strongestDates() -> View {
+    InsightsBarListCard(
+      tabs: ["interactions", "views"].map { metric in
+        let days = stats.dailyBreakdown.sorted { a, b in metric == "views" ? a.views > b.views : a.interactions > b.interactions }
+        return InsightsBarTab(
+          id: metric,
+          label: String(localized: "insights.post.\(metric)"),
+          items: days.map { day in
+            InsightsBarItem(label: insightsShortDate(day.date, locale), value: metric == "views" ? day.views : day.interactions)
+          },
+        )
+      },
+      metricLabel: String(localized: "insights.publicationDates", defaultValue: "Post dates"),
+      stats: [
+        InsightsTile(label: String(localized: "insights.activeDaysShort", defaultValue: "Active days"), value: whole(Double(publishing.activeDays))),
+        InsightsTile(label: String(localized: "insights.post.views", defaultValue: "Views"), value: whole(stats.totalViews)),
+        InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: whole(stats.totalInteractions)),
+      ],
+      format: { value in whole(value) },
+    )
+  }
+
+  /// The publishing mix (`StageBarsCard`), when anything was published.
+  func mixCard() -> View {
+    InsightsStageCard(
+      title: String(localized: "insights.publishingMix", defaultValue: "Publishing mix"),
+      headline: whole(stats.totalPosts),
+      caption: range,
+      stages: formats.map { InsightsStage(label: formatName($0.kind), value: $0.count) },
+      stats: [
+        InsightsTile(label: String(localized: "insights.formatsUsed", defaultValue: "Formats used"), value: "\(formats.count)"),
+        InsightsTile(
+          label: String(localized: "insights.leadingFormat", defaultValue: "Most used"),
+          value: formats.first.map { formatName($0.kind) } ?? "—",
+        ),
+        InsightsTile(label: String(localized: "insights.postsPerDay", defaultValue: "Posts per day"), value: postsPerDay()),
+      ],
+      format: { value in whole(value) },
+    )
+  }
+
+  /// Publishing consistency (`SleepScoreCard`): weekdays against weekends.
+  func consistencyCard(_ stats: [InsightsTile]) -> View {
+    InsightsScoreCard(
+      title: String(localized: "insights.publishingConsistency", defaultValue: "Publishing consistency"),
+      caption: range,
+      scoreLabel: dayRatio(),
+      metrics: [
+        InsightsScore(
+          label: String(localized: "insights.weekdays", defaultValue: "Weekdays"),
+          detail: String(localized: "insights.publishedDays", defaultValue: "days published"),
+          score: publishing.weekdays.active,
+          max: publishing.weekdays.total,
+        ),
+        InsightsScore(
+          label: String(localized: "insights.weekends", defaultValue: "Weekends"),
+          detail: String(localized: "insights.publishedDays", defaultValue: "days published"),
+          score: publishing.weekends.active,
+          max: publishing.weekends.total,
+        ),
+      ],
+      stats: stats,
+    )
+  }
+}
+
+/// A date as the cards write it: "Nov 26" in the reader's locale, in UTC.
+func insightsShortDate(_ iso: String, _ locale: String) -> String {
+  guard let date = insightsUTCDay(iso) else { return "" }
+  return date.formatted(.dateTime.month(.abbreviated).day(), locale: locale, timeZone: "UTC")
+}
+
+/// The top posts, each a post row with a rule between (`PostItem` + `Divider`), or the line that says they could not be read.
+struct InsightsTopPosts: View {
+  let posts: [HydratedPost]
+  let actions: InsightsActions
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "insights.topPerformingPosts", defaultValue: "Top Performing Posts")).font(.headline).weight(.medium)
+      if posts.isEmpty {
+        Text(String(localized: "insights.unableToLoadPosts", defaultValue: "Unable to load posts"))
+      } else {
+        VStack(spacing: .none) {
+          for (index, post) in posts.enumerated() {
+            PostItem(
+              post: post,
+              thread: PostThread(separator: index < posts.count - 1),
+              onOpen: actions.onOpen,
+              onProfile: actions.onProfile,
+              onLink: actions.onLink,
+            )
+            .id(post.id)
+          }
+        }
+      }
+    }
+  }
+}
+
+/// The tab in front's cards (`InsightsDashboard`), 16 in and 16 apart, 40 under the last.
+struct InsightsDashboard: View {
+  let data: InsightsData
+  let engagement: EngagementRatios
+  /// The reader's own insights: the weekly recap's button.
+  let own: Bool
+  @Binding var period: Int
+  let tab: InsightsTab
+  let fetching: Bool
+  let actions: InsightsActions
+  @Environment(\.locale) private var locale
+  @State private var exploring: Bool = false
+
+  func periodRow(_ f: InsightsFigures) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(spacing: .sm) {
+        Segmented($period) {
+          Option(7, String(localized: "insights.period.7days", defaultValue: "7 Days"))
+          Option(30, String(localized: "insights.period.30days", defaultValue: "30 Days"))
+          Option(90, String(localized: "insights.period.90days", defaultValue: "90 Days"))
+        }
+        .label(String(localized: "insights.title", defaultValue: "Insights"))
+        if own {
+          Button {
+            Icon(.calendarEvent)
+            Text(String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap"))
+          }
+          .size(.sm)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { actions.onWeeklyRecap() }
+        }
+      }
+      .justify(.between)
+      .align(.center)
+      .wrap()
+      Text(fetching ? String(localized: "insights.updating", defaultValue: "Updating…") : "\(f.range) · UTC")
+      .font(.caption1)
+      .foreground(.muted)
+      .liveRegion(.polite)
+    }
+  }
+
+  func overview(_ f: InsightsFigures) -> View {
+    let peak = f.peak()
+    VStack(spacing: .lg) {
+      Grid {
+        InsightsCardSurface {
+          HStack(spacing: .md) {
+            InsightsHeadline(label: String(localized: "insights.post.views", defaultValue: "Views"), value: f.whole(f.stats.totalViews), caption: f.range)
+            Sparkline(f.series.map { $0.value }).shape(.sharp).frame(width: INSIGHTS_SPARK_WIDTH, height: INSIGHTS_SPARK_HEIGHT).padding(.trailing, .sm)
+          }
+          .justify(.between)
+          .align(.center)
+          .frame(width: .full)
+          InsightsStatTiles(
+            items: [
+              InsightsTile(label: String(localized: "insights.posts", defaultValue: "Posts"), value: f.whole(f.stats.totalPosts)),
+              InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: f.whole(f.stats.totalInteractions)),
+              InsightsTile(label: String(localized: "insights.post.engagementRate", defaultValue: "Engagement Rate"), value: f.percent(f.stats.engagementRate)),
+              InsightsTile(label: String(localized: "insights.viewsPerPost", defaultValue: "Views per Post"), value: f.decimal(engagement.viewsPerPost)),
+              InsightsTile(
+                label: String(localized: "insights.interactionsPerPostShort", defaultValue: "Interactions/post"),
+                value: f.decimal(f.stats.averageEngagementPerPost),
+              ),
+              InsightsTile(label: String(localized: "insights.activeDaysShort", defaultValue: "Active days"), value: f.whole(Double(f.publishing.activeDays))),
+            ],
+          )
+        }
+        InsightsBarListCard(
+          title: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
+          items: f.interactions(),
+          metricLabel: String(localized: "insights.post.totalInteractions", defaultValue: "Total interactions"),
+          showShares: true,
+          stats: [
+            InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: f.whole(f.stats.totalInteractions)),
+            InsightsTile(label: String(localized: "insights.mainInteraction", defaultValue: "Top interaction"), value: f.topInteraction()),
+            InsightsTile(
+              label: String(localized: "insights.interactionsPerPostShort", defaultValue: "Interactions/post"),
+              value: f.decimal(f.stats.averageEngagementPerPost),
+            ),
+          ],
+          format: { value in f.whole(value) },
+        )
+      }
+      .stretchItems()
+      .spacing(.lg)
+      // "Explore views by publication date": the original's accordion, a row that opens the views' chart under it.
+      VStack(alignment: .leading, spacing: .md) {
+        Card {
+          HStack(spacing: .md) {
+            Text(String(localized: "insights.exploreViews", defaultValue: "Explore views by publication date")).font(.md).weight(.semibold).grow()
+            Icon(exploring ? .arrowUpS : .arrowDownS).size(.sm).foreground(.muted)
+          }
+          .align(.center)
+          .padding(.horizontal, "10")
+          .padding(.vertical, .lg)
+          .frame(width: .full)
+        }
+        .style(.plain)
+        .frame(width: .full)
+        .onPress { exploring = !exploring }
+        .label(String(localized: "insights.exploreViews", defaultValue: "Explore views by publication date"))
+        if exploring {
+          let tiles = [
+            InsightsTile(label: String(localized: "insights.viewsPerPost", defaultValue: "Views per Post"), value: f.decimal(engagement.viewsPerPost)),
+            InsightsTile(label: String(localized: "insights.topViewDate", defaultValue: "Top post date"), value: (peak?.value ?? 0) > 0 ? (peak?.label ?? "—") : "—"),
+            InsightsTile(label: String(localized: "insights.topDateViews", defaultValue: "Views on top date"), value: f.whole(peak?.value ?? 0)),
+          ]
+          if f.stats.period.days <= 7 {
+            InsightsColumnsCard(
+              title: String(localized: "insights.post.views", defaultValue: "Views"),
+              headline: f.whole(f.stats.totalViews),
+              caption: f.range,
+              points: f.series,
+              stats: tiles,
+              format: { value in f.whole(value) },
+            )
+          } else {
+            InsightsLineCard(
+              title: String(localized: "insights.post.views", defaultValue: "Views"),
+              headline: f.whole(f.stats.totalViews),
+              points: f.series,
+              stats: tiles,
+              axis: { value in value.compact(rounding: .towardZero, locale: "en") },
+              label: String(localized: "insights.viewsByPublicationDate", defaultValue: "Views by publication date · UTC"),
+            )
+          }
+          Text(String(localized: "insights.viewsByPublicationDate", defaultValue: "Views by publication date · UTC")).font(.caption1)
+        }
+      }
+      .border(.border, .hairline, .bottom)
+      .padding(.bottom, .md)
+      if !f.stats.topPosts.isEmpty {
+        Grid {
+          InsightsTopPosts(posts: data.topPosts, actions: actions)
+          VStack(spacing: .lg) {
+            f.publishingCard()
+            f.strongestDates()
+            Text(String(localized: "insights.strongestDatesScope", defaultValue: "Current interactions on posts published on these dates (UTC).")).font(.caption1)
+          }
+        }
+        .spacing(.lg)
+      }
+    }
+  }
+
+  func engagementTab(_ f: InsightsFigures) -> View {
+    let totals = f.weekdays.totals
+    var strongest = 0
+    for index in 0..<7 { if totals[index] > totals[strongest] { strongest = index } }
+    VStack(spacing: .lg) {
+      Grid {
+        InsightsCardSurface {
+          InsightsHeadline(
+            label: String(localized: "insights.post.engagementRate", defaultValue: "Engagement Rate"),
+            value: f.percent(engagement.engagementRate),
+            caption: String(localized: "insights.rateExplanation", defaultValue: "Interactions divided by views × 100."),
+          )
+          InsightsStatTiles(
+            items: [
+              InsightsTile(label: String(localized: "insights.post.views", defaultValue: "Views"), value: f.whole(f.stats.totalViews)),
+              InsightsTile(label: String(localized: "insights.posts", defaultValue: "Posts"), value: f.whole(f.stats.totalPosts)),
+              InsightsTile(label: String(localized: "insights.mainInteraction", defaultValue: "Top interaction"), value: f.topInteraction()),
+            ],
+          )
+        }
+        InsightsCardSurface {
+          InsightsHeadline(
+            label: String(localized: "insights.engagementPerPost", defaultValue: "Engagement per Post"),
+            value: f.decimal(engagement.engagementPerPost),
+            caption: f.range,
+          )
+          InsightsStatTiles(
+            items: [
+              InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: f.whole(engagement.interactions)),
+              InsightsTile(label: String(localized: "insights.activeDaysShort", defaultValue: "Active days"), value: f.whole(Double(f.publishing.activeDays))),
+              InsightsTile(label: String(localized: "insights.viewsPerPost", defaultValue: "Views per Post"), value: f.decimal(engagement.viewsPerPost)),
+            ],
+          )
+        }
+      }
+      .stretchItems()
+      .spacing(.lg)
+      Grid {
+        InsightsRadarCard(
+          title: String(localized: "insights.engagementProfile", defaultValue: "Interaction profile"),
+          headline: f.percent(engagement.engagementRate),
+          caption: f.range,
+          rates: [
+            InsightsRate(label: String(localized: "insights.post.likes", defaultValue: "Likes"), rate: engagement.likeRate),
+            InsightsRate(label: String(localized: "insights.post.replies", defaultValue: "Replies"), rate: engagement.replyRate),
+            InsightsRate(label: String(localized: "insights.post.reposts", defaultValue: "Reposts"), rate: engagement.boostRate),
+            InsightsRate(label: String(localized: "insights.post.shares", defaultValue: "Shares"), rate: engagement.shareRate),
+          ],
+          format: { value in f.percent(value) },
+        )
+        InsightsHeatmapCard(
+          title: String(localized: "insights.interactionsByWeekday", defaultValue: "Interactions by weekday"),
+          headline: f.whole(f.stats.totalInteractions),
+          caption: f.range,
+          columns: f.weekdays.columns,
+          rows: [
+            InsightsHeatRow(label: String(localized: "insights.post.likes", defaultValue: "Likes"), values: f.weekdays.likes),
+            InsightsHeatRow(label: String(localized: "insights.post.replies", defaultValue: "Replies"), values: f.weekdays.replies),
+            InsightsHeatRow(label: String(localized: "insights.post.reposts", defaultValue: "Reposts"), values: f.weekdays.boosts),
+            InsightsHeatRow(label: String(localized: "insights.post.shares", defaultValue: "Shares"), values: f.weekdays.shares),
+          ],
+          stats: [
+            InsightsTile(
+              label: String(localized: "insights.topWeekday", defaultValue: "Top weekday"),
+              value: totals[strongest] > 0 ? f.weekdays.columns[strongest] : "—",
+            ),
+            InsightsTile(label: String(localized: "insights.topWeekdayInteractions", defaultValue: "Weekday total"), value: f.whole(totals[strongest])),
+            InsightsTile(label: String(localized: "insights.activeDaysShort", defaultValue: "Active days"), value: f.whole(Double(f.publishing.activeDays))),
+          ],
+          legend: [String(localized: "insights.fewer", defaultValue: "Fewer"), String(localized: "insights.more", defaultValue: "More")],
+        )
+      }
+      .stretchItems()
+      .spacing(.lg)
+      Text(String(localized: "insights.weekdayScope", defaultValue: "Totals grouped by the weekday each post was published (UTC).")).font(.caption1).foreground(.muted)
+      Grid {
+        InsightsBarListCard(
+          title: String(localized: "insights.engagementRatios", defaultValue: "Engagement Ratios"),
+          items: [
+            InsightsBarItem(label: String(localized: "insights.likeRate", defaultValue: "Like Rate"), value: engagement.likeRate),
+            InsightsBarItem(label: String(localized: "insights.replyRate", defaultValue: "Reply Rate"), value: engagement.replyRate),
+            InsightsBarItem(label: String(localized: "insights.repostRate", defaultValue: "Repost Rate"), value: engagement.boostRate),
+            InsightsBarItem(label: String(localized: "insights.shareRate", defaultValue: "Share Rate"), value: engagement.shareRate),
+          ],
+          metricLabel: String(localized: "insights.ofViews", defaultValue: "of views"),
+          stats: [
+            InsightsTile(label: String(localized: "insights.post.views", defaultValue: "Views"), value: f.whole(f.stats.totalViews)),
+            InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: f.whole(f.stats.totalInteractions)),
+          ],
+          format: { value in f.percent(value) },
+        )
+        InsightsBarListCard(
+          title: String(localized: "insights.engagementPerPost", defaultValue: "Engagement per Post"),
+          items: f.interactions().map { item in
+            InsightsBarItem(label: item.label, value: f.stats.totalPosts > 0 ? item.value / f.stats.totalPosts : 0, icon: item.icon)
+          },
+          metricLabel: String(localized: "insights.perPost", defaultValue: "per post"),
+          stats: [
+            InsightsTile(label: String(localized: "insights.posts", defaultValue: "Posts"), value: f.whole(f.stats.totalPosts)),
+            InsightsTile(label: String(localized: "insights.viewsPerPost", defaultValue: "Views per Post"), value: f.decimal(engagement.viewsPerPost)),
+          ],
+          format: { value in f.decimal(value) },
+        )
+      }
+      .stretchItems()
+      .spacing(.lg)
+    }
+  }
+
+  func publishingTab(_ f: InsightsFigures) -> View {
+    VStack(spacing: .lg) {
+      Grid {
+        f.publishingCard()
+        if !f.stats.postsByType.isEmpty { f.mixCard() }
+      }
+      .stretchItems()
+      .spacing(.lg)
+      Grid {
+        f.consistencyCard([
+          InsightsTile(label: String(localized: "insights.longestStreak", defaultValue: "Longest streak"), value: f.streak()),
+          InsightsTile(label: String(localized: "insights.postsPerActiveDay", defaultValue: "Posts / active day"), value: f.postsPerActiveDay()),
+          InsightsTile(label: String(localized: "insights.publishingCoverage", defaultValue: "Days published"), value: f.percent(f.coverage())),
+        ])
+        f.strongestDates()
+      }
+      .stretchItems()
+      .spacing(.lg)
+      Text(String(localized: "insights.strongestDatesScope", defaultValue: "Current interactions on posts published on these dates (UTC).")).font(.caption1)
+    }
+  }
+
+  var body: some View {
+    let f = InsightsFigures(data.stats, engagement, locale: locale.identifier)
+    VStack(alignment: .leading, spacing: .lg) {
+      periodRow(f)
+      Text(String(localized: "insights.periodScope", defaultValue: "Current totals for posts published in the selected period.")).font(.body).foreground(.muted)
+      if tab == .overview {
+        overview(f)
+      } else if tab == .engagement {
+        engagementTab(f)
+      } else {
+        publishingTab(f)
+      }
+    }
+    .padding(.all, .lg)
+    .padding(.bottom, "5xl")
+    .frame(width: .full)
+  }
+}
+

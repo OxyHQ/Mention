@@ -1,100 +1,27 @@
-import { useFederatedFollowSync } from "./hooks/useFederatedFollowSync"
-import { useJustFollowed } from "./hooks/useJustFollowed"
-import { useSubscription } from "./hooks/useSubscription"
-import { FollowButton } from "@/components/FollowButton"
-import { SuggestedUsers } from "@/components/suggestions/SuggestedUsers"
-import { useOpenInAllo } from "@/hooks/useOpenInAllo"
-import { alloDirectMessageLinks } from "@oxy.so/allo-sdk/links"
-import { useAuth, useFollow } from "@oxy.so/services/ui/client"
+// The reader's controls on another's profile (`components/Profile/ProfileViewerControls.bloom`): Oxy's follow button
+// (`OxyFollowButton`, oxy's services package, the original's `FollowButton`), painted right at once from the profile's
+// own word on the reader's follow, and joined rather than followed for a community (`followVerbForAccountKind`), then the bell
+// (`SubscribeBell`: every new post of the author notified). It draws
+// nothing signed out or on the reader's own account. Not drawn yet: the bridge that keeps a federated account's follow
+// in step with its network (`useFederatedFollowSync`).
 
-/// The reader's follow on another's profile, on the web (`ProfileHeader`'s right side, before the
-/// "…" menu). MentionProfile's `ProfileScreen` draws it through its `controls:` slot, with the
-/// account it shows; Android draws the signed-out header until it has a session of its own. #2325
-/// moved the poke into the menu and the bell and the message to the top bar (`ProfileHeaderActions`).
+import OxyFollow
+import Session
+
 public struct ProfileViewerControls: View {
-  let userId: String
-  let username: String
-  var kind: String? = none
-  var isFederated: Bool = false
-  var actorUri: String? = none
-  /// The profile's own word on the reader's follow, so the button paints right on its first draw.
-  var initiallyFollowing: Bool? = none
-  let syncFollow = useFederatedFollowSync(userId, isFederated, actorUri)
+  let user: ProfileUser
 
-  var body: some View {
-    FollowButton(
-      userId: userId,
-      initiallyFollowing: initiallyFollowing,
-      username: username,
-      // `followVerbForAccountKind`: a community is joined.
-      verb: kind == "community" ? "join" : "follow",
-    )
-  }
-}
-
-/// The top bar's actions after Ask Alia on another's profile (`usePersonProfileView`'s
-/// `headerActions`), on the web: the bell and the Allo message in one group, with a session that
-/// may use the private API (`canUsePrivateApi`); a federated account has no Allo inbox, so no
-/// message. MentionProfile's `ProfileScreen` draws it through its `headerActions:` slot.
-public struct ProfileHeaderActions: View {
-  let userId: String
-  let username: String
-  var isFederated: Bool = false
-  let { canUsePrivateApi, user } = useAuth()
-  let subscription = useSubscription(userId, user?.id, user?.id == userId)
-  let openInAllo = useOpenInAllo()
-
-  var body: some View {
-    if canUsePrivateApi {
-      ButtonGroup {
-        Button(Icon(subscription.subscribed ? .notification3Fill : .notification3))
-        .disabled(subscription.loading)
-        .label(
-          subscription.subscribed ? String(
-            localized: "profile.actions.unsubscribe",
-            args: ["handle": username],
-            defaultValue: "Stop notifying me about new posts from @{handle}",
-          ) : String(
-            localized: "profile.actions.subscribe",
-            args: ["handle": username],
-            defaultValue: "Notify me about new posts from @{handle}",
-          ),
-        )
-        .onPress { subscription.toggle() }
-        if !isFederated {
-          Button(Icon(.sendPlaneFill))
-          .label(
-            String(
-              localized: "profile.actions.messageInAllo",
-              args: ["handle": username],
-              defaultValue: "Message @{handle} in Allo",
-            ),
-          )
-          .onPress {
-            openInAllo(
-              alloDirectMessageLinks(userId),
-              String(
-                localized: "profile.allo.notInstalled",
-                args: ["handle": username],
-                defaultValue: "Allo is not installed. Get Allo to message @{handle}, or continue on the web.",
-              ),
-            )
-          }
-        }
-      }
-      .testID("profile-interaction-actions")
+  public var body: some View {
+    // Follow, then the bell (YouTube's beside Subscribe): the reader told about every new post (`SubscribeBell`).
+    HStack(alignment: .center, spacing: .sm) {
+      OxyFollowButton(
+        account: MentionSession.shared.account,
+        userId: user.id,
+        initiallyFollowing: user.relationship?.isFollowing,
+        username: user.username,
+        verb: user.kind == "community" ? "join" : "follow",
+      )
+      SubscribeBell(authorId: user.id, name: user.name?.displayName ?? "@\(user.username)")
     }
-  }
-}
-
-/// Who else to follow, under another's summary once the reader follows it here (never on a
-/// revisit): `SuggestedUsers` from the account, as the web profile draws it.
-public struct ProfileFollowSuggestions: View {
-  let userId: String
-  let follow = useFollow(userId)
-  let justFollowed = useJustFollowed(userId, follow.isFollowing ?? false)
-
-  var body: some View {
-    SuggestedUsers(visible: justFollowed, sourceUserId: userId)
   }
 }

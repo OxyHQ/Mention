@@ -1,0 +1,8 @@
+import Profile
+
+/// An account's about page (`/@user/about`).
+struct PersonAbout: View {
+  let username: String
+
+  var body: some View { AboutRoute(username: username) }
+}

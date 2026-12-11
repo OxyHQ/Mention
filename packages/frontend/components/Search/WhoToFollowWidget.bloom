@@ -1,0 +1,98 @@
+// The right rail's "Who to follow" (`components/widgets/WhoToFollowWidget.bloom`): the first five recommended people as
+// compact person rows with no rule between them, and "Show more" to Explore › Who to follow, on the rail's widget card
+// (`BaseWidget`). The same read as the original (`GET /recommendations` as the reader, so a signed-in reader is not shown
+// the people they already follow); a press opens through `onOpen`, as the rest of MentionSearch does. While it reads, the
+// loaded widget's shape (five skeleton rows at the same inset, and "Show more"'s pill) holds the rail below it in place;
+// with nobody to show it draws nothing and the rail closes up.
+
+import Cards
+import Core
+import Session
+import SettingsAPI
+
+/// How many people the widget shows (`MAX_DISPLAY_USERS`), and "Show more"'s skeleton (`Button size="sm"`: 88 × 32).
+private let widgetPeople = 5
+/// The page it reads and slices (`RECOMMENDATIONS_SINGLE_PAGE_SIZE`: the one page every widget shares).
+private let widgetPage = 50
+private let widgetSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
+
+public struct WhoToFollowWidget: View {
+  let onOpen: (MentionLink) -> Unit
+  var divider: Bool = false
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var people: [RecommendedProfile] = []
+  @State private var loading = true
+
+  func open(_ person: ProfileCardData) {
+    guard let handle = profileCardHandle(person) else { return }
+    onOpen(.profile(handle: handle))
+  }
+
+  var body: some View {
+    // A `Group`, no box of its own: with nothing to show the rail keeps no room for it.
+    Group {
+      if loading {
+        BaseWidget(
+          title: String(localized: "discovery.whoToFollow", defaultValue: "Who to follow"),
+          divider: divider,
+          content: SkeletonGroup {
+            VStack(spacing: .sm) {
+              ProfileCardSkeletonList(
+                count: widgetPeople,
+                showFollowButton: true,
+                showDivider: false,
+                size: "sm",
+              )
+              Skeleton("pill")
+              .frame(width: widgetSkeleton.space.showMoreW, height: widgetSkeleton.space.showMoreH)
+            }
+          },
+        )
+      } else if !people.isEmpty {
+        BaseWidget(
+          title: String(localized: "discovery.whoToFollow", defaultValue: "Who to follow"),
+          divider: divider,
+          content: VStack(spacing: .sm) {
+            // Compact rows, aligned with the widget's heading.
+            VStack {
+              for person in people {
+                ProfileCard(
+                  profile: recommendationCardData(person),
+                  onPress: { open(recommendationCardData(person)) },
+                  showFollowButton: true,
+                  showDivider: false,
+                  size: "sm",
+                )
+                .id(person.id)
+              }
+            }
+            Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+            .style(.plain)
+            .size(.compact)
+            .alignSelf(.start)
+            .onPress { onOpen(.explore(tab: "who-to-follow")) }
+          },
+        )
+      }
+    }
+    // Keyed on the reader (`viewerId`): the list is read again when the session lands or the account changes; while the
+    // session is still resolving it waits, as the query does.
+    // The reader's recommendation filters too: a change in Settings → Privacy reads it again.
+    .task(id: "\(locale.identifier)|\(session.accountId ?? "anon")|\(session.resolving)|\(RecommendationFilterStore.shared.generation)") {
+      if session.resolving { return }
+      do {
+        let page = try await fetchRecommendations(
+          client: session.client(language: locale.identifier),
+          limit: widgetPage,
+          excludeTypes: recommendationExclusions(),
+        )
+        people = Array(page.recommendations.prefix(widgetPeople))
+      } catch {
+        if isCancelled(error) { return }
+        people = []
+      }
+      loading = false
+    }
+  }
+}

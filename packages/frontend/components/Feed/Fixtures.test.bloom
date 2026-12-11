@@ -1,0 +1,52 @@
+// Posts, slices and cards as the feed's tests read them: the wire JSON of `GET /feed/mtn`, kept to what the
+// types require.
+
+import Feed
+import MentionTypes
+
+/// A post by id and creation time (an ISO 8601 string).
+func testPost(_ id: String, at createdAt: String = "2026-12-06T10:00:00Z") -> HydratedPost {
+  let json = """
+  {"id":"\(id)","content":{},"attachments":{},"user":{"id":"u-\(id)","name":{}},"authors":[],"engagement":{},
+  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isDownvoted":false,"isReposted":false,"isSaved":false},
+  "permissions":{"canReply":true,"canDelete":false,"canPin":false,"canViewSources":false},
+  "metadata":{"visibility":"public","createdAt":"\(createdAt)","updatedAt":"\(createdAt)"}}
+  """
+  return try! JSON.decode(HydratedPost.self, from: json)
+}
+
+/// A slice of the posts, keyed `slice-<first id>`; every post but the last is a thread parent.
+func testSlice(_ ids: [String]) -> FeedPostSlice {
+  let items = ids.enumerated().map { (i, id) in
+    FeedSliceItem(
+      post: testPost(id),
+      isThreadParent: i < ids.count - 1,
+      isThreadChild: i > 0,
+      isThreadLastChild: i == ids.count - 1 && i > 0,
+    )
+  }
+  return FeedPostSlice(_sliceKey: "slice-\(ids[0])", items: items, isIncompleteThread: false)
+}
+
+/// A card placed after a slice.
+func testSlot(_ key: String, after sliceKey: String) -> FeedInterstitialSlot {
+  FeedInterstitialSlot(key: key, kind: .suggestedUsers, afterSliceKey: sliceKey)
+}
+
+/// A page of single-post slices, the cursor of the next page and the posts' ids.
+func testPage(_ ids: [String], next: String? = none, slots: [FeedInterstitialSlot] = []) -> FeedPageContent {
+  FeedPageContent(
+    items: ids.map { testPost($0) },
+    slices: ids.map { testSlice([$0]) },
+    interstitials: slots,
+    next: next,
+  )
+}
+
+/// The ids of the post rows, in order.
+func rowIds(_ model: FeedModel) -> [String] {
+  model.rows.compactMap { row in
+    if case let .post(post) = row { return post.item.id }
+    return none
+  }
+}

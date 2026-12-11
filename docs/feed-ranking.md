@@ -873,7 +873,7 @@ on touch, arrows beside the title on wide screens). People are vertical tiles
   `/feed/item/:id` already used.
 - View counts: `services/engagement/feedViewCounter.ts` (Redis SET NX EX
   `viewseen:<postId>:<viewerId>`). Frontend reports impressions via
-  `utils/feedTelemetry.ts`.
+  `main:packages/frontend/utils/feedTelemetry.ts`.
 - Instant post-detail: memory-mode feeds seed the shared post cache
   (`postsStore.cachePosts`) in `useFeedState`; `app/(app)/p/[id].tsx` paints
   from cache + background-revalidates (`revalidatePostById`).

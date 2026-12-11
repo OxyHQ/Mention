@@ -1,0 +1,78 @@
+import Core
+import MentionTypes
+import Profile
+
+test("every profile, a channel's or an organization's included, is served at /@<handle>") {
+  #expect(profileBasePath("news") == "/@news")
+  #expect(profileBasePath("nate") == "/@nate")
+  #expect(profileSubPath("news", "about") == "/@news/about")
+  #expect(profileSubPath("ana@mastodon.social", "about") == "/@ana@mastodon.social/about")
+}
+
+test("a federated handle has one spelling") {
+  #expect(normalizedFederatedAcct("@Ana@Mastodon.Social") == "ana@mastodon.social")
+  #expect(normalizedFederatedAcct("acct:ana@mastodon.social") == "ana@mastodon.social")
+  #expect(normalizedFederatedAcct("ana") == none)
+  #expect(normalizedFederatedAcct("ana@") == none)
+  #expect(normalizedFederatedAcct(none) == none)
+}
+
+test("a moved account redirects to its verified destination only") {
+  let move = RemoteProfileMove(handle: "Ana@new.example", actorUri: "https://new.example/ana")
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@old.example",
+      currentHandle: "ana@old.example",
+      move: move,
+    ) ==
+      "/@ana@new.example",
+  )
+  // Already there, or no destination, or a malformed one: no redirect.
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@new.example",
+      currentHandle: "ana@old.example",
+      move: move,
+    ) ==
+      none,
+  )
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@old.example",
+      currentHandle: "ana@old.example",
+      move: none,
+    ) ==
+      none,
+  )
+  let bad = RemoteProfileMove(handle: "ana@new.example/evil", actorUri: "x")
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@old.example",
+      currentHandle: "ana@old.example",
+      move: bad,
+    ) ==
+      none,
+  )
+}
+
+test("the original's Videos tab is two tabs, Watch and Clips, each at its own address beside Replies") {
+  let keys = profileTabKeys("personal")
+  #expect(!keys.contains("videos"))
+  #expect(keys.firstIndex(of: "watch") == 2)
+  #expect(keys.firstIndex(of: "clips") == 3)
+  #expect(
+    profileTabKeys("channel", publication: true).contains("watch") &&
+      profileTabKeys("channel", publication: true).contains("clips"),
+  )
+  #expect(profileTabLabel("watch") == "Watch")
+  #expect(profileTabLabel("clips") == "Clips")
+  // Both read the author's videos, each drawing its own shape.
+  #expect(profileTabFeedFilter("watch") == "videos")
+  #expect(profileTabFeedFilter("clips") == "videos")
+  #expect(profileTabFeedFilter("media") == "media")
+  #expect(profileGridTabs.contains("watch") && profileGridTabs.contains("clips"))
+  #expect(profileTabAddress("nate", "watch") == "/@nate/watch")
+  #expect(profileTabAddress("@nate", "clips") == "/@nate/clips")
+  #expect(profileTabAddress("nate") == "/@nate")
+  #expect(profileTabAddress("", "watch") == "")
+}

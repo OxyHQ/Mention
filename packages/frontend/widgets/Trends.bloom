@@ -1,0 +1,170 @@
+// The trends widgets' entry and the rules the three share (the original app's `modules/mention-widgets`:
+// `TrendsApi.kt`, `TrendsModel.kt`, `TrendsPresentation.kt`, `TrendsWidgetStyle.kt`, `TrendsTextFlow.kt`).
+//
+// One read of `GET /trending` (public: no session) feeds all three: the ranked list, the chip cloud and the top-trend
+// card are separate widgets in the picker, drawn from one entry, refreshed together every 30 minutes, the backend's
+// own recalculation interval.
+
+import Core
+import Trends
+
+/// One trend as the widgets draw it: the fields they show, never the server's whole answer.
+public struct WidgetTrend: Codable, Equatable {
+  /// The name as drawn: a hashtag with its `#`, anything else as the server names it.
+  public let name: String
+  /// `hashtag`, `topic`, or another kind (drawn as a plain trend).
+  public let kind: String
+  /// Posts behind the trend; 0 where the server reports none.
+  public var volume: Double = 0
+  /// Where a tap goes: the trend's page in the app.
+  public let url: String
+}
+
+/// What the trends widgets draw: the batch, in rank order.
+public struct TrendsWidgetEntry: Codable, Equatable {
+  public let trends: [WidgetTrend]
+}
+
+/// How many trends are read: the chip cloud's worst case (four rows of short names at 5×5), and the server's own default.
+let requestedTrends = 20
+
+/// The trends widgets' data: the live batch. A blank name is dropped (it is the label and the link at once).
+public func trendsWidgetData() async throws -> TrendsWidgetEntry {
+  let page = try await fetchTrends(client: mentionPublicClient(language: ""), limit: requestedTrends)
+  var trends: [WidgetTrend] = []
+  for trend in page.trends {
+    let text = trend.text.trimmed()
+    if text.isEmpty { continue }
+    let hashtag = trend.type == .hashtag
+    let bare = text.hasPrefix("#") ? text.dropFirst() : text
+    trends.append(WidgetTrend(
+      name: hashtag ? "#\(bare)" : trend.displayName,
+      kind: trend.type.rawValue,
+      volume: trend.volume > 0 ? trend.volume : 0,
+      url: trendURL(trend),
+    ))
+  }
+  return TrendsWidgetEntry(trends: trends)
+}
+
+/// The full list in the app.
+public let trendingScreenURL = "\(mentionWebBase)/explore/trending"
+
+// ── Sizes, from the original's cited constants (Glance's components and Google's canonical layouts) ──
+
+/// Padding around a widget's content.
+public let widgetPadding = 12.0
+/// The gap between list rows.
+public let itemSpacing = 4.0
+/// One row: Material's 48dp touch target, the whole row one target.
+public let rowHeight = 48.0
+/// The title bar's height (its 48dp mark box and 4dp of padding either side).
+public let titleBarHeight = 56.0
+/// Below this height the title bar gives its room to content (three launcher cells).
+public let titleBarMinHeight = 180.0
+/// Below this width every variant goes compact (two launcher cells).
+public let compactMaxWidth = 180.0
+
+/// How many rows of `row` fit in a widget `height` tall, never fewer than one.
+public func rowsThatFit(height: Double, showTitleBar: Bool, row: Double, spacing: Double) -> Int {
+  let chrome = (showTitleBar ? titleBarHeight : widgetPadding) + widgetPadding
+  let available = height - chrome
+  return max(1, Int(floor((available + spacing) / (row + spacing))))
+}
+
+/// The line under a trend: "Trending · 1.2K posts", "Trending topic", "Trending".
+public func trendLabel(_ trend: WidgetTrend) -> String {
+  if trend.kind == "hashtag" && trend.volume > 0 {
+    return String(
+      localized: "homeWidgets.trends.itemHashtag",
+      args: ["count": trend.volume.compact(rounding: .towardZero, locale: "en")],
+      defaultValue: "Trending · {count} posts",
+    )
+  }
+  if trend.kind == "topic" {
+    return String(localized: "homeWidgets.trends.itemTopic", defaultValue: "Trending topic")
+  }
+  return String(localized: "homeWidgets.trends.itemGeneric", defaultValue: "Trending")
+}
+
+/// What a screen reader says for a trend: its name and its line.
+public func trendDescription(_ trend: WidgetTrend) -> String {
+  "\(trend.name), \(trendLabel(trend))"
+}
+
+/// A hashtag's post count, the only kind whose volume is a count of posts to find; empty for the rest.
+public func trendCount(_ trend: WidgetTrend) -> String {
+  trend.kind == "hashtag" && trend.volume > 0 ? trend.volume.compact(rounding: .towardZero, locale: "en") : ""
+}
+
+/// Roughly how wide `text` draws, in dp: Glance measures nothing, so a line is filled from an estimate (0.6 of the
+/// font size per glyph, generous on purpose) that a row stretches to fill either way.
+public func estimatedWidth(_ text: String, size: Double, fontScale: Double) -> Double {
+  Double(text.count) * size * fontScale * 0.6
+}
+
+/// Greedy first fit, in rank order: each row takes as many items as fit, up to `maxRows` rows. An item wider than a
+/// row gets a row of its own (its text truncates) rather than being dropped.
+public func packRows(_ widths: [Double], available: Double, maxRows: Int, spacing: Double) -> [[Int]] {
+  if maxRows <= 0 || available <= 0 { return [] }
+  var rows: [[Int]] = []
+  var current: [Int] = []
+  var used = 0.0
+  for (index, width) in widths.enumerated() {
+    if !current.isEmpty && used + spacing + width > available {
+      rows.append(current)
+      if rows.count >= maxRows { return rows }
+      current = []
+      used = 0
+    }
+    used += current.isEmpty ? width : spacing + width
+    current.append(index)
+  }
+  if !current.isEmpty { rows.append(current) }
+  return rows
+}
+
+/// The brand row: Mention's mark, the title (dropped when narrow), and the button to the full list.
+struct TrendsTitleBar: View {
+  let compact: Bool
+  var body: some View {
+    HStack {
+      Image("widget-brand").frame(width: "2xl", height: "2xl").foreground(.primary)
+      Text(compact ? "" : String(localized: "homeWidgets.trends.title", defaultValue: "Trending"))
+        .font("16")
+        .weight(.medium)
+        .foreground(.foreground)
+        .lines(1)
+        .grow()
+      Text("›")
+        .font(.xl)
+        .foreground(.secondary)
+        .textAlign(.center)
+        .frame(width: "48", height: "48")
+        .link(trendingScreenURL)
+        .label(String(localized: "homeWidgets.trends.seeAll", defaultValue: "See all trends"))
+    }
+      .spacing(.md)
+      .align(.center)
+      .padding(.leading, .md)
+      .padding(.vertical, .xs)
+      .frame(width: .full, height: "56")
+  }
+}
+
+/// Before the first read has ever come back: a first run, not an error (a failed read keeps the last trends), and no
+/// spinner, which reads as a broken widget at every glance.
+struct TrendsEmpty: View {
+  /// `primaryText` on the card's tonal container, `foreground` on the widget's background.
+  var onContainer: Bool = false
+  var body: some View {
+    VStack {
+      Text(String(localized: "homeWidgets.trends.empty", defaultValue: "No trends yet"))
+        .font("16")
+        .weight(.medium)
+        .foreground(onContainer ? .primaryText : .foreground)
+        .lines(1)
+      Button(String(localized: "homeWidgets.openApp", defaultValue: "Open Mention")).link(trendingScreenURL)
+    }.spacing(.sm).align(.center).justify(.center).frame(width: .full, height: .full)
+  }
+}

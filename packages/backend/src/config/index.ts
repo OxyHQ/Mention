@@ -234,7 +234,7 @@ const environmentSchema = z
 
     // Secrets.
     // Presented to WEB_SHELL_ORIGIN on every request. The shell Worker serves
-    // nothing without it (`packages/frontend/worker/index.js`), which is what
+    // nothing without it (`main:packages/frontend/worker/index.js`), which is what
     // stops the export being a second, CORS-less copy of the app on a public
     // hostname. Required in production — see `validateEnvironment`; optional
     // elsewhere so a local `expo export` can be served without one.

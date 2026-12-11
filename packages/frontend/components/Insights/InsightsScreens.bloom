@@ -1,0 +1,316 @@
+// The Insights routes' screens: the reader's own dashboard (`app/(app)/insights.bloom`), a channel's (`c/[username]/insights.tsx`)
+// and the weekly recap (`insights/weekly_recap.tsx`, `WeeklyRecapContent.bloom`). Each needs a session, so each goes through
+// `SessionGate`: the floating toolbar over the skeleton while the session is read, the sign-in prompt signed out.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import OxyCore
+import OxyHost
+import Profile
+import Session
+import SettingsAPI
+
+/// The dashboard's page while the session is read: the toolbar, the tabs and the skeleton, as the content will stand.
+struct InsightsPendingPage: View {
+  let title: String
+  var subtitle: String? = none
+  @State private var tab: String = InsightsTab.overview.rawValue
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: .none) {
+        Tabs($tab) {
+          TabItem(InsightsTab.overview.rawValue, String(localized: "insights.tabs.overview", defaultValue: "Overview"))
+          TabItem(InsightsTab.engagement.rawValue, String(localized: "insights.tabs.engagement", defaultValue: "Engagement"))
+          TabItem(InsightsTab.publishing.rawValue, String(localized: "insights.publishing", defaultValue: "Publishing"))
+        }
+        .style(.underline)
+        InsightsSkeleton()
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .subtitle(subtitle)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+  }
+}
+
+/// `/insights`: the reader's own numbers.
+public struct InsightsScreen: View {
+  var actions: InsightsActions = InsightsActions()
+
+  var body: some View {
+    let title = String(localized: "insights.title", defaultValue: "Insights")
+    SessionGate(
+      title: title,
+      label: String(localized: "insights.signInRequired", defaultValue: "Sign in to see your insights"),
+      description: String(
+        localized: "insights.signInRequiredDesc",
+        defaultValue: "Your posts, views, and engagement stats will appear here once you sign in.",
+      ),
+      illustration: AnalyticsIllustration(size: EMPTY_STATE_ART),
+      pending: InsightsPendingPage(title: title),
+    ) {
+      ScrollView { InsightsView(actions: actions) }
+      .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    }
+  }
+}
+
+/// `/c/<handle>/insights`: a channel's numbers, for its operators. The channel is looked up among the accounts the reader operates
+/// (`accounts.list()`), so a reader who does not operate it finds nothing and gets the refusal, and no figures are asked for a channel
+/// the reader has no claim on; the server enforces the same rule on its side.
+public struct ChannelInsightsScreen: View {
+  let handle: String
+  var actions: InsightsActions = InsightsActions()
+
+  var body: some View {
+    let title = String(localized: "insights.title", defaultValue: "Insights")
+    SessionGate(
+      title: title,
+      label: String(localized: "channels.signInRequired", defaultValue: "Sign in to manage your channels"),
+      description: String(
+        localized: "channels.signInRequiredDesc",
+        defaultValue: "A channel is an account people follow without following the people who write for it.",
+      ),
+      illustration: AnalyticsIllustration(size: EMPTY_STATE_ART),
+      pending: InsightsPendingPage(title: title, subtitle: "@\(handle)"),
+    ) {
+      ChannelInsightsBody(handle: handle, actions: actions)
+    }
+  }
+}
+
+/// A signed-in reader's channel insights: the accounts they operate read once the session has settled (an anonymous answer would
+/// call an operator a stranger), then the dashboard about the channel, or the operator-only answer.
+struct ChannelInsightsBody: View {
+  let handle: String
+  let actions: InsightsActions
+  private let session = MentionSession.shared
+  @State private var accounts: [OperatedAccount]? = none
+
+  func load() async {
+    if !session.signedIn || handle.isEmpty { return }
+    let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+    accounts = operatedAccounts(payload ?? none)
+  }
+
+  func channel() -> OperatedAccount? {
+    guard let list = accounts else { return none }
+    return operatedAccount(list, kind: "channel", handle: handle)
+  }
+
+  /// Whose numbers these are: the channel's name, else the handle the reader came by, never an id.
+  func subtitle() -> String {
+    if let name = channel()?.name.trimmed(), !name.isEmpty { return name }
+    return "@\(handle)"
+  }
+
+  var body: some View {
+    ScrollView {
+      if accounts == none {
+        InsightsSkeleton()
+      } else if let node = channel() {
+        InsightsView(accountId: node.accountId, actions: actions)
+      } else {
+        EmptyState(
+          String(localized: "channels.insights.operatorOnly", defaultValue: "Only an operator can see this channel’s insights"),
+        )
+        .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
+      }
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "insights.title", defaultValue: "Insights"))
+        .presentation(.floating)
+        .subtitle(subtitle())
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    .task(id: "\(session.accountId ?? "")|\(handle)") { await load() }
+  }
+}
+
+/// `/insights/weekly_recap`: the reader's last seven days, and the server's written summary of them.
+public struct WeeklyRecapScreen: View {
+  var actions: InsightsActions = InsightsActions()
+
+  var body: some View {
+    let title = String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap")
+    SessionGate(
+      title: title,
+      label: String(localized: "insights.signInRequired", defaultValue: "Sign in to see your insights"),
+      description: String(
+        localized: "insights.signInRequiredDesc",
+        defaultValue: "Your posts, views, and engagement stats will appear here once you sign in.",
+      ),
+      illustration: AnalyticsIllustration(size: EMPTY_STATE_ART),
+      pending: WeeklyRecapPending(title: title),
+    ) {
+      WeeklyRecapBody(actions: actions)
+    }
+  }
+}
+
+/// The recap's page while the session is read: its toolbar over the skeleton.
+struct WeeklyRecapPending: View {
+  let title: String
+
+  var body: some View {
+    ScrollView { InsightsSkeleton() }
+    .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+  }
+}
+
+/// The recap's read (the API's own seven-day period, its top posts and its summary) and what it draws.
+struct WeeklyRecapBody: View {
+  let actions: InsightsActions
+  @State private var store = InsightsStore()
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  func load() async {
+    await store.load(client, reader: session.accountId ?? "", accountId: none, days: 7, engagement: false, summary: true)
+  }
+
+  func content() -> View {
+    if store.loading {
+      InsightsSkeleton()
+    } else if store.failed && store.data == none {
+      InsightsError(onRetry: { Task { await load() } })
+    } else if let data = store.data {
+      WeeklyRecapContent(data: data, actions: actions)
+    } else {
+      EmptyState(String(localized: "insights.weeklyRecap.noDataAvailable", defaultValue: "No data available"))
+      .illustration(AnalyticsIllustration(size: EMPTY_STATE_ART))
+    }
+  }
+
+  var body: some View {
+    ScrollView { content() }
+    .topToolbar(
+      TopToolbar(String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap"))
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}
+
+/// The recap (`WeeklyRecapContent`): its title and range, the summary over the totals, the views by day beside the interactions,
+/// the publishing mix beside the consistency, and the top posts beside the publishing days.
+struct WeeklyRecapContent: View {
+  let data: InsightsData
+  let actions: InsightsActions
+  @Environment(\.locale) private var locale
+
+  var body: some View {
+    let f = InsightsFigures(data.stats, EngagementRatios(), locale: locale.identifier)
+    let peak = f.peak()
+    VStack(alignment: .leading, spacing: .lg) {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(String(localized: "insights.weeklyRecap.pageTitle", defaultValue: "Weekly recap")).font(.title1).weight(.medium)
+        Text("\(f.range) · UTC").font(.body2)
+        Text(String(localized: "insights.periodScope", defaultValue: "Current totals for posts published in the selected period.")).font(.caption1)
+      }
+      InsightsCardSurface {
+        if let summary = data.summary {
+          VStack(alignment: .leading, spacing: .sm) {
+            Text(String(localized: "insights.weeklyRecap.summary", defaultValue: "Summary")).font(.headline).weight(.medium)
+            Text(summary).font(.body)
+          }
+        }
+        InsightsStatTiles(
+          items: [
+            InsightsTile(label: String(localized: "insights.posts", defaultValue: "Posts"), value: f.whole(f.stats.totalPosts)),
+            InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: f.whole(f.stats.totalInteractions)),
+            InsightsTile(label: String(localized: "insights.post.engagementRate", defaultValue: "Engagement Rate"), value: f.percent(f.stats.engagementRate)),
+          ],
+        )
+      }
+      Grid {
+        InsightsColumnsCard(
+          title: String(localized: "insights.viewsByPublicationDate", defaultValue: "Views by publication date · UTC"),
+          headline: "\(f.whole(f.stats.totalViews)) \(String(localized: "insights.post.views", defaultValue: "Views"))",
+          caption: f.range,
+          points: f.series,
+          stats: [
+            InsightsTile(
+              label: String(localized: "insights.viewsPerPost", defaultValue: "Views per Post"),
+              value: f.decimal(f.stats.totalPosts > 0 ? f.stats.totalViews / f.stats.totalPosts : 0),
+            ),
+            InsightsTile(
+              label: String(localized: "insights.interactionsPerPostShort", defaultValue: "Interactions/post"),
+              value: f.decimal(f.stats.averageEngagementPerPost),
+            ),
+            InsightsTile(label: String(localized: "insights.activeDaysShort", defaultValue: "Active days"), value: f.whole(Double(f.publishing.activeDays))),
+            InsightsTile(label: String(localized: "insights.topViewDate", defaultValue: "Top post date"), value: (peak?.value ?? 0) > 0 ? (peak?.label ?? "—") : "—"),
+            InsightsTile(label: String(localized: "insights.topDateViews", defaultValue: "Views on top date"), value: f.whole(peak?.value ?? 0)),
+            InsightsTile(label: String(localized: "insights.postsPerDay", defaultValue: "Posts per day"), value: f.postsPerDay()),
+          ],
+          format: { value in f.whole(value) },
+        )
+        InsightsBarListCard(
+          title: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
+          items: f.interactions(),
+          metricLabel: String(localized: "insights.post.interactions", defaultValue: "Interactions"),
+          showShares: true,
+          stats: [
+            InsightsTile(label: String(localized: "insights.post.interactions", defaultValue: "Interactions"), value: f.whole(f.stats.totalInteractions)),
+            InsightsTile(label: String(localized: "insights.mainInteraction", defaultValue: "Top interaction"), value: f.topInteraction()),
+            InsightsTile(label: String(localized: "insights.post.engagementRate", defaultValue: "Engagement Rate"), value: f.percent(f.stats.engagementRate)),
+          ],
+          format: { value in f.whole(value) },
+        )
+      }
+      .stretchItems()
+      .spacing(.lg)
+      Grid {
+        f.mixCard()
+        f.consistencyCard([
+          InsightsTile(label: String(localized: "insights.longestStreak", defaultValue: "Longest streak"), value: f.streak()),
+          InsightsTile(label: String(localized: "insights.postsPerActiveDay", defaultValue: "Posts / active day"), value: f.postsPerActiveDay()),
+          InsightsTile(label: String(localized: "insights.publishingCoverage", defaultValue: "Days published"), value: f.percent(f.coverage())),
+        ])
+      }
+      .stretchItems()
+      .spacing(.lg)
+      Grid {
+        if data.topPosts.isEmpty {
+          VStack(alignment: .leading, spacing: .md) {
+            Text(String(localized: "insights.topPerformingPosts", defaultValue: "Top Performing Posts")).font(.headline).weight(.medium)
+            if data.stats.topPosts.isEmpty {
+              EmptyState(String(localized: "insights.weeklyRecap.noDataAvailable", defaultValue: "No data available"))
+              .illustration(AnalyticsIllustration(size: EMPTY_STATE_ART))
+            } else {
+              EmptyState(String(localized: "insights.unableToLoadPosts", defaultValue: "Unable to load posts"))
+              .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+            }
+          }
+        } else {
+          InsightsTopPosts(posts: data.topPosts, actions: actions)
+        }
+        f.publishingCard(daysWithoutPosts: true)
+      }
+      .spacing(.lg)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+}

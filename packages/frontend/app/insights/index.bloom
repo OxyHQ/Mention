@@ -1,0 +1,19 @@
+import Core
+import Insights
+import Profile
+import Routes
+
+/// `/insights` (`app/(app)/insights.bloom`): the reader's own insights. A top post and its author open as the app's routes, the weekly
+/// recap at `/insights/weekly_recap`.
+struct Insights: View {
+  var body: some View {
+    InsightsScreen(
+      actions: InsightsActions(
+        onOpen: { id in push(Route.p(id: id)) },
+        onProfile: { user in push(href: personAddress(user)) },
+        onLink: { href in push(href: href) },
+        onWeeklyRecap: { push(href: "/insights/weekly_recap") },
+      ),
+    )
+  }
+}

@@ -1,6 +1,0 @@
-/// The web address of the `fediverse` settings page: it opens the shared settings modal there.
-public struct SettingsFediverseRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "fediverse").ownScreen()
-  }
-}

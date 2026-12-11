@@ -1,0 +1,16 @@
+import Core
+import Routes
+import Watch
+
+/// Watch (`app/(app)/watch/index.tsx`, MentionWatch's `WatchScreen`): Open clips is the Clips screen; a card, a video's watch page
+/// or a clip open where their addresses lead, and Upload is the app's own `/video-upload`.
+struct Watch: View {
+
+  var body: some View {
+    WatchScreen(
+      onPlace: { path in push(href: path) },
+      onClips: { push(Route.clips(postId: none, mediaIndex: none)) },
+      onUpload: { push(href: "/video-upload") },
+    )
+  }
+}

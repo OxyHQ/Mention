@@ -1,0 +1,122 @@
+// A post's Syra show (`components/Podcast/PostPodcastAttachment.bloom` over `PodcastCard`'s `card` variant on main): the show's artwork
+// (96, 10 corners), its title (two lines), PODCAST and where it opens (Spotify, Podcasts, YouTube or Syra, read off the show's address),
+// read by its id from Syra's public cards when the cell is drawn; a press opens the show. While the card is read, or when Syra has none,
+// it says so in its place. The post keeps only the show's id.
+
+import Core
+import MentionTypes
+import Session
+
+/// The show's artwork on the card (`size-24`).
+let POST_PODCAST_ART = 96.0
+
+/// A show as Syra's public cards answer it (`PublicPodcastCard`).
+public struct PostPodcastShow: Equatable {
+  public let id: String
+  public let title: String
+  public var author: String? = none
+  public var artworkUrl: String? = none
+  public var showUrl: String? = none
+}
+
+/// The shows of a `POST /podcasts/public-cards` answer (`{ items: [...] }`).
+public func postPodcastShows(_ payload: JSONValue) -> [PostPodcastShow] {
+  var out: [PostPodcastShow] = []
+  for item in payload["items"]?.array ?? [] {
+    guard let id = item["id"]?.string, !id.isEmpty else { continue }
+    out.append(
+      PostPodcastShow(
+        id: id,
+        title: item["title"]?.string ?? "",
+        author: item["author"]?.string,
+        artworkUrl: item["artworkUrl"]?.string,
+        showUrl: item["showUrl"]?.string,
+      ),
+    )
+  }
+  return out
+}
+
+/// Where a show opens, by its address's host (`providerFor`): Spotify, Podcasts (Apple's), YouTube or Syra; none for another.
+public func postPodcastProvider(_ showUrl: String?) -> String? {
+  guard let url = showUrl, !url.isEmpty, let parsed = URL(string: url) else { return none }
+  var host = parsed.host.lowercased()
+  if host.hasPrefix("www.") { host = String(host.dropFirst(4)) }
+  func under(_ domain: String) -> Bool { host == domain || host.hasSuffix(".\(domain)") }
+  if under("spotify.com") { return "Spotify" }
+  if host == "podcasts.apple.com" { return "Podcasts" }
+  if under("youtube.com") || host == "youtu.be" { return "YouTube" }
+  if under("syra.fm") { return "Syra" }
+  return none
+}
+
+/// The cell. `height` is the row's when the post shows several cards side by side.
+struct PostPodcastCard: View {
+  let showId: String
+  var height: Double? = none
+  var onOpen: (String) -> Void = { _ in }
+  @Environment(\.locale) private var locale
+  @State private var show: PostPodcastShow? = none
+  @State private var status: ReferenceStatus = .loading
+
+  var body: some View {
+    Card {
+      if let found = show {
+        HStack(alignment: .center, spacing: .md) {
+          if let art = found.artworkUrl, !art.isEmpty {
+            Image(art).label("").contentFit(.cover).frame(width: POST_PODCAST_ART, height: POST_PODCAST_ART).corner("10")
+          } else {
+            ZStack { Icon(.mic2).size(.lg).foregroundStyle(.muted) }.frame(width: POST_PODCAST_ART, height: POST_PODCAST_ART).background(.mutedFill).corner("10")
+          }
+          VStack(alignment: .leading, spacing: "3") {
+            Text(found.title).font(.md).leading(.close).weight(.bold).lineLimit(2)
+            Text(String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased())
+            .font("11")
+            .weight(.semibold)
+            .tracking(.wide)
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+            if let provider = postPodcastProvider(found.showUrl) {
+              HStack(alignment: .center, spacing: .xs) {
+                Icon(.radio).size("13").foregroundStyle(.muted)
+                Text(provider).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+              }
+            }
+          }
+          .grow()
+          .shrink(.normal)
+        }
+        .padding(.all, "10")
+        .frame(width: .full)
+      } else {
+        Text(
+          status == .loading
+            ? String(localized: "podcast.loading", defaultValue: "Loading Syra podcast…")
+            : String(localized: "podcast.unavailable", defaultValue: "This Syra podcast is unavailable"),
+        )
+        .foregroundStyle(.muted)
+        .liveRegion(.polite)
+        .padding(.all, .lg)
+        .frame(width: .full)
+      }
+    }
+    .style(.outline)
+    .frame(width: .full)
+    .when(height != none) { v in v.frame(height: height ?? 0.0) }
+    .label(String(localized: "profile.media.openInSyra", defaultValue: "Open in Syra"))
+    .testID("syra-podcast-card")
+    .onPress { if let url = show?.showUrl, !url.isEmpty { onOpen(url) } }
+    .task(id: showId) {
+      status = .loading
+      let body = jsonObject(["ids": Array.encode([showId], { String.encode($0) })])
+      let response = try? await MentionSession.shared.syraClient(language: locale.identifier).send(.post, "/podcasts/public-cards", json: body)
+      guard let payload = response.flatMap({ try? $0.json() }) else {
+        status = .unavailable
+        return
+      }
+      let found = postPodcastShows(payload).first(where: { $0.id == showId })
+      show = found
+      status = found == none ? .unavailable : .ready
+    }
+  }
+}

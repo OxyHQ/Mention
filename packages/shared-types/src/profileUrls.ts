@@ -314,7 +314,7 @@ export function resolveProfileLayout(
 
 /**
  * The segments that may follow `/@<handle>/`: every screen under the app's
- * `[username]` route (`packages/frontend/app/(app)/[username]`) plus `posts`,
+ * `[username]` route (`main:packages/frontend/app/(app)/[username]`) plus `posts`,
  * the tab strip's name for the root. Anything else there is a real 404 — the
  * app answers it with its not-found screen — and every one of these is a page
  * of its own that repeats the profile, so none is indexed

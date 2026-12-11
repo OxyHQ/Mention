@@ -1,0 +1,44 @@
+// A person's hover card on every surface that names one (`components/ProfileHoverCard`): the ONE wrapper the avatar, the name and the @handle of a
+// person, a mention in a post's text, a card's creator and a notification's actor are drawn inside, wherever the original drew its card. Bloom's
+// `HoverCard` decides when and where it opens (the DOM's: 400 ms of the pointer resting or keyboard focus, 150 ms to cross to it, below the person and
+// flipped above at the edge, one card at a time, closing on Escape, a press outside, a scroll, a route change); what it shows is `ProfilePreview`
+// (MentionProfile), which this module cannot name (MentionProfile is above MentionPost and MentionCards), so the app provides it as the environment's
+// `profilePreview`, as it provides the engagement opener. Where it provides none (the tests, Android, which has no hover) the wrapper is the target alone.
+
+/// What draws the card a hover opens: the handle it previews and the function that closes it (the card's own press goes to the profile, and the card
+/// goes). None: the app has no card to show, and the wrapper draws its target alone.
+public struct ProfilePreviewHost {
+  public var draw: ((String, () -> Void) -> View)? = none
+
+  public init() {}
+
+  public init(draw: (String, () -> Void) -> View) { self.draw = draw }
+}
+
+public let profilePreview = EnvironmentKey("profilePreview", default: ProfilePreviewHost())
+
+/// A person's preview on hover. `username` is the normalized handle of the person (`user` or `user@domain`, the one that builds the profile's route); it is
+/// legitimately absent for a degraded author (an unresolved actor renders an empty handle and no profile link), and the wrapper is then inert, so a call
+/// site passes the handle straight through. `disabled` withholds it (a composer's own identity, a row that is already a profile).
+public struct ProfileHoverCard: View {
+  var username: String? = none
+  var disabled: Bool = false
+  /// What the pointer rests on: an avatar, a name, a @handle.
+  let content: View
+  @Environment(\.profilePreview) private var host
+  @State private var open: Bool = false
+
+  var body: some View {
+    if let handle = username, let draw = host.draw, !disabled, !handle.isEmpty {
+      // One card for one person (`.id`): the pointer going from the avatar to the name or the @handle takes the open card with it. The panel is
+      // bare: the person's card is its own surface, in the person's colour, which its content inherits.
+      HoverCard(content) { draw(handle, { open = false }) }
+      .presented($open)
+      .label(handle)
+      .id("profile:\(handle)")
+      .padded(false)
+    } else {
+      content
+    }
+  }
+}

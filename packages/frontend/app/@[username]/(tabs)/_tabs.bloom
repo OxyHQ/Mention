@@ -1,0 +1,21 @@
+import Commerce
+import Jobs
+import Profile
+
+/// A person's profile around its tabs (`/@user`, `/@user/media`, `/@user/lane/<id>`…, `app/(app)/[username]/_layout.tsx` and
+/// `ProfileChromeFrame.web.tsx`): the banner, the summary and the strip stay while the tab changes, each tab its own address.
+struct ProfileTabs: View {
+  let username: String
+  let content: View
+
+  var body: some View { ProfileRoute(username: username, page: content, hostedTab: { tab in profileHostedPage(tab) }) }
+}
+
+/// The tabs the modules above Profile draw: an organization's Jobs, the account's Shop.
+private func profileHostedPage(_ tab: ProfileHostedTab) -> View {
+  if tab.key == "jobs" {
+    ProfileJobs(account: tab.account, owns: tab.owns, head: tab.head, strip: tab.strip)
+  } else {
+    ProfileShop(accountId: tab.account.id, head: tab.head, strip: tab.strip)
+  }
+}

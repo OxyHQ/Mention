@@ -1,0 +1,537 @@
+// The two forms of a starter pack. A new one (`app/(app)/starter-packs/create.tsx`): its name, its description, the accounts to start
+// it with (Oxy's people search, "Add" on a result, "Remove" on a picked one) and Create Starter Pack (`POST /starter-packs`), which goes
+// to the reader's packs; a refusal says "Could not create the starter pack". Editing one (`[id]/edit.tsx`, its owner's): the name and
+// the description saved with "Save changes" (`PUT`), the members added and removed at once on their own endpoint (in place first, put
+// back with a toast if refused), up to 150, and "Delete starter pack" (asked first). Both need an account (`SessionGate`).
+
+import Cards
+import Core
+import Home
+import Illustrations
+import Lists
+import Profile
+import Session
+import SettingsDialog
+
+/// A form's page: its scroller (16 around) under `title` and Back.
+func starterPackFormPage(_ title: String, _ inner: View) -> View {
+  ScrollView {
+    VStack(alignment: .leading, spacing: .none) { inner }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+  .frame(width: .full)
+  .topToolbar(
+    TopToolbar(title)
+      .presentation(.floating)
+      .backLabel(String.common(.back))
+      .inPage(),
+  )
+}
+
+func starterPackNameLabel() -> String { String(localized: "starterPacks.form.name", defaultValue: "Name") }
+
+func starterPackNamePlaceholder() -> String {
+  String(localized: "starterPacks.form.namePlaceholder", defaultValue: "e.g. Tech people to follow")
+}
+
+func starterPackSignInLabel() -> String {
+  String(localized: "starterPacks.signInRequired", defaultValue: "Sign in to use starter packs")
+}
+
+func starterPackSignInDescription() -> String {
+  String(localized: "starterPacks.signInRequiredDesc", defaultValue: "A starter pack is a set of accounts you recommend following together.")
+}
+
+/// The form's primary action (the original's full-width `bg-primary` press: 12 tall padding, corner 10, its label bold).
+func starterPackPrimaryButton(_ label: String, disabled: Bool, busy: Bool, onPress: () -> Void) -> View {
+  VStack(spacing: .none) {
+    Button(label)
+    .disabled(disabled)
+    .loading(busy)
+    .frame(width: .full)
+    .onPress { onPress() }
+  }
+  .frame(width: .full)
+  .padding(.top, .xl)
+}
+
+/// A labelled control (Bloom's `Field`: the label above, the description or the error under it), drawn in flow while the DOM renderer
+/// has no `Field`.
+func starterPackField(_ label: String, _ control: View, description: String? = none, error: String? = none) -> View {
+  VStack(alignment: .leading, spacing: "6") {
+    Text(label).font("14").weight(.medium)
+    control
+    if let error {
+      Text(error).font("xs").foreground(.destructive)
+    } else if let description {
+      Text(description).font("xs").foreground(.muted)
+    }
+  }
+  .frame(width: .full)
+}
+
+// MARK: - Create
+
+func starterPackCreateTitle() -> String { String(localized: "starterPacks.create", defaultValue: "Create Starter Pack") }
+
+struct StarterPackCreateSkeletonPage: View {
+  var body: some View { starterPackFormPage(starterPackCreateTitle(), FormSkeleton()) }
+}
+
+public struct StarterPackCreateScreen: View {
+  var body: some View {
+    SessionGate(
+      title: starterPackCreateTitle(),
+      label: starterPackSignInLabel(),
+      description: starterPackSignInDescription(),
+      pending: StarterPackCreateSkeletonPage(),
+    ) {
+      StarterPackCreateForm()
+    }
+  }
+}
+
+/// The signed-in form.
+struct StarterPackCreateForm: View {
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  @State private var name: String = ""
+  @State private var details: String = ""
+  @State private var search = ListPeopleSearch(limit: 8)
+  @State private var members: [ListPerson] = []
+  @State private var saving: Bool = false
+
+  func add(_ person: ListPerson) {
+    if members.contains(where: { $0.id == person.id }) || members.count >= STARTER_PACK_MAX_MEMBERS { return }
+    members.append(person)
+  }
+
+  func remove(_ id: String) { members = members.filter { $0.id != id } }
+
+  /// `onCreate`: the pack made, then the reader's packs in place of the form; a refusal stays on the form and says so.
+  func create() async {
+    if name.trimmed().isEmpty { return }
+    saving = true
+    do {
+      let _ = try await starterPackSend(createStarterPackRequest(name: name, description: details, members: members.map { $0.id }), client)
+      saving = false
+      replace(href: "/starter-packs")
+    } catch {
+      saving = false
+      toast(String(localized: "starterPacks.createFailed", defaultValue: "Could not create the starter pack"), type: "error")
+    }
+  }
+
+  /// A search result: "@handle · Name" and Add.
+  func resultRow(_ person: ListPerson) -> View {
+    Card {
+      HStack(spacing: .md) {
+        Text("@\(person.username) · \(person.displayName ?? "")").lines(1).grow()
+        Text(String(localized: "lists.create.add", defaultValue: "Add")).weight(.semibold).foreground(.primary)
+      }
+      .align(.center)
+      .padding(.horizontal, .md)
+      .padding(.vertical, "10")
+      .frame(width: .full)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress { add(person) }
+  }
+
+  var body: some View {
+    starterPackFormPage(
+      starterPackCreateTitle(),
+      VStack(alignment: .leading, spacing: .none) {
+        VStack(alignment: .leading, spacing: .md) {
+          starterPackField(
+            starterPackNameLabel(),
+            TextField($name, starterPackNameLabel()).placeholder(starterPackNamePlaceholder()).maxLength(STARTER_PACK_MAX_NAME),
+          )
+          starterPackField(
+            String(localized: "lists.create.descriptionLabel", defaultValue: "Description"),
+            TextEditor($details)
+            .placeholder(String(localized: "starterPacks.descriptionPlaceholder", defaultValue: "What's this pack about?"))
+            .maxLength(STARTER_PACK_MAX_DESCRIPTION)
+            .rows(3),
+          )
+          starterPackField(
+            String(localized: "starterPacks.form.addAccountsCount", args: ["added": "\(members.count)", "max": "\(STARTER_PACK_MAX_MEMBERS)"], defaultValue: "Add accounts ({added}/{max})"),
+            Search($search.query)
+            .label(String(localized: "starterPacks.searchUsersPlaceholder", defaultValue: "Search for users..."))
+            .onClearText { search.query = "" },
+          )
+          .padding(.top, .md)
+        }
+        .padding(.bottom, "10")
+        .frame(width: .full)
+        if !search.shown.isEmpty {
+          Card {
+            VStack(spacing: .none) {
+              for (index, person) in search.shown.enumerated() {
+                VStack(spacing: .none) {
+                  if index > 0 { Divider() }
+                  resultRow(person)
+                }
+                .id(person.id)
+              }
+            }
+          }
+          .style(.outline)
+          .radius(.md)
+        } else {
+          ListPeopleSearchFeedback(search: search)
+        }
+        if !members.isEmpty {
+          VStack(alignment: .leading, spacing: .none) {
+            Text(String(localized: "lists.create.members", defaultValue: "Members")).font("14").foreground(.muted).padding(.bottom, "6")
+            for member in members {
+              HStack(spacing: "10") {
+                Text("@\(member.username)").lineLimit(1).shrink(.normal)
+                Button(String(localized: "lists.create.remove", defaultValue: "Remove")).style(.plain).tint(.danger).size(.compact).onPress { remove(member.id) }
+              }
+              .align(.center)
+              .padding(.vertical, "6")
+              .id(member.id)
+            }
+          }
+          .padding(.top, "10")
+        }
+        starterPackPrimaryButton(
+          saving ? String(localized: "compose.room.creating", defaultValue: "Creating...") : starterPackCreateTitle(),
+          disabled: saving || name.trimmed().isEmpty,
+          busy: false,
+          onPress: { Task { await create() } },
+        )
+      }
+      .frame(width: .full),
+    )
+    .task(id: search.key) { await search.run(mention: client, oxy: oxy) }
+  }
+}
+
+// MARK: - Edit
+
+func starterPackEditTitle() -> String { String(localized: "starterPacks.edit.title", defaultValue: "Edit starter pack") }
+
+struct StarterPackEditSkeletonPage: View {
+  var body: some View { starterPackFormPage(starterPackEditTitle(), FormSkeleton()) }
+}
+
+public struct StarterPackEditScreen: View {
+  let id: String
+
+  var body: some View {
+    SessionGate(
+      title: starterPackEditTitle(),
+      label: starterPackSignInLabel(),
+      description: starterPackSignInDescription(),
+      pending: StarterPackEditSkeletonPage(),
+    ) {
+      StarterPackEditForm(id: id)
+    }
+  }
+}
+
+/// The owner's editor.
+struct StarterPackEditForm: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  @State private var loading: Bool = true
+  @State private var problem: String? = none
+  @State private var name: String = ""
+  @State private var details: String = ""
+  @State private var members: [ListPerson] = []
+  @State private var pending: [String] = []
+  @State private var saving: Bool = false
+  @State private var search = ListPeopleSearch(limit: 10)
+
+  func send(_ request: StarterPackRequest) async throws -> JSONValue { try await starterPackSend(request, client) }
+
+  /// `load`: the pack's name, description and hydrated members; someone else's pack is refused here too (the detail only offers Edit
+  /// to its owner).
+  func load() async {
+    loading = true
+    problem = none
+    do {
+      guard let pack = starterPack(try await send(starterPackRequest(id))) else {
+        problem = String(localized: "starterPacks.edit.loadError", defaultValue: "Could not load this starter pack")
+        loading = false
+        return
+      }
+      if let owner = pack.ownerId, let me = session.accountId, owner != me {
+        problem = String(localized: "starterPacks.edit.notOwner", defaultValue: "You can only edit your own starter packs")
+        loading = false
+        return
+      }
+      name = pack.name
+      details = pack.description ?? ""
+      members = pack.members.map { m in ListPerson(id: m.id, username: m.username, displayName: m.displayName, avatar: m.avatar) }
+    } catch {
+      if isCancelled(error) { return }
+      problem = String(localized: "starterPacks.edit.loadError", defaultValue: "Could not load this starter pack")
+    }
+    loading = false
+  }
+
+  func atCapacity() -> Bool { members.count >= STARTER_PACK_MAX_MEMBERS }
+
+  func isMember(_ person: ListPerson) -> Bool { members.contains(where: { $0.id == person.id }) }
+
+  func settle(_ personId: String) { pending = pending.filter { $0 != personId } }
+
+  /// `addMember`: on top of the members at once, saved, a toast; out again with a toast if refused.
+  func add(_ person: ListPerson) async {
+    if isMember(person) || pending.contains(person.id) { return }
+    if atCapacity() {
+      toast(String(localized: "starterPacks.edit.limit", args: ["max": "\(STARTER_PACK_MAX_MEMBERS)"], defaultValue: "A starter pack can hold up to {max} accounts"), type: "error")
+      return
+    }
+    pending = pending + [person.id]
+    let added = [person] + members
+    members = added
+    do {
+      let _ = try await send(starterPackMembersRequest(id, [person.id]))
+      toast(String(localized: "lists.edit.added", args: ["user": person.username], defaultValue: "Added @{user}"), type: "success")
+    } catch {
+      members = added.filter { $0.id != person.id }
+      toast(String(localized: "lists.edit.addFailed", defaultValue: "Failed to add member"), type: "error")
+    }
+    settle(person.id)
+  }
+
+  /// `removeMember`: out of the members at once, saved, a toast; the members as they were with a toast if refused.
+  func remove(_ person: ListPerson) async {
+    if pending.contains(person.id) { return }
+    pending = pending + [person.id]
+    let previous = members
+    members = previous.filter { $0.id != person.id }
+    do {
+      let _ = try await send(starterPackMembersRequest(id, [person.id], remove: true))
+      toast(String(localized: "lists.edit.removed", args: ["user": person.username], defaultValue: "Removed @{user}"), type: "success")
+    } catch {
+      members = previous
+      toast(String(localized: "lists.edit.removeFailed", defaultValue: "Failed to remove member"), type: "error")
+    }
+    settle(person.id)
+  }
+
+  /// `saveDetails`: the name, the description and the members (`PUT`), then back.
+  func save() async {
+    if name.trimmed().isEmpty || saving { return }
+    saving = true
+    do {
+      let _ = try await send(updateStarterPackRequest(id, name: name, description: details, members: members.map { $0.id }))
+      saving = false
+      toast(String(localized: "starterPacks.edit.updated", defaultValue: "Starter pack updated"), type: "success")
+      dismiss()
+    } catch {
+      saving = false
+      toast(String(localized: "starterPacks.edit.updateFailed", defaultValue: "Failed to update starter pack"), type: "error")
+    }
+  }
+
+  /// `deletePack`: asked first; deleted, then the reader's packs in place of the editor.
+  func deletePack() async {
+    let confirmed = await confirm(
+      title: String(localized: "starterPacks.edit.deleteTitle", defaultValue: "Delete starter pack?"),
+      message: String(localized: "starterPacks.edit.deleteMessage", defaultValue: "This permanently removes the pack. This cannot be undone."),
+      confirmLabel: String.common(.delete),
+      cancelLabel: String.common(.cancel),
+      destructive: true,
+    )
+    if !confirmed { return }
+    do {
+      let _ = try await send(deleteStarterPackRequest(id))
+      replace(href: "/starter-packs")
+    } catch {
+      toast(String(localized: "starterPacks.edit.deleteFailed", defaultValue: "Failed to delete starter pack"), type: "error")
+    }
+  }
+
+  /// A person's row (`Item`): the 40 avatar, the name over the handle, and the row's trailing control.
+  func personRow(_ person: ListPerson, trailing: View) -> View {
+    let shown = person.displayName ?? person.username
+    HStack(spacing: .md) {
+      Avatar(oxyImageURL(person.avatar, variant: "w96") ?? "", { name: shown })
+      VStack(alignment: .leading, spacing: .none) {
+        Text(shown).weight(.medium).lines(1)
+        Text("@\(person.username)").font("14").foreground(.muted).lines(1)
+      }
+      .flex("1")
+      trailing
+    }
+    .align(.center)
+    .padding(.horizontal, .md)
+    .padding(.vertical, "10")
+    .frame(width: .full)
+  }
+
+  /// A result: Added (a check, disabled) once a member, else Add (its spinner while saved, disabled when the pack is full).
+  func resultRow(_ person: ListPerson) -> View {
+    let shown = person.displayName ?? person.username
+    let already = isMember(person)
+    let busy = pending.contains(person.id)
+    let blocked = atCapacity() && !already
+    return personRow(
+      person,
+      trailing: already
+        ? Button {
+          Icon(.check).size(.xs).foregroundStyle(.success)
+          Text(String(localized: "starterPacks.edit.added", defaultValue: "Added"))
+        }
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.sm)
+        .disabled(true)
+        .label(String(localized: "starterPacks.edit.memberAdded", args: ["name": shown], defaultValue: "{name} added"))
+        : Button {
+          Icon(.add).size(.xs)
+          Text(String(localized: "lists.create.add", defaultValue: "Add"))
+        }
+        .tint(.accent)
+        .size(.sm)
+        .loading(busy)
+        .disabled(blocked)
+        .label(String(localized: "starterPacks.edit.addMember", args: ["name": shown], defaultValue: "Add {name}"))
+        .onPress { Task { await add(person) } },
+    )
+    .role(.button)
+    .label(
+      already
+        ? String(localized: "starterPacks.edit.alreadyAdded", args: ["name": shown], defaultValue: "{name} already added")
+        : String(localized: "starterPacks.edit.addMember", args: ["name": shown], defaultValue: "Add {name}"),
+    )
+    .disabled(blocked || already || busy)
+    .onPress { Task { await add(person) } }
+  }
+
+  func memberRow(_ person: ListPerson) -> View {
+    let shown = person.displayName ?? person.username
+    return personRow(
+      person,
+      trailing: Button(Icon(.deleteBin).size(.sm).foregroundStyle(.error))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact)
+        .loading(pending.contains(person.id))
+        .label(String(localized: "starterPacks.edit.removeMember", args: ["name": shown], defaultValue: "Remove {name}"))
+        .onPress { Task { await remove(person) } },
+    )
+  }
+
+  func rows(_ people: [ListPerson], _ row: (ListPerson) -> View) -> View {
+    Card {
+      VStack(spacing: .none) {
+        for (index, person) in people.enumerated() {
+          VStack(spacing: .none) {
+            if index > 0 { Divider() }
+            row(person)
+          }
+          .id(person.id)
+        }
+      }
+    }
+    .style(.outline)
+    .outline(.thin)
+    .elevation(.none)
+    .radius(.lg)
+  }
+
+  func form() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .md) {
+        starterPackField(
+          starterPackNameLabel(),
+          TextField($name, starterPackNameLabel()).placeholder(starterPackNamePlaceholder()).maxLength(STARTER_PACK_MAX_NAME),
+        )
+        starterPackField(
+          String(localized: "lists.create.descriptionLabel", defaultValue: "Description"),
+          TextEditor($details).placeholder(String(localized: "starterPacks.edit.descriptionPlaceholder", defaultValue: "What is this starter pack about?")).maxLength(STARTER_PACK_MAX_DESCRIPTION).rows(3),
+        )
+        // The description carries the member count; at capacity the error replaces it and says why the field takes no more.
+        starterPackField(
+          String(localized: "feeds.builder.addAccounts", defaultValue: "Add accounts"),
+          Search($search.query).label(String(localized: "feeds.builder.searchAccounts", defaultValue: "Search people")).onClearText { search.query = "" }.editable(!atCapacity()),
+          description: "\(members.count)/\(STARTER_PACK_MAX_MEMBERS)",
+          error: atCapacity() ? String(localized: "starterPacks.edit.full", defaultValue: "This starter pack is full. Remove an account to add another.") : none,
+        )
+      }
+      .padding(.bottom, .md)
+      .frame(width: .full)
+      if !search.shown.isEmpty {
+        VStack(spacing: .none) { rows(search.shown, { person in resultRow(person) }) }.padding(.top, "10")
+      } else {
+        ListPeopleSearchFeedback(search: search)
+      }
+      HStack(spacing: .md) {
+        Text(String(localized: "starterPacks.edit.membersCount", args: ["count": "\(members.count)"], defaultValue: "Members ({count})")).font("14").weight(.semibold).grow()
+        if !atCapacity() && !members.isEmpty {
+          Text(starterPackSpotsLeft(members.count)).font("xs").foreground(.muted)
+        }
+      }
+      .align(.center)
+      .padding(.top, .xl)
+      .padding(.bottom, "6")
+      .frame(width: .full)
+      if members.isEmpty {
+        EmptyState(String(localized: "starterPacks.edit.emptyMembers", defaultValue: "Search above to add people to this starter pack"))
+        .style(.compact)
+        .illustration(PeopleIllustration(size: EMPTY_STATE_ART_COMPACT))
+      } else {
+        rows(members, { person in memberRow(person) })
+      }
+      starterPackPrimaryButton(
+        saving ? String(localized: "common.saving", defaultValue: "Saving...") : String(localized: "feeds.builder.saveChanges", defaultValue: "Save changes"),
+        disabled: saving || name.trimmed().isEmpty,
+        busy: saving,
+        onPress: { Task { await save() } },
+      )
+      VStack(spacing: .none) {
+        Button(String(localized: "starterPacks.edit.delete", defaultValue: "Delete starter pack"))
+        .style(.outline)
+        .tint(.danger)
+        .frame(width: .full)
+        .onPress { Task { await deletePack() } }
+      }
+      .frame(width: .full)
+      .padding(.top, .md)
+    }
+    .frame(width: .full)
+  }
+
+  func failure(_ message: String) -> View {
+    VStack(alignment: .center, spacing: .md) {
+      Icon(.closeCircle).size("3xl").foregroundStyle(.muted)
+      Text(message).font(.body).foreground(.muted).textAlign(.center)
+      Button(String.common(.retry))
+      .style(.plain)
+      .tint(.accent)
+      .size(.compact)
+      .onPress { Task { await load() } }
+    }
+    .align(.center)
+    .padding(.horizontal, "3xl")
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading {
+      FormSkeleton()
+    } else if let message = problem {
+      failure(message)
+    } else {
+      form()
+    }
+  }
+
+  var body: some View {
+    starterPackFormPage(starterPackEditTitle(), content())
+    .task(id: "\(id)|\(session.accountId ?? "")") { await load() }
+    .task(id: search.key) { await search.run(mention: client, oxy: oxy) }
+  }
+}

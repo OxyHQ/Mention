@@ -17,23 +17,9 @@ gives every commit to exactly one of them:
 The check is fail-closed: a push that is not merge-queue verified releases
 nothing, and an API error is a red run rather than a skip.
 
-The frontend release has a third, scheduled trigger as a safety net
-(`.github/scripts/release-reconcile.sh`, at :11, :31 and :51). Both event paths
-depend on GitHub delivering on time: the run index the push path asks can lag,
-and a `workflow_run` event is admitted only while its SHA is still main's head,
-so a late one is skipped once main has moved. When main's head is still not the
-`deployed/frontend` marker 30 minutes after it landed, no Deploy Frontends run
-is in flight, and the head passed CI in the merge queue or on push, the
-scheduled run releases it. It releases nothing unproven, and an API error is red.
-It goes through the same jobs as every release, so `OXY_1519_ROLLOUT_HOLD`, the
-`production` environment and the release concurrency lane all hold it. To switch
-off the scheduled net alone, set the repository variable
-`MENTION_RELEASE_RECONCILE_OFF` to `true`.
-
 CI answers the same question (`merge-queue-verified.sh`) on every push to main.
-A queue-verified push runs only the bundle baseline that queue entries restore
-and `CI complete`, which then accepts the tests, e2e and quality jobs (the
-lockfile check is a step of quality) as skipped because they already passed on
+A queue-verified push runs only `CI complete`, which then accepts the tests
+and quality jobs (the lockfile check is a step of quality) as skipped because they already passed on
 this exact tree. Any other push runs
 the full suite, and if the question cannot be answered, the full suite runs.
 
@@ -51,11 +37,11 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 
 ## Surfaces
 
-| Surface                                          | Runtime                                    | ECR               | Workflow                                 |
-| ------------------------------------------------ | ------------------------------------------ | ----------------- | ---------------------------------------- |
-| `api.mention.earth` and the `mention.earth` apex | AWS ECS service `mention`, port `3000`     | `oxy/mention`     | `.github/workflows/deploy-aws.yml`       |
-| `mcp.mention.earth`                              | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml`   |
-| `shell.mention.earth` (static Expo web export)   | Cloudflare Worker `mention-frontend`       | —                 | `.github/workflows/deploy-frontends.yml` |
+| Surface                                          | Runtime                                    | ECR               | Workflow                               |
+| ------------------------------------------------ | ------------------------------------------ | ----------------- | -------------------------------------- |
+| `api.mention.earth` and the `mention.earth` apex | AWS ECS service `mention`, port `3000`     | `oxy/mention`     | `.github/workflows/deploy-aws.yml`     |
+| `mcp.mention.earth`                              | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml` |
+| `beta.mention.org` (the Bloom web app)           | Cloudflare Worker `mention-web`            | —                 | `.github/workflows/deploy-web.yml`     |
 
 `mention.org` and `api.mention.org` are aliases of `mention.earth` and
 `api.mention.earth`: Cloudflare proxies them to the same ALB and the same
@@ -71,15 +57,11 @@ either off. The move itself is planned in
 
 The native apps ship outside AWS:
 
-| Surface                              | How it ships                                                                                                                                   | Workflow                                              |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Android binary (`earth.mention.app`) | Signed AAB + APK built on Oxy's build machine, GitHub release `android-v<version>`, only when `packages/frontend` `version` has no release yet | `.github/workflows/android-release.yml` (calls oxy's) |
-| OTA update (iOS and Android JS)      | Oxy Updates, channel `production`, on every push to main touching the app; GitHub trusted publishing, no secret                                | `.github/workflows/publish-update.yml`                |
+| Surface                         | How it ships                                                                                                 | Workflow                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play beta track, only when someone dispatches the workflow | `.github/workflows/android-release.yml` (calls oxy's) |
 
-The app `version` is both the OTA runtime and the store build number
-(`@oxy.so/app-preset` derives `versionCode` 2.0.0 → 2000000): bump it for a
-native change, never for a JS-only one. Both builds take their environment
-from the eas.json `production` profile's `env`.
+Its version is `bloom.json`'s `app.version` and `app.build`.
 
 GitHub Actions assumes the OIDC role `oxy-github-deploy` to push images and
 deploy. Runtime secrets live only in SSM `/oxy/mention/*` and
@@ -118,7 +100,7 @@ every API call blocked. Pages serves assets and runs no code; a Worker can refus
 
 The key, `MENTION_SHELL_ACCESS_KEY`, has two copies that must hold the same
 value: SSM `/oxy/mention/MENTION_SHELL_ACCESS_KEY`, which the backend task reads,
-and the GitHub secret of that name, which `deploy-frontends.yml` uploads to the
+and the GitHub secret of that name, which `main:.github/workflows/deploy-frontends.yml` uploads to the
 Worker in the same operation as the code. Rotating it means writing both, then
 rolling the backend and running the frontend deploy (see
 [Runtime secrets](#runtime-secrets)). The backend refuses to boot without it in
@@ -246,7 +228,6 @@ and what to measure.
 | `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
-
 `FEDERATION_FOLLOW_SYNC_OVERRIDE` (letting one tick the follow sync's circuit breaker
 hold through) is no longer an operator variable: it is `undefined` in `fixedEnvironment`,
 and releasing a held tick is a reviewed change that names it there, bounded by the same
@@ -272,7 +253,7 @@ SSM Parameter Store is the ONE source of every backend and MCP runtime secret:
 task definition at task start. GitHub holds none of them, and
 `scripts/validate-workflows.mjs` fails CI if any workflow writes SSM or reads a
 repo secret outside its CI-only allowlist (`CLOUDFLARE_*` and the shell key for
-`deploy-frontends.yml`). Until
+`main:.github/workflows/deploy-frontends.yml`). Until
 2026-10-10 the deploys copied GitHub repo secrets into SSM on every run.
 
 ```bash
@@ -301,8 +282,7 @@ exist registers fine and then cannot start. The full procedure is runbook 46
 
 1. CI installs the frozen Bun lockfile and runs workspace checks, tests (the
    backend suite in three shards whose coverage is merged and judged as one
-   suite), security review, workflow validation, the frontend bundle budget and
-   the Playwright browser gate against a locally served export.
+   suite), security review and workflow validation.
 2. Backend and MCP images are built for ARM64, pushed to ECR and referenced by
    immutable digest.
 3. The backend runs schema migrations as a one-shot task with the release
@@ -319,51 +299,6 @@ exist registers fine and then cannot start. The full procedure is runbook 46
 stickiness and any number of tasks may run at once, which every rollover does.
 Only the deprecated `/sse` + `/messages` transport keeps a session in one task's
 memory; see [`packages/mcp/README.md`](../packages/mcp/README.md#sessions-and-scaling).
-
-Cloudflare Pages first receives an immutable preview deployment, which is what
-the browser release gate runs against — a Worker has no per-branch preview URL,
-so the candidate origin the gate requires is still a Pages deployment. The exact
-preview URL is smoke-tested and browsed before the same assets are deployed to
-the shell Worker; the deploy is then smoke-tested with the key AND asserted to
-answer 403 without one, and a failed production smoke runs `wrangler rollback`
-to the Worker's previous version.
-
-## A deploy must not break the release before it
-
-The shell Worker serves exactly the assets of the version deployed last, so a
-deploy makes every hashed chunk of the previous release a 404. Anything still
-holding that release's `index.html` — an open tab, a browser cache, the backend's
-own copy — then boots into a blank app (`Requiring unknown module`). On
-2026-09-30 the backend's copy lived ten minutes per task and did exactly that.
-Three things prevent it, and none is sufficient alone:
-
-- **The backend's copy of the document is a shortcut, not a source of truth.**
-  `services/webshell/webShellDocument.ts` trusts it for 15 seconds, revalidates with the
-  Worker's ETag, and drops it the moment the apex proxy sees a hashed chunk the
-  Worker no longer has.
-- **The previous release's hashed files ship with the next one.**
-  `capture-live-static.sh` reads the release live on the Worker (the document,
-  then every chunk and `/assets` name in every script and stylesheet,
-  transitively) and `carry-previous-static.sh` copies its `_expo/static` and
-  `assets` files in before promotion (so N ships N and N-1, never N-2; fonts and
-  images included, since the previous document preloads its own fonts). The source is the live origin, not a stored artifact: an
-  artifact that was never kept left the carry empty and the smoke failed on the
-  old document's stylesheet. It is best-effort: with nothing live, the release
-  ships only its own assets.
-- **A retired release's hashed files stay fetchable for 7 days.**
-  Before the carry, `archive-retired-static.sh` puts every file of the live
-  release that the new one does not ship (nearly all chunks: their hashes
-  change every build) into the R2 bucket `mention-web-static`, through R2's S3
-  API with the deploy token's own key pair. The bucket's lifecycle rule deletes
-  an object 7 days after its upload (oxy-infra runbook 61), and every upload
-  restarts that count. The shell Worker reads the bucket (binding
-  `RETIRED_STATIC`) only when its own assets miss a `/_expo/static/` or
-  `/assets/` path, so a document up to 7 days old still boots, not just one
-  release back. Best-effort like the carry: a failed upload is a warning.
-- **The post-deploy smoke checks the promise, not a sample of it.**
-  `smoke-frontend.sh` samples the document repeatedly and requires every
-  `/_expo/static/` script and stylesheet any sample names to answer 200, not
-  HTML, and immutable.
 
 ## Health and secrets
 

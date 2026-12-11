@@ -646,10 +646,10 @@
       "editingNotice": "Yayınlanmış bir gönderiyi düzenliyorsun. Süre sınırı yok ve değişikliğin bu gönderinin herkese açık düzeltme geçmişine kaydedilir."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "İş ilanı ekle",
+      "title": "İş ilanı ekle",
+      "loadError": "İş ilanların yüklenemedi",
+      "empty": "{{employer}} henüz iş ilanı yok. Önce İşler panelinden bir ilan oluştur."
     },
     "errors": {
       "publishFailedDetail": "Gönderin yayınlanamadı. {{detail}}",
@@ -686,7 +686,8 @@
       "addMoreOptions": "En fazla 2 seçenek daha ekleyebilirsin",
       "create": "Anket oluştur",
       "minOptions": "En az 2 seçenek gerekli",
-      "question": "Anket sorusu"
+      "question": "Anket sorusu",
+      "option": "Seçenek {{index}}"
     },
     "media": {
       "imageAttached": "Görsel eklendi",
@@ -713,7 +714,10 @@
       "nobody": "Hiç kimse",
       "allowQuotes": "Alıntı gönderilere izin ver",
       "anyoneCanInteract": "Herkes etkileşime geçebilir",
-      "limited": "Etkileşim sınırlı"
+      "limited": "Etkileşim sınırlı",
+      "followers": "Takipçilerin",
+      "following": "Takip ettiğin kişiler",
+      "mentioned": "Bahsettiğin kişiler"
     },
     "audience": {
       "title": "Bu gönderiyi kimler görebilir",
@@ -724,7 +728,32 @@
     "compactLimitHint": "Kısa yanıtlar en fazla {{max}} karakter olabilir. Daha fazla yazmak için düzenleyiciyi genişletin.",
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{max}} karakterden {{count}} karakter",
-    "expand": "Tam düzenleyiciyi aç"
+    "expand": "Tam düzenleyiciyi aç",
+    "mentionSuggestions": "Kişiler",
+    "room": {
+      "title": "Oda oluştur",
+      "type": "Oda türü",
+      "talk": "Sohbet",
+      "talkDesc": "Açık konuşma",
+      "stage": "Sahne",
+      "stageDesc": "Panel tartışması",
+      "broadcast": "Yayın",
+      "broadcastDesc": "Birden çoğa",
+      "titleLabel": "Başlık *",
+      "titlePlaceholder": "Odan ne hakkında?",
+      "topic": "Konu",
+      "description": "Açıklama",
+      "descriptionPlaceholder": "Neler bekleneceğini anlat...",
+      "speakers": "Kimler konuşabilir?",
+      "speakersEveryone": "Herkes",
+      "speakersFollowing": "Takip ettiğin kişiler",
+      "speakersInvited": "Yalnızca davetli konuşmacılar",
+      "record": "Otomatik kayıt",
+      "recordHint": "Oda canlı olduğunda sesi kaydet (en fazla 1 sa, 6 ayda sona erer)",
+      "create": "Oda oluştur",
+      "creating": "Oluşturuluyor...",
+      "createFailed": "Oda oluşturulamadı. Bağlantını ve oturum açtığını kontrol edip tekrar dene."
+    }
   },
   "post": {
     "loadFailed": "Gönderi yüklenemedi",
@@ -732,6 +761,7 @@
     "restrictedNotice": "Bu gönderi moderasyon tarafından kısıtlandı. Diğer kişiler göremez.",
     "threadPosition": "Dizideki {{total}} gönderiden {{index}}. gönderi",
     "viewConversation": "Sohbeti görüntüle",
+    "showThisThread": "Bu diziyi göster",
     "threadContinuation": "Dizinin devamı ({{count}})",
     "repostOptions": "Yeniden paylaşım seçenekleri",
     "repost": "Yeniden paylaş",
@@ -826,10 +856,20 @@
     "inCommunity": "!{{handle}} topluluğunda",
     "sources": "Kaynaklar",
     "imageWithoutAlt": "Görsel",
-    "openPost": "Gönderiyi aç"
+    "openPost": "Gönderiyi aç",
+    "poll": {
+      "ended": "Sona erdi",
+      "active": "Devam ediyor",
+      "votes_one": "{{count}} oy",
+      "votes_other": "{{count}} oy"
+    },
+    "share": {
+      "sharedPost": "{{who}} bir gönderi paylaştı"
+    }
   },
   "navigation": {
     "menu": "Gezinme menüsü",
+    "close": "Gezinmeyi kapat",
     "profile": "Profil"
   },
   "error": {
@@ -960,7 +1000,8 @@
       "posts": "Gönderiler",
       "replies": "Yanıtlar",
       "media": "Medya",
-      "videos": "Videolar",
+      "watch": "İzle",
+      "clips": "Klipler",
       "likes": "Beğeniler",
       "reposts": "Yeniden paylaşımlar",
       "mentions": "Bahsetmeler",
@@ -969,7 +1010,8 @@
       "lists": "Listeler",
       "starter_packs": "Başlangıç paketleri",
       "jobs": "Jobs",
-      "experience": "Deneyim"
+      "experience": "Deneyim",
+      "playlists": "Oynatma listeleri"
     },
     "stats": {
       "posts_one": "Gönderi",
@@ -1049,7 +1091,8 @@
       "share": "Paylaş…",
       "copyLinkFailed": "Bağlantı kopyalanamadı",
       "more": "@{{handle}} için diğer seçenekler",
-      "askAlia": "Alia'ya @{{handle}} hakkında sor"
+      "askAlia": "Alia'ya @{{handle}} hakkında sor",
+      "analytics": "Analizler"
     },
     "allo": {
       "notInstalled": "Allo yüklü değil. @{{handle}} kullanıcısına mesaj göndermek için Allo'yu edinin veya web'de devam edin."
@@ -1064,6 +1107,12 @@
         "subtitle": "Bu hesabın paylaştığı videolar burada görünür."
       }
     },
+    "clips": {
+      "empty": {
+        "title": "Henüz klip yok",
+        "subtitle": "Bu hesabın paylaştığı dikey videolar burada görünecek."
+      }
+    },
     "bio": {
       "readMore": "Daha fazla oku"
     },
@@ -1074,7 +1123,8 @@
     "blocked": "@{{username}} engellendi",
     "feeds": {
       "empty": "Henüz akış yok",
-      "emptyDescription": "Bu hesabın yayımladığı akışlar burada görünür."
+      "emptyDescription": "Bu hesabın yayımladığı akışlar burada görünür.",
+      "untitled": "Başlıksız"
     },
     "lists": {
       "empty": "Henüz liste yok",
@@ -1189,10 +1239,30 @@
       "website": "Web sitesi",
       "trust": "Güven",
       "trustScore": "Güven yüzdesi",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "O (erkek)",
+        "she_her": "O (kadın)",
+        "they_them": "Onlar",
+        "he_they": "O (erkek)/onlar",
+        "she_they": "O (kadın)/onlar",
+        "it_its": "O (nesne)"
+      }
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Henüz oynatma listesi yok",
+        "subtitle": "Bu hesabın herkese açık oynatma listeleri burada görünür."
+      }
+    },
+    "videoSort": {
+      "label": "Videoları sırala",
+      "recent": "En yeni",
+      "popular": "Popüler",
+      "oldest": "En eski"
     }
   },
   "podcast": {
@@ -1224,7 +1294,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "API adresi",
       "systemInfo": "Sistem bilgileri",
-      "title": "Hakkında"
+      "title": "Hakkında",
+      "unknown": "Bilinmiyor"
     },
     "sections": {
       "supportFeedback": "Destek ve geri bildirim"
@@ -1290,6 +1361,12 @@
       "content": "İçerik",
       "showSensitiveContent": "Hassas içeriği göster",
       "showSensitiveContentDesc": "Hassas ve müstehcen gönderiler akışlarında hiçbir zaman görünmez. Yazarın profilinde görünmeye devam eder.",
+      "showFediverse": "Önerilerde Fediverse hesapları",
+      "showFediverseDesc": "Mastodon ve diğer fediverse sunucularındaki hesapları göster",
+      "showAgents": "Önerilerde yapay zekâ ajanları",
+      "showAgentsDesc": "Yapay zekâ destekli bot hesaplarını göster",
+      "showAutomated": "Önerilerde otomatik hesaplar",
+      "showAutomatedDesc": "Zamanlanmış ve akış tabanlı hesapları göster",
       "searchEngines": "Arama motorlarında göster",
       "searchEnginesDesc": "Google gibi arama motorlarının profilini ve gönderilerini sonuçlarında göstermesine izin ver. Kapalıyken Mention'da herkese açık kalmaya devam eder.",
       "showLikes": "Beğenilerimi profilimde göster",
@@ -1382,7 +1459,9 @@
         "section": "Kullanım istatistikleri",
         "title": "Anonim kullanım istatistiklerini paylaş",
         "description": "Bu cihazdan yapılan profil ziyaretlerini ve bağlantı tıklamalarını anonim olarak sayar. Yalnızca günlük toplamlar tutulur, kim olduğunuz asla. Siz açmadıkça kapalıdır."
-      }
+      },
+      "watchHistory": "İzleme geçmişi",
+      "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle"
     },
     "livePresence": {
       "title": "Canlı durumu",
@@ -1451,7 +1530,12 @@
       "notSet": "Ayarlanmadı",
       "linksCount": "{{count}} bağlantı",
       "signInRequired": "Profilini özelleştirmek için giriş yap",
-      "signInRequiredDesc": "Profil düzenini ve vurgu rengini seç."
+      "signInRequiredDesc": "Profil düzenini ve vurgu rengini seç.",
+      "layout": "Profil düzeni",
+      "layoutStandard": "Standart",
+      "layoutStandardDescription": "Üstte bir kapak, profil fotoğrafı onun üzerinde.",
+      "layoutPublication": "Yayın",
+      "layoutPublicationDescription": "Ad ortada, kapak yok. İnsanlar onu, onun için yazanları takip etmeden takip eder."
     },
     "profile": {
       "bio": "Biyografi",
@@ -1512,7 +1596,11 @@
         "mostRecentDesc": "En yeni gönderilere öncelik ver",
         "mostEngagedDesc": "En çok etkileşim alan gönderileri göster",
         "balancedDesc": "Güncel ve ilgi çekici içeriğin dengeli karışımı",
-        "diverseDesc": "Farklı yazar ve konulardan en yüksek çeşitlilik"
+        "diverseDesc": "Farklı yazar ve konulardan en yüksek çeşitlilik",
+        "mostRecent": "En Yeni",
+        "mostEngaged": "En Çok Etkileşim",
+        "balanced": "Dengeli",
+        "diverse": "Çeşitli"
       },
       "resetToDefaults": "Varsayılanlara sıfırla",
       "resetToDefaultsMessage": "Tüm akış ayarları varsayılan değerlerine sıfırlansın mı?",
@@ -1531,7 +1619,15 @@
     "accessibility": {
       "interaction": "Etkileşim",
       "title": "Erişilebilirlik",
-      "media": "Medya"
+      "media": "Medya",
+      "haptics": "Dokunsal geri bildirim",
+      "hapticsDescription": "Etkileşimlerde titreşim",
+      "hapticsUnavailable": "Mobil uygulamada kullanılabilir.",
+      "videoAutoplay": "Videoları otomatik oynat",
+      "videoAutoplayDescription": "Kendi başlattığın videolar her zaman oynar.",
+      "autoplayAlways": "Her zaman",
+      "autoplayWifi": "Yalnızca Wi-Fi'da",
+      "autoplayNever": "Asla"
     },
     "debug": "Hata ayıklama",
     "interests": {
@@ -1581,7 +1677,9 @@
       "sortReplies": "Yanıtları sırala",
       "title": "Konu dizisi tercihleri",
       "treeView": "İç içe ağaç görünümü",
-      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster"
+      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster",
+      "voteStyleHeart": "Kalp",
+      "voteStylePill": "Yukarı/aşağı oy"
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",
@@ -1591,7 +1689,133 @@
     "saveFailed": "Ayarlar kaydedilemedi. Lütfen tekrar deneyin."
   },
   "liveRooms": {
-    "liveBadge": "CANLI"
+    "liveBadge": "CANLI",
+    "topics": {
+      "gaming": "Oyun",
+      "art": "Sanat",
+      "education": "Eğitim",
+      "health": "Sağlık",
+      "culture": "Kültür",
+      "crypto": "Kripto",
+      "ai": "Yapay Zekâ"
+    },
+    "create": {
+      "scheduleMissing": "Odayı planlamak için bir başlangıç zamanı girin.",
+      "startFailed": "Oda oluşturuldu ancak başlatılamadı",
+      "schedule": "Planla (isteğe bağlı)",
+      "schedulePlaceholder": "ör. 2024-03-20 14:00",
+      "startNow": "Şimdi başlat",
+      "scheduleRoom": "Odayı planla"
+    },
+    "insights": {
+      "current": "Şu an",
+      "peak": "Zirve",
+      "totalJoined": "Toplam katılan",
+      "breakdown": "Dağılım",
+      "tags": "Etiketler",
+      "details": "Ayrıntılar",
+      "started": "Başlangıç"
+    },
+    "speakers": "Konuşmacılar",
+    "listeners": "Dinleyiciler",
+    "stream": {
+      "copy": "{{label}} kopyala",
+      "copied": "{{label}} kopyalandı",
+      "started": "Yayın başladı",
+      "startFailed": "Yayın başlatılamadı",
+      "keyFailed": "Yayın anahtarı oluşturulamadı",
+      "urlRequired": "Yayın URL'si gerekli",
+      "infoUpdated": "Yayın bilgileri güncellendi",
+      "infoUpdateFailed": "Yayın bilgileri güncellenemedi",
+      "uploadFailed": "Görsel yüklenemedi",
+      "urlPlaceholder": "Yayın URL'si (m3u8, Icecast vb.)",
+      "rtmpUrl": "RTMP URL'si",
+      "keyLabel": "Yayın anahtarı",
+      "rtmpHint": "Bunları OBS'de veya yayın uygulamanızda kullanın. Yayına başladığınızda ses odada çalınır.",
+      "regenerate": "Anahtarı yeniden oluştur",
+      "generating": "Yayın anahtarı oluşturuluyor...",
+      "infoSection": "Yayın bilgileri (isteğe bağlı)",
+      "cover": "Kapak görseli",
+      "save": "Yayın bilgilerini kaydet",
+      "start": "Yayını başlat",
+      "title": "Yayın kurulumu",
+      "urlTab": "Yayın URL'si",
+      "externalTab": "Harici uygulama",
+      "stopped": "Yayın durduruldu",
+      "stopFailed": "Yayın durdurulamadı",
+      "queueFinished": "Podcast kuyruğu bitti",
+      "skipped": "Sonraki bölüme geçildi",
+      "skipFailed": "Sonraki bölüme geçilemedi",
+      "untitled": "Canlı yayın",
+      "skip": "Sonraki bölüme geç",
+      "stop": "Yayını durdur"
+    },
+    "startFailed": "Oda başlatılamadı",
+    "cannotStart": "Oda başlatılamaz",
+    "settings": {
+      "recordingStarted": "Kayıt başladı",
+      "recordingSaved": "Kayıt kaydedildi",
+      "startRecordingFailed": "Kayıt başlatılamadı",
+      "stopRecordingFailed": "Kayıt durdurulamadı",
+      "deleted": "Oda silindi",
+      "deleteFailed": "Oda silinemedi",
+      "title": "Oda ayarları",
+      "recording": "Kayıt",
+      "recordingNow": "Kaydediliyor (en fazla 1 sa)",
+      "recordingHint": "Tekrar dinlemek için oda sesini kaydet",
+      "stop": "Durdur",
+      "start": "Başlat",
+      "delete": "Odayı sil",
+      "deleteHint": "Bu odayı kalıcı olarak kaldır"
+    },
+    "host": "Sunucu",
+    "speaker": "Konuşmacı",
+    "stopFailed": "Oturum durdurulamadı",
+    "nowLive": "Oda artık canlı!",
+    "collapse": "Daralt",
+    "scheduledBadge": "PLANLANDI",
+    "recBadge": "KAYIT",
+    "endedBadge": "SONA ERDİ",
+    "end": "Bitir",
+    "starting": "Başlatılıyor...",
+    "goLive": "Canlı yayına geç",
+    "micDenied": "Mikrofon erişimi reddedildi. Konuşmak için tarayıcı ayarlarından mikrofon iznini verin.",
+    "listenersCount": "Dinleyiciler ({{count}})",
+    "participantsCount": "Katılımcılar ({{count}})",
+    "requests": "Konuşma istekleri",
+    "approve": "Onayla",
+    "deny": "Reddet",
+    "controls": {
+      "mute": "Sessize al",
+      "unmute": "Sesi aç",
+      "request": "İste",
+      "stream": "Yayın",
+      "leave": "Ayrıl"
+    },
+    "joinLive": "Canlı yayına katıl",
+    "startRoom": "Odayı başlat",
+    "notStarted": "Oda henüz başlamadı",
+    "endRoom": "Odayı bitir",
+    "hasEnded": "Bu oda sona erdi",
+    "endFailed": "Oda bitirilemedi",
+    "peakListeners": "En yüksek dinleyici",
+    "totalJoined": "Toplam katılan",
+    "roomEnded": "Oda sona erdi",
+    "inRoom_one": "Odada {{count}} kişi",
+    "inRoom_other": "Odada {{count}} kişi",
+    "speakingCount_one": "{{count}} kişi konuşuyor",
+    "speakingCount_other": "{{count}} kişi konuşuyor",
+    "listeningCount_one": "{{count}} kişi dinliyor",
+    "listeningCount_other": "{{count}} kişi dinliyor",
+    "listeningWithHost_one": "{{count}} kişi dinliyor · {{host}}",
+    "listeningWithHost_other": "{{count}} kişi dinliyor · {{host}}",
+    "list": {
+      "create": "Oluştur",
+      "empty": "Kullanılabilir oda yok",
+      "emptyDescription": "Canlı bir sesli sohbet başlatmak için oda oluştur ya da sonrası için planla",
+      "liveSubtitle": "Sohbete katıl",
+      "scheduledSubtitle": "Planlanmış odalar"
+    }
   },
   "common": {
     "copied": "Kopyalandı",
@@ -1599,12 +1823,9 @@
       "terms": "Hizmet Koşulları",
       "privacy": "Gizlilik Politikası"
     },
-    "remove": "Kaldır",
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
     "saving": "Kaydediliyor...",
-    "cancel": "İptal",
-    "save": "Kaydet",
     "clear": "Temizle",
     "reset": "Sıfırla",
     "success": "Başarılı",
@@ -1612,15 +1833,10 @@
     "options": "Seçenekler",
     "clearAll": "Tümünü temizle",
     "cleared": "Temizlendi",
-    "edit": "Düzenle",
-    "back": "Geri",
-    "retry": "Tekrar dene",
-    "delete": "Sil",
     "sendFeedback": "Gönder",
     "goBack": "Geri dön",
     "create": "Oluştur",
     "discard": "Vazgeç",
-    "done": "Bitti",
     "follow": "Takip et",
     "following": "Takip ediliyor",
     "send": "Gönder",
@@ -1628,8 +1844,6 @@
     "unknown": "bilinmiyor",
     "someone": "Birisi",
     "close": "Kapat",
-    "add": "Add",
-    "loading": "Loading…",
     "view": "View",
     "actions": "İşlemler",
     "manage": "Yönet",
@@ -1638,8 +1852,14 @@
       "offline": "Bağlantı yok. Ağını kontrol edip tekrar dene."
     },
     "reply": "Yanıtla",
-    "search": "Ara",
-    "showMore": "Daha fazla göster"
+    "showMore": "Daha fazla göster",
+    "moveLeft": "Sola taşı",
+    "moveRight": "Sağa taşı",
+    "searching": "Aranıyor…",
+    "noResults": "Sonuç yok",
+    "invalidDate": "Geçersiz tarih",
+    "openOnWeb": "mention.org’da aç",
+    "comingToApp": "Bu ekran yakında uygulamaya gelecek."
   },
   "fediverse": {
     "sheet": {
@@ -1765,7 +1985,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Yeni gönderi",
-    "communities": "Topluluklar"
+    "communities": "Topluluklar",
+    "chat": "Sohbet"
   },
   "header": {
     "askAlia": "Alia’ya sor"
@@ -1773,7 +1994,8 @@
   "rightBar": {
     "about": "Hakkında",
     "oxyTerms": "Oxy Koşulları",
-    "cookies": "Çerezler"
+    "cookies": "Çerezler",
+    "madeWith": "Oxy™ tarafından 🌎’da ❤️ ile yapıldı."
   },
   "agora": {
     "noParticipants": "Henüz katılımcı yok",
@@ -1808,7 +2030,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Liste"
+      "title": "Liste",
+      "loadError": "Liste yüklenemedi",
+      "notFound": "Liste bulunamadı"
     },
     "tabs": {
       "posts": "Gönderiler",
@@ -1875,7 +2099,14 @@
       "followed": "Takip edilen listeler"
     },
     "signInRequired": "Listeleri kullanmak için giriş yapın",
-    "signInRequiredDesc": "Listeler, birlikte okumak istediğiniz hesapları bir araya getirir. Oluşturduğunuz veya takip ettiğiniz listeler burada görünür."
+    "signInRequiredDesc": "Listeler, birlikte okumak istediğiniz hesapları bir araya getirir. Oluşturduğunuz veya takip ettiğiniz listeler burada görünür.",
+    "untitled": "Adsız liste",
+    "card": {
+      "by": "@{{user}} tarafından liste",
+      "moderationBy": "@{{user}} tarafından moderasyon listesi"
+    },
+    "byName": "{{name}} tarafından liste",
+    "shareTitle": "Bu listeye göz at"
   },
   "feeds": {
     "marketplace": {
@@ -1890,7 +2121,22 @@
         "topics": "Konular",
         "reviews": "Değerlendirmeler"
       },
-      "reviewPlaceholder": "Bu akış hakkında ne düşündüğünü paylaş (isteğe bağlı)"
+      "reviewPlaceholder": "Bu akış hakkında ne düşündüğünü paylaş (isteğe bağlı)",
+      "starsOutOfFive": "5 üzerinden {{rating}} yıldız",
+      "rating": "Puan",
+      "shareMessage": "Mention'da \"{{title}}\" akışına göz at!",
+      "reviewSubmitted": "Değerlendirme gönderildi",
+      "reviewFailed": "Değerlendirme gönderilemedi",
+      "openInfo": "Akış bilgisini aç",
+      "pin": "Akışı sabitle",
+      "unpin": "Akışın sabitlemesini kaldır",
+      "loadMoreReviews": "Daha fazla değerlendirme yükle",
+      "by": "Oluşturan",
+      "reportPrompt": "Bir sorun mu var? Bize bildir.",
+      "report": "Akışı bildir",
+      "reportSubmitted": "Bildirim gönderildi",
+      "stars_one": "{{count}} yıldız",
+      "stars_other": "{{count}} yıldız"
     },
     "builder": {
       "notAllowed": "Bu akışı düzenleyemezsin.",
@@ -1926,7 +2172,8 @@
       "saved": "Akış kaydedildi",
       "saveFailed": "Akış kaydedilemedi",
       "signInRequired": "Akış oluşturmak için giriş yapın",
-      "signInRequiredDesc": "Özel akışlar hesabınıza kaydedilir, böylece onları sabitleyebilir ve paylaşabilirsiniz."
+      "signInRequiredDesc": "Özel akışlar hesabınıza kaydedilir, böylece onları sabitleyebilir ve paylaşabilirsiniz.",
+      "removeAccount": "{{user}} kaldır"
     },
     "untitled": "Akış",
     "title": "Akışlar",
@@ -2163,7 +2410,18 @@
       "subtitle": "Canlı bir sohbet",
       "people_one": "{{count}} kişi paylaşıyor",
       "people_other": "{{count}} kişi paylaşıyor"
-    }
+    },
+    "card": {
+      "by": "@{{user}} tarafından akış",
+      "pinnedBy_one": "{{count}} kullanıcı sabitledi",
+      "pinnedBy_other": "{{count}} kullanıcı sabitledi"
+    },
+    "pinNamed": "{{name}} öğesini sabitle",
+    "unpinNamed": "{{name}} öğesinin sabitlemesini kaldır",
+    "memberCount_one": "{{count}} üye",
+    "memberCount_other": "{{count}} üye",
+    "likeCount_one": "{{count}} beğeni",
+    "likeCount_other": "{{count}} beğeni"
   },
   "starterPacks": {
     "title": "Başlangıç paketleri",
@@ -2184,7 +2442,53 @@
       "newPack": "Yeni başlangıç paketi",
       "loadError": "Başlangıç paketlerin yüklenemedi",
       "toggleFailed": "Bir şeyler ters gitti"
-    }
+    },
+    "form": {
+      "name": "Ad",
+      "namePlaceholder": "ör. Takip edilecek teknoloji insanları",
+      "addAccountsCount": "Hesap ekle ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Başlangıç paketini düzenle",
+      "loadError": "Bu başlangıç paketi yüklenemedi",
+      "notOwner": "Yalnızca kendi başlangıç paketlerini düzenleyebilirsin",
+      "limit": "Bir başlangıç paketi en fazla {{max}} hesap içerebilir",
+      "updated": "Başlangıç paketi güncellendi",
+      "updateFailed": "Başlangıç paketi güncellenemedi",
+      "deleteTitle": "Başlangıç paketi silinsin mi?",
+      "deleteMessage": "Bu işlem paketi kalıcı olarak kaldırır. Geri alınamaz.",
+      "deleteFailed": "Başlangıç paketi silinemedi",
+      "added": "Eklendi",
+      "memberAdded": "{{name}} eklendi",
+      "addMember": "{{name}} ekle",
+      "alreadyAdded": "{{name}} zaten eklendi",
+      "removeMember": "{{name}} kaldır",
+      "descriptionPlaceholder": "Bu başlangıç paketi ne hakkında?",
+      "full": "Bu başlangıç paketi dolu. Başka bir hesap eklemek için birini kaldır.",
+      "membersCount": "Üyeler ({{count}})",
+      "emptyMembers": "Bu başlangıç paketine kişi eklemek için yukarıda ara",
+      "delete": "Başlangıç paketini sil"
+    },
+    "detail": {
+      "title": "Başlangıç Paketi",
+      "accounts": "Bu paketteki hesaplar",
+      "loadError": "Başlangıç paketi yüklenemedi",
+      "joined_one": "{{count}} kişi katıldı",
+      "joined_other": "{{count}} kişi katıldı"
+    },
+    "new": "Yeni",
+    "emptyDescription": "Başkalarının harika hesaplar keşfetmesine yardımcı olmak için bir başlangıç paketi oluştur",
+    "emptyExplore": "İlk başlangıç paketini oluştur ve başkalarının harika hesaplar keşfetmesine yardımcı ol",
+    "card": {
+      "byYou": "Senin başlangıç paketin",
+      "by": "@{{user}} tarafından başlangıç paketi"
+    },
+    "accountCount_one": "{{count}} hesap",
+    "accountCount_other": "{{count}} hesap",
+    "usedBy_one": "{{count}} kişi kullandı",
+    "usedBy_other": "{{count}} kişi kullandı",
+    "spotsLeft_one": "{{count}} yer kaldı",
+    "spotsLeft_other": "{{count}} yer kaldı"
   },
   "moderation": {
     "show": "Göster",
@@ -2322,7 +2626,19 @@
   "report": {
     "contextPlaceholder": "Daha fazla ayrıntı ekle...",
     "failed": "Bildirim gönderilemedi.",
-    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
+    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
+    "chooseReason": "Bildirmek için en az bir neden seç:",
+    "details": "Ek ayrıntılar (isteğe bağlı)",
+    "submit": "Bildirimi gönder",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Nefret söylemi",
+      "harassment": "Taciz veya zorbalık",
+      "misinformation": "Yanlış bilgi",
+      "explicit_content": "Müstehcen içerik",
+      "child_safety": "Çocuk güvenliği",
+      "other": "Diğer"
+    }
   },
   "widgets": {
     "emptyTrends": "Şu anda gündemde konu yok",
@@ -2387,10 +2703,10 @@
       "operatorOnly": "Bu kanalın istatistiklerini yalnızca bir operatör görebilir"
     },
     "writers": {
-      "caption": "Bu kanalın gönderilerinde adını belirttiği kişiler.",
+      "caption": "Bu yayının gönderilerinde adını belirttiği kişiler.",
       "lastWrote": "Son yazdığı: {{time}}",
       "empty": "Henüz yazar yok",
-      "emptyDetail": "Bu kanal, her gönderiyi yazan kişinin adını belirtir. Henüz hiçbir gönderi yayınlanmadı."
+      "emptyDetail": "Bu yayın, her gönderiyi yazan kişinin adını belirtir. Henüz hiçbir gönderi yayınlanmadı."
     },
     "explainer": {
       "title": "Kanallar hakkında",
@@ -2410,7 +2726,8 @@
       "back": "Geri",
       "done": "Anladım",
       "cancel": "İptal"
-    }
+    },
+    "mentionChannels": "Mention kanalları"
   },
   "labelers": {
     "by": "hazırlayan",
@@ -2534,6 +2851,9 @@
   "replyPreferences": {
     "linear": "Düz",
     "replySorting": "Yanıt sıralaması",
+    "sortTop": "Önce öne çıkan yanıtlar",
+    "sortOldest": "Önce en eski yanıtlar",
+    "sortNewest": "Önce en yeni yanıtlar",
     "showRepliesAs": "Yanıtları şöyle göster",
     "threaded": "İç içe"
   },
@@ -2959,6 +3279,14 @@
     "unsave": "Kaydedilenlerden çıkar",
     "share": "Paylaş",
     "sendInAllo": "Allo'da gönder",
+    "askAlia": "Alia'ya bu video hakkında sor",
+    "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})",
+    "fromAuthor": "{{name}} tarafından",
+    "related": "İlgili",
+    "followerCount_one": "{{formattedCount}} takipçi",
+    "followerCount_other": "{{formattedCount}} takipçi",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "Sana özel",
       "following": "Takip ediliyor"
@@ -3104,7 +3432,8 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri"
+      "starterPacks": "Başlangıç paketleri",
+      "videos": "Videolar"
     },
     "sections": {
       "posts": "Gönderiler",
@@ -3113,7 +3442,8 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri"
+      "starterPacks": "Başlangıç paketleri",
+      "videos": "Videolar"
     },
     "external": {
       "follow": "Takip et",
@@ -3129,6 +3459,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}} profiline git",
       "completeOperator": "{{prefix}}: işlecini tamamla"
+    },
+    "videoFilters": {
+      "title": "Filtreler",
+      "active": "Uygulanan filtreler",
+      "uploadDate": "Yükleme tarihi",
+      "duration": "Süre",
+      "orientation": "Yön",
+      "sortBy": "Sıralama ölçütü",
+      "anyTime": "Her zaman",
+      "anyDuration": "Her süre",
+      "anyOrientation": "Her yön",
+      "short": "4 dakikadan kısa",
+      "medium": "4-20 dakika",
+      "long": "20 dakikadan uzun",
+      "hour": "Son bir saat",
+      "today": "Bugün",
+      "week": "Bu hafta",
+      "month": "Bu ay",
+      "year": "Bu yıl",
+      "relevance": "Alaka düzeyi",
+      "date": "Yükleme tarihi",
+      "views": "Görüntülenme sayısı",
+      "landscape": "Yatay",
+      "vertical": "Dikey"
     }
   },
   "connections": {
@@ -3155,7 +3509,8 @@
     "trendHidden": "Gündem gizlendi",
     "roomHidden": "Oda gizlendi",
     "linkCopied": "Bağlantı panoya kopyalandı",
-    "shareFailed": "Paylaşılamadı. Lütfen tekrar dene."
+    "shareFailed": "Paylaşılamadı. Lütfen tekrar dene.",
+    "moreOptions": "Diğer seçenekler"
   },
   "user": {
     "unknown": "Bilinmeyen kullanıcı"
@@ -3332,6 +3687,56 @@
     "title": "Kategoriler",
     "primary": "Birincil"
   },
+  "accounts": {
+    "accountCategory": {
+      "news": "Haberler",
+      "politics": "Siyaset ve politika",
+      "business": "İş dünyası",
+      "startup": "Girişimler ve girişimcilik",
+      "finance": "Finans ve yatırım",
+      "crypto": "Kripto ve web3",
+      "marketplace": "Pazar yeri ve ilanlar",
+      "retail": "Perakende ve e-ticaret",
+      "real_estate": "Gayrimenkul",
+      "agency": "Emlak ofisi",
+      "landlord": "Ev sahipliği ve mülk yönetimi",
+      "cooperative": "Konut kooperatifi",
+      "architecture": "Mimarlık ve inşaat",
+      "technology": "Teknoloji",
+      "software": "Yazılım ve geliştirme",
+      "ai": "Yapay zekâ ve makine öğrenimi",
+      "security": "Güvenlik ve gizlilik",
+      "automation": "Otomasyon ve araçlar",
+      "science": "Bilim ve araştırma",
+      "education": "Eğitim ve öğretim",
+      "books": "Kitaplar ve yazarlık",
+      "health": "Sağlık ve tıp",
+      "fitness": "Fitness ve sağlıklı yaşam",
+      "sports": "Spor",
+      "gaming": "Oyun ve e-spor",
+      "music": "Müzik",
+      "film": "Film ve TV",
+      "podcast": "Podcast ve ses",
+      "art": "Sanat ve tasarım",
+      "photography": "Fotoğrafçılık",
+      "comedy": "Komedi",
+      "food": "Yeme ve içme",
+      "travel": "Seyahat ve mekânlar",
+      "fashion": "Moda ve güzellik",
+      "home_garden": "Ev ve bahçe",
+      "diy": "Kendin yap ve üretim",
+      "automotive": "Otomobil ve sürüş",
+      "animals": "Hayvanlar ve evcil hayvanlar",
+      "family": "Aile ve ebeveynlik",
+      "nonprofit": "Kâr amacı gütmeyen ve yardım kuruluşları",
+      "government": "Devlet ve kamu sektörü",
+      "community": "Yerel topluluk",
+      "activism": "Aktivizm ve savunuculuk",
+      "environment": "Çevre ve sürdürülebilirlik",
+      "religion": "Din ve maneviyat",
+      "other": "Diğer"
+    }
+  },
   "camera": {
     "permissionTitle": "Let Mention use the camera",
     "permissionBody": "Photos and videos you take here are only posted when you choose to.",
@@ -3358,7 +3763,9 @@
     "publishFailed": "Paylaşım doğrulanamadı. Tekrar denemeden önce gönderilerinizi kontrol edin. Çekiminiz hâlâ burada.",
     "preparing": "Hazırlanıyor…",
     "recordingFailed": "Kayıt başarısız oldu. Lütfen tekrar deneyin.",
-    "open": "Kamerayı aç"
+    "open": "Kamerayı aç",
+    "stopRecording": "Kaydı durdur",
+    "shutterVideo": "Fotoğraf için dokun, video için basılı tut"
   },
   "jobs": {
     "detail": {
@@ -3495,6 +3902,7 @@
       "backToEdit": "Edit",
       "submit": "Submit application",
       "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "signInRequired": "Başvurmak için giriş yap",
       "addLink": "Add a link",
       "attachResume": "Attach a resume",
       "review": "Review and submit"
@@ -3521,7 +3929,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "İş ilanı yayınlamak için giriş yapın",
-    "signInRequiredDesc": "İş ilanları, yönettiğiniz bir kuruluş veya proje hesabı tarafından yayınlanır."
+    "signInRequiredDesc": "İş ilanları, yönettiğiniz bir kuruluş veya proje hesabı tarafından yayınlanır.",
+    "workplace": {
+      "onsite": "Ofiste",
+      "hybrid": "Hibrit",
+      "remote": "Uzaktan"
+    },
+    "employment": {
+      "fullTime": "Tam zamanlı",
+      "partTime": "Yarı zamanlı",
+      "contract": "Sözleşmeli",
+      "temporary": "Geçici",
+      "internship": "Staj",
+      "volunteer": "Gönüllü",
+      "perDiem": "Günlük",
+      "other": "Diğer"
+    },
+    "interval": {
+      "hour": "Saat",
+      "day": "Gün",
+      "week": "Hafta",
+      "month": "Ay",
+      "year": "Yıl"
+    },
+    "salary": {
+      "upTo": "En fazla {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Dolandırıcılık",
+      "discriminatory": "Ayrımcı",
+      "alreadyFilled": "Pozisyon zaten dolu",
+      "duplicate": "Yinelenen ilan",
+      "misleading": "Yanıltıcı bilgi",
+      "other": "Diğer"
+    },
+    "status": {
+      "paused": "Duraklatıldı",
+      "closed": "Kapalı",
+      "expired": "Süresi doldu",
+      "draft": "Taslak"
+    }
   },
   "notFound": {
     "title": "Bu sayfa mevcut değil",
@@ -3549,37 +3996,37 @@
     "free": "Ücretsiz"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending"
+    "title": "Etkinlik",
+    "loading": "Etkinlik yükleniyor…",
+    "unavailable": "Bu etkinlik kullanılamıyor.",
+    "retry": "Tekrar dene",
+    "cancelled": "Bu etkinlik iptal edildi.",
+    "signIn": "Kaydolmak için oturum aç",
+    "privacy": "Katılım varsayılan olarak gizlidir. Düzenleyenler katılımcı listesinin tamamını görebilir.",
+    "public": "Beni herkese açık göster",
+    "visible": "Katılımın herkese açık.",
+    "private": "Katılımın gizli.",
+    "saveVisibility": "Görünürlük tercihini kaydet",
+    "register": "Kaydol",
+    "withdraw": "Katılımımı iptal et",
+    "fullRoster": "Tüm katılımcıları gör (yalnızca düzenleyenler)",
+    "publicRoster": "Herkese açık katılımcıları gör",
+    "rosterFailed": "Katılımcılar yüklenemedi.",
+    "attendee": "Katılımcı",
+    "privateLabel": "Gizli",
+    "more": "Daha fazla yükle",
+    "edit": "Etkinliği düzenle",
+    "cancel": "Etkinliği iptal et",
+    "cancelWarning": "İptal kalıcıdır. Katılımcılara bildirilecek.",
+    "confirmCancel": "İptali onayla",
+    "keep": "Etkinliği koru",
+    "failed": "Kaydedilemedi. Etkinlik dolu, kapalı ya da değişmiş olabilir. Yenileyip tekrar dene.",
+    "noticeUpdated": "katıldığın bir etkinliği güncelledi",
+    "noticeCancelled": "katıldığın bir etkinliği iptal etti",
+    "capacity": "Kapasite (sınırsız için boş bırak)",
+    "manage": "Etkinlik ayrıntılarını ve katılımı yönet",
+    "attendance_one": "{{count}} katılımcı",
+    "attendance_other": "{{count}} katılımcı"
   },
   "safety": {
     "contentUnavailable": "Bu içerik kullanılamıyor",
@@ -3639,7 +4086,11 @@
       "starterPacks": "Başlangıç paketleri"
     },
     "trending": {
-      "title": "Şu anda gündemde"
+      "title": "Şu anda gündemde",
+      "empty": "Gündemde konu yok",
+      "yesterday": "Dün",
+      "dayTrends_one": "{{date}} · {{count}} gündem",
+      "dayTrends_other": "{{date}} · {{count}} gündem"
     }
   },
   "discovery": {
@@ -3661,7 +4112,10 @@
       "valueProp": "Tek hesapla Mention'daki ve tüm fediverse'teki kişileri takip edin.",
       "subtitle": "Dünyada şu anda neler olduğunu gör.",
       "title": "Mention'a giriş yap",
-      "withOxy": "Oxy ile giriş yap"
+      "withOxy": "Oxy ile giriş yap",
+      "commonsMissing": "Commons yok mu? Oxy kimliğinizle giriş yapmak için uygulamayı edinin.",
+      "failed": "Giriş yapamadık. Tekrar deneyin.",
+      "signOutFailed": "Çıkış yapamadık. Tekrar deneyin."
     },
     "banner": {
       "continueWithOxy": "Oxy ile devam et",
@@ -3691,14 +4145,38 @@
       "loadError": "Başlangıç paketleri yüklenemedi.",
       "signInToFollow": "Bir başlangıç paketini takip etmek için giriş yap.",
       "followAll": "Tümünü takip et",
-      "followingAll": "Tümünü takip ediyorsun"
+      "followingAll": "Tümünü takip ediyorsun",
+      "followNamed": "{{name}} adlı kişiyi takip et",
+      "peopleError": "Öneriler yüklenemedi.",
+      "packMembers_one": "{{count}} hesap",
+      "packMembers_other": "{{count}} hesap",
+      "selected_one": "{{count}} kişi takip edilecek",
+      "selected_other": "{{count}} kişi takip edilecek"
     },
     "profile": {
       "title": "Sana özel yap",
       "description": "İnsanlar kimi takip ettiğini bilsin diye bir fotoğraf ve biyografi ekle.",
       "heading": "Profilin",
       "body": "Bir fotoğraf ve kısa bir biyografi, insanların seni geri takip etmesine yardımcı olur. İstediğin zaman Ayarlar'dan değiştirebilirsin.",
-      "edit": "Profili düzenle"
+      "edit": "Profili düzenle",
+      "bioPlaceholder": "Biyografin burada görünecek.",
+      "photoSet": "Eklendi"
+    },
+    "notNow": "Şimdi değil",
+    "preview": "Önizleme",
+    "peek": {
+      "title": "Şimdilik akışın",
+      "empty": "Akışının şekillendiğini görmek için bir konu seç.",
+      "none": "Bu konularda henüz gönderi yok. Başka bir konu dene."
+    },
+    "done": {
+      "title": "Her şey hazır",
+      "body": "Akışın hazır. İlgi alanlarını ve kimi takip ettiğini istediğin zaman değiştirebilirsin.",
+      "cta": "Akışıma git",
+      "topics_one": "{{count}} konu",
+      "topics_other": "{{count}} konu",
+      "people_one": "{{count}} kişi",
+      "people_other": "{{count}} kişi"
     }
   },
   "privateMentions": {
@@ -3808,5 +4286,606 @@
       "reportsError": "Raporlar şu anda yüklenemedi.",
       "unavailable": "Bu bilgi mevcut değil."
     }
+  },
+  "stories": {
+    "actionFailed": "Bu işlem tamamlanamadı. Tekrar dene.",
+    "close": "Kapat",
+    "create": {
+      "add": "Ekle",
+      "badLink": "Bu bir bağlantıya benzemiyor",
+      "change": "Değiştir",
+      "closeFriends": "Yalnızca yakın arkadaşlar",
+      "failed": "Hikayen paylaşılamadı. Tekrar dene.",
+      "gallery": "Galeri",
+      "link": "Bağlantı ekle",
+      "linkField": "ornek.com",
+      "mention": "Birinden bahset",
+      "mentionSearch": "Kişi ara",
+      "preview": "Hikayen",
+      "removeHint": "Kaldırmak için bir bahsetmeye veya bağlantıya dokun",
+      "share": "Paylaş",
+      "shared": "Hikayen yayında",
+      "sharing": "Paylaşılıyor…",
+      "text": "Metin",
+      "title": "Yeni hikaye",
+      "words": "Sözlerin",
+      "wordsPlaceholder": "Yazmaya başla…",
+      "cardHint": "Taşımak için sürükle, boyutlandırmak için sıkıştır",
+      "face": {
+        "modern": "Modern",
+        "strong": "Güçlü",
+        "serif": "Serif",
+        "typewriter": "Daktilo",
+        "neon": "Neon",
+        "classic": "Klasik"
+      },
+      "plateSolid": "Dolu arka plan",
+      "plateTranslucent": "Yarı saydam arka plan",
+      "plateNone": "Arka plan yok",
+      "alignStart": "Başa hizalı",
+      "alignEnd": "Sona hizalı",
+      "alignCenter": "Ortalı",
+      "done": "Bitti",
+      "textSize": "Boyut",
+      "sticker": {
+        "location": "Konum",
+        "mention": "@bahset",
+        "music": "Müzik",
+        "photo": "Fotoğraf",
+        "gif": "GIF",
+        "addYours": "Sıra sende",
+        "frames": "Çerçeveler",
+        "reveal": "Göster",
+        "addYoursMusic": "Müzikle sıra sende",
+        "questions": "Sorular",
+        "avatar": "Avatar",
+        "addYoursTemplates": "Sıra sende şablonları",
+        "emoji": "Emoji tepkisi",
+        "poll": "Anket",
+        "link": "Bağlantı",
+        "slider": "Emoji kaydırıcı",
+        "hashtag": "#etiket",
+        "countdown": "Geri sayım",
+        "sticker": "Çıkartma"
+      },
+      "oneOfEach": "Bir hikâyede bunlardan yalnızca biri olabilir",
+      "noAvatar": "Önce bir profil fotoğrafı ekle",
+      "gifs": "GIF'ler",
+      "stickers": "Çıkartmalar",
+      "traySearch": "Ara",
+      "pollOptions": "Ankete iki ile dört arasında seçenek ekle",
+      "countdownWhen": "Bir ad ver ve ileri bir zaman seç",
+      "placeSearch": "Yer ara",
+      "noPlaces": "Yer bulunamadı",
+      "noPeople": "Kimse bulunamadı",
+      "prompt": "Çağrı",
+      "addYoursMusicPlaceholder": "Yazın şarkısını ekle",
+      "songStart": "Başlangıç",
+      "otherSong": "Başka şarkı seç",
+      "songSearch": "Müzik ara",
+      "noSongs": "Şarkı bulunamadı",
+      "stopSnippet": "Durdur",
+      "playSnippet": "Çal",
+      "pollQuestion": "Soru",
+      "pollQuestionPlaceholder": "Bir soru sor…",
+      "pollOption": "Seçenek {n}",
+      "pollAdd": "Seçenek ekle",
+      "sliderQuestion": "Soru",
+      "sliderPlaceholder": "Bir soru sor…",
+      "countdownName": "Geri sayım adı",
+      "countdownPlaceholder": "Lansman günü",
+      "countdownDay": "Gün",
+      "camera": "Kamera",
+      "frameCaption": "Açıklama",
+      "frameCaptionPlaceholder": "Açıklama yaz",
+      "hashtagPlaceholder": "#etiket",
+      "questionPrompt": "Soru",
+      "questionPlaceholder": "Bana bir soru sor",
+      "addYoursPlaceholder": "Şu an ne gördüğünü göster",
+      "templatePlaceholder": "Kendine göre yap",
+      "templateHint": "Katılanlar bu hikâyenin düzeniyle başlar",
+      "revealPrompt": "Çağrı",
+      "revealPlaceholder": "Bil bakalım bu ne 👀",
+      "revealHint": "Biri sana mesaj gönderene kadar hikâyen bulanık kalır",
+      "full": "Bu hikâyeye bunlardan daha fazla eklenemez",
+      "draftSaved": "Taslak kaydedildi",
+      "discardTitle": "Bu hikâye silinsin mi?",
+      "discardMessage": "Sonra bitirmek için taslak olarak kaydet.",
+      "discard": "Sil",
+      "keepEditing": "Düzenlemeye devam et",
+      "ground": "Rengi değiştir",
+      "removeMedia": "Resmi kaldır",
+      "draw": "Çiz",
+      "saveDraft": "Taslağı kaydet",
+      "yourStory": "Hikâyen",
+      "draftRestored": "Taslağın geri geldi",
+      "brush": {
+        "marker": "Keçeli kalem",
+        "highlighter": "Fosforlu kalem",
+        "neon": "Neon",
+        "eraser": "Silgi",
+        "pen": "Kalem"
+      },
+      "drawSurface": "Hikâyene çiz",
+      "undo": "Geri al",
+      "brushWidth": "Fırça boyutu",
+      "allStickers": "Tüm çıkartmalar",
+      "faces": "Yazı tipleri",
+      "colours": "Renkler",
+      "shareTitle": "Şurada paylaş",
+      "yourStoryDetail": "Hikayelerini gören herkes",
+      "closeFriendsDetail": "Yalnızca Yakın Arkadaşlar listendeki kişiler",
+      "save": "Kaydet",
+      "more": "Diğer",
+      "fewerTools": "Daha az araç göster",
+      "moreTools": "Daha fazla araç göster",
+      "mentionShort": "Bahset",
+      "closeFriendsShort": "Yakın arkadaşlar",
+      "dropOnlyMedia": "Bir fotoğraf veya video bırak",
+      "effects": "Efektler",
+      "saveToPhotos": "Kaydet",
+      "saveFailed": "Hikayen kaydedilemedi",
+      "savedToPhotos": "Fotoğraflarına kaydedildi",
+      "addCaption": "Açıklama ekle…"
+    },
+    "delete": {
+      "message": "Herkes için kaldırılacak.",
+      "title": "Bu hikaye silinsin mi?"
+    },
+    "highlight": {
+      "archiveEmpty": "Henüz hikaye yok",
+      "archiveEmptyDesc": "Paylaştığın hikayeler süreleri dolduktan sonra burada kalır; öne çıkanlara eklemeye hazır.",
+      "cover": "Kapak",
+      "coverUpload": "Bir görsel seç",
+      "delete": "Öne çıkanı sil",
+      "deleteLastMessage": "Bu, öne çıkandaki tek hikaye; bu yüzden öne çıkan silinecek. Hikaye arşivinde kalır.",
+      "deleteMessage": "Hikayeleri arşivinde kalır.",
+      "deleteTitle": "Bu öne çıkan silinsin mi?",
+      "edit": "Öne çıkanı düzenle",
+      "newTitle": "Yeni öne çıkan",
+      "next": "İleri",
+      "remove": "Öne çıkandan kaldır",
+      "removeMessage": "Arşivinde kalır.",
+      "removeTitle": "Bu hikaye öne çıkandan kaldırılsın mı?",
+      "saveFailed": "Öne çıkan kaydedilemedi. Tekrar dene.",
+      "selected": "{count} seçildi",
+      "titleLabel": "Başlık"
+    },
+    "highlightLabel": "{title}, öne çıkan",
+    "highlightNew": "Yeni",
+    "highlightNewLabel": "Yeni öne çıkan",
+    "highlights": "Öne Çıkanlar",
+    "like": "Beğen",
+    "liked": "Beğenildi",
+    "live": "CANLI",
+    "loading": "Hikayeler yükleniyor",
+    "menu": {
+      "delete": "Hikayeyi sil",
+      "mute": "Hikayeleri sessize al"
+    },
+    "more": "Daha fazla",
+    "mute": "Sesi kapat",
+    "muted": "Bu kişinin hikayelerini artık tepside görmeyeceksin",
+    "next": "Sonraki hikaye",
+    "noViewers": "Bu hikayeyi henüz kimse görmedi",
+    "now": "şimdi",
+    "pick": "Hikayeler",
+    "position": "Hikaye {index}/{count}",
+    "previous": "Önceki hikaye",
+    "react": "Tepki ver",
+    "reactionSent": "Tepki gönderildi",
+    "replySent": "Yanıt özel olarak gönderildi",
+    "seenBy": "{count} kişi gördü",
+    "send": "Gönder",
+    "sendMessage": "Mesaj gönder",
+    "share": "Paylaş",
+    "story": "Hikaye",
+    "tileLabel": "{name} hikayesi",
+    "tray": "Hikayeler",
+    "unlike": "Beğenmekten vazgeç",
+    "unmute": "Sesi aç",
+    "unseenLabel": "{name} hikayesi, görülmedi",
+    "viewer": "Hikayeler",
+    "yours": "Hikayen",
+    "addToStory": "Hikayene ekle",
+    "watchFullClip": "Klibin tamamını izle",
+    "viewPost": "Gönderiyi görüntüle",
+    "sharedUnavailable": "Bu klip kullanılamıyor",
+    "openShared": "Klibi aç",
+    "camera": {
+      "explainTitle": "Hikâyende bir anı paylaş",
+      "explainMessage": "Mention, hikâyen için fotoğraf çekmek üzere kameranı kullanır. Deklanşöre basana kadar hiçbir şey kaydedilmez.",
+      "allow": "Kameraya izin ver",
+      "gallery": "Galeriden seç",
+      "blockedTitle": "Kamera erişimi kapalı",
+      "blockedMessage": "Telefonunun ayarlarından Mention'ın kamerayı kullanmasına izin ver ya da galeriden bir fotoğraf seç.",
+      "openSettings": "Ayarları aç",
+      "signInTitle": "Hikâye paylaşmak için giriş yap",
+      "signInMessage": "Hikâyelerin seni takip edenlere ulaşır.",
+      "signIn": "Giriş yap",
+      "title": "Hikâye kamerası",
+      "close": "Kamerayı kapat",
+      "torch": "Fener",
+      "shutter": "Fotoğraf çek",
+      "flip": "Kamerayı değiştir",
+      "flashOn": "Flaş açık",
+      "flashAuto": "Flaş otomatik",
+      "flashOff": "Flaş kapalı",
+      "settings": "Kamera ayarları",
+      "create": "Oluştur",
+      "layout": "Düzen",
+      "handsFree": "Eller serbest",
+      "railLess": "Daha az araç",
+      "railMore": "Daha fazla araç",
+      "layoutCount": "{count} fotoğraf",
+      "modeClip": "KLİP",
+      "modeLive": "CANLI",
+      "modeStory": "HİKAYE",
+      "frontFirst": "Ön kamerayla başla",
+      "frontFirstDetail": "Kamera sana dönük açılır",
+      "recordSound": "Ses kaydet",
+      "recordSoundDetail": "Deklanşöre basılı tutarak çektiğin videolar sesini korur",
+      "haptics": "Titreşim",
+      "hapticsDetail": "Bir çıkartma yerine oturduğunda hafif bir dokunuş",
+      "backToCamera": "Kamera",
+      "addToStory": "Hikayeye ekle",
+      "recents": "Son eklenenler",
+      "boomerang": "Bumerang",
+      "loopFailed": "Bumerangın oluşturulamadı. Tekrar dene."
+    },
+    "sticker": {
+      "reveal": "Göster",
+      "frames": "Çerçeveler",
+      "addYours": "Sıra sende",
+      "poll": "Anket",
+      "questions": "Sorular",
+      "slider": "Emoji kaydırıcı",
+      "countdown": "Geri sayım",
+      "askMe": "Bana bir soru sor"
+    },
+    "attribution": "Mention'dan {sticker}",
+    "addYoursApp": "Mention uygulamasından katıl",
+    "answer": {
+      "field": "Yanıtın",
+      "placeholder": "Bir şey yaz…",
+      "private": "Yanıtını yalnızca o kişi görür, paylaşmadıkça."
+    },
+    "responses": {
+      "title": "Yanıtlar · {count}",
+      "share": "Paylaş",
+      "hide": "Gizle",
+      "none": "Henüz yanıt yok"
+    },
+    "addYours": {
+      "count": "{count} kişi katıldı · başlatan {name}",
+      "none": "İlk katılan sen ol"
+    },
+    "answerSent": "Yanıt gönderildi",
+    "reminderSet": "Bittiğinde sana hatırlatacağız",
+    "liveSetup": {
+      "titleNeeded": "Canlı yayına geçmek için bir başlık ekle",
+      "everyone": "Herkes",
+      "followers": "Takip ettiğin kişiler",
+      "invited": "Davetliler",
+      "addTitle": "Başlık ekle…",
+      "whoSpeaks": "Kimler konuşabilir",
+      "goLive": "Canlı yayına geç",
+      "audioRoom": "Canlı yayının bir sesli oda"
+    }
+  },
+  "videoUpload": {
+    "signIn": "Video yüklemek için giriş yap",
+    "signInDesc": "Video yükleyip yayınlamak için giriş yapman gerekiyor.",
+    "pickTitle": "Video yükle",
+    "pickDescription": "Dikey videolar Klipler sekmesinde, yatay videolar İzle sekmesinde görünür. Videon, yayınlayana kadar gizli kalır.",
+    "pickFailed": "Dosya seçici açılamadı",
+    "notVideo": "Bir video dosyası seç",
+    "preview": "Videon",
+    "preparing": "Hazırlanıyor… {{percent}}",
+    "sending": "Yükleniyor… {{percent}}",
+    "checking": "Yükleme kontrol ediliyor…",
+    "done": "Yükleme tamamlandı",
+    "progress": "Yükleme ilerlemesi",
+    "cancel": "Yüklemeyi iptal et",
+    "retry": "Tekrar dene",
+    "failed": "Yükleme durdu. Devam ettirmek için tekrar dene.",
+    "quotaExceeded": "Oxy depolama alanın dolu. Biraz yer aç ve tekrar dene.",
+    "tooLarge": "Bu video yüklenemeyecek kadar büyük.",
+    "blocked": "Bu video yüklenemez.",
+    "unreadable": "Bu dosya okunamıyor. Başka bir video seç.",
+    "titlePlaceholder": "Videonu anlatan bir başlık ekle",
+    "descriptionPlaceholder": "İzleyicilere videonu anlat",
+    "chaptersHint": "Videoyu bölümlere ayırmak için zaman damgalarını 0:00’dan başlayarak (“0:00 Giriş”) her biri ayrı bir satırda olacak şekilde ekle.",
+    "toClips": "Dikey video: Klipler sekmesinde görünecek.",
+    "toWatch": "Yatay video: İzle sekmesinde görünecek.",
+    "visibility": "Kimler izleyebilir",
+    "followers": "Takipçiler",
+    "onlyMe": "Yalnızca ben",
+    "thumbnail": "Küçük resim, Oxy’nin videondan aldığı bir karedir.",
+    "discardTitle": "Bu videodan vazgeçilsin mi?",
+    "discardMessage": "Yükleme durur ve yazdıkların kaybolur.",
+    "keepEditing": "Düzenlemeye devam et",
+    "published": "Video yayınlandı. İşleniyor; kısa süre içinde tam kalitede oynatılacak.",
+    "processing": "İşleniyor…",
+    "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak.",
+    "coverFailed": "Kapak ayarlanamadı: video otomatik kapağını korur",
+    "cover": "Kapak",
+    "coverFrame": "Kapak karesi",
+    "coverAutomatic": "Bir kare seçene kadar otomatik",
+    "coverChosen": "Bu kare kapak"
+  },
+  "watch": {
+    "watchLater": "Daha sonra izle",
+    "playlists": {
+      "public": "Herkese açık",
+      "unlisted": "Liste dışı",
+      "private": "Gizli",
+      "noVideos": "Video yok",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
+    },
+    "bell": {
+      "failed": "Bildirimler değiştirilemedi. Tekrar deneyin.",
+      "on": "{{name}} yeni gönderi paylaştığında bildirim alacaksınız",
+      "off": "{{name}} bildirimleri kapalı",
+      "turnOff": "Yeni gönderi bildirimlerini kapat",
+      "turnOn": "Yeni gönderilerden haberdar ol"
+    },
+    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala",
+    "replies": {
+      "pinnedBy": "{{name}} tarafından sabitlendi",
+      "heartedBy": "{{name}} kalp verdi",
+      "pin": "Sabitle",
+      "unpin": "Sabitlemeyi kaldır",
+      "heart": "Kalp ver",
+      "removeHeart": "Kalbi kaldır",
+      "pinFailed": "Yanıt sabitlenemedi. Tekrar deneyin.",
+      "heartFailed": "Kalp değiştirilemedi. Tekrar deneyin."
+    },
+    "save": {
+      "title": "Videoyu şuraya kaydet…",
+      "added": "{{name}} listesine kaydedildi",
+      "removed": "{{name}} listesinden kaldırıldı",
+      "failed": "Video kaydedilemedi. Tekrar deneyin.",
+      "loadFailed": "Oynatma listeleriniz yüklenemedi",
+      "newPlaylist": "Yeni oynatma listesi",
+      "create": "Oluştur",
+      "createFailed": "Oynatma listesi oluşturulamadı. Tekrar deneyin."
+    },
+    "queue": {
+      "next": "Sıradaki: {{title}}"
+    },
+    "playlist": {
+      "title": "Oynatma listesi",
+      "playAll": "Tümünü oynat",
+      "shuffle": "Karıştır",
+      "edit": "Oynatma listesini düzenle",
+      "delete": "Oynatma listesini sil",
+      "deleteTitle": "Bu oynatma listesi silinsin mi?",
+      "deleteMessage": "Oynatma listesi herkes için silinir. Videolar kalır.",
+      "empty": "Bu oynatma listesinde henüz video yok",
+      "failed": "Bu oynatma listesi değiştirilemedi. Tekrar dene.",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "remove": "{{name}} listesinden kaldır",
+      "titleField": "Başlık",
+      "visibility": "Görünürlük",
+      "unavailable": "Bu oynatma listesi kullanılamıyor",
+      "unavailableDetail": "Gizli olabilir ya da silinmiş."
+    },
+    "home": {
+      "continue": "İzlemeye devam et"
+    },
+    "player": {
+      "volume": "Ses düzeyi",
+      "exitFullscreen": "Tam ekrandan çık",
+      "pictureInPicture": "Pencere içinde pencere",
+      "exitPictureInPicture": "Pencere içinde pencereden çık",
+      "playbackSpeed": "Oynatma hızı",
+      "settings": "Ayarlar",
+      "captions": "Altyazılar",
+      "off": "Kapalı",
+      "chapters": "Bölümler",
+      "autoplay": "Otomatik oynat",
+      "upNext": "Sıradaki",
+      "replay": "Tekrar izle",
+      "playNow": "Şimdi oynat",
+      "quality": "Kalite",
+      "auto": "Otomatik",
+      "loop": "Döngü",
+      "sleepTimer": "Uyku zamanlayıcısı",
+      "endOfVideo": "Videonun sonu"
+    },
+    "transcript": {
+      "title": "Transkript",
+      "language": "Transkript dili",
+      "failed": "Transkript yüklenemedi",
+      "noMatches": "Aramanızla eşleşen satır yok",
+      "search": "Transkriptte ara",
+      "seek": "{{time}} itibarıyla oynat"
+    },
+    "embed": {
+      "sensitive": "Bu video hassas olarak işaretlendi.",
+      "unavailable": "Bu video kullanılamıyor.",
+      "watchOnMention": "Mention’da izle",
+      "openOnMention": "Mention’da aç"
+    },
+    "captions": {
+      "auto": "{{language}} (otomatik)"
+    },
+    "library": {
+      "failed": "Geçmişin değiştirilemedi. Tekrar dene.",
+      "pausedNote": "İzleme geçmişin duraklatıldı. İzlediğin videolar eklenmez ve kaldığın yerden devam etmez.",
+      "resume": "İzleme geçmişini aç",
+      "pause": "İzleme geçmişini duraklat",
+      "clearAll": "Tüm izleme geçmişini temizle",
+      "historyEmptyTitle": "Henüz izleme geçmişi yok",
+      "historyEmpty": "İzlediğin videolar burada görünür.",
+      "remove": "İzleme geçmişinden kaldır",
+      "history": "Geçmiş",
+      "clearMessage": "İzlediğin tüm videolar kaldırılır ve hiçbiri kaldığın yerden devam etmez.",
+      "clear": "Temizle",
+      "clearTitle": "Tüm izleme geçmişi temizlensin mi?",
+      "pauseMessage": "Duraklatılmışken izlediğin videolar geçmişe eklenmez ve kaldığın yerden devam etmez.",
+      "pauseConfirm": "Duraklat",
+      "signedOut": "İzlediklerini takip et",
+      "pauseTitle": "İzleme geçmişi duraklatılsın mı?"
+    }
+  },
+  "colorPreset": {
+    "teal": "Deniz yeşili",
+    "blue": "Mavi",
+    "green": "Yeşil",
+    "yellow": "Sarı",
+    "red": "Kırmızı",
+    "purple": "Mor",
+    "pink": "Pembe",
+    "sky": "Gök mavisi",
+    "orange": "Turuncu",
+    "mint": "Nane",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Bal kabağı",
+    "gray": "Arduvaz",
+    "brown": "Kahverengi",
+    "peach": "Şeftali",
+    "rose": "Gül",
+    "mono": "Tek renk",
+    "grove": "Koru + Kadife çiçeği",
+    "ember": "Terakota + Safran",
+    "merlot": "Bordo + Mercan",
+    "cobalt": "Kobalt + Sinyal sarısı",
+    "jade": "Yeşim + Mandalina",
+    "pine": "Çam + Gül",
+    "olive": "Zeytin + Leylak",
+    "lagoon": "Deniz yeşili + Mercan",
+    "navy": "Lacivert + Kayısı",
+    "azure": "Gök mavisi + Zinober",
+    "violet": "Menekşe + Misket limonu",
+    "lavender": "Lavanta + Pirinç",
+    "plum": "Erik + Su mavisi",
+    "cherry": "Kiraz + Pudra mavisi",
+    "chocolate": "Çikolata + Camgöbeği",
+    "graphite": "Grafit + Asit",
+    "forest-fire": "Orman + Koyu kırmızı + Kadife çiçeği",
+    "malachite-rush": "Malakit + Bakır + Kobalt",
+    "moss-voltage": "Yosun + Petrol mavisi + Elektrik moru",
+    "viridian-orbit": "Viridyan + Mor + Güvenlik turuncusu",
+    "acid-canopy": "Asit kanopi + Kobalt + Macenta",
+    "pacific-flare": "Pasifik + Toprak sarısı + Mavi menekşe",
+    "reef-pulse": "Resif + Yanık turuncu + Ahududu",
+    "electric-tide": "Elektrik mavisi + Menekşe + Asit limon",
+    "arctic-signal": "Arktik camgöbeği + Lacivert + Fuşya",
+    "ultramarine-gold": "Lahivert + Pas + Altın",
+    "midnight-citrus": "Gece indigosu + Deniz yeşili + Narenciye",
+    "persimmon-wave": "Trabzon hurması + Deniz + Güneş sarısı",
+    "solar-flux": "Güneş turuncusu + Macenta + Koyu camgöbeği",
+    "paprika-current": "Kırmızı biber + Zeytin + Turkuaz",
+    "crimson-spark": "Koyu kırmızı + Deniz yeşili + Elektrik limonu",
+    "flamenco-sun": "Flamenko kırmızısı + Zümrüt + Güneş ışını",
+    "saffron-depth": "Safran + Patlıcan + Kraliyet mavisi",
+    "clay-current": "Kil + Altın + Fuşya",
+    "bronze-neon": "Bronz + Zümrüt + Neon böğürtlen",
+    "copper-field": "Bakır + Zümrüt + Kraliyet mavisi",
+    "umber-signal": "Kahverengi toprak + Okyanus camgöbeği + Sinyal altını",
+    "amethyst-current": "Ametist + Toprak sarısı + Zümrüt",
+    "ruby-current": "Yakut + Menekşe + Turkuaz",
+    "orchid-flare": "Orkide + Yanık turuncu + Camgöbeği",
+    "garnet-acid": "Lal + Çivit + Asit limon",
+    "indigo-ember": "Çivit + Kor + Turkuaz",
+    "raspberry-gold": "Ahududu + Antik altın + Kobalt",
+    "ink-orange": "Mürekkep + Mor + Güvenlik turuncusu",
+    "charcoal-lime": "Kömür + Kobalt + Elektrik limonu",
+    "pewter-current": "Kalay + Mor + Turkuaz",
+    "gemies": "Gemies"
+  },
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Gündem listesi",
+      "description": "Mention'da şu anda öne çıkan konular ve etiketler, sıralı."
+    },
+    "trendsChips": {
+      "label": "Gündemdeki etiketler",
+      "description": "Gündemdeki konular ve etiketler, dokunulabilir çipler olarak."
+    },
+    "trendsCard": {
+      "label": "Bir numaralı gündem",
+      "description": "Mention'da en hızlı yükselen konu ve son hacmi."
+    },
+    "posts": {
+      "label": "Gündemdeki gönderiler",
+      "description": "Mention'ın Keşfet akışından her seferinde bir gündem gönderisi.",
+      "eyebrow": "GÜNDEMDE",
+      "empty": "Henüz gönderi yok"
+    },
+    "following": {
+      "label": "Takip edilenler",
+      "description": "Takip ettiğin hesaplardan her seferinde bir gönderi. Oturum açmış olman gerekir.",
+      "eyebrow": "TAKİP EDİLENLER",
+      "empty": "Burada henüz bir şey yok"
+    },
+    "trends": {
+      "title": "Gündem",
+      "seeAll": "Tüm gündemi gör",
+      "eyebrow": "GÜNDEMDE",
+      "itemHashtag": "Gündemde · {count} gönderi",
+      "itemTopic": "Gündemdeki konu",
+      "itemGeneric": "Gündemde",
+      "empty": "Henüz gündem yok"
+    },
+    "feed": {
+      "signedOut": "Takip ettiğin hesapları görmek için oturum aç",
+      "noText": "Metni olmayan bir gönderi",
+      "cardDescription": "{text}. {author} paylaştı."
+    },
+    "openApp": "Mention'ı aç"
+  },
+  "shortcuts": {
+    "nextPost": "Sonraki gönderi",
+    "previousPost": "Önceki gönderi",
+    "goHome": "Ana sayfaya git",
+    "goActivity": "Etkinliğe git",
+    "goExplore": "Keşfet’e git",
+    "goSaved": "Kaydedilenlere git",
+    "goProfile": "Profile git",
+    "showHelp": "Klavye kısayollarını göster",
+    "closeModal": "Pencereyi kapat",
+    "title": "Klavye Kısayolları",
+    "label": "Klavye kısayolları"
+  },
+  "termsNotice": {
+    "message": "Koşullarımızı ve Gizlilik Politikamızı güncelliyoruz. Değişiklikler {{date}} tarihinde yürürlüğe girer.",
+    "terms": "Koşullar",
+    "privacy": "Gizlilik Politikası",
+    "dismiss": "Kapat"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Son klip silinsin mi?",
+      "discardPartMessage": "Kaydettiğin son bölüm silinir.",
+      "joinFailed": "Klibin oluşturulamadı. Tekrar dene.",
+      "length": "Uzunluk",
+      "speed": "Hız",
+      "timer": "Zamanlayıcı",
+      "undo": "Son klibi sil",
+      "next": "İleri",
+      "gallery": "Galerinden video ekle",
+      "audio": "Ses"
+    },
+    "review": {
+      "part": "Klip",
+      "title": "Klipleri düzenle",
+      "making": "Klibin oluşturuluyor…",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "earlier": "Öne taşı",
+      "later": "Arkaya taşı",
+      "delete": "Sil"
+    }
+  },
+  "chat": {
+    "title": "Sohbet",
+    "signIn": "Sohbet'i kullanmak için giriş yap",
+    "signInDesc": "Mention ve Allo'daki kişilerle sohbetlerin, uçtan uca şifreli."
   }
 }

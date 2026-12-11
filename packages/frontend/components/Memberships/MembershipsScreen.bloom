@@ -1,0 +1,157 @@
+// The reader's membership communities (`app/(app)/memberships/index.tsx`): the toolbar's "Memberships" with "Create community", then the
+// communities they own ("Your communities") and have joined ("Joined communities"), each a card with its name, its description and "Open
+// community"; a section with none says "No communities yet.". A failed read is the error with "Try again". Signed out it is the sign-in
+// prompt (`SessionGate`). Read again whenever the screen comes back in front, as the original's focused query. One source for the web and
+// Android.
+
+import Core
+import Home
+import Illustrations
+import MentionTypes
+import Profile
+import Session
+import SettingsDialog
+
+func membershipsTitle() -> String { String(localized: "memberships.title", defaultValue: "Memberships") }
+
+/// The page every membership screen draws: its scroller (16 in, 16 between its blocks, `contentContainerStyle: { padding: 16, gap: 16 }`)
+/// under the toolbar's title, Back and its action.
+func membershipsPage(_ title: String, _ inner: View, action: View? = none) -> View {
+  if let action {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .lg) { inner }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .toolbar(action)
+        .inPage(),
+    )
+  } else {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .lg) { inner }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .inPage(),
+    )
+  }
+}
+
+/// A membership card (Bloom's `Card`, `p-4`): its content 16 in, as wide as its column.
+func membershipCard(_ content: View) -> View {
+  VStack(alignment: .leading, spacing: .none) { content }
+  .padding(.all, .lg)
+  .frame(width: .full)
+  .background(.card)
+  .corner(.lg)
+  .border(.border, .hairline)
+}
+
+/// "Create community" in the toolbar (`memberships.create`).
+func membershipsCreateButton() -> View {
+  Button(String(localized: "memberships.create", defaultValue: "Create community"))
+  .size(.compact)
+  .onPress { push(href: "/memberships/create") }
+}
+
+/// The directory's page while the session is read: the same toolbar over the list's skeleton.
+struct MembershipsSkeletonPage: View {
+  var body: some View {
+    membershipsPage(membershipsTitle(), ListSkeleton(), action: membershipsCreateButton())
+  }
+}
+
+public struct MembershipsScreen: View {
+  var body: some View {
+    SessionGate(
+      title: membershipsTitle(),
+      label: String(localized: "memberships.signIn", defaultValue: "Sign in to join a community"),
+      description: String(localized: "memberships.privateHelp", defaultValue: "Only authorized members can read community posts and files."),
+      pending: MembershipsSkeletonPage(),
+    ) {
+      MembershipsDirectoryPage()
+    }
+  }
+}
+
+/// The signed-in directory.
+struct MembershipsDirectoryPage: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var mine: MembershipsMine? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+
+  /// `membershipsService.mine()`: the list is on its skeleton while it is read, as the original's `isPending || isFetching`.
+  func read() async {
+    loading = true
+    failed = false
+    do {
+      mine = membershipsMine(try await membershipSend(client, membershipsMineRequest()))
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  func section(_ title: String, _ communities: [MembershipCommunity]) -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(title).font("18").leading("28px").weight(.semibold).role(.header)
+      if communities.isEmpty {
+        EmptyState(String(localized: "memberships.empty", defaultValue: "No communities yet."))
+        .illustration(MembershipIllustration(size: EMPTY_STATE_ART_COMPACT))
+        .style(.compact)
+      } else {
+        for community in communities {
+          membershipCard(
+            VStack(alignment: .leading, spacing: .sm) {
+              Text(community.name).font("18").leading("28px").weight(.semibold)
+              Text(community.description).font("14").foregroundStyle(.muted)
+              Button(String(localized: "memberships.open", defaultValue: "Open community"))
+              .style(.outline)
+              .frame(width: .full)
+              .onPress { push(href: "/memberships/\(percentEncoded(community.id))") }
+            },
+          )
+          .id(community.id)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading {
+      ListSkeleton()
+    } else if failed {
+      EmptyState(String(localized: "memberships.unavailable", defaultValue: "Communities unavailable"))
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
+      .action(Button(String.common(.retry)).onPress { Task { await read() } })
+    } else {
+      let lists = mine ?? MembershipsMine()
+      VStack(alignment: .leading, spacing: .lg) {
+        section(String(localized: "memberships.owned", defaultValue: "Your communities"), lists.owned)
+        section(String(localized: "memberships.joined", defaultValue: "Joined communities"), lists.joined)
+      }
+      .frame(width: .full)
+    }
+  }
+
+  var body: some View {
+    membershipsPage(membershipsTitle(), content(), action: membershipsCreateButton())
+    .task(id: session.accountId ?? "") { await read() }
+    .onScreenFocus { if !loading { Task { await read() } } }
+  }
+}

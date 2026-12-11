@@ -647,10 +647,10 @@
       "editingNotice": "Tu modifies un post publié. Il n'y a pas de limite de temps, et ta modification est consignée dans l'historique public des corrections de ce post."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Joindre une offre d'emploi",
+      "title": "Joindre une offre d'emploi",
+      "loadError": "Impossible de charger vos offres",
+      "empty": "{{employer}} n'a pas encore d'offre d'emploi. Créez-en une depuis votre tableau de bord Emplois."
     },
     "errors": {
       "publishFailedDetail": "Ton post n'a pas pu être publié. {{detail}}",
@@ -688,7 +688,8 @@
       "addMoreOptions": "Ajoute jusqu'à 2 options de plus",
       "create": "Créer un sondage",
       "minOptions": "2 options minimum requises",
-      "question": "Question du sondage"
+      "question": "Question du sondage",
+      "option": "Option {{index}}"
     },
     "media": {
       "imageAttached": "Image jointe",
@@ -715,7 +716,10 @@
       "nobody": "Personne",
       "allowQuotes": "Autoriser les posts cités",
       "anyoneCanInteract": "Tout le monde peut interagir",
-      "limited": "Interactions limitées"
+      "limited": "Interactions limitées",
+      "followers": "Vos abonnés",
+      "following": "Personnes que vous suivez",
+      "mentioned": "Personnes que vous mentionnez"
     },
     "minutesAgo_many": "il y a {{count}} minutes",
     "hoursAgo_many": "il y a {{count}} heures",
@@ -731,7 +735,32 @@
     "compactLimitHint": "Les réponses compactes sont limitées à {{max}} caractères. Développez l’éditeur pour écrire davantage.",
     "characterCountLabel": "Caractères",
     "characterCountValue": "{{count}} sur {{max}} caractères",
-    "expand": "Ouvrir le compositeur complet"
+    "expand": "Ouvrir le compositeur complet",
+    "mentionSuggestions": "Personnes",
+    "room": {
+      "title": "Créer un salon",
+      "type": "Type de salon",
+      "talk": "Discussion",
+      "talkDesc": "Conversation ouverte",
+      "stage": "Scène",
+      "stageDesc": "Table ronde",
+      "broadcast": "Diffusion",
+      "broadcastDesc": "D'un à plusieurs",
+      "titleLabel": "Titre *",
+      "titlePlaceholder": "De quoi parle votre salon ?",
+      "topic": "Sujet",
+      "description": "Description",
+      "descriptionPlaceholder": "Dites à quoi s'attendre...",
+      "speakers": "Qui peut parler ?",
+      "speakersEveryone": "Tout le monde",
+      "speakersFollowing": "Les personnes que vous suivez",
+      "speakersInvited": "Seulement les intervenants invités",
+      "record": "Enregistrement automatique",
+      "recordHint": "Enregistre l'audio quand le salon est en direct (1 h max., expire dans 6 mois)",
+      "create": "Créer le salon",
+      "creating": "Création...",
+      "createFailed": "Impossible de créer le salon. Vérifiez votre connexion et que vous êtes connecté, puis réessayez."
+    }
   },
   "post": {
     "loadFailed": "Impossible de charger la publication",
@@ -739,6 +768,7 @@
     "restrictedNotice": "La modération a restreint ce post. Les autres personnes ne peuvent pas le voir.",
     "threadPosition": "Publication {{index}} sur {{total}} du fil",
     "viewConversation": "Voir la conversation",
+    "showThisThread": "Afficher ce fil",
     "threadContinuation": "Suite du fil ({{count}})",
     "repostOptions": "Options de republication",
     "repost": "Republier",
@@ -840,10 +870,21 @@
     "inCommunity": "dans !{{handle}}",
     "sources": "Sources",
     "imageWithoutAlt": "Image",
-    "openPost": "Ouvrir la publication"
+    "openPost": "Ouvrir la publication",
+    "poll": {
+      "ended": "Terminé",
+      "active": "En cours",
+      "votes_one": "{{count}} vote",
+      "votes_many": "{{count}} de votes",
+      "votes_other": "{{count}} votes"
+    },
+    "share": {
+      "sharedPost": "{{who}} a partagé une publication"
+    }
   },
   "navigation": {
     "menu": "Menu de navigation",
+    "close": "Fermer la navigation",
     "profile": "Profil"
   },
   "error": {
@@ -974,7 +1015,8 @@
       "posts": "Posts",
       "replies": "Réponses",
       "media": "Médias",
-      "videos": "Vidéos",
+      "watch": "À regarder",
+      "clips": "Clips",
       "likes": "J'aime",
       "reposts": "Reposts",
       "mentions": "Mentions",
@@ -983,7 +1025,8 @@
       "lists": "Listes",
       "starter_packs": "Packs de démarrage",
       "jobs": "Jobs",
-      "experience": "Expérience"
+      "experience": "Expérience",
+      "playlists": "Playlists"
     },
     "stats": {
       "posts_one": "Publication",
@@ -1067,7 +1110,8 @@
       "share": "Partager…",
       "copyLinkFailed": "Impossible de copier le lien",
       "more": "Plus d'options pour @{{handle}}",
-      "askAlia": "Demander à Alia à propos de @{{handle}}"
+      "askAlia": "Demander à Alia à propos de @{{handle}}",
+      "analytics": "Statistiques"
     },
     "allo": {
       "notInstalled": "Allo n’est pas installé. Téléchargez Allo pour écrire à @{{handle}}, ou continuez sur le web."
@@ -1082,6 +1126,12 @@
         "subtitle": "Les vidéos partagées par ce compte apparaîtront ici."
       }
     },
+    "clips": {
+      "empty": {
+        "title": "Aucun clip pour l'instant",
+        "subtitle": "Les vidéos verticales partagées par ce compte apparaîtront ici."
+      }
+    },
     "bio": {
       "readMore": "Lire la suite"
     },
@@ -1092,7 +1142,8 @@
     "blocked": "@{{username}} a été bloqué",
     "feeds": {
       "empty": "Aucun fil pour l'instant",
-      "emptyDescription": "Les fils publiés par ce compte apparaîtront ici."
+      "emptyDescription": "Les fils publiés par ce compte apparaîtront ici.",
+      "untitled": "Sans titre"
     },
     "lists": {
       "empty": "Aucune liste pour l'instant",
@@ -1209,10 +1260,30 @@
       "website": "Site web",
       "trust": "Confiance",
       "trustScore": "Pourcentage de confiance",
-      "trustScoreValue": "{{score}}%"
+      "trustScoreValue": "{{score}}%",
+      "pronoun": {
+        "he_him": "Il/lui",
+        "she_her": "Elle",
+        "they_them": "Iel",
+        "he_they": "Il/iel",
+        "she_they": "Elle/iel",
+        "it_its": "Ça"
+      }
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Aucune playlist pour l’instant",
+        "subtitle": "Les playlists publiques de ce compte apparaîtront ici."
+      }
+    },
+    "videoSort": {
+      "label": "Trier les vidéos",
+      "recent": "Plus récentes",
+      "popular": "Populaires",
+      "oldest": "Plus anciennes"
     }
   },
   "podcast": {
@@ -1244,7 +1315,8 @@
       "expoSDK": "Expo SDK",
       "apiUrl": "URL de l'API",
       "systemInfo": "Informations système",
-      "title": "À propos"
+      "title": "À propos",
+      "unknown": "Inconnu"
     },
     "sections": {
       "supportFeedback": "Assistance et retours"
@@ -1310,6 +1382,12 @@
       "content": "Contenu",
       "showSensitiveContent": "Afficher le contenu sensible",
       "showSensitiveContentDesc": "Les posts sensibles et NSFW n'apparaissent jamais dans tes fils. Ils restent visibles sur le profil de leur auteur.",
+      "showFediverse": "Comptes du fédivers dans les suggestions",
+      "showFediverseDesc": "Afficher les comptes de Mastodon et d'autres instances du fédivers",
+      "showAgents": "Agents IA dans les suggestions",
+      "showAgentsDesc": "Afficher les comptes de bots propulsés par l'IA",
+      "showAutomated": "Comptes automatisés dans les suggestions",
+      "showAutomatedDesc": "Afficher les comptes programmés et basés sur des flux",
       "searchEngines": "Afficher dans les moteurs de recherche",
       "searchEnginesDesc": "Autorise les moteurs de recherche comme Google à afficher ton profil et tes posts dans leurs résultats. Si tu désactives cette option, ils restent publics sur Mention.",
       "showLikes": "Afficher mes mentions J'aime sur mon profil",
@@ -1402,7 +1480,9 @@
         "section": "Statistiques d'utilisation",
         "title": "Partager des statistiques d'utilisation anonymes",
         "description": "Compte anonymement les visites de profils et les clics sur les liens depuis cet appareil. Seuls des totaux quotidiens sont conservés, jamais votre identité. Désactivé sauf si vous l'activez."
-      }
+      },
+      "watchHistory": "Historique des vidéos",
+      "watchHistoryDesc": "Consulte, mets en pause ou efface les vidéos regardées"
     },
     "livePresence": {
       "title": "Présence en direct",
@@ -1471,7 +1551,12 @@
       "notSet": "Non défini",
       "linksCount": "{{count}} liens",
       "signInRequired": "Connecte-toi pour personnaliser ton profil",
-      "signInRequiredDesc": "Choisis la mise en page de ton profil et ta couleur d'accent."
+      "signInRequiredDesc": "Choisis la mise en page de ton profil et ta couleur d'accent.",
+      "layout": "Mise en page du profil",
+      "layoutStandard": "Standard",
+      "layoutStandardDescription": "Une bannière en haut, avec la photo de profil qui la chevauche.",
+      "layoutPublication": "Publication",
+      "layoutPublicationDescription": "Le nom centré, sans bannière. On la suit sans suivre les personnes qui écrivent pour elle."
     },
     "profile": {
       "bio": "Bio",
@@ -1532,7 +1617,11 @@
         "mostRecentDesc": "Donne la priorité aux posts les plus récents",
         "mostEngagedDesc": "Affiche les posts avec le plus d'interactions",
         "balancedDesc": "Un mélange équilibré de contenus récents et engageants",
-        "diverseDesc": "Diversité maximale d'auteurs et de sujets"
+        "diverseDesc": "Diversité maximale d'auteurs et de sujets",
+        "mostRecent": "Plus récents",
+        "mostEngaged": "Plus d'interactions",
+        "balanced": "Équilibré",
+        "diverse": "Varié"
       },
       "resetToDefaults": "Rétablir les valeurs par défaut",
       "resetToDefaultsMessage": "Rétablir tous les réglages du fil à leurs valeurs par défaut ?",
@@ -1551,7 +1640,15 @@
     "accessibility": {
       "interaction": "Interaction",
       "title": "Accessibilité",
-      "media": "Médias"
+      "media": "Médias",
+      "haptics": "Retour haptique",
+      "hapticsDescription": "Vibration lors des interactions",
+      "hapticsUnavailable": "Disponible dans l'app mobile.",
+      "videoAutoplay": "Lecture automatique des vidéos",
+      "videoAutoplayDescription": "Les vidéos que vous lancez se lisent toujours.",
+      "autoplayAlways": "Toujours",
+      "autoplayWifi": "En Wi-Fi uniquement",
+      "autoplayNever": "Jamais"
     },
     "debug": "Débogage",
     "interests": {
@@ -1601,7 +1698,9 @@
       "sortReplies": "Trier les réponses",
       "title": "Préférences de fil de discussion",
       "treeView": "Vue en arborescence",
-      "treeViewDesc": "Affiche les réponses sous forme d'arborescence"
+      "treeViewDesc": "Affiche les réponses sous forme d'arborescence",
+      "voteStyleHeart": "Cœur",
+      "voteStylePill": "Vote pour/contre"
     },
     "uploadHeader": "Envoyer une image de bannière",
     "uploadHeaderHint": "Recommandé : 1500 x 500 px",
@@ -1611,7 +1710,137 @@
     "saveFailed": "Impossible d’enregistrer les paramètres. Réessayez."
   },
   "liveRooms": {
-    "liveBadge": "EN DIRECT"
+    "liveBadge": "EN DIRECT",
+    "topics": {
+      "gaming": "Jeux vidéo",
+      "art": "Arts",
+      "education": "Éducation",
+      "health": "Santé",
+      "culture": "Société",
+      "crypto": "Cryptomonnaies",
+      "ai": "IA"
+    },
+    "create": {
+      "scheduleMissing": "Saisissez une heure de début pour programmer le salon.",
+      "startFailed": "Salon créé, mais impossible de le démarrer",
+      "schedule": "Programmer (facultatif)",
+      "schedulePlaceholder": "ex. : 2024-03-20 14:00",
+      "startNow": "Démarrer maintenant",
+      "scheduleRoom": "Programmer le salon"
+    },
+    "insights": {
+      "current": "Actuels",
+      "peak": "Pic",
+      "totalJoined": "Total des participants",
+      "breakdown": "Répartition",
+      "tags": "Tags",
+      "details": "Détails",
+      "started": "Début"
+    },
+    "speakers": "Intervenants",
+    "listeners": "Auditeurs",
+    "stream": {
+      "copy": "Copier {{label}}",
+      "copied": "{{label}} copié",
+      "started": "Diffusion démarrée",
+      "startFailed": "Impossible de démarrer la diffusion",
+      "keyFailed": "Impossible de générer la clé de diffusion",
+      "urlRequired": "L'URL de diffusion est requise",
+      "infoUpdated": "Infos de diffusion mises à jour",
+      "infoUpdateFailed": "Impossible de mettre à jour les infos de diffusion",
+      "uploadFailed": "Impossible d'importer l'image",
+      "urlPlaceholder": "URL de diffusion (m3u8, Icecast, etc.)",
+      "rtmpUrl": "URL RTMP",
+      "keyLabel": "Clé de diffusion",
+      "rtmpHint": "Utilisez-les dans OBS ou votre application de diffusion. Le son sera diffusé dans le salon dès que vous commencerez.",
+      "regenerate": "Régénérer la clé",
+      "generating": "Génération de la clé de diffusion...",
+      "infoSection": "Infos de diffusion (facultatif)",
+      "cover": "Image de couverture",
+      "save": "Enregistrer les infos de diffusion",
+      "start": "Démarrer la diffusion",
+      "title": "Configuration de la diffusion",
+      "urlTab": "URL de diffusion",
+      "externalTab": "Application externe",
+      "stopped": "Diffusion arrêtée",
+      "stopFailed": "Impossible d'arrêter la diffusion",
+      "queueFinished": "File de podcasts terminée",
+      "skipped": "Passage à l'épisode suivant",
+      "skipFailed": "Impossible de passer à l'épisode suivant",
+      "untitled": "Diffusion en direct",
+      "skip": "Passer à l'épisode suivant",
+      "stop": "Arrêter la diffusion"
+    },
+    "startFailed": "Impossible de démarrer le salon",
+    "cannotStart": "Le salon ne peut pas être démarré",
+    "settings": {
+      "recordingStarted": "Enregistrement démarré",
+      "recordingSaved": "Enregistrement sauvegardé",
+      "startRecordingFailed": "Impossible de démarrer l'enregistrement",
+      "stopRecordingFailed": "Impossible d'arrêter l'enregistrement",
+      "deleted": "Salon supprimé",
+      "deleteFailed": "Impossible de supprimer le salon",
+      "title": "Paramètres du salon",
+      "recording": "Enregistrement",
+      "recordingNow": "Enregistrement en cours (1 h max.)",
+      "recordingHint": "Enregistrer le son du salon pour le réécouter",
+      "stop": "Arrêter",
+      "start": "Démarrer",
+      "delete": "Supprimer le salon",
+      "deleteHint": "Supprimer définitivement ce salon"
+    },
+    "host": "Hôte",
+    "speaker": "Intervenant",
+    "stopFailed": "Impossible d'arrêter la session",
+    "nowLive": "Le salon est en direct !",
+    "collapse": "Réduire",
+    "scheduledBadge": "PROGRAMMÉ",
+    "recBadge": "REC",
+    "endedBadge": "TERMINÉ",
+    "end": "Terminer",
+    "starting": "Démarrage...",
+    "goLive": "Passer en direct",
+    "micDenied": "Accès au micro refusé. Autorisez le micro dans les paramètres de votre navigateur pour parler.",
+    "listenersCount": "Auditeurs ({{count}})",
+    "participantsCount": "Participants ({{count}})",
+    "requests": "Demandes de prise de parole",
+    "approve": "Accepter",
+    "deny": "Refuser",
+    "controls": {
+      "mute": "Couper le micro",
+      "unmute": "Activer le micro",
+      "request": "Demander",
+      "stream": "Diffusion",
+      "leave": "Quitter"
+    },
+    "joinLive": "Rejoindre le direct",
+    "startRoom": "Démarrer le salon",
+    "notStarted": "Le salon n'a pas encore commencé",
+    "endRoom": "Terminer le salon",
+    "hasEnded": "Ce salon est terminé",
+    "endFailed": "Impossible de terminer le salon",
+    "peakListeners": "Pic d'auditeurs",
+    "totalJoined": "Total des participants",
+    "roomEnded": "Le salon est terminé",
+    "inRoom_one": "{{count}} dans le salon",
+    "inRoom_many": "{{count}} dans le salon",
+    "inRoom_other": "{{count}} dans le salon",
+    "speakingCount_one": "{{count}} en train de parler",
+    "speakingCount_many": "{{count}} en train de parler",
+    "speakingCount_other": "{{count}} en train de parler",
+    "listeningCount_one": "{{count}} à l'écoute",
+    "listeningCount_many": "{{count}} à l'écoute",
+    "listeningCount_other": "{{count}} à l'écoute",
+    "listeningWithHost_one": "{{count}} à l'écoute · {{host}}",
+    "listeningWithHost_many": "{{count}} à l'écoute · {{host}}",
+    "listeningWithHost_other": "{{count}} à l'écoute · {{host}}",
+    "list": {
+      "create": "Créer",
+      "empty": "Aucun salon disponible",
+      "emptyDescription": "Crée un salon pour lancer une conversation audio en direct ou programme-la pour plus tard",
+      "liveSubtitle": "Rejoins la conversation",
+      "scheduledSubtitle": "Salons programmés"
+    }
   },
   "common": {
     "copied": "Copié",
@@ -1619,12 +1848,9 @@
       "terms": "Conditions d’utilisation",
       "privacy": "Politique de confidentialité"
     },
-    "remove": "Retirer",
     "tryAgain": "Réessayer",
     "loadMore": "Charger plus",
     "saving": "Enregistrement…",
-    "cancel": "Annuler",
-    "save": "Enregistrer",
     "clear": "Effacer",
     "reset": "Réinitialiser",
     "success": "Réussi",
@@ -1632,15 +1858,10 @@
     "options": "Options",
     "clearAll": "Tout effacer",
     "cleared": "Effacé",
-    "edit": "Modifier",
-    "back": "Retour",
-    "retry": "Réessayer",
-    "delete": "Supprimer",
     "sendFeedback": "Envoyer",
     "goBack": "Retour",
     "create": "Créer",
     "discard": "Abandonner",
-    "done": "Terminé",
     "follow": "Suivre",
     "following": "Abonné",
     "send": "Envoyer",
@@ -1648,8 +1869,6 @@
     "unknown": "inconnu",
     "someone": "Quelqu'un",
     "close": "Fermer",
-    "add": "Add",
-    "loading": "Loading…",
     "view": "View",
     "actions": "Actions",
     "manage": "Gérer",
@@ -1658,8 +1877,14 @@
       "offline": "Aucune connexion. Vérifie ton réseau et réessaie."
     },
     "reply": "Répondre",
-    "search": "Rechercher",
-    "showMore": "Afficher plus"
+    "showMore": "Afficher plus",
+    "moveLeft": "Déplacer à gauche",
+    "moveRight": "Déplacer à droite",
+    "searching": "Recherche…",
+    "noResults": "Aucun résultat",
+    "invalidDate": "Date non valide",
+    "openOnWeb": "Ouvrir sur mention.org",
+    "comingToApp": "Cet écran arrive bientôt dans l’app."
   },
   "fediverse": {
     "sheet": {
@@ -1785,7 +2010,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Nouveau post",
-    "communities": "Communautés"
+    "communities": "Communautés",
+    "chat": "Chat"
   },
   "header": {
     "askAlia": "Demander à Alia"
@@ -1793,7 +2019,8 @@
   "rightBar": {
     "about": "À propos",
     "oxyTerms": "Conditions d’Oxy",
-    "cookies": "Cookies"
+    "cookies": "Cookies",
+    "madeWith": "Fait avec ❤️ sur la 🌎 par Oxy™."
   },
   "agora": {
     "noParticipants": "Aucun participant pour le moment",
@@ -1828,7 +2055,9 @@
   },
   "lists": {
     "detail": {
-      "title": "Liste"
+      "title": "Liste",
+      "loadError": "Impossible de charger la liste",
+      "notFound": "Liste introuvable"
     },
     "tabs": {
       "posts": "Posts",
@@ -1895,7 +2124,14 @@
       "followed": "Listes suivies"
     },
     "signInRequired": "Connectez-vous pour utiliser les listes",
-    "signInRequiredDesc": "Les listes regroupent les comptes que vous voulez lire ensemble. Celles que vous créez ou suivez apparaissent ici."
+    "signInRequiredDesc": "Les listes regroupent les comptes que vous voulez lire ensemble. Celles que vous créez ou suivez apparaissent ici.",
+    "untitled": "Liste sans titre",
+    "card": {
+      "by": "Liste de @{{user}}",
+      "moderationBy": "Liste de modération de @{{user}}"
+    },
+    "byName": "Liste de {{name}}",
+    "shareTitle": "Découvrez cette liste"
   },
   "feeds": {
     "marketplace": {
@@ -1910,7 +2146,23 @@
         "topics": "Sujets",
         "reviews": "Avis"
       },
-      "reviewPlaceholder": "Dis ce que tu penses de ce fil (facultatif)"
+      "reviewPlaceholder": "Dis ce que tu penses de ce fil (facultatif)",
+      "starsOutOfFive": "{{rating}} étoiles sur 5",
+      "rating": "Note",
+      "shareMessage": "Découvrez « {{title}} » sur Mention !",
+      "reviewSubmitted": "Avis envoyé",
+      "reviewFailed": "Impossible d'envoyer l'avis",
+      "openInfo": "Ouvrir les infos du fil",
+      "pin": "Épingler le fil",
+      "unpin": "Désépingler le fil",
+      "loadMoreReviews": "Charger plus d'avis",
+      "by": "Par",
+      "reportPrompt": "Un problème ? Faites-le-nous savoir.",
+      "report": "Signaler le fil",
+      "reportSubmitted": "Signalement envoyé",
+      "stars_one": "{{count}} étoile",
+      "stars_many": "{{count}} d'étoiles",
+      "stars_other": "{{count}} étoiles"
     },
     "builder": {
       "notAllowed": "Tu ne peux pas modifier ce fil.",
@@ -1946,7 +2198,8 @@
       "saved": "Fil enregistré",
       "saveFailed": "Impossible d'enregistrer le fil",
       "signInRequired": "Connectez-vous pour créer un fil",
-      "signInRequiredDesc": "Les fils personnalisés sont enregistrés sur votre compte, pour que vous puissiez les épingler et les partager."
+      "signInRequiredDesc": "Les fils personnalisés sont enregistrés sur votre compte, pour que vous puissiez les épingler et les partager.",
+      "removeAccount": "Retirer {{user}}"
     },
     "untitled": "Fil",
     "title": "Fils",
@@ -2185,7 +2438,21 @@
       "people_other": "{{count}} personnes en parlent",
       "people_many": "{{count}} personnes en parlent"
     },
-    "subscriberCount_many": "{{count}} abonnés"
+    "subscriberCount_many": "{{count}} abonnés",
+    "card": {
+      "by": "Fil de @{{user}}",
+      "pinnedBy_one": "Épinglé par {{count}} utilisateur",
+      "pinnedBy_many": "Épinglé par {{count}} d'utilisateurs",
+      "pinnedBy_other": "Épinglé par {{count}} utilisateurs"
+    },
+    "pinNamed": "Épingler {{name}}",
+    "unpinNamed": "Désépingler {{name}}",
+    "memberCount_one": "{{count}} membre",
+    "memberCount_many": "{{count}} de membres",
+    "memberCount_other": "{{count}} membres",
+    "likeCount_one": "{{count}} j'aime",
+    "likeCount_many": "{{count}} de j'aime",
+    "likeCount_other": "{{count}} j'aime"
   },
   "starterPacks": {
     "title": "Packs de démarrage",
@@ -2206,7 +2473,57 @@
       "newPack": "Nouveau pack de démarrage",
       "loadError": "Impossible de charger tes packs de démarrage",
       "toggleFailed": "Une erreur est survenue"
-    }
+    },
+    "form": {
+      "name": "Nom",
+      "namePlaceholder": "ex. : Personnes de la tech à suivre",
+      "addAccountsCount": "Ajouter des comptes ({{added}}/{{max}})"
+    },
+    "edit": {
+      "title": "Modifier le pack de démarrage",
+      "loadError": "Impossible de charger ce pack de démarrage",
+      "notOwner": "Vous ne pouvez modifier que vos propres packs de démarrage",
+      "limit": "Un pack de démarrage peut contenir jusqu'à {{max}} comptes",
+      "updated": "Pack de démarrage mis à jour",
+      "updateFailed": "Impossible de mettre à jour le pack de démarrage",
+      "deleteTitle": "Supprimer le pack de démarrage ?",
+      "deleteMessage": "Le pack sera définitivement supprimé. Cette action est irréversible.",
+      "deleteFailed": "Impossible de supprimer le pack de démarrage",
+      "added": "Ajouté",
+      "memberAdded": "{{name}} ajouté",
+      "addMember": "Ajouter {{name}}",
+      "alreadyAdded": "{{name}} déjà ajouté",
+      "removeMember": "Retirer {{name}}",
+      "descriptionPlaceholder": "De quoi parle ce pack de démarrage ?",
+      "full": "Ce pack de démarrage est plein. Retirez un compte pour en ajouter un autre.",
+      "membersCount": "Membres ({{count}})",
+      "emptyMembers": "Recherchez ci-dessus pour ajouter des personnes à ce pack de démarrage",
+      "delete": "Supprimer le pack de démarrage"
+    },
+    "detail": {
+      "title": "Pack de démarrage",
+      "accounts": "Comptes de ce pack",
+      "loadError": "Impossible de charger le pack de démarrage",
+      "joined_one": "{{count}} inscrit",
+      "joined_many": "{{count}} de personnes inscrites",
+      "joined_other": "{{count}} inscrits"
+    },
+    "new": "Nouveau",
+    "emptyDescription": "Créez un pack de démarrage pour aider les autres à découvrir des comptes intéressants",
+    "emptyExplore": "Soyez le premier à créer un pack de démarrage et aidez les autres à découvrir des comptes intéressants",
+    "card": {
+      "byYou": "Pack de démarrage créé par vous",
+      "by": "Pack de démarrage de @{{user}}"
+    },
+    "accountCount_one": "{{count}} compte",
+    "accountCount_many": "{{count}} de comptes",
+    "accountCount_other": "{{count}} comptes",
+    "usedBy_one": "Utilisé par {{count}} personne",
+    "usedBy_many": "Utilisé par {{count}} de personnes",
+    "usedBy_other": "Utilisé par {{count}} personnes",
+    "spotsLeft_one": "{{count}} place restante",
+    "spotsLeft_many": "{{count}} de places restantes",
+    "spotsLeft_other": "{{count}} places restantes"
   },
   "moderation": {
     "show": "Afficher",
@@ -2345,7 +2662,19 @@
   "report": {
     "contextPlaceholder": "Donne plus de contexte…",
     "failed": "Impossible d'envoyer le signalement.",
-    "thankYou": "Merci de nous aider à garder la communauté sûre."
+    "thankYou": "Merci de nous aider à garder la communauté sûre.",
+    "chooseReason": "Sélectionne au moins un motif de signalement :",
+    "details": "Détails supplémentaires (facultatif)",
+    "submit": "Envoyer le signalement",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discours haineux",
+      "harassment": "Harcèlement ou intimidation",
+      "misinformation": "Désinformation",
+      "explicit_content": "Contenu explicite",
+      "child_safety": "Protection de l’enfance",
+      "other": "Autre"
+    }
   },
   "widgets": {
     "emptyTrends": "Aucun sujet tendance pour le moment",
@@ -2413,10 +2742,10 @@
       "operatorOnly": "Seul un opérateur peut voir les statistiques de cette chaîne"
     },
     "writers": {
-      "caption": "Les personnes que cette chaîne a nommées sur ses posts.",
+      "caption": "Les personnes que cette publication a nommées sur ses posts.",
       "lastWrote": "Dernier écrit {{time}}",
       "empty": "Aucun auteur pour l'instant",
-      "emptyDetail": "Cette chaîne nomme la personne qui a écrit chaque post. Aucun n'a encore été publié."
+      "emptyDetail": "Cette publication nomme la personne qui a écrit chaque post. Aucun n'a encore été publié."
     },
     "explainer": {
       "title": "À propos des chaînes",
@@ -2436,7 +2765,8 @@
       "back": "Retour",
       "done": "J'ai compris",
       "cancel": "Annuler"
-    }
+    },
+    "mentionChannels": "Chaînes Mention"
   },
   "labelers": {
     "by": "par",
@@ -2560,6 +2890,9 @@
   "replyPreferences": {
     "linear": "Linéaire",
     "replySorting": "Tri des réponses",
+    "sortTop": "Meilleures réponses d’abord",
+    "sortOldest": "Réponses les plus anciennes d’abord",
+    "sortNewest": "Réponses les plus récentes d’abord",
     "showRepliesAs": "Afficher les réponses en",
     "threaded": "Arborescence"
   },
@@ -2986,6 +3319,16 @@
     "unsave": "Retirer des enregistrements",
     "share": "Partager",
     "sendInAllo": "Envoyer dans Allo",
+    "askAlia": "Demander à Alia à propos de cette vidéo",
+    "askAliaPrompt": "Parle-moi de cette vidéo sur Mention : « {{title}} » ({{link}})",
+    "fromAuthor": "De {{name}}",
+    "related": "Liés",
+    "followerCount_one": "{{formattedCount}} abonné",
+    "followerCount_other": "{{formattedCount}} abonnés",
+    "followerCount_many": "{{formattedCount}} d’abonnés",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boosts",
+    "boostCount_many": "{{formattedCount}} de Boosts",
     "tabs": {
       "forYou": "Pour toi",
       "following": "Abonnements"
@@ -3132,7 +3475,8 @@
       "hashtags": "Hashtags",
       "lists": "Listes",
       "saved": "Enregistrés",
-      "starterPacks": "Packs de démarrage"
+      "starterPacks": "Packs de démarrage",
+      "videos": "Vidéos"
     },
     "sections": {
       "posts": "Posts",
@@ -3141,7 +3485,8 @@
       "hashtags": "Hashtags",
       "lists": "Listes",
       "saved": "Enregistrés",
-      "starterPacks": "Packs de démarrage"
+      "starterPacks": "Packs de démarrage",
+      "videos": "Vidéos"
     },
     "external": {
       "follow": "Suivre",
@@ -3157,6 +3502,30 @@
     "suggestions": {
       "goToProfile": "Aller sur @{{handle}}",
       "completeOperator": "Compléter {{prefix}} :"
+    },
+    "videoFilters": {
+      "title": "Filtres",
+      "active": "Filtres appliqués",
+      "uploadDate": "Date de mise en ligne",
+      "duration": "Durée",
+      "orientation": "Orientation",
+      "sortBy": "Trier par",
+      "anyTime": "Toutes les dates",
+      "anyDuration": "Toutes les durées",
+      "anyOrientation": "Toutes les orientations",
+      "short": "Moins de 4 minutes",
+      "medium": "De 4 à 20 minutes",
+      "long": "Plus de 20 minutes",
+      "hour": "Dernière heure",
+      "today": "Aujourd'hui",
+      "week": "Cette semaine",
+      "month": "Ce mois-ci",
+      "year": "Cette année",
+      "relevance": "Pertinence",
+      "date": "Date de mise en ligne",
+      "views": "Nombre de vues",
+      "landscape": "Horizontale",
+      "vertical": "Verticale"
     }
   },
   "connections": {
@@ -3183,7 +3552,8 @@
     "trendHidden": "Tendance masquée",
     "roomHidden": "Salon masqué",
     "linkCopied": "Lien copié dans le presse-papiers",
-    "shareFailed": "Impossible de partager. Réessaie."
+    "shareFailed": "Impossible de partager. Réessaie.",
+    "moreOptions": "Plus d’options"
   },
   "user": {
     "unknown": "Utilisateur inconnu"
@@ -3365,6 +3735,56 @@
     "title": "Catégories",
     "primary": "Principale"
   },
+  "accounts": {
+    "accountCategory": {
+      "news": "Actualités",
+      "politics": "Politique",
+      "business": "Entreprises",
+      "startup": "Startups et entrepreneuriat",
+      "finance": "Finance et investissement",
+      "crypto": "Crypto et web3",
+      "marketplace": "Petites annonces",
+      "retail": "Commerce et e-commerce",
+      "real_estate": "Immobilier",
+      "agency": "Agence immobilière",
+      "landlord": "Bailleur et gestion locative",
+      "cooperative": "Coopérative d'habitation",
+      "architecture": "Architecture et construction",
+      "technology": "Technologie",
+      "software": "Logiciels et développement",
+      "ai": "IA et apprentissage automatique",
+      "security": "Sécurité et vie privée",
+      "automation": "Automatisation et outils",
+      "science": "Science et recherche",
+      "education": "Éducation et formation",
+      "books": "Livres et écriture",
+      "health": "Santé et médecine",
+      "fitness": "Forme et bien-être",
+      "sports": "Sports",
+      "gaming": "Jeux vidéo et esport",
+      "music": "Musique",
+      "film": "Cinéma et TV",
+      "podcast": "Podcasts et audio",
+      "art": "Art et design",
+      "photography": "Photographie",
+      "comedy": "Humour",
+      "food": "Cuisine et boissons",
+      "travel": "Voyages et lieux",
+      "fashion": "Mode et beauté",
+      "home_garden": "Maison et jardin",
+      "diy": "Bricolage et création",
+      "automotive": "Auto et moto",
+      "animals": "Animaux",
+      "family": "Famille et parentalité",
+      "nonprofit": "Associations et caritatif",
+      "government": "Administration et secteur public",
+      "community": "Communauté locale",
+      "activism": "Militantisme et plaidoyer",
+      "environment": "Environnement et durabilité",
+      "religion": "Religion et spiritualité",
+      "other": "Autre"
+    }
+  },
   "camera": {
     "permissionTitle": "Let Mention use the camera",
     "permissionBody": "Photos and videos you take here are only posted when you choose to.",
@@ -3391,7 +3811,9 @@
     "publishFailed": "Publication non confirmée. Vérifiez vos publications avant de réessayer. Votre capture est conservée.",
     "preparing": "Préparation…",
     "recordingFailed": "L’enregistrement a échoué. Réessayez.",
-    "open": "Ouvrir la caméra"
+    "open": "Ouvrir la caméra",
+    "stopRecording": "Arrêter l'enregistrement",
+    "shutterVideo": "Touchez pour une photo, maintenez pour une vidéo"
   },
   "jobs": {
     "detail": {
@@ -3528,6 +3950,7 @@
       "backToEdit": "Edit",
       "submit": "Submit application",
       "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "signInRequired": "Connectez-vous pour postuler",
       "addLink": "Add a link",
       "attachResume": "Attach a resume",
       "review": "Review and submit"
@@ -3554,7 +3977,46 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Connectez-vous pour publier des offres d'emploi",
-    "signInRequiredDesc": "Les offres d'emploi sont publiées par un compte d'organisation ou de projet que vous gérez."
+    "signInRequiredDesc": "Les offres d'emploi sont publiées par un compte d'organisation ou de projet que vous gérez.",
+    "workplace": {
+      "onsite": "Sur site",
+      "hybrid": "Hybride",
+      "remote": "À distance"
+    },
+    "employment": {
+      "fullTime": "Temps plein",
+      "partTime": "Temps partiel",
+      "contract": "Contrat",
+      "temporary": "Intérim",
+      "internship": "Stage",
+      "volunteer": "Bénévolat",
+      "perDiem": "À la journée",
+      "other": "Autre"
+    },
+    "interval": {
+      "hour": "Heure",
+      "day": "Jour",
+      "week": "Semaine",
+      "month": "Mois",
+      "year": "An"
+    },
+    "salary": {
+      "upTo": "Jusqu'à {{amount}}"
+    },
+    "reportReason": {
+      "scam": "Arnaque ou fraude",
+      "discriminatory": "Discriminatoire",
+      "alreadyFilled": "Poste déjà pourvu",
+      "duplicate": "Annonce en double",
+      "misleading": "Informations trompeuses",
+      "other": "Autre"
+    },
+    "status": {
+      "paused": "En pause",
+      "closed": "Fermée",
+      "expired": "Expirée",
+      "draft": "Brouillon"
+    }
   },
   "notFound": {
     "title": "Cette page n'existe pas",
@@ -3582,38 +4044,38 @@
     "free": "Gratuit"
   },
   "events": {
-    "title": "Event",
-    "loading": "Loading event…",
-    "unavailable": "This event is unavailable.",
-    "retry": "Try again",
-    "cancelled": "This event has been cancelled.",
-    "signIn": "Sign in to register",
-    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
-    "public": "Show me publicly",
-    "visible": "Your attendance is public.",
-    "private": "Your attendance is private.",
-    "saveVisibility": "Save visibility choice",
-    "register": "Register",
-    "withdraw": "Cancel my attendance",
-    "fullRoster": "View all attendees (organizers only)",
-    "publicRoster": "View public attendees",
-    "rosterFailed": "Could not load attendees.",
-    "attendee": "Attendee",
-    "privateLabel": "Private",
-    "more": "Load more",
-    "edit": "Edit event",
-    "cancel": "Cancel event",
-    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
-    "confirmCancel": "Confirm cancellation",
-    "keep": "Keep event",
-    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
-    "noticeUpdated": "updated an event you are attending",
-    "noticeCancelled": "cancelled an event you are attending",
-    "capacity": "Capacity (leave empty for unlimited)",
-    "manage": "Manage event details and attendance",
-    "attendance_one": "{{count}} attending",
-    "attendance_other": "{{count}} attending",
-    "attendance_many": "{{count}} attending"
+    "title": "Événement",
+    "loading": "Chargement de l'événement…",
+    "unavailable": "Cet événement n'est pas disponible.",
+    "retry": "Réessayer",
+    "cancelled": "Cet événement a été annulé.",
+    "signIn": "Connectez-vous pour vous inscrire",
+    "privacy": "La participation est privée par défaut. Les organisateurs peuvent voir la liste complète des participants.",
+    "public": "M'afficher publiquement",
+    "visible": "Votre participation est publique.",
+    "private": "Votre participation est privée.",
+    "saveVisibility": "Enregistrer la visibilité",
+    "register": "S'inscrire",
+    "withdraw": "Annuler ma participation",
+    "fullRoster": "Voir tous les participants (organisateurs uniquement)",
+    "publicRoster": "Voir les participants publics",
+    "rosterFailed": "Impossible de charger les participants.",
+    "attendee": "Participant",
+    "privateLabel": "Privé",
+    "more": "Charger plus",
+    "edit": "Modifier l'événement",
+    "cancel": "Annuler l'événement",
+    "cancelWarning": "L'annulation est définitive. Les participants seront prévenus.",
+    "confirmCancel": "Confirmer l'annulation",
+    "keep": "Conserver l'événement",
+    "failed": "Enregistrement impossible. L'événement est peut-être complet, fermé ou modifié. Actualisez et réessayez.",
+    "noticeUpdated": "a modifié un événement auquel vous participez",
+    "noticeCancelled": "a annulé un événement auquel vous participez",
+    "capacity": "Capacité (laisser vide pour illimitée)",
+    "manage": "Gérer les détails et la participation de l'événement",
+    "attendance_one": "{{count}} participant",
+    "attendance_other": "{{count}} participants",
+    "attendance_many": "{{count}} participants"
   },
   "safety": {
     "contentUnavailable": "Ce contenu n’est pas disponible",
@@ -3673,7 +4135,12 @@
       "starterPacks": "Packs de démarrage"
     },
     "trending": {
-      "title": "Tendances du moment"
+      "title": "Tendances du moment",
+      "empty": "Aucune tendance disponible",
+      "yesterday": "Hier",
+      "dayTrends_one": "{{date}} · {{count}} tendance",
+      "dayTrends_many": "{{date}} · {{count}} de tendances",
+      "dayTrends_other": "{{date}} · {{count}} tendances"
     }
   },
   "discovery": {
@@ -3695,7 +4162,10 @@
       "valueProp": "Suivez des personnes sur Mention et dans tout le fédivers avec un seul compte.",
       "subtitle": "Vois ce qui se passe dans le monde en ce moment.",
       "title": "Se connecter à Mention",
-      "withOxy": "Se connecter avec Oxy"
+      "withOxy": "Se connecter avec Oxy",
+      "commonsMissing": "Vous n'avez pas Commons ? Installez l'app pour vous connecter avec votre Oxy ID.",
+      "failed": "Nous n'avons pas pu vous connecter. Réessayez.",
+      "signOutFailed": "Nous n'avons pas pu vous déconnecter. Réessayez."
     },
     "banner": {
       "continueWithOxy": "Continuer avec Oxy",
@@ -3725,14 +4195,42 @@
       "loadError": "Impossible de charger les packs de démarrage.",
       "signInToFollow": "Connectez-vous pour suivre un pack de démarrage.",
       "followAll": "Tout suivre",
-      "followingAll": "Tous suivis"
+      "followingAll": "Tous suivis",
+      "followNamed": "Suivre {{name}}",
+      "peopleError": "Impossible de charger les suggestions.",
+      "packMembers_one": "{{count}} compte",
+      "packMembers_other": "{{count}} comptes",
+      "selected_one": "{{count}} à suivre",
+      "selected_other": "{{count}} à suivre",
+      "packMembers_many": "{{count}} de comptes",
+      "selected_many": "{{count}} à suivre"
     },
     "profile": {
       "title": "À votre image",
       "description": "Ajoutez une photo et une bio pour que les gens sachent qui ils suivent.",
       "heading": "Votre profil",
       "body": "Une photo et une courte bio aident les gens à vous suivre en retour. Vous pouvez les modifier à tout moment dans les Réglages.",
-      "edit": "Modifier le profil"
+      "edit": "Modifier le profil",
+      "bioPlaceholder": "Votre bio s'affichera ici.",
+      "photoSet": "Ajoutée"
+    },
+    "notNow": "Plus tard",
+    "preview": "Aperçu",
+    "peek": {
+      "title": "Votre fil, pour l'instant",
+      "empty": "Choisissez un sujet pour voir votre fil prendre forme.",
+      "none": "Pas encore de publications sur ces sujets. Essayez-en un autre."
+    },
+    "done": {
+      "title": "Tout est prêt",
+      "body": "Votre fil est prêt. Vous pouvez modifier vos centres d'intérêt et les personnes que vous suivez à tout moment.",
+      "cta": "Voir mon fil",
+      "topics_one": "{{count}} sujet",
+      "topics_other": "{{count}} sujets",
+      "people_one": "{{count}} personne",
+      "people_other": "{{count}} personnes",
+      "topics_many": "{{count}} de sujets",
+      "people_many": "{{count}} de personnes"
     }
   },
   "privateMentions": {
@@ -3842,5 +4340,607 @@
       "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
       "unavailable": "Cette information n'est pas disponible."
     }
+  },
+  "stories": {
+    "actionFailed": "Ça n'a pas marché. Réessaie.",
+    "close": "Fermer",
+    "create": {
+      "add": "Ajouter",
+      "badLink": "Ça ne ressemble pas à un lien",
+      "change": "Changer",
+      "closeFriends": "Amis proches uniquement",
+      "failed": "Ta story n'a pas pu être partagée. Réessaie.",
+      "gallery": "Galerie",
+      "link": "Ajouter un lien",
+      "linkField": "exemple.com",
+      "mention": "Mentionner quelqu'un",
+      "mentionSearch": "Rechercher des personnes",
+      "preview": "Ta story",
+      "removeHint": "Touche une mention ou un lien pour le retirer",
+      "share": "Partager",
+      "shared": "Ta story est en ligne",
+      "sharing": "Partage…",
+      "text": "Texte",
+      "title": "Nouvelle story",
+      "words": "Tes mots",
+      "wordsPlaceholder": "Commence à écrire…",
+      "cardHint": "Fais glisser pour déplacer, pince pour redimensionner",
+      "face": {
+        "modern": "Moderne",
+        "strong": "Gras",
+        "serif": "Serif",
+        "typewriter": "Machine à écrire",
+        "neon": "Néon",
+        "classic": "Classique"
+      },
+      "plateSolid": "Fond plein",
+      "plateTranslucent": "Fond translucide",
+      "plateNone": "Sans fond",
+      "alignStart": "Aligné au début",
+      "alignEnd": "Aligné à la fin",
+      "alignCenter": "Centré",
+      "done": "OK",
+      "textSize": "Taille",
+      "sticker": {
+        "location": "Lieu",
+        "mention": "@mention",
+        "music": "Musique",
+        "photo": "Photo",
+        "gif": "GIF",
+        "addYours": "À toi",
+        "frames": "Cadres",
+        "reveal": "Révéler",
+        "addYoursMusic": "À toi en musique",
+        "questions": "Questions",
+        "avatar": "Avatar",
+        "addYoursTemplates": "Modèles À toi",
+        "emoji": "Réaction emoji",
+        "poll": "Sondage",
+        "link": "Lien",
+        "slider": "Curseur emoji",
+        "hashtag": "#hashtag",
+        "countdown": "Compte à rebours",
+        "sticker": "Sticker"
+      },
+      "oneOfEach": "Une story n'en accepte qu'un",
+      "noAvatar": "Ajoutez d'abord une photo de profil",
+      "gifs": "GIF",
+      "stickers": "Stickers",
+      "traySearch": "Rechercher",
+      "pollOptions": "Donnez au sondage deux à quatre options",
+      "countdownWhen": "Donnez-lui un nom et choisissez une heure à venir",
+      "placeSearch": "Rechercher des lieux",
+      "noPlaces": "Aucun lieu trouvé",
+      "noPeople": "Personne trouvé",
+      "prompt": "Invitation",
+      "addYoursMusicPlaceholder": "Ajoutez votre chanson de l'été",
+      "songStart": "Commence à",
+      "otherSong": "Choisir une autre chanson",
+      "songSearch": "Rechercher de la musique",
+      "noSongs": "Aucune chanson trouvée",
+      "stopSnippet": "Arrêter",
+      "playSnippet": "Lire",
+      "pollQuestion": "Question",
+      "pollQuestionPlaceholder": "Posez une question…",
+      "pollOption": "Option {n}",
+      "pollAdd": "Ajouter une option",
+      "sliderQuestion": "Question",
+      "sliderPlaceholder": "Posez une question…",
+      "countdownName": "Nom du compte à rebours",
+      "countdownPlaceholder": "Jour du lancement",
+      "countdownDay": "Jour",
+      "camera": "Appareil photo",
+      "frameCaption": "Légende",
+      "frameCaptionPlaceholder": "Écrivez une légende",
+      "hashtagPlaceholder": "#hashtag",
+      "questionPrompt": "Question",
+      "questionPlaceholder": "Posez-moi une question",
+      "addYoursPlaceholder": "Montrez ce que vous voyez maintenant",
+      "templatePlaceholder": "Faites-le à votre façon",
+      "templateHint": "Ceux qui participent partent de la mise en page de cette story",
+      "revealPrompt": "Invitation",
+      "revealPlaceholder": "Devinez ce que c'est 👀",
+      "revealHint": "Votre story reste floue jusqu'à ce que quelqu'un vous envoie un message",
+      "full": "Cette story n'en accepte pas davantage",
+      "draftSaved": "Brouillon enregistré",
+      "discardTitle": "Supprimer cette story ?",
+      "discardMessage": "Enregistrez-la comme brouillon pour la terminer plus tard.",
+      "discard": "Supprimer",
+      "keepEditing": "Continuer",
+      "ground": "Changer la couleur",
+      "removeMedia": "Retirer l'image",
+      "draw": "Dessiner",
+      "saveDraft": "Enregistrer le brouillon",
+      "yourStory": "Votre story",
+      "draftRestored": "Votre brouillon est de retour",
+      "brush": {
+        "marker": "Marqueur",
+        "highlighter": "Surligneur",
+        "neon": "Néon",
+        "eraser": "Gomme",
+        "pen": "Stylo"
+      },
+      "drawSurface": "Dessinez sur votre story",
+      "undo": "Annuler",
+      "brushWidth": "Taille du pinceau",
+      "allStickers": "Tous les stickers",
+      "faces": "Polices",
+      "colours": "Couleurs",
+      "shareTitle": "Partager sur",
+      "yourStoryDetail": "Toutes les personnes qui voient vos stories",
+      "closeFriendsDetail": "Uniquement les personnes de votre liste d'amis proches",
+      "save": "Enregistrer",
+      "more": "Plus",
+      "fewerTools": "Afficher moins d'outils",
+      "moreTools": "Afficher plus d'outils",
+      "mentionShort": "Mentionner",
+      "closeFriendsShort": "Amis proches",
+      "dropOnlyMedia": "Dépose une photo ou une vidéo",
+      "effects": "Effets",
+      "saveToPhotos": "Enregistrer",
+      "saveFailed": "Impossible d'enregistrer ta story",
+      "savedToPhotos": "Enregistrée dans tes photos",
+      "addCaption": "Ajouter une légende…"
+    },
+    "delete": {
+      "message": "Elle sera supprimée pour tout le monde.",
+      "title": "Supprimer cette story ?"
+    },
+    "highlight": {
+      "archiveEmpty": "Pas encore de stories",
+      "archiveEmptyDesc": "Les stories que vous partagez restent ici une fois expirées, prêtes à être mises à la une.",
+      "cover": "Couverture",
+      "coverUpload": "Choisir une image",
+      "delete": "Supprimer de la une",
+      "deleteLastMessage": "C'est la seule story de cette sélection, elle disparaît donc. La story reste dans vos archives.",
+      "deleteMessage": "Ses stories restent dans vos archives.",
+      "deleteTitle": "Supprimer cette sélection à la une ?",
+      "edit": "Modifier la sélection",
+      "newTitle": "Nouvelle story à la une",
+      "next": "Suivant",
+      "remove": "Retirer de la sélection",
+      "removeMessage": "Elle reste dans vos archives.",
+      "removeTitle": "Retirer cette story de la sélection ?",
+      "saveFailed": "Impossible d'enregistrer la sélection. Réessayez.",
+      "selected": "{count} sélectionnées",
+      "titleLabel": "Titre"
+    },
+    "highlightLabel": "{title}, à la une",
+    "highlightNew": "Nouveau",
+    "highlightNewLabel": "Nouvelle story à la une",
+    "highlights": "À la une",
+    "like": "J'aime",
+    "liked": "Aimé",
+    "live": "EN DIRECT",
+    "loading": "Chargement des stories",
+    "menu": {
+      "delete": "Supprimer la story",
+      "mute": "Masquer les stories"
+    },
+    "more": "Plus",
+    "mute": "Couper le son",
+    "muted": "Tu ne verras plus ses stories dans ta barre",
+    "next": "Story suivante",
+    "noViewers": "Personne n'a encore vu cette story",
+    "now": "maintenant",
+    "pick": "Stories",
+    "position": "Story {index} sur {count}",
+    "previous": "Story précédente",
+    "react": "Réagir",
+    "reactionSent": "Réaction envoyée",
+    "replySent": "Réponse envoyée en privé",
+    "seenBy": "Vu par {count}",
+    "send": "Envoyer",
+    "sendMessage": "Envoyer un message",
+    "share": "Partager",
+    "story": "Story",
+    "tileLabel": "Story de {name}",
+    "tray": "Stories",
+    "unlike": "Je n'aime plus",
+    "unmute": "Activer le son",
+    "unseenLabel": "Story de {name}, non vue",
+    "viewer": "Stories",
+    "yours": "Ta story",
+    "addToStory": "Ajouter à ta story",
+    "watchFullClip": "Voir le clip en entier",
+    "viewPost": "Voir la publication",
+    "sharedUnavailable": "Ce clip n'est pas disponible",
+    "openShared": "Ouvrir le clip",
+    "camera": {
+      "explainTitle": "Partagez un moment dans votre story",
+      "explainMessage": "Mention utilise votre appareil photo pour prendre des photos pour votre story. Rien n'est enregistré avant que vous appuyiez sur le déclencheur.",
+      "allow": "Autoriser l'appareil photo",
+      "gallery": "Choisir dans la galerie",
+      "blockedTitle": "L'accès à l'appareil photo est désactivé",
+      "blockedMessage": "Autorisez Mention à utiliser l'appareil photo dans les réglages du téléphone, ou choisissez une photo dans votre galerie.",
+      "openSettings": "Ouvrir les réglages",
+      "signInTitle": "Connectez-vous pour partager des stories",
+      "signInMessage": "Vos stories sont vues par les personnes qui vous suivent.",
+      "signIn": "Se connecter",
+      "title": "Appareil photo des stories",
+      "close": "Fermer l'appareil photo",
+      "torch": "Lampe",
+      "shutter": "Prendre une photo",
+      "flip": "Changer de caméra",
+      "flashOn": "Flash activé",
+      "flashAuto": "Flash auto",
+      "flashOff": "Flash désactivé",
+      "settings": "Réglages de l'appareil photo",
+      "create": "Créer",
+      "layout": "Disposition",
+      "handsFree": "Mains libres",
+      "railLess": "Moins d'outils",
+      "railMore": "Plus d'outils",
+      "layoutCount": "{count} photos",
+      "modeClip": "CLIP",
+      "modeLive": "EN DIRECT",
+      "modeStory": "STORY",
+      "frontFirst": "Démarrer avec la caméra frontale",
+      "frontFirstDetail": "L'appareil photo s'ouvre face à vous",
+      "recordSound": "Enregistrer le son",
+      "recordSoundDetail": "Les vidéos filmées en maintenant le déclencheur gardent leur son",
+      "haptics": "Vibration",
+      "hapticsDetail": "Une légère vibration quand un sticker se met en place",
+      "backToCamera": "Appareil photo",
+      "addToStory": "Ajouter à la story",
+      "recents": "Récents",
+      "boomerang": "Boomerang",
+      "loopFailed": "Impossible de créer ton boomerang. Réessaie."
+    },
+    "sticker": {
+      "reveal": "Révéler",
+      "frames": "Cadres",
+      "addYours": "À toi",
+      "poll": "Sondage",
+      "questions": "Questions",
+      "slider": "Curseur emoji",
+      "countdown": "Compte à rebours",
+      "askMe": "Posez-moi une question"
+    },
+    "attribution": "{sticker} par Mention",
+    "addYoursApp": "Participez depuis l'app Mention",
+    "answer": {
+      "field": "Votre réponse",
+      "placeholder": "Écrivez quelque chose…",
+      "private": "Seule cette personne verra votre réponse, sauf si elle la partage."
+    },
+    "responses": {
+      "title": "Réponses · {count}",
+      "share": "Partager",
+      "hide": "Masquer",
+      "none": "Aucune réponse pour l'instant"
+    },
+    "addYours": {
+      "count": "{count} personnes ont participé · lancé par {name}",
+      "none": "Soyez le premier à participer"
+    },
+    "answerSent": "Réponse envoyée",
+    "reminderSet": "Nous vous préviendrons à la fin",
+    "liveSetup": {
+      "titleNeeded": "Ajoute un titre pour passer en direct",
+      "everyone": "Tout le monde",
+      "followers": "Personnes que tu suis",
+      "invited": "Invités",
+      "addTitle": "Ajouter un titre…",
+      "whoSpeaks": "Qui peut parler",
+      "goLive": "Passer en direct",
+      "audioRoom": "Ton direct est un salon audio"
+    }
+  },
+  "videoUpload": {
+    "signIn": "Connecte-toi pour importer des vidéos",
+    "signInDesc": "Tu dois te connecter pour importer et publier une vidéo.",
+    "pickTitle": "Importer une vidéo",
+    "pickDescription": "Les vidéos verticales apparaissent dans Clips, les horizontales dans À regarder. Ta vidéo reste privée jusqu’à ce que tu la publies.",
+    "pickFailed": "Impossible d’ouvrir le sélecteur de fichiers",
+    "notVideo": "Choisis un fichier vidéo",
+    "preview": "Ta vidéo",
+    "preparing": "Préparation… {{percent}}",
+    "sending": "Envoi… {{percent}}",
+    "checking": "Vérification de l’envoi…",
+    "done": "Envoi terminé",
+    "progress": "Progression de l’envoi",
+    "cancel": "Annuler l’envoi",
+    "retry": "Réessayer",
+    "failed": "L’envoi s’est interrompu. Réessaie pour le reprendre.",
+    "quotaExceeded": "Ton stockage Oxy est plein. Libère de l’espace et réessaie.",
+    "tooLarge": "Cette vidéo est trop volumineuse pour être importée.",
+    "blocked": "Cette vidéo ne peut pas être importée.",
+    "unreadable": "Impossible de lire ce fichier. Choisis une autre vidéo.",
+    "titlePlaceholder": "Ajoute un titre qui décrit ta vidéo",
+    "descriptionPlaceholder": "Présente ta vidéo aux spectateurs",
+    "chaptersHint": "Ajoute des horodatages sur des lignes séparées, en commençant par 0:00 (« 0:00 Intro »), pour découper la vidéo en chapitres.",
+    "toClips": "Vidéo verticale : elle apparaîtra dans Clips.",
+    "toWatch": "Vidéo horizontale : elle apparaîtra dans À regarder.",
+    "visibility": "Qui peut la regarder",
+    "followers": "Abonnés",
+    "onlyMe": "Moi uniquement",
+    "thumbnail": "La miniature est une image qu’Oxy extrait de ta vidéo.",
+    "discardTitle": "Abandonner cette vidéo ?",
+    "discardMessage": "L’envoi s’arrête et ce que tu as écrit est perdu.",
+    "keepEditing": "Continuer à modifier",
+    "published": "Vidéo publiée. Elle est en cours de traitement et sera bientôt lisible en qualité maximale.",
+    "processing": "Traitement…",
+    "processingNotice": "Traitement… Pour l’instant, elle est lue telle qu’importée, puis en qualité maximale une fois prête.",
+    "coverFailed": "Impossible de définir la couverture : la vidéo garde celle automatique",
+    "cover": "Couverture",
+    "coverFrame": "Image de couverture",
+    "coverAutomatic": "Automatique jusqu'à ce que tu choisisses une image",
+    "coverChosen": "Cette image est la couverture"
+  },
+  "watch": {
+    "watchLater": "À regarder plus tard",
+    "playlists": {
+      "public": "Publique",
+      "unlisted": "Non répertoriée",
+      "private": "Privée",
+      "noVideos": "Aucune vidéo",
+      "videoCount_one": "{{count}} vidéo",
+      "videoCount_many": "{{count}} vidéos",
+      "videoCount_other": "{{count}} vidéos"
+    },
+    "bell": {
+      "failed": "Impossible de modifier les notifications. Réessayez.",
+      "on": "Vous serez averti des nouvelles publications de {{name}}",
+      "off": "Les notifications de {{name}} sont désactivées",
+      "turnOff": "Désactiver les notifications des nouvelles publications",
+      "turnOn": "Être averti des nouvelles publications"
+    },
+    "copyLinkAt": "Copier le lien à {{time}}",
+    "replies": {
+      "pinnedBy": "Épinglé par {{name}}",
+      "heartedBy": "Cœur de {{name}}",
+      "pin": "Épingler",
+      "unpin": "Désépingler",
+      "heart": "Ajouter un cœur",
+      "removeHeart": "Retirer le cœur",
+      "pinFailed": "Impossible d’épingler la réponse. Réessayez.",
+      "heartFailed": "Impossible de modifier le cœur. Réessayez."
+    },
+    "save": {
+      "title": "Enregistrer la vidéo dans…",
+      "added": "Enregistrée dans {{name}}",
+      "removed": "Retirée de {{name}}",
+      "failed": "Impossible d’enregistrer la vidéo. Réessayez.",
+      "loadFailed": "Impossible de charger vos playlists",
+      "newPlaylist": "Nouvelle playlist",
+      "create": "Créer",
+      "createFailed": "Impossible de créer la playlist. Réessayez."
+    },
+    "queue": {
+      "next": "Suivant : {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Tout lire",
+      "shuffle": "Aléatoire",
+      "edit": "Modifier la playlist",
+      "delete": "Supprimer la playlist",
+      "deleteTitle": "Supprimer cette playlist ?",
+      "deleteMessage": "La playlist est supprimée pour tout le monde. Les vidéos restent.",
+      "empty": "Aucune vidéo dans cette playlist pour l’instant",
+      "failed": "Impossible de modifier cette playlist. Réessayez.",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "remove": "Retirer de {{name}}",
+      "titleField": "Titre",
+      "visibility": "Visibilité",
+      "unavailable": "Cette playlist n’est pas disponible",
+      "unavailableDetail": "Elle est peut-être privée, ou a été supprimée."
+    },
+    "home": {
+      "continue": "Reprendre la lecture"
+    },
+    "player": {
+      "volume": "Volume",
+      "exitFullscreen": "Quitter le plein écran",
+      "pictureInPicture": "Picture-in-picture",
+      "exitPictureInPicture": "Quitter le picture-in-picture",
+      "playbackSpeed": "Vitesse de lecture",
+      "settings": "Paramètres",
+      "captions": "Sous-titres",
+      "off": "Désactivés",
+      "chapters": "Chapitres",
+      "autoplay": "Lecture automatique",
+      "upNext": "À suivre",
+      "replay": "Revoir",
+      "playNow": "Lire maintenant",
+      "quality": "Qualité",
+      "auto": "Automatique",
+      "loop": "Lire en boucle",
+      "sleepTimer": "Minuteur de mise en veille",
+      "endOfVideo": "Fin de la vidéo"
+    },
+    "transcript": {
+      "title": "Transcription",
+      "language": "Langue de la transcription",
+      "failed": "Impossible de charger la transcription",
+      "noMatches": "Aucune ligne ne correspond à votre recherche",
+      "search": "Rechercher dans la transcription",
+      "seek": "Lire à partir de {{time}}"
+    },
+    "embed": {
+      "sensitive": "Cette vidéo est signalée comme sensible.",
+      "unavailable": "Cette vidéo n’est pas disponible.",
+      "watchOnMention": "Regarder sur Mention",
+      "openOnMention": "Ouvrir sur Mention"
+    },
+    "captions": {
+      "auto": "{{language}} (automatiques)"
+    },
+    "library": {
+      "failed": "Impossible de modifier votre historique. Réessayez.",
+      "pausedNote": "Votre historique est suspendu. Les vidéos regardées ne sont pas ajoutées et ne reprennent pas là où vous vous étiez arrêté.",
+      "resume": "Activer l’historique",
+      "pause": "Suspendre l’historique",
+      "clearAll": "Effacer tout l’historique",
+      "historyEmptyTitle": "Aucun historique pour l’instant",
+      "historyEmpty": "Les vidéos que vous regardez apparaîtront ici.",
+      "remove": "Retirer de l’historique",
+      "history": "Historique",
+      "clearMessage": "Toutes les vidéos regardées sont retirées et aucune ne reprendra là où vous vous étiez arrêté.",
+      "clear": "Effacer",
+      "clearTitle": "Effacer tout l’historique ?",
+      "pauseMessage": "Les vidéos regardées pendant la pause ne sont pas ajoutées à l’historique et ne reprennent pas là où vous vous étiez arrêté.",
+      "pauseConfirm": "Suspendre",
+      "signedOut": "Retrouvez ce que vous regardez",
+      "pauseTitle": "Suspendre l’historique ?"
+    }
+  },
+  "colorPreset": {
+    "teal": "Bleu canard",
+    "blue": "Bleu",
+    "green": "Vert",
+    "yellow": "Jaune",
+    "red": "Rouge",
+    "purple": "Violet",
+    "pink": "Rose",
+    "sky": "Ciel",
+    "orange": "Orange",
+    "mint": "Menthe",
+    "oxy": "Oxy",
+    "faircoin": "FairCoin",
+    "pumpkin": "Citrouille",
+    "gray": "Ardoise",
+    "brown": "Marron",
+    "peach": "Pêche",
+    "rose": "Rose poudré",
+    "mono": "Monochrome",
+    "grove": "Bosquet + Souci",
+    "ember": "Terre cuite + Safran",
+    "merlot": "Sang-de-bœuf + Corail",
+    "cobalt": "Cobalt + Jaune signal",
+    "jade": "Jade + Mandarine",
+    "pine": "Pin + Rose poudré",
+    "olive": "Olive + Lilas",
+    "lagoon": "Bleu canard + Corail",
+    "navy": "Bleu marine + Abricot",
+    "azure": "Ciel + Vermillon",
+    "violet": "Violette + Citron vert",
+    "lavender": "Lavande + Laiton",
+    "plum": "Prune + Aqua",
+    "cherry": "Cerise + Bleu poudré",
+    "chocolate": "Chocolat + Cyan",
+    "graphite": "Graphite + Acide",
+    "forest-fire": "Forêt + Cramoisi + Souci",
+    "malachite-rush": "Malachite + Cuivre + Cobalt",
+    "moss-voltage": "Mousse + Pétrole + Violet électrique",
+    "viridian-orbit": "Viridian + Violet + Orange sécurité",
+    "acid-canopy": "Canopée acide + Cobalt + Magenta",
+    "pacific-flare": "Pacifique + Ocre + Bleu violet",
+    "reef-pulse": "Récif + Orange brûlé + Framboise",
+    "electric-tide": "Bleu électrique + Violette + Citron vert acide",
+    "arctic-signal": "Cyan arctique + Bleu marine + Fuchsia",
+    "ultramarine-gold": "Outremer + Rouille + Or",
+    "midnight-citrus": "Indigo minuit + Bleu canard + Agrume",
+    "persimmon-wave": "Kaki + Marine + Jaune soleil",
+    "solar-flux": "Orange solaire + Magenta + Cyan profond",
+    "paprika-current": "Paprika + Olive + Turquoise",
+    "crimson-spark": "Cramoisi + Bleu canard + Citron vert électrique",
+    "flamenco-sun": "Rouge flamenco + Émeraude + Rayon de soleil",
+    "saffron-depth": "Safran + Aubergine + Bleu roi",
+    "clay-current": "Argile + Or + Fuchsia",
+    "bronze-neon": "Bronze + Émeraude + Baie néon",
+    "copper-field": "Cuivre + Émeraude + Bleu roi",
+    "umber-signal": "Terre d'ombre + Cyan océan + Or signal",
+    "amethyst-current": "Améthyste + Ocre + Émeraude",
+    "ruby-current": "Rubis + Violette + Turquoise",
+    "orchid-flare": "Orchidée + Orange brûlé + Cyan",
+    "garnet-acid": "Grenat + Indigo + Citron vert acide",
+    "indigo-ember": "Indigo + Braise + Turquoise",
+    "raspberry-gold": "Framboise + Or antique + Cobalt",
+    "ink-orange": "Encre + Violet + Orange sécurité",
+    "charcoal-lime": "Charbon + Cobalt + Citron vert électrique",
+    "pewter-current": "Étain + Violet + Turquoise",
+    "gemies": "Gemies"
+  },
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Liste des tendances",
+      "description": "Les sujets et hashtags qui bougent sur Mention en ce moment, classés."
+    },
+    "trendsChips": {
+      "label": "Tags tendance",
+      "description": "Sujets et hashtags tendance sous forme de puces à toucher."
+    },
+    "trendsCard": {
+      "label": "Tendance principale",
+      "description": "Le sujet qui bouge le plus sur Mention, avec son volume récent."
+    },
+    "posts": {
+      "label": "Publications tendance",
+      "description": "Une publication tendance à la fois, du fil Explorer de Mention.",
+      "eyebrow": "TENDANCE",
+      "empty": "Pas encore de publications"
+    },
+    "following": {
+      "label": "Abonnements",
+      "description": "Une publication à la fois des comptes que vous suivez. Connexion requise.",
+      "eyebrow": "ABONNEMENTS",
+      "empty": "Rien ici pour l'instant"
+    },
+    "trends": {
+      "title": "Tendances",
+      "seeAll": "Voir toutes les tendances",
+      "eyebrow": "TENDANCE",
+      "itemHashtag": "Tendance · {count} publications",
+      "itemTopic": "Sujet tendance",
+      "itemGeneric": "Tendance",
+      "empty": "Pas encore de tendances"
+    },
+    "feed": {
+      "signedOut": "Connectez-vous pour voir les comptes que vous suivez",
+      "noText": "Une publication sans texte",
+      "cardDescription": "{text}. Publié par {author}."
+    },
+    "openApp": "Ouvrir Mention"
+  },
+  "shortcuts": {
+    "nextPost": "Publication suivante",
+    "previousPost": "Publication précédente",
+    "goHome": "Aller à l’accueil",
+    "goActivity": "Aller à Activité",
+    "goExplore": "Aller à Explorer",
+    "goSaved": "Aller aux enregistrements",
+    "goProfile": "Aller au profil",
+    "showHelp": "Afficher les raccourcis clavier",
+    "closeModal": "Fermer la fenêtre",
+    "title": "Raccourcis clavier",
+    "label": "Raccourcis clavier"
+  },
+  "termsNotice": {
+    "message": "Nous mettons à jour nos Conditions et notre Politique de confidentialité. Les changements prennent effet le {{date}}.",
+    "terms": "Conditions",
+    "privacy": "Politique de confidentialité",
+    "dismiss": "Fermer"
+  },
+  "clips": {
+    "camera": {
+      "discardPartTitle": "Supprimer le dernier clip ?",
+      "discardPartMessage": "La dernière partie enregistrée sera supprimée.",
+      "joinFailed": "Impossible de créer ton clip. Réessaie.",
+      "length": "Durée",
+      "speed": "Vitesse",
+      "timer": "Minuteur",
+      "undo": "Supprimer le dernier clip",
+      "next": "Suivant",
+      "gallery": "Ajouter une vidéo de ta galerie",
+      "audio": "Audio"
+    },
+    "review": {
+      "part": "Clip",
+      "title": "Modifier les clips",
+      "making": "Création de ton clip…",
+      "start": "Commence à",
+      "end": "Finit à",
+      "earlier": "Déplacer avant",
+      "later": "Déplacer après",
+      "delete": "Supprimer"
+    }
+  },
+  "chat": {
+    "title": "Chat",
+    "signIn": "Connectez-vous pour utiliser Chat",
+    "signInDesc": "Vos discussions avec des personnes sur Mention et Allo, chiffrées de bout en bout."
   }
 }

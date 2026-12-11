@@ -1,0 +1,6 @@
+import Core
+
+/// Explore's Starter packs tab (`/explore/starter-packs`).
+struct ExploreStarterPacksTab: View {
+  var body: some View { RoutedTab(key: "starter-packs") }
+}

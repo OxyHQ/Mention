@@ -1,0 +1,8 @@
+import Composer
+
+/// `/write` (`app/(app)/(tabs)/write.bloom`): the composer as a place, not a destination. Always blank on arrival (bar the reader's own
+/// drafts) and it reads no params: every composer opened with an intent (a reply, a quote, an edit, a share) is `/compose`. It closes to
+/// Home and keeps its work as a draft (`ComposeScreen(presentation: .tab)`).
+struct WriteRoute: View {
+  var body: some View { ComposeScreen(presentation: .tab) }
+}

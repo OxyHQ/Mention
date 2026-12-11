@@ -1,0 +1,216 @@
+// A starter pack (`app/(app)/starter-packs/[id].tsx`): the toolbar's pack name (Edit for its owner), the hero (the members' faces or
+// the rocket mark, the name, the description, the count line, Follow all, and "N joined" for a popular pack) and "Accounts in this
+// pack", each the shared person row with its follow button. The read is public (optional auth): anyone may open a pack, and the
+// reader's own state (Edit, the follow buttons) follows the session. Read again whenever the screen comes back in front. One source
+// for the web and Android.
+
+import Cards
+import Core
+import Illustrations
+import OxyFollow
+import Profile
+import Session
+
+private let starterPackSizes = defineTokens({
+  avatarSize: { hero: 56 },
+  iconSize: { mark: 32 },
+  space: { followAll: 220 },
+})
+
+/// The rocket mark's square (64, corner 16) and its glyph (32), when the pack has no member yet.
+let STARTER_PACK_MARK = 64.0
+
+/// The detail's skeleton (`DetailSkeleton`): a title, a line, a block and five lines, 20 apart and 16 in.
+let STARTER_PACK_DETAIL_TITLE = 28.0
+let STARTER_PACK_DETAIL_LINE = 14.0
+let STARTER_PACK_DETAIL_BLOCK = 180.0
+
+struct StarterPackDetailSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .xl) {
+        Skeleton("box").frame(width: "3/4", height: STARTER_PACK_DETAIL_TITLE).corner(.sm)
+        Skeleton("box").frame(width: "45%", height: STARTER_PACK_DETAIL_LINE).corner("6")
+        Skeleton("box").frame(width: .full, height: STARTER_PACK_DETAIL_BLOCK).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: STARTER_PACK_DETAIL_LINE).corner("6").id(index)
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A member face of the hero's group.
+struct StarterPackHeroFace {
+  var id: String
+  var uri: String? = none
+  var name: String? = none
+}
+
+public struct StarterPackDetailScreen: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var pack: StarterPack? = none
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+
+  /// `load`: the skeleton on every (re)read, so it replaces a stale error.
+  func read() async {
+    loading = true
+    failed = false
+    do {
+      if let found = starterPack(try await starterPackSend(starterPackRequest(id), client)) {
+        pack = found
+      } else {
+        failed = true
+      }
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    loading = false
+  }
+
+  func owner() -> Bool {
+    guard let owner = pack?.ownerId, let me = session.accountId else { return false }
+    return owner == me
+  }
+
+  /// "Follow all" landed: the use is counted (`starterPacksService.use`) and the new count shown.
+  func recordUse() {
+    Task {
+      if let body = try? await starterPackSend(starterPackUseRequest(id), client), let count = starterPackUseCount(body), let current = pack {
+        var next = current
+        next.useCount = count
+        pack = next
+      }
+    }
+  }
+
+  func title() -> String {
+    if let name = pack?.name, !name.isEmpty { return name }
+    return String(localized: "starterPacks.detail.title", defaultValue: "Starter Pack")
+  }
+
+  func hero(_ pack: StarterPack) -> View {
+    let members = pack.members
+    VStack(alignment: .center, spacing: .lg) {
+      if !members.isEmpty {
+        AvatarGroup(
+          members.map { m in StarterPackHeroFace(id: m.id, uri: oxyImageURL(m.avatar, variant: "thumb"), name: m.displayName) },
+        )
+        .size(starterPackSizes.avatarSize.hero)
+        .max(8)
+        .total(members.count)
+        .ringColor(.background)
+      } else {
+        VStack(alignment: .center, spacing: .none) {
+          Icon(.rocket2).size(starterPackSizes.iconSize.mark).foregroundStyle(.primary)
+        }
+        .justify(.center)
+        .frame(width: STARTER_PACK_MARK, height: STARTER_PACK_MARK)
+        .background("primary/20")
+        .corner(.lg)
+      }
+      Text(pack.name).font("2xl").leading("24px").weight(.bold).textAlign(.center).lines(2)
+      if let description = pack.description, !description.isEmpty {
+        Text(description).font(.md).leading("22px").textAlign(.center).foreground(.muted)
+      }
+      Text(starterPackCountLine(members: members.count, uses: pack.useCount)).font("14").leading("24px").foreground(.muted)
+      // Follow all (the original's multi-mode `FollowButton`): it leaves out the reader, draws nothing when no one else is left, and
+      // follows only with the private API; once it lands, the use is counted.
+      VStack(alignment: .stretch, spacing: .none) {
+        OxyFollowAllButton(
+          account: session.account,
+          userIds: members.map { $0.id },
+          idleLabel: String(localized: "feed.interstitial.starterPacks.followAll", defaultValue: "Follow all"),
+          activeLabel: String(localized: "feed.interstitial.starterPacks.followingAll", defaultValue: "Following all"),
+          size: .lg,
+          onFollowChange: { following in if following { recordUse() } },
+        )
+      }
+      .frame(minWidth: starterPackSizes.space.followAll)
+      .padding(.top, .sm)
+      if pack.useCount >= 50 {
+        HStack(spacing: "6") {
+          Icon(.lineChart).size("14").foregroundStyle(.muted)
+          Text(String(localized: "starterPacks.detail.joined", count: pack.useCount, args: ["count": pack.useCount.compact(rounding: .towardZero, locale: "en")], defaultValue: "{count} joined")).font("14").leading("24px").weight(.semibold).foreground(.muted)
+        }
+        .align(.center)
+        .padding(.top, .xs)
+      }
+    }
+    .align(.center)
+    .padding(.horizontal, .xxl)
+    .padding(.top, .xxl)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+  }
+
+  func memberList(_ pack: StarterPack) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(String(localized: "starterPacks.detail.accounts", defaultValue: "Accounts in this pack")).font("16").leading("24px").weight(.bold).padding(.horizontal, .lg).padding(.bottom, .md)
+      if pack.members.isEmpty {
+        EmptyState(String(localized: "lists.emptyMembers", defaultValue: "No members yet"))
+        .style(.compact)
+        .illustration(PeopleIllustration(size: EMPTY_STATE_ART_COMPACT))
+      } else {
+        for member in pack.members {
+          ProfileCard(
+            profile: ProfileCardData(id: member.id, username: member.username, displayName: member.displayName, avatar: member.avatar),
+            onPress: { push(href: "/@\(member.username)") },
+            showFollowButton: true,
+          )
+          .id(member.id)
+        }
+      }
+    }
+    .padding(.top, .sm)
+    .padding(.bottom, "3xl")
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if failed {
+      EmptyState(String(localized: "starterPacks.detail.loadError", defaultValue: "Failed to load starter pack")).illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+    } else if loading && pack == none {
+      StarterPackDetailSkeleton()
+    } else if let shown = pack {
+      VStack(spacing: .none) {
+        hero(shown)
+        memberList(shown)
+      }
+      .frame(width: .full)
+    } else {
+      StarterPackDetailSkeleton()
+    }
+  }
+
+  var body: some View {
+    ScrollView { content().frame(width: .full) }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(title())
+        .presentation(.floating)
+        .backLabel(String.common(.back))
+        .toolbar(
+          Group {
+            if owner() {
+              Button(String.common(.edit))
+              .style(.plain)
+              .tint(.accent)
+              .label(String(localized: "starterPacks.edit.title", defaultValue: "Edit starter pack"))
+              .onPress { push(href: "/starter-packs/\(percentEncoded(id))/edit") }
+            }
+          },
+        )
+        .inPage(),
+    )
+    .documentTitle(title())
+    .task(id: "\(id)|\(session.accountId ?? "")") { await read() }
+    .onScreenFocus { if !loading { Task { await read() } } }
+  }
+}

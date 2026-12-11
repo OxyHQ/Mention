@@ -1,0 +1,18 @@
+// The reader's own profile lists all their playlists, Watch later first.
+
+import MentionTypes
+import Profile
+
+func playlist(_ id: String, kind: String) -> Playlist {
+  let json = """
+  {"id": "\(id)", "ownerId": "me", "kind": "\(kind)", "title": "\(id)", "description": null, "visibility": "private",
+   "coverPostId": null, "itemCount": 0, "createdAt": "2026-12-10T08:00:00.000Z", "updatedAt": "2026-12-10T08:00:00.000Z"}
+  """
+  return try! JSON.decode(Playlist.self, from: json)
+}
+
+test("the reader's own Playlists tab puts Watch later first and keeps the rest in the order read") {
+  let read = [playlist("a", kind: "playlist"), playlist("later", kind: "watch_later"), playlist("b", kind: "playlist")]
+  #expect(profileOwnPlaylists(read).map { $0.id } == ["later", "a", "b"])
+  #expect(profileOwnPlaylists([]).isEmpty)
+}

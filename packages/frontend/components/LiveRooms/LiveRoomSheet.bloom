@@ -1,0 +1,568 @@
+// The room the reader is in (`@syra.fm/sdk`'s `LiveRoomSheet`, expanded, and its `MiniRoomBar` collapsed), drawn from the app's
+// `LiveRoomSession`. The sheet: a header (collapse, LIVE on the live red or SCHEDULED, REC while it records, "N in room", End for a live
+// room's host, Go Live for a scheduled one's), the title and the topic, the microphone's refusal, what the room streams now (its cover or
+// the radio mark, the title and description, a podcast episode's progress, the host's skip and stop), the speakers four to a row (a 64
+// squircle ringed in the accent while they speak, the muted mark at its corner, the name, Host or Speaker under it), "Listeners (N)" as 40
+// squircles, the host's "Requests to speak" with approve and deny, and the control bar (Mute or Unmute for a speaker, Request to raise a
+// listener's hand, Insights, the host's Stream and Settings, Leave on the live red). Insights, Stream and Settings are the sheet's panels
+// (LiveRoomPanels.bloom). The bar: the live disc, the title over "N speaking" or "N listening", the mute and leave buttons; a press on
+// it expands the sheet. The dock holds the bar at the foot of every page, as the original's floating dock did.
+
+import Core
+import Illustrations
+
+/// The speakers' tiles (64), the listeners' (40) and the requests' (36) avatars; the control circles (52) and the mini bar's (32).
+let LIVE_SPEAKER_AVATAR = 64.0
+let LIVE_LISTENER_AVATAR = 40.0
+let LIVE_REQUEST_AVATAR = 36.0
+let LIVE_CONTROL = 52.0
+let LIVE_MINI_CONTROL = 32.0
+let LIVE_MINI_DISC = 28.0
+let LIVE_MUTE_MARK = 22.0
+let LIVE_SPEAKERS_PER_ROW = 4
+/// The LIVE badge's dot (6), the mini bar's (8) and the bar itself (64, `MINI_BAR_HEIGHT`).
+let LIVE_BADGE_DOT = 6.0
+let LIVE_MINI_DOT = 8.0
+let LIVE_MINI_BAR = 64.0
+/// The dock's widest (`maxWidth: 500`).
+let LIVE_DOCK_WIDTH = 500.0
+/// The stream card's cover (44, round 8) and its progress track (4).
+let LIVE_STREAM_COVER = 44.0
+let LIVE_STREAM_TRACK = 4.0
+
+/// `formatClock`: `m:ss`, or `h:mm:ss` when the stream is an hour or longer.
+public func liveRoomClock(_ totalSeconds: Double, withHours: Bool) -> String {
+  let s = Int(max(0.0, totalSeconds))
+  let hours = s / 3600
+  let minutes = (s % 3600) / 60
+  let secs = s % 60
+  let pad = { (n: Int) -> String in n < 10 ? "0\(n)" : "\(n)" }
+  return withHours ? "\(hours):\(pad(minutes)):\(pad(secs))" : "\(minutes):\(pad(secs))"
+}
+
+/// "N in room", "N speaking" and "N listening", counted in the reader's language.
+func liveRoomInRoom(_ n: Int) -> String {
+  String(localized: "liveRooms.inRoom", count: n, args: ["count": "\(n)"], defaultValue: "{count} in room")
+}
+
+func liveRoomSpeaking(_ n: Int) -> String {
+  String(localized: "liveRooms.speakingCount", count: n, args: ["count": "\(n)"], defaultValue: "{count} speaking")
+}
+
+func liveRoomListening(_ n: Int) -> String {
+  String(localized: "liveRooms.listeningCount", count: n, args: ["count": "\(n)"], defaultValue: "{count} listening")
+}
+
+/// How far a length-known stream has played at `now`, in seconds, held between 0 and its length; 0 for a stream with no length.
+public func liveRoomStreamElapsed(_ stream: LiveRoomStream, now: Date) -> Double {
+  guard let started = stream.startedAt, stream.durationSec > 0.0, let start = Date.parse(iso8601: started) else { return 0.0 }
+  return min(Double(Int(max(now.timeIntervalSince(start), 0.0))), stream.durationSec)
+}
+
+/// A role's badge under a speaker's name (`RoleBadge`): Host on the accent, Speaker on the secondary fill; a listener none.
+struct LiveRoleBadge: View {
+  let role: String
+
+  var body: some View {
+    if role == "host" {
+      Text(String(localized: "liveRooms.host", defaultValue: "Host")).font("2xs").weight(.semibold).foreground(.onPrimary).padding(.horizontal, "6").padding(.vertical, "2xs").background(.primary).corner(.xs)
+    } else if role == "speaker" {
+      Text(String(localized: "liveRooms.speaker", defaultValue: "Speaker")).font("2xs").weight(.semibold).foreground(.foreground).padding(.horizontal, "6").padding(.vertical, "2xs").background(.mutedFill).corner(.xs)
+    }
+  }
+}
+
+/// A speaker (`SpeakerTile`): the squircle, ringed in the accent while they speak unmuted, the muted mark at its corner, the name and the role.
+struct LiveSpeakerTile: View {
+  let participant: LiveRoomParticipant
+  let user: LiveRoomUser?
+  let isMe: Bool
+  let speaking: Bool
+
+  var body: some View {
+    VStack(alignment: .center, spacing: "2xs") {
+      ZStack {
+        Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(user, participant.userId) })
+        .frame(width: LIVE_SPEAKER_AVATAR, height: LIVE_SPEAKER_AVATAR)
+        .shape(.squircle)
+        .border(speaking && !participant.isMuted ? .primary : .transparent, .thick)
+        if participant.isMuted {
+          ZStack { Icon(.micOff).size(.xs).foreground(.white) }
+          .alignment(.center)
+          .frame(width: LIVE_MUTE_MARK, height: LIVE_MUTE_MARK)
+          .background(liveRoomTokens.color.live)
+          .border(.white, .thick)
+          .corner(.full)
+        }
+      }
+      .alignment(.bottomTrailing)
+      Text(isMe ? String(localized: "privateMentions.you", defaultValue: "You") : liveRoomUserName(user, participant.userId))
+      .font(.xs)
+      .weight(.medium)
+      .lineLimit(1)
+      .textAlign(.center)
+      .padding(.top, .xs)
+      LiveRoleBadge(role: participant.role)
+    }
+    .frame(width: .full)
+    .padding(.bottom, .xl)
+  }
+}
+
+/// A round control of the bar (`controlItem`): its circle (52) and its label (11).
+struct LiveControl: View {
+  let glyph: Glyph
+  let label: String
+  var tone: String = "neutral"
+  let onPress: () -> Void
+
+  var body: some View {
+    Card {
+      VStack(alignment: .center, spacing: .xs) {
+        ZStack {
+          if tone == "neutral" {
+            Icon(glyph).size(.lg).foreground(.foreground)
+          } else {
+            Icon(glyph).size(.lg).foreground(.white)
+          }
+        }
+        .alignment(.center)
+        .frame(width: LIVE_CONTROL, height: LIVE_CONTROL)
+        .background(tone == "live" ? liveRoomTokens.color.live : tone == "primary" ? .primary : .mutedFill)
+        .corner(.full)
+        Text(label).font("11").weight(.medium).foreground(.muted)
+      }
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// A badge of the header (`liveBadge`): its dot and its word on its fill.
+struct LiveHeaderBadge: View {
+  let text: String
+  let fill: Color
+  var dot: Bool = true
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      if dot { VStack {}.frame(width: LIVE_BADGE_DOT, height: LIVE_BADGE_DOT).background(.white).corner(.full) }
+      Text(text).font(.xs).weight(.bold).foreground(.white)
+    }
+    .padding(.horizontal, "10")
+    .padding(.vertical, .xs)
+    .background(fill)
+    .corner(.md)
+  }
+}
+
+/// What the room streams now (`streamCard`): the cover or the radio mark, the title and its description, a length-known stream's progress
+/// (ticking each second while it plays), and for the host Skip to next episode (while a podcast queue waits) and Stop.
+struct LiveStreamCard: View {
+  let session: LiveRoomSession
+  let stream: LiveRoomStream
+  @State private var now = Date.now
+  @State private var stopping = false
+  @State private var skipping = false
+
+  func stop() {
+    guard let client = session.client(), !stopping else { return }
+    stopping = true
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomStreamStopRequest(id)) {
+        toast.success(String(localized: "liveRooms.stream.stopped", defaultValue: "Stream stopped"))
+      } else {
+        toast.error(String(localized: "liveRooms.stream.stopFailed", defaultValue: "Failed to stop stream"))
+      }
+      stopping = false
+    }
+  }
+
+  func skip() {
+    guard let client = session.client(), !skipping else { return }
+    skipping = true
+    let id = session.roomId
+    Task {
+      if let result = await skipLiveRoomPodcast(client, id) {
+        toast.success(
+          result == "ended"
+            ? String(localized: "liveRooms.stream.queueFinished", defaultValue: "Podcast queue finished")
+            : String(localized: "liveRooms.stream.skipped", defaultValue: "Skipped to the next episode"),
+        )
+        await session.refresh()
+      } else {
+        toast.error(String(localized: "liveRooms.stream.skipFailed", defaultValue: "Couldn't skip to the next episode"))
+      }
+      skipping = false
+    }
+  }
+
+  var body: some View {
+    let length = stream.durationSec
+    let progress = stream.startedAt != none && length > 0.0
+    let elapsed = liveRoomStreamElapsed(stream, now: now)
+    let withHours = length >= 3600.0
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: "10") {
+        if let cover = oxyImageURL(stream.image, variant: "thumb") {
+          Image(cover).contentFit(.cover).frame(width: LIVE_STREAM_COVER, height: LIVE_STREAM_COVER).corner(.sm)
+        } else {
+          ZStack { Icon(.radio).size(.md).foreground(.success) }
+          .alignment(.center)
+          .frame(width: LIVE_STREAM_COVER, height: LIVE_STREAM_COVER)
+          .background(.successSubtle)
+          .corner(.sm)
+        }
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text((stream.title ?? "").isEmpty ? String(localized: "liveRooms.stream.untitled", defaultValue: "Live Stream") : stream.title ?? "").font(.sm).weight(.semibold).lineLimit(1)
+          if let description = stream.description, !description.isEmpty {
+            Text(description).font(.xs).foreground(.muted).lineLimit(2)
+          }
+        }
+        .grow()
+        .shrink(.normal)
+        if session.isHost {
+          HStack(alignment: .center, spacing: "2xs") {
+            if (session.room?.podcastQueueCount ?? 0) > 0 {
+              Button(Icon(.skipForwardFill).foreground(.primary))
+              .shape(.circle)
+              .style(.plain)
+              .size(.compact)
+              .disabled(skipping)
+              .label(String(localized: "liveRooms.stream.skip", defaultValue: "Skip to next episode"))
+              .onPress { skip() }
+            }
+            Button(Icon(.closeCircleFill).foreground(.error))
+            .shape(.circle)
+            .style(.plain)
+            .size(.compact)
+            .disabled(stopping)
+            .label(String(localized: "liveRooms.stream.stop", defaultValue: "Stop stream"))
+            .onPress { stop() }
+          }
+        }
+      }
+      if progress {
+        VStack(alignment: .leading, spacing: .xs) {
+          ProgressBar(elapsed, length).frame(width: .full, height: LIVE_STREAM_TRACK)
+          Text("\(liveRoomClock(elapsed, withHours: withHours)) / \(liveRoomClock(length, withHours: withHours))")
+          .font("11")
+          .weight(.medium)
+          .foreground(.muted)
+          .textAlign(.end)
+          .frame(width: .full)
+        }
+      }
+    }
+    .padding(.all, "10")
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.md)
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xs)
+    // A 1 s tick while a length-known stream plays.
+    .task(id: progress ? "\(stream.startedAt ?? "")|\(length)" : "") {
+      if !progress { return }
+      while true {
+        now = Date.now
+        do { try await sleep(for: Duration(seconds: 1.0), cancellation: Task.signal) } catch { return }
+      }
+    }
+  }
+}
+
+/// The room, expanded (`LiveRoomSheet`), or one of its panels.
+public struct LiveRoomSheet: View {
+  let session: LiveRoomSession
+  @State private var starting = false
+
+  func connection() -> LiveRoomConnection { session.connection }
+
+  func speakers() -> [LiveRoomParticipant] { connection().participants.filter { $0.role == "host" || $0.role == "speaker" } }
+
+  func listeners() -> [LiveRoomParticipant] { connection().participants.filter { $0.role == "listener" } }
+
+  func isLive() -> Bool { session.room?.status == "live" }
+
+  /// `handleStopRoom`: the host ends the session (`POST /rooms/:id/stop`), then leaves it.
+  func stopRoom() {
+    guard let client = session.client() else { return }
+    let id = session.roomId
+    Task {
+      if await runLiveRoomRequest(client, liveRoomCommandRequest(id, "stop")) {
+        session.leave()
+      } else {
+        toast.error(String(localized: "liveRooms.stopFailed", defaultValue: "Failed to stop session"))
+      }
+    }
+  }
+
+  /// `handleStartRoom`: a scheduled room's host takes it live.
+  func goLive() {
+    guard let client = session.client(), !starting else { return }
+    starting = true
+    let id = session.roomId
+    Task {
+      if await runLiveRoomCommand(client, id, "start") {
+        await session.refresh()
+        toast.success(String(localized: "liveRooms.nowLive", defaultValue: "Room is now live!"))
+      } else {
+        toast.error(String(localized: "liveRooms.startFailed", defaultValue: "Failed to start room"))
+      }
+      starting = false
+    }
+  }
+
+  func status() -> View {
+    // The original sheet says nothing while it joins: the people appear as the room answers.
+    if connection().micDenied && connection().canSpeak {
+      HStack(alignment: .center, spacing: .sm) {
+        Icon(.micOff).size(.md).foregroundStyle(.warningText)
+        Text(String(localized: "liveRooms.micDenied", defaultValue: "Microphone access denied. Allow mic permission in your browser settings to speak."))
+        .font(.sm)
+        .weight(.medium)
+        .grow()
+        .shrink(.normal)
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, "10")
+      .background(.mutedFill)
+      .corner(.sm)
+      .padding(.horizontal, .lg)
+    } else {
+      EmptyView()
+    }
+  }
+
+  func people() -> View {
+    let users = session.users
+    let me = session.me
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .none) {
+        for row in speakers().chunked(into: LIVE_SPEAKERS_PER_ROW) {
+          HStack(alignment: .start, spacing: .none) {
+            for person in row {
+              LiveSpeakerTile(
+                participant: person,
+                user: users[person.userId],
+                isMe: person.userId == me,
+                speaking: connection().speaking.contains(person.userId),
+              )
+              .frame(width: "25%")
+              .id(person.userId)
+            }
+          }
+          .frame(width: .full)
+        }
+      }
+      .padding(.horizontal, .md)
+      .padding(.top, .lg)
+      if !listeners().isEmpty {
+        VStack(alignment: .leading, spacing: .md) {
+          Text(String(localized: "liveRooms.listenersCount", args: ["count": "\(listeners().count)"], defaultValue: "Listeners ({count})")).font(.sm).weight(.semibold).foreground(.muted)
+          HStack(alignment: .center, spacing: .md) {
+            for person in listeners() {
+              Avatar(oxyImageURL(users[person.userId]?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(users[person.userId], person.userId) })
+              .frame(width: LIVE_LISTENER_AVATAR, height: LIVE_LISTENER_AVATAR)
+              .shape(.squircle)
+              .id(person.userId)
+            }
+          }
+          .wrap()
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, .sm)
+      }
+      if session.isHost && !connection().speakerRequests.isEmpty {
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(String(localized: "liveRooms.requests", defaultValue: "Requests to speak")).font(.sm).weight(.semibold).foreground(.muted).padding(.bottom, .xs)
+          for userId in connection().speakerRequests {
+            HStack(alignment: .center, spacing: "10") {
+              Avatar(oxyImageURL(users[userId]?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(users[userId], userId) })
+              .frame(width: LIVE_REQUEST_AVATAR, height: LIVE_REQUEST_AVATAR)
+              .shape(.squircle)
+              Text(liveRoomUserName(users[userId], userId)).font(.sm).weight(.medium).lineLimit(1).grow().shrink(.normal)
+              Button(Icon(.check)).shape(.circle).size(.compact).label(String(localized: "liveRooms.approve", defaultValue: "Approve")).onPress { connection().approveSpeaker(userId) }
+              Button(Icon(.close)).shape(.circle).size(.compact).style(.subtle).tint(.neutral).label(String(localized: "liveRooms.deny", defaultValue: "Deny")).onPress {
+                connection().denySpeaker(userId)
+              }
+            }
+            .padding(.all, .md)
+            .background(.card)
+            .border(.border, .thin)
+            .corner(.md)
+            .id(userId)
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, "2xl")
+      }
+    }
+    .padding(.bottom, .xl)
+    .frame(width: .full)
+  }
+
+  func controls() -> View {
+    HStack(alignment: .start, spacing: .xl) {
+      if connection().canSpeak {
+        LiveControl(
+          glyph: connection().isMuted ? .micOff : .mic,
+          label: connection().isMuted ? String(localized: "liveRooms.controls.unmute", defaultValue: "Unmute") : String(localized: "liveRooms.controls.mute", defaultValue: "Mute"),
+          tone: connection().isMuted ? "neutral" : "primary",
+          onPress: { connection().toggleMute() },
+        )
+      } else {
+        LiveControl(glyph: .hand, label: String(localized: "liveRooms.controls.request", defaultValue: "Request"), onPress: { connection().requestToSpeak() })
+      }
+      LiveControl(glyph: .barChartBoxLine, label: String(localized: "insights.title", defaultValue: "Insights"), onPress: { session.panel = "insights" })
+      if session.isHost {
+        LiveControl(glyph: .radio, label: String(localized: "liveRooms.controls.stream", defaultValue: "Stream"), onPress: { session.panel = "stream" })
+        LiveControl(glyph: .settings3Line, label: String(localized: "settings.title", defaultValue: "Settings"), onPress: { session.panel = "settings" })
+      }
+      LiveControl(glyph: .logoutBoxR, label: String(localized: "liveRooms.controls.leave", defaultValue: "Leave"), tone: "live", onPress: { session.leave() })
+    }
+    .justify(.center)
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .border(.border, .hairline, .top)
+    .frame(width: .full)
+  }
+
+  func room() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(session.room?.title ?? String(localized: "agora.room", defaultValue: "Room")).font("28").leading("32px").weight(.bold).lineLimit(2)
+        if let topic = session.room?.topic, !topic.isEmpty { Text(liveRoomTopicLabel(topic)).font(.sm).foreground(.muted) }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, .sm)
+      status()
+      if let stream = liveRoomStreamOf(connection().activeStream, session.room) {
+        LiveStreamCard(session: session, stream: stream)
+      }
+      ScrollView { people() }.grow()
+      controls()
+    }
+    .frame(width: .full)
+    // The sheet's toolbar: the room's state in its middle (live or scheduled, recording, how many are in), the host's End or Go Live, then the
+    // sheet's close, which folds the room to its dock (the sheet's dismissal is `collapse()`).
+    .topToolbar(
+      TopToolbar(
+        HStack(alignment: .center, spacing: .sm) {
+          if isLive() {
+            LiveHeaderBadge(text: String(localized: "liveRooms.liveBadge", defaultValue: "LIVE"), fill: liveRoomTokens.color.live)
+          } else {
+            LiveHeaderBadge(text: String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED"), fill: .muted, dot: false)
+          }
+          if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: .error) }
+          Text(liveRoomInRoom(connection().participants.count)).font(.sm).weight(.medium).foreground(.muted)
+        },
+      )
+      .titleAlign(.center)
+      .toolbar {
+        if session.isHost && isLive() {
+          Button(String(localized: "liveRooms.end", defaultValue: "End")).style(.subtle).tint(.danger).onPress { stopRoom() }
+        } else if session.isHost && session.room?.status == "scheduled" {
+          Button(starting ? String(localized: "liveRooms.starting", defaultValue: "Starting...") : String(localized: "liveRooms.goLive", defaultValue: "Go Live")).disabled(starting).onPress { goLive() }
+        }
+      },
+    )
+  }
+
+  public var body: some View {
+    if session.panel == "insights" {
+      LiveInsightsPanel(session: session)
+    } else if session.panel == "stream" && session.isHost {
+      LiveStreamPanel(session: session)
+    } else if session.panel == "settings" && session.isHost {
+      LiveSettingsPanel(session: session)
+    } else {
+      room()
+    }
+  }
+}
+
+/// The room, collapsed (`MiniRoomBar`, 64 tall): a press on it expands the sheet.
+public struct LiveMiniRoomBar: View {
+  let session: LiveRoomSession
+
+  public var body: some View {
+    let connection = session.connection
+    let speaking = connection.speaking.count
+    let title = session.room?.title ?? ""
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { VStack {}.frame(width: LIVE_MINI_DOT, height: LIVE_MINI_DOT).background(.white).corner(.full) }
+        .alignment(.center)
+        .frame(width: LIVE_MINI_DISC, height: LIVE_MINI_DISC)
+        .background(liveRoomTokens.color.live)
+        .corner(.full)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(title.isEmpty ? String(localized: "agora.room", defaultValue: "Room") : title).font(.sm).weight(.semibold).lineLimit(1)
+          Text(speaking > 0 ? liveRoomSpeaking(speaking) : liveRoomListening(connection.participants.count)).font(.xs).foreground(.muted)
+        }
+        .grow()
+        .shrink(.normal)
+        HStack(alignment: .center, spacing: .sm) {
+          if connection.canSpeak {
+            Button(connection.isMuted ? Icon(.micOff) : Icon(.mic))
+            .shape(.circle)
+            .size(.compact)
+            .style(connection.isMuted ? .subtle : .solid)
+            .tint(connection.isMuted ? .neutral : .accent)
+            .label(connection.isMuted ? String(localized: "liveRooms.controls.unmute", defaultValue: "Unmute") : String(localized: "liveRooms.controls.mute", defaultValue: "Mute"))
+            .onPress { connection.toggleMute() }
+          }
+          Button(Icon(.close)).shape(.circle).size(.compact).tint(.danger).label(String(localized: "liveRooms.controls.leave", defaultValue: "Leave")).onPress { session.leave() }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .frame(width: .full, height: LIVE_MINI_BAR)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress { session.expand() }
+  }
+}
+
+/// The dock (`LiveRoomProvider`'s collapsed sheet): the mini bar in its glass capsule, 500 at its widest and centred, 16 from the page's sides
+/// and 8 over the tab bar (12 over the window's foot where there is no bar), at the foot of every page while a room is joined and its sheet
+/// is folded. Nothing while there is none.
+public struct LiveRoomDock: View {
+  private let session = LiveRoomSession.shared
+
+  public init() {}
+
+  public var body: some View {
+    if session.docked {
+      HStack(alignment: .center, spacing: .none) {
+        LiveMiniRoomBar(session: session)
+        .glass()
+        .border(.border, .thin)
+        .corner(.full)
+        .frame(width: .full, maxWidth: LIVE_DOCK_WIDTH)
+      }
+      .justify(.center)
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .sm)
+      .when(.lg) { v in v.padding(.bottom, .md) }
+      .frame(width: .full)
+    }
+  }
+}
+
+/// The sheet the app presents while its room is open (`LiveRoomProvider`'s expanded sheet).
+public struct LiveRoomSheetHost: View {
+  private let session = LiveRoomSession.shared
+
+  public init() {}
+
+  public var body: some View {
+    BottomSheet { LiveRoomSheet(session: session) }
+    .presentationDetents([.large])
+    .label(session.room?.title ?? String(localized: "agora.room", defaultValue: "Room"))
+  }
+}

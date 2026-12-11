@@ -1,0 +1,209 @@
+// A post's Boost button (`components/Post/Boost/BoostAction.tsx`) and its "Post info" (`PostBoostInfo.tsx`): the money behind a
+// boosted post counted as a like is, beside the like. On a boosted post that amount is the paid disclosure, so every reader sees it.
+//
+// Signed in, a press reads the post's Boost (`GET /posts/:id/boost`) and opens its sheet (`BoostSheet`); a post that takes no Boost
+// (disabled, or 404) shows its Post info when it is boosted and loses the button otherwise. Signed out a reader cannot pay: the button
+// of a boosted post says who paid and why it is shown.
+
+import Core
+import MentionTypes
+import Session
+import SettingsAPI
+import SettingsDialog
+// The sheet loads when a Boost button first opens it (or at the page's first idle moment), not with every post.
+import lazy { BoostSheet } from "./BoostSheet"
+
+/// What a post's Boost button needs (`BoostActionProps`): the post, its author, the money behind it and, while a Boost funds it, the
+/// disclosure.
+public struct PostBoost: Equatable {
+  public let postId: String
+  public var authorId: String = ""
+  public let balance: PromotionAmount
+  public var promotion: PaidPromotion? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.postId == b.postId && a.authorId == b.authorId && a.balance == b.balance && (a.promotion == none) == (b.promotion == none)
+  }
+}
+
+/// The Boost button of a post whose answer carries a balance (`viewPost.promotionBalance`), none otherwise.
+public func postBoost(_ post: HydratedPost) -> PostBoost? {
+  guard let balance = post.promotionBalance else { return none }
+  return PostBoost(
+    postId: post.id,
+    authorId: post.user.id,
+    balance: PromotionAmount(currency: balance.currency, amount: balance.amount),
+    promotion: post.paidPromotion,
+  )
+}
+
+/// The button (`BoostButton`): the rocket and the balance in its currency, named "Boost, balance …".
+public struct BoostAction: View {
+  let boost: PostBoost
+  /// On a reel's column (`video`): the large white action.
+  var video: Bool = false
+
+  private let session = MentionSession.shared
+  @Environment(\.locale) private var locale
+  @State private var loading = false
+  /// The balance last read, while the post still says the one it was read for.
+  @State private var latest: PromotionAmount? = none
+  @State private var readFor: PromotionAmount? = none
+  /// The balance at which the post was found to take no Boost: the button is gone until the post says another.
+  @State private var unavailableAt: PromotionAmount? = none
+  @State private var details: BoostDetails? = none
+  @State private var sheetOpen = false
+  @State private var infoOpen = false
+
+  func current() -> PromotionAmount { readFor == boost.balance ? (latest ?? boost.balance) : boost.balance }
+
+  /// A post that takes no further top-up: a boosted one keeps its amount and shows its Post info; any other loses the button.
+  func unavailable() {
+    if boost.promotion != none { infoOpen = true } else { unavailableAt = boost.balance }
+  }
+
+  /// `openBoost`: the post's Boost read in the balance's currency, then its sheet.
+  func open() async {
+    if loading { return }
+    guard let accountId = session.accountId else {
+      if boost.promotion != none { infoOpen = true }
+      return
+    }
+    loading = true
+    do {
+      let response = try await sendPaymentRequest(boostDetailsRequest(boost.postId, currency: current().currency))
+      loading = false
+      if session.accountId != accountId { return }
+      guard let read = boostDetails(try response.json()), read.enabled else {
+        unavailable()
+        return
+      }
+      readFor = boost.balance
+      latest = read.remaining
+      details = read
+      sheetOpen = true
+    } catch {
+      loading = false
+      if session.accountId != accountId { return }
+      if error.httpStatus == 404 {
+        unavailable()
+      } else {
+        toast(String(localized: "promotion.loadFailed", defaultValue: "Could not load Boost details."), type: "error")
+      }
+    }
+  }
+
+  var body: some View {
+    let signedIn = session.signedIn
+    let shown = current()
+    let formatted = boostShownAmount(shown).formatted(currency: shown.currency, locale: locale.identifier)
+    if (signedIn || boost.promotion != none) && !(boost.promotion == none && unavailableAt == boost.balance) {
+      // Its own count format inside the bar (the original's nested `EngagementBar`): the amount as money, not as a compact count.
+      ActionBar {
+        Action(.rocket2, String(localized: "promotion.balance", args: ["balance": formatted], defaultValue: "Boost, balance {balance}"))
+        .count(boostShownAmount(shown))
+        .loading(loading)
+        .onPress { if signedIn { Task { await open() } } else { infoOpen = true } }
+      }
+      .countFormat { _ in formatted }
+      .sheet(
+        sheetOpen,
+        {
+          BottomSheet {
+            if let read = details {
+              Deferred {
+                BoostSheet(
+                  postId: boost.postId,
+                  initial: read,
+                  ownPost: boost.authorId == (session.accountId ?? ""),
+                  onBalance: { next in
+                    readFor = boost.balance
+                    latest = next
+                  },
+                  onUnavailable: { unavailableAt = boost.balance },
+                  onClose: { sheetOpen = false },
+                )
+                .id(boost.postId)
+              } placeholder: { FormSkeleton() }
+            }
+          }
+          .label(String(localized: "promotion.title", defaultValue: "Boost"))
+        },
+        { onDismiss: { sheetOpen = false } },
+      )
+      .sheet(
+        infoOpen,
+        {
+          BottomSheet {
+            if let promotion = boost.promotion { PostBoostInfo(promotion: promotion, onClose: { infoOpen = false }) }
+          }
+          .label(String(localized: "promotion.postInfo", defaultValue: "Post info"))
+        },
+        { onDismiss: { infoOpen = false } },
+      )
+    }
+  }
+}
+
+/// "Post info" of a boosted post (`PostBoostInfo`): that it is boosted, who paid, a donation said as one, why it may be shown and that it
+/// targets no one; signed in, how to hide boosted recommendations; the transparency records and the Boost terms.
+public struct PostBoostInfo: View {
+  let promotion: PaidPromotion
+  let onClose: () -> Void
+
+  private let session = MentionSession.shared
+  @Environment(\.openURL) private var openURL
+
+  func open(_ address: String) { if let url = URL(string: address) { openURL(url) } }
+
+  /// "Ana (@ana)", or the handle alone.
+  func payerName() -> String? {
+    guard let payer = promotion.payer else { return none }
+    var handle = payer.handle
+    while handle.hasPrefix("@") { handle = String(handle.dropFirst()) }
+    let at = "@\(handle)"
+    if let name = payer.displayName, !name.isEmpty { return "\(name) (\(at))" }
+    return at
+  }
+
+  var body: some View {
+    // The original's 12 under the content (`pb-3`), inside the sheet's 16.
+    VStack(alignment: .leading, spacing: .none) {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "promotion.boosted", defaultValue: "This post has a Boost.")).weight(.semibold)
+      if let payer = payerName() {
+        Text(String(localized: "promotion.paidBy", args: ["payer": payer], defaultValue: "Boost paid for by {payer}"))
+      }
+      if promotion.isDonation {
+        Text(String(localized: "promotion.donation", defaultValue: "The author of this post did not pay for this Boost."))
+      }
+      Text(String(localized: "promotion.whyRanking"))
+      Text(String(localized: "promotion.whyTargeting"))
+      if session.signedIn {
+        Text(String(localized: "promotion.whyOptOut", defaultValue: "You can hide boosted recommendations in your privacy settings.")).foregroundStyle(.muted)
+        Button(String(localized: "promotion.privacySettings", defaultValue: "Privacy settings"))
+        .style(.subtle)
+        .onPress {
+          onClose()
+          push(href: "/settings/privacy")
+        }
+      }
+      Text(String(localized: "promotion.transparency", defaultValue: "Boost transparency records"))
+      .underline()
+      .foregroundStyle(.primary)
+      .role(.link)
+      .onPress { open(BOOST_TRANSPARENCY_URL) }
+      Text(String(localized: "promotion.termsLink", defaultValue: "Terms"))
+      .underline()
+      .foregroundStyle(.primary)
+      .role(.link)
+      .onPress { open(OXY_BOOST_TERMS_URL) }
+    }
+    .padding(.bottom, .md)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "promotion.postInfo", defaultValue: "Post info")))
+    .frame(width: .full)
+  }
+}

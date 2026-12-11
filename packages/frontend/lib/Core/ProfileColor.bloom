@@ -1,0 +1,325 @@
+// Written by scripts/generateProfileColors.mjs from @oxy.so/bloom 24.1.0's APP_COLOR_PRESETS (the script left with the Expo app; the tables are kept here).
+// A profile's colour (`account.color`) as the avatar placeholder's hex: `utils/userPlaceholderColor.ts` with no
+// TS import, so ProfileCard, PostItem and the rail pass `placeholderColor` on the web and on Android.
+// bloom:colour-data the presets' identity seeds, the table a profile's colour resolves to (a placeholder avatar's colour)
+
+/// A preset's identity seed, by its persisted name (a `switch`, not a dictionary: a JS object's own
+/// prototype names, `constructor` and the like, are no preset).
+private func presetHex(_ name: String) -> String? {
+  switch name {
+  case "teal":
+    return "#005c67"
+  case "blue":
+    return "#1d9bf0"
+  case "green":
+    return "#10b981"
+  case "yellow":
+    return "#ffd400"
+  case "red":
+    return "#ef4444"
+  case "purple":
+    return "#b866ff"
+  case "pink":
+    return "#f91880"
+  case "sky":
+    return "#03a9f4"
+  case "orange":
+    return "#ff7a00"
+  case "mint":
+    return "#14b8a6"
+  case "oxy":
+    return "#c46ede"
+  case "faircoin":
+    return "#9ffb50"
+  case "pumpkin":
+    return "#ff9800"
+  case "gray":
+    return "#607d8b"
+  case "brown":
+    return "#813519"
+  case "peach":
+    return "#ffb28d"
+  case "rose":
+    return "#fcaffe"
+  case "mono":
+    return "#000000"
+  case "grove":
+    return "#087a3e"
+  case "ember":
+    return "#b52f0c"
+  case "merlot":
+    return "#a5003c"
+  case "cobalt":
+    return "#154fd7"
+  case "jade":
+    return "#007a4b"
+  case "pine":
+    return "#135c2d"
+  case "olive":
+    return "#5f6400"
+  case "lagoon":
+    return "#00706d"
+  case "navy":
+    return "#0b2c72"
+  case "azure":
+    return "#006a94"
+  case "violet":
+    return "#7227c4"
+  case "lavender":
+    return "#5c3db5"
+  case "plum":
+    return "#8d075f"
+  case "cherry":
+    return "#b00038"
+  case "chocolate":
+    return "#7a2a00"
+  case "graphite":
+    return "#272b28"
+  case "forest-fire":
+    return "#075c35"
+  case "malachite-rush":
+    return "#008a55"
+  case "moss-voltage":
+    return "#556b0b"
+  case "viridian-orbit":
+    return "#006b57"
+  case "acid-canopy":
+    return "#5c7f00"
+  case "pacific-flare":
+    return "#006487"
+  case "reef-pulse":
+    return "#007d8a"
+  case "electric-tide":
+    return "#005be7"
+  case "arctic-signal":
+    return "#0089a8"
+  case "ultramarine-gold":
+    return "#273bc6"
+  case "midnight-citrus":
+    return "#29267d"
+  case "persimmon-wave":
+    return "#c83a12"
+  case "solar-flux":
+    return "#d95800"
+  case "paprika-current":
+    return "#a83216"
+  case "crimson-spark":
+    return "#b70d36"
+  case "flamenco-sun":
+    return "#d51f2d"
+  case "saffron-depth":
+    return "#a86400"
+  case "clay-current":
+    return "#9a3f1d"
+  case "bronze-neon":
+    return "#875000"
+  case "copper-field":
+    return "#a94d12"
+  case "umber-signal":
+    return "#693916"
+  case "amethyst-current":
+    return "#6d1db8"
+  case "ruby-current":
+    return "#a90032"
+  case "orchid-flare":
+    return "#a70086"
+  case "garnet-acid":
+    return "#7d1538"
+  case "indigo-ember":
+    return "#4130a8"
+  case "raspberry-gold":
+    return "#b00063"
+  case "ink-orange":
+    return "#202f44"
+  case "charcoal-lime":
+    return "#303a35"
+  case "pewter-current":
+    return "#47515b"
+  case "gemies":
+    return "#1dfc00"
+  default:
+    return none
+  }
+}
+
+private let hexDigits = "0123456789abcdef"
+
+private func isHexDigits(_ text: String) -> Bool {
+  for ch in text { if !hexDigits.contains("\(ch)") { return false } }
+  return true
+}
+
+/// The placeholder colour for a profile's `color`: a preset's seed (`amber` is `yellow`), a `#rrggbb` as
+/// it is, a `#rgb` widened; none when there is no colour or it is not one (the surrounding theme's).
+public func userPlaceholderColor(_ color: String?) -> String? {
+  guard let raw = color else { return none }
+  let normalized = raw.trimmed().lowercased()
+  if normalized.isEmpty { return none }
+  let name = normalized == "amber" ? "yellow" : normalized
+  if let hex = presetHex(name) { return hex }
+  if !normalized.hasPrefix("#") { return none }
+  let digits = normalized[1...]
+  if !isHexDigits(digits) { return none }
+  if digits.count == 6 { return normalized }
+  if digits.count != 3 { return none }
+  var widened = "#"
+  for ch in digits { widened += "\(ch)\(ch)" }
+  return widened
+}
+
+/// A profile's colour as a Bloom preset (`resolveProfileColor(value).colorPreset`, `@oxy.so/bloom/color-presets`): one of the 65 preset names
+/// (`amber` is `yellow`); none for no colour, a `#rrggbb` (its seed is `profileSeed`) or anything else, so the screen claims nothing and the
+/// app's own colour cascades into it, as the original's `undefined` does. The tokens are written out because `.colorPreset` takes the preset token itself.
+public func profilePreset(_ color: String?) -> ColorPreset? {
+  guard let raw = color else { return none }
+  let normalized = raw.trimmed().lowercased()
+  let name = normalized == "amber" ? "yellow" : normalized
+  switch name {
+  case "teal":
+    return "teal"
+  case "blue":
+    return "blue"
+  case "green":
+    return "green"
+  case "yellow":
+    return "yellow"
+  case "red":
+    return "red"
+  case "purple":
+    return "purple"
+  case "pink":
+    return "pink"
+  case "sky":
+    return "sky"
+  case "orange":
+    return "orange"
+  case "mint":
+    return "mint"
+  case "oxy":
+    return "oxy"
+  case "faircoin":
+    return "faircoin"
+  case "pumpkin":
+    return "pumpkin"
+  case "gray":
+    return "gray"
+  case "brown":
+    return "brown"
+  case "peach":
+    return "peach"
+  case "rose":
+    return "rose"
+  case "mono":
+    return "mono"
+  case "grove":
+    return "grove"
+  case "ember":
+    return "ember"
+  case "merlot":
+    return "merlot"
+  case "cobalt":
+    return "cobalt"
+  case "jade":
+    return "jade"
+  case "pine":
+    return "pine"
+  case "olive":
+    return "olive"
+  case "lagoon":
+    return "lagoon"
+  case "navy":
+    return "navy"
+  case "azure":
+    return "azure"
+  case "violet":
+    return "violet"
+  case "lavender":
+    return "lavender"
+  case "plum":
+    return "plum"
+  case "cherry":
+    return "cherry"
+  case "chocolate":
+    return "chocolate"
+  case "graphite":
+    return "graphite"
+  case "forest-fire":
+    return "forest-fire"
+  case "malachite-rush":
+    return "malachite-rush"
+  case "moss-voltage":
+    return "moss-voltage"
+  case "viridian-orbit":
+    return "viridian-orbit"
+  case "acid-canopy":
+    return "acid-canopy"
+  case "pacific-flare":
+    return "pacific-flare"
+  case "reef-pulse":
+    return "reef-pulse"
+  case "electric-tide":
+    return "electric-tide"
+  case "arctic-signal":
+    return "arctic-signal"
+  case "ultramarine-gold":
+    return "ultramarine-gold"
+  case "midnight-citrus":
+    return "midnight-citrus"
+  case "persimmon-wave":
+    return "persimmon-wave"
+  case "solar-flux":
+    return "solar-flux"
+  case "paprika-current":
+    return "paprika-current"
+  case "crimson-spark":
+    return "crimson-spark"
+  case "flamenco-sun":
+    return "flamenco-sun"
+  case "saffron-depth":
+    return "saffron-depth"
+  case "clay-current":
+    return "clay-current"
+  case "bronze-neon":
+    return "bronze-neon"
+  case "copper-field":
+    return "copper-field"
+  case "umber-signal":
+    return "umber-signal"
+  case "amethyst-current":
+    return "amethyst-current"
+  case "ruby-current":
+    return "ruby-current"
+  case "orchid-flare":
+    return "orchid-flare"
+  case "garnet-acid":
+    return "garnet-acid"
+  case "indigo-ember":
+    return "indigo-ember"
+  case "raspberry-gold":
+    return "raspberry-gold"
+  case "ink-orange":
+    return "ink-orange"
+  case "charcoal-lime":
+    return "charcoal-lime"
+  case "pewter-current":
+    return "pewter-current"
+  case "gemies":
+    return "gemies"
+  default:
+    return none
+  }
+}
+
+/// A profile's colour as a seed (`resolveProfileColor(value).seed`): a `#rrggbb` as it is, a `#rgb` widened; none for a preset name.
+public func profileSeed(_ color: String?) -> String? {
+  guard let raw = color else { return none }
+  let normalized = raw.trimmed().lowercased()
+  if !normalized.hasPrefix("#") { return none }
+  let digits = normalized[1...]
+  if !isHexDigits(digits) { return none }
+  if digits.count == 6 { return normalized }
+  if digits.count != 3 { return none }
+  var widened = "#"
+  for ch in digits { widened += "\(ch)\(ch)" }
+  return widened
+}

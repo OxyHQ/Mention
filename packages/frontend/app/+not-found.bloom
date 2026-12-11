@@ -1,0 +1,25 @@
+import Illustrations
+import Routes
+
+/// Any address the app has no screen for (`components/NotFoundScreen.bloom`): Bloom's empty state with its catalogue art, centred in the page,
+/// and one way out, home.
+struct NotFound: View {
+  let path: [String]
+
+  var body: some View {
+    // `VStack { EmptyState }.flex(1).align(.center).justify(.center)`: the page's whole room, the empty state in its middle.
+    ScrollView {
+      VStack(alignment: .center) {
+        EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
+        .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(localized: "notFound.subtitle", defaultValue: "The link may be broken, or the page may have moved."),
+        )
+        .action(Button(String(localized: "notFound.goHome", defaultValue: "Go to home")).onPress { replace(Route.home) })
+      }
+      .justify(.center)
+      .flex("1")
+    }
+    .contentGrows()
+  }
+}

@@ -1,0 +1,10 @@
+import Composer
+
+/// `/compose/reply/<postId>`: a reply to the post (the original's `/compose?replyToPostId=`): the post above the composer, "Reply".
+struct ComposeReply: View {
+  let postId: String
+
+  var body: some View {
+    ComposeScreen(context: .reply(postId))
+  }
+}

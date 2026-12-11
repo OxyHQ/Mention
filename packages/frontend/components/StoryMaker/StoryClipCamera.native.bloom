@@ -1,0 +1,685 @@
+// bloom:allow B0520 B0524 the full-screen camera's own controls over its card (the parts' back, title and Next, Instagram's Reels camera): no stack or sheet toolbar is drawn there
+// The camera's CLIP mode, as Instagram's Reels camera: the same 9:16 card, a bar across its top that fills part by part up to the
+// length chosen, the tools down its leading side (length, speed, timer), the shutter at its foot (a tap starts a part and another
+// stops it; held, it records while held), the last part taken back with the button at the shutter's leading side and Next at its
+// trailing side. Next opens the parts: each one played, trimmed and put in order; Next again joins them on the device
+// (`MediaRender.join`) and hands the clip to Mention's upload (`/video-upload`: its caption, where it shows and who sees it), which
+// publishes it as a clip.
+
+import Core
+import MediaParts
+import Session
+import Stories
+
+/// The bar across the top: 3 high, its parts 2 apart (Instagram's).
+let CLIP_BAR = 3.0
+/// The undo and Next buttons beside the shutter: 44.
+let CLIP_SIDE_BUTTON = 44.0
+/// A part's still in the review's strip: 56 by 100 (9:16).
+let CLIP_THUMB_WIDTH = 56.0
+let CLIP_THUMB_HEIGHT = 100.0
+
+/// What the clip camera shows.
+enum ClipStage: Equatable {
+  case camera
+  case review
+}
+
+struct StoryClipCamera: View {
+  let onMode: (StoryCameraMode) -> Void
+  let onClose: () -> Void
+  /// The clip is joined and handed to the upload (`ClipHandoff`).
+  let onDone: () -> Void
+
+  @Environment(\.safeAreaInsets) private var insets
+  private let settings = StoryCameraSettings.shared
+  @State private var controller = CameraController(facing: StoryCameraSettings.shared.opensFront() ? .front : .back)
+  @State private var parts: [ClipPart] = []
+  @State private var limit: Double = 15.0
+  @State private var speed: Double = 1.0
+  /// The speeds' row above the shutter is open.
+  @State private var speedsOpen: Bool = false
+  @State private var timer: Int = 0
+  /// The timer's count, shown big while it runs (0: none).
+  @State private var counting: Int = 0
+  /// Seconds the part being recorded has run (updated a few times a second while it records).
+  @State private var elapsed: Double = 0.0
+  @State private var stage: ClipStage = .camera
+  /// The part open in the review.
+  @State private var selected: String? = none
+  @State private var joining: Bool = false
+  @State private var progress: Double = 0.0
+  @State private var barWidth: Double = 0.0
+  @State private var zoomFrom: Double = 1.0
+  /// The song the clip plays (Instagram's Audio): heard while each part records and laid under the clip in place of its sound.
+  @State private var song: StoryDraftLayer? = none
+  /// The song picker is open.
+  @State private var picking: Bool = false
+  /// A part is starting (the camera has not said it records yet) or the one recording is being stopped: a tap then waits for it.
+  @State private var starting: Bool = false
+  @State private var stopping: Bool = false
+  /// The shutter was let go or tapped again while the part was starting: it stops as soon as it records.
+  @State private var stopAsked: Bool = false
+  @Environment(\.locale) private var locale
+
+  // MARK: Recording
+
+  func stopRecording() {
+    if starting {
+      stopAsked = true
+      return
+    }
+    if stopping || !controller.isRecording { return }
+    stopping = true
+    let pace = speed
+    Task {
+      if let video = await controller.stopRecording(), video.duration >= 0.2 {
+        let id = "part-\(parts.count)-\(Int(Date().timeIntervalSince1970 * 1000.0))"
+        var part = ClipPart(id: id, url: video.url, name: video.name, size: video.size, duration: video.duration, speed: pace)
+        if let read = await MediaRender.probe(video.url, video: true), let still = read.thumbnail {
+          part.thumbnail = still.absoluteString
+        }
+        parts = parts + [part]
+      }
+      elapsed = 0.0
+      stopping = false
+    }
+  }
+
+  func record() {
+    if controller.isRecording || starting || stopping || counting > 0 || !clipHasRoom(parts, limit: limit) { return }
+    starting = true
+    stopAsked = false
+    Task {
+      if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
+        let _ = await Permissions.request(.microphone)
+      }
+      // With a song, the parts record no sound of their own: the song is the clip's.
+      let started = await controller.startRecording(audio: settings.recordSound && song == none)
+      starting = false
+      if started {
+        Haptics.impact(.medium)
+        speedsOpen = false
+        elapsed = 0.0
+      }
+      let asked = stopAsked
+      stopAsked = false
+      if started && asked { stopRecording() }
+    }
+  }
+
+  /// A tap of the shutter: a part starts (after the timer's count, when it is on) or the one recording stops.
+  func tap() {
+    if controller.isRecording || starting {
+      stopRecording()
+      return
+    }
+    if stopping || counting > 0 { return }
+    if timer == 0 {
+      record()
+      return
+    }
+    Task {
+      var left = timer
+      while left > 0 {
+        counting = left
+        Haptics.selection()
+        do { try await sleep(for: .milliseconds(1000.0)) } catch { return }
+        left -= 1
+      }
+      counting = 0
+      record()
+    }
+  }
+
+  /// The last part taken back (Instagram's), asked first.
+  func undo() {
+    guard let last = parts.last else { return }
+    Task {
+      let sure = await confirm(
+        title: String(localized: "clips.camera.discardPartTitle", defaultValue: "Discard the last clip?"),
+        message: String(localized: "clips.camera.discardPartMessage", defaultValue: "The last part you recorded is deleted."),
+        confirmLabel: String(localized: "common.discard", defaultValue: "Discard"),
+        cancelLabel: String.common(.cancel),
+        destructive: true,
+      )
+      if sure { parts = parts.filter { $0.id != last.id } }
+    }
+  }
+
+  /// A video from the gallery added as a part.
+  func addFromGallery() {
+    Task {
+      guard let picked = (await PhotoPicker.pick(limit: 1)).first, (picked.mimeType ?? "").hasPrefix("video/") else { return }
+      let read = await MediaRender.probe(picked.url, video: true)
+      let length = (await VideoProbe.metadata(of: picked.url))?.duration ?? 0.0
+      if length <= 0.0 { return }
+      let id = "part-\(parts.count)-\(Int(Date().timeIntervalSince1970 * 1000.0))"
+      var part = ClipPart(id: id, url: picked.url, name: picked.name, size: picked.size, duration: length, speed: 1.0)
+      // A long video keeps what fits the clip's length.
+      let room = limit - clipTotal(parts)
+      if room < CLIP_MIN_PART { return }
+      if length > room { part = clipTrimmed(part, start: 0.0, end: room) }
+      part.thumbnail = read?.thumbnail?.absoluteString
+      parts = parts + [part]
+    }
+  }
+
+  func flip() {
+    controller.flip()
+    StoryCameraSettings.shared.turned(front: controller.facing == .front)
+  }
+
+  /// The parts joined into one clip and handed to the upload.
+  func finish() {
+    if joining || parts.isEmpty { return }
+    joining = true
+    progress = 0.0
+    Task {
+      let made = await MediaRender.join(clipMediaClips(parts), music: clipMusic(song, parts), onProgress: { share in progress = share })
+      joining = false
+      guard let clip = made else {
+        toast(String(localized: "clips.camera.joinFailed", defaultValue: "Your clip couldn't be made. Try again."), type: "error")
+        return
+      }
+      ClipHandoff.shared.hand(PickedDocument(url: clip.url, name: clip.name, size: clip.size, mimeType: clip.mimeType))
+      parts = []
+      stage = .camera
+      onDone()
+    }
+  }
+
+  // MARK: Drawing
+
+  /// The bar across the top: each part's share filled white, the one recording too, the rest a see-through track.
+  func bar() -> View {
+    let shares = clipBarShares(parts, limit: limit)
+    let live = controller.isRecording && limit > 0.0 ? min(1.0, elapsed / max(0.1, speed) / limit) : 0.0
+    ZStack {
+      ZStack {}.frame(width: .full, height: CLIP_BAR).background(.white.opacity(0.3)).corner(.full)
+      HStack(alignment: .center, spacing: .xxs) {
+        for (index, share) in shares.enumerated() {
+          ZStack {}.frame(width: share * barWidth, height: CLIP_BAR).background(.white).corner(.full).id("\(index)")
+        }
+        if live > 0.0 {
+          ZStack {}.frame(width: live * barWidth, height: CLIP_BAR).background(.white).corner(.full)
+        }
+      }
+      .layerAlignment(x: 0.0, y: 0.5)
+    }
+    .frame(width: .full, height: CLIP_BAR)
+    .onLayout { size in barWidth = size.width }
+  }
+
+  func plainButton(_ content: View, _ label: String, _ action: () -> Void) -> View {
+    Button(content).iconOnly().style(.plain).tint(.neutral).label(label).onPress { action() }
+  }
+
+  func top() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      bar()
+      HStack(alignment: .center, spacing: .sm) {
+        plainButton(Icon(.close).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.close", defaultValue: "Close camera")) {
+          onClose()
+        }
+        Spacer()
+        plainButton(
+          Icon(controller.torch ? .flashlight : .flashlightLine).size(.lg).foregroundStyle(.white),
+          controller.torch ? String(localized: "stories.camera.flashOn", defaultValue: "Flash on") : String(
+            localized: "stories.camera.flashOff",
+            defaultValue: "Flash off",
+          ),
+        ) {
+          Haptics.selection()
+          controller.torch = !controller.torch
+        }
+      }
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .layerAlignment(x: 0.5, y: 0.0)
+  }
+
+  /// A rail row: its glyph (or its value in a ring) and its name beside it, Instagram's.
+  func railItem(_ glyph: View, _ label: String, on: Bool, _ action: () -> Void) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { glyph }
+        .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
+        .background(on ? .white : .transparent)
+        .corner(.full)
+        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
+      }
+      .frame(height: STORY_CAMERA_RAIL_ROW)
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func railValue(_ text: String, on: Bool) -> View {
+    // Centred in its ring (a text's own box starts at the leading edge).
+    ZStack { Text(text).font("2xs").weight(.bold).foregroundStyle(on ? .black : .white).lineLimit(1) }
+    .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
+    .border(on ? .transparent : .white, .thin)
+    .corner(.full)
+  }
+
+  func rail() -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      railItem(
+        Icon(.music2Line).size(.lg).foregroundStyle(song != none ? .black : .white),
+        song?.text ?? String(localized: "clips.camera.audio", defaultValue: "Audio"),
+        on: song != none,
+      ) {
+        Haptics.selection()
+        picking = true
+      }
+      railItem(railValue(clipLengthLabel(limit), on: false), String(localized: "clips.camera.length", defaultValue: "Length"), on: false) {
+        Haptics.selection()
+        let next = clipNextLength(limit)
+        // A shorter length than what is recorded is skipped.
+        limit = clipTotal(parts) < next ? next : CLIP_LENGTHS[CLIP_LENGTHS.count - 1]
+      }
+      railItem(railValue(clipSpeedLabel(speed), on: speedsOpen), String(localized: "clips.camera.speed", defaultValue: "Speed"), on: speedsOpen) {
+        Haptics.selection()
+        speedsOpen = !speedsOpen
+      }
+      railItem(
+        timer == 0 ? Icon(.timerLine).size(.lg).foregroundStyle(.white) : railValue("\(timer)s", on: true),
+        String(localized: "clips.camera.timer", defaultValue: "Timer"),
+        on: timer != 0,
+      ) {
+        Haptics.selection()
+        timer = clipNextTimer(timer)
+      }
+    }
+    .padding(.leading, .md)
+    .layerAlignment(x: 0.0, y: 0.35)
+  }
+
+  /// The speeds above the shutter, in a dark pill, the chosen one white (Instagram's).
+  func speeds() -> View {
+    HStack(alignment: .center, spacing: .xxs) {
+      for one in CLIP_SPEEDS {
+        Card {
+          Text(clipSpeedLabel(one))
+          .font(.sm)
+          .weight(.semibold)
+          .foregroundStyle(speed == one ? .black : .white)
+          .padding(.horizontal, .sm)
+          .padding(.vertical, .xs)
+          .background(speed == one ? .white : .transparent)
+          .corner(.full)
+        }
+        .style(.plain)
+        .label(clipSpeedLabel(one))
+        .onPress {
+          Haptics.selection()
+          speed = one
+        }
+        .id("\(one)")
+      }
+    }
+    .padding(.all, .xxs)
+    .background(.black.opacity(0.6))
+    .corner(.full)
+  }
+
+  func sideButton(_ glyph: Glyph, _ label: String, light: Bool, _ action: () -> Void) -> View {
+    Card {
+      ZStack { Icon(glyph).size(.lg).foregroundStyle(light ? .black : .white) }
+      .frame(width: CLIP_SIDE_BUTTON, height: CLIP_SIDE_BUTTON)
+      .background(light ? .white : .black.opacity(0.4))
+      .corner(.full)
+    }
+    .style(.plain)
+    .label(label)
+    .onPress { action() }
+  }
+
+  /// The shutter at the card's foot, the undo at its leading side and Next at its trailing side once a part is recorded.
+  func foot() -> View {
+    VStack(alignment: .center, spacing: .md) {
+      if speedsOpen && !controller.isRecording { speeds() }
+      HStack(alignment: .center, spacing: .xl) {
+        ZStack {
+          if !parts.isEmpty && !controller.isRecording {
+            sideButton(.arrowGoBackLine, String(localized: "clips.camera.undo", defaultValue: "Discard the last clip"), light: false) { undo() }
+          }
+        }
+        .frame(width: CLIP_SIDE_BUTTON, height: CLIP_SIDE_BUTTON)
+        CameraShutter(
+          recording: controller.isRecording,
+          elapsed: clipTotal(parts) + elapsed / max(0.1, speed),
+          limit: limit,
+          busy: counting > 0,
+          onPhoto: { tap() },
+          onRecordStart: { record() },
+          onRecordEnd: { stopRecording() },
+          onZoomDrag: { rise in controller.zoom = cameraShutterZoom(rise: rise, maxZoom: STORY_CAMERA_MAX_ZOOM) },
+        )
+        ZStack {
+          if !parts.isEmpty && !controller.isRecording {
+            sideButton(.arrowRightLine, String(localized: "clips.camera.next", defaultValue: "Next"), light: true) {
+              selected = parts.first?.id
+              stage = .review
+            }
+          }
+        }
+        .frame(width: CLIP_SIDE_BUTTON, height: CLIP_SIDE_BUTTON)
+      }
+    }
+    .padding(.bottom, .lg)
+    .layerAlignment(x: 0.5, y: 1.0)
+  }
+
+  func galleryTile() -> View {
+    Card {
+      ZStack { Icon(.galleryLine).foregroundStyle(.white) }
+      .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
+      .background(.white.opacity(0.1))
+      .border(.white, .thick)
+      .corner(.sm)
+      .clipped()
+    }
+    .style(.plain)
+    .label(String(localized: "clips.camera.gallery", defaultValue: "Add a video from your gallery"))
+    .onPress { addFromGallery() }
+  }
+
+  func modeName(_ mode: StoryCameraMode) -> String {
+    if mode == .clip { return String(localized: "stories.camera.modeClip", defaultValue: "CLIP") }
+    if mode == .live { return String(localized: "stories.camera.modeLive", defaultValue: "LIVE") }
+    return String(localized: "stories.camera.modeStory", defaultValue: "STORY")
+  }
+
+  /// Under the card: the gallery, the makers (the clip's chosen) and the flip.
+  func strip() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      HStack(spacing: .none) { galleryTile() }.grow()
+      HStack(alignment: .center, spacing: .lg) {
+        for mode in STORY_CAMERA_CAROUSEL {
+          Card {
+            Text(modeName(mode))
+            .font(.md)
+            .weight(mode == .clip ? .bold : .medium)
+            .tracking("wider")
+            .foregroundStyle(mode == .clip ? .white : .white.opacity(0.6))
+          }
+          .style(.plain)
+          .label(modeName(mode))
+          .onPress { if mode != .clip { onMode(mode) } }
+          .id(mode.rawValue)
+        }
+      }
+      HStack(spacing: .none) {
+        Spacer()
+        plainButton(Icon(.cameraSwitch).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.flip", defaultValue: "Switch camera")) {
+          Haptics.selection()
+          flip()
+        }
+      }
+      .grow()
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full)
+  }
+
+  func cameraCard() -> View {
+    ZStack {
+      CameraPreview(camera: controller)
+      .frame(width: .full, height: .full)
+      .onDoubleTap {
+        Haptics.selection()
+        flip()
+      }
+      .pinch { p in controller.zoom = min(STORY_CAMERA_MAX_ZOOM, max(1.0, zoomFrom * p.scale)) }
+      .onPinchEnded { _ in zoomFrom = controller.zoom }
+      top()
+      if !controller.isRecording && counting == 0 { rail() }
+      if counting > 0 {
+        Text("\(counting)").font("display-1").weight(.bold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").layerAlignment(
+          x: 0.5,
+          y: 0.45,
+        )
+      }
+      foot()
+    }
+    .frame(width: .full)
+    .aspectRatio(STORY_RATIO)
+    .corner(.xl)
+    .clipped()
+  }
+
+  var body: some View {
+    ZStack {
+      // The song plays while a part records, from where the clip has reached.
+      if let chosen = song, let address = chosen.previewUrl, let url = URL.parse(address) {
+        ClipSongPlayer(url: url, playing: controller.isRecording, at: clipTotal(parts)).id(address)
+      }
+      if stage == .camera {
+        VStack(spacing: .none) {
+          cameraCard()
+          strip().padding(.top, STORY_CAMERA_STRIP_TOP)
+        }
+        .padding(.top, insets.top)
+        .frame(width: .full, height: .full)
+      } else {
+        StoryClipReview(
+          parts: parts,
+          selected: selected,
+          joining: joining,
+          progress: progress,
+          onSelect: { id in selected = id },
+          onChange: { next in parts = next },
+          onBack: { stage = .camera },
+          onNext: { finish() },
+        )
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    // While a part records, the bar follows the seconds (five times a second) and the clip's length stops it.
+    .task(id: controller.isRecording) {
+      while controller.isRecording {
+        do { try await sleep(for: .milliseconds(200.0)) } catch { return }
+        let next = elapsed + 0.2
+        elapsed = next
+        if next >= clipRecordLimit(parts, limit: limit, speed: speed) {
+          stopRecording()
+          return
+        }
+      }
+    }
+    .onChange(of: controller.isRecording) { _, now in if !now { controller.zoom = 1.0; zoomFrom = 1.0 } }
+    // The song picker: Mention's music search (the stickers' tray on its music page); a song chosen is the clip's.
+    .sheet(
+      picking,
+      {
+        BottomSheet(
+          StoryStickerTray(
+            client: MentionSession.shared.client(language: locale.identifier),
+            draft: StoryDraft(),
+            onAdd: { layer in
+              song = layer.previewUrl != none ? layer : none
+              picking = false
+            },
+            onClose: { picking = false },
+            start: .music,
+            formOnly: true,
+          ),
+        )
+        .presentationDetents([.fraction(0.82), .large])
+      },
+      { onDismiss: { picking = false } },
+    )
+    .onDisappear { controller.release() }
+  }
+}
+
+/// The parts, as Instagram's "Edit clips": the part chosen playing in the card (from where it is cut), the strip of parts under it
+/// with their lengths, the chosen one's cut (start and end) and its place (earlier, later) and Delete; Next joins them.
+struct StoryClipReview: View {
+  let parts: [ClipPart]
+  let selected: String?
+  let joining: Bool
+  let progress: Double
+  let onSelect: (String) -> Void
+  let onChange: ([ClipPart]) -> Void
+  let onBack: () -> Void
+  let onNext: () -> Void
+
+  @Environment(\.safeAreaInsets) private var insets
+
+  func chosen() -> ClipPart? { parts.first(where: { $0.id == selected }) ?? parts.first }
+
+  func replace(_ part: ClipPart) { onChange(parts.map { $0.id == part.id ? part : $0 }) }
+
+  func thumb(_ part: ClipPart) -> View {
+    let on = part.id == chosen()?.id
+    Card {
+      ZStack {
+        if let still = part.thumbnail {
+          Image(still).contentFit(.cover).frame(width: .full, height: .full)
+        }
+        Text(clipStripLength(clipPartLength(part)))
+        .font(.xs)
+        .weight(.semibold)
+        .foregroundStyle(.white)
+        .textShadow("0 1px 2px rgb(0 0 0 / 0.8)")
+        .padding(.all, .xxs)
+        .layerAlignment(x: 1.0, y: 1.0)
+      }
+      .frame(width: CLIP_THUMB_WIDTH, height: CLIP_THUMB_HEIGHT)
+      .background(.white.opacity(0.1))
+      .border(on ? .white : .transparent, .thick)
+      .corner(.sm)
+      .clipped()
+    }
+    .style(.plain)
+    .label(String(localized: "clips.review.part", defaultValue: "Clip"))
+    .onPress { onSelect(part.id) }
+  }
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .md) {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.arrowLeftLine).size(.lg)).iconOnly().style(.plain).tint(.neutral).label(String.common(.back)).onPress {
+          onBack()
+        }
+        Text(String(localized: "clips.review.title", defaultValue: "Edit clips")).font(.lg).weight(.semibold).grow()
+        Button(String(localized: "clips.camera.next", defaultValue: "Next")).disabled(joining || parts.isEmpty).onPress { onNext() }
+      }
+      .padding(.horizontal, .md)
+      .frame(width: .full)
+      if let part = chosen() {
+        StoryClipPlayer(part: part).id(part.id).frame(width: STORY_CLIP_PREVIEW * STORY_RATIO, height: STORY_CLIP_PREVIEW).corner(.lg).clipped()
+      }
+      if joining {
+        ProgressBar(progress, 1.0).label(String(localized: "clips.review.making", defaultValue: "Making your clip…")).padding(.horizontal, .lg)
+      }
+      ScrollArea {
+        HStack(alignment: .center, spacing: .xs) {
+          for part in parts { thumb(part).id(part.id) }
+        }
+        .padding(.horizontal, .md)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .frame(width: .full)
+      if let part = chosen() {
+        VStack(alignment: .leading, spacing: .xs) {
+          Slider(
+            Binding(get: part.start, set: { v in replace(clipTrimmed(part, start: v, end: part.end > 0.0 ? part.end : part.duration)) }),
+            String(localized: "clips.review.start", defaultValue: "Starts at"),
+          )
+          .bounds(0.0, part.duration)
+          .valueFormat { v in clipStripLength(v) }
+          Slider(
+            Binding(get: part.end > 0.0 ? part.end : part.duration, set: { v in replace(clipTrimmed(part, start: part.start, end: v)) }),
+            String(localized: "clips.review.end", defaultValue: "Ends at"),
+          )
+          .bounds(0.0, part.duration)
+          .valueFormat { v in clipStripLength(v) }
+          HStack(alignment: .center, spacing: .sm) {
+            Button(Icon(.arrowLeftSLine)).iconOnly().style(.subtle).tint(.neutral).label(String(localized: "clips.review.earlier", defaultValue: "Move earlier"))
+            .onPress { onChange(clipMoving(parts, part.id, by: -1)) }
+            Button(Icon(.arrowRightSLine)).iconOnly().style(.subtle).tint(.neutral).label(String(localized: "clips.review.later", defaultValue: "Move later"))
+            .onPress { onChange(clipMoving(parts, part.id, by: 1)) }
+            Spacer()
+            Button(String(localized: "clips.review.delete", defaultValue: "Delete")).style(.subtle).tint(.danger).onPress {
+              let left = parts.filter { $0.id != part.id }
+              onChange(left)
+              if left.isEmpty { onBack() } else { onSelect(left[0].id) }
+            }
+          }
+        }
+        .padding(.horizontal, .lg)
+        .frame(width: .full)
+      }
+    }
+    .padding(.top, insets.top)
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full, height: .full)
+    .background(.black)
+  }
+}
+
+/// The review's card height: 380.
+let STORY_CLIP_PREVIEW = 380.0
+
+/// A length in the strip: `3.2s`.
+func clipStripLength(_ seconds: Double) -> String { "\((seconds * 10.0).rounded() / 10.0)s" }
+
+/// One part playing from where it is cut to where it ends, again and again, with its sound.
+struct StoryClipPlayer: View {
+  let part: ClipPart
+
+  @State private var player = VideoPlayer(url: part.url)
+
+  var body: some View {
+    ZStack {
+      Video(player: player).videoGravity(.fill).frame(width: .full, height: .full)
+    }
+    .frame(width: .full, height: .full)
+    .onChange(of: player.currentTime) { _, now in
+      let end = part.end > 0.0 ? part.end : part.duration
+      if now >= end || now < part.start - 0.5 { player.seek(to: part.start) }
+    }
+    .onChange(of: part.start) { _, start in player.seek(to: start) }
+    .onAppear {
+      player.loops = true
+      player.seek(to: part.start)
+      player.play()
+    }
+    .onDisappear { player.pause() }
+  }
+}
+
+/// A clip's song, heard while a part records: it plays from `at` seconds (where the clip has reached) and pauses between parts.
+struct ClipSongPlayer: View {
+  let url: URL
+  let playing: Bool
+  let at: Double
+
+  @State private var player = VideoPlayer(url: url)
+
+  var body: some View {
+    ZStack {}
+    .accessibilityHidden(true)
+    .onChange(of: playing) { _, on in
+      if on {
+        player.seek(to: at)
+        player.play()
+      } else {
+        player.pause()
+      }
+    }
+    .onDisappear { player.pause() }
+  }
+}

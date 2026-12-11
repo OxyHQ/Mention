@@ -1,0 +1,66 @@
+import Core
+import Profile
+import Watch
+import MentionTypes
+
+/// The player other sites frame (`/embed/<id>`, what the backend's oEmbed and `twitter:player` point at): the post's first video alone, on black,
+/// its poster until it plays, and "Watch on Mention" under it, which opens its watch page in a new tab. No shell (`_layout.web.bloom` draws none
+/// around `/embed/`) and no autoplay. A video behind its post's warning, or none at all, is never played here: the page says so and links the post.
+struct EmbedVideo: View {
+  let id: String
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+  @State private var post: HydratedPost? = none
+  @State private var loaded: Bool = false
+
+  /// The post's first video, tall or wide (the watch page's default is its first wide one); none behind the post's warning.
+  func playable() -> WatchVideoSource? {
+    guard let shown = post else { return none }
+    if watchWarned(shown) { return none }
+    let media = shown.content.media ?? shown.attachments.media ?? []
+    guard let index = media.firstIndex(where: { $0.type == .video }) else { return none }
+    return watchVideoSource(shown, index: index)
+  }
+
+  func message() -> String {
+    if let shown = post, watchWarned(shown) { return String(localized: "watch.embed.sensitive", defaultValue: "This video is marked sensitive.") }
+    return String(localized: "watch.embed.unavailable", defaultValue: "This video is unavailable.")
+  }
+
+  func open(_ path: String) {
+    if let url = URL(string: "\(mentionWebBase)\(path)") { openURL(url) }
+  }
+
+  var body: some View {
+    let video = playable()
+    VStack(alignment: .trailing, spacing: .none) {
+      if let shown = video, let url = URL.parse(shown.url) {
+        Video(url: url, poster: shown.poster.flatMap { URL.parse($0) })
+        .contentFit(.contain)
+        .controls(.automatic)
+        // As the watch page's player: it never floats (only a reel does, as on the original).
+        .allowsPictureInPicture(false)
+        .frame(width: .full)
+        .grow()
+        Button(String(localized: "watch.embed.watchOnMention", defaultValue: "Watch on Mention")).style(.glass).tint(.neutral).onPress { open("/watch/\(id)") }
+      } else if loaded {
+        VStack(alignment: .center, spacing: .sm) {
+          Text(message()).foregroundStyle(.white).textAlign(.center)
+          Button(String(localized: "watch.embed.openOnMention", defaultValue: "Open on Mention")).style(.glass).tint(.neutral).onPress { open("/p/\(id)") }
+        }
+        .justify(.center)
+        .frame(width: .full)
+        .grow()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .documentTitle("Mention")
+    .documentMeta("robots", "noindex")
+    .task(id: id) {
+      post = (await postByID(client, id))?.post
+      loaded = true
+    }
+  }
+}

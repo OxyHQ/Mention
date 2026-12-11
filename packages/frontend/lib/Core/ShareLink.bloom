@@ -1,0 +1,13 @@
+// Sharing a link (`utils/shareLink.ts`): the one share path every screen uses, so what it says is said once.
+// The original hands the link to Bloom's `shareUrl` (the system sheet, then the Web Share API, then the
+// clipboard) and says what happened: a toast "Link copied to clipboard" when it was copied, silence when
+// shared. The standard library has no share sheet yet (Bloom gap: a share-out call), so this takes the
+// last of the three. Its toast waits on the DOM runtime exporting `toast` (the DOM build of
+// `toast(…)` fails to bundle: Bloom gap), so the copy is silent until then.
+
+/// Copies `message` (the title when there is none) and `url` (`copyText` of `shareUrl`: the message, a
+/// blank line, the link).
+public func shareLink(title: String, url: String, message: String? = none) async {
+  let body = message ?? title
+  await Pasteboard.general.setString("\(body)\n\n\(url)")
+}

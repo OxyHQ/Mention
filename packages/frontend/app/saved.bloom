@@ -1,0 +1,6 @@
+import Home
+
+/// The posts the reader saved (MentionHome's `SavedScreen`).
+struct Saved: View {
+  var body: some View { SavedScreen() }
+}

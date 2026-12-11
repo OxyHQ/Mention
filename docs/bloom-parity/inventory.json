@@ -1,0 +1,7156 @@
+{
+  "routes": [
+    {
+      "url": "/",
+      "file": "app/(app)/(tabs)/index.tsx",
+      "loc": 213,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "home",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "HomeRoute",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "app/(app)/(tabs)/index.tsx",
+      "implLoc": 213,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username",
+      "file": "app/(app)/[username]/index.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/about",
+      "file": "app/(app)/[username]/about.bloom",
+      "loc": 14,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/boosts",
+      "file": "app/(app)/[username]/boosts.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "app/(app)/[username]/boosts.bloom",
+      "implLoc": 11,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/@:username/connections",
+      "file": "app/(app)/[username]/connections.bloom",
+      "loc": 9,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/experience",
+      "file": "app/(app)/[username]/experience.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/feeds",
+      "file": "app/(app)/[username]/feeds.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/followers",
+      "file": "app/(app)/[username]/followers.bloom",
+      "loc": 9,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/following",
+      "file": "app/(app)/[username]/following.bloom",
+      "loc": 9,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/in-common",
+      "file": "app/(app)/[username]/in-common.bloom",
+      "loc": 9,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/jobs",
+      "file": "app/(app)/[username]/jobs.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/lane/:laneId",
+      "file": "app/(app)/[username]/lane/[laneId].bloom",
+      "loc": 23,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/likes",
+      "file": "app/(app)/[username]/likes.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/lists",
+      "file": "app/(app)/[username]/lists.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/media",
+      "file": "app/(app)/[username]/media.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/mentions",
+      "file": "app/(app)/[username]/mentions.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/replies",
+      "file": "app/(app)/[username]/replies.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/reposts",
+      "file": "app/(app)/[username]/reposts.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/settings",
+      "file": "app/(app)/[username]/settings.bloom",
+      "loc": 22,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "notfound",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "notfound"
+    },
+    {
+      "url": "/@:username/shop",
+      "file": "app/(app)/[username]/shop.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/starter_packs",
+      "file": "app/(app)/[username]/starter_packs.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/videos",
+      "file": "app/(app)/[username]/videos.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/ProfileScreen.tsx",
+      "implLoc": 137,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/@:username/who-may-know",
+      "file": "app/(app)/[username]/who-may-know.bloom",
+      "loc": 9,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "profile",
+        "kind": "screen",
+        "via": "profile tab"
+      },
+      "status": "done",
+      "why": "ProfileRoute (profile tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/activity",
+      "file": "app/(app)/(tabs)/activity.tsx",
+      "loc": 909,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "notifications",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "ActivityScreen",
+      "orig": "gate",
+      "ours": "gate",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "app/(app)/(tabs)/activity.tsx",
+      "implLoc": 909,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/activity/pokes",
+      "file": "app/(app)/activity/pokes.tsx",
+      "loc": 380,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/activity/pokes.tsx",
+      "implLoc": 380,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/activity/private-mentions",
+      "file": "app/(app)/activity/private-mentions.bloom",
+      "loc": 96,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/activity/private-mentions.bloom",
+      "implLoc": 96,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/c/:username",
+      "file": "app/(app)/c/[username].bloom",
+      "loc": 25,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "XL",
+      "implFile": "components/ChannelScreen.tsx",
+      "implLoc": 602,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/c/:username/about",
+      "file": "app/(app)/c/[username]/about.bloom",
+      "loc": 15,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/c/:username/insights",
+      "file": "app/(app)/c/[username]/insights.tsx",
+      "loc": 128,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/c/[username]/insights.tsx",
+      "implLoc": 128,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/c/:username/settings",
+      "file": "app/(app)/c/[username]/settings.bloom",
+      "loc": 13,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/c/:username/shop",
+      "file": "app/(app)/c/[username]/shop.bloom",
+      "loc": 30,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "blank",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/loading/ContentSkeleton.tsx",
+      "implLoc": 180,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "blank"
+    },
+    {
+      "url": "/camera",
+      "file": "app/(app)/(tabs)/camera.tsx",
+      "loc": 6,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "S",
+      "implFile": "app/(app)/(tabs)/camera.tsx",
+      "implLoc": 6,
+      "blocker": "bloom:video capture; native:camera",
+      "note": "native root tab (Camera/CameraPage.native.bloom, web variant CameraPage.web.bloom); std Camera takes photos only",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/channels",
+      "file": "app/(app)/channels.bloom",
+      "loc": 43,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "channels",
+        "kind": "gate",
+        "via": "exact"
+      },
+      "status": "partial",
+      "why": "sign-in gate only; no signed-in screen",
+      "orig": "gate",
+      "ours": "gate",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/checkout-playground",
+      "file": "app/(app)/checkout-playground.tsx",
+      "loc": 18,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "n/a",
+      "why": "dev-only",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "S",
+      "implFile": "app/(app)/checkout-playground.tsx",
+      "implLoc": 18,
+      "blocker": "",
+      "note": "developer fixture for the checkout UI; the route draws 'Not available' outside __DEV__",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/communities",
+      "file": "app/(app)/communities/index.bloom",
+      "loc": 53,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "notfound",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "notfound"
+    },
+    {
+      "url": "/communities/:id/bans",
+      "file": "app/(app)/communities/[id]/bans.tsx",
+      "loc": 138,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "notfound",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/communities/[id]/bans.tsx",
+      "implLoc": 138,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "notfound"
+    },
+    {
+      "url": "/community-notes",
+      "file": "app/(app)/community-notes.tsx",
+      "loc": 21,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "components/SEO.tsx",
+      "implLoc": 241,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/compose",
+      "file": "app/(app)/compose.bloom",
+      "loc": 16,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "compose",
+        "kind": "gate",
+        "via": "exact"
+      },
+      "status": "partial",
+      "why": "sign-in gate only; no signed-in screen",
+      "orig": "gate",
+      "ours": "gate",
+      "verified": "browser, run 2",
+      "size": "S",
+      "implFile": "components/Compose/LazyComposeScreen.tsx",
+      "implLoc": 24,
+      "blocker": "session; bloom:text editor with mention and hashtag tokens",
+      "note": "new app draws the sign-in gate only; the whole composer is the Composer area",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/deck",
+      "file": "app/(app)/deck.web.tsx",
+      "loc": 14,
+      "group": "app",
+      "platforms": ["all", "web"],
+      "match": {
+        "name": "deck",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "DeckEntry",
+      "orig": "redirect",
+      "ours": "redirect",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/deck/deckSettings.ts",
+      "implLoc": 283,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/edit-profile",
+      "file": "app/(app)/edit-profile.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "S",
+      "implFile": "app/(app)/edit-profile.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/events/:id",
+      "file": "app/(app)/events/[id].bloom",
+      "loc": 299,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "content",
+      "verified": "browser, run 2 (error page: unreliable)",
+      "size": "L",
+      "implFile": "app/(app)/events/[id].bloom",
+      "implLoc": 299,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/explore",
+      "file": "app/(app)/explore/index.bloom",
+      "loc": 16,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "explore",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "ExploreRoute",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/widgets/TrendsWidget.tsx",
+      "implLoc": 164,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/explore/media",
+      "file": "app/(app)/explore/media.bloom",
+      "loc": 15,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "explore",
+        "kind": "screen",
+        "via": "explore tab"
+      },
+      "status": "partial",
+      "why": "ExploreRoute (explore tab); draws blank",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/widgets/TrendsWidget.tsx",
+      "implLoc": 164,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/explore/starter-packs",
+      "file": "app/(app)/explore/starter-packs.bloom",
+      "loc": 8,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "explore",
+        "kind": "screen",
+        "via": "explore tab"
+      },
+      "status": "done",
+      "why": "ExploreRoute (explore tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "app/(app)/explore/starter-packs.bloom",
+      "implLoc": 8,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/explore/trending",
+      "file": "app/(app)/explore/trending.bloom",
+      "loc": 334,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "explore",
+        "kind": "screen",
+        "via": "explore tab"
+      },
+      "status": "done",
+      "why": "ExploreRoute (explore tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "app/(app)/explore/trending.bloom",
+      "implLoc": 334,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/explore/who-to-follow",
+      "file": "app/(app)/explore/who-to-follow/index.bloom",
+      "loc": 10,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "explore",
+        "kind": "screen",
+        "via": "explore tab"
+      },
+      "status": "done",
+      "why": "ExploreRoute (explore tab)",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/explore/who-to-follow/new",
+      "file": "app/(app)/explore/who-to-follow/new.bloom",
+      "loc": 10,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "exploreNewUsers",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "partial",
+      "why": "ExploreRoute; draws blank",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/sharedRouteScreens.tsx",
+      "implLoc": 149,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/feeds",
+      "file": "app/(app)/feeds.tsx",
+      "loc": 619,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "feeds",
+        "kind": "stub",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "ComingScreen",
+      "orig": "content",
+      "ours": "stub",
+      "verified": "browser, run 2",
+      "size": "XL",
+      "implFile": "app/(app)/feeds.tsx",
+      "implLoc": 619,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/feeds/:id",
+      "file": "app/(app)/feeds/[id].tsx",
+      "loc": 849,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "XL",
+      "implFile": "app/(app)/feeds/[id].tsx",
+      "implLoc": 849,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/feeds/:id/edit",
+      "file": "app/(app)/feeds/[id]/edit.tsx",
+      "loc": 96,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/feeds/[id]/edit.tsx",
+      "implLoc": 96,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/feeds/marketplace",
+      "file": "app/(app)/feeds/marketplace.bloom",
+      "loc": 462,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/feeds/marketplace.bloom",
+      "implLoc": 462,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/feeds/new",
+      "file": "app/(app)/feeds/new.bloom",
+      "loc": 14,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "components/feeds/LazyFeedBuilder.tsx",
+      "implLoc": 42,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/feeds/view",
+      "file": "app/(app)/feeds/view.bloom",
+      "loc": 110,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "feedView",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "partial",
+      "why": "FeedViewRoute; draws blank",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/feeds/view.bloom",
+      "implLoc": 110,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/hashtag/:tag",
+      "file": "app/(app)/hashtag/[tag].bloom",
+      "loc": 86,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "hashtag",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "LinkRoute; draws the stub",
+      "orig": "content",
+      "ours": "stub",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/hashtag/[tag].bloom",
+      "implLoc": 86,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/insights",
+      "file": "app/(app)/insights.bloom",
+      "loc": 29,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "components/SEO.tsx",
+      "implLoc": 241,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/insights/weekly_recap",
+      "file": "app/(app)/insights/weekly_recap.tsx",
+      "loc": 102,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/insights/weekly_recap.tsx",
+      "implLoc": 102,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/jobs",
+      "file": "app/(app)/jobs/index.tsx",
+      "loc": 495,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "blank",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/index.tsx",
+      "implLoc": 495,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "blank"
+    },
+    {
+      "url": "/jobs/:id",
+      "file": "app/(app)/jobs/[id].tsx",
+      "loc": 309,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/[id].tsx",
+      "implLoc": 309,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/jobs/:id/applications",
+      "file": "app/(app)/jobs/[id]/applications.tsx",
+      "loc": 234,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/[id]/applications.tsx",
+      "implLoc": 234,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/jobs/:id/apply",
+      "file": "app/(app)/jobs/[id]/apply.tsx",
+      "loc": 429,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/[id]/apply.tsx",
+      "implLoc": 429,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/jobs/:id/edit",
+      "file": "app/(app)/jobs/[id]/edit.tsx",
+      "loc": 203,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "blank",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/[id]/edit.tsx",
+      "implLoc": 203,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "blank"
+    },
+    {
+      "url": "/jobs/create",
+      "file": "app/(app)/jobs/create.tsx",
+      "loc": 278,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/create.tsx",
+      "implLoc": 278,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/jobs/mine",
+      "file": "app/(app)/jobs/mine.tsx",
+      "loc": 398,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/jobs/mine.tsx",
+      "implLoc": 398,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/lanes",
+      "file": "app/(app)/lanes.tsx",
+      "loc": 446,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/lanes.tsx",
+      "implLoc": 446,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/lists",
+      "file": "app/(app)/lists.tsx",
+      "loc": 204,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "lists",
+        "kind": "gate",
+        "via": "exact"
+      },
+      "status": "partial",
+      "why": "sign-in gate only; no signed-in screen",
+      "orig": "gate",
+      "ours": "gate",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/lists.tsx",
+      "implLoc": 204,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/lists/:id",
+      "file": "app/(app)/lists/[id].tsx",
+      "loc": 576,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/lists/[id].tsx",
+      "implLoc": 576,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/lists/:id/edit",
+      "file": "app/(app)/lists/[id]/edit.tsx",
+      "loc": 339,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "content",
+      "verified": "browser, run 2 (error page: unreliable)",
+      "size": "L",
+      "implFile": "app/(app)/lists/[id]/edit.tsx",
+      "implLoc": 339,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/lists/create",
+      "file": "app/(app)/lists/create.tsx",
+      "loc": 200,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/lists/create.tsx",
+      "implLoc": 200,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/live-rooms",
+      "file": "app/(app)/live-rooms/index.tsx",
+      "loc": 248,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "liveRooms",
+        "kind": "gate",
+        "via": "exact"
+      },
+      "status": "partial",
+      "why": "sign-in gate only; no signed-in screen",
+      "orig": "gate",
+      "ours": "gate",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/live-rooms/index.tsx",
+      "implLoc": 248,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/live-rooms/:id",
+      "file": "app/(app)/live-rooms/[id].tsx",
+      "loc": 549,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "content",
+      "verified": "browser, run 2 (error page: unreliable)",
+      "size": "L",
+      "implFile": "app/(app)/live-rooms/[id].tsx",
+      "implLoc": 549,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/live-rooms/create",
+      "file": "app/(app)/live-rooms/create.bloom",
+      "loc": 8,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "S",
+      "implFile": "lib/navigation/router.ts",
+      "implLoc": 14,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/live-rooms/live/:id",
+      "file": "app/(app)/live-rooms/live/[id].bloom",
+      "loc": 22,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "context/LiveRoomContext.tsx",
+      "implLoc": 148,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/memberships",
+      "file": "app/(app)/memberships/index.tsx",
+      "loc": 114,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/memberships/index.tsx",
+      "implLoc": 114,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/memberships/:id",
+      "file": "app/(app)/memberships/[id].tsx",
+      "loc": 583,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/memberships/[id].tsx",
+      "implLoc": 583,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/memberships/create",
+      "file": "app/(app)/memberships/create.tsx",
+      "loc": 157,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "M",
+      "implFile": "app/(app)/memberships/create.tsx",
+      "implLoc": 157,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/mention",
+      "file": "app/(app)/mention.bloom",
+      "loc": 57,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "XL",
+      "implFile": "lib/viewerQueryKeys.ts",
+      "implLoc": 799,
+      "blocker": "api:resolveMention",
+      "note": "resolves an imported mention URI to a profile, then redirects",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/moderation/labelers",
+      "file": "app/(app)/moderation/labelers.tsx",
+      "loc": 304,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/moderation/labelers.tsx",
+      "implLoc": 304,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/moderation/labelers/:id",
+      "file": "app/(app)/moderation/labelers/[id].tsx",
+      "loc": 474,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "blank",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "L",
+      "implFile": "app/(app)/moderation/labelers/[id].tsx",
+      "implLoc": 474,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "blank"
+    },
+    {
+      "url": "/p/:id",
+      "file": "app/(app)/p/[id].bloom",
+      "loc": 12,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "p",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "PostRoute",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "",
+      "implFile": "components/Post/PostDetailScreen.tsx",
+      "implLoc": 702,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/p/:id/boost",
+      "file": "app/(app)/p/[id]/boost.bloom",
+      "loc": 11,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 2",
+      "size": "S",
+      "implFile": "app/(app)/p/[id]/boost.bloom",
+      "implLoc": 11,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/p/:id/corrections",
+      "file": "app/(app)/p/[id]/corrections.tsx",
+      "loc": 194,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "M",
+      "implFile": "app/(app)/p/[id]/corrections.tsx",
+      "implLoc": 194,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/p/:id/quotes",
+      "file": "app/(app)/p/[id]/quotes.bloom",
+      "loc": 30,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "quotes",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "QuotesRoute",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "",
+      "implFile": "components/SEO.tsx",
+      "implLoc": 241,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/p/:id/reposts",
+      "file": "app/(app)/p/[id]/reposts.bloom",
+      "loc": 8,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "reposts",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "EngagementRoute",
+      "orig": "content",
+      "ours": "error",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "",
+      "implFile": "components/RepostScreen.bloom",
+      "implLoc": 274,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/plus",
+      "file": "app/(app)/plus.tsx",
+      "loc": 303,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "L",
+      "implFile": "app/(app)/plus.tsx",
+      "implLoc": 303,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/saved",
+      "file": "app/(app)/saved.tsx",
+      "loc": 438,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "saved",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "SavedScreen",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "",
+      "implFile": "app/(app)/saved.tsx",
+      "implLoc": 438,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/search",
+      "file": "app/(app)/search/index.tsx",
+      "loc": 1559,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "search",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "SearchRoute",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "",
+      "implFile": "app/(app)/search/index.tsx",
+      "implLoc": 1559,
+      "blocker": "",
+      "note": "1559-line screen with tabs, filters, typeahead and recent searches",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/search/:query",
+      "file": "app/(app)/search/[query].bloom",
+      "loc": 15,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "lib/navigation/router.ts",
+      "implLoc": 14,
+      "blocker": "",
+      "note": "new app serves it through search(query:)",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings",
+      "file": "app/(app)/settings/index.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "settings",
+        "kind": "stub",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "ComingScreen",
+      "orig": "redirect",
+      "ours": "stub",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/index.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "Settings is a modal in the original (settingsRoutes.ts); signed out '/settings' falls back to Home with the modal over it; new app draws a ComingScreen. Pages are in the settings table",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/about",
+      "file": "app/(app)/settings/about.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/about.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/accessibility",
+      "file": "app/(app)/settings/accessibility.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/accessibility.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/appearance",
+      "file": "app/(app)/settings/appearance.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/appearance.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/commerce",
+      "file": "app/(app)/settings/commerce.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/commerce.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/connected-ai",
+      "file": "app/(app)/settings/connected-ai.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/connected-ai.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/deck",
+      "file": "app/(app)/settings/deck.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "settingsDeck",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "DeckSettingsPage",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "",
+      "implFile": "app/(app)/settings/deck.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/external-media",
+      "file": "app/(app)/settings/external-media.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/external-media.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/fediverse",
+      "file": "app/(app)/settings/fediverse/index.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/fediverse/index.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/fediverse/transparency",
+      "file": "app/(app)/settings/fediverse/transparency.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/fediverse/transparency.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/feed",
+      "file": "app/(app)/settings/feed.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/feed.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/for-you",
+      "file": "app/(app)/settings/for-you.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/for-you.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/interests",
+      "file": "app/(app)/settings/interests.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/interests.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/language",
+      "file": "app/(app)/settings/language.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/language.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/live-presence",
+      "file": "app/(app)/settings/live-presence.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/live-presence.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/notifications",
+      "file": "app/(app)/settings/notifications.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "blank",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/notifications.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/notifications/subscriptions",
+      "file": "app/(app)/settings/notifications/subscriptions.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/notifications/subscriptions.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/plus",
+      "file": "app/(app)/settings/plus.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/plus.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy",
+      "file": "app/(app)/settings/privacy.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/blocked",
+      "file": "app/(app)/settings/privacy/blocked.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/blocked.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/hidden-words",
+      "file": "app/(app)/settings/privacy/hidden-words.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/hidden-words.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/hide-counts",
+      "file": "app/(app)/settings/privacy/hide-counts.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/hide-counts.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/muted-accounts",
+      "file": "app/(app)/settings/privacy/muted-accounts.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "gate",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/muted-accounts.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/muted-lanes",
+      "file": "app/(app)/settings/privacy/muted-lanes.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/muted-lanes.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/online-status",
+      "file": "app/(app)/settings/privacy/online-status.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/online-status.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/profile-visibility",
+      "file": "app/(app)/settings/privacy/profile-visibility.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "gate",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/profile-visibility.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/restricted",
+      "file": "app/(app)/settings/privacy/restricted.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/restricted.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/privacy/tags-mentions",
+      "file": "app/(app)/settings/privacy/tags-mentions.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/privacy/tags-mentions.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/settings/thread-preferences",
+      "file": "app/(app)/settings/thread-preferences.bloom",
+      "loc": 7,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "redirect",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "app/(app)/settings/thread-preferences.bloom",
+      "implLoc": 7,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "redirect"
+    },
+    {
+      "url": "/starter-packs",
+      "file": "app/(app)/starter-packs/index.bloom",
+      "loc": 99,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "M",
+      "implFile": "app/(app)/starter-packs/index.bloom",
+      "implLoc": 99,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/starter-packs/:id",
+      "file": "app/(app)/starter-packs/[id].tsx",
+      "loc": 267,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "gate",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "L",
+      "implFile": "app/(app)/starter-packs/[id].tsx",
+      "implLoc": 267,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/starter-packs/:id/edit",
+      "file": "app/(app)/starter-packs/[id]/edit.tsx",
+      "loc": 453,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "content",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "L",
+      "implFile": "app/(app)/starter-packs/[id]/edit.tsx",
+      "implLoc": 453,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/starter-packs/create",
+      "file": "app/(app)/starter-packs/create.tsx",
+      "loc": 189,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "M",
+      "implFile": "app/(app)/starter-packs/create.tsx",
+      "implLoc": 189,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/t/:name",
+      "file": "app/(app)/t/[name].tsx",
+      "loc": 315,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "t",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "LinkRoute; draws the stub",
+      "orig": "content",
+      "ours": "stub",
+      "verified": "browser, run 1",
+      "size": "L",
+      "implFile": "app/(app)/t/[name].tsx",
+      "implLoc": 315,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/topic-context/:topicId/:statId",
+      "file": "app/(app)/topic-context/[topicId]/[statId].tsx",
+      "loc": 10,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "topicContext",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "LinkRoute",
+      "orig": "error",
+      "ours": "content",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "",
+      "implFile": "components/TopicContext/TopicStatScreen.tsx",
+      "implLoc": 121,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/trend-graph",
+      "file": "app/(app)/trend-graph.tsx",
+      "loc": 374,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "trendGraph",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "LinkRoute; draws the stub",
+      "orig": "error",
+      "ours": "stub",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "L",
+      "implFile": "app/(app)/trend-graph.tsx",
+      "implLoc": 374,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/video-upload",
+      "file": "app/(app)/video-upload.bloom",
+      "loc": 136,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "content",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "M",
+      "implFile": "app/(app)/video-upload.bloom",
+      "implLoc": 136,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/videos",
+      "file": "app/(app)/(tabs)/videos.tsx",
+      "loc": 2201,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "videos",
+        "kind": "stub",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "ComingScreen",
+      "orig": "error",
+      "ours": "stub",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "XL",
+      "implFile": "app/(app)/(tabs)/videos.tsx",
+      "implLoc": 2201,
+      "blocker": "bloom:video reel (paging, PiP, HLS quality); web has no Clips screen",
+      "note": "Clips: 2201-line screen; Android has the VideosIsland reel, web draws ComingScreen",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/watch",
+      "file": "app/(app)/watch/index.tsx",
+      "loc": 232,
+      "group": "app",
+      "platforms": ["all"],
+      "match": {
+        "name": "watch",
+        "kind": "stub",
+        "via": "exact"
+      },
+      "status": "stub",
+      "why": "ComingScreen",
+      "orig": "content",
+      "ours": "stub",
+      "verified": "browser, run 1",
+      "size": "L",
+      "implFile": "app/(app)/watch/index.tsx",
+      "implLoc": 232,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "reads"
+    },
+    {
+      "url": "/watch/:id",
+      "file": "app/(app)/watch/[id].tsx",
+      "loc": 109,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "gate",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "M",
+      "implFile": "app/(app)/watch/[id].tsx",
+      "implLoc": 109,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/welcome",
+      "file": "app/(app)/welcome.tsx",
+      "loc": 12,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "error",
+      "ours": "content",
+      "verified": "browser, run 1 (error page: unreliable)",
+      "size": "M",
+      "implFile": "components/welcome/WelcomeScreen.bloom",
+      "implLoc": 136,
+      "blocker": "session",
+      "note": "first-run flow after sign-up (topic picker, starter packs); needs a new account to reach",
+      "signedOutOriginal": "error"
+    },
+    {
+      "url": "/write",
+      "file": "app/(app)/(tabs)/write.bloom",
+      "loc": 23,
+      "group": "app",
+      "platforms": ["all"],
+      "match": null,
+      "status": "missing",
+      "why": "no Route case",
+      "orig": "gate",
+      "ours": "content",
+      "verified": "browser, run 1",
+      "size": "S",
+      "implFile": "components/Compose/LazyComposeScreen.tsx",
+      "implLoc": 24,
+      "blocker": "session; bloom:text editor with mention and hashtag tokens",
+      "note": "the composer as a root tab on native; see the Composer area",
+      "signedOutOriginal": "gate"
+    },
+    {
+      "url": "/you",
+      "file": "app/(app)/(tabs)/you.web.tsx",
+      "loc": 50,
+      "group": "app",
+      "platforms": ["all", "web"],
+      "match": {
+        "name": "you",
+        "kind": "screen",
+        "via": "exact"
+      },
+      "status": "done",
+      "why": "YouScreen",
+      "orig": "gate",
+      "ours": "gate",
+      "verified": "browser, run 1",
+      "size": "",
+      "implFile": "components/Profile/ProfileSkeleton.bloom",
+      "implLoc": 260,
+      "blocker": "",
+      "note": "",
+      "signedOutOriginal": "gate"
+    }
+  ],
+  "settings": [
+    {
+      "id": "account",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/account.bloom",
+      "loc": 129,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "plus",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/plus.bloom",
+      "loc": 225,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "commerce",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/commerce.bloom",
+      "loc": 11,
+      "status": "missing",
+      "size": "S",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "about",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/about.bloom",
+      "loc": 266,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "accessibility",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/accessibility.bloom",
+      "loc": 29,
+      "status": "missing",
+      "size": "S",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "appearance",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/appearance.bloom",
+      "loc": 263,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "connected-ai",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/connected-ai.bloom",
+      "loc": 228,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "edit-profile",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/edit-profile.bloom",
+      "loc": 105,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "external-media",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/external-media.bloom",
+      "loc": 72,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "fediverse",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/fediverse/index.bloom",
+      "loc": 144,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "fediverse/transparency",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/fediverse/transparency.bloom",
+      "loc": 187,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "feed",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/feed.bloom",
+      "loc": 339,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "deck",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/deck.bloom",
+      "loc": 69,
+      "status": "done",
+      "size": "",
+      "blocker": "",
+      "note": ""
+    },
+    {
+      "id": "for-you",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/for-you.bloom",
+      "loc": 162,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "interests",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/interests.bloom",
+      "loc": 85,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "language",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/language.bloom",
+      "loc": 52,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "live-presence",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/live-presence.bloom",
+      "loc": 128,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "notifications/subscriptions",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/notifications/subscriptions.tsx",
+      "loc": 295,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "notifications",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/notifications.bloom",
+      "loc": 231,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/blocked",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/privacy/blocked.tsx",
+      "loc": 426,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/hidden-words",
+      "ref": "components/settings/settingsRoutes.ts:14",
+      "file": "components/settings/pages/privacy/hidden-words.bloom",
+      "loc": 273,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/hide-counts",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/hide-counts.bloom",
+      "loc": 135,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/muted-accounts",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/muted-accounts.tsx",
+      "loc": 144,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/muted-lanes",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/muted-lanes.bloom",
+      "loc": 147,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/online-status",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/online-status.bloom",
+      "loc": 59,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/profile-visibility",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/profile-visibility.bloom",
+      "loc": 131,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/restricted",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/restricted.tsx",
+      "loc": 495,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy/tags-mentions",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy/tags-mentions.bloom",
+      "loc": 71,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "privacy",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/privacy.bloom",
+      "loc": 410,
+      "status": "missing",
+      "size": "L",
+      "blocker": "session (account API)",
+      "note": ""
+    },
+    {
+      "id": "thread-preferences",
+      "ref": "components/settings/settingsRoutes.ts:15",
+      "file": "components/settings/pages/thread-preferences.bloom",
+      "loc": 92,
+      "status": "missing",
+      "size": "M",
+      "blocker": "session (account API)",
+      "note": ""
+    }
+  ],
+  "newRoutes": [
+    {
+      "name": "home",
+      "url": "/",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:15",
+      "kind": "screen",
+      "detail": "HomeRoute"
+    },
+    {
+      "name": "videos",
+      "url": "/videos",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:16",
+      "kind": "stub",
+      "detail": "ComingScreen"
+    },
+    {
+      "name": "notifications",
+      "url": "/activity",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:19",
+      "kind": "screen",
+      "detail": "ActivityScreen"
+    },
+    {
+      "name": "you",
+      "url": "/you",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:20",
+      "kind": "screen",
+      "detail": "YouScreen"
+    },
+    {
+      "name": "compose",
+      "url": "/compose",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:21",
+      "kind": "gate",
+      "detail": "SignedOutPage"
+    },
+    {
+      "name": "p",
+      "url": "/p/:id",
+      "params": [
+        {
+          "name": "id",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:22",
+      "kind": "screen",
+      "detail": "PostRoute"
+    },
+    {
+      "name": "explore",
+      "url": "/explore",
+      "params": [
+        {
+          "name": "tab",
+          "optional": true
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:24",
+      "kind": "screen",
+      "detail": "ExploreRoute"
+    },
+    {
+      "name": "watch",
+      "url": "/watch",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:25",
+      "kind": "stub",
+      "detail": "ComingScreen"
+    },
+    {
+      "name": "liveRooms",
+      "url": "/live-rooms",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:26",
+      "kind": "gate",
+      "detail": "SignedOutPage"
+    },
+    {
+      "name": "channels",
+      "url": "/channels",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:27",
+      "kind": "gate",
+      "detail": "SignedOutPage"
+    },
+    {
+      "name": "saved",
+      "url": "/saved",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:28",
+      "kind": "screen",
+      "detail": "SavedScreen"
+    },
+    {
+      "name": "feeds",
+      "url": "/feeds",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:29",
+      "kind": "stub",
+      "detail": "ComingScreen"
+    },
+    {
+      "name": "lists",
+      "url": "/lists",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:30",
+      "kind": "gate",
+      "detail": "SignedOutPage"
+    },
+    {
+      "name": "settings",
+      "url": "/settings",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:31",
+      "kind": "stub",
+      "detail": "ComingScreen"
+    },
+    {
+      "name": "search",
+      "url": "/search",
+      "params": [
+        {
+          "name": "query",
+          "optional": true
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:33",
+      "kind": "screen",
+      "detail": "SearchRoute"
+    },
+    {
+      "name": "t",
+      "url": "/t/:name",
+      "params": [
+        {
+          "name": "name",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:34",
+      "kind": "screen",
+      "detail": "LinkRoute"
+    },
+    {
+      "name": "hashtag",
+      "url": "/hashtag/:tag",
+      "params": [
+        {
+          "name": "tag",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:35",
+      "kind": "screen",
+      "detail": "LinkRoute"
+    },
+    {
+      "name": "trendGraph",
+      "url": "/trend-graph",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:36",
+      "kind": "screen",
+      "detail": "LinkRoute"
+    },
+    {
+      "name": "exploreNewUsers",
+      "url": "/explore/who-to-follow/new",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:39",
+      "kind": "screen",
+      "detail": "ExploreRoute"
+    },
+    {
+      "name": "topicContext",
+      "url": "/topic-context/:topicId/:statId",
+      "params": [
+        {
+          "name": "topicId",
+          "optional": false
+        },
+        {
+          "name": "statId",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:41",
+      "kind": "screen",
+      "detail": "LinkRoute"
+    },
+    {
+      "name": "profile",
+      "url": "/@:username/:tab",
+      "params": [
+        {
+          "name": "username",
+          "optional": false
+        },
+        {
+          "name": "tab",
+          "optional": true
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:46",
+      "kind": "screen",
+      "detail": "ProfileRoute"
+    },
+    {
+      "name": "connections",
+      "url": "/connections/:username/:list",
+      "params": [
+        {
+          "name": "username",
+          "optional": false
+        },
+        {
+          "name": "list",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:47",
+      "kind": "screen",
+      "detail": "ConnectionsRoute"
+    },
+    {
+      "name": "signIn",
+      "url": "/sign-in",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:49",
+      "kind": "screen",
+      "detail": "SignInScreen"
+    },
+    {
+      "name": "likes",
+      "url": "/p/:id/likes",
+      "params": [
+        {
+          "name": "id",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:52",
+      "kind": "screen",
+      "detail": "EngagementRoute"
+    },
+    {
+      "name": "reposts",
+      "url": "/p/:id/reposts",
+      "params": [
+        {
+          "name": "id",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:54",
+      "kind": "screen",
+      "detail": "EngagementRoute"
+    },
+    {
+      "name": "quotes",
+      "url": "/p/:id/quotes",
+      "params": [
+        {
+          "name": "id",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:57",
+      "kind": "screen",
+      "detail": "QuotesRoute"
+    },
+    {
+      "name": "feedView",
+      "url": "/feeds/view",
+      "params": [
+        {
+          "name": "descriptor",
+          "optional": false
+        }
+      ],
+      "ref": "Sources/MentionApp/App.bloom:60",
+      "kind": "screen",
+      "detail": "FeedViewRoute"
+    },
+    {
+      "name": "settingsDeck",
+      "url": "/settings/deck",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:63",
+      "kind": "screen",
+      "detail": "DeckSettingsPage"
+    },
+    {
+      "name": "deck",
+      "url": "/deck",
+      "params": [],
+      "ref": "Sources/MentionApp/App.bloom:67",
+      "kind": "screen",
+      "detail": "DeckEntry"
+    }
+  ],
+  "stubs": [
+    {
+      "kind": "ComingScreen",
+      "title": "\"Clips\"",
+      "path": "\"/videos\"",
+      "ref": "Sources/MentionApp/App.bloom:80"
+    },
+    {
+      "kind": "SignedOutPage",
+      "title": "",
+      "path": "",
+      "ref": "Sources/MentionApp/App.bloom:86"
+    },
+    {
+      "kind": "ComingScreen",
+      "title": "\"Watch\"",
+      "path": "\"/watch\"",
+      "ref": "Sources/MentionApp/App.bloom:103"
+    },
+    {
+      "kind": "SignedOutPage",
+      "title": "",
+      "path": "",
+      "ref": "Sources/MentionApp/App.bloom:105"
+    },
+    {
+      "kind": "SignedOutPage",
+      "title": "",
+      "path": "",
+      "ref": "Sources/MentionApp/App.bloom:118"
+    },
+    {
+      "kind": "ComingScreen",
+      "title": "\"Feeds\"",
+      "path": "\"/feeds\"",
+      "ref": "Sources/MentionApp/App.bloom:133"
+    },
+    {
+      "kind": "SignedOutPage",
+      "title": "",
+      "path": "",
+      "ref": "Sources/MentionApp/App.bloom:135"
+    },
+    {
+      "kind": "ComingScreen",
+      "title": "\"Settings\"",
+      "path": "\"/settings\"",
+      "ref": "Sources/MentionApp/App.bloom:145"
+    }
+  ],
+  "nativeModules": [
+    {
+      "name": "react-native",
+      "version": "0.88.1",
+      "files": 269,
+      "std": null,
+      "status": "n/a",
+      "note": "the point of the migration"
+    },
+    {
+      "name": "expo-image",
+      "version": "~58.0.18",
+      "files": 18,
+      "std": "Image",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-video",
+      "version": "~58.0.13",
+      "files": 16,
+      "std": "Video",
+      "status": "partial",
+      "note": "inline posts and Clips reel; no PiP, no HLS quality menu"
+    },
+    {
+      "name": "expo-router",
+      "version": "58.0.30",
+      "files": 15,
+      "std": "Navigation",
+      "status": "done",
+      "note": "NavigationStack + Route enum"
+    },
+    {
+      "name": "react-native-reanimated",
+      "version": "4.7.1",
+      "files": 11,
+      "std": null,
+      "status": "partial",
+      "note": "Bloom motion"
+    },
+    {
+      "name": "@react-native-async-storage/async-storage",
+      "version": "^2.2.0",
+      "files": 10,
+      "std": null,
+      "status": "missing",
+      "note": "unmapped: classify in MODULE_MAP"
+    },
+    {
+      "name": "expo",
+      "version": "~58.0.23",
+      "files": 8,
+      "std": null,
+      "status": "missing",
+      "note": "unmapped: classify in MODULE_MAP"
+    },
+    {
+      "name": "expo-clipboard",
+      "version": "~58.0.4",
+      "files": 5,
+      "std": "Pasteboard",
+      "status": "partial",
+      "note": "used for copy link"
+    },
+    {
+      "name": "expo-sqlite",
+      "version": "~58.0.15",
+      "files": 4,
+      "std": "Data",
+      "status": "missing",
+      "note": "offline cache (db/)"
+    },
+    {
+      "name": "react-native-gesture-handler",
+      "version": "~3.4.0",
+      "files": 4,
+      "std": null,
+      "status": "partial",
+      "note": "Bloom gestures"
+    },
+    {
+      "name": "react-native-safe-area-context",
+      "version": "~5.11.1",
+      "files": 4,
+      "std": null,
+      "status": "done",
+      "note": "safeAreaInsets"
+    },
+    {
+      "name": "@oxy.so/expo-splash",
+      "version": "^1.1.0",
+      "files": 3,
+      "std": "Splash",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-audio",
+      "version": "~58.0.11",
+      "files": 3,
+      "std": "Audio",
+      "status": "missing",
+      "note": "std module exists; not used by Sources (dictation, voice, podcasts)"
+    },
+    {
+      "name": "expo-crypto",
+      "version": "~58.0.7",
+      "files": 3,
+      "std": null,
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "name": "expo-document-picker",
+      "version": "~58.0.4",
+      "files": 3,
+      "std": "Documents",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "name": "expo-linear-gradient",
+      "version": "~58.0.3",
+      "files": 3,
+      "std": "Illustration",
+      "status": "partial",
+      "note": "EdgeScrim"
+    },
+    {
+      "name": "expo-web-browser",
+      "version": "~58.0.7",
+      "files": 3,
+      "std": "Core",
+      "status": "partial",
+      "note": "openURL"
+    },
+    {
+      "name": "react-native-svg",
+      "version": "15.16.0",
+      "files": 3,
+      "std": "Illustration",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "@react-native-community/netinfo",
+      "version": "^12.0.1",
+      "files": 2,
+      "std": "Core",
+      "status": "missing",
+      "note": "Reachability: offline banner, retry"
+    },
+    {
+      "name": "expo-asset",
+      "version": "~58.0.20",
+      "files": 2,
+      "std": null,
+      "status": "n/a",
+      "note": "Bloom resources"
+    },
+    {
+      "name": "expo-camera",
+      "version": "~58.0.14",
+      "files": 2,
+      "std": "Camera",
+      "status": "missing",
+      "note": "std module exists; no capture screen"
+    },
+    {
+      "name": "expo-constants",
+      "version": "~58.0.15",
+      "files": 2,
+      "std": "Bundle",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "expo-file-system",
+      "version": "~58.0.13",
+      "files": 2,
+      "std": "Documents",
+      "status": "missing",
+      "note": "uploads"
+    },
+    {
+      "name": "expo-location",
+      "version": "~58.0.20",
+      "files": 2,
+      "std": "Permissions",
+      "status": "missing",
+      "note": "permission only; no Location read"
+    },
+    {
+      "name": "expo-notifications",
+      "version": "~58.1.8",
+      "files": 2,
+      "std": null,
+      "status": "missing",
+      "note": "no Notifications module (Permissions has .notifications only)"
+    },
+    {
+      "name": "expo-share-intent",
+      "version": "^9.0.0",
+      "files": 2,
+      "std": null,
+      "status": "missing",
+      "note": "no share target"
+    },
+    {
+      "name": "@expo/vector-icons",
+      "version": "^15.1.1",
+      "files": 1,
+      "std": null,
+      "status": "done",
+      "note": "Bloom glyphs"
+    },
+    {
+      "name": "@livekit/react-native",
+      "version": "^3.2.0",
+      "files": 1,
+      "std": null,
+      "status": "missing",
+      "note": "live rooms (Syra) audio"
+    },
+    {
+      "name": "@livekit/react-native-expo-plugin",
+      "version": "^1.2.0",
+      "files": 1,
+      "std": null,
+      "status": "missing",
+      "note": "live rooms"
+    },
+    {
+      "name": "@oxy.so/bloom-avatar-native",
+      "version": "0.1.2",
+      "files": 1,
+      "std": null,
+      "status": "missing",
+      "note": "3D bot avatars"
+    },
+    {
+      "name": "@shopify/flash-list",
+      "version": "2.3.3",
+      "files": 1,
+      "std": null,
+      "status": "done",
+      "note": "Bloom List"
+    },
+    {
+      "name": "expo-blur",
+      "version": "~58.0.5",
+      "files": 1,
+      "std": null,
+      "status": "partial",
+      "note": "BloomUI materials"
+    },
+    {
+      "name": "expo-build-properties",
+      "version": "~58.0.12",
+      "files": 1,
+      "std": null,
+      "status": "n/a",
+      "note": "build config"
+    },
+    {
+      "name": "expo-font",
+      "version": "~58.0.11",
+      "files": 1,
+      "std": null,
+      "status": "done",
+      "note": "Inter in the DOM host"
+    },
+    {
+      "name": "expo-image-picker",
+      "version": "~58.0.10",
+      "files": 1,
+      "std": "Media",
+      "status": "missing",
+      "note": "std photo picker exists; composer absent"
+    },
+    {
+      "name": "expo-keep-awake",
+      "version": "~58.0.3",
+      "files": 1,
+      "std": null,
+      "status": "missing",
+      "note": "video playback"
+    },
+    {
+      "name": "expo-secure-store",
+      "version": "~58.0.2",
+      "files": 1,
+      "std": "Storage",
+      "status": "done",
+      "note": "session in OxyHost"
+    },
+    {
+      "name": "expo-splash-screen",
+      "version": "~58.0.13",
+      "files": 1,
+      "std": "Splash",
+      "status": "done",
+      "note": ""
+    },
+    {
+      "name": "react-native-audio-api",
+      "version": "^0.13.6",
+      "files": 1,
+      "std": "Audio",
+      "status": "missing",
+      "note": "dictation"
+    },
+    {
+      "name": "react-native-compressor",
+      "version": "^2.0.6",
+      "files": 1,
+      "std": null,
+      "status": "missing",
+      "note": "video compression before upload"
+    },
+    {
+      "name": "react-native-keyboard-controller",
+      "version": "1.22.9",
+      "files": 1,
+      "std": null,
+      "status": "n/a",
+      "note": "Bloom keyboard avoidance"
+    },
+    {
+      "name": "react-native-screens",
+      "version": "4.30.1",
+      "files": 1,
+      "std": null,
+      "status": "n/a",
+      "note": "Navigation"
+    },
+    {
+      "name": "react-native-webview",
+      "version": "14.0.1",
+      "files": 1,
+      "std": null,
+      "status": "missing",
+      "note": "external embeds, checkout"
+    },
+    {
+      "name": "@expo/app-integrity",
+      "version": "~58.0.2",
+      "files": 0,
+      "std": null,
+      "status": "missing",
+      "note": "Play Integrity for sign-up"
+    },
+    {
+      "name": "@livekit/react-native-webrtc",
+      "version": "^150.2.0",
+      "files": 0,
+      "std": null,
+      "status": "missing",
+      "note": "live rooms"
+    },
+    {
+      "name": "expo-dev-client",
+      "version": "~58.0.18",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": "dev tooling"
+    },
+    {
+      "name": "expo-gl",
+      "version": "58.0.3",
+      "files": 0,
+      "std": null,
+      "status": "missing",
+      "note": "3D avatar characters (bloom-avatar-native)"
+    },
+    {
+      "name": "expo-glass-effect",
+      "version": "~58.0.5",
+      "files": 0,
+      "std": null,
+      "status": "partial",
+      "note": "BloomUI materials"
+    },
+    {
+      "name": "expo-haptics",
+      "version": "~58.0.7",
+      "files": 0,
+      "std": null,
+      "status": "missing",
+      "note": "no Haptics module"
+    },
+    {
+      "name": "expo-image-manipulator",
+      "version": "~58.0.16",
+      "files": 0,
+      "std": null,
+      "status": "missing",
+      "note": "crop/resize before upload"
+    },
+    {
+      "name": "expo-linking",
+      "version": "~58.0.16",
+      "files": 0,
+      "std": "Navigation",
+      "status": "partial",
+      "note": "Route paths are the web addresses; scheme in Package.bloom"
+    },
+    {
+      "name": "expo-system-ui",
+      "version": "~58.0.7",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": ""
+    },
+    {
+      "name": "expo-updates",
+      "version": "~58.0.21",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": "Bloom ships the bundle; OTA replaced by Oxy Updates"
+    },
+    {
+      "name": "react-native-css",
+      "version": "3.1.0-rc.1",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": ""
+    },
+    {
+      "name": "react-native-nitro-modules",
+      "version": "^0.37.2",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": ""
+    },
+    {
+      "name": "react-native-pager-view",
+      "version": "10.0.3",
+      "files": 0,
+      "std": null,
+      "status": "partial",
+      "note": "feed tabs"
+    },
+    {
+      "name": "react-native-qrcode-svg",
+      "version": "^6.3.54",
+      "files": 0,
+      "std": null,
+      "status": "missing",
+      "note": "share profile QR"
+    },
+    {
+      "name": "react-native-web",
+      "version": "~0.21.4",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": "Bloom DOM host"
+    },
+    {
+      "name": "react-native-worklets",
+      "version": "0.13.1",
+      "files": 0,
+      "std": null,
+      "status": "n/a",
+      "note": ""
+    }
+  ],
+  "componentsByDirectory": {
+    "(root)": [
+      {
+        "file": "components/AccountBadge.tsx",
+        "loc": 275,
+        "names": ["AccountTrustBadge", "AccountBadge"],
+        "ported": "Sources/MentionCore/AccountMarks.bloom"
+      },
+      {
+        "file": "components/AccountInfoScreen.bloom",
+        "loc": 437,
+        "names": ["AccountInfoScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/AddToStarterPackSheet.tsx",
+        "loc": 290,
+        "names": ["AddToStarterPackSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/AppIconBadge.tsx",
+        "loc": 33,
+        "names": ["AppIconBadge"],
+        "ported": null
+      },
+      {
+        "file": "components/AppRootErrorBoundary.tsx",
+        "loc": 94,
+        "names": ["AppRootErrorBoundary"],
+        "ported": null
+      },
+      {
+        "file": "components/AppSplashScreen.tsx",
+        "loc": 188,
+        "names": ["AppSplashScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/BloomNativeWindTheme.tsx",
+        "loc": 7,
+        "names": ["BloomNativeWindTheme"],
+        "ported": null
+      },
+      {
+        "file": "components/BloomNativeWindTheme.web.tsx",
+        "loc": 18,
+        "names": ["BloomNativeWindTheme"],
+        "ported": null
+      },
+      {
+        "file": "components/BootMilestone.tsx",
+        "loc": 15,
+        "names": ["BootMilestone"],
+        "ported": null
+      },
+      {
+        "file": "components/ChannelScreen.tsx",
+        "loc": 602,
+        "names": ["ChannelScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/ComposeToolbar.tsx",
+        "loc": 424,
+        "names": ["ComposeToolbar"],
+        "ported": null
+      },
+      {
+        "file": "components/EntityFollowButton.bloom",
+        "loc": 30,
+        "names": ["EntityFollowButton"],
+        "ported": "Sources/MentionFollows/EntityFollowButton.bloom"
+      },
+      {
+        "file": "components/Error.bloom",
+        "loc": 56,
+        "names": ["Error"],
+        "ported": null
+      },
+      {
+        "file": "components/FeedCard.bloom",
+        "loc": 186,
+        "names": ["FeedCardData", "FeedCard", "FeedCardSkeleton"],
+        "ported": "Sources/MentionCards/FeedCard.bloom"
+      },
+      {
+        "file": "components/FeedSubscribeButton.bloom",
+        "loc": 20,
+        "names": ["FeedSubscribeButton"],
+        "ported": "Sources/MentionInterstitials/FeedInterstitials.bloom"
+      },
+      {
+        "file": "components/FollowButton.tsx",
+        "loc": 74,
+        "names": ["FollowButton"],
+        "ported": null
+      },
+      {
+        "file": "components/HashtagPicker.bloom",
+        "loc": 31,
+        "names": ["HashtagPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/KeyboardShortcutsModal.bloom",
+        "loc": 67,
+        "names": ["KeyboardShortcutsModal"],
+        "ported": null
+      },
+      {
+        "file": "components/ListCard.bloom",
+        "loc": 132,
+        "names": ["ListCardData", "ListCard"],
+        "ported": "Sources/MentionCards/ListCard.bloom"
+      },
+      {
+        "file": "components/MentionPicker.bloom",
+        "loc": 45,
+        "names": ["MentionPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/MentionTextInput.tsx",
+        "loc": 491,
+        "names": ["MentionTextInput"],
+        "ported": null
+      },
+      {
+        "file": "components/MentionTrustBadge.bloom",
+        "loc": 100,
+        "names": ["MentionTrustBadge", "VerifiedCheck", "GoldCheck"],
+        "ported": "Sources/MentionCore/AccountMarks.bloom"
+      },
+      {
+        "file": "components/NativeNotificationEffects.tsx",
+        "loc": 14,
+        "names": ["NativeNotificationEffects"],
+        "ported": null
+      },
+      {
+        "file": "components/NativeNotificationEffects.web.tsx",
+        "loc": 6,
+        "names": ["NativeNotificationEffects"],
+        "ported": null
+      },
+      {
+        "file": "components/NativeSplashRelease.bloom",
+        "loc": 37,
+        "names": ["NativeSplashRelease"],
+        "ported": null
+      },
+      {
+        "file": "components/NotFoundPage.tsx",
+        "loc": 7,
+        "names": ["NotFoundPage"],
+        "ported": null
+      },
+      {
+        "file": "components/NotFoundScreen.bloom",
+        "loc": 41,
+        "names": ["NotFoundScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/NotificationsList.native.bloom",
+        "loc": 91,
+        "names": ["NotificationsListProps", "NotificationsList"],
+        "ported": null
+      },
+      {
+        "file": "components/NotificationsList.web.bloom",
+        "loc": 79,
+        "names": ["NotificationsListProps", "NotificationsList"],
+        "ported": null
+      },
+      {
+        "file": "components/PresenceIndicator.tsx",
+        "loc": 63,
+        "names": ["PresenceIndicator"],
+        "ported": null
+      },
+      {
+        "file": "components/ProfileCard.tsx",
+        "loc": 316,
+        "names": ["ProfileCard", "ProfileCardSkeleton", "ProfileCardSkeletonList"],
+        "ported": "Sources/MentionCards/ProfileCard.bloom"
+      },
+      {
+        "file": "components/ProfileScreen.tsx",
+        "loc": 137,
+        "names": ["ProfileScreen"],
+        "ported": "Sources/MentionProfile/ProfileScreen.bloom"
+      },
+      {
+        "file": "components/ProfileScreen.web.tsx",
+        "loc": 63,
+        "names": ["ProfileScreen"],
+        "ported": "Sources/MentionProfile/ProfileScreen.bloom"
+      },
+      {
+        "file": "components/PublicRealtimeBridge.tsx",
+        "loc": 9,
+        "names": ["PublicRealtimeBridge"],
+        "ported": null
+      },
+      {
+        "file": "components/PushNotificationOpener.tsx",
+        "loc": 63,
+        "names": ["PushNotificationOpener"],
+        "ported": null
+      },
+      {
+        "file": "components/PwaHead.bloom",
+        "loc": 12,
+        "names": ["PwaHead"],
+        "ported": null
+      },
+      {
+        "file": "components/RealtimeNotificationsBridge.tsx",
+        "loc": 17,
+        "names": ["RealtimeNotificationsBridge"],
+        "ported": null
+      },
+      {
+        "file": "components/RealtimePostsBridge.bloom",
+        "loc": 12,
+        "names": ["RealtimePostsBridge"],
+        "ported": null
+      },
+      {
+        "file": "components/RegisterPushToken.tsx",
+        "loc": 72,
+        "names": ["RegisterPushToken"],
+        "ported": null
+      },
+      {
+        "file": "components/ReplyPreferencesSheet.bloom",
+        "loc": 36,
+        "names": ["ReplyPreferencesSheet"],
+        "ported": "Sources/MentionHome/ReplyPreferencesSheet.bloom"
+      },
+      {
+        "file": "components/RepostScreen.bloom",
+        "loc": 274,
+        "names": ["RepostScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/RightBar.tsx",
+        "loc": 32,
+        "names": ["RightBar"],
+        "ported": "Sources/MentionShell/RightBar.bloom"
+      },
+      {
+        "file": "components/RoomCard.bloom",
+        "loc": 75,
+        "names": ["RoomCardData", "RoomCard"],
+        "ported": null
+      },
+      {
+        "file": "components/SEO.tsx",
+        "loc": 241,
+        "names": ["DEFAULT_IMAGE_TAG_MARKER", "SEO"],
+        "ported": null
+      },
+      {
+        "file": "components/SEOHandoff.bloom",
+        "loc": 12,
+        "names": ["SEOHandoff"],
+        "ported": null
+      },
+      {
+        "file": "components/SearchBar.bloom",
+        "loc": 51,
+        "names": ["SearchBar"],
+        "ported": null
+      },
+      {
+        "file": "components/SignInBanner.tsx",
+        "loc": 33,
+        "names": ["SignInBanner"],
+        "ported": "Sources/MentionApp/Screens.bloom"
+      },
+      {
+        "file": "components/StarterPackCard.tsx",
+        "loc": 223,
+        "names": ["StarterPackCard", "StarterPackCardSkeleton"],
+        "ported": "Sources/MentionCards/StarterPackCard.bloom"
+      },
+      {
+        "file": "components/StarterPacksTab.bloom",
+        "loc": 94,
+        "names": ["StarterPacksTab"],
+        "ported": null
+      },
+      {
+        "file": "components/SuggestedProfileCard.bloom",
+        "loc": 136,
+        "names": ["SuggestedProfileCard", "SuggestedProfileCardSkeleton"],
+        "ported": "Sources/MentionInterstitials/SuggestedProfileCard.bloom"
+      },
+      {
+        "file": "components/SupervisedFeatureGate.bloom",
+        "loc": 36,
+        "names": ["SupervisedFeatureGate"],
+        "ported": null
+      },
+      {
+        "file": "components/UserName.tsx",
+        "loc": 266,
+        "names": ["UserName"],
+        "ported": null
+      },
+      {
+        "file": "components/WelcomeRedirectGate.tsx",
+        "loc": 17,
+        "names": ["WelcomeRedirectGate"],
+        "ported": null
+      },
+      {
+        "file": "components/WhoToFollowTab.tsx",
+        "loc": 343,
+        "names": ["WhoToFollowTab", "NewUsersTab"],
+        "ported": null
+      },
+      {
+        "file": "components/ZoomableAvatar.tsx",
+        "loc": 220,
+        "names": ["ZoomableAvatar"],
+        "ported": null
+      },
+      {
+        "file": "components/labelSeverity.ts",
+        "loc": 15,
+        "names": ["SEVERITY_COLORS"],
+        "ported": null
+      },
+      {
+        "file": "components/sharedRouteScreens.tsx",
+        "loc": 149,
+        "names": [
+          "LazyAccountInfoScreen",
+          "LazyConnectionsScreen",
+          "LazyOperatedAccountsScreen",
+          "LazyOperatedAccountSettingsScreen",
+          "LazyProfileShop",
+          "LazyJobFormFields",
+          "LazyWhoToFollowTab",
+          "LazyNewUsersTab"
+        ],
+        "ported": null
+      }
+    ],
+    "Camera": [
+      {
+        "file": "components/Camera/CameraCapture.tsx",
+        "loc": 834,
+        "names": ["CameraCapture"],
+        "ported": null
+      },
+      {
+        "file": "components/Camera/CameraPage.native.bloom",
+        "loc": 167,
+        "names": ["CameraPage"],
+        "ported": null
+      },
+      {
+        "file": "components/Camera/CameraPage.web.bloom",
+        "loc": 24,
+        "names": ["CameraPage"],
+        "ported": null
+      },
+      {
+        "file": "components/Camera/CaptureReview.tsx",
+        "loc": 173,
+        "names": ["CaptureReview"],
+        "ported": null
+      },
+      {
+        "file": "components/Camera/constants.ts",
+        "loc": 111,
+        "names": [
+          "MAX_VIDEO_SECONDS",
+          "TIMER_CHOICES",
+          "FLASH_CHOICES",
+          "ZOOM_DRAG_DISTANCE_PX",
+          "MAX_ZOOM_MULTIPLIER",
+          "ZOOM_STOPS",
+          "HOLD_TO_RECORD_MS"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/Camera/useCaptureUpload.ts",
+        "loc": 143,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Camera/useVideoRecorder.ts",
+        "loc": 262,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Channels": [
+      {
+        "file": "components/Channels/ChannelInfoDialog.bloom",
+        "loc": 169,
+        "names": ["ChannelInfoDialogProvider", "ChannelInfoDialog"],
+        "ported": null
+      }
+    ],
+    "Commerce": [
+      {
+        "file": "components/Commerce/FeaturedCollectionObserver.bloom",
+        "loc": 29,
+        "names": ["FeaturedCollectionObserver"],
+        "ported": null
+      },
+      {
+        "file": "components/Commerce/ProfileShop.tsx",
+        "loc": 432,
+        "names": ["ProfileShop"],
+        "ported": null
+      },
+      {
+        "file": "components/Commerce/StorefrontSettings.tsx",
+        "loc": 104,
+        "names": ["StorefrontSettings"],
+        "ported": null
+      },
+      {
+        "file": "components/Commerce/useFeaturedCollectionObserver.ts",
+        "loc": 69,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Community": [
+      {
+        "file": "components/Community/CommunityPanel.bloom",
+        "loc": 115,
+        "names": ["CommunityPanel"],
+        "ported": null
+      }
+    ],
+    "CommunityNotes": [
+      {
+        "file": "components/CommunityNotes/AboutNoteSheet.bloom",
+        "loc": 63,
+        "names": ["AboutNoteSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/CommunityNoteCard.tsx",
+        "loc": 173,
+        "names": ["CommunityNoteCard"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/CommunityNotesScreen.bloom",
+        "loc": 210,
+        "names": ["CommunityNoteEntry", "CommunityNotesScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/NoteSheetHeader.bloom",
+        "loc": 28,
+        "names": ["NoteSheetHeader"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/NoteSubmittedSheet.bloom",
+        "loc": 92,
+        "names": ["NoteSubmittedSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/NoteTipList.bloom",
+        "loc": 36,
+        "names": ["NoteTip", "NoteTipList"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/RateNoteSheet.bloom",
+        "loc": 103,
+        "names": ["RateNoteSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/WriteNoteSheet.bloom",
+        "loc": 130,
+        "names": ["CommunityNoteDraft", "WriteNoteSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/WritingTipsSheet.bloom",
+        "loc": 78,
+        "names": ["WritingTipsSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/CommunityNotes/useCommunityNoteSheets.tsx",
+        "loc": 242,
+        "names": ["COMMUNITY_NOTES_HELP_URL", "COMMUNITY_NOTES_ROUTE"],
+        "ported": null
+      }
+    ],
+    "Compose": [
+      {
+        "file": "components/Compose/AltTextSheet.bloom",
+        "loc": 181,
+        "names": ["AltTextSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ArticleEditor.bloom",
+        "loc": 77,
+        "names": ["ArticleEditor"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/AttachmentCarouselItem.bloom",
+        "loc": 56,
+        "names": ["AttachmentCarouselItem"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/AudienceMenu.bloom",
+        "loc": 47,
+        "names": ["AudienceMenu"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/CollabAcceptSheet.bloom",
+        "loc": 94,
+        "names": ["CollabAcceptSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/CollaboratorPicker.bloom",
+        "loc": 195,
+        "names": ["CollaboratorUser", "CollaboratorPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/CommercePickerSheet.bloom",
+        "loc": 148,
+        "names": ["CommercePickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/CommunityPickerSheet.bloom",
+        "loc": 101,
+        "names": ["CommunityPickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeAltButton.bloom",
+        "loc": 35,
+        "names": ["ComposeAltButton"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeCharacterCount.bloom",
+        "loc": 29,
+        "names": ["ComposeCharacterCount"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeIdentityHeader.bloom",
+        "loc": 105,
+        "names": ["ComposeIdentityHeader"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeLanguageSheet.bloom",
+        "loc": 109,
+        "names": ["ComposeLanguageSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeMediaPreview.bloom",
+        "loc": 21,
+        "names": ["ComposeMediaPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeMentionSummary.bloom",
+        "loc": 108,
+        "names": ["ComposeMentionSummary"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeScheduleIndicator.bloom",
+        "loc": 76,
+        "names": ["ComposeScheduleIndicator"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeScreen.styles.ts",
+        "loc": 463,
+        "names": ["ComposeScreen.styles"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeScreen.tsx",
+        "loc": 4785,
+        "names": ["ComposeScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ComposeThreadItem.tsx",
+        "loc": 714,
+        "names": ["ComposeThreadItem"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/DraftPreview.bloom",
+        "loc": 88,
+        "names": ["DraftPreviewProps", "DraftPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/DraftsList.bloom",
+        "loc": 385,
+        "names": ["DraftsList"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/EmojiPickerSheet.bloom",
+        "loc": 161,
+        "names": ["EmojiPickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/EventEditor.tsx",
+        "loc": 248,
+        "names": ["EventEditor"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/GifPickerSheet.tsx",
+        "loc": 232,
+        "names": ["GifPickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/InteractionSettingsPills.bloom",
+        "loc": 94,
+        "names": ["InteractionSettingsPills"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/JobPickerSheet.tsx",
+        "loc": 145,
+        "names": ["JobPickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/LanePickerSheet.bloom",
+        "loc": 138,
+        "names": ["LanePickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/LanguagePickerSheet.bloom",
+        "loc": 158,
+        "names": ["LanguagePickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/LazyComposeScreen.tsx",
+        "loc": 24,
+        "names": ["LazyComposeScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/LazyEventEditor.tsx",
+        "loc": 26,
+        "names": ["LazyEventEditor"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/LocationDisplay.bloom",
+        "loc": 49,
+        "names": ["LocationDisplay"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/PodcastPickerSheet.bloom",
+        "loc": 129,
+        "names": ["PodcastPickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/PollCreator.bloom",
+        "loc": 170,
+        "names": ["PollCreator"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/PostPreviewSurface.bloom",
+        "loc": 64,
+        "names": ["PostPreviewSurfaceProps", "PostPreviewSurface"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/PublishAsDialog.tsx",
+        "loc": 229,
+        "names": ["PublishAsDialog"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/QuoteCard.bloom",
+        "loc": 94,
+        "names": ["QuoteCard"],
+        "ported": "Sources/FeedIsland/FeedRow.bloom"
+      },
+      {
+        "file": "components/Compose/ReplySettingsMenu.bloom",
+        "loc": 29,
+        "names": ["ReplySettingsMenu"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ReplySettingsMenuItems.bloom",
+        "loc": 69,
+        "names": ["ReplySettingsMenuItemsProps", "ReplySettingsMenuItems"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ScheduleSheet.bloom",
+        "loc": 248,
+        "names": ["ScheduleOption", "ScheduleSheetProps", "ScheduleSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ScheduledPostPreview.bloom",
+        "loc": 184,
+        "names": ["ScheduledPostPreviewProps", "ScheduledPostPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ScheduledPostsList.bloom",
+        "loc": 281,
+        "names": ["ScheduledPostsListProps", "ScheduledPostsList"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/ServerDraftPreview.bloom",
+        "loc": 124,
+        "names": ["ServerDraftPreviewProps", "ServerDraftPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/SourcesSheet.bloom",
+        "loc": 204,
+        "names": ["SourceItem", "SourcesSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/UnpublishedSheet.tsx",
+        "loc": 315,
+        "names": ["UnpublishedSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/VariantEditor.bloom",
+        "loc": 311,
+        "names": ["VariantEditor"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/VideoPreview.bloom",
+        "loc": 43,
+        "names": ["VideoPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/composeDialogActions.ts",
+        "loc": 66,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/composeEligibility.ts",
+        "loc": 171,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/composeLayout.ts",
+        "loc": 19,
+        "names": [
+          "HPAD",
+          "AVATAR_SIZE",
+          "AVATAR_GAP",
+          "AVATAR_OFFSET",
+          "BOTTOM_LEFT_PAD",
+          "TIMELINE_LINE_OFFSET",
+          "THREAD_LINE_WIDTH",
+          "THREAD_LINE_BORDER_RADIUS",
+          "THREAD_LINE_Z_INDEX"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/publishPost.ts",
+        "loc": 34,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/replyPermission.ts",
+        "loc": 28,
+        "names": ["GRANULAR_REPLY_OPTIONS"],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/serverDraftActions.ts",
+        "loc": 94,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/useComposeExit.ts",
+        "loc": 62,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Compose/usePendingShareMedia.ts",
+        "loc": 16,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Fediverse": [
+      {
+        "file": "components/Fediverse/FediverseInfoDialog.tsx",
+        "loc": 267,
+        "names": ["FediverseInfoDialogProvider", "FediverseInfoDialog"],
+        "ported": null
+      }
+    ],
+    "Feed": [
+      {
+        "file": "components/Feed/Feed.native.tsx",
+        "loc": 705,
+        "names": ["Feed"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/Feed.tsx",
+        "loc": 7,
+        "names": ["Feed"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/Feed.web.tsx",
+        "loc": 273,
+        "names": ["Feed"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/FeedEmptyState.bloom",
+        "loc": 142,
+        "names": ["FeedEmptyState"],
+        "ported": "Sources/MentionFeed/FeedStates.bloom"
+      },
+      {
+        "file": "components/Feed/FeedFooter.bloom",
+        "loc": 58,
+        "names": ["FeedFooter"],
+        "ported": "Sources/MentionFeed/FeedStates.bloom"
+      },
+      {
+        "file": "components/Feed/FeedHeader.bloom",
+        "loc": 84,
+        "names": ["FeedHeader"],
+        "ported": "Sources/FeedIsland/FeedData.bloom"
+      },
+      {
+        "file": "components/Feed/FeedUpdatePolicy.bloom",
+        "loc": 15,
+        "names": ["FeedUpdatePolicyProvider", "FeedUpdatePolicy"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/NewPostsPill.bloom",
+        "loc": 29,
+        "names": ["NewPostsPill"],
+        "ported": "Sources/MentionFeed/FeedStates.bloom"
+      },
+      {
+        "file": "components/Feed/PostErrorBoundary.tsx",
+        "loc": 88,
+        "names": ["PostErrorBoundary"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/PostInteractionsBinder.tsx",
+        "loc": 102,
+        "names": ["PostInteractionsBinder"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/PostItem.tsx",
+        "loc": 1520,
+        "names": ["PostItem"],
+        "ported": "Sources/MentionPost/PostItem.bloom"
+      },
+      {
+        "file": "components/Feed/PostMenuContent.tsx",
+        "loc": 186,
+        "names": ["PostMenuContent"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/PostMenuSubmenus.bloom",
+        "loc": 142,
+        "names": [
+          "PostSourcesSubmenu",
+          "PostReplySettingsSubmenu",
+          "PostLaneSubmenu",
+          "PostMenuSubmenus"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/ThreadHoverOverlay.bloom",
+        "loc": 20,
+        "names": ["ThreadHoverOverlay"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/__perf__/fixtures.ts",
+        "loc": 169,
+        "names": ["ROW_KINDS"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/__perf__/rowCost.perf.tsx",
+        "loc": 554,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/feedPaging.ts",
+        "loc": 52,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/feedRows.tsx",
+        "loc": 688,
+        "names": ["MAX_THREAD_NESTING_DEPTH"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/feedUpdatePolicyContext.ts",
+        "loc": 86,
+        "names": ["FeedUpdatePolicyContext"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/holdForLeading.ts",
+        "loc": 18,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/index.ts",
+        "loc": 10,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/DismissButton.bloom",
+        "loc": 34,
+        "names": ["DismissButton"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/FeedInterstitial.tsx",
+        "loc": 73,
+        "names": ["FeedInterstitial"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/FeedInterstitialSlot.tsx",
+        "loc": 8,
+        "names": ["FeedInterstitialSlot"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/FeedInterstitialSlot.web.tsx",
+        "loc": 26,
+        "names": ["FeedInterstitialSlot"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/InterstitialShell.bloom",
+        "loc": 185,
+        "names": ["InterstitialShell"],
+        "ported": "Sources/MentionInterstitials/InterstitialShell.bloom"
+      },
+      {
+        "file": "components/Feed/interstitials/PersonSuggestionItem.bloom",
+        "loc": 55,
+        "names": ["PersonSuggestionItem"],
+        "ported": "Sources/MentionInterstitials/FeedInterstitials.bloom"
+      },
+      {
+        "file": "components/Feed/interstitials/SimilarAccountsInterstitial.tsx",
+        "loc": 170,
+        "names": ["SimilarAccountsInterstitial"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/SuggestedFeedsInterstitial.tsx",
+        "loc": 258,
+        "names": ["SuggestedFeedsInterstitial"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/SuggestedStarterPacksInterstitial.tsx",
+        "loc": 201,
+        "names": ["SuggestedStarterPacksInterstitial"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/SuggestedUsersInterstitial.bloom",
+        "loc": 88,
+        "names": ["SuggestedUsersInterstitial"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/TrendingTopicsInterstitial.bloom",
+        "loc": 169,
+        "names": ["TrendingTopicsInterstitial"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/interstitialLayout.ts",
+        "loc": 148,
+        "names": [
+          "INTERSTITIAL_STALE_TIME_MS",
+          "SUGGESTED_FEEDS_FETCH_LIMIT",
+          "INTERSTITIAL_CARD_WIDTH",
+          "INTERSTITIAL_CARD_GAP",
+          "INTERSTITIAL_EDGE_PADDING",
+          "INTERSTITIAL_SEE_MORE_CARD_WIDTH",
+          "INTERSTITIAL_SKELETON_ITEMS"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/interstitials/interstitialTelemetry.ts",
+        "loc": 142,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/postInteractions.tsx",
+        "loc": 200,
+        "names": ["PostInteractionsProvider"],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/postMenuActions.tsx",
+        "loc": 770,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/postSettings.ts",
+        "loc": 35,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/showRepostMenu.tsx",
+        "loc": 42,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Feed/useFeedCore.tsx",
+        "loc": 440,
+        "names": ["FeedErrorBoundary"],
+        "ported": null
+      }
+    ],
+    "Jobs": [
+      {
+        "file": "components/Jobs/CodePickerDialog.bloom",
+        "loc": 76,
+        "names": ["CodePickerOption", "CodePickerDialog"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/JobApplicationDetailSheet.tsx",
+        "loc": 284,
+        "names": ["JobApplicationDetailSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/JobCurrencyField.bloom",
+        "loc": 43,
+        "names": ["JobCurrencyField"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/JobDiscoveryResultCard.bloom",
+        "loc": 322,
+        "names": ["ExternalJobReportSheet", "JobDiscoveryResultCard"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/JobFormFields.bloom",
+        "loc": 221,
+        "names": ["JobFormFields"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/JobLocationField.tsx",
+        "loc": 267,
+        "names": ["JobLocationField"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/OrganizationJobRow.bloom",
+        "loc": 121,
+        "names": ["OrganizationJobRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Jobs/jobForm.ts",
+        "loc": 149,
+        "names": ["EMPTY_JOB_LOCATION"],
+        "ported": null
+      }
+    ],
+    "Lists": [
+      {
+        "file": "components/Lists/AddToListSheet.tsx",
+        "loc": 235,
+        "names": ["AddToListSheet"],
+        "ported": null
+      }
+    ],
+    "Memberships": [
+      {
+        "file": "components/Memberships/MembershipComposer.bloom",
+        "loc": 248,
+        "names": ["MembershipComposer"],
+        "ported": null
+      },
+      {
+        "file": "components/Memberships/MembershipContentCard.bloom",
+        "loc": 228,
+        "names": ["MembershipContentCard"],
+        "ported": null
+      },
+      {
+        "file": "components/Memberships/MembershipDirectory.bloom",
+        "loc": 53,
+        "names": ["MembershipDirectory"],
+        "ported": null
+      },
+      {
+        "file": "components/Memberships/MembershipTierEditor.bloom",
+        "loc": 137,
+        "names": ["MembershipTierEditor"],
+        "ported": null
+      },
+      {
+        "file": "components/Memberships/membershipQueries.ts",
+        "loc": 28,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Memberships/pickedDocumentFile.ts",
+        "loc": 20,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Memberships/pickedDocumentFile.web.ts",
+        "loc": 12,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "OperatedAccounts": [
+      {
+        "file": "components/OperatedAccounts/ChannelBylineSettings.bloom",
+        "loc": 69,
+        "names": ["ChannelBylineSettings"],
+        "ported": null
+      },
+      {
+        "file": "components/OperatedAccounts/CommunityModerationSettings.bloom",
+        "loc": 23,
+        "names": ["CommunityModerationSettings"],
+        "ported": null
+      },
+      {
+        "file": "components/OperatedAccounts/OperatedAccountSettingsScreen.tsx",
+        "loc": 167,
+        "names": ["OperatedAccountSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/OperatedAccounts/OperatedAccountsScreen.tsx",
+        "loc": 235,
+        "names": ["OperatedAccountsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/OperatedAccounts/useOperatedAccountArchive.ts",
+        "loc": 97,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Podcast": [
+      {
+        "file": "components/Podcast/PodcastCard.bloom",
+        "loc": 319,
+        "names": ["PodcastCard"],
+        "ported": null
+      },
+      {
+        "file": "components/Podcast/PodcastSaveButton.bloom",
+        "loc": 40,
+        "names": ["PodcastSaveButton"],
+        "ported": null
+      },
+      {
+        "file": "components/Podcast/PostPodcastAttachment.bloom",
+        "loc": 61,
+        "names": ["PostPodcastAttachment"],
+        "ported": null
+      },
+      {
+        "file": "components/Podcast/useArtworkAccent.ts",
+        "loc": 117,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Post": [
+      {
+        "file": "components/Post/Attachments/CommerceCard.tsx",
+        "loc": 92,
+        "names": ["CommerceCard"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/EmbedConsentDialog.bloom",
+        "loc": 112,
+        "names": ["EmbedConsentDialog"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/ExternalEmbedPlayer.native.tsx",
+        "loc": 154,
+        "names": ["ExternalEmbedPlayer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/ExternalEmbedPlayer.tsx",
+        "loc": 6,
+        "names": ["ExternalEmbedPlayer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/ExternalEmbedPlayer.web.tsx",
+        "loc": 62,
+        "names": ["ExternalEmbedPlayer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/ExternalEmbedPoster.bloom",
+        "loc": 67,
+        "names": ["ExternalEmbedPoster"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/HomiioCaseCard.bloom",
+        "loc": 82,
+        "names": ["HomiioCaseCard"],
+        "ported": "Sources/MentionPost/PostAttachmentCards.bloom"
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentArticle.tsx",
+        "loc": 48,
+        "names": ["PostAttachmentArticle"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentEvent.tsx",
+        "loc": 82,
+        "names": ["PostAttachmentEvent"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentExternalEmbed.tsx",
+        "loc": 146,
+        "names": ["PostAttachmentExternalEmbed"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentLink.tsx",
+        "loc": 66,
+        "names": ["PostAttachmentLink"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentMedia.tsx",
+        "loc": 631,
+        "names": ["PostAttachmentMedia"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentNested.tsx",
+        "loc": 40,
+        "names": ["PostAttachmentNested"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentPoll.tsx",
+        "loc": 64,
+        "names": ["PostAttachmentPoll"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/PostAttachmentRoom.tsx",
+        "loc": 44,
+        "names": ["PostAttachmentRoom"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Attachments/VibbrEventCard.bloom",
+        "loc": 103,
+        "names": ["VibbrEventCard"],
+        "ported": "Sources/MentionPost/PostAttachmentCards.bloom"
+      },
+      {
+        "file": "components/Post/Attachments/index.ts",
+        "loc": 9,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Boost/BoostAction.tsx",
+        "loc": 163,
+        "names": ["BoostAction"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Boost/BoostControls.tsx",
+        "loc": 118,
+        "names": ["BoostControls"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Boost/BoostSheet.tsx",
+        "loc": 561,
+        "names": ["BoostSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/Boost/PostBoostInfo.tsx",
+        "loc": 77,
+        "names": ["BOOST_TRANSPARENCY_URL", "PostBoostInfo"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/CollaboratorsList.bloom",
+        "loc": 70,
+        "names": ["CollaboratorsList"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/CompactReplyComposer.tsx",
+        "loc": 301,
+        "names": ["CompactReplyComposer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/ContentWarning.tsx",
+        "loc": 84,
+        "names": ["ContentWarning"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/EngagementList.bloom",
+        "loc": 294,
+        "names": ["EngagementList"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/JobCard.tsx",
+        "loc": 147,
+        "names": ["JobCard"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/KnownLikersRow.bloom",
+        "loc": 125,
+        "names": ["KnownLikersRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/LazyCompactReplyComposer.native.tsx",
+        "loc": 6,
+        "names": ["LazyCompactReplyComposer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/LazyCompactReplyComposer.tsx",
+        "loc": 3,
+        "names": ["LazyCompactReplyComposer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/LazyCompactReplyComposer.web.tsx",
+        "loc": 36,
+        "names": ["CompactReplyComposer", "LazyCompactReplyComposer"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/OriginPersonRow.bloom",
+        "loc": 81,
+        "names": ["OriginPersonRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PollCard.tsx",
+        "loc": 167,
+        "names": ["PollCard"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostActions.tsx",
+        "loc": 285,
+        "names": ["PostActions"],
+        "ported": "Sources/FeedIsland/FeedRow.bloom"
+      },
+      {
+        "file": "components/Post/PostArticleModal.tsx",
+        "loc": 327,
+        "names": ["PostArticleModal"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostArticlePreview.bloom",
+        "loc": 41,
+        "names": ["PostArticlePreview"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostAttachmentsRow.tsx",
+        "loc": 1261,
+        "names": ["PostAttachmentsRow"],
+        "ported": "Sources/MentionPost/PostItem.bloom"
+      },
+      {
+        "file": "components/Post/PostCommunityRow.tsx",
+        "loc": 64,
+        "names": ["PostCommunityRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostContentText.tsx",
+        "loc": 142,
+        "names": ["PostContentText"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostCorrectionNotice.tsx",
+        "loc": 91,
+        "names": ["PostCorrectionNotice"],
+        "ported": "Sources/MentionPost/PostItem.bloom"
+      },
+      {
+        "file": "components/Post/PostCrosspostRow.bloom",
+        "loc": 86,
+        "names": ["PostCrosspostRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostDetailScreen.tsx",
+        "loc": 702,
+        "names": ["PostDetailScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostDetailStats.tsx",
+        "loc": 190,
+        "names": ["PostDetailStats"],
+        "ported": "Sources/MentionPost/PostDetail.bloom"
+      },
+      {
+        "file": "components/Post/PostEngagementProvider.bloom",
+        "loc": 116,
+        "names": ["PostEngagementProvider"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostHeader.tsx",
+        "loc": 642,
+        "names": ["PostHeader"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostInsightsSheet.tsx",
+        "loc": 163,
+        "names": ["PostInsightsSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostLaneChip.tsx",
+        "loc": 107,
+        "names": ["PostLaneChip"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostLanguageSheet.bloom",
+        "loc": 92,
+        "names": ["PostLanguageSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostLocation.bloom",
+        "loc": 26,
+        "names": ["PostLocation"],
+        "ported": "Sources/MentionPost/PostItem.bloom"
+      },
+      {
+        "file": "components/Post/PostReplyFooter.bloom",
+        "loc": 34,
+        "names": ["PostReplyFooter"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/PostReplyNavigationContext.ts",
+        "loc": 5,
+        "names": ["PostReplyNavigationContext"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/ReplyComposerFocusContext.ts",
+        "loc": 8,
+        "names": ["ReplyComposerFocusContext"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/RestrictedPostNotice.bloom",
+        "loc": 16,
+        "names": ["RestrictedPostNotice"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/compactReplyComposerLoader.native.ts",
+        "loc": 9,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Post/compactReplyComposerLoader.ts",
+        "loc": 3,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Post/compactReplyComposerLoader.web.ts",
+        "loc": 29,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Post/compactReplyText.ts",
+        "loc": 3,
+        "names": ["COMPACT_REPLY_TEXT_LIMIT"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/postContextRowLayout.ts",
+        "loc": 32,
+        "names": ["HEADER_CONTENT_GAP", "POST_CONTEXT_ROW_HEIGHT"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/postEngagementContext.ts",
+        "loc": 44,
+        "names": ["PostEngagementContext"],
+        "ported": null
+      },
+      {
+        "file": "components/Post/postEngagementGroup.tsx",
+        "loc": 133,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Post/postEngagementPanels.ts",
+        "loc": 158,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Post/replyDraft.ts",
+        "loc": 82,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Profile": [
+      {
+        "file": "components/Profile/AccountCategoryLine.bloom",
+        "loc": 46,
+        "names": ["AccountCategoryLine"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ChannelHeader.bloom",
+        "loc": 166,
+        "names": ["ChannelHeader", "ChannelActions"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ConnectionsHeader.bloom",
+        "loc": 53,
+        "names": ["ConnectionsHeader"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ConnectionsScreen.tsx",
+        "loc": 565,
+        "names": ["ConnectionsScreen"],
+        "ported": "Sources/MentionProfile/ConnectionsScreen.bloom"
+      },
+      {
+        "file": "components/Profile/EditProfile/BannerSection.bloom",
+        "loc": 136,
+        "names": ["BannerSection"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/EditProfile/PinnedMediaSection.bloom",
+        "loc": 54,
+        "names": ["PinnedMediaSection"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ExperienceEditor.tsx",
+        "loc": 263,
+        "names": ["ExperienceEditor"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ExperienceEmployerField.tsx",
+        "loc": 362,
+        "names": ["ExperienceEmployerField"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/FollowedByRow.bloom",
+        "loc": 87,
+        "names": ["FollowedByRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/LiveVideoPosterCell.bloom",
+        "loc": 67,
+        "names": ["LiveVideoPosterCell"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/MediaGrid.tsx",
+        "loc": 285,
+        "names": ["MediaGrid"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/MediaPickerSheet.tsx",
+        "loc": 670,
+        "names": ["MediaPickerSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/PersonProfileMoreMenu.tsx",
+        "loc": 80,
+        "names": ["PersonProfileMoreMenu"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/PrivateBadge.bloom",
+        "loc": 33,
+        "names": ["PrivateBadge"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileChromeFrame.tsx",
+        "loc": 42,
+        "names": ["ProfileChromeFrame"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileChromeFrame.web.tsx",
+        "loc": 202,
+        "names": ["ProfileChromeFrame"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileCommunities.tsx",
+        "loc": 79,
+        "names": ["ProfileCommunities"],
+        "ported": "Sources/MentionProfile/ProfileCommunities.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileContent.tsx",
+        "loc": 164,
+        "names": ["ProfileContent"],
+        "ported": "Sources/MentionProfile/ProfileContent.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileExperience.tsx",
+        "loc": 316,
+        "names": ["ProfileExperience"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileGridList.tsx",
+        "loc": 205,
+        "names": ["ProfileGridList"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileGridList.types.ts",
+        "loc": 43,
+        "names": ["ProfileGridList.types"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileGridList.web.tsx",
+        "loc": 113,
+        "names": ["ProfileGridList"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileHeader.tsx",
+        "loc": 201,
+        "names": ["ProfileHeader"],
+        "ported": "Sources/MentionProfile/ProfileHeader.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileLinkChips.tsx",
+        "loc": 181,
+        "names": ["ProfileLinkChips"],
+        "ported": "Sources/MentionProfile/ProfileLinks.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileMedia.tsx",
+        "loc": 53,
+        "names": ["ProfileMedia"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileMoreMenu.bloom",
+        "loc": 277,
+        "names": ["ProfileMoreMenuProps", "ProfileMoreMenu"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfilePageHeader.tsx",
+        "loc": 46,
+        "names": [
+          "PROFILE_BANNER_HEIGHT",
+          "PROFILE_AVATAR_OVERLAP",
+          "PROFILE_AVATAR_RING",
+          "ProfilePageHeader"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileShell.tsx",
+        "loc": 268,
+        "names": ["ProfileShell"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileSkeleton.bloom",
+        "loc": 260,
+        "names": ["ProfileSkeletonProps", "ProfileSkeleton"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileSong.bloom",
+        "loc": 73,
+        "names": ["ProfileSong"],
+        "ported": "Sources/MentionProfile/ProfilePinnedMedia.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileStats.tsx",
+        "loc": 72,
+        "names": ["ProfileStats"],
+        "ported": "Sources/MentionProfile/ProfileStats.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileTabBarRow.bloom",
+        "loc": 9,
+        "names": ["ProfileTabBarRow"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileTabs.tsx",
+        "loc": 649,
+        "names": ["ProfileTabs"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileUnavailable.tsx",
+        "loc": 61,
+        "names": ["ProfileUnavailable"],
+        "ported": "Sources/MentionProfile/ProfileScreen.bloom"
+      },
+      {
+        "file": "components/Profile/ProfileViewerControls.bloom",
+        "loc": 101,
+        "names": ["ProfileViewerControls", "ProfileHeaderActions", "ProfileFollowSuggestions"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/ProfileWriters.bloom",
+        "loc": 98,
+        "names": ["ProfileWriters"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/SongPreviewButton.bloom",
+        "loc": 40,
+        "names": ["SongPreviewButton"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/VideosGrid.tsx",
+        "loc": 201,
+        "names": ["VideosGrid"],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/experiencePresentation.ts",
+        "loc": 69,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useChannelWriters.ts",
+        "loc": 91,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useDeferredToggle.ts",
+        "loc": 132,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useFederatedFollowSync.ts",
+        "loc": 64,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useJustFollowed.ts",
+        "loc": 47,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useOperatesAccount.ts",
+        "loc": 67,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/usePersonProfileView.tsx",
+        "loc": 777,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/usePoke.ts",
+        "loc": 65,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useProfileAccount.ts",
+        "loc": 103,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useProfileChrome.ts",
+        "loc": 28,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useProfileDocumentPaging.ts",
+        "loc": 3,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useProfileDocumentPaging.web.ts",
+        "loc": 28,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useProfileScroll.ts",
+        "loc": 67,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useRoutedProfileUsername.ts",
+        "loc": 27,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/hooks/useSubscription.ts",
+        "loc": 78,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/index.ts",
+        "loc": 38,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/openProfileMediaPicker.tsx",
+        "loc": 31,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/pinnedPostQuery.ts",
+        "loc": 17,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/profileRoute.ts",
+        "loc": 146,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/profileTabRoute.ts",
+        "loc": 123,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/profileViewer.ts",
+        "loc": 44,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/types.ts",
+        "loc": 644,
+        "names": [
+          "TAB_NAMES",
+          "CHANNEL_ONLY_TAB_NAMES",
+          "ORGANIZATION_ONLY_TAB_NAMES",
+          "PERSONAL_ONLY_TAB_NAMES",
+          "VIRTUALIZED_PROFILE_FEED_TABS",
+          "VIRTUALIZED_PROFILE_GRID_TABS",
+          "LAYOUT"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/Profile/useProfileMediaFeed.ts",
+        "loc": 129,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "ProfileHoverCard": [
+      {
+        "file": "components/ProfileHoverCard/ProfileHoverPreview.bloom",
+        "loc": 103,
+        "names": ["ProfilePreview", "ProfileHoverPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/ProfileHoverCard/index.tsx",
+        "loc": 6,
+        "names": ["ProfileHoverCard"],
+        "ported": null
+      },
+      {
+        "file": "components/ProfileHoverCard/index.web.tsx",
+        "loc": 90,
+        "names": ["ProfileHoverCard"],
+        "ported": null
+      },
+      {
+        "file": "components/ProfileHoverCard/types.ts",
+        "loc": 19,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "StatsRow": [
+      {
+        "file": "components/StatsRow/StatsRow.tsx",
+        "loc": 99,
+        "names": ["StatItem", "StatsRow"],
+        "ported": "Sources/MentionCards/StatsRow.bloom"
+      },
+      {
+        "file": "components/StatsRow/index.ts",
+        "loc": 2,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "TopicContext": [
+      {
+        "file": "components/TopicContext/TopicContextCard.bloom",
+        "loc": 80,
+        "names": ["TopicContextCard"],
+        "ported": "Sources/MentionSearch/TopicContext.bloom"
+      },
+      {
+        "file": "components/TopicContext/TopicContextNotices.bloom",
+        "loc": 23,
+        "names": ["TopicContextNotices"],
+        "ported": "Sources/MentionSearch/TopicContext.bloom"
+      },
+      {
+        "file": "components/TopicContext/TopicStatHeader.bloom",
+        "loc": 48,
+        "names": ["TopicStatHeader"],
+        "ported": null
+      },
+      {
+        "file": "components/TopicContext/TopicStatReports.tsx",
+        "loc": 60,
+        "names": ["TopicStatReports"],
+        "ported": "Sources/MentionSearch/TopicContext.bloom"
+      },
+      {
+        "file": "components/TopicContext/TopicStatScreen.tsx",
+        "loc": 121,
+        "names": ["TopicStatScreen"],
+        "ported": "Sources/MentionSearch/TopicContext.bloom"
+      },
+      {
+        "file": "components/TopicContext/formatStatValue.ts",
+        "loc": 7,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/TopicContext/formatTopicDate.ts",
+        "loc": 17,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/TopicContext/topicStatHref.ts",
+        "loc": 6,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "Trust": [
+      {
+        "file": "components/Trust/TrustInfoDialog.tsx",
+        "loc": 243,
+        "names": ["TrustInfoDialogProvider", "TrustInfoDialog"],
+        "ported": null
+      }
+    ],
+    "auth": [
+      {
+        "file": "components/auth/SignupLegalNotice.bloom",
+        "loc": 38,
+        "names": ["SignupLegalNotice"],
+        "ported": "Sources/MentionHome/SignupLegalNotice.bloom"
+      },
+      {
+        "file": "components/auth/useAccountEntry.ts",
+        "loc": 26,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "common": [
+      {
+        "file": "components/common/AccountPickerSearchFeedback.tsx",
+        "loc": 44,
+        "names": ["AccountPickerSearchFeedback"],
+        "ported": null
+      },
+      {
+        "file": "components/common/ActionMenu.bloom",
+        "loc": 103,
+        "names": ["ActionMenuGroup", "ActionMenuRequest", "ActionMenu"],
+        "ported": null
+      },
+      {
+        "file": "components/common/EmptyState.bloom",
+        "loc": 103,
+        "names": [
+          "EmptyStateArt",
+          "EmptyStateError",
+          "EmptyStateInsets",
+          "EmptyStateView",
+          "EmptyState"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyInputGroup.native.tsx",
+        "loc": 6,
+        "names": ["LazyInputGroup"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyInputGroup.tsx",
+        "loc": 3,
+        "names": ["LazyInputGroup"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyInputGroup.web.tsx",
+        "loc": 78,
+        "names": ["InputGroupAddon", "InputGroup", "LazyInputGroup"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyTagField.native.tsx",
+        "loc": 5,
+        "names": ["LazyTagField"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyTagField.tsx",
+        "loc": 3,
+        "names": ["LazyTagField"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyTagField.web.tsx",
+        "loc": 41,
+        "names": ["TagField", "LazyTagField"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyZoomableGallery.tsx",
+        "loc": 56,
+        "names": ["LazyZoomableGallery"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LazyZoomableGallery.web.tsx",
+        "loc": 94,
+        "names": ["LazyZoomableGallery"],
+        "ported": null
+      },
+      {
+        "file": "components/common/LinkifiedText.tsx",
+        "loc": 216,
+        "names": ["LinkifiedText", "MentionTextLink"],
+        "ported": "Sources/MentionCore/Linkify.bloom"
+      },
+      {
+        "file": "components/common/MediaBackdrop.bloom",
+        "loc": 105,
+        "names": ["MediaBackdrop", "PosterWithBackdrop"],
+        "ported": null
+      },
+      {
+        "file": "components/common/OwnedSurfaceContent.bloom",
+        "loc": 21,
+        "names": ["OwnedSurfaceContent"],
+        "ported": null
+      },
+      {
+        "file": "components/common/PlaybackVideoView.tsx",
+        "loc": 112,
+        "names": ["PlaybackVideoView"],
+        "ported": null
+      },
+      {
+        "file": "components/common/SensitiveMediaCover.tsx",
+        "loc": 103,
+        "names": ["SensitiveMediaCover", "SensitiveThumbnail"],
+        "ported": null
+      },
+      {
+        "file": "components/common/SignInEmptyState.bloom",
+        "loc": 20,
+        "names": ["SignInEmptyState"],
+        "ported": "Sources/MentionHome/SignInEmptyState.bloom"
+      },
+      {
+        "file": "components/common/SignInRequired.bloom",
+        "loc": 53,
+        "names": ["SignInRequiredProps", "SignInRequired"],
+        "ported": null
+      },
+      {
+        "file": "components/common/VideoPlayer.tsx",
+        "loc": 978,
+        "names": ["VideoPlayer"],
+        "ported": null
+      },
+      {
+        "file": "components/common/VideoPosterCell.tsx",
+        "loc": 211,
+        "names": ["VideoPosterCell"],
+        "ported": null
+      },
+      {
+        "file": "components/common/actionMenuGroups.ts",
+        "loc": 43,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/inputGroupLoader.native.ts",
+        "loc": 9,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/inputGroupLoader.ts",
+        "loc": 3,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/inputGroupLoader.web.ts",
+        "loc": 29,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/tagFieldLoader.native.ts",
+        "loc": 9,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/tagFieldLoader.ts",
+        "loc": 3,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/tagFieldLoader.web.ts",
+        "loc": 29,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/common/videoElementSize.ts",
+        "loc": 38,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "deck": [
+      {
+        "file": "components/deck/DeckAddPanel.bloom",
+        "loc": 42,
+        "names": ["DeckAddPanel"],
+        "ported": null
+      },
+      {
+        "file": "components/deck/DeckColumn.tsx",
+        "loc": 255,
+        "names": ["DeckAddPanel", "DeckColumnHeaderActions", "DeckColumn"],
+        "ported": null
+      },
+      {
+        "file": "components/deck/DeckHomeEntry.tsx",
+        "loc": 15,
+        "names": ["DeckHomeEntry"],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckEntry.ts",
+        "loc": 32,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckPersistence.ts",
+        "loc": 48,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckRouteRegistry.ts",
+        "loc": 71,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckRoutes.ts",
+        "loc": 5,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckRoutes.web.ts",
+        "loc": 15,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckSettings.ts",
+        "loc": 283,
+        "names": ["DEFAULT_DECK_SETTINGS"],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckSync.ts",
+        "loc": 123,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/deckValidation.ts",
+        "loc": 192,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/lazyDeckPanels.tsx",
+        "loc": 51,
+        "names": ["DeckColumn", "DeckColumnHeaderActions", "DeckAddPanel"],
+        "ported": null
+      },
+      {
+        "file": "components/deck/useDeckAvailable.ts",
+        "loc": 9,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/useDeckHome.ts",
+        "loc": 14,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/deck/useDeckSync.ts",
+        "loc": 35,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "feeds": [
+      {
+        "file": "components/feeds/FeedBuilder.tsx",
+        "loc": 1148,
+        "names": ["FeedBuilder"],
+        "ported": null
+      },
+      {
+        "file": "components/feeds/LazyFeedBuilder.tsx",
+        "loc": 42,
+        "names": ["LazyFeedBuilder"],
+        "ported": null
+      }
+    ],
+    "insights": [
+      {
+        "file": "components/insights/InsightsDashboard.tsx",
+        "loc": 624,
+        "names": ["InsightsDashboard"],
+        "ported": null
+      },
+      {
+        "file": "components/insights/InsightsView.tsx",
+        "loc": 187,
+        "names": ["InsightsView"],
+        "ported": null
+      },
+      {
+        "file": "components/insights/LazyInsightsView.tsx",
+        "loc": 23,
+        "names": ["LazyInsightsView"],
+        "ported": null
+      },
+      {
+        "file": "components/insights/WeeklyRecapContent.bloom",
+        "loc": 318,
+        "names": ["WeeklyRecapContentProps", "WeeklyRecapContent"],
+        "ported": null
+      },
+      {
+        "file": "components/insights/insightsChartCards.tsx",
+        "loc": 65,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/insights/insightsScreens.ts",
+        "loc": 23,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/insights/insightsSeries.ts",
+        "loc": 90,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/insights/loadInsightsScreens.ts",
+        "loc": 28,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "interests": [
+      {
+        "file": "components/interests/LazyTopicPicker.native.tsx",
+        "loc": 5,
+        "names": ["LazyTopicPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/interests/LazyTopicPicker.tsx",
+        "loc": 3,
+        "names": ["LazyTopicPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/interests/LazyTopicPicker.web.tsx",
+        "loc": 33,
+        "names": ["TopicPicker", "LazyTopicPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/interests/TopicPicker.tsx",
+        "loc": 262,
+        "names": ["TopicPicker"],
+        "ported": null
+      },
+      {
+        "file": "components/interests/relatedTopics.ts",
+        "loc": 32,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/interests/topicPickerLoader.native.ts",
+        "loc": 9,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/interests/topicPickerLoader.ts",
+        "loc": 3,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/interests/topicPickerLoader.web.ts",
+        "loc": 29,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "loading": [
+      {
+        "file": "components/loading/ContentSkeleton.tsx",
+        "loc": 180,
+        "names": [
+          "FeedSkeleton",
+          "ListSkeleton",
+          "FormSkeleton",
+          "SettingsSkeleton",
+          "PollSkeleton",
+          "DetailSkeleton",
+          "MediaGridSkeleton",
+          "InsightsSkeleton",
+          "VideoSkeleton",
+          "WatchVideoSkeleton",
+          "ContentSkeleton"
+        ],
+        "ported": "Sources/MentionFeed/FeedStates.bloom"
+      }
+    ],
+    "navigation": [
+      {
+        "file": "components/navigation/MentionHomeHeader.bloom",
+        "loc": 69,
+        "names": ["MentionHomeHeader"],
+        "ported": null
+      },
+      {
+        "file": "components/navigation/MentionNavigation.tsx",
+        "loc": 198,
+        "names": ["MentionNavigation"],
+        "ported": null
+      },
+      {
+        "file": "components/navigation/MentionNavigationLogo.bloom",
+        "loc": 21,
+        "names": ["MentionNavigationLogo"],
+        "ported": null
+      },
+      {
+        "file": "components/navigation/useMentionSidebar.tsx",
+        "loc": 233,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/navigation/useRouteThemeMode.ts",
+        "loc": 22,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "notifications": [
+      {
+        "file": "components/notifications/NotificationItem.tsx",
+        "loc": 1033,
+        "names": ["NotificationItem"],
+        "ported": null
+      },
+      {
+        "file": "components/notifications/NotificationSkeleton.bloom",
+        "loc": 49,
+        "names": ["NotificationSkeleton"],
+        "ported": null
+      },
+      {
+        "file": "components/notifications/notificationDescriptors.ts",
+        "loc": 187,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "payments": [
+      {
+        "file": "components/payments/CheckoutFixtureSheet.bloom",
+        "loc": 61,
+        "names": ["CheckoutFixtureSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/CheckoutPlaygroundScreen.bloom",
+        "loc": 75,
+        "names": ["CheckoutPlayground", "CheckoutPlaygroundScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/CheckoutPreviewBadge.bloom",
+        "loc": 28,
+        "names": ["CheckoutPreviewBadge"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/CheckoutPreviewControls.bloom",
+        "loc": 103,
+        "names": ["CheckoutPreviewControls"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/LocalCheckoutCardEntry.bloom",
+        "loc": 79,
+        "names": ["LocalCheckoutCardEntry"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/LocalCheckoutPreview.tsx",
+        "loc": 809,
+        "names": ["LocalCheckoutPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/LocalOrderPreview.bloom",
+        "loc": 134,
+        "names": ["LocalOrderPreview"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/MerchantInstallmentSettings.bloom",
+        "loc": 227,
+        "names": ["MerchantInstallmentSettings"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/PlusDisplayEstimate.bloom",
+        "loc": 20,
+        "names": ["PlusDisplayEstimate"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/PlusPaymentSheet.tsx",
+        "loc": 435,
+        "names": ["PlusPaymentSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/PreparedPlusCheckout.bloom",
+        "loc": 148,
+        "names": ["PreparedPlusCheckout"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/peableCheckoutUi.native.ts",
+        "loc": 11,
+        "names": ["PeableSheetCheckout"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/peableCheckoutUi.ts",
+        "loc": 3,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/payments/peableCheckoutUi.web.tsx",
+        "loc": 27,
+        "names": ["PeableSheetCheckout"],
+        "ported": null
+      },
+      {
+        "file": "components/payments/plusProviderPreview.ts",
+        "loc": 4,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "privateMentions": [
+      {
+        "file": "components/privateMentions/PrivateMentionRow.bloom",
+        "loc": 163,
+        "names": ["PrivateMentionRow"],
+        "ported": null
+      }
+    ],
+    "providers": [
+      {
+        "file": "components/providers/AccountScopeFollower.tsx",
+        "loc": 24,
+        "names": ["AccountScopeFollower"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/AccountSwitchReset.bloom",
+        "loc": 248,
+        "names": ["AccountSwitchReset"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/AppProviders.tsx",
+        "loc": 232,
+        "names": ["AppProviders"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/AppShellProviders.bloom",
+        "loc": 30,
+        "names": ["AppShellProviders"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/AuthRouter.bloom",
+        "loc": 78,
+        "names": ["AuthRouter"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/CommunityNoteProvider.bloom",
+        "loc": 18,
+        "names": ["CommunityNoteProvider"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/LiveFeatureProviders.tsx",
+        "loc": 65,
+        "names": ["LiveFeatureHost", "LiveCreateRoomSheet", "LiveFeatureProviders"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/LiveFeatureRuntime.tsx",
+        "loc": 50,
+        "names": ["LiveFeatureRuntime", "LiveCreateRoomRuntime"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/LivePresencePoller.tsx",
+        "loc": 38,
+        "names": ["LivePresencePoller"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/TermsNotice.tsx",
+        "loc": 22,
+        "names": ["TermsNotice"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/constants.ts",
+        "loc": 70,
+        "names": ["QUERY_CLIENT_CONFIG"],
+        "ported": null
+      },
+      {
+        "file": "components/providers/handleLanguageError.ts",
+        "loc": 17,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "rail": [
+      {
+        "file": "components/rail/RightBarFooter.bloom",
+        "loc": 58,
+        "names": ["RightBarFooter"],
+        "ported": null
+      }
+    ],
+    "report": [
+      {
+        "file": "components/report/ReportModal.bloom",
+        "loc": 146,
+        "names": ["ReportModal"],
+        "ported": null
+      }
+    ],
+    "rooms": [
+      {
+        "file": "components/rooms/CreateRoomSheet.ts",
+        "loc": 5,
+        "names": ["CreateRoomSheet"],
+        "ported": null
+      },
+      {
+        "file": "components/rooms/RoomsListSkeleton.bloom",
+        "loc": 94,
+        "names": ["RoomsListSkeleton"],
+        "ported": null
+      },
+      {
+        "file": "components/rooms/createRoomTypes.ts",
+        "loc": 18,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "saved": [
+      {
+        "file": "components/saved/SavedPostsList.native.bloom",
+        "loc": 47,
+        "names": ["SavedPostsList"],
+        "ported": null
+      },
+      {
+        "file": "components/saved/SavedPostsList.types.ts",
+        "loc": 16,
+        "names": ["SavedPostsList.types"],
+        "ported": null
+      },
+      {
+        "file": "components/saved/SavedPostsList.web.bloom",
+        "loc": 52,
+        "names": ["SavedPostsList"],
+        "ported": null
+      }
+    ],
+    "search": [
+      {
+        "file": "components/search/ExternalActorFollowButton.bloom",
+        "loc": 106,
+        "names": ["ExternalActorFollowButton"],
+        "ported": null
+      },
+      {
+        "file": "components/search/PostSearchFilterChips.bloom",
+        "loc": 48,
+        "names": ["PostSearchFilterChips"],
+        "ported": null
+      }
+    ],
+    "settings": [
+      {
+        "file": "components/settings/AnalyticsConsentSection.bloom",
+        "loc": 42,
+        "names": ["AnalyticsConsentSection"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/BoostWithdrawalSettings.tsx",
+        "loc": 87,
+        "names": ["BoostWithdrawalSettings"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/DataExportButton.bloom",
+        "loc": 43,
+        "names": ["DataExportButton"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/GoldCheckSettings.bloom",
+        "loc": 77,
+        "names": ["GoldCheckSettings"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/LessLikeThisSection.tsx",
+        "loc": 137,
+        "names": ["LessLikeThisSection"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/MentionSettingsModal.bloom",
+        "loc": 52,
+        "names": ["MentionSettingsModalProps", "MentionSettingsModal"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/MentionSettingsProvider.tsx",
+        "loc": 111,
+        "names": ["MentionSettingsProvider"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/RowIcon.bloom",
+        "loc": 22,
+        "names": ["RowIcon"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/SettingsRoute.bloom",
+        "loc": 25,
+        "names": ["SettingsRoute"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/ThreadSortGroup.bloom",
+        "loc": 29,
+        "names": ["ThreadSortGroup"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/about.bloom",
+        "loc": 266,
+        "names": ["AboutScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/accessibility.bloom",
+        "loc": 29,
+        "names": ["AccessibilitySettingsContent"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/account.bloom",
+        "loc": 129,
+        "names": ["AccountSettingsContent"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/appearance.bloom",
+        "loc": 263,
+        "names": ["AppearanceSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/commerce.bloom",
+        "loc": 11,
+        "names": ["CommerceSettingsPage"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/connected-ai.bloom",
+        "loc": 228,
+        "names": ["ConnectedAiScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/deck.bloom",
+        "loc": 69,
+        "names": ["DeckSettingsPage"],
+        "ported": "Sources/MentionApp/DeckSettings.bloom"
+      },
+      {
+        "file": "components/settings/pages/edit-profile.bloom",
+        "loc": 105,
+        "names": ["EditProfileSettingsPage"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/external-media.bloom",
+        "loc": 72,
+        "names": ["ExternalMediaSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/fediverse/index.bloom",
+        "loc": 144,
+        "names": ["FediverseSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/fediverse/transparency.bloom",
+        "loc": 187,
+        "names": ["TransparencySettingsPage"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/feed.bloom",
+        "loc": 339,
+        "names": ["FeedSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/for-you.bloom",
+        "loc": 162,
+        "names": ["ForYouTuningScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/interests.bloom",
+        "loc": 85,
+        "names": ["InterestsSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/language.bloom",
+        "loc": 52,
+        "names": ["LanguageSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/live-presence.bloom",
+        "loc": 128,
+        "names": ["LivePresenceScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/notifications.bloom",
+        "loc": 231,
+        "names": ["NotificationSettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/notifications/subscriptions.tsx",
+        "loc": 295,
+        "names": ["ActivitySubscriptionsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/plus.bloom",
+        "loc": 225,
+        "names": ["PlusSettingsPage"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy.bloom",
+        "loc": 410,
+        "names": ["AvailablePrivacySettingsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/blocked.tsx",
+        "loc": 426,
+        "names": ["BlockedUsersScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/hidden-words.bloom",
+        "loc": 273,
+        "names": ["HiddenWordsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/hide-counts.bloom",
+        "loc": 135,
+        "names": ["HideCountsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/muted-accounts.tsx",
+        "loc": 144,
+        "names": ["MutedAccountsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/muted-lanes.bloom",
+        "loc": 147,
+        "names": ["MutedLanesScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/online-status.bloom",
+        "loc": 59,
+        "names": ["OnlineStatusScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/profile-visibility.bloom",
+        "loc": 131,
+        "names": ["AvailableProfileVisibilityScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/restricted.tsx",
+        "loc": 495,
+        "names": ["RestrictedUsersScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/privacy/tags-mentions.bloom",
+        "loc": 71,
+        "names": ["TagsMentionsScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/pages/thread-preferences.bloom",
+        "loc": 92,
+        "names": ["ThreadPreferencesScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/settingsPages.bloom",
+        "loc": 260,
+        "names": ["MentionSettingsPages"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/settingsRoutes.ts",
+        "loc": 91,
+        "names": ["SETTINGS_PAGE_IDS"],
+        "ported": null
+      },
+      {
+        "file": "components/settings/useOxyIdentityRows.bloom",
+        "loc": 89,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "shell": [
+      {
+        "file": "components/shell/bottomBarRoutes.ts",
+        "loc": 48,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/shell/panelSurface.ts",
+        "loc": 43,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "suggestions": [
+      {
+        "file": "components/suggestions/LazySuggestedUsers.native.tsx",
+        "loc": 7,
+        "names": ["LazySuggestedUsers"],
+        "ported": null
+      },
+      {
+        "file": "components/suggestions/LazySuggestedUsers.tsx",
+        "loc": 29,
+        "names": ["SuggestedUsers", "LazySuggestedUsers"],
+        "ported": null
+      },
+      {
+        "file": "components/suggestions/SuggestedUserCard.bloom",
+        "loc": 53,
+        "names": ["SuggestedUserData", "SuggestedUserCard"],
+        "ported": null
+      },
+      {
+        "file": "components/suggestions/SuggestedUsers.tsx",
+        "loc": 127,
+        "names": ["SuggestedUsers"],
+        "ported": null
+      }
+    ],
+    "topic": [
+      {
+        "file": "components/topic/LazyTopicWidgets.native.tsx",
+        "loc": 18,
+        "names": ["TopicRailWidgets", "TopicInlineWidgets", "LazyTopicWidgets"],
+        "ported": null
+      },
+      {
+        "file": "components/topic/LazyTopicWidgets.tsx",
+        "loc": 42,
+        "names": ["TopicRailWidgets", "TopicInlineWidgets", "LazyTopicWidgets"],
+        "ported": null
+      },
+      {
+        "file": "components/topic/TopicWidgets.bloom",
+        "loc": 182,
+        "names": ["TopicRailWidgets", "TopicInlineWidgets", "TopicWidgets"],
+        "ported": "Sources/MentionSearch/TopicScreen.bloom"
+      }
+    ],
+    "trending": [
+      {
+        "file": "components/trending/TrendItemRow.tsx",
+        "loc": 319,
+        "names": ["TrendItemRow", "TrendItemRowSkeleton"],
+        "ported": "Sources/MentionTrends/TrendItemRow.bloom"
+      },
+      {
+        "file": "components/trending/trendBadge.ts",
+        "loc": 63,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "ui": [
+      {
+        "file": "components/ui/AccountAvatar.tsx",
+        "loc": 20,
+        "names": ["AccountAvatar"],
+        "ported": null
+      },
+      {
+        "file": "components/ui/AccountAvatarGroup.tsx",
+        "loc": 45,
+        "names": ["AccountAvatarGroup"],
+        "ported": null
+      },
+      {
+        "file": "components/ui/LiveAvatar.tsx",
+        "loc": 56,
+        "names": ["LiveAvatar"],
+        "ported": null
+      },
+      {
+        "file": "components/ui/use-account-avatar-motion.ts",
+        "loc": 38,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "videos": [
+      {
+        "file": "components/videos/ClipsIcon.ts",
+        "loc": 2,
+        "names": ["ClipsIcon"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/FollowingAvatars.bloom",
+        "loc": 66,
+        "names": ["FollowingAvatars"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/LazyVideoReplies.tsx",
+        "loc": 22,
+        "names": ["LazyVideoReplies"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/ReelMediaGate.bloom",
+        "loc": 32,
+        "names": ["ReelMediaGate"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/VideoFeedTabs.bloom",
+        "loc": 50,
+        "names": ["VideoFeedTabs"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/VideoPreviewCard.tsx",
+        "loc": 118,
+        "names": ["VideoPreviewCard", "VideoPreviewSkeleton"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/VideoPreviewGrid.tsx",
+        "loc": 27,
+        "names": ["VideoPreviewGrid"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/VideoReplies.bloom",
+        "loc": 72,
+        "names": ["VideoRepliesProps", "VideoReplies"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/VideoRepostBubble.bloom",
+        "loc": 58,
+        "names": ["VideoRepostBubble"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/VideoSuggestions.tsx",
+        "loc": 155,
+        "names": ["VideoSuggestions", "VideoRecommendations"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/WatchPlaybackVideo.tsx",
+        "loc": 89,
+        "names": ["WatchPlaybackVideo"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/WatchPlayerSurface.tsx",
+        "loc": 58,
+        "names": [
+          "WatchPlaybackProvider",
+          "WatchBrowseRail",
+          "WatchPlayerSurface",
+          "WatchVideoRailFrame"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/videos/WatchPlayerSurface.web.tsx",
+        "loc": 330,
+        "names": [
+          "WatchPlaybackProvider",
+          "WatchPlayerSurface",
+          "WatchBrowseRail",
+          "WatchVideoRailFrame"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/videos/WatchVideoDetails.bloom",
+        "loc": 217,
+        "names": ["WatchVideoRail", "WatchVideoDetails"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/lazyVideoContext.native.ts",
+        "loc": 21,
+        "names": ["WatchVideoRail", "WatchVideoDetails"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/lazyVideoContext.ts",
+        "loc": 31,
+        "names": [
+          "VideoSuggestions",
+          "VideoRecommendations",
+          "WatchVideoRail",
+          "WatchVideoDetails"
+        ],
+        "ported": null
+      },
+      {
+        "file": "components/videos/videoContextRailState.ts",
+        "loc": 28,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/videos/videoMetadata.ts",
+        "loc": 96,
+        "names": ["VIDEO_DESCRIPTION_PREVIEW_LENGTH"],
+        "ported": null
+      },
+      {
+        "file": "components/videos/videoWarning.ts",
+        "loc": 21,
+        "names": [],
+        "ported": null
+      },
+      {
+        "file": "components/videos/watchVideo.ts",
+        "loc": 58,
+        "names": [],
+        "ported": null
+      }
+    ],
+    "welcome": [
+      {
+        "file": "components/welcome/WelcomeScreen.bloom",
+        "loc": 136,
+        "names": ["WelcomeScreen"],
+        "ported": null
+      },
+      {
+        "file": "components/welcome/WelcomeStarterPacks.bloom",
+        "loc": 106,
+        "names": ["WelcomeStarterPacks"],
+        "ported": null
+      }
+    ],
+    "widgets": [
+      {
+        "file": "components/widgets/BaseWidget.bloom",
+        "loc": 39,
+        "names": ["BaseWidget"],
+        "ported": null
+      },
+      {
+        "file": "components/widgets/LiveRoomsWidget.bloom",
+        "loc": 161,
+        "names": ["LiveRoomsWidget"],
+        "ported": null
+      },
+      {
+        "file": "components/widgets/TrendsWidget.tsx",
+        "loc": 164,
+        "names": ["TrendsWidget"],
+        "ported": null
+      },
+      {
+        "file": "components/widgets/WhoToFollowWidget.bloom",
+        "loc": 89,
+        "names": ["WhoToFollowWidget"],
+        "ported": "Sources/MentionSearch/WhoToFollowWidget.bloom"
+      },
+      {
+        "file": "components/widgets/WidgetItemMenu.bloom",
+        "loc": 64,
+        "names": ["WidgetItemMenuActions", "WidgetItemMenu"],
+        "ported": "Sources/MentionTrends/WidgetItemMenu.bloom"
+      },
+      {
+        "file": "components/widgets/WidgetManager.tsx",
+        "loc": 144,
+        "names": ["WidgetManager"],
+        "ported": null
+      }
+    ]
+  }
+}

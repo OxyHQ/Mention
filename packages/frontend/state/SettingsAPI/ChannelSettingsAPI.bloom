@@ -1,0 +1,99 @@
+// A channel's settings that are Mention's (`services/channelAccountService.ts`, `services/channelDeletionService.ts`): its byline, read and set
+// through the account's settings document, and the posts a channel takes with it when it is deleted. As data, so the tests read every request.
+
+/// One request of a channel's settings.
+public struct ChannelSettingsRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// `GET /profile/settings/:id/channel`: whether the channel names the writer of a post, and the layout its profile has chosen.
+public func channelSettingsReadRequest(_ accountId: String) -> ChannelSettingsRequest {
+  ChannelSettingsRequest(method: HTTPMethod.get, path: "/profile/settings/\(percentEncoded(accountId))/channel")
+}
+
+/// `PUT /profile/settings/:id` with `{ channel: { signPosts } }`.
+public func channelSignPostsRequest(_ accountId: String, _ signPosts: Bool) -> ChannelSettingsRequest {
+  ChannelSettingsRequest(
+    method: HTTPMethod.put,
+    path: "/profile/settings/\(percentEncoded(accountId))",
+    body: jsonObject(["channel": jsonObject(["signPosts": Bool.encode(signPosts)])]),
+  )
+}
+
+/// `PUT /profile/settings/:id` with `{ profileLayout }`: how the operated account's profile looks (`standard` or `publication`).
+public func operatedProfileLayoutRequest(_ accountId: String, _ layout: String) -> ChannelSettingsRequest {
+  ChannelSettingsRequest(
+    method: HTTPMethod.put,
+    path: "/profile/settings/\(percentEncoded(accountId))",
+    body: jsonObject(["profileLayout": String.encode(layout)]),
+  )
+}
+
+/// The layout an answer holds (`{ profileLayout }`, in the API's `{ data }` envelope or not); none when it names none (the
+/// account's default by kind).
+public func operatedProfileLayout(_ body: JSONValue?) -> String? {
+  let doc = body?["data"] ?? body
+  return doc?["profileLayout"]?.string
+}
+
+/// `GET /channels/:id/deletion-preview`: what deleting the channel destroys.
+public func channelDeletionPreviewRequest(_ accountId: String) -> ChannelSettingsRequest {
+  ChannelSettingsRequest(method: HTTPMethod.get, path: "/channels/\(percentEncoded(accountId))/deletion-preview")
+}
+
+/// `DELETE /channels/:id/content`: the channel's published posts, before Oxy archives the account.
+public func channelDeleteContentRequest(_ accountId: String) -> ChannelSettingsRequest {
+  ChannelSettingsRequest(method: HTTPMethod.delete, path: "/channels/\(percentEncoded(accountId))/content")
+}
+
+/// The byline an answer holds (`{ channel: { signPosts } }`, in the API's `{ data }` envelope or not); `fallback` when it says nothing, so a
+/// terse 200 does not flip the switch back under the operator.
+public func channelSignPosts(_ body: JSONValue?, fallback: Bool) -> Bool {
+  let doc = body?["data"] ?? body
+  return doc?["channel"]?["signPosts"]?.bool ?? fallback
+}
+
+/// What deleting a channel destroys (`ChannelDeletionCounts`): its posts and other people's boosts of them.
+public struct ChannelDeletionCounts: Equatable {
+  public var posts: Int = 0
+  public var boostsByOthers: Int = 0
+}
+
+public func channelDeletionCounts(_ body: JSONValue?) -> ChannelDeletionCounts {
+  let doc = body?["data"] ?? body
+  return ChannelDeletionCounts(posts: doc?["posts"]?.int ?? 0, boostsByOthers: doc?["boostsByOthers"]?.int ?? 0)
+}
+
+/// An account of Oxy's graph the reader operates (`AccountNode`): its id, kind and handle.
+public struct OperatedAccount: Equatable {
+  public let accountId: String
+  public let kind: String
+  public let username: String
+  public var name: String = ""
+}
+
+/// The accounts `GET /accounts` lists (`accounts.list()`).
+public func operatedAccounts(_ payload: JSONValue?) -> [OperatedAccount] {
+  (payload?["accounts"]?.array ?? []).compactMap { node in
+    guard let id = node["accountId"]?.string else { return none }
+    let row = node["account"] ?? JSONValue.null
+    return OperatedAccount(
+      accountId: id,
+      kind: node["kind"]?.string ?? "",
+      username: row["username"]?.string ?? "",
+      name: row["name"]?["displayName"]?.string ?? "",
+    )
+  }
+}
+
+/// The account of `kind` whose handle is `handle` (`getNormalizedUserHandle`: no leading `@`, any case), or none: the reader does not operate it.
+public func operatedAccount(_ accounts: [OperatedAccount], kind: String, handle: String) -> OperatedAccount? {
+  let wanted = (handle.hasPrefix("@") ? String(handle.dropFirst()) : handle).lowercased()
+  for account in accounts {
+    let own = (account.username.hasPrefix("@") ? String(account.username.dropFirst()) : account.username).lowercased()
+    if account.kind == kind && own == wanted && !wanted.isEmpty { return account }
+  }
+  return none
+}

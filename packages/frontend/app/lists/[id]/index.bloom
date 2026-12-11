@@ -1,0 +1,10 @@
+import Lists
+
+/// A list's page (`/lists/<id>`, `app/(app)/lists/[id].tsx`): its head over its members' posts and the people in it.
+struct ListDetail: View {
+  let id: String
+
+  var body: some View {
+    ListDetailScreen(id: id)
+  }
+}

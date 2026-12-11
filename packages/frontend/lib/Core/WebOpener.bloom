@@ -1,0 +1,8 @@
+/// The opener of a place with no native screen yet: the same page on mention.org (an address that is not a path, as itself), through a view's
+/// `openURL`.
+public func webOpener(_ open: (URL) -> Void) -> (String) -> Void {
+  { path in
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { open(url) }
+  }
+}

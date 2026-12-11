@@ -13,7 +13,7 @@ missing before a numeric budget would mean anything.
 
 ### Client JS/web bundle size
 
-`packages/frontend/bundle-budgets.json` is a real, CI-enforced regression
+`main:packages/frontend/bundle-budgets.json` is a real, CI-enforced regression
 budget — `packages/frontend/scripts/analyze-bundle.js --ci` fails the build
 past any of:
 
@@ -123,7 +123,7 @@ on zod, so the notification validators stay its one way in.
 
 The JavaScript-bytes ceiling was raised from 13 MiB by
 `4ca5f1e feat(i18n): translate all fourteen locales` — the locale catalogues are
-2.3 MB on disk but are correctly per-locale `import()`s (`lib/i18n.ts`), so they
+2.3 MB on disk but are correctly per-locale `import()`s (`main:packages/frontend/lib/i18n.ts`), so they
 count against the total and NOT against initial JavaScript.
 
 It was raised again, from 14.5 to 15 MiB, by the move to Bloom 5.1
@@ -133,7 +133,7 @@ It was raised again, from 14.5 to 15 MiB, by the move to Bloom 5.1
 every Bloom family speaks the app's language, and unlike Mention's catalogues
 Bloom's are static imports carrying all fifteen languages, so the ones for the
 families Mention imports ship whole. The fix that gives this back belongs in
-Bloom — load only the active language, as `lib/i18n.ts` does here — and is
+Bloom — load only the active language, as `main:packages/frontend/lib/i18n.ts` does here — and is
 recorded there as a follow-up.
 
 It was raised from 15 to 15.125 MiB (+128 KiB) by the Oxy Files SDK
@@ -167,7 +167,7 @@ dotLottie's JavaScript, which does land in the initial chunk (+34 KiB gzip,
 `require`, which Metro keeps eager. Loading it with `import()` instead belongs
 in Bloom and would give those bytes back.
 
-The same move raised the feed row-cost ceilings (`__perf__/budgets.json`) to
+The same move raised the feed row-cost ceilings (`main:packages/frontend/components/Feed/__perf__/budgets.json`) to
 their measured values: every row kind reads one more context (the locale Bloom
 components now resolve their strings from), `text` gains 5 components and
 0.125 host nodes, and `linkPreview` gains the most (+30 components, +9 context
@@ -219,7 +219,7 @@ notification validators out of startup) the export measured 6.57 MiB initial /
 1.70 MiB gzip, so they are 6.9 / 1.78 MiB. They are never raised to make a PR
 pass.
 
-`bundle-budgets.json` also lists `deferredSources`: modules that must load on
+`main:packages/frontend/bundle-budgets.json` also lists `deferredSources`: modules that must load on
 demand. `analyze-bundle --ci` fails when one appears in an initial chunk, and
 when an entry matches no module in the export (a rename must not leave a guard
 that guards nothing).
@@ -275,14 +275,14 @@ the SDK — see the next section):
   tree shaker treats a namespace import as a use of every export, so ANY zod 4
   schema in the graph carries all locales, whatever the app or an SDK writes.
   An export with all three consumers switched to `import * as z from 'zod'`
-  (Mention's `types/validation.ts` and both Syra SDK files patched locally)
+  (Mention's `main:packages/frontend/types/validation.ts` and both Syra SDK files patched locally)
   still had every locale module in `__common` (62 source files, 91 zod modules
   against 92 before). This is why the Syra SDK's
   `import * as z` change, which esbuild confirms, did not move Mention's bundle.
 - **zod has THREE async consumers, not two.** Besides the Syra client chunk
-  (`lib/syraPodcasts.ts`) and the live runtime (`LiveFeatureRuntime`, via the
+  (`main:packages/frontend/lib/syraPodcasts.ts`) and the live runtime (`LiveFeatureRuntime`, via the
   SDK's live-engine validation module), Mention's own notification validators
-  (`types/validation.ts`, loaded by `lib/notificationValidation.ts`) import it.
+  (`main:packages/frontend/types/validation.ts`, loaded by `main:packages/frontend/lib/notificationValidation.ts`) import it.
   Routing both Syra features through one lazy module would leave zod shared by
   two chunks and still in `__common`, while making a podcast save download
   LiveKit. zod leaves `__common` only when one chunk is its sole way in.
@@ -295,8 +295,8 @@ of those chunks loads — so the cost is the download and parse of ~490 KiB raw.
 Fixed at the root, in the SDK: `@syra.fm/sdk` 0.18 checks its responses (the
 client and the live-rooms engine) in plain TypeScript and serves its Zod
 schemas only from `@syra.fm/sdk/schemas`, for server consumers (OxyHQ/Syra).
-That leaves Mention's notification validators (`types/validation.ts`, behind
-`lib/notificationValidation.ts`'s one `import()`) as zod's only way in, so zod
+That leaves Mention's notification validators (`main:packages/frontend/types/validation.ts`, behind
+`main:packages/frontend/lib/notificationValidation.ts`'s one `import()`) as zod's only way in, so zod
 and its locales stay in that async chunk and leave `__common`. No Mention code
 changed. Measured on one `expo export --platform web` (tree shaking on) of the
 same commit, `@syra.fm/sdk` 0.16.2 vs 0.18.0:
@@ -310,7 +310,7 @@ same commit, `@syra.fm/sdk` 0.16.2 vs 0.18.0:
 | JavaScript bytes (all chunks)   | 15,645,157           | 15,648,050           | +2,893            |
 
 The ceilings moved down to ~5 % above the build (5.7 MiB initial, 1.55 MiB
-gzip). `bundle-budgets.json` lists `^/node_modules/zod/` under
+gzip). `main:packages/frontend/bundle-budgets.json` lists `^/node_modules/zod/` under
 `deferredSources`, so a second async consumer of zod — which would hoist it
 straight back into `__common` — fails `analyze-bundle --ci` instead of costing
 ~560 KiB unnoticed. (`@oxy.so/contracts` still bundles its own zod 3 copy under
@@ -319,7 +319,7 @@ match; it is counted under `@oxy.so/contracts`.)
 
 Since 2026-11-30 the validators are on `lib/shapeCheck` (zod's semantics for
 the schemas they use, held to the zod original by
-`types/__tests__/validationParity.test.ts`), because the lazy chunk kept zod out
+`main:packages/frontend/types/__tests__/validationParity.test.ts`), because the lazy chunk kept zod out
 of web startup but not out of the Android bundle, where Metro inlines every
 `import()`: zod was 457 KB of it. zod is now in the app as types only, and the
 `deferredSources` entry guards the validators module instead.
@@ -329,9 +329,9 @@ of web startup but not out of the Android bundle, where Metro inlines every
 `asyncRoutes` splits every route file into its own chunk, the eight `_layout`
 files included. Only the startup JavaScript names them, so they were a second
 round trip that began once `__common` and `entry` had downloaded and run (~2.3 s
-into a cold load). `scripts/web-layout-preload.mjs` writes one
+into a cold load). `main:packages/frontend/scripts/web-layout-preload.mjs` writes one
 `<link rel="preload" as="script">` per layout that loads on every URL into the
-exported `index.html` (after `web-font-preload.mjs`, on `build` and
+exported `index.html` (after `main:packages/frontend/scripts/web-font-preload.mjs`, on `build` and
 `build:analyze`), so the preload scanner fetches them beside the scripts.
 
 Only three: the root layout, `(app)/_layout` and `(app)/(tabs)/_layout`.
@@ -344,11 +344,11 @@ unused ones drew Chrome's "preloaded but not used within a few seconds" warning
 and wasted a download. Branch layouts, like page chunks (`index`, `[id]`, …),
 are per-URL and this shell serves every path, so they are left alone.
 
-Gates: `validate-frontend-static-output.mjs` fails an export whose `index.html`
+Gates: `main:.github/scripts/validate-frontend-static-output.mjs` fails an export whose `index.html`
 does not preload exactly those three chunks, resolved from the startup
 JavaScript's route context (a Metro or expo-router change that hides one fails
 the build instead of silently preloading part of the set);
-`web-layout-preload:selftest` mutation-tests that; `e2e/tests/layout-preload.spec.ts`
+`web-layout-preload:selftest` mutation-tests that; `main:packages/e2e/tests/layout-preload.spec.ts`
 asserts in a browser that `/` requests exactly the preloaded layouts, each
 once and through its preload (a mismatched URL or CORS mode would download it
 twice).
@@ -449,7 +449,7 @@ screen behavior and are still measured against the unchanged gzip target.
 The rule in "Initial JavaScript after #1216" applied to the screens that two or
 more ROUTES import: every route file is its own async chunk, so a screen two
 routes import statically is shared by two chunks and hoisted into `__common`.
-Each now renders through one boundary in `components/sharedRouteScreens.tsx`
+Each now renders through one boundary in `main:packages/frontend/components/sharedRouteScreens.tsx`
 (one `lazy()` + skeleton per screen, as `LazyComposeScreen` does), so the screen
 is one chunk fetched when one of its pages opens:
 
@@ -469,7 +469,7 @@ its web route sibling and shared the composer's post builders with it: the page 
 now a module fork (`components/Camera/CameraPage.native.bloom` and `components/Camera/CameraPage.web.bloom`) and the
 route only re-exports it. `MembershipComposer` read a picked document through
 `expo-file-system`, shared with Alia's chat sheet; on web the picker already
-holds the browser `File` (`pickedDocumentFile.web.ts`). `/c/<handle>/shop` also
+holds the browser `File` (`main:packages/frontend/components/Memberships/pickedDocumentFile.web.ts`). `/c/<handle>/shop` also
 imported a hook through the `components/Profile` barrel.
 
 Measured with `build:analyze` and the unchanged analyzer on main `2e55a894c` and
@@ -568,7 +568,7 @@ upstream). A CommonJS `require` hands Metro the whole module, so tree shaking
 has to keep every Reanimated export — ~100 layout-animation presets (Zoom,
 Flip, Bounce, Rotate, …), the screen transitions and the rest — none of which
 Mention or Bloom uses. A bun patch (`patches/react-native-gesture-handler@2.32.0.patch`,
-documented in `patches/README.md`) imports by name the four members it reads.
+documented in `main:patches/README.md`) imports by name the four members it reads.
 What stays of the layout animations (101 KiB) is Reanimated's own web
 layout-animation runtime, which every animated component imports, and the
 Fade and Slide presets the app and Bloom use.
@@ -682,7 +682,7 @@ table above. Bundle: initial JavaScript −285 bytes, total +1,465 bytes.
 ### Real-browser release gate
 
 `packages/e2e` drives the candidate web build at the production origin
-before promotion — see `packages/e2e/README.md`. It is a correctness gate
+before promotion — see `main:packages/e2e/README.md`. It is a correctness gate
 (cold-boot deadlocks, auth races, search regressions), not a latency budget:
 it does not currently assert on timing. Worth knowing before assuming
 "there's an e2e gate" implies "there's a performance gate."
@@ -824,7 +824,7 @@ awaited every source, and `/search` ran 3.2 s, 5.0 s and 6.9 s for "rust",
   `documentsPending`, and the app asks `POST /posts/documents` for it a few
   seconds later, off the render path. That endpoint waited 3 s too, until its
   p50 was 3,078 ms; it now answers at once and the app's own retry backoff
-  (`stores/pendingDocuments.ts`) does the waiting. Resolved documents are
+  (`main:packages/frontend/stores/pendingDocuments.ts`) does the waiting. Resolved documents are
   cached by URL for ten minutes (`ClarityDocumentCache`).
 
 **Then the query itself, cold (#1158).** With the generic plan gone, the posts
@@ -848,8 +848,8 @@ too; without it an older window was a 1.9M-buffer walk down from now. Pinned by
 and the windowed pagination walk in `__tests__/routes/searchPosts.test.ts`.
 
 The frontend now runs the All tab as one query per source
-(`hooks/useSearchAllSources.ts`) and renders each section as it lands —
-`__tests__/searchScreenProgressive.test.tsx` holds the posts source open and
+(`main:packages/frontend/hooks/useSearchAllSources.ts`) and renders each section as it lands —
+`main:packages/frontend/__tests__/searchScreenProgressive.test.tsx` holds the posts source open and
 asserts People is on screen.
 
 **Retained since 2026-10-17, not yet budgeted.** The registry is published to
@@ -869,8 +869,8 @@ them at once, rather than needing a bespoke solution per path.
 
 ### Web navigation latency
 
-`packages/e2e/perf/nav-latency.mjs` measures how long the app is blank after a
-tap, and attributes it. Like `reel-open.mjs` it is a measurement, not a gate:
+`main:packages/e2e/perf/nav-latency.mjs` measures how long the app is blank after a
+tap, and attributes it. Like `main:packages/e2e/perf/reel-open.mjs` it is a measurement, not a gate:
 it prints numbers and never fails.
 
 Measured 2026-09-05 against production, real Chrome on a private Xvfb, signed
@@ -895,16 +895,16 @@ nowhere else.
 
 ## Native feed row cost (Jest harness, issue #1103)
 
-`packages/frontend/components/Feed/__perf__/rowCost.perf.tsx`, run with
+`main:packages/frontend/components/Feed/__perf__/rowCost.perf.tsx`, run with
 `bun run --cwd packages/frontend test:perf` and in CI on every frontend change.
 It mounts REAL feed rows — `renderFeedRow`, the function both Feed
 implementations call — under the real Bloom provider, i18n and React Query.
 Only native modules and the network boundary are replaced
-(`test-support/perfSetup.ts`); every request a row makes is recorded.
+(`main:packages/frontend/test-support/perfSetup.ts`); every request a row makes is recorded.
 
 Two kinds of number come out of it, and only one of them gates:
 
-- **Structural, gated** (`__perf__/budgets.json`): element instances, hook
+- **Structural, gated** (`main:packages/frontend/components/Feed/__perf__/budgets.json`): element instances, hook
   slots, context reads and host primitives per row kind (hooks and contexts are
   read off React's committed fibers — they are the controllers and store
   subscriptions a row mounts, which an element count cannot see), requests and React Query observers per row, renders
@@ -918,15 +918,15 @@ Two kinds of number come out of it, and only one of them gates:
   frame time.
 
 Since #1115 the harness compiles rows with the React Compiler, as the app
-ships them (`jest.perf.config.js` sets `supportsReactCompiler` on the Babel
+ships them (`main:packages/frontend/jest.perf.config.js` sets `supportsReactCompiler` on the Babel
 caller; jest-expo's own caller does not). Numbers before that PR are for the
 hand-written hooks; the last column is compiled output.
 
 ### Hook slots per row across #1103
 
 Baseline is `main` at a1705141f, before any #1103 change
-(`__perf__/results/baseline-main.json`); the current numbers are in
-`__perf__/results/latest.json`. node 24, jest-expo ios.
+(`main:packages/frontend/components/Feed/__perf__/results/baseline-main.json`); the current numbers are in
+`main:packages/frontend/components/Feed/__perf__/results/latest.json`. node 24, jest-expo ios.
 
 | Row             | baseline | #1109 selectors | #1114 lazy machinery | #1112 one controller | #1115 compiled | change |
 | --------------- | -------: | --------------: | -------------------: | -------------------: | -------------: | -----: |
@@ -1072,7 +1072,7 @@ sign in with).
 ### How to profile a feed regression
 
 1. `bun run --cwd packages/frontend test:perf` — compare
-   `__perf__/results/latest.json` with the committed copy. A structural number
+   `main:packages/frontend/components/Feed/__perf__/results/latest.json` with the committed copy. A structural number
    that moved is the regression; the budget gate names it.
 2. For a component count that grew, mount the row kind alone
    (`FEED_PERF_RUNS=1`, `it.only`) and diff `renderer.root.findAll` by type

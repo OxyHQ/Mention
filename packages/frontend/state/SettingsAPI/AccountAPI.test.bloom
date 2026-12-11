@@ -1,0 +1,148 @@
+import Core
+import SettingsAPI
+import ViewerSettings
+
+test("account: the data export is a POST, whole only when the settings record ends it") {
+  #expect(dataExportRequest() == AccountSettingsRequest(method: HTTPMethod.post, path: "/profile/export"))
+  #expect(dataExportComplete("{\"type\":\"post\"}\n{\"type\":\"settings\",\"x\":1}\n"))
+  #expect(!dataExportComplete("{\"type\":\"post\"}\n{\"type\":\"like\"}"))
+  #expect(!dataExportComplete(""))
+}
+
+test("account: boost withdrawals are read a page at a time and withdrawn one by one") {
+  #expect(boostWithdrawalsRequest().query.isEmpty)
+  #expect(boostWithdrawalsRequest(cursor: "c2").query["cursor"] == "c2")
+  #expect(boostWithdrawalsRequest().path == "/posts/boost/contributions/withdrawable")
+  let withdraw = boostWithdrawRequest("a b")
+  #expect(withdraw.method == HTTPMethod.post)
+  #expect(withdraw.path == "/posts/boost/contributions/a%20b/withdrawal")
+  let page = withdrawableBoostPage(
+    try JSON.parse(
+      "{\"withdrawableContributions\":[{\"id\":\"w1\",\"amount\":5,\"currency\":\"EUR\",\"contributedAt\":\"2026-11-01T00:00:00Z\"}],\"withdrawalsNextCursor\":\"n\"}",
+    ),
+  )
+  #expect(page.contributions.count == 1)
+  #expect(page.contributions[0].currency == "EUR")
+  #expect(page.nextCursor == "n")
+  #expect(boostWithdrawFailureKey(status: 503, code: none) == "withdrawUnavailable")
+  #expect(boostWithdrawFailureKey(status: 400, code: "payment_unavailable") == "withdrawUnavailable")
+  #expect(boostWithdrawFailureKey(status: 500, code: none) == "withdrawFailed")
+}
+
+test("plus: the subscriptions, withdrawals, cancel and withdrawal go to Oxy's billing for the account") {
+  let read = plusSubscriptionsRequest("acc")
+  #expect(read.oxy)
+  #expect(read.path == "/billing/product-subscriptions")
+  #expect(read.query["expectedSubjectAccountId"] == "acc")
+  #expect(plusWithdrawalsRequest("acc").path == "/billing/mention-plus/withdrawals")
+  let cancel = plusCancelRequest("src", accountId: "acc", actionId: "id-1")
+  #expect(cancel.method == HTTPMethod.post)
+  #expect(cancel.path == "/billing/product-subscriptions/cancel")
+  #expect(cancel.body?["sourceId"]?.string == "src")
+  #expect(cancel.body?["actionId"]?.string == "id-1")
+  #expect(cancel.body?["expectedSubjectAccountId"]?.string == "acc")
+  let withdraw = plusWithdrawRequest("acc", sourceId: "src")
+  #expect(withdraw.method == HTTPMethod.post)
+  #expect(withdraw.body?.object?.count == 2)
+  #expect(plusAccessRequest("acc").path == "/v1/products/mention/access/acc")
+}
+
+test("plus: only the viewer's own Mention Plus sources are listed, a canceled one only with a withdrawal open") {
+  let sources = plusSubscriptions(
+    try JSON.parse(
+      "{\"subscriptions\":[" + "{\"sourceId\":\"a\",\"status\":\"active\",\"canCancel\":true,\"period\":{\"end\":\"2027-01-01T00:00:00Z\"},\"offers\":[{\"offerId\":\"mention_plus_monthly\",\"origin\":\"individual\",\"displayName\":\"Mention Plus\",\"products\":[{\"id\":\"mention\"}]}]},"
+        + "{\"sourceId\":\"b\",\"status\":\"canceled\",\"offers\":[{\"offerId\":\"mention_plus_annual\",\"origin\":\"individual\",\"products\":[{\"id\":\"mention\"}]}]},"
+        + "{\"sourceId\":\"c\",\"status\":\"active\",\"offers\":[{\"offerId\":\"oxy_one\",\"origin\":\"individual\",\"products\":[{\"id\":\"mention\"}]}]},"
+        + "{\"sourceId\":\"d\",\"status\":\"active\",\"offers\":[{\"offerId\":\"mention_plus_monthly\",\"origin\":\"gift\",\"products\":[{\"id\":\"mention\"}]}]}"
+        + "]}",
+    ),
+  )
+  #expect(sources.count == 4)
+  #expect(sources[0].periodEnd == "2027-01-01T00:00:00Z")
+  #expect(visiblePlusSources(sources, []).map { $0.sourceId } == ["a"])
+  #expect(visiblePlusSources(sources, [PlusWithdrawal(sourceId: "b")]).map { $0.sourceId } == ["a", "b"])
+  #expect(plusDescriptionKey(sources[0], scheduled: false, withdrawn: false) == "renews")
+  #expect(plusDescriptionKey(sources[0], scheduled: true, withdrawn: false) == "canceled")
+  #expect(plusDescriptionKey(sources[0], scheduled: true, withdrawn: true) == "withdrawalReceived")
+  #expect(plusDescriptionKey(sources[1], scheduled: false, withdrawn: false) == "status")
+  let withdrawals = plusWithdrawals(try JSON.parse("{\"withdrawals\":[{\"sourceId\":\"b\",\"requestedAt\":null}]}"))
+  #expect(withdrawals.count == 1)
+  #expect(withdrawals[0].sourceId == "b")
+  #expect(withdrawals[0].requestedAt == none)
+}
+
+test("plus: access is granted only by this account's Plus capability with a grant") {
+  let granted = try JSON.parse("{\"subjectAccountId\":\"acc\",\"productId\":\"mention\",\"capabilities\":[{\"key\":\"plus\",\"grantIds\":[\"g\"]}]}")
+  #expect(plusAccessGranted(granted, accountId: "acc") == true)
+  #expect(plusAccessGranted(granted, accountId: "other") == none)
+  let empty = try JSON.parse("{\"subjectAccountId\":\"acc\",\"productId\":\"mention\",\"capabilities\":[{\"key\":\"plus\",\"grantIds\":[]}]}")
+  #expect(plusAccessGranted(empty, accountId: "acc") == false)
+}
+
+test("shop: the storefront is read, connected with the trimmed handle and disconnected") {
+  #expect(storefrontReadRequest("a1").path == "/commerce/accounts/a1")
+  let connect = storefrontConnectRequest("a1", handle: "  shop ")
+  #expect(connect.method == HTTPMethod.put)
+  #expect(connect.body?["handle"]?.string == "shop")
+  #expect(storefrontDisconnectRequest("a1").method == HTTPMethod.delete)
+  #expect(storefrontMetricsRequest("a1").path == "/commerce/metrics/stores/a1")
+  #expect(storefrontState(try JSON.parse("{\"state\":\"available\",\"store\":{\"name\":\"Shop\"}}")) == StorefrontState(state: "available", storeName: "Shop"))
+  #expect(storefrontState(try JSON.parse("{\"state\":\"disconnected\"}"))?.state == "disconnected")
+  #expect(storefrontState(try JSON.parse("{}")) == none)
+  let metrics = storefrontMetrics(try JSON.parse("{\"minimumOpens\":20,\"suppressed\":false,\"opens\":40,\"handoffs\":3}"))
+  #expect(metrics?.opens == 40)
+  #expect(metrics?.handoffs == 3)
+}
+
+test("appearance: the reading defaults, and a choice saves the three fields of the appearance section") {
+  #expect(appearanceReading([:]) == AppearanceReading())
+  let stored = appearanceReading(["postTextExpand": String.encode("all"), "collapseLongBio": Bool.encode(false)])
+  #expect(stored.postTextExpand == "all")
+  #expect(stored.postReadMoreAction == "openPost")
+  #expect(!stored.collapseLongBio)
+  let request = viewerSettingsSaveRequest(APPEARANCE_SECTION, appearanceReadingPatch(stored))
+  #expect(request.path == "/profile/settings")
+  #expect(request.body?["appearance"]?.object?.count == 3)
+  #expect(request.body?["appearance"]?["postTextExpand"]?.string == "all")
+  #expect(goldReputationCheckPatch(false)["goldReputationCheck"]?.bool == false)
+}
+
+test("appearance: the gold check needs a 100 trust score and the badge enabled") {
+  #expect(trustScoreOf(try JSON.parse("{\"trustScore\":100}")) == 100)
+  #expect(trustScoreOf(try JSON.parse("{\"trustScore\":100.5}")) == none)
+  #expect(trustScoreOf(try JSON.parse("{\"trustScore\":\"100\"}")) == none)
+  #expect(trustScoreOf(try JSON.parse("{}")) == none)
+  #expect(reputationBadgeRequest("a b").path == "/profile/badge/a%20b")
+  #expect(reputationCheckEnabled(try JSON.parse("{\"enabled\":true,\"gold\":false}")))
+  #expect(reputationCheckEnabled(try JSON.parse("{\"data\":{\"enabled\":true}}")))
+  #expect(!reputationCheckEnabled(try JSON.parse("{}")))
+}
+
+test("the account's colour and theme are written to the Oxy account's portable theme") {
+  let color = accountColorUpdate("forest-fire", mode: "adaptive")
+  #expect(color["color"]?.string == "forest-fire")
+  #expect(color["themePreference"]?["mode"]?.string == "system")
+  #expect(color["themePreference"]?["colorPreset"]?.string == "forest-fire")
+  let theme = accountThemeUpdate(mode: "dark", colorPreset: "blue")
+  #expect(theme["themePreference"]?["mode"]?.string == "dark")
+  #expect(theme.object?.count == 1)
+  #expect(colorPresetLabel("forest-fire") == "Forest + Crimson + Marigold")
+  #expect(colorPresetLabel("amethyst-current") == "Amethyst + Ochre + Emerald")
+  #expect(colorPresetLabel("blue") == "Blue")
+}
+
+test("the profile header is saved as a top-level field, empty removing it") {
+  let request = profileHeaderImageRequest("")
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/profile/settings")
+  #expect(request.body?["profileHeaderImage"]?.string == "")
+}
+
+test("plus: Oxy's answers are read inside their { data } envelope, a page's as it is") {
+  let wrapped = try JSON.parse("{\"data\":{\"subjectAccountId\":\"acc\",\"productId\":\"mention\",\"capabilities\":[{\"key\":\"plus\",\"grantIds\":[\"g\"]}]}}")
+  #expect(plusAccessGranted(wrapped, accountId: "acc") == true)
+  let page = try JSON.parse("{\"data\":[],\"nextCursor\":null}")
+  // A page travels whole: its `data` stays beside its cursor.
+  #expect(oxyPayload(page)?["data"]?.array != none)
+  #expect(plusWithdrawals(try JSON.parse("{\"data\":{\"withdrawals\":[{\"sourceId\":\"b\",\"requestedAt\":null}]}}")).map { $0.sourceId } == ["b"])
+}

@@ -1,0 +1,12 @@
+// The web's story editor has no phone Back to answer: the content alone, its own Back (and Escape, the sheet's) the way out. A web
+// `.onBack` would draw a toolbar's Back, and in the full-screen sheet a whole toolbar over the editor's own controls.
+// `StorySystemBack.native.bloom` is the real one.
+
+public struct StorySystemBack: View {
+  let action: () -> Void
+  let content: View
+
+  public var body: some View {
+    content
+  }
+}

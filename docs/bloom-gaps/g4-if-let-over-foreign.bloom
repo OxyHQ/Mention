@@ -1,0 +1,24 @@
+// G4 (SILENT MISCOMPILE): `if let x = <a TS-typed ternary>` compiles to a condition of `true`.
+//
+// `read()` is TypeScript (`g-source.ts`): the checker types `value` as `Foreign`, not as an
+// optional, so `if let value = value` has nothing to unwrap and is dropped. bloomc says
+// nothing. At run time `value` is `undefined` while the reference is loading and
+// `value.title` throws.
+//
+// Expected: B0xxx ("`value` is not optional here") or `if (value != null)`.
+// Seen:     0 errors, 0 warnings; the generated body is `true ? Text(`${value.title}`) : <loading>`.
+// Workaround: truthiness, `if value { ... }` (what `PostPodcastAttachment.bloom` does).
+import { readReference } from "./g-source"
+
+public struct G4: View {
+  let state = readReference()
+  let value = state.status == "ready" ? state.value : none
+
+  var body: some View {
+    if let value = value {
+      Text("\(value.title)")
+    } else {
+      Text("loading")
+    }
+  }
+}

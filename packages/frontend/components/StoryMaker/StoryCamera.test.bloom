@@ -1,0 +1,97 @@
+import Core
+import MediaParts
+import StoryMaker
+
+test("the camera sleeps while its page is peeked at or away") {
+  #expect(storyCameraStage(open: false, permission: .granted, composing: false) == StoryCameraStage.asleep)
+}
+
+test("the camera waits for the permission to be read") {
+  #expect(storyCameraStage(open: true, permission: none, composing: false) == StoryCameraStage.asleep)
+}
+
+test("the camera runs only on an open page with the permission granted") {
+  #expect(storyCameraStage(open: true, permission: .granted, composing: false) == StoryCameraStage.live)
+}
+
+test("the composer over the page lets the camera go") {
+  #expect(storyCameraStage(open: true, permission: .granted, composing: true) == StoryCameraStage.asleep)
+}
+
+test("an unasked or refused camera is explained before it is asked for") {
+  #expect(storyCameraStage(open: true, permission: .undetermined, composing: false) == StoryCameraStage.explain)
+  #expect(storyCameraStage(open: true, permission: .denied, composing: false) == StoryCameraStage.explain)
+}
+
+test("a camera refused for good points to the settings") {
+  #expect(storyCameraStage(open: true, permission: .blocked, composing: false) == StoryCameraStage.blocked)
+}
+
+test("the carousel steps between Mention's makers and holds at its ends") {
+  #expect(storyCameraModeStep(.story, 1) == StoryCameraMode.clip)
+  #expect(storyCameraModeStep(.clip, 1) == StoryCameraMode.live)
+  #expect(storyCameraModeStep(.live, 1) == StoryCameraMode.live)
+  #expect(storyCameraModeStep(.story, -1) == StoryCameraMode.story)
+  #expect(storyCameraModeRoute(.story) == none)
+  #expect(storyCameraModeRoute(.clip) == "/video-upload")
+  #expect(storyCameraModeRoute(.live) == "/live-rooms/create")
+}
+
+test("the flash turns off, on, auto and off again") {
+  #expect(storyCameraNextFlash(.off) == CameraFlash.on)
+  #expect(storyCameraNextFlash(.on) == CameraFlash.auto)
+  #expect(storyCameraNextFlash(.auto) == CameraFlash.off)
+}
+
+test("a Layout's cells are rows for two and three, a grid for four and six, taken left to right and down") {
+  #expect(storyLayoutCells(2).count == 2)
+  #expect(storyLayoutCells(2)[1] == StoryLayoutCell(column: 0, row: 1, columns: 1, rows: 2))
+  #expect(storyLayoutCells(4)[1] == StoryLayoutCell(column: 1, row: 0, columns: 2, rows: 2))
+  #expect(storyLayoutCells(6).count == 6)
+  #expect(storyLayoutCells(6)[5] == StoryLayoutCell(column: 1, row: 2, columns: 2, rows: 3))
+}
+
+test("a Layout's photo sits flush in its cell and fits inside it") {
+  let first = storyLayoutPlacement(StoryLayoutCell(column: 0, row: 0, columns: 2, rows: 2))
+  #expect(first.x == 0.0)
+  #expect(first.y == 0.0)
+  let last = storyLayoutPlacement(StoryLayoutCell(column: 1, row: 1, columns: 2, rows: 2))
+  #expect(last.x == 1.0)
+  #expect(last.y == 1.0)
+  // Half the frame's width is a photo a little over its natural width (168 of 360 across).
+  #expect(last.scale > 1.0 && last.scale < 1.1)
+  let row = storyLayoutPlacement(StoryLayoutCell(column: 0, row: 1, columns: 1, rows: 3))
+  #expect(row.x == 0.5)
+  #expect(row.y == 0.5)
+}
+
+test("a Layout's photos become photo layers in their cells, no more than the cells") {
+  let photo = PickedDocument(url: URL.parse("file:///a.jpg")!, name: "a.jpg", size: none, mimeType: "image/jpeg")
+  let layers = storyLayoutLayers([photo, photo, photo, photo])
+  #expect(layers.count == 4)
+  #expect(layers[3].x == 1.0)
+  #expect(layers[3].media == photo)
+  #expect(layers[0].frame == "none")
+}
+
+test("a held shutter's ring fills over the story's longest video") {
+  #expect(cameraShutterFill(elapsed: 7.5, limit: STORY_RECORD_LIMIT) == 0.5)
+  #expect(cameraShutterDone(elapsed: STORY_RECORD_LIMIT, limit: STORY_RECORD_LIMIT))
+}
+
+test("a turn square to the frame is the one the editor taps the phone for") {
+  #expect(storyRotationSnapped(0.0))
+  #expect(storyRotationSnapped(90.0))
+  #expect(storyRotationSnapped(-90.0))
+  #expect(storyRotationSnapped(450.0))
+  #expect(!storyRotationSnapped(12.5))
+}
+
+test("the edge slider: a drag up raises its share, held between its ends, and maps onto its range") {
+  #expect(storySliderDragged(0.5, dy: -110.0, track: 220.0) == 1.0)
+  #expect(storySliderDragged(0.5, dy: 55.0, track: 220.0) == 0.25)
+  #expect(storySliderDragged(0.1, dy: 500.0, track: 220.0) == 0.0)
+  #expect(storySliderShare(43.0, low: 14.0, high: 72.0) == 0.5)
+  #expect(storySliderValue(0.5, low: 14.0, high: 72.0) == 43.0)
+  #expect(storySliderShare(99.0, low: 14.0, high: 72.0) == 1.0)
+}

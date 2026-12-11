@@ -1,0 +1,85 @@
+// A profile's avatar while its person has stories up: the avatar in its story ring (BloomSocial's `StoryRingButton`), whose press
+// opens their stories full screen, unfolding from it. The tray's same handlers: seen, heart, emoji, reply, the menus, "Seen by".
+//
+// It takes the person's id and reads their stories itself: a ring handed the stories as a value would be drawn again with each seen
+// mark or heart (each a new value), and the viewer it holds open would close. The profile shows it while `StoryStore.hasStories`.
+
+import Core
+import MentionTypes
+import Stories
+
+/// The person's stories the reader may see, read for their profile (none until read, and none when they have none).
+@MainActor
+public func profileStories(_ userId: String) -> StoryUser? {
+  guard let user = StoryStore.shared.person(userId), !user.items.isEmpty else { return none }
+  return user
+}
+
+public struct ProfileStoryRing: View {
+  /// Mention's API as the reader (the profile's `profileClient`).
+  let client: HTTPClient
+  /// The person whose stories it opens.
+  let userId: String
+  /// The picture's diameter (the ring adds its gap and stroke, and `outerGap` round them).
+  let size: Double
+  /// Room round the ring: the plain avatar's own gap, which the banner's cutout makes.
+  var outerGap: Double = 0.0
+  /// The reader (their own stories are not marked seen, and carry "Seen by").
+  let readerId: String
+  /// A link's address, or the app's path a mention opens.
+  var onLink: (String) -> Void = { _ in }
+
+  private let store = StoryStore.shared
+  @State private var viewersOf: String = ""
+
+  /// Their stories as the store has them now (none read yet: the avatar alone, which takes no press).
+  func stories() -> StoryUser { profileStories(userId) ?? StoryUser(id: userId, name: "") }
+
+  public var body: some View {
+    StoryStickerSheetsHost(content: StoryViewersHost(
+      content: StoryRingButton(
+        user: stories(),
+        size: size,
+        outerGap: outerGap,
+        menu: storyMenu(),
+        ownMenu: storyOwnMenu(),
+        onSeen: { person, item in if person != readerId { store.seen(client, item) } },
+        onReply: { _, item, words in Task { await store.reply(client, item, words) } },
+        onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
+        onLike: { _, item in Task { await store.toggleLike(client, item) } },
+        onMenu: {
+          person, item, action in
+          Task { await storyMenuAction(client, user: person, item: item, action: action) }
+        },
+        onViewers: { _, item in viewersOf = item },
+        onOverlay: {
+          person, item, overlay in
+          if let target = storyOverlayTarget(
+            [stories()],
+            user: person,
+            item: item,
+            overlay: overlay,
+          ) {
+            onLink(target)
+          }
+        },
+        onClose: { Task { await store.flushSeen(client) } },
+      ),
+      itemId: $viewersOf,
+      client: client,
+      onLink: onLink,
+    ), client: client, onLink: onLink)
+    // Mention's seal after the name in the viewer, and what its stickers do.
+    .environment(storyNameMarks, storyMarks())
+    .environment(storyStickerActions, storyStickerActionsFor(client))
+    // The story holds still under a sheet opened over it (an answer field, the responses, "Seen by").
+    .environment(storyViewerHold, StoryViewerHold(held: { storySheetsHold() || !viewersOf.isEmpty }))
+    // The reader's own stickers' results move while they watch, on their own profile.
+    .task(id: userId == readerId ? userId : "") {
+      if userId != readerId || readerId.isEmpty { return }
+      let stop = StoryStickerStore.shared.follow()
+      defer { stop() }
+      await Task.cancellation
+    }
+  }
+}

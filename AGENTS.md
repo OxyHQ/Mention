@@ -1,6 +1,6 @@
 # Mention
 
-Cross-platform social app (iOS, Android, web) with ActivityPub federation, built as a Bun monorepo.
+Cross-platform social app (iOS, Android, web) with ActivityPub federation, built as a Bun monorepo. The app is Bloom (`packages/frontend`); the Expo app it replaces stays on `main` for reference.
 
 ## Commands
 
@@ -8,46 +8,52 @@ Run from the repo root with Bun (the version pinned in `packageManager`).
 
 ```bash
 bun install                 # postinstall builds shared-types and the publishing SDK
-bun run dev                 # all workspaces; dev:frontend / dev:backend / dev:mcp for one
+bun run dev                 # all workspaces; dev:backend / dev:mcp for one
 bun run build               # shared-types + backend + mcp
-bun run test                # shared-types, backend, mcp, frontend suites
+bun run test                # shared-types, backend, mcp suites
 bun run lint                # Biome + per-package lint; lint:fix / format to apply
 bun run check               # CI's workspace gates + build + typecheck
-bun run test:e2e            # Playwright release gate (packages/e2e)
 ```
 
 Setup and local services: [README](./README.md) and [docs/development.md](./docs/development.md).
 
 ## Map
 
-- `packages/frontend`: Expo app. See `packages/frontend/AGENTS.md`.
+- `packages/frontend`: the app, in Bloom's own language (`bloom.json`, `app/`, `components/`). See `packages/frontend/AGENTS.md`.
 - `packages/backend`: Express 5, PostgreSQL/Drizzle, Redis. See `packages/backend/AGENTS.md`.
 - `packages/shared-types`, `packages/contracts`, `packages/sdk`: shared types and clients, consumed through their built `dist`.
-- `packages/mcp`: remote MCP server for Claude and ChatGPT. `packages/e2e`: Playwright release gate.
+- `packages/mcp`: remote MCP server for Claude and ChatGPT.
 - Architecture, API, federation, feed ranking, moderation, deployment: [docs/index.mdx](./docs/index.mdx).
 
 ## Conventions
 
-- Run backend and MCP code on Bun; the frontend is Node-typed. Why: dependencies and typings differ per runtime ([development](./docs/development.md)).
+- Run backend and MCP code on Bun. Why: dependencies and typings differ per runtime ([development](./docs/development.md)).
 - Bump shared SDK versions only in `workspaces.catalog` in the root `package.json`, then `bun install`. Why: `bun add` leaves the old version in place ([development](./docs/development.md)).
 - Do not regenerate `bun.lock` from scratch; use `.github/scripts/verify-lockfile.sh origin/main`. Why: it prints the minimal correct delta.
 - Compose UI from Bloom and put shared behaviour in Bloom or the Oxy packages, not in app-local copies ([Bloom app conventions](https://github.com/OxyHQ/Bloom/blob/main/docs/app-conventions.mdx)).
+- Screens declare content and Bloom lays it out: `VStack`/`HStack(spacing:)` and padding only. No `.margin`, `.offset`, `.position`, `.zIndex`, empty spacer boxes or room for chrome in app code; a missing layout goes into Bloom.
+- A ported screen is done only when it matches the original on `main` side by side on the phone and on desktop (screenshots and element geometry), not when it compiles. Port from the original's code, never from screenshots.
 - Biome formats and lints; its rules and the ESLint that remains are in [lint-and-format](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/lint-and-format.md). Run `bun run lint:fix` instead of hand-formatting.
-- Build, Metro and runtime traps shared by every Oxy app: [build-and-runtime-traps](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/build-and-runtime-traps.md). Write new gates per [gate-writing](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/gate-writing.md).
-- Mention-specific rules: [frontend-rules](./docs/frontend-rules.md), [frontend-compiler-notes](./docs/frontend-compiler-notes.md), [federation-behaviors](./docs/federation-behaviors.md).
+- Build and runtime traps shared by every Oxy app: [build-and-runtime-traps](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/build-and-runtime-traps.md). Write new gates per [gate-writing](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/gate-writing.md).
+- Mention-specific rules: [federation-behaviors](./docs/federation-behaviors.md).
 
 ## Boundaries
 
 - Never `git stash` in this repo. Many worktrees share one stash stack and a pop applies another session's work.
+- The shared checkout (the one the dev servers and other agents read; `bloom` here) only fast-forwards to `origin/bloom` plus the hunks someone is still working on: work in your own worktree, and after you push run `scripts/sync-shared-checkout.sh` in the shared checkout (it backs up the diff, drops local commits already upstream and replays the rest, merges each edited file's hunks onto the new HEAD, takes upstream's version of every other file and ends with `scripts/check-stale-worktree.mjs`, which fails on a hunk that puts back what a recent upstream commit replaced). Why: agents that pushed from their worktrees left their old copies and duplicate commits in the shared tree, which silently undid published fixes.
 - Never publish to npm from a laptop. Merging a version bump to `main` publishes it through `release-packages.yml` once CI passed ([npm releases](https://github.com/OxyHQ/oxy/blob/main/docs/npm-releases.md)).
 - First-party never asks people for permissions: this service acts for a person with `actingFor` on what oxy's first-party registry declares (oxy ADR 0066); permissions, scopes and consent are only for third parties.
 - Never add an inter-product call that uses app scopes, consent, an API-key fallback, a forwarded session or a task. External OAuth/MCP credentials stay bounded. Read [first-party-platform](./docs/first-party-platform.md) first; domain roles, account isolation and billing remain.
-- Ask first before changing a gate (`validate:*`, `coverage-policy.json`, CI workflows), a Drizzle migration, or the `docker-compose` services.
+- Ask first before changing a gate (`validate:*`, CI workflows), a Drizzle migration, or the `docker-compose` services.
 
 ## Testing
 
-- Run the suite of the package you changed (`bun run test:backend`, `test:frontend`, `test:mcp`, `test:shared-types`); run backend tests from `packages/backend`, not the root.
-- Done means `bun run lint` and `bun run check` pass and the tests for the changed behaviour exist. Coverage policy: `packages/frontend/docs/TESTING-POLICY.md`.
+- Run the suite of the package you changed (`bun run test:backend`, `test:mcp`, `test:shared-types`; `bloom check` and `bloom test` in `packages/frontend`); run backend tests from `packages/backend`, not the root.
+- Before pushing `packages/frontend` to `bloom`, run `scripts/check-bloom-against-origin.sh` (the pre-push hook runs it when the push touches the app). Why: the beta deploy builds the app against Bloom's `origin/main` (its only branch since its first official release) and oxy's, Gemies' and Allo's `origin/bloom` with no node_modules, not against the shared checkouts beside this one, so a name that only exists there (unpushed Bloom work, a TS declaration in node_modules) passes `bloom check` here and fails every beta deploy.
+- Bloom changes reach its `main` only through its merge queue (Bloom's `scripts/ship.sh` prints the pull request's number). When an app change needs a Bloom change still in the queue, push it with `BLOOM_WAIT_FOR=<PR> git push`: `check-bloom-against-origin.sh` (also `--wait-for <PR>`) waits until that pull request is merged (`BLOOM_WAIT_TIMEOUT` minutes, default 60) and then checks against the new `origin/main`. Why: pushed before Bloom's `main` has it, the check and the app's CI fail on names `main` does not have yet.
+- When the push reaches the Android app, the hook adds `--android` (`bloom build android --check-only`). Every repo's Android compile on this machine (this one, Gemies' and Bloom's `compile-apps.sh`) takes one lock, `.android-build/android-check.lock` (pid inside, a dead holder reaped), and builds in a kept tree (`.android-build/android-check/Mention`) on one warm Gradle daemon with a fixed heap (`ANDROID_CHECK_GRADLE_HEAP` 4g, `ANDROID_CHECK_KOTLIN_HEAP` 6g); a queued push waits, and after `ANDROID_CHECK_LOCK_WAIT` minutes (45) it fails saying who holds the lock. Never skip it with `--no-verify` or kill another agent's daemon. Why: concurrent compiles in one shared Kotlin daemon died with `GC overhead limit exceeded` and blocked every push for an hour.
+- The dev server on 4350 (this app, from `.worktrees/bloom-migration-next-line/packages/frontend`) and Gemies' on 4317 are rebuilt and restarted only with Bloom's `scripts/rebuild-shared-binary.sh`: it syncs and checks Bloom's shared checkout under a machine-wide lock, refuses to downgrade, builds the binary from it with a stamp (commit, time) and restarts exactly one server per port. Never start `bloom dev web` on those ports by hand or from another binary. Why: servers restarted with old binaries served old runtime code (an outdated `Bloom:floating.ts`).
+- Done means `bun run lint` and `bun run check` pass and the tests for the changed behaviour exist.
 - CI runs only on PRs based on `main`; test a stack locally before retargeting.
 
 ## Pull requests
