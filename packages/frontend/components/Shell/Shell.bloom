@@ -13,6 +13,7 @@ import Activity
 import AppShell
 import Deck
 import Core
+import Feed
 import Home
 import OxyAccountSheet
 import Search
@@ -181,6 +182,16 @@ public func destinationOf(_ path: String, me: String? = none) -> String {
   if path.hasPrefix("/settings") { return "settings" }
   if isOwnProfile(path, me) { return "you" }
   return ""
+}
+
+/// A column's feed policy, from its switches (`DeckColumn`: `liveUpdates` off and `pauseWhileReading` on until chosen); undecided outside a column.
+func deckFeedPolicy(_ panel: DeckPanelState?) -> FeedUpdatePolicy {
+  guard let column = panel else { return FeedUpdatePolicy() }
+  return FeedUpdatePolicy(
+    decided: true,
+    liveUpdates: column.option("liveUpdates", false),
+    pauseWhileReading: column.option("pauseWhileReading", true),
+  )
 }
 
 /// The sources a Deck panel can hold (`DECK_SOURCES`: explore, trending, following, saved), as the app's route paths (`deckRouteForSource`).
@@ -668,7 +679,8 @@ public struct MentionShell: View {
       deck: shell.deck ? { Deck(
         state: deck,
         title: { panel in deckTitleOf(panel.source) },
-        screen: { part in deckScreen(part) },
+        // Each column's feed updates as its switches say (`DeckColumn`'s `FeedUpdatePolicyProvider`): live or not, held while the reader reads or not.
+        screen: { part in deckScreen(part).environment(feedUpdatePolicy, deckFeedPolicy(deck.panelOf(part.id))) },
         add: AddPanelButton(deck: deck),
         settings: { panel in ColumnFeedRow(deck: deck, panel: panel) },
         more: { panel in ColumnFeedSwitches(deck: deck, panel: panel) },
