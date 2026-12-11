@@ -111,10 +111,27 @@ public struct PostScreen: View {
     Task { await model.more(read(target(shown.post))) }
   }
 
-  /// The thread above the replies (`listHeader`): the private mention's notice, the chain of ancestors drawn as one connected
+  /// The thread above the replies (`listHeader`): the restricted post's and the private mention's notices, the chain of ancestors drawn as one connected
   /// thread (each draws the line down from its avatar, and the one under the first receives it), and the focal post.
   func thread(_ shown: ProfilePost) -> View {
     VStack(alignment: .leading, spacing: .none) {
+      // A post moderation restricted tells its author first (RestrictedPostNotice): only those who may still read it receive it, so
+      // its status is the whole condition.
+      if shown.post.metadata.status == .restricted {
+        Admonition {
+          Text(
+            String(
+              localized: "post.restrictedNotice",
+              defaultValue: "This post was restricted by moderation. Other people can’t see it.",
+            ),
+          )
+        }
+        .style(.warning)
+        .padding(.horizontal, .lg)
+        .padding(.top, .md)
+        .padding(.bottom, .xs)
+        .testID("restricted-post-notice")
+      }
       // A private mention says who can see it before anything else in the thread.
       if shown.post.metadata.visibility == .DIRECT {
         Admonition {
