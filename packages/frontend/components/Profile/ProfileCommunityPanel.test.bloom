@@ -1,0 +1,14 @@
+// A community's moderators, as Oxy's `GET /users/:id/moderators` lists them.
+
+import Profile
+
+test("the moderators' pile takes each listed account with an id, in Oxy's envelope or not") {
+  let listed = try! JSON.parse("""
+  [{"id": "m1", "username": "ana", "name": {"displayName": "Ana"}}, {"username": "no-id"}]
+  """)
+  #expect(communityModeratorFaces(listed).map { $0.id } == ["m1"])
+  #expect(communityModeratorFaces(listed).first?.displayName == "Ana")
+  let wrapped = try! JSON.parse("{\"data\": [{\"id\": \"m2\"}]}")
+  #expect(communityModeratorFaces(wrapped).map { $0.id } == ["m2"])
+  #expect(communityModeratorsPath("c 1") == "/users/c%201/moderators")
+}

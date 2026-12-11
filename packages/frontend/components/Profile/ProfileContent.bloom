@@ -151,6 +151,8 @@ public struct ProfileContent: View {
   var onEditMedia: (() -> Void)? = none
   /// A publication's name and handle are its masthead's (`PublicationHeader`), above this: the summary starts at the counts.
   var showsIdentity: Bool = true
+  /// A community's own panel (`ProfileCommunityPanel`), under its label.
+  var communityPanel: View? = none
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -172,6 +174,7 @@ public struct ProfileContent: View {
         onExplainNetwork: onExplainNetwork,
       )
       }
+      if let panel = communityPanel { VStack(alignment: .leading, spacing: .none) { panel }.padding(.bottom, .md) }
       // The sections, 12 apart (`mb-3` on each in the TS); the room under the last one is the summary's own.
       VStack(alignment: .leading, spacing: .md) {
       if !isPrivate || isOwnProfile {

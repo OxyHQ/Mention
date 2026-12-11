@@ -584,6 +584,19 @@ public struct ProfileScreen: View {
 
   /// The list's header: the standard summary (a banner, the avatar rising into it, the counts) or a publication's
   /// (a centred masthead, no banner).
+  /// A community's panel (`CommunityPanel`), inside the communities preview only: Post in it, and for one hosted here its moderators and,
+  /// for them, its settings.
+  func communityPanel(_ account: ProfileUser) -> View? {
+    if account.kind != "community" || !canUseCommunities(MentionSession.shared.profile?.username) { return none }
+    return ProfileCommunityPanel(
+      communityId: account.id,
+      username: account.username,
+      hosted: !profileIsFederated(account),
+      moderates: operates,
+      onOpen: { path in open(path) },
+    )
+  }
+
   func summary(_ account: ProfileUser) -> View {
     if publication() {
       PublicationSummary(
@@ -632,6 +645,7 @@ public struct ProfileScreen: View {
           if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
         },
         onEditMedia: isOwn() ? { mediaPickerOpen = true } : none,
+        communityPanel: communityPanel(account),
       )
     }
   }
@@ -1091,6 +1105,8 @@ struct ProfileSummary: View {
   var onLink: (String) -> Void = { _ in }
   /// The owner's pencil on the pinned song or show: the picker.
   var onEditMedia: (() -> Void)? = none
+  /// A community's own panel, under its label.
+  var communityPanel: View? = none
 
   /// The avatar in its story ring while the account has stories up the reader may see. It asks only whether they have some
   /// (`hasStories`): the ring reads the stories itself, so a seen mark or a heart does not draw it, and its open viewer, again.
@@ -1162,6 +1178,7 @@ struct ProfileSummary: View {
           mutuals: mutuals,
           onMutualsPress: { onConnections(.inCommon) },
           onEditMedia: onEditMedia,
+          communityPanel: communityPanel,
         )
         // The highlights under the bio, above the tabs (Instagram's place for them).
         ProfileHighlights(

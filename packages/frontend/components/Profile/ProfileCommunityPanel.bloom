@@ -1,0 +1,93 @@
+// What a community adds to its page (`components/Community/CommunityPanel.bloom` on main): a way to post in it and, for one hosted here,
+// who moderates it and, for its moderators, the way into its settings (its profile, moderators and bans). A remote community (Lemmy,
+// PieFed, Mbin) takes posts from here too, but its moderation is its own server's. The feed, the member count and Join are the ordinary
+// profile's. The moderators are Oxy's public list (`GET /users/:id/moderators`), the people who operate the community; who may moderate
+// is the screen's `operates` (`useOperatesAccount`). Only inside the communities preview, as the original.
+
+import Core
+import Session
+
+/// The most faces before the pile's `+N` (`MAX_MODERATOR_AVATARS`).
+let COMMUNITY_MODERATOR_FACES = 5
+
+/// A face of the moderators' pile (Bloom's `AvatarGroupItem`).
+public struct CommunityModeratorFace: Equatable {
+  public var id: String
+  public var uri: String? = none
+  public var displayName: String? = none
+  public var username: String? = none
+}
+
+/// `GET /users/:id/moderators` on Oxy: the community's moderators.
+public func communityModeratorsPath(_ communityId: String) -> String { "/users/\(percentEncoded(communityId))/moderators" }
+
+/// The faces an answer holds (a list, in Oxy's `{ data }` envelope or not); a row with no id is left out.
+public func communityModeratorFaces(_ body: JSONValue) -> [CommunityModeratorFace] {
+  (body["data"]?.array ?? body.array ?? []).compactMap { user in
+    guard let id = user["id"]?.string, !id.isEmpty else { return none }
+    return CommunityModeratorFace(
+      id: id,
+      uri: oxyImageURL(user["avatar"]?.string, variant: "thumb"),
+      displayName: user["name"]?["displayName"]?.string,
+      username: user["username"]?.string,
+    )
+  }
+}
+
+/// The panel under a community's label. `hosted`: the community lives here (not a federated one). `moderates`: the reader operates
+/// it. `onOpen` takes the app's path.
+public struct ProfileCommunityPanel: View {
+  let communityId: String
+  let username: String
+  let hosted: Bool
+  let moderates: Bool
+  let onOpen: (String) -> Void
+
+  private let session = MentionSession.shared
+  @State private var moderators: [CommunityModeratorFace] = []
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      if !moderators.isEmpty {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(String(localized: "communities.moderatedBy", defaultValue: "Moderated by")).font(.sm).foregroundStyle(.muted)
+          AvatarGroup(moderators)
+          .size(.xs)
+          .max(COMMUNITY_MODERATOR_FACES)
+          .total(moderators.count)
+        }
+      }
+      if session.signedIn {
+        HStack(alignment: .center, spacing: .sm) {
+          Button {
+            Icon(.edit)
+            Text(String(localized: "communities.post", defaultValue: "Post in this community"))
+          }
+          .size(.compact)
+          .onPress { onOpen("/compose?community=\(percentEncoded(communityId))") }
+          if hosted && moderates {
+            Button {
+              Icon(.settings3)
+              Text(String(localized: "communities.settings.edit", defaultValue: "Edit community"))
+            }
+            .size(.compact)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onOpen("\(profileBasePath(username))/settings") }
+          }
+        }
+        .wrap()
+      }
+    }
+    .task(id: hosted ? communityId : "") {
+      if !hosted || communityId.isEmpty {
+        moderators = []
+        return
+      }
+      let client = session.oxyClient(language: "")
+      if let response = try? await client.send(.get, communityModeratorsPath(communityId)) {
+        if let body = try? response.json() { moderators = communityModeratorFaces(body) }
+      }
+    }
+  }
+}
