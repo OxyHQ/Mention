@@ -1,3 +1,4 @@
+import Core
 import Settings
 
 /// A settings page under a section (`/settings/privacy/blocked`, `/settings/notifications/subscriptions`, `/settings/fediverse/transparency`): the same
@@ -6,5 +7,19 @@ struct SettingsSubpage: View {
   let section: String
   let sub: String
 
-  var body: some View { SettingsScreen(page: "\(section)/\(sub)") }
+  /// The one page of these the original titled (`notifications/subscriptions.tsx`'s `subscription.list.seo`); the others say none.
+  func head() -> DocumentHead {
+    if section != "notifications" || sub != "subscriptions" { return DocumentHead() }
+    return screenPageHead(
+      String(localized: "subscription.list.seo.title", defaultValue: "Activity notifications"),
+      description: String(localized: "subscription.list.seo.description", defaultValue: "Manage the accounts that notify you when they post."),
+    )
+  }
+
+  var body: some View {
+    SettingsScreen(page: "\(section)/\(sub)")
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
+  }
 }

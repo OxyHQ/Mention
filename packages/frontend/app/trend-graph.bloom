@@ -1,8 +1,17 @@
+import Core
 import Search
 
 /// The trend graph (MentionSearch's `TrendGraphScreen`).
 struct TrendGraph: View {
+  /// Its head (`PageHead.bloom`): the original's `seo.trendGraph`.
+  func head() -> DocumentHead {
+    screenPageHead(String(localized: "seo.trendGraph.title", defaultValue: "Trend relations - Mention"), description: String(localized: "seo.trendGraph.description", defaultValue: "How the terms behind Mention's trends relate to each other."))
+  }
+
   var body: some View {
     TrendGraphScreen(onOpen: { link in push(href: mentionLinkPath(link)) })
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
   }
 }

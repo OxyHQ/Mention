@@ -363,8 +363,9 @@ public struct WatchScreen: View {
         )
         .inPage(),
     )
-    // Bare `/watch` is a page of the app's own, `noindex` as the backend says for it (`PageHead.bloom`).
-    .documentTitle(appPageHead(String(localized: "sidebar.videos", defaultValue: "Videos")).title)
+    // Bare `/watch` is a page of the app's own, titled as the original's (`watch/index.tsx`: "Explore videos"), `noindex` as the
+    // backend says for it (`PageHead.bloom`).
+    .documentTitle(screenPageHead(String(localized: "videos.browse", defaultValue: "Explore videos")).title)
     .documentMeta("robots", appPageHead("").robots)
     .task {
       Task { await readClips() }

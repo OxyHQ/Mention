@@ -360,6 +360,10 @@ public struct TopicScreen: View {
       },
       { onDismiss: { reporting = false } },
     )
+    // Its head (`PageHead.bloom`): the original's `seo.trend`, named by the heading as it reads.
+    .documentTitle(trendPageHead(heading()).title)
+    .documentMeta("description", trendPageHead(heading()).description)
+    .documentMeta("robots", trendPageHead(heading()).robots)
     // The numbers and the stored description, each its own read: a page is complete without either.
     .task(id: "\(term)|\(locale.identifier)") {
       let reader = withReaderLanguage(client, locale.identifier)

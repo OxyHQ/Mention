@@ -326,6 +326,21 @@ public func appPageHead(_ title: String) -> DocumentHead {
   DocumentHead(title: title.isEmpty ? pageBrand : "\(title) - \(pageBrand)", robots: "noindex")
 }
 
+/// A page of the app titled as the original's `<SEO>` titled it (its words as they are: some name the brand, some do not),
+/// with its description, `noindex` as the backend's `X-Robots-Tag` says for every app route with no page of its own
+/// (`appRoutePolicy`; the original's `index,follow` on a few of them never reached a crawler past that header), no canonical.
+public func screenPageHead(_ title: String, description: String? = none) -> DocumentHead {
+  DocumentHead(title: title.isEmpty ? pageBrand : title, description: description, robots: "noindex")
+}
+
+/// A trend's page (`/t/<name>`): `<topic> - Mention`, `Posts about <topic> on Mention` (the original's `seo.trend`), `noindex`.
+public func trendPageHead(_ topic: String) -> DocumentHead {
+  screenPageHead(
+    String(localized: "seo.trend.title", args: ["topic": topic], defaultValue: "{topic} - Mention"),
+    description: String(localized: "seo.trend.description", args: ["topic": topic], defaultValue: "Posts about {topic} on Mention"),
+  )
+}
+
 /// `/plus`, Mention Plus: `Mention Plus - Mention`, what Plus is, `noindex` as the backend's `X-Robots-Tag` says for it
 /// (`appRoutePolicy`), and its own address as its canonical (it is the one page of Plus, never a copy of another).
 public func plusPageHead() -> DocumentHead {

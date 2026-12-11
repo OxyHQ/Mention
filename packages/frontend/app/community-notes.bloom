@@ -1,7 +1,18 @@
+import Core
 import CommunityNotes
 
 /// The community-notes hub (`app/(app)/community-notes.tsx`, CommunityNotes' `CommunityNotesScreen`): rate notes, your ratings, your
 /// notes.
 struct CommunityNotesHub: View {
-  var body: some View { CommunityNotesScreen() }
+  /// Its head (`PageHead.bloom`): the original's title, `communityNotes.hub.title`.
+  func head() -> DocumentHead {
+    screenPageHead(String(localized: "communityNotes.hub.title", defaultValue: "Community notes"))
+  }
+
+  var body: some View {
+    CommunityNotesScreen()
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
+  }
 }

@@ -1,9 +1,18 @@
+import Core
 import Feeds
 import Search
 
 /// The feeds (the Feeds module's `FeedsScreen`): a feed, a list or a place opens as the app's routes.
 struct Feeds: View {
+  /// Its head (`PageHead.bloom`): the original's `seo.feeds`.
+  func head() -> DocumentHead {
+    screenPageHead(String(localized: "seo.feeds.title", defaultValue: "Custom Feeds - Mention"), description: String(localized: "seo.feeds.description", defaultValue: "Create and customize your own feeds on Mention."))
+  }
+
   var body: some View {
     FeedsScreen(onOpen: { link in push(href: mentionLinkPath(link)) })
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
   }
 }

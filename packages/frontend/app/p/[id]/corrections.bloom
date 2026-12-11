@@ -1,8 +1,19 @@
+import Core
 import Corrections
 
 /// A post's correction trail at `/p/<id>/corrections` (`app/(app)/p/[id]/corrections.tsx`, Corrections' `PostCorrectionsScreen`).
 struct PostCorrections: View {
   let id: String
 
-  var body: some View { PostCorrectionsScreen(postId: id) }
+  /// Its head (`PageHead.bloom`): the original's `post.corrections`.
+  func head() -> DocumentHead {
+    screenPageHead(String(localized: "post.corrections.title", defaultValue: "Correction history"), description: String(localized: "post.corrections.description", defaultValue: "Every version of this post on Mention"))
+  }
+
+  var body: some View {
+    PostCorrectionsScreen(postId: id)
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
+  }
 }

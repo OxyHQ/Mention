@@ -171,7 +171,10 @@ struct LiveRoomsList: View {
       Task { await load() }
     } })
     .topToolbar(liveRoomsToolbar({ creating = true }))
-    .documentTitle("Live Rooms")
+    // Its head: the original's title and description (`live-rooms/index.tsx`), `noindex` (`PageHead.bloom`).
+    .documentTitle(screenPageHead("Live Rooms", description: "Join live audio conversations").title)
+    .documentMeta("description", screenPageHead("Live Rooms", description: "Join live audio conversations").description)
+    .documentMeta("robots", screenPageHead("Live Rooms").robots)
     .task(id: session.accountId ?? "") { await load() }
     // The camera's LIVE setup (its title and who may speak): the room is created and started now, and its page opens.
     .task {
