@@ -1,4 +1,6 @@
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
+import type { ProfileLayout } from '@mention/shared-types/profileUrls';
+import { loadStoredProfileLayout } from '../../db/userProfile/userSettingsRepository';
 import { countAuthorPublicPosts, type AuthorPostCounts } from '../../db/posts/authorPostCounts';
 import { loadRemoteProfileStats } from '../federation/remoteProfileStats';
 
@@ -25,4 +27,14 @@ export async function loadPublicProfileFacts(oxyUserId: string): Promise<PublicP
     loadRemoteProfileStats(oxyUserId),
   ]);
   return { counts, ...(remote ? { remote } : {}) };
+}
+
+/**
+ * The layout the account chose for its public page (`standard` or
+ * `publication`), or `undefined` when it chose none — the reader resolves the
+ * default from the account's kind (`resolveProfileLayout`). Public presentation,
+ * read by the web shell for the page's first frame and structured data.
+ */
+export function loadPublicProfileLayout(oxyUserId: string): Promise<ProfileLayout | undefined> {
+  return loadStoredProfileLayout(oxyUserId);
 }
