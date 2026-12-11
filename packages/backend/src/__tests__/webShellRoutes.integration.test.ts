@@ -987,17 +987,15 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('"@type":"Organization"');
   });
 
-  it.each([
-    ['/c/news', '/@news'],
-    ['/c/news/', '/@news'],
-    ['/c/news/about', '/@news/about'],
-    ['/c/news@example.org', '/@news@example.org'],
-  ])('permanently redirects the retired %s to %s', async (from, to) => {
-    const res = await request(makeApp()).get(from);
+  it.each(['/c/news', '/c/news/', '/c/news/about'])(
+    'no longer answers the retired %s: no page and no redirect',
+    async (path) => {
+      const res = await request(makeApp()).get(path);
 
-    expect(res.status).toBe(301);
-    expect(res.headers.location).toBe(to);
-  });
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+    },
+  );
 
   it('renders a federated profile root with accented identity in head metadata', async () => {
     stubFetch({

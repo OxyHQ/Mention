@@ -438,7 +438,7 @@ app's `index.html`. `appRoutePolicy` (in the apex proxy) says what it is: a path
 whose first segment no app route starts with is a real `404` (the body is still
 the app, which shows its not-found screen). Every other app route is `noindex`
 (`X-Robots-Tag`) unless the web shell renders it with its own content: `/`,
-`/explore`, `/p/<id>` and `/hashtag/<tag>` (`/c/<handle>` is a 301 to `/@<handle>`). A route is `noindex`
+`/explore`, `/p/<id>` and `/hashtag/<tag>` (the retired `/c/<handle>` and `/c/<handle>/about` are 404s, with no redirect). A route is `noindex`
 until someone gives it a first frame. `/watch/<id>` and `/clips/<id>` are a
 post's video pages (`services/webshell/videoPage.ts`): the title is the video's
 ("<words> — <author> on Mention"), the description the post's text, with
