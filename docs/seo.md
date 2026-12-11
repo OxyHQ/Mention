@@ -138,13 +138,15 @@ key configured, none presented, a wrong one) the three headers are removed and
 nothing else changes, so a header anyone can send never counts. They are never
 logged; `bloom_edge_identity_total{result="trusted"|"refused"}` counts them.
 
-CI provisions it: `.github/scripts/ensure-bloom-edge-key.sh` creates SSM
-`/oxy/mention/BLOOM_EDGE_KEY` once when it is missing (64 hex characters from
-the runner's CSPRNG, create-only, never printed) before `deploy-aws.yml` names
-it in the ECS task, and `deploy-web.yml` pipes the same value to the production
-Worker's secret `BLOOM_EDGE_KEY`. A rotation is the owner's `aws ssm
-put-parameter --overwrite` (oxy-infra runbook 46) followed by both deploys. The
-beta Worker has no key: it sends no identity and the backend drops any it sees.
+CI provisions it: each backend release (`deploy-aws.yml`, and the config-only
+`deploy-backend-config.yml`) runs `.github/scripts/sync-bloom-edge-key.sh`
+before it registers the task definition: a new key (64 hex characters from the
+runner's CSPRNG, masked, never printed) goes to SSM
+`/oxy/mention/BLOOM_EDGE_KEY` and to the production Worker's secret
+`BLOOM_EDGE_KEY` together. The deploy role may write SSM but not read it, so the
+key is never read back; while old tasks drain they hold the previous key and
+drop the Worker's headers, which only means the edge identity is not trusted for
+those requests. The beta Worker has no key.
 
 ## Theme before JavaScript
 

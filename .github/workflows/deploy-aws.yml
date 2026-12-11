@@ -219,8 +219,8 @@ jobs:
       # Runtime secrets are NOT in GitHub. SSM Parameter Store (/oxy/mention/*
       # and /oxy/mention-mcp/*, SecureString) is their single source of truth:
       # the task definition reads them at task start, and this workflow writes
-      # none but one: BLOOM_EDGE_KEY, created once when missing (never
-      # overwritten) by ensure-bloom-edge-key.sh below. Setting or rotating a value is
+      # none but one: BLOOM_EDGE_KEY, made afresh each release and shared with
+      # the Bloom Worker by sync-bloom-edge-key.sh below. Setting or rotating a value is
       # `aws ssm put-parameter --overwrite` by its owner (oxy-infra
       # docs/runbooks/46-app-secrets-in-ssm.md), never a repo secret. Until
       # 2026-10-10 a step here copied GitHub repo secrets into SSM on every
@@ -244,11 +244,15 @@ jobs:
         if: steps.current_release.outputs.current == 'true'
         run: bash .github/scripts/tag-ecr-image.sh "oxy/$APP" "${{ steps.build.outputs.digest }}" "$DEPLOY_SHA" "deployed-$DEPLOY_SHA"
 
-      # BLOOM_EDGE_KEY (below) is created here when SSM does not have it yet: create-only, from the runner's
-      # CSPRNG, never printed (ensure-bloom-edge-key.sh). It must exist before the task definition names it.
-      - name: Ensure the Bloom edge key exists in SSM
+      # BLOOM_EDGE_KEY (below): a new key for the backend and the production Bloom Worker together, written to SSM
+      # and to the Worker's secret before the task definition that reads it (sync-bloom-edge-key.sh; masked, never
+      # printed). The deploy role may write SSM but not read it, so the key is made afresh each release.
+      - name: Give the backend and the Bloom Worker a new edge key
         if: steps.current_release.outputs.current == 'true'
-        run: bash .github/scripts/ensure-bloom-edge-key.sh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash .github/scripts/sync-bloom-edge-key.sh
 
       - name: Register immutable task definition and deploy
         if: steps.current_release.outputs.current == 'true'
@@ -316,9 +320,9 @@ jobs:
           # Public by design once served; kept in SSM like the rest. Written
           # 2026-11-30 (32 hex chars) before this line was. Unset, IndexNow is off.
           #
-          # BLOOM_EDGE_KEY: shared with the Bloom web app's edge Worker (deploy-web.yml puts the same
+          # BLOOM_EDGE_KEY: shared with the Bloom web app's edge Worker (the step above puts the same
           # value on it), so the backend trusts the reader's address and the edge's bot verdict only
-          # from that Worker (middleware/bloomEdgeIdentity.ts). The step above creates it when missing.
+          # from that Worker (middleware/bloomEdgeIdentity.ts).
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",

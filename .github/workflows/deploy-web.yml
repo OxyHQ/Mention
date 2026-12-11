@@ -48,7 +48,6 @@ env:
   # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
   ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
-  AWS_REGION: us-west-2
   # The line of each repository `bloom.json` reads by path: Bloom's and Allo's `main`; oxy's and Gemies' `bloom`, until
   # each of them is on its `main` (oxy's Bloom packages move with oxy#2560; then this says `main`, before oxy's `bloom`
   # is deleted).
@@ -124,8 +123,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      # AWS (OIDC) for the edge key in SSM.
-      id-token: write
     outputs:
       # 'true' only when the LAST stale-release guard passed, i.e. this job went on to deploy.
       released: ${{ steps.current.outputs.current }}
@@ -294,32 +291,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
-      - name: Configure AWS credentials
-        if: steps.current.outputs.current == 'true'
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
-        with:
-          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
-          aws-region: ${{ env.AWS_REGION }}
-      # The edge key (Bloom ADR 0013, "Edge identity"; docs/seo.md): the backend's copy is SSM
-      # `/oxy/mention/BLOOM_EDGE_KEY`, created when missing (create-only, never printed). The value goes from SSM to
-      # the Worker through a pipe: never a variable, an argument, a file or the log. Its length is checked first,
-      # so an unreadable parameter fails here instead of giving the Worker an empty key.
-      - name: Give the Worker its edge key
-        if: steps.current.outputs.current == 'true'
-        working-directory: ${{ runner.temp }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          set -euo pipefail
-          bash "$GITHUB_WORKSPACE/Mention/.worktrees/app/.github/scripts/ensure-bloom-edge-key.sh"
-          name=/oxy/mention/BLOOM_EDGE_KEY
-          length="$(aws ssm get-parameter --name "$name" --with-decryption --query 'length(Parameter.Value)' --output text)"
-          if [[ "$length" -lt 32 ]]; then echo "::error::$name is shorter than 32 characters"; exit 1; fi
-          aws ssm get-parameter --name "$name" --with-decryption --query 'Parameter.Value' --output text | tr -d '\n' |
-            npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler secret put BLOOM_EDGE_KEY \
-              --config "$GITHUB_WORKSPACE/Mention/.worktrees/app/deploy/web/wrangler.production.toml"
+      # The Worker's secret BLOOM_EDGE_KEY is not this workflow's: the backend's deploy writes it with the backend's copy
+      # (sync-bloom-edge-key.sh), and a Worker keeps its secrets across deploys.
       # The `mention.org` zone puts Cloudflare's managed challenge (`cf-mitigated: challenge`, 403) in front of a
       # client like curl; a browser passes it. A challenged answer is reported, not failed: the challenge answers
       # before the Worker runs. Otherwise the page must be the app's (its entry script) and come from the Bloom
