@@ -566,6 +566,35 @@ public struct ActivityLive: Equatable {
   public var unread: Int = 0
 }
 
+/// One of the reader's writes to their inbox: what is painted at once, and what waits for the network while the device is offline
+/// (the original's mutations, `networkMode: 'online'`: paused offline and resumed, in their order, when the network comes back).
+public enum ActivityWrite: Equatable {
+  /// These notifications read (a group passes all of its ids).
+  case read([String])
+  /// Every notification read (`markAllAsRead`).
+  case readAll
+  /// These notifications deleted.
+  case delete([String])
+}
+
+/// A write as the inbox shows it: painted at once, and again over a page read while it still waits for the network.
+public func activityWriteApplied(_ state: ActivityLive, _ write: ActivityWrite) -> ActivityLive {
+  switch write {
+  case let .read(ids):
+    return ActivityLive(
+      notifications: notificationsMarkedRead(state.notifications, ids),
+      unread: max(0, state.unread - notificationsUnreadAmong(state.notifications, ids)),
+    )
+  case .readAll:
+    return ActivityLive(notifications: notificationsMarkedRead(state.notifications, state.notifications.map { $0.id }), unread: 0)
+  case let .delete(ids):
+    return ActivityLive(
+      notifications: state.notifications.filter { !ids.contains($0.id) },
+      unread: max(0, state.unread - notificationsUnreadAmong(state.notifications, ids)),
+    )
+  }
+}
+
 /// One event of the reader's `/notifications` namespace applied (`useRealtimeNotifications`): a new notification goes first, once
 /// (by id), and counts when unread; an update flips a held one's read state and the total with it, only when it changed; a deletion
 /// takes it out (and off the total when unread); "all read" marks every row read and the total 0. Anything else changes nothing.

@@ -4,7 +4,8 @@
 //
 // Every read and write goes through the session's clients the screen hands it (`\.profileClient`, `\.profileOxyClient`), each bound
 // to the viewer (`X-Mention-Expected-Viewer`). A write is painted at once and put back when the server refuses it (the original's
-// projected optimism over confirmed patches). The realtime socket's `/notifications` namespace (`follow`, the app's for the signed-in
+// projected optimism over confirmed patches). Offline, a read or a deletion is painted and waits (`queued`), drawn over any page
+// read meanwhile, and is sent in its order when the network comes back (the original's mutations, paused while offline). The realtime socket's `/notifications` namespace (`follow`, the app's for the signed-in
 // account, `useRealtimeNotifications`) pushes new notifications, read states and deletions, and the badge's total follows them; a
 // pull, a reselect or a return here reads the first page again.
 
@@ -41,6 +42,9 @@ public final class ActivityStore {
   public private(set) var markingAll: Bool = false
   @ObservationIgnored private var cursor: String? = none
   @ObservationIgnored private var visited: [String] = []
+  /// The reader's writes made offline, in their order, for the account held: sent when the network comes back.
+  @ObservationIgnored private var queued: [ActivityWrite] = []
+  @ObservationIgnored private var replaying = false
 
   public init() {}
 
@@ -75,6 +79,51 @@ public final class ActivityStore {
     answering = []
     cursor = none
     visited = []
+    queued = []
+  }
+
+  /// A write painted at once (`activityWriteApplied`).
+  func paint(_ write: ActivityWrite) {
+    let next = activityWriteApplied(ActivityLive(notifications: notifications, unread: unread), write)
+    notifications = next.notifications
+    unread = next.unread
+  }
+
+  /// Offline: the write painted and kept for the network's return (`replay`), never sent into nothing and put back.
+  func queueOffline(_ write: ActivityWrite) -> Bool {
+    if NetworkStatus.isOnline { return false }
+    paint(write)
+    queued.append(write)
+    return true
+  }
+
+  /// The writes made offline, sent in their order once the network is back. A write the server refuses is said, as online; one that
+  /// fails because the network went again stays for the next return.
+  func replay(_ client: HTTPClient, viewer: String) async {
+    if replaying || account != viewer || queued.isEmpty { return }
+    replaying = true
+    while let write = queued.first {
+      if account != viewer { break }
+      var refused = false
+      for request in activityWriteRequests(write, viewerId: viewer) {
+        do { let _ = try await sendActivity(client, request) } catch { refused = true }
+      }
+      if account != viewer { break }
+      if refused && !NetworkStatus.isOnline { break }
+      queued = Array(queued.dropFirst())
+      if refused {
+        switch write {
+        case .delete:
+          toast(String(localized: "notification.delete_error", defaultValue: "Failed to delete notification"), type: "error")
+        case .readAll:
+          toast(String(localized: "notification.mark_all_read_error", defaultValue: "Failed to mark all notifications as read"), type: "error")
+        case .read:
+          toast(String(localized: "notification.mark_read_error", defaultValue: "Failed to mark notification as read"), type: "error")
+        }
+      }
+    }
+    replaying = false
+    if account == viewer { await readUnread(client, viewer: viewer) }
   }
 
   /// The signed-in `viewer`'s inbox kept live until the call it returns (the root's task, per account): the `/notifications`
@@ -91,6 +140,10 @@ public final class ActivityStore {
     stops.append(live.socket.onConnection(namespace: "/notifications", connected: { _ in
       Task { await self.readUnread(client, viewer: viewer) }
     }))
+    // The network back: the writes made without it go now.
+    stops.append(NetworkStatus.onChange {
+      if NetworkStatus.isOnline { Task { await self.replay(client, viewer: viewer) } }
+    })
     return {
       for stop in stops { stop() }
     }
@@ -113,8 +166,12 @@ public final class ActivityStore {
       let response = try await sendActivity(client, notificationsInboxRequest(viewer))
       if account != viewer { return }
       let page = notificationsPage(try response.json())
-      notifications = page.notifications
-      unread = page.unreadCount
+      // The writes still waiting for the network are drawn over the page, as they were painted.
+      let shown = queued.reduce(ActivityLive(notifications: page.notifications, unread: page.unreadCount)) { state, write in
+        activityWriteApplied(state, write)
+      }
+      notifications = shown.notifications
+      unread = shown.unread
       visited = []
       cursor = nextNotificationCursor(page, visited: visited)
       hasMore = cursor != none
@@ -151,7 +208,8 @@ public final class ActivityStore {
   /// The badge's total (`GET /notifications/_viewer/unread-count`); a failed read keeps the page's.
   func readUnread(_ client: HTTPClient, viewer: String) async {
     guard let response = try? await sendActivity(client, notificationsUnreadRequest(viewer)) else { return }
-    if account != viewer { return }
+    // While writes wait for the network the server's total is older than the one painted.
+    if account != viewer || !queued.isEmpty { return }
     if let count = (try? response.json())?.object?["count"]?.number { unread = Int(count) }
   }
 
@@ -177,6 +235,7 @@ public final class ActivityStore {
   public func markRead(_ client: HTTPClient, viewer: String, ids: [String]) async {
     let unique = ids.filter { id in notifications.contains { $0.id == id && !$0.read } }
     if unique.isEmpty || account != viewer { return }
+    if queueOffline(.read(unique)) { return }
     let before = notifications
     let beforeUnread = unread
     unread = max(0, unread - notificationsUnreadAmong(notifications, unique))
@@ -195,6 +254,7 @@ public final class ActivityStore {
   /// Marks everything read (`markAllAsRead`).
   public func markAllRead(_ client: HTTPClient, viewer: String) async {
     if markingAll || account != viewer { return }
+    if queueOffline(.readAll) { return }
     let before = notifications
     let beforeUnread = unread
     markingAll = true
@@ -218,6 +278,7 @@ public final class ActivityStore {
   /// Deletes `ids` (a group passes all of its ids): taken off at once, put back when the server refuses.
   public func delete(_ client: HTTPClient, viewer: String, ids: [String]) async {
     if account != viewer { return }
+    if queueOffline(.delete(ids)) { return }
     let before = notifications
     let beforeUnread = unread
     unread = max(0, unread - notificationsUnreadAmong(notifications, ids))

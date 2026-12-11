@@ -201,3 +201,21 @@ test("a notification's badge hangs 2 past the avatar's corner and its gap is cut
   #expect(NOTIFICATION_BADGE_CENTRE == 32.0)
   #expect(20.0 - NOTIFICATION_BADGE_GAP * 2.0 == 16.0)
 }
+
+test("a write made offline: painted as it will be sent, and the requests it sends in order") {
+  let start = ActivityLive(
+    notifications: [
+      activityNote("n1", type: "like", actor: "a1", at: "2026-12-10T10:00:00.000Z"),
+      activityNote("n2", type: "follow", actor: "a2", at: "2026-12-10T11:00:00.000Z"),
+    ],
+    unread: 2,
+  )
+  let read = activityWriteApplied(start, .read(["n1"]))
+  #expect(read.unread == 1 && read.notifications.first { $0.id == "n1" }?.read == true)
+  let deleted = activityWriteApplied(read, .delete(["n2"]))
+  #expect(deleted.notifications.map { $0.id } == ["n1"] && deleted.unread == 0)
+  #expect(activityWriteApplied(start, .readAll).unread == 0)
+  #expect(activityWriteRequests(.read(["n1", "n2"]), viewerId: "v1").map { $0.path } == ["/notifications/_viewer/n1/read", "/notifications/_viewer/n2/read"])
+  #expect(activityWriteRequests(.delete(["n1"]), viewerId: "v1") == [notificationDeleteRequest("n1", viewerId: "v1")])
+  #expect(activityWriteRequests(.readAll, viewerId: "v1") == [notificationsReadAllRequest("v1")])
+}
