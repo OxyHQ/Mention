@@ -8,7 +8,11 @@
 //
 // The calls to Mention's API as the reader are `client()`: the account's `client(_:)`, which asks the session for
 // its bearer on every request and, on a 401, for a new one once. It is what the pure screens read as
-// `\.profileClient`, so a bearer that expires and is refreshed never leaves them holding a stale one.
+// `\.profileClient`, so a bearer that expires and is refreshed never leaves them holding a stale one. The refresh is
+// the device-secret mint, connected at every cold boot, a returning session painted from what the device saved
+// included (oxy's `OxyAccount.coldBoot`): before that, a painted session's refreshes asked nobody, and 15 minutes
+// after its bearer was minted every call was a 401 until a reload. Its first request waits for that mint when the
+// saved bearer had expired, rather than going out as nobody's.
 
 import Core
 import OxyCore
