@@ -2,37 +2,11 @@ import Core
 import MentionTypes
 import Profile
 
-func account(_ username: String, kind: String? = none, federated: Bool = false) -> ProfileUser {
-  ProfileUser(id: "id-\(username)", username: username, kind: kind, isFederated: federated)
-}
-
-test("a channel of this server is the channel family, everyone else the person family") {
-  #expect(profileRouteFamily(account("news", kind: "channel")) == "channel")
-  #expect(profileRouteFamily(account("nate", kind: "personal")) == "person")
-  // A remote channel (a PeerTube channel) is a person-family page.
-  #expect(
-    profileRouteFamily(account("c@peertube.org", kind: "channel", federated: true)) == "person",
-  )
-}
-
-test("each family serves a handle and its sub-surfaces at its own address") {
-  #expect(profileBasePath("channel", "news") == "/c/news")
-  #expect(profileBasePath("person", "nate") == "/@nate")
-  #expect(profileSubPath("channel", "news", "about") == "/c/news/about")
-  #expect(profileSubPath("person", "ana@mastodon.social", "about") == "/@ana@mastodon.social/about")
-}
-
-test("a reader on the wrong family goes where the account belongs, keeping the sub-surface") {
-  let channel = account("news", kind: "channel")
-  #expect(profileCanonicalPath(routedFamily: "person", account: channel) == "/c/news")
-  #expect(
-    profileCanonicalPath(routedFamily: "person", account: channel, subpath: "about") ==
-      "/c/news/about",
-  )
-  #expect(profileCanonicalPath(routedFamily: "channel", account: channel) == none)
-  let person = account("nate")
-  #expect(profileCanonicalPath(routedFamily: "channel", account: person) == "/@nate")
-  #expect(profileCanonicalPath(routedFamily: "person", account: person) == none)
+test("every profile, a channel's or an organization's included, is served at /@<handle>") {
+  #expect(profileBasePath("news") == "/@news")
+  #expect(profileBasePath("nate") == "/@nate")
+  #expect(profileSubPath("news", "about") == "/@news/about")
+  #expect(profileSubPath("ana@mastodon.social", "about") == "/@ana@mastodon.social/about")
 }
 
 test("a federated handle has one spelling") {
@@ -87,7 +61,8 @@ test("the original's Videos tab is two tabs, Watch and Clips, each at its own ad
   #expect(keys.firstIndex(of: "watch") == 2)
   #expect(keys.firstIndex(of: "clips") == 3)
   #expect(
-    profileTabKeys("channel").contains("watch") && profileTabKeys("channel").contains("clips"),
+    profileTabKeys("channel", publication: true).contains("watch") &&
+      profileTabKeys("channel", publication: true).contains("clips"),
   )
   #expect(profileTabLabel("watch") == "Watch")
   #expect(profileTabLabel("clips") == "Clips")

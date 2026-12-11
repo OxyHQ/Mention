@@ -183,7 +183,7 @@ struct RootLayout: View {
   /// The right rail's presses: a person's profile, a topic, an Explore tab; the places with no screen yet open on mention.org.
   func open(_ link: MentionLink) {
     switch link {
-    case let .profile(handle, _):
+    case let .profile(handle):
       push(Route.profile(username: handle))
     case let .explore(tab):
       push(href: tab.map { "/explore/\($0)" } ?? "/explore")

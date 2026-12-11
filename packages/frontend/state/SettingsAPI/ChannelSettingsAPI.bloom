@@ -8,7 +8,7 @@ public struct ChannelSettingsRequest: Equatable {
   public var body: JSONValue? = none
 }
 
-/// `GET /profile/settings/:id/channel`: whether the channel names the writer of a post.
+/// `GET /profile/settings/:id/channel`: whether the channel names the writer of a post, and the layout its profile has chosen.
 public func channelSettingsReadRequest(_ accountId: String) -> ChannelSettingsRequest {
   ChannelSettingsRequest(method: HTTPMethod.get, path: "/profile/settings/\(percentEncoded(accountId))/channel")
 }
@@ -20,6 +20,22 @@ public func channelSignPostsRequest(_ accountId: String, _ signPosts: Bool) -> C
     path: "/profile/settings/\(percentEncoded(accountId))",
     body: jsonObject(["channel": jsonObject(["signPosts": Bool.encode(signPosts)])]),
   )
+}
+
+/// `PUT /profile/settings/:id` with `{ profileLayout }`: how the operated account's profile looks (`standard` or `publication`).
+public func operatedProfileLayoutRequest(_ accountId: String, _ layout: String) -> ChannelSettingsRequest {
+  ChannelSettingsRequest(
+    method: HTTPMethod.put,
+    path: "/profile/settings/\(percentEncoded(accountId))",
+    body: jsonObject(["profileLayout": String.encode(layout)]),
+  )
+}
+
+/// The layout an answer holds (`{ profileLayout }`, in the API's `{ data }` envelope or not); none when it names none (the
+/// account's default by kind).
+public func operatedProfileLayout(_ body: JSONValue?) -> String? {
+  let doc = body?["data"] ?? body
+  return doc?["profileLayout"]?.string
 }
 
 /// `GET /channels/:id/deletion-preview`: what deleting the channel destroys.

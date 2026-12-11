@@ -1530,7 +1530,12 @@
       "notSet": "Not set",
       "linksCount": "{{count}} links",
       "signInRequired": "Sign in to customize your profile",
-      "signInRequiredDesc": "Choose your profile layout and accent color."
+      "signInRequiredDesc": "Choose your profile layout and accent color.",
+      "layout": "Profile layout",
+      "layoutStandard": "Standard",
+      "layoutStandardDescription": "A banner across the top, with the profile photo rising into it.",
+      "layoutPublication": "Publication",
+      "layoutPublicationDescription": "The name centred, with no banner. People follow it without following the people who write for it."
     },
     "profile": {
       "bio": "Bio",
@@ -2698,10 +2703,10 @@
       "operatorOnly": "Only an operator can see this channel’s insights"
     },
     "writers": {
-      "caption": "The people this channel has named on its posts.",
+      "caption": "The people this publication has named on its posts.",
       "lastWrote": "Last wrote {{time}}",
       "empty": "No writers yet",
-      "emptyDetail": "This channel names the person who wrote each post. None have been published yet."
+      "emptyDetail": "This publication names the person who wrote each post. None have been published yet."
     },
     "explainer": {
       "title": "About channels",

@@ -86,11 +86,9 @@ struct ProfileWriterRow: View {
   }
 }
 
-/// Where a writer's row opens: their profile at the family's route (`profileHrefForUser`), none for a writer Oxy
-/// could not resolve (an empty username has no profile link).
+/// Where a writer's row opens: their profile (`profileHrefForUser`), none for a writer Oxy could not resolve (an empty
+/// username has no profile link).
 func profileWriterPath(_ user: PostUser) -> String? {
   let handle = user.username ?? ""
-  if handle.isEmpty { return none }
-  let channel = isMentionChannel(kind: user.kind?.rawValue, isFederated: user.isFederated ?? false)
-  return profileBasePath(channel ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON, handle)
+  return handle.isEmpty ? none : profileBasePath(handle)
 }

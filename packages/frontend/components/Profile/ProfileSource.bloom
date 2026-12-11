@@ -186,6 +186,9 @@ public struct ProfileDesign: Codable, Equatable {
   public var remote: RemoteProfileStats? = none
   /// The song or podcast show pinned to the profile (`UserAppearance['profileMedia']`).
   public var profileMedia: ProfilePinnedMedia? = none
+  /// The layout the account chose (`standard` or `publication`), absent when it chose none: `profileLayout` resolves the
+  /// default by kind.
+  public var profileLayout: String? = none
   public var createdAt: String? = none
   public var updatedAt: String? = none
 }

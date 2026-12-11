@@ -1530,7 +1530,12 @@
       "notSet": "Belum diatur",
       "linksCount": "{{count}} tautan",
       "signInRequired": "Masuk untuk menyesuaikan profilmu",
-      "signInRequiredDesc": "Pilih tata letak profil dan warna aksenmu."
+      "signInRequiredDesc": "Pilih tata letak profil dan warna aksenmu.",
+      "layout": "Tata letak profil",
+      "layoutStandard": "Standar",
+      "layoutStandardDescription": "Banner di bagian atas, dengan foto profil menumpang di atasnya.",
+      "layoutPublication": "Publikasi",
+      "layoutPublicationDescription": "Nama di tengah, tanpa banner. Orang mengikutinya tanpa mengikuti orang-orang yang menulis untuknya."
     },
     "profile": {
       "bio": "Bio",
@@ -2698,10 +2703,10 @@
       "operatorOnly": "Hanya operator yang bisa melihat wawasan kanal ini"
     },
     "writers": {
-      "caption": "Orang-orang yang namanya dicantumkan kanal ini di postingannya.",
+      "caption": "Orang-orang yang namanya dicantumkan publikasi ini di postingannya.",
       "lastWrote": "Terakhir menulis {{time}}",
       "empty": "Belum ada penulis",
-      "emptyDetail": "Kanal ini menyebutkan orang yang menulis setiap postingan. Belum ada yang diterbitkan."
+      "emptyDetail": "Publikasi ini menyebutkan orang yang menulis setiap postingan. Belum ada yang diterbitkan."
     },
     "explainer": {
       "title": "Tentang kanal",

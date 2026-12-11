@@ -458,10 +458,10 @@ public func notificationAddress(_ group: NotificationGroup, actor: NotificationA
   return none
 }
 
-/// An actor's profile (`profileHrefForUser`): a local channel at `/c/`, anyone else at `/@`; none without a handle.
+/// An actor's profile (`profileHrefForUser`): `/@<handle>`; none without a handle.
 public func notificationProfileAddress(_ actor: NotificationActor) -> String? {
   guard let handle = notificationActorHandle(actor) else { return none }
-  return isMentionChannel(kind: actor.kind, isFederated: actor.isFederated) ? "/c/\(handle)" : "/@\(handle)"
+  return "/@\(handle)"
 }
 
 /// The actors whose names the server did not populate (`unpopulatedActorIds`): the ones Oxy is asked for in one lookup.

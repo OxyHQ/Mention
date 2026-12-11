@@ -9,6 +9,14 @@ test("a save is a PUT of one section's changed fields") {
   #expect(request.body?.object?.count == 1)
 }
 
+test("a top-level field is a PUT of that field alone") {
+  let request = viewerSettingsFieldRequest("profileLayout", String.encode("publication"))
+  #expect(request.method == HTTPMethod.put)
+  #expect(request.path == "/profile/settings")
+  #expect(request.body?.object?["profileLayout"]?.string == "publication")
+  #expect(request.body?.object?.count == 1)
+}
+
 test("the read is GET /profile/settings/me") {
   let request = viewerSettingsReadRequest()
   #expect(request.method == HTTPMethod.get)

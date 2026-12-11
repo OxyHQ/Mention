@@ -120,7 +120,7 @@ test("a row leads to its event, its post, or its actor's profile") {
     lead: activityNote("f", type: "follow", actor: "a", at: ""),
   )
   #expect(notificationAddress(follow, actor: NotificationActor(id: "a", username: "ana")) == "/@ana")
-  #expect(notificationAddress(follow, actor: NotificationActor(id: "c", username: "news", kind: "channel")) == "/c/news")
+  #expect(notificationAddress(follow, actor: NotificationActor(id: "c", username: "news", kind: "channel")) == "/@news")
   #expect(notificationAddress(follow, actor: NotificationActor(id: "x")) == none)
 }
 

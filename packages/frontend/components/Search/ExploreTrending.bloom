@@ -131,7 +131,7 @@ public struct ExploreTrending: View {
         rank: position,
         recId: trend.recId,
       )
-      onOpen(.profile(handle: handle, isChannel: false))
+      onOpen(.profile(handle: handle))
       return
     }
     if trend.text.isBlank { return }

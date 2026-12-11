@@ -298,7 +298,7 @@ public struct SearchScreen: View {
         rank: position,
         recId: trend.recId,
       )
-      onOpen(.profile(handle: handle, isChannel: false))
+      onOpen(.profile(handle: handle))
       return
     }
     if trend.text.isBlank { return }
@@ -315,7 +315,7 @@ public struct SearchScreen: View {
   func openPerson(_ profile: ProfileCardData) {
     remember(committed)
     guard let handle = profileCardHandle(profile) else { return }
-    onOpen(.profile(handle: handle, isChannel: profileCardIsChannel(profile)))
+    onOpen(.profile(handle: handle))
   }
 
   func openHashtag(_ tag: String) {
@@ -340,7 +340,7 @@ public struct SearchScreen: View {
 
   func openGoTo(_ handle: String) {
     remember(committed)
-    onOpen(.profile(handle: handle, isChannel: false))
+    onOpen(.profile(handle: handle))
   }
 
   // MARK: reads
@@ -930,7 +930,7 @@ public struct SearchScreen: View {
           StarterPackCard(
             pack: data,
             onPress: { openStarterPack(data.id) },
-            onCreatorPress: { username in onOpen(.profile(handle: username, isChannel: false)) },
+            onCreatorPress: { username in onOpen(.profile(handle: username)) },
           )
           .padding(.horizontal, .md)
           .padding(.vertical, .sm)

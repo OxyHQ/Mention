@@ -1551,7 +1551,12 @@
       "notSet": "Sin definir",
       "linksCount": "{{count}} enlaces",
       "signInRequired": "Inicia sesión para personalizar tu perfil",
-      "signInRequiredDesc": "Elige el diseño de tu perfil y el color de acento."
+      "signInRequiredDesc": "Elige el diseño de tu perfil y el color de acento.",
+      "layout": "Diseño del perfil",
+      "layoutStandard": "Estándar",
+      "layoutStandardDescription": "Una portada arriba, con la foto de perfil sobre ella.",
+      "layoutPublication": "Publicación",
+      "layoutPublicationDescription": "El nombre centrado, sin portada. La gente la sigue sin seguir a quienes escriben en ella."
     },
     "profile": {
       "bio": "Bio",
@@ -2737,10 +2742,10 @@
       "operatorOnly": "Solo un operador puede ver las estadísticas de este canal"
     },
     "writers": {
-      "caption": "Las personas a quienes este canal ha nombrado en sus publicaciones.",
+      "caption": "Las personas a quienes esta publicación ha nombrado en sus publicaciones.",
       "lastWrote": "Escribió por última vez {{time}}",
       "empty": "Todavía no hay nadie nombrado",
-      "emptyDetail": "Este canal nombra a quien escribe cada publicación. Todavía no ha publicado ninguna."
+      "emptyDetail": "Esta publicación nombra a quien escribe cada publicación. Todavía no ha publicado ninguna."
     },
     "explainer": {
       "title": "Sobre los canales",

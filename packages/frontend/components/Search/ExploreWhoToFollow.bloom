@@ -70,7 +70,7 @@ public struct ExploreWhoToFollow: View {
 
   func open(_ person: ProfileCardData) {
     guard let handle = profileCardHandle(person) else { return }
-    onOpen(.profile(handle: handle, isChannel: profileCardIsChannel(person)))
+    onOpen(.profile(handle: handle))
   }
 
   func loadMore() async {

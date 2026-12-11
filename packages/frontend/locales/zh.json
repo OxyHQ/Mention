@@ -1530,7 +1530,12 @@
       "notSet": "未设置",
       "linksCount": "{{count}} 个链接",
       "signInRequired": "登录后即可自定义你的主页",
-      "signInRequiredDesc": "选择你的主页布局和强调色。"
+      "signInRequiredDesc": "选择你的主页布局和强调色。",
+      "layout": "个人资料布局",
+      "layoutStandard": "标准",
+      "layoutStandardDescription": "顶部有横幅，头像叠在横幅上。",
+      "layoutPublication": "刊物",
+      "layoutPublicationDescription": "名称居中，没有横幅。关注它无需关注为它撰稿的人。"
     },
     "profile": {
       "bio": "简介",
@@ -2698,10 +2703,10 @@
       "operatorOnly": "只有运营者才能查看此频道的数据洞察"
     },
     "writers": {
-      "caption": "此频道在帖子上标注过的撰稿人。",
+      "caption": "此刊物在帖子上标注过的撰稿人。",
       "lastWrote": "最近撰稿于 {{time}}",
       "empty": "暂无撰稿人",
-      "emptyDetail": "此频道会标注每条帖子的撰稿人。目前还没有发布过任何内容。"
+      "emptyDetail": "此刊物会标注每条帖子的撰稿人。目前还没有发布过任何内容。"
     },
     "explainer": {
       "title": "关于频道",

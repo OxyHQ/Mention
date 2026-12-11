@@ -1530,7 +1530,12 @@
       "notSet": "未設定",
       "linksCount": "{{count}}件のリンク",
       "signInRequired": "プロフィールをカスタマイズするにはログインしてください",
-      "signInRequiredDesc": "プロフィールのレイアウトとアクセントカラーを選べます。"
+      "signInRequiredDesc": "プロフィールのレイアウトとアクセントカラーを選べます。",
+      "layout": "プロフィールのレイアウト",
+      "layoutStandard": "標準",
+      "layoutStandardDescription": "上部にバナーがあり、プロフィール写真がそこに重なります。",
+      "layoutPublication": "パブリケーション",
+      "layoutPublicationDescription": "名前が中央に表示され、バナーはありません。書き手をフォローしなくても、パブリケーションをフォローできます。"
     },
     "profile": {
       "bio": "自己紹介",
@@ -2698,10 +2703,10 @@
       "operatorOnly": "このチャンネルのインサイトを見られるのは運営者だけです"
     },
     "writers": {
-      "caption": "このチャンネルが投稿で名前を挙げた人たちです。",
+      "caption": "このパブリケーションが投稿で名前を挙げた人たちです。",
       "lastWrote": "最終投稿 {{time}}",
       "empty": "ライターはまだいません",
-      "emptyDetail": "このチャンネルは、各投稿を書いた人の名前を明記します。まだ何も公開されていません。"
+      "emptyDetail": "このパブリケーションは、各投稿を書いた人の名前を明記します。まだ何も公開されていません。"
     },
     "explainer": {
       "title": "チャンネルについて",

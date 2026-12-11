@@ -2,20 +2,20 @@
 // file on the web and on Android. It mirrors the loaded profile's anatomy element for element so the swap to
 // real data moves nothing: the banner and the avatar row rising into it (the same measures `ProfileSummary`
 // uses, so the avatar lands at its final place), the name and handle bars, the counts, the bio, the tab strip
-// and a few post rows. A channel's anatomy is a different shape and not a smaller one: no banner to overlap, a
-// centred masthead (avatar, name, handle, the follow control), no replies count and four tabs.
+// and a few post rows. A publication's anatomy (`PublicationHeader`) is a different shape and not a smaller one: no banner to
+// overlap, a centred masthead (avatar, name, handle, the follow control), no replies count and four tabs.
 //
 // Bloom owns the shimmer and the announcement (`SkeletonGroup`); every block is its shape sized by its frame.
 
 import CoverHeader
 import Feed
 
-/// Representative widths of the counts' labels, a person's and a channel's (no replies).
+/// Representative widths of the counts' labels, a person's and a publication's (no replies).
 let PERSON_STAT_WIDTHS: [Double] = [58, 60, 33, 42, 52, 45]
-let CHANNEL_STAT_WIDTHS: [Double] = [58, 60, 33, 42, 52]
+let PUBLICATION_STAT_WIDTHS: [Double] = [58, 60, 33, 42, 52]
 /// Representative widths of the tabs' labels.
 let PERSON_TAB_WIDTHS: [Double] = [42, 54, 50, 58, 44, 56]
-let CHANNEL_TAB_WIDTHS: [Double] = [42, 50, 58, 56]
+let PUBLICATION_TAB_WIDTHS: [Double] = [42, 50, 58, 56]
 /// The measures the frames' length tokens do not name.
 let SK_STAT_LABEL_H = 18.0
 let SK_STAT_FIGURE_W = 32.0
@@ -25,12 +25,9 @@ let SK_BIO_META_H = 15.0
 let SK_FOLLOW_W = 92.0
 let SK_ICON = 40.0
 let SK_NAME_H = 22.0
-let SK_CHANNEL_NAME_W = 180.0
-let SK_CHANNEL_HANDLE_W = 110.0
+let SK_PUBLICATION_NAME_W = 180.0
+let SK_PUBLICATION_HANDLE_W = 110.0
 let SK_HANDLE_LINE = 20.0
-/// The room a channel's content keeps under the page's top inset, for the floating toolbar
-/// (`CHANNEL_CONTENT_OFFSET`).
-let CHANNEL_CONTENT_OFFSET = 60.0
 /// A tab's room at its sides and the indicator's height (Bloom's underline Tabs).
 let PROFILE_TAB_INSET = 10.0
 let PROFILE_TAB_INDICATOR = 3.0
@@ -107,14 +104,13 @@ struct ProfileTabsSkeleton: View {
 }
 
 /// A person's skeleton: the banner and the avatar row, the identity, the counts and the bio, the strip and the
-/// rows; or a channel's (`channel`).
+/// rows; or a publication's (`publication`).
 public struct ProfileSkeleton: View {
-  var channel: Bool = false
-  @Environment(\.safeAreaInsets) private var insets
+  var publication: Bool = false
 
   var body: some View {
     SkeletonGroup {
-      if channel { ChannelSkeletonBody(top: insets.top) } else { PersonSkeletonBody() }
+      if publication { PublicationSkeletonBody() } else { PersonSkeletonBody() }
       FeedSkeleton(count: PROFILE_SKELETON_ROWS)
     }
     .frame(width: .full)
@@ -205,12 +201,9 @@ struct PersonSkeletonBody: View {
   }
 }
 
-/// A channel's header: no banner to overlap, a centred masthead (avatar, name, handle), the follow control, the
-/// counts (no replies), the bio and four tabs. It sits under the page's top inset and the toolbar's room
-/// (`CHANNEL_CONTENT_OFFSET`).
-struct ChannelSkeletonBody: View {
-  let top: Double
-
+/// A publication's header: no banner to overlap, a centred masthead (avatar, name, handle), the follow control, the
+/// counts (no replies), the bio and four tabs. It sits under the page's toolbar, as the header it stands in for.
+struct PublicationSkeletonBody: View {
   var body: some View {
     VStack(spacing: .none) {
       // The masthead, the follow control 16 under it and 16 over the counts, the counts and the bio 12 apart; 20 under the last.
@@ -219,15 +212,15 @@ struct ChannelSkeletonBody: View {
         // height (28 for the 24 name, 20 for the 15 handle), or the masthead would come out short and
         // everything under it would jump when the data lands.
         VStack(alignment: .center, spacing: .md) {
-          Skeleton("circle").frame(width: CHANNEL_AVATAR_SIZE, height: CHANNEL_AVATAR_SIZE)
+          Skeleton("circle").frame(width: PUBLICATION_AVATAR_SIZE, height: PUBLICATION_AVATAR_SIZE)
           VStack(alignment: .center, spacing: .xs) {
             VStack(alignment: .center, spacing: .none) {
-              Skeleton("box").frame(width: SK_CHANNEL_NAME_W, height: SK_NAME_H).corner("6")
+              Skeleton("box").frame(width: SK_PUBLICATION_NAME_W, height: SK_NAME_H).corner("6")
             }
             .frame(height: "28")
             .justify(.center)
             VStack(alignment: .center, spacing: .none) {
-              Skeleton("box").frame(width: SK_CHANNEL_HANDLE_W, height: "14").corner("6")
+              Skeleton("box").frame(width: SK_PUBLICATION_HANDLE_W, height: "14").corner("6")
             }
             .frame(height: SK_HANDLE_LINE)
             .justify(.center)
@@ -240,14 +233,13 @@ struct ChannelSkeletonBody: View {
         .justify(.center)
         .frame(width: .full)
         VStack(alignment: .leading, spacing: .md) {
-          ProfileStatsSkeleton(widths: CHANNEL_STAT_WIDTHS)
+          ProfileStatsSkeleton(widths: PUBLICATION_STAT_WIDTHS)
           ProfileBioSkeleton()
         }
       }
       .padding(.horizontal, .lg)
       .padding(.bottom, .xl)
-      ProfileTabsSkeleton(widths: CHANNEL_TAB_WIDTHS)
+      ProfileTabsSkeleton(widths: PUBLICATION_TAB_WIDTHS)
     }
-    .padding(.top, top + CHANNEL_CONTENT_OFFSET)
   }
 }

@@ -103,7 +103,12 @@ Avisos:
 - ✅ Cada pestaña tiene su propia ruta: posts, respuestas, medios, Watch, Clips, playlists, likes,
   reposts, menciones, feeds, starter packs, listas, writers, lanes, jobs y tienda.
 - ✅ Seguidores y seguidos.
-- ✅ Canales `/c/<handle>`: index, about, ajustes, insights y tienda.
+- ✅ Diseño del perfil (Ajustes › Editar perfil › Diseño del perfil: Estándar o Publicación; `profileLayout` en los
+  ajustes de Mention, por defecto Publicación en organizaciones y canales). Un perfil Publicación usa en `/@<handle>` la
+  plantilla que tenía el canal (cabecera centrada `PublicationHeader`, sin banner, pestaña Writers); `/c/<handle>` y
+  `/c/<handle>/about` dejan de existir, sin redirección (la página «no encontrada»). Siguen en `/c/<handle>/` los ajustes,
+  insights y tienda de quien opera un canal. El backend (columna, migraciones, API, cabecera SEO) es el PR
+  [#2635](https://github.com/OxyHQ/Mention/pull/2635).
 - ❌ La pestaña Experiencia dice «Coming soon» (`ProfileScreen.bloom`).
 - 🟡 Editar perfil funciona, salvo el selector de canción o programa fijado, que abre mention.org
   (`AccountPages.bloom`).
@@ -264,7 +269,7 @@ Avisos:
 | Feeds personalizados y mercado | 🟡 | Regla de sin ranking para menores, búsqueda que ignore acentos, tirar para refrescar, aviso si falla una suscripción, las estrellas en la web. [`75d37fe7a`](https://github.com/OxyHQ/Mention/commit/75d37fe7a) |
 | Starter packs | ✅ | [`c59579f9f`](https://github.com/OxyHQ/Mention/commit/c59579f9f) |
 | Comunidades | 🟡 | Falta el panel «Moderado por / Publicar en la comunidad». [`2e99d28af`](https://github.com/OxyHQ/Mention/commit/2e99d28af) |
-| Canales `/channels`, `/c/*` | 🟡 | Falta el diálogo que explica qué es un canal. [`cdc126934`](https://github.com/OxyHQ/Mention/commit/cdc126934) |
+| Canales `/channels` | 🟡 | Los canales pasan a Allo (canales tipo WhatsApp). `/channels` ya no ofrece crear canales y solo lista los tuyos, cada uno un perfil Publicación en `/@<handle>`, hasta que la vista de Allo lo sustituya. [`cdc126934`](https://github.com/OxyHQ/Mention/commit/cdc126934) |
 | Salas en vivo | 🟡 | El audio va por LiveKit. Las tarjetas abren la página de la sala en lugar de entrar directamente, como en la original. [`3c2488cdf`](https://github.com/OxyHQ/Mention/commit/3c2488cdf), [`165a52f48`](https://github.com/OxyHQ/Mention/commit/165a52f48), [`97d1cc7f0`](https://github.com/OxyHQ/Mention/commit/97d1cc7f0) |
 | Jobs | ✅ | [`58fdb32ec`](https://github.com/OxyHQ/Mention/commit/58fdb32ec) |
 | Memberships, eventos, labelers | ✅ | [`9c0ede6ac`](https://github.com/OxyHQ/Mention/commit/9c0ede6ac) |

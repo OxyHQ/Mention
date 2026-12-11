@@ -61,11 +61,9 @@ public func operatedCreatedHandle(_ payload: JSONValue?, fallback: String) -> St
   return handle.isEmpty ? fallback.trimmed() : handle
 }
 
-/// The page of an account this server hosts (`profileBasePath(profileRouteFamily(account))`): a channel's is `/c/<handle>`, a community's
-/// is a person-family page, `/@<handle>`.
-public func operatedAccountAddress(kind: String, handle: String) -> String {
-  profileBasePath(kind == "channel" ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON, handle)
-}
+/// The page of an account this server hosts: `/@<handle>`, a channel's and a community's alike (a channel's page is how a Publication
+/// profile looks there).
+public func operatedAccountAddress(handle: String) -> String { profileBasePath(handle) }
 
 /// The accounts of `kind` the reader operates, in the list's order (`accounts.filter(kind)`).
 public func operatedAccountsOfKind(_ accounts: [OperatedAccount], kind: String) -> [OperatedAccount] {

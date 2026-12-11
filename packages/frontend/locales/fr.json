@@ -1551,7 +1551,12 @@
       "notSet": "Non défini",
       "linksCount": "{{count}} liens",
       "signInRequired": "Connecte-toi pour personnaliser ton profil",
-      "signInRequiredDesc": "Choisis la mise en page de ton profil et ta couleur d'accent."
+      "signInRequiredDesc": "Choisis la mise en page de ton profil et ta couleur d'accent.",
+      "layout": "Mise en page du profil",
+      "layoutStandard": "Standard",
+      "layoutStandardDescription": "Une bannière en haut, avec la photo de profil qui la chevauche.",
+      "layoutPublication": "Publication",
+      "layoutPublicationDescription": "Le nom centré, sans bannière. On la suit sans suivre les personnes qui écrivent pour elle."
     },
     "profile": {
       "bio": "Bio",
@@ -2737,10 +2742,10 @@
       "operatorOnly": "Seul un opérateur peut voir les statistiques de cette chaîne"
     },
     "writers": {
-      "caption": "Les personnes que cette chaîne a nommées sur ses posts.",
+      "caption": "Les personnes que cette publication a nommées sur ses posts.",
       "lastWrote": "Dernier écrit {{time}}",
       "empty": "Aucun auteur pour l'instant",
-      "emptyDetail": "Cette chaîne nomme la personne qui a écrit chaque post. Aucun n'a encore été publié."
+      "emptyDetail": "Cette publication nomme la personne qui a écrit chaque post. Aucun n'a encore été publié."
     },
     "explainer": {
       "title": "À propos des chaînes",

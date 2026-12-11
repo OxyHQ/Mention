@@ -23,6 +23,12 @@ public func viewerSettingsSaveRequest(_ section: String, _ patch: [String: JSONV
   ViewerSettingsRequest(method: HTTPMethod.put, path: "/profile/settings", body: jsonObject([section: jsonObject(patch)]))
 }
 
+/// `PUT /profile/settings` with one field of the document's top level (`{ "profileLayout": "publication" }`); `null` puts it back
+/// to its default.
+public func viewerSettingsFieldRequest(_ key: String, _ value: JSONValue) -> ViewerSettingsRequest {
+  ViewerSettingsRequest(method: HTTPMethod.put, path: "/profile/settings", body: jsonObject([key: value]))
+}
+
 /// `POST /profile/settings/welcome`: the viewer finished or skipped `/welcome` (`useCompleteWelcome`), idempotent on the server.
 public func viewerWelcomeRequest() -> ViewerSettingsRequest {
   ViewerSettingsRequest(method: HTTPMethod.post, path: "/profile/settings/welcome")
@@ -134,6 +140,28 @@ public final class ViewerSettings {
     let mine = epoch
     document = viewerSettingsMerged(document, section, patch)
     let request = viewerSettingsSaveRequest(section, patch)
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+      if mine != epoch { return }
+      if let saved = viewerSettingsDocument(try response.json()) {
+        if !saved.isEmpty { document = saved }
+      }
+    } catch {
+      if mine == epoch { document = previous }
+      throw error
+    }
+  }
+
+  /// Saves one field of the document's top level (`profileLayout`), as `update` saves a section's: painted at once, the saved
+  /// document kept, the previous one put back if the save fails (rethrown).
+  public func updateField(_ key: String, _ value: JSONValue) async throws {
+    let session = MentionSession.shared
+    let previous = document
+    let mine = epoch
+    var next = document
+    next[key] = value
+    document = next
+    let request = viewerSettingsFieldRequest(key, value)
     do {
       let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
       if mine != epoch { return }

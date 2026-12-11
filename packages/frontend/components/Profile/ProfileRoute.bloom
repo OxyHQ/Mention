@@ -1,4 +1,4 @@
-// The profile's screens as the routes draw them (`app/@[username]`, `app/c/[username]/about`): a person's profile around its
+// The profile's screens as the routes draw them (`app/@[username]`): a person's profile around its
 // tabs (`app/@[username]/(tabs)`, each tab a route), an account's about page and its connections (`app/@[username]/(connections)`,
 // each list a route). Every press goes by its address (`push(href:)`).
 
@@ -58,18 +58,11 @@ public struct ProfileBoostsRedirect: View {
   }
 }
 
-/// An account's about page (`ProfileAboutScreen`), under its own family's address.
+/// An account's about page (`ProfileAboutScreen`, `/@<handle>/about`).
 public struct AboutRoute: View {
   let username: String
-  var channel: Bool = false
 
-  public var body: some View {
-    ProfileAboutScreen(
-      username: username,
-      channel: channel,
-      onRedirect: { path in replace(href: path) },
-    )
-  }
+  public var body: some View { ProfileAboutScreen(username: username) }
 }
 
 /// An account's people around the list its route draws (`page`: followers, following, in common, who may know, each its own

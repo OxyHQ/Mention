@@ -26,7 +26,7 @@ public struct WhoToFollowWidget: View {
 
   func open(_ person: ProfileCardData) {
     guard let handle = profileCardHandle(person) else { return }
-    onOpen(.profile(handle: handle, isChannel: profileCardIsChannel(person)))
+    onOpen(.profile(handle: handle))
   }
 
   var body: some View {

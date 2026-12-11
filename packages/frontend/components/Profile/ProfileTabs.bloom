@@ -54,9 +54,10 @@ public func profileTabLabel(_ key: String) -> String {
 
 /// The static tabs an account's kind shows, in strip order (`profileTabsForAccountKind`, its Videos tab now two: Watch, the
 /// wide videos, and Clips, the tall ones; then the account's public playlists, YouTube's Playlists tab): a
-/// personal account (or one with no kind) adds Experience, an organization or a project Jobs, and a
-/// channel drops replies, likes, feeds, starter packs and lists and adds Writers.
-public func profileTabKeys(_ kind: String?) -> [String] {
+/// personal account (or one with no kind) adds Experience, an organization or a project Jobs. A
+/// publication (`publication`, the account's layout) drops replies, likes, feeds, starter packs and lists and adds Writers,
+/// an organization's keeping its Jobs.
+public func profileTabKeys(_ kind: String?, publication: Bool = false) -> [String] {
   let all = [
     "posts",
     "replies",
@@ -71,11 +72,14 @@ public func profileTabKeys(_ kind: String?) -> [String] {
     "starter_packs",
     "lists",
   ]
-  if kind == "organization" || kind == "project" { return all + ["jobs"] }
+  let jobs = kind == "organization" || kind == "project"
+  if publication {
+    let excluded = ["replies", "likes", "feeds", "starter_packs", "lists"]
+    return all.filter { !excluded.contains($0) } + (jobs ? ["writers", "jobs"] : ["writers"])
+  }
+  if jobs { return all + ["jobs"] }
   if kind == none || kind == "personal" { return all + ["experience"] }
-  if kind != "channel" { return all }
-  let excluded = ["replies", "likes", "feeds", "starter_packs", "lists"]
-  return all.filter { !excluded.contains($0) } + ["writers"]
+  return all
 }
 
 /// The key of a lane's tab (`laneTabKey`): `lane:<id>`.
@@ -94,11 +98,12 @@ public func profileTabSurface(_ key: String) -> String { key.hasPrefix("lane:") 
 public let PROFILE_MANAGE_LANES = "manage-lanes"
 
 /// The strip's tabs (`buildProfileTabDescriptors`): Likes only on the reader's own profile or when
-/// the account shows its likes, Writers only for a channel that names them. The publisher's lanes
+/// the account shows its likes, Writers only for a publication that names them. The publisher's lanes
 /// that have a tab follow Posts, each labelled with its name; `manageLanes` (the reader's own
 /// profile) ends the strip with Lanes. `shop` (the account's store is available) puts Shop after the static tabs.
 public func profileTabs(
   kind: String?,
+  publication: Bool = false,
   showsLikes: Bool,
   disclosesWriters: Bool = false,
   lanes: [ProfileLane] = [],
@@ -106,7 +111,7 @@ public func profileTabs(
   shop: Bool = false,
 ) -> [ProfileTabItem] {
   var tabs: [ProfileTabItem] = []
-  for key in profileTabKeys(kind) {
+  for key in profileTabKeys(kind, publication: publication) {
     if key == "likes" && !showsLikes { continue }
     if key == "writers" && !disclosesWriters { continue }
     tabs.append(ProfileTabItem(key: key, label: profileTabLabel(key)))

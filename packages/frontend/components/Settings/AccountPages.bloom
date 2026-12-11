@@ -15,8 +15,8 @@ import OxyCore
 import OxyAccountCenter
 
 /// Edit profile (`pages/edit-profile.bloom`): signed out, its sign-in prompt; signed in, the identity rows (`useOxyIdentityRows(full: true)`,
-/// each opening Oxy's editor of that field) and the Oxy account, the accent colour (the Oxy account's colour, offered as Mention offers it:
-/// `isColorEntitled`), the profile header and the pinned song or show.
+/// each opening Oxy's editor of that field) and the Oxy account, the profile layout (`ViewerProfileLayoutRow`) and the accent colour (the Oxy
+/// account's colour, offered as Mention offers it: `isColorEntitled`), the profile header and the pinned song or show.
 public struct EditProfileSettingsPage: View {
   private let session = MentionSession.shared
   /// The colour just chosen, worn at once until the account answers (`useAccountColorSave` sets the theme first and puts it back on failure).
@@ -78,6 +78,8 @@ public struct EditProfileSettingsPage: View {
         }
         SettingsSection(String(localized: "settings.editProfile.look", defaultValue: "Look")) {
           GroupedSection {
+            // How the page at `/@<handle>` looks: Standard or Publication.
+            ViewerProfileLayoutRow()
             GroupedSectionItem(String(localized: "settings.accentColor", defaultValue: "Accent color"))
             .wrapControl()
             .trailing(

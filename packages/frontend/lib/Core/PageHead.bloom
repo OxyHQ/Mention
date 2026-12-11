@@ -114,12 +114,24 @@ public func siteStructuredData() -> String {
 /// The brands Oxy runs, by handle: an `Organization` (the backend's `schemaOrgProfileType`).
 let brandHandles: Set<String> = ["oxy", "mention", "faircoin", "oxyos", "syra", "peable", "homiio"]
 
-/// A public profile's root: the backend's `ProfilePage`, the person (or the organization: a channel, a brand) as its main entity.
-public func profilePageData(username: String, name: String, bio: String, url: String, channel: Bool) -> String {
-  let federated = username.contains("@")
-  let organization = !federated && (channel || brandHandles.contains(username.lowercased()))
+/// The kinds a local account is an `Organization` of (the backend's `ORGANIZATION_KINDS`).
+let organizationKinds: Set<String> = ["organization", "bot", "channel", "community"]
+
+/// The schema.org type of a profile's main entity (the backend's `schemaOrgProfileType`): an account from another server is a
+/// `Person` whatever its kind; a local one is an `Organization` when its page is a publication (`publication`), when it is a
+/// brand (Oxy's handles, a verified project) or an organization, bot, channel or community; anyone else a `Person`.
+public func profileSchemaType(username: String, kind: String? = none, verified: Bool = false, publication: Bool = false) -> String {
+  if kind == "project" && verified { return "Organization" }
+  if username.contains("@") { return "Person" }
+  if publication || brandHandles.contains(username.lowercased()) { return "Organization" }
+  if let known = kind { return organizationKinds.contains(known) ? "Organization" : "Person" }
+  return "Person"
+}
+
+/// A public profile's root: the backend's `ProfilePage`, its main entity of `type` (`profileSchemaType`).
+public func profilePageData(username: String, name: String, bio: String, url: String, type: String = "Person") -> String {
   var entity: [String: JSONValue] = [
-    "@type": String.encode(organization ? "Organization" : "Person"),
+    "@type": String.encode(type),
     "name": String.encode(name),
     "alternateName": String.encode("@\(username)"),
     "url": String.encode(url),
@@ -135,11 +147,10 @@ public func profilePageData(username: String, name: String, bio: String, url: St
 }
 
 /// A profile's address as every canonical spells it: `@` literal, also in a federated `user@host` (docs/seo.md, URLs).
-public func profileCanonical(_ handle: String, channel: Bool = false) -> String {
+public func profileCanonical(_ handle: String) -> String {
   var name = handle
   while name.hasPrefix("@") { name = String(name.dropFirst()) }
-  let path = channel ? "/c/\(percentEncoded(name))" : "/@\(name.components(separatedBy: "@").map { percentEncoded($0) }.joined(separator: "@"))"
-  return "\(mentionWebBase)\(path)"
+  return "\(mentionWebBase)/@\(name.components(separatedBy: "@").map { percentEncoded($0) }.joined(separator: "@"))"
 }
 
 /// What the original's `profileSEOPolicy` says without the backend: a profile kept to followers or private is
@@ -151,13 +162,14 @@ public func profileRobots(visibility: String?, searchEngineIndexing: Bool?) -> S
   return "index,follow"
 }
 
-/// A person's (or a channel's) profile, at its root (`tab` none or "posts") or one of its tabs.
+/// A profile, standard or a publication's (`publication`), at its root (`tab` none or "posts") or one of its tabs.
 ///
 /// - Title: `Name (@handle) on Mention`, `@handle on Mention` without a name (the backend's).
 /// - Description: the bio, else `Name (@handle) is on Mention. See their posts, replies and media.`; none of their words
 ///   when the profile is not public.
 /// - Robots: `profileRobots`; a tab is never indexed (`noindex,follow` at most): only the root is.
-/// - Canonical: the root's address, only on an indexed root. A tab is a page of its own, never a copy of the root, so it
+/// - Structured data: `ProfilePage`, its main entity typed by `profileSchemaType` (an `Organization` for a publication).
+/// - Canonical: the root's address (`/@<handle>`, whatever the layout), only on an indexed root. A tab is a page of its own, never a copy of the root, so it
 ///   names none; a `noindex` page never points elsewhere.
 public func profilePageHead(
   handle: String,
@@ -166,7 +178,9 @@ public func profilePageHead(
   visibility: String?,
   searchEngineIndexing: Bool?,
   tab: String? = none,
-  channel: Bool = false,
+  kind: String? = none,
+  verified: Bool = false,
+  publication: Bool = false,
 ) -> DocumentHead {
   var username = handle
   while username.hasPrefix("@") { username = String(username.dropFirst()) }
@@ -181,14 +195,15 @@ public func profilePageHead(
     : "\(shown) (@\(username)) is on \(pageBrand). See their posts, replies and media."
   let description = visibility == "public" && !words.isEmpty ? words : generated
   let indexed = root && robots == "index,follow"
-  let canonical = profileCanonical(username, channel: channel)
+  let canonical = profileCanonical(username)
+  let type = profileSchemaType(username: username, kind: kind, verified: verified, publication: publication)
   return DocumentHead(
     title: title,
     description: description,
     robots: robots,
     canonical: indexed ? canonical : none,
     structuredData: indexed
-      ? profilePageData(username: username, name: shown.isEmpty ? "@\(username)" : shown, bio: words, url: canonical, channel: channel)
+      ? profilePageData(username: username, name: shown.isEmpty ? "@\(username)" : shown, bio: words, url: canonical, type: type)
       : none,
   )
 }

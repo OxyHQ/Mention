@@ -1,7 +1,7 @@
 // A member-operated account's settings (`OperatedAccountSettingsScreen.tsx`, `ChannelBylineSettings.bloom`, `useOperatedAccountArchive.ts`): a channel at
 // `/c/<handle>/settings`. Everything an Oxy account has (its picture, name, description, categories, members, archive) is Oxy's own `AccountSettings`,
-// embedded (oxy services' Bloom screen); Oxy alone decides who may change what. Mention adds what is Mention's: the channel's storefront, its byline,
-// and the posts a channel takes with it when it is deleted. It refuses early, rather than showing a form whose every write 403s: the account list
+// embedded (oxy services' Bloom screen); Oxy alone decides who may change what. Mention adds what is Mention's: the channel's storefront, its
+// profile layout, its byline, and the posts a channel takes with it when it is deleted. It refuses early, rather than showing a form whose every write 403s: the account list
 // already says whether the reader operates this account.
 
 import Core
@@ -58,6 +58,51 @@ struct ChannelBylineSettings: View {
     }
     .title(String(localized: "channels.settings.byline", defaultValue: "Byline"))
     .caption(String(localized: "channels.settings.signPostsFooter"))
+    .task(id: accountId) { await load() }
+  }
+}
+
+/// A channel's profile layout (`ProfileLayoutRow`): how its page at `/@<handle>` looks, a publication unless its operators chose the
+/// standard page; read from and saved to the channel's settings document, the answer written straight into the select.
+struct ChannelProfileLayoutSettings: View {
+  let accountId: String
+  private let session = MentionSession.shared
+  @State private var layout: String? = none
+  @State private var read = false
+  @State private var saving = false
+
+  func load() async {
+    let request = channelSettingsReadRequest(accountId)
+    guard let response = try? await session.client(language: "").send(request.method, request.path) else { return }
+    layout = operatedProfileLayout(try? response.json())
+    read = true
+  }
+
+  func save(_ value: String) {
+    let request = operatedProfileLayoutRequest(accountId, value)
+    let previous = layout
+    layout = value
+    saving = true
+    Task {
+      do {
+        let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+        layout = operatedProfileLayout(try? response.json()) ?? value
+      } catch {
+        layout = previous
+        toast(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."), type: "error")
+      }
+      saving = false
+    }
+  }
+
+  var body: some View {
+    GroupedSection {
+      ProfileLayoutRow(
+        selected: profileLayout(kind: "channel", isFederated: false, stored: layout),
+        disabled: !read || saving,
+        onChange: { value in save(value) },
+      )
+    }
     .task(id: accountId) { await load() }
   }
 }
@@ -155,7 +200,10 @@ struct OperatedAccountSettingsContent: View {
       if let node = operatedAccount(list, kind: kind, handle: handle) {
         AccountSettings(account: session.account, accountId: node.accountId, archiveOptions: operatedAccountArchive(kind)) {
           StorefrontSettings(accountId: node.accountId)
-          if kind == "channel" { ChannelBylineSettings(accountId: node.accountId) }
+          if kind == "channel" {
+            ChannelProfileLayoutSettings(accountId: node.accountId)
+            ChannelBylineSettings(accountId: node.accountId)
+          }
         }
         .padding(.lg)
       } else {

@@ -279,7 +279,7 @@ public struct TopicStatScreen: View {
             .font(.sm)
             .foreground(.primary)
             .role(.link)
-            .onPress { onOpen(.profile(handle: account.handle, isChannel: false)) }
+            .onPress { onOpen(.profile(handle: account.handle)) }
             .id("\(account.platform):\(account.handle)")
           }
         }

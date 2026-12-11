@@ -39,3 +39,14 @@ test("the channel a settings address names is one the reader operates, by its ha
   #expect(operatedAccount(accounts, kind: "channel", handle: "other") == none)
   #expect(operatedAccount(accounts, kind: "channel", handle: "") == none)
 }
+
+test("an operated account's profile layout is written to its settings document, and read back from the answer") {
+  let write = operatedProfileLayoutRequest("c 1", "standard")
+  #expect(write.method == HTTPMethod.put)
+  #expect(write.path == "/profile/settings/c%201")
+  #expect(write.body?["profileLayout"]?.string == "standard")
+  #expect(write.body?.object?.count == 1)
+  #expect(operatedProfileLayout(try JSON.parse("{\"data\":{\"channel\":{\"signPosts\":true},\"profileLayout\":\"publication\"}}")) == "publication")
+  #expect(operatedProfileLayout(try JSON.parse("{\"profileLayout\":null}")) == none)
+  #expect(operatedProfileLayout(none) == none)
+}

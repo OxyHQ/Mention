@@ -1551,7 +1551,12 @@
       "notSet": "Sense definir",
       "linksCount": "{{count}} enllaços",
       "signInRequired": "Inicia la sessió per personalitzar el teu perfil",
-      "signInRequiredDesc": "Tria la disposició del perfil i el color d'accent."
+      "signInRequiredDesc": "Tria la disposició del perfil i el color d'accent.",
+      "layout": "Disseny del perfil",
+      "layoutStandard": "Estàndard",
+      "layoutStandardDescription": "Una portada a dalt, amb la foto de perfil sobre seu.",
+      "layoutPublication": "Publicació",
+      "layoutPublicationDescription": "El nom centrat, sense portada. La gent la segueix sense seguir qui hi escriu."
     },
     "profile": {
       "bio": "Bio",
@@ -2737,10 +2742,10 @@
       "operatorOnly": "Només un operador pot veure les estadístiques d'aquest canal"
     },
     "writers": {
-      "caption": "Les persones que aquest canal ha indicat a les seves publicacions.",
+      "caption": "Les persones que aquesta publicació ha indicat a les seves publicacions.",
       "lastWrote": "Va escriure per última vegada {{time}}",
       "empty": "Encara no hi ha autors",
-      "emptyDetail": "Aquest canal indica qui ha escrit cada publicació. Encara no n'hi ha cap de publicada."
+      "emptyDetail": "Aquesta publicació indica qui ha escrit cada publicació. Encara no n'hi ha cap de publicada."
     },
     "explainer": {
       "title": "Quant als canals",

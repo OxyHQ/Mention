@@ -1,0 +1,32 @@
+// How a profile looks (`ProfileLayout` of shared-types' `profileUrls`): the standard page (a banner, the avatar rising into
+// it) or a publication's (a centred masthead, no banner; followers follow the publication without following its writers).
+// The address is `/@<handle>` either way: the layout is the account's own choice (Settings › Profile › Profile layout), kept
+// by Mention as `profileLayout`, and none chosen is the default by kind. One rule with the backend's, so the page the server
+// renders and the page the app draws agree.
+
+/// The standard page.
+public let PROFILE_LAYOUT_STANDARD = "standard"
+/// A publication's page.
+public let PROFILE_LAYOUT_PUBLICATION = "publication"
+
+/// The layout an account has when it chose none (`defaultProfileLayout`): a publication for an organization or a channel of
+/// this server (accounts their members operate), the standard page for everyone else. A remote account is always standard.
+public func profileDefaultLayout(kind: String?, isFederated: Bool) -> String {
+  if isFederated { return PROFILE_LAYOUT_STANDARD }
+  return kind == "organization" || kind == "channel" ? PROFILE_LAYOUT_PUBLICATION : PROFILE_LAYOUT_STANDARD
+}
+
+/// The layout a profile is drawn with (`resolveProfileLayout`): the one the account chose (`stored`), else its default; a
+/// remote account's page is its origin's, so always standard, whatever is stored.
+public func profileLayout(kind: String?, isFederated: Bool, stored: String?) -> String {
+  if isFederated { return PROFILE_LAYOUT_STANDARD }
+  if let chosen = stored {
+    if chosen == PROFILE_LAYOUT_STANDARD || chosen == PROFILE_LAYOUT_PUBLICATION { return chosen }
+  }
+  return profileDefaultLayout(kind: kind, isFederated: false)
+}
+
+/// Whether the profile is drawn as a publication.
+public func profileIsPublication(kind: String?, isFederated: Bool, stored: String?) -> Bool {
+  profileLayout(kind: kind, isFederated: isFederated, stored: stored) == PROFILE_LAYOUT_PUBLICATION
+}

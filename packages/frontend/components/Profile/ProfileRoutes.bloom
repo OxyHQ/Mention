@@ -1,52 +1,17 @@
-// Which URL a profile page belongs at (`components/Profile/profileRoute.ts`, `profileUrls` of shared-types), as pure
-// Bloom: the same file on the web and on Android. A Mention channel's page is `/c/<handle>` and everybody else's is
-// `/@<handle>`: a REMOTE `channel` (a PeerTube channel) and a remote `community` are person-family pages.
-//
-// The family is a CANONICALIZATION, not a gate: an account's kind is only knowable once it has resolved, so both URLs
-// are legitimately reachable, and whichever a reader arrives on, the one they end up sitting on is the one the
-// account owns (a post row links every author to `/@<handle>`, which is how a reader reaches a channel at all).
-// One rule, shared by both screens, so they can never send a reader back and forth.
+// Which URL a profile page belongs at (`profileUrls` of shared-types), as pure Bloom: the same file on the web and on
+// Android. Every profile is `/@<handle>`: how its page looks (the standard page or a publication's) is the account's
+// layout (`ProfileLayout`), never its address. The channel family (`/c/<handle>`, `/c/<handle>/about`) is gone, with no
+// redirect: those addresses are the app's not-found page. Only a channel operator's settings, insights and shop remain
+// under `/c/<handle>/`.
 
 import Core
 import MentionTypes
 
-/// The `person` family: `/@<handle>`.
-public let PROFILE_FAMILY_PERSON = "person"
-/// The `channel` family: `/c/<handle>`.
-public let PROFILE_FAMILY_CHANNEL = "channel"
+/// The route a handle's profile is served at.
+public func profileBasePath(_ handle: String) -> String { "/@\(handle)" }
 
-/// The family the account itself belongs to (`profileRouteFamily`): only a channel of this server is `channel`.
-public func profileRouteFamily(_ user: ProfileUser) -> String {
-  isMentionChannel(
-    kind: user.kind,
-    isFederated: profileIsFederated(user),
-  ) ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON
-}
-
-/// The route a family serves a handle at (`profileBasePath`).
-public func profileBasePath(_ family: String, _ handle: String) -> String {
-  family == PROFILE_FAMILY_CHANNEL ? "/c/\(handle)" : "/@\(handle)"
-}
-
-/// One of an account's sub-surfaces under its family (`profileSubPath`): `about` exists under both, so every
-/// caller answers "which family am I on".
-public func profileSubPath(_ family: String, _ handle: String, _ subpath: String) -> String {
-  "\(profileBasePath(family, handle))/\(subpath)"
-}
-
-/// Where a reader on `routedFamily` for this account belongs instead, or none when they are already there
-/// (`canonicalProfileHref`). The sub-surface they are on (`about`, …) is carried across, or a wrong-family link
-/// would land at the top of a profile they were already looking at, which reads as a dead link.
-public func profileCanonicalPath(
-  routedFamily: String,
-  account: ProfileUser,
-  subpath: String? = none,
-) -> String? {
-  let target = profileRouteFamily(account)
-  if target == routedFamily { return none }
-  if let sub = subpath { return profileSubPath(target, account.username, sub) }
-  return profileBasePath(target, account.username)
-}
+/// One of an account's sub-surfaces (`about`, `followers`, …).
+public func profileSubPath(_ handle: String, _ subpath: String) -> String { "\(profileBasePath(handle))/\(subpath)" }
 
 /// A fediverse account in its one spelling (`normalizeFederatedAcct`): no `acct:` scheme, no leading `@`, lower
 /// case; none when the value names no `user@host`.
@@ -89,12 +54,11 @@ public func profileMovedPath(
     target == normalizedFederatedAcct(currentHandle) {
     return none
   }
-  return profileBasePath(PROFILE_FAMILY_PERSON, target)
+  return profileBasePath(target)
 }
 
-/// The address of a person a post names: a channel's `/c/<handle>`, anyone else's `/@<handle>`; empty without a handle.
+/// The address of a person a post names: `/@<handle>`; empty without a handle.
 public func personAddress(_ user: PostUser) -> String {
   let handle = user.username ?? ""
-  if handle.isEmpty { return "" }
-  return user.kind == .channel ? "/c/\(handle)" : "/@\(handle)"
+  return handle.isEmpty ? "" : profileBasePath(handle)
 }

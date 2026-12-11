@@ -25,11 +25,11 @@ test("creating a channel is POST /accounts with the kind, the handle and the tit
   #expect(request.body?.object?.count == 3)
 }
 
-test("the created account's handle, else the one typed; and its page by kind") {
+test("the created account's handle, else the one typed; and its page at /@<handle>") {
   #expect(operatedCreatedHandle(try JSON.parse("{\"account\":{\"accountId\":\"c1\",\"account\":{\"username\":\"News\"}}}"), fallback: "x") == "News")
   #expect(operatedCreatedHandle(none, fallback: " news ") == "news")
-  #expect(operatedAccountAddress(kind: "channel", handle: "news") == "/c/news")
-  #expect(operatedAccountAddress(kind: "community", handle: "forum") == "/@forum")
+  #expect(operatedAccountAddress(handle: "news") == "/@news")
+  #expect(operatedAccountAddress(handle: "forum") == "/@forum")
 }
 
 test("only the accounts of the screen's kind are listed") {

@@ -7,7 +7,11 @@
 //
 // A person's tabs are routes (`app/@[username]/(tabs)`, Bloom's `_tabs.bloom`): the screen is the view around them, kept
 // while the tab changes, and each tab's page (Core's `RoutedTab`) draws that tab's list with the head and the strip the
-// screen built once (`RoutedTabs`), so neither is drawn again nor read again. A channel's tabs are its own state.
+// screen built once (`RoutedTabs`), so neither is drawn again nor read again.
+//
+// How the page looks is the account's layout (`ProfileLayout`, Settings › Profile › Profile layout), at the same address: the
+// standard page (a banner, the avatar rising into it) or a publication's (`PublicationSummary`: a centred masthead, no
+// banner, a publication's tabs and its Writers).
 
 import AskAlia
 import Cards
@@ -41,7 +45,7 @@ struct ProfileRow: Identifiable, Equatable {
   var card: ProfileCollectionCard? = none
   /// The loading rows of that tab (its key).
   var skeleton: String? = none
-  /// A person a channel has named (the Writers tab).
+  /// A person a publication has named (the Writers tab).
   var writer: ChannelWriter? = none
   /// The line over the Writers tab's list.
   var caption: String? = none
@@ -142,6 +146,17 @@ struct ProfileStorefrontState: Codable {
   let state: String
 }
 
+/// The layouts last drawn this session, by handle (`profileHandleKey`): a profile opened again paints its own skeleton from
+/// the first frame (a publication's masthead, not a banner it would then replace), before its account is read again.
+@MainActor
+final class ProfileLayoutMemory {
+  static let shared = ProfileLayoutMemory()
+  private var publications: [String: Bool] = [:]
+
+  func publication(_ handle: String) -> Bool { publications[profileHandleKey(handle)] ?? false }
+  func remember(_ handle: String, publication: Bool) { publications[profileHandleKey(handle)] = publication }
+}
+
 /// What the screen has read of the account.
 enum ProfileLoad: Equatable {
   case loading
@@ -185,16 +200,12 @@ public struct ProfileScreen: View {
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
   /// The tab in front, when the tabs are routes (`app/@[username]/(tabs)`): drawn in place of the screen's own list, with
-  /// `RoutedTabs`. None: the screen draws the list of its own tab (a channel's, chosen in place).
+  /// `RoutedTabs`. None: the screen draws the list of its own tab, chosen in place.
   var page: View? = none
   /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
   /// with Lanes. None: no Lanes tab.
   var onManageLanes: (() -> Void)? = none
-  /// The route family the screen is mounted on: a channel's page (`/c/<handle>`) is a centred masthead with no banner
-  /// and tabs of its own, and everyone else's is `/@<handle>`.
-  var channel: Bool = false
-  /// Where this reader belongs instead (the account's family is not the route's, or a federated account moved): the
-  /// host replaces its entry with the path.
+  /// Where this reader belongs instead (a federated account moved): the host replaces its entry with the path.
   var onRedirect: ((String) -> Void)? = none
   /// Draws a tab of `profileHostedTabs` (Jobs, the Shop) from the modules above this one; none: the tab's "Coming soon" line.
   var hostedTab: ((ProfileHostedTab) -> View)? = none
@@ -206,7 +217,7 @@ public struct ProfileScreen: View {
   @State private var load: ProfileLoad = .loading
   @State private var user: ProfileUser? = none
   @State private var design: ProfileDesign? = none
-  /// The tab shown: the one chosen in place (a channel's, or Writers), else the routed page's (`RoutedTab`).
+  /// The tab shown: the one chosen in place (Writers), else the routed page's (`RoutedTab`).
   @State private var chosen: String? = none
   @State private var routed: String? = none
   /// What each tab has read (Media, Watch and Clips' posts, Feeds, Lists and Starter Packs' cards), by its key: a tab keeps its rows while another is shown.
@@ -218,7 +229,7 @@ public struct ProfileScreen: View {
   /// The reader's mutual followers with the account (`useMutualFollowers`): none until read, and
   /// always none signed out.
   @State private var mutuals: ProfileMutuals? = none
-  /// A channel's writers: those read so far, whether it names them at all (the tab exists only then), and the next
+  /// A publication's writers: those read so far, whether it names them at all (the tab exists only then), and the next
   /// page's cursor.
   @State private var writers: [ChannelWriter] = []
   @State private var writersDisclosed: Bool = false
@@ -235,6 +246,13 @@ public struct ProfileScreen: View {
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  /// Whether the page is a publication's (`profileIsPublication`): the account's own layout once read, the one last drawn for
+  /// this handle while it is read.
+  func publication() -> Bool {
+    guard let account = user else { return ProfileLayoutMemory.shared.publication(username) }
+    return profileIsPublication(kind: account.kind, isFederated: profileIsFederated(account), stored: design?.profileLayout)
+  }
 
   /// Oxy's API as the reader, in the reader's language.
   func oxyReader() -> HTTPClient { withReaderLanguage(oxy, locale.identifier) }
@@ -257,9 +275,10 @@ public struct ProfileScreen: View {
       bio: account.bio ?? account.description,
       visibility: design?.privacy?.profileVisibility,
       searchEngineIndexing: design?.privacy?.searchEngineIndexing,
-      // A channel's tabs are chosen in place: its address stays `/c/<handle>`, the root.
-      tab: channel ? none : active(),
-      channel: channel,
+      tab: active(),
+      kind: account.kind,
+      verified: account.verified ?? false,
+      publication: publication(),
     )
   }
 
@@ -270,12 +289,9 @@ public struct ProfileScreen: View {
     return key == "posts" ? base : "\(base)/\(key)"
   }
 
-  /// The family of this route.
-  func family() -> String { channel ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON }
-
-  /// The profile on mention.org (`/@handle`, a channel's `/c/handle`).
+  /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
-    "https://mention.org\(profileBasePath(family(), user?.username ?? profileHandleKey(username)))"
+    "https://mention.org\(profileBasePath(user?.username ?? profileHandleKey(username)))"
   }
 
   func isPrivate() -> Bool { profileVisibilityIsPrivate(design?.privacy) }
@@ -321,6 +337,7 @@ public struct ProfileScreen: View {
   func tabs() -> [ProfileTabItem] {
     profileTabs(
       kind: user?.kind,
+      publication: publication(),
       showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
       disclosesWriters: writersDisclosed,
       lanes: lanes,
@@ -457,7 +474,7 @@ public struct ProfileScreen: View {
     }
   }
 
-  /// A channel's writers (`useChannelWriters`): the first page, or the next. The read succeeding is what puts the
+  /// A publication's writers (`useChannelWriters`): the first page, or the next. The read succeeding is what puts the
   /// Writers tab in the strip; a refusal is the server's answer "there is no list here", so it is not retried.
   func readWriters(_ account: ProfileUser, more: Bool = false) async {
     if writersReading { return }
@@ -485,8 +502,8 @@ public struct ProfileScreen: View {
       }
       var read: ProfileDesign? = none
       do { read = try await profileDesign(reader(), found.id) } catch { read = none }
-      // A moved federated account (only when the routed handle is one) and an account on the other family's
-      // route go where they belong before anything is drawn, and the entry is replaced, not stacked.
+      // A moved federated account (only when the routed handle is one) goes where it belongs before anything is drawn, and
+      // the entry is replaced, not stacked.
       if let host = onRedirect {
         let routed = profileHandleKey(username)
         if routed.contains("@") {
@@ -499,16 +516,14 @@ public struct ProfileScreen: View {
             return
           }
         }
-        if let path = profileCanonicalPath(routedFamily: family(), account: found) {
-          host(path)
-          return
-        }
       }
       // Another account's tabs read nothing of this one's.
       if user?.id != found.id { tabReads.forget() }
       user = found
       design = read
       load = .loaded
+      let isPublication = profileIsPublication(kind: found.kind, isFederated: profileIsFederated(found), stored: read?.profileLayout)
+      ProfileLayoutMemory.shared.remember(username, publication: isPublication)
       // One anonymous visit of a local profile that is not the reader's own (`useReportProfileVisit`); whether anything is sent at all
       // is the device's consent, in the reporter.
       if !owns(found) && !profileIsFederated(found) { TrafficReports.shared.reportProfileVisit(found.id) }
@@ -521,8 +536,8 @@ public struct ProfileScreen: View {
       // The Shop, for a local account whose store is available (the original reads it as the reader).
       shop = !profileIsFederated(found) &&
         (try? await reader().get("commerce/accounts/\(percentEncoded(found.id))", as: ProfileStorefrontState.self))?.state == "available"
-      // A channel names its writers, or not at all: the tab exists only once the read succeeds.
-      if channel && !profileIsFederated(found) { await readWriters(found) }
+      // A publication names its writers, or not at all: the tab exists only once the read succeeds.
+      if isPublication { await readWriters(found) }
       // Whether the reader operates it (`useOperatesAccount`): Oxy's account graph, asked only when the answer can be yes.
       operates = false
       if viewerId != none && !owns(found) && profileCouldBeOperated(found.kind) {
@@ -548,8 +563,8 @@ public struct ProfileScreen: View {
       return
     }
     if key == active() { return }
-    // A person's tabs are routes: the tab's own address, a history entry (as RouterTabs pushes), the screen kept. Writers
-    // is not one (no route names it, as in the original), and a channel's tabs are its own state (`/c/<handle>` has no sub-tabs).
+    // A profile's tabs are routes: the tab's own address, a history entry (as RouterTabs pushes), the screen kept. Writers
+    // is not one (no route names it, as in the original).
     if page != none && key != "writers" {
       push(href: tabPath(key))
       return
@@ -558,16 +573,21 @@ public struct ProfileScreen: View {
     readTab(key)
   }
 
-  /// The list's header: a person's summary (a banner, the avatar rising into it, the counts) or a channel's
+  /// The list's header: the standard summary (a banner, the avatar rising into it, the counts) or a publication's
   /// (a centred masthead, no banner).
   func summary(_ account: ProfileUser) -> View {
-    if channel {
-      ChannelSummary(
+    if publication() {
+      PublicationSummary(
         user: account,
         design: design,
-        below: belowSummary,
+        isOwnProfile: isOwn(),
+        isSelf: isOwn() && viewerUsername == account.username,
+        below: isOwn() ? none : belowSummary,
         mutuals: mutuals,
         menu: headerMenu(account),
+        onEditProfile: onEditProfile,
+        onInsights: onInsights,
+        onSettings: onSettings,
         onConnections: onConnections,
         onAbout: onAbout ??
           { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
@@ -659,7 +679,7 @@ public struct ProfileScreen: View {
               title: String(localized: "channels.writers.empty", defaultValue: "No writers yet"),
               subtitle: String(
                 localized: "channels.writers.emptyDetail",
-                defaultValue: "This channel names the person who wrote each post. None have been published yet.",
+                defaultValue: "This publication names the person who wrote each post. None have been published yet.",
               ),
             ),
           ),
@@ -671,7 +691,7 @@ public struct ProfileScreen: View {
             id: "\u{0}caption",
             caption: String(
               localized: "channels.writers.caption",
-              defaultValue: "The people this channel has named on its posts.",
+              defaultValue: "The people this publication has named on its posts.",
             ),
           ),
         )
@@ -803,7 +823,7 @@ public struct ProfileScreen: View {
       ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
     } else {
       // The profile's anatomy while the account loads, which moves nothing when it lands.
-      ProfileSkeleton(channel: channel)
+      ProfileSkeleton(publication: publication())
     }
   }
 
@@ -834,7 +854,8 @@ public struct ProfileScreen: View {
     // shell around it, until it leaves.
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
-    .topToolbarPlacement(load == .loading || user != nil ? .overlay : .inset)
+    // A publication has no banner to float over: its toolbar keeps its own room, as on a page that fails to load.
+    .topToolbarPlacement(!publication() && (load == .loading || user != nil) ? .overlay : .inset)
     .topToolbar(
       // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line, then the
       // trust seal. The header passes no `isFederated`, so a federated account's name has no
@@ -852,7 +873,7 @@ public struct ProfileScreen: View {
         .titleReveal(.onDock)
         // Over the banner (ProfilePageHeader's `overMedia`): its glyphs alone, light, and the band runs under the status bar, from the
         // window's top, while the toolbar keeps the status bar's room; it takes its own look as the tab strip docks under it.
-        .tone(load == .loading || user != nil ? .onImage : .default)
+        .tone(!publication() && (load == .loading || user != nil) ? .onImage : .default)
         .toolbar {
           // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
           // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
@@ -860,8 +881,8 @@ public struct ProfileScreen: View {
           // Neither on the reader's own profile.
           if let account = user {
             if !isOwn() {
-              // A channel's toolbar carries the host's own actions only (the bell): no Ask Alia.
-              if !channel {
+              // A publication's toolbar carries the host's own actions only (the bell): no Ask Alia.
+              if !publication() {
                 // Alia's launcher, only her mark here, sending the question about the account as her sheet opens.
                 AskAliaButton(
                   label: String(
@@ -1073,7 +1094,7 @@ struct ProfileSummary: View {
         ProfileHeader(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           avatarZoomUri: profileImageURL(user.avatar, variant: "w2048"),
-          shareUrl: user.username.isEmpty ? none : "\(mentionWebBase)\(profileBasePath(profileRouteFamily(user), user.username))",
+          shareUrl: user.username.isEmpty ? none : "\(mentionWebBase)\(profileBasePath(user.username))",
           name: profileDisplayName(user.name, user.username),
           isOwnProfile: isOwnProfile,
           isSelf: isSelf,
@@ -1099,6 +1120,7 @@ struct ProfileSummary: View {
           design: design,
           isOwnProfile: isOwnProfile,
           isPrivate: profileVisibilityIsPrivate(design?.privacy),
+          // A channel's posts take no replies, so it has no honest replies count.
           showReplies: user.kind != "channel",
           onFollowingPress: { onConnections(.following) },
           onFollowersPress: { onConnections(.followers) },

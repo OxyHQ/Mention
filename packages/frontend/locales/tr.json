@@ -1530,7 +1530,12 @@
       "notSet": "Ayarlanmadı",
       "linksCount": "{{count}} bağlantı",
       "signInRequired": "Profilini özelleştirmek için giriş yap",
-      "signInRequiredDesc": "Profil düzenini ve vurgu rengini seç."
+      "signInRequiredDesc": "Profil düzenini ve vurgu rengini seç.",
+      "layout": "Profil düzeni",
+      "layoutStandard": "Standart",
+      "layoutStandardDescription": "Üstte bir kapak, profil fotoğrafı onun üzerinde.",
+      "layoutPublication": "Yayın",
+      "layoutPublicationDescription": "Ad ortada, kapak yok. İnsanlar onu, onun için yazanları takip etmeden takip eder."
     },
     "profile": {
       "bio": "Biyografi",
@@ -2698,10 +2703,10 @@
       "operatorOnly": "Bu kanalın istatistiklerini yalnızca bir operatör görebilir"
     },
     "writers": {
-      "caption": "Bu kanalın gönderilerinde adını belirttiği kişiler.",
+      "caption": "Bu yayının gönderilerinde adını belirttiği kişiler.",
       "lastWrote": "Son yazdığı: {{time}}",
       "empty": "Henüz yazar yok",
-      "emptyDetail": "Bu kanal, her gönderiyi yazan kişinin adını belirtir. Henüz hiçbir gönderi yayınlanmadı."
+      "emptyDetail": "Bu yayın, her gönderiyi yazan kişinin adını belirtir. Henüz hiçbir gönderi yayınlanmadı."
     },
     "explainer": {
       "title": "Kanallar hakkında",

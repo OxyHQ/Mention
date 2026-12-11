@@ -1,0 +1,156 @@
+// A publication's profile header (`components/Profile/PublicationHeader.bloom`, the channel page's masthead before channels
+// became Allo's), as pure views: the same file on the web and on Android. A profile whose layout is Publication
+// (`ProfileLayout`: an organization's or a channel's by default, any account's by choice) is drawn with it at `/@<handle>`.
+// A CENTRED masthead: the avatar on top, then the name, then the handle, then what the account is, each centred under the
+// last, and under it the follow control (`PublicationActions`).
+//
+// The centring is composed for what a publication page IS and not inherited from the person page: a person's header is
+// asymmetric because it has a banner to hang off (the avatar pinned left and pulled up over the band, the controls beside
+// it). A publication has no banner, so the avatar is the top of the page, and the top of a page with no other anchor is its
+// centre. What is centred stops at the follow control: below it the bio, the counts, the links stay left-aligned, sharing
+// one gutter with the tab strip.
+//
+// No live badge and no presence dot: a publication speaks as the account, not as a person in a room. Its readers follow the
+// publication without following the people who write for it.
+
+import Core
+
+/// The avatar's edge-to-edge footprint: `ProfileSkeleton` draws the placeholder it replaces, and a skeleton holds the EXACT
+/// box the real content lands in, so the two read this one number.
+public let PUBLICATION_AVATAR_SIZE = 96.0
+/// The avatar's ring in the surface fill: a publication overlaps no banner, so the ring stays 3.
+public let PUBLICATION_AVATAR_RING = 3.0
+
+public struct PublicationHeader: View {
+  var avatarUri: String? = none
+  let name: String
+  let handle: String
+  /// Oxy's reputation percentage, valid: the trust seal inline beside the account's marker.
+  var trustScore: Double? = none
+  var accountId: String? = none
+  /// The account's kind, for its marker (a channel's).
+  var kind: String? = none
+  var accountCategories: [String]? = none
+  var privacy: ProfilePrivacy? = none
+  /// The page opts the channel marker in: a reader who wants to know what a channel is has room for the answer here,
+  /// everywhere else the marker sits in a row that is already a tap.
+  var onExplainChannel: (() -> Void)? = none
+  var onExplainTrust: (() -> Void)? = none
+  var onAvatarPress: (() -> Void)? = none
+
+  var body: some View {
+    // The avatar, then the name 12 under it and the lines under the name 4 apart.
+    VStack(alignment: .center, spacing: .md) {
+      ProfileAvatar(
+        avatarUri: avatarUri,
+        name: name,
+        size: PUBLICATION_AVATAR_SIZE,
+        ring: PUBLICATION_AVATAR_RING,
+        onPress: onAvatarPress,
+      )
+      // The name (the TS's `marginTop: 12, marginBottom: 4`), the handle, what the account is, the Private badge.
+      VStack(alignment: .center, spacing: .xs) {
+      HStack(alignment: .center, spacing: .none) {
+        Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
+        AccountMarks(
+          trustScore: trustScore,
+          accountId: accountId,
+          kind: kind,
+          size: 24,
+          onExplainTrust: onExplainTrust,
+          onExplainChannel: onExplainChannel,
+        )
+      }
+      .justify(.center)
+      Text("@\(handle)")
+      .font(.md)
+      .leading("20px")
+      .foregroundStyle(.muted)
+      .textAlign(.center)
+      .lineLimit(1)
+      // What the account IS, under its handle: nothing at all when there is no primary category to name.
+      AccountCategoryLine(accountCategories: accountCategories, center: true)
+      // `PrivateBadge` starts at the edge of its column; the wrapper shrinks to the badge's own width, so
+      // starting inside it and being centred are the same position.
+      if profileVisibilityIsPrivate(privacy) {
+        VStack(alignment: .center, spacing: .none) { PrivateBadge(privacy: privacy) }
+        .padding(.vertical, .xs)
+      }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A publication's whole header: the centred masthead, the controls under it (the reader's follow and the "…" menu, or on the
+/// reader's own publication Edit profile, Analytics and Settings: `ProfileHeaderControls`, the standard header's) with an
+/// equal gap on both sides, and then the left-aligned body (counts, bio, links) the standard profile has, which starts at the
+/// counts.
+public struct PublicationSummary: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  /// The profile is the reader's, seen as themselves: the owner's controls in place of the follow.
+  var isOwnProfile: Bool = false
+  var isSelf: Bool = false
+  var below: ((ProfileUser) -> View)? = none
+  var mutuals: ProfileMutuals? = none
+  var menu: View? = none
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
+  var onConnections: (ConnectionList) -> Void = { _ in }
+  var onAbout: (() -> Void)? = none
+  var onTab: (String) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      // The masthead and its controls, 16 apart, and 16 under them.
+      VStack(alignment: .center, spacing: .lg) {
+        PublicationHeader(
+          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          name: profileDisplayName(user.name, user.username),
+          handle: user.username,
+          trustScore: asTrustScore(user.trustScore),
+          accountId: user.id,
+          kind: user.kind,
+          accountCategories: user.accountCategories,
+          privacy: design?.privacy,
+        )
+        ProfileHeaderControls(
+          isOwnProfile: isOwnProfile,
+          isSelf: isSelf,
+          account: user,
+          moreMenu: menu,
+          onEditProfile: onEditProfile,
+          onInsights: onInsights,
+          onSettings: onSettings,
+        )
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .lg)
+      .frame(width: .full)
+      ProfileContent(
+        user: user,
+        design: design,
+        isOwnProfile: isOwnProfile,
+        isPrivate: profileVisibilityIsPrivate(design?.privacy),
+        // A publication has no honest replies count, and no replies tab to open.
+        showReplies: false,
+        onFollowingPress: { onConnections(.following) },
+        onFollowersPress: { onConnections(.followers) },
+        onPostsPress: { onTab("posts") },
+        onRepostsPress: { onTab("reposts") },
+        onRepliesPress: { onTab("posts") },
+        onAboutPress: onAbout,
+        onLink: onLink,
+        mutuals: mutuals,
+        onMutualsPress: { onConnections(.inCommon) },
+        showsIdentity: false,
+      )
+      if let more = below { more(user) }
+    }
+    .frame(width: .full)
+    .background(.surfaceFill)
+  }
+}

@@ -191,36 +191,62 @@ public struct ProfileHeader: View {
       }
       .alignment(.bottomTrailing)
       VStack {
-        if isOwnProfile && isSelf {
-          HStack(alignment: .center, spacing: .sm) {
-            Button(String(localized: "profile.editProfile", defaultValue: "Edit Profile"))
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress { onEditProfile() }
-            ButtonGroup {
-              Button(Icon(.lineChart)).label(String(localized: "profile.actions.analytics", defaultValue: "Analytics")).onPress { onInsights() }
-              Button(Icon(.settings)).label(String(localized: "settings.title", defaultValue: "Settings")).onPress { onSettings() }
-              if let more = moreMenu { more }
-            }
-            .testID("profile-owner-actions")
-          }
-          .wrap()
-          .justify(.end)
-          // The column's width, so `.end` reaches its edge: a stack's row is as wide as its content on
-          // Android (the "…" sat beside the avatar, 628 px left of React Native's).
-          .frame(width: .full)
-        } else {
-          HStack(alignment: .center, spacing: .sm) {
-            if hasAccount, let shown = account { ProfileViewerControls(user: shown) }
-            if let more = moreMenu { more }
-          }
-          .wrap()
-          .justify(.end)
-          .frame(width: .full)
-        }
+        ProfileHeaderControls(
+          isOwnProfile: isOwnProfile,
+          isSelf: isSelf,
+          hasAccount: hasAccount,
+          account: account,
+          moreMenu: moreMenu,
+          onEditProfile: onEditProfile,
+          onInsights: onInsights,
+          onSettings: onSettings,
+        )
+        // The column's width, so `.end` reaches its edge: a stack's row is as wide as its content on
+        // Android (the "…" sat beside the avatar, 628 px left of React Native's).
+        .frame(width: .full)
       }
       .grow()
     }
     .justify(.between)
+  }
+}
+
+/// The controls of a profile's header: on the reader's own profile seen as themselves, Edit profile, Analytics, Settings and the
+/// "…" menu; on another's, the reader's follow (`ProfileViewerControls`) and the menu. One group for both pages: given the
+/// column's width it ends the standard header's row, at its own width a publication's masthead centres it under the name.
+public struct ProfileHeaderControls: View {
+  let isOwnProfile: Bool
+  var isSelf: Bool = false
+  var hasAccount: Bool = true
+  var account: ProfileUser? = none
+  var moreMenu: View? = none
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
+
+  var body: some View {
+    if isOwnProfile && isSelf {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(String(localized: "profile.editProfile", defaultValue: "Edit Profile"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { onEditProfile() }
+        ButtonGroup {
+          Button(Icon(.lineChart)).label(String(localized: "profile.actions.analytics", defaultValue: "Analytics")).onPress { onInsights() }
+          Button(Icon(.settings)).label(String(localized: "settings.title", defaultValue: "Settings")).onPress { onSettings() }
+          if let more = moreMenu { more }
+        }
+        .testID("profile-owner-actions")
+      }
+      .wrap()
+      .justify(.end)
+    } else {
+      HStack(alignment: .center, spacing: .sm) {
+        if hasAccount, let shown = account { ProfileViewerControls(user: shown) }
+        if let more = moreMenu { more }
+      }
+      .wrap()
+      .justify(.end)
+    }
   }
 }

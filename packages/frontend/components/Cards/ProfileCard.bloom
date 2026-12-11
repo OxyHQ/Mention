@@ -54,11 +54,6 @@ public func profileCardHandle(_ profile: ProfileCardData) -> String? {
   return username
 }
 
-/// A local channel (`profileHrefForUser` opens it at `/c/`, everyone else at `/@`).
-public func profileCardIsChannel(_ profile: ProfileCardData) -> Bool {
-  isMentionChannel(kind: profile.kind, isFederated: profile.isFederated == true)
-}
-
 /// The identity line (`UserName` at the row's scale): the name and its marks (the trust seal, the
 /// account's kind), the muted `@handle` under it. The name and the handle each preview the person on hover (`ProfileHoverCard`, the
 /// avatar a third target of the same card).

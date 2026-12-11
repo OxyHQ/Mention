@@ -1530,7 +1530,12 @@
       "notSet": "Nicht festgelegt",
       "linksCount": "{{count}} Links",
       "signInRequired": "Melde dich an, um dein Profil anzupassen",
-      "signInRequiredDesc": "Wähle dein Profillayout und deine Akzentfarbe."
+      "signInRequiredDesc": "Wähle dein Profillayout und deine Akzentfarbe.",
+      "layout": "Profillayout",
+      "layoutStandard": "Standard",
+      "layoutStandardDescription": "Ein Banner oben, in das das Profilbild hineinragt.",
+      "layoutPublication": "Publikation",
+      "layoutPublicationDescription": "Der Name zentriert, ohne Banner. Man folgt ihr, ohne den Menschen zu folgen, die für sie schreiben."
     },
     "profile": {
       "bio": "Bio",
@@ -2698,10 +2703,10 @@
       "operatorOnly": "Nur ein Betreiber kann die Statistiken dieses Kanals sehen"
     },
     "writers": {
-      "caption": "Die Personen, die dieser Kanal in seinen Beiträgen genannt hat.",
+      "caption": "Die Personen, die diese Publikation in ihren Beiträgen genannt hat.",
       "lastWrote": "Zuletzt geschrieben {{time}}",
       "empty": "Noch keine Autoren",
-      "emptyDetail": "Dieser Kanal nennt die Person, die den jeweiligen Beitrag geschrieben hat. Bisher wurde noch keiner veröffentlicht."
+      "emptyDetail": "Diese Publikation nennt die Person, die den jeweiligen Beitrag geschrieben hat. Bisher wurde noch keiner veröffentlicht."
     },
     "explainer": {
       "title": "Über Kanäle",

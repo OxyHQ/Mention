@@ -1,5 +1,7 @@
 // The accounts of one member-operated kind the reader operates, and the one place to create another (`OperatedAccountsScreen.tsx`): the
-// Channels screen and the Communities screen are this, with their own words. Both are Oxy ACCOUNTS (`kind: channel | community`), so it
+// Channels screen and the Communities screen are this, with their own words. Channels no longer offer the form: they are moving to Allo
+// (WhatsApp-like channels), and an existing channel is a Publication profile at `/@<handle>`; the screen lists them until Allo's view
+// replaces it. Both are Oxy ACCOUNTS (`kind: channel | community`), so it
 // reads the account graph (`GET /accounts`) rather than a Mention table, and creating one is `POST /accounts` with the reader's own bearer,
 // the call that mints an organization: a child under their own tree with them as its owner, born with no login.
 //
@@ -26,15 +28,16 @@ public struct OperatedAccountsCopy {
   public let title: String
   public let signInRequired: String
   public let signInRequiredDesc: String
-  public let createTitle: String
-  public let createSubtitle: String
-  public let handleLabel: String
-  public let titleLabel: String
-  public let create: String
   public let yours: String
   public let none: String
-  public let created: String
-  public let createFailed: String
+  /// The create form's words; none: the kind offers no form (channels).
+  public var createTitle: String? = none
+  public var createSubtitle: String = ""
+  public var handleLabel: String = ""
+  public var titleLabel: String = ""
+  public var create: String = ""
+  public var created: String = ""
+  public var createFailed: String = ""
 }
 
 /// The screen (`OperatedAccountsScreen`): the session's gate around the signed-in form and list.
@@ -50,7 +53,7 @@ public struct OperatedAccountsScreen: View {
   }
 }
 
-/// The signed-in screen: the create form over the accounts of the kind the reader operates.
+/// The signed-in screen: the create form (for a kind that offers one) over the accounts of the kind the reader operates.
 struct OperatedAccountsContent: View {
   let kind: String
   let copy: OperatedAccountsCopy
@@ -82,7 +85,7 @@ struct OperatedAccountsContent: View {
         name = ""
         await load()
         toast(copy.created, type: "success")
-        push(href: operatedAccountAddress(kind: kind, handle: operatedCreatedHandle(payload, fallback: typed)))
+        push(href: operatedAccountAddress(handle: operatedCreatedHandle(payload, fallback: typed)))
       } catch {
         toast(copy.createFailed, type: "error")
       }
@@ -105,7 +108,7 @@ struct OperatedAccountsContent: View {
             let at = account.username.isEmpty ? "" : "@\(account.username)"
             operatedAccountRow(displayNameOrHandle(account.name, at), subtitle: at)
             .onPress {
-              if !account.username.isEmpty { push(href: operatedAccountAddress(kind: kind, handle: account.username)) }
+              if !account.username.isEmpty { push(href: operatedAccountAddress(handle: account.username)) }
             }
             .id(account.accountId)
           }
@@ -117,46 +120,54 @@ struct OperatedAccountsContent: View {
     }
   }
 
+  /// The create form: its heading, the handle, the title and Create.
+  func form(_ createTitle: String) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: .xs) {
+        heading(createTitle)
+        Text(copy.createSubtitle).font(.body2).leading(.tight).foregroundStyle(.muted)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, .sm)
+      .frame(width: .full)
+      VStack(alignment: .leading, spacing: .md) {
+        VStack(alignment: .leading, spacing: .xs) {
+          TextField($handle, copy.handleLabel)
+          .prefix("@")
+          .placeholder(String(localized: "channels.handlePlaceholder", defaultValue: "handle"))
+          .autocapitalize(.none)
+          .autocorrect(false)
+          .invalid(operatedHandleError(handle))
+          .frame(width: .full)
+          if operatedHandleError(handle) {
+            Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: letters, numbers, _ or -"))
+            .font(.sm)
+            .foregroundStyle(.destructive)
+          }
+        }
+        .frame(width: .full)
+        TextField($name, copy.titleLabel)
+        .placeholder(copy.titleLabel)
+        .maxLength(managedNameMaxLength(kind))
+        .frame(width: .full)
+        operatedAccountRow(creating ? String(localized: "channels.creating", defaultValue: "Creating…") : copy.create)
+        .disabled(!operatedCanCreate(handle: handle, title: name) || creating)
+        .onPress { create() }
+      }
+      .padding(.horizontal, .lg)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .none) {
-        VStack(alignment: .leading, spacing: .xs) {
-          heading(copy.createTitle)
-          Text(copy.createSubtitle).font(.body2).leading(.tight).foregroundStyle(.muted)
-        }
-        .padding(.horizontal, .lg)
-        .padding(.top, .lg)
-        .padding(.bottom, .sm)
-        .frame(width: .full)
-        VStack(alignment: .leading, spacing: .md) {
-          VStack(alignment: .leading, spacing: .xs) {
-            TextField($handle, copy.handleLabel)
-            .prefix("@")
-            .placeholder(String(localized: "channels.handlePlaceholder", defaultValue: "handle"))
-            .autocapitalize(.none)
-            .autocorrect(false)
-            .invalid(operatedHandleError(handle))
-            .frame(width: .full)
-            if operatedHandleError(handle) {
-              Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: letters, numbers, _ or -"))
-              .font(.sm)
-              .foregroundStyle(.destructive)
-            }
-          }
-          .frame(width: .full)
-          TextField($name, copy.titleLabel)
-          .placeholder(copy.titleLabel)
-          .maxLength(managedNameMaxLength(kind))
-          .frame(width: .full)
-          operatedAccountRow(creating ? String(localized: "channels.creating", defaultValue: "Creating…") : copy.create)
-          .disabled(!operatedCanCreate(handle: handle, title: name) || creating)
-          .onPress { create() }
-        }
-        .padding(.horizontal, .lg)
-        .frame(width: .full)
+        if let createTitle = copy.createTitle { form(createTitle) }
         heading(copy.yours)
         .padding(.horizontal, .lg)
-        .padding(.top, "3xl")
+        .padding(.top, copy.createTitle == none ? .lg : "3xl")
         .padding(.bottom, .sm)
         list()
       }
@@ -195,18 +206,8 @@ public struct ChannelsScreen: View {
           localized: "channels.signInRequiredDesc",
           defaultValue: "A channel is an account people follow without following the people who write for it.",
         ),
-        createTitle: String(localized: "channels.createTitle", defaultValue: "Create a channel"),
-        createSubtitle: String(
-          localized: "channels.createSubtitle",
-          defaultValue: "A channel posts under its own name. People follow it without following you.",
-        ),
-        handleLabel: String(localized: "channels.handleLabel", defaultValue: "Channel handle"),
-        titleLabel: String(localized: "channels.titleLabel", defaultValue: "Channel name"),
-        create: String(localized: "channels.create", defaultValue: "Create channel"),
         yours: String(localized: "channels.yours", defaultValue: "Your channels"),
         none: String(localized: "channels.none", defaultValue: "You do not operate any channel yet."),
-        created: String(localized: "channels.created", defaultValue: "Channel created"),
-        createFailed: String(localized: "channels.createFailed", defaultValue: "Failed to create the channel"),
       ),
     )
   }
@@ -226,6 +227,8 @@ public struct CommunitiesScreen: View {
             localized: "communities.signInRequiredDesc",
             defaultValue: "A community is a forum: people join it and post in it, and you moderate it.",
           ),
+          yours: String(localized: "communities.yours", defaultValue: "Communities you moderate"),
+          none: String(localized: "communities.none", defaultValue: "You do not moderate any community yet."),
           createTitle: String(localized: "communities.createTitle", defaultValue: "Create a community"),
           createSubtitle: String(
             localized: "communities.createSubtitle",
@@ -234,8 +237,6 @@ public struct CommunitiesScreen: View {
           handleLabel: String(localized: "communities.handleLabel", defaultValue: "Community handle"),
           titleLabel: String(localized: "communities.titleLabel", defaultValue: "Community name"),
           create: String(localized: "communities.create", defaultValue: "Create community"),
-          yours: String(localized: "communities.yours", defaultValue: "Communities you moderate"),
-          none: String(localized: "communities.none", defaultValue: "You do not moderate any community yet."),
           created: String(localized: "communities.created", defaultValue: "Community created"),
           createFailed: String(localized: "communities.createFailed", defaultValue: "Failed to create the community"),
         ),

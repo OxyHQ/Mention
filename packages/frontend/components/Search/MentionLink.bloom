@@ -5,7 +5,7 @@
 /// A place Search or Explore opens.
 public enum MentionLink: Equatable {
   /// A person's profile by handle (`user` or `user@domain`); a local channel opens its channel page.
-  case profile(handle: String, isChannel: Bool)
+  case profile(handle: String)
   /// A trending term's page (`/t/<name>`).
   case topic(name: String)
   case hashtag(tag: String)
@@ -33,8 +33,8 @@ public enum MentionLink: Equatable {
 /// changes), and the same place on mention.org.
 public func mentionLinkPath(_ link: MentionLink) -> String {
   switch link {
-  case let .profile(handle, isChannel):
-    return isChannel ? "/c/\(handle)" : "/@\(handle)"
+  case let .profile(handle):
+    return "/@\(handle)"
   case let .topic(name):
     return "/t/\(percentEncoded(name))"
   case let .hashtag(tag):

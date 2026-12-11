@@ -237,7 +237,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
   func openProfile(_ author: PostUser) {
     let handle = author.username ?? ""
     if handle.isEmpty { return }
-    mentionSettings.leave(author.kind == .channel ? Route.channel(username: handle) : Route.profile(username: handle))
+    mentionSettings.leave(Route.profile(username: handle))
   }
 
   /// Whether a next page is there to read (`hasNextPage`).

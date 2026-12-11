@@ -24,11 +24,12 @@ test("an account that opted out of search engines is noindex,follow; a private o
   #expect(profileRobots(visibility: none, searchEngineIndexing: true) == "noindex,nofollow")
 }
 
-test("a federated handle keeps its @ in the canonical, and a channel is /c/") {
+test("a federated handle keeps its @ in the canonical, and every profile, a publication's too, is /@") {
   let remote = profilePageHead(handle: "@alice@remote.example", name: none, bio: none, visibility: "public", searchEngineIndexing: none)
   #expect(remote.title == "@alice@remote.example on Mention")
   #expect(remote.canonical == "https://mention.org/@alice@remote.example")
-  #expect(profileCanonical("news", channel: true) == "https://mention.org/c/news")
+  #expect(profileCanonical("news") == "https://mention.org/@news")
+  #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, publication: true).canonical == "https://mention.org/@news")
 }
 
 test("a post reached in the app is noindex,nofollow and names only its author") {
@@ -79,7 +80,12 @@ test("an indexed page carries the backend's structured data; a page that is not 
   #expect(profile.contains("\"@type\":\"Person\""))
   #expect(profile.contains("\"alternateName\":\"@nate\""))
   #expect(profile.contains("\"description\":\"Builds \\\"Mention\\\".\""))
-  #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, channel: true).structuredData?.contains("\"@type\":\"Organization\"") == true)
+  // A publication's page names an Organization, whoever runs it; so does an organization on the standard page.
+  #expect(profilePageHead(handle: "news", name: "News", bio: none, visibility: "public", searchEngineIndexing: true, publication: true).structuredData?.contains("\"@type\":\"Organization\"") == true)
+  #expect(profilePageHead(handle: "acme", name: "Acme", bio: none, visibility: "public", searchEngineIndexing: true, kind: "organization").structuredData?.contains("\"@type\":\"Organization\"") == true)
+  #expect(profileSchemaType(username: "nate", kind: "personal") == "Person")
+  #expect(profileSchemaType(username: "ana@remote.example", kind: "organization", publication: true) == "Person")
+  #expect(profileSchemaType(username: "maker", kind: "project", verified: true) == "Organization")
   // Not indexed: a tab, a profile kept to followers, a post, an app page.
   #expect(profilePageHead(handle: "nate", name: "Nate", bio: none, visibility: "public", searchEngineIndexing: true, tab: "media").structuredData == none)
   #expect(profilePageHead(handle: "b", name: "B", bio: "x", visibility: "followers_only", searchEngineIndexing: true).structuredData == none)

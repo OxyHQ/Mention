@@ -125,7 +125,7 @@ public struct ProfileContent: View {
   var design: ProfileDesign? = none
   var isOwnProfile: Bool = false
   var isPrivate: Bool = false
-  /// Channels have no honest replies count (`showReplies`).
+  /// A publication (or a channel) has no honest replies count (`showReplies`).
   var showReplies: Bool = true
   var onFollowingPress: (() -> Void)? = none
   var onFollowersPress: (() -> Void)? = none
@@ -149,7 +149,7 @@ public struct ProfileContent: View {
   var onExplainNetwork: (() -> Void)? = none
   /// The owner's pinned-media picker (`openProfileMediaPicker`); none draws no pencil.
   var onEditMedia: (() -> Void)? = none
-  /// A channel's name and handle are its masthead's (`ChannelHeader`), above this: the summary starts at the counts.
+  /// A publication's name and handle are its masthead's (`PublicationHeader`), above this: the summary starts at the counts.
   var showsIdentity: Bool = true
 
   var body: some View {

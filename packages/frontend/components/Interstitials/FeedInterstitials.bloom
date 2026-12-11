@@ -99,7 +99,7 @@ struct PersonSuggestionItem: View {
     // (degraded) profile is not pressable, and must not become so just because we want the signal.
     let open: (() -> Void)? = handle == none ? none : {
       report(.click, position)
-      host.onOpen(profileCardIsChannel(profile) ? "/c/\(handle)" : "/@\(handle)")
+      host.onOpen("/@\(handle)")
     }
     SuggestedProfileCard(
       profile: profile,

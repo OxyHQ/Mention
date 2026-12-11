@@ -1551,7 +1551,12 @@
       "notSet": "Non impostato",
       "linksCount": "{{count}} link",
       "signInRequired": "Accedi per personalizzare il tuo profilo",
-      "signInRequiredDesc": "Scegli il layout del tuo profilo e il colore d'accento."
+      "signInRequiredDesc": "Scegli il layout del tuo profilo e il colore d'accento.",
+      "layout": "Layout del profilo",
+      "layoutStandard": "Standard",
+      "layoutStandardDescription": "Un banner in alto, con la foto del profilo che vi si sovrappone.",
+      "layoutPublication": "Pubblicazione",
+      "layoutPublicationDescription": "Il nome al centro, senza banner. Le persone la seguono senza seguire chi scrive per lei."
     },
     "profile": {
       "bio": "Bio",
@@ -2737,10 +2742,10 @@
       "operatorOnly": "Solo un operatore può vedere le statistiche di questo canale"
     },
     "writers": {
-      "caption": "Le persone che questo canale ha indicato nei suoi post.",
+      "caption": "Le persone che questa pubblicazione ha indicato nei suoi post.",
       "lastWrote": "Ha scritto l’ultima volta {{time}}",
       "empty": "Ancora nessuno indicato",
-      "emptyDetail": "Questo canale indica chi scrive ogni post. Non ne ha ancora pubblicato nessuno."
+      "emptyDetail": "Questa pubblicazione indica chi scrive ogni post. Non ne ha ancora pubblicato nessuno."
     },
     "explainer": {
       "title": "Informazioni sui canali",

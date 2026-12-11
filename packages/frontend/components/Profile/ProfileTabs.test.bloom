@@ -11,3 +11,16 @@ test("an organization has Jobs, a person Experience") {
   #expect(profileTabKeys("organization").contains("jobs"))
   #expect(!profileTabKeys("personal").contains("jobs"))
 }
+
+test("a publication has no replies, likes, feeds, starter packs or lists, and has Writers once it names them") {
+  let keys = profileTabKeys("personal", publication: true)
+  for gone in ["replies", "likes", "feeds", "starter_packs", "lists", "experience"] { #expect(!keys.contains(gone)) }
+  #expect(keys.last == "writers")
+  // An organization's publication keeps its Jobs.
+  #expect(profileTabKeys("organization", publication: true).contains("jobs"))
+  let shown = profileTabs(kind: "channel", publication: true, showsLikes: true).map { $0.key }
+  #expect(!shown.contains("writers") && !shown.contains("likes"))
+  #expect(profileTabs(kind: "channel", publication: true, showsLikes: false, disclosesWriters: true).map { $0.key }.contains("writers"))
+  // The same kind on the standard layout keeps every tab.
+  #expect(profileTabKeys("organization").contains("replies"))
+}

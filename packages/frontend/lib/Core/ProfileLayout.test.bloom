@@ -1,0 +1,25 @@
+import Core
+
+test("an organization or a channel of this server is a publication by default, everyone else standard") {
+  #expect(profileDefaultLayout(kind: "organization", isFederated: false) == "publication")
+  #expect(profileDefaultLayout(kind: "channel", isFederated: false) == "publication")
+  #expect(profileDefaultLayout(kind: "personal", isFederated: false) == "standard")
+  #expect(profileDefaultLayout(kind: none, isFederated: false) == "standard")
+  #expect(profileDefaultLayout(kind: "project", isFederated: false) == "standard")
+  #expect(profileDefaultLayout(kind: "community", isFederated: false) == "standard")
+  // A remote channel (a PeerTube channel) or organization is a remote profile.
+  #expect(profileDefaultLayout(kind: "channel", isFederated: true) == "standard")
+}
+
+test("the layout the account chose wins over its default; an unknown value is the default") {
+  #expect(profileLayout(kind: "personal", isFederated: false, stored: "publication") == "publication")
+  #expect(profileLayout(kind: "organization", isFederated: false, stored: "standard") == "standard")
+  #expect(profileLayout(kind: "organization", isFederated: false, stored: none) == "publication")
+  #expect(profileLayout(kind: "personal", isFederated: false, stored: "magazine") == "standard")
+}
+
+test("a remote account is always standard, whatever is stored") {
+  #expect(profileLayout(kind: "organization", isFederated: true, stored: "publication") == "standard")
+  #expect(!profileIsPublication(kind: "channel", isFederated: true, stored: none))
+  #expect(profileIsPublication(kind: "channel", isFederated: false, stored: none))
+}

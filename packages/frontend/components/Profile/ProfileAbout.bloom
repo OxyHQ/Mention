@@ -1,7 +1,7 @@
 // An account's "about" surface (`components/AccountInfoScreen.bloom`), as a pure screen: the same file on the web and
 // on Android. Joined date, location, website, verification and where else on the network it can be reached.
 //
-// ONE screen, composed by BOTH route families: `/@<handle>/about` for a person and `/c/<handle>/about` for a channel.
+// ONE screen, `/@<handle>/about`, for a person and a publication alike.
 // The page is the same question either way ("what is this account"), and every field on it exists on a channel too,
 // so a second implementation would be a second place for the identity rules to drift. What the family decides is the
 // URL, which arrives as a prop and not sniffed from the path: the reader must end up on the route their account owns,
@@ -91,12 +91,9 @@ struct ProfileDetailSkeleton: View {
   }
 }
 
-/// The about screen of `username`, on `channel`'s family or the person's.
+/// The about screen of `username`.
 public struct ProfileAboutScreen: View {
   let username: String
-  var channel: Bool = false
-  /// Where this reader belongs instead (the other family's about page): the host replaces its entry with the path.
-  var onRedirect: ((String) -> Void)? = none
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
@@ -112,13 +109,6 @@ public struct ProfileAboutScreen: View {
       guard let found = try await profileByHandle(reader(), username) else {
         load = .notFound
         return
-      }
-      if let host = onRedirect {
-        let family = channel ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON
-        if let path = profileCanonicalPath(routedFamily: family, account: found, subpath: "about") {
-          host(path)
-          return
-        }
       }
       var read: ProfileDesign? = none
       do { read = try await profileDesign(reader(), found.id) } catch { read = none }

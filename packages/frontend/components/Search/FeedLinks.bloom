@@ -8,7 +8,7 @@ import MentionTypes
 func postUserLink(_ user: PostUser) -> MentionLink? {
   let handle = user.username ?? ""
   if handle.isEmpty { return none }
-  return .profile(handle: handle, isChannel: user.kind == .channel)
+  return .profile(handle: handle)
 }
 
 /// A feed's presses as links: a post, a person, a body link.
