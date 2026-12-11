@@ -53,8 +53,8 @@ on:
         required: true
         type: string
         default: '100000'
-      after_post_id:
-        description: 'Sweep only: resume after this post (resumeAfterPostId of the last run)'
+      after_time:
+        description: 'Sweep only: resume at this time (resumeAfterTime of the last run, ISO 8601)'
         required: false
         type: string
 
@@ -171,7 +171,7 @@ jobs:
           CONFIRM_WRITE: ${{ inputs.confirm_write }}
           REFRESH_VIDEOS: ${{ inputs.refresh_videos }}
           LIMIT_FILES: ${{ inputs.limit_files }}
-          AFTER_POST_ID: ${{ inputs.after_post_id }}
+          AFTER_TIME: ${{ inputs.after_time }}
         run: |
           set -euo pipefail
           BACKFILL_TASK_DEF=""
@@ -209,8 +209,8 @@ jobs:
             true|false) ;;
             *) echo "::error::refresh_videos must be true or false (got '$REFRESH_VIDEOS')."; exit 1 ;;
           esac
-          if [[ -n "$AFTER_POST_ID" && ! "$AFTER_POST_ID" =~ ^[0-9a-f-]{36}$ ]]; then
-            echo "::error::after_post_id must be a post id (got '$AFTER_POST_ID')."
+          if [[ -n "$AFTER_TIME" && ! "$AFTER_TIME" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$ ]]; then
+            echo "::error::after_time must be an ISO 8601 UTC time (got '$AFTER_TIME')."
             exit 1
           fi
           if [[ ! "$LIMIT_FILES" =~ ^[0-9]{1,7}$ ]] || (( LIMIT_FILES < 1 || LIMIT_FILES > 1000000 )); then
@@ -273,14 +273,14 @@ jobs:
             --arg apply "$APPLY" \
             --arg refresh "$REFRESH_VIDEOS" \
             --arg limit "$LIMIT_FILES" \
-            --arg after "$AFTER_POST_ID" \
+            --arg after "$AFTER_TIME" \
             '{containerOverrides:[{
                name: $name,
                command: (
                  ["busybox","timeout","-s","TERM","-k","30","3300",
                   "bun","packages/backend/dist/src/scripts/backfillMediaMetadata.js"]
                  + (if $refresh == "true" then ["--refresh-videos", "--limit-files", $limit]
-                    else ["--max-seconds", "3000"] + (if $after != "" then ["--after-post-id", $after] else [] end) end)
+                    else ["--max-seconds", "3000"] + (if $after != "" then ["--after-time", $after] else [] end) end)
                  + (if $apply == "true"
                     then ["--confirm=backfillMediaMetadata"]
                     else ["--dry-run"] end)
@@ -368,7 +368,7 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
               ;;
             75)
-              echo "::warning::Media-metadata backfill INCOMPLETE — it reached its time budget (re-run with after_post_id = resumeAfterPostId from the complete line), Oxy could not answer for some files, or a pass hit its file limit. Everything written stands."
+              echo "::warning::Media-metadata backfill INCOMPLETE — it reached its time budget (re-run with after_time = resumeAfterTime from the complete line), Oxy could not answer for some files, or a pass hit its file limit. Everything written stands."
               {
                 echo "### Media-metadata backfill: INCOMPLETE (exit 75)"
                 echo ""

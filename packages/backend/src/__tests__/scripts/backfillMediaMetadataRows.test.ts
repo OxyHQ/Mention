@@ -44,7 +44,11 @@ import {
   postVariantMedia,
 } from '../../db/schema/postContent';
 import { insertPostRecord } from '../../db/posts/postRepository';
-import { backfillMediaMetadata } from '../../scripts/backfillMediaMetadata';
+import {
+  backfillMediaMetadata,
+  uuidV7Floor,
+  uuidV7Time,
+} from '../../scripts/backfillMediaMetadata';
 import { logger } from '../../utils/logger';
 import { reconcileVideoMetadata } from '../../scripts/lib/reconcileVideoMetadata';
 
@@ -173,6 +177,14 @@ describe('backfillMediaMetadata', () => {
    * The time budget and the cursor: a run stops after the page that crosses its
    * budget, says where, and the next run resumes after that post.
    */
+  it('turns a uuid v7 id into its time and back into the smallest id of that time', () => {
+    const id = '01a2052e-2388-7a41-b7ce-73ddeb5154f7';
+    const time = uuidV7Time(id) ?? '';
+    expect(time).toMatch(/^2026-/);
+    expect(uuidV7Floor(time) <= id).toBe(true);
+    expect(uuidV7Time('65fdc8c8c8c8c8c8c8c8c8c8')).toBeNull();
+  });
+
   it('stops at its time budget with a cursor, and resumes after it', async () => {
     const first = await seedWithMedia([{ id: UUID_FILE_ID, type: 'video' }]);
     const second = await seedWithMedia([{ id: `${UUID_FILE_ID}-b`, type: 'video' }]);
@@ -186,12 +198,16 @@ describe('backfillMediaMetadata', () => {
     const cut = await backfillMediaMetadata({ dryRun: true, batchSize: 1, maxSeconds: 1, now });
     expect(cut.scanned).toBe(1);
     expect(cut.reachedEnd).toBe(false);
-    expect(cut.resumeAfterPostId).toBe(early);
+    expect(cut.resumeAfterTime).toBe(uuidV7Time(early));
 
-    const rest = await backfillMediaMetadata({ dryRun: true, afterPostId: early });
-    expect(rest.scanned).toBe(1);
+    // The time cursor re-reads the posts of that millisecond, never one before it.
+    const rest = await backfillMediaMetadata({
+      dryRun: true,
+      afterTime: cut.resumeAfterTime ?? '',
+    });
     expect(rest.reachedEnd).toBe(true);
-    expect(rest.resumeAfterPostId).toBe(late);
+    expect(rest.scanned).toBeGreaterThanOrEqual(1);
+    expect(rest.resumeAfterTime).toBe(uuidV7Time(late));
   });
 
   /**
