@@ -5,7 +5,6 @@
 // trailing side. Next opens the parts: each one played, trimmed and put in order; Next again joins them on the device
 // (`MediaRender.join`) and hands the clip to Mention's upload (`/video-upload`: its caption, where it shows and who sees it), which
 // publishes it as a clip.
-// bloom:allow B0520 B0524 the clip camera's own controls: its parts step is a stage of the camera's 9:16 card (Back to the viewfinder, Next to the upload), not a screen with a stack under it, and "Move earlier" is a reorder arrow, not Back
 
 import Core
 import MediaParts
