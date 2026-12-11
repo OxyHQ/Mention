@@ -4510,7 +4510,10 @@
       "removeTitle": "Remover este story do destaque?",
       "saveFailed": "Não foi possível salvar o destaque. Tente novamente.",
       "selected": "{count} selecionados",
-      "titleLabel": "Título"
+      "titleLabel": "Título",
+      "addTitle": "Adicionar a um destaque",
+      "added": "Adicionado a {title}",
+      "alreadyIn": "Já está em {title}"
     },
     "highlightLabel": "{title}, destaque",
     "highlightNew": "Novo",
@@ -4522,7 +4525,8 @@
     "loading": "Carregando stories",
     "menu": {
       "delete": "Excluir story",
-      "mute": "Silenciar stories"
+      "mute": "Silenciar stories",
+      "addToHighlight": "Adicionar a um destaque"
     },
     "more": "Mais",
     "mute": "Desativar som",

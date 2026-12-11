@@ -4456,7 +4456,10 @@
       "removeTitle": "Bu hikaye öne çıkandan kaldırılsın mı?",
       "saveFailed": "Öne çıkan kaydedilemedi. Tekrar dene.",
       "selected": "{count} seçildi",
-      "titleLabel": "Başlık"
+      "titleLabel": "Başlık",
+      "addTitle": "Öne çıkanlara ekle",
+      "added": "{title} öğesine eklendi",
+      "alreadyIn": "Zaten {title} içinde"
     },
     "highlightLabel": "{title}, öne çıkan",
     "highlightNew": "Yeni",
@@ -4468,7 +4471,8 @@
     "loading": "Hikayeler yükleniyor",
     "menu": {
       "delete": "Hikayeyi sil",
-      "mute": "Hikayeleri sessize al"
+      "mute": "Hikayeleri sessize al",
+      "addToHighlight": "Öne çıkanlara ekle"
     },
     "more": "Daha fazla",
     "mute": "Sesi kapat",

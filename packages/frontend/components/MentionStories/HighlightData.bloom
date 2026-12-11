@@ -89,6 +89,21 @@ public func removeFromHighlightRequest(
   )
 }
 
+/// "Add to highlight" from the viewer: `PATCH` with its stories and `storyId` after them, nothing else touched; none when the
+/// highlight already holds it.
+public func addToHighlightRequest(
+  _ id: String,
+  storyIds: [String],
+  adding storyId: String,
+) -> HighlightRequest? {
+  if storyIds.contains(storyId) { return none }
+  return HighlightRequest(
+    method: HTTPMethod.patch,
+    path: "/stories/highlights/\(percentEncoded(id))",
+    body: jsonObject(["storyIds": Array.encode(storyIds + [storyId], { String.encode($0) })]),
+  )
+}
+
 /// `DELETE /stories/highlights/:id`.
 public func deleteHighlightRequest(_ id: String) -> HighlightRequest {
   HighlightRequest(method: HTTPMethod.delete, path: "/stories/highlights/\(percentEncoded(id))")

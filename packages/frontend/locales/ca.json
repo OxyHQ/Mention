@@ -4510,7 +4510,10 @@
       "removeTitle": "Vols treure aquesta història de la destacada?",
       "saveFailed": "No s'ha pogut desar la destacada. Torna-ho a provar.",
       "selected": "{count} seleccionades",
-      "titleLabel": "Títol"
+      "titleLabel": "Títol",
+      "addTitle": "Afegeix a destacades",
+      "added": "Afegida a {title}",
+      "alreadyIn": "Ja és a {title}"
     },
     "highlightLabel": "{title}, destacada",
     "highlightNew": "Nova",
@@ -4522,7 +4525,8 @@
     "loading": "S'estan carregant les històries",
     "menu": {
       "delete": "Elimina la història",
-      "mute": "Silencia les històries"
+      "mute": "Silencia les històries",
+      "addToHighlight": "Afegeix a destacades"
     },
     "more": "Més",
     "mute": "Treu el so",

@@ -50,7 +50,13 @@ test("highlights: an edit writes everything it shows, the cover kind not chosen 
   #expect(edit.body.map { JSON.stringify($0) }?.contains("\"coverStoryId\":null") == true)
 }
 
-test("highlights: removing a story sends the rest alone, and none for its only story; a delete is DELETE") {
+test("highlights: adding a story sends it after the rest alone, and none when it is there; removing one sends the rest, none for its only story; a delete is DELETE") {
+  let add = addToHighlightRequest("h1", storyIds: ["a", "b"], adding: "c")
+  #expect(add?.method == HTTPMethod.patch)
+  #expect(add?.path == "/stories/highlights/h1")
+  #expect(strings(add?.body?.object?["storyIds"]) == ["a", "b", "c"])
+  #expect(add?.body?.object?["title"] == none)
+  #expect(addToHighlightRequest("h1", storyIds: ["a", "b"], adding: "a") == none)
   let remove = removeFromHighlightRequest("h1", storyIds: ["a", "b", "c"], removing: "b")
   #expect(remove?.method == HTTPMethod.patch)
   #expect(strings(remove?.body?.object?["storyIds"]) == ["a", "c"])

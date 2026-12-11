@@ -4456,7 +4456,10 @@
       "removeTitle": "要将这条快拍从精选中移除吗？",
       "saveFailed": "无法保存精选，请重试。",
       "selected": "已选择 {count} 个",
-      "titleLabel": "标题"
+      "titleLabel": "标题",
+      "addTitle": "添加到精选",
+      "added": "已添加到{title}",
+      "alreadyIn": "已在{title}中"
     },
     "highlightLabel": "{title}，精选",
     "highlightNew": "新建",
@@ -4468,7 +4471,8 @@
     "loading": "正在加载快拍",
     "menu": {
       "delete": "删除快拍",
-      "mute": "隐藏快拍"
+      "mute": "隐藏快拍",
+      "addToHighlight": "添加到精选"
     },
     "more": "更多",
     "mute": "关闭声音",

@@ -1,0 +1,141 @@
+// "Add to highlight" on the reader's own story in the viewer, as Instagram's Highlight: a sheet over the story with "New highlight"
+// and the reader's highlights. A highlight pressed takes the story after its own (`addToHighlightRequest`) and the sheet closes
+// saying so; "New highlight" turns the sheet into the highlight editor (`HighlightEditor`) with the story already chosen. The sheet
+// is the sticker sheets' host's (`StoryStickerSheetsHost`), so the Home tray and a profile's ring both have it.
+
+import Cards
+import Core
+import MentionTypes
+import Stories
+
+/// The story being added to a highlight, while the sheet is open.
+@Observable
+@MainActor
+public final class StoryHighlightAdding {
+  public static let shared = StoryHighlightAdding()
+
+  /// The story, by id.
+  public private(set) var itemId: String = ""
+  /// Its author: the reader, whose highlights the sheet lists.
+  public private(set) var userId: String = ""
+  /// The editor making a new highlight with the story, in place of the list.
+  public private(set) var creating: Bool = false
+  /// The story as the editor starts with it chosen.
+  public private(set) var seed: [StoryItem] = []
+  /// The sheet is open (a sheet's condition is a Bool of its own).
+  public private(set) var open: Bool = false
+
+  public func show(itemId: String, userId: String) {
+    self.itemId = itemId
+    self.userId = userId
+    creating = false
+    seed = []
+    open = true
+  }
+
+  /// "New highlight": the editor, the story chosen.
+  public func create() {
+    seed = StoryStore.shared.story(itemId).map { [storyItem($0)] } ?? []
+    creating = true
+  }
+
+  public func close() {
+    open = false
+    creating = false
+    seed = []
+  }
+}
+
+/// The list: "New highlight", then the reader's highlights, newest first.
+struct StoryHighlightAddSheet: View {
+  let client: HTTPClient
+
+  private let adding = StoryHighlightAdding.shared
+  private let store = HighlightStore.shared
+  /// The highlight the story is going into ("" while none).
+  @State private var busy: String = ""
+
+  func add(_ highlight: HydratedStoryHighlight) async {
+    if !busy.isEmpty { return }
+    busy = highlight.id
+    defer { busy = "" }
+    guard let read = await store.read(client, highlight.id) else {
+      toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
+      return
+    }
+    guard let request = addToHighlightRequest(highlight.id, storyIds: read.items.map { $0.id }, adding: adding.itemId) else {
+      toast(
+        String(localized: "stories.highlight.alreadyIn", args: ["title": highlight.title], defaultValue: "Already in {title}"),
+        type: "info",
+      )
+      adding.close()
+      return
+    }
+    if await store.save(client, request) != none {
+      toast(
+        String(localized: "stories.highlight.added", args: ["title": highlight.title], defaultValue: "Added to {title}"),
+        type: "success",
+      )
+      adding.close()
+    }
+  }
+
+  func newRow() -> View {
+    ListItem(String(localized: "stories.highlight.newTitle", defaultValue: "New highlight"))
+    .prefix(
+      ZStack { Icon(.add).size(.lg).foregroundStyle(.foreground) }
+      .alignment(.center)
+      .frame(width: storyRingBox(STORY_HIGHLIGHT_ROW_COVER), height: storyRingBox(STORY_HIGHLIGHT_ROW_COVER))
+      .background(.mutedFill)
+      .corner(.full),
+    )
+    .disabled(!busy.isEmpty)
+    .onPress { adding.create() }
+  }
+
+  func row(_ highlight: HydratedStoryHighlight) -> View {
+    ListItem(highlight.title)
+    .prefix(StoryHighlightCover(highlight: storyHighlight(highlight), size: STORY_HIGHLIGHT_ROW_COVER))
+    .disabled(!busy.isEmpty)
+    .onPress { Task { await add(highlight) } }
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        newRow().id("new")
+        if let list = store.highlights(adding.userId) {
+          for highlight in list { row(highlight).id(highlight.id) }
+        } else {
+          ProfileCardSkeletonList(count: 3)
+        }
+      }
+      .padding(.bottom, .lg)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+    .task(id: adding.userId) { await store.load(client, adding.userId, reader: adding.userId) }
+    .topToolbar(TopToolbar(String(localized: "stories.highlight.addTitle", defaultValue: "Add to highlight")))
+  }
+}
+
+/// A highlight's cover in the sheet's list: 40.
+let STORY_HIGHLIGHT_ROW_COVER = 40.0
+
+/// The sheet's content: the list, or the editor once "New highlight" was pressed.
+struct StoryHighlightAddHost: View {
+  let client: HTTPClient
+
+  private let adding = StoryHighlightAdding.shared
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if adding.creating {
+        HighlightEditor(client: client, highlight: none, current: adding.seed, onDone: { adding.close() })
+      } else {
+        StoryHighlightAddSheet(client: client)
+      }
+    }
+    .frame(width: .full)
+  }
+}

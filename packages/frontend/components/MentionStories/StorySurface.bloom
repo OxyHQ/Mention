@@ -21,6 +21,10 @@ public func storyMenu() -> [StoryMenuAction] {
 public func storyOwnMenu() -> [StoryMenuAction] {
   [
     StoryMenuAction(
+      id: "highlight",
+      label: String(localized: "stories.menu.addToHighlight", defaultValue: "Add to highlight"),
+    ),
+    StoryMenuAction(
       id: "delete",
       label: String(localized: "stories.menu.delete", defaultValue: "Delete story"),
       destructive: true,
@@ -28,7 +32,7 @@ public func storyOwnMenu() -> [StoryMenuAction] {
   ]
 }
 
-/// A menu action: the reader's own story deleted (asked first), or the person's stories muted.
+/// A menu action: the reader's own story deleted (asked first) or added to a highlight (its sheet), or the person's stories muted.
 @MainActor
 public func storyMenuAction(
   _ client: HTTPClient,
@@ -49,6 +53,8 @@ public func storyMenuAction(
       destructive: true,
     )
     if confirmed { await store.delete(client, item) }
+  } else if action == "highlight" {
+    StoryHighlightAdding.shared.show(itemId: item, userId: user)
   } else if action == "mute" {
     await store.mute(client, user)
   }

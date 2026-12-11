@@ -4671,7 +4671,10 @@
       "removeTitle": "هل تريد إزالة هذه القصة من القصص المميزة؟",
       "saveFailed": "تعذّر حفظ القصة المميزة. حاول مرة أخرى.",
       "selected": "تم تحديد {count}",
-      "titleLabel": "العنوان"
+      "titleLabel": "العنوان",
+      "addTitle": "إضافة إلى الأبرز",
+      "added": "أُضيفت إلى {title}",
+      "alreadyIn": "موجودة بالفعل في {title}"
     },
     "highlightLabel": "{title}، قصة مميزة",
     "highlightNew": "جديد",
@@ -4683,7 +4686,8 @@
     "loading": "جارٍ تحميل القصص",
     "menu": {
       "delete": "حذف القصة",
-      "mute": "كتم القصص"
+      "mute": "كتم القصص",
+      "addToHighlight": "إضافة إلى الأبرز"
     },
     "more": "المزيد",
     "mute": "إيقاف الصوت",

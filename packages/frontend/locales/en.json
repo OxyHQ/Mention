@@ -4456,7 +4456,10 @@
       "removeTitle": "Remove this story from the highlight?",
       "saveFailed": "The highlight couldn't be saved. Try again.",
       "selected": "{count} selected",
-      "titleLabel": "Title"
+      "titleLabel": "Title",
+      "addTitle": "Add to highlight",
+      "added": "Added to {title}",
+      "alreadyIn": "Already in {title}"
     },
     "highlightLabel": "{title}, highlight",
     "highlightNew": "New",
@@ -4468,7 +4471,8 @@
     "loading": "Loading stories",
     "menu": {
       "delete": "Delete story",
-      "mute": "Mute stories"
+      "mute": "Mute stories",
+      "addToHighlight": "Add to highlight"
     },
     "more": "More",
     "mute": "Turn sound off",
