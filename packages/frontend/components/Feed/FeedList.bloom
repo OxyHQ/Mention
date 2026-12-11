@@ -113,6 +113,8 @@ public struct FeedList: View {
   var refreshing: Bool = false
   /// A pull to refresh (native; `.refreshable` draws nothing on the DOM).
   var onRefresh: () -> Void = {}
+  /// Told when the list leaves its top and comes back to it (the reader reading further down); none: nothing told.
+  var onAwayFromTop: ((Bool) -> Void)? = none
   /// What the reader saw (`useFeedImpressionTracker`): the feed's impression session, one per feed and reader.
   @State private var seen = ImpressionSession()
 
@@ -162,6 +164,7 @@ public struct FeedList: View {
     .keyboardNavigation(.rows)
     .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
     .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
+    .onAwayFromTop(onAwayFromTop)
     .headerContent(header ?? VStack(spacing: .none) {})
     .emptyState(emptyIsRow() ? VStack(spacing: .none) {} : (empty ?? VStack(spacing: .none) {}))
     .footerContent(footer ?? VStack(spacing: .none) {})

@@ -4,7 +4,7 @@
 // - `/`, as the signed-in reader (`auth: { token }`, the session's bearer, asked anew on every connection): the post rooms
 //   (`joinPost`/`leavePost` while a post's actions are on screen), whose `post:liked`, `post:reposted`, `post:replied`,
 //   `post:saved` and their undoes carry each counter whole (`counters`), and `feed:updated`, which every socket hears
-//   (`followingGeneration`, the Following timeline's "new posts" check); and a person's presence room (`subscribePresence` /
+//   (`followingGeneration`, the Following timeline's "new posts" check; `forYouGeneration`, a Deck column's live updates); and a person's presence room (`subscribePresence` /
 //   `unsubscribePresence` while their profile is on screen), whose `user:presence` says whether they are online (`online`).
 // - `/notifications` is ActivityStore's (the inbox and its badge).
 // - `/public`, anyone, while a trends widget is shown: `trends:updated` (`trendsGeneration`, the widget reads again).
@@ -55,6 +55,8 @@ public final class MentionLive {
   public private(set) var trendsGeneration: Int = 0
   /// One more for each `feed:updated` of the Following timeline: its "new posts" check runs.
   public private(set) var followingGeneration: Int = 0
+  /// One more for each `feed:updated` of For You: a Deck column of any other feed reads itself again when it updates live.
+  public private(set) var forYouGeneration: Int = 0
   /// Whether each person watched is online, as their last `user:presence` said (`usePresence`); none until it has.
   public private(set) var presence: [String: Bool] = [:]
   /// The connection to Mention's server, the app's one.
@@ -88,7 +90,9 @@ public final class MentionLive {
       stops.append(socket.on(event) { data in self.engaged(data) })
     }
     stops.append(socket.on("feed:updated") { data in
-      if data["type"]?.string == "following" { self.followingGeneration += 1 }
+      let type = data["type"]?.string
+      if type == "following" { self.followingGeneration += 1 }
+      if type == "for_you" { self.forYouGeneration += 1 }
     })
     return {
       for stop in stops { stop() }

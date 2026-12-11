@@ -47,7 +47,9 @@ Avisos:
     y `TabScrollTargets` de Bloom, probado en el APK);
   - (hecho) un post que falla se queda en su fila («This post could not be displayed.» y reintentar) con el `ErrorBoundary`
     de Bloom, sin tumbar el feed; en Android la fila se dibuja pero Compose no puede capturar el fallo;
-  - no hay `FeedUpdatePolicy` (pausar actualizaciones mientras lees, por columna del Deck);
+  - (hecho) `FeedUpdatePolicy`: cada columna del Deck con «Actualizar en tiempo real» vuelve a leer su feed con cada
+    `feed:updated` (Following con el suyo, las demás con el de For You) y, con «Pausar mientras lees», lo guarda hasta que
+    vuelves arriba (`.onAwayFromTop` de Bloom); como en la original, una columna no muestra la píldora «N nuevos posts»;
   - (hecho) en la web, la fila se resalta al pasar el ratón y un hilo entero se resalta a la vez (`.hoverHighlight` de Bloom).
 - Commits:
   [`4e242f0e6`](https://github.com/OxyHQ/Mention/commit/4e242f0e6),
@@ -392,10 +394,11 @@ Avisos:
   - la bandeja de actividad, las tendencias, las salas y los stickers de story;
   - se pausa en segundo plano y se reconecta al cambiar de cuenta;
   - la presencia (`user:presence`): el punto verde en la esquina del avatar del perfil de otra persona mientras está
-    conectada, como el `PresenceIndicator` de la original (`MentionLive.watchPresence`, la sala `presence:<id>`).
+    conectada, como el `PresenceIndicator` de la original (`MentionLive.watchPresence`, la sala `presence:<id>`);
+  - las columnas del Deck con «Actualizar en tiempo real», pausadas mientras lees (`FeedUpdatePolicy`).
 - 🟡 Falta:
-  - las salas en vivo se consultan cada cierto tiempo, sin evento;
-  - la píldora no sale en las columnas del Deck.
+  - las salas en vivo se consultan cada cinco minutos: la original refrescaba con `rooms:live:updated`, pero el backend
+    ya no emite ese evento.
 
 ### Widgets de Android — ✅ (no probados en un dispositivo)
 
