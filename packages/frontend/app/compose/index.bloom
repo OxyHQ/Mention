@@ -4,7 +4,7 @@ import Composer
 /// skeleton while the session is said (`ComposeScreen`).
 ///
 /// Its query is a link's intent (`docs/INTENT_URL.md`, `parseComposeIntent`): another site's "Share with Mention", the web app's
-/// share target and the system's share menu prefill it (`?text=&url=&hashtags=…`). `replyToPostId`, `quotePostId` and `editPostId`
+/// share target and the system's share menu (`bloom.json`'s `shareTarget`, its photos and videos too) prefill it (`?text=&url=&hashtags=…`). `replyToPostId`, `quotePostId` and `editPostId`
 /// open it as a reply, a quote or an edit, as `/compose/reply/<id>` and its siblings do. Only the five `thread[N].text` keys of the
 /// original are not read: a route's props are its URL's params by name, and those names are not a name.
 struct Compose: View {
@@ -37,6 +37,9 @@ struct Compose: View {
   let sensitive: String?
   let replyPermission: String?
   let quotesDisabled: String?
+  /// The system's share menu on Android (`App(shareTarget:)`): the shared files' addresses and their types, one per line.
+  let files: String?
+  let fileTypes: String?
 
   func params() -> ComposeIntentParams {
     let given: [(String, String?)] = [
@@ -46,7 +49,7 @@ struct Compose: View {
       ("articleTitle", articleTitle), ("articleBody", articleBody), ("eventName", eventName), ("eventDate", eventDate),
       ("eventLocation", eventLocation), ("eventDescription", eventDescription), ("lat", lat), ("lng", lng), ("address", address),
       ("sources", sources), ("scheduledFor", scheduledFor), ("sensitive", sensitive), ("replyPermission", replyPermission),
-      ("quotesDisabled", quotesDisabled),
+      ("quotesDisabled", quotesDisabled), ("files", files), ("fileTypes", fileTypes),
     ]
     var out: ComposeIntentParams = [:]
     for (key, value) in given {

@@ -28,16 +28,13 @@ Always URL-encode parameter values (`encodeURIComponent` in JS).
 
 ## OS share sheet
 
-- **Android / Chrome (PWA installed)**: Mention appears in the system share
-  sheet automatically via Web Share Target. Title, text, and URL forward to
-  the composer.
-- **iOS / Android (native app installed)**: Mention appears in the OS share
-  sheet through `expo-share-intent` (needs `expo prebuild` after install).
-  Entry point: `main:packages/frontend/lib/shareIntent.native.ts` on native, `main:packages/frontend/lib/shareIntent.ts`
-  on web. Shared text and URLs route to the same intent endpoint.
-- **Image / video share**: shared media files are uploaded and attached to the
-  composer automatically (a media-only share opens the composer with the
+The app is a share target (`bloom.json`'s `shareTarget`, Bloom's `App(shareTarget:)`), and every share lands on `/compose`:
+
+- **Android (native app)**: Mention appears in the system share sheet for text, links, images and videos. Text and its subject
+  arrive as `text` and `title`; shared files arrive as `files` (their `content:` addresses, one per line) with `fileTypes`. Up to
+  four images or videos are uploaded to the author's Oxy files and attached (a media-only share opens the composer with the
   attachment ready).
+- **Web (installed app)**: the web manifest's `share_target` forwards `title`, `text` and `url` to `/compose` (no files).
 
 ## Supported parameters
 

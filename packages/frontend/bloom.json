@@ -14,6 +14,9 @@
     // `bloom build web` generates). On Android 11 and below one host that fails verification fails them all, so each listed
     // host must serve it.
     "links": ["mention.org", "beta.mention.org"],
+    // The system's share menu (the original's `expo-share-intent` and the web manifest's `share_target`): text, links, photos and
+    // videos shared to Mention open the composer filled (`/compose`'s `text`, `title`, `files` and `fileTypes`, `ComposeIntent`).
+    "shareTarget": { "path": "/compose", "types": ["text/*", "image/*", "video/*"] },
     "icon": "assets/images/mention-icon.png",
     // Android's adaptive icon, one source for every Android build (Bloom scales each layer to the launcher's densities).
     "adaptiveIcon": {
