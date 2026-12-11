@@ -3,7 +3,8 @@
 // sends a post to people at once, Instagram Direct's way. Every key stays in Allo's engine (AlloSDK's `AlloChat`, sealed under a
 // `SecretVault` key: the Keystore and the keychain on a phone, a non-extractable WebCrypto key in IndexedDB on the web); Mention hands
 // it the reader's Oxy session and Oxy's assertion that this is Mention (Play Integrity on Android, the page's own origin on the web).
-// Whoever has no device yet is handed a link into Allo instead. The engine (OpenMLS, wasm on the web) loads only when the device first
+// Whoever has no device yet gets the message later: it waits sealed on this device and goes the moment their first device
+// registers, and Mention tells them someone wrote. The engine (OpenMLS, wasm on the web) loads only when the device first
 // starts: never with Mention's first page.
 //
 // The chats (`/chat`, `/chat/<id>`) go where AlloSDK's rule says (`alloChatPlaceHere`, one place for it): with Allo installed on the
@@ -41,6 +42,11 @@ public final class MentionAllo {
       authorization: { await session.account.authorization() },
       appAssertion: { await session.account.appAssertion()?.assertion },
       notify: alloChatNotifiesHere(),
+      // A message to someone with no chat device yet waits sealed on this device (Allo's deferred delivery): Mention tells them
+      // someone wrote ("<name> sent you a message", a content-free notification); opening Chat makes their device and delivers.
+      tellRecipient: { person in
+        let _ = try? await session.client(language: "").send(.post, "/allo/chat-requests", json: jsonObject(["recipientId": String.encode(person)]))
+      },
     ))
     self.chats[account] = made
     return made
