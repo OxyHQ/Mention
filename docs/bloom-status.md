@@ -401,8 +401,9 @@ mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados d
   altura, relleno, esquina y vidrio; en la web su propia letra 14/600), con pruebas que lo vigilan
   (`follow_button_is_the_button.rs`, `follow-button.test.ts`). Editar perfil ya era el `Button` sutil neutro de la original. Ojo: la
   etiqueta de Seguir pasa de seminegrita a la del botón (500).
-- ~~El perfil decía «Seguir» a una cuenta que sigues~~: la raíz siembra el almacén de follows con el grafo del lector
-  (`OxyFollows.seedViewerGraph`, el `useSeedViewerFollowStatuses` de la original).
+- La raíz siembra el almacén de follows con el grafo del lector (`OxyFollows.seedViewerGraph`, el `useSeedViewerFollowStatuses`
+  de la original): cada botón Seguir pinta su estado desde el primer frame sin leerlo por su cuenta. (La diferencia
+  «Seguir»/«Siguiendo» en @oxy entre 4350 y 4325 era de cuenta: el Pixel tiene @mercaria en la Bloom y @nate en la original.)
 - ~~La línea del autor repetía el handle~~ cuando la cuenta no tiene nombre («nate @nate»); «Reposted by» dice `@handle`.
 - ~~Contadores del perfil que desaparecían~~ sin dato: se dibujan las siete categorías, con «—».
 - ~~Seguidores y seguidos sin bio~~.
