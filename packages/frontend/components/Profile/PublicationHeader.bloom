@@ -102,6 +102,8 @@ public struct PublicationSummary: View {
   var onAbout: (() -> Void)? = none
   var onTab: (String) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
+  /// The owner's pencil on the pinned song or show: the picker.
+  var onEditMedia: (() -> Void)? = none
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
@@ -146,6 +148,7 @@ public struct PublicationSummary: View {
         onLink: onLink,
         mutuals: mutuals,
         onMutualsPress: { onConnections(.inCommon) },
+        onEditMedia: onEditMedia,
         showsIdentity: false,
       )
       if let more = below { more(user) }

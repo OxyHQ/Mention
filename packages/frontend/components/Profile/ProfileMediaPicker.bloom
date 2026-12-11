@@ -1,0 +1,450 @@
+// The owner's picker of the profile's pinned song or show (`MediaPickerSheet.tsx`, `useInfiniteCatalogSearch.tsx`,
+// `openProfileMediaPicker.tsx`): Song or Podcast over the one Syra catalog proxy (`GET /profile/media/search?type=&q=&offset=`),
+// a song auditioned by a press and given a start inside its 30-second window, a show only picked, and either saved as the viewer's
+// `profileMedia` (`PUT /profile/settings`), which replaces the other kind; Remove clears it. Edit profile and the profile's own
+// pencil open it in a sheet.
+
+import Core
+import Illustrations
+import QueryContent
+import SettingsDialog
+import ViewerSettings
+
+/// The public Syra preview is a fixed 30-second clip: a song's start stays where the whole window fits (the backend clamps it too).
+public let PINNED_MEDIA_PREVIEW_WINDOW = 30
+/// How far a press of Earlier or Later moves the start.
+public let PINNED_MEDIA_START_STEP = 5
+/// How long the search waits after the last letter (`SEARCH_DEBOUNCE_MS`).
+let PINNED_MEDIA_SEARCH_DEBOUNCE: Duration = .milliseconds(350)
+/// The results' height in the sheet (`max-h-[300px]`).
+let PINNED_MEDIA_RESULTS_HEIGHT = 300.0
+
+/// One row the search answered: a song (`syraTrackId`, its artist, length and preview) or a show (`syraPodcastId`, its author).
+public struct PinnedMediaHit: Equatable, Identifiable {
+  public let id: String
+  public let title: String
+  public var subtitle: String? = none
+  public var artworkUrl: String? = none
+  public var durationSec: Double? = none
+  public var previewUrl: String? = none
+}
+
+/// A page of the search, and the offset the next one starts at: the page's size, not its rows (the catalog can answer a short page
+/// while more remain).
+public struct PinnedMediaPage: Equatable {
+  public let hits: [PinnedMediaHit]
+  public let hasMore: Bool
+  public let nextOffset: Int
+}
+
+/// The search's parameters for `kind` ("song" or "podcast").
+public func pinnedMediaSearchQuery(_ kind: String, _ query: String, offset: Int) -> [String: String] {
+  ["type": kind, "q": query.trimmed(), "offset": "\(offset)"]
+}
+
+/// The rows and the next offset of an answer (`{ data, pagination: { hasMore, offset, limit } }`).
+public func pinnedMediaPage(_ kind: String, _ body: JSONValue) -> PinnedMediaPage {
+  let rows = body["data"]?.array ?? []
+  let hits: [PinnedMediaHit] = rows.compactMap { row in
+    let id = (kind == "song" ? row["syraTrackId"]?.string : row["syraPodcastId"]?.string) ?? ""
+    if id.isEmpty { return none }
+    return PinnedMediaHit(
+      id: id,
+      title: row["title"]?.string ?? "",
+      subtitle: kind == "song" ? row["artist"]?.string : row["author"]?.string,
+      artworkUrl: row["artworkUrl"]?.string,
+      durationSec: row["durationSec"]?.number,
+      previewUrl: row["previewUrl"]?.string,
+    )
+  }
+  let pagination = body["pagination"]
+  let offset = Int(pagination?["offset"]?.number ?? 0.0)
+  let limit = Int(pagination?["limit"]?.number ?? Double(hits.count))
+  return PinnedMediaPage(hits: hits, hasMore: pagination?["hasMore"]?.bool ?? false, nextOffset: offset + limit)
+}
+
+/// The latest a song of `durationSec` may start: its length less the preview's window, never below 0.
+public func pinnedMediaMaxStart(_ durationSec: Double?) -> Int {
+  max(0, Int(durationSec ?? 0.0) - PINNED_MEDIA_PREVIEW_WINDOW)
+}
+
+/// What a save sends as `profileMedia`: a song with its start, or a show.
+public func pinnedMediaChoice(_ kind: String, _ id: String, startSec: Int) -> JSONValue {
+  kind == "song"
+    ? jsonObject(["type": String.encode("song"), "syraTrackId": String.encode(id), "startSec": Int.encode(startSec)])
+    : jsonObject(["type": String.encode("podcast"), "syraPodcastId": String.encode(id)])
+}
+
+/// The pick already pinned, as the picker's selection of its kind; none for the other kind.
+func pinnedMediaHit(_ media: ProfilePinnedMedia?, _ kind: String) -> PinnedMediaHit? {
+  guard let pinned = media, pinned.type == kind else { return none }
+  let id = (kind == "song" ? pinned.syraTrackId : pinned.syraPodcastId) ?? ""
+  if id.isEmpty { return none }
+  return PinnedMediaHit(
+    id: id,
+    title: pinned.title,
+    subtitle: kind == "song" ? pinned.artist : pinned.author,
+    artworkUrl: pinned.artworkUrl,
+    durationSec: pinned.durationSec,
+    previewUrl: pinned.previewUrl,
+  )
+}
+
+/// A row's or the selection's artwork, 40 square, or the kind's glyph on the muted fill.
+struct PinnedMediaArt: View {
+  let url: String?
+  let kind: String
+  var fill: Color = .mutedFill
+
+  var body: some View {
+    if let art = url {
+      Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
+    } else {
+      ZStack { Icon(kind == "song" ? .music2 : .mic2).size(.md).foreground(.muted) }
+      .frame(width: "3xl", height: "3xl")
+      .background(fill)
+      .corner(.md)
+    }
+  }
+}
+
+/// A search result (`SongResultRow`, `PodcastResultRow`): its art, title and artist or author, the song's preview disc; a press
+/// selects it (and plays or stops a song's preview).
+struct PinnedMediaRow: View {
+  let hit: PinnedMediaHit
+  let kind: String
+  let selected: Bool
+  let playing: Bool
+  let loading: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        PinnedMediaArt(url: hit.artworkUrl, kind: kind)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(hit.title).font(.body).weight(.semibold).lineLimit(1).foregroundStyle(.foreground)
+          if let line = hit.subtitle, !line.isEmpty { Text(line).font(.sm).lineLimit(1).foregroundStyle(.muted) }
+        }
+        .grow()
+        .shrink(.normal)
+        if kind == "song" && hit.previewUrl != none {
+          ProfileSongButton(playing: playing, loading: loading, onPress: onPress)
+        }
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+      .background(selected ? .mutedFill : .transparent)
+      .corner(.lg)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .label(hit.subtitle.map { "\(hit.title) · \($0)" } ?? hit.title)
+    .onPress { onPress() }
+  }
+}
+
+/// The one song preview the picker plays (`useProfileSongPreview`'s coordinator): its player, the song's id, and whether it was asked to
+/// play and has not started (its disc spins). A model, so the sheet's end stops what plays now.
+@Observable
+final class PinnedMediaPreview {
+  private(set) var player: VideoPlayer? = none
+  private(set) var playingId: String? = none
+  private(set) var starting: Bool = false
+
+  func playing(_ id: String) -> Bool { playingId == id && (player?.isPlaying ?? false) }
+  func loading(_ id: String) -> Bool { playingId == id && starting }
+
+  /// Plays `id`'s clip, or stops it when it is the one playing; any other stops first.
+  func toggle(_ id: String, _ source: String?) {
+    let same = playingId == id
+    stop()
+    if same { return }
+    guard let address = source, let url = URL.parse(address) else { return }
+    let p = VideoPlayer(url: url)
+    player = p
+    playingId = id
+    starting = true
+    p.play()
+  }
+
+  /// The player started (its disc stops spinning) or stopped; stopped by itself (its 30 seconds ran out), nothing is left playing.
+  func changed(_ now: Bool) {
+    if now {
+      starting = false
+    } else if !starting {
+      stop()
+    }
+  }
+
+  func stop() {
+    player?.pause()
+    player = none
+    playingId = none
+    starting = false
+  }
+}
+
+/// The picker (`MediaPickerSheet`), its title in the sheet's bar. `current` is what is pinned now; `onSaved` runs once a save or a
+/// removal went through, before the sheet closes.
+public struct ProfileMediaPicker: View {
+  let current: ProfilePinnedMedia?
+  let onClose: () -> Void
+  var onSaved: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @State private var kind: String = "song"
+  @State private var query: String = ""
+  @State private var term: String = ""
+  @State private var hits: [PinnedMediaHit] = []
+  @State private var next: Int? = none
+  @State private var loading: Bool = false
+  @State private var failed: Bool = false
+  @State private var attempt: Int = 0
+  @State private var song: PinnedMediaHit? = none
+  @State private var show: PinnedMediaHit? = none
+  @State private var startSec: Int = 0
+  @State private var saving: Bool = false
+  @State private var preview = PinnedMediaPreview()
+  @State private var opened: Bool = false
+
+  /// The selection and the tab the pinned media starts on, once.
+  func open() {
+    if opened { return }
+    opened = true
+    kind = current?.type == "podcast" ? "podcast" : "song"
+    song = pinnedMediaHit(current, "song")
+    show = pinnedMediaHit(current, "podcast")
+    startSec = current?.type == "song" ? current?.startSec ?? 0 : 0
+  }
+
+  /// Each tab searches its own catalog: the query is cleared, each tab's pick kept.
+  func switchKind(_ value: String) {
+    if value == kind { return }
+    preview.stop()
+    kind = value
+    query = ""
+    term = ""
+    hits = []
+    next = none
+  }
+
+  /// A press on a row: selects it; a song's preview plays, or stops when it is the one playing.
+  func press(_ hit: PinnedMediaHit) {
+    if kind == "podcast" {
+      show = hit
+      return
+    }
+    if song?.id != hit.id {
+      song = hit
+      startSec = 0
+    }
+    preview.toggle(hit.id, hit.previewUrl)
+  }
+
+  func read(more: Bool) async {
+    let offset = more ? next ?? 0 : 0
+    let held = more ? hits : []
+    if term.isEmpty {
+      hits = []
+      next = none
+      loading = false
+      return
+    }
+    loading = true
+    do {
+      let response = try await client.send(.get, "/profile/media/search", query: pinnedMediaSearchQuery(kind, term, offset: offset))
+      let page = pinnedMediaPage(kind, try response.json())
+      hits = held + page.hits
+      next = page.hasMore ? page.nextOffset : none
+      failed = false
+    } catch {
+      if isCancelled(error) { return }
+      if !more { failed = true }
+    }
+    loading = false
+  }
+
+  /// Saves `value` as the pinned media (`null` removes it), then says so and closes; a failure keeps the sheet open.
+  func save(_ value: JSONValue, done: String) {
+    if saving { return }
+    saving = true
+    Task {
+      do {
+        // The settings document the server answers with, the pick resolved in its `profileCustomization`.
+        try await ViewerSettings.shared.updateField("profileMedia", value)
+        saving = false
+        preview.stop()
+        toast(done, type: "success")
+        onSaved()
+        onClose()
+      } catch {
+        saving = false
+        toast(String(localized: "profile.media.saveError", defaultValue: "Couldn't update your profile media"), type: "error")
+      }
+    }
+  }
+
+  func results() -> View {
+    let isSong = kind == "song"
+    // Typing waits for the search as a read does.
+    let waiting = loading || query.trimmed() != term
+    QueryContent(
+      loading: waiting && !query.trimmed().isEmpty && hits.isEmpty,
+      failed: failed && hits.isEmpty,
+      isEmpty: term.isEmpty || hits.isEmpty,
+      retry: { attempt += 1 },
+      skeleton: ListSkeleton(count: 3),
+      failure: EmptyState(
+        isSong ? String(localized: "profile.media.song.searchError", defaultValue: "Couldn't search songs. Try again.")
+          : String(localized: "profile.media.podcast.searchError", defaultValue: "Couldn't search podcasts. Try again."),
+      )
+      .style(.compact)
+      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART)),
+      empty: EmptyState(
+        term.isEmpty
+          ? (isSong ? String(localized: "profile.media.song.searchHint", defaultValue: "Search for a song to add")
+            : String(localized: "profile.media.podcast.searchHint", defaultValue: "Search for a podcast to add"))
+          : (isSong ? String(localized: "profile.media.song.empty", defaultValue: "No songs found")
+            : String(localized: "profile.media.podcast.empty", defaultValue: "No podcasts found")),
+      )
+      .style(.compact)
+      .illustration(term.isEmpty ? MediaIllustration(size: EMPTY_STATE_ART) : SearchIllustration(size: EMPTY_STATE_ART)),
+    ) {
+      VStack(alignment: .stretch, spacing: "2xs") {
+        for hit in hits {
+          PinnedMediaRow(
+            hit: hit,
+            kind: kind,
+            selected: (isSong ? song?.id : show?.id) == hit.id,
+            playing: preview.playing(hit.id),
+            loading: preview.loading(hit.id),
+            onPress: { press(hit) },
+          )
+          .id(hit.id)
+        }
+        if loading && !hits.isEmpty { Loading().size(.sm).padding(.vertical, .sm).frame(width: .full) }
+      }
+    }
+  }
+
+  /// The pick about to be saved: its art and lines, a song's start (when the song is longer than its window) and Save.
+  func selection(_ hit: PinnedMediaHit) -> View {
+    let isSong = kind == "song"
+    let latest = isSong ? pinnedMediaMaxStart(hit.durationSec) : 0
+    VStack(alignment: .stretch, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        PinnedMediaArt(url: hit.artworkUrl, kind: kind, fill: .background)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(hit.title).font(.body).weight(.semibold).lineLimit(1).foregroundStyle(.foreground)
+          if let line = hit.subtitle, !line.isEmpty { Text(line).font(.sm).lineLimit(1).foregroundStyle(.muted) }
+        }
+        .grow()
+        .shrink(.normal)
+      }
+      if latest > 0 {
+        HStack(alignment: .center, spacing: .md) {
+          Text(
+            String(
+              localized: "profile.media.song.startsAt",
+              args: ["time": Duration(seconds: Double(startSec)).clockText],
+              defaultValue: "Starts at {{time}}",
+            ),
+          )
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .grow()
+          Button(Icon(.subtract))
+          .iconOnly()
+          .style(.subtle)
+          .tint(.neutral)
+          .shape(.circle)
+          .size(.compact)
+          .disabled(startSec <= 0)
+          .label(String(localized: "profile.media.song.startEarlier", defaultValue: "Earlier start"))
+          .onPress { startSec = max(0, startSec - PINNED_MEDIA_START_STEP) }
+          Text(Duration(seconds: Double(startSec)).clockText).font(.body).weight(.semibold).monospacedDigit()
+          Button(Icon(.add))
+          .iconOnly()
+          .style(.subtle)
+          .tint(.neutral)
+          .shape(.circle)
+          .size(.compact)
+          .disabled(startSec >= latest)
+          .label(String(localized: "profile.media.song.startLater", defaultValue: "Later start"))
+          .onPress { startSec = min(latest, startSec + PINNED_MEDIA_START_STEP) }
+        }
+      }
+      Button(String(localized: "profile.media.save", defaultValue: "Save"))
+      .style(.solid)
+      .shape(.pill)
+      .loading(saving)
+      .disabled(saving)
+      .frame(width: .full)
+      .onPress {
+        save(
+          pinnedMediaChoice(kind, hit.id, startSec: min(startSec, latest)),
+          done: String(localized: "profile.media.saved", defaultValue: "Profile media updated"),
+        )
+      }
+    }
+    .padding(.md)
+    .background(.mutedFill)
+    .corner(.xl)
+  }
+
+  public var body: some View {
+    let isSong = kind == "song"
+    VStack(alignment: .stretch, spacing: .md) {
+      Segmented(Binding(get: kind, set: { value in switchKind(value) })) {
+        Option("song", String(localized: "profile.media.tabSong", defaultValue: "Song"))
+        Option("podcast", String(localized: "profile.media.tabPodcast", defaultValue: "Podcast"))
+      }
+      .label(String(localized: "profile.media.title", defaultValue: "Profile media"))
+      Search($query)
+      .label(
+        isSong ? String(localized: "profile.media.song.searchPlaceholder", defaultValue: "Search songs…")
+          : String(localized: "profile.media.podcast.searchPlaceholder", defaultValue: "Search podcasts…"),
+      )
+      .onClearText { query = "" }
+      ScrollView { results() }
+      .onEndReached(next != none && !loading ? { Task { await read(more: true) } } : none, 0.4)
+      .frame(maxHeight: PINNED_MEDIA_RESULTS_HEIGHT)
+      if let picked = isSong ? song : show { selection(picked) }
+      if current != none {
+        Button {
+          Icon(.deleteBin)
+          Text(String(localized: "profile.media.remove", defaultValue: "Remove"))
+        }
+        .style(.plain)
+        .tint(.danger)
+        .disabled(saving)
+        .frame(width: .full)
+        .onPress {
+          save(JSONValue.null, done: String(localized: "profile.media.removed", defaultValue: "Profile media removed"))
+        }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    // A preview that started stops spinning; one that stopped by itself (its 30 seconds ran out) leaves no disc playing.
+    .onChange(of: preview.player?.isPlaying ?? false) { _, now in preview.changed(now) }
+    .task {
+      open()
+      defer { preview.stop() }
+      await Task.cancellation
+    }
+    .task(id: query.trimmed()) {
+      let typed = query.trimmed()
+      if typed == term { return }
+      if !typed.isEmpty {
+        do { try await sleep(for: PINNED_MEDIA_SEARCH_DEBOUNCE) } catch { return }
+      }
+      term = typed
+    }
+    .task(id: "\(kind)|\(term)|\(attempt)") { await read(more: false) }
+    .topToolbar(TopToolbar(String(localized: "profile.media.title", defaultValue: "Profile media")))
+  }
+}

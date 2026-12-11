@@ -1,0 +1,20 @@
+// The pinned-media picker's search page and its save, held to the original's `useInfiniteCatalogSearch` and `MediaPickerSheet`.
+
+import Profile
+
+test("a search page keeps its rows and starts the next one a page's size on, and a save sends the pick") {
+  let body = try! JSON.parse(
+    """
+    {"success": true, "data": [{"syraTrackId": "t1", "title": "Song", "artist": "Band", "durationSec": 200, "previewAvailable": true,
+     "previewUrl": "https://syra/p/t1"}, {"title": "no id"}], "pagination": {"hasMore": true, "offset": 20, "limit": 20}}
+    """,
+  )
+  let page = pinnedMediaPage("song", body)
+  #expect(page.hits.map { $0.id } == ["t1"])
+  #expect(page.hits.first?.subtitle == "Band")
+  #expect(page.hasMore && page.nextOffset == 40)
+  #expect(pinnedMediaMaxStart(200.0) == 170)
+  #expect(pinnedMediaMaxStart(20.0) == 0)
+  #expect(pinnedMediaChoice("song", "t1", startSec: 15)["startSec"]?.number == 15.0)
+  #expect(pinnedMediaChoice("podcast", "s1", startSec: 15)["syraPodcastId"]?.string == "s1")
+}
