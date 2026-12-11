@@ -953,8 +953,10 @@ public struct StoryComposer: View {
     .onDragEnded { _ in dragEnded() }
     .pinch { p in pinched(p.scale, p.rotation) }
     .onPinchEnded { _ in pinchEnded() }
-    // The window's width at 9:16, at most as wide as a card as tall as its room (a desktop browser, a phone on its side).
-    .frame(width: .full, maxWidth: cardMaxWidth())
+    // The window's width at 9:16, at most as wide as a card as tall as its room (a desktop browser, a phone on its side): a flexible
+    // frame (a maximum with no width), which Bloom centres in what is left, as SwiftUI does. `width: .full` beside the maximum
+    // stretched it from the left edge instead.
+    .frame(maxWidth: cardMaxWidth())
     .aspectRatio(STORY_RATIO)
     .background(.black)
     .corner(.xl)
@@ -973,10 +975,9 @@ public struct StoryComposer: View {
         StorySystemBack(action: { close() }) {
           VStack(alignment: .center, spacing: .none) {
             // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it,
-            // as wide as the card. Both are the stack's own children, so a card narrower than the window (a desktop browser, a phone on
-            // its side) stands in the middle: padded on its own, the card sat at the left of a full-width box.
+            // as wide as the card, both in the middle of a window wider than the card (a desktop browser, a phone on its side).
             canvas()
-            bottomBar().frame(width: .full, maxWidth: cardMaxWidth())
+            bottomBar().frame(maxWidth: cardMaxWidth())
             Spacer()
           }
           .padding(.top, insets.top)
