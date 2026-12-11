@@ -357,6 +357,7 @@ async function styledProfileFrame(
     loadProfileFrameBanner(profile.id),
     getProfilePalettes(),
   ]);
+  const lcpImage = appBannerUrl(banner);
   const page = prerenderProfile(
     profile as ProfileFrameSource,
     {
@@ -375,6 +376,7 @@ async function styledProfileFrame(
     css: profileFrameCss(palette),
     imageFirst: Boolean(page.banner),
     lang: dominantLanguage(posts),
+    ...(lcpImage ? { lcpImage } : {}),
   };
 }
 
@@ -763,11 +765,31 @@ interface FirstFrame {
    * and `og:locale` when the card says none of its own (a profile, a hashtag).
    */
   lang?: string;
+  /**
+   * The page's largest picture at the exact URL the app requests it (a profile's banner): the
+   * card's `lcpImage` when it names none, preloaded at high priority, which Bloom's runtime loads
+   * eagerly and first (`media-first-paint.ts`).
+   */
+  lcpImage?: string;
 }
 
-/** The card with the frame's language when it says none of its own. */
-function withFrameLanguage(og: OgData | null, layer: FirstFrame | null): OgData | null {
-  return og && !og.lang && layer?.lang ? { ...og, lang: layer.lang } : og;
+/** The card with the frame's language and largest picture when it says none of its own. */
+function withFrameFacts(og: OgData | null, layer: FirstFrame | null): OgData | null {
+  if (!og || !layer) return og;
+  const lang = !og.lang && layer.lang ? { lang: layer.lang } : {};
+  const lcp = !og.lcpImage && layer.lcpImage ? { lcpImage: layer.lcpImage } : {};
+  return Object.keys(lang).length || Object.keys(lcp).length ? { ...og, ...lang, ...lcp } : og;
+}
+
+/**
+ * A profile's banner at the URL the app's profile header asks for (`ProfileScreen`'s
+ * `profileImageURL(…, variant: "w1280")`): an absolute reference as it is, else Oxy's CDN at
+ * `w1280`.
+ */
+function appBannerUrl(ref: string | undefined): string | undefined {
+  if (!ref) return undefined;
+  if (/^https?:\/\//i.test(ref)) return ref;
+  return `https://cloud.oxy.so/${ref}?variant=w1280`;
 }
 
 /** Serve the shell with head hints + optional OG injected, overriding the API no-store default. */
@@ -779,7 +801,7 @@ async function serveShell(
   cacheControl: string = ENTITY_PREVIEW_CACHE,
   layer: FirstFrame | null = null,
 ): Promise<void> {
-  const og = status === 200 ? withFrameLanguage(card, layer) : card;
+  const og = status === 200 ? withFrameFacts(card, layer) : card;
   if (wantsDocumentParts(res.req)) {
     serveDocumentParts(res, og, status, bootstrap, cacheControl, layer);
     return;
