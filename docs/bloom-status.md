@@ -43,8 +43,8 @@ Avisos:
 - ✅ Tirar para refrescar (nativo), impresiones y teclas j/k.
 - 🟡 Falta:
   - (hecho) volver a pulsar Home: en la web sube al principio si estabas abajo y, arriba, vuelve a leer la pestaña
-    del feed que tienes delante; en Android vuelve a leerla (`Tab.onReselect` de Bloom), pero aún no sube sola al
-    principio;
+    del feed que tienes delante; en Android igual: sube al principio y, ya arriba, vuelve a leerla (`Tab.onReselect`
+    y `TabScrollTargets` de Bloom, probado en el APK);
   - no hay error boundaries por post;
   - no hay `FeedUpdatePolicy` (pausar actualizaciones mientras lees, por columna del Deck);
   - no hay resaltado del hilo al pasar el ratón.
@@ -182,7 +182,9 @@ Avisos:
   (`WatchHistorySettings.bloom`).
 - 🟡 **Clips:**
   - (hecho) la burbuja de repost: tu avatar con la marca y «Add a thought…» (traducido), que abre la cita;
-  - falta el PiP en Android: el runtime Android de Bloom aún no tiene imagen en imagen (en la web sí funciona).
+  - (hecho) PiP en Android: al salir de la app con un reel o un vídeo de Watch sonando, flota en la ventana del
+    sistema (el `BloomPictureInPicture` de Bloom, probado en el Pixel); falta poner en esa ventana los botones de
+    reproducir y pausar (`usePipTransportActions` de la original).
 - ✅ Las pistas automáticas dicen «(automáticos)» tras su idioma, como el «generados automáticamente» de YouTube.
 - ❌ **Subtítulos automáticos (Kaana):** no están conectados; es una decisión pendiente (ver
   [Antes del lanzamiento](#lo-que-tienes-que-hacer-antes-del-lanzamiento)).
@@ -211,8 +213,8 @@ Avisos:
   - no está el bloqueo para cuentas supervisadas;
   - (hecho) «No me interesa» oculta la tendencia en todas las superficies durante la visita, como la
     original, que tampoco lo guardaba (`HiddenTrends.bloom`);
-  - (hecho) la página de tema tiene «Denunciar» (la hoja de denuncia, `reportedType: trend`) junto a Compartir;
-    falta el menú «…», que la original solo mostraba si el tema está en la tanda en vivo.
+  - (hecho) la página de tema tiene «Denunciar» (la hoja de denuncia, `reportedType: trend`) junto a Compartir, y
+    el menú «…» (No me interesa, Compartir) solo cuando el tema está en la tanda en vivo, como la original.
 - Commits:
   [`e1a8c84dc`](https://github.com/OxyHQ/Mention/commit/e1a8c84dc),
   [`b01c4109c`](https://github.com/OxyHQ/Mention/commit/b01c4109c).

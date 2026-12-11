@@ -20,8 +20,8 @@
 // drawn (bold white, shadowed, centred above the author's row; Bloom's `Video(…).onCaption`), in the reader's language when the reel has
 // it; the rail's Captions turns them off and on for every reel (`ClipsCaptions`, kept across launches).
 //
-// Not drawn yet: the repost bubble, and on Android the activity's picture in picture with its transport (`usePipTransportActions`):
-// Bloom's Android `Video` has no picture in picture yet.
+// On Android the reel in front floats in the system's picture in picture as the reader leaves the app (Bloom's `BloomPictureInPicture`,
+// from the same `.allowsPictureInPicture(active)`). Not drawn yet: the window's play and pause buttons (`usePipTransportActions`).
 
 import AppShell
 import Core
