@@ -406,7 +406,7 @@ mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados d
 - ~~La línea del autor repetía el handle~~ cuando la cuenta no tiene nombre («nate @nate»); «Reposted by» dice `@handle`.
 - ~~Contadores del perfil que desaparecían~~ sin dato: se dibujan las siete categorías, con «—».
 - ~~Seguidores y seguidos sin bio~~.
-- ~~Sin aviso de post restringido~~ en el detalle.
+- ~~Sin aviso de post restringido~~ ni ~~«Liked by…»~~ (`KnownLikersRow`) en el detalle.
 - Controles a mano pasados a `Button`/`Badge`: Mostrar/Ocultar del aviso de contenido, las píldoras de la nota de la comunidad,
   la píldora de una tendencia, «Te sigue», «Ver» de una comunidad, «más/menos» de un clip, «Cómo se relacionan estas
   tendencias», «Continuar en Mercaria», la gravedad de un bloqueo federado y el punto de no leído de una notificación.
@@ -416,7 +416,7 @@ mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados d
 - `bloom check` avisa ahora también de: `Text`/`Icon` pulsables dibujados como botón, nombres en filas sin `lines(…)` y cajas
   vacías o `Spacer()` con tamaño.
 
-Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`), «Liked by…» (`KnownLikersRow`), el
+Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`), el
 adjunto de podcast, el botón Seguir de cuentas de Mastodon/Bluesky en la búsqueda, el aviso «invita a tus contactos» de
 seguidores, las personas de la red de origen en «Me gusta»/«Reposts», los colores literales de las salas en directo y el toque
 en las marcas de editado y privado. Los títulos de `BaseWidget` y de Pokes son encabezados de sección (otro trabajo).
