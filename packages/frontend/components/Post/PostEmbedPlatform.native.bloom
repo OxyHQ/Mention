@@ -1,0 +1,3 @@
+// A playing provider's player stops once it has left the screen on Android and iOS (the original's native player, whose frame
+// callback tore the WebView down out of the viewport); the web's frame plays on, as the original's iframe did.
+let postEmbedStopsOffScreen = true

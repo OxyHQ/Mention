@@ -4,10 +4,15 @@
 // thumbnail, a dim scrim and the play button) over the title and the domain. A GIF draws inline
 // through Mention's media proxy, so it never calls its host.
 //
-// The player itself (an iframe on the web, a WebView in the app) and the reader's first-play consent
-// are the caller's (`embedPlayer`). Without one, the play button opens the address, never nothing.
+// The play button mounts the provider's player in place (`ExternalEmbedPlayer`: Bloom's `WebContent`, an iframe on the web and a
+// WebView in the app), so nothing external loads before the reader presses it. The reader's choice per provider is the viewer
+// settings' `externalEmbeds` (Settings › External media): `show` plays, `hide` draws the plain link card, and no choice yet asks
+// first (`EmbedConsentDialog`). A signed-out reader's choice has no settings to live in: it plays this once and is asked again.
 
 import Core
+import Session
+import SettingsAPI
+import ViewerSettings
 
 /// What an address plays as (`EmbedPlayerParams`).
 public struct ItemEmbed: Equatable {
@@ -346,6 +351,118 @@ func itemEmbedHeight(_ kind: String) -> Double {
   }
 }
 
+/// The reader's choice for a provider's player (`useExternalEmbedsStore`'s `prefs[source]`): `show`, `hide`, or none when
+/// they have not chosen.
+@MainActor func postEmbedPreference(_ source: String) -> String? {
+  ViewerSettings.shared.section("externalEmbeds")[source]?.string
+}
+
+/// Whether a link a provider plays is drawn as its player (`canEmbed`): not when the reader hid that provider.
+@MainActor public func postEmbedShown(_ embed: ItemEmbed) -> Bool { postEmbedPreference(embed.source) != "hide" }
+
+/// The consent's choice saved (`setManyPrefs`): every provider, or one, shown or hidden. Signed out there is nowhere to keep it.
+@MainActor func postEmbedChoose(_ patch: [String: JSONValue]) {
+  if !MentionSession.shared.signedIn { return }
+  Task {
+    do { try await ViewerSettings.shared.update("externalEmbeds", patch) } catch {}
+  }
+}
+
+/// First play of a provider the reader has not chosen for (`EmbedConsentDialog`): what it is hosted by and what external media
+/// means, then "Enable external media" (every provider), "Enable <provider> only", or "No thanks" (that provider hidden).
+struct PostEmbedConsent: View {
+  let source: String
+  /// The reader allowed it: the player starts.
+  let onAccept: () -> Void
+  let onClose: () -> Void
+
+  func showAll() {
+    var patch: [String: JSONValue] = [:]
+    for key in EXTERNAL_EMBED_SOURCES { patch[key] = String.encode("show") }
+    postEmbedChoose(patch)
+    onClose()
+    onAccept()
+  }
+
+  func showOne() {
+    postEmbedChoose([source: String.encode("show")])
+    onClose()
+    onAccept()
+  }
+
+  func hide() {
+    postEmbedChoose([source: String.encode("hide")])
+    onClose()
+  }
+
+  var body: some View {
+    let label = externalEmbedLabel(source)
+    VStack(alignment: .leading, spacing: .lg) {
+      Text(
+        String(
+          localized: "settings.externalMedia.consentBody",
+          args: ["source": label],
+          defaultValue: "This content is hosted by {source}. Do you want to enable external media?",
+        ),
+      )
+      .font("16")
+      .leading(.easy)
+      Admonition {
+        Text(
+          String(
+            localized: "settings.externalMedia.banner",
+            defaultValue: "External media may allow websites to collect information about you and your device. No information is sent or requested until you press the \"play\" button.",
+          ),
+        )
+      }
+      .style(.info)
+      VStack(alignment: .leading, spacing: .md) {
+        Button(String(localized: "settings.externalMedia.enableAll", defaultValue: "Enable external media"))
+        .style(.solid)
+        .size(.lg)
+        .frame(width: .full)
+        .onPress { showAll() }
+        Button(
+          String(localized: "settings.externalMedia.enableOne", args: ["source": label], defaultValue: "Enable {source} only"),
+        )
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.lg)
+        .frame(width: .full)
+        .onPress { showOne() }
+        Button(String(localized: "settings.externalMedia.noThanks", defaultValue: "No thanks"))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.lg)
+        .frame(width: .full)
+        .onPress { hide() }
+      }
+    }
+  }
+}
+
+/// The provider's player, playing (`ExternalEmbedPlayer`): its page in Bloom's `WebContent`, allowed to start at once (the
+/// reader pressed play), to play protected streams, to go full screen and picture in picture. Android asks it with the web
+/// origin as its referrer, as the original's WebView did (YouTube's player refuses a page asked with none).
+struct PostEmbedPlayer: View {
+  let embed: ItemEmbed
+  let title: String
+  /// Its page has loaded: the poster over it goes.
+  let onLoad: () -> Void
+
+  var body: some View {
+    if let address = URL.parse(embed.player) {
+      WebContent(
+        url: address,
+        permissions: [.autoplay, .encryptedMedia, .fullscreen, .pictureInPicture],
+        title: title,
+        onLoad: onLoad,
+        referrer: "\(mentionWebBase)/",
+      )
+    }
+  }
+}
+
 /// The player's frame before it plays (`ExternalEmbedPoster`): the thumbnail under a black scrim at
 /// 30%, and a 64 play button of black at 60%, its glyph 32 in white. Each layer is sized to the frame
 /// (`ratio` wide over tall, else `height` tall): a stack does not stretch one to its own height.
@@ -353,6 +470,8 @@ struct PostEmbedPoster: View, Equatable {
   let thumb: String?
   let ratio: Double?
   let height: Double
+  /// The player is mounting under it: Bloom's spinner in the button's place, and no press.
+  var loading: Bool = false
   let onPlay: () -> Void
 
   var body: some View {
@@ -364,32 +483,73 @@ struct PostEmbedPoster: View, Equatable {
         if let image = thumb { Image(image).contentFit(.cover).frame(width: .full, height: height) }
         ZStack {}.frame(width: .full, height: height).background(.black.opacity(0.3))
       }
-      ZStack { Icon(.playFill).size(.xxl).foregroundStyle(.white) }
-      .frame(width: "64", height: "64")
-      .background(.black.opacity(0.6))
-      .corner(.full)
+      if loading {
+        Loading().size(.lg).foreground(.white)
+      } else {
+        ZStack { Icon(.playFill).size(.xxl).foregroundStyle(.white) }
+        .frame(width: "64", height: "64")
+        .background(.black.opacity(0.6))
+        .corner(.full)
+      }
     }
     .alignment(.center)
     .frame(width: .full)
     .clipped()
-    .onPress { onPlay() }
+    .onPress { if !loading { onPlay() } }
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.thumb == b.thumb && a.ratio == b.ratio && a.height == b.height
+    a.thumb == b.thumb && a.ratio == b.ratio && a.height == b.height && a.loading == b.loading
   }
 }
 
 /// `PostAttachmentExternalEmbed`: a GIF inline at 16:9, else the player's frame over the title (15
-/// semibold, two lines) and the domain (12 muted); a card of 16 corners on the card fill.
+/// semibold, two lines) and the domain (12 muted); a card of 16 corners on the card fill. The play button plays it in place
+/// once the reader allowed the provider, and asks first when they have not chosen.
 struct PostEmbedCard: View, Equatable {
   let link: ItemLink
   let embed: ItemEmbed
-  /// The play button: the address opened (the inline player and its consent are not drawn yet).
-  var onOpen: () -> Void = {}
+
+  /// The player is mounted (`active`): nothing external is loaded before.
+  @State private var active = false
+  /// Its page has loaded since it was mounted.
+  @State private var loaded = false
+  @State private var asking = false
+
+  /// The player mounted, its page not loaded yet.
+  func startPlaying() {
+    loaded = false
+    active = true
+  }
+
+  /// The play button: the player, or the question first when the reader has not chosen for its provider.
+  func play() {
+    if postEmbedPreference(embed.source) == none {
+      asking = true
+    } else {
+      startPlaying()
+    }
+  }
+
+  /// The player and, until its page has loaded, the poster with the spinner over it (each layer sized to the frame).
+  func playing(_ ratio: Double?, _ title: String) -> View {
+    ZStack {
+      if let r = ratio {
+        PostEmbedPlayer(embed: embed, title: title, onLoad: { loaded = true }).frame(width: .full).aspectRatio(r)
+      } else {
+        PostEmbedPlayer(embed: embed, title: title, onLoad: { loaded = true }).frame(width: .full, height: itemEmbedHeight(embed.kind))
+      }
+      if !loaded {
+        PostEmbedPoster(thumb: link.image, ratio: ratio, height: itemEmbedHeight(embed.kind), loading: true, onPlay: {})
+      }
+    }
+    .frame(width: .full)
+    .onVisible(0.01) { visible in if !visible && postEmbedStopsOffScreen { active = false } }
+  }
 
   var body: some View {
     let host = (URL.parse(link.url)?.host ?? link.url).droppingPrefix("www.")
+    let ratio = itemEmbedAspect(embed.kind, thumb: link.image != none)
     VStack(alignment: .leading, spacing: .none) {
       if embed.isGif {
         Image(proxyExternalURL(embed.player))
@@ -397,12 +557,11 @@ struct PostEmbedCard: View, Equatable {
         .frame(width: .full)
         .aspectRatio(16.0 / 9.0)
       } else {
-        PostEmbedPoster(
-          thumb: link.image,
-          ratio: itemEmbedAspect(embed.kind, thumb: link.image != none),
-          height: itemEmbedHeight(embed.kind),
-          onPlay: onOpen,
-        )
+        if active {
+          playing(ratio, link.titled ? link.title : host)
+        } else {
+          PostEmbedPoster(thumb: link.image, ratio: ratio, height: itemEmbedHeight(embed.kind), onPlay: { play() })
+        }
         if !embed.hideDetails {
           VStack(alignment: .leading, spacing: .xs) {
             if link.titled {
@@ -414,6 +573,10 @@ struct PostEmbedCard: View, Equatable {
           .padding(.vertical, .sm)
         }
       }
+      // The first play's question, presented over the app (it takes no room in the card).
+      Dialog(PostEmbedConsent(source: embed.source, onAccept: { startPlaying() }, onClose: { asking = false }))
+      .title(String(localized: "settings.externalMedia.consentTitle", defaultValue: "External Media"))
+      .presented(Binding(get: asking, set: { on in asking = on }))
     }
     .frame(width: .full)
     .background(.card)

@@ -178,9 +178,9 @@ struct PostAttachmentsRow: View {
         let link = row.links[cell.link]
         // A link card's open is counted (anonymously, with the device's consent) without delaying it (`reportLinkClick`).
         if isSingleItem {
-          if let embed = row.embed {
-            // A link a provider plays (`primaryEmbedIndex`): its player's frame.
-            PostEmbedCard(link: link, embed: embed, onOpen: { openLink(link.url) })
+          if let embed = row.embed, postEmbedShown(embed) {
+            // A link a provider plays (`primaryEmbedIndex`): its player's frame, unless the reader hid that provider.
+            PostEmbedCard(link: link, embed: embed)
           } else {
             PostLinkCard(link: link, onPress: { openLink(link.url) })
           }
