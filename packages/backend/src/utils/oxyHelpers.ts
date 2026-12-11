@@ -36,7 +36,38 @@ export function createScopedOxyClient(req: RequestSafetyContext): OxyClient | un
     const connectionToken = req.mcp ? extractBearerToken(req.headers ?? {}) : undefined;
     return createServiceDelegatedOxyClient(delegatedUserId, connectionToken ?? undefined);
   }
-  return callerOxyUser(req);
+  const person = callerOxyUser(req);
+  const viewerId = req.user?.id;
+  if (!person || !viewerId) return person;
+  return personRelationsClient(
+    person,
+    getServiceOxyClient().actingFor(personActingFor(req, viewerId)),
+  );
+}
+
+/**
+ * A person's session as the privacy and graph reads see it: the four relation lists (blocked, restricted,
+ * following, followers) on Mention's own credential acting for the person, which Oxy's registry declares for
+ * Mention (`oxy:privacy` and `oxy:follows` read, ADR 0066); the reads Oxy derives from the session itself (the
+ * viewer graph, mutuals, follows of follows, the owner-only profile) on the person's client.
+ *
+ * Why the credential: those lists are read on nearly every signed-in request, and with the person's bearer each
+ * read was charged to the person's own Oxy budget, shared with everything the app itself asks Oxy. A reader who
+ * used Mention for a while spent it, Oxy answered 429, and the blocked/restricted half, which fails closed, made
+ * their replies 503. Acting for them, the reads are charged to Mention's service budget instead.
+ */
+function personRelationsClient(person: OxyUserClient, acting: OxyClient): OxyClient {
+  return {
+    users: person.users,
+    privacy: acting.privacy,
+    follows: {
+      following: (userId) => acting.follows.following(userId),
+      followers: (userId) => acting.follows.followers(userId),
+      viewerGraph: () => person.follows.viewerGraph(),
+      mutualIds: (params) => person.follows.mutualIds(params),
+      followsOfFollowsIds: (params) => person.follows.followsOfFollowsIds(params),
+    },
+  };
 }
 
 /**

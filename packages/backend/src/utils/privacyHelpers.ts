@@ -137,20 +137,31 @@ function isAuthContextError(error: unknown): boolean {
 }
 
 /**
- * An authenticated viewer privacy read was rejected upstream. Callers must
- * propagate this error: treating it as an empty relation set can disclose
- * blocked/restricted accounts.
+ * An authenticated viewer privacy read was rejected upstream (Oxy answered 401
+ * or 403). Callers must propagate this error: treating it as an empty relation
+ * set can disclose blocked/restricted accounts.
+ *
+ * It is an {@link ApiError} (503, `PRIVACY_CONTEXT_REJECTED`), so a handler that
+ * answers typed errors says "this service cannot answer now" instead of a bare
+ * 500: the lists are read on Mention's own credential acting for the person, so
+ * a refusal is Mention's authority to settle with Oxy, never the reader's fault,
+ * and never a reason to sign them out. `status` and `code` keep what Oxy said,
+ * for the log line.
  */
-export class OxyPrivacyAuthorizationError extends Error {
+export class OxyPrivacyAuthorizationError extends ApiError {
   readonly status?: number;
-  readonly code?: string;
+  readonly upstreamCode?: string;
   readonly listType: 'blocked' | 'restricted';
 
   constructor(listType: 'blocked' | 'restricted', upstreamError: unknown) {
-    super(`Oxy rejected the delegated ${listType} privacy context`);
+    super(
+      503,
+      `Oxy rejected the delegated ${listType} privacy context`,
+      'PRIVACY_CONTEXT_REJECTED',
+    );
     this.name = 'OxyPrivacyAuthorizationError';
     this.status = getErrorStatus(upstreamError);
-    this.code = getErrorCode(upstreamError);
+    this.upstreamCode = getErrorCode(upstreamError);
     this.listType = listType;
   }
 }

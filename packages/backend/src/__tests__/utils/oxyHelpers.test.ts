@@ -94,6 +94,45 @@ describe('request-scoped Oxy clients', () => {
   });
 
   /**
+   * A person's blocks, restrictions and follow lists are read on Mention's credential acting for them (ADR 0066),
+   * so they are charged to Mention's service budget and never to the person's own: on their bearer, a reader who
+   * used the app for a while got 429s and every reply a 503. What Oxy derives from the session itself stays theirs.
+   */
+  it("reads a person's relation lists on Mention's credential acting for them", async () => {
+    const acting = {
+      privacy: { blocked: vi.fn(async () => []), restricted: vi.fn(async () => []) },
+      follows: {
+        following: vi.fn(async () => ({ following: [] })),
+        followers: vi.fn(async () => ({ followers: [] })),
+        viewerGraph: vi.fn(),
+      },
+    };
+    serviceClient().actingFor.mockReturnValueOnce(acting as never);
+    const client = createScopedOxyClient({ accessToken: 'owner-token', user: { id: 'owner' } });
+    const person = lastUserClient() as unknown as {
+      bearer: string;
+      follows?: { viewerGraph: ReturnType<typeof vi.fn> };
+    };
+    person.follows = { viewerGraph: vi.fn(async () => ({ followingIds: [] })) };
+
+    await client?.privacy.blocked();
+    await client?.privacy.restricted();
+    await client?.follows.following('owner');
+    await client?.follows.followers('owner');
+    await client?.follows.viewerGraph();
+
+    expect(serviceClient().actingFor).toHaveBeenLastCalledWith({ accountId: 'owner' });
+    expect(acting.privacy.blocked).toHaveBeenCalledTimes(1);
+    expect(acting.privacy.restricted).toHaveBeenCalledTimes(1);
+    expect(acting.follows.following).toHaveBeenCalledWith('owner');
+    expect(acting.follows.followers).toHaveBeenCalledWith('owner');
+    // The viewer graph is the session's own read: on the person's client, never the service's.
+    expect(person.bearer).toBe('owner-token');
+    expect(person.follows.viewerGraph).toHaveBeenCalledTimes(1);
+    expect(acting.follows.viewerGraph).not.toHaveBeenCalled();
+  });
+
+  /**
    * Only what the auth middleware verified (`req.accessToken`) is a session. A
    * raw `Authorization` header the optional mount refused — or never saw — is
    * not one, so no user client is built from it.
