@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   following: vi.fn(),
   /** The authors Oxy lets the reader see. `undefined` = all of them. */
   hiddenProfiles: new Set<string>(),
+  /** Oxy cannot decide profile access (an outage, a refusal). */
+  profileAccessDown: false,
   createPost: vi.fn(),
   /** The posts each reader may read, as `loadReadablePosts` would hydrate them, by id. */
   readablePosts: new Map<string, { id: string; visibility: string; readers?: Set<string> }>(),
@@ -39,8 +41,11 @@ vi.mock('../../utils/oxyHelpers', async () => ({
 
 vi.mock('../../utils/privacyHelpers', () => ({
   getFollowingIds: (viewerId: string) => mocks.following(viewerId),
-  profilesVisibleTo: async (_requester: unknown, ids: readonly string[]) =>
-    new Set(ids.filter((id) => !mocks.hiddenProfiles.has(id))),
+  profilesVisibleTo: async (_requester: unknown, ids: readonly string[]) => {
+    if (mocks.profileAccessDown)
+      throw new Error('HTTP 503: profile access could not be determined');
+    return new Set(ids.filter((id) => !mocks.hiddenProfiles.has(id)));
+  },
 }));
 
 vi.mock('../../utils/push', () => ({
@@ -131,6 +136,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.hiddenProfiles.clear();
+  mocks.profileAccessDown = false;
   mocks.readablePosts.clear();
   mocks.getUsersByIds.mockImplementation(async (ids: string[]) =>
     ids.map((id) => ({ id, username: id.slice(4, 12), name: { displayName: id } })),
@@ -369,6 +375,22 @@ describe('GET /stories/users/:userId', () => {
     expect(seen.body.stories.items).toHaveLength(1);
     const unseen = await request(makeApp(stranger)).get(`/users/${author}`).expect(200);
     expect(unseen.body.stories).toBeNull();
+  });
+});
+
+describe('when Oxy cannot decide who may see a profile', () => {
+  it("answers no stories of others instead of a 500, and the reader's own still", async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    await postStory(author);
+    await postStory(reader);
+    mocks.following.mockResolvedValue([author]);
+    mocks.profileAccessDown = true;
+
+    const person = await request(makeApp(reader)).get(`/users/${author}`).expect(200);
+    expect(person.body.stories).toBeNull();
+    const tray = await request(makeApp(reader)).get('/tray').expect(200);
+    expect(tray.body.users.map((user: { user: { id: string } }) => user.user.id)).toEqual([reader]);
   });
 });
 

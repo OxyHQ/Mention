@@ -155,7 +155,7 @@ export async function visibleStories(
     (row) => row.oxyUserId !== reader.viewerId && row.audience === 'followers',
   );
   const [profileVisible, closeFriendOf, following] = await Promise.all([
-    profilesVisibleTo(safetyRequesterFor(reader.req), others),
+    visibleProfiles(reader, others),
     rows.some((row) => row.audience === 'close_friends')
       ? closeFriendOwnersOf(reader.viewerId, others)
       : Promise.resolve(new Set<string>()),
@@ -168,6 +168,24 @@ export async function visibleStories(
     if (row.audience === 'close_friends') return closeFriendOf.has(row.oxyUserId);
     return true;
   });
+}
+
+/**
+ * The authors among `others` whose profile the reader may see, by Oxy's decision; none when Oxy cannot decide.
+ * A story is an addition to a profile, the tray or a highlight, never what the page is: a decision that could not be
+ * made hides those authors' stories (fail closed: nothing is shown that Oxy did not allow) and the page answers as
+ * it would with no stories, instead of a 500 that took the profile's ring and the whole tray with it.
+ */
+async function visibleProfiles(reader: StoryReader, others: string[]): Promise<Set<string>> {
+  try {
+    return await profilesVisibleTo(safetyRequesterFor(reader.req), others);
+  } catch (error) {
+    logger.warn('[Stories] Profile access unavailable; hiding the stories it would decide', {
+      authors: others.length,
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return new Set<string>();
+  }
 }
 
 /** One story the reader may see, or a 404 (a story they may not see does not exist for them). */
