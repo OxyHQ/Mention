@@ -1,13 +1,56 @@
 // The list of who liked or reposted a post (`components/Post/EngagementList.bloom`, the content of the engagement panel): the screen's title ("Likes",
 // "Reposts") and the accounts a page at a time (the next one half a viewport before the end), over eight skeleton rows while the first loads and
 // two while the next does. A failed first page is an error with "Try again", never an empty list (the endpoints need a session: signed out they
-// answer 401 and the original shows the same error); a post nobody liked is "No likes yet". A person opens through `onProfile`. The Follow button
-// of each row (the session's) and the people the post's own network lists (`useOriginPeople`) are not drawn yet.
+// answer 401 and the original shows the same error); a post nobody liked is "No likes yet". A person opens through `onProfile`. Once the list Mention
+// holds is complete, the people an imported post's own network lists are read after it (`useOriginPeople`, `GET /posts/:id/<kind>/origin`): one
+// Oxy holds is a row like any other, one only their network knows opens by resolving them (`GET /federation/resolve`) and follows through
+// `ExternalActorFollowButton`; a list that network does not share, cannot give just now, or gives only in part says so at the foot.
 
 import Cards
 import Core
 import Profile
+import Search
+import Session
 import MentionTypes
+
+/// One person an imported post's own network lists (`PostOriginPerson`): their key there, their `user@domain`, what resolving takes, and
+/// the account Oxy already holds for them, if any.
+public struct EngagementOriginPerson: Codable, Equatable {
+  public let key: String
+  public let handle: String
+  public let resolve: String
+  public var displayName: String? = none
+  public var avatar: String? = none
+  public var user: PostUser? = none
+}
+
+/// A page of `GET /posts/:id/<kind>/origin` (`PostOriginPeopleResponse`).
+public struct EngagementOriginPage: Codable, Equatable {
+  public var status: String = "none"
+  public var people: [EngagementOriginPerson] = []
+  public var nextCursor: String? = none
+  public var truncated: Bool? = none
+}
+
+/// A row of the list: an account Mention holds, or somebody only the post's own network knows.
+public struct EngagerRow: Equatable {
+  public let key: String
+  public var user: PostUser? = none
+  public var person: EngagementOriginPerson? = none
+}
+
+/// The rows: the accounts Mention holds, then whoever the post's own network adds that is not already among them.
+public func engagerRows(_ users: [PostUser], _ listed: [EngagementOriginPerson]) -> [EngagerRow] {
+  var rows = users.map { EngagerRow(key: $0.id, user: $0) }
+  for person in listed {
+    if let user = person.user {
+      if !rows.contains(where: { $0.key == user.id }) { rows.append(EngagerRow(key: user.id, user: user)) }
+    } else if !rows.contains(where: { $0.key == person.key }) {
+      rows.append(EngagerRow(key: person.key, person: person))
+    }
+  }
+  return rows
+}
 
 /// Placeholder rows painted while the first page of engagers loads (`SKELETON_ROW_COUNT`).
 let ENGAGEMENT_SKELETON_ROWS = 8
@@ -17,6 +60,8 @@ public struct EngagementScreen: View {
   /// `likes` or `reposts`.
   let kind: String
   var onProfile: (PostUser) -> Void = { _ in }
+  /// A person only their network knew, opened by the handle resolving them gave.
+  var onHandle: (String) -> Void = { _ in }
 
   @Environment(\.profileClient) private var client
   @State private var users: [PostUser] = []
@@ -28,6 +73,17 @@ public struct EngagementScreen: View {
   @State private var loadingMore: Bool = false
   /// A failed first page is an error, not an empty list: "No likes yet" under a counter that says otherwise reads as lost data.
   @State private var failed: Bool = false
+  /// The post's own network can add to the list, and what it added so far.
+  @State private var hasOrigin: Bool = false
+  @State private var originPeople: [EngagementOriginPerson] = []
+  /// `idle`, `loading`, `ok` (more pages may follow), `done`, `not-exposed`, `unavailable`.
+  @State private var originStatus: String = "idle"
+  @State private var originNext: String? = none
+  @State private var originTruncated: Bool = false
+  /// A listed person being resolved to open them.
+  @State private var opening: String? = none
+  @Environment(\.locale) private var locale
+
   func title() -> String {
     if kind == "likes" { return String(localized: "post.likesTitle", defaultValue: "Likes") }
     return String(localized: "post.repostsTitle", defaultValue: "Reposts")
@@ -40,17 +96,93 @@ public struct EngagementScreen: View {
     hasMore = false
     failed = false
     loading = true
+    hasOrigin = false
+    originPeople = []
+    originStatus = "idle"
+    originNext = none
+    originTruncated = false
+  }
+
+  /// A page of the people the post's own network lists, after `originNext`: asked once the list Mention holds is complete.
+  func readOrigin() async {
+    if originStatus == "loading" || originStatus == "done" { return }
+    let cursor = originNext
+    originStatus = "loading"
+    var query: [String: String] = [:]
+    if let c = cursor { query = query.setting("cursor", c) }
+    guard let page = try? await client.get("/posts/\(postId)/\(kind)/origin", as: EngagementOriginPage.self, query: query) else {
+      originStatus = "unavailable"
+      return
+    }
+    originPeople = originPeople + page.people
+    originTruncated = page.truncated ?? false
+    originNext = page.nextCursor
+    if page.status == "not-exposed" || page.status == "unavailable" {
+      originStatus = page.status
+    } else {
+      originStatus = page.status == "ok" && page.nextCursor != none ? "ok" : "done"
+    }
+  }
+
+  /// A listed person opened: resolved to the account opening them creates, then their profile.
+  func openPerson(_ person: EngagementOriginPerson) {
+    if opening != none { return }
+    opening = person.key
+    Task {
+      let found = await resolveExternalActor(MentionSession.shared.client(language: locale.identifier), person.resolve)
+      opening = none
+      if let actor = found {
+        onHandle(actor.handle)
+      } else {
+        toast.error(String(localized: "post.engagement.openFailed", defaultValue: "Couldn't open this profile"))
+      }
+    }
+  }
+
+  /// The foot: the next page's skeleton, or what the post's own network could not give.
+  func footer() -> View {
+    let awaitingOrigin = hasOrigin && !hasMore && (originStatus == "idle" || originStatus == "loading")
+    if loadingMore || (!users.isEmpty && awaitingOrigin) {
+      ProfileCardSkeletonList(count: 2, showFollowButton: true)
+    } else {
+      let note: String? = !hasOrigin || hasMore ? none : originStatus == "not-exposed" ? String(
+        localized: "post.engagement.originPartial",
+        defaultValue: "This network doesn't share the full list, so some people may be missing.",
+      ) : originStatus == "unavailable" ? String(
+        localized: "post.engagement.originUnavailable",
+        defaultValue: "Couldn't load people from other networks.",
+      ) : originTruncated && originStatus == "done" ? String(
+        localized: "post.engagement.originTruncated",
+        defaultValue: "Only some of the people are shown.",
+      ) : none
+      VStack(alignment: .center, spacing: .sm) {
+        if let said = note {
+          Text(said).textAlign(.center).font(.md).foregroundStyle(.muted)
+          if originStatus == "unavailable" {
+            Button(String.common(.retry)).style(.subtle).tint(.neutral).onPress {
+              originStatus = "idle"
+              Task { await readOrigin() }
+            }
+          }
+        }
+      }
+      .padding(.all, note == none ? .none : .lg)
+    }
   }
 
   /// A page of the list after `cursor` (none: the first). A read the screen moved on from (another post, or the same list read
   /// again) is cancelled and leaves the state alone.
   func read(_ cursor: String?) async {
     if cursor != none { loadingMore = true }
+    let originBefore = hasOrigin
+    var complete = false
     do {
       let page = try await postEngagersPage(client, postId, kind, after: cursor)
       users = cursor == none ? page.users : users + page.users
       next = page.nextCursor
       hasMore = page.hasMore
+      if cursor == none { hasOrigin = page.origin }
+      complete = !page.hasMore && (cursor == none ? page.origin : originBefore)
     } catch {
       if isCancelled(error) { return }
       // A failed later page keeps the rows already shown.
@@ -58,10 +190,17 @@ public struct EngagementScreen: View {
     }
     loading = false
     loadingMore = false
+    // The list Mention holds is complete: the post's own network is asked for the rest at once (`useOriginPeople`'s `enabled`).
+    if complete { await readOrigin() }
   }
 
   /// The end is near: the next page, once, while there is one.
   func loadMore() {
+    // The list Mention holds is complete: what the post's own network adds, a page at a time.
+    if !loading && !failed && !hasMore && hasOrigin {
+      if originStatus == "idle" || originStatus == "ok" { Task { await readOrigin() } }
+      return
+    }
     if loading || loadingMore || !hasMore { return }
     guard let cursor = next else { return }
     Task { await read(cursor) }
@@ -69,7 +208,7 @@ public struct EngagementScreen: View {
 
   /// What a list with no rows draws (`empty()`): the skeleton, the failure with "Try again", or "No likes yet".
   func empty() -> View {
-    if loading {
+    if loading || (hasOrigin && (originStatus == "idle" || originStatus == "loading")) {
       ProfileCardSkeletonList(count: ENGAGEMENT_SKELETON_ROWS, showFollowButton: true)
     } else if failed {
       EmptyState(
@@ -96,33 +235,46 @@ public struct EngagementScreen: View {
 
   var body: some View {
     VirtualList(
-      users,
+      engagerRows(users, originPeople),
       { entry in
-        let user = entry.item
-        ProfileCard(
-          profile: ProfileCardData(
-            id: user.id,
-            username: user.username,
-            displayName: user.name.displayName,
-            avatar: user.avatar,
-            trustScore: user.trustScore,
-            isFederated: user.isFederated,
-            kind: user.kind?.rawValue,
-            instance: user.instance,
-          ),
-          onPress: { onProfile(user) },
-          showFollowButton: true,
-          size: "sm",
-        )
+        let row = entry.item
+        if let user = row.user {
+          ProfileCard(
+            profile: ProfileCardData(
+              id: user.id,
+              username: user.username,
+              displayName: user.name.displayName,
+              avatar: user.avatar,
+              trustScore: user.trustScore,
+              isFederated: user.isFederated,
+              kind: user.kind?.rawValue,
+              instance: user.instance,
+            ),
+            onPress: { onProfile(user) },
+            showFollowButton: true,
+          )
+        } else if let person = row.person {
+          // Somebody only the post's own network knows (`OriginPersonRow`): opened by resolving them, followed the same way.
+          ProfileCard(
+            profile: ProfileCardData(
+              id: person.key,
+              username: person.handle,
+              displayName: person.displayName,
+              avatar: person.avatar,
+              isFederated: true,
+              instance: person.handle.components(separatedBy: "@").last ?? person.handle,
+            ),
+            onPress: { openPerson(person) },
+            accessory: opening == person.key ? Loading().size(.sm) : ExternalActorFollowButton(
+              actor: ExternalActor(network: "", externalId: person.resolve, handle: person.resolve),
+            ),
+          )
+        }
       },
     )
-    .itemKey { user, _ in user.id }
+    .itemKey { row, _ in row.key }
     .onEndReached({ loadMore() }, 0.5)
-    .footerContent(
-      loadingMore ? ProfileCardSkeletonList(count: 2, showFollowButton: true) : VStack(
-        spacing: .none,
-      ) {},
-    )
+    .footerContent(footer())
     .emptyState(empty())
     .frame(width: .full)
     .topToolbar(TopToolbar(title()).presentation(.floating).inPage())

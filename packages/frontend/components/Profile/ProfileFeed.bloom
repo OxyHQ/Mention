@@ -289,6 +289,8 @@ public struct EngagersPage {
   public var users: [PostUser] = []
   public var nextCursor: String? = none
   public var hasMore: Bool = false
+  /// The post's own network can add people to this list (`origin`, `GET /posts/:id/<kind>/origin`).
+  public var origin: Bool = false
 }
 
 public func postEngagersPage(
@@ -307,6 +309,7 @@ public func postEngagersPage(
   }
   page.hasMore = body.object?["hasMore"]?.bool ?? false
   page.nextCursor = page.hasMore ? body.object?["nextCursor"]?.string : none
+  page.origin = body.object?["origin"]?.bool ?? false
   return page
 }
 

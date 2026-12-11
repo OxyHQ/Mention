@@ -6,6 +6,6 @@ struct Likes: View {
   let id: String
 
   var body: some View {
-    EngagementScreen(postId: id, kind: "likes", onProfile: { user in push(href: personAddress(user)) })
+    EngagementScreen(postId: id, kind: "likes", onProfile: { user in push(href: personAddress(user)) }, onHandle: { handle in push(href: "/@\(handle)") })
   }
 }

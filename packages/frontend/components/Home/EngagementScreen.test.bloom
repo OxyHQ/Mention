@@ -1,0 +1,17 @@
+import Home
+import MentionTypes
+
+func engager(_ id: String) -> PostUser {
+  try! PostUser.decode(try! JSON.parse("{\"id\":\"\(id)\",\"username\":\"\(id)\",\"name\":{}}"), "PostUser")
+}
+
+test("the post's own network adds who Mention does not hold yet: a held account once, a listed person by their key") {
+  let held = engager("a")
+  let listed = [
+    EngagementOriginPerson(key: "did:x", handle: "x@bsky.social", resolve: "x.bsky.social"),
+    EngagementOriginPerson(key: "did:a", handle: "a@m.social", resolve: "a@m.social", user: held),
+  ]
+  let rows = engagerRows([held], listed)
+  #expect(rows.map { $0.key } == ["a", "did:x"])
+  #expect(rows[1].person?.resolve == "x.bsky.social")
+}
