@@ -3,6 +3,7 @@
 // (Mention's live is an audio room: no camera runs), a title to add over it and who may speak in a row of pills, and the live button
 // at its foot; under the card the makers' carousel. Going live hands the setup to Live Rooms, which creates and starts the room and
 // opens its page.
+// bloom:allow B0525 the camera's own close over its 9:16 card, as the other camera modes draw it, not a sheet's close
 
 import Core
 import Session
