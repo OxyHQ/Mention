@@ -982,7 +982,6 @@ struct ProfileListCell: View {
     } else if item.upload {
       // VideosGrid's `gridHeader` on the reader's own profile: Upload video at the end, 12 above it (the first row keeps the 12 under).
       HStack(alignment: .center, spacing: .none) {
-        Spacer()
         Button(String(localized: "videos.upload", defaultValue: "Upload video"))
           .style(.outline)
           .tint(.neutral)
@@ -990,6 +989,7 @@ struct ProfileListCell: View {
           .testID("profile-upload-video")
           .onPress { onPlace("/video-upload") }
       }
+      .justify(.end)
       .frame(width: .full)
       .padding(.horizontal, .md)
       .padding(.top, .md)

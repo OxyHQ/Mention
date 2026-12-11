@@ -85,11 +85,13 @@ struct FeaturedRoomSkeleton: View {
         for index in 0..<3 { Skeleton("circle").frame(width: SK_36, height: SK_36).id(index) }
       }
       HStack(alignment: .center, spacing: .sm) {
-        Skeleton("circle").frame(width: SK_20, height: SK_20)
-        Skeleton("box").frame(width: SK_120, height: SK_13).corner("6")
-        VStack {}.grow()
+        HStack(alignment: .center, spacing: .sm) {
+          Skeleton("circle").frame(width: SK_20, height: SK_20)
+          Skeleton("box").frame(width: SK_120, height: SK_13).corner("6")
+        }
         Skeleton("box").frame(width: SK_64, height: SK_28).corner(.full)
       }
+      .justify(.between)
       .frame(width: .full)
     }
     .padding(.all, .md)
