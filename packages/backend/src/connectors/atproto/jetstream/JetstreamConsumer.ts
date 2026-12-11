@@ -15,22 +15,38 @@
  * The full post stream is ~70 events/s (~65 KB/s), which is cheap to read and
  * discard.
  *
- * ## The cursor only covers work that is done
+ * ## The cursor only covers work that is done, and always moves
  *
  * Frames are parsed as they arrive; commits for a handled collection are queued
  * and handed to the handlers every `flushIntervalMs`, in stream order, grouped
- * by collection, the handlers called in the order they were given. After a batch has been handled, the cursor of the newest frame
- * received before the batch was taken is the resume position, saved at most
- * every `cursorSaveIntervalMs` and on stop. A handler that throws (the AppView
- * down, the database unreachable) does not advance it: the connection is
- * dropped and re-opened from the last good cursor, so the batch is delivered
- * again instead of being lost. That is also the backpressure: a queue that
- * outgrows `maxPendingCommits` reconnects rather than growing.
+ * by collection, the handlers called in the order they were given. After a
+ * batch has been handled, the cursor of the newest frame received before the
+ * batch was taken is the resume position, saved at most every
+ * `cursorSaveIntervalMs` and on stop.
  *
- * Reconnects back off exponentially (`reconnect*` options), reset once a
- * connection has stayed up, and move to the next of the `endpoints` each time,
- * so one degraded Jetstream instance is left behind (the timestamp cursor is
- * valid on every instance).
+ * One event can never hold the stream. A handler that throws on a batch is
+ * called again one commit at a time, so the rest of the batch is stored; a
+ * commit that still throws is retried in place with a backoff, up to
+ * `maxEventAttempts` attempts, and then dead-lettered: logged as an error with
+ * its did, collection, rkey and `time_us`, counted in
+ * `jetstream_dead_letter_total`, offered to the handler's `skipped` hook, and
+ * passed. Until 2026-12 a throw dropped the connection and replayed the batch
+ * from the last cursor, without a bound: an event that always fails (a follow
+ * batch holding the same edge twice failed its `ON CONFLICT` write every time)
+ * replayed forever and the cursor never moved again.
+ *
+ * Nothing received is ever thrown away. A queue that reaches
+ * `maxPendingCommits` pauses the stream (closes the connection) until it is
+ * handled, and resumes after the newest frame received, at once and on the same
+ * instance; a dropped connection resumes there too. Until 2026-12 both dropped
+ * the queue and replayed it after an exponential backoff that never reset, so
+ * a stream that fell more than a minute behind (a deploy, an outage) advanced
+ * a few seconds of stream time a minute and never caught up.
+ *
+ * Reconnects after a close or a stall back off exponentially (`reconnect*`
+ * options), reset once a connection has stayed up, and move to the next of the
+ * `endpoints` each time, so one degraded Jetstream instance is left behind (the
+ * timestamp cursor is valid on every instance).
  *
  * ## A stream that falls behind live is a dead stream
  *
@@ -43,9 +59,15 @@
  * cannot keep pace with real time will never catch up, and is reconnected
  * elsewhere. The post collection is always subscribed, so a healthy stream is
  * never quiet for minutes.
+ *
+ * Whatever the cause, how far the handled cursor is behind live is published
+ * every tick as `jetstream_lag_seconds`, and past `maxLagMs` (the lag at which
+ * `health.ts` calls the stream unhealthy) an error is logged once a minute
+ * until it catches up.
  */
 
 import { logger } from '../../../utils/logger';
+import { metrics } from '../../../utils/metrics';
 import { type JetstreamCommit, parseFrame, subscribeUrl } from './protocol';
 import { backoffDelayMs } from '../../../utils/backoff';
 
@@ -54,13 +76,18 @@ import { backoffDelayMs } from '../../../utils/backoff';
  * collection — creates, updates and deletes, from every account — in stream
  * order, and decides itself which are relevant. Delivery is at-least-once, so a
  * handler must be idempotent on `commit.uri`. Throwing makes the consumer
- * re-deliver the batch later; a handler should throw only for a failure that may
- * pass.
+ * retry the commits one at a time, a few times; a handler should throw only for
+ * a failure that may pass.
  */
 export interface JetstreamCollectionHandler {
   /** The record collection's NSID, e.g. `app.bsky.feed.post`. */
   readonly collection: string;
   handle(commits: readonly JetstreamCommit[]): Promise<void>;
+  /**
+   * The commits given up on after every attempt failed (dead-lettered), so the
+   * handler can leave a way back for them. Best-effort: a throw is logged.
+   */
+  skipped?(commits: readonly JetstreamCommit[]): Promise<void>;
 }
 
 /** The durable resume position. */
@@ -108,6 +135,13 @@ export interface JetstreamConsumerOptions {
   stallWindowMs?: number;
   reconnectBaseMs?: number;
   reconnectMaxMs?: number;
+  /** Attempts one commit gets, alone, before it is dead-lettered. */
+  maxEventAttempts?: number;
+  /** The backoff between those attempts. */
+  retryBaseMs?: number;
+  retryMaxMs?: number;
+  /** A handled cursor further behind live than this is an alert. */
+  maxLagMs?: number;
 }
 
 const DEFAULTS = {
@@ -118,6 +152,12 @@ const DEFAULTS = {
   stallWindowMs: 2 * 60_000,
   reconnectBaseMs: 1_000,
   reconnectMaxMs: 60_000,
+  // 2 + 4 + 8 + 16 s: a blip of the AppView, Oxy or the database passes; an
+  // event that fails for half a minute alone is not going to pass.
+  maxEventAttempts: 5,
+  retryBaseMs: 2_000,
+  retryMaxMs: 30_000,
+  maxLagMs: 5 * 60_000,
 };
 
 /** How long {@link JetstreamConsumer.stop} waits for an in-flight batch. */
@@ -125,6 +165,32 @@ const STOP_DRAIN_MS = 5_000;
 
 /** A connection that stayed up this long resets the reconnect backoff. */
 const STABLE_CONNECTION_MS = 60_000;
+
+/** How often the behind-live error is repeated while it lasts. */
+const LAG_ALERT_EVERY_MS = 60_000;
+
+/** The batch stopped part-way because the consumer is stopping: the cursor stays. */
+class StoppedError extends Error {}
+
+/** The error's class, and its SQLSTATE when it is a database error, e.g. `PostgresError.21000`. */
+export function errorClass(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  const cause = (error as { cause?: unknown }).cause;
+  const code =
+    (error as { code?: unknown }).code ??
+    (cause && typeof cause === 'object' ? (cause as { code?: unknown }).code : undefined);
+  const name = error.name && error.name !== 'Error' ? error.name : error.constructor.name;
+  return typeof code === 'string' && code.length > 0 ? `${name}.${code}` : name;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** One commit, as the dedupe at a resume point compares it. */
+function commitKey(commit: JetstreamCommit): string {
+  return `${commit.cursor} ${commit.operation} ${commit.uri} ${commit.cid ?? ''}`;
+}
 
 export class JetstreamConsumer {
   private readonly handlers: ReadonlyMap<string, JetstreamCollectionHandler>;
@@ -142,15 +208,23 @@ export class JetstreamConsumer {
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private flushTimer: ReturnType<typeof setInterval> | undefined;
+  /** The stream is closed until the queue is handled (backpressure). */
+  private paused = false;
 
   private pending: JetstreamCommit[] = [];
-  /** The newest frame received on the current connection. */
+  /** The newest frame received: everything up to here is queued or for no handler. */
   private receivedCursor: number | undefined;
+  /**
+   * The commits at the cursor a connection resumed from, which Jetstream sends
+   * again (its cursor is inclusive) while they may still be queued.
+   */
+  private resumeBoundary: { cursor: number; keys: Set<string> } | undefined;
   /** Everything up to here has been handled. */
   private handledCursor: number | undefined;
   private savedCursor: number | undefined;
   private savedAt = 0;
   private flushing: Promise<void> | undefined;
+  private lagAlertAt: number | undefined;
 
   constructor(options: JetstreamConsumerOptions) {
     const handlers = new Map<string, JetstreamCollectionHandler>();
@@ -209,16 +283,28 @@ export class JetstreamConsumer {
     return this.flushing;
   }
 
+  /** Where the next connection starts: after everything received, else after what was handled. */
+  private resumeCursor(): number | undefined {
+    return this.receivedCursor ?? this.handledCursor;
+  }
+
   private connect(): void {
-    if (!this.running) return;
+    if (!this.running || this.connection) return;
     const generation = ++this.generation;
-    this.pending = [];
-    this.receivedCursor = undefined;
+    this.paused = false;
     this.openedAt = undefined;
-    this.stallCheck = { at: Date.now(), cursor: undefined };
+    const cursor = this.resumeCursor();
+    this.stallCheck = { at: Date.now(), cursor: this.receivedCursor };
+    this.resumeBoundary =
+      cursor === undefined
+        ? undefined
+        : {
+            cursor,
+            keys: new Set(this.pending.filter((commit) => commit.cursor === cursor).map(commitKey)),
+          };
     const endpoint = this.options.endpoints[this.endpointIndex % this.options.endpoints.length];
-    const url = subscribeUrl(endpoint, [...this.handlers.keys()], this.handledCursor);
-    logger.info('[jetstream] connecting', { endpoint, resumes: this.handledCursor !== undefined });
+    const url = subscribeUrl(endpoint, [...this.handlers.keys()], cursor);
+    logger.info('[jetstream] connecting', { endpoint, resumes: cursor !== undefined });
     this.connection = this.transport.connect(url, {
       onOpen: () => {
         if (generation === this.generation) this.openedAt = Date.now();
@@ -227,7 +313,7 @@ export class JetstreamConsumer {
         if (generation === this.generation) this.receive(text);
       },
       onClose: (code, reason) => {
-        if (generation === this.generation) this.disconnected(code, reason);
+        if (generation === this.generation) this.disconnected(code, reason, 'closed');
       },
     });
   }
@@ -236,12 +322,12 @@ export class JetstreamConsumer {
     const frame = parseFrame(text);
     switch (frame.kind) {
       case 'commit': {
-        this.receivedCursor = frame.commit.cursor;
-        if (!this.handlers.has(frame.commit.collection)) return;
-        this.pending.push(frame.commit);
-        if (this.pending.length > this.options.maxPendingCommits) {
-          this.reconnect('handlers are falling behind');
-        }
+        const { commit } = frame;
+        if (this.isResentAtResume(commit)) return;
+        this.receivedCursor = commit.cursor;
+        if (!this.handlers.has(commit.collection)) return;
+        this.pending.push(commit);
+        if (this.pending.length >= this.options.maxPendingCommits) this.pause();
         return;
       }
       case 'info':
@@ -257,35 +343,125 @@ export class JetstreamConsumer {
     }
   }
 
+  /** A commit at the resume cursor that is already queued (Jetstream's cursor is inclusive). */
+  private isResentAtResume(commit: JetstreamCommit): boolean {
+    const boundary = this.resumeBoundary;
+    if (!boundary) return false;
+    if (commit.cursor > boundary.cursor) {
+      this.resumeBoundary = undefined;
+      return false;
+    }
+    return commit.cursor === boundary.cursor && boundary.keys.delete(commitKey(commit));
+  }
+
   private async runFlush(): Promise<void> {
     const batch = this.pending;
     const upTo = this.receivedCursor;
-    const generation = this.generation;
     this.pending = [];
+    const byCollection = new Map<string, JetstreamCommit[]>();
+    for (const commit of batch) {
+      const group = byCollection.get(commit.collection);
+      if (group) group.push(commit);
+      else byCollection.set(commit.collection, [commit]);
+    }
     try {
-      const byCollection = new Map<string, JetstreamCommit[]>();
-      for (const commit of batch) {
-        const group = byCollection.get(commit.collection);
-        if (group) group.push(commit);
-        else byCollection.set(commit.collection, [commit]);
-      }
       // In handler order, so a collection can rely on an earlier one's writes.
       for (const [collection, handler] of this.handlers) {
         const commits = byCollection.get(collection);
-        if (commits) await handler.handle(commits);
+        if (commits) await this.handleGroup(handler, commits);
       }
-    } catch (err) {
-      logger.warn('[jetstream] handler failed; replaying from the last cursor', {
-        error: err instanceof Error ? err.message : String(err),
-      });
-      // Only the connection this batch came from: anything it queued since is
-      // after the failure and must be replayed too.
-      if (generation === this.generation) this.reconnect('handler failed');
+    } catch (error) {
+      if (!(error instanceof StoppedError)) throw error;
+      // Stopping: the batch was not finished, so the cursor stays and it comes again.
       return;
     }
     // Everything received up to `upTo` was either in this batch or for no handler.
     if (upTo !== undefined) this.handledCursor = upTo;
     await this.saveCursor(false);
+  }
+
+  /**
+   * One collection's commits of a batch. Whole first; if that throws, one at a
+   * time, so a poison commit fails alone; a commit that keeps failing is retried
+   * with a backoff and then dead-lettered. Never throws but to stop.
+   */
+  private async handleGroup(
+    handler: JetstreamCollectionHandler,
+    commits: readonly JetstreamCommit[],
+  ): Promise<void> {
+    try {
+      await handler.handle(commits);
+      return;
+    } catch (error) {
+      logger.warn('[jetstream] handler failed; handling its batch one event at a time', {
+        collection: handler.collection,
+        commits: commits.length,
+        errorClass: errorClass(error),
+        error: errorMessage(error),
+      });
+    }
+
+    let failing: Array<{ commit: JetstreamCommit; error: unknown }> = [];
+    for (let attempt = 1; attempt <= this.options.maxEventAttempts; attempt++) {
+      const round = attempt === 1 ? commits : failing.map(({ commit }) => commit);
+      if (attempt > 1) {
+        await this.wait(
+          backoffDelayMs(attempt - 2, {
+            baseMs: this.options.retryBaseMs,
+            maxMs: this.options.retryMaxMs,
+          }),
+        );
+      }
+      failing = [];
+      for (const commit of round) {
+        if (!this.running) throw new StoppedError();
+        try {
+          await handler.handle([commit]);
+        } catch (error) {
+          failing.push({ commit, error });
+        }
+      }
+      if (failing.length === 0) return;
+    }
+
+    for (const { commit, error } of failing) this.deadLetter(commit, error);
+    try {
+      await handler.skipped?.(failing.map(({ commit }) => commit));
+    } catch (error) {
+      logger.warn('[jetstream] could not leave a way back for skipped events', {
+        collection: handler.collection,
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /** Give up on one commit: say which and why, count it, and move on. */
+  private deadLetter(commit: JetstreamCommit, error: unknown): void {
+    const reason = errorClass(error);
+    metrics.incrementCounter('jetstream_dead_letter_total', 1, {
+      collection: commit.collection,
+      reason,
+    });
+    logger.error('[jetstream] dead-lettered an event that kept failing', {
+      did: commit.did,
+      collection: commit.collection,
+      rkey: commit.rkey,
+      operation: commit.operation,
+      timeUs: commit.cursor,
+      attempts: this.options.maxEventAttempts,
+      errorClass: reason,
+      error: errorMessage(error),
+    });
+  }
+
+  /** A pause between attempts that a stop cuts short. */
+  private wait(ms: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      timer.unref?.();
+    }).then(() => {
+      if (!this.running) throw new StoppedError();
+    });
   }
 
   private async saveCursor(force: boolean): Promise<void> {
@@ -297,18 +473,47 @@ export class JetstreamConsumer {
       this.savedCursor = cursor;
       this.savedAt = Date.now();
     } catch (err) {
-      logger.warn('[jetstream] cursor save failed', {
-        error: err instanceof Error ? err.message : String(err),
-      });
+      logger.warn('[jetstream] cursor save failed', { error: errorMessage(err) });
     }
   }
 
   private async tick(): Promise<void> {
+    this.reportLag(Date.now());
     if (this.connection && this.isStalled()) {
       this.reconnect('stream is falling behind live');
       return;
     }
     await this.flush();
+  }
+
+  /**
+   * Publish how far the handled cursor is behind live, and log an error (once a
+   * minute) while that is past `maxLagMs`: a stream that is down, stalled,
+   * replaying slower than live or whose batches do not finish.
+   */
+  private reportLag(now: number): void {
+    const cursor = this.handledCursor;
+    if (cursor === undefined) return;
+    const lagMs = Math.max(0, now - cursor / 1_000);
+    metrics.setGauge('jetstream_lag_seconds', Math.round(lagMs / 1_000));
+    if (lagMs <= this.options.maxLagMs) {
+      if (this.lagAlertAt !== undefined) {
+        logger.info('[jetstream] caught up with live', { lagMs: Math.round(lagMs) });
+        this.lagAlertAt = undefined;
+      }
+      return;
+    }
+    if (this.lagAlertAt !== undefined && now - this.lagAlertAt < LAG_ALERT_EVERY_MS) return;
+    this.lagAlertAt = now;
+    logger.error('[jetstream] ingestion is behind live', {
+      lagMs: Math.round(lagMs),
+      handledTimeUs: cursor,
+      receivedTimeUs: this.receivedCursor,
+      pending: this.pending.length,
+      connected: this.connection !== undefined,
+      paused: this.paused,
+      handling: this.flushing !== undefined,
+    });
   }
 
   /**
@@ -328,23 +533,56 @@ export class JetstreamConsumer {
     return (to - from) / 1_000 < elapsed / 2;
   }
 
+  /**
+   * Backpressure: close the stream, keeping everything received, and open it
+   * again after the newest frame once the queue is handled. Not a failure: no
+   * backoff, same instance.
+   */
+  private pause(): void {
+    const connection = this.connection;
+    if (!connection) return;
+    logger.info('[jetstream] pausing the stream until its queue is handled', {
+      pending: this.pending.length,
+    });
+    metrics.incrementCounter('jetstream_reconnect_total', 1, { reason: 'backpressure' });
+    this.generation += 1;
+    this.connection = undefined;
+    this.paused = true;
+    connection.close();
+    void this.resumeWhenDrained();
+  }
+
+  private async resumeWhenDrained(): Promise<void> {
+    try {
+      while (this.running && this.pending.length > 0) await this.flush();
+    } catch (error) {
+      logger.error('[jetstream] could not handle the queue before resuming', {
+        errorClass: errorClass(error),
+        error: errorMessage(error),
+      });
+    }
+    this.connect();
+  }
+
   /** Drop the current connection; {@link disconnected} schedules the next one. */
   private reconnect(reason: string): void {
     const connection = this.connection;
     if (!connection) return;
     logger.info('[jetstream] reconnecting', { reason });
-    this.disconnected(undefined, reason);
+    this.disconnected(undefined, reason, 'stalled');
     connection.close();
   }
 
-  private disconnected(code: number | undefined, reason: string): void {
+  private disconnected(
+    code: number | undefined,
+    reason: string,
+    cause: 'closed' | 'stalled',
+  ): void {
     this.generation += 1;
     this.connection = undefined;
-    // What was queued or seen on this connection is replayed by the next one,
-    // so none of it may move the cursor.
-    this.pending = [];
-    this.receivedCursor = undefined;
+    // What was received stays queued: the next connection starts after it.
     if (!this.running) return;
+    metrics.incrementCounter('jetstream_reconnect_total', 1, { reason: cause });
     if (this.openedAt !== undefined && Date.now() - this.openedAt >= STABLE_CONNECTION_MS) {
       this.reconnectAttempt = 0;
     }
@@ -356,10 +594,7 @@ export class JetstreamConsumer {
     this.endpointIndex += 1;
     logger.info('[jetstream] disconnected', { code, reason, retryInMs: delay });
     clearTimeout(this.reconnectTimer);
-    this.reconnectTimer = setTimeout(() => {
-      // A batch from the old connection may still be running; resume after it.
-      void (this.flushing ?? Promise.resolve()).then(() => this.connect());
-    }, delay);
+    this.reconnectTimer = setTimeout(() => this.connect(), delay);
     this.reconnectTimer.unref?.();
   }
 }

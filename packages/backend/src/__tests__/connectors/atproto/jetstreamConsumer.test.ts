@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * The Jetstream consumer against a fake stream: commits reach their collection's
  * handler in order, the cursor is saved only past handled work, a restart
- * resumes from the saved cursor, a batch whose handler threw is delivered again
- * from the last good cursor, and a stream that falls behind live is left for
- * the next instance.
+ * resumes from the saved cursor, a dropped connection loses nothing it received,
+ * a poison event is dead-lettered after a bounded number of attempts while the
+ * rest of its batch is stored and the cursor moves past it, a full queue pauses
+ * the stream instead of being dropped, a stream that falls behind live is left
+ * for the next instance, and the lag behind live is published and alerted.
  */
 
 import {
@@ -14,6 +16,8 @@ import {
   type JetstreamTransport,
 } from '../../../connectors/atproto/jetstream/JetstreamConsumer';
 import type { JetstreamCommit } from '../../../connectors/atproto/jetstream/protocol';
+import { logger } from '../../../utils/logger';
+import { metrics } from '../../../utils/metrics';
 
 const DID = 'did:plc:jetstreamconsumertest00000';
 const BASE_MICROS = 1_793_800_000_000_000;
@@ -52,18 +56,25 @@ function commitFrame(
 function fakeTransport() {
   const connections: Array<{
     url: string;
+    closed: boolean;
     send(text: string): void;
     drop(): void;
   }> = [];
   const transport: JetstreamTransport = {
     connect(url, events) {
-      connections.push({
+      const connection = {
         url,
-        send: (text) => events.onMessage(text),
+        closed: false,
+        send: (text: string) => events.onMessage(text),
         drop: () => events.onClose(1006, 'gone'),
-      });
+      };
+      connections.push(connection);
       events.onOpen();
-      return { close: () => undefined };
+      return {
+        close: () => {
+          connection.closed = true;
+        },
+      };
     },
   };
   return { transport, connections };
@@ -98,10 +109,12 @@ function memoryCursors(initial?: number) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  metrics.reset();
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('JetstreamConsumer', () => {
@@ -160,7 +173,7 @@ describe('JetstreamConsumer', () => {
     await consumer.stop();
   });
 
-  it('resumes from the saved cursor, and replays a batch whose handler failed', async () => {
+  it('resumes from the saved cursor, and after the newest frame received when the connection drops', async () => {
     const { transport, connections } = fakeTransport();
     const handler = recordingHandler();
     const { store, cursors } = memoryCursors(BASE_MICROS);
@@ -176,26 +189,227 @@ describe('JetstreamConsumer', () => {
     await consumer.start();
     expect(new URL(connections[0].url).searchParams.get('cursor')).toBe(String(BASE_MICROS));
 
-    vi.mocked(handler.handle).mockRejectedValueOnce(new Error('appview down'));
+    // Received, not handled yet, when the connection drops: kept, not replayed.
     connections[0].send(commitFrame(5, 'create', 'five'));
-    await consumer.flush();
-    expect(store.writes).toEqual([]);
-
-    // The failed connection is replaced, from the cursor before the failed batch.
+    connections[0].drop();
     await vi.advanceTimersByTimeAsync(50);
     expect(connections).toHaveLength(2);
-    expect(new URL(connections[1].url).searchParams.get('cursor')).toBe(String(BASE_MICROS));
+    expect(new URL(connections[1].url).searchParams.get('cursor')).toBe(String(BASE_MICROS + 5));
 
+    // Jetstream's cursor is inclusive: the frame it sends again is not queued twice.
     connections[1].send(commitFrame(5, 'create', 'five'));
+    connections[1].send(commitFrame(6, 'create', 'six'));
     await consumer.flush();
-    expect(handler.handle).toHaveBeenCalledTimes(2);
-    expect(handler.batches.map((batch) => batch.map((c) => c.rkey))).toEqual([['five']]);
-    expect(store.value).toBe(BASE_MICROS + 5);
+    expect(handler.batches.map((batch) => batch.map((c) => c.rkey))).toEqual([['five', 'six']]);
+    expect(store.value).toBe(BASE_MICROS + 6);
+    await consumer.stop();
+  });
 
-    // A dropped connection resumes from what was handled.
-    connections[1].drop();
-    await vi.advanceTimersByTimeAsync(50);
-    expect(new URL(connections[2].url).searchParams.get('cursor')).toBe(String(BASE_MICROS + 5));
+  describe('a poison event', () => {
+    class PoisonError extends Error {
+      override name = 'PoisonError';
+      code = '21000';
+    }
+
+    /** A handler that throws on any batch holding `poison`, and records what it stored. */
+    function poisonedHandler(poison: string) {
+      const stored: string[] = [];
+      const calls: string[][] = [];
+      const handler: JetstreamCollectionHandler = {
+        collection: 'app.bsky.feed.post',
+        handle: vi.fn(async (commits: readonly JetstreamCommit[]) => {
+          calls.push(commits.map((c) => c.rkey));
+          if (commits.some((c) => c.rkey === poison)) throw new PoisonError('bad event');
+          stored.push(...commits.map((c) => c.rkey));
+        }),
+        skipped: vi.fn(async () => undefined),
+      };
+      return { handler, stored, calls };
+    }
+
+    function consumerWith(handler: JetstreamCollectionHandler, initialCursor?: number) {
+      const { transport, connections } = fakeTransport();
+      const memory = memoryCursors(initialCursor);
+      const consumer = new JetstreamConsumer({
+        endpoints: ['wss://jetstream.test'],
+        handlers: [handler],
+        cursors: memory.cursors,
+        transport,
+        cursorSaveIntervalMs: 0,
+        retryBaseMs: 10,
+        retryMaxMs: 10,
+        maxEventAttempts: 3,
+      });
+      return { consumer, connections, store: memory.store };
+    }
+
+    async function settle(flushed: Promise<void>): Promise<void> {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await flushed;
+    }
+
+    it('is skipped and dead-lettered, the rest of its batch is stored and the cursor moves past it', async () => {
+      const errorLog = vi.spyOn(logger, 'error');
+      const { handler, stored } = poisonedHandler('bad');
+      const { consumer, connections, store } = consumerWith(handler, BASE_MICROS);
+      await consumer.start();
+
+      connections[0].send(commitFrame(1, 'create', 'before'));
+      connections[0].send(commitFrame(2, 'create', 'bad'));
+      connections[0].send(commitFrame(3, 'create', 'after'));
+      await settle(consumer.flush());
+
+      expect(stored).toEqual(['before', 'after']);
+      expect(store.value).toBe(BASE_MICROS + 3);
+      expect(handler.skipped).toHaveBeenCalledWith([
+        expect.objectContaining({ rkey: 'bad', uri: `at://${DID}/app.bsky.feed.post/bad` }),
+      ]);
+      expect(errorLog).toHaveBeenCalledWith(
+        '[jetstream] dead-lettered an event that kept failing',
+        expect.objectContaining({
+          did: DID,
+          collection: 'app.bsky.feed.post',
+          rkey: 'bad',
+          timeUs: BASE_MICROS + 2,
+          errorClass: 'PoisonError.21000',
+        }),
+      );
+      expect(
+        metrics.getCounter('jetstream_dead_letter_total', {
+          collection: 'app.bsky.feed.post',
+          reason: 'PoisonError.21000',
+        }),
+      ).toBe(1);
+
+      // The stream goes on: later events are handled as a whole batch again.
+      connections[0].send(commitFrame(4, 'create', 'later'));
+      await consumer.flush();
+      expect(stored).toEqual(['before', 'after', 'later']);
+      expect(store.value).toBe(BASE_MICROS + 4);
+      await consumer.stop();
+    });
+
+    it('that keeps failing is tried a bounded number of times, never by replaying the stream', async () => {
+      const { handler, calls } = poisonedHandler('bad');
+      const { consumer, connections, store } = consumerWith(handler, BASE_MICROS);
+      await consumer.start();
+
+      connections[0].send(commitFrame(1, 'create', 'bad'));
+      await settle(consumer.flush());
+      // A minute later nothing has run again.
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      // The batch once, then the event alone `maxEventAttempts` times.
+      expect(calls).toEqual([['bad'], ['bad'], ['bad'], ['bad']]);
+      expect(connections).toHaveLength(1);
+      expect(store.value).toBe(BASE_MICROS + 1);
+      await consumer.stop();
+    });
+
+    it('that passes on a retry is stored, not dead-lettered', async () => {
+      const { handler, stored } = poisonedHandler('flaky');
+      vi.mocked(handler.handle)
+        .mockRejectedValueOnce(new Error('appview down'))
+        .mockRejectedValueOnce(new Error('appview down'));
+      vi.mocked(handler.handle).mockImplementation(async (commits) => {
+        stored.push(...commits.map((c) => c.rkey));
+      });
+      const { consumer, connections, store } = consumerWith(handler, BASE_MICROS);
+      await consumer.start();
+
+      connections[0].send(commitFrame(1, 'create', 'flaky'));
+      await settle(consumer.flush());
+
+      expect(stored).toEqual(['flaky']);
+      expect(handler.skipped).not.toHaveBeenCalled();
+      expect(metrics.getSeries('jetstream_dead_letter_total')).toEqual([]);
+      expect(store.value).toBe(BASE_MICROS + 1);
+      await consumer.stop();
+    });
+  });
+
+  it('pauses a full queue instead of dropping it, and resumes after it at once', async () => {
+    const { transport, connections } = fakeTransport();
+    const handler = recordingHandler();
+    let release: () => void = () => undefined;
+    vi.mocked(handler.handle).mockImplementationOnce(
+      (commits) =>
+        new Promise<void>((resolve) => {
+          handler.batches.push([...commits]);
+          release = resolve;
+        }),
+    );
+    const { store, cursors } = memoryCursors(BASE_MICROS);
+    const consumer = new JetstreamConsumer({
+      endpoints: ['wss://east.test', 'wss://west.test'],
+      handlers: [handler],
+      cursors,
+      transport,
+      cursorSaveIntervalMs: 0,
+      maxPendingCommits: 3,
+      reconnectBaseMs: 60_000,
+    });
+    await consumer.start();
+
+    connections[0].send(commitFrame(1, 'create', 'one'));
+    const slow = consumer.flush();
+    // The handler is slow; the queue fills while it works.
+    for (let n = 2; n <= 4; n++) connections[0].send(commitFrame(n, 'create', `n${n}`));
+    expect(connections[0].closed).toBe(true);
+    // Paused: what arrives on the old connection is not read.
+    connections[0].send(commitFrame(5, 'create', 'late'));
+
+    release();
+    await slow;
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(handler.batches.map((batch) => batch.map((c) => c.rkey))).toEqual([
+      ['one'],
+      ['n2', 'n3', 'n4'],
+    ]);
+    expect(store.value).toBe(BASE_MICROS + 4);
+    // Resumed at once (no 60 s backoff), on the same instance, after the queue.
+    expect(connections).toHaveLength(2);
+    expect(new URL(connections[1].url).host).toBe('east.test');
+    expect(new URL(connections[1].url).searchParams.get('cursor')).toBe(String(BASE_MICROS + 4));
+    expect(metrics.getCounter('jetstream_reconnect_total', { reason: 'backpressure' })).toBe(1);
+    await consumer.stop();
+  });
+
+  it('reports how far it is behind live, and alerts while that is too far', async () => {
+    const errorLog = vi.spyOn(logger, 'error');
+    const infoLog = vi.spyOn(logger, 'info');
+    const { transport, connections } = fakeTransport();
+    const handler = recordingHandler();
+    const { cursors } = memoryCursors(BASE_MICROS);
+    // Ten minutes after the saved cursor: the stream is stuck there.
+    vi.setSystemTime(BASE_MICROS / 1_000 + 10 * 60_000);
+    const consumer = new JetstreamConsumer({
+      endpoints: ['wss://jetstream.test'],
+      handlers: [handler],
+      cursors,
+      transport,
+      cursorSaveIntervalMs: 0,
+      maxLagMs: 5 * 60_000,
+    });
+    await consumer.start();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(metrics.getGauge('jetstream_lag_seconds')).toBe(601);
+    expect(errorLog).toHaveBeenCalledWith(
+      '[jetstream] ingestion is behind live',
+      expect.objectContaining({ lagMs: 601_000, handledTimeUs: BASE_MICROS }),
+    );
+    // Once a minute, not once a tick.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(errorLog).toHaveBeenCalledTimes(1);
+
+    // Live again: the gauge drops and the recovery is said once.
+    const live = Date.now() * 1_000 - BASE_MICROS;
+    connections[0].send(commitFrame(live, 'create', 'live'));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(metrics.getGauge('jetstream_lag_seconds')).toBeLessThan(5);
+    expect(infoLog).toHaveBeenCalledWith('[jetstream] caught up with live', expect.anything());
     await consumer.stop();
   });
 });
