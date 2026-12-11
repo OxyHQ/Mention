@@ -972,11 +972,14 @@ public struct StoryComposer: View {
         // The phone's Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool).
         StorySystemBack(action: { close() }) {
           VStack(alignment: .center, spacing: .none) {
-            // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
-            canvas().padding(.top, insets.top)
-            bottomBar()
+            // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it,
+            // as wide as the card. Both are the stack's own children, so a card narrower than the window (a desktop browser, a phone on
+            // its side) stands in the middle: padded on its own, the card sat at the left of a full-width box.
+            canvas()
+            bottomBar().frame(width: .full, maxWidth: cardMaxWidth())
             Spacer()
           }
+          .padding(.top, insets.top)
           .frame(width: .full, height: .full)
           .onLayout { size in
             windowWidth = size.width
