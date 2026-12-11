@@ -427,7 +427,6 @@ struct ComposeEditor: View {
                 if forLanguage { store.setVariantAlt(target.box, target.media.id, alt) } else { store.setAlt(target.box, target.media.id, alt) }
                 describing = none
               },
-              onClose: { describing = none },
             )
           }
         }
@@ -511,7 +510,6 @@ struct ComposeEditor: View {
               onAdd: { store.addSource(target) },
               onUpdate: { id, field, value in store.updateSource(target, id, field, value) },
               onRemove: { id in store.removeSource(target, id) },
-              onClose: { sourcesFor = none },
             )
           }
         }

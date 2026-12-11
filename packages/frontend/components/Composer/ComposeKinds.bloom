@@ -17,19 +17,6 @@ struct ComposeArticleSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .lg) {
-      HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
-        Text(String(localized: "compose.article.editorTitle", defaultValue: "Write article")).font(.lg).weight(.bold).grow()
-        Button(Text(String(localized: "common.save", defaultValue: "Save")))
-          .size(.compact)
-          .testID("article-save")
-          .onPress {
-            // `saveArticle`: both empty is no article.
-            let next = ComposeArticle(title: title.trimmed(), body: text.trimmed())
-            onSave(composeHasArticle(next) ? next : none)
-            onClose()
-          }
-      }
       TextField($title, String(localized: "compose.article.titlePlaceholder", defaultValue: "Article title")).maxLength(280)
       TextEditor($text, String(localized: "compose.article.bodyPlaceholder", defaultValue: "Start writing…"))
         .placeholder(String(localized: "compose.article.bodyPlaceholder", defaultValue: "Start writing…"))
@@ -45,6 +32,19 @@ struct ComposeArticleSheet: View {
         text = article?.body ?? ""
       }
     }
+    .topToolbar(
+      TopToolbar(String(localized: "compose.article.editorTitle", defaultValue: "Write article"))
+      .toolbar {
+        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+          .testID("article-save")
+          .onPress {
+            // `saveArticle`: both empty is no article.
+            let next = ComposeArticle(title: title.trimmed(), body: text.trimmed())
+            onSave(composeHasArticle(next) ? next : none)
+            onClose()
+          }
+      },
+    )
   }
 }
 
@@ -83,19 +83,6 @@ public struct ComposeEventSheet: View {
     let missingName = name.trimmed().isEmpty
     let when = day.flatMap { d in time.flatMap { t in composeEventDate(d, t) } }
     VStack(alignment: .leading, spacing: .md) {
-      HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
-        Text(String(localized: "compose.event.editorTitle", defaultValue: "Create event")).font(.lg).weight(.bold).grow()
-        Button(Text(String(localized: "common.save", defaultValue: "Save")))
-          .size(.compact)
-          .disabled(missingName || when == none || !capacityOk)
-          .testID("event-save")
-          .onPress {
-            guard let date = when else { return }
-            onSave(ComposeEvent(name: name.trimmed(), date: date, location: place.trimmed(), description: about.trimmed(), capacity: capacityValue))
-            onClose()
-          }
-      }
       TextField($capacity, String(localized: "events.capacity", defaultValue: "Capacity (leave empty for unlimited)")).inputMode(.numeric).invalid(!capacityOk)
       TextField($name, String(localized: "compose.event.namePlaceholder", defaultValue: "Event name")).maxLength(100)
       if missingName {
@@ -133,6 +120,19 @@ public struct ComposeEventSheet: View {
         about = event?.description ?? ""
       }
     }
+    .topToolbar(
+      TopToolbar(String(localized: "compose.event.editorTitle", defaultValue: "Create event"))
+      .toolbar {
+        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+          .disabled(missingName || when == none || !capacityOk)
+          .testID("event-save")
+          .onPress {
+            guard let date = when else { return }
+            onSave(ComposeEvent(name: name.trimmed(), date: date, location: place.trimmed(), description: about.trimmed(), capacity: capacityValue))
+            onClose()
+          }
+      },
+    )
   }
 }
 
@@ -143,17 +143,12 @@ struct ComposeSourcesSheet: View {
   let onAdd: () -> Void
   let onUpdate: (String, String, String) -> Void
   let onRemove: (String) -> Void
-  let onClose: () -> Void
 
   func invalid(_ source: ComposeSource) -> Bool { !source.url.trimmed().isEmpty && composeSourceURL(source.url) == none }
 
   var body: some View {
     let canAdd = sources.count < 5
     VStack(alignment: .leading, spacing: .md) {
-      HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
-        Text(String(localized: "compose.sources.heading", defaultValue: "Sources")).font(.lg).weight(.bold).textAlign(.center).grow()
-      }
       Text(String(localized: "compose.sources.help", defaultValue: "Share links to help readers verify your post.")).font(.sm).foregroundStyle(.muted)
       if sources.contains(where: { invalid($0) }) {
         Text(String(localized: "compose.sources.linksInvalid", defaultValue: "Please fix the highlighted links before posting.")).font(.xs).foregroundStyle(.destructive)
@@ -213,6 +208,7 @@ struct ComposeSourcesSheet: View {
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .xxl)
+    .topToolbar(TopToolbar(String(localized: "compose.sources.heading", defaultValue: "Sources")).titleAlign(.center))
   }
 }
 

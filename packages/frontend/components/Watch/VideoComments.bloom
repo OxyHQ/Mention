@@ -55,7 +55,7 @@ public struct VideoComments: View {
   /// A reply opened (its post), a link, a mention or a tag of a reply.
   let onOpen: (String) -> Void
   let onLink: (String) -> Void
-  /// The panel's close (a sheet closes by its handle, its backdrop and Escape, and draws none).
+  /// A panel's close, the last item of its toolbar (a sheet draws its own close: none there).
   var onClose: (() -> Void)? = none
   /// A reply the reader wrote here, once the server kept it.
   var onWrote: () -> Void = {}
@@ -134,43 +134,43 @@ public struct VideoComments: View {
     return out
   }
 
-  /// The title and the count, the order, and the panel's close.
-  func toolbar() -> View {
-    let order = String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting")
+  /// The list's title and its count beside it.
+  func heading() -> View {
     HStack(alignment: .center, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(title.isEmpty ? String(localized: "videos.replies", defaultValue: "Replies") : title)
-        .font(.md)
-        .weight(.bold)
-        .foregroundStyle(.foreground)
-        .headingLevel(2)
-        if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
+      Text(title.isEmpty ? String(localized: "videos.replies", defaultValue: "Replies") : title)
+      .font(.md)
+      .weight(.bold)
+      .foregroundStyle(.foreground)
+      .headingLevel(2)
+      if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
+    }
+  }
+
+  /// The order of the replies.
+  func sortMenu() -> View {
+    let order = String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting")
+    Menu(
+      Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.compact).label(order),
+    ) {
+      Section {
+        for sort in VIDEO_COMMENT_ORDERS { Item(sort.label).tag(sort.rawValue) }
       }
-      .grow()
-      Menu(
-        Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.compact).label(order),
-      ) {
-        Section {
-          for sort in VIDEO_COMMENT_ORDERS { Item(sort.label).tag(sort.rawValue) }
-        }
-        .selection(
-          Binding(
-            get: preferences.sortOrder.rawValue,
-            set: { value in if let next = ThreadSort(rawValue: value) { preferences.setSortOrder(next) } },
-          ),
-        )
-      }
-      .menuStyle(.dropdown)
-      .label(order)
-      if let close = onClose {
-        Button(Icon(.close))
-        .iconOnly()
-        .style(.plain)
-        .tint(.neutral)
-        .size(.compact)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { close() }
-      }
+      .selection(
+        Binding(
+          get: preferences.sortOrder.rawValue,
+          set: { value in if let next = ThreadSort(rawValue: value) { preferences.setSortOrder(next) } },
+        ),
+      )
+    }
+    .menuStyle(.dropdown)
+    .label(order)
+  }
+
+  /// On the page: the heading and the order, a row of the page's (the page's own toolbar is above it).
+  func pageRow() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      heading().grow()
+      sortMenu()
     }
     .padding(.horizontal, .lg)
     .padding(.vertical, .sm)
@@ -240,18 +240,31 @@ public struct VideoComments: View {
   var body: some View {
     let writes = session.signedIn && postAcceptsReplies(post.metadata)
     VStack(alignment: .leading, spacing: .none) {
-      toolbar()
       if inline {
+        // On the page: as tall as the comments, the page scrolling them.
+        pageRow()
         if writes { composer() }
         rows()
       } else {
-        Divider()
-        ScrollView { rows() }.grow().shrink(.normal)
-        if writes { composer() }
+        // A sheet's or a panel's whole height, its list scrolling inside it, under its toolbar (Bloom's one, ADR 0018 of Bloom): the
+        // heading, the order, and the close (a sheet's own, or the panel's `onClose`).
+        VStack(alignment: .leading, spacing: .none) {
+          ScrollView { rows() }.grow().shrink(.normal)
+          if writes { composer() }
+        }
+        .frame(width: .full, height: .full)
+        .topToolbar(
+          TopToolbar(heading())
+          .toolbar {
+            sortMenu()
+            if let close = onClose {
+              Button(Icon(.close)).label(String(localized: "common.close", defaultValue: "Close")).onPress { close() }
+            }
+          },
+        )
       }
     }
     .frame(width: .full)
-    // A sheet's or a panel's whole height, its list scrolling inside it; on the page, as tall as the comments.
     .when(!inline) { v in v.frame(height: .full) }
     .task(id: key()) { await reload() }
   }

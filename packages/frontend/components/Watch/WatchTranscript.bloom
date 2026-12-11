@@ -126,30 +126,39 @@ public struct WatchTranscript: View {
     loading = false
   }
 
-  /// The title, the language when there are several, and the panel's close.
-  func toolbar() -> View {
+  /// The language, when there are several.
+  func languageMenu() -> View {
+    if captions.count > 1 {
+      Menu(
+        Button(Icon(.translate2), Text(captions[max(0, track())].label ?? captions[max(0, track())].lang))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.compact),
+      ) {
+        Section {
+          for (i, caption) in captions.enumerated() { Item(caption.label ?? caption.lang).tag("\(i)") }
+        }
+        .selection(Binding(get: "\(track())", set: { value in chosen = Int(value) ?? 0 }))
+      }
+      .menuStyle(.dropdown)
+      .label(String(localized: "watch.transcript.language", defaultValue: "Transcript language"))
+    } else {
+      EmptyView()
+    }
+  }
+
+  func title() -> String { String(localized: "watch.transcript.title", defaultValue: "Transcript") }
+
+  /// On the page: the title, the language and the panel's close, a row of the page's.
+  func pageRow() -> View {
     HStack(alignment: .center, spacing: .sm) {
-      Text(String(localized: "watch.transcript.title", defaultValue: "Transcript"))
+      Text(title())
       .font(.md)
       .weight(.bold)
       .foregroundStyle(.foreground)
       .headingLevel(2)
       .grow()
-      if captions.count > 1 {
-        Menu(
-          Button(Icon(.translate2), Text(captions[max(0, track())].label ?? captions[max(0, track())].lang))
-          .style(.plain)
-          .tint(.neutral)
-          .size(.compact),
-        ) {
-          Section {
-            for (i, caption) in captions.enumerated() { Item(caption.label ?? caption.lang).tag("\(i)") }
-          }
-          .selection(Binding(get: "\(track())", set: { value in chosen = Int(value) ?? 0 }))
-        }
-        .menuStyle(.dropdown)
-        .label(String(localized: "watch.transcript.language", defaultValue: "Transcript language"))
-      }
+      languageMenu()
       if let close = onClose {
         Button(Icon(.close))
         .iconOnly()
@@ -202,19 +211,28 @@ public struct WatchTranscript: View {
     .frame(width: .full)
   }
 
+  func search() -> View {
+    Search($query)
+    .placeholder(String(localized: "watch.transcript.search", defaultValue: "Search transcript"))
+    .onClearText { query = "" }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .sm)
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      toolbar()
-      Search($query)
-      .placeholder(String(localized: "watch.transcript.search", defaultValue: "Search transcript"))
-      .onClearText { query = "" }
-      .padding(.horizontal, .lg)
-      .padding(.bottom, .sm)
       if inline {
+        pageRow()
+        search()
         rows()
       } else {
-        Divider()
-        ScrollView { rows() }.grow().shrink(.normal)
+        // In a sheet: its toolbar (Bloom's one, ADR 0018 of Bloom) is the title, the language, then the sheet's close.
+        VStack(alignment: .leading, spacing: .none) {
+          search()
+          ScrollView { rows() }.grow().shrink(.normal)
+        }
+        .frame(width: .full, height: .full)
+        .topToolbar(TopToolbar(title()).toolbar { languageMenu() })
       }
     }
     .frame(width: .full)

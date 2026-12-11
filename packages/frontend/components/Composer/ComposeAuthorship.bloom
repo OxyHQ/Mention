@@ -152,7 +152,6 @@ struct ComposeChoiceSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      ComposeSheetHead(title: title, onClose: onClose)
       if let field = search {
         Search(field).label(searchLabel).padding(.horizontal, .lg).padding(.bottom, .sm)
       }
@@ -183,6 +182,7 @@ struct ComposeChoiceSheet: View {
     }
     .frame(width: .full)
     .padding(.bottom, .md)
+    .topToolbar(TopToolbar(title))
   }
 }
 

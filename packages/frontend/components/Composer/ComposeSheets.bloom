@@ -175,17 +175,12 @@ struct ComposeAltSheet: View {
   let imageURL: String
   let alt: String
   let onSave: (String) -> Void
-  let onClose: () -> Void
 
   @State private var text: String = ""
   @State private var started: Bool = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .md) {
-      HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
-        Text(String(localized: "compose.altText.heading", defaultValue: "Alt text")).font(.lg).weight(.semibold).textAlign(.center).grow()
-      }
       Text(
         String(
           localized: "compose.altText.help",
@@ -213,5 +208,6 @@ struct ComposeAltSheet: View {
         text = alt
       }
     }
+    .topToolbar(TopToolbar(String(localized: "compose.altText.heading", defaultValue: "Alt text")).titleAlign(.center))
   }
 }

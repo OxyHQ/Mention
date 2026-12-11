@@ -482,27 +482,21 @@ struct ComposeUnpublishedSheet: View {
           onCancelScheduled: { post in cancelScheduled(post) },
         )
       } else {
-        HStack(alignment: .center, spacing: .sm) {
-          Text(String(localized: "compose.unpublished", defaultValue: "Unpublished")).font(.xl).weight(.bold).grow()
-          Button(Icon(.close))
-            .shape(.circle)
-            .style(.subtle)
-            .tint(.neutral)
-            .label(String(localized: "common.close", defaultValue: "Close"))
-            .onPress { onClose() }
+        VStack(alignment: .leading, spacing: .none) {
+          Tabs($tab) {
+            TabItem("drafts", String(localized: "compose.drafts", defaultValue: "Drafts"))
+            TabItem("scheduled", String(localized: "compose.scheduled.tab", defaultValue: "Scheduled")).count(scheduled.count)
+          }
+          .style(.underline)
+          .fullWidth()
+          ScrollView {
+            if tab == "drafts" { draftsTab() } else { scheduledTab() }
+          }
+          .frame(maxHeight: "540")
         }
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .sm)
-        Tabs($tab) {
-          TabItem("drafts", String(localized: "compose.drafts", defaultValue: "Drafts"))
-          TabItem("scheduled", String(localized: "compose.scheduled.tab", defaultValue: "Scheduled")).count(scheduled.count)
-        }
-        .style(.underline)
-        .fullWidth()
-        ScrollView {
-          if tab == "drafts" { draftsTab() } else { scheduledTab() }
-        }
-        .frame(maxHeight: "540")
+        .frame(width: .full)
+        // The sheet's toolbar (Bloom's one): the title, then the sheet's close.
+        .topToolbar(TopToolbar(String(localized: "compose.unpublished", defaultValue: "Unpublished")))
       }
     }
     .frame(width: .full)
@@ -535,21 +529,6 @@ struct ComposePreviewSurface: View {
 
   func surface(_ post: HydratedPost?, title: String, subtitle: String?, notice: String?, actions: View) -> some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .sm) {
-        Button(Icon(.arrowLeft))
-          .shape(.circle)
-          .style(.subtle)
-          .tint(.neutral)
-          .label(String(localized: "common.back", defaultValue: "Back"))
-          .onPress { onBack() }
-        VStack(alignment: .leading, spacing: .xxs) {
-          Text(title).font(.lg).weight(.bold)
-          if let line = subtitle { Text(line).font(.xs).leading("16px").foregroundStyle(.muted) }
-        }
-        .grow()
-      }
-      .padding(.horizontal, .md)
-      .padding(.vertical, .sm)
       if let words = notice {
         Text(words).font(.sm).foregroundStyle(.muted).padding(.horizontal, .lg).padding(.vertical, .sm).frame(width: .full).background(.mutedFill)
       }
@@ -562,6 +541,8 @@ struct ComposePreviewSurface: View {
       actions
     }
     .frame(width: .full)
+    // The sheet's toolbar: Back to the list, the title and its line, then the sheet's close.
+    .topToolbar(TopToolbar(title).subtitle(subtitle).onBack { onBack() })
   }
 
   func strip(_ content: View) -> some View {

@@ -1,4 +1,4 @@
-// The community-note sheets (`components/CommunityNotes/*Sheet.bloom`, `NoteSheetHeader`, `NoteTipList`, the rate variant of
+// The community-note sheets (`components/CommunityNotes/*Sheet.bloom`, their TopToolbar, `NoteTipList`, the rate variant of
 // `CommunityNoteCard`): writing tips → the note form → "submitted"; why a note is (not) helpful; "About this note". One sheet for the
 // app (`CommunityNoteSheet`, the root's), drawing the step `CommunityNotes.shared` is at; each step replaces the one before it.
 
@@ -6,33 +6,6 @@ import Core
 import MentionTypes
 import Post
 import Profile
-
-/// The close-and-title row every community-note sheet opens with (`NoteSheetHeader`): Close at the start, the title centred over
-/// the row (17, bold).
-struct NoteSheetHeader: View {
-  var title: String? = none
-  let onClose: () -> Void
-
-  var body: some View {
-    ZStack {
-      if let title, !title.isEmpty {
-        Text(title).font(.lg).weight(.bold).lineLimit(1).textAlign(.center).frame(width: .full)
-      }
-      HStack(alignment: .center) {
-        Button(Icon(.close))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { onClose() }
-      }
-      .frame(width: .full)
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-  }
-}
 
 /// One row of the tips, "submitted" and "about" sheets (`NoteTip`): a glyph, an optional title and the text.
 struct NoteTip {
@@ -80,11 +53,9 @@ func noteSheetButtons(_ primary: String, _ onPrimary: () -> Void, _ secondary: S
 struct WritingTipsSheet: View {
   let onContinue: () -> Void
   let onLearnMore: () -> Void
-  let onClose: () -> Void
 
   var body: some View {
     VStack(spacing: .none) {
-      NoteSheetHeader(onClose: onClose)
       VStack(spacing: .xxl) {
         Text(String(localized: "communityNotes.tips.title", defaultValue: "Write a helpful community note"))
         .font(.xxl)
@@ -133,6 +104,7 @@ struct WritingTipsSheet: View {
       .padding(.horizontal, .xl)
     }
     .padding(.bottom, .xxl)
+    .topToolbar(TopToolbar())
   }
 }
 
@@ -141,7 +113,6 @@ struct WritingTipsSheet: View {
 struct WriteNoteSheet: View {
   let post: HydratedPost
   let onSubmit: (String, String) async -> Bool
-  let onClose: () -> Void
   @State private var text: String = ""
   @State private var sourceUrl: String = ""
   @State private var sending: Bool = false
@@ -150,10 +121,6 @@ struct WriteNoteSheet: View {
     let sourceInvalid = communityNoteSourceInvalid(sourceUrl)
     let canSubmit = !text.trimmed().isEmpty && !sourceInvalid && !sending
     VStack(spacing: .none) {
-      NoteSheetHeader(
-        title: String(localized: "communityNotes.write.title", defaultValue: "Write community note"),
-        onClose: onClose,
-      )
       ScrollView {
         VStack(spacing: .lg) {
           TextEditor($text, String(localized: "communityNotes.write.noteLabel", defaultValue: "Note"))
@@ -228,6 +195,7 @@ struct WriteNoteSheet: View {
       .padding(.bottom, .xxl)
       .border(.border, .thin, .top)
     }
+    .topToolbar(TopToolbar(String(localized: "communityNotes.write.title", defaultValue: "Write community note")).titleAlign(.center))
   }
 }
 
@@ -295,7 +263,6 @@ struct NoteSubmittedSheet: View {
 struct RateNoteSheet: View {
   let rating: CommunityNoteRating
   let onSubmit: ([String]) async -> Bool
-  let onClose: () -> Void
   @State private var selected: [String] = []
   @State private var sending: Bool = false
 
@@ -303,7 +270,6 @@ struct RateNoteSheet: View {
     let helpful = rating == .helpful
     let reasons = helpful ? COMMUNITY_NOTE_HELPFUL_REASONS : COMMUNITY_NOTE_NOT_HELPFUL_REASONS
     VStack(spacing: .none) {
-      NoteSheetHeader(onClose: onClose)
       VStack(spacing: .xl) {
         Text(
           helpful
@@ -356,6 +322,7 @@ struct RateNoteSheet: View {
       .padding(.horizontal, .xl)
     }
     .padding(.bottom, .xxl)
+    .topToolbar(TopToolbar())
   }
 }
 
@@ -435,11 +402,9 @@ public struct RateNoteCard: View {
 struct AboutNoteSheet: View {
   let note: CommunityNoteSummary
   var onRate: ((CommunityNoteRating) -> Void)? = none
-  let onClose: () -> Void
 
   var body: some View {
     VStack(spacing: .none) {
-      NoteSheetHeader(title: String(localized: "communityNotes.about.title", defaultValue: "About this note"), onClose: onClose)
       ScrollView {
         VStack(spacing: .xxl) {
           RateNoteCard(note: note, onRate: onRate)
@@ -477,6 +442,7 @@ struct AboutNoteSheet: View {
         .frame(width: .full)
       }
     }
+    .topToolbar(TopToolbar(String(localized: "communityNotes.about.title", defaultValue: "About this note")).titleAlign(.center))
   }
 }
 
@@ -496,7 +462,6 @@ public struct CommunityNoteSheet: View {
       WritingTipsSheet(
         onContinue: { notes.continueToForm() },
         onLearnMore: { if let url = URL(string: COMMUNITY_NOTES_HELP_URL) { openURL(url) } },
-        onClose: { notes.close() },
       )
     case let .write(post):
       WriteNoteSheet(
@@ -507,7 +472,6 @@ public struct CommunityNoteSheet: View {
             return true
           } catch { return false }
         },
-        onClose: { notes.close() },
       )
     case .submitted:
       NoteSubmittedSheet(
@@ -526,13 +490,11 @@ public struct CommunityNoteSheet: View {
             return true
           } catch { return false }
         },
-        onClose: { notes.close() },
       )
     case let .about(note):
       AboutNoteSheet(
         note: note,
         onRate: notes.available ? { rating in notes.openRate(note, rating) } : none,
-        onClose: { notes.close() },
       )
     }
   }

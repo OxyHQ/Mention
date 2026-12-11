@@ -269,28 +269,6 @@ struct StoryStickerForm: View {
 
   // MARK: Pieces
 
-  func head(_ done: (() -> Void)?, ready: Bool) -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.arrowLeftS))
-      .iconOnly()
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(String(localized: "common.back", defaultValue: "Back"))
-      .onPress {
-        silence()
-        onBack()
-      }
-      Text(title()).font(.lg).weight(.bold).grow().lineLimit(1)
-      if let finish = done {
-        Button(String(localized: "stories.create.done", defaultValue: "Done")).disabled(!ready).onPress { finish() }
-      }
-    }
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-  }
-
   func field(_ label: String, _ placeholder: String, limit: Int) -> View {
     TextField($words, label).placeholder(placeholder).maxLength(limit).autoFocus()
   }
@@ -549,7 +527,6 @@ struct StoryStickerForm: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      head(done(), ready: ready())
       ScrollView {
         VStack(alignment: .leading, spacing: .md) {
           if page == .location {
@@ -629,6 +606,19 @@ struct StoryStickerForm: View {
       }
     }
     .frame(width: .full)
+    // The sheet's toolbar (Bloom's one): Back to the stickers, the sticker's name, Done where the sticker is made here.
+    .topToolbar(
+      TopToolbar(title())
+      .onBack {
+        silence()
+        onBack()
+      }
+      .toolbar {
+        if let finish = done() {
+          Button(String(localized: "stories.create.done", defaultValue: "Done")).disabled(!ready()).onPress { finish() }
+        }
+      },
+    )
     .task(id: search) { await find(search) }
     .onDisappear { silence() }
   }

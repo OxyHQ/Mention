@@ -46,7 +46,6 @@ public struct PostArticleReader: View {
   var text: String? = none
   /// A link, mention or tag in the article: an address, or the app's path.
   var onLink: (String) -> Void = { _ in }
-  let onClose: () -> Void
 
   @Environment(\.locale) private var locale
   /// The article read from the server (only when the post does not carry its body).
@@ -58,31 +57,6 @@ public struct PostArticleReader: View {
   func needsRead() -> Bool {
     guard let id = articleId, !id.isEmpty else { return false }
     return (text ?? "").trimmingStart().trimmingEnd().isEmpty
-  }
-
-  func header() -> View {
-    // Close at the start; "Article" centred over the whole row, 18 bold.
-    ZStack {
-      Text(String(localized: "post.articleSheet.title", defaultValue: "Article"))
-      .font("18")
-      .weight(.bold)
-      .lineLimit(1)
-      .textAlign(.center)
-      .headingLevel(2)
-      .frame(width: .full)
-      HStack(alignment: .center) {
-        Button(Icon(.close))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { onClose() }
-      }
-      .frame(width: .full)
-    }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .sm)
-    .frame(width: .full, minHeight: "48")
   }
 
   /// Runs as one text at the article's sizes: its links in the primary ink, pressable.
@@ -112,8 +86,6 @@ public struct PostArticleReader: View {
     let shownTitle = shown.title ?? ""
     let shownBody = shown.body ?? ""
     VStack(spacing: .none) {
-      header()
-      Divider()
       if loading {
         skeleton()
       } else {
@@ -152,5 +124,6 @@ public struct PostArticleReader: View {
       failed = found == none
       loading = false
     }
+    .topToolbar(TopToolbar(String(localized: "post.articleSheet.title", defaultValue: "Article")).titleAlign(.center))
   }
 }

@@ -599,7 +599,7 @@ struct StoryCameraLive: View {
     }
     .sheet(
       settingsOpen,
-      { BottomSheet(StoryCameraSettingsSheet(onClose: { settingsOpen = false })).presentationDetents([.medium]) },
+      { BottomSheet(StoryCameraSettingsSheet()).presentationDetents([.medium]) },
       { onDismiss: { settingsOpen = false } },
     )
     .task { await readLatest() }
@@ -611,7 +611,6 @@ struct StoryCameraLive: View {
 /// The camera's settings, each one a thing the camera does: which camera it opens on, whether a video records its sound, whether
 /// snaps tap the phone.
 struct StoryCameraSettingsSheet: View {
-  let onClose: () -> Void
   private let settings = StoryCameraSettings.shared
 
   func row(_ title: String, _ detail: String, _ on: Bool, _ change: (Bool) -> Void) -> View {
@@ -630,16 +629,6 @@ struct StoryCameraSettingsSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(String(localized: "stories.camera.settings", defaultValue: "Camera settings")).font(.xl).weight(.bold).grow()
-        Button(Icon(.close))
-        .iconOnly()
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { onClose() }
-      }
       row(
         String(localized: "stories.camera.frontFirst", defaultValue: "Start with the front camera"),
         String(localized: "stories.camera.frontFirstDetail", defaultValue: "The camera opens facing you"),
@@ -659,5 +648,6 @@ struct StoryCameraSettingsSheet: View {
     .padding(.horizontal, .lg)
     .padding(.bottom, .lg)
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "stories.camera.settings", defaultValue: "Camera settings")))
   }
 }

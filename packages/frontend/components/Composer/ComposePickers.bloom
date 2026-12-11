@@ -7,27 +7,6 @@ import Illustrations
 import Profile
 import EmojiPicker
 
-/// A sheet's head (`PageHeader` with its close): the title and ×.
-struct ComposeSheetHead: View {
-  let title: String
-  let onClose: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      Text(title).font(.xl).weight(.bold).grow()
-      Button(Icon(.close))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { onClose() }
-    }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-  }
-}
-
 /// "Emojis" (`EmojiPickerSheet`): the picker, its recent emojis kept where the original kept them (`@mention/recent_emojis`).
 struct ComposeEmojiSheet: View {
   let onSelect: (String) -> Void
@@ -35,7 +14,6 @@ struct ComposeEmojiSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      ComposeSheetHead(title: String(localized: "compose.emoji.title", defaultValue: "Emojis"), onClose: onClose)
       EmojiPanel(
         onSelect: { emoji in
           onSelect(emoji)
@@ -46,6 +24,7 @@ struct ComposeEmojiSheet: View {
       )
     }
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "compose.emoji.title", defaultValue: "Emojis")))
   }
 }
 
@@ -156,7 +135,6 @@ struct ComposeGifSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      ComposeSheetHead(title: String(localized: "compose.gif.title", defaultValue: "Select a GIF"), onClose: onClose)
       Search($query)
         .label(String(localized: "compose.gif.searchPlaceholder", defaultValue: "Search GIFs..."))
         .onClearText { query = "" }
@@ -235,5 +213,6 @@ struct ComposeGifSheet: View {
       }
       await read(query)
     }
+    .topToolbar(TopToolbar(String(localized: "compose.gif.title", defaultValue: "Select a GIF")))
   }
 }

@@ -91,7 +91,6 @@ public struct StoryViewersSheet: View {
   let client: HTTPClient
   let itemId: String
   let onProfile: (String) -> Void
-  let onClose: () -> Void
 
   @State private var viewers: [StoryViewerEntry] = []
   @State private var total: Int = 0
@@ -124,26 +123,6 @@ public struct StoryViewersSheet: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(
-          String(
-            localized: "stories.seenBy",
-            args: ["count": "\(total)"],
-            defaultValue: "Seen by {count}",
-          ),
-        )
-        .font(.xl)
-        .weight(.bold)
-        .grow()
-        Button(Icon(.close))
-        .shape(.circle)
-        .style(.subtle)
-        .tint(.neutral)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { onClose() }
-      }
-      .padding(.horizontal, .lg)
-      .padding(.vertical, .sm)
       if !loaded {
         ProfileCardSkeletonList(count: 4)
       } else if failed {
@@ -165,6 +144,7 @@ public struct StoryViewersSheet: View {
     }
     .frame(width: .full)
     .task(id: itemId) { await read() }
+    .topToolbar(TopToolbar(String(localized: "stories.seenBy", args: ["count": "\(total)"], defaultValue: "Seen by {count}")))
   }
 }
 
@@ -190,7 +170,6 @@ public struct StoryViewersHost: View {
               itemId = ""
               onLink("/@\(handle)")
             },
-            onClose: { itemId = "" },
           )
         }
       },

@@ -67,7 +67,6 @@ public func postInsightsRate(_ rate: Double) -> String {
 /// The sheet's body (`PostInsightsSheet`).
 public struct PostInsightsSheet: View {
   let post: HydratedPost
-  let onClose: () -> Void
 
   @State private var insights: PostInsights? = none
   @State private var commerce: StorefrontMetrics? = none
@@ -84,24 +83,6 @@ public struct PostInsightsSheet: View {
       commerce = storefrontMetrics(try? await client.send(shop.method, shop.path).json())
     }
     loading = false
-  }
-
-  func header() -> View {
-    HStack(alignment: .center, spacing: .md) {
-      Text(String(localized: "insights.post.title", defaultValue: "Post Insights"))
-      .font(.lg)
-      .weight(.bold)
-      .lineLimit(1)
-      .headingLevel(2)
-      .grow()
-      Button(Icon(.close))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(String(localized: "common.close", defaultValue: "Close"))
-      .onPress { onClose() }
-    }
-    .frame(width: .full)
   }
 
   func shopLine(_ read: StorefrontMetrics) -> String {
@@ -169,7 +150,6 @@ public struct PostInsightsSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .md) {
-      header()
       ScrollView {
         if loading {
           InsightsSkeleton()
@@ -193,6 +173,7 @@ public struct PostInsightsSheet: View {
     .padding(.bottom, .lg)
     .frame(width: .full)
     .task(id: post.id) { await load() }
+    .topToolbar(TopToolbar(String(localized: "insights.post.title", defaultValue: "Post Insights")))
   }
 }
 
@@ -227,7 +208,7 @@ public struct PostInsightsSheetHost: View {
   var body: some View {
     BottomSheet {
       if let post = state.insightsPost {
-        PostInsightsSheet(post: post, onClose: { state.dismiss() })
+        PostInsightsSheet(post: post)
       }
     }
     .label(String(localized: "insights.post.title", defaultValue: "Post Insights"))

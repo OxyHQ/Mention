@@ -102,24 +102,6 @@ public struct AddToStarterPackSheet: View {
     push(href: "/starter-packs/create")
   }
 
-  func header() -> View {
-    HStack(alignment: .center, spacing: .md) {
-      Text(String(localized: "starterPacks.addTo.title", args: ["user": label()], defaultValue: "Add {user} to starter pack"))
-      .font(.lg)
-      .weight(.bold)
-      .lineLimit(1)
-      .headingLevel(2)
-      .grow()
-      Button(Icon(.close))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(String(localized: "common.close", defaultValue: "Close"))
-      .onPress { onClose() }
-    }
-    .frame(width: .full)
-  }
-
   func row(_ row: AddToStarterPackRow) -> View {
     let checked = isMember(row)
     let waiting = pending[row.id] ?? false
@@ -149,7 +131,6 @@ public struct AddToStarterPackSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
-      header()
       if loading {
         SkeletonGroup {
           VStack(alignment: .leading, spacing: .md) {
@@ -203,6 +184,7 @@ public struct AddToStarterPackSheet: View {
     .padding(.bottom, .sm)
     .frame(width: .full)
     .task(id: person.id) { await load() }
+    .topToolbar(TopToolbar(String(localized: "starterPacks.addTo.title", args: ["user": label()], defaultValue: "Add {user} to starter pack")))
   }
 }
 

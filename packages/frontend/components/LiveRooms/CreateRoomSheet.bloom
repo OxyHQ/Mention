@@ -64,9 +64,8 @@ func liveRoomSpeakerOptions() -> [LiveRoomSpeakers] {
 /// How many ways to choose who speaks there are (the last row rounds its foot).
 let LIVE_ROOM_SPEAKER_OPTIONS = 3
 
-/// The radio disc (20) and the room the bar keeps opposite Close (28).
+/// The radio disc (20).
 let CREATE_ROOM_RADIO = 20.0
-let CREATE_ROOM_CLOSE = 28.0
 
 /// `CREATE_ROOM_ERRORS`. CREATE_ROOM_FAILED is the English Live Rooms' list still reads; this sheet says the localized ones.
 let CREATE_ROOM_FAILED = "Couldn't create the room. Check your connection and that you're signed in, then try again."
@@ -200,15 +199,6 @@ public struct CreateRoomSheet: View {
 
   var body: some View {
     VStack(spacing: .none) {
-      // The bar: Close, the title in the middle, and the room Close takes on the other side.
-      HStack(alignment: .center, spacing: .none) {
-        Button(Icon(.close)).shape(.circle).style(.plain).tint(.neutral).size(.compact).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
-        Text(String(localized: "compose.room.title", defaultValue: "Create Room")).font("16").weight(.semibold).textAlign(.center).grow().role(.header)
-        VStack {}.frame(width: CREATE_ROOM_CLOSE)
-      }
-      .padding(.horizontal, .md)
-      .padding(.vertical, .sm)
-      .border(.border, "0.5", .bottom)
       if let message = error {
         HStack(alignment: .top, spacing: .sm) {
           Icon(.errorWarning).size("18").foreground(liveRoomTokens.color.live)
@@ -332,5 +322,6 @@ public struct CreateRoomSheet: View {
       .border(.border, "0.5", .top)
     }
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "compose.room.title", defaultValue: "Create Room")).titleAlign(.center))
   }
 }

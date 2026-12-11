@@ -107,30 +107,6 @@ public struct AddToListSheet: View {
     push(href: "/lists/create")
   }
 
-  func header() -> View {
-    HStack(alignment: .center, spacing: .md) {
-      Text(
-        String(
-          localized: "lists.addTo.title",
-          args: ["user": label()],
-          defaultValue: "Add {user} to list",
-        ),
-      )
-      .font(.lg)
-      .weight(.bold)
-      .lineLimit(1)
-      .headingLevel(2)
-      .grow()
-      Button(Icon(.close))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(String(localized: "common.close", defaultValue: "Close"))
-      .onPress { onClose() }
-    }
-    .frame(width: .full)
-  }
-
   func row(_ row: AddToListRow) -> View {
     let checked = engagement.isListMember(row.id, person.id, shown: row.hasPerson)
     let pending = engagement.isListPending(row.id, person.id)
@@ -160,7 +136,6 @@ public struct AddToListSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
-      header()
       if loading {
         SkeletonGroup {
           VStack(alignment: .leading, spacing: .md) {
@@ -224,6 +199,7 @@ public struct AddToListSheet: View {
     .padding(.bottom, .sm)
     .frame(width: .full)
     .task(id: person.id) { await load() }
+    .topToolbar(TopToolbar(String(localized: "lists.addTo.title", args: ["user": label()], defaultValue: "Add {user} to list")))
   }
 }
 

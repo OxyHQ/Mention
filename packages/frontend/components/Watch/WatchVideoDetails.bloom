@@ -313,7 +313,6 @@ public struct WatchVideoDetails: View {
       count: Int(post.engagement.replies ?? 0),
       onOpen: onOpen,
       onLink: onLink,
-      onClose: inline ? none : { showComments = false },
       inline: inline,
       onTime: { seconds in state.seek(post.id, to: seconds) },
       duration: watchVideoSource(post, index: mediaIndex)?.durationSec ?? 0,
@@ -368,7 +367,7 @@ public struct WatchVideoDetails: View {
     .sheet(
       showTranscript && !viewport.wide,
       {
-        BottomSheet { WatchTranscript(postId: post.id, captions: captions(), onClose: { showTranscript = false }) }
+        BottomSheet { WatchTranscript(postId: post.id, captions: captions()) }
         .presentationDetents([.fraction(WATCH_COMMENTS_HEIGHT)])
         .scrollable(false)
         .label(String(localized: "watch.transcript.title", defaultValue: "Transcript"))

@@ -21,7 +21,6 @@ struct ComposeLanguagesSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      ComposeSheetHead(title: String(localized: "compose.languages.sheetTitle", defaultValue: "Post languages"), onClose: onClose)
       GroupedSection {
         GroupedSectionItem(String(localized: "compose.languages.pickerTitle", defaultValue: "Post language"))
           .leadingView(Icon(.global).size(.md).foregroundStyle(.foreground))
@@ -66,6 +65,7 @@ struct ComposeLanguagesSheet: View {
     }
     .padding(.bottom, .xxl)
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "compose.languages.sheetTitle", defaultValue: "Post languages")))
   }
 }
 
@@ -88,7 +88,6 @@ struct ComposeLanguagePickerSheet: View {
       ? COMPOSE_LANGUAGES
       : COMPOSE_LANGUAGES.filter { l in l.nativeName.lowercased().contains(needle) || l.englishName.lowercased().contains(needle) || l.tag.lowercased().contains(needle) }
     VStack(alignment: .leading, spacing: .none) {
-      ComposeSheetHead(title: String(localized: "compose.languages.pickerTitle", defaultValue: "Post language"), onClose: onClose)
       Search($query)
         .label(String(localized: "compose.languages.searchPlaceholder", defaultValue: "Search languages"))
         .onClearText { query = "" }
@@ -157,6 +156,7 @@ struct ComposeLanguagePickerSheet: View {
     }
     .padding(.bottom, .xxl)
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "compose.languages.pickerTitle", defaultValue: "Post language")))
   }
 }
 

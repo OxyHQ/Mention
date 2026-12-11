@@ -116,7 +116,6 @@ public struct StoryStickerSheetsHost: View {
                 sheets.close()
                 onLink("/@\(handle)")
               },
-              onClose: { sheets.close() },
             )
           } else {
             StoryResponsesSheet(
@@ -134,27 +133,6 @@ public struct StoryStickerSheetsHost: View {
       },
       { onDismiss: { sheets.close() } },
     )
-  }
-}
-
-/// A sheet's title row: its title and close.
-struct StoryStickerSheetTitle: View {
-  let title: String
-  let onClose: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      Text(title).font(.xl).weight(.bold).lineLimit(2).grow()
-      Button(Icon(.close))
-      .shape(.circle)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(String(localized: "common.close", defaultValue: "Close"))
-      .onPress { onClose() }
-    }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
   }
 }
 
@@ -180,13 +158,6 @@ struct StoryAnswerSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .md) {
-      StoryStickerSheetTitle(
-        title: storyStickerLayer(itemId, overlayId)?.text ?? String(
-          localized: "stories.sticker.askMe",
-          defaultValue: "Ask me a question",
-        ),
-        onClose: onClose,
-      )
       VStack(alignment: .leading, spacing: .sm) {
         TextEditor($words, String(localized: "stories.answer.field", defaultValue: "Your answer"))
         .placeholder(String(localized: "stories.answer.placeholder", defaultValue: "Type something…"))
@@ -211,6 +182,7 @@ struct StoryAnswerSheet: View {
       .padding(.bottom, .lg)
     }
     .frame(width: .full)
+    .topToolbar(TopToolbar(storyStickerLayer(itemId, overlayId)?.text ?? String(localized: "stories.sticker.askMe", defaultValue: "Ask me a question")))
   }
 }
 
@@ -302,7 +274,6 @@ struct StoryResponsesSheet: View {
   var body: some View {
     let layer = storyStickerLayer(itemId, overlayId)
     VStack(alignment: .leading, spacing: .none) {
-      StoryStickerSheetTitle(title: title(), onClose: onClose)
       if !loaded {
         ProfileCardSkeletonList(count: 4)
       } else if failed {
@@ -318,6 +289,7 @@ struct StoryResponsesSheet: View {
     }
     .frame(width: .full)
     .task(id: "\(itemId):\(overlayId)") { await read() }
+    .topToolbar(TopToolbar(title()))
   }
 }
 
@@ -326,7 +298,6 @@ struct StoryAddYoursSheet: View {
   let client: HTTPClient
   let overlayId: String
   let onProfile: (String) -> Void
-  let onClose: () -> Void
 
   @State private var chain: StoryAddYoursResponse? = none
   @State private var loaded: Bool = false
@@ -380,10 +351,6 @@ struct StoryAddYoursSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      StoryStickerSheetTitle(
-        title: chain?.prompt.text ?? String(localized: "stories.sticker.addYours", defaultValue: "Add yours"),
-        onClose: onClose,
-      )
       if !loaded {
         HStack(spacing: .sm) {
           for index in 0..<3 { Skeleton("rect").aspectRatio(STORY_RATIO).frame(width: STORY_CHAIN_TILE).id("\(index)") }
@@ -422,5 +389,6 @@ struct StoryAddYoursSheet: View {
     }
     .frame(width: .full)
     .task(id: overlayId) { await read() }
+    .topToolbar(TopToolbar(chain?.prompt.text ?? String(localized: "stories.sticker.addYours", defaultValue: "Add yours")))
   }
 }

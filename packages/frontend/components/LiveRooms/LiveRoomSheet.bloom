@@ -322,32 +322,6 @@ public struct LiveRoomSheet: View {
     }
   }
 
-  func header() -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.arrowDownS)).shape(.circle).style(.plain).tint(.neutral).label(String(localized: "liveRooms.collapse", defaultValue: "Collapse")).onPress { session.collapse() }
-      HStack(alignment: .center, spacing: .sm) {
-        if isLive() {
-          LiveHeaderBadge(text: String(localized: "liveRooms.liveBadge", defaultValue: "LIVE"), fill: liveRoomTokens.color.live)
-        } else {
-          LiveHeaderBadge(text: String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED"), fill: .muted, dot: false)
-        }
-        if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: liveStreamTokens.color.rec) }
-        Text(liveRoomInRoom(connection().participants.count)).font(.sm).weight(.medium).foreground(.muted)
-      }
-      .grow()
-      .justify(.center)
-      if session.isHost && isLive() {
-        Button(String(localized: "liveRooms.end", defaultValue: "End")).size(.compact).style(.subtle).tint(.danger).onPress { stopRoom() }
-      } else if session.isHost && session.room?.status == "scheduled" {
-        Button(starting ? String(localized: "liveRooms.starting", defaultValue: "Starting...") : String(localized: "liveRooms.goLive", defaultValue: "Go Live")).size(.compact).disabled(starting).onPress { goLive() }
-      }
-    }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .md)
-    .border(.border, .hairline, .bottom)
-    .frame(width: .full)
-  }
-
   func status() -> View {
     // The original sheet says nothing while it joins: the people appear as the room answers.
     if connection().micDenied && connection().canSpeak {
@@ -465,7 +439,6 @@ public struct LiveRoomSheet: View {
 
   func room() -> View {
     VStack(alignment: .leading, spacing: .none) {
-      header()
       VStack(alignment: .leading, spacing: .xs) {
         Text(session.room?.title ?? String(localized: "agora.room", defaultValue: "Room")).font("28").leading("32px").weight(.bold).lineLimit(2)
         if let topic = session.room?.topic, !topic.isEmpty { Text(liveRoomTopicLabel(topic)).font(.sm).foreground(.muted) }
@@ -481,6 +454,29 @@ public struct LiveRoomSheet: View {
       controls()
     }
     .frame(width: .full)
+    // The sheet's toolbar: the room's state in its middle (live or scheduled, recording, how many are in), the host's End or Go Live, then the
+    // sheet's close, which folds the room to its dock (the sheet's dismissal is `collapse()`).
+    .topToolbar(
+      TopToolbar(
+        HStack(alignment: .center, spacing: .sm) {
+          if isLive() {
+            LiveHeaderBadge(text: String(localized: "liveRooms.liveBadge", defaultValue: "LIVE"), fill: liveRoomTokens.color.live)
+          } else {
+            LiveHeaderBadge(text: String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED"), fill: .muted, dot: false)
+          }
+          if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: liveStreamTokens.color.rec) }
+          Text(liveRoomInRoom(connection().participants.count)).font(.sm).weight(.medium).foreground(.muted)
+        },
+      )
+      .titleAlign(.center)
+      .toolbar {
+        if session.isHost && isLive() {
+          Button(String(localized: "liveRooms.end", defaultValue: "End")).style(.subtle).tint(.danger).onPress { stopRoom() }
+        } else if session.isHost && session.room?.status == "scheduled" {
+          Button(starting ? String(localized: "liveRooms.starting", defaultValue: "Starting...") : String(localized: "liveRooms.goLive", defaultValue: "Go Live")).disabled(starting).onPress { goLive() }
+        }
+      },
+    )
   }
 
   public var body: some View {

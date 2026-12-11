@@ -11,7 +11,6 @@ import Core
 let LIVE_STAT_DISC = 36.0
 let LIVE_BREAKDOWN_DISC = 32.0
 let LIVE_COVER_HEIGHT = 100.0
-let LIVE_PANEL_SIDE = 40.0
 
 /// The Insights numbers' colours (`#FF9800` Peak, `#4CAF50` Total Joined, `#9C27B0` Duration) and their 10% discs.
 public let liveInsightsTokens = defineTokens(
@@ -39,28 +38,6 @@ public func liveRoomDuration(_ startedAt: String?, now: Date) -> String {
   if hours > 0 { return "\(hours)h \(mins)m" }
   if mins > 0 { return "\(mins)m \(secs)s" }
   return "\(secs)s"
-}
-
-/// A panel's header (`PanelHeader`): back at the leading side, the title centred, a side as wide at the trailing one.
-struct LivePanelHeader: View {
-  let title: String
-  let onBack: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .none) {
-      HStack(alignment: .center, spacing: .none) {
-        Button(Icon(.arrowLeft)).shape(.circle).style(.plain).tint(.neutral).label(String(localized: "common.back", defaultValue: "Back")).onPress { onBack() }
-      }
-      .justify(.center)
-      .frame(width: LIVE_PANEL_SIDE)
-      Text(title).font(.lg).weight(.semibold).textAlign(.center).grow().shrink(.normal)
-      VStack {}.frame(width: LIVE_PANEL_SIDE)
-    }
-    .padding(.horizontal, .sm)
-    .padding(.vertical, .md)
-    .border(.border, .hairline, .bottom)
-    .frame(width: .full)
-  }
 }
 
 /// A section's title in a panel (13, semibold, uppercase).
@@ -148,7 +125,6 @@ public struct LiveInsightsPanel: View {
     let peak = room?.stats.map { "\($0.peakListeners)" } ?? "—"
     let joined = room?.stats.map { "\($0.totalJoined)" } ?? "—"
     VStack(alignment: .leading, spacing: .none) {
-      LivePanelHeader(title: String(localized: "insights.title", defaultValue: "Insights"), onBack: { session.panel = "" })
       ScrollView {
         VStack(alignment: .leading, spacing: .none) {
           VStack(alignment: .leading, spacing: "10") {
@@ -205,6 +181,7 @@ public struct LiveInsightsPanel: View {
       .grow()
     }
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "insights.title", defaultValue: "Insights")).titleAlign(.center).onBack { session.panel = "" })
   }
 }
 
@@ -504,7 +481,6 @@ public struct LiveStreamPanel: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      LivePanelHeader(title: String(localized: "liveRooms.stream.title", defaultValue: "Stream Setup"), onBack: { session.panel = "" })
       HStack(alignment: .center, spacing: "10") {
         LiveModeTab(glyph: .link, label: String(localized: "liveRooms.stream.urlTab", defaultValue: "Stream URL"), chosen: mode == "url", onPress: { choose("url") })
         LiveModeTab(glyph: .key2, label: String(localized: "liveRooms.stream.externalTab", defaultValue: "External App"), chosen: mode == "rtmp", onPress: { choose("rtmp") })
@@ -525,6 +501,7 @@ public struct LiveStreamPanel: View {
     }
     .frame(width: .full)
     .task { if mode.isEmpty { setUp() } }
+    .topToolbar(TopToolbar(String(localized: "liveRooms.stream.title", defaultValue: "Stream Setup")).titleAlign(.center).onBack { session.panel = "" })
   }
 }
 
@@ -569,7 +546,6 @@ public struct LiveSettingsPanel: View {
   public var body: some View {
     let recording = session.connection.isRecording
     VStack(alignment: .leading, spacing: .none) {
-      LivePanelHeader(title: String(localized: "liveRooms.settings.title", defaultValue: "Room Settings"), onBack: { session.panel = "" })
       VStack(alignment: .leading, spacing: .none) {
         if session.room?.status == "live" {
           HStack(alignment: .center, spacing: "14") {
@@ -616,5 +592,6 @@ public struct LiveSettingsPanel: View {
       .grow()
     }
     .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "liveRooms.settings.title", defaultValue: "Room Settings")).titleAlign(.center).onBack { session.panel = "" })
   }
 }
