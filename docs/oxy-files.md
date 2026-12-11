@@ -313,6 +313,12 @@ the media items that gained it (`dimensions`, `durationSec`, `sizeBytes`,
 `hasAudio`, and `noAudio`, the videos Oxy found silent, which the GIF-like rule
 keeps out of every Videos lane). A dry run reports what a write would fill.
 
+`remote_from_cache: true` fills remote-URL videos instead: a video whose id
+is its remote URL keeps it, but when the proxy's cache-on-access copied its
+bytes to an Oxy file (`federated_media_cache`, state `cached`), Oxy probed the
+copy, and its width, height, duration, size and audio track are copied onto the
+row. No remote server is fetched. Same budget, `resumeAfterTime` and counts.
+
 `refresh_videos: true` runs the reconciliation instead (`--refresh-videos`,
 bounded by `limit_files`), the job of the hourly scheduled run.
 

@@ -46,9 +46,11 @@ import {
 import { insertPostRecord } from '../../db/posts/postRepository';
 import {
   backfillMediaMetadata,
+  backfillRemoteFromCache,
   uuidV7Floor,
   uuidV7Time,
 } from '../../scripts/backfillMediaMetadata';
+import { federatedMediaCache } from '../../db/schema/federation';
 import { logger } from '../../utils/logger';
 import { reconcileVideoMetadata } from '../../scripts/lib/reconcileVideoMetadata';
 
@@ -177,6 +179,58 @@ describe('backfillMediaMetadata', () => {
    * The time budget and the cursor: a run stops after the page that crosses its
    * budget, says where, and the next run resumes after that post.
    */
+  /**
+   * A remote video whose bytes the media cache copied to Oxy: its facts come
+   * from Oxy's probe of the copy, its id stays the remote URL, and a remote
+   * video the cache never copied is left alone.
+   */
+  it('fills a remote video from its cached Oxy copy, and leaves an uncached one alone', async () => {
+    const CACHED_URL = 'https://remote.example/cached.mp4';
+    const cached = await seedWithMedia([{ id: CACHED_URL, type: 'video' }]);
+    await seedWithMedia([{ id: 'https://remote.example/never-cached.mp4', type: 'video' }]);
+    await db.insert(federatedMediaCache).values({
+      remoteUrl: CACHED_URL,
+      oxyFileId: UUID_FILE_ID,
+      state: 'cached',
+    });
+    metadataByIds.mockImplementation(async (ids: string[]) =>
+      ids.map((id) => ({
+        id,
+        width: 480,
+        height: 480,
+        durationSec: 6,
+        size: 300_000,
+        hasAudio: false,
+        hlsReadyAt: '2026-10-10T18:00:00.000Z',
+      })),
+    );
+
+    const result = await backfillRemoteFromCache({ dryRun: false });
+
+    expect(result.scanned).toBe(1);
+    expect(result.updated).toBe(1);
+    expect(result.reachedEnd).toBe(true);
+    expect(result.filled).toEqual({
+      dimensions: 1,
+      durationSec: 1,
+      sizeBytes: 1,
+      hasAudio: 1,
+      noAudio: 1,
+    });
+    const [row] = await db
+      .select({
+        mediaId: postMedia.mediaId,
+        durationSec: postMedia.durationSec,
+        hasAudio: postMedia.hasAudio,
+        hlsReadyAt: postMedia.hlsReadyAt,
+      })
+      .from(postMedia)
+      .where(eq(postMedia.postId, cached));
+    // The row keeps its remote URL and never takes the copy's HLS stamp.
+    expect(row).toEqual({ mediaId: CACHED_URL, durationSec: 6, hasAudio: false, hlsReadyAt: null });
+    await db.delete(federatedMediaCache).where(eq(federatedMediaCache.remoteUrl, CACHED_URL));
+  });
+
   it('turns a uuid v7 id into its time and back into the smallest id of that time', () => {
     const id = '01a2052e-2388-7a41-b7ce-73ddeb5154f7';
     const time = uuidV7Time(id) ?? '';

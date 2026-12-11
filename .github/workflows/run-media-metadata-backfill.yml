@@ -48,6 +48,11 @@ on:
         required: true
         type: boolean
         default: false
+      remote_from_cache:
+        description: 'Fill remote-URL videos from the cached Oxy copy the media cache holds (instead of the sweep)'
+        required: true
+        type: boolean
+        default: false
       limit_files:
         description: 'With refresh_videos: maximum distinct video files per pass (1–1000000)'
         required: true
@@ -170,6 +175,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           CONFIRM_WRITE: ${{ inputs.confirm_write }}
           REFRESH_VIDEOS: ${{ inputs.refresh_videos }}
+          REMOTE_FROM_CACHE: ${{ inputs.remote_from_cache }}
           LIMIT_FILES: ${{ inputs.limit_files }}
           AFTER_TIME: ${{ inputs.after_time }}
         run: |
@@ -203,6 +209,14 @@ jobs:
 
           if [[ "$APPLY" == "true" && "$CONFIRM_WRITE" != "BACKFILL MEDIA METADATA" ]]; then
             echo "::error::A write run requires the exact confirmation phrase."
+            exit 1
+          fi
+          case "$REMOTE_FROM_CACHE" in
+            true|false) ;;
+            *) echo "::error::remote_from_cache must be true or false (got '$REMOTE_FROM_CACHE')."; exit 1 ;;
+          esac
+          if [[ "$REMOTE_FROM_CACHE" == "true" && "$REFRESH_VIDEOS" == "true" ]]; then
+            echo "::error::Choose refresh_videos or remote_from_cache, not both."
             exit 1
           fi
           case "$REFRESH_VIDEOS" in
@@ -272,6 +286,7 @@ jobs:
             --arg name "$CONTAINER" \
             --arg apply "$APPLY" \
             --arg refresh "$REFRESH_VIDEOS" \
+            --arg remote "$REMOTE_FROM_CACHE" \
             --arg limit "$LIMIT_FILES" \
             --arg after "$AFTER_TIME" \
             '{containerOverrides:[{
@@ -280,7 +295,9 @@ jobs:
                  ["busybox","timeout","-s","TERM","-k","30","3300",
                   "bun","packages/backend/dist/src/scripts/backfillMediaMetadata.js"]
                  + (if $refresh == "true" then ["--refresh-videos", "--limit-files", $limit]
-                    else ["--max-seconds", "3000"] + (if $after != "" then ["--after-time", $after] else [] end) end)
+                    else ["--max-seconds", "3000"]
+                      + (if $remote == "true" then ["--remote-from-cache"] else [] end)
+                      + (if $after != "" then ["--after-time", $after] else [] end) end)
                  + (if $apply == "true"
                     then ["--confirm=backfillMediaMetadata"]
                     else ["--dry-run"] end)

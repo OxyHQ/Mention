@@ -17,6 +17,7 @@ import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants, postMedia, postVariantMedia } from '../db/schema/postContent';
+import { federatedMediaCache } from '../db/schema/federation';
 import { findPostRecords } from '../db/posts/postRepository';
 import {
   mediaMetadataChanged,
@@ -549,6 +550,160 @@ export async function backfillMediaMetadata(
   };
 }
 
+/** What {@link backfillRemoteFromCache} did. */
+export interface RemoteFromCacheResult {
+  scanned: number;
+  updated: number;
+  unresolved: number;
+  filled: MediaFactsFilled;
+  resumeAfterTime: string | null;
+  reachedEnd: boolean;
+}
+
+const REMOTE_PAGE_SIZE = 100;
+
+/**
+ * Remote videos whose bytes the media cache already holds. A post's video on a
+ * remote URL keeps that URL as its id, but the proxy's cache-on-access
+ * (`recordAccessAndMaybeEnqueue`) may have copied the bytes to an Oxy file
+ * (`federated_media_cache`, state `cached`), and Oxy probed that copy: its
+ * width, height, duration, size and audio track describe the remote video. This
+ * copies them onto the row (the id stays the remote URL), so no remote server is
+ * ever fetched. Keyset over the cache's ids, resumable by time like the sweep.
+ */
+export async function backfillRemoteFromCache(
+  opts: { dryRun?: boolean; afterTime?: string; maxSeconds?: number; now?: () => number } = {},
+): Promise<RemoteFromCacheResult> {
+  const dryRun = opts.dryRun ?? false;
+  const now = opts.now ?? Date.now;
+  const startedAt = now();
+  const db = getDb();
+  const filled: MediaFactsFilled = {
+    dimensions: 0,
+    durationSec: 0,
+    sizeBytes: 0,
+    hasAudio: 0,
+    noAudio: 0,
+  };
+  let scanned = 0;
+  let updated = 0;
+  let unresolved = 0;
+  let reachedEnd = false;
+  let lastId: string | null = opts.afterTime === undefined ? null : uuidV7Floor(opts.afterTime);
+  for (;;) {
+    // Driven from the cache (its state index, then post_media's media_id index):
+    // a page is the next cached copies that a video row still lacking a fact
+    // names, then every such row of theirs.
+    const missing = sql`(${postMedia.width} is null or ${postMedia.height} is null
+      or ${postMedia.durationSec} is null or ${postMedia.sizeBytes} is null
+      or ${postMedia.hasAudio} is null)`;
+    const entries = await db
+      .select({
+        id: federatedMediaCache.id,
+        remoteUrl: federatedMediaCache.remoteUrl,
+        fileId: federatedMediaCache.oxyFileId,
+      })
+      .from(federatedMediaCache)
+      .where(
+        and(
+          eq(federatedMediaCache.state, 'cached'),
+          sql`${federatedMediaCache.oxyFileId} is not null`,
+          lastId ? gt(federatedMediaCache.id, lastId) : undefined,
+          sql`exists (select 1 from ${postMedia} where ${postMedia.mediaId} = ${federatedMediaCache.remoteUrl}
+            and ${postMedia.type} = 'video' and ${missing})`,
+        ),
+      )
+      .orderBy(asc(federatedMediaCache.id))
+      .limit(REMOTE_PAGE_SIZE);
+    if (entries.length === 0) {
+      reachedEnd = true;
+      break;
+    }
+    lastId = entries[entries.length - 1].id;
+    const fileByUrl = new Map(entries.map((entry) => [entry.remoteUrl, entry.fileId]));
+    const rows = (
+      await db
+        .select({ media: postMedia })
+        .from(postMedia)
+        .where(
+          and(
+            inArray(postMedia.mediaId, [...fileByUrl.keys()]),
+            eq(postMedia.type, 'video'),
+            missing,
+          ),
+        )
+    ).map(({ media }) => ({ media, fileId: fileByUrl.get(media.mediaId) ?? null }));
+    scanned += rows.length;
+    let assets: Awaited<ReturnType<typeof mediaMetadataService.resolveOxyAssets>>;
+    try {
+      assets = await mediaMetadataService.resolveOxyAssets(
+        rows.map((row) => row.fileId).filter((id): id is string => Boolean(id)),
+      );
+    } catch (error) {
+      logger.warn('[backfillMediaMetadata] cache lookup failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      unresolved += rows.length;
+      continue;
+    }
+    const writes: FileMediaMetadataWrite[] = [];
+    for (const { media, fileId } of rows) {
+      const asset = fileId ? assets.get(fileId) : undefined;
+      if (!asset) {
+        unresolved += 1;
+        continue;
+      }
+      const previous: MediaItem = {
+        id: media.mediaId,
+        type: 'video',
+        ...readPersistedMediaFields({ ...media, hlsReadyAt: media.hlsReadyAt?.toISOString() }),
+      };
+      // The copy's intrinsic facts only: its HLS stamp and poster name the Oxy
+      // file, which this row (still the remote URL) does not play.
+      const facts = readPersistedMediaFields({ ...asset, sizeBytes: asset.size });
+      delete facts.hlsReadyAt;
+      delete facts.posterRevision;
+      delete facts.mime;
+      const item = mergeMediaItem(previous, facts);
+      if (!mediaMetadataChanged([previous], [item])) continue;
+      countFilledFacts(filled, [previous], [item]);
+      writes.push({
+        rowId: media.id,
+        postId: media.postId,
+        item,
+        previousHlsReadyAt: previous.hlsReadyAt ?? null,
+      });
+    }
+    if (writes.length > 0) {
+      if (dryRun) {
+        updated += writes.length;
+      } else {
+        const changed = await applyFileMediaMetadata(postMedia, writes);
+        updated += changed.size;
+        for (const postId of new Set(
+          writes.filter((w) => changed.has(w.rowId)).map((w) => w.postId),
+        )) {
+          await invalidatePostDetailCache(postId);
+        }
+      }
+    }
+    logger.info('[backfillMediaMetadata] remote-from-cache progress', {
+      dryRun,
+      scanned,
+      updated,
+      unresolved,
+      filled,
+      resumeAfterTime: uuidV7Time(lastId),
+    });
+    if (entries.length < REMOTE_PAGE_SIZE) {
+      reachedEnd = true;
+      break;
+    }
+    if (opts.maxSeconds !== undefined && now() - startedAt >= opts.maxSeconds * 1000) break;
+  }
+  return { scanned, updated, unresolved, filled, resumeAfterTime: uuidV7Time(lastId), reachedEnd };
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -557,6 +712,7 @@ async function main(): Promise<void> {
       confirm: { type: 'string' },
       'file-id': { type: 'string' },
       'refresh-videos': { type: 'boolean', default: false },
+      'remote-from-cache': { type: 'boolean', default: false },
       'limit-files': { type: 'string' },
       'after-file-id': { type: 'string' },
       passes: { type: 'string' },
@@ -601,6 +757,16 @@ async function main(): Promise<void> {
       values['max-seconds'] === undefined ? undefined : Number(values['max-seconds']);
     if (maxSeconds !== undefined && !(Number.isInteger(maxSeconds) && maxSeconds > 0)) {
       throw new Error('--max-seconds must be a positive whole number');
+    }
+    if (values['remote-from-cache']) {
+      const result = await backfillRemoteFromCache({
+        dryRun,
+        afterTime: values['after-time'],
+        maxSeconds,
+      });
+      logger.info('[backfillMediaMetadata] remote-from-cache complete', { dryRun, ...result });
+      if (!result.reachedEnd || result.unresolved > 0) process.exitCode = EXIT_INCOMPLETE;
+      return;
     }
     const result = await backfillMediaMetadata({
       dryRun,
