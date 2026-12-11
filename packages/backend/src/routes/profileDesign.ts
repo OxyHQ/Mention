@@ -7,6 +7,7 @@ import { canViewProfileDesign, ProfileVisibility } from '../utils/privacyHelpers
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { logger } from '../utils/logger';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
+import type { ProfileLayout } from '@mention/shared-types/profileUrls';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { loadPublicReputationTotal } from '../services/accounts/publicReputationTotal';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
@@ -37,6 +38,13 @@ interface PublicProfileDesignResponse {
   highlightsCount?: number;
   profileHeaderImage?: string;
   profileMedia?: ProfileMedia;
+  /**
+   * How the profile's page is laid out, as its owner chose; omitted when they
+   * never chose (the client resolves the kind's default, `resolveProfileLayout`).
+   * Sent to every viewer, a private profile's included: it is how the page is
+   * drawn, not what it shows.
+   */
+  profileLayout?: ProfileLayout;
   privacy?: {
     profileVisibility?: 'public' | 'private' | 'followers_only';
     /**
@@ -95,6 +103,7 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     if (!(await canViewProfileDesign(userId, currentUserId, profileVisibility))) {
       return sendSuccessResponse(res, 200, {
         ...redactedProfileDesign(userId),
+        ...(doc?.profileLayout ? { profileLayout: doc.profileLayout } : {}),
         privacy: { profileVisibility },
       } satisfies PublicProfileDesignResponse);
     }

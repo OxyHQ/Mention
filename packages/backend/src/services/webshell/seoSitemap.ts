@@ -1,6 +1,6 @@
 /**
  * The SEO sitemaps: `/sitemap.xml` and its children — static pages, profiles,
- * communities (`/c/*`), posts, hashtags and Mention's own videos
+ * communities (retired with `/c/*`, now empty), posts, hashtags and Mention's own videos
  * (`/sitemaps/videos.xml`, Google's video extension, listing watch pages).
  *
  * ## Built off the request path (#1160)
@@ -36,7 +36,6 @@
 import { and, asc, eq, gt, isNotNull, isNull, max, not, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { qualified } from '@oxy.so/db';
-import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import { normalizeUserIdentity, type User } from '@oxy.so/core';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
@@ -655,9 +654,10 @@ interface ProfileRow {
 }
 
 /**
- * Mention's own profiles and communities, from ONE grouped read of the eligible
- * LOCAL posts resolved through Oxy. A channel's page is `/c/<handle>` and is
- * listed with the communities. Returns the pages written and the local authors
+ * Mention's own profiles, from ONE grouped read of the eligible LOCAL posts
+ * resolved through Oxy. Every profile, a publication (a former channel) included,
+ * lives at `/@<handle>` and is listed here; the `communities` list that held the
+ * retired `/c/<handle>` pages stays empty, so its old shards answer gone. Returns the pages written and the local authors
  * Oxy resolved as publicly listable and who are not adult accounts, which is
  * exactly the author set the local post sitemap may list.
  */
@@ -690,7 +690,6 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
   );
 
   const profiles = sitemapWriter('profiles', NATIVE_SITEMAP_BUCKET, listed);
-  const communities = sitemapWriter('communities', NATIVE_SITEMAP_BUCKET, listed);
   const listable = new Set<string>();
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
@@ -706,8 +705,7 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
       }) || (await storedAccount(row.oxyUserId)).adult;
     if (adult) continue;
     listable.add(row.oxyUserId);
-    const writer = profileRouteFamily(user) === 'channel' ? communities : profiles;
-    await writer.add({
+    await profiles.add({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
       lastModified: newestLastmod([
         { loc: '', lastModified: user.updatedAt ?? undefined },
@@ -717,7 +715,7 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
   }
   return {
     profiles: await profiles.finish(),
-    communities: await communities.finish(),
+    communities: [],
     listable,
     authors: ids.length,
   };
@@ -1054,7 +1052,7 @@ async function buildRemoteProfileSitemaps(
       continue;
     }
     await writer.add({
-      loc: `${config.web.origin}${canonicalProfilePath({ username: profile.handle, isFederated: true })}`,
+      loc: `${config.web.origin}${canonicalProfilePath({ username: profile.handle })}`,
       lastModified: profile.lastModified,
       dayPrecision: true,
     });

@@ -19,7 +19,8 @@
  *  - Mention's own posts are listed with their images and an honest lastmod;
  *  - remote profiles and posts are listed apart, unless their origin or their
  *    author opted out, and are read again once a day;
- *  - channels are listed as communities, hashtags once enough posts carry them.
+ *  - channels are listed with the profiles at `/@<handle>` (the `/c/` family is
+ *    retired), hashtags once enough posts carry them.
  *
  * Redis is replaced by an in-memory store: `__tests__/setup.ts` mocks the real
  * client as never ready, which would make every read a miss.
@@ -499,7 +500,7 @@ describe('SEO sitemaps', () => {
     });
   });
 
-  it('lists a channel with the communities, and the static pages', async () => {
+  it('lists a channel with the profiles at /@<handle>, and the static pages', async () => {
     await seedPost(scope, {
       oxyUserId: CHANNEL,
       authorship: [{ oxyUserId: CHANNEL, role: 'owner', status: 'accepted' }],
@@ -510,11 +511,10 @@ describe('SEO sitemaps', () => {
     const app = makeApp();
     const index = await request(app).get('/sitemap.xml');
     expect(index.text).toContain('https://mention.earth/sitemaps/static.xml');
-    expect(index.text).toContain('https://mention.earth/sitemaps/communities-00-0.xml');
-    const communities = await request(app).get('/sitemaps/communities-00-0.xml');
-    expect(communities.text).toContain(`<loc>https://mention.earth/c/u-${CHANNEL}</loc>`);
+    expect(index.text).not.toContain('https://mention.earth/sitemaps/communities-00-0.xml');
     const profiles = await request(app).get('/sitemaps/profiles-00-0.xml');
-    expect(profiles.text).not.toContain(CHANNEL);
+    expect(profiles.text).toContain(`<loc>https://mention.earth/@u-${CHANNEL}</loc>`);
+    expect(profiles.text).not.toContain('/c/');
     const statics = await request(app).get('/sitemaps/static.xml');
     expect(statics.text).toContain('<loc>https://mention.earth/</loc>');
     expect(statics.text).toContain('<loc>https://mention.earth/explore</loc>');

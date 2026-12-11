@@ -197,15 +197,18 @@ workarounds.
 - **Putting a channel post on your own profile is a BOOST.** `EXCLUDE_CHANNEL_POSTS`
   is gone: with the channel as author, the authorship matchers exclude the
   post from the writer's surfaces on their own.
-- **A channel's page is `/c/<handle>`** — that account's author feed, served
-  by the ordinary profile machinery. There is no `channel|<id>` descriptor
-  and no `ChannelFollow`/`ChannelMember` model; following is a normal Oxy
-  follow and membership lives in the account graph. `webShell.routes.ts`
-  redirects `/@handle` to `/c/<handle>` for a channel **after** the
-  ActivityPub-Accept branch — never redirect an AP endpoint path. A channel
-  here is a LOCAL `channel` account (`isMentionChannel`,
-  `@mention/shared-types/profileUrls`, which the app's links, both web-shell
-  redirects and the reply gate read). A remote account Oxy records as
+- **A channel's page is `/@<handle>`, laid out as a publication** — that
+  account's author feed, served by the ordinary profile machinery. A profile's
+  layout (`profileLayout`: `standard` | `publication`, `user_settings.profile_layout`)
+  is its owner's choice, defaulting to `publication` for a local organization or
+  channel (`defaultProfileLayout`, `@mention/shared-types/profileUrls`); it
+  chooses the page, never the URL. The `/c/<handle>` family is retired:
+  `/c/<handle>` and `/c/<handle>/about` are 404s with no redirect
+  (`appRoutePolicy`; the app keeps `/c/<handle>/settings|insights|shop` for operators). There is no
+  `channel|<id>` descriptor and no `ChannelFollow`/`ChannelMember` model;
+  following is a normal Oxy follow and membership lives in the account graph. A
+  channel here is a LOCAL `channel` account (`isMentionChannel`, which the reply
+  gate reads). A remote account Oxy records as
   `channel` (a PeerTube channel: a `Group` with `postingRestrictedToMods`) is
   an ordinary remote profile at `/@<handle>@<instance>`, and its posts take
   replies.

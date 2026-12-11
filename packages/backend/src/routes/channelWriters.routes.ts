@@ -3,7 +3,7 @@
  *
  * A channel is an Oxy ACCOUNT, not a Mention row (the Mention-local channel was
  * retired in migration `0026`), so `:oxyUserId` below is that account's Oxy user
- * id — the same id `/c/<handle>` resolves to and the same one every other
+ * id — the same id `/@<handle>` resolves to and the same one every other
  * account-scoped surface takes. This router is not a revival of the local channel
  * model; it is one derived list about one kind of account.
  *

@@ -61,6 +61,8 @@ import { accountErasures } from '../../db/schema/accountErasures';
 import { recordAccountErasureRequest } from '../../db/accountErasures/accountErasureRepository';
 import { stories, storyHighlights } from '../../db/schema/stories';
 import { insertHighlight } from '../../db/stories/highlightRepository';
+import { userSettings } from '../../db/schema/userProfile';
+import { updateUserSettings } from '../../db/userProfile/userSettingsRepository';
 
 const app = express();
 app.use('/profile/design', profileDesignRoutes);
@@ -310,5 +312,39 @@ describe('GET /profile/design/:userId for an erased account (OxyHQ/Mention#1169)
     const erased = await request(app).get(`/profile/design/${ERASED}`).expect(404);
     expect(JSON.stringify(erased.body)).not.toContain('420');
     await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+  });
+});
+
+/**
+ * The page's layout is how it is drawn, not what it shows: it reaches every
+ * viewer, a viewer of a private profile included, and only when its owner chose.
+ */
+describe('profile design layout', () => {
+  afterEach(async () => {
+    await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, AUTHOR));
+  });
+
+  it('omits the layout of an account whose owner never chose one', async () => {
+    const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(response.body.data.profileLayout).toBeUndefined();
+  });
+
+  it('says the stored layout, to a viewer with access and to one without', async () => {
+    await updateUserSettings(AUTHOR, { set: { profileLayout: 'publication' } });
+
+    const full = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(full.body.data.profileLayout).toBe('publication');
+
+    mockCanView.mockResolvedValue(false);
+    const redacted = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(redacted.body.data.profileLayout).toBe('publication');
+    expect(redacted.body.data.postsCount).toBeUndefined();
+  });
+
+  it('clears back to the default when the owner unsets it', async () => {
+    await updateUserSettings(AUTHOR, { set: { profileLayout: 'standard' } });
+    await updateUserSettings(AUTHOR, { unset: { profileLayout: '' } });
+    const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(response.body.data.profileLayout).toBeUndefined();
   });
 });

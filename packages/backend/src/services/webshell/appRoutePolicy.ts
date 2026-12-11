@@ -2,7 +2,7 @@
  * What a search engine is told about an apex page the app shell answers.
  *
  * Every apex path that is not a federation endpoint, an asset or one of the web
- * shell's own pages (`/`, `/@…`, `/p/…`, `/c/…`, `/hashtag/…`) is answered with
+ * shell's own pages (`/`, `/@…`, `/p/…`, `/hashtag/…`) is answered with
  * the SPA's `index.html` (the shell Worker's `not_found_handling`). Before this,
  * every one of those answered `200` with the bare shell: no canonical, no
  * robots, the title "Mention" — `/random-garbage`, `/settings` and `/search?q=`
@@ -14,12 +14,17 @@
  *   app's own not-found screen as before.
  * - Every other app route is `noindex` by `X-Robots-Tag`, UNLESS it has a page
  *   the web shell renders with its own content (an SSR frame): `/`, `/explore`,
- *   `/p/<id>`, `/c/<handle>`, `/hashtag/<tag>` and `/watch/<id>` (`INDEXED_PATHS`). The rest
+ *   `/p/<id>`, `/hashtag/<tag>` and `/watch/<id>` (`INDEXED_PATHS`). The rest
  *   (`/videos`, `/watch/<id>`, `/lists`, `/channels`, a signed-in tool, an edit
  *   form, a post's list of reposts …) is an empty shell to a crawler that cannot
  *   run the app: nothing there to index, and each indexed one is a soft 404. Its
  *   in-app `<SEO>` says `noindex` once the app has rendered; the header says it
  *   before. A new route is therefore `noindex` until someone gives it a frame.
+ *
+ * - The retired channel family is a `404` too: `/c/<handle>` and
+ *   `/c/<handle>/about` are gone with no redirect (a channel is a profile laid
+ *   out as a publication at `/@<handle>`). Only a channel operator's own pages
+ *   under it remain ({@link CHANNEL_OPERATOR_PAGES}).
  *
  * {@link APP_ROUTE_FIRST_SEGMENTS} must list every first segment of the app's
  * routes. `appRoutePolicy.test.ts` derives that set from
@@ -73,6 +78,16 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The pages a channel's operators still reach under the retired `/c/<handle>`
+ * family: its settings, insights and shop. Every other `/c/…` path is a 404.
+ */
+export const CHANNEL_OPERATOR_PAGES: ReadonlySet<string> = new Set([
+  'settings',
+  'insights',
+  'shop',
+]);
+
+/**
  * The paths whose page the web shell renders with its own content and indexing
  * policy: a first segment, and how many segments the path has. `/watch/<id>`
  * is one: the shell answers it as the post's video page (`videoPage.ts`), with
@@ -82,7 +97,6 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
 const INDEXED_PATHS: ReadonlyMap<string, number> = new Map([
   ['explore', 1],
   ['p', 2],
-  ['c', 2],
   ['hashtag', 2],
   ['watch', 2],
 ]);
@@ -109,6 +123,9 @@ export function appRoutePolicy(path: string): AppRoutePolicy {
   if (first === undefined) return { status: 200, noindex: false };
   if (first.startsWith('@')) return { status: 200, noindex: false };
   if (!APP_ROUTE_FIRST_SEGMENTS.has(first)) return { status: 404, noindex: true };
+  if (first === 'c' && !(segments.length === 3 && CHANNEL_OPERATOR_PAGES.has(segments[2] ?? ''))) {
+    return { status: 404, noindex: true };
+  }
 
   return { status: 200, noindex: INDEXED_PATHS.get(first) !== segments.length };
 }

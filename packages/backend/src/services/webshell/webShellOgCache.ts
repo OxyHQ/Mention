@@ -1,5 +1,5 @@
 /**
- * Redis-backed resolution cache for the public web shell (`/@handle`, `/c/handle`,
+ * Redis-backed resolution cache for the public web shell (`/@handle`,
  * `/p/:id`).
  *
  * Deep-link resolution is EXPENSIVE — a profile fetch to Oxy or a full post
@@ -16,10 +16,10 @@
  * an unresolved entity is cached NEGATIVELY while a FAILED resolution is not
  * cached at all.
  *
- * Generic in what it caches because the profile fetch now answers TWO questions
- * from one payload — the OG card, and whether the handle is a channel account
- * (which decides a redirect, so a browser needs it too). Caching the payload
- * rather than the rendered OG is what keeps that a single fetch.
+ * Generic in what it caches because the profile fetch answers more than one
+ * question from one payload — the OG card, and the page's first frame and
+ * layout. Caching the payload rather than the rendered OG is what keeps that a
+ * single fetch.
  *
  * Callers may retain fail-open behavior or request rethrowing so an SEO route
  * can distinguish a dependency outage (503) from entity absence (404).

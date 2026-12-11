@@ -41,7 +41,7 @@ export function getRuntimeOxyClient(): OxyServer {
 export const WEB_SHELL_PROFILE_LANE = { maxConcurrentRequests: 10, requestQueueSize: 100 } as const;
 
 /**
- * The client the public profile page (`/@handle`, `/c/handle`) reads profiles
+ * The client the public profile page (`/@handle`) reads profiles
  * through, with its own request queue.
  *
  * On 2026-12-01 03:23Z a crawler asked for ~12,700 different federated profiles

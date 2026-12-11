@@ -1331,6 +1331,20 @@
       "when": 1796900633509,
       "tag": "0189_validate_story_sticker_notification_check",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1796973908315,
+      "tag": "0190_user_settings_profile_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1796973914363,
+      "tag": "0191_existing_channels_are_publications",
+      "breakpoints": true
     }
   ]
 }

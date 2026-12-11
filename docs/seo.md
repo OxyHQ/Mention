@@ -38,7 +38,8 @@ JavaScript keeps the layer. Measured on a local production export through the
 real renderer (Lighthouse mobile, applied Slow 4G and 4x CPU): an image post's
 LCP 2.0–2.15 s and CLS 0.005, against FCP ~10.6 s and LCP ~14.5 s without it.
 
-Home, `/explore`, `/hashtag/<tag>`, `/c/<handle>` and every public profile root
+Home, `/explore`, `/hashtag/<tag>` and every public profile root (a publication's
+with the plain account frame and an `Organization` as its `ProfilePage`'s main entity)
 carry theirs too, and a post page lists up to 20 replies under the post:
 
 - home: the `<h1>`, what Mention is, a link to `/explore`, the 12 hashtags the
@@ -437,7 +438,7 @@ app's `index.html`. `appRoutePolicy` (in the apex proxy) says what it is: a path
 whose first segment no app route starts with is a real `404` (the body is still
 the app, which shows its not-found screen). Every other app route is `noindex`
 (`X-Robots-Tag`) unless the web shell renders it with its own content: `/`,
-`/explore`, `/p/<id>`, `/c/<handle>` and `/hashtag/<tag>`. A route is `noindex`
+`/explore`, `/p/<id>` and `/hashtag/<tag>` (the retired `/c/<handle>` and `/c/<handle>/about` are 404s, with no redirect). A route is `noindex`
 until someone gives it a first frame. `/watch/<id>` and `/clips/<id>` are a
 post's video pages (`services/webshell/videoPage.ts`): the title is the video's
 ("<words> — <author> on Mention"), the description the post's text, with
@@ -492,7 +493,8 @@ names no file is a plain `404`.
 - `sitemaps/static.xml`: `/` and `/explore`;
 - `profiles-*`: accounts with at least one eligible post, Mention's own
   (`profiles-00-*`) and remote ones (`profiles-01-*`);
-- `communities-*`: channels, `/c/<handle>`;
+- `communities-*`: empty since the `/c/<handle>` family was retired (channels are
+  listed with the profiles at `/@<handle>`), so its old shards answer gone;
 - `posts-*`: indexable posts, Mention's own (`posts-00-*`, with their images,
   `image:image`) and remote ones (`posts-01-*`);
 - `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable

@@ -146,4 +146,11 @@ describe('buildSettingsResponseForViewer', () => {
       profileMedia: undefined,
     });
   });
+
+  it('carries the layout the owner chose for the page, and nothing when they never chose', () => {
+    expect(
+      extractPublicProfileData({ oxyUserId: 'u', profileLayout: 'publication' }, 'u').profileLayout,
+    ).toBe('publication');
+    expect(extractPublicProfileData({ oxyUserId: 'u' }, 'u').profileLayout).toBeUndefined();
+  });
 });

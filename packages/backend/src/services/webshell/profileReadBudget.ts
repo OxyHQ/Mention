@@ -1,5 +1,5 @@
 /**
- * How many profiles the public profile page (`/@handle`, `/c/handle`) may ask
+ * How many profiles the public profile page (`/@handle`) may ask
  * Oxy for, across every Mention task: a token bucket refilled at
  * {@link PROFILE_READS_PER_SECOND} that holds at most
  * {@link PROFILE_READ_BURST}. A cache hit asks nothing and takes nothing; only a
