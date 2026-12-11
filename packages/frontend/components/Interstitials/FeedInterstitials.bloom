@@ -341,8 +341,18 @@ struct SuggestedFeedsBand: View {
                 onSubscribe: {
                   subscribing = entry.id
                   Task {
-                    // Reported on success, not on press: a subscription that failed is not one.
-                    if await store.subscribe(client, entry.id) { report(.subscribe, position) }
+                    // Reported on success, not on press: a subscription that failed is not one, and says so.
+                    if await store.subscribe(client, entry.id) {
+                      report(.subscribe, position)
+                    } else {
+                      toast(
+                        String(
+                          localized: "feed.interstitial.feeds.subscribeError",
+                          defaultValue: "Couldn't subscribe to this feed",
+                        ),
+                        type: "error",
+                      )
+                    }
                     subscribing = none
                   }
                 },

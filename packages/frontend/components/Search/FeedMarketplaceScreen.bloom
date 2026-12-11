@@ -6,8 +6,8 @@
 // button on its right and its rating and subscribers under it; the page is MentionProfile's `marketplacePage`, which the
 // suggested-feeds band reads too. The button is drawn signed out too, as the original's; a press then asks to sign in.
 //
-// Not here: the toast when a subscription fails (the web runtime has no `toast` yet; the button goes back to what it
-// was), pull to refresh.
+// A subscription the server refuses goes back to what it was, with the original's toast; a pull reads the first page again
+// (native: `.refreshable` draws nothing on the DOM, as the original's `RefreshControl` was the native list's only).
 
 import Cards
 import Core
@@ -98,6 +98,7 @@ public struct FeedMarketplaceScreen: View {
   @State private var loadingMore = false
   /// The feed whose subscription is on its way, by id.
   @State private var subscribing: String? = none
+  @State private var refreshing = false
 
   /// The page's query: the page, the sort, and the category and search when there are.
   func pageQuery(_ number: Int) -> [String: String] {
@@ -106,6 +107,17 @@ public struct FeedMarketplaceScreen: View {
     let term = search.trimmed()
     if !term.isEmpty { q["search"] = term }
     return q
+  }
+
+  /// The first page of the sort, category and search; what is on screen stays until it lands (`keepPreviousData`).
+  func readFirst() async {
+    loading = true
+    if let first = await marketplacePage(client, pageQuery(1)) {
+      feeds = first.feeds
+      total = first.total
+      page = 1
+    }
+    loading = false
   }
 
   /// The next page, near the end of the list, while there is more.
@@ -130,7 +142,7 @@ public struct FeedMarketplaceScreen: View {
     }
   }
 
-  /// Subscribes or unsubscribes at once, and goes back if the server refused.
+  /// Subscribes or unsubscribes at once, and goes back with a toast if the server refused.
   func toggle(_ entry: MarketplaceFeed) {
     if !session.signedIn {
       session.signIn()
@@ -144,6 +156,9 @@ public struct FeedMarketplaceScreen: View {
       let answer = await setFeedSubscription(client, entry.id, !was)
       setSubscribed(entry.id, answer ?? was)
       subscribing = none
+      if answer == none {
+        toast(String(localized: "marketplace.subscribeError", defaultValue: "Action failed"), type: "error")
+      }
     }
   }
 
@@ -227,6 +242,13 @@ public struct FeedMarketplaceScreen: View {
     }
     .onEndReached({ Task { await readMore() } })
     .frame(width: .full)
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      Task {
+        refreshing = true
+        await readFirst()
+        refreshing = false
+      }
+    } })
     .topToolbar(
       TopToolbar(String(localized: "marketplace.title", defaultValue: "Feed Marketplace"))
         .presentation(.floating)
@@ -254,16 +276,7 @@ public struct FeedMarketplaceScreen: View {
       do { try await sleep(for: .milliseconds(350)) } catch { return }
       search = query
     }
-    // The first page of a sort, category or search; what is on screen stays until it lands (`keepPreviousData`).
-    .task(id: "\(sort)|\(category)|\(search)|\(session.signedIn)") {
-      loading = true
-      if let first = await marketplacePage(client, pageQuery(1)) {
-        feeds = first.feeds
-        total = first.total
-        page = 1
-      }
-      loading = false
-    }
+    .task(id: "\(sort)|\(category)|\(search)|\(session.signedIn)") { await readFirst() }
     // The categories, read once (public: they rarely change).
     .task {
       do {
