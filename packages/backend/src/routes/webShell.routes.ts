@@ -973,6 +973,15 @@ const UNBOUNDED_PATHS = [
   '/insights',
 ] as const;
 
+/**
+ * The search page the site's `WebSite` JSON-LD names as its `SearchAction`
+ * (`/search?q={search_term_string}`, shared-types `siteStructuredData`): allowed,
+ * so the action names a URL crawlers may fetch, and `noindex` like every search
+ * page (`appRoutePolicy`). The longer rule wins over `Disallow: /search` for
+ * Google and Bing, so the rest of `/search` (one URL per typed path) stays out.
+ */
+const SEARCH_ACTION_PATH = '/search?q=';
+
 /** Search and reference use are welcome; training on what people posted is not. */
 const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
 
@@ -1023,7 +1032,10 @@ const robotsGroup = (agents: readonly string[], rules: string) =>
 
 const robotsTxt = (extraGroups: readonly string[] = []) =>
   [
-    robotsGroup(['*'], `Content-Signal: ${CONTENT_SIGNAL}\nAllow: /\n${disallow(UNBOUNDED_PATHS)}`),
+    robotsGroup(
+      ['*'],
+      `Content-Signal: ${CONTENT_SIGNAL}\nAllow: /\nAllow: ${SEARCH_ACTION_PATH}\n${disallow(UNBOUNDED_PATHS)}`,
+    ),
     ...extraGroups,
     robotsGroup(BLOCKED_CRAWLERS, 'Disallow: /'),
     `Sitemap: ${config.web.origin}/sitemap.xml\n`,
