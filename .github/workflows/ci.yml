@@ -231,6 +231,11 @@ jobs:
       # Formatting and linting for every package (biome.jsonc).
       - name: Biome format and lint
         run: bunx biome ci .
+      # scripts/ship.sh is Bloom's canonical copy, and every shell script runs under any locale (a bare `$name` before non-ASCII text broke it).
+      - name: ship.sh is Bloom's copy; shell scripts brace a variable before text
+        run: |
+          bash scripts/check-ship-copy.sh
+          node --test scripts/test-ship.mjs
       - name: Verify workspace, build, lint and typecheck
         run: bun run check
       # The published contracts and SDK: what gates their npm release, which

@@ -18,9 +18,27 @@
 #    or SHIP_TIMEOUT minutes pass (default 90; exit 2, it stays enqueued). The branch is deleted after the
 #    merge (the repository deletes merged head branches too).
 #
-# (Bloom's scripts/ship.sh, for Mention's main.) After the merge, sync the shared checkout
-# (scripts/sync-shared-checkout.sh in .worktrees/bloom-migration-next-line, which is on main).
+# In Bloom, the printed pull request number is what an app's push waits for when it needs this change on main:
+#   BLOOM_WAIT_FOR=<number> git push      (Gemies/Mention scripts/check-bloom-against-origin.sh --wait-for)
+# After the merge, sync the shared checkout (scripts/sync-shared-checkout.sh; the repository's AGENTS.md says where it is).
+#
+# ONE file for every repository that ships this way: Bloom's scripts/ship.sh is the canonical copy, and another repository's is the
+# same bytes (its own check fails when it differs: Mention's scripts/check-ship-copy.sh). The repository is the remote's
+# (SHIP_REPO overrides it), so nothing in here names one.
 set -euo pipefail
+# A UTF-8 locale whatever the caller's: the messages and titles hold non-ASCII text (…, accents), and under another locale bash reads the bytes
+# after a bare `$name` as part of its name (`upstream…: unbound variable`) and `tr` splits a title's letters. A variable before text is braced too.
+locales="$(locale -a 2>/dev/null || true)"
+for utf8 in C.UTF-8 en_US.UTF-8 C.utf8 en_US.utf8; do
+  if grep -qx "$utf8" <<<"$locales"; then
+    export LC_ALL="$utf8"
+    break
+  fi
+done
+case "${LC_ALL:-}" in
+  *[Uu][Tt][Ff]-8 | *[Uu][Tt][Ff]8) ;;
+  *) echo "ship: no UTF-8 locale on this machine (locale -a)" >&2; exit 2 ;;
+esac
 
 wait=false
 title=""
@@ -37,8 +55,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 say() { echo "ship: $*" >&2; }
-repo="${SHIP_REPO:-OxyHQ/Mention}"
 remote="${SHIP_REMOTE:-origin}"
+# owner/name from the remote's URL (https://github.com/OxyHQ/Bloom.git, git@github.com:OxyHQ/Bloom.git).
+origin_url="$(git remote get-url "$remote" 2>/dev/null || true)"
+origin_repo="$(sed -E 's#^(https?://[^/]+/|[^@]+@[^:]+:)##; s#\.git$##' <<<"$origin_url")"
+repo="${SHIP_REPO:-$origin_repo}"
+[[ "$repo" == */* ]] || { say "cannot tell the repository from $remote (${origin_url:-no URL}); set SHIP_REPO=owner/name"; exit 2; }
 base="${SHIP_BASE:-main}"
 
 command -v gh >/dev/null 2>&1 || { say "gh is not on PATH"; exit 2; }
