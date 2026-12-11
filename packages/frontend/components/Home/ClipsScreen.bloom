@@ -261,7 +261,10 @@ public struct ClipsScreen: View {
     // title and the tasks that read it (Bloom's scoped `.documentTitle` and `.task(id:)`), not the whole screen.
     let id = current ?? list.first?.id
     let shown = list.first(where: { $0.id == id })
-    if let reel = shown { return videoPageHead(words: reel.caption, author: reel.name) }
+    // The author as the backend names them (`videoFacts`): the display name, else `@handle`.
+    if let reel = shown {
+      return videoPageHead(words: reel.caption, author: pageAuthorName(displayName: reel.post.user.name.displayName, username: reel.post.user.username))
+    }
     if targetPostId == none { return appPageHead(String(localized: "videos.clips", defaultValue: "Clips")) }
     return DocumentHead()
   }
