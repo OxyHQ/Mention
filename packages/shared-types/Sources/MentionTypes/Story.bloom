@@ -26,7 +26,7 @@ public struct CreateStoryRequest: Codable {
   /// A video's length, in seconds.
     public var duration: Double? = none
     public var alt: String? = none
-  /// A text story's words; a story made on the canvas may carry layers instead.
+  /// A text story's words (a story made on the canvas may carry layers instead), or a picture's or a video's caption.
     public var text: String? = none
     public var background: String? = none
   /// With `background`, the second colour of a top-to-bottom gradient (text and post stories).
@@ -260,7 +260,7 @@ public struct HydratedStory: Codable, Identifiable {
     public var width: Double? = none
     public var height: Double? = none
     public var alt: String? = none
-  /// A text story's words.
+  /// A text story's words, or a picture's or a video's caption.
     public var text: String? = none
   /// A text story's colour, `#RRGGBB`.
     public var background: String? = none
