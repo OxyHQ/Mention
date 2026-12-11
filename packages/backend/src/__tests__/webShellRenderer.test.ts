@@ -240,15 +240,18 @@ describe('mapProfileOg', () => {
     expect(chosen?.jsonLd).toMatchObject({ '@type': 'ProfilePage' });
     expect(entity(chosen)).toBe('Organization');
     expect(entity(mapProfileOg({ username: 'nate', kind: 'personal' }))).toBe('Person');
-    // A channel is a publication by default, at `/@<handle>`.
+    // A channel lives at `/@<handle>`; it is an Organization by its kind, whatever its layout.
     const channel = mapProfileOg({ username: 'news', kind: 'channel' });
     expect(channel?.url).toBe('https://mention.earth/@news');
     expect(entity(channel)).toBe('Organization');
   });
 
-  it("resolves a page's layout from the owner's choice, else the account's kind", () => {
-    expect(profilePageLayout({ username: 'acme', kind: 'organization' })).toBe('publication');
-    expect(profilePageLayout({ username: 'news', kind: 'channel' })).toBe('publication');
+  it("resolves a page's layout from the owner's choice, else standard for every kind", () => {
+    expect(profilePageLayout({ username: 'acme', kind: 'organization' })).toBe('standard');
+    expect(profilePageLayout({ username: 'news', kind: 'channel' })).toBe('standard');
+    expect(
+      profilePageLayout({ username: 'news', kind: 'channel' }, { profileLayout: 'publication' }),
+    ).toBe('publication');
     expect(profilePageLayout({ username: 'nate', kind: 'personal' })).toBe('standard');
     expect(
       profilePageLayout({ username: 'acme', kind: 'organization' }, { profileLayout: 'standard' }),

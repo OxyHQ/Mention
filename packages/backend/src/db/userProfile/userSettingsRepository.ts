@@ -643,7 +643,7 @@ export async function loadChannelSignPostsByIds(
  * The layout an account's owner chose for its page, in one narrow read — the
  * public profile page's head and first frame ask it on every render (cached
  * there). `undefined` when they never chose or have no settings row: the page
- * then takes `defaultProfileLayout` for the account's kind.
+ * is then `standard` (`defaultProfileLayout`).
  */
 export async function loadStoredProfileLayout(
   oxyUserId: string,
