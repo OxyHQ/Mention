@@ -265,10 +265,34 @@ async function cachedRelation(
   relation: ViewerRelation,
   viewerId: string | undefined,
   read: () => Promise<string[]>,
+  options?: RelationReadOptions,
 ): Promise<string[]> {
   if (!viewerId) return read();
-  const ids = await viewerRelationsCache.getOrCompute(viewerRelationKey(relation, viewerId), read);
+  const key = viewerRelationKey(relation, viewerId);
+  const ids = options?.fresh
+    ? await viewerRelationsCache.getOrComputeConfirmed(key, read)
+    : await viewerRelationsCache.getOrCompute(key, read);
   return [...ids];
+}
+
+/**
+ * How a caller that AUTHORIZES something reads a relation list (`fresh`): a
+ * list Oxy confirmed within {@link VIEWER_RELATIONS_FRESH_MS} is used as is, an
+ * older one is read from Oxy again while the caller waits (never served stale
+ * behind a refresh), and only when Oxy cannot answer is the last list it
+ * confirmed used, as {@link cachedRelation}'s feed reads already do.
+ *
+ * Every action on a post (a like, a save, a view counted, a reply, its replies
+ * and quotes) asks `canRequestReadPost` first. It read all four lists from Oxy
+ * uncached, each read charged to the person's own Oxy rate budget, so a person
+ * who scrolled and tapped for a while spent it, every list came back 429, and
+ * the blocked/restricted half, which fails closed, answered each reply with a
+ * 503 (`PRIVACY_CONTEXT_UNAVAILABLE`) although nothing had changed. A block or a
+ * follow the person makes drops these entries (`invalidateViewerRelations`), and
+ * a viewer never resolved still fails closed.
+ */
+export interface RelationReadOptions {
+  fresh?: boolean;
 }
 
 /**
@@ -313,8 +337,9 @@ async function getUserIdsFromPrivacyList(
   getUserList: () => Promise<unknown[]>,
   listType: 'blocked' | 'restricted',
   viewerId?: string,
+  options?: RelationReadOptions,
 ): Promise<string[]> {
-  return cachedRelation(listType, viewerId, () => readPrivacyList(getUserList, listType));
+  return cachedRelation(listType, viewerId, () => readPrivacyList(getUserList, listType), options);
 }
 
 /**
@@ -323,13 +348,17 @@ async function getUserIdsFromPrivacyList(
  * @param viewerId - whose list this is; keys the per-viewer cache (see
  *   {@link invalidateViewerRelations}). Omitted ⇒ read straight from Oxy.
  */
-export async function getBlockedUserIds(client?: OxyClient, viewerId?: string): Promise<string[]> {
+export async function getBlockedUserIds(
+  client?: OxyClient,
+  viewerId?: string,
+  options?: RelationReadOptions,
+): Promise<string[]> {
   if (!client) {
     throw new OxyPrivacyUnavailableError('blocked', {
       code: 'MISSING_PRIVACY_CLIENT',
     });
   }
-  return getUserIdsFromPrivacyList(() => client.privacy.blocked(), 'blocked', viewerId);
+  return getUserIdsFromPrivacyList(() => client.privacy.blocked(), 'blocked', viewerId, options);
 }
 
 /** Oxy's per-call ceiling for `safety.profileAccessBatch`. */
@@ -395,13 +424,19 @@ export async function profilesVisibleTo(
 export async function getRestrictedUserIds(
   client?: OxyClient,
   viewerId?: string,
+  options?: RelationReadOptions,
 ): Promise<string[]> {
   if (!client) {
     throw new OxyPrivacyUnavailableError('restricted', {
       code: 'MISSING_PRIVACY_CLIENT',
     });
   }
-  return getUserIdsFromPrivacyList(() => client.privacy.restricted(), 'restricted', viewerId);
+  return getUserIdsFromPrivacyList(
+    () => client.privacy.restricted(),
+    'restricted',
+    viewerId,
+    options,
+  );
 }
 
 /**
@@ -418,10 +453,13 @@ export async function getRestrictedUserIds(
 export async function getFollowingIds(
   viewerId: string | undefined,
   client: OxyClient,
-  options?: { fresh?: boolean },
+  options?: RelationReadOptions,
 ): Promise<string[]> {
-  return cachedRelation('following', options?.fresh ? undefined : viewerId, async () =>
-    extractFollowingIds(await client.follows.following(viewerId ?? '')),
+  return cachedRelation(
+    'following',
+    viewerId,
+    async () => extractFollowingIds(await client.follows.following(viewerId ?? '')),
+    options,
   );
 }
 
@@ -433,10 +471,13 @@ async function fetchFollowerIds(client: OxyClient, userId: string): Promise<stri
 export async function getFollowerIds(
   viewerId: string | undefined,
   client: OxyClient,
-  options?: { fresh?: boolean },
+  options?: RelationReadOptions,
 ): Promise<string[]> {
-  return cachedRelation('followers', options?.fresh ? undefined : viewerId, async () =>
-    fetchFollowerIds(client, viewerId ?? ''),
+  return cachedRelation(
+    'followers',
+    viewerId,
+    async () => fetchFollowerIds(client, viewerId ?? ''),
+    options,
   );
 }
 
