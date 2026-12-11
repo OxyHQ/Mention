@@ -37,7 +37,7 @@ func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Do
 /// horizontal `ScrollView` whose content container is the gutter (`leftOffset`), 12 of `paddingRight`
 /// and a 12 `gap` (`styles.scroller`), every cell one height (200, or 264 when a poll is among them,
 /// `TALL_ROW_HEIGHT`) and its kind's width (`itemCellWidth`); the quote is its own block under them.
-/// A podcast, whose card is not drawn yet, is a link that opens the post.
+/// A kind whose card is not drawn yet is a link that opens the post.
 ///
 /// A picture pressed opens Bloom's media viewer on the row's pictures (`LazyZoomableGallery`, mounted on the first press:
 /// a `Gallery` presented by `.fullScreenCover`), at the media card's corner with the dots; a video goes to `onTap`.
@@ -327,7 +327,7 @@ struct PostAttachmentsRow: View {
   }
 }
 
-/// Where a card not drawn yet would be (a podcast's): one bordered row that opens the post.
+/// Where a card not drawn yet would be: one bordered row that opens the post.
 struct PostCardFallback: View {
   let onOpen: () -> Void
 

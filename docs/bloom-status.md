@@ -449,10 +449,12 @@ mostraba y huecos), fuera de la banda «A quién seguir» y de los encabezados d
 - `bloom check` avisa ahora también de: `Text`/`Icon` pulsables dibujados como botón, nombres en filas sin `lines(…)` y cajas
   vacías o `Spacer()` con tamaño.
 
-Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`), el
-adjunto de podcast, el botón Seguir de cuentas de Mastodon/Bluesky en la búsqueda, el aviso «invita a tus contactos» de
-seguidores, las personas de la red de origen en «Me gusta»/«Reposts», los colores literales de las salas en directo y el toque
-en las marcas de editado y privado. Los títulos de `BaseWidget` y de Pokes son encabezados de sección (otro trabajo).
+Quedan de esa revisión: la caja de respuesta fija del detalle del post (`PostReplyFooter`), el botón Seguir de cuentas de
+Mastodon/Bluesky en la búsqueda, el aviso «invita a tus contactos» de seguidores, las personas de la red de origen en «Me
+gusta»/«Reposts» y los colores literales de las salas en directo. Los títulos de `BaseWidget` y de Pokes son encabezados de
+sección (otro trabajo). ~~Adjunto de podcast~~ (`PostPodcastCard`). ~~Toque en las marcas de editado y privado~~: cada una es un
+botón que dice lo que significa, como la original («This post was edited», «Only visible to the people mentioned»); el
+historial de ediciones no es público, así que el lápiz no abre ninguno.
 
 Quedan:
 

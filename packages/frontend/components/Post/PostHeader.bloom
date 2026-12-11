@@ -151,14 +151,38 @@ struct PostNameLine: View, Equatable {
       if !detail && !time.isEmpty {
         Text("· \(time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.never)
       }
-      // The edited and private-mention marks sit on the text's optical middle (`alignSelf: 'center'`).
-      if edited { Icon(.pencil).size("14").foregroundStyle(.muted).alignSelf(.center) }
-      if locked { Icon(.lock).size("14").foregroundStyle(.muted).alignSelf(.center) }
+      // The edited and private-mention marks sit on the text's optical middle (`alignSelf: 'center'`). Each is a button that says what
+      // it means and nothing else (PostHeader's `isEdited` and `isPrivateMention`): the edit history is not public, so the pencil opens
+      // no history, and the lock opens no sheet.
+      if edited {
+        postMark(.pencil, String(localized: "post.editedIndicator", defaultValue: "Edited")) {
+          toast(String(localized: "post.editedToast", defaultValue: "This post was edited"))
+        }
+      }
+      if locked {
+        postMark(.lock, String(localized: "privateMentions.badge", defaultValue: "Private mention")) {
+          toast(String(localized: "privateMentions.onlyMentioned", defaultValue: "Only visible to the people mentioned"))
+        }
+        .testID("post-private-mention-badge")
+      }
       if let chip = lane {
         if laneOpens { laneChip(chip).onPress { onLane() } } else { laneChip(chip) }
       }
       if boost { Icon(.repeat2).size("14").foregroundStyle(.muted) }
     }
+  }
+
+  /// A mark of the name line that answers a press: its 14 glyph in a plain round button, level with the line.
+  func postMark(_ glyph: Glyph, _ label: String, _ action: () -> Void) -> View {
+    Button(Icon(glyph).size("14").foregroundStyle(.muted))
+    .iconOnly()
+    .style(.plain)
+    .shape(.circle)
+    .size(.compact)
+    .label(label)
+    .alignSelf(.center)
+    .shrink(.never)
+    .onPress { action() }
   }
 
   static func == (a: Self, b: Self) -> Bool {
