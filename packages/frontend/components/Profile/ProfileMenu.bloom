@@ -246,6 +246,10 @@ public struct ProfileMenu: View {
         )
       }
       Item(String(localized: "profile.about.title", defaultValue: "About")).onPress { onAbout() }
+      // The reader's own story archive (Instagram's profile menu › Archive): every story they shared, up now or come down.
+      if session.signedIn && isOwnProfile {
+        Item(String(localized: "profile.actions.storyArchive", defaultValue: "Story archive")).onPress { push(href: "/stories/archive") }
+      }
       if !isOwnProfile && !profileIsFederated(account) {
         // The poke reaches a local account only; it needs the reader's session.
         Item(

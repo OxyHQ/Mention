@@ -1094,7 +1094,8 @@
       "copyLinkFailed": "Link konnte nicht kopiert werden",
       "more": "Weitere Optionen für @{{handle}}",
       "askAlia": "Alia zu @{{handle}} fragen",
-      "analytics": "Statistiken"
+      "analytics": "Statistiken",
+      "storyArchive": "Story-Archiv"
     },
     "allo": {
       "notInstalled": "Allo ist nicht installiert. Hol dir Allo, um @{{handle}} zu schreiben, oder mach im Web weiter."
@@ -4594,7 +4595,9 @@
       "empty": "Noch keine engen Freunde",
       "emptyDesc": "Suche oben nach Personen, um sie hinzuzufügen. Deine Storys für enge Freunde sind nur für sie.",
       "edit": "Enge Freunde bearbeiten"
-    }
+    },
+    "archive": "Archiv",
+    "archiveSignIn": "Melde dich an, um dein Story-Archiv zu sehen"
   },
   "videoUpload": {
     "signIn": "Melde dich an, um Videos hochzuladen",

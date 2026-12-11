@@ -1094,7 +1094,8 @@
       "copyLinkFailed": "Bağlantı kopyalanamadı",
       "more": "@{{handle}} için diğer seçenekler",
       "askAlia": "Alia'ya @{{handle}} hakkında sor",
-      "analytics": "Analizler"
+      "analytics": "Analizler",
+      "storyArchive": "Hikaye arşivi"
     },
     "allo": {
       "notInstalled": "Allo yüklü değil. @{{handle}} kullanıcısına mesaj göndermek için Allo'yu edinin veya web'de devam edin."
@@ -4594,7 +4595,9 @@
       "empty": "Henüz yakın arkadaş yok",
       "emptyDesc": "Eklemek için yukarıda kişi ara. Yakın Arkadaşlar hikayelerin yalnızca onlar için.",
       "edit": "Yakın Arkadaşları düzenle"
-    }
+    },
+    "archive": "Arşiv",
+    "archiveSignIn": "Hikaye arşivini görmek için giriş yap"
   },
   "videoUpload": {
     "signIn": "Video yüklemek için giriş yap",

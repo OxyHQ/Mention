@@ -1113,7 +1113,8 @@
       "copyLinkFailed": "No se pudo copiar el enlace",
       "more": "Más opciones para @{{handle}}",
       "askAlia": "Preguntar a Alia sobre @{{handle}}",
-      "analytics": "Analíticas"
+      "analytics": "Analíticas",
+      "storyArchive": "Archivo de stories"
     },
     "allo": {
       "notInstalled": "Allo no está instalado. Consigue Allo para escribir a @{{handle}}, o continúa en la web."
@@ -4648,7 +4649,9 @@
       "empty": "Aún no tienes mejores amigos",
       "emptyDesc": "Busca personas arriba para añadirlas. Tus stories para Mejores amigos son solo para ellas.",
       "edit": "Editar mejores amigos"
-    }
+    },
+    "archive": "Archivo",
+    "archiveSignIn": "Inicia sesión para ver tu archivo de stories"
   },
   "videoUpload": {
     "signIn": "Inicia sesión para subir vídeos",

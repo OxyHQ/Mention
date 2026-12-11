@@ -25,9 +25,13 @@ public final class StoryHighlightAdding {
   /// The sheet is open (a sheet's condition is a Bool of its own).
   public private(set) var open: Bool = false
 
-  public func show(itemId: String, userId: String) {
+  /// The story as the surface that opened the sheet holds it (the archive's, which the tray's store does not have).
+  @ObservationIgnored private var known: StoryItem? = none
+
+  public func show(itemId: String, userId: String, item: StoryItem? = none) {
     self.itemId = itemId
     self.userId = userId
+    known = item
     creating = false
     seed = []
     open = true
@@ -35,7 +39,11 @@ public final class StoryHighlightAdding {
 
   /// "New highlight": the editor, the story chosen.
   public func create() {
-    seed = StoryStore.shared.story(itemId).map { [storyItem($0)] } ?? []
+    if let item = known {
+      seed = [item]
+    } else {
+      seed = StoryStore.shared.story(itemId).map { [storyItem($0)] } ?? []
+    }
     creating = true
   }
 
