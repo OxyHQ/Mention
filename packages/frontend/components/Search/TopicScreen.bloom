@@ -307,7 +307,6 @@ public struct TopicScreen: View {
     .topToolbar(
       TopToolbar(heading())
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(
           // `Button.Group` (`trend.topic.actions`): Report, then Share.
           ButtonGroup {

@@ -10,6 +10,7 @@ import Home
 import Illustrations
 import Lists
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -24,7 +25,6 @@ func starterPackFormPage(_ title: String, _ inner: View) -> View {
   .topToolbar(
     TopToolbar(title)
       .presentation(.floating)
-      .backLabel(String.common(.back))
       .inPage(),
   )
 }
@@ -520,11 +520,13 @@ struct StarterPackEditForm: View {
   }
 
   func content() -> View {
-    if loading {
-      FormSkeleton()
-    } else if let message = problem {
-      failure(message)
-    } else {
+    QueryContent(
+      loading: loading,
+      failed: problem != none,
+      retry: { await load() },
+      skeleton: FormSkeleton(),
+      failure: failure(problem ?? ""),
+    ) {
       form()
     }
   }

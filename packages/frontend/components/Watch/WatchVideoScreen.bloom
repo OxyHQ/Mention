@@ -198,8 +198,7 @@ public struct WatchVideoScreen: View {
         // Over the picture only the glyphs, light; the title and the glass come once the page has scrolled the player away
         // from under the toolbar (Bloom's toolbar over media).
         .tone(.onImage)
-        .titleReveal(.onScroll)
-        .backLabel(String.common(.back)),
+        .titleReveal(.onScroll),
     )
     // The video's head once the reader has moved inside the app (`PageHead.bloom`): `<words> — <author> on Mention`,
     // `noindex,follow`, no canonical; on the address the page was served for, the backend's video page stays.

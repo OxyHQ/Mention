@@ -113,7 +113,6 @@ public struct ExploreScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "explore.title", defaultValue: "Explore"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(
           Button(Icon(.search))
             .shape(.circle)

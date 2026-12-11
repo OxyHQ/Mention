@@ -11,6 +11,7 @@ import Home
 import Illustrations
 import MentionTypes
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -294,17 +295,21 @@ public struct MembershipCommunityScreen: View {
   }
 
   func content() -> View {
-    if loading || session.resolving {
-      ListSkeleton()
-    } else if failed {
-      EmptyState(String(localized: "memberships.unavailable", defaultValue: "Community unavailable"))
+    QueryContent(
+      loading: loading || session.resolving,
+      failed: failed,
+      retry: { await read() },
+      skeleton: ListSkeleton(),
+      failure: EmptyState(String(localized: "memberships.unavailable", defaultValue: "Community unavailable"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
-      .action(membershipRetry({ Task { await read() } }))
-    } else if let landing {
-      loaded(landing)
-    } else {
-      ListSkeleton()
+      .action(membershipRetry({ Task { await read() } })),
+    ) {
+      if let landing {
+        loaded(landing)
+      } else {
+        ListSkeleton()
+      }
     }
   }
 

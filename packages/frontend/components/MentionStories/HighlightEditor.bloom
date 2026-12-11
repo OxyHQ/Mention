@@ -266,7 +266,6 @@ struct HighlightEditor: View {
     .topToolbar(
       TopToolbar(heading())
         .onBack({ step = .stories })
-        .backLabel(String.common(.back))
         .toolbar(
           Button(String.common(.done))
             .disabled(saving || title.trimmed().isEmpty || ids.isEmpty)

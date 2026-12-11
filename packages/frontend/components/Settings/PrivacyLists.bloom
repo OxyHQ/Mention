@@ -7,6 +7,7 @@
 
 import Core
 import Home
+import QueryContent
 import Session
 import SettingsDialog
 import SettingsAPI
@@ -257,19 +258,21 @@ struct PrivacyRelationPage: View {
 
   func list() -> View {
     GroupedSection {
-      if loading {
-        ListSkeleton()
-      } else if loadFailed {
-        PrivacyListEmpty(
+      QueryContent(
+        loading: loading,
+        failed: loadFailed,
+        isEmpty: users.isEmpty,
+        retry: { await load() },
+        skeleton: ListSkeleton(),
+        failure: PrivacyListEmpty(
           title: isBlocked()
             ? String(localized: "settings.privacy.failedToLoadBlockedUsers", defaultValue: "Failed to load blocked users")
             : String(localized: "settings.privacy.failedToLoadRestrictedUsers", defaultValue: "Failed to load restricted users"),
           subtitle: String(localized: "emptyStates.tryAgain", defaultValue: "Check your connection and try again."),
           art: UnavailableIllustration(size: EMPTY_STATE_ART),
           onRetry: { await load() },
-        )
-      } else if users.isEmpty {
-        PrivacyListEmpty(
+        ),
+        empty: PrivacyListEmpty(
           title: isBlocked()
             ? String(localized: "settings.privacy.noBlockedUsers", defaultValue: "No blocked users")
             : String(localized: "settings.privacy.noRestrictedUsers", defaultValue: "No restricted users"),
@@ -281,8 +284,8 @@ struct PrivacyRelationPage: View {
             : none,
           art: PrivacyIllustration(size: EMPTY_STATE_ART),
         )
-        .padding(.vertical, .lg)
-      } else {
+        .padding(.vertical, .lg),
+      ) {
         for user in users {
           if user.displayName != none { listedRow(user).id(user.id) }
         }
@@ -461,18 +464,20 @@ public struct MutedAccountsSettingsPage: View {
         .style(.info)
         SettingsSection(String(localized: "settings.privacy.mutedAccounts.title", defaultValue: "Muted accounts")) {
           GroupedSection {
-            if failed {
-              PrivacyListEmpty(
+            QueryContent(
+              loading: !loaded && !failed,
+              failed: failed,
+              isEmpty: entries.isEmpty,
+              retry: { await read() },
+              skeleton: ListSkeleton(),
+              failure: PrivacyListEmpty(
                 title: String(localized: "settings.privacy.mutedAccounts.loadFailed", defaultValue: "Failed to load muted accounts"),
                 subtitle: String(localized: "common.tryAgain", defaultValue: "Try again"),
                 art: UnavailableIllustration(size: EMPTY_STATE_ART),
                 onRetry: { await read() },
               )
-              .padding(.vertical, .lg)
-            } else if !loaded {
-              ListSkeleton()
-            } else if entries.isEmpty {
-              PrivacyListEmpty(
+              .padding(.vertical, .lg),
+              empty: PrivacyListEmpty(
                 title: String(localized: "settings.privacy.mutedAccounts.empty", defaultValue: "No muted accounts"),
                 subtitle: String(
                   localized: "emptyStates.noMuted",
@@ -480,8 +485,8 @@ public struct MutedAccountsSettingsPage: View {
                 ),
                 art: PrivacyIllustration(size: EMPTY_STATE_ART),
               )
-              .padding(.vertical, .lg)
-            } else {
+              .padding(.vertical, .lg),
+            ) {
               for entry in entries { row(entry).id(entry.id) }
             }
           }
@@ -575,23 +580,25 @@ public struct MutedLanesSettingsPage: View {
         .padding(.bottom, .lg)
         SettingsSection(String(localized: "lanes.muted.title", defaultValue: "Muted lanes")) {
           GroupedSection {
-            if failed {
-              PrivacyListEmpty(
+            QueryContent(
+              loading: !loaded && !failed,
+              failed: failed,
+              isEmpty: lanes.isEmpty,
+              retry: { await read() },
+              skeleton: ListSkeleton(),
+              failure: PrivacyListEmpty(
                 title: String(localized: "lanes.muted.loadFailed", defaultValue: "Failed to load muted lanes"),
                 subtitle: String(localized: "common.tryAgain", defaultValue: "Try again"),
                 art: UnavailableIllustration(size: EMPTY_STATE_ART),
                 onRetry: { await read() },
               )
-              .padding(.vertical, .lg)
-            } else if !loaded {
-              ListSkeleton()
-            } else if lanes.isEmpty {
-              PrivacyListEmpty(
+              .padding(.vertical, .lg),
+              empty: PrivacyListEmpty(
                 title: String(localized: "lanes.muted.empty", defaultValue: "No muted lanes"),
                 art: PrivacyIllustration(size: EMPTY_STATE_ART),
               )
-              .padding(.vertical, .lg)
-            } else {
+              .padding(.vertical, .lg),
+            ) {
               for lane in lanes { row(lane).id(lane.id) }
             }
           }
@@ -754,23 +761,25 @@ public struct HiddenWordsSettingsPage: View {
         }
         SettingsSection(String(localized: "settings.privacy.mutedWords", defaultValue: "Muted words and hashtags")) {
           GroupedSection {
-            if failed {
-              PrivacyListEmpty(
+            QueryContent(
+              loading: !loaded && !failed,
+              failed: failed,
+              isEmpty: words.isEmpty,
+              retry: { await read() },
+              skeleton: ListSkeleton(),
+              failure: PrivacyListEmpty(
                 title: String(localized: "settings.privacy.failedToLoadMutedWords", defaultValue: "Failed to load muted words"),
                 subtitle: String(localized: "common.tryAgain", defaultValue: "Try again"),
                 art: UnavailableIllustration(size: EMPTY_STATE_ART),
                 onRetry: { await read() },
               )
-              .padding(.vertical, .lg)
-            } else if !loaded {
-              ListSkeleton()
-            } else if words.isEmpty {
-              PrivacyListEmpty(
+              .padding(.vertical, .lg),
+              empty: PrivacyListEmpty(
                 title: String(localized: "settings.privacy.mutedWordsEmpty", defaultValue: "No muted words yet"),
                 art: PrivacyIllustration(size: EMPTY_STATE_ART),
               )
-              .padding(.vertical, .lg)
-            } else {
+              .padding(.vertical, .lg),
+            ) {
               for word in words { row(word).id(word.id) }
             }
           }

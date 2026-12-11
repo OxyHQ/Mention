@@ -9,6 +9,7 @@ import Core
 import Home
 import Illustrations
 import Profile
+import QueryContent
 import Search
 import Session
 
@@ -81,7 +82,7 @@ public struct PokesScreen: View {
       label: String(localized: "pokes.signIn", defaultValue: "Sign in to see your pokes"),
       illustration: ActivityIllustration(size: EMPTY_STATE_ART),
       pending: ScrollView { ProfileCardSkeletonList(count: 6) }
-      .topToolbar(TopToolbar(title()).presentation(.floating).backLabel(String.common(.back)).inPage()),
+      .topToolbar(TopToolbar(title()).presentation(.floating).inPage()),
     ) {
       PokesList(onPlace: onPlace)
     }
@@ -235,15 +236,16 @@ struct PokesList: View {
 
   func content() -> View {
     let now = Date.now
-    if loading {
-      ProfileCardSkeletonList(count: 6)
-    } else if failed {
-      EmptyState(String(localized: "pokes.error.load", defaultValue: "Failed to load pokes"))
-      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .description(String(localized: "pokes.error.message", defaultValue: "Unable to fetch your pokes. Please try again."))
-      .action(Button(String.common(.retry)).onPress { Task { await load() } })
-    } else if received.isEmpty && sent.isEmpty && suggested.isEmpty {
-      VStack(spacing: .none) {
+    QueryContent(
+      loading: loading,
+      failed: failed,
+      isEmpty: received.isEmpty && sent.isEmpty && suggested.isEmpty,
+      retry: { await load() },
+      skeleton: ProfileCardSkeletonList(count: 6),
+      failureTitle: String(localized: "pokes.error.load", defaultValue: "Failed to load pokes"),
+      failureMessage: String(localized: "pokes.error.message", defaultValue: "Unable to fetch your pokes. Please try again."),
+      failureIllustration: UnavailableIllustration(size: EMPTY_STATE_ART),
+      empty: VStack(spacing: .none) {
         EmptyState(String(localized: "pokes.empty.title", defaultValue: "No pokes yet"))
         .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
         .description(
@@ -254,8 +256,8 @@ struct PokesList: View {
         )
         suggestions()
       }
-      .frame(width: .full)
-    } else {
+      .frame(width: .full),
+    ) {
       VStack(alignment: .leading, spacing: .none) {
         if !received.isEmpty {
           heading(String(localized: "pokes.receivedTitle", defaultValue: "Followers who poked you"))
@@ -303,7 +305,6 @@ struct PokesList: View {
     .topToolbar(
       TopToolbar(String(localized: "pokes.title", defaultValue: "Pokes"))
       .presentation(.floating)
-      .backLabel(String.common(.back))
       .inPage(),
     )
     .task { await load() }

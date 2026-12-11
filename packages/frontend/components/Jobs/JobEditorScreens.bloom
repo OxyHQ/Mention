@@ -10,6 +10,7 @@ import Home
 import Illustrations
 import MentionTypes
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -21,7 +22,6 @@ func jobsFormPage(_ title: String, _ content: View) -> View {
   .topToolbar(
     TopToolbar(title)
       .presentation(.floating)
-      .backLabel(String.common(.back))
       .inPage(),
   )
 }
@@ -272,13 +272,14 @@ struct JobEditForm: View {
   }
 
   func content() -> View {
-    if failed && !hydrated {
-      EmptyState(String(localized: "jobs.edit.loadFailed", defaultValue: "Could not load this job"))
-      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .action(Button(String.common(.retry)).onPress { attempt += 1 })
-    } else if !hydrated {
-      FormSkeleton().padding(.all, .lg)
-    } else {
+    QueryContent(
+      loading: !hydrated && !failed,
+      failed: failed && !hydrated,
+      retry: { attempt += 1 },
+      skeleton: FormSkeleton().padding(.all, .lg),
+      failureTitle: String(localized: "jobs.edit.loadFailed", defaultValue: "Could not load this job"),
+      failureIllustration: UnavailableIllustration(size: EMPTY_STATE_ART),
+    ) {
       jobsFormBody(
         VStack(alignment: .leading, spacing: .none) {
           if let shown = metrics {

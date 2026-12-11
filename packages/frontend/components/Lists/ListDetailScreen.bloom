@@ -54,7 +54,6 @@ struct ListDetailSkeletonPage: View {
     .topToolbar(
       TopToolbar(listDetailTitle())
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -426,7 +425,6 @@ struct ListDetailPage: View {
         .topToolbar(
           TopToolbar(toolbarTitle())
             .presentation(.floating)
-            .backLabel(String.common(.back))
             .toolbar(shareButton(), editButton())
             .inPage(),
         )
@@ -437,7 +435,6 @@ struct ListDetailPage: View {
         .topToolbar(
           TopToolbar(toolbarTitle())
             .presentation(.floating)
-            .backLabel(String.common(.back))
             .toolbar(shareButton(), editButton())
             .inPage(),
         )

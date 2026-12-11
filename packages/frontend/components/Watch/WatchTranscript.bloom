@@ -7,6 +7,7 @@ import Core
 import Media
 import MediaParts
 import Profile
+import QueryContent
 
 /// A line of a transcript: its place in the list, where it starts and ends (seconds) and its words.
 public struct TranscriptCue: Equatable, Identifiable {
@@ -178,24 +179,26 @@ public struct WatchTranscript: View {
   func rows() -> View {
     let shown = transcriptMatches(cues, query: query)
     VStack(alignment: .leading, spacing: .none) {
-      if loading {
-        VStack(alignment: .leading, spacing: .md) {
+      QueryContent(
+        loading: loading,
+        failed: failed || cues.isEmpty,
+        isEmpty: shown.isEmpty,
+        retry: { await read() },
+        skeleton: VStack(alignment: .leading, spacing: .md) {
           Skeleton("box").frame(width: "4/5", height: "14")
           Skeleton("box").frame(width: "3/5", height: "14")
           Skeleton("box").frame(width: "2/3", height: "14")
           Skeleton("box").frame(width: "1/2", height: "14")
         }
-        .padding(.all, .lg)
-      } else if failed || cues.isEmpty {
-        EmptyState(String(localized: "watch.transcript.failed", defaultValue: "Couldn’t load the transcript"))
+        .padding(.all, .lg),
+        failure: EmptyState(String(localized: "watch.transcript.failed", defaultValue: "Couldn’t load the transcript"))
         .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await read() } })
-        .padding(.all, .lg)
-      } else if shown.isEmpty {
-        Text(String(localized: "watch.transcript.noMatches", defaultValue: "No lines match your search"))
+        .padding(.all, .lg),
+        empty: Text(String(localized: "watch.transcript.noMatches", defaultValue: "No lines match your search"))
         .font(.sm)
         .foregroundStyle(.muted)
-        .padding(.all, .lg)
-      } else {
+        .padding(.all, .lg),
+      ) {
         for cue in shown {
           // A line pressed moves the player to it.
           ListItem()

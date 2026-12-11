@@ -83,7 +83,6 @@ public func communityNotesTabEntries(
 /// The hub's toolbar: "Community notes" with Back.
 func communityNotesToolbar() -> View {
   TopToolbar(String(localized: "communityNotes.hub.title", defaultValue: "Community notes"))
-    .backLabel(String.common(.back))
     .inPage()
 }
 

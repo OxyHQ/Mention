@@ -14,6 +14,7 @@ import Home
 import Illustrations
 import Lists
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -41,7 +42,7 @@ func feedBuilderPage(_ title: String, _ inner: View, action: View? = none) -> Vi
   ScrollView { inner.frame(width: .full) }
   .frame(width: .full)
   .topToolbar(
-    TopToolbar(title).presentation(.floating).backLabel(String.common(.back)).toolbar(Group { if let action { action } }).inPage(),
+    TopToolbar(title).presentation(.floating).toolbar(Group { if let action { action } }).inPage(),
   )
 }
 
@@ -118,7 +119,6 @@ struct FeedEditLoader: View {
     .topToolbar(
       TopToolbar(feedBuilderTitle(editing: true))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -747,12 +747,12 @@ struct FeedBuilder: View {
   var body: some View {
     let title = feedBuilderTitle(editing: feedId != none)
     Group {
-      if !ready || store.catalogLoading {
-        FeedBuilderSkeletonPage(editing: feedId != none)
-      } else if let catalog = store.catalog {
-        feedBuilderPage(title, form(catalog), action: saveButton())
-      } else {
-        feedBuilderPage(
+      QueryContent(
+        loading: !ready || store.catalogLoading,
+        failed: store.catalog == none,
+        retry: { await store.loadCatalog(client) },
+        skeleton: FeedBuilderSkeletonPage(editing: feedId != none),
+        failure: feedBuilderPage(
           title,
           EmptyState(String(localized: "feeds.loadError", defaultValue: "Failed to load feed"))
           .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
@@ -762,7 +762,9 @@ struct FeedBuilder: View {
             },
           ),
           action: saveButton(),
-        )
+        ),
+      ) {
+        if let catalog = store.catalog { feedBuilderPage(title, form(catalog), action: saveButton()) }
       }
     }
     .task(id: feedId ?? "") {

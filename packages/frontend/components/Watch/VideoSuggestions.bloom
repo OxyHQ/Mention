@@ -9,6 +9,7 @@ import Core
 import MentionTypes
 import Post
 import Profile
+import QueryContent
 import Search
 
 /// How many videos a read asks for, and how long the reel must stay in front before they are read (ms).
@@ -351,21 +352,23 @@ public struct WatchSuggestions: View {
         onToggle: { id in filter = WatchSuggestionFilter(rawValue: id) ?? .all },
         label: String(localized: "videos.suggestions", defaultValue: "Suggested videos"),
       )
-      if loading && list.isEmpty {
-        VStack(alignment: .leading, spacing: .lg) {
+      QueryContent(
+        loading: loading && list.isEmpty,
+        failed: failed,
+        isEmpty: list.isEmpty,
+        retry: { await read() },
+        skeleton: VStack(alignment: .leading, spacing: .lg) {
           for key in 0..<3 { WatchSuggestionSkeleton(row: rows).id(key) }
         }
-        .padding(.horizontal, .lg)
-      } else if failed {
-        VStack(spacing: .none) {
+        .padding(.horizontal, .lg),
+        failure: VStack(spacing: .none) {
           Button(String.common(.retry))
           .style(.subtle)
           .onPress { Task { await read() } }
         }
-        .padding(.horizontal, .lg)
-      } else if list.isEmpty {
-        EmptyState(String(localized: "videos.noSuggestions", defaultValue: "No horizontal videos to suggest yet.")).style(.compact)
-      } else {
+        .padding(.horizontal, .lg),
+        empty: EmptyState(String(localized: "videos.noSuggestions", defaultValue: "No horizontal videos to suggest yet.")).style(.compact),
+      ) {
         VStack(alignment: .leading, spacing: rows ? .sm : .xl) {
           for item in list {
             WatchSuggestionCard(item: item, row: rows, onPlace: onPlace).id(item.id)

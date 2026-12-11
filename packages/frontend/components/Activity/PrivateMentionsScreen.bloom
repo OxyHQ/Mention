@@ -8,6 +8,7 @@ import Core
 import Home
 import Illustrations
 import Profile
+import QueryContent
 import Session
 
 /// The faces a conversation row draws (`MAX_FACES`).
@@ -96,7 +97,7 @@ public struct PrivateMentionsScreen: View {
   func title() -> String { String(localized: "privateMentions.title", defaultValue: "Private mentions") }
 
   func toolbar() -> View {
-    TopToolbar(title()).presentation(.floating).backLabel(String.common(.back)).inPage()
+    TopToolbar(title()).presentation(.floating).inPage()
   }
 
   var body: some View {
@@ -232,14 +233,15 @@ struct PrivateMentionsList: View {
   }
 
   func empty() -> View {
-    if loading {
-      PrivateMentionSkeleton()
-    } else if failed {
-      EmptyState(String(localized: "privateMentions.error.title", defaultValue: "Couldn't load private mentions"))
-      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .description(String(localized: "privateMentions.error.message", defaultValue: "Check your connection and try again."))
-      .action(Button(String.common(.retry)).onPress { Task { await read(none) } })
-    } else {
+    QueryContent(
+      loading: loading,
+      failed: failed,
+      retry: { await read(none) },
+      skeleton: PrivateMentionSkeleton(),
+      failureTitle: String(localized: "privateMentions.error.title", defaultValue: "Couldn't load private mentions"),
+      failureMessage: String(localized: "privateMentions.error.message", defaultValue: "Check your connection and try again."),
+      failureIllustration: UnavailableIllustration(size: EMPTY_STATE_ART),
+    ) {
       EmptyState(String(localized: "privateMentions.empty.title", defaultValue: "No private mentions yet"))
       .illustration(NotificationsIllustration(size: EMPTY_STATE_ART))
       .description(

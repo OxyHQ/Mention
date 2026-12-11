@@ -415,7 +415,6 @@ public struct JobDiscoveryScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "jobs.discovery.title", defaultValue: "Jobs"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .sheet(

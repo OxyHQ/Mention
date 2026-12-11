@@ -5,6 +5,7 @@ import Home
 import Illustrations
 import OxyCore
 import OxyHost
+import QueryContent
 import Session
 import SettingsAPI
 import SettingsDialog
@@ -113,30 +114,27 @@ public struct ConnectedAISettingsPage: View {
         skeleton: SettingsSkeleton(),
         beforeSignIn: { mentionSettings.close() },
       ) {
-        if loading {
-          ListSkeleton()
-        } else if failed {
-          EmptyState(String(localized: "mcp.connections.loadError", defaultValue: "Couldn't load connected apps"))
-          .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
-          .description(String(localized: "common.tryAgain", defaultValue: "Try again"))
-          .action(
-            Button(String.common(.retry)).onPress {
-              Task {
-                loading = true
-                await load()
-              }
-            },
-          )
-        } else if connections.isEmpty {
-          EmptyState(String(localized: "mcp.connections.empty.title", defaultValue: "No connected apps"))
+        QueryContent(
+          loading: loading,
+          failed: failed,
+          isEmpty: connections.isEmpty,
+          retry: {
+            loading = true
+            await load()
+          },
+          skeleton: ListSkeleton(),
+          failureTitle: String(localized: "mcp.connections.loadError", defaultValue: "Couldn't load connected apps"),
+          failureMessage: String(localized: "common.tryAgain", defaultValue: "Try again"),
+          failureIllustration: OfflineIllustration(size: EMPTY_STATE_ART),
+          empty: EmptyState(String(localized: "mcp.connections.empty.title", defaultValue: "No connected apps"))
           .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
           .description(
             String(
               localized: "mcp.connections.empty.description",
               defaultValue: "AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.",
             ),
-          )
-        } else {
+          ),
+        ) {
           SettingsSection(none) {
             GroupedSection {
               for connection in connections { row(connection).id(connection.id) }

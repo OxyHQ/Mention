@@ -28,7 +28,6 @@ func listsPage(_ inner: View) -> View {
   .topToolbar(
     TopToolbar(listsTitle())
       .presentation(.floating)
-      .backLabel(String.common(.back))
       .toolbar(
         Button(String(localized: "lists.new", defaultValue: "New"))
           .size(.compact)

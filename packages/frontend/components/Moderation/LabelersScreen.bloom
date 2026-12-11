@@ -173,7 +173,6 @@ public struct LabelersScreen: View {
     .topToolbar(
       TopToolbar(labelersTitle())
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: search.trimmed()) {

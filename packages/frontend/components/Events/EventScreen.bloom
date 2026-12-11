@@ -258,7 +258,6 @@ public struct EventScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "events.title", defaultValue: "Event"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .sheet(

@@ -56,8 +56,7 @@ public struct QuotesScreen: View {
     .frame(width: .full)
     .topToolbar(
       TopToolbar(String(localized: "post.quotes.title", defaultValue: "Quotes"))
-        .presentation(.floating)
-        .backLabel(String.common(.back)),
+        .presentation(.floating),
     )
     .task(id: id) { await model.reload(read()) }
   }

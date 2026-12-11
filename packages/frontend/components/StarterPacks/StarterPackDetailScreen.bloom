@@ -195,7 +195,6 @@ public struct StarterPackDetailScreen: View {
     .topToolbar(
       TopToolbar(title())
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(
           Group {
             if owner() {

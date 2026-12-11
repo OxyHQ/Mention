@@ -8,6 +8,7 @@
 
 import Core
 import Profile
+import QueryContent
 import Trends
 
 /// How many related terms a branch names before the rest become a count.
@@ -189,11 +190,14 @@ public struct TrendGraphScreen: View {
   func content() -> View {
     let tree = buildTrendTree(graph?.nodes ?? [], graph?.edges ?? [])
     return VStack(spacing: .none) {
-      if !settled {
-        skeleton()
-      } else if failed {
+      QueryContent(
+        loading: !settled,
+        failed: failed,
+        isEmpty: tree.stories.isEmpty && tree.ungrouped.isEmpty,
+        retry: { attempt += 1 },
+        skeleton: skeleton(),
         // An unreachable graph must not render as an empty one: "no relations found" over an outage would say the network has no stories.
-        VStack(spacing: .md) {
+        failure: VStack(spacing: .md) {
           Text(
             String(
               localized: "trendGraph.error",
@@ -210,13 +214,12 @@ public struct TrendGraphScreen: View {
         .align(.center)
         .padding(.horizontal, .lg)
         .padding(.vertical, .xxxl)
-        .frame(width: .full)
-      } else if tree.stories.isEmpty && tree.ungrouped.isEmpty {
-        EmptyState(
+        .frame(width: .full),
+        empty: EmptyState(
           String(localized: "trendGraph.empty", defaultValue: "No relations in this batch yet."),
         )
-        .padding(.top, .xxxl)
-      } else {
+        .padding(.top, .xxxl),
+      ) {
         if !tree.stories.isEmpty {
           section(
             String(localized: "trendGraph.sections.stories", defaultValue: "Merged stories"),
@@ -269,7 +272,6 @@ public struct TrendGraphScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "trendGraph.title", defaultValue: "Trend relations"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(language ?? "")|\(region ?? "")|\(attempt)") {

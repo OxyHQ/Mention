@@ -9,6 +9,7 @@
 import Core
 import Home
 import Illustrations
+import QueryContent
 import Session
 import StoryMaker
 
@@ -57,7 +58,6 @@ struct LiveRoomsSection: View {
 func liveRoomsToolbar(_ onCreate: (() -> Void)?) -> View {
   TopToolbar(String(localized: "agora.title", defaultValue: "Live Rooms"))
     .presentation(.floating)
-    .backLabel(String.common(.back))
     .toolbar(
       Group {
         if let onCreate {
@@ -113,10 +113,13 @@ struct LiveRoomsList: View {
 
   func content() -> View {
     let hasRooms = !live.isEmpty || !scheduled.isEmpty
-    if !fetched {
-      RoomsListSkeleton()
-    } else if failed && !hasRooms {
-      EmptyState(String(localized: "agora.loadRoomsFailedTitle", defaultValue: "Couldn't load rooms"))
+    QueryContent(
+      loading: !fetched,
+      failed: failed && !hasRooms,
+      isEmpty: !hasRooms,
+      retry: { await load() },
+      skeleton: RoomsListSkeleton(),
+      failure: EmptyState(String(localized: "agora.loadRoomsFailedTitle", defaultValue: "Couldn't load rooms"))
       .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "agora.loadRoomsFailedMessage", defaultValue: "Check your connection and try again."))
       .action(
@@ -127,15 +130,14 @@ struct LiveRoomsList: View {
         .onPress { Task { await load() } },
       )
       .padding(.vertical, "48")
-      .padding(.horizontal, .xl)
-    } else if !hasRooms {
-      EmptyState(String(localized: "liveRooms.list.empty", defaultValue: "No rooms available"))
+      .padding(.horizontal, .xl),
+      empty: EmptyState(String(localized: "liveRooms.list.empty", defaultValue: "No rooms available"))
       .illustration(RoomsIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "liveRooms.list.emptyDescription", defaultValue: "Create a room to start a live audio conversation or schedule one for later"))
       .action(Button(String(localized: "agora.createRoom", defaultValue: "Create Room")).onPress { creating = true })
       .padding(.vertical, "48")
-      .padding(.horizontal, .xl)
-    } else {
+      .padding(.horizontal, .xl),
+    ) {
       VStack(spacing: .none) {
         if !live.isEmpty {
           LiveRoomsSection(

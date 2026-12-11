@@ -9,6 +9,7 @@ import Core
 import Media
 import Profile
 import MentionTypes
+import QueryContent
 
 /// What the sheet knows of the reader's playlists and of the video's place in them.
 @Observable
@@ -136,16 +137,18 @@ public struct SavePlaylistSheet: View {
   var body: some View {
     let later = String(localized: "watch.watchLater", defaultValue: "Watch later")
     VStack(alignment: .leading, spacing: .lg) {
-      if !model.loaded {
-        SkeletonGroup {
+      QueryContent(
+        loading: !model.loaded,
+        failed: model.failed,
+        retry: { await model.read(client, post.id) },
+        skeleton: SkeletonGroup {
           VStack(alignment: .leading, spacing: .md) {
             for key in 0..<3 { Skeleton("box").frame(width: "2/3", height: SAVE_SKELETON_ROW).id(key) }
           }
-        }
-      } else if model.failed {
-        EmptyState(String(localized: "watch.save.loadFailed", defaultValue: "Couldn’t load your playlists")).style(.compact)
-        .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await model.read(client, post.id) } })
-      } else {
+        },
+        failure: EmptyState(String(localized: "watch.save.loadFailed", defaultValue: "Couldn’t load your playlists")).style(.compact)
+        .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await model.read(client, post.id) } }),
+      ) {
         VStack(alignment: .leading, spacing: .md) {
           row(WATCH_LATER_PLAYLIST_ID, later, model.watchLater()?.visibility ?? .privateCase)
           for playlist in model.made() { row(playlist.id, playlist.title, playlist.visibility) }

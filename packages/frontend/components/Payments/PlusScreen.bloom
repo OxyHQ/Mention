@@ -195,7 +195,7 @@ public struct PlusScreen: View {
         ),
       })
     }
-    .topToolbar(TopToolbar("").backLabel(String.common(.back)).inPage())
+    .topToolbar(TopToolbar("").inPage())
     .sheet(
       paymentOpen,
       {

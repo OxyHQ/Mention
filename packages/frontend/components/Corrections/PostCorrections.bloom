@@ -208,7 +208,6 @@ public struct PostCorrectionsScreen: View {
     }
     .topToolbar(
       TopToolbar(String(localized: "post.corrections.title", defaultValue: "Correction history"))
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: postId) { await read() }

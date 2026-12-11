@@ -56,7 +56,6 @@ struct FeedDetailSkeletonPage: View {
     .topToolbar(
       TopToolbar(feedDetailTitle())
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -604,7 +603,6 @@ struct FeedDetailPage: View {
     .topToolbar(
       TopToolbar(headerTitle(shown))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(
           HStack(alignment: .center, spacing: .xs) {
             FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, onPress: { toggleSubscribe() })
@@ -631,7 +629,6 @@ struct FeedDetailPage: View {
     .topToolbar(
       TopToolbar(feedDetailTitle())
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
   }

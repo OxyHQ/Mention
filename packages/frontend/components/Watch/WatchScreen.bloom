@@ -358,7 +358,6 @@ public struct WatchScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "sidebar.videos", defaultValue: "Videos"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(
           Button(String(localized: "videos.upload", defaultValue: "Upload video")).size(.compact).onPress { onUpload() },
         )
