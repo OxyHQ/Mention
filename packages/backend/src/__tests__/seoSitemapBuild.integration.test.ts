@@ -85,6 +85,12 @@ const OPTED_OUT = scope.user('opted-out');
 const FEDERATED = scope.user('federated');
 const CHANNEL = scope.user('channel');
 
+/**
+ * Mention's own posts' first child sitemap: its posts are named by the month they were stored in (`postPeriod`),
+ * and every post a test seeds is stored now.
+ */
+const POSTS_SHARD = `/sitemaps/posts-00-${new Date().toISOString().slice(0, 7)}-0.xml`;
+
 function makeApp() {
   const app = express();
   app.use('/', webShellRoutes);
@@ -128,7 +134,7 @@ describe('SEO sitemaps', () => {
     const app = makeApp();
 
     const index = await request(app).get('/sitemap.xml');
-    const shard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const shard = await request(app).get(POSTS_SHARD);
 
     expect(index.status).toBe(503);
     expect(index.headers['retry-after']).toBe('900');
@@ -172,16 +178,16 @@ describe('SEO sitemaps', () => {
     expect((await request(app).get('/sitemap.xml')).text).toBe(index.text);
     expect(index.headers['last-modified']).toBeTruthy();
     expect(index.text).toContain(`https://mention.earth/sitemaps/profiles-00-0.xml`);
-    expect(index.text).toContain(`https://mention.earth/sitemaps/posts-00-0.xml`);
+    expect(index.text).toContain(`https://mention.earth${POSTS_SHARD}`);
 
-    const postShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const postShard = await request(app).get(POSTS_SHARD);
     expect(postShard.status).toBe(200);
     expect(postShard.headers['content-type']).toContain('application/xml');
     expect(postShard.headers['cache-control']).toContain('s-maxage=21600');
     expect(postShard.text).toContain(`https://mention.earth/p/${listed.id}`);
     expect(postShard.text).not.toContain(privatePost.id);
 
-    const hiddenShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const hiddenShard = await request(app).get(POSTS_SHARD);
     expect(hiddenShard.text).not.toContain(hidden.id);
 
     const profileShard = await request(app).get('/sitemaps/profiles-00-0.xml');
@@ -190,7 +196,7 @@ describe('SEO sitemaps', () => {
 
     // A revalidating crawler gets a 304 without the body.
     const revalidated = await request(app)
-      .get('/sitemaps/posts-00-0.xml')
+      .get(POSTS_SHARD)
       .set('If-None-Match', postShard.headers.etag);
     expect(revalidated.status).toBe(304);
 
@@ -229,9 +235,9 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const originalShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const originalShard = await request(app).get(POSTS_SHARD);
     expect(originalShard.text).toContain(`https://mention.earth/p/${original.id}`);
-    const repostShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const repostShard = await request(app).get(POSTS_SHARD);
     expect(repostShard.text).not.toContain(repost.id);
   });
 
@@ -252,9 +258,9 @@ describe('SEO sitemaps', () => {
       await buildAllSitemaps();
 
       const app = makeApp();
-      const listedShard = await request(app).get('/sitemaps/posts-00-0.xml');
+      const listedShard = await request(app).get(POSTS_SHARD);
       expect(listedShard.text).toContain(`https://mention.earth/p/${listed.id}`);
-      const optedOutShard = await request(app).get('/sitemaps/posts-00-0.xml');
+      const optedOutShard = await request(app).get(POSTS_SHARD);
       expect(optedOutShard.text).not.toContain(optedOut.id);
       const profileShard = await request(app).get('/sitemaps/profiles-00-0.xml');
       expect(profileShard.text).not.toContain(`/@u-${OPTED_OUT}<`);
@@ -294,9 +300,9 @@ describe('SEO sitemaps', () => {
 
       const app = makeApp();
       // The opt-out is the author's own, not anyone else's.
-      const listedShard = await request(app).get('/sitemaps/posts-00-0.xml');
+      const listedShard = await request(app).get(POSTS_SHARD);
       expect(listedShard.text).toContain(listed.id);
-      const shard = await request(app).get('/sitemaps/posts-00-0.xml');
+      const shard = await request(app).get(POSTS_SHARD);
       expect(shard.text).not.toContain(post.id);
       const resolved = serviceRequest.mock.calls.flatMap(
         ([, , body]) => (body as { ids: string[] }).ids,
@@ -538,7 +544,7 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const shard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const shard = await request(app).get(POSTS_SHARD);
     expect(shard.text).toContain(`https://mention.earth/p/${local.id}`);
     expect(shard.text).not.toContain(copy.id);
     // Its author was never even resolved for a profile entry.
@@ -565,7 +571,7 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const shard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const shard = await request(app).get(POSTS_SHARD);
     expect(shard.text).toContain(
       `<loc>https://mention.earth/p/${listed.id}</loc><lastmod>${createdAt.toISOString()}</lastmod><image:image><image:loc>`,
     );
@@ -652,9 +658,9 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const warnedShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const warnedShard = await request(app).get(POSTS_SHARD);
     expect(warnedShard.text).not.toContain(warned.id);
-    const plainShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const plainShard = await request(app).get(POSTS_SHARD);
     expect(plainShard.text).toContain(`https://mention.earth/p/${plain.id}`);
   });
 
@@ -682,7 +688,7 @@ describe('SEO sitemaps', () => {
 
     const app = makeApp();
     // The post is left out, the profile is not: the warning gates one page, never the author.
-    const postShard = await request(app).get('/sitemaps/posts-00-0.xml');
+    const postShard = await request(app).get(POSTS_SHARD);
     expect(postShard.text).not.toContain(warned.id);
     const profileShard = await request(app).get('/sitemaps/profiles-00-0.xml');
     expect(profileShard.text).toContain('https://mention.earth/@sitemapauthor');

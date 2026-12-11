@@ -509,16 +509,23 @@ names no file is a plain `404`.
   (`profiles-00-*`) and remote ones (`profiles-01-*`);
 - `communities-*`: empty since the `/c/<handle>` family was retired (channels are
   listed with the profiles at `/@<handle>`), so its old shards answer gone;
-- `posts-*`: indexable posts, Mention's own (`posts-00-*`, with their images,
-  `image:image`) and remote ones (`posts-01-*`);
+- `posts-*`: indexable posts, Mention's own (`posts-00-<month>-*`, with their
+  images, `image:image`) and remote ones (`posts-01-<day>-*`), named by the
+  month or day each post was stored in (its id says when: a UUIDv7, a legacy
+  ObjectId; `postPeriod`);
+- `starter-packs-*`: Mention's own starter packs that name at least three
+  accounts and whose owner is a listable local author (`starterPackPage.ts`);
 - `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
   accounts that are not adult.
 - `videos.xml`: Mention's own videos (the newest 40,000), by their watch pages,
   with Google's video extension (title, description, poster, file, player,
   duration, publication date); only when the build listed one.
 
-A page holds at most 40,000 URLs, below the protocol's 50,000. Rows are in id
-order and post ids are UUIDv7, so new posts land on later pages. A post's
+A page holds at most 40,000 URLs, below the protocol's 50,000, and one period's
+posts: a period's pages are numbered from 0, and change only when one of its
+own posts does, so a new day's posts are a new child, never a shift of every
+later page (until 2026-12-11 the 147 remote shards were numbered by position
+and renumbered on every build; their old names answer gone). A post's
 `lastmod` is when its page changed — its creation, or its last edit — never
 `updated_at`, which every like moves; remote pages and hashtags state a date
 only. Local profile entries are derived from authors of eligible local posts,

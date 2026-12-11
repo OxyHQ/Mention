@@ -6,6 +6,8 @@ import {
   renderSitemapIndex,
   renderUrlSet,
   renderVideoUrlSet,
+  postPeriod,
+  postStoredAt,
   shardPath,
 } from '../services/webshell/seoSitemap';
 
@@ -65,6 +67,41 @@ describe('SEO sitemap XML', () => {
     );
     expect(xml).toContain('<url><loc>https://mention.earth/p/2</loc></url>');
     expect(renderUrlSet([{ loc: 'https://mention.earth/p/2' }])).not.toContain('xmlns:image');
+  });
+
+  it('names a post sitemap by the period its posts were stored in, and a starter pack sitemap by its kind', () => {
+    expect(
+      shardPath('posts', { bucket: REMOTE_SITEMAP_BUCKET, page: 1, period: '2026-12-06' }),
+    ).toBe('/sitemaps/posts-01-2026-12-06-1.xml');
+    expect(shardPath('posts', { bucket: NATIVE_SITEMAP_BUCKET, page: 0, period: '2026-12' })).toBe(
+      '/sitemaps/posts-00-2026-12-0.xml',
+    );
+    expect(shardPath('starter-packs', { bucket: NATIVE_SITEMAP_BUCKET, page: 0 })).toBe(
+      '/sitemaps/starter-packs-00-0.xml',
+    );
+    const xml = renderSitemapIndex({
+      profiles: [],
+      posts: [{ bucket: 1, page: 0, period: '2026-12-06', lastmod: '2026-12-06' }],
+      'starter-packs': [{ bucket: 0, page: 0 }],
+    });
+    expect(xml).toContain('https://mention.earth/sitemaps/posts-01-2026-12-06-0.xml');
+    expect(xml).toContain('https://mention.earth/sitemaps/starter-packs-00-0.xml');
+  });
+
+  it('reads when a post was stored from its id: a UUIDv7, a legacy ObjectId, nothing else', () => {
+    // 0x01a2139e42fd ms and 0x6a72029a s.
+    expect(postStoredAt('01a2139e-42fd-7406-8f44-11e639afc92f')?.toISOString()).toBe(
+      '2026-11-25T16:51:08.669Z',
+    );
+    expect(postStoredAt('6a72029a2c47fe8fce45d75a')?.toISOString()).toBe(
+      '2026-08-04T15:17:46.000Z',
+    );
+    expect(postPeriod('01a2139e-42fd-7406-8f44-11e639afc92f', 'day')).toBe('2026-11-25');
+    expect(postPeriod('01a2139e-42fd-7406-8f44-11e639afc92f', 'month')).toBe('2026-11');
+    expect(postPeriod('6a72029a2c47fe8fce45d75a', 'day')).toBe('2026-08-04');
+    // A v4 uuid and an arbitrary id say nothing.
+    expect(postStoredAt('0f1e2d3c-4b5a-4968-8776-655443322110')).toBeUndefined();
+    expect(postPeriod('post-1', 'day')).toBeUndefined();
   });
 
   it('names Mention’s own pages and remote ones with fixed-width stable paths', () => {
