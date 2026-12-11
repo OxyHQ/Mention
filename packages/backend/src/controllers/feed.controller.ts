@@ -39,6 +39,7 @@ import {
 } from '../services/feed/UserPreferenceService';
 import { affinityEventService } from '../services/feed/AffinityEventService';
 import { postHydrationService } from '../services/posts/PostHydrationService';
+import type { HydrationOptions } from '../services/posts/postHydration/types';
 import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
@@ -155,6 +156,57 @@ type FollowerRef = string | { id?: string; _id?: string };
  *
  * @class FeedController
  */
+
+/**
+ * The post `userId` pinned, as a reader with `options.viewerId` (none: signed out) is served it (`GET /feed/user/:userId/pinned`,
+ * the profile's posts tab draws it first), or null. Read access to the profile is the caller's to have checked. The profile's first
+ * frame (webShell) draws the same post a signed-out reader's app then reads.
+ */
+export async function pinnedPostFor(
+  userId: string,
+  options: { viewerId?: string; hydration?: Partial<HydrationOptions> } = {},
+): Promise<HydratedPost | null> {
+  const [pinnedPost] = await findPostRecords(
+    and(
+      eq(postsTable.oxyUserId, userId),
+      eq(postsTable.metadataIsPinned, true),
+      eq(postsTable.visibility, 'public'),
+    ),
+    /**
+     * `updated_at` is NOT NULL, so the descending sort has no NULL ordering
+     * to get wrong; `id` breaks a tie deterministically so
+     * two posts pinned in the same millisecond do not alternate per request.
+     *
+     * MULTIPLE PINS ARE INTENDED, so this picking one is a product question
+     * and not a bug to tidy: nothing clears a previous pin, and the
+     * ActivityPub `featured` collection is an `OrderedCollection` of the
+     * user's pinned posts — plural — and emits all of them. What is
+     * undecided is which one the profile HEADER shows, and `updated_at` is
+     * only an accident of who edited last. That belongs to whoever owns the
+     * profile header.
+     *
+     * The `id` tiebreak carries the mixed-shape hazard (`text` holding
+     * ObjectId hex before the cutover and uuid v7 after, `'0' < '6'` under
+     * the collation, so it prefers the OLDER post), but it fires only when
+     * two posts are pinned within the same millisecond. Left as-is on
+     * purpose: changing which pin wins is the product decision above.
+     */
+    { orderBy: [desc(postsTable.updatedAt), desc(postsTable.id)], limit: 1 },
+  );
+
+  if (!pinnedPost) return null;
+
+  const [hydrated] = await postHydrationService.hydratePosts([pinnedPost], {
+    ...options.hydration,
+    maxDepth: 1,
+    includeLinkMetadata: true,
+  });
+  const [shown] = await withholdSensitivePosts(hydrated ? [hydrated] : [], {
+    viewerId: options.viewerId,
+  });
+  return shown ?? null;
+}
+
 class FeedController {
   /**
    * Transform posts to include full profile data and engagement stats
@@ -1395,45 +1447,9 @@ class FeedController {
         }
       }
 
-      const [pinnedPost] = await findPostRecords(
-        and(
-          eq(postsTable.oxyUserId, userId),
-          eq(postsTable.metadataIsPinned, true),
-          eq(postsTable.visibility, 'public'),
-        ),
-        /**
-         * `updated_at` is NOT NULL, so the descending sort has no NULL ordering
-         * to get wrong; `id` breaks a tie deterministically so
-         * two posts pinned in the same millisecond do not alternate per request.
-         *
-         * MULTIPLE PINS ARE INTENDED, so this picking one is a product question
-         * and not a bug to tidy: nothing clears a previous pin, and the
-         * ActivityPub `featured` collection is an `OrderedCollection` of the
-         * user's pinned posts — plural — and emits all of them. What is
-         * undecided is which one the profile HEADER shows, and `updated_at` is
-         * only an accident of who edited last. That belongs to whoever owns the
-         * profile header.
-         *
-         * The `id` tiebreak carries the mixed-shape hazard (`text` holding
-         * ObjectId hex before the cutover and uuid v7 after, `'0' < '6'` under
-         * the collation, so it prefers the OLDER post), but it fires only when
-         * two posts are pinned within the same millisecond. Left as-is on
-         * purpose: changing which pin wins is the product decision above.
-         */
-        { orderBy: [desc(postsTable.updatedAt), desc(postsTable.id)], limit: 1 },
-      );
-
-      if (!pinnedPost) {
-        return res.json({ item: null });
-      }
-
-      const [hydrated] = await postHydrationService.hydratePosts([pinnedPost], {
-        ...hydrationOptionsFor(req),
-        maxDepth: 1,
-        includeLinkMetadata: true,
-      });
-      const [shown] = await withholdSensitivePosts(hydrated ? [hydrated] : [], {
+      const shown = await pinnedPostFor(userId, {
         viewerId: currentUserId,
+        hydration: hydrationOptionsFor(req),
       });
       return res.json({ item: shown ?? null });
     } catch (error) {
