@@ -1979,8 +1979,9 @@ describe('webShell post OG sensitivity gate', () => {
     const page = await crawl(open);
     expect(page.text).toContain('<div id="mention-prerender" data-mention-prerender>');
     expect(page.text).toContain('plain words for everyone');
-    // Signed-in readers never see it (their view is their own), by a hashed gate.
-    expect(page.text).toContain('<script data-mention-frame-gate>');
+    // A browser that runs scripts never paints it (a style, no inline script).
+    expect(page.text).toContain('<style id="seo-prerender-hide">');
+    expect(page.text).not.toContain('data-mention-frame-gate');
     expect(page.text.indexOf('id="mention-prerender"')).toBeLessThan(
       page.text.indexOf('id="root"'),
     );
@@ -2733,9 +2734,9 @@ describe('webShell document parts for the Bloom Worker', () => {
     );
     const [posting] = jsonLdOf(body.head);
     expect(posting['@type']).toBe('SocialMediaPosting');
-    // The frame's gate is the document's, not a tag that describes the URL.
-    expect(body.head).toContain('<script data-mention-frame-gate>');
-    expect(body.head).not.toMatch(/<script data-bloom-head="server" data-mention-frame-gate/);
+    // The frame is hidden by a style; the origin's head carries no script that runs (a strict CSP blocks it).
+    expect(body.head).toContain('<style id="seo-prerender-hide">');
+    expect(body.head).not.toMatch(/<script(?![^>]*type="application\/(?:ld\+)?json")[^>]*>/);
     expect(body.body).toContain('<div id="mention-prerender" data-mention-prerender>');
     expect(body.body).toContain('plain words for everyone');
     expect(res.text).not.toContain('<div id="root">');
