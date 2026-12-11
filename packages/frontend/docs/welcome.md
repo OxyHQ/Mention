@@ -10,15 +10,15 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
 
 ## The flow
 
-| Step | One decision | Why it pays off |
-| --- | --- | --- |
-| **What are you into?** | Tap topics (chips: outlined off, solid ink with a check on). Related topics join the grid as you pick. | A *peek at your feed* beside the chips (under them on a phone) shows real posts of the last three topics chosen (`topic|<slug>` on `/feed/mtn`, what For You starts from) and reads again as the choice settles. |
-| **Find people to follow** | Follow a starter pack (its members' faces, Follow all in one tap) or people picked for you (one Follow each, one Follow all). | The bottom toolbar counts what you are about to follow ("12 to follow"). |
-| **Make it yours** | Only while the profile lacks a photo, a name or a bio. The profile as others see it, live, and a row per field that opens Oxy's own editor. | The card changes as soon as Oxy's editor saves. |
-| **You're all set** | Go to my feed. | A check pops in, with chips of what the feed now starts from ("4 topics", "12 people"). |
+| Step                      | One decision                                                                                                                                | Why it pays off                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **What are you into?**    | Tap topics (chips: outlined off, solid ink with a check on). Related topics join the grid as you pick.                                      | A _peek at your feed_ beside the chips (under them on a phone) shows real posts of the last three topics chosen (`topic | <slug>`on`/feed/mtn`, what For You starts from) and reads again as the choice settles. |
+| **Find people to follow** | Follow a starter pack (its members' faces, Follow all in one tap) or people picked for you (one Follow each, one Follow all).               | The bottom toolbar counts what you are about to follow ("12 to follow").                                                |
+| **Make it yours**         | Only while the profile lacks a photo, a name or a bio. The profile as others see it, live, and a row per field that opens Oxy's own editor. | The card changes as soon as Oxy's editor saves.                                                                         |
+| **You're all set**        | Go to my feed.                                                                                                                              | A check pops in, with chips of what the feed now starts from ("4 topics", "12 people").                                 |
 
-- **Never blocking.** *Not now* sits in the toolbar of every step and goes where the person was going (`?next=`, else Home),
-  recording the flow as finished. The primary action reads *Skip* while a step holds no choice and *Next* once it does. Back is the
+- **Never blocking.** _Not now_ sits in the toolbar of every step and goes where the person was going (`?next=`, else Home),
+  recording the flow as finished. The primary action reads _Skip_ while a step holds no choice and _Next_ once it does. Back is the
   toolbar's back.
 - **Progress always in sight.** One segment per step under the toolbar, read as one progress bar ("Step 2 of 3").
 - **Nothing waits on the network.** A choice is drawn at once and written when the person moves on from the step, in the
@@ -32,7 +32,7 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
 
 ## Preview
 
-`/welcome?preview=1` runs the whole flow on any account with nothing written: no follow, no pack use, no completion. A *Preview*
+`/welcome?preview=1` runs the whole flow on any account with nothing written: no follow, no pack use, no completion. A _Preview_
 chip in the toolbar says so. The gate never sends anyone to the preview.
 
 ## Where it is triggered

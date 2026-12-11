@@ -8,39 +8,39 @@ recorded from a canvas with its sound (MP4 where the browser records one, else W
 
 ## Who owns what
 
-| Area | Where | What |
-|---|---|---|
-| Contract and rules | Mention `packages/backend`, `packages/shared-types` (PR to `main`) | layer kinds and their config, response tables, endpoints, realtime, notifications, countdown job |
-| Gestures | Bloom `compiler`, `runtime/web`, `runtime/android` | `.drag` also gives where the finger went down (`startX`, `startY`), `.pinch` also gives the two fingers' turn (`rotation`, degrees), `.onShake` |
-| Sticker visuals and canvas math | Bloom `ui/social` (`Stories`) | every sticker drawn the same in the editor and the viewer (`StoryOverlayContent`), its interaction in the viewer through `storyStickerActions`, reveal blur, music snippet, the author's results; pure functions for moving, scaling, turning, snapping, the trash zone and stroke paths |
-| Editor | Mention `components/StoryMaker` | the canvas, text tool, drawing tool, sticker tray and its pickers, draft, publish |
-| Viewer actions | Mention `components/MentionStories` | votes, slides, answers, reminders, add yours, responses sheets, live results, where a tap leads |
+| Area                            | Where                                                              | What                                                                                                                                                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract and rules              | Mention `packages/backend`, `packages/shared-types` (PR to `main`) | layer kinds and their config, response tables, endpoints, realtime, notifications, countdown job                                                                                                                                                                                         |
+| Gestures                        | Bloom `compiler`, `runtime/web`, `runtime/android`                 | `.drag` also gives where the finger went down (`startX`, `startY`), `.pinch` also gives the two fingers' turn (`rotation`, degrees), `.onShake`                                                                                                                                          |
+| Sticker visuals and canvas math | Bloom `ui/social` (`Stories`)                                      | every sticker drawn the same in the editor and the viewer (`StoryOverlayContent`), its interaction in the viewer through `storyStickerActions`, reveal blur, music snippet, the author's results; pure functions for moving, scaling, turning, snapping, the trash zone and stroke paths |
+| Editor                          | Mention `components/StoryMaker`                                    | the canvas, text tool, drawing tool, sticker tray and its pickers, draft, publish                                                                                                                                                                                                        |
+| Viewer actions                  | Mention `components/MentionStories`                                | votes, slides, answers, reminders, add yours, responses sheets, live results, where a tap leads                                                                                                                                                                                          |
 
 ## Layers
 
 A layer is Bloom's `StoryOverlay`: `kind`, centre `x`/`y` (fractions of the 9:16 frame), `scale` (0.2 to 5), `rotation` (degrees),
 its words, picture, link and its `sticker` config. Stored as `story_overlays` rows (`data` jsonb holds the config).
 
-| Sticker | Stored | Viewer |
-|---|---|---|
-| Text | `text` + `style` (face, colour, background, alignment, size) | drawn |
-| Drawing | `drawing.strokes` (tool, colour, width, points as fractions) | drawn as paths |
-| @mention | `mention`, `mentionedUserId` (notified) | opens the profile |
-| #hashtag | `hashtag`, the tag | opens `/hashtag/<tag>` |
-| Location | `location` (name, place id, lat/lon; Oxy's location search) | opens search for the place |
-| Link | `link`, https | opens the link |
-| Music | `music` (Syra track, start second; preview derived) | plays the 30 s snippet, author row line |
-| Photo / Frames | `photo` + `mediaId`, frame `polaroid` with caption and time | Frames develops on a shake (a press held on the web) |
-| GIF | `gif` + `mediaId` (Klipy through `/gifs/use`) | loops muted |
-| Sticker | `sticker`, Oxy sticker catalogue image | drawn |
-| Emoji reaction | `emoji` | a tap sends that reaction |
-| Avatar | `avatar`, the author's Oxy picture | drawn |
-| Poll | `poll.options` (2 to 4), question | a tap votes; results after voting, live for the author |
-| Emoji slider | `slider.emoji`, question | drag, average after |
-| Questions | `question`, prompt (`answer` when re-shared) | a tap answers; the author reads answers and shares one as a story |
-| Countdown | `countdown.endsAt`, title | a tap sets a reminder, notified at the end |
-| Add yours (+ music, templates) | `add_yours.variant`, prompt | "Add yours" opens the composer answering it; the chain of responses |
-| Reveal | `reveal`, prompt | the story is blurred until the viewer replies or reacts (kept) |
+| Sticker                        | Stored                                                       | Viewer                                                              |
+| ------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Text                           | `text` + `style` (face, colour, background, alignment, size) | drawn                                                               |
+| Drawing                        | `drawing.strokes` (tool, colour, width, points as fractions) | drawn as paths                                                      |
+| @mention                       | `mention`, `mentionedUserId` (notified)                      | opens the profile                                                   |
+| #hashtag                       | `hashtag`, the tag                                           | opens `/hashtag/<tag>`                                              |
+| Location                       | `location` (name, place id, lat/lon; Oxy's location search)  | opens search for the place                                          |
+| Link                           | `link`, https                                                | opens the link                                                      |
+| Music                          | `music` (Syra track, start second; preview derived)          | plays the 30 s snippet, author row line                             |
+| Photo / Frames                 | `photo` + `mediaId`, frame `polaroid` with caption and time  | Frames develops on a shake (a press held on the web)                |
+| GIF                            | `gif` + `mediaId` (Klipy through `/gifs/use`)                | loops muted                                                         |
+| Sticker                        | `sticker`, Oxy sticker catalogue image                       | drawn                                                               |
+| Emoji reaction                 | `emoji`                                                      | a tap sends that reaction                                           |
+| Avatar                         | `avatar`, the author's Oxy picture                           | drawn                                                               |
+| Poll                           | `poll.options` (2 to 4), question                            | a tap votes; results after voting, live for the author              |
+| Emoji slider                   | `slider.emoji`, question                                     | drag, average after                                                 |
+| Questions                      | `question`, prompt (`answer` when re-shared)                 | a tap answers; the author reads answers and shares one as a story   |
+| Countdown                      | `countdown.endsAt`, title                                    | a tap sets a reminder, notified at the end                          |
+| Add yours (+ music, templates) | `add_yours.variant`, prompt                                  | "Add yours" opens the composer answering it; the chain of responses |
+| Reveal                         | `reveal`, prompt                                             | the story is blurred until the viewer replies or reacts (kept)      |
 
 The viewer's author row names a sticker story's kind ("Frames by Mention", "Reveal by Mention", "Add yours by Mention").
 

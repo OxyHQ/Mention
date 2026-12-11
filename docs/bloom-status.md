@@ -263,21 +263,21 @@ Avisos:
 
 ### Listas, feeds, starter packs, comunidades, canales, salas, jobs y demás
 
-| Área | Estado | Qué falta / commits |
-| --- | --- | --- |
-| Listas | ✅ | [`1a21d81d9`](https://github.com/OxyHQ/Mention/commit/1a21d81d9) |
-| Feeds personalizados y mercado | 🟡 | Regla de sin ranking para menores, búsqueda que ignore acentos, tirar para refrescar, aviso si falla una suscripción, las estrellas en la web. [`75d37fe7a`](https://github.com/OxyHQ/Mention/commit/75d37fe7a) |
-| Starter packs | ✅ | [`c59579f9f`](https://github.com/OxyHQ/Mention/commit/c59579f9f) |
-| Comunidades | 🟡 | Falta el panel «Moderado por / Publicar en la comunidad». [`2e99d28af`](https://github.com/OxyHQ/Mention/commit/2e99d28af) |
-| Canales `/channels` | 🟡 | Los canales pasan a Allo (canales tipo WhatsApp). `/channels` ya no ofrece crear canales y solo lista los tuyos, cada uno un perfil Publicación en `/@<handle>`, hasta que la vista de Allo lo sustituya. [`cdc126934`](https://github.com/OxyHQ/Mention/commit/cdc126934) |
-| Salas en vivo | 🟡 | El audio va por LiveKit. Las tarjetas abren la página de la sala en lugar de entrar directamente, como en la original. [`3c2488cdf`](https://github.com/OxyHQ/Mention/commit/3c2488cdf), [`165a52f48`](https://github.com/OxyHQ/Mention/commit/165a52f48), [`97d1cc7f0`](https://github.com/OxyHQ/Mention/commit/97d1cc7f0) |
-| Jobs | ✅ | [`58fdb32ec`](https://github.com/OxyHQ/Mention/commit/58fdb32ec) |
-| Memberships, eventos, labelers | ✅ | [`9c0ede6ac`](https://github.com/OxyHQ/Mention/commit/9c0ede6ac) |
-| Insights | ✅ | [`b43e2f01d`](https://github.com/OxyHQ/Mention/commit/b43e2f01d) |
-| Notas de la comunidad, correcciones, lanes | ✅ | [`6dbc6f73f`](https://github.com/OxyHQ/Mention/commit/6dbc6f73f) |
-| Guardados (con carpetas) | ✅ | [`0d22605ad`](https://github.com/OxyHQ/Mention/commit/0d22605ad) |
-| Deck | 🟡 | Funciona dentro del shell, pero `/deck` solo redirige a `/` y no activa el Deck. [`edf71e4ab`](https://github.com/OxyHQ/Mention/commit/edf71e4ab) |
-| Artículos | ✅ | Se adjuntan desde el composer, y la tarjeta (o «Abrir artículo» del menú) abre el lector a pantalla completa de la original (`PostArticleReader.bloom`), que pide el artículo si el post no trae su cuerpo. [`c3c47caa9`](https://github.com/OxyHQ/Mention/commit/c3c47caa9) |
+| Área                                       | Estado | Qué falta / commits                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listas                                     | ✅     | [`1a21d81d9`](https://github.com/OxyHQ/Mention/commit/1a21d81d9)                                                                                                                                                                                                                                                            |
+| Feeds personalizados y mercado             | 🟡     | Regla de sin ranking para menores, búsqueda que ignore acentos, tirar para refrescar, aviso si falla una suscripción, las estrellas en la web. [`75d37fe7a`](https://github.com/OxyHQ/Mention/commit/75d37fe7a)                                                                                                             |
+| Starter packs                              | ✅     | [`c59579f9f`](https://github.com/OxyHQ/Mention/commit/c59579f9f)                                                                                                                                                                                                                                                            |
+| Comunidades                                | 🟡     | Falta el panel «Moderado por / Publicar en la comunidad». [`2e99d28af`](https://github.com/OxyHQ/Mention/commit/2e99d28af)                                                                                                                                                                                                  |
+| Canales `/channels`                        | 🟡     | Los canales pasan a Allo (canales tipo WhatsApp). `/channels` ya no ofrece crear canales y solo lista los tuyos, cada uno un perfil Publicación en `/@<handle>`, hasta que la vista de Allo lo sustituya. [`cdc126934`](https://github.com/OxyHQ/Mention/commit/cdc126934)                                                  |
+| Salas en vivo                              | 🟡     | El audio va por LiveKit. Las tarjetas abren la página de la sala en lugar de entrar directamente, como en la original. [`3c2488cdf`](https://github.com/OxyHQ/Mention/commit/3c2488cdf), [`165a52f48`](https://github.com/OxyHQ/Mention/commit/165a52f48), [`97d1cc7f0`](https://github.com/OxyHQ/Mention/commit/97d1cc7f0) |
+| Jobs                                       | ✅     | [`58fdb32ec`](https://github.com/OxyHQ/Mention/commit/58fdb32ec)                                                                                                                                                                                                                                                            |
+| Memberships, eventos, labelers             | ✅     | [`9c0ede6ac`](https://github.com/OxyHQ/Mention/commit/9c0ede6ac)                                                                                                                                                                                                                                                            |
+| Insights                                   | ✅     | [`b43e2f01d`](https://github.com/OxyHQ/Mention/commit/b43e2f01d)                                                                                                                                                                                                                                                            |
+| Notas de la comunidad, correcciones, lanes | ✅     | [`6dbc6f73f`](https://github.com/OxyHQ/Mention/commit/6dbc6f73f)                                                                                                                                                                                                                                                            |
+| Guardados (con carpetas)                   | ✅     | [`0d22605ad`](https://github.com/OxyHQ/Mention/commit/0d22605ad)                                                                                                                                                                                                                                                            |
+| Deck                                       | 🟡     | Funciona dentro del shell, pero `/deck` solo redirige a `/` y no activa el Deck. [`edf71e4ab`](https://github.com/OxyHQ/Mention/commit/edf71e4ab)                                                                                                                                                                           |
+| Artículos                                  | ✅     | Se adjuntan desde el composer, y la tarjeta (o «Abrir artículo» del menú) abre el lector a pantalla completa de la original (`PostArticleReader.bloom`), que pide el artículo si el post no trae su cuerpo. [`c3c47caa9`](https://github.com/OxyHQ/Mention/commit/c3c47caa9)                                                |
 
 ### Ajustes — ✅ 30/30
 
@@ -374,15 +374,15 @@ Avisos:
 
 ### App nativa (Android)
 
-| Pieza | Estado | Notas |
-| --- | --- | --- |
-| Deslizar a la cámara de stories desde Home | ✅ | [`42f3b9440`](https://github.com/OxyHQ/Mention/commit/42f3b9440). Cambia respecto a la original, que abría la cámara de posts. |
-| Pestañas (Home, Clips, Notificaciones, Perfil) con cajón lateral | ✅ | El deslizamiento entre pestañas lo da el runtime Android de Bloom. [`a02953c50`](https://github.com/OxyHQ/Mention/commit/a02953c50) |
-| `/camera` (cámara de posts) | 🟡 | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`. |
-| Navegador dentro de la app | ✅ | Custom Tab (`Links.kt` de Bloom) solo para http(s). Los esquemas que ejecutan o leen algo (`javascript:`, `data:`, `file:`, `content:`, `intent:`…) no abren nada, en Android y en la web, como la original. `mailto:`, `tel:`, `sms:`, `geo:` y los esquemas de apps (como Allo) siguen yendo al sistema; la original rechazaba también estos últimos en enlaces de posts. |
-| App Links (mention.org, beta.mention.org) | 🟡 | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). `ANDROID_APP_SIGNING_SHA256` está vacío: vale solo si Play firma `org.mention.app` con la clave de Oxy. |
-| Push | ❌ | Ver Actividad. Además falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`. |
-| Build en Play | ❌ | `android-release.yml` existe (solo se lanza a mano, pista `beta`), pero nunca se ha ejecutado. |
+| Pieza                                                            | Estado | Notas                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deslizar a la cámara de stories desde Home                       | ✅     | [`42f3b9440`](https://github.com/OxyHQ/Mention/commit/42f3b9440). Cambia respecto a la original, que abría la cámara de posts.                                                                                                                                                                                                                                              |
+| Pestañas (Home, Clips, Notificaciones, Perfil) con cajón lateral | ✅     | El deslizamiento entre pestañas lo da el runtime Android de Bloom. [`a02953c50`](https://github.com/OxyHQ/Mention/commit/a02953c50)                                                                                                                                                                                                                                         |
+| `/camera` (cámara de posts)                                      | 🟡     | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`.                                                                                                                                                                                                                                                                                                 |
+| Navegador dentro de la app                                       | ✅     | Custom Tab (`Links.kt` de Bloom) solo para http(s). Los esquemas que ejecutan o leen algo (`javascript:`, `data:`, `file:`, `content:`, `intent:`…) no abren nada, en Android y en la web, como la original. `mailto:`, `tel:`, `sms:`, `geo:` y los esquemas de apps (como Allo) siguen yendo al sistema; la original rechazaba también estos últimos en enlaces de posts. |
+| App Links (mention.org, beta.mention.org)                        | 🟡     | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). `ANDROID_APP_SIGNING_SHA256` está vacío: vale solo si Play firma `org.mention.app` con la clave de Oxy.                                                                                                                                                                                                   |
+| Push                                                             | ❌     | Ver Actividad. Además falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`.                                                                                                                                                                                                                                                         |
+| Build en Play                                                    | ❌     | `android-release.yml` existe (solo se lanza a mano, pista `beta`), pero nunca se ha ejecutado.                                                                                                                                                                                                                                                                              |
 
 ### iOS — ❌
 
@@ -458,25 +458,25 @@ Quedan:
 El backend se despliega desde `main`; el último deploy es el de #2630, todo en verde. Estos cambios
 se hicieron para la app Bloom y ya están en `main` y en `bloom`:
 
-| PR | Qué |
-| --- | --- |
-| [#2610](https://github.com/OxyHQ/Mention/pull/2610) | CORS para la web Bloom en local (`localhost:4350`) |
-| [#2612](https://github.com/OxyHQ/Mention/pull/2612) | Páginas de Watch y Clips con SEO, `/embed/:id` y `/oembed` |
-| [#2613](https://github.com/OxyHQ/Mention/pull/2613) | Stories: fotos, vídeos y textos de 24 h |
-| [#2614](https://github.com/OxyHQ/Mention/pull/2614) | Un vídeo recién subido dice `processing: true` hasta tener HLS |
-| [#2615](https://github.com/OxyHQ/Mention/pull/2615) | Historial de Watch con posición, playlists y «Ver más tarde» |
+| PR                                                  | Qué                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [#2610](https://github.com/OxyHQ/Mention/pull/2610) | CORS para la web Bloom en local (`localhost:4350`)                              |
+| [#2612](https://github.com/OxyHQ/Mention/pull/2612) | Páginas de Watch y Clips con SEO, `/embed/:id` y `/oembed`                      |
+| [#2613](https://github.com/OxyHQ/Mention/pull/2613) | Stories: fotos, vídeos y textos de 24 h                                         |
+| [#2614](https://github.com/OxyHQ/Mention/pull/2614) | Un vídeo recién subido dice `processing: true` hasta tener HLS                  |
+| [#2615](https://github.com/OxyHQ/Mention/pull/2615) | Historial de Watch con posición, playlists y «Ver más tarde»                    |
 | [#2616](https://github.com/OxyHQ/Mention/pull/2616) | Feed de suscripciones, orden de vídeos del canal y filtros de búsqueda de vídeo |
-| [#2617](https://github.com/OxyHQ/Mention/pull/2617) | Pistas de subtítulos y póster personalizado desde Oxy |
-| [#2618](https://github.com/OxyHQ/Mention/pull/2618) | Respuesta fijada y corazón del creador |
-| [#2620](https://github.com/OxyHQ/Mention/pull/2620) | Vídeos ordenados de un canal por índices |
-| [#2621](https://github.com/OxyHQ/Mention/pull/2621) | Base de CI de bloom |
-| [#2622](https://github.com/OxyHQ/Mention/pull/2622) | SEO de vídeo, sitemap, `/embed` y `/oembed` portados a bloom |
-| [#2623](https://github.com/OxyHQ/Mention/pull/2623) | El shell web responde al Worker de Bloom con las partes del documento |
-| [#2624](https://github.com/OxyHQ/Mention/pull/2624) | Identidad del edge (IP y bot) solo con la clave compartida |
-| [#2625](https://github.com/OxyHQ/Mention/pull/2625) | Fuera la redirección `/notifications` → `/activity` |
-| [#2627](https://github.com/OxyHQ/Mention/pull/2627) | Highlights y archivo de stories |
-| [#2629](https://github.com/OxyHQ/Mention/pull/2629) | Una story puede compartir un post o un clip |
-| [#2630](https://github.com/OxyHQ/Mention/pull/2630) | Stickers de story: capas interactivas, respuestas y recordatorios |
+| [#2617](https://github.com/OxyHQ/Mention/pull/2617) | Pistas de subtítulos y póster personalizado desde Oxy                           |
+| [#2618](https://github.com/OxyHQ/Mention/pull/2618) | Respuesta fijada y corazón del creador                                          |
+| [#2620](https://github.com/OxyHQ/Mention/pull/2620) | Vídeos ordenados de un canal por índices                                        |
+| [#2621](https://github.com/OxyHQ/Mention/pull/2621) | Base de CI de bloom                                                             |
+| [#2622](https://github.com/OxyHQ/Mention/pull/2622) | SEO de vídeo, sitemap, `/embed` y `/oembed` portados a bloom                    |
+| [#2623](https://github.com/OxyHQ/Mention/pull/2623) | El shell web responde al Worker de Bloom con las partes del documento           |
+| [#2624](https://github.com/OxyHQ/Mention/pull/2624) | Identidad del edge (IP y bot) solo con la clave compartida                      |
+| [#2625](https://github.com/OxyHQ/Mention/pull/2625) | Fuera la redirección `/notifications` → `/activity`                             |
+| [#2627](https://github.com/OxyHQ/Mention/pull/2627) | Highlights y archivo de stories                                                 |
+| [#2629](https://github.com/OxyHQ/Mention/pull/2629) | Una story puede compartir un post o un clip                                     |
+| [#2630](https://github.com/OxyHQ/Mention/pull/2630) | Stickers de story: capas interactivas, respuestas y recordatorios               |
 
 Pendiente: [#2628](https://github.com/OxyHQ/Mention/pull/2628) (señales de interacción con vídeo
 para Videos, Watch y Para ti) está abierto con CI en verde, a la espera de tu decisión. Hay una
