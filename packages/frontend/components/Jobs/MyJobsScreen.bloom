@@ -11,6 +11,7 @@ import MentionTypes
 import OxyCore
 import OxyHost
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -21,7 +22,6 @@ func myJobsPage(_ content: View) -> View {
   .topToolbar(
     TopToolbar(String(localized: "jobs.mine.title", defaultValue: "My jobs"))
       .presentation(.floating)
-      .backLabel(String.common(.back))
       .toolbar(
         Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).size(.compact).onPress { push(href: "/jobs/create") },
       )
@@ -175,10 +175,13 @@ struct MyJobsDashboard: View {
   }
 
   func content() -> View {
-    if !loaded {
-      ListSkeleton()
-    } else if failed {
-      VStack(alignment: .center, spacing: .md) {
+    QueryContent(
+      loading: !loaded,
+      failed: failed,
+      isEmpty: jobs.isEmpty,
+      retry: { attempt += 1 },
+      skeleton: ListSkeleton(),
+      failure: VStack(alignment: .center, spacing: .md) {
         Text(String(localized: "jobs.mine.loadFailed", defaultValue: "Could not load your jobs"))
         .font(.md)
         .textAlign(.center)
@@ -190,9 +193,8 @@ struct MyJobsDashboard: View {
       .padding(.horizontal, "3xl")
       .frame(width: .full)
       .grow()
-      .justify(.center)
-    } else if jobs.isEmpty {
-      EmptyState(String(localized: "jobs.mine.emptyTitle", defaultValue: "No jobs yet"))
+      .justify(.center),
+      empty: EmptyState(String(localized: "jobs.mine.emptyTitle", defaultValue: "No jobs yet"))
       .illustration(WorkIllustration(size: EMPTY_STATE_ART))
       .description(
         String(
@@ -201,8 +203,8 @@ struct MyJobsDashboard: View {
         ),
       )
       .action(Button(String(localized: "jobs.mine.create", defaultValue: "Create job")).onPress { push(href: "/jobs/create") })
-      .padding(.top, "4xl")
-    } else {
+      .padding(.top, "4xl"),
+    ) {
       VStack(alignment: .leading, spacing: .md) {
         for job in jobs { card(job).id(job.id) }
       }

@@ -8,6 +8,7 @@ import Core
 import Illustrations
 import MentionTypes
 import Post
+import QueryContent
 import Session
 
 /// A pack as the sheet lists it: its id, its name (or "Untitled Pack") and whether the person was in it when it was read.
@@ -131,8 +132,12 @@ public struct AddToStarterPackSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
-      if loading {
-        SkeletonGroup {
+      QueryContent(
+        loading: loading,
+        failed: failed,
+        isEmpty: rows.isEmpty,
+        retry: { await load() },
+        skeleton: SkeletonGroup {
           VStack(alignment: .leading, spacing: .md) {
             for i in 0..<3 {
               HStack(spacing: .md) {
@@ -143,17 +148,15 @@ public struct AddToStarterPackSheet: View {
             }
           }
           .padding(.vertical, .md)
-        }
-      } else if failed {
-        EmptyState(String(localized: "starterPacks.addTo.loadError", defaultValue: "Could not load your starter packs"))
+        },
+        failure: EmptyState(String(localized: "starterPacks.addTo.loadError", defaultValue: "Could not load your starter packs"))
         .style(.compact)
-        .action(Button(String.common(.retry)).onPress { Task { await load() } })
-      } else if rows.isEmpty {
-        EmptyState(String(localized: "starterPacks.addTo.empty", defaultValue: "You have no starter packs yet"))
+        .action(Button(String.common(.retry)).onPress { Task { await load() } }),
+        empty: EmptyState(String(localized: "starterPacks.addTo.empty", defaultValue: "You have no starter packs yet"))
         .style(.compact)
         .illustration(CollectionsIllustration(size: EMPTY_STATE_ART_COMPACT))
-        .action(Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { create() })
-      } else {
+        .action(Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { create() }),
+      ) {
         ScrollView {
           VStack(alignment: .leading, spacing: .none) {
             for item in rows { row(item).id(item.id) }

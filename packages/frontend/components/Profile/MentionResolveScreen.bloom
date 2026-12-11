@@ -93,7 +93,6 @@ public struct MentionResolveScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "navigation.profile", defaultValue: "Profile"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: source) { await resolve() }

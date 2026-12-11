@@ -12,6 +12,7 @@ import Core
 import Home
 import Illustrations
 import Profile
+import QueryContent
 import Session
 import Settings
 import SettingsDialog
@@ -273,14 +274,15 @@ struct ActivityInbox: View {
   }
 
   func empty() -> View {
-    if store.loading {
-      NotificationSkeleton()
-    } else if store.failed {
-      EmptyState(String(localized: "notification.error.load", defaultValue: "Failed to load notifications"))
-      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .description(String(localized: "notification.error.message", defaultValue: "Unable to fetch your notifications. Please try again."))
-      .action(Button(String.common(.retry)).onPress { Task { await reload() } })
-    } else {
+    QueryContent(
+      loading: store.loading,
+      failed: store.failed,
+      retry: { await reload() },
+      skeleton: NotificationSkeleton(),
+      failureTitle: String(localized: "notification.error.load", defaultValue: "Failed to load notifications"),
+      failureMessage: String(localized: "notification.error.message", defaultValue: "Unable to fetch your notifications. Please try again."),
+      failureIllustration: UnavailableIllustration(size: EMPTY_STATE_ART),
+    ) {
       EmptyState(activityEmptyTitle(store.tab))
       .illustration(ActivityIllustration(size: EMPTY_STATE_ART))
       .description(activityEmptySubtitle(store.tab))

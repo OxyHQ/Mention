@@ -7,6 +7,7 @@ import Core
 import Home
 import Illustrations
 import Profile
+import QueryContent
 import SettingsDialog
 
 /// The toolbar's title.
@@ -22,7 +23,7 @@ func listEditPage(_ inner: View) -> View {
   .contentGrows()
   .frame(width: .full)
   .topToolbar(
-    TopToolbar(listEditTitle()).presentation(.floating).backLabel(String.common(.back)).inPage(),
+    TopToolbar(listEditTitle()).presentation(.floating).inPage(),
   )
 }
 
@@ -212,16 +213,18 @@ struct ListMembersEditorPage: View {
   }
 
   func content() -> View {
-    if loading {
-      FormSkeleton()
-    } else if failed {
-      EmptyState(
+    QueryContent(
+      loading: loading,
+      failed: failed,
+      retry: { await load() },
+      skeleton: FormSkeleton(),
+      failure: EmptyState(
         String(localized: "lists.edit.loadError", defaultValue: "Could not load this list"),
       )
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .action(Button(String.common(.retry)).onPress { Task { await load() } })
-      .padding(.vertical, "3xl")
-    } else {
+      .padding(.vertical, "3xl"),
+    ) {
       VStack(alignment: .leading, spacing: .none) {
         listField(
           String(localized: "lists.edit.addMembers", defaultValue: "Add members"),

@@ -9,6 +9,7 @@ import Illustrations
 import MentionTypes
 import Post
 import Profile
+import QueryContent
 import Session
 
 let INSIGHTS_SKELETON_PILL = 220.0
@@ -104,23 +105,27 @@ public struct InsightsView: View {
   }
 
   func content() -> View {
-    if store.loading {
-      InsightsSkeleton()
-    } else if store.failed && store.data == none {
-      InsightsError(onRetry: { Task { await load() } })
-    } else if let data = store.data, let engagement = data.engagement {
-      InsightsDashboard(
-        data: data,
-        engagement: engagement,
-        own: accountId == none,
-        period: $period,
-        tab: InsightsTab(rawValue: tab) ?? .overview,
-        fetching: store.fetching,
-        actions: actions,
-      )
-    } else {
-      EmptyState(String(localized: "insights.weeklyRecap.noDataAvailable", defaultValue: "No data available"))
-      .illustration(AnalyticsIllustration(size: EMPTY_STATE_ART))
+    QueryContent(
+      loading: store.loading,
+      failed: store.failed && store.data == none,
+      retry: { await load() },
+      skeleton: InsightsSkeleton(),
+      failure: InsightsError(onRetry: { Task { await load() } }),
+    ) {
+      if let data = store.data, let engagement = data.engagement {
+        InsightsDashboard(
+          data: data,
+          engagement: engagement,
+          own: accountId == none,
+          period: $period,
+          tab: InsightsTab(rawValue: tab) ?? .overview,
+          fetching: store.fetching,
+          actions: actions,
+        )
+      } else {
+        EmptyState(String(localized: "insights.weeklyRecap.noDataAvailable", defaultValue: "No data available"))
+        .illustration(AnalyticsIllustration(size: EMPTY_STATE_ART))
+      }
     }
   }
 

@@ -5,6 +5,7 @@
 import Core
 import Illustrations
 import OxyAccountCenter
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -43,7 +44,7 @@ public struct ListsFeatureGate: View {
   func page(_ inner: View) -> View {
     ScrollView { inner.frame(width: .full) }
     .contentGrows()
-    .topToolbar(TopToolbar(title).presentation(.floating).backLabel(String.common(.back)).inPage())
+    .topToolbar(TopToolbar(title).presentation(.floating).inPage())
   }
 
   var body: some View {
@@ -221,29 +222,33 @@ public struct ListPeopleSearchFeedback: View {
   var body: some View {
     if search.query.trimmed().isEmpty {
       EmptyView()
-    } else if search.loading {
-      ListSkeleton(count: 2)
-    } else if search.failed {
-      EmptyState(String(localized: "search.error.title", defaultValue: "Search failed"))
-      .style(.compact)
-      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART_COMPACT))
-      .description(
-        String(
-          localized: "emptyStates.tryAgain",
-          defaultValue: "Check your connection and try again.",
-        ),
-      )
-      .action(Button(String.common(.retry)).onPress { search.retry() })
     } else {
-      EmptyState(String(localized: "settings.privacy.noUsersFound", defaultValue: "No users found"))
-      .style(.compact)
-      .illustration(SearchIllustration(size: EMPTY_STATE_ART_COMPACT))
-      .description(
-        String(
-          localized: "emptyStates.accountsSearch",
-          defaultValue: "Try a different name or the exact username.",
-        ),
-      )
+      QueryContent(
+        loading: search.loading,
+        failed: search.failed,
+        retry: { await search.retry() },
+        skeleton: ListSkeleton(count: 2),
+        failure: EmptyState(String(localized: "search.error.title", defaultValue: "Search failed"))
+        .style(.compact)
+        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART_COMPACT))
+        .description(
+          String(
+            localized: "emptyStates.tryAgain",
+            defaultValue: "Check your connection and try again.",
+          ),
+        )
+        .action(Button(String.common(.retry)).onPress { search.retry() }),
+      ) {
+        EmptyState(String(localized: "settings.privacy.noUsersFound", defaultValue: "No users found"))
+        .style(.compact)
+        .illustration(SearchIllustration(size: EMPTY_STATE_ART_COMPACT))
+        .description(
+          String(
+            localized: "emptyStates.accountsSearch",
+            defaultValue: "Try a different name or the exact username.",
+          ),
+        )
+      }
     }
   }
 }

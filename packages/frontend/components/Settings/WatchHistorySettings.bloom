@@ -10,6 +10,7 @@ import Home
 import Illustrations
 import Media
 import MentionTypes
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -181,17 +182,19 @@ public struct WatchHistorySettingsPage: View {
         VStack(alignment: .leading, spacing: .lg) {
           controls()
           VStack(alignment: .leading, spacing: .sm) {
-            if !loaded && items.isEmpty {
-              LibraryListSkeleton()
-            } else if failed && items.isEmpty {
-              EmptyState(String(localized: "watch.library.failed", defaultValue: "Couldn’t change your history. Try again."))
+            QueryContent(
+              loading: !loaded && items.isEmpty,
+              failed: failed && items.isEmpty,
+              isEmpty: items.isEmpty,
+              retry: { await read(fresh: true) },
+              skeleton: LibraryListSkeleton(),
+              failure: EmptyState(String(localized: "watch.library.failed", defaultValue: "Couldn’t change your history. Try again."))
               .style(.compact)
-              .action(Button(String.common(.retry)).onPress { Task { await read(fresh: true) } })
-            } else if items.isEmpty {
-              EmptyState(String(localized: "watch.library.historyEmptyTitle", defaultValue: "No watch history yet"))
+              .action(Button(String.common(.retry)).onPress { Task { await read(fresh: true) } }),
+              empty: EmptyState(String(localized: "watch.library.historyEmptyTitle", defaultValue: "No watch history yet"))
               .illustration(MediaIllustration(size: EMPTY_STATE_ART))
-              .description(String(localized: "watch.library.historyEmpty", defaultValue: "Videos you watch will show up here."))
-            } else {
+              .description(String(localized: "watch.library.historyEmpty", defaultValue: "Videos you watch will show up here.")),
+            ) {
               for item in items { row(item).id(item.id) }
               if next != none {
                 Button(String(localized: "common.loadMore", defaultValue: "Load more"))

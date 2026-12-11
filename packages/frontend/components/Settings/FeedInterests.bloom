@@ -5,6 +5,7 @@
 
 import Core
 import Home
+import QueryContent
 import Session
 import SettingsAPI
 import SettingsDialog
@@ -178,11 +179,14 @@ struct TopicPicker: View {
 
   var body: some View {
     Group {
-      if phase == "loading" {
-        SettingsSkeleton()
-      } else if phase == "failed" {
+      QueryContent(
+        loading: phase == "loading",
+        failed: phase == "failed",
+        isEmpty: topics.isEmpty,
+        retry: { await loadCatalogue() },
+        skeleton: SettingsSkeleton(),
         // Messages share the chips' inset, so every line of the picker starts on one edge.
-        VStack(alignment: .leading, spacing: .md) {
+        failure: VStack(alignment: .leading, spacing: .md) {
           Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
           Button(String.common(.retry))
           .size(.compact)
@@ -190,9 +194,8 @@ struct TopicPicker: View {
           .tint(.neutral)
           .onPress { await loadCatalogue() }
         }
-        .padding(.lg)
-      } else if topics.isEmpty {
-        EmptyState(
+        .padding(.lg),
+        empty: EmptyState(
           trimmed().isEmpty ? String(localized: "settings.interests.noTopics", defaultValue: "No topics are available yet.") : String(
             localized: "settings.interests.noMatches",
             args: ["query": trimmed()],
@@ -202,8 +205,8 @@ struct TopicPicker: View {
         .style(.compact)
         .illustration(
           trimmed().isEmpty ? DiscoverIllustration(size: EMPTY_STATE_ART_COMPACT) : SearchIllustration(size: EMPTY_STATE_ART_COMPACT),
-        )
-      } else {
+        ),
+      ) {
         VStack(alignment: .leading, spacing: .none) {
           if !unavailable.isEmpty {
             Text(String(localized: "settings.interests.followUnavailable"))

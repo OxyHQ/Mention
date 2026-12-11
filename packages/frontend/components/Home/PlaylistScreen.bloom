@@ -424,7 +424,6 @@ public struct PlaylistScreen: View {
       )
         .presentation(.floating)
         .titleReveal(.onScroll)
-        .backLabel(String.common(.back))
         .inPage(),
     )
     .task(id: "\(id)|\(session.signedIn)") { await read(fresh: true) }

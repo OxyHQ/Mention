@@ -62,7 +62,6 @@ func jobsPage(_ title: String, _ content: View) -> View {
   .topToolbar(
     TopToolbar(title)
       .presentation(.floating)
-      .backLabel(String.common(.back))
       .inPage(),
   )
 }

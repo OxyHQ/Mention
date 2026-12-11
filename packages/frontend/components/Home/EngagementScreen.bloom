@@ -12,6 +12,7 @@ import Profile
 import Search
 import Session
 import MentionTypes
+import QueryContent
 
 /// One person an imported post's own network lists (`PostOriginPerson`): their key there, their `user@domain`, what resolving takes, and
 /// the account Oxy already holds for them, if any.
@@ -208,28 +209,25 @@ public struct EngagementScreen: View {
 
   /// What a list with no rows draws (`empty()`): the skeleton, the failure with "Try again", or "No likes yet".
   func empty() -> View {
-    if loading || (hasOrigin && (originStatus == "idle" || originStatus == "loading")) {
-      ProfileCardSkeletonList(count: ENGAGEMENT_SKELETON_ROWS, showFollowButton: true)
-    } else if failed {
-      EmptyState(
-        String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"),
-      )
-      .description(
-        String(
-          localized: "post.engagement.loadErrorMessage",
-          defaultValue: "Check your connection and try again.",
-        ),
-      )
-      .action(
-        Button(String.common(.retry)).onPress {
-          reset()
-          Task { await read(none) }
-        },
-      )
-    } else if kind == "likes" {
-      EmptyState(String(localized: "post.engagement.noLikes", defaultValue: "No likes yet"))
-    } else {
-      EmptyState(String(localized: "post.engagement.noReposts", defaultValue: "No reposts yet"))
+    QueryContent(
+      loading: loading || (hasOrigin && (originStatus == "idle" || originStatus == "loading")),
+      failed: failed,
+      retry: {
+        reset()
+        await read(none)
+      },
+      skeleton: ProfileCardSkeletonList(count: ENGAGEMENT_SKELETON_ROWS, showFollowButton: true),
+      failureTitle: String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"),
+      failureMessage: String(
+        localized: "post.engagement.loadErrorMessage",
+        defaultValue: "Check your connection and try again.",
+      ),
+    ) {
+      if kind == "likes" {
+        EmptyState(String(localized: "post.engagement.noLikes", defaultValue: "No likes yet"))
+      } else {
+        EmptyState(String(localized: "post.engagement.noReposts", defaultValue: "No reposts yet"))
+      }
     }
   }
 

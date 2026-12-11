@@ -26,6 +26,7 @@ import Core
 import Feed
 import Post
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 import Trends
@@ -643,10 +644,12 @@ public struct SearchScreen: View {
   }
 
   func statusView(_ state: String) -> View {
-    if state == "loading" {
-      skeleton()
-    } else if state == "error" {
-      EmptyState(String(localized: "search.error.title", defaultValue: "Search failed"))
+    QueryContent(
+      loading: state == "loading",
+      failed: state == "error",
+      retry: { attempt += 1 },
+      skeleton: skeleton(),
+      failure: EmptyState(String(localized: "search.error.title", defaultValue: "Search failed"))
       .description(
         String(
           localized: "search.error.message",
@@ -657,8 +660,8 @@ public struct SearchScreen: View {
         Button(Text(String(localized: "search.retry", defaultValue: "Retry"))).onPress {
           attempt += 1
         },
-      )
-    } else {
+      ),
+    ) {
       EmptyState(String(localized: "search.noResults", defaultValue: "No results found"))
       .description(
         String(localized: "search.tryDifferent", defaultValue: "Try searching for something else"),

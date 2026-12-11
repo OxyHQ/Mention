@@ -230,7 +230,6 @@ public struct FeedMarketplaceScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "marketplace.title", defaultValue: "Feed Marketplace"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(
           Button(Icon(searchVisible ? .close : .search))
             .shape(.circle)

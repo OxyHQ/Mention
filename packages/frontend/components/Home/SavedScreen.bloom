@@ -15,6 +15,7 @@ import Feed
 import Illustrations
 import MentionTypes
 import Profile
+import QueryContent
 import Session
 
 public struct SavedScreen: View {
@@ -180,10 +181,12 @@ public struct SavedScreen: View {
   /// What a list with no rows draws (`listEmpty`): the skeleton while the session or the first page is read, the error with its retry,
   /// else what is empty.
   func empty() -> View {
-    if session.resolving || (session.signedIn && model.loading) {
-      FeedSkeleton()
-    } else if session.signedIn && model.failure != none {
-      EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+    QueryContent(
+      loading: session.resolving || (session.signedIn && model.loading),
+      failed: session.signedIn && model.failure != none,
+      retry: { await model.reload(read()) },
+      skeleton: FeedSkeleton(),
+      failure: EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
       .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "saved.loadError", defaultValue: "Saved posts could not be loaded."))
       .action(
@@ -193,8 +196,8 @@ public struct SavedScreen: View {
         }
         .onPress { Task { await model.reload(read()) } },
       )
-      .padding(.top, "5xl")
-    } else {
+      .padding(.top, "5xl"),
+    ) {
       let copy = savedEmptyCopy(search: search, folder: folder())
       // `containerStyle: { paddingTop: 60 }`.
       EmptyState(copy.title)

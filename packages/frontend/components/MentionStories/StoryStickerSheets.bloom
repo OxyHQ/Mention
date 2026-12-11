@@ -6,6 +6,7 @@
 import Cards
 import Core
 import MentionTypes
+import QueryContent
 import Stories
 
 /// A person's picture in an "Add yours" chain: 20.
@@ -274,16 +275,15 @@ struct StoryResponsesSheet: View {
   var body: some View {
     let layer = storyStickerLayer(itemId, overlayId)
     VStack(alignment: .leading, spacing: .none) {
-      if !loaded {
-        ProfileCardSkeletonList(count: 4)
-      } else if failed {
-        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
-        .action(
-          Button(String.common(.retry)).onPress { Task { await read() } },
-        )
-      } else if entries.isEmpty {
-        EmptyState(String(localized: "stories.responses.none", defaultValue: "No responses yet"))
-      } else {
+      QueryContent(
+        loading: !loaded,
+        failed: failed,
+        isEmpty: entries.isEmpty,
+        retry: { await read() },
+        skeleton: ProfileCardSkeletonList(count: 4),
+        failureTitle: String(localized: "common.error", defaultValue: "Something went wrong"),
+        empty: EmptyState(String(localized: "stories.responses.none", defaultValue: "No responses yet")),
+      ) {
         ScrollView { VStack(spacing: .none) { for entry in entries { row(entry, layer).id(entry.id) } } }
       }
     }
@@ -351,40 +351,41 @@ struct StoryAddYoursSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      if !loaded {
-        HStack(spacing: .sm) {
+      QueryContent(
+        loading: !loaded,
+        failed: failed,
+        retry: { await read() },
+        skeleton: HStack(spacing: .sm) {
           for index in 0..<3 { Skeleton("rect").aspectRatio(STORY_RATIO).frame(width: STORY_CHAIN_TILE).id("\(index)") }
         }
-        .padding(.horizontal, .lg)
-      } else if failed {
-        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
-        .action(
-          Button(String.common(.retry)).onPress { Task { await read() } },
-        )
-      } else if let found = chain {
-        VStack(alignment: .leading, spacing: .md) {
-          Text(
-            String(
-              localized: "stories.addYours.count",
-              args: ["count": "\(found.total)", "name": found.prompt.user.username ?? storyName(found.prompt.user)],
-              defaultValue: "{count} people added theirs · started by {name}",
-            ),
-          )
-          .font(.sm)
-          .foregroundStyle(.muted)
-          if found.responses.isEmpty {
-            EmptyState(String(localized: "stories.addYours.none", defaultValue: "Be the first to add yours"))
-          } else {
-            ScrollView {
-              HStack(alignment: .start, spacing: .sm) {
-                for entry in found.responses { tile(entry).id(entry.story.id) }
+        .padding(.horizontal, .lg),
+        failureTitle: String(localized: "common.error", defaultValue: "Something went wrong"),
+      ) {
+        if let found = chain {
+          VStack(alignment: .leading, spacing: .md) {
+            Text(
+              String(
+                localized: "stories.addYours.count",
+                args: ["count": "\(found.total)", "name": found.prompt.user.username ?? storyName(found.prompt.user)],
+                defaultValue: "{count} people added theirs · started by {name}",
+              ),
+            )
+            .font(.sm)
+            .foregroundStyle(.muted)
+            if found.responses.isEmpty {
+              EmptyState(String(localized: "stories.addYours.none", defaultValue: "Be the first to add yours"))
+            } else {
+              ScrollView {
+                HStack(alignment: .start, spacing: .sm) {
+                  for entry in found.responses { tile(entry).id(entry.story.id) }
+                }
+                .wrap()
               }
-              .wrap()
             }
           }
+          .padding(.horizontal, .lg)
+          .padding(.bottom, .lg)
         }
-        .padding(.horizontal, .lg)
-        .padding(.bottom, .lg)
       }
     }
     .frame(width: .full)

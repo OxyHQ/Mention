@@ -9,6 +9,7 @@ import Home
 import Illustrations
 import MentionTypes
 import Profile
+import QueryContent
 import Session
 import SettingsDialog
 
@@ -27,7 +28,6 @@ func membershipsPage(_ title: String, _ inner: View, action: View? = none) -> Vi
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(action)
         .inPage(),
     )
@@ -41,7 +41,6 @@ func membershipsPage(_ title: String, _ inner: View, action: View? = none) -> Vi
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage(),
     )
   }
@@ -132,14 +131,15 @@ struct MembershipsDirectoryPage: View {
   }
 
   func content() -> View {
-    if loading {
-      ListSkeleton()
-    } else if failed {
-      EmptyState(String(localized: "memberships.unavailable", defaultValue: "Communities unavailable"))
-      .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      .description(String(localized: "memberships.retry", defaultValue: "Try again to check your access."))
-      .action(Button(String.common(.retry)).onPress { Task { await read() } })
-    } else {
+    QueryContent(
+      loading: loading,
+      failed: failed,
+      retry: { await read() },
+      skeleton: ListSkeleton(),
+      failureTitle: String(localized: "memberships.unavailable", defaultValue: "Communities unavailable"),
+      failureMessage: String(localized: "memberships.retry", defaultValue: "Try again to check your access."),
+      failureIllustration: UnavailableIllustration(size: EMPTY_STATE_ART),
+    ) {
       let lists = mine ?? MembershipsMine()
       VStack(alignment: .leading, spacing: .lg) {
         section(String(localized: "memberships.owned", defaultValue: "Your communities"), lists.owned)

@@ -7,6 +7,7 @@ import Home
 import Illustrations
 import Media
 import MentionTypes
+import QueryContent
 import Routes
 import Session
 import SettingsAPI
@@ -288,23 +289,22 @@ public struct ActivitySubscriptionsSettingsPage: View {
         skeleton: ListSkeleton(),
         beforeSignIn: { mentionSettings.close() },
       ) {
-        if failed && authors.isEmpty {
-          EmptyState(String(localized: "subscription.list.error.title", defaultValue: "Failed to load your subscriptions"))
-          .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-          .description(
-            String(
-              localized: "subscription.list.error.message",
-              defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
-            ),
-          )
-          .action(Button(String.common(.retry)).onPress { Task { await reload() } })
-        } else if loading && authors.isEmpty {
-          VStack(spacing: .none) {
+        QueryContent(
+          loading: loading && authors.isEmpty,
+          failed: failed && authors.isEmpty,
+          retry: { await reload() },
+          skeleton: VStack(spacing: .none) {
             header()
             ProfileCardSkeletonList(count: 6)
           }
-          .frame(width: .full)
-        } else {
+          .frame(width: .full),
+          failureTitle: String(localized: "subscription.list.error.title", defaultValue: "Failed to load your subscriptions"),
+          failureMessage: String(
+            localized: "subscription.list.error.message",
+            defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
+          ),
+          failureIllustration: UnavailableIllustration(size: EMPTY_STATE_ART),
+        ) {
           VStack(spacing: .none) {
             header()
             if authors.isEmpty {

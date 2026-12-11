@@ -7,6 +7,7 @@ import Core
 import Illustrations
 import MentionTypes
 import Post
+import QueryContent
 import Session
 
 /// The lists the sheet shows: their id, title and whether the person was in them when they were read.
@@ -136,8 +137,12 @@ public struct AddToListSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
-      if loading {
-        SkeletonGroup {
+      QueryContent(
+        loading: loading,
+        failed: failed,
+        isEmpty: rows.isEmpty,
+        retry: { await load() },
+        skeleton: SkeletonGroup {
           VStack(alignment: .leading, spacing: .md) {
             for i in 0..<3 {
               HStack(spacing: .md) {
@@ -148,9 +153,8 @@ public struct AddToListSheet: View {
             }
           }
           .padding(.vertical, .md)
-        }
-      } else if failed {
-        EmptyState(
+        },
+        failure: EmptyState(
           String(localized: "lists.addTo.loadError", defaultValue: "Could not load your lists"),
         )
         .style(.compact)
@@ -158,17 +162,16 @@ public struct AddToListSheet: View {
           Button(String.common(.retry)).onPress {
             Task { await load() }
           },
-        )
-      } else if rows.isEmpty {
-        EmptyState(String(localized: "lists.addTo.empty", defaultValue: "You have no lists yet"))
+        ),
+        empty: EmptyState(String(localized: "lists.addTo.empty", defaultValue: "You have no lists yet"))
         .style(.compact)
         .illustration(CollectionsIllustration(size: EMPTY_STATE_ART_COMPACT))
         .action(
           Button(String(localized: "lists.createList", defaultValue: "Create list")).onPress {
             create()
           },
-        )
-      } else {
+        ),
+      ) {
         ScrollView {
           VStack(alignment: .leading, spacing: .none) {
             for item in rows { row(item).id(item.id) }

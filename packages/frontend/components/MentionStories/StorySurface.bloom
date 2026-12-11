@@ -4,6 +4,7 @@
 import Cards
 import Core
 import MentionTypes
+import QueryContent
 import Stories
 
 /// The "…" menu on other people's stories.
@@ -123,20 +124,17 @@ public struct StoryViewersSheet: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      if !loaded {
-        ProfileCardSkeletonList(count: 4)
-      } else if failed {
-        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
-        .action(
-          Button(String.common(.retry)).onPress {
-            Task { await read() }
-          },
-        )
-      } else if viewers.isEmpty {
-        EmptyState(
+      QueryContent(
+        loading: !loaded,
+        failed: failed,
+        isEmpty: viewers.isEmpty,
+        retry: { await read() },
+        skeleton: ProfileCardSkeletonList(count: 4),
+        failureTitle: String(localized: "common.error", defaultValue: "Something went wrong"),
+        empty: EmptyState(
           String(localized: "stories.noViewers", defaultValue: "No one has seen this story yet"),
-        )
-      } else {
+        ),
+      ) {
         ScrollView {
           VStack(spacing: .none) { for viewer in viewers { card(viewer).id(viewer.user.id) } }
         }

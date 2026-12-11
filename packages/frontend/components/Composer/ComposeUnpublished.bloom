@@ -9,6 +9,7 @@ import Core
 import Feed
 import Illustrations
 import Post
+import QueryContent
 import Session
 import MentionTypes
 import OxyClient
@@ -444,12 +445,14 @@ struct ComposeUnpublishedSheet: View {
 
   func scheduledTab() -> some View {
     VStack(alignment: .leading, spacing: .none) {
-      if scheduledLoading {
-        FeedSkeleton()
-      } else if scheduledFailed {
-        failure(String(localized: "compose.scheduled.loadError", defaultValue: "We couldn't load your scheduled posts"), { await readScheduled() })
-      } else if scheduled.isEmpty {
-        EmptyState(String(localized: "compose.scheduled.empty", defaultValue: "No scheduled posts"))
+      QueryContent(
+        loading: scheduledLoading,
+        failed: scheduledFailed,
+        isEmpty: scheduled.isEmpty,
+        retry: { await readScheduled() },
+        skeleton: FeedSkeleton(),
+        failure: failure(String(localized: "compose.scheduled.loadError", defaultValue: "We couldn't load your scheduled posts"), { await readScheduled() }),
+        empty: EmptyState(String(localized: "compose.scheduled.empty", defaultValue: "No scheduled posts"))
           .illustration(JournalIllustration(size: EMPTY_STATE_ART))
           .description(
             String(
@@ -457,8 +460,8 @@ struct ComposeUnpublishedSheet: View {
               defaultValue: "Posts you schedule will wait here until it is time to publish them.",
             ),
           )
-          .padding(.vertical, .xxl)
-      } else {
+          .padding(.vertical, .xxl),
+      ) {
         for post in scheduled { scheduledRow(post).id(post.id) }
       }
     }

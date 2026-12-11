@@ -6,6 +6,7 @@ import Core
 import Illustrations
 import Profile
 import EmojiPicker
+import QueryContent
 
 /// "Emojis" (`EmojiPickerSheet`): the picker, its recent emojis kept where the original kept them (`@mention/recent_emojis`).
 struct ComposeEmojiSheet: View {
@@ -142,8 +143,12 @@ struct ComposeGifSheet: View {
         .padding(.top, .md)
         .padding(.bottom, .sm)
       ScrollView {
-        if loading {
-          VStack(alignment: .center, spacing: .md) {
+        QueryContent(
+          loading: loading,
+          failed: failed,
+          isEmpty: gifs.isEmpty,
+          retry: { attempt += 1 },
+          skeleton: VStack(alignment: .center, spacing: .md) {
             SkeletonGroup {
               Grid {
                 for index in 0..<9 { Skeleton("box").aspectRatio(1.0).frame(width: .full).id(index) }
@@ -153,9 +158,8 @@ struct ComposeGifSheet: View {
             }
             Text(String(localized: "compose.gif.loading", defaultValue: "Loading GIFs...")).font(.sm).foregroundStyle(.muted)
           }
-          .frame(width: .full)
-        } else if failed {
-          EmptyState(String(localized: "compose.gif.loadFailed", defaultValue: "Failed to load GIFs"))
+          .frame(width: .full),
+          failure: EmptyState(String(localized: "compose.gif.loadFailed", defaultValue: "Failed to load GIFs"))
             .illustration(UnavailableIllustration(size: 96.0))
             .action(
               Button {
@@ -164,13 +168,12 @@ struct ComposeGifSheet: View {
               }
               .onPress { attempt += 1 },
             )
-            .padding(.vertical, .xl)
-        } else if gifs.isEmpty {
-          EmptyState(String(localized: "compose.gif.empty", defaultValue: "No GIFs found"))
+            .padding(.vertical, .xl),
+          empty: EmptyState(String(localized: "compose.gif.empty", defaultValue: "No GIFs found"))
             .illustration(query.trimmed().isEmpty ? MediaIllustration(size: 96.0) : SearchIllustration(size: 96.0))
             .description(String(localized: "emptyStates.gifSearch", defaultValue: "Try a different word, reaction, or phrase."))
-            .padding(.vertical, .xl)
-        } else {
+            .padding(.vertical, .xl),
+        ) {
           Grid {
             for gif in gifs {
               Card {

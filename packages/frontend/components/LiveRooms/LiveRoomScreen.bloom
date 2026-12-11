@@ -13,6 +13,7 @@ import Core
 import Illustrations
 import Post
 import Profile
+import QueryContent
 import Session
 
 /// The participant pile stays glanceable (`MAX_PARTICIPANT_AVATARS`): the rest collapse into "+N".
@@ -251,13 +252,11 @@ struct LiveRoomPage: View {
     if room != none {
       TopToolbar("")
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .toolbar(optionsMenu())
         .inPage()
     } else {
       TopToolbar(String(localized: "agora.room", defaultValue: "Room"))
         .presentation(.floating)
-        .backLabel(String.common(.back))
         .inPage()
     }
   }
@@ -417,12 +416,12 @@ struct LiveRoomPage: View {
   }
 
   func content() -> View {
-    if loading && room == none {
-      LiveRoomSkeleton()
-    } else if let shown = room {
-      details(shown)
-    } else {
-      EmptyState(String(localized: "agora.roomUnavailableTitle", defaultValue: "Couldn't load this room"))
+    QueryContent(
+      loading: loading && room == none,
+      failed: room == none,
+      retry: { await load() },
+      skeleton: LiveRoomSkeleton(),
+      failure: EmptyState(String(localized: "agora.roomUnavailableTitle", defaultValue: "Couldn't load this room"))
       .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "agora.roomUnavailableMessage", defaultValue: "The room may have ended, or your connection dropped."))
       .action(
@@ -431,7 +430,9 @@ struct LiveRoomPage: View {
           Text(String.common(.retry))
         }
         .onPress { Task { await load() } },
-      )
+      ),
+    ) {
+      if let shown = room { details(shown) }
     }
   }
 
