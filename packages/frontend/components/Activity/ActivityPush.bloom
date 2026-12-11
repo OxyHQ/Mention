@@ -1,0 +1,135 @@
+// The device's push notifications for the signed-in reader, through Bloom's `Notifications` (Android's FCM; the web and iOS have no
+// token yet, so nothing below sends anything there): the original's `RegisterPushToken` and `PushNotificationOpener`, and the app
+// icon's number (`setAppIconBadge`).
+// - The token is registered for the account in front (`POST /notifications/push-token`, with its type, platform and the reader's
+//   language) once the reader's settings are read and their "Push notifications" switch is on, again for each new token the
+//   platform hands out, and for each account the device switches to: the server gives the token's one row to the account that
+//   registered it last.
+// - Turning the switch off takes it off the device's accounts (`DELETE /notifications/push-token`), and so does Sign out, before the account leaves
+//   (`MentionSession.beforeSignOut`), so the device stops taking that account's pushes. The server also skips an account whose
+//   switch is off (`notifyPushEnabled`).
+// - A tapped notification is marked read and opens what it is about (`notificationPushAddress`), as its row in Activity does.
+
+import Core
+import Session
+
+/// The push token's platform as the server stores it (`PUSH_TOKEN_PLATFORMS`): FCM's is Android's, APNs' Apple's.
+public func pushTokenPlatform(_ service: PushService) -> String {
+  switch service {
+  case .fcm:
+    "android"
+  case .apns:
+    "ios"
+  case .webpush:
+    "unknown"
+  }
+}
+
+/// `POST /notifications/push-token` (`RegisterPushToken`): the token for the account the request is sent as.
+public func pushTokenRegisterRequest(_ token: PushToken, locale: String) -> ActivityRequest {
+  ActivityRequest(
+    method: HTTPMethod.post,
+    path: "/notifications/push-token",
+    body: jsonObject([
+      "token": String.encode(token.value),
+      "type": String.encode(token.service.rawValue),
+      "platform": String.encode(pushTokenPlatform(token.service)),
+      "locale": String.encode(locale),
+    ]),
+  )
+}
+
+/// `DELETE /notifications/push-token`: the token no longer the account's.
+public func pushTokenUnregisterRequest(_ token: String) -> ActivityRequest {
+  ActivityRequest(method: HTTPMethod.delete, path: "/notifications/push-token", body: jsonObject(["token": String.encode(token)]))
+}
+
+/// Where a tapped push leads (`notificationSubjectHref(data) ?? '/activity'`): its post, its event, or the chats for a chat request,
+/// as its row does. A profile notification (a follow, a poke) names its actor only by id, so it opens Activity, where the row
+/// resolves the actor.
+public func notificationPushAddress(_ data: [String: String]) -> String {
+  let type = data["type"] ?? ""
+  let entityId = data["entityId"] ?? ""
+  let entityType = data["entityType"] ?? ""
+  if type == "chat_request" { return "/chat" }
+  if !entityId.isEmpty {
+    if type == "event_updated" || type == "event_cancelled" { return "/events/\(percentEncoded(entityId))" }
+    if entityType == "post" || entityType == "reply" { return "/p/\(percentEncoded(entityId))" }
+  }
+  return "/activity"
+}
+
+/// The device's registration: which account holds its token on the server.
+@Observable
+@MainActor
+public final class ActivityPush {
+  public static let shared = ActivityPush()
+
+  /// The account the server holds this device's token for, and the token; none when it holds none (as far as this app knows).
+  @ObservationIgnored private var account: String? = none
+  @ObservationIgnored private var token: String? = none
+
+  public init() {}
+
+  /// Keeps this device's token registered for `viewer` while its switch is `enabled`, else takes it off the device's accounts; asks for the permission
+  /// to show notifications the first time (the system's own prompt; nothing where it has already been answered). Returns the call
+  /// that stops following new tokens.
+  public func follow(_ client: HTTPClient, viewer: String, enabled: Bool, locale: String) async -> () -> Void {
+    if !enabled {
+      // The server gives the token's row to whoever registered it last, which may be another account of this device (switched
+      // from, or signed in before this launch): taken over first, so taking it off leaves no account receiving here.
+      if let now = await Notifications.pushToken() { await register(client, viewer: viewer, token: now, locale: locale) }
+      await unregister(client)
+      return {}
+    }
+    MentionSession.shared.beforeSignOut = { await ActivityPush.shared.unregister(client) }
+    if await Permissions.status(.notifications) == .undetermined {
+      let _ = await Permissions.request(.notifications)
+    }
+    if let now = await Notifications.pushToken() {
+      await register(client, viewer: viewer, token: now, locale: locale)
+    }
+    return Notifications.onPushTokenChange { next in
+      Task { await ActivityPush.shared.register(client, viewer: viewer, token: next, locale: locale) }
+    }
+  }
+
+  /// Registers `token` for `viewer`, unless the server already holds it for them.
+  public func register(_ client: HTTPClient, viewer: String, token next: PushToken, locale: String) async {
+    if account == viewer && token == next.value { return }
+    do {
+      let _ = try await sendActivity(client, pushTokenRegisterRequest(next, locale: locale))
+      account = viewer
+      token = next.value
+    } catch {}
+  }
+
+  /// Takes this device's token off the account signed in (the one it was registered for, or the device's own token when this launch
+  /// registered none: a switch turned off before), while that account is still the one signed in.
+  public func unregister(_ client: HTTPClient) async {
+    var known = token
+    if known == none { known = (await Notifications.pushToken())?.value }
+    guard let held = known else { return }
+    do {
+      let _ = try await sendActivity(client, pushTokenUnregisterRequest(held))
+      account = none
+      token = none
+    } catch {}
+  }
+
+  /// A tapped notification for `viewer`: marked read (painted in Activity when it is loaded) and its subject opened.
+  public func open(_ data: [String: String], client: HTTPClient, viewer: String) {
+    if let id = data["notificationId"], !id.isEmpty {
+      let store = ActivityStore.shared
+      Task {
+        let loaded = store.notifications.contains { $0.id == id && !$0.read }
+        if loaded {
+          await store.markRead(client, viewer: viewer, ids: [id])
+        } else {
+          let _ = try? await sendActivity(client, notificationReadRequest(id, viewerId: viewer))
+        }
+      }
+    }
+    push(href: notificationPushAddress(data))
+  }
+}

@@ -53,3 +53,19 @@ test("the actors' lookup is one POST /users/by-ids per 100 ids, deduplicated") {
   #expect(requests[0].body?.object?["ids"]?.array?.count == 100)
   #expect(requests[1].body?.object?["ids"]?.array?.count == 51)
 }
+
+test("the device's push token: registered with its type, platform and language, unregistered by itself; a tap opens its subject") {
+  let register = pushTokenRegisterRequest(PushToken(value: "t1", service: .fcm), locale: "es")
+  #expect(register.method == HTTPMethod.post)
+  #expect(register.path == "/notifications/push-token")
+  #expect(register.body?.object?["type"]?.string == "fcm")
+  #expect(register.body?.object?["platform"]?.string == "android")
+  #expect(register.body?.object?["locale"]?.string == "es")
+  let unregister = pushTokenUnregisterRequest("t1")
+  #expect(unregister.method == HTTPMethod.delete)
+  #expect(unregister.body?.object?["token"]?.string == "t1")
+  #expect(notificationPushAddress(["type": "like", "entityType": "post", "entityId": "p1"]) == "/p/p1")
+  #expect(notificationPushAddress(["type": "event_cancelled", "entityType": "event", "entityId": "e1"]) == "/events/e1")
+  #expect(notificationPushAddress(["type": "chat_request"]) == "/chat")
+  #expect(notificationPushAddress(["type": "follow", "entityType": "profile", "actorId": "a1"]) == "/activity")
+}
