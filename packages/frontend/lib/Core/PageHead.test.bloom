@@ -133,3 +133,15 @@ test("/plus and /search have heads of their own, noindex as the backend says") {
   #expect(search.robots == "noindex")
   #expect(search.canonical == none)
 }
+
+test("an app page is titled as the original's <SEO> was, noindex, with no canonical") {
+  let lists = screenPageHead("Lists - Mention", description: "Create and manage lists of users to organize your feed on Mention.")
+  #expect(lists.title == "Lists - Mention")
+  #expect(lists.robots == "noindex")
+  #expect(lists.canonical == none)
+  #expect(screenPageHead("").title == "Mention")
+  let trend = trendPageHead("Bloom")
+  #expect(trend.title == "Bloom - Mention")
+  #expect(trend.description == "Posts about Bloom on Mention")
+  #expect(trend.robots == "noindex")
+}

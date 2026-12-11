@@ -2022,7 +2022,9 @@
     "leftRoom": "আপনি রুমটি ছেড়ে গেছেন",
     "leaveRoomFailed": "রুম ছেড়ে যাওয়া যায়নি",
     "reportThankYou": "আমাদের কমিউনিটি নিরাপদ রাখতে সাহায্য করার জন্য ধন্যবাদ।",
-    "reportFailed": "রিপোর্ট জমা দেওয়া যায়নি।"
+    "reportFailed": "রিপোর্ট জমা দেওয়া যায়নি।",
+    "seoDescription": "লাইভ অডিও কথোপকথনে যোগ দিন",
+    "roomSeoDescription": "এই রুমে যোগ দিন"
   },
   "screens": {
     "saved": {

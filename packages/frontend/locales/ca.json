@@ -2047,7 +2047,9 @@
     "leftRoom": "Has sortit de la sala",
     "leaveRoomFailed": "No s'ha pogut sortir de la sala",
     "reportThankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
-    "reportFailed": "No s'ha pogut enviar la denúncia."
+    "reportFailed": "No s'ha pogut enviar la denúncia.",
+    "seoDescription": "Uneix-te a converses d'àudio en directe",
+    "roomSeoDescription": "Uneix-te a aquesta sala"
   },
   "screens": {
     "saved": {

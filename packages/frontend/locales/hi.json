@@ -2022,7 +2022,9 @@
     "leftRoom": "आपने रूम छोड़ दिया है",
     "leaveRoomFailed": "रूम छोड़ने में विफल",
     "reportThankYou": "हमारे समुदाय को सुरक्षित रखने में मदद के लिए धन्यवाद।",
-    "reportFailed": "रिपोर्ट भेजने में विफल।"
+    "reportFailed": "रिपोर्ट भेजने में विफल।",
+    "seoDescription": "लाइव ऑडियो बातचीत में शामिल हों",
+    "roomSeoDescription": "इस रूम में शामिल हों"
   },
   "screens": {
     "saved": {

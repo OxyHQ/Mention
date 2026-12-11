@@ -4,7 +4,18 @@ import Core
 /// Activity (`app/(app)/(tabs)/activity.tsx`, MentionActivity's `ActivityScreen`), at `/activity`: the case keeps the name the tab bar
 /// gives it, `Route.notifications`. A notification's post, profile or event, Pokes and the private mentions open as the app's routes.
 struct Notifications: View {
+  func head() -> DocumentHead {
+    screenPageHead(
+      String(localized: "seo.notifications.title", defaultValue: "Activity - Mention"),
+      description: String(localized: "seo.notifications.description", defaultValue: "Stay updated with all your mentions, likes, follows, and replies on Mention."),
+    )
+  }
+
   var body: some View {
+    // Its head (`PageHead.bloom`): the original's `seo.notifications`.
     ActivityScreen(onPlace: { path in push(href: path) })
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
   }
 }

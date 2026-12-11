@@ -1,8 +1,17 @@
+import Core
 import Activity
 
 /// Pokes (`app/(app)/activity/pokes.tsx`), at `/activity/pokes`: a person opens their profile.
 struct Pokes: View {
+  /// Its head (`PageHead.bloom`): the original's `pokes.seo`.
+  func head() -> DocumentHead {
+    screenPageHead(String(localized: "pokes.seo.title", defaultValue: "Pokes"), description: String(localized: "pokes.seo.description", defaultValue: "See who poked you and poke them back"))
+  }
+
   var body: some View {
     PokesScreen(onPlace: { path in push(href: path) })
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
   }
 }

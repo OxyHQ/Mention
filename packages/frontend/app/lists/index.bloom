@@ -1,9 +1,18 @@
+import Core
 import Lists
 
 /// The reader's lists (`app/(app)/lists.tsx`, Lists' `ListsScreen`): the ones they made and the ones they follow; signed out the
 /// sign-in prompt.
 struct Lists: View {
+  /// Its head (`PageHead.bloom`): the original's `seo.lists`.
+  func head() -> DocumentHead {
+    screenPageHead(String(localized: "seo.lists.title", defaultValue: "Lists - Mention"), description: String(localized: "seo.lists.description", defaultValue: "Create and manage lists of users to organize your feed on Mention."))
+  }
+
   var body: some View {
     ListsScreen()
+      .documentTitle(head().title)
+      .documentMeta("description", head().description)
+      .documentMeta("robots", head().robots)
   }
 }

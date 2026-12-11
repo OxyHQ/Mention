@@ -137,6 +137,12 @@ struct LiveRoomPage: View {
 
   func syra() -> HTTPClient { session.syraClient(language: locale.identifier) }
 
+  /// The page's head: the room's title ("Room" until it is read) and its description, else "Join this room".
+  func roomHead() -> DocumentHead {
+    let words = (room?.description ?? "").trimmed()
+    return screenPageHead(room?.title ?? String(localized: "agora.room", defaultValue: "Room"), description: words.isEmpty ? String(localized: "agora.roomSeoDescription", defaultValue: "Join this room") : words)
+  }
+
   /// `loadRoom`: the room, whether the reader is in it, and then who everyone is.
   func load() async {
     if id.isEmpty { return }
@@ -440,7 +446,10 @@ struct LiveRoomPage: View {
     ScrollView { content().frame(width: .full) }
     .contentGrows()
     .topToolbar(toolbar())
-    .documentTitle(room?.title ?? String(localized: "agora.room", defaultValue: "Room"))
+    // Its head: the original's (`live-rooms/[id].tsx`): the room's title and description, `noindex` (`PageHead.bloom`).
+    .documentTitle(roomHead().title)
+    .documentMeta("description", roomHead().description)
+    .documentMeta("robots", roomHead().robots)
   }
 
   var body: some View {

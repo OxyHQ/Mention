@@ -2047,7 +2047,9 @@
     "leftRoom": "Saíste da sala",
     "leaveRoomFailed": "Falha ao sair da sala",
     "reportThankYou": "Obrigado por ajudares a manter a nossa comunidade segura.",
-    "reportFailed": "Falha ao enviar a denúncia."
+    "reportFailed": "Falha ao enviar a denúncia.",
+    "seoDescription": "Participe de conversas de áudio ao vivo",
+    "roomSeoDescription": "Entre nesta sala"
   },
   "screens": {
     "saved": {

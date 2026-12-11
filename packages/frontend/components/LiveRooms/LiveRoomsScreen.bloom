@@ -186,7 +186,10 @@ struct LiveRoomsList: View {
       Task { await load() }
     } })
     .topToolbar(liveRoomsToolbar({ creating = true }))
-    .documentTitle("Live Rooms")
+    // Its head: the original's title and description (`live-rooms/index.tsx`), `noindex` (`PageHead.bloom`).
+    .documentTitle(roomsHead().title)
+    .documentMeta("description", roomsHead().description)
+    .documentMeta("robots", roomsHead().robots)
     .task(id: session.accountId ?? "") { await load() }
     // The camera's LIVE setup (its title and who may speak): the room is created and started now, and joined.
     .task {
@@ -241,4 +244,12 @@ public struct LiveRoomsScreen: View {
       LiveRoomsList(onOpen: onOpen)
     }
   }
+}
+
+/// The rooms' page head: the original's title and description (`live-rooms/index.tsx`), `noindex` (`PageHead.bloom`).
+func roomsHead() -> DocumentHead {
+  screenPageHead(
+    String(localized: "agora.title", defaultValue: "Live Rooms"),
+    description: String(localized: "agora.seoDescription", defaultValue: "Join live audio conversations"),
+  )
 }
