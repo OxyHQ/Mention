@@ -54,10 +54,11 @@ public struct ProfileHighlights: View {
   var onLink: (String) -> Void = { _ in }
 
   private let store = HighlightStore.shared
-  /// The highlight pressed ("" while none): its stories are read, and the viewer opens once they are.
+  /// The highlight in front ("" while none): the one pressed, then whichever the viewer turns to (it goes on through every highlight,
+  /// as Instagram's). Its stories and its neighbours' are read, and the viewer opens once the pressed one's are.
   @State private var open: String = ""
-  /// Its stories once read.
-  @State private var reel: HighlightReel? = none
+  /// Each highlight's stories once read, by highlight id (emptied when the viewer closes, so the next open reads them afresh).
+  @State private var reels: [String: [StoryItem]] = [:]
   /// The editor, while it is open.
   @State private var editing: HighlightEditing? = none
 
@@ -65,29 +66,36 @@ public struct ProfileHighlights: View {
 
   func highlights() -> [HydratedStoryHighlight] { store.highlights(userId) ?? [] }
 
-  func rowItems() -> [StoryItem]? {
-    guard let shown = reel, shown.id == open else { return none }
-    return shown.items
+  func rowItems() -> [StoryItem]? { reels[open] }
+
+  /// What `readAround` reads, from what was read before (`before`).
+  func readNear(_ id: String, _ before: [String: [StoryItem]]) async {
+    let all = highlights().map { storyHighlight($0) }
+    var known = before
+    for wanted in storyHighlightsToRead(all, open: id, reels: known) {
+      let found = await store.read(client, wanted)
+      if let read = found, !read.items.isEmpty {
+        known = known.setting(wanted, read.items.map { storyItem($0) })
+        reels = known
+      } else if wanted == id && open == id {
+        // Unread, or nothing of it the reader may see any more: no viewer to show it in, and the cover stops waiting.
+        open = ""
+        if found == none {
+          toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
+        }
+        return
+      }
+    }
   }
 
-  /// The pressed highlight's stories, read for the viewer; a read that fails says so and lets the press go.
-  func readReel(_ id: String) async {
-    if id.isEmpty {
-      reel = none
+  /// The stories of the highlight in front and of its neighbours (`storyHighlightsToRead`: the viewer draws a neighbour beside the one
+  /// in front, so the end of a highlight goes on into the next at once). The one in front failing says so and closes the viewer.
+  func readAround(_ id: String) async {
+    if !id.isEmpty {
+      await readNear(id, reels)
       return
     }
-    let found = await store.read(client, id)
-    // Another press (or a close) came while it read: this answer is for nobody.
-    if open != id { return }
-    if let read = found, !read.items.isEmpty {
-      reel = HighlightReel(id: id, items: read.items.map { storyItem($0) })
-      return
-    }
-    // Unread, or nothing of it the reader may see any more: no viewer to open, and the cover stops waiting.
-    open = ""
-    if found == none {
-      toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
-    }
+    reels = [:]
   }
 
   func edit(_ id: String, items: [StoryItem]) {
@@ -148,7 +156,7 @@ public struct ProfileHighlights: View {
         StoryHighlights(
           highlights: highlights().map { storyHighlight($0) },
           open: $open,
-          items: rowItems(),
+          reels: reels,
           own: own(),
           loading: store.highlights(userId) == none,
           ownMenu: highlightOwnMenu(),
@@ -161,7 +169,7 @@ public struct ProfileHighlights: View {
     }
     .frame(width: .full)
     .task(id: "\(readerId):\(userId)") { await store.load(client, userId, reader: readerId) }
-    .task(id: open) { await readReel(open) }
+    .task(id: open) { await readAround(open) }
     .sheet(
       editing != none,
       {
@@ -180,8 +188,3 @@ public struct ProfileHighlights: View {
   }
 }
 
-/// A highlight's stories as read for the viewer.
-struct HighlightReel: Equatable {
-  let id: String
-  let items: [StoryItem]
-}
