@@ -1,0 +1,24 @@
+// The colour mode this device wears while it follows the account's theme (`useAccountTheme`): what the roots call, in a file of its own so
+// the first page carries none of the settings pages (Appearance's "Sync theme with account" writes `AccountThemeSource`).
+
+import Session
+
+/// `useAccountTheme`: the account's colour mode worn while this device follows the account's theme (`AccountThemeSource` is `account`,
+/// "Sync theme with account" on) and someone is signed in; on `app` the mode chosen here stays. The roots call it once the account is
+/// read and each time its mode changes (the colour is the session's, always: `MentionSession.colorPreset`).
+@MainActor
+public func followAccountThemeMode() {
+  let session = MentionSession.shared
+  guard session.signedIn, AccountThemeSource.stored() == "account", let mode = session.accountThemeMode else { return }
+  Appearance.shared.setMode(mode == "light" ? .light : mode == "dark" ? .dark : .system)
+}
+
+/// This device's theme source (oxy's `oxy.theme.source`): `account` (the account's theme followed and written) until the person
+/// chooses `app`.
+enum AccountThemeSource {
+  static let store = KeyValueStore(name: "oxy.theme")
+
+  static func stored() -> String { store.string("source") == "app" ? "app" : "account" }
+
+  static func set(_ source: String) { store.set(source, for: "source") }
+}

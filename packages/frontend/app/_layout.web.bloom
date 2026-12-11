@@ -31,6 +31,15 @@ import Stories
 import StoryMaker
 import ViewerSettings
 import Watch
+// The shell's sheets load when they first open (and at the page's first idle moment), never with the first page:
+// each is a chunk of its own on the web, drawn in a `Deferred` with Bloom's skeleton for the moment it is not there.
+import lazy { AskAliaSheet } from "AskAlia"
+import lazy { CommunityNoteSheet } from "CommunityNotes"
+import lazy { PostInsightsSheetHost } from "Insights"
+import lazy { AddToListSheetHost } from "Lists"
+import lazy { LiveRoomDock, LiveRoomSheetHost } from "LiveRooms"
+import lazy { AddToStarterPackSheetHost } from "StarterPacks"
+import lazy { StoryShareSheetHost } from "StoryMaker"
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
 /// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
@@ -231,7 +240,7 @@ struct RootLayout: View {
               where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
             ),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
-            dock: LiveRoomSession.shared.docked ? LiveRoomDock() : none,
+            dock: LiveRoomSession.shared.docked ? Deferred { LiveRoomDock() } : none,
             onGo: { id in go(id) },
             onCompose: { write() },
             onSignIn: { MentionSession.shared.signIn() },
@@ -243,22 +252,22 @@ struct RootLayout: View {
           // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
           .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
           // The community-note flows (write, rate, about), one sheet for the app.
-          .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
+          .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
           // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
           .sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
           .sheet(PostMenuState.shared.postInfo != none, { PostInfoSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-          .sheet(PostMenuState.shared.insightsPost != none, { PostInsightsSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-          .sheet(PostMenuState.shared.listsPerson != none, { AddToListSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
-          .sheet(PostMenuState.shared.starterPacksPerson != none, { AddToStarterPackSheetHost() }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.insightsPost != none, { Deferred { PostInsightsSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.listsPerson != none, { Deferred { AddToListSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
+          .sheet(PostMenuState.shared.starterPacksPerson != none, { Deferred { AddToStarterPackSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
           // A post's share sheet (the send plane and Share of its bar): "Send to" Allo's grid of people, then the actions.
           .sheet(PostSend.shared.open, { PostSendSheetHost() }, { onDismiss: { PostSend.shared.close() } })
           // The live room the reader is in, open (`LiveRoomProvider`): the app's, so it stays as the pages change; folded, its dock.
-          .sheet(LiveRoomSession.shared.expanded, { LiveRoomSheetHost() }, { onDismiss: { LiveRoomSession.shared.collapse() } })
+          .sheet(LiveRoomSession.shared.expanded, { Deferred { LiveRoomSheetHost() } placeholder: { ListSkeleton() } }, { onDismiss: { LiveRoomSession.shared.collapse() } })
           // "Add to your story" from a post's or a clip's Share (the web makes stories too): the story editor full screen.
           .sheet(
             StoryShare.shared.open,
             {
-              BottomSheet { StoryShareSheetHost() }
+              BottomSheet { Deferred { StoryShareSheetHost() } placeholder: { FormSkeleton() } }
               .sizing(.fullScreen)
               .keyboardAvoiding(false)
               .scrollable(false)
@@ -290,7 +299,7 @@ struct RootLayout: View {
         // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
         .sheet(
           AskAlia.shared.presented,
-          { AskAliaSheet() },
+          { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } },
           { onDismiss: { AskAlia.shared.dismiss() } },
         )
       }

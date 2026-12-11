@@ -10,8 +10,11 @@ import MentionStories
 import MentionTypes
 import Profile
 import Session
+import SettingsDialog
 import Stories
 import StoryMaker
+// The story editor loads when "Add story" first opens it (or at the page's first idle moment), not with Home.
+import lazy { StoryComposer } from "StoryMaker"
 
 public struct HomeStories: View {
   /// The signed-in reader (none signed out: no tray).
@@ -117,7 +120,7 @@ public struct HomeStories: View {
     .sheet(
       composing,
       {
-        BottomSheet(StoryComposer(client: client, onDone: { composing = false }))
+        BottomSheet(Deferred { StoryComposer(client: client, onDone: { composing = false }) } placeholder: { FormSkeleton() })
         .sizing(.fullScreen)
         // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
         .keyboardAvoiding(false)

@@ -9,6 +9,9 @@ import Core
 import MentionTypes
 import Session
 import SettingsAPI
+import SettingsDialog
+// The sheet loads when a Boost button first opens it (or at the page's first idle moment), not with every post.
+import lazy { BoostSheet } from "./BoostSheet"
 
 /// What a post's Boost button needs (`BoostActionProps`): the post, its author, the money behind it and, while a Boost funds it, the
 /// disclosure.
@@ -108,18 +111,20 @@ public struct BoostAction: View {
         {
           BottomSheet {
             if let read = details {
-              BoostSheet(
-                postId: boost.postId,
-                initial: read,
-                ownPost: boost.authorId == (session.accountId ?? ""),
-                onBalance: { next in
-                  readFor = boost.balance
-                  latest = next
-                },
-                onUnavailable: { unavailableAt = boost.balance },
-                onClose: { sheetOpen = false },
-              )
-              .id(boost.postId)
+              Deferred {
+                BoostSheet(
+                  postId: boost.postId,
+                  initial: read,
+                  ownPost: boost.authorId == (session.accountId ?? ""),
+                  onBalance: { next in
+                    readFor = boost.balance
+                    latest = next
+                  },
+                  onUnavailable: { unavailableAt = boost.balance },
+                  onClose: { sheetOpen = false },
+                )
+                .id(boost.postId)
+              } placeholder: { FormSkeleton() }
             }
           }
           .label(String(localized: "promotion.title", defaultValue: "Boost"))
