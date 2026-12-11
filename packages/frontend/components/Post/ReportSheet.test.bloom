@@ -1,0 +1,9 @@
+import Post
+
+test("the report sheet is named for what is reported: a post, an account, a room, a topic or a listing") {
+  #expect(reportSheetTitle("post") == "Report post")
+  #expect(reportSheetTitle("user") == "Report account")
+  #expect(reportSheetTitle("room") == "Report room")
+  #expect(reportSheetTitle("trend") == "Report topic")
+  #expect(reportSheetTitle("job") == "Report listing")
+}

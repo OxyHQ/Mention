@@ -2639,6 +2639,11 @@
       "explicit_content": "Explicit Content",
       "child_safety": "Child Safety",
       "other": "Other"
+    },
+    "title": {
+      "account": "Report account",
+      "topic": "Report topic",
+      "listing": "Report listing"
     }
   },
   "widgets": {

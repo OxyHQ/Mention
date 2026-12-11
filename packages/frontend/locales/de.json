@@ -2639,6 +2639,11 @@
       "explicit_content": "Explizite Inhalte",
       "child_safety": "Kinderschutz",
       "other": "Sonstiges"
+    },
+    "title": {
+      "account": "Konto melden",
+      "topic": "Thema melden",
+      "listing": "Anzeige melden"
     }
   },
   "widgets": {

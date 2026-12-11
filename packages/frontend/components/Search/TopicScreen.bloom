@@ -342,6 +342,7 @@ public struct TopicScreen: View {
       {
         BottomSheet {
           ReportSheet(
+            target: "trend",
             onSubmit: { categories, details in
               let reader = client
               let reported = term

@@ -156,17 +156,22 @@ public struct PlusScreen: View {
     } else if catalogueFailed {
       shown.price = String(localized: "plus.payment.pricingUnavailable", defaultValue: "Pricing unavailable")
     } else if loading() {
-      shown.price = String.common(.loading)
+      // While the catalogue is read the hero shows no price at all: never "Coming soon" or a word standing in for it.
+      shown.price = none
     } else {
       shown.price = String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon")
     }
     return shown
   }
 
+  /// "Cancel anytime in Settings → Plus" while Plus has a price, else nothing.
+  func cancelLine(_ state: PlusOfferState) -> String? { state.offer?.price != none ? plusCancelAnytimeLine() : none }
+
   /// The purchase action's words: included, Subscribe, or why it cannot be bought.
   func actionLabel(_ state: PlusOfferState) -> String {
     if hasAccess { return String(localized: "plus.payment.included", defaultValue: "You already have Mention Plus.") }
-    if state.purchaseAvailable { return String(localized: "plus.subscribe", defaultValue: "Subscribe") }
+    // Loading, the action is Subscribe, spinning and off, until the catalogue says whether Plus is on sale.
+    if state.purchaseAvailable || loading() { return String(localized: "plus.subscribe", defaultValue: "Subscribe") }
     if catalogueFailed { return String(localized: "plus.payment.pricingUnavailable", defaultValue: "Pricing unavailable") }
     return String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon")
   }
@@ -188,8 +193,11 @@ public struct PlusScreen: View {
         primaryAction: {
           label: actionLabel(state),
           disabled: hasAccess || loading() || !state.purchaseAvailable,
+          loading: loading(),
           onPress: { if !hasAccess && !loading() && state.purchaseAvailable { paymentOpen = true } },
         },
+        // How to cancel, beside the price and Subscribe, while Plus has a price.
+        terms: cancelLine(state),
         footer: PlusFooter(
           notReady: Binding(get: !hasAccess && !offerState().purchaseAvailable && !catalogueFailed && !loading(), set: { _ in }),
         ),

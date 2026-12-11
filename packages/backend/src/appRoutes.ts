@@ -4,6 +4,7 @@ import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
 import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.controller';
+import { getPlusBillingCountry } from './controllers/plusBillingCountry.controller';
 import { config } from './config';
 import { createDeploymentAdmission } from './middleware/deployment-admission';
 import { createReputationIdentityBinding } from './middleware/reputationIdentityBinding';
@@ -146,6 +147,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   const mcpEffectIdempotency = createMcpEffectIdempotency();
   publicApi.use(mcpEffectIdempotency);
   publicApi.get('/plus/features', getMentionPlusFeatures);
+  publicApi.get('/plus/billing-country', getPlusBillingCountry);
   publicApi.use('/hashtags', hashtagsRoutes);
   publicApi.use('/apple-podcasts', applePodcastRateLimiter, applePodcastRoutes);
   // `/search/overview` on the PUBLIC api, one mount before the authenticated

@@ -2675,6 +2675,11 @@
       "explicit_content": "Contenu explicite",
       "child_safety": "Protection de l’enfance",
       "other": "Autre"
+    },
+    "title": {
+      "account": "Signaler le compte",
+      "topic": "Signaler le sujet",
+      "listing": "Signaler l'offre"
     }
   },
   "widgets": {

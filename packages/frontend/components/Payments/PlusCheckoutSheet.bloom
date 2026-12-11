@@ -56,6 +56,8 @@ public struct PlusCheckoutSheet: View {
   /// The review the payer accepted, keyed by what they reviewed: a changed price, terms or renewal asks again.
   @State private var acceptedReview: String? = none
   @State private var country: String? = none
+  /// Whether the payer chose the country: a suggestion that arrives later never replaces their choice.
+  @State private var countryChosen = false
   @State private var pending = false
   /// Oxy's last word on the operation: `pending`, `fulfilled`, `closed` or `review`.
   @State private var outcome: String? = none
@@ -109,6 +111,12 @@ public struct PlusCheckoutSheet: View {
     } catch {
       reviewFailed = true
     }
+  }
+
+  /// `GET /plus/billing-country`: the country the reader's address is in, unless the payer already chose one.
+  func readSuggestedCountry() async {
+    guard let response = try? await sendPaymentRequest(plusBillingCountryRequest()) else { return }
+    if let code = plusBillingCountry(try? response.json()), !countryChosen { country = code }
   }
 
   /// One step of the operation (`purchase`): with `prepare`, the payer's Continue (the access re-read, then the checkout, then Peable's
@@ -260,7 +268,14 @@ public struct PlusCheckoutSheet: View {
           }
         }
       }
-      BillingCountryPicker(selected: country, onSelect: { code in country = code }, disabled: pending)
+      BillingCountryPicker(
+        selected: country,
+        onSelect: { code in
+          countryChosen = true
+          country = code
+        },
+        disabled: pending,
+      )
       // The payer's consent to an immediate start under the paid services' terms, keeping the 14-day withdrawal for the unused part.
       HStack(alignment: .top, spacing: .sm) {
         Checkbox(
@@ -290,14 +305,8 @@ public struct PlusCheckoutSheet: View {
         Text(String(localized: "plus.checkout.card.hint", defaultValue: "You'll enter your card on Peable's secure checkout page."))
         .font(.sm)
         .foregroundStyle(.muted)
-        // How to cancel, before paying: the settings' own names (the sidebar's Settings, the Plus page), so the path is the one the payer finds.
-        Text(
-          String(
-            localized: "plus.checkout.cancelAnytime",
-            args: ["settings": String(localized: "sidebar.settings", defaultValue: "Settings")],
-            defaultValue: "Cancel anytime in {settings} → Plus",
-          ),
-        )
+        // How to cancel, before paying.
+        Text(plusCancelAnytimeLine())
         .font(.sm)
         .foregroundStyle(.muted)
         Button(String(localized: "plus.payment.continue", defaultValue: "Continue to payment"))
@@ -320,7 +329,9 @@ public struct PlusCheckoutSheet: View {
     .frame(width: .full)
     .task {
       if closeIfUnavailable() { return }
+      // The payer's own country: where Cloudflare places their address, else their locale's region, else none until they choose.
       country = defaultBillingCountry(locale.identifier)
+      await readSuggestedCountry()
       await readReview()
     }
     // While the operation is pending, its outcome is read again each time the app comes back to the front (the payer returning from

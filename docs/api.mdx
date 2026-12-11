@@ -489,6 +489,10 @@ post counters and public posting activity remain free.
   account has Plus. Free presets, custom hex profile colors, and light, dark
   and system modes are available without Plus.
 
+`GET /plus/billing-country` answers `{ country }`, the ISO country Cloudflare
+places the reader's address in (`CF-IPCountry`), or `null`: the Plus checkout
+suggests it as the billing country before the payer chooses one.
+
 `GET /statistics/user` reports the lifetime counters of the posts created in a
 window. `GET /statistics/user/activity?days=` (1-400, default 30) reports what
 happened to any of the account's posts inside the last `days` UTC days, by

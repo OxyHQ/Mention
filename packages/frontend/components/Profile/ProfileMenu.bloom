@@ -306,9 +306,9 @@ public struct ProfileMenu: View {
       reporting,
       {
         BottomSheet {
-          ReportSheet(onSubmit: { categories, details in report(categories, details) }, onClose: { reporting = false })
+          ReportSheet(target: "user", onSubmit: { categories, details in report(categories, details) }, onClose: { reporting = false })
         }
-        .label(String(localized: "profile.reportUser", defaultValue: "Report"))
+        .label(reportSheetTitle("user"))
       },
       { onDismiss: { reporting = false } },
     )

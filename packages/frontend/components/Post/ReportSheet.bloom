@@ -1,8 +1,27 @@
-// Reporting a post (`components/report/ReportModal.bloom`): "Report post" (the sheet's TopToolbar), the reasons (at least one), a few words more if the reader
+// Reporting something (`components/report/ReportModal.bloom`): its title says what is reported ("Report post", "Report account", "Report
+// room", "Report topic", "Report listing": the sheet's TopToolbar), the reasons (at least one), a few words more if the reader
 // wants (500 at most), then Cancel or Submit, which stays off until a reason is chosen. The host presents it in a sheet and does the
 // write (`postReport`); the sheet closes as it is submitted.
 
+/// The sheet's title for what is reported (`reportedType` of `POST /reports`): `post`, `user`, `room`, `trend` or `job`.
+public func reportSheetTitle(_ target: String) -> String {
+  switch target {
+  case "user":
+    return String(localized: "report.title.account", defaultValue: "Report account")
+  case "room":
+    return String(localized: "agora.reportRoom", defaultValue: "Report room")
+  case "trend":
+    return String(localized: "report.title.topic", defaultValue: "Report topic")
+  case "job":
+    return String(localized: "report.title.listing", defaultValue: "Report listing")
+  default:
+    return String(localized: "postActions.reportPost", defaultValue: "Report post")
+  }
+}
+
 public struct ReportSheet: View {
+  /// What is reported (`reportedType`): `post` unless the host says otherwise; it names the sheet.
+  var target: String = "post"
   /// The reasons chosen and the words, once submitted.
   let onSubmit: ([String], String?) -> Void
   let onClose: () -> Void
@@ -52,6 +71,6 @@ public struct ReportSheet: View {
     .padding(.top, .sm)
     .padding(.bottom, .xl)
     .frame(width: .full)
-    .topToolbar(TopToolbar(String(localized: "postActions.reportPost", defaultValue: "Report post")))
+    .topToolbar(TopToolbar(reportSheetTitle(target)))
   }
 }
