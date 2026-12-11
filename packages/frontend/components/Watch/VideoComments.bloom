@@ -152,7 +152,7 @@ public struct VideoComments: View {
     Menu(
       compact
         ? Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.compact).label(order)
-        : Button(Icon(.equalizer)).iconOnly().label(order),
+        : Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).label(order),
     ) {
       Section {
         for sort in VIDEO_COMMENT_ORDERS { Item(sort.label).tag(sort.rawValue) }
