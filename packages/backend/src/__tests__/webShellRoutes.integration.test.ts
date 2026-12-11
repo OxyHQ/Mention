@@ -332,6 +332,8 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
     // Unbounded and signed-in URL spaces are not crawled.
     expect(res.text).toContain('Disallow: /search\n');
+    // The WebSite JSON-LD's SearchAction (`/search?q=…`) is a URL crawlers may fetch (noindex).
+    expect(res.text).toContain('Allow: /\nAllow: /search?q=\n');
     expect(res.text).toContain('Disallow: /activity\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     for (const tab of ['media', 'replies', 'likes', 'videos', 'posts', 'reposts', 'about']) {
