@@ -32,6 +32,11 @@ on:
         description: Successful push CI run for this exact main SHA
         required: true
         type: string
+      dependencies:
+        description: Release main as it is because a repository it builds with moved (deploy-web-dependencies.yml)
+        required: false
+        type: boolean
+        default: false
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -106,10 +111,20 @@ jobs:
           else
             git fetch --tags --no-recurse-submodules origin
           fi
+      # A release asked for because Bloom, oxy, Gemies or Allo moved (deploy-web-dependencies.yml) rebuilds main as it is:
+      # nothing of Mention's changed, the app's code from those repositories did.
       - name: Detect web deployment scope
         id: filter
         if: steps.current.outputs.current == 'true'
-        run: bash .github/scripts/deployment-scope.sh web
+        env:
+          DEPENDENCIES: ${{ github.event_name == 'workflow_dispatch' && inputs.dependencies }}
+        run: |
+          if [[ "$DEPENDENCIES" == true ]]; then
+            echo "Released because a repository the app builds with moved."
+            echo "deploy=true" >>"$GITHUB_OUTPUT"
+          else
+            bash .github/scripts/deployment-scope.sh web
+          fi
 
   deploy-web:
     needs: scope
@@ -126,6 +141,8 @@ jobs:
     outputs:
       # 'true' only when the LAST stale-release guard passed, i.e. this job went on to deploy.
       released: ${{ steps.current.outputs.current }}
+      # The commits of the repositories it built with, recorded once released (`deployed/web-deps`).
+      dependencies: ${{ steps.sources.outputs.dependencies }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -163,6 +180,7 @@ jobs:
           ln -s ../../oxy Mention/.worktrees/oxy
           bloom_sha="$(git -C Bloom rev-parse HEAD)"
           echo "bloom=$bloom_sha" >>"$GITHUB_OUTPUT"
+          echo "dependencies=Bloom=$bloom_sha oxy=$(git -C oxy rev-parse HEAD) Gemies=$(git -C Gemies rev-parse HEAD) Allo=$(git -C Allo rev-parse HEAD)" >>"$GITHUB_OUTPUT"
           {
             echo "### Mention web (mention.org)"
             echo
@@ -332,3 +350,13 @@ jobs:
           fetch-depth: 1
       - name: Record the deployed web revision
         run: bash .github/scripts/record-deployment.sh web
+      # What deploy-web-dependencies.yml compares the repositories' heads with: the annotated tag `deployed/web-deps` on the
+      # released commit, its message the commit of each repository the release built with.
+      - name: Record the repositories it was built with
+        env:
+          DEPENDENCIES: ${{ needs.deploy-web.outputs.dependencies }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPENDENCIES" =~ ^Bloom=[0-9a-f]{40}\ oxy=[0-9a-f]{40}\ Gemies=[0-9a-f]{40}\ Allo=[0-9a-f]{40}$ ]] || { echo "::error::unexpected dependencies: $DEPENDENCIES"; exit 1; }
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com tag -f -a deployed/web-deps -m "$DEPENDENCIES" "$DEPLOY_SHA"
+          git push --force origin refs/tags/deployed/web-deps

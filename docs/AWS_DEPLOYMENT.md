@@ -43,6 +43,12 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 | `mcp.mention.earth`                              | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml` |
 | `beta.mention.org` (the Bloom web app)           | Cloudflare Worker `mention-web`            | —                 | `.github/workflows/deploy-web.yml`     |
 
+`mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
+`.github/workflows/deploy-web.yml` on a change of Mention's own, and by
+`.github/workflows/deploy-web-dependencies.yml` when the head of Bloom, oxy, Gemies or Allo it builds with moves (checked
+every 15 minutes against the tag `deployed/web-deps`, which each release writes): a fix that lands only in one of them
+reaches mention.org within the quarter hour, through the same gates.
+
 `mention.org` and `api.mention.org` are aliases of `mention.earth` and
 `api.mention.earth`: Cloudflare proxies them to the same ALB and the same
 `mention` service, which answers them exactly like their `mention.earth`
