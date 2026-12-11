@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Checks the Bloom app (packages/frontend) the way deploy-web-beta.yml does, on this machine, before a push.
+# Checks the Bloom app (packages/frontend) the way deploy-web.yml does, on this machine, before a push.
 #
-# The beta builds the pushed commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and OxyHQ/Allo's `main` and OxyHQ/Gemies' `bloom`
+# The web deploy builds the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and OxyHQ/Allo's `main` and OxyHQ/Gemies' `bloom`
 # branches on GitHub, with a compiler built from that Bloom and no node_modules. A check run in the owner's
 # checkout reads instead the shared Bloom/oxy/Gemies/Allo checkouts (often ahead of origin, or with uncommitted
 # work) and the root node_modules (whose TS declarations resolve names, like `IconComponent`, that a clean
-# tree does not have). So a commit that checks here can fail the beta on every push after it.
+# tree does not have). So a commit that checks here can fail the web deploy after it.
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Mention/.worktrees/app   this repository at HEAD (committed work only)
@@ -61,7 +61,7 @@ done
 say() { echo "check-bloom-against-origin: $*" >&2; }
 skip_or_fail() {
   if $hook; then
-    say "$1; skipped (CI's beta still checks it)."
+    say "$1; skipped (CI's web deploy still checks it)."
     finished=true
     exit 0
   fi

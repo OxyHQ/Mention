@@ -18,17 +18,15 @@ Avisos:
 
 ## Resumen
 
-- **Web (beta.mention.org):** cada push a `bloom` se compila, se prueba y se despliega solo. Tiene
-  casi todas las pantallas de la original, y además Stories, Watch y Clips con más funciones que
-  `main`.
+- **Web (mention.org, en producción desde el 2026-12-11):** cada fusión en `main` que pasa CI se
+  compila, se prueba y se despliega sola (`deploy-web.yml`, Worker `mention-web-production`). La
+  beta (beta.mention.org) se retiró.
 - **Android:** CI compila el Kotlin en cada push. Nunca se ha publicado un build en Play.
 - **iOS:** no existe ningún build.
 - **Bloquean el lanzamiento, fuera del código de la app:**
   - no hay notificaciones push;
   - no hay builds en las tiendas;
-  - falta la clave del edge (`BLOOM_EDGE_KEY`);
   - falta configurar el cobro de Boost;
-  - falta el cambio de mention.org a la app Bloom.
 - **Fallos visibles:** los cuatro de la revisión (menú «…» del perfil, artículos, «Vote style: Pill», entrada a playlists y
   «Ver más tarde») están arreglados desde el 2026-12-10. Detalle en [Fallos conocidos](#fallos-conocidos).
 
@@ -352,18 +350,17 @@ Avisos:
 - ⚠️ La app depende de la rama `bloom` de `oxy` (OxyCore y OxyServices), que aún no está en `main`
   de oxy.
 
-### SEO y el Worker del edge — 🟡 la beta funciona; falta el cambio de mention.org
+### SEO y el Worker del edge — ✅ en mention.org
 
 - ✅ **Bloom genera el Worker:**
   - `bloom build web` lo crea a partir de `bloom.json` → `web.documents` (ADR 0013 de Bloom);
-  - `deploy/web/wrangler.toml` lo sirve como `mention-web` en `beta.mention.org`;
+  - `deploy/web/wrangler.production.toml` lo sirve como `mention-web-production` en `mention.org/*`;
   - el `main:packages/frontend/worker/index.js` hecho a mano se quitó en
     [`f66d2cf99`](https://github.com/OxyHQ/Mention/commit/f66d2cf99).
 - ✅ **Cómo responde una página:**
   - toda dirección que no es un archivo pide al backend sus partes (`X-Bloom-Document: parts`):
     head, JSON-LD, primer frame y status;
   - robots.txt, sitemaps, oEmbed, `/.well-known` y ActivityPub se reenvían tal cual;
-  - la beta usa los canónicos de mention.org y se queda en `noindex`.
 - ✅ **Backend:**
   - #2622: SEO de vídeo, `/embed` y `/oembed`;
   - #2623: partes del documento;
@@ -522,7 +519,8 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
    - Guárdalo en SSM `/oxy/mention/BLOOM_EDGE_KEY`.
    - Añade su ARN a `TASK_SECRET_OVERRIDES_JSON` en `deploy-aws.yml` y `deploy-backend-config.yml`
      de `main`. Hoy esa línea no existe, así que el backend no la leería.
-   - Crea el secreto de GitHub `MENTION_BLOOM_EDGE_KEY`. El deploy de la beta lo sube al Worker.
+   - Hecho: cada release del backend escribe una clave nueva en SSM y en el Worker
+     (`.github/scripts/sync-bloom-edge-key.sh`).
    - Comprueba que la regla `x-verified-bot` existe en la zona mention.org de Cloudflare.
 2. **Pagos.**
    - Plus:
@@ -570,12 +568,10 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
    - Cambiar la ruta de `wrangler.toml` a `mention.org`. Antes hay que quitar o reemplazar el CNAME
      actual, porque Cloudflare rechaza un custom domain con DNS existente (error 100117).
    - Retirar `apexFrontendProxy` y el Worker `mention-frontend`.
-   - Quitar `TEMPORARY_BETA_ORIGINS`.
+   - Hecho: `TEMPORARY_BETA_ORIGINS` y la beta, retirados.
 8. **Ramas de las dependencias.**
-   - Los workflows de Mention (`deploy-web-beta.yml` y `android-kotlin-bloom.yml`) hacen checkout
-     de Bloom, oxy, Gemies y Allo en la rama `bloom`.
-   - Cuando Bloom pase a solo `main`, hay que cambiar ese `ref: bloom` a `main`; si no, la beta y
-     el check de Android dejan de compilar.
+   - `deploy-web.yml` y `android-kotlin-bloom.yml` hacen checkout de Bloom y Allo en `main`, y de oxy y
+     Gemies en `bloom` hasta que cada uno pase a `main`.
    - También hay que revisar que la ruta `Bloom/ui` de `bloom.json` siga existiendo en el `main` de
      Bloom. Hoy `main` de Bloom aún tiene la estructura antigua, sin `ui/`.
 
@@ -615,11 +611,9 @@ bloom dev web        # la web en local, recompila al guardar; habla con api.ment
     el dispositivo conectado por adb.
   - En CI se compila con `bloom build android --check-only`.
 - **Sin compilar nada:**
-  - la web está en https://beta.mention.org (cada push a `bloom`);
-  - el resumen de cada deploy (Actions → «Deploy Web Beta (Bloom)») dice qué commit de cada repo
-    se usó.
-- **Ramas:** en Mention solo deben quedar `main` (producción, app Expo y backend) y `bloom` (la app
-  nueva).
+  - la web está en https://mention.org;
+  - el resumen de cada deploy (Actions → «Deploy Web (Bloom)») dice qué commit de cada repo se usó.
+- **Ramas:** Mention trabaja solo en `main` (por la cola: `scripts/ship.sh`).
 
 ## Estado de CI (2026-12-10)
 
