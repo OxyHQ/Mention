@@ -44,14 +44,17 @@ Always URL-encode parameter values (`encodeURIComponent` in JS).
 All parameters are optional. Unknown keys are silently dropped (logged in dev
 builds). Invalid values are dropped without breaking the rest of the intent.
 
-Parsed by `main:packages/frontend/utils/composeIntent.ts`.
+Parsed by `components/Composer/ComposeIntent.bloom` (the route `app/compose/index.bloom` reads the query; the original was
+`main:packages/frontend/utils/composeIntent.ts`). `/write` reads none: every composer opened with an intent is `/compose`.
 
 | Param              | Type                   | Notes                                                                                                                      |
 | ------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `text`             | string                 | Trimmed, HTML stripped, clamped to 500 chars after assembly.                                                               |
 | `url`              | string                 | http/https only. Appended to text with a leading space.                                                                    |
 | `mediaUrl`         | string                 | Single http/https image or video URL. Fetched server-side (SSRF-guarded), uploaded to your library, and attached as media. |
-| `thread[N].text`   | string                 | Follow-up post text for a thread. `N` = 0–4. HTML stripped; empty entries dropped.                                         |
+| `thread[N].text`   | string                 | Not read by the Bloom app (a route reads its params by name). The original took follow-up posts here, `N` = 0–4.           |
+| `homiioCaseId`     | string                 | A Homiio case: its page's link is the `url`, which the composer turns into the case's card.                                |
+| `title`            | string                 | The share target's subject: the text when `text` is absent.                                                                |
 | `hashtags`         | string                 | Comma-separated. Lowercased, deduped. Max 10.                                                                              |
 | `via`              | string                 | Handle to credit. Leading `@` stripped. Renders as ` via @handle`.                                                         |
 | `mentions`         | string                 | Comma-separated handles. Deduped. Max 10.                                                                                  |
@@ -148,7 +151,7 @@ uploads it to your library, and attaches it to the post.
 https://mention.earth/compose?text=First%20post&thread[0].text=Second&thread[1].text=Third
 ```
 
-Opens the composer with the main post plus two queued follow-up posts.
+Opened the original composer with the main post plus two queued follow-up posts. The Bloom app reads the main post only.
 
 ## Out of scope (future)
 
