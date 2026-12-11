@@ -2,8 +2,8 @@
 // replies to above it (one connected thread, root first), the focused post at full length (`PostItem(full:)`) and its replies
 // under it as MentionFeed's rows: a tree of conversations or a flat list, sorted as the reader chose (`ThreadPreferences`), a page
 // at a time. Read signed out (`GET /posts/:id`, `/posts/:id/ancestors`, `/feed/replies/:id`); the reply bar pinned at the foot
-// (`PostReplyFooter`, `CompactReplyComposer`) is the signed-in reader's, and the original draws nothing for anyone else. One
-// source for the web and Android.
+// (`PostReplyFooter`, `CompactReplyComposer`: Post's `ReplyComposer`) is the signed-in reader's, and the original draws nothing for
+// anyone else. One source for the web and Android.
 
 import Core
 import Feed
@@ -45,6 +45,14 @@ public struct PostScreen: View {
   /// The post whose replies are read: a repost has none of its own, its original's are the thread (`repostOriginalId`).
   func target(_ post: HydratedPost) -> String {
     if let original = post.repost?.originalPost { if !original.id.isEmpty { return original.id } }
+    return id
+  }
+
+  /// Where a new reply attaches (`composeReplyTargetId`): a repost's original, else a self-thread's tail (its latest part, whose
+  /// replies the thread's read includes), else the post.
+  func replyTarget(_ post: HydratedPost) -> String {
+    if let original = post.repost?.originalPost { if !original.id.isEmpty { return original.id } }
+    if let tail = continuations.last { return tail.id }
     return id
   }
 
@@ -110,6 +118,22 @@ public struct PostScreen: View {
     let post = target(shown.post)
     model.thread(under: post, threaded: preferences.treeView)
     await model.reload(read(post))
+  }
+  /// The reply bar pinned at the foot (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
+  /// replies; "Reply privately" on a private mention. A confirmed reply reads the replies again.
+  func replyBar(_ shown: ProfilePost) -> View {
+    ReplyComposer(
+      client: client,
+      postId: replyTarget(shown.post),
+      placeholder: shown.post.metadata.visibility == .DIRECT ? String(
+        localized: "privateMentions.replyPlaceholder",
+        defaultValue: "Reply privately",
+      ) : String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply"),
+      onPosted: { _ in Task { await readReplies() } },
+    )
+    .padding(.horizontal, .sm)
+    .padding(.top, .sm)
+    .id("\(MentionSession.shared.accountId ?? ""):\(replyTarget(shown.post))")
   }
 
   func loadMore() {
@@ -295,6 +319,11 @@ public struct PostScreen: View {
       }
     }
     .topToolbar(toolbar(title(), preferences: focal != none))
+    .bottomToolbar(
+      Group {
+        if let shown = focal, MentionSession.shared.signedIn, postAcceptsReplies(shown.post.metadata) { replyBar(shown) }
+      },
+    )
     .sheet(
       preferencesOpen,
       { BottomSheet { ReplyPreferencesSheet() } },
