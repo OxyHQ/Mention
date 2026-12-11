@@ -24,7 +24,7 @@ Avisos:
 - **Android:** CI compila el Kotlin en cada push. Nunca se ha publicado un build en Play.
 - **iOS:** no existe ningún build.
 - **Bloquean el lanzamiento, fuera del código de la app:**
-  - no hay notificaciones push;
+  - las notificaciones push están en el código, pero esperan a Firebase para `org.mention.app` (punto 5);
   - no hay builds en las tiendas;
   - falta la clave del edge (`BLOOM_EDGE_KEY`);
   - falta configurar el cobro de Boost;
@@ -246,17 +246,24 @@ Avisos:
   [`e1a8c84dc`](https://github.com/OxyHQ/Mention/commit/e1a8c84dc),
   [`b01c4109c`](https://github.com/OxyHQ/Mention/commit/b01c4109c).
 
-### Actividad y notificaciones — 🟡 la pantalla está hecha; push ❌
+### Actividad y notificaciones — 🟡 la pantalla está hecha; push 🟡 (falta Firebase)
 
 - ✅ Todos los tipos de notificación, agrupados por Hoy, Esta semana y Antes.
 - ✅ Pestañas con contador.
 - ✅ Marcar leída, marcar todas, borrar y aceptar o rechazar invitaciones de colaboración.
 - ✅ Pokes y menciones privadas.
 - ✅ En vivo por socket, con el contador en la barra lateral y en las pestañas.
-- ❌ **Notificaciones push:**
-  - nada registra el token del dispositivo ni recibe FCM, y no hay badge en el icono;
-  - la librería estándar de Bloom aún no tiene un módulo de notificaciones;
-  - el interruptor de Ajustes solo guarda la preferencia.
+- 🟡 **Notificaciones push:** el código está; falta Firebase para `org.mention.app` (punto 5 de abajo).
+  - `Notifications` de la librería estándar de Bloom: FCM en Android, el token y sus renovaciones, los datos de la
+    notificación que se toca (también la que abre la app en frío) y el número del icono (la API Badging en la web
+    instalada; Android solo pinta el punto del lanzador).
+  - `ActivityPush`: registra el token (`POST /notifications/push-token`) al entrar y en cada renovación, lo quita
+    (`DELETE`) al apagar el interruptor de Ajustes y al cerrar sesión, pide el permiso la primera vez, y al tocar una
+    notificación la marca leída y abre su post, su evento o los chats (si no, Actividad), como `PushNotificationOpener`.
+  - Sin `google-services.json` con `org.mention.app`, la app compila y funciona igual, sin token.
+  - ❌ Falta la hoja que explicaba el permiso antes de pedirlo (`NotificationPermissionGate`); ahora sale directamente
+    el aviso del sistema.
+  - La web y iOS no tienen push todavía (Web Push y APNs).
 - ✅ Sin conexión, «marcar leída», «marcar todas» y «borrar» se pintan al momento y esperan en cola (por cuenta); al
   volver la red se envían en orden, como las mutaciones de la original (`networkMode: 'online'`).
 - Commits:
@@ -411,7 +418,7 @@ Avisos:
 | `/camera` (cámara de posts)                                      | 🟡     | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`.                                                                                                                                                                                                                                                                                                 |
 | Navegador dentro de la app                                       | ✅     | Custom Tab (`Links.kt` de Bloom) solo para http(s). Los esquemas que ejecutan o leen algo (`javascript:`, `data:`, `file:`, `content:`, `intent:`…) no abren nada, en Android y en la web, como la original. `mailto:`, `tel:`, `sms:`, `geo:` y los esquemas de apps (como Allo) siguen yendo al sistema; la original rechazaba también estos últimos en enlaces de posts. |
 | App Links (mention.org, beta.mention.org)                        | ✅     | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). Play firma `org.mention.app` con la clave del ecosistema (`B8:AB:37…:A5:8D`, Play Console, 2026-12-11), la que ya lista assetlinks.json: `ANDROID_APP_SIGNING_SHA256` no hace falta.                                                                                                                      |
-| Push                                                             | ❌     | Ver Actividad. Además falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`.                                                                                                                                                                                                                                                         |
+| Push                                                             | 🟡     | Ver Actividad. El código está; falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`.                                                                                                                                                                                                                                                |
 | Build en Play                                                    | 🟡     | 2.3.0 (versionCode 2003000). `android-release.yml` pasa `checkout-path` al builder de oxy, que monta Bloom, oxy, Gemies y Allo como el árbol del dueño y compila el motor de Allo (arm64-v8a, armeabi-v7a, x86_64). Con pista `none` deja el AAB y los APK como artefacto del run; aún no ha subido nada a Play.                                                            |
 
 ### iOS — ❌
@@ -549,10 +556,11 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
    - En Oxy (staff): el registro de `org.mention.app` con ese certificado (`PUT /applications/:appId/recognition`).
    - Firebase para `org.mention.app` (`google-services.json` nuevo).
    - Lanzar a mano `android-release.yml` (pista `beta`) para el primer build de prueba abierta.
-5. **Push.** Lo que tienes que preparar tú (el código, el módulo FCM de Bloom y el registro del token, es
-   trabajo aparte, sin empezar):
-   - en Firebase (el proyecto de Mention), una app Android `org.mention.app` con las huellas SHA-256 de la
-     firma de Play y de la de subida, y bajar su `google-services.json` (hoy solo hay `earth.mention.app`);
+5. **Push.** El código está (el módulo `Notifications` de Bloom y `ActivityPush` en la app). Lo que tienes que
+   preparar tú:
+   - en Firebase (el proyecto `mention-a7a53`), dos apps Android, `org.mention.app` y `org.mention.app.dev`, y
+     bajar el `google-services.json` del proyecto (trae todas sus apps) a la raíz del repo, en lugar del actual,
+     que solo tiene `earth.mention.app`. `bloom.json` (`app.googleServices`) ya lo lee; FCM no necesita huellas SHA;
    - para iOS, la app `org.mention.app` en Firebase y una clave APNs (.p8) de Apple subida a Firebase;
    - una cuenta de servicio de Firebase con permiso de Cloud Messaging: su JSON en base64 en el secreto
      `FIREBASE_SERVICE_ACCOUNT_BASE64` del backend (SSM y `deploy-aws.yml`), que ya lee y usa para enviar

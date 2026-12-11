@@ -28,6 +28,10 @@
     },
     "splash": "#0B0B0F",
     "splashImage": "assets/images/splash-logo.png",
+    // Android's Firebase config (push, Bloom's `Notifications`): the build takes the client of `org.mention.app` (and of
+    // `org.mention.app.dev` for a development build) from it. Until the file has one, the app builds without Firebase and registers
+    // no push token (docs/bloom-status.md, "Lo que tienes que hacer antes del lanzamiento").
+    "googleServices": "../../google-services.json",
     "permissions": [
       "android.permission.SYSTEM_ALERT_WINDOW",
       "vibrate",
