@@ -125,8 +125,10 @@ import {
   hashtagPostList,
 } from '../services/webshell/prerenderPostLists';
 import { normalizeHashtag } from '../utils/textProcessing';
-import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
-import { loadStoredProfileLayout } from '../db/userProfile/userSettingsRepository';
+import {
+  loadPublicProfileFacts,
+  loadPublicProfileLayout,
+} from '../services/accounts/publicProfileFacts';
 import {
   isAdultRecord,
   isFederatedPost,
@@ -257,7 +259,7 @@ async function profileSeoFacts(oxyUserId: string | undefined): Promise<ProfileSe
   const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v3:${oxyUserId}`, async () => {
     const [{ counts, remote }, profileLayout] = await Promise.all([
       loadPublicProfileFacts(oxyUserId),
-      loadStoredProfileLayout(oxyUserId),
+      loadPublicProfileLayout(oxyUserId),
     ]);
     return {
       postsCount: counts.postsCount,
