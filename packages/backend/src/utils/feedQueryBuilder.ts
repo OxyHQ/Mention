@@ -32,26 +32,12 @@
  */
 
 import {
-  GIF_LIKE_MAX_BITRATE_BPS,
   GIF_LIKE_MAX_DURATION_SEC,
-  GIF_LIKE_MAX_EDGE_PX,
   MtnConfig,
   PostType,
   PostVisibility,
 } from '@mention/shared-types';
-import {
-  and,
-  eq,
-  exists,
-  gt,
-  gte,
-  inArray,
-  isNull,
-  or,
-  sql,
-  type SQL,
-  type SQLWrapper,
-} from 'drizzle-orm';
+import { and, eq, exists, gt, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { qualified } from '@oxy.so/db';
 import { getDb } from '../db/postgres';
@@ -68,40 +54,16 @@ export interface VideosQueryOptions {
   orientation?: 'portrait' | 'landscape' | 'square' | 'all';
 }
 
-/** The stored facts of a video media row {@link notGifLikeVideoSql} reads. */
-export interface VideoFactColumns {
-  width: SQLWrapper;
-  height: SQLWrapper;
-  durationSec: SQLWrapper;
-  sizeBytes: SQLWrapper;
-  mime: SQLWrapper;
-  hasAudio: SQLWrapper;
-}
-
 /**
- * "This video media row is not GIF-like": the SQL twin of `isGifLikeMedia`
- * (`@mention/shared-types`, `videoKind.ts`), which the media resolver stamps on
- * the wire as `gifLike`. A row is GIF-like when it is shorter than
- * `GIF_LIKE_MAX_DURATION_SEC`, no bigger than `GIF_LIKE_MAX_EDGE_PX` on its
- * longest side, under `GIF_LIKE_MAX_BITRATE_BPS`, or an animated image turned
- * video (an `image/*` MIME type), or has no audio track (`has_audio = false`).
- * Each signal abstains when its fact is NULL, like the TypeScript rule, and
- * every arm is NULL-safe so a row is never dropped by three-valued logic.
- *
- * The recommendation surfaces leave these rows out: every Videos lane, Clips and
- * Watch's suggestions state their media rule through
- * {@link FeedQueryBuilder.videoMediaConditions} or
- * {@link FeedQueryBuilder.buildVideosQuery}, which both carry it. The bitrate is
- * compared multiplied out, never divided, so no row can divide by zero.
+ * The duration floor of every video lane: what a request asks for, never below
+ * {@link GIF_LIKE_MAX_DURATION_SEC} (a shorter video is GIF-like and never
+ * recommended). The lanes' other GIF-like signals are not SQL: an opaque
+ * predicate on `post_media` made the planner leave the chronological index
+ * and time the lanes out (2026-12-11), so the `notGifLikeVideo` filter
+ * (`mtn/feed/engine/filters`) applies `isGifLikeMedia` to the candidates.
  */
-export function notGifLikeVideoSql(c: VideoFactColumns = postMedia): SQL {
-  return sql`(not (coalesce(${c.durationSec}, 0) > 0 and ${c.durationSec} < ${GIF_LIKE_MAX_DURATION_SEC})
-    and not (coalesce(${c.width}, 0) > 0 and coalesce(${c.height}, 0) > 0
-      and greatest(${c.width}, ${c.height}) <= ${GIF_LIKE_MAX_EDGE_PX})
-    and not coalesce(lower(btrim(${c.mime})) like 'image/%', false)
-    and not coalesce(${c.hasAudio} = false, false)
-    and not (coalesce(${c.sizeBytes}, 0) > 0 and coalesce(${c.durationSec}, 0) > 0
-      and ${c.sizeBytes} * 8.0 < ${GIF_LIKE_MAX_BITRATE_BPS}::float8 * ${c.durationSec}))`;
+export function videoDurationFloor(minDurationSec?: number): number {
+  return Math.max(minDurationSec ?? MtnConfig.videosFeed.minDurationSec, GIF_LIKE_MAX_DURATION_SEC);
 }
 
 /**
@@ -298,7 +260,7 @@ export class FeedQueryBuilder {
    * an index it uses for one it cannot order by.
    */
   static buildVideosQuery(seenPostIds: readonly string[], options: VideosQueryOptions = {}): SQL {
-    const minDurationSec = options.minDurationSec ?? MtnConfig.videosFeed.minDurationSec;
+    const minDurationSec = videoDurationFloor(options.minDurationSec);
     const orientation = options.orientation ?? MtnConfig.videosFeed.defaultOrientation;
 
     const mediaConditions: SQL[] = [
@@ -310,8 +272,6 @@ export class FeedQueryBuilder {
       gt(postMedia.height, 0),
       // A video Oxy no longer serves (ADR 0043) is no video to watch.
       isNull(postMedia.withheld),
-      // Nor is a GIF in a video's clothes: it plays inline in its post, never here.
-      notGifLikeVideoSql(),
     ];
 
     // `'all'` is the one setting whose NAME promises no filtering, so it must
@@ -373,7 +333,7 @@ export class FeedQueryBuilder {
    * start from this table.
    */
   static videoMediaConditions(options: VideosQueryOptions = {}): SQL {
-    const minDurationSec = options.minDurationSec ?? MtnConfig.videosFeed.minDurationSec;
+    const minDurationSec = videoDurationFloor(options.minDurationSec);
     const orientation = options.orientation ?? MtnConfig.videosFeed.defaultOrientation;
 
     const conditions: SQL[] = [
@@ -383,10 +343,8 @@ export class FeedQueryBuilder {
       or(gte(postMedia.durationSec, minDurationSec), isNull(postMedia.durationSec)) as SQL,
       gt(postMedia.width, 0),
       gt(postMedia.height, 0),
-      // Same rule as the `EXISTS` form: a withheld video is no video to watch,
-      // nor is a GIF-like one.
+      // Same rule as the `EXISTS` form: a withheld video is no video to watch.
       isNull(postMedia.withheld),
-      notGifLikeVideoSql(),
     ];
 
     // `'all'` is the one setting whose NAME promises no filtering, so it must

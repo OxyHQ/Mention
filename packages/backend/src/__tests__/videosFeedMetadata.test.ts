@@ -31,7 +31,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { portraitBoost } from '../services/feed/ranking/signals/optIn';
 import { and, inArray } from 'drizzle-orm';
-import { isGifLikeMedia, MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
+import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 import type { MediaItem } from '@mention/shared-types';
 
 // Collaborator substitutions, NOT query-shape mocks: ranking is pinned to a tie
@@ -270,65 +270,30 @@ describe('the minimum-duration option', () => {
 });
 
 /**
- * A GIF-like video (`isGifLikeMedia`) is never recommended: both forms of the
- * lane's media rule leave it out whatever floor or orientation a request asks
- * for, signal by signal, and each signal abstains on an unknown fact.
+ * A video shorter than GIF_LIKE_MAX_DURATION_SEC is GIF-like and never
+ * recommended: both forms of the lane's media rule hold that floor whatever
+ * floor a request asks for. (The other GIF-like signals are the
+ * `notGifLikeVideo` filter's, on the candidates: `videoDurationFloor`.)
  */
-describe('GIF-like videos', () => {
-  /** The widest request a client can make: any orientation, a one-second floor. */
+describe('the GIF-like duration floor', () => {
   const WIDEST: VideosQueryOptions = { orientation: 'all', minDurationSec: 1 };
-  /** A 30 s 1080p video with a file of a real video's size. */
-  const REAL = { durationSec: 30, sizeBytes: 12_000_000, mime: 'video/mp4' };
 
-  async function gifLikeFixtures() {
-    return {
-      real: await create([video({ id: 'g-real', ...REAL })]),
-      unprobed: await create([video({ id: 'g-unprobed' })]),
-      tenSeconds: await create([video({ id: 'g-10s', ...REAL, durationSec: 10 })]),
-      short: await create([video({ id: 'g-short', ...REAL, durationSec: 9.5 })]),
-      tiny: await create([video({ id: 'g-tiny', ...REAL, width: 320, height: 240 })]),
-      converted: await create([video({ id: 'g-converted', ...REAL, mime: 'image/gif' })]),
-      thin: await create([video({ id: 'g-thin', ...REAL, sizeBytes: 100_000 })]),
-      silent: await create([video({ id: 'g-silent', ...REAL, hasAudio: false })]),
-      sounding: await create([video({ id: 'g-sounding', ...REAL, hasAudio: true })]),
-    };
-  }
+  it('keeps a video under 10 s out of both forms of the rule, whatever the request', async () => {
+    const short = await create([video({ id: 'g-short', durationSec: 9.5 })]);
+    const ten = await create([video({ id: 'g-10s', durationSec: 10 })]);
+    const unprobed = await create([video({ id: 'g-unprobed' })]);
 
-  /** The ids the media-driven form (`videoMediaConditions`) admits among `ids`. */
-  async function admittedByMediaRows(ids: readonly string[]): Promise<string[]> {
+    expect(await admitted(WIDEST)).toEqual([ten, unprobed].sort());
     const rows = await db
       .selectDistinct({ postId: postMedia.postId })
       .from(postMedia)
       .where(
-        and(FeedQueryBuilder.videoMediaConditions(WIDEST), inArray(postMedia.postId, [...ids])),
+        and(
+          FeedQueryBuilder.videoMediaConditions(WIDEST),
+          inArray(postMedia.postId, [short, ten, unprobed]),
+        ),
       );
-    return rows.map((row) => row.postId).sort();
-  }
-
-  it('leaves out a short, tiny, converted, near-silent or soundless video from both forms of the rule', async () => {
-    const f = await gifLikeFixtures();
-    const kept = [f.real, f.unprobed, f.tenSeconds, f.sounding].sort();
-
-    expect(await admitted(WIDEST)).toEqual(kept);
-    expect(await admittedByMediaRows(Object.values(f))).toEqual(kept);
-  });
-
-  it('agrees with isGifLikeMedia on every fixture', async () => {
-    const items: MediaItem[] = [
-      video({ id: 'a-real', ...REAL }),
-      video({ id: 'a-short', ...REAL, durationSec: 9.5 }),
-      video({ id: 'a-tiny', ...REAL, width: 200, height: 320 }),
-      video({ id: 'a-converted', ...REAL, mime: 'IMAGE/WEBP' }),
-      video({ id: 'a-thin', ...REAL, sizeBytes: 150_000 }),
-      video({ id: 'a-size-only', sizeBytes: 10 }),
-      video({ id: 'a-silent', ...REAL, hasAudio: false }),
-      video({ id: 'a-sounding', ...REAL, hasAudio: true }),
-    ];
-    const ids = new Map<string, MediaItem>();
-    for (const item of items) ids.set(await create([item]), item);
-
-    const kept = new Set(await admittedByMediaRows([...ids.keys()]));
-    for (const [id, item] of ids) expect(kept.has(id)).toBe(!isGifLikeMedia(item));
+    expect(rows.map((row) => row.postId).sort()).toEqual([ten, unprobed].sort());
   });
 });
 

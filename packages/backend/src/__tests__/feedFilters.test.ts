@@ -395,3 +395,29 @@ describe('calibrated standalone number recommendation rule', () => {
     }
   });
 });
+
+describe('notGifLikeVideo filter', () => {
+  const REAL = { id: 'v', type: 'video' as const, width: 1920, height: 1080, durationSec: 30 };
+  const withMedia = (media: unknown[]) => post({ content: { media } } as never);
+  const keep = (media: unknown[]) =>
+    filter('notGifLikeVideo').keep(withMedia(media), {} as FeedEngineContext, {});
+
+  it('keeps a real video, a post with no video, and a real video among loops', () => {
+    expect(keep([REAL])).toBe(true);
+    expect(keep([{ id: 'i', type: 'image' }])).toBe(true);
+    expect(keep([{ ...REAL, id: 'loop', durationSec: 4 }, REAL])).toBe(true);
+  });
+
+  it('drops a post whose videos are all GIF-like, signal by signal', () => {
+    expect(keep([{ ...REAL, durationSec: 4 }])).toBe(false);
+    expect(keep([{ ...REAL, hasAudio: false }])).toBe(false);
+    expect(keep([{ ...REAL, width: 240, height: 240 }])).toBe(false);
+    expect(keep([{ ...REAL, mime: 'image/gif' }])).toBe(false);
+    expect(keep([{ ...REAL, sizeBytes: 100_000 }])).toBe(false);
+  });
+
+  it('is on the Videos feed, which Clips and Watch read', async () => {
+    const { videosDefinition } = await import('../mtn/feed/definitions/presets');
+    expect(videosDefinition.filters.some((ref) => ref.module === 'notGifLikeVideo')).toBe(true);
+  });
+});
