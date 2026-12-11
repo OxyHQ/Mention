@@ -1,13 +1,15 @@
 // A post's share sheet, Instagram's: "Send to" a grid of people (Allo's SDK, `AlloSendSheet`: the people the reader sent to lately,
 // then the ones they follow, or Oxy's directory while they search), and under it the actions: Add to your story where stories are made,
-// Copy link and Share (the system's sheet). Choosing people swaps the actions for a message line and Send, which hands the post's
-// permalink and the words to Allo: one person opens their conversation with it as a draft, several open Allo's picker with them chosen.
-// Allo sends it when the reader presses Send there, because only an Allo device can encrypt for a conversation (Allo's
-// docs/bloom-migration.md). The send plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's
-// own picker and Share the system's sheet, as before.
+// Copy link and Share (the system's sheet). Choosing people swaps the actions for a message line and Send, which sends the post's
+// permalink and the words to each of them at once, Instagram Direct's way: Mention is a device of the reader's Allo chats
+// (`MentionAllo`, Allo's ADR 0003), registered silently the first time. Whoever has no device yet is handed to Allo instead (one
+// person opens their conversation with it as a draft, several open Allo's picker), and so is everyone on the web until Allo's frame
+// sends from there. The send plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's own
+// picker and Share the system's sheet, as before.
 
 import AlloLinks
 import AlloSendSheet
+import AlloChats
 import AlloShare
 import Core
 import MentionStories
@@ -97,6 +99,7 @@ public struct PostSendSheetHost: View {
           people: postSendPeople(language: locale.identifier),
           actions: postSendActions(post, close: { send.close() }),
           onSent: { send.close() },
+          direct: MentionAllo.shared.direct(),
         )
         .id(post.id)
       }

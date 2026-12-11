@@ -1,0 +1,14 @@
+// Mention on the web: its scripts never hold a chat key (Allo's ADR 0003, 5.3), so the page has no device of its own here and
+// the share sheet hands the post to Allo (a link). The `allo.you` frame that sends from the web comes next.
+
+import AlloShare
+
+@MainActor
+public final class MentionAllo {
+  public static let shared = MentionAllo()
+
+  /// None on the web yet: the share sheet hands Allo a link.
+  public func direct() -> AlloDirect? {
+    none
+  }
+}

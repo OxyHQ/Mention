@@ -1,0 +1,46 @@
+// Mention on Android and iOS as a device of the reader's Allo chats (Allo's ADR 0003): signed in with Oxy, it registers
+// itself the first time it needs chat (the share sheet's Send), with no prompt, and sends a post to people at once,
+// Instagram Direct's way. Every key stays in Allo's engine (AlloSDK's `AlloChat`); Mention hands it the reader's Oxy
+// session and Oxy's assertion that this is Mention. Whoever has no device yet is handed a link into Allo instead.
+
+import AlloChat
+import AlloLinks
+import AlloShare
+import OxyHost
+import Session
+
+/// The reader's chat device, one per signed-in account.
+@MainActor
+public final class MentionAllo {
+  public static let shared = MentionAllo()
+
+  var chats: [String: AlloChat] = [:]
+
+  /// The signed-in account's device of its chats, none signed out.
+  public func chat() -> AlloChat? {
+    let session = MentionSession.shared
+    guard let account = session.accountId else {
+      return none
+    }
+    if let held = self.chats[account] {
+      return held
+    }
+    let made = AlloChat(host: AlloChatHost(
+      accountId: account,
+      platform: ALLO_DEVICE_PLATFORM,
+      deviceName: alloDeviceName(app: "Mention"),
+      authorization: { await session.account.authorization() },
+      appAssertion: { await session.account.appAssertion()?.assertion },
+    ))
+    self.chats[account] = made
+    return made
+  }
+
+  /// The share sheet's direct send: through the reader's device, none signed out.
+  public func direct() -> AlloDirect? {
+    guard let chat = self.chat() else {
+      return none
+    }
+    return AlloDirect(send: { text, person in await chat.send(text, to: person) })
+  }
+}
