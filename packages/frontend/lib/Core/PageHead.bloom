@@ -5,7 +5,8 @@
 //
 // On the address the page was served for, the backend's head stays: the runtime holds these claims until the first
 // navigation, because the backend reads safety and visibility signals the app never receives. So a rule here never makes a
-// page MORE indexable than the backend would; when the app cannot know, it says `noindex`.
+// page MORE indexable than the backend would; when the app cannot know, it says `noindex`. A screen's title is the one claim
+// the runtime shows over the backend's from the first frame, so every title here is the backend's own rule for its page.
 //
 // One module for every screen: a screen asks for its page's head here (`profilePageHead`, `postPageHead`, …) and applies its
 // five fields as they are, `.documentTitle(head.title).documentMeta("description", head.description)
@@ -213,11 +214,50 @@ public func unavailableProfileHead() -> DocumentHead {
   DocumentHead(title: "Profile unavailable", description: "This profile could not be loaded.", robots: "noindex,nofollow")
 }
 
-/// A post reached inside the app: the backend alone knows whether it may be indexed (its safety flags are not in the post
-/// the app reads), so `noindex,nofollow`, and no words of it: the author's name only (`Name on Mention`).
-public func postPageHead(author: String?) -> DocumentHead {
-  let who = (author ?? "").trimmed()
-  return DocumentHead(title: who.isEmpty ? pageBrand : "\(who) on \(pageBrand)", robots: "noindex,nofollow")
+/// Who a page names as a post's author, as the backend does (`mapPostOg`, `videoFacts`): the display name, else `@handle`,
+/// else `Someone`.
+public func pageAuthorName(displayName: String?, username: String?) -> String {
+  let named = (displayName ?? "").trimmed()
+  if !named.isEmpty { return named }
+  var handle = (username ?? "").trimmed()
+  while handle.hasPrefix("@") { handle = String(handle.dropFirst()) }
+  return handle.isEmpty ? "Someone" : "@\(handle)"
+}
+
+/// A post's words as a reader sees them (the backend's `toReaderText` and `cardText`): a `[@Label](target)` mention reads
+/// its label, and every run of white space is one space.
+public func pageText(_ text: String?) -> String {
+  let chars = (text ?? "").characters
+  var out = ""
+  var space = false
+  var at = 0
+  while at < chars.count {
+    if let mention = linkMentionDisplay(chars, at) {
+      if space && !out.isEmpty { out = out + " " }
+      space = false
+      out = out + mention.runs.map { $0.text }.joined(separator: "")
+      at = mention.end
+    } else if chars[at].isWhitespace {
+      space = true
+      at = at + 1
+    } else {
+      if space && !out.isEmpty { out = out + " " }
+      space = false
+      out = out + chars[at]
+      at = at + 1
+    }
+  }
+  return out
+}
+
+/// A post reached inside the app, titled by the backend's rule (`mapPostOg`): `<author> on Mention: "<its opening>"`, its
+/// first 70 characters cut at a word, or `<author> on Mention` when it has no words or is shown behind a warning (`gated`:
+/// sensitive, or a content warning), whose words a title never says. `author` is `pageAuthorName`. The backend alone
+/// knows whether it may be indexed (its safety flags are not all in the post the app reads), so `noindex,nofollow`.
+public func postPageHead(author: String, words: String? = none, gated: Bool = false) -> DocumentHead {
+  let text = gated ? "" : pageText(words)
+  let title = text.isEmpty ? "\(author) on \(pageBrand)" : "\(author) on \(pageBrand): \"\(cutAtWord(text, 70))\""
+  return DocumentHead(title: title, robots: "noindex,nofollow")
 }
 
 /// A post that is not there.
@@ -225,12 +265,13 @@ public func missingPostHead() -> DocumentHead {
   DocumentHead(title: "Post not found", robots: "noindex,nofollow")
 }
 
-/// A post's video page (`/watch/<id>`, `/clips/<id>`): `<words> — <author> on Mention`, else `Video by <author>`. Its
+/// A post's video page (`/watch/<id>`, `/clips/<id>`): `<words> — <author> on Mention`, else `Video by <author>` (`author` is
+/// `pageAuthorName`). Its
 /// indexing follows the post's, which the app cannot read: `noindex,follow`, and no canonical (a `noindex` page never
 /// points elsewhere; the backend's canonical, `/watch/<id>`, is on the served address).
 public func videoPageHead(words: String?, author: String?) -> DocumentHead {
   let who = (author ?? "").trimmed()
-  let text = cutAtWord((words ?? "").trimmed(), 70)
+  let text = cutAtWord(pageText(words), 70)
   let name = text.isEmpty ? (who.isEmpty ? "Video" : "Video by \(who)") : text
   let title = who.isEmpty ? "\(name) on \(pageBrand)" : "\(name) — \(who) on \(pageBrand)"
   return DocumentHead(title: title, description: (words ?? "").trimmed().isEmpty ? none : cutAtWord((words ?? "").trimmed(), 200), robots: "noindex,follow")
@@ -285,11 +326,35 @@ public func appPageHead(_ title: String) -> DocumentHead {
   DocumentHead(title: title.isEmpty ? pageBrand : "\(title) - \(pageBrand)", robots: "noindex")
 }
 
-/// `text` cut at the last word that fits `max` characters, with `…` when cut (the backend's `cutAtWord`).
+/// `/plus`, Mention Plus: `Mention Plus - Mention`, what Plus is, `noindex` as the backend's `X-Robots-Tag` says for it
+/// (`appRoutePolicy`), and its own address as its canonical (it is the one page of Plus, never a copy of another).
+public func plusPageHead() -> DocumentHead {
+  DocumentHead(
+    title: appPageHead(String(localized: "sidebar.accountMenu.plus", defaultValue: "Mention Plus")).title,
+    description: String(localized: "plus.plusSubtitle", defaultValue: "Subscribe to Plus on its own, or access it with Oxy One."),
+    robots: "noindex",
+    canonical: "\(mentionWebBase)/plus",
+  )
+}
+
+/// `/search`: the original's `seo.search` title and description, `noindex` as the backend's `X-Robots-Tag` says for it.
+public func searchPageHead() -> DocumentHead {
+  DocumentHead(
+    title: String(localized: "seo.search.title", defaultValue: "Search - Mention"),
+    description: String(localized: "seo.search.description", defaultValue: "Search for users, posts, hashtags, and more on Mention."),
+    robots: "noindex",
+  )
+}
+
+/// `text` at most `max` characters with its `…`, cut at the last word when one ends past 60% of the room (the backend's
+/// `cutAtWord`).
 public func cutAtWord(_ text: String, _ max: Int) -> String {
   if text.count <= max { return text }
-  let head = String(text.prefix(max - 1))
-  guard let space = head.lastIndex(of: " ") else { return "\(head)…" }
-  let cut = String(head[..<space]).trimmed()
-  return cut.isEmpty ? "\(head)…" : "\(cut)…"
+  let room = max - 1
+  let head = String(text.prefix(room))
+  if let space = head.lastIndex(of: " ") {
+    let words = String(head[..<space])
+    if Double(words.count) > Double(room) * 0.6 { return "\(words.trimmingEnd())…" }
+  }
+  return "\(head.trimmingEnd())…"
 }
