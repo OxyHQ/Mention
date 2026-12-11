@@ -53,6 +53,10 @@ on:
         required: true
         type: string
         default: '100000'
+      after_post_id:
+        description: 'Sweep only: resume after this post (resumeAfterPostId of the last run)'
+        required: false
+        type: string
 
 concurrency:
   # Two runs would ask Oxy about the same files twice and race on writes.
@@ -167,6 +171,7 @@ jobs:
           CONFIRM_WRITE: ${{ inputs.confirm_write }}
           REFRESH_VIDEOS: ${{ inputs.refresh_videos }}
           LIMIT_FILES: ${{ inputs.limit_files }}
+          AFTER_POST_ID: ${{ inputs.after_post_id }}
         run: |
           set -euo pipefail
           BACKFILL_TASK_DEF=""
@@ -204,6 +209,10 @@ jobs:
             true|false) ;;
             *) echo "::error::refresh_videos must be true or false (got '$REFRESH_VIDEOS')."; exit 1 ;;
           esac
+          if [[ -n "$AFTER_POST_ID" && ! "$AFTER_POST_ID" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::after_post_id must be a post id (got '$AFTER_POST_ID')."
+            exit 1
+          fi
           if [[ ! "$LIMIT_FILES" =~ ^[0-9]{1,7}$ ]] || (( LIMIT_FILES < 1 || LIMIT_FILES > 1000000 )); then
             echo "::error::limit_files must be a whole number from 1 to 1000000 (got '$LIMIT_FILES')."
             exit 1
@@ -264,12 +273,14 @@ jobs:
             --arg apply "$APPLY" \
             --arg refresh "$REFRESH_VIDEOS" \
             --arg limit "$LIMIT_FILES" \
+            --arg after "$AFTER_POST_ID" \
             '{containerOverrides:[{
                name: $name,
                command: (
                  ["busybox","timeout","-s","TERM","-k","30","3300",
                   "bun","packages/backend/dist/src/scripts/backfillMediaMetadata.js"]
-                 + (if $refresh == "true" then ["--refresh-videos", "--limit-files", $limit] else [] end)
+                 + (if $refresh == "true" then ["--refresh-videos", "--limit-files", $limit]
+                    else ["--max-seconds", "3000"] + (if $after != "" then ["--after-post-id", $after] else [] end) end)
                  + (if $apply == "true"
                     then ["--confirm=backfillMediaMetadata"]
                     else ["--dry-run"] end)
@@ -308,10 +319,11 @@ jobs:
           echo "Waiting for the task to stop…"
           # Two deadlines, provisioning and the container's own bound from its
           # start (.github/scripts/wait-one-shot-task.sh).
+          WAITED=true
           if bash .github/scripts/wait-one-shot-task.sh "$CLUSTER" "$TASK_ARN"; then
             TASK_STOPPED=true
           else
-            exit 1
+            WAITED=false
           fi
 
           TASK_ID="${TASK_ARN##*/}"
@@ -319,13 +331,17 @@ jobs:
           LOG_GROUP=$(echo "$LOG_OPTS" | jq -r '."awslogs-group"')
           LOG_PREFIX=$(echo "$LOG_OPTS" | jq -r '."awslogs-stream-prefix"')
 
-          echo "──────── backfill output ────────"
+          # The newest lines, not the first: a sweep logs one progress line per
+          # page, and its totals and resume cursor are at the end. Printed even
+          # when the wait gave up, so a run that overstays still reports.
+          echo "──────── backfill output (last lines) ────────"
           aws logs get-log-events \
             --log-group-name "$LOG_GROUP" \
             --log-stream-name "$LOG_PREFIX/$CONTAINER/$TASK_ID" \
-            --start-from-head \
+            --no-start-from-head --limit 200 \
             --query 'events[].message' --output text || echo "(no logs retrieved)"
-          echo "─────────────────────────────────"
+          echo "──────────────────────────────────────────────"
+          [[ "$WAITED" == "true" ]] || exit 1
 
           EXIT_CODE=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
             --query 'tasks[0].containers[0].exitCode' --output text)
@@ -352,7 +368,7 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
               ;;
             75)
-              echo "::warning::Media-metadata backfill INCOMPLETE — Oxy could not answer for some files, or a pass hit its file limit. Everything written stands; re-run to finish."
+              echo "::warning::Media-metadata backfill INCOMPLETE — it reached its time budget (re-run with after_post_id = resumeAfterPostId from the complete line), Oxy could not answer for some files, or a pass hit its file limit. Everything written stands."
               {
                 echo "### Media-metadata backfill: INCOMPLETE (exit 75)"
                 echo ""

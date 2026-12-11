@@ -64,8 +64,15 @@ export interface BackfillMediaMetadataResult {
    * these are what a write would fill. Counted over `post_media`.
    */
   filled?: MediaFactsFilled;
-  /** Posts whose missing facts are all on remote URLs Oxy never mirrored: no source to ask. */
+  /**
+   * Posts with a video on a remote URL Oxy never mirrored and missing a fact:
+   * no source to ask, so the sweep never visits them; counted once per run.
+   */
   remoteOnly?: number;
+  /** The last post the sweep looked at: pass it as `--after-post-id` to resume. */
+  resumeAfterPostId?: string | null;
+  /** False when the sweep stopped at its time budget before the last candidate. */
+  reachedEnd?: boolean;
 }
 
 export interface MediaFactsFilled {
@@ -97,23 +104,23 @@ export function countFilledFacts(
   });
 }
 
+/**
+ * Whether a post's media still lacks a fact Oxy can supply: only an Oxy file
+ * can be asked about, so a remote URL Oxy never mirrored is never a candidate
+ * (the sweep counts those posts apart, `remoteOnly`).
+ */
 export function mediaNeedsEnrichment(items: MediaItem[]): boolean {
-  return items.some((item) => {
-    if (isOxyFileId(item.id)) {
-      return (
-        item.width === undefined ||
+  return items.some(
+    (item) =>
+      isOxyFileId(item.id) &&
+      (item.width === undefined ||
         item.height === undefined ||
         (item.type === 'video' &&
           (item.durationSec === undefined ||
             item.hlsReadyAt === undefined ||
             item.sizeBytes === undefined ||
-            item.hasAudio === undefined))
-      );
-    }
-    return (
-      item.type === 'video' && (item.orientation === undefined || item.durationSec === undefined)
-    );
-  });
+            item.hasAudio === undefined))),
+  );
 }
 
 /** Attempts for one page's Oxy lookup, and the base of the exponential wait. */
@@ -281,7 +288,17 @@ async function refreshFileMediaMetadata(
 }
 
 export async function backfillMediaMetadata(
-  opts: { batchSize?: number; dryRun?: boolean; fileId?: string } = {},
+  opts: {
+    batchSize?: number;
+    dryRun?: boolean;
+    fileId?: string;
+    /** Resume after this post (`resumeAfterPostId` of an earlier run). */
+    afterPostId?: string;
+    /** Stop after the page that crosses this many seconds, with a resume cursor. */
+    maxSeconds?: number;
+    /** Test seam: the clock, in ms. */
+    now?: () => number;
+  } = {},
 ): Promise<BackfillMediaMetadataResult> {
   const pageSize = opts.batchSize ?? DEFAULT_PAGE_SIZE;
   const dryRun = opts.dryRun ?? false;
@@ -304,9 +321,11 @@ export async function backfillMediaMetadata(
   // reached. Filtering here means a repaired post LEAVES the candidate set, and
   // a re-run resumes over what is left.
   //
-  // The predicate mirrors {@link mediaNeedsEnrichment} exactly, arm for arm,
-  // with the same discriminator: an id that is not an `http(s)` URL is an Oxy
-  // file id we can ask Oxy about, anything else is a remote URL we cannot.
+  // The predicate mirrors {@link mediaNeedsEnrichment} exactly, with the same
+  // discriminator: an id that is not an `http(s)` URL is an Oxy file id we can
+  // ask Oxy about. A remote URL Oxy never mirrored has no source, so it is no
+  // candidate: visited, it was re-read on every run from the top, and a sweep
+  // over a large federated corpus spent its whole time bound there.
   // `mediaNeedsEnrichment` remains the authority — this only narrows what is
   // hydrated — but a NARROWER predicate here would silently skip rows the
   // authority would have repaired, so `backfillMediaMetadata.test.ts` seeds one
@@ -314,23 +333,27 @@ export async function backfillMediaMetadata(
   const baseFilter = sql`exists (
     select 1 from ${postMedia}
     where ${postMedia.postId} = ${posts.id}
-      and case
-        when ${postMedia.mediaId} !~* '^https?://'
-          then ${postMedia.width} is null
-            or ${postMedia.height} is null
-            or (${postMedia.type} = 'video'
-              and (${postMedia.durationSec} is null or ${postMedia.hlsReadyAt} is null
-                or ${postMedia.sizeBytes} is null or ${postMedia.hasAudio} is null))
-        else ${postMedia.type} = 'video'
-          and (${postMedia.orientation} is null or ${postMedia.durationSec} is null)
-      end
+      and ${postMedia.mediaId} !~* '^https?://'
+      and (${postMedia.width} is null
+        or ${postMedia.height} is null
+        or (${postMedia.type} = 'video'
+          and (${postMedia.durationSec} is null or ${postMedia.hlsReadyAt} is null
+            or ${postMedia.sizeBytes} is null or ${postMedia.hasAudio} is null)))
   )`;
+  const now = opts.now ?? Date.now;
+  const startedAt = now();
+  const [remote] = await getDb().execute<{ posts: number | string }>(sql`
+    select count(distinct ${postMedia.postId}) as posts from ${postMedia}
+    where ${postMedia.type} = 'video' and ${postMedia.mediaId} ~* '^https?://'
+      and (${postMedia.orientation} is null or ${postMedia.durationSec} is null)
+  `);
+  const remoteOnly = Number(remote?.posts ?? 0);
+  let reachedEnd = false;
 
   let scanned = 0;
   let updated = 0;
   let skipped = 0;
   let unresolved = 0;
-  let remoteOnly = 0;
   const filled: MediaFactsFilled = {
     dimensions: 0,
     durationSec: 0,
@@ -338,7 +361,7 @@ export async function backfillMediaMetadata(
     hasAudio: 0,
     noAudio: 0,
   };
-  let lastId: string | null = null;
+  let lastId: string | null = opts.afterPostId ?? null;
   /** The page's identity-guarded intrinsic writes, applied together. */
   const pendingWrites: FileMediaMetadataWrite[] = [];
 
@@ -348,7 +371,10 @@ export async function backfillMediaMetadata(
       { orderBy: [asc(posts.id)], limit: pageSize },
     );
 
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      reachedEnd = true;
+      break;
+    }
 
     /**
      * ONE Oxy lookup per page, not per post.
@@ -419,12 +445,6 @@ export async function backfillMediaMetadata(
       const enriched = enrichedFlat.slice(offset, offset + current.length);
       offset += current.length;
 
-      if (!current.some((item) => isOxyFileId(item.id))) {
-        remoteOnly += 1;
-        skipped += 1;
-        continue;
-      }
-
       if (!pageResolved) {
         unresolved += 1;
         continue;
@@ -485,12 +505,29 @@ export async function backfillMediaMetadata(
       unresolved,
       remoteOnly,
       filled,
+      resumeAfterPostId: lastId,
     });
 
-    if (rows.length < pageSize) break;
+    if (rows.length < pageSize) {
+      reachedEnd = true;
+      break;
+    }
+    // Stop cleanly inside the container's bound, so the summary (and the cursor
+    // to resume from) is always printed: a run killed by its timeout reported
+    // nothing at all.
+    if (opts.maxSeconds !== undefined && now() - startedAt >= opts.maxSeconds * 1000) break;
   }
 
-  return { scanned, updated, skipped, unresolved, remoteOnly, filled };
+  return {
+    scanned,
+    updated,
+    skipped,
+    unresolved,
+    remoteOnly,
+    filled,
+    resumeAfterPostId: lastId,
+    reachedEnd,
+  };
 }
 
 async function main(): Promise<void> {
@@ -505,6 +542,8 @@ async function main(): Promise<void> {
       'after-file-id': { type: 'string' },
       passes: { type: 'string' },
       'pass-delay-seconds': { type: 'string' },
+      'after-post-id': { type: 'string' },
+      'max-seconds': { type: 'string' },
     },
   });
   const dryRun = values['dry-run'];
@@ -539,8 +578,19 @@ async function main(): Promise<void> {
       if (!last?.reachedEnd || last.unresolved > 0) process.exitCode = EXIT_INCOMPLETE;
       return;
     }
-    const result = await backfillMediaMetadata({ dryRun, fileId });
+    const maxSeconds =
+      values['max-seconds'] === undefined ? undefined : Number(values['max-seconds']);
+    if (maxSeconds !== undefined && !(Number.isInteger(maxSeconds) && maxSeconds > 0)) {
+      throw new Error('--max-seconds must be a positive whole number');
+    }
+    const result = await backfillMediaMetadata({
+      dryRun,
+      fileId,
+      afterPostId: values['after-post-id'],
+      maxSeconds,
+    });
     logger.info('[backfillMediaMetadata] complete', { dryRun, fileId, ...result });
+    if (result.reachedEnd === false) process.exitCode = EXIT_INCOMPLETE;
     // A sweep that could not resolve some posts is INCOMPLETE, not failed:
     // everything it did write is committed, and the posts it missed never left
     // the candidate set, so a re-run picks them up. Saying so with a distinct

@@ -151,11 +151,12 @@ describe('backfillMediaMetadata', () => {
   });
 
   /**
-   * The other arm of the discriminator. Oxy cannot answer for a remote URL, so
-   * the row is a candidate only while a VIDEO still lacks orientation/duration —
-   * which the AP ingest supplies when the remote server declared them.
+   * The other side of the discriminator. Oxy cannot answer for a remote URL it
+   * never mirrored, so such a row is never a candidate (re-read on every run, a
+   * large federated corpus used the whole time bound); the run counts those
+   * posts apart, and only while a video still lacks orientation or duration.
    */
-  it('selects a remote-URL video missing orientation, and leaves a complete one alone', async () => {
+  it('never visits a remote-URL video, and counts the incomplete ones apart', async () => {
     await seedWithMedia([{ id: REMOTE_URL, type: 'video' }]);
     await seedWithMedia([
       { id: `${REMOTE_URL}?done`, type: 'video', orientation: 'portrait', durationSec: 9 },
@@ -163,9 +164,34 @@ describe('backfillMediaMetadata', () => {
 
     const result = await backfillMediaMetadata({ dryRun: true });
 
-    // One candidate hydrated, not two: the complete row never reaches the JS
-    // predicate, which is the whole point of the SQL arm.
-    expect(result.scanned).toBe(1);
+    expect(result.scanned).toBe(0);
+    expect(result.remoteOnly).toBe(1);
+    expect(result.reachedEnd).toBe(true);
+  });
+
+  /**
+   * The time budget and the cursor: a run stops after the page that crosses its
+   * budget, says where, and the next run resumes after that post.
+   */
+  it('stops at its time budget with a cursor, and resumes after it', async () => {
+    const first = await seedWithMedia([{ id: UUID_FILE_ID, type: 'video' }]);
+    const second = await seedWithMedia([{ id: `${UUID_FILE_ID}-b`, type: 'video' }]);
+    const [early, late] = [first, second].sort();
+    let clock = 0;
+    const now = () => {
+      clock += 2_000;
+      return clock;
+    };
+
+    const cut = await backfillMediaMetadata({ dryRun: true, batchSize: 1, maxSeconds: 1, now });
+    expect(cut.scanned).toBe(1);
+    expect(cut.reachedEnd).toBe(false);
+    expect(cut.resumeAfterPostId).toBe(early);
+
+    const rest = await backfillMediaMetadata({ dryRun: true, afterPostId: early });
+    expect(rest.scanned).toBe(1);
+    expect(rest.reachedEnd).toBe(true);
+    expect(rest.resumeAfterPostId).toBe(late);
   });
 
   /**
