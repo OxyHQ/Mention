@@ -310,9 +310,8 @@ struct StoryTextTool: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
-      // Back with the keyboard already down leaves the tool with the words kept, as Done; never the whole editor. On an inner
-      // view: on the root it would also draw a screen's back arrow.
-      top().onBack { handBack() }
+      // The phone's Back with the keyboard already down leaves the tool with the words kept, as Done; never the whole editor.
+      StorySystemBack(action: { handBack() }) { top() }
       // The words in the middle of what is left (a tap off them is Done, Instagram's), the size slider over the leading edge.
       ZStack {
         ZStack { words().layerAlignment(x: 0.5, y: 0.5) }

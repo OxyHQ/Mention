@@ -54,27 +54,22 @@ struct StoryClipCamera: View {
   @State private var song: StoryDraftLayer? = none
   /// The song picker is open.
   @State private var picking: Bool = false
+  /// A part is starting (the camera has not said it records yet) or the one recording is being stopped: a tap then waits for it.
+  @State private var starting: Bool = false
+  @State private var stopping: Bool = false
+  /// The shutter was let go or tapped again while the part was starting: it stops as soon as it records.
+  @State private var stopAsked: Bool = false
   @Environment(\.locale) private var locale
 
   // MARK: Recording
 
-  func record() {
-    if controller.isRecording || counting > 0 || !clipHasRoom(parts, limit: limit) { return }
-    Task {
-      if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
-        let _ = await Permissions.request(.microphone)
-      }
-      // With a song, the parts record no sound of their own: the song is the clip's.
-      if await controller.startRecording(audio: settings.recordSound && song == none) {
-        Haptics.impact(.medium)
-        speedsOpen = false
-        elapsed = 0.0
-      }
-    }
-  }
-
   func stopRecording() {
-    if !controller.isRecording { return }
+    if starting {
+      stopAsked = true
+      return
+    }
+    if stopping || !controller.isRecording { return }
+    stopping = true
     let pace = speed
     Task {
       if let video = await controller.stopRecording(), video.duration >= 0.2 {
@@ -86,15 +81,39 @@ struct StoryClipCamera: View {
         parts = parts + [part]
       }
       elapsed = 0.0
+      stopping = false
+    }
+  }
+
+  func record() {
+    if controller.isRecording || starting || stopping || counting > 0 || !clipHasRoom(parts, limit: limit) { return }
+    starting = true
+    stopAsked = false
+    Task {
+      if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
+        let _ = await Permissions.request(.microphone)
+      }
+      // With a song, the parts record no sound of their own: the song is the clip's.
+      let started = await controller.startRecording(audio: settings.recordSound && song == none)
+      starting = false
+      if started {
+        Haptics.impact(.medium)
+        speedsOpen = false
+        elapsed = 0.0
+      }
+      let asked = stopAsked
+      stopAsked = false
+      if started && asked { stopRecording() }
     }
   }
 
   /// A tap of the shutter: a part starts (after the timer's count, when it is on) or the one recording stops.
   func tap() {
-    if controller.isRecording {
+    if controller.isRecording || starting {
       stopRecording()
       return
     }
+    if stopping || counting > 0 { return }
     if timer == 0 {
       record()
       return

@@ -30,24 +30,26 @@ struct StoryCaptionTool: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .sm) {
-        Spacer()
-        Card {
-          Text(String(localized: "stories.create.done", defaultValue: "Done"))
-          .font(.lg)
-          .weight(.bold)
-          .foregroundStyle(.white)
-          .padding(.horizontal, .md)
-          .frame(height: STORY_TEXT_DONE)
+      // The phone's Back is Done too.
+      StorySystemBack(action: { handBack() }) {
+        HStack(alignment: .center, spacing: .sm) {
+          Spacer()
+          Card {
+            Text(String(localized: "stories.create.done", defaultValue: "Done"))
+            .font(.lg)
+            .weight(.bold)
+            .foregroundStyle(.white)
+            .padding(.horizontal, .md)
+            .frame(height: STORY_TEXT_DONE)
+          }
+          .style(.plain)
+          .label(String(localized: "stories.create.done", defaultValue: "Done"))
+          .onPress { handBack() }
         }
-        .style(.plain)
-        .label(String(localized: "stories.create.done", defaultValue: "Done"))
-        .onPress { handBack() }
+        .padding(.horizontal, .xs)
+        .padding(.top, insets.top)
+        .frame(width: .full)
       }
-      .padding(.horizontal, .xs)
-      .padding(.top, insets.top)
-      .frame(width: .full)
-      .onBack { handBack() }
       // Off the words a press is Done (Instagram's).
       ZStack {}.grow().frame(width: .full).onPress { handBack() }
       TextEditor($text, String(localized: "stories.create.addCaption", defaultValue: "Add a caption…"))

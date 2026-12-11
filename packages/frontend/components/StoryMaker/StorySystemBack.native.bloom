@@ -1,0 +1,14 @@
+// The phone's own Back (Android's button and gesture) for the story editor and its tools, which draw their Back themselves: the content
+// as it is, BACK running `action` while it is drawn. On an inner view, never a screen's root (there it would draw a screen's back
+// arrow too). The web has no such Back: `StorySystemBack.web.bloom` is the content alone, since a web `.onBack` draws a toolbar's Back,
+// and in the story's full-screen sheet a whole toolbar (that Back and the sheet's close) over the editor's own.
+
+public struct StorySystemBack: View {
+  let action: () -> Void
+  let content: View
+
+  public var body: some View {
+    // A box of its own to take BACK: a view value takes no `.onBack` on Android.
+    ZStack { content }.onBack { action() }
+  }
+}

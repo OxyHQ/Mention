@@ -224,9 +224,9 @@ struct StoryDrawTool: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
-      // The card where it lies in the editor, its brushes over it; the colours in the strip under it (Instagram's). Back leaves the
-      // brushes with what is drawn (Done), never the whole editor (on an inner view: on the root it would draw a back arrow too).
-      canvas().onBack { onDone(drawn) }
+      // The card where it lies in the editor, its brushes over it; the colours in the strip under it (Instagram's). The phone's Back
+      // leaves the brushes with what is drawn (Done), never the whole editor.
+      StorySystemBack(action: { onDone(drawn) }) { canvas() }
       if tool != "eraser" { palette() }
       Spacer()
     }

@@ -106,7 +106,8 @@ struct StoryLiveSetup: View {
           .foregroundStyle(.white)
           .textAlign("center")
           .background(.transparent)
-          .frame(width: .full)
+          // As wide as its words, centred by the row (the text tool's editor): a field the row's width keeps its words at its start.
+          .frame(width: .fit)
         }
         .frame(width: .full)
         VStack(alignment: .center, spacing: .xs) {

@@ -969,20 +969,20 @@ public struct StoryComposer: View {
     ZStack {
       // A picture or a video dropped onto the editor from the desktop is its ground (the web).
       FileDrop(onDrop: { files in dropped(files) }) {
-        VStack(alignment: .center, spacing: .none) {
-          // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
-          canvas().padding(.top, insets.top)
-          bottomBar()
-          Spacer()
+        // The phone's Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool).
+        StorySystemBack(action: { close() }) {
+          VStack(alignment: .center, spacing: .none) {
+            // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
+            canvas().padding(.top, insets.top)
+            bottomBar()
+            Spacer()
+          }
+          .frame(width: .full, height: .full)
+          .onLayout { size in
+            windowWidth = size.width
+            windowHeight = size.height
+          }
         }
-        .frame(width: .full, height: .full)
-        .onLayout { size in
-          windowWidth = size.width
-          windowHeight = size.height
-        }
-        // Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool). On an
-        // inner view: on the root it would also draw a screen's back arrow.
-        .onBack { close() }
       }
       if tool == .text {
         StoryTextTool(
