@@ -33,6 +33,9 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
+      # Where oxy's workflow checks Mention out, so bloom.json's paths reach the repositories it lays out beside it (Bloom, oxy,
+      # Gemies, Allo, whose engine it builds): the owner's tree, Mention/.worktrees/app (OxyHQ/oxy#2561).
+      checkout-path: Mention/.worktrees/app
       builder: bloom-native
       tag-prefix: android-native
       play-track: ${{ inputs.native-track || 'beta' }}
