@@ -8,6 +8,7 @@ import AskAlia
 import CommunityNotes
 import Core
 import Follows
+import OxyFollow
 import Home
 import Insights
 import Live
@@ -194,6 +195,9 @@ struct RootLayout: View {
     }
     // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
     .task(id: session.accountId ?? "") { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
+    // Who the reader follows, once per account (the original's `useSeedViewerFollowStatuses`): one read of their graph seeds Oxy's follow
+    // store, so every Follow button paints Following from its first frame, even where a screen's own word on it is stale.
+    .task(id: session.accountId ?? "") { await OxyFollows.shared.seedViewerGraph(session.account) }
     // What the post menu's rows read for the reader, once per account: their lanes ("Move to lane") and whether "Show less like this" is offered.
     .task(id: session.accountId ?? "") { await PostMenuState.shared.load(session.client(language: locale.identifier), signedIn: session.signedIn) }
     // The welcome gate (`WelcomeRedirectGate`): the reader's settings, once per account, and an account the server says has not been
