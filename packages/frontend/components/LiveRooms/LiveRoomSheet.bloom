@@ -30,13 +30,6 @@ let LIVE_DOCK_WIDTH = 500.0
 let LIVE_STREAM_COVER = 44.0
 let LIVE_STREAM_TRACK = 4.0
 
-/// The stream card's colours (`streamCardIconBox`'s green, the stop's red) and REC's red.
-public let liveStreamTokens = defineTokens(
-  {
-    color: { radioFill: "#E8F5E9", radio: "#2E7D32", stop: "#C62828", rec: "#FF0000" },
-  },
-)
-
 /// `formatClock`: `m:ss`, or `h:mm:ss` when the stream is an hour or longer.
 public func liveRoomClock(_ totalSeconds: Double, withHours: Bool) -> String {
   let s = Int(max(0.0, totalSeconds))
@@ -216,10 +209,10 @@ struct LiveStreamCard: View {
         if let cover = oxyImageURL(stream.image, variant: "thumb") {
           Image(cover).contentFit(.cover).frame(width: LIVE_STREAM_COVER, height: LIVE_STREAM_COVER).corner(.sm)
         } else {
-          ZStack { Icon(.radio).size(.md).foreground(liveStreamTokens.color.radio) }
+          ZStack { Icon(.radio).size(.md).foreground(.success) }
           .alignment(.center)
           .frame(width: LIVE_STREAM_COVER, height: LIVE_STREAM_COVER)
-          .background(liveStreamTokens.color.radioFill)
+          .background(.successSubtle)
           .corner(.sm)
         }
         VStack(alignment: .leading, spacing: "2xs") {
@@ -241,7 +234,7 @@ struct LiveStreamCard: View {
               .label(String(localized: "liveRooms.stream.skip", defaultValue: "Skip to next episode"))
               .onPress { skip() }
             }
-            Button(Icon(.closeCircleFill).foreground(liveStreamTokens.color.stop))
+            Button(Icon(.closeCircleFill).foreground(.error))
             .shape(.circle)
             .style(.plain)
             .size(.compact)
@@ -464,7 +457,7 @@ public struct LiveRoomSheet: View {
           } else {
             LiveHeaderBadge(text: String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED"), fill: .muted, dot: false)
           }
-          if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: liveStreamTokens.color.rec) }
+          if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: .error) }
           Text(liveRoomInRoom(connection().participants.count)).font(.sm).weight(.medium).foreground(.muted)
         },
       )

@@ -12,20 +12,6 @@ let LIVE_STAT_DISC = 36.0
 let LIVE_BREAKDOWN_DISC = 32.0
 let LIVE_COVER_HEIGHT = 100.0
 
-/// The Insights numbers' colours (`#FF9800` Peak, `#4CAF50` Total Joined, `#9C27B0` Duration) and their 10% discs.
-public let liveInsightsTokens = defineTokens(
-  {
-    color: {
-      peak: "#FF9800",
-      peakFill: "#FF98001A",
-      joined: "#4CAF50",
-      joinedFill: "#4CAF501A",
-      duration: "#9C27B0",
-      durationFill: "#9C27B01A",
-    },
-  },
-)
-
 /// `formatDuration`: how long the room has been live at `now` (`1h 5m`, `5m 3s`, `42s`), `—` before it started.
 public func liveRoomDuration(_ startedAt: String?, now: Date) -> String {
   guard let iso = startedAt, let start = Date.parse(iso8601: iso) else { return "—" }
@@ -123,18 +109,18 @@ public struct LiveInsightsPanel: View {
           VStack(alignment: .leading, spacing: "10") {
             HStack(alignment: .start, spacing: "10") {
               LiveStatCard(glyph: .group, label: String(localized: "liveRooms.insights.current", defaultValue: "Current"), value: "\(people.count)", tone: .primary, fill: .primarySubtle).grow().shrink(.normal)
-              LiveStatCard(glyph: .lineChart, label: String(localized: "liveRooms.insights.peak", defaultValue: "Peak"), value: peak, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill).grow().shrink(.normal)
+              LiveStatCard(glyph: .lineChart, label: String(localized: "liveRooms.insights.peak", defaultValue: "Peak"), value: peak, tone: .warning, fill: .warningSubtle).grow().shrink(.normal)
             }
             HStack(alignment: .start, spacing: "10") {
-              LiveStatCard(glyph: .userAdd, label: String(localized: "liveRooms.insights.totalJoined", defaultValue: "Total Joined"), value: joined, tone: liveInsightsTokens.color.joined, fill: liveInsightsTokens.color.joinedFill)
+              LiveStatCard(glyph: .userAdd, label: String(localized: "liveRooms.insights.totalJoined", defaultValue: "Total Joined"), value: joined, tone: .success, fill: .successSubtle)
               .grow()
               .shrink(.normal)
               LiveStatCard(
                 glyph: .time,
                 label: String(localized: "search.videoFilters.duration", defaultValue: "Duration"),
                 value: liveRoomDuration(room?.startedAt, now: Date.now),
-                tone: liveInsightsTokens.color.duration,
-                fill: liveInsightsTokens.color.durationFill,
+                tone: .tertiary,
+                fill: .tertiarySubtle,
               )
               .grow()
               .shrink(.normal)
@@ -143,7 +129,7 @@ public struct LiveInsightsPanel: View {
           VStack(alignment: .leading, spacing: .sm) {
             livePanelSection(String(localized: "liveRooms.insights.breakdown", defaultValue: "Breakdown"))
             LiveBreakdownRow(glyph: .mic, label: String(localized: "liveRooms.speakers", defaultValue: "Speakers"), value: speakers, tone: .primary, fill: .primarySubtle)
-            LiveBreakdownRow(glyph: .headphone, label: String(localized: "liveRooms.listeners", defaultValue: "Listeners"), value: listeners, tone: liveInsightsTokens.color.peak, fill: liveInsightsTokens.color.peakFill)
+            LiveBreakdownRow(glyph: .headphone, label: String(localized: "liveRooms.listeners", defaultValue: "Listeners"), value: listeners, tone: .warning, fill: .warningSubtle)
           }
           .padding(.top, .xl)
           if let tags = room?.tags, !tags.isEmpty {
@@ -543,7 +529,7 @@ public struct LiveSettingsPanel: View {
         if session.room?.status == "live" {
           HStack(alignment: .center, spacing: "14") {
             if recording {
-              Icon(.checkboxBlankCircle).size("22").foreground(liveStreamTokens.color.rec)
+              Icon(.checkboxBlankCircle).size("22").foreground(.error)
             } else {
               Icon(.checkboxBlankCircleLine).size("22").foreground(.foreground)
             }
