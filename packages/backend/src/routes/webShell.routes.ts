@@ -95,7 +95,7 @@ import {
   appEntityExists,
 } from '../services/webshell/appEntityPages';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
-import type { PrerenderListPost } from '../services/webshell/prerender';
+import { dominantLanguage, type PrerenderListPost } from '../services/webshell/prerender';
 import {
   type ProfileFrameSource,
   type ProfilePalettes,
@@ -370,6 +370,7 @@ async function styledProfileFrame(
     html: renderPrerenderProfile(page, canonicalProfilePath(profile), posts),
     css: profileFrameCss(palette),
     imageFirst: Boolean(page.banner),
+    lang: dominantLanguage(posts),
   };
 }
 
@@ -393,6 +394,7 @@ function plainAccountFrame(
         posts,
       }),
     ),
+    lang: dominantLanguage(posts),
   };
 }
 
@@ -752,17 +754,28 @@ interface FirstFrame {
   noscript?: string;
   /** Let the frame's image go before the app's boot downloads (`deprioritizeAppBoot`). */
   imageFirst?: boolean;
+  /**
+   * The language most of the frame's posts are written in (`dominantLanguage`): the page's `lang`
+   * and `og:locale` when the card says none of its own (a profile, a hashtag).
+   */
+  lang?: string;
+}
+
+/** The card with the frame's language when it says none of its own. */
+function withFrameLanguage(og: OgData | null, layer: FirstFrame | null): OgData | null {
+  return og && !og.lang && layer?.lang ? { ...og, lang: layer.lang } : og;
 }
 
 /** Serve the shell with head hints + optional OG injected, overriding the API no-store default. */
 async function serveShell(
   res: Response,
-  og: OgData | null,
+  card: OgData | null,
   status = 200,
   bootstrap?: ShellBootstrap,
   cacheControl: string = ENTITY_PREVIEW_CACHE,
   layer: FirstFrame | null = null,
 ): Promise<void> {
+  const og = status === 200 ? withFrameLanguage(card, layer) : card;
   if (wantsDocumentParts(res.req)) {
     serveDocumentParts(res, og, status, bootstrap, cacheControl, layer);
     return;
@@ -1404,6 +1417,7 @@ router.get(
                 hashtagContent({ tag, posts: list.posts, related: list.related }),
                 { landing: true },
               ),
+              lang: dominantLanguage(list.posts),
             }
           : null,
       );
