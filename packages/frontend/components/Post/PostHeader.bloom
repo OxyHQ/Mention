@@ -125,8 +125,10 @@ struct PostNameLine: View, Equatable {
           // The focal post: the name and its marks over the handle.
           VStack(alignment: .leading, spacing: .none) {
             ProfileHoverCard(username: preview) { UserName(author: author, onPress: onName) }
-            ProfileHoverCard(username: preview) {
-              Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
+            if author.named && !author.handle.isEmpty {
+              ProfileHoverCard(username: preview) {
+                Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
+              }
             }
           }
           .shrink(.normal)
@@ -134,11 +136,14 @@ struct PostNameLine: View, Equatable {
           // `flex-row items-end flex-shrink`: the handle gives way first (after a no-break space), then the name.
           HStack(alignment: .bottom, spacing: .none) {
             ProfileHoverCard(username: preview) { UserName(author: author, onPress: nameOpens ? onName : none) }.shrink(.normal)
-            Text("\u{00A0}").font(.md).leading(.close).lineLimit(1).shrink(.never)
-            ProfileHoverCard(username: preview) {
-              Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
+            // The handle only after a name of the account's own (PostHeader's `hasDisplayName`): without one the name is the @handle.
+            if author.named && !author.handle.isEmpty {
+              Text("\u{00A0}").font(.md).leading(.close).lineLimit(1).shrink(.never)
+              ProfileHoverCard(username: preview) {
+                Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
+              }
+              .shrink(.first)
             }
-            .shrink(.first)
           }
           .shrink(.normal)
         }

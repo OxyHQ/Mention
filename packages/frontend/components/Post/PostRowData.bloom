@@ -23,16 +23,34 @@ func itemRenderURL(_ ref: String?, variant: String) -> String? {
 
 /// `displayNameOrHandle`: the structured name, else the handle.
 public func postUserName(_ user: PostUser) -> String {
+  let own = postUserOwnName(user)
+  return own.isEmpty ? (user.username ?? "") : own
+}
+
+/// The account's own name (its display, full or first name), trimmed; empty when it has none.
+func postUserOwnName(_ user: PostUser) -> String {
   let named = user.name.displayName ?? user.name.full ?? user.name.first ?? ""
-  let trimmed = named.trimmingStart().trimmingEnd()
-  return trimmed.isEmpty ? (user.username ?? "") : trimmed
+  return named.trimmingStart().trimmingEnd()
+}
+
+/// The name a post's author is shown by (PostItem's `displayNameOrHandle(name.displayName, "@handle")`): the structured name,
+/// else `@handle`. The bare handle stays `postUserName`'s, the social-proof line's.
+public func postAuthorName(_ user: PostUser) -> String {
+  let own = postUserOwnName(user)
+  if !own.isEmpty { return own }
+  let handle = user.username ?? ""
+  return handle.isEmpty ? "" : "@\(handle)"
 }
 
 /// A post's author as the name line draws it.
 struct ItemAuthor: Equatable {
   /// The Oxy account's id: what the reputation check is asked about.
   var id: String = ""
+  /// The name, or `@handle` when the account has none (PostHeader's `hasDisplayName`).
   let name: String
+  /// The account has a name of its own: the @handle follows it. Without one the name is the `@handle` and the handle is not
+  /// said twice.
+  var named: Bool = true
   /// The handle without its `@`.
   let handle: String
   /// The avatar at the row's rendition; none for Bloom's default avatar.
@@ -49,7 +67,8 @@ func itemAuthor(_ user: PostUser) -> ItemAuthor {
   let federated = user.isFederated ?? false
   return ItemAuthor(
     id: user.id,
-    name: postUserName(user),
+    name: postAuthorName(user),
+    named: !postUserOwnName(user).isEmpty,
     handle: user.username ?? "",
     avatar: itemRenderURL(user.avatar, variant: "w96"),
     isFederated: federated,
