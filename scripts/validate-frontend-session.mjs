@@ -23,7 +23,7 @@
  * - `anonymous-client`: `mentionPublicClient(`, `oxyPublicClient(` and
  *   `syraPublicClient(` are called only where the clients are defined or wrapped
  *   (the session, `lib/Core/MentionAPI.bloom`, the environment keys' defaults in
- *   `components/Profile/ProfileSource.bloom`) and in tests; an `HTTPClient` on
+ *   `components/Profile/ProfileSource.bloom`), by the home-screen widgets' public reads (`widgets/`) and in tests; an `HTTPClient` on
  *   Mention's, Oxy's or Syra's base URL is built only in `MentionAPI.bloom`.
  * - `gate-unused`: the gate exists and screens use it (a floor, so deleting the
  *   gate and its callers does not pass as clean).
@@ -62,6 +62,9 @@ const MINIMUM_FILES = 200;
 const MINIMUM_GATE_CALLERS = 8;
 
 const isTest = (path) => path.endsWith('.test.bloom');
+// The home-screen widgets' public reads (Explore's posts, the trends): a widget draws outside the app, from data
+// anyone may read, with no session to ask.
+const WIDGETS = `${FRONTEND}/widgets/`;
 
 const RULES = [
   {
@@ -93,7 +96,12 @@ const RULES = [
   {
     id: 'anonymous-client',
     pattern: /\b(?:mention|oxy|syra)PublicClient\(/g,
-    allowed: (path) => path === SESSION || path === API || path === PROFILE_SOURCE || isTest(path),
+    allowed: (path) =>
+      path === SESSION ||
+      path === API ||
+      path === PROFILE_SOURCE ||
+      path.startsWith(WIDGETS) ||
+      isTest(path),
     message:
       "a public client: use the session's (\\.profileClient, \\.profileOxyClient, MentionSession.syraClient)",
   },
