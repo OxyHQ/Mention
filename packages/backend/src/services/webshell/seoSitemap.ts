@@ -65,6 +65,7 @@ import {
 } from './indexNow';
 import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
 import { CANONICAL_VIDEO_KIND, embedUrl, videoPagePath } from './videoPage';
+import { CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
 import {
@@ -858,12 +859,13 @@ async function buildPostSitemaps(
 }
 
 /**
- * A wide video, as the watch page picks the one it plays (`isLandscapeVideo`):
- * wider than tall by its stored ratio or size, or said landscape when neither
- * is known. A tall-only post has no video on its watch page, so none here.
+ * A video the watch page plays, as it picks one (`isClipsVideo`, negated): less
+ * than {@link CLIPS_MIN_HEIGHT_TO_WIDTH} as tall as it is wide by its stored
+ * ratio or size, or labelled landscape or square when neither is known. A
+ * tall-only post has no video on its watch page, so none here.
  */
 const WIDE_VIDEO = sql.raw(
-  `(case when pm.aspect_ratio > 0 then pm.aspect_ratio > 1 when pm.width > 0 and pm.height > 0 then pm.width > pm.height else pm.orientation = 'landscape' end)`,
+  `(case when pm.aspect_ratio > 0 then 1.0 / pm.aspect_ratio < ${CLIPS_MIN_HEIGHT_TO_WIDTH} when pm.width > 0 and pm.height > 0 then pm.height::float8 / pm.width < ${CLIPS_MIN_HEIGHT_TO_WIDTH} else coalesce(pm.orientation in ('landscape', 'square'), false) end)`,
 );
 
 /** A post's video as the video sitemap lists it, or nothing when it has no playable file. */

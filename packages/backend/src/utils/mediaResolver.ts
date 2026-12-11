@@ -1,4 +1,5 @@
 import {
+  isGifLikeMedia,
   type MediaCaption,
   type MediaItem,
   MEDIA_VARIANT_THUMB,
@@ -476,7 +477,9 @@ function resolveCaptions(fileId: string, captions: MediaCaption[] | undefined): 
  * so the next field added has to be a decision. `processing` was one: a native
  * video with no `hlsReadyAt` whose post (`options.createdAt`) is still inside
  * the enrich job's retry window says so, so a client can tell a ladder being
- * made from one that never will be (see `MediaItem.processing`).
+ * made from one that never will be (see `MediaItem.processing`). `gifLike` was
+ * another: derived from `sizeBytes`, `mime` and the geometry, it goes on the wire
+ * as a verdict while the facts it reads stay off it.
  */
 export function resolveMediaItems(
   items: MediaItem[] | undefined | null,
@@ -502,6 +505,11 @@ export function resolveMediaItems(
       // absent so the field stays off items that have no alt text.
       const altField = item.alt ? { alt: item.alt } : {};
       const geometry = persistedGeometry(item);
+      // A GIF-like video says so (`MediaItem.gifLike`): the app plays it inline
+      // like a GIF and opens neither Watch nor Clips for it. Decided here, from
+      // the stored facts (duration, size, bitrate, MIME type) that stay
+      // server-side, so the app holds no copy of the rule.
+      const gifLikeField = item.type === 'video' && isGifLikeMedia(item) ? { gifLike: true } : {};
 
       if (item.type === 'video' && !fileId) {
         // FEDERATED video. `resolved.thumbUrl` is the proxied VIDEO asking for an
@@ -518,6 +526,7 @@ export function resolveMediaItems(
           url: resolved.url || undefined,
           thumbUrl: resolved.posterUrl,
           posterUrl: resolved.posterUrl,
+          ...gifLikeField,
         };
       }
 
@@ -579,6 +588,7 @@ export function resolveMediaItems(
               ? { processing: true }
               : {}),
             ...(captions.length > 0 ? { captions } : {}),
+            ...gifLikeField,
           };
         } catch (error) {
           logger.warn(
@@ -614,6 +624,7 @@ export function resolveMediaItems(
         thumbUrl: resolved.thumbUrl,
         posterUrl: resolved.posterUrl,
         fullUrl: resolved.fullUrl,
+        ...gifLikeField,
       };
     });
 }

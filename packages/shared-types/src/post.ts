@@ -222,6 +222,14 @@ export interface MediaItem {
    */
   processing?: boolean;
   /**
+   * True for a GIF-like video (`isGifLikeMedia` in `videoKind.ts`: shorter than
+   * 10 s, tiny, near-silent bitrate, an animated image turned video, or no audio
+   * track): the app plays it inline like a GIF (muted, looping) and its tap opens
+   * neither Watch nor Clips. Set by `utils/mediaResolver.ts` on the wire, never
+   * stored; absent for every other item.
+   */
+  gifLike?: boolean;
+  /**
    * A native video's caption tracks, one WebVTT file per language, from Oxy
    * (`POST /assets/service/by-ids` reports them; the owner uploads them, or
    * speech-to-text writes them, `auto`).

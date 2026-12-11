@@ -700,6 +700,50 @@ describe('resolveMediaItems — processing', () => {
   });
 });
 
+/**
+ * `gifLike: true` is the backend's verdict on a GIF-like video
+ * (`isGifLikeMedia`): the app plays it inline like a GIF and opens neither Watch
+ * nor Clips for it. The facts it reads (`sizeBytes`, `mime`) stay off the wire.
+ */
+describe('resolveMediaItems — gifLike', () => {
+  const REAL = { width: 1920, height: 1080, durationSec: 30, sizeBytes: 12_000_000 };
+
+  it('marks a short native video and a short federated one, and keeps the facts server-side', () => {
+    const [native, federated] = resolveMediaItems([
+      { id: 'video-file', type: 'video', ...REAL, durationSec: 4, mime: 'video/mp4' },
+      { id: 'https://external.test/v.mp4', type: 'video', ...REAL, durationSec: 4 },
+    ]);
+
+    expect(native.gifLike).toBe(true);
+    expect(federated.gifLike).toBe(true);
+    expect(native).not.toHaveProperty('sizeBytes');
+    expect(native).not.toHaveProperty('mime');
+  });
+
+  it('marks an animated image turned video and a tiny one', () => {
+    const [converted, tiny] = resolveMediaItems([
+      { id: 'converted', type: 'video', ...REAL, mime: 'image/gif' },
+      { id: 'tiny', type: 'video', ...REAL, width: 240, height: 240 },
+    ]);
+
+    expect(converted.gifLike).toBe(true);
+    expect(tiny.gifLike).toBe(true);
+  });
+
+  it('leaves a real video, an unprobed one, a picture and a GIF unmarked', () => {
+    const items = resolveMediaItems([
+      { id: 'video-file', type: 'video', ...REAL },
+      { id: 'unprobed', type: 'video' },
+      { id: 'img-file', type: 'image', ...REAL, durationSec: undefined, width: 100, height: 100 },
+      // A GIF is a GIF already: the app knows it by its type.
+      { id: 'gif-file', type: 'gif' },
+    ]);
+
+    expect(items).toHaveLength(4);
+    for (const item of items) expect(item).not.toHaveProperty('gifLike');
+  });
+});
+
 describe('MEDIA_HLS_PROCESSING_WINDOW_MS', () => {
   // BullMQ's exponential backoff waits base × 2^(n−1) before retry n.
   const lastAttemptAfterMs = Array.from(

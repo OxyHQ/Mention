@@ -23,6 +23,9 @@ export * from './interaction';
 // Media types
 export * from './media';
 
+// Where a video opens (Clips or Watch) and whether it is GIF-like
+export * from './videoKind';
+
 // Notification types
 export * from './notification';
 
