@@ -36,9 +36,9 @@ test("a person's presence room is joined with subscribePresence and left with un
   #expect(room.leave == "unsubscribePresence")
   #expect(JSON.stringify(room.payload) == "\"u1\"")
   let live = MentionLive()
-  #expect(await !live.online("u1"))
+  #expect(!(await live.online("u1")))
   await live.presenceChanged(JSON.parse("{\"userId\":\"u1\",\"online\":true}"))
   #expect(await live.online("u1"))
   await live.presenceChanged(JSON.parse("{\"userId\":\"u1\",\"online\":false}"))
-  #expect(await !live.online("u1"))
+  #expect(!(await live.online("u1")))
 }
