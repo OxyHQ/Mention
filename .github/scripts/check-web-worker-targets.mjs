@@ -1,13 +1,12 @@
 /**
  * The web Worker owns its name and its hostname.
  *
- * `deploy/web/wrangler.toml` is the Bloom web app (`mention-web`), served at `beta.mention.org` and
- * later at `mention.org`. `wrangler deploy` replaces whatever Worker has the configured name and
- * claims whatever custom domain is configured, with no error from Cloudflare, so a config that named
- * another Worker or host would overwrite it. Static: it reads the file the deploy workflow deploys from.
- *
- * The host is the only line meant to change when the app leaves the beta: it may be
- * `beta.mention.org` or `mention.org`.
+ * `deploy/web/wrangler.toml` is the Bloom web app's beta (`mention-web`, the custom domain
+ * `beta.mention.org`, deploy-web-beta.yml); `deploy/web/wrangler.production.toml` is the same app on
+ * `mention.org` (`mention-web-production`, a zone route in front of the apex's DNS record,
+ * deploy-web.yml). `wrangler deploy` replaces whatever Worker has the configured name and claims
+ * whatever route or custom domain is configured, with no error from Cloudflare, so a config that named
+ * another Worker or host would overwrite it. Static: it reads the files the deploy workflows deploy from.
  */
 
 import { readFileSync } from 'node:fs';
@@ -16,7 +15,13 @@ const EXPECTED = [
   {
     file: 'deploy/web/wrangler.toml',
     name: 'mention-web',
-    hosts: ['beta.mention.org', 'mention.org'],
+    hosts: ['beta.mention.org'],
+  },
+  {
+    file: 'deploy/web/wrangler.production.toml',
+    name: 'mention-web-production',
+    routes: ['mention.org/*'],
+    zone: 'mention.org',
   },
 ];
 
@@ -31,7 +36,7 @@ function significantLines(text) {
 const failures = [];
 const claimed = new Map();
 
-for (const { file, name, routes, hosts } of EXPECTED) {
+for (const { file, name, routes, hosts, zone } of EXPECTED) {
   const lines = significantLines(readFileSync(file, 'utf8'));
   const names = lines
     .map((line) => /^name\s*=\s*"([^"]*)"$/.exec(line)?.[1])
@@ -54,7 +59,15 @@ for (const { file, name, routes, hosts } of EXPECTED) {
     );
   }
   const customDomains = lines.filter((line) => /^custom_domain\s*=\s*true$/.test(line)).length;
-  if (customDomains !== patterns.length) {
+  if (zone) {
+    // Zone routes in front of the host's own DNS record: none is a custom domain, each names the zone.
+    const zones = lines.filter((line) => line === `zone_name = "${zone}"`).length;
+    if (customDomains !== 0 || zones !== patterns.length) {
+      failures.push(
+        `${file}: every route must be a zone route of ${zone} (zone_name), not a custom domain.`,
+      );
+    }
+  } else if (customDomains !== patterns.length) {
     failures.push(
       `${file}: ${customDomains} of ${patterns.length} routes are custom domains; every route must be.`,
     );

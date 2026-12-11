@@ -218,8 +218,9 @@ jobs:
 
       # Runtime secrets are NOT in GitHub. SSM Parameter Store (/oxy/mention/*
       # and /oxy/mention-mcp/*, SecureString) is their single source of truth:
-      # the task definition reads them at task start, and nothing in this
-      # workflow writes one. Setting or rotating a value is
+      # the task definition reads them at task start, and this workflow writes
+      # none but one: BLOOM_EDGE_KEY, created once when missing (never
+      # overwritten) by ensure-bloom-edge-key.sh below. Setting or rotating a value is
       # `aws ssm put-parameter --overwrite` by its owner (oxy-infra
       # docs/runbooks/46-app-secrets-in-ssm.md), never a repo secret. Until
       # 2026-10-10 a step here copied GitHub repo secrets into SSM on every
@@ -242,6 +243,12 @@ jobs:
       - name: Tag the released image
         if: steps.current_release.outputs.current == 'true'
         run: bash .github/scripts/tag-ecr-image.sh "oxy/$APP" "${{ steps.build.outputs.digest }}" "$DEPLOY_SHA" "deployed-$DEPLOY_SHA"
+
+      # BLOOM_EDGE_KEY (below) is created here when SSM does not have it yet: create-only, from the runner's
+      # CSPRNG, never printed (ensure-bloom-edge-key.sh). It must exist before the task definition names it.
+      - name: Ensure the Bloom edge key exists in SSM
+        if: steps.current_release.outputs.current == 'true'
+        run: bash .github/scripts/ensure-bloom-edge-key.sh
 
       - name: Register immutable task definition and deploy
         if: steps.current_release.outputs.current == 'true'
@@ -308,6 +315,10 @@ jobs:
           # (Bing, Yandex, Naver, Seznam), served at https://mention.org/<key>.txt.
           # Public by design once served; kept in SSM like the rest. Written
           # 2026-11-30 (32 hex chars) before this line was. Unset, IndexNow is off.
+          #
+          # BLOOM_EDGE_KEY: shared with the Bloom web app's edge Worker (deploy-web.yml puts the same
+          # value on it), so the backend trusts the reader's address and the edge's bot verdict only
+          # from that Worker (middleware/bloomEdgeIdentity.ts). The step above creates it when missing.
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
@@ -316,7 +327,8 @@ jobs:
              "META_GRAPH_ACCESS_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_GRAPH_ACCESS_TOKEN",
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
              "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
-             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY"}
+             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY",
+             "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY"}
           # Provider credentials never enter this task, and neither does a
           # routing input: Mention asks Kaana for the `instant` power level, a
           # code constant (utils/inference.ts), and Oxy's grant decides the rest.

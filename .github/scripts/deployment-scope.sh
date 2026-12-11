@@ -49,6 +49,7 @@ for path in "${changed_paths[@]}"; do
     backend:.github/scripts/release-provenance.sh | \
     backend:.github/scripts/merge-queue-verified.sh | \
     backend:.github/scripts/smoke-mention.sh | \
+    backend:.github/scripts/ensure-bloom-edge-key.sh | \
     mcp:packages/mcp/* | \
     mcp:packages/shared-types/* | \
     mcp:.github/scripts/deploy-ecs-image.sh | \
@@ -70,6 +71,7 @@ for path in "${changed_paths[@]}"; do
     web:packages/shared-types/* | \
     web:deploy/web/* | \
     web:.github/workflows/deploy-web.yml | \
+    web:.github/scripts/ensure-bloom-edge-key.sh | \
     web:.github/scripts/require-current-main.sh | \
     web:.github/scripts/deployment-scope.sh)
       deploy=true

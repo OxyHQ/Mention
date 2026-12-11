@@ -1,19 +1,25 @@
 name: Deploy Web (Bloom)
 
-# DRAFT, NOT MERGEABLE until its prerequisites are met (the draft PR lists them): the Bloom web app on
-# main with a `bloom.json` package that builds on a clean checkout, a published Bloom compiler and Bloom's
-# `bloom-ui` (AppShell, Deck, Sidebar) on its main, oxy's `bloom-android` package on oxy's main, and the
-# API's CORS list admitting `https://beta.mention.org`. Until then the two pins below are placeholders
-# and the first step of the release job fails on purpose.
+# Releases the Mention web app, pure Bloom (`packages/frontend`, `bloom build web --renderer dom --release`), to
+# https://mention.org: the Worker `mention-web-production` of `deploy/web/wrangler.production.toml`, a zone route in
+# front of the apex's DNS record. The beta (`deploy-web-beta.yml`, `mention-web` on beta.mention.org) is another
+# Worker, so neither ever touches the other.
 #
-# Releases the new Mention web app, pure Bloom (`App`, app/_layout.web.bloom) built with
-# `bloom build web --renderer dom`, to the Worker `mention-web` (`deploy/web/wrangler.toml`): today
-# `beta.mention.org`, later `mention.org`, by the one route line of that file. It is not
-# `deploy-frontends.yml`, which releases the Expo export through `shell.mention.earth` and stays as it is.
+# Admission as every production release here: CI green on main for this exact commit (a `workflow_run` of CI, or a
+# manual run that names the SHA and its CI run), and the commit still on main. The API is production's.
 #
-# Same admission as `deploy-frontends.yml`: CI green on main for this exact commit (a `workflow_run`
-# of CI, or a manual run that names the SHA and its CI run), and the commit still on main. The API is
-# production's: only the frontend is new.
+# What it builds with is what the beta builds with: the app at the released commit and the repositories
+# `packages/frontend/bloom.json` reads by path, laid out as the owner's tree (Mention/.worktrees/app, Bloom, oxy,
+# Gemies, Allo, and the link Mention/.worktrees/oxy), each at the head of the line below at that moment. The compiler
+# is built FROM SOURCE at that Bloom commit (cached by it). The job summary records the five SHAs. Nothing is uploaded
+# unless the Worker targets are Mention's own and the app checks, passes its tests and builds.
+#
+# Rollback (the launch pull request says it in full): take the Worker's route off mention.org (Cloudflare dashboard,
+# Workers Routes, or `wrangler delete --name mention-web-production`) and mention.org is answered again by its DNS
+# record, the backend's `apexFrontendProxy` and the Expo shell Worker `mention-frontend`, which stay deployed for that.
+#
+# `vars.BLOOM_WEB_DEPLOY` is the switch: nothing releases until that repository variable is `true`, so merging this
+# file cannot deploy by itself. `vars.OXY_1519_ROLLOUT_HOLD` holds it like every other frontend rollout.
 
 on:
   workflow_dispatch:
@@ -37,21 +43,19 @@ permissions:
 env:
   BUN_VERSION: '1.4.4'
   DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-  # One pin for Bloom: the release of `@oxy.so/bloom-language-compiler` (npm; its platform package carries
-  # the prebuilt `bloomc`). The checkout of OxyHQ/Bloom below is the tag Bloom's release writes for that
-  # version, so the compiler and the `bloom-ui` package the app reads by path are the same release. It must
-  # be the first version with `build web --renderer dom`, the DOM app needs, and `bloom-ui`
-  # with AppShell, Deck and Sidebar (1.23.0 on npm predates both).
-  BLOOM_COMPILER_VERSION: 2.0.0
-  # The oxy checkout `bloom.json` reads by path (`../../../oxy`: OxyCore and OxyHost), as a commit of
-  # OxyHQ/oxy's main that has `packages/core/bloom-android`.
-  OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-android
+  # The compiler's pinned toolchain, as Bloom's own CI pins it (language-compiler-binaries.yml).
+  RUST_TOOLCHAIN: 1.99.0
   WRANGLER_VERSION: '4.130.0'
+  AWS_REGION: us-west-2
+  # The line of each repository `bloom.json` reads by path. Bloom has only `main`; oxy's Bloom packages are on its
+  # `main`; Gemies' and Allo's SDK Bloom packages are on their `bloom` until each of them moves to `main`.
+  BLOOM_REF: main
+  OXY_REF: main
+  GEMIES_REF: bloom
+  ALLO_REF: bloom
 
 jobs:
   scope:
-    # `vars.BLOOM_WEB_DEPLOY` is the switch: nothing releases until the owner sets that repository variable
-    # to `true`, so merging this file cannot deploy by itself.
     if: >-
       vars.BLOOM_WEB_DEPLOY == 'true' && vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -83,15 +87,15 @@ jobs:
           EXPECTED_CI_WORKFLOW: .github/workflows/ci.yml
           OXY_1519_ROLLOUT_HOLD: ${{ vars.OXY_1519_ROLLOUT_HOLD }}
         run: python3 .github/scripts/verify-manual-frontend.py
-      # A commit is released while it is ON main, not only while it is main's head (the monotonic rule of
-      # the production release): the beta only ever serves a commit CI passed, and a newer one replaces it.
+      # A commit is released while it is ON main, not only while it is main's head: production only ever serves a
+      # commit CI passed, and a newer one replaces it.
       - name: Skip a commit that is not on main
         id: current
         env:
           STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
-      # The scope diff runs from the `deployed/web` marker to the candidate, so it needs the tags and the
-      # history that connects them (same step and condition as deploy-frontends.yml).
+      # The scope diff runs from the `deployed/web` marker to the candidate, so it needs the tags and the history
+      # that connects them.
       - name: Fetch the history and markers the scope diff needs
         if: steps.current.outputs.current == 'true'
         run: |
@@ -108,94 +112,204 @@ jobs:
   deploy-web:
     needs: scope
     if: needs.scope.outputs.deploy == 'true'
-    # One Worker upload at a time; never cancelled mid-upload, and a later release queues behind it.
+    # One upload to the production Worker at a time; never cancelled mid-upload, a later release queues behind it.
     concurrency:
-      group: deploy-mention-web
+      group: deploy-mention-web-production
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
+      # AWS (OIDC) for the edge key in SSM.
+      id-token: write
     outputs:
       # 'true' only when the LAST stale-release guard passed, i.e. this job went on to deploy.
       released: ${{ steps.current.outputs.current }}
     steps:
-      - name: Refuse to build against unpinned prerequisites
-        run: |
-          set -euo pipefail
-          for pin in "$BLOOM_COMPILER_VERSION" "$OXY_SHA"; do
-            if [[ "$pin" == PIN-ME-* ]]; then
-              echo "::error::A prerequisite of this workflow is not pinned yet ($pin)."
-              exit 1
-            fi
-          done
-      # `bloom.json` reads Bloom's `bloom-ui` and oxy by path from `packages/frontend`
-      # (`../../../Bloom`, `../../../oxy`), so the three checkouts are siblings of one directory.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ env.DEPLOY_SHA }}
-          path: Mention
+          path: Mention/.worktrees/app
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Bloom
-          ref: refs/tags/@oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }}
+          ref: ${{ env.BLOOM_REF }}
           path: Bloom
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/oxy
-          ref: ${{ env.OXY_SHA }}
+          ref: ${{ env.OXY_REF }}
           path: oxy
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Gemies
+          ref: ${{ env.GEMIES_REF }}
+          path: Gemies
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Allo
+          ref: ${{ env.ALLO_REF }}
+          path: Allo
+          persist-credentials: false
+      - name: Lay out the owner's tree and record what is built
+        id: sources
+        run: |
+          set -euo pipefail
+          ln -s ../../oxy Mention/.worktrees/oxy
+          bloom_sha="$(git -C Bloom rev-parse HEAD)"
+          echo "bloom=$bloom_sha" >>"$GITHUB_OUTPUT"
+          {
+            echo "### Mention web (mention.org)"
+            echo
+            echo "| repository | line | commit |"
+            echo "| --- | --- | --- |"
+            echo "| OxyHQ/Mention | main | \`$DEPLOY_SHA\` |"
+            echo "| OxyHQ/Bloom | $BLOOM_REF | \`$bloom_sha\` |"
+            echo "| OxyHQ/oxy | $OXY_REF | \`$(git -C oxy rev-parse HEAD)\` |"
+            echo "| OxyHQ/Gemies | $GEMIES_REF | \`$(git -C Gemies rev-parse HEAD)\` |"
+            echo "| OxyHQ/Allo | $ALLO_REF | \`$(git -C Allo rev-parse HEAD)\` |"
+          } >>"$GITHUB_STEP_SUMMARY"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      # The compiler is run from npm at the pinned version (`bunx`: npm would read the workspace's bun-style
-      # `overrides` and refuse); nothing is installed in the repository and no Rust is built. `--release` is what puts https://api.mention.org in the page (`MentionCore/MentionAPI.bloom`:
-      # a debug build reads the backend's localhost port).
+      # The compiler binaries of this exact Bloom commit (the same cache key as the beta's); a hit skips cargo.
+      - name: Restore the compiler of this Bloom commit
+        id: bloom-bin
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      - name: Restore cargo's cache
+        id: cargo-cache
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Bloom/target
+          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
+          restore-keys: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+      - name: Build the Bloom compiler from source
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        working-directory: Bloom
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build -p bloomc --bins --locked --release
+          mkdir -p "$RUNNER_TEMP/bloom-bin"
+          install -m 755 target/release/bloom target/release/bloomc "$RUNNER_TEMP/bloom-bin/"
+      - name: Save cargo's cache
+        if: steps.bloom-bin.outputs.cache-hit != 'true' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Bloom/target
+          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
+      - name: Save the compiler of this Bloom commit
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      - name: Put the compiler on PATH
+        run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+      # The gate: nothing is uploaded unless the targets are Mention's own Workers and the app checks, passes its
+      # tests and builds.
+      - name: Check the Worker targets
+        working-directory: Mention/.worktrees/app
+        run: node .github/scripts/check-web-worker-targets.mjs
+      - name: Check the app for the web
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bloom check --platform web
+      - name: Test the app
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bloom test
       - name: Build the web app
-        working-directory: Mention
+        working-directory: Mention/.worktrees/app
         env:
-          BLOOM_CMD: bunx --package @oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }} bloomc
+          BLOOM_CMD: bloom
         run: deploy/web/build.sh
       - name: Verify current main before production changes
         id: current
-        working-directory: Mention
+        working-directory: Mention/.worktrees/app
         env:
           STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
-      # `bunx` at a pinned version, never `cloudflare/wrangler-action` (forbidden fleet-wide; see
-      # deploy-frontends.yml). `--tag` names the commit on the Worker version.
+      # wrangler from npm at a pinned version, never `cloudflare/wrangler-action` (forbidden fleet-wide), run from an
+      # empty directory with `--config` so npm reads no workspace manifest.
       - name: Deploy the Worker
         if: steps.current.outputs.current == 'true'
-        working-directory: Mention/deploy/web
-        run: bunx "wrangler@$WRANGLER_VERSION" deploy --tag "$DEPLOY_SHA" --message "Mention web $DEPLOY_SHA"
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler deploy \
+            --config "$GITHUB_WORKSPACE/Mention/.worktrees/app/deploy/web/wrangler.production.toml" \
+            --tag "$DEPLOY_SHA" --message "Mention web $DEPLOY_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
-      # The host is read from the config that was just deployed, so the beta and the normal domain are
-      # smoked by the same step. A deep link must answer the shell, and a missing chunk must not.
-      - name: Smoke the deployment
+      - name: Configure AWS credentials
         if: steps.current.outputs.current == 'true'
-        working-directory: Mention/deploy/web
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+      # The edge key (Bloom ADR 0013, "Edge identity"; docs/seo.md): the backend's copy is SSM
+      # `/oxy/mention/BLOOM_EDGE_KEY`, created when missing (create-only, never printed). The value goes from SSM to
+      # the Worker through a pipe: never a variable, an argument, a file or the log. Its length is checked first,
+      # so an unreadable parameter fails here instead of giving the Worker an empty key.
+      - name: Give the Worker its edge key
+        if: steps.current.outputs.current == 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
-          host="$(sed -n 's/^pattern = "\(.*\)"/\1/p' wrangler.toml | head -n 1)"
-          for attempt in $(seq 1 12); do
-            code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/p/smoke" || true)"
-            [[ "$code" == 200 ]] && break
-            if [[ "$attempt" -eq 12 ]]; then echo "::error::https://$host/p/smoke answered $code"; exit 1; fi
-            sleep 10
+          bash "$GITHUB_WORKSPACE/Mention/.worktrees/app/.github/scripts/ensure-bloom-edge-key.sh"
+          name=/oxy/mention/BLOOM_EDGE_KEY
+          length="$(aws ssm get-parameter --name "$name" --with-decryption --query 'length(Parameter.Value)' --output text)"
+          if [[ "$length" -lt 32 ]]; then echo "::error::$name is shorter than 32 characters"; exit 1; fi
+          aws ssm get-parameter --name "$name" --with-decryption --query 'Parameter.Value' --output text | tr -d '\n' |
+            npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler secret put BLOOM_EDGE_KEY \
+              --config "$GITHUB_WORKSPACE/Mention/.worktrees/app/deploy/web/wrangler.production.toml"
+      # The `mention.org` zone puts Cloudflare's managed challenge (`cf-mitigated: challenge`, 403) in front of a
+      # client like curl; a browser passes it. A challenged answer is reported, not failed: the challenge answers
+      # before the Worker runs. Otherwise the page must be the app's (its entry script) and come from the Bloom
+      # Worker, and a missing chunk must not answer the app.
+      - name: Smoke the deployment
+        if: steps.current.outputs.current == 'true'
+        run: |
+          set -euo pipefail
+          host=mention.org
+          ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
+          for path in / /explore; do
+            headers="$(curl --silent --max-time 20 -A "$ua" --output "$RUNNER_TEMP/page.html" --dump-header - "https://$host$path" || true)"
+            if grep -qi '^cf-mitigated: challenge' <<<"$headers"; then
+              echo "::notice::https://$host$path meets Cloudflare's managed challenge (zone security); left to a browser."
+              continue
+            fi
+            grep -q -E '^HTTP/[0-9.]* 200' <<<"$headers" || { echo "::error::https://$host$path did not answer 200"; exit 1; }
+            grep -q '/entry.js' "$RUNNER_TEMP/page.html" || { echo "::error::https://$host$path is not the Bloom app"; exit 1; }
           done
-          curl --silent --show-error --max-time 20 "https://$host/p/smoke" | grep -q '/entry.js'
-          missing="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
-          [[ "$missing" == 404 ]]
+          missing="$(curl --silent --max-time 20 -A "$ua" --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
+          [[ "$missing" == 404 || "$missing" == 403 ]] || { echo "::error::a missing chunk answered $missing"; exit 1; }
+          echo "Deployed to https://$host" >>"$GITHUB_STEP_SUMMARY"
 
   record-deployment:
-    # Runs only after a deploy that actually happened, so a failed release stays inside the next
-    # candidate's scope diff (see deploy-frontends.yml's job of the same name).
+    # Runs only after a deploy that actually happened, so a failed release stays inside the next candidate's scope.
     needs: deploy-web
     if: needs.deploy-web.outputs.released == 'true'
     runs-on: ubuntu-latest

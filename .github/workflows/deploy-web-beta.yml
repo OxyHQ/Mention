@@ -193,20 +193,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
-      # The edge key (Bloom ADR 0013, "Edge identity"; docs/seo.md): the same value the backend holds in SSM
-      # `/oxy/mention/BLOOM_EDGE_KEY`. Pushed only when the repository has the secret; without it the Worker sends no identity
-      # headers and the backend sees what it sees today.
-      - name: Give the Worker its edge key
-        working-directory: ${{ runner.temp }}
-        env:
-          EDGE_KEY: ${{ secrets.MENTION_BLOOM_EDGE_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          if [[ -z "$EDGE_KEY" ]]; then echo "No MENTION_BLOOM_EDGE_KEY: the Worker sends no identity headers."; exit 0; fi
-          printf '%s' "$EDGE_KEY" | npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler secret put BLOOM_EDGE_KEY \
-            --config "$GITHUB_WORKSPACE/Mention/.worktrees/app/deploy/web/wrangler.toml"
+      # No edge key here: the beta's Worker sends no identity headers, so the backend sees its readers as it always
+      # has. Production's Worker gets the key from SSM (deploy-web.yml); runtime secrets are not GitHub secrets.
       # The host is read from the config that was just deployed. The shell must answer with its
       # entry script, a deep link must answer it too, and a missing chunk must not.
       #
