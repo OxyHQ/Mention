@@ -211,6 +211,16 @@ export function ownProfileUrlHandle(url: string, hosts: readonly string[]): stri
   return handle;
 }
 
+/**
+ * Which URL family the Expo app on `main` still links a profile to: `/c/<handle>`
+ * or `/@<handle>`.
+ *
+ * @deprecated The `/c/<handle>` family is retired: the backend and the Bloom app
+ * put every profile at `/@<handle>` and answer `/c/<handle>` with a 404. This
+ * stays only for the Expo frontend on `main`, until the Bloom app replaces it.
+ */
+export type ProfileRouteFamily = 'channel' | 'person';
+
 /** The account facts a profile's page is read from (its layout, whether it is a channel). */
 export interface ProfileRouteAccount {
   /** The Oxy account kind. Absent reads as `personal`, which is never a channel. */
@@ -245,13 +255,24 @@ export function isMentionCommunity(account: ProfileRouteAccount | null | undefin
 }
 
 /**
+ * The family the Expo app on `main` links the account to (see {@link isMentionChannel}).
+ *
+ * @deprecated See {@link ProfileRouteFamily}: nothing outside that frontend reads it.
+ */
+export function profileRouteFamily(
+  account: ProfileRouteAccount | null | undefined,
+): ProfileRouteFamily {
+  return isMentionChannel(account) ? 'channel' : 'person';
+}
+
+/**
  * How a profile's page is laid out at `/@<handle>`: `standard` (a person's page:
  * the banner, the avatar rising into it) or `publication` (the masthead a
  * channel's page had: centred, no banner; followers follow the publication
  * without following the people who write for it).
  *
  * Every profile lives at `/@<handle>` whatever its layout: the layout chooses the
- * page, never the URL. The `/c/<handle>` family is retired and redirects there.
+ * page, never the URL. The `/c/<handle>` family is retired, with no redirect.
  */
 export type ProfileLayout = 'standard' | 'publication';
 
