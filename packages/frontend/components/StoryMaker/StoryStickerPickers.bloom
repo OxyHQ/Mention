@@ -619,6 +619,8 @@ struct StoryStickerForm: View {
         }
       },
     )
+    // The screen is the tray's width, whatever the tray aligns its views to.
+    .frame(width: .full)
     .task(id: search) { await find(search) }
     .onDisappear { silence() }
   }

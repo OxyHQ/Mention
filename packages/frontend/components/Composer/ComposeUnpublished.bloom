@@ -497,6 +497,7 @@ struct ComposeUnpublishedSheet: View {
         .frame(width: .full)
         // The sheet's toolbar (Bloom's one): the title, then the sheet's close.
         .topToolbar(TopToolbar(String(localized: "compose.unpublished", defaultValue: "Unpublished")))
+        .frame(width: .full)
       }
     }
     .frame(width: .full)
@@ -543,6 +544,7 @@ struct ComposePreviewSurface: View {
     .frame(width: .full)
     // The sheet's toolbar: Back to the list, the title and its line, then the sheet's close.
     .topToolbar(TopToolbar(title).subtitle(subtitle).onBack { onBack() })
+    .frame(width: .full)
   }
 
   func strip(_ content: View) -> some View {

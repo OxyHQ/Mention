@@ -233,6 +233,8 @@ public struct WatchTranscript: View {
         }
         .frame(width: .full, height: .full)
         .topToolbar(TopToolbar(title()).toolbar { languageMenu() })
+        // The screen is the column's width, whatever the column aligns its views to.
+        .frame(width: .full)
       }
     }
     .frame(width: .full)

@@ -146,11 +146,13 @@ public struct VideoComments: View {
     }
   }
 
-  /// The order of the replies.
-  func sortMenu() -> View {
+  /// The order of the replies: a compact glyph in the page's row, a toolbar item at the toolbar's size.
+  func sortMenu(compact: Bool) -> View {
     let order = String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting")
     Menu(
-      Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.compact).label(order),
+      compact
+        ? Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.compact).label(order)
+        : Button(Icon(.equalizer)).iconOnly().label(order),
     ) {
       Section {
         for sort in VIDEO_COMMENT_ORDERS { Item(sort.label).tag(sort.rawValue) }
@@ -170,7 +172,7 @@ public struct VideoComments: View {
   func pageRow() -> View {
     HStack(alignment: .center, spacing: .sm) {
       heading().grow()
-      sortMenu()
+      sortMenu(compact: true)
     }
     .padding(.horizontal, .lg)
     .padding(.vertical, .sm)
@@ -256,12 +258,14 @@ public struct VideoComments: View {
         .topToolbar(
           TopToolbar(heading())
           .toolbar {
-            sortMenu()
+            sortMenu(compact: false)
             if let close = onClose {
               Button(Icon(.close)).label(String.common(.close)).onPress { close() }
             }
           },
         )
+        // The screen is the column's width, whatever the column aligns its views to.
+        .frame(width: .full)
       }
     }
     .frame(width: .full)
