@@ -526,6 +526,13 @@ export function renderPrerenderPost(
  * `font-display: optional`: a font that arrives late is not swapped in under a
  * reader's eyes (a swap would shift the layer's text).
  */
+/**
+ * The frame's face on a Bloom page (no `fontUrl`): the app's own (`--bloom-font-sans`: Inter, preloaded with the page, then its fallback
+ * sized to Inter's metrics), so its words wrap where the app's do; the system's where the page names none.
+ */
+const SYSTEM_OR_APP_FACE =
+  'var(--bloom-font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif)';
+
 export function prerenderStyle(fontUrl?: string, extra = ''): string {
   const L = `#${PRERENDER_ELEMENT_ID}`;
   const face = fontUrl
@@ -533,7 +540,7 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     : '';
   return (
     `<style id="${PRERENDER_ELEMENT_ID}-style">${face}` +
-    `${L}{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;background:var(--card,#fff);background:color-mix(in srgb,var(--card) 85%,var(--background));color:var(--foreground,#111);font:15px/20px ${fontUrl ? '"Mention Prerender",' : ''}-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;transition:opacity .16s ease-out;-webkit-text-size-adjust:100%}` +
+    `${L}{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;background:var(--card,#fff);background:color-mix(in srgb,var(--card) 85%,var(--background));color:var(--foreground,#111);font:15px/20px ${fontUrl ? '"Mention Prerender",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' : SYSTEM_OR_APP_FACE};transition:opacity .16s ease-out;-webkit-text-size-adjust:100%}` +
     `${L}.mp-leaving{opacity:0;pointer-events:none}` +
     `${L} a{color:inherit;text-decoration:none}` +
     `${L} .mp-text a{color:var(--primary-text,#06c)}` +
