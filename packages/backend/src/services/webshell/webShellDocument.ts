@@ -40,6 +40,19 @@ export const SHELL_ACCESS_HEADER = 'X-Mention-Shell-Key';
 export const BLOOM_DOCUMENT_HEADER = 'X-Bloom-Document';
 export const BLOOM_DOCUMENT_CONTENT_TYPE = 'application/vnd.bloom.document+json; charset=utf-8';
 
+/**
+ * Bloom's edge Worker says the page it builds shows a first frame the origin names readers for (`firstFrame` of the
+ * parts, Bloom ADR 0013 "The first load"): over the app, from the first paint, until the app has drawn the same screen.
+ */
+export const BLOOM_FIRST_FRAME_HEADER = 'X-Bloom-First-Frame';
+
+/** Whether the page this document is for shows the first frame (`X-Bloom-First-Frame: shown`). */
+export function showsFirstFrame(
+  req: { get(name: string): string | undefined } | undefined,
+): boolean {
+  return req?.get(BLOOM_FIRST_FRAME_HEADER)?.trim().toLowerCase() === 'shown';
+}
+
 /** Whether this request asks for a page's document parts instead of the HTML document. */
 export function wantsDocumentParts(
   req: { get(name: string): string | undefined } | undefined,
