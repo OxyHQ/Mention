@@ -1,6 +1,6 @@
 import { respondWithApiError, warnOnFailure } from '../../utils/error';
 import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
-import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
+import { assertPostMediaLimits } from '../../services/posts/access/postMediaLimits';
 import { parseCommerceReferences } from '../../utils/commerceReferences';
 import { sanitizeHomiioCase } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent } from '@mention/shared-types/vibbr';
@@ -314,7 +314,7 @@ export const createPost = async (req: AuthRequest, res: Response) => {
       if (!postContent.media) postContent.media = [];
       postContent.media.push({ id: video, type: 'video' });
     }
-    if (postStatus !== 'draft') await assertPostVideoLimits(req, [postContent]);
+    if (postStatus !== 'draft') await assertPostMediaLimits(req, [postContent]);
 
     // Create poll separately if provided and add pollId to content
     let pollId = null;

@@ -8,7 +8,7 @@ import {
   mentionPlusEnforced,
   requireMentionScheduling,
 } from '../../services/accounts/mentionPlusFeatures';
-import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
+import { assertPostMediaLimits } from '../../services/posts/access/postMediaLimits';
 import type { Response } from 'express';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -108,7 +108,7 @@ export const updatePostSchedule = async (req: AuthRequest, res: Response) => {
           throw scheduleConflict();
         }
         await assertStoredPostCanPublish(draft);
-        await assertPostVideoLimits(req, [draft.content]);
+        await assertPostMediaLimits(req, [draft.content]);
       }
       if (scheduledFor && scheduledFor.getTime() <= Date.now()) {
         throw new ApiError(400, 'scheduledFor must be in the future', 'INVALID_SCHEDULE_TIME');
@@ -278,7 +278,7 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
         ownerId,
         from: 'draft',
         ...(mentionPlusEnforced()
-          ? { validateDraft: (draft: PostRecord) => assertPostVideoLimits(req, [draft.content]) }
+          ? { validateDraft: (draft: PostRecord) => assertPostMediaLimits(req, [draft.content]) }
           : {}),
       });
     } else {

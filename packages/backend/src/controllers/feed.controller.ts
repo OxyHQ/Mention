@@ -67,6 +67,7 @@ import { rankingWeight } from '../utils/rankingWeight';
 import { mergeHashtags, reconcileMentionIdsForPost } from '../utils/textProcessing';
 import { hashtagsSchema, parseFailureMessage } from './posts/composeInput';
 import { foldProfileLinkMentions } from '../services/posts/profileLinkMentions';
+import { assertPostMediaLimits } from '../services/posts/access/postMediaLimits';
 import { toFederationPostPayload } from '../services/serviceRegistry';
 import { normalizeMediaItems } from '../utils/mediaInput';
 import { queryString } from '../utils/queryParams';
@@ -481,6 +482,9 @@ class FeedController {
         }
       }
 
+      // A reply is a post: its new files meet the same Plus limits as `POST /posts`.
+      await assertPostMediaLimits(req, [replyContent]);
+
       // Create reply post
       const mergedTags = mergeHashtags(replyContent?.text || '', parsedHashtags);
       // A profile link the author pasted becomes a real mention here, exactly as
@@ -737,6 +741,7 @@ class FeedController {
         podcast: undefined,
         job: undefined,
       };
+      await assertPostMediaLimits(req, [repostContent]);
       // The comment on a boost is a body the author typed, so a profile link in
       // it becomes a mention on the same terms as every other write boundary.
       const foldedMentions = await foldProfileLinkMentions(repostContent, mentions);
@@ -855,6 +860,7 @@ class FeedController {
         boost: hydratedRepost,
       });
     } catch (error) {
+      if (respondWithApiError(res, error)) return;
       logger.error('Error creating boost', error);
       errorResponse(res, 500, 'Failed to create boost');
     }

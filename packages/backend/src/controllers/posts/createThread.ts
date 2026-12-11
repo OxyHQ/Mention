@@ -1,6 +1,6 @@
 import { respondWithApiError } from '../../utils/error';
 import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
-import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
+import { assertPostMediaLimits } from '../../services/posts/access/postMediaLimits';
 import { parseCommerceReferences } from '../../utils/commerceReferences';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent } from '@mention/shared-types/vibbr';
@@ -362,7 +362,7 @@ export const createThread = async (req: AuthRequest, res: Response) => {
       }
       entryVariants.push(variantResult.variants);
     }
-    await assertPostVideoLimits(
+    await assertPostMediaLimits(
       req,
       entryMedia.map((media, index) => ({ media, variants: entryVariants[index] })),
     );

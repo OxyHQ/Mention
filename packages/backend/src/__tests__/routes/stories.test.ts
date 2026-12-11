@@ -25,6 +25,9 @@ const mocks = vi.hoisted(() => ({
   createPost: vi.fn(),
   /** The posts each reader may read, as `loadReadablePosts` would hydrate them, by id. */
   readablePosts: new Map<string, { id: string; visibility: string; readers?: Set<string> }>(),
+  /** Oxy's measurements of the files a story attaches, by id; a file left out is not measured. */
+  assets: new Map<string, { mime: string; width?: number; height?: number }>(),
+  hasPlus: false,
 }));
 
 vi.mock('../../utils/oxyHelpers', async () => ({
@@ -64,8 +67,27 @@ vi.mock('../../utils/mediaResolver', () => ({
     items.map((item) => ({ ...item, url: `https://cdn.test/${item.id}` })),
 }));
 
-vi.mock('../../services/posts/access/postMediaVisibility', () => ({
+vi.mock('../../services/posts/access/postMediaVisibility', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/posts/access/postMediaVisibility')>()),
   ensurePostMediaPublic: vi.fn(async () => undefined),
+}));
+
+vi.mock('../../services/media/MediaMetadataService', () => ({
+  mediaMetadataService: {
+    resolveOxyAssets: vi.fn(
+      async (ids: readonly string[]) =>
+        new Map(
+          ids.flatMap((id) => {
+            const asset = mocks.assets.get(id);
+            return asset ? [[id, { id, sha256: '', size: 1, status: 'active', ...asset }]] : [];
+          }),
+        ),
+    ),
+  },
+}));
+
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({
+  hasMentionPlus: vi.fn(async () => mocks.hasPlus),
 }));
 
 vi.mock('../../services/posts/postBatchReads', () => ({
@@ -138,6 +160,8 @@ beforeEach(() => {
   mocks.hiddenProfiles.clear();
   mocks.profileAccessDown = false;
   mocks.readablePosts.clear();
+  mocks.assets.clear();
+  mocks.hasPlus = false;
   mocks.getUsersByIds.mockImplementation(async (ids: string[]) =>
     ids.map((id) => ({ id, username: id.slice(4, 12), name: { displayName: id } })),
   );
@@ -192,6 +216,46 @@ describe('POST /stories', () => {
     expect(res.body.story).toMatchObject({ kind: 'image', text: 'A day at the sea' });
     const [row] = await db.select().from(stories).where(eq(stories.id, res.body.story.id));
     expect(row.text).toBe('A day at the sea');
+  });
+
+  it('takes an original-quality photo, as the story or a photo layer, from Mention Plus only', async () => {
+    const author = userId('author');
+    mocks.assets.set('hd-photo', { mime: 'image/jpeg', width: 2560, height: 1440 });
+    mocks.assets.set('original-photo', { mime: 'image/jpeg', width: 4032, height: 3024 });
+    mocks.assets.set('long-video', { mime: 'video/mp4', width: 3840, height: 2160 });
+    const layer = { kind: 'photo', x: 0.5, y: 0.5, mediaId: 'original-photo' };
+
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'image', mediaId: 'hd-photo', overlays: [] })
+      .expect(201);
+    // A story's video keeps the limits it had: none of the posts' video limits.
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'video', mediaId: 'long-video' })
+      .expect(201);
+    // A photo Oxy has not measured yet goes up.
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'image', mediaId: 'unmeasured' })
+      .expect(201);
+
+    for (const body of [
+      { kind: 'image', mediaId: 'original-photo' },
+      { kind: 'image', mediaId: 'hd-photo', overlays: [layer] },
+    ]) {
+      const refused = await request(makeApp(author)).post('/').send(body).expect(403);
+      expect(refused.body).toMatchObject({
+        code: 'MENTION_PLUS_REQUIRED',
+        message: 'Original-quality photos require Mention Plus.',
+      });
+    }
+
+    mocks.hasPlus = true;
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'image', mediaId: 'original-photo', overlays: [layer] })
+      .expect(201);
   });
 
   it('refuses a picture without its file, a bad colour and an anonymous caller', async () => {

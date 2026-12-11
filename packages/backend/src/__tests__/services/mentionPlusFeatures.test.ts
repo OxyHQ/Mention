@@ -7,7 +7,11 @@ import {
   requireMentionScheduling,
 } from '../../services/accounts/mentionPlusFeatures';
 import { mediaMetadataService } from '../../services/media/MediaMetadataService';
-import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
+import {
+  assertPostMediaLimits,
+  assertStoryMediaLimits,
+  hdPhotoLongEdge,
+} from '../../services/posts/access/postMediaLimits';
 
 vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
 vi.mock('../../services/media/MediaMetadataService', () => ({
@@ -39,6 +43,29 @@ function probe(asset: Partial<ServiceAssetMetadata> = {}) {
   );
 }
 
+const image = { id: 'image-id', type: 'image' as const };
+const photoPost = { media: [image] };
+
+function probePhoto(asset: Partial<ServiceAssetMetadata> = {}) {
+  vi.mocked(mediaMetadataService.resolveOxyAssets).mockResolvedValue(
+    new Map([
+      [
+        image.id,
+        {
+          id: image.id,
+          sha256: '',
+          mime: 'image/jpeg',
+          size: 2_000,
+          status: 'active',
+          width: hdPhotoLongEdge,
+          height: 1440,
+          ...asset,
+        },
+      ],
+    ]),
+  );
+}
+
 describe('Mention Plus feature enforcement', () => {
   beforeEach(() => {
     config.insights.plusRequired = true;
@@ -51,7 +78,7 @@ describe('Mention Plus feature enforcement', () => {
   it('leaves legacy behavior in place with enforcement off', async () => {
     config.insights.plusRequired = false;
     await requireMentionScheduling(viewer);
-    await assertPostVideoLimits(viewer, [content]);
+    await assertPostMediaLimits(viewer, [content]);
     expect(hasMentionPlus).not.toHaveBeenCalled();
     expect(mediaMetadataService.resolveOxyAssets).not.toHaveBeenCalled();
   });
@@ -72,7 +99,7 @@ describe('Mention Plus feature enforcement', () => {
   });
 
   it('keeps standard video free, including portrait video at the limit', async () => {
-    await expect(assertPostVideoLimits(viewer, [content])).resolves.toBeUndefined();
+    await expect(assertPostMediaLimits(viewer, [content])).resolves.toBeUndefined();
     expect(hasMentionPlus).not.toHaveBeenCalled();
   });
 
@@ -88,23 +115,23 @@ describe('Mention Plus feature enforcement', () => {
         },
       ],
     };
-    await expect(assertPostVideoLimits(viewer, [localized])).rejects.toMatchObject({
+    await expect(assertPostMediaLimits(viewer, [localized])).rejects.toMatchObject({
       statusCode: 403,
       code: 'MENTION_PLUS_REQUIRED',
     });
     vi.mocked(hasMentionPlus).mockResolvedValue(true);
-    await expect(assertPostVideoLimits(viewer, [localized])).resolves.toBeUndefined();
+    await expect(assertPostMediaLimits(viewer, [localized])).resolves.toBeUndefined();
   });
 
   it('handles video still being processed and enforces the upper limit for Plus', async () => {
     probe({ durationSec: undefined });
-    await expect(assertPostVideoLimits(viewer, [content])).rejects.toMatchObject({
+    await expect(assertPostMediaLimits(viewer, [content])).rejects.toMatchObject({
       statusCode: 409,
       code: 'VIDEO_PROCESSING',
     });
     probe({ durationSec: 1201 });
     vi.mocked(hasMentionPlus).mockResolvedValue(true);
-    await expect(assertPostVideoLimits(viewer, [content])).rejects.toMatchObject({
+    await expect(assertPostMediaLimits(viewer, [content])).rejects.toMatchObject({
       statusCode: 422,
       code: 'VIDEO_LIMIT_EXCEEDED',
     });
@@ -112,7 +139,64 @@ describe('Mention Plus feature enforcement', () => {
 
   it('keeps legacy attachments on published posts when editing their text', async () => {
     probe({ durationSec: 1201 });
-    await expect(assertPostVideoLimits(viewer, [content], content)).resolves.toBeUndefined();
+    await expect(assertPostMediaLimits(viewer, [content], content)).resolves.toBeUndefined();
     expect(mediaMetadataService.resolveOxyAssets).not.toHaveBeenCalled();
+  });
+
+  describe('photo upload quality', () => {
+    it('refuses an original photo past the HD long edge without Plus', async () => {
+      probePhoto({ width: 1440, height: hdPhotoLongEdge + 1 });
+      await expect(assertPostMediaLimits(viewer, [photoPost])).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'MENTION_PLUS_REQUIRED',
+        message: 'Original-quality photos require Mention Plus.',
+      });
+    });
+
+    it('keeps an HD photo at the long edge free', async () => {
+      probePhoto();
+      await expect(assertPostMediaLimits(viewer, [photoPost])).resolves.toBeUndefined();
+      expect(hasMentionPlus).not.toHaveBeenCalled();
+    });
+
+    it('accepts an original photo from a Plus account', async () => {
+      probePhoto({ width: 6000, height: 4000 });
+      vi.mocked(hasMentionPlus).mockResolvedValue(true);
+      await expect(assertPostMediaLimits(viewer, [photoPost])).resolves.toBeUndefined();
+    });
+
+    it('accepts an original photo with enforcement off', async () => {
+      config.insights.plusRequired = false;
+      probePhoto({ width: 6000, height: 4000 });
+      await expect(assertPostMediaLimits(viewer, [photoPost])).resolves.toBeUndefined();
+      expect(mediaMetadataService.resolveOxyAssets).not.toHaveBeenCalled();
+    });
+
+    it('lets a photo Oxy has not measured yet through', async () => {
+      probePhoto({ width: undefined, height: undefined });
+      await expect(assertPostMediaLimits(viewer, [photoPost])).resolves.toBeUndefined();
+      expect(hasMentionPlus).not.toHaveBeenCalled();
+    });
+
+    it('holds a story and its photo layers to the same ceiling, and nothing more', async () => {
+      probePhoto({ width: 6000, height: 4000 });
+      await expect(assertStoryMediaLimits(viewer, [image.id])).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'MENTION_PLUS_REQUIRED',
+      });
+      vi.mocked(hasMentionPlus).mockResolvedValue(true);
+      await expect(assertStoryMediaLimits(viewer, [image.id])).resolves.toBeUndefined();
+
+      // A story's video keeps having no post video limits, and an unmeasured photo passes.
+      vi.mocked(hasMentionPlus).mockResolvedValue(false);
+      probe({ durationSec: 1201, width: 3840, height: 2160 });
+      await expect(assertStoryMediaLimits(viewer, [video.id])).resolves.toBeUndefined();
+      probePhoto({ width: undefined, height: undefined });
+      await expect(assertStoryMediaLimits(viewer, [image.id])).resolves.toBeUndefined();
+
+      config.insights.plusRequired = false;
+      probePhoto({ width: 6000, height: 4000 });
+      await expect(assertStoryMediaLimits(viewer, [image.id])).resolves.toBeUndefined();
+    });
   });
 });

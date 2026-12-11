@@ -6,10 +6,15 @@ import { mentionPlusEnforced, requireMentionPlus } from '../../accounts/mentionP
 import { mediaMetadataService } from '../../media/MediaMetadataService';
 import { isOxyFileId } from './postMediaVisibility';
 
-type VideoContent = Pick<PostContent | StoredPostContent, 'media' | 'variants'>;
+type MediaContent = Pick<PostContent | StoredPostContent, 'media' | 'variants'>;
 
 const freeVideo = { seconds: 180, longEdge: 1280, shortEdge: 720 };
 const plusVideo = { seconds: 20 * 60, longEdge: 1920, shortEdge: 1080 };
+
+/** The HD upload quality's photo ceiling: a longer edge is an original, which needs Mention Plus. */
+export const hdPhotoLongEdge = 2560;
+
+const originalPhotoMessage = 'Original-quality photos require Mention Plus.';
 
 function fitsVideo(
   durationSec: number,
@@ -28,15 +33,32 @@ function positive(value: number | undefined): value is number {
   return value !== undefined && Number.isFinite(value) && value > 0;
 }
 
-function attachments(content: VideoContent) {
+/** A photo Oxy measured past the HD ceiling; one it has not measured yet passes. */
+function isOriginalPhoto({ width, height }: ServiceAssetMetadata): boolean {
+  return positive(width) && positive(height) && Math.max(width, height) > hdPhotoLongEdge;
+}
+
+function attachments(content: MediaContent) {
   return [...(content.media ?? []), ...(content.variants ?? []).flatMap((v) => v.media ?? [])];
 }
 
+async function resolveAttached(ids: string[]): Promise<Map<string, ServiceAssetMetadata>> {
+  try {
+    return await mediaMetadataService.resolveOxyAssets(ids);
+  } catch {
+    throw new ApiError(
+      503,
+      'Could not verify the attached files. Try again shortly.',
+      'MEDIA_CHECK_UNAVAILABLE',
+    );
+  }
+}
+
 /** Apply Mention's publishing limits to Oxy's own measurements, after upload. */
-export async function assertPostVideoLimits(
+export async function assertPostMediaLimits(
   req: RequestSafetyContext,
-  contents: readonly VideoContent[],
-  previousContent?: VideoContent,
+  contents: readonly MediaContent[],
+  previousContent?: MediaContent,
 ): Promise<void> {
   if (!mentionPlusEnforced()) return;
 
@@ -59,18 +81,10 @@ export async function assertPostVideoLimits(
   }
   const ids = [...new Set(incoming.map(({ id }) => id).filter(isOxyFileId))];
   if (ids.length === 0) return;
-  let assets: Map<string, ServiceAssetMetadata>;
-  try {
-    assets = await mediaMetadataService.resolveOxyAssets(ids);
-  } catch {
-    throw new ApiError(
-      503,
-      'Could not verify the attached files. Try again shortly.',
-      'MEDIA_CHECK_UNAVAILABLE',
-    );
-  }
+  const assets = await resolveAttached(ids);
 
-  let needsPlus = false;
+  let videoNeedsPlus = false;
+  let photoNeedsPlus = false;
   for (const id of ids) {
     const asset = assets.get(id);
     if (!asset || asset.status !== 'active') {
@@ -78,6 +92,10 @@ export async function assertPostVideoLimits(
     }
     // The MIME of the stored bytes is authoritative, even if a client sent
     // the file ID as a bare string or described a video as an image.
+    if (asset.mime.startsWith('image/')) {
+      if (isOriginalPhoto(asset)) photoNeedsPlus = true;
+      continue;
+    }
     if (!asset.mime.startsWith('video/')) continue;
     const { width, height, durationSec } = asset;
     if (!positive(width) || !positive(height) || !positive(durationSec)) {
@@ -94,9 +112,29 @@ export async function assertPostVideoLimits(
         'VIDEO_LIMIT_EXCEEDED',
       );
     }
-    if (!fitsVideo(durationSec, width, height, freeVideo)) needsPlus = true;
+    if (!fitsVideo(durationSec, width, height, freeVideo)) videoNeedsPlus = true;
   }
-  if (needsPlus) {
+  if (videoNeedsPlus) {
     await requireMentionPlus(req, 'Videos over 3 minutes or 720p require Mention Plus.');
+  } else if (photoNeedsPlus) {
+    await requireMentionPlus(req, originalPhotoMessage);
   }
+}
+
+/**
+ * A story's own file and its photo layers: only the photo ceiling applies. Stories never had the
+ * posts' video limits, and a file Oxy cannot find is left to the story's own checks.
+ */
+export async function assertStoryMediaLimits(
+  req: RequestSafetyContext,
+  mediaIds: readonly string[],
+): Promise<void> {
+  if (!mentionPlusEnforced()) return;
+  const ids = [...new Set(mediaIds.filter(isOxyFileId))];
+  if (ids.length === 0) return;
+  const assets = await resolveAttached(ids);
+  const original = [...assets.values()].some(
+    (asset) => asset.mime.startsWith('image/') && isOriginalPhoto(asset),
+  );
+  if (original) await requireMentionPlus(req, originalPhotoMessage);
 }

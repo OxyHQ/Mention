@@ -89,6 +89,7 @@ import { createNotification } from '../../utils/notificationUtils';
 import { createScopedOxyClient } from '../../utils/oxyHelpers';
 import { getFollowingIds, profilesVisibleTo } from '../../utils/privacyHelpers';
 import { safetyRequesterFor, type RequestSafetyContext } from '../../utils/safetyRequester';
+import { assertStoryMediaLimits } from '../posts/access/postMediaLimits';
 import { ensurePostMediaPublic } from '../posts/access/postMediaVisibility';
 import { loadReadablePosts } from '../posts/postBatchReads';
 import { postCreationService } from '../posts/PostCreationService';
@@ -746,7 +747,13 @@ export async function createStory(
         : [],
     ),
   ];
-  if (publicMedia.length > 0) await ensurePostMediaPublic(reader.req, { media: publicMedia });
+  if (publicMedia.length > 0) {
+    await assertStoryMediaLimits(
+      reader.req,
+      publicMedia.map(({ id }) => id),
+    );
+    await ensurePostMediaPublic(reader.req, { media: publicMedia });
+  }
   if (kind === 'post' && sharedPostId) await assertShareable(reader, sharedPostId);
   const prompt = parsed.respondsToOverlayId
     ? await assertAnswerable(reader, parsed.respondsToOverlayId)

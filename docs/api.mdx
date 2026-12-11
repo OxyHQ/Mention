@@ -486,6 +486,12 @@ post counters and public posting activity remain free.
 - Free can publish videos up to 3 minutes and 720p. Plus can publish videos up
   to 20 minutes and 1080p. The publishing API checks the uploaded asset's
   duration and dimensions from Oxy, including assets in language variants.
+  Replies and boosts with attachments (`POST /feed/reply`, `POST /feed/repost`)
+  are held to the same limits.
+- Free can publish photos up to the HD upload quality, 2560 px on the long edge
+  as Oxy measured it; a larger photo is an original and needs Plus, on posts,
+  replies, stories and story photo layers. A photo Oxy has not measured yet is
+  accepted. Stories keep no video limits.
 - The optional gold styling applies to an existing reputation check when the
   account has Plus. Free presets, custom hex profile colors, and light, dark
   and system modes are available without Plus.
