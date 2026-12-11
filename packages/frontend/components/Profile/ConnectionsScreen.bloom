@@ -2,7 +2,8 @@
 // pure Bloom: the same file on the web and on Android. The header names the account and the list.
 // Its tabs (followers, following, in common, who may know) sit over the people, a page at a time
 // (`profileConnections`). In common and who may know are the signed-in reader's: signed out, they
-// ask to sign in.
+// ask to sign in. A list or an account that fails to read is an error with "Try again", never an empty
+// list or "not found".
 
 import Cards
 import Core
@@ -28,12 +29,12 @@ public func connectionListLabel(_ list: ConnectionList) -> String {
 }
 
 /// A person of the list: the account with its id (VirtualList's rows are Identifiable).
-struct ConnectionRow: Identifiable, Equatable {
-  let id: String
-  var user: ConnectionUser? = none
-  /// The list's empty state: its title and explanation.
-  var note: String? = none
-  var detail: String? = none
+public struct ConnectionRow: Identifiable, Equatable {
+  public let id: String
+  public var user: ConnectionUser? = none
+  /// The list's empty state or failure: its title and explanation.
+  public var note: String? = none
+  public var detail: String? = none
 }
 
 /// A person of the list as the shared row reads it (`toProfileCardData`): the handle, the display name only when the account has one, the
@@ -53,12 +54,14 @@ func connectionCardData(_ user: ConnectionUser) -> ProfileCardData {
 }
 
 /// What one list of an account's connections (followers, following) has read: its people, its next page, whether it has ended or is reading.
-struct ConnectionRead: Equatable {
-  var people: [ConnectionUser] = []
-  var loaded: Bool = false
-  var next: String? = none
-  var ended: Bool = false
-  var reading: Bool = false
+public struct ConnectionRead: Equatable {
+  public var people: [ConnectionUser] = []
+  public var loaded: Bool = false
+  public var next: String? = none
+  public var ended: Bool = false
+  public var reading: Bool = false
+  /// The first page failed: the list draws the error with "Try again", not "No followers yet".
+  public var failed: Bool = false
 }
 
 /// Each list's read, by the list: a model, so a read that ends after another list's writes into what is there now, and each list keeps its people
@@ -70,6 +73,88 @@ final class ConnectionReads {
   func read(_ which: ConnectionList) -> ConnectionRead? { lists[which.rawValue] }
   func set(_ which: ConnectionList, _ read: ConnectionRead) { lists[which.rawValue] = read }
   func forget() { lists = [:] }
+}
+
+/// The row of a list whose first page failed: the error with "Try again".
+public let CONNECTIONS_ERROR_ROW = "\u{0}error"
+
+/// A list's rows under the strip (row 0, pinned): its people; "No followers yet" once a read ended with none; the error with "Try again" when
+/// its first page failed; the skeleton until it is read. In common and who may know draw their note (the signed-in reader's lists).
+public func connectionRows(
+  _ which: ConnectionList,
+  _ read: ConnectionRead?,
+  accountName name: String = "",
+) -> [ConnectionRow] {
+  var out = [ConnectionRow(id: "\u{0}tabs")]
+  if which != .followers && which != .following {
+    // Who may know opens with the invitation to bring people from the reader's contacts (`renderInviteBanner`, its list's header).
+    if which == .whoMayKnow { out.append(ConnectionRow(id: "\u{0}invite")) }
+    // In common and who may know are the signed-in reader's: signed out the list stays empty (`renderEmpty`).
+    out
+    .append(
+      which == .inCommon ? ConnectionRow(
+        id: "\u{0}note",
+        note: String(localized: "connections.emptyInCommon", defaultValue: "No mutual followers"),
+        detail: String(
+          localized: "connections.emptyInCommonSubtitle",
+          defaultValue: "People you follow who also follow this account will appear here.",
+        ),
+      ) : ConnectionRow(
+        id: "\u{0}note",
+        note: String(
+          localized: "connections.emptyRecommendations",
+          defaultValue: "No recommendations available",
+        ),
+        detail: String(
+          localized: "connections.emptyRecommendationsSubtitle",
+          defaultValue: "Check back later for suggestions.",
+        ),
+      ),
+    )
+  } else if let held = read, held.loaded {
+    for u in held.people { out.append(ConnectionRow(id: u.id, user: u)) }
+    if held.people.isEmpty && held.failed {
+      out
+      .append(
+        ConnectionRow(
+          id: CONNECTIONS_ERROR_ROW,
+          note: which == .followers ? String(
+            localized: "connections.failedFollowers",
+            defaultValue: "Failed to load followers",
+          ) : String(
+            localized: "connections.failedFollowing",
+            defaultValue: "Failed to load following",
+          ),
+        ),
+      )
+    } else if held.people.isEmpty && held.ended {
+      out
+      .append(
+        ConnectionRow(
+          id: "\u{0}note",
+          note: which == .followers ? String(
+            localized: "connections.emptyFollowers",
+            defaultValue: "No followers yet",
+          ) : String(
+            localized: "connections.emptyFollowing",
+            defaultValue: "Not following anyone yet",
+          ),
+          detail: name.isEmpty ? none : (which == .followers ? String(
+            localized: "connections.emptyFollowersSubtitle",
+            args: ["name": name],
+            defaultValue: "When people follow {{name}}, they'll appear here.",
+          ) : String(
+            localized: "connections.emptyFollowingSubtitle",
+            args: ["name": name],
+            defaultValue: "When {{name}} follows people, they'll appear here.",
+          )),
+        ),
+      )
+    }
+  } else {
+    out.append(ConnectionRow(id: "\u{0}loading"))
+  }
+  return out
 }
 
 /// An account's followers or following by handle, on the `list` tab.
@@ -85,6 +170,8 @@ public struct ConnectionsScreen: View {
   @Environment(\.locale) private var locale
   @State private var account: ProfileUser? = none
   @State private var missing: Bool = false
+  /// The account could not be read (an outage, the network): the error with "Try again", never "not found".
+  @State private var unreachable: Bool = false
   /// The list the routed page in front is.
   @State private var routed: ConnectionList? = none
   /// What each list has read: a list keeps its people while another is shown.
@@ -95,22 +182,34 @@ public struct ConnectionsScreen: View {
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
 
-  func readPage(fresh: Bool = false, list: ConnectionList? = none, read: ProfileUser? = none) async {
+  func readPage(
+    fresh: Bool = false,
+    list: ConnectionList? = none,
+    read: ProfileUser? = none,
+  ) async {
     guard let a = read ?? account else { return }
     let which = list ?? active()
     if which != .followers && which != .following { return }
     var held = reads.read(which) ?? ConnectionRead()
     if held.reading || (!fresh && (held.ended || !held.loaded)) { return }
     held.reading = true
+    if fresh { held.failed = false }
     reads.set(which, held)
     do {
-      let page = try await profileConnections(reader(), a.id, which, after: fresh ? none : held.next)
+      let page = try await profileConnections(
+        reader(),
+        a.id,
+        which,
+        after: fresh ? none : held.next,
+      )
       held.people = fresh ? page.users : held.people + page.users
       held.loaded = true
       held.next = page.nextCursor
       held.ended = !page.hasMore || page.nextCursor == none
     } catch {
       print("BLOOM_NATIVE connections page error \(error.message)")
+      // A first page that failed is the error with "Try again"; a later one leaves the people read and stops.
+      held.failed = fresh || held.people.isEmpty
       held.ended = true
       held.loaded = true
     }
@@ -119,6 +218,7 @@ public struct ConnectionsScreen: View {
   }
 
   func readAccount() async {
+    unreachable = false
     do {
       let found = try await profileByHandle(reader(), username)
       if account?.id != found?.id { reads.forget() }
@@ -127,9 +227,12 @@ public struct ConnectionsScreen: View {
       await readPage(fresh: true, read: found)
     } catch {
       print("BLOOM_NATIVE connections error \(error.message)")
-      missing = true
+      unreachable = true
     }
   }
+
+  /// "Try again" on a list whose first page failed: read it again from the start.
+  func retry(_ which: ConnectionList) { Task { await readPage(fresh: true, list: which) } }
 
   /// A press on the strip: the list's own address (`/@user/following`), a history entry, as the original's `router.push`.
   func select(_ key: String) {
@@ -146,70 +249,29 @@ public struct ConnectionsScreen: View {
   }
 
   func rows(_ which: ConnectionList) -> [ConnectionRow] {
-    var out = [ConnectionRow(id: "\u{0}tabs")]
-    if which != .followers && which != .following {
-      // Who may know opens with the invitation to bring people from the reader's contacts (`renderInviteBanner`, its list's header).
-      if which == .whoMayKnow { out.append(ConnectionRow(id: "\u{0}invite")) }
-      // In common and who may know are the signed-in reader's: signed out the list stays empty (`renderEmpty`).
-      out
-      .append(
-        which == .inCommon ? ConnectionRow(
-          id: "\u{0}note",
-          note: String(localized: "connections.emptyInCommon", defaultValue: "No mutual followers"),
-          detail: String(
-            localized: "connections.emptyInCommonSubtitle",
-            defaultValue: "People you follow who also follow this account will appear here.",
-          ),
-        ) : ConnectionRow(
-          id: "\u{0}note",
-          note: String(localized: "connections.emptyRecommendations", defaultValue: "No recommendations available"),
-          detail: String(
-            localized: "connections.emptyRecommendationsSubtitle",
-            defaultValue: "Check back later for suggestions.",
-          ),
-        ),
-      )
-    } else if let held = reads.read(which), held.loaded {
-      for u in held.people { out.append(ConnectionRow(id: u.id, user: u)) }
-      if held.people.isEmpty && held.ended {
-        let name = account?.name?.displayName ?? ""
-        out
-        .append(
-          ConnectionRow(
-            id: "\u{0}note",
-            note: which == .followers ? String(
-              localized: "connections.emptyFollowers",
-              defaultValue: "No followers yet",
-            ) : String(
-              localized: "connections.emptyFollowing",
-              defaultValue: "Not following anyone yet",
-            ),
-            detail: name.isEmpty ? none : (which == .followers ? String(
-              localized: "connections.emptyFollowersSubtitle",
-              args: ["name": name],
-              defaultValue: "When people follow {{name}}, they'll appear here.",
-            ) : String(
-              localized: "connections.emptyFollowingSubtitle",
-              args: ["name": name],
-              defaultValue: "When {{name}} follows people, they'll appear here.",
-            )),
-          ),
-        )
-      }
-    } else {
-      out.append(ConnectionRow(id: "\u{0}loading"))
-    }
-    return out
+    connectionRows(which, reads.read(which), accountName: account?.name?.displayName ?? "")
   }
 
   /// The strip: the four lists, marking the one shown.
   func strip() -> View {
     ProfileTabStrip(
       tabs: [
-        ProfileTabItem(key: ConnectionList.followers.rawValue, label: connectionListLabel(.followers)),
-        ProfileTabItem(key: ConnectionList.following.rawValue, label: connectionListLabel(.following)),
-        ProfileTabItem(key: ConnectionList.inCommon.rawValue, label: connectionListLabel(.inCommon)),
-        ProfileTabItem(key: ConnectionList.whoMayKnow.rawValue, label: connectionListLabel(.whoMayKnow)),
+        ProfileTabItem(
+          key: ConnectionList.followers.rawValue,
+          label: connectionListLabel(.followers),
+        ),
+        ProfileTabItem(
+          key: ConnectionList.following.rawValue,
+          label: connectionListLabel(.following),
+        ),
+        ProfileTabItem(
+          key: ConnectionList.inCommon.rawValue,
+          label: connectionListLabel(.inCommon),
+        ),
+        ProfileTabItem(
+          key: ConnectionList.whoMayKnow.rawValue,
+          label: connectionListLabel(.whoMayKnow),
+        ),
       ],
       active: active().rawValue,
       onSelect: { key in select(key) },
@@ -220,10 +282,22 @@ public struct ConnectionsScreen: View {
   func list(_ key: String, _ strip: View) -> View {
     if missing {
       ProfileUnavailable(notFound: true)
+    } else if unreachable {
+      ProfileUnavailable(notFound: false, onRetry: { Task { await readAccount() } })
     } else {
+      let which = ConnectionList(rawValue: key) ?? .followers
       VirtualList(
-        rows(ConnectionList(rawValue: key) ?? .followers),
-        { r in ConnectionCell(item: r.item, strip: strip, onProfile: onProfile, onSignIn: onSignIn) },
+        rows(which),
+        {
+          r in
+          ConnectionCell(
+            item: r.item,
+            strip: strip,
+            onProfile: onProfile,
+            onSignIn: onSignIn,
+            onRetry: { retry(which) },
+          )
+        },
       )
       .stickyIndices([0])
       .onEndReached({ Task { await readPage() } }, 2)
@@ -268,12 +342,23 @@ struct ConnectionCell: View {
   let strip: View
   let onProfile: (String) -> Void
   let onSignIn: () -> Void
+  var onRetry: () -> Void = {}
 
   var body: some View {
     if let u = item.user {
-      ProfileCard(profile: connectionCardData(u), onPress: { onProfile(u.username ?? u.id) }, showFollowButton: true)
+      ProfileCard(
+        profile: connectionCardData(u),
+        onPress: { onProfile(u.username ?? u.id) },
+        showFollowButton: true,
+      )
+    } else if item.id == CONNECTIONS_ERROR_ROW {
+      EmptyState(item.note ?? "")
+      .illustration(PeopleIllustration(size: EMPTY_STATE_ART))
+      .action(Button(String.common(.retry)).onPress { onRetry() })
     } else if let note = item.note {
-      EmptyState(note).illustration(PeopleIllustration(size: EMPTY_STATE_ART)).description(item.detail ?? "")
+      EmptyState(note)
+      .illustration(PeopleIllustration(size: EMPTY_STATE_ART))
+      .description(item.detail ?? "")
     } else if item.id == "\u{0}invite" {
       ConnectionsInviteBanner()
     } else if item.id == "\u{0}loading" {
@@ -304,7 +389,10 @@ struct ConnectionsInviteBanner: View {
       args: ["name": viewer, "handle": handle, "url": mentionWebBase],
       defaultValue: "Join me on Mention! {{name}} (@{{handle}})\n{{url}}",
     )
-    let title = String(localized: "settings.inviteContacts.inviteTitle", defaultValue: "Join me on Mention")
+    let title = String(
+      localized: "settings.inviteContacts.inviteTitle",
+      defaultValue: "Join me on Mention",
+    )
     Task { shareSaid(await share(url: mentionWebBase, title: title, text: message)) }
   }
 
@@ -313,11 +401,21 @@ struct ConnectionsInviteBanner: View {
       HStack(alignment: .center, spacing: "10") {
         IconCircle(.groupFill).size(.md)
         VStack(alignment: .leading, spacing: .none) {
-          Text(String(localized: "settings.inviteContacts.inviteBannerTitle", defaultValue: "Invite friends from your contacts"))
+          Text(
+            String(
+              localized: "settings.inviteContacts.inviteBannerTitle",
+              defaultValue: "Invite friends from your contacts",
+            ),
+          )
           .font(.md)
           .weight(.semibold)
           .lineLimit(1)
-          Text(String(localized: "settings.inviteContacts.inviteBannerSubtitle", defaultValue: "Share Mention and grow your community."))
+          Text(
+            String(
+              localized: "settings.inviteContacts.inviteBannerSubtitle",
+              defaultValue: "Share Mention and grow your community.",
+            ),
+          )
           .font(.sm)
           .foregroundStyle(.muted)
           .lineLimit(2)
