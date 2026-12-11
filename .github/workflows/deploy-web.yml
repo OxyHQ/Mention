@@ -53,11 +53,10 @@ env:
   # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
   ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
-  # The line of each repository `bloom.json` reads by path: Bloom's and Allo's `main`; oxy's and Gemies' `bloom`, until
-  # each of them is on its `main` (oxy's Bloom packages move with oxy#2560; then this says `main`, before oxy's `bloom`
-  # is deleted).
+  # The line of each repository `bloom.json` reads by path: Bloom's, oxy's and Allo's `main`; Gemies' `bloom` (Gemies
+  # stays on it).
   BLOOM_REF: main
-  OXY_REF: bloom
+  OXY_REF: main
   GEMIES_REF: bloom
   ALLO_REF: main
 
