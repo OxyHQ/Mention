@@ -285,18 +285,14 @@ export function isProfileLayout(value: unknown): value is ProfileLayout {
 
 /**
  * The layout an account has until its owner picks one: `standard`, for every
- * account and kind but one. A Mention channel ({@link isMentionChannel}, a LOCAL
- * Oxy `channel` account) is a publication: channels are retired as a Mention
- * concept and every former one is laid out as the publication its page was.
- * The rule reads the account's kind rather than a stored row because the kind
- * lives in Oxy: Mention's database cannot tell which accounts are channels when
- * they have no settings row, so no migration could reach them all (`0191`
- * records the choice on the rows it can see). An organization, or any other
- * kind, is a publication only when its owner chooses it. A remote account is
- * always `standard`: its page mirrors a profile on another server.
+ * account and every kind. Only an explicit choice (Settings › Profile layout)
+ * makes a page a publication; an organization is not one by default. The
+ * accounts that were Mention channels had that choice recorded for them
+ * (`0191_existing_channels_are_publications`). A remote account is always
+ * `standard`: its page mirrors a profile on another server.
  */
-export function defaultProfileLayout(account?: ProfileRouteAccount | null): ProfileLayout {
-  return isMentionChannel(account) ? 'publication' : 'standard';
+export function defaultProfileLayout(_account?: ProfileRouteAccount | null): ProfileLayout {
+  return 'standard';
 }
 
 /**

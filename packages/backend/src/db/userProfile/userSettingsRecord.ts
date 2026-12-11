@@ -212,8 +212,8 @@ export interface UserSettingsRecord {
   profileHeaderImage?: string;
   /**
    * How the profile's page is laid out, as its owner chose. ABSENT when they
-   * never chose: the page then takes `defaultProfileLayout` (`standard`, a
-   * former channel's `publication`), which is why the default is not stored.
+   * never chose: the page is then `standard` (`defaultProfileLayout`,
+   * `resolveProfileLayout`), which is why the default is not stored.
    */
   profileLayout?: ProfileLayout;
   privacy: PrivacySettings;
