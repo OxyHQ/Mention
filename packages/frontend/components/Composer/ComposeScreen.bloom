@@ -678,6 +678,11 @@ struct ComposeEditor: View {
       do { try await sleep(for: .milliseconds(2000.0)) } catch { return }
       store.autosave(viewerId())
     }
+    // Whether the author is supervised (`useSupervisionState`): the account-wide choices wait for the answer.
+    .task(id: session.accountId ?? "") {
+      await MentionSupervision.shared.load()
+      store.setUnsupervised(MentionSupervision.shared.unsupervised)
+    }
     .task(id: mediaKey()) { await store.readMediaURLs(session.oxyClient(language: "")) }
   }
 }

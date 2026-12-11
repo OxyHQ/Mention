@@ -17,8 +17,9 @@
 // The caret is the end of the box: the DOM renderer does not draw `.onSelectionChange` yet (Bloom gap), so an operator completes the LAST token, the
 // original's own degraded reading (`findActiveOperatorToken` clamps a stale caret to it).
 //
-// Not here yet: the supervised-account gate and the address's `?q=` kept in step with the box (the host's
-// route), the history's failure toasts (Bloom's `toast` is not on the DOM runtime), the external account's
+// A supervised account is told Search is unavailable (`SupervisedFeatureGate`, `SearchSkeletonPage` while it is checked).
+//
+// Not here yet: the address's `?q=` kept in step with the box (the host's route), the history's failure toasts (Bloom's `toast` is not on the DOM runtime), the external account's
 // Follow (the Oxy follow edge is the session's), and Unicode folding of the recents (Bloom gap).
 
 import Cards
@@ -1248,7 +1249,7 @@ public struct SearchScreen: View {
       loading = false
       refreshing = false
     }
-    .title(String(localized: "search.title", defaultValue: "Search"))
+    .title(searchTitle())
     .backLabel(String.common(.back))
     // The header's fill behind its title once the page scrolls under it (RN's PageHeader scrim).
     .scrollEdge(.auto)
@@ -1368,4 +1369,16 @@ func starterPackCardData(_ pack: SearchStarterPack) -> StarterPackCardData? {
     memberAvatars: pack.memberAvatars ?? [],
     totalMembers: members,
   )
+}
+
+/// Search's title (`search.title`).
+public func searchTitle() -> String { String(localized: "search.title", defaultValue: "Search") }
+
+/// Search while the session and the supervised-account check are read: its title over a list's skeleton.
+public struct SearchSkeletonPage: View {
+  var body: some View {
+    ScrollView { ListSkeleton(count: 8).frame(width: .full) }
+    .contentGrows()
+    .topToolbar(TopToolbar(searchTitle()).presentation(.floating).inPage())
+  }
 }

@@ -61,7 +61,7 @@ public struct FeedNewScreen: View {
       description: feedBuilderSignInDescription(),
       pending: FeedBuilderSkeletonPage(editing: false),
     ) {
-      ListsFeatureGate(title: feedBuilderTitle(editing: false), pending: FeedBuilderSkeletonPage(editing: false)) {
+      SupervisedFeatureGate(title: feedBuilderTitle(editing: false), pending: FeedBuilderSkeletonPage(editing: false)) {
         FeedBuilder(feedId: none, initial: none)
       }
     }
@@ -78,7 +78,7 @@ public struct FeedEditScreen: View {
       description: feedBuilderSignInDescription(),
       pending: FeedBuilderSkeletonPage(editing: true),
     ) {
-      ListsFeatureGate(title: feedBuilderTitle(editing: true), pending: FeedBuilderSkeletonPage(editing: true)) {
+      SupervisedFeatureGate(title: feedBuilderTitle(editing: true), pending: FeedBuilderSkeletonPage(editing: true)) {
         FeedEditLoader(id: id)
       }
     }

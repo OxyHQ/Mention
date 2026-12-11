@@ -91,3 +91,10 @@ public func presetFeeds() -> [PresetFeed] {
 public func presetFeed(_ descriptor: String) -> PresetFeed? {
   presetFeeds().first(where: { $0.id == descriptor })
 }
+
+/// Whether a built-in feed is offered (`savedFeedsOfferedTo`, the feeds screen's `visiblePresets`): a minor's account is served no
+/// ranked feed (oxy ADR 0068), so none is offered to it; a feed relative to an account (`requiresAuth`) needs one.
+public func presetFeedOffered(_ descriptor: String, signedIn: Bool, minor: Bool) -> Bool {
+  guard let preset = presetFeed(descriptor) else { return true }
+  return (signedIn || !preset.requiresAuth) && !(minor && preset.ranked)
+}

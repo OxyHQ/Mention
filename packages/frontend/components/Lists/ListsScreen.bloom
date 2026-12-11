@@ -1,7 +1,7 @@
 // The reader's lists (`app/(app)/lists.tsx`): the toolbar's "Lists" with New, then the lists the reader made ("Your lists") and the
 // ones they follow ("Followed lists", without those they also own), each a `ListCard` opening `/lists/<id>`; none of either is the
 // empty state with "Create list". Signed out it is the sign-in prompt (`SessionGate`); a supervised account is told the screen is
-// unavailable (`ListsFeatureGate`). Both collections are read again when the screen comes back in front (a list followed or made
+// unavailable (`SupervisedFeatureGate`). Both collections are read again when the screen comes back in front (a list followed or made
 // elsewhere shows) and when the account changes. One source for the web and Android.
 
 import Cards
@@ -67,7 +67,7 @@ public struct ListsScreen: View {
       ),
       pending: ListsSkeletonPage(),
     ) {
-      ListsFeatureGate(title: listsTitle(), pending: ListsSkeletonPage()) { ListsDirectoryPage() }
+      SupervisedFeatureGate(title: listsTitle(), pending: ListsSkeletonPage()) { ListsDirectoryPage() }
     }
   }
 }

@@ -8,8 +8,8 @@
 // Signed in, every row has its pin button beside it (`canEdit`: the reader's saved feeds, `FeedPins`), and the toolbar has Create
 // feed (`/feeds/new`; the original's page FAB, which the shell has no slot for). A signed-out reader gets neither, as in the original.
 // The search ignores case and accents (`foldSearchText`: Bloom's `localizedStandardContains`), and a pull reads the feeds again.
-// Not here yet: a minor's account being offered no ranked feed (`useAgeProtections`), the trends the reader hid on another screen
-// (the trends store).
+// A minor's account is offered no ranked feed (`useAgeProtections`, `presetFeedOffered`).
+// Not here yet: the trends the reader hid on another screen (the trends store).
 
 import Cards
 import Core
@@ -98,9 +98,10 @@ public struct FeedsScreen: View {
   @State private var attempt = 0
   @State private var refreshing = false
 
-  /// The built-in feeds this reader is offered: the ones relative to an account (`requiresAuth`) need one.
+  /// The built-in feeds this reader is offered (`presetFeedOffered`): the ones relative to an account need one, and a minor's account
+  /// is offered no ranked one.
   func presets() -> [PresetFeed] {
-    presetFeeds().filter { session.signedIn || !$0.requiresAuth }
+    presetFeeds().filter { presetFeedOffered($0.id, signedIn: session.signedIn, minor: session.minor) }
   }
 
   /// The public feeds the search keeps: a match in the title, the description or the owner's handle, case and accents

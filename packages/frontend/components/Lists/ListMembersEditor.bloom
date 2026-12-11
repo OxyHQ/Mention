@@ -1,13 +1,14 @@
 // A list's members, edited by its owner (`app/(app)/lists/[id]/edit.tsx`, "Edit members"): Oxy's people search with each result's Add
 // (a check once in the list), the count, and the members, each with its remove button. Every add and remove is saved at once
 // (`POST`/`DELETE /lists/:id/members`), painted first and put back with a toast if the server refuses; a toast says it was done. The
-// list's own page reads it again when it comes back in front. It needs an account (`SessionGate`) and a reviewed one (`ListsFeatureGate`).
+// list's own page reads it again when it comes back in front. It needs an account (`SessionGate`) and a reviewed one (`SupervisedFeatureGate`).
 
 import Core
 import Home
 import Illustrations
 import Profile
 import QueryContent
+import Session
 import SettingsDialog
 
 /// The toolbar's title.
@@ -47,7 +48,7 @@ public struct ListMembersEditor: View {
       ),
       pending: ListEditSkeletonPage(),
     ) {
-      ListsFeatureGate(title: listEditTitle(), pending: ListEditSkeletonPage()) {
+      SupervisedFeatureGate(title: listEditTitle(), pending: ListEditSkeletonPage()) {
         ListMembersEditorPage(id: id)
       }
     }
