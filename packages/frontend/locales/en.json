@@ -1981,7 +1981,7 @@
     },
     "compose": "New Post",
     "communities": "Communities",
-    "messages": "Messages"
+    "chat": "Chat"
   },
   "header": {
     "askAlia": "Ask Alia"
@@ -4879,8 +4879,8 @@
     "dismiss": "Dismiss"
   },
   "chat": {
-    "title": "Messages",
-    "signIn": "Sign in to see your messages",
+    "title": "Chat",
+    "signIn": "Sign in to use Chat",
     "signInDesc": "Your chats with people on Mention and Allo, end-to-end encrypted."
   }
 }

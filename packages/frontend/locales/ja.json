@@ -1981,7 +1981,7 @@
     },
     "compose": "新規投稿",
     "communities": "コミュニティ",
-    "messages": "メッセージ"
+    "chat": "チャット"
   },
   "header": {
     "askAlia": "Aliaに聞く"
@@ -4879,8 +4879,8 @@
     }
   },
   "chat": {
-    "title": "メッセージ",
-    "signIn": "ログインしてメッセージを表示",
+    "title": "チャット",
+    "signIn": "チャットを使うにはログインしてください",
     "signInDesc": "Mention と Allo の人たちとのチャット。エンドツーエンドで暗号化されています。"
   }
 }

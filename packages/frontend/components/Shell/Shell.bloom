@@ -63,11 +63,11 @@ func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDest
       label: String(localized: "sidebar.notifications", defaultValue: "Activity"),
     ),
   )
-  // Messages (Allo's chats inside Mention), for a signed-in reader, after Activity as X's and Instagram's sit.
+  // Chat (Allo's chats inside Mention), for a signed-in reader, after Activity as X's and Instagram's sit.
   if signedIn {
     rows
     .append(
-      NavDestination(id: "chat", label: String(localized: "sidebar.messages", defaultValue: "Messages")),
+      NavDestination(id: "chat", label: String(localized: "sidebar.chat", defaultValue: "Chat")),
     )
   }
   rows

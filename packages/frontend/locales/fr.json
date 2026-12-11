@@ -2006,7 +2006,7 @@
     },
     "compose": "Nouveau post",
     "communities": "Communautés",
-    "messages": "Messages"
+    "chat": "Chat"
   },
   "header": {
     "askAlia": "Demander à Alia"
@@ -4934,8 +4934,8 @@
     }
   },
   "chat": {
-    "title": "Messages",
-    "signIn": "Connectez-vous pour voir vos messages",
+    "title": "Chat",
+    "signIn": "Connectez-vous pour utiliser Chat",
     "signInDesc": "Vos discussions avec des personnes sur Mention et Allo, chiffrées de bout en bout."
   }
 }

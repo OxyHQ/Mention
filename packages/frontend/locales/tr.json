@@ -1981,7 +1981,7 @@
     },
     "compose": "Yeni gönderi",
     "communities": "Topluluklar",
-    "messages": "Mesajlar"
+    "chat": "Sohbet"
   },
   "header": {
     "askAlia": "Alia’ya sor"
@@ -4879,8 +4879,8 @@
     }
   },
   "chat": {
-    "title": "Mesajlar",
-    "signIn": "Mesajlarını görmek için giriş yap",
+    "title": "Sohbet",
+    "signIn": "Sohbet'i kullanmak için giriş yap",
     "signInDesc": "Mention ve Allo'daki kişilerle sohbetlerin, uçtan uca şifreli."
   }
 }

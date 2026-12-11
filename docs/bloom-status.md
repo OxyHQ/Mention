@@ -235,9 +235,9 @@ Avisos:
   [`cea4af71f`](https://github.com/OxyHQ/Mention/commit/cea4af71f),
   [`8141bc74f`](https://github.com/OxyHQ/Mention/commit/8141bc74f).
 
-### Mensajes (`/chat`, los chats de Allo) — 🟡 nuevo; espera a que Allo publique su backend nuevo
+### Chat (`/chat`, los chats de Allo) — 🟡 nuevo; espera a que Allo publique su backend nuevo
 
-- ✅ Destino «Mensajes» en la barra lateral y en el cajón (solo con sesión), sin pestaña abajo. Rutas `/chat` (los chats
+- ✅ Destino «Chat» en la barra lateral y en el cajón (solo con sesión), sin pestaña abajo. Rutas `/chat` (los chats
   recientes) y `/chat/<id>` (una conversación), una sola pantalla (`app/chat/[[id]].bloom`). Sin sesión, el aviso para
   entrar.
 - ✅ Las pantallas son del SDK de Allo (`AlloInboxScreen`, `AlloConversationScreen`); Mention solo pasa la sesión y la
@@ -247,7 +247,7 @@ Avisos:
   - Android sin Allo instalado: las pantallas del SDK dentro de Mention, con «Descargar Allo».
   - Android con Allo instalado: abre Allo en el mismo sitio (`allo://c/<id>`) y el dispositivo de Mention no recibe
     avisos de chat (`notify`). Allo se busca con `InstalledApps` de Bloom (`you.allo.app` en `queries`).
-- ✅ Enviar un post desde la hoja de compartir sigue saliendo directo de Mention; lo enviado aparece en Mensajes (el
+- ✅ Enviar un post desde la hoja de compartir sigue saliendo directo de Mention; lo enviado aparece en Chat (el
   mismo `AlloChat`).
 - ✅ `/chat` es `noindex` (la cabecera de la app y `appRoutePolicy` del backend).
 - 🟡 Hasta que Allo despliegue su API nueva, el dispositivo no puede registrarse: la pantalla dice «Los chats aún no

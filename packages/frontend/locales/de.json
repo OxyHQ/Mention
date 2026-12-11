@@ -1981,7 +1981,7 @@
     },
     "compose": "Neuer Beitrag",
     "communities": "Communities",
-    "messages": "Nachrichten"
+    "chat": "Chat"
   },
   "header": {
     "askAlia": "Alia fragen"
@@ -4879,8 +4879,8 @@
     }
   },
   "chat": {
-    "title": "Nachrichten",
-    "signIn": "Melde dich an, um deine Nachrichten zu sehen",
+    "title": "Chat",
+    "signIn": "Melde dich an, um Chat zu nutzen",
     "signInDesc": "Deine Chats mit Leuten auf Mention und Allo, Ende-zu-Ende-verschlüsselt."
   }
 }

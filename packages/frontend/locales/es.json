@@ -2006,7 +2006,7 @@
     },
     "compose": "Nueva Publicación",
     "communities": "Comunidades",
-    "messages": "Mensajes"
+    "chat": "Chat"
   },
   "header": {
     "askAlia": "Pregunta a Alia"
@@ -4934,8 +4934,8 @@
     "dismiss": "Cerrar"
   },
   "chat": {
-    "title": "Mensajes",
-    "signIn": "Inicia sesión para ver tus mensajes",
+    "title": "Chat",
+    "signIn": "Inicia sesión para usar Chat",
     "signInDesc": "Tus chats con gente de Mention y Allo, cifrados de extremo a extremo."
   }
 }

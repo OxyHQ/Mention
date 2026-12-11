@@ -2006,7 +2006,7 @@
     },
     "compose": "Publicació nova",
     "communities": "Comunitats",
-    "messages": "Missatges"
+    "chat": "Xat"
   },
   "header": {
     "askAlia": "Pregunta a l’Alia"
@@ -4934,8 +4934,8 @@
     }
   },
   "chat": {
-    "title": "Missatges",
-    "signIn": "Inicia la sessió per veure els teus missatges",
+    "title": "Xat",
+    "signIn": "Inicia la sessió per fer servir Xat",
     "signInDesc": "Els teus xats amb gent de Mention i Allo, xifrats d'extrem a extrem."
   }
 }
