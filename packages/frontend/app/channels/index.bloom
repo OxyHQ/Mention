@@ -1,14 +1,17 @@
 import AlloChannelScreens
 import AlloChats
 import OperatedAccounts
+import Core
 import Routes
 import Session
 
 /// `/channels`: Allo's channels (AlloSDK's `AlloChannelsScreen`, Allo's ADR 0004): the ones the reader follows and runs, and
 /// Discover. A channel opens at `/channels/<handle>`. Signed out it is Discover, and following asks for sign-in. The channel
-/// accounts the reader runs in Mention (`ChannelsScreen`) stay one press away in a sheet until they become publications.
+/// accounts the reader runs in Mention (`ChannelsScreen`) stay one press away in a sheet until they become publications. A root
+/// destination of the sidebar: no Back, the drawer's button below `md` as Home has it.
 struct Channels: View {
   @State private var managing = false
+  private let shell = ShellState.shared
 
   var body: some View {
     AlloChannelsScreen(
@@ -18,6 +21,14 @@ struct Channels: View {
       actions: MentionSession.shared.signedIn
         ? Button(String(localized: "channels.mentionChannels", defaultValue: "Mention channels")).style(.subtle).size(.sm).onPress { managing = true }
         : none,
+      root: true,
+      leading: Button(shell.drawerOpen ? Icon(.close) : Icon(.menu))
+        .shape(.circle)
+        .style(.glass)
+        .tint(.neutral)
+        .onPress { shell.toggleDrawer() }
+        .label(shell.drawerOpen ? String(localized: "navigation.close", defaultValue: "Close navigation") : String(localized: "navigation.menu", defaultValue: "Navigation menu"))
+        .when(.md) { v in v.hidden() },
     )
     .sheet(
       managing,
