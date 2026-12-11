@@ -113,6 +113,7 @@ export function readPersistedMediaFields(raw: Record<string, unknown>): Partial<
   const alt = normalizeAlt(raw.alt);
   if (alt) out.alt = alt;
   if (typeof raw.mime === 'string' && raw.mime.trim().length > 0) out.mime = raw.mime.trim();
+  if (typeof raw.hasAudio === 'boolean') out.hasAudio = raw.hasAudio;
   if (typeof raw.remoteUrl === 'string' && raw.remoteUrl.trim().length > 0)
     out.remoteUrl = raw.remoteUrl.trim();
   if (raw.cachedFromFederation === true) out.cachedFromFederation = true;
@@ -139,6 +140,7 @@ export function mergeMediaItem(existing: MediaItem, patch: Partial<MediaItem>): 
   if (patch.aspectRatio !== undefined) merged.aspectRatio = patch.aspectRatio;
   if (patch.sizeBytes !== undefined) merged.sizeBytes = patch.sizeBytes;
   if (patch.mime !== undefined) merged.mime = patch.mime;
+  if (patch.hasAudio !== undefined) merged.hasAudio = patch.hasAudio;
   if (patch.hlsReadyAt !== undefined) merged.hlsReadyAt = patch.hlsReadyAt;
   if (patch.posterRevision !== undefined) merged.posterRevision = patch.posterRevision;
   if (patch.captions !== undefined) merged.captions = patch.captions;
@@ -208,6 +210,9 @@ function copyFromOxyAsset(item: MediaItem, asset: ServiceAssetMetadata): MediaIt
   if (asset.orientation !== undefined) patch.orientation = asset.orientation;
   if (asset.aspectRatio !== undefined) patch.aspectRatio = asset.aspectRatio;
   if (asset.size !== undefined) patch.sizeBytes = asset.size;
+  // Oxy's probe of the file: whether it carries an audio track (absent until probed).
+  const hasAudio = (asset as { hasAudio?: unknown }).hasAudio;
+  if (typeof hasAudio === 'boolean') patch.hasAudio = hasAudio;
   // Oxy's own record of the finished H.264 ladder. Without it the resolver emits
   // no `hlsUrl` and every player falls back to the uploaded original, whatever
   // its codec — a VP9 or AV1 original plays nowhere on an iPhone.
@@ -251,6 +256,7 @@ export function mediaMetadataChanged(
       item.orientation !== prev.orientation ||
       item.aspectRatio !== prev.aspectRatio ||
       item.sizeBytes !== prev.sizeBytes ||
+      item.hasAudio !== prev.hasAudio ||
       item.hlsReadyAt !== prev.hlsReadyAt ||
       item.posterRevision !== prev.posterRevision
     );

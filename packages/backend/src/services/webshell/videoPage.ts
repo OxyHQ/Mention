@@ -6,10 +6,10 @@
  * PURE, like `webShellRenderer.ts`: the route reads and hydrates the post and
  * decides whether it may be shown; this maps what it read.
  *
- * A post's video has ONE canonical page, `/watch/<id>`, which every app on the
- * apex can play; `/clips/<id>` names it as its canonical, so a search engine
- * consolidates the two onto one. (The app served on the apex from `main` has no
- * Clips page yet: a tall video's canonical can move to `/clips/<id>` once it does.)
+ * A post's video has ONE canonical page, where a tap opens it
+ * ({@link canonicalVideoKind}): `/watch/<id>` for a post with a video that is
+ * not tall, `/clips/<id>` for a post whose videos are all tall. The other page
+ * names it as its canonical, so a search engine consolidates the two onto one.
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import {
@@ -57,11 +57,12 @@ export interface VideoFacts {
   likes?: number | null;
   lang?: string;
   /**
-   * Whether the watch page plays this video: it plays a post's first video that
-   * is not tall (`isClipsVideo`), so a tall-only post, or a boost, has none there and
-   * its video's page is the post's (`/p/<id>`).
+   * The page that plays this video and is its canonical page
+   * ({@link canonicalVideoKind}): `watch` for the post's first video that is not
+   * tall, `clips` for its first tall one when it has no other. Absent for a boost,
+   * whose video's page is its post's (`/p/<id>`): it repeats its original.
    */
-  watchable: boolean;
+  canonicalKind?: VideoPageKind;
 }
 
 /** Google reads a video title up to about this many characters. */
@@ -82,8 +83,17 @@ export function embedUrl(id: string): string {
   return `${config.web.origin}/embed/${encodeURIComponent(id)}`;
 }
 
-/** The page a post's video is canonically found at. */
-export const CANONICAL_VIDEO_KIND: VideoPageKind = 'watch';
+/**
+ * The page a post's video is canonically found at, by where a tap opens it
+ * (`isClipsVideo`, the app's `videoOpensInClips`): its watch page when it has a
+ * video that is not tall (the one the watch page plays), else its reel when it
+ * has a tall one; `undefined` when it has neither.
+ */
+export function canonicalVideoKind(media: readonly MediaItem[]): VideoPageKind | undefined {
+  if (media.some(isWatchVideo)) return 'watch';
+  if (media.some((item) => item.type === 'video' && isClipsVideo(item))) return 'clips';
+  return undefined;
+}
 
 /** The width of the poster rendition (`MEDIA_VARIANT_VIDEO_POSTER`), which an oEmbed thumbnail is sized to. */
 const POSTER_WIDTH = 1280;
@@ -118,8 +128,22 @@ export function videoFactsOf(post: HydratedPost, id: string): VideoFacts | null 
     !post.content?.media?.length && post.originalPost ? post.originalPost : post;
   const media = source.content?.media ?? source.attachments?.media ?? [];
   const wide = media.find(isWatchVideo);
-  const watchable = source === post && isPlayableVideo(wide);
-  const video = watchable ? wide : media.find(isPlayableVideo);
+  const tall = media.find((item) => item.type === 'video' && isClipsVideo(item));
+  // A boost repeats its original: its video's page is its post's.
+  const canonicalKind: VideoPageKind | undefined =
+    source !== post
+      ? undefined
+      : isPlayableVideo(wide)
+        ? 'watch'
+        : isPlayableVideo(tall)
+          ? 'clips'
+          : undefined;
+  const video =
+    canonicalKind === 'watch'
+      ? wide
+      : canonicalKind === 'clips'
+        ? tall
+        : media.find(isPlayableVideo);
   if (!isPlayableVideo(video)) return null;
 
   const user = source.user;
@@ -151,14 +175,14 @@ export function videoFactsOf(post: HydratedPost, id: string): VideoFacts | null 
     ...(source.metadata?.createdAt ? { uploadDate: source.metadata.createdAt } : {}),
     ...(engagement ? { views: engagement.views, likes: engagement.likes } : {}),
     ...(source.content?.textLang ? { lang: source.content.textLang } : {}),
-    watchable,
+    ...(canonicalKind ? { canonicalKind } : {}),
   };
 }
 
-/** Where a post's video is watched on Mention: its watch page, or its post's page when the watch page has no video of it. */
-export function videoHomeUrl(facts: Pick<VideoFacts, 'postId' | 'watchable'>): string {
-  return facts.watchable
-    ? `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, facts.postId)}`
+/** Where a post's video is watched on Mention: its canonical video page, else its post's page. */
+export function videoHomeUrl(facts: Pick<VideoFacts, 'postId' | 'canonicalKind'>): string {
+  return facts.canonicalKind
+    ? `${config.web.origin}${videoPagePath(facts.canonicalKind, facts.postId)}`
     : `${config.web.origin}/p/${encodeURIComponent(facts.postId)}`;
 }
 
@@ -179,7 +203,7 @@ export function oembedHref(pageUrl: string): string {
 /**
  * The head of a post's video page.
  *
- * Indexed, it names the video's canonical page (`/watch/<id>`);
+ * Indexed, it names the video's canonical page (`/watch/<id>` or `/clips/<id>`);
  * not indexed, it is `noindex` and names no canonical — never both `noindex`
  * and a canonical elsewhere, two signals that disagree.
  */
@@ -188,9 +212,9 @@ export function mapVideoPageOg(
   kind: VideoPageKind,
   options: { indexed: boolean },
 ): OgData {
-  // A watch page that cannot play the video is no page of it to index.
-  const indexed = options.indexed && facts.watchable;
-  const canonical = `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, facts.postId)}`;
+  // A video with no page of its own (a boost's) is no page of it to index.
+  const indexed = options.indexed && facts.canonicalKind !== undefined;
+  const canonical = `${config.web.origin}${videoPagePath(facts.canonicalKind ?? kind, facts.postId)}`;
   const own = `${config.web.origin}${videoPagePath(kind, facts.postId)}`;
   const url = indexed ? canonical : own;
   const title = `${facts.title} — ${facts.author} on ${brand()}`;

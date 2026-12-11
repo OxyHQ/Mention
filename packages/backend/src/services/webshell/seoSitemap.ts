@@ -66,7 +66,7 @@ import {
   submitToIndexNow,
 } from './indexNow';
 import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
-import { CANONICAL_VIDEO_KIND, embedUrl, videoPagePath } from './videoPage';
+import { embedUrl, videoPagePath } from './videoPage';
 import { CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
@@ -792,8 +792,12 @@ interface PostStreamRow {
   created_at: Date | string | null;
   /** The post's image media ids, in order (withheld ones excluded). */
   image_refs: string[] | null;
-  /** The video the post's watch page plays (its first wide one, withheld ones excluded), or null. */
-  video: { ref: string; duration: number | null } | null;
+  /**
+   * The video the post's canonical video page plays (withheld ones excluded):
+   * its first one that is not tall (`wide`, the watch page), else its first tall
+   * one (the reel); null when it has none.
+   */
+  video: { ref: string; duration: number | null; wide: boolean } | null;
   hashtags: string[] | null;
   content_title: string | null;
   content_article_title: string | null;
@@ -850,7 +854,8 @@ async function buildPostSitemaps(
       video: sql<{
         ref: string;
         duration: number | null;
-      } | null>`(select json_build_object('ref', pm.media_id, 'duration', pm.duration_sec) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'video' and pm.withheld is null and ${WIDE_VIDEO} order by pm.position limit 1)`.as(
+        wide: boolean;
+      } | null>`(select json_build_object('ref', pm.media_id, 'duration', pm.duration_sec, 'wide', ${WIDE_VIDEO}) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'video' and pm.withheld is null order by ${WIDE_VIDEO} desc, pm.position limit 1)`.as(
         'video',
       ),
       hashtags: posts.hashtags,
@@ -964,7 +969,7 @@ async function buildStarterPackSitemaps(
  * A video the watch page plays, as it picks one (`isClipsVideo`, negated): less
  * than {@link CLIPS_MIN_HEIGHT_TO_WIDTH} as tall as it is wide by its stored
  * ratio or size, or labelled landscape or square when neither is known. A
- * tall-only post has no video on its watch page, so none here.
+ * tall-only post's video is listed at its reel (`canonicalVideoKind`).
  */
 const WIDE_VIDEO = sql.raw(
   `(case when pm.aspect_ratio > 0 then 1.0 / pm.aspect_ratio < ${CLIPS_MIN_HEIGHT_TO_WIDTH} when pm.width > 0 and pm.height > 0 then pm.height::float8 / pm.width < ${CLIPS_MIN_HEIGHT_TO_WIDTH} else coalesce(pm.orientation in ('landscape', 'square'), false) end)`,
@@ -981,7 +986,7 @@ function sitemapVideo(row: PostStreamRow, body: string | undefined): SitemapVide
     .replace(/\s+/g, ' ')
     .trim();
   return {
-    loc: `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, row.id)}`,
+    loc: `${config.web.origin}${videoPagePath(row.video.wide ? 'watch' : 'clips', row.id)}`,
     lastModified: row.modified_at ?? undefined,
     title: text ? cutAtWord(text, VIDEO_TITLE_LENGTH) : `Video on ${brand}`,
     description: text ? cutAtWord(text, VIDEO_DESCRIPTION_LENGTH) : `A video on ${brand}.`,

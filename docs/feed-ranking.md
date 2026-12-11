@@ -608,19 +608,20 @@ A tap on a post's video opens it by its stored shape (`isClipsVideo` in
 `shared-types/src/videoKind.ts`, the app's `videoOpensInClips`): at least
 `CLIPS_MIN_HEIGHT_TO_WIDTH` (1.1, the line Oxy labels a file `portrait` by) as
 tall as it is wide opens in Clips, anything else, square included, in Watch.
-The watch page's default video, its canonical and the video sitemap read the
-same line.
+The watch page's default video and the canonical page read the same line: a
+post with a video that is not tall is canonical at `/watch/<id>`, a post whose
+videos are all tall at `/clips/<id>` (`canonicalVideoKind`), and the video
+sitemap lists each at its canonical page. Watch's catalog stays landscape-only.
 
 A GIF-like video (`isGifLikeMedia`: shorter than 10 s, at most 320 px on its
-longest side, under 48 kb/s, or an animated image turned video; each signal
-abstains when its fact is unknown) is never recommended: every Videos lane,
+longest side, under 48 kb/s, an animated image turned video, or with no audio
+track; each signal abstains when its fact is unknown) is never recommended: every Videos lane,
 Clips and Watch's suggestions carry `notGifLikeVideoSql` in their media rule,
 whatever floor or orientation a request asks for. The media resolver marks it
 `gifLike` on the wire, and the app plays it in its post like a GIF (muted,
 looping, its tap opening neither Watch nor Clips) and draws no video card for
-it. The thresholds are named constants in `videoKind.ts`. An audio-track
-signal is in the rule but has no data yet: Oxy's probe records the audio codec
-and does not report it to Mention.
+it. The thresholds are named constants in `videoKind.ts`. The audio track is
+Oxy's probe (`hasAudio` in `by-ids`), stored as `post_media.has_audio`.
 
 Watch and Clips report foreground playback summaries separately from viewport
 dwell. Watch measures playback while its detail page is focused. Clips measures

@@ -142,6 +142,13 @@ export interface MediaItem {
   /** MIME type when known at ingest. */
   mime?: string;
   /**
+   * Whether a video has an audio track, from Oxy's probe of the file
+   * (`POST /assets/service/by-ids` reports `hasAudio`). Absent until Oxy
+   * probed it. Stored bookkeeping like `mime`: never on the wire, read by
+   * `isGifLikeMedia` (a video with no audio track is GIF-like).
+   */
+  hasAudio?: boolean;
+  /**
    * When this video's adaptive HLS ladder finished transcoding, ISO-8601.
    *
    * ABSENT MEANS "NO ADAPTIVE STREAM", and the resolver treats it as such: it

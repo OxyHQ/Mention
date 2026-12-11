@@ -211,10 +211,9 @@ cache must have been purged. Mention then copies that authoritative metadata
 onto its existing references; it does not probe media during feed hydration.
 
 Run `backfillMediaMetadata` as an ECS one-shot task on the live backend image
-(the Actions workflow was removed), with `file_id` set to the repaired Oxy video id and `dry_run=true`.
-Review the post counts, then use `dry_run=false` and the existing exact phrase
-`BACKFILL MEDIA METADATA`. Dispatcher authorization is unchanged. Leaving
-`file_id` empty and `refresh_videos=false` retain the ordinary missing-metadata sweep.
+with `--file-id` set to the repaired Oxy video id and `--dry-run`. Review the
+post counts, then run it again without `--dry-run` and with
+`--confirm=backfillMediaMetadata`.
 
 The equivalent script preview is:
 
@@ -287,6 +286,31 @@ keyset queries and writes. Its duration depends on source and database latency.
 A successful scan only means the references match the metadata currently
 published by Oxy. It does not mean Oxy has finished repairing every ladder.
 Run and verify a final complete pass after the upstream repair inventory settles.
+
+## Backfill missing media facts
+
+Dispatch `run-media-metadata-backfill.yml` (Actions, from `main`; its
+`OPERATORS` list authorizes the dispatcher). `mode: dry_run` reads only;
+`mode: apply` writes and asks for the phrase `BACKFILL MEDIA METADATA`. It runs
+the sweep as an ECS one-shot on the live service's task definition with the
+workflow's image.
+
+The sweep visits posts with a media row still missing one of Oxy's facts: width
+and height, and for a video its duration, byte size (`size_bytes`), audio track
+(`has_audio`) and HLS stamp. It asks Oxy once per page (`by-ids` in chunks of
+100, retried with backoff), writes only the facts Oxy answered, and invalidates
+the changed posts' detail caches. A filled row leaves the candidate set, so a
+run cut by the container's time bound loses nothing and a re-run resumes.
+
+Its `[backfillMediaMetadata] complete` line reports posts `updated`, `skipped`,
+`unresolved` (Oxy could not answer: exit 75, re-run), `remoteOnly` (federated
+media Oxy never mirrored, which has no source to ask), and `filled`, per fact,
+the media items that gained it (`dimensions`, `durationSec`, `sizeBytes`,
+`hasAudio`, and `noAudio`, the videos Oxy found silent, which the GIF-like rule
+keeps out of every Videos lane). A dry run reports what a write would fill.
+
+`refresh_videos: true` runs the reconciliation instead (`--refresh-videos`,
+bounded by `limit_files`), the job of the hourly scheduled run.
 
 ## Configuration
 

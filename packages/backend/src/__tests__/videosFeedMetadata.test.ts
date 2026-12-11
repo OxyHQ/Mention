@@ -289,6 +289,8 @@ describe('GIF-like videos', () => {
       tiny: await create([video({ id: 'g-tiny', ...REAL, width: 320, height: 240 })]),
       converted: await create([video({ id: 'g-converted', ...REAL, mime: 'image/gif' })]),
       thin: await create([video({ id: 'g-thin', ...REAL, sizeBytes: 100_000 })]),
+      silent: await create([video({ id: 'g-silent', ...REAL, hasAudio: false })]),
+      sounding: await create([video({ id: 'g-sounding', ...REAL, hasAudio: true })]),
     };
   }
 
@@ -303,9 +305,9 @@ describe('GIF-like videos', () => {
     return rows.map((row) => row.postId).sort();
   }
 
-  it('leaves out a short, tiny, converted or near-silent video from both forms of the rule', async () => {
+  it('leaves out a short, tiny, converted, near-silent or soundless video from both forms of the rule', async () => {
     const f = await gifLikeFixtures();
-    const kept = [f.real, f.unprobed, f.tenSeconds].sort();
+    const kept = [f.real, f.unprobed, f.tenSeconds, f.sounding].sort();
 
     expect(await admitted(WIDEST)).toEqual(kept);
     expect(await admittedByMediaRows(Object.values(f))).toEqual(kept);
@@ -319,6 +321,8 @@ describe('GIF-like videos', () => {
       video({ id: 'a-converted', ...REAL, mime: 'IMAGE/WEBP' }),
       video({ id: 'a-thin', ...REAL, sizeBytes: 150_000 }),
       video({ id: 'a-size-only', sizeBytes: 10 }),
+      video({ id: 'a-silent', ...REAL, hasAudio: false }),
+      video({ id: 'a-sounding', ...REAL, hasAudio: true }),
     ];
     const ids = new Map<string, MediaItem>();
     for (const item of items) ids.set(await create([item]), item);

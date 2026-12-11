@@ -226,6 +226,7 @@ const TAIL_MEDIA = {
   durationSec: sql.raw('m.duration_sec'),
   sizeBytes: sql.raw('m.size_bytes'),
   mime: sql.raw('m.mime'),
+  hasAudio: sql.raw('m.has_audio'),
 };
 
 /** The model's query: one row per (language, orientation, duration floor) with at least TAIL_ROWS rows. */

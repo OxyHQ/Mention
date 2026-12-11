@@ -149,6 +149,31 @@ describe('MediaMetadataService.enrichFromOxy', () => {
     });
   });
 
+  it("copies Oxy's audio-track bit, and keeps a known one when Oxy's answer has none", async () => {
+    const { getServiceOxyClient } = await import('../../utils/oxyHelpers');
+    const metadataByIds = vi.fn().mockResolvedValue([
+      { id: 'silent', width: 480, height: 480, durationSec: 4, size: 90_000, hasAudio: false },
+      { id: 'unprobed', width: 1920, height: 1080 },
+    ]);
+    vi.mocked(getServiceOxyClient).mockReturnValue({ assets: { metadataByIds } } as never);
+
+    const { mediaMetadataService, mediaMetadataChanged } = await import(
+      '../../services/media/MediaMetadataService'
+    );
+    const items: MediaItem[] = [
+      { id: 'silent', type: 'video' },
+      { id: 'unprobed', type: 'video', hasAudio: true },
+    ];
+    const [silent, unprobed] = await mediaMetadataService.enrichFromOxy(items);
+
+    expect(silent.hasAudio).toBe(false);
+    expect(unprobed.hasAudio).toBe(true);
+    // The bit is one of the facts a backfill persists by.
+    expect(mediaMetadataChanged([items[0]], [silent])).toBe(true);
+    expect(readPersistedMediaFields({ hasAudio: false }).hasAudio).toBe(false);
+    expect(readPersistedMediaFields({ hasAudio: 'no' })).not.toHaveProperty('hasAudio');
+  });
+
   it("copies a video's caption tracks and custom poster revision from Oxy", async () => {
     const fileId = '01a12355-5f04-73a5-bb5b-dbf6f53ce700';
     const { getServiceOxyClient } = await import('../../utils/oxyHelpers');

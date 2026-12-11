@@ -75,6 +75,7 @@ export interface VideoFactColumns {
   durationSec: SQLWrapper;
   sizeBytes: SQLWrapper;
   mime: SQLWrapper;
+  hasAudio: SQLWrapper;
 }
 
 /**
@@ -83,9 +84,9 @@ export interface VideoFactColumns {
  * the wire as `gifLike`. A row is GIF-like when it is shorter than
  * `GIF_LIKE_MAX_DURATION_SEC`, no bigger than `GIF_LIKE_MAX_EDGE_PX` on its
  * longest side, under `GIF_LIKE_MAX_BITRATE_BPS`, or an animated image turned
- * video (an `image/*` MIME type). Each signal abstains when its fact is NULL,
- * like the TypeScript rule, and every arm is NULL-safe so a row is never dropped
- * by three-valued logic. (The rule's audio signal has no column yet.)
+ * video (an `image/*` MIME type), or has no audio track (`has_audio = false`).
+ * Each signal abstains when its fact is NULL, like the TypeScript rule, and
+ * every arm is NULL-safe so a row is never dropped by three-valued logic.
  *
  * The recommendation surfaces leave these rows out: every Videos lane, Clips and
  * Watch's suggestions state their media rule through
@@ -98,6 +99,7 @@ export function notGifLikeVideoSql(c: VideoFactColumns = postMedia): SQL {
     and not (coalesce(${c.width}, 0) > 0 and coalesce(${c.height}, 0) > 0
       and greatest(${c.width}, ${c.height}) <= ${GIF_LIKE_MAX_EDGE_PX})
     and not coalesce(lower(btrim(${c.mime})) like 'image/%', false)
+    and not coalesce(${c.hasAudio} = false, false)
     and not (coalesce(${c.sizeBytes}, 0) > 0 and coalesce(${c.durationSec}, 0) > 0
       and ${c.sizeBytes} * 8.0 < ${GIF_LIKE_MAX_BITRATE_BPS}::float8 * ${c.durationSec}))`;
 }

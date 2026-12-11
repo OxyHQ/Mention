@@ -196,6 +196,11 @@ public struct MediaItem: Codable, Identifiable {
     public var aspectRatio: Double? = none
   /// MIME type when known at ingest.
     public var mime: String? = none
+  /// Whether a video has an audio track, from Oxy's probe of the file
+  /// (`POST /assets/service/by-ids` reports `hasAudio`). Absent until Oxy
+  /// probed it. Stored bookkeeping like `mime`: never on the wire, read by
+  /// `isGifLikeMedia` (a video with no audio track is GIF-like).
+    public var hasAudio: Bool? = none
   /// When this video's adaptive HLS ladder finished transcoding, ISO-8601.
   /// 
   /// ABSENT MEANS "NO ADAPTIVE STREAM", and the resolver treats it as such: it

@@ -720,6 +720,17 @@ describe('resolveMediaItems — gifLike', () => {
     expect(native).not.toHaveProperty('mime');
   });
 
+  it('marks a video Oxy found silent, and keeps the audio bit off the wire', () => {
+    const [silent, sounding] = resolveMediaItems([
+      { id: 'silent', type: 'video', ...REAL, hasAudio: false },
+      { id: 'sounding', type: 'video', ...REAL, hasAudio: true },
+    ]);
+
+    expect(silent.gifLike).toBe(true);
+    expect(sounding).not.toHaveProperty('gifLike');
+    expect(silent).not.toHaveProperty('hasAudio');
+  });
+
   it('marks an animated image turned video and a tiny one', () => {
     const [converted, tiny] = resolveMediaItems([
       { id: 'converted', type: 'video', ...REAL, mime: 'image/gif' },

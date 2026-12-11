@@ -54,15 +54,16 @@ export const GIF_LIKE_MAX_BITRATE_BPS = 48_000;
 /** The stored facts {@link isGifLikeMedia} and {@link isClipsVideo} read. */
 export type VideoKindFacts = Pick<
   MediaItem,
-  'type' | 'width' | 'height' | 'aspectRatio' | 'orientation' | 'durationSec' | 'sizeBytes' | 'mime'
-> & {
-  /**
-   * Whether the file has an audio track, when known. Oxy's probe sees it
-   * (`audioCodec`) but does not report it to Mention yet, so it is absent today
-   * and the rule abstains; `false` makes the video GIF-like.
-   */
-  hasAudio?: boolean;
-};
+  | 'type'
+  | 'width'
+  | 'height'
+  | 'aspectRatio'
+  | 'orientation'
+  | 'durationSec'
+  | 'sizeBytes'
+  | 'mime'
+  | 'hasAudio'
+>;
 
 function positive(value: number | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;

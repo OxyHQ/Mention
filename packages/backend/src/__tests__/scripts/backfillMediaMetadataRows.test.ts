@@ -206,6 +206,63 @@ describe('backfillMediaMetadata', () => {
     expect(row.hlsReadyAt?.toISOString()).toBe('2026-10-10T18:00:00.000Z');
   });
 
+  /**
+   * The size and audio arms. A video with every other fact still lacks its byte
+   * size or its audio bit, which the GIF-like rule reads: the sweep fills both
+   * and says, per fact, how many it filled; a remote URL it cannot ask about is
+   * counted apart.
+   */
+  it("fills a video's size and audio bit, counts what it filled, and counts remote-only posts apart", async () => {
+    metadataByIds.mockImplementation(async (ids: string[]) =>
+      ids.map((id) => ({
+        id,
+        width: 720,
+        height: 1280,
+        durationSec: 12,
+        orientation: 'portrait',
+        aspectRatio: 0.5625,
+        size: 4242,
+        hasAudio: false,
+        hlsReadyAt: '2026-10-10T18:00:00.000Z',
+      })),
+    );
+    const id = await seedWithMedia([
+      {
+        id: UUID_FILE_ID,
+        type: 'video',
+        width: 720,
+        height: 1280,
+        durationSec: 12,
+        orientation: 'portrait',
+        hlsReadyAt: '2026-10-10T18:00:00.000Z',
+      },
+    ]);
+    await seedWithMedia([{ id: REMOTE_URL, type: 'video' }]);
+
+    const preview = await backfillMediaMetadata({ dryRun: true });
+    expect(preview.updated).toBe(1);
+    expect(preview.remoteOnly).toBe(1);
+    expect(preview.filled).toEqual({
+      dimensions: 0,
+      durationSec: 0,
+      sizeBytes: 1,
+      hasAudio: 1,
+      noAudio: 1,
+    });
+
+    const result = await backfillMediaMetadata({ dryRun: false });
+    expect(result.updated).toBe(1);
+    const [row] = await db
+      .select({ sizeBytes: postMedia.sizeBytes, hasAudio: postMedia.hasAudio })
+      .from(postMedia)
+      .where(eq(postMedia.postId, id));
+    expect(row).toEqual({ sizeBytes: 4242, hasAudio: false });
+
+    // Filled, the row leaves the candidate set: a re-run has nothing to do for it.
+    const again = await backfillMediaMetadata({ dryRun: true });
+    expect(again.updated).toBe(0);
+  });
+
   it('does not select an Oxy-backed image that already has its dimensions', async () => {
     await seedWithMedia([{ id: HEX_FILE_ID, type: 'image', width: 800, height: 600 }]);
 

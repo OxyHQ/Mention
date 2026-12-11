@@ -353,6 +353,12 @@ export const postMedia = pgTable(
     aspectRatio: doublePrecision(),
     mime: text(),
     /**
+     * Whether the video has an audio track, from Oxy's probe (`hasAudio` in
+     * `POST /assets/service/by-ids`). NULL until Oxy probed it; `false` makes
+     * the video GIF-like (`isGifLikeMedia`), so no Videos lane recommends it.
+     */
+    hasAudio: boolean(),
+    /**
      * When Oxy finished transcoding this video's adaptive HLS ladder.
      *
      * NULL means "no adaptive stream", and the DTO resolver reads it that way:
@@ -509,6 +515,8 @@ export const postVariantMedia = pgTable(
     orientation: text({ enum: MEDIA_ORIENTATIONS }),
     aspectRatio: doublePrecision(),
     mime: text(),
+    /** Same contract as `post_media.has_audio` — see the doc there. */
+    hasAudio: boolean(),
     /** Same contract as `post_media.hls_ready_at` — see the doc there. */
     hlsReadyAt: timestamptz(),
     /** Same contract as `post_media.poster_revision` — see the doc there. */

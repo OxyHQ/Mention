@@ -57,15 +57,57 @@ export interface BackfillMediaMetadataResult {
    * clean sweep over a set it silently failed to resolve.
    */
   unresolved: number;
+  /**
+   * Media items that GAINED a fact (absent before, Oxy's now), counted per
+   * fact: `dimensions` (width and height), `durationSec`, `sizeBytes`,
+   * `hasAudio`, and `noAudio` of those a video Oxy found silent. On a dry run
+   * these are what a write would fill. Counted over `post_media`.
+   */
+  filled?: MediaFactsFilled;
+  /** Posts whose missing facts are all on remote URLs Oxy never mirrored: no source to ask. */
+  remoteOnly?: number;
 }
 
-function mediaNeedsEnrichment(items: MediaItem[]): boolean {
+export interface MediaFactsFilled {
+  dimensions: number;
+  durationSec: number;
+  sizeBytes: number;
+  hasAudio: number;
+  noAudio: number;
+}
+
+/** Add to `filled` the facts `next` has that `previous` did not. */
+export function countFilledFacts(
+  filled: MediaFactsFilled,
+  previous: readonly MediaItem[],
+  next: readonly MediaItem[],
+): void {
+  next.forEach((item, index) => {
+    const prev = previous[index];
+    if (!prev) return;
+    if ((prev.width === undefined || prev.height === undefined) && item.width && item.height) {
+      filled.dimensions += 1;
+    }
+    if (prev.durationSec === undefined && item.durationSec !== undefined) filled.durationSec += 1;
+    if (prev.sizeBytes === undefined && item.sizeBytes !== undefined) filled.sizeBytes += 1;
+    if (prev.hasAudio === undefined && item.hasAudio !== undefined) {
+      filled.hasAudio += 1;
+      if (item.hasAudio === false) filled.noAudio += 1;
+    }
+  });
+}
+
+export function mediaNeedsEnrichment(items: MediaItem[]): boolean {
   return items.some((item) => {
     if (isOxyFileId(item.id)) {
       return (
         item.width === undefined ||
         item.height === undefined ||
-        (item.type === 'video' && (item.durationSec === undefined || item.hlsReadyAt === undefined))
+        (item.type === 'video' &&
+          (item.durationSec === undefined ||
+            item.hlsReadyAt === undefined ||
+            item.sizeBytes === undefined ||
+            item.hasAudio === undefined))
       );
     }
     return (
@@ -277,7 +319,8 @@ export async function backfillMediaMetadata(
           then ${postMedia.width} is null
             or ${postMedia.height} is null
             or (${postMedia.type} = 'video'
-              and (${postMedia.durationSec} is null or ${postMedia.hlsReadyAt} is null))
+              and (${postMedia.durationSec} is null or ${postMedia.hlsReadyAt} is null
+                or ${postMedia.sizeBytes} is null or ${postMedia.hasAudio} is null))
         else ${postMedia.type} = 'video'
           and (${postMedia.orientation} is null or ${postMedia.durationSec} is null)
       end
@@ -287,6 +330,14 @@ export async function backfillMediaMetadata(
   let updated = 0;
   let skipped = 0;
   let unresolved = 0;
+  let remoteOnly = 0;
+  const filled: MediaFactsFilled = {
+    dimensions: 0,
+    durationSec: 0,
+    sizeBytes: 0,
+    hasAudio: 0,
+    noAudio: 0,
+  };
   let lastId: string | null = null;
   /** The page's identity-guarded intrinsic writes, applied together. */
   const pendingWrites: FileMediaMetadataWrite[] = [];
@@ -368,6 +419,12 @@ export async function backfillMediaMetadata(
       const enriched = enrichedFlat.slice(offset, offset + current.length);
       offset += current.length;
 
+      if (!current.some((item) => isOxyFileId(item.id))) {
+        remoteOnly += 1;
+        skipped += 1;
+        continue;
+      }
+
       if (!pageResolved) {
         unresolved += 1;
         continue;
@@ -377,6 +434,8 @@ export async function backfillMediaMetadata(
         skipped += 1;
         continue;
       }
+
+      countFilledFacts(filled, current, enriched);
 
       if (dryRun) {
         updated += 1;
@@ -424,12 +483,14 @@ export async function backfillMediaMetadata(
       updated,
       skipped,
       unresolved,
+      remoteOnly,
+      filled,
     });
 
     if (rows.length < pageSize) break;
   }
 
-  return { scanned, updated, skipped, unresolved };
+  return { scanned, updated, skipped, unresolved, remoteOnly, filled };
 }
 
 async function main(): Promise<void> {
