@@ -450,7 +450,7 @@ struct ComposeToolbar: View {
           .label(String(localized: "compose.toolbar.event", defaultValue: "Add an event"))
           .testID("compose-event")
           .onPress { onEvent() }
-        Button(Icon(.broadcast))
+        Button(Icon(.liveRoom))
           .iconOnly()
           .style(.plain)
           .tint(hasRoom ? .accent : .neutral)

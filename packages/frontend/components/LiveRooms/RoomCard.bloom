@@ -1,8 +1,8 @@
-// A room as a card (`components/RoomCard.bloom`): an outlined card (corner 16, 16 in) holding the room's disc (40, the live red with the broadcast
+// A room as a card (`components/RoomCard.bloom`): an outlined card (corner 16, 16 in) holding the room's disc (40, the live red with the live room
 // glyph for a live room, the quiet secondary surface with the calendar for any other), its title (semibold, one line) over "N listening" or its
 // status and " · topic" (12 on 16, muted, one line), and the arrow when it opens something. And the list's skeleton (`RoomsListSkeleton`).
 
-/// The disc of a room's state (`IconCircle`, 40; 34 compact): the live red under the white broadcast glyph, else the secondary surface under the
+/// The disc of a room's state (`IconCircle`, 40; 34 compact): the live red under the white live room glyph, else the secondary surface under the
 /// calendar in the text's colour.
 struct RoomStatusDisc: View {
   let live: Bool
@@ -10,7 +10,7 @@ struct RoomStatusDisc: View {
 
   var body: some View {
     if live {
-      VStack { Icon(.broadcast).size("18").foreground(liveRoomTokens.color.onLive) }
+      VStack { Icon(.liveRoomFill).size("18").foreground(liveRoomTokens.color.onLive) }
       .frame(width: size, height: size)
       .background(liveRoomTokens.color.live)
       .corner(.full)
