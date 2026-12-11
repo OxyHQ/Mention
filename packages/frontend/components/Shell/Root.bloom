@@ -23,6 +23,7 @@ import Profile
 import Routes
 import Session
 import Settings
+import SettingsAPI
 import SettingsDialog
 import StarterPacks
 import Stories
@@ -85,6 +86,19 @@ public struct MentionRoot: View {
   /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
   private let preferences = BloomPreferences.shared
   @Environment(\.pathname) private var pathname
+
+  /// The reader's "Push notifications" switch (Settings' Notifications), on until they turn it off.
+  func pushEnabled() -> Bool {
+    notificationPreferences(ViewerSettings.shared.section(NOTIFICATION_PREFERENCES_SECTION)).pushEnabled
+  }
+
+  /// The number on the app's icon: the signed-in reader's unread total (Activity's badge), none signed out.
+  func badgeCount() -> Int { session.signedIn ? ActivityStore.shared.unread : 0 }
+
+  /// What the push registration follows: the account in front, whether its settings are still being read, and its switch.
+  func pushRegistrationKey() -> String {
+    "\(session.accountId ?? "")|\(ViewerSettings.shared.isLoading)|\(pushEnabled())"
+  }
 
   /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
   func liveClient() -> HTTPClient? { session.signedIn ? session.syraClient(language: locale.identifier) : none }
@@ -165,6 +179,24 @@ public struct MentionRoot: View {
       }
       await Task.cancellation
     }
+    // This device's push notifications (`ActivityPush`): the token registered for the account in front while its "Push notifications"
+    // switch is on (once its settings are read), unregistered when it is turned off; a tapped notification marked read and opened; the
+    // icon's number the unread total. Nothing is sent where the platform has no token (the web, iOS for now).
+    .task(id: pushRegistrationKey()) {
+      guard let viewer = session.accountId, !ViewerSettings.shared.isLoading else { return }
+      let client = session.client(language: locale.identifier)
+      let stop = await ActivityPush.shared.follow(client, viewer: viewer, enabled: pushEnabled(), locale: locale.identifier)
+      defer { stop() }
+      await Task.cancellation
+    }
+    .task(id: session.accountId ?? "") {
+      guard let viewer = session.accountId else { return }
+      let client = session.client(language: locale.identifier)
+      let stop = Notifications.onOpen { data in ActivityPush.shared.open(data, client: client, viewer: viewer) }
+      defer { stop() }
+      await Task.cancellation
+    }
+    .task(id: badgeCount()) { await Notifications.setBadge(badgeCount()) }
     // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
     .task(id: session.accountId ?? "") { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
     // Who the reader follows, once per account (the original's `useSeedViewerFollowStatuses`): one read of their graph seeds Oxy's follow

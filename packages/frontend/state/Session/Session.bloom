@@ -184,8 +184,13 @@ public final class MentionSession {
     account.openSignIn()
   }
 
-  /// Signs the account out of the device. The screen changes once it has ended.
+  /// What must reach the server as the account before it leaves the device, run by `signOut()` first: Activity's push registration
+  /// takes the device's token off it (`ActivityPush`), so the device stops taking its pushes.
+  @ObservationIgnored public var beforeSignOut: (() async -> Void)? = none
+
+  /// Signs the account out of the device, once what `beforeSignOut` sends as it has been sent. The screen changes once it has ended.
   public func signOut() async {
+    if let leaving = beforeSignOut { await leaving() }
     await account.signOut()
   }
 
