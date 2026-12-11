@@ -14,4 +14,19 @@ describe('out-of-band notification privacy', () => {
       expect(push.body).toMatch(/^Ada /);
     },
   );
+
+  it('tells of a chat request without any of the message', async () => {
+    const push = await formatPushForNotification(
+      {
+        id: 'notice',
+        type: 'chat_request',
+        entityId: 'author',
+        entityType: 'profile',
+        actorId: 'author',
+      },
+      { actor: async () => ({ name: { displayName: 'Ada' } }) },
+    );
+    expect(push.body).toBe('Ada sent you a message');
+    expect(push.data).toMatchObject({ type: 'chat_request', entityType: 'profile' });
+  });
 });

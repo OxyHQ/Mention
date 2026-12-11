@@ -913,7 +913,8 @@
       "post": "ha publicat una novetat",
       "poke": "t'ha donat un toc",
       "default": "ha interaccionat amb el teu contingut",
-      "privateMention": "t'ha enviat una menció privada"
+      "privateMention": "t'ha enviat una menció privada",
+      "chatRequest": "t'ha enviat un missatge"
     },
     "forChannel": "Per a {{channel}}",
     "someone": "Algú",

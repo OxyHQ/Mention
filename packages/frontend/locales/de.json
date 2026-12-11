@@ -898,7 +898,8 @@
       "post": "hat etwas Neues gepostet",
       "poke": "hat dich angestupst",
       "default": "hat mit deinen Inhalten interagiert",
-      "privateMention": "hat dir eine private Erwähnung geschickt"
+      "privateMention": "hat dir eine private Erwähnung geschickt",
+      "chatRequest": "hat dir eine Nachricht geschickt"
     },
     "forChannel": "Für {{channel}}",
     "someone": "Jemand",

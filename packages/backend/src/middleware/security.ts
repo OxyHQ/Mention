@@ -486,6 +486,16 @@ export const watchHistoryWriteRateLimiter = rateLimit({
   ...complianceOptions(120, 'Too many watch position updates. Please slow down.'),
 });
 
+/**
+ * `POST /allo/chat-requests`: one per message a reader sends to someone with no chat device yet.
+ * Each pair is told at most once a day (`createChatRequestNotification`); this bounds how many
+ * people one account can reach in a minute.
+ */
+export const alloChatRequestRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:allo-chat-requests:', windowMs: 60 * 1000 }),
+  ...complianceOptions(30, 'Too many chat requests. Please slow down.'),
+});
+
 /** Writes on the playlists router: create, edit, delete, add, remove and reorder. */
 export const playlistWriteRateLimiter = rateLimit({
   store: new RedisStore({ prefix: 'rate-limit:playlists-write:', windowMs: 60 * 1000 }),

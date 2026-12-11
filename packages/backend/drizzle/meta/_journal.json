@@ -1345,6 +1345,20 @@
       "when": 1796973914363,
       "tag": "0191_existing_channels_are_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1796996379436,
+      "tag": "0192_notifications_accept_chat_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1796996388933,
+      "tag": "0193_validate_chat_request_notification_check",
+      "breakpoints": true
     }
   ]
 }

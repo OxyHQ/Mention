@@ -124,6 +124,18 @@ test("a row leads to its event, its post, or its actor's profile") {
   #expect(notificationAddress(follow, actor: NotificationActor(id: "x")) == none)
 }
 
+test("a chat request says its sender sent a message and opens the chats, on its own row") {
+  var note = activityNote("c1", type: "chat_request", actor: "a", entity: "a", at: "2026-12-10T10:00:00.000Z")
+  note.postText = "never shown"
+  let rows = groupNotifications([note, activityNote("c2", type: "chat_request", actor: "b", entity: "b", at: "2026-12-10T09:00:00.000Z")])
+  #expect(rows.count == 2)
+  #expect(notificationActionPhrase("chat_request") == "sent you a message")
+  #expect(notificationAddress(rows[0], actor: NotificationActor(id: "a", username: "ana")) == "/chat")
+  #expect(notificationPreviewText(rows[0]) == none)
+  #expect(activityFiltered([note], tab: "all").count == 1)
+  #expect(activityFiltered([note], tab: "mentions").isEmpty)
+}
+
 test("actors the server did not populate are looked up once, never the system actor") {
   var bare = activityNote("1", type: "like", actor: "a", at: "2026-12-10T10:00:00.000Z")
   bare.actor = NotificationActor(id: "a")

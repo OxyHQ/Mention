@@ -37,6 +37,7 @@ import profileConnectionsRoutes from './routes/profileConnections';
 import profileMediaRoutes from './routes/profileMedia';
 import subscriptionsRoutes from './routes/subscriptions';
 import pokesRoutes from './routes/pokes';
+import alloChatRequestsRoutes from './routes/alloChatRequests';
 import storiesRoutes from './routes/stories.routes';
 import starterPacksRoutes from './routes/starterPacks';
 import gifsRoutes from './routes/gifs';
@@ -246,6 +247,8 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // the principal. That is the whole reason this is not a public mount.
   authenticatedApi.use('/community-notes', communityNotesRoutes);
   authenticatedApi.use('/pokes', pokesRoutes);
+  // Allo's chats inside Mention: telling someone with no chat device yet that a message waits.
+  authenticatedApi.use('/allo', alloChatRequestsRoutes);
   authenticatedApi.use('/stories', storiesRoutes);
   authenticatedApi.use('/entity-follows', entityFollowRoutes);
   authenticatedApi.use('/mcp/bundles', mcpBundlesRoutes);

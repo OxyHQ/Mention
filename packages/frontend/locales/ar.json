@@ -958,7 +958,8 @@
       "post": "نشر تحديثًا جديدًا",
       "poke": "نكزك",
       "default": "تفاعل مع محتواك",
-      "privateMention": "أرسل لك إشارة خاصة"
+      "privateMention": "أرسل لك إشارة خاصة",
+      "chatRequest": "أرسل لك رسالة"
     },
     "forChannel": "لقناة {{channel}}",
     "someone": "شخص ما",

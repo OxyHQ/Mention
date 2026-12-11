@@ -898,7 +898,8 @@
       "post": "memposting pembaruan baru",
       "poke": "mencolekmu",
       "default": "berinteraksi dengan kontenmu",
-      "privateMention": "mengirimi Anda sebutan pribadi"
+      "privateMention": "mengirimi Anda sebutan pribadi",
+      "chatRequest": "mengirimi Anda pesan"
     },
     "forChannel": "Untuk {{channel}}",
     "someone": "Seseorang",

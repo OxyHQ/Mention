@@ -913,7 +913,8 @@
       "post": "publicou uma novidade",
       "poke": "deu-te um toque",
       "default": "interagiu com o teu conteúdo",
-      "privateMention": "enviou-lhe uma menção privada"
+      "privateMention": "enviou-lhe uma menção privada",
+      "chatRequest": "enviou-lhe uma mensagem"
     },
     "forChannel": "Para {{channel}}",
     "someone": "Alguém",
