@@ -2625,6 +2625,10 @@
       "trends": {
         "title": "Şu anda gündemde"
       }
+    },
+    "rowError": {
+      "title": "Bu gönderi görüntülenemedi.",
+      "retry": "Yeniden denemek için dokunun"
     }
   },
   "report": {

@@ -4,6 +4,10 @@
 // of Post detail is indented by its depth, with its elbow from its parent's trunk and the trunks of
 // the conversations above it that go on below (Home and the profile's tabs have none). A card is the caller's. One source for the web (React, DOM) and the native app (Kotlin).
 //
+// A row that fails is contained in its own place (`PostErrorBoundary`: "This post could not be displayed." and a retry), never the
+// feed. Under a mouse a row washes (`SubtleHover`), and every row of a thread washes while one of them is under it (`ThreadHover`).
+// On Android the boundary draws the row but cannot catch (Compose has no error boundary), and nothing hovers.
+//
 // It is pure: what a press does is the caller's (`FeedActions`), and so is what a card draws.
 
 import Post
@@ -165,6 +169,51 @@ public struct FeedList: View {
   }
 }
 
+/// The thread under the pointer (`threadHoverStore`): a thread is several rows of one slice, and the pointer over any of them washes
+/// every one (`ThreadHoverOverlay`), so the thread reads as one. The row that entered owns the hover, so a late leave of another row,
+/// or of the same post in another pane, never clears it.
+@MainActor
+@Observable
+public final class ThreadHover {
+  public static let shared = ThreadHover()
+
+  public init() {}
+
+  /// The slice under the pointer.
+  public private(set) var slice: String? = none
+  @ObservationIgnored private var owner: String? = none
+
+  public func enter(_ slice: String, owner: String) {
+    self.owner = owner
+    self.slice = slice
+  }
+
+  public func leave(_ slice: String, owner: String) {
+    if self.slice != slice || self.owner != owner { return }
+    self.owner = none
+    self.slice = none
+  }
+}
+
+/// What a row draws when it fails (`PostErrorFallback`): a line and a retry, in the row's place, so one malformed post never takes
+/// the feed down.
+struct FeedRowFailure: View {
+  let onRetry: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .xs) {
+      Text(String(localized: "feed.rowError.title", defaultValue: "This post could not be displayed.")).font(.md).foreground(.muted)
+      Button(Text(String(localized: "feed.rowError.retry", defaultValue: "Tap to retry")))
+      .style(.plain)
+      .size(.compact)
+      .onPress { onRetry() }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .border(.border, .hairline, .bottom)
+  }
+}
+
 /// One row of the feed: a post in its place, or a card.
 public struct FeedRowView: View {
   let row: FeedRow
@@ -179,13 +228,18 @@ public struct FeedRowView: View {
     case let .interstitial(slot, ordinal):
       if let card { card(slot, ordinal) }
     case let .post(post):
-      // A list that acts on a hold (Saved's "Move to folder", the original's `onLongPress` of 500 ms) holds the whole row; any other list adds nothing.
-      if let hold = actions.onLongPress {
-        FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
-        .onLongPress { hold(post.item.id) }
-      } else {
-        FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
+      // A row that fails draws its failure in its own place (`PostErrorBoundary`), and a recycled row showing another post starts clean.
+      ErrorBoundary {
+        // A list that acts on a hold (Saved's "Move to folder", the original's `onLongPress` of 500 ms) holds the whole row; any other list adds nothing.
+        if let hold = actions.onLongPress {
+          FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
+          .onLongPress { hold(post.item.id) }
+        } else {
+          FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
+        }
       }
+      .resetKey(post.item.id)
+      .fallback { context in FeedRowFailure(onRetry: context.retry) }
     }
   }
 }
@@ -196,8 +250,22 @@ struct FeedPostCell: View {
   let actions: FeedActions
   var feedDescriptor: String? = none
   var onSeen: ((String, Bool) -> Void)? = none
+  /// This row's claim on the thread's hover (`hoverOwner`): one per drawn row, not per post.
+  @State private var hoverOwner = UniqueID()
+  private let hover = ThreadHover.shared
 
   var body: some View {
+    cell()
+    // A row recycled or gone without a leave gives the thread's hover back.
+    .task(id: row.sliceKey) {
+      if !(row.isThreadParent || row.isThreadChild) { return }
+      let slice = row.sliceKey
+      defer { hover.leave(slice, owner: hoverOwner.string) }
+      await Task.cancellation
+    }
+  }
+
+  func cell() -> View {
     // A repost draws its original: what a press acts on is the post shown.
     let shown = feedShownPost(row.item)
     let showThread = row.isIncompleteThread && row.isThreadLastChild
@@ -210,6 +278,8 @@ struct FeedPostCell: View {
     let indent = branch == none ? 0.0 : REPLY_BRANCH_INDENT * Double(row.nestingDepth)
     let groupEnd = branch?.endsGroup ?? false
     let trunks = branch?.continuingDepths ?? []
+    // A thread of the feed (`isThreadUnit`): its rows are one slice.
+    let unit = row.isThreadParent || row.isThreadChild
     let content = VStack(alignment: .leading, spacing: .none) {
       PostItem(
         post: row.item,
@@ -256,6 +326,12 @@ struct FeedPostCell: View {
       }
       .padding(.leading, indent)
     }
+    // The wash under the pointer (`SubtleHover`); a thread's rows wash together while one of them is under it.
+    .hoverHighlight(unit ? hover.slice == row.sliceKey : none)
+    .onHover(
+      { if unit { hover.enter(row.sliceKey, owner: hoverOwner.string) } },
+      { if unit { hover.leave(row.sliceKey, owner: hoverOwner.string) } },
+    )
     if trunks.isEmpty {
       content.border(groupEnd ? .border : .transparent, .hairline, .bottom)
     } else {
