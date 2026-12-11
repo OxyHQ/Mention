@@ -170,7 +170,6 @@ public struct StoryCameraPage: View {
               }
             },
             onCamera: { galleryOpen = false },
-            onClose: { galleryOpen = false },
           ),
         )
         .sizing(.fullScreen)

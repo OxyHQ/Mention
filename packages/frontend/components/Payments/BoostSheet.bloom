@@ -338,7 +338,6 @@ public struct BoostSheet: View {
     let consent = consentParts()
     VStack(alignment: .leading, spacing: .none) {
     VStack(alignment: .leading, spacing: .xl) {
-      Text(String(localized: "promotion.title", defaultValue: "Boost")).font(.lg).weight(.semibold).role(.header)
       // Who boosted it.
       VStack(alignment: .leading, spacing: .sm) {
         Text(String(localized: "promotion.boostedBy", defaultValue: "Boosted by")).weight(.semibold).role(.header)
@@ -503,5 +502,7 @@ public struct BoostSheet: View {
       defer { stop() }
       await Task.cancellation
     }
+    .topToolbar(TopToolbar(String(localized: "promotion.title", defaultValue: "Boost")))
+    .frame(width: .full)
   }
 }

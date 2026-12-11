@@ -92,6 +92,34 @@ const cases = [
       'struct L: View {\n  var body: some View {\n    VStack { Text("") }\n    .topToolbar(TopToolbar("New").toolbarLeading(\n      Button(Icon(.close)).label(String(localized: "common.close", defaultValue: "Close")).onPress { }\n    ))\n  }\n}\n',
   },
   {
+    name: "a sheet's title drawn as its first row (a view the sheet shows)",
+    offence: true,
+    path: `${F}/components/Sheets/Titled.bloom`,
+    contents:
+      'struct Host: View {\n  var body: some View { Text("").sheet(open, { BottomSheet { PayTitled() } }) }\n}\nstruct PayTitled: View {\n  var body: some View {\n    VStack(alignment: .leading, spacing: .lg) {\n      Text("Pay").font(.lg).weight(.semibold)\n      Text("Total")\n    }\n  }\n}\n',
+  },
+  {
+    name: "a sheet's title drawn as its first row (the sheet's own content)",
+    offence: true,
+    path: `${F}/components/Sheets/Inline.bloom`,
+    contents:
+      'struct Picker: View {\n  var body: some View {\n    Text("").sheet(open, {\n      BottomSheet {\n        VStack {\n          Text(title).font(.xl).role(.header)\n          Search($q)\n        }\n      }\n    })\n  }\n}\n',
+  },
+  {
+    name: "a section's heading at the text's size, first in a sheet",
+    offence: false,
+    path: `${F}/components/Sheets/Section.bloom`,
+    contents:
+      'struct Host2: View {\n  var body: some View { Text("").sheet(open, { BottomSheet { Boosted() } }) }\n}\nstruct Boosted: View {\n  var body: some View {\n    VStack {\n      Text("Boosted by").weight(.semibold).role(.header)\n    }\n    .topToolbar(TopToolbar("Boost"))\n  }\n}\n',
+  },
+  {
+    name: 'a title first in a view no sheet shows',
+    offence: false,
+    path: `${F}/components/Sheets/Page.bloom`,
+    contents:
+      'struct Page: View {\n  var body: some View {\n    VStack {\n      Text("Welcome").font(.xl).weight(.bold)\n    }\n  }\n}\n',
+  },
+  {
     name: 'a close only in a comment',
     offence: false,
     path: `${F}/components/Sheets/Commented.bloom`,

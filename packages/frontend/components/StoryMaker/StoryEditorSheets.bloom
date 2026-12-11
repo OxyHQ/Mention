@@ -137,9 +137,6 @@ struct StoryShareSheet: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
-      // "Share" over the audiences, centred under the handle (Instagram's), its line under it.
-      Text(String(localized: "stories.create.share", defaultValue: "Share")).font(.lg).weight(.semibold).padding(.bottom, .md)
-      Divider()
       VStack(alignment: .leading, spacing: .none) {
         row(
           Avatar(avatar, { name: name }).frame(width: STORY_SHARE_AVATAR, height: STORY_SHARE_AVATAR),
@@ -176,6 +173,8 @@ struct StoryShareSheet: View {
     // Under the sheet's handle (the sheet bleeds: its rows and lines run edge to edge).
     .padding(.top, .xl)
     .frame(width: .full, height: .full)
+    .topToolbar(TopToolbar(String(localized: "stories.create.share", defaultValue: "Share")).titleAlign(.center))
+    .frame(width: .full)
   }
 }
 

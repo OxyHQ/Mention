@@ -136,7 +136,6 @@ public struct SavePlaylistSheet: View {
   var body: some View {
     let later = String(localized: "watch.watchLater", defaultValue: "Watch later")
     VStack(alignment: .leading, spacing: .lg) {
-      Text(String(localized: "watch.save.title", defaultValue: "Save video to…")).font(.lg).weight(.bold).foregroundStyle(.foreground).headingLevel(2)
       if !model.loaded {
         SkeletonGroup {
           VStack(alignment: .leading, spacing: .md) {
@@ -178,5 +177,7 @@ public struct SavePlaylistSheet: View {
     .padding(.bottom, .xl)
     .frame(width: .full)
     .testID("save-playlist-sheet")
+    .topToolbar(TopToolbar(String(localized: "watch.save.title", defaultValue: "Save video to…")))
+    .frame(width: .full)
   }
 }

@@ -72,12 +72,6 @@ public struct ExternalJobReportSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      Text(String(localized: "jobs.discovery.reportTitle", defaultValue: "Report this listing"))
-      .font("18")
-      .leading("28px")
-      .weight(.bold)
-      .foregroundStyle(.foreground)
-      .padding(.bottom, .xs)
       Text(
         String(
           localized: "jobs.discovery.reportSubtitle",
@@ -100,6 +94,8 @@ public struct ExternalJobReportSheet: View {
     .padding(.horizontal, .lg)
     .padding(.top, .md)
     .padding(.bottom, .xxl)
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "jobs.discovery.reportTitle", defaultValue: "Report this listing")))
     .frame(width: .full)
   }
 }

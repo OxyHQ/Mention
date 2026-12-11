@@ -90,7 +90,6 @@ struct ComposeScheduleSheet: View {
   var body: some View {
     let now = Date.now
     VStack(alignment: .leading, spacing: .none) {
-      Text(String(localized: "compose.schedule.title", defaultValue: "Schedule post")).font(.xl).weight(.semibold).padding(.bottom, .lg)
       if let at = scheduledAt {
         HStack(alignment: .center, spacing: .md) {
           VStack(alignment: .leading, spacing: .xs) {
@@ -167,6 +166,8 @@ struct ComposeScheduleSheet: View {
         time = composeTimeInput(start)
       }
     }
+    .topToolbar(TopToolbar(String(localized: "compose.schedule.title", defaultValue: "Schedule post")))
+    .frame(width: .full)
   }
 }
 

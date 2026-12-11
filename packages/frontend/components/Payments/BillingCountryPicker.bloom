@@ -43,7 +43,6 @@ public struct BillingCountryPicker: View {
       {
         BottomSheet {
           VStack(alignment: .leading, spacing: .sm) {
-            Text(title).font(.lg).weight(.semibold).role(.header)
             Search($query).label(String(localized: "jobs.create.countrySearchLabel", defaultValue: "Search countries"))
             let matches = billingCountryMatches(query, names: { code in billingCountryName(code, locale) })
             if matches.isEmpty {
@@ -66,6 +65,8 @@ public struct BillingCountryPicker: View {
             }
           }
           .padding(.all, .lg)
+          .topToolbar(TopToolbar(title))
+          .frame(width: .full)
         }
         .label(title)
       },

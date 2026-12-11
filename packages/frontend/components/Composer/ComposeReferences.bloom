@@ -403,7 +403,6 @@ struct ComposePodcastSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      Text(String(localized: "compose.podcast.title", defaultValue: "Add a podcast")).font("18").leading("28px").weight(.bold).padding(.bottom, .md)
       Search($query)
         .label(String(localized: "compose.podcast.searchPlaceholder", defaultValue: "Search podcasts…"))
         .onClearText { query = "" }
@@ -476,6 +475,8 @@ struct ComposePodcastSheet: View {
       await read(offset: 0)
       loading = false
     }
+    .topToolbar(TopToolbar(String(localized: "compose.podcast.title", defaultValue: "Add a podcast")))
+    .frame(width: .full)
   }
 }
 
@@ -603,7 +604,6 @@ struct ComposeCommerceSheet: View {
     let full = selected.count >= COMPOSE_MAX_COMMERCE
     VStack(alignment: .leading, spacing: .md) {
       VStack(alignment: .leading, spacing: .none) {
-        Text(String(localized: "commerce.attach", defaultValue: "Add products or collections")).font("18").leading("28px").weight(.bold)
         Text(
           String(
             localized: "commerce.limit",
@@ -680,6 +680,8 @@ struct ComposeCommerceSheet: View {
       await read(none)
       loading = false
     }
+    .topToolbar(TopToolbar(String(localized: "commerce.attach", defaultValue: "Add products or collections")))
+    .frame(width: .full)
   }
 }
 
@@ -736,7 +738,6 @@ struct ComposeJobSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      Text(String(localized: "compose.job.title", defaultValue: "Attach a job")).font(.lg).weight(.bold).padding(.bottom, .md)
       VStack(alignment: .leading, spacing: .none) {
         if loading {
           ComposeListSkeleton()
@@ -786,6 +787,8 @@ struct ComposeJobSheet: View {
       }
       loading = false
     }
+    .topToolbar(TopToolbar(String(localized: "compose.job.title", defaultValue: "Attach a job")))
+    .frame(width: .full)
   }
 }
 

@@ -558,15 +558,6 @@ struct JobApplicationDetailSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .top, spacing: .sm) {
-        Text(application.displayName ?? String(localized: "jobs.applications.unnamed", defaultValue: "Applicant"))
-        .font(.lg)
-        .weight(.bold)
-        .foregroundStyle(.foreground)
-        .grow()
-        jobApplicationBadge(application.status.rawValue)
-      }
-      .padding(.bottom, .sm)
       Text(
         String(localized: "jobs.applications.appliedAgo", args: ["time": timeAgo(application.createdAt, now: Date.now)], defaultValue: "Applied {time}"),
       )
@@ -681,5 +672,10 @@ struct JobApplicationDetailSheet: View {
     .padding(.bottom, "2xl")
     .frame(width: .full)
     .task(id: application.id) { await readNotes() }
+    .topToolbar(
+      TopToolbar(application.displayName ?? String(localized: "jobs.applications.unnamed", defaultValue: "Applicant"))
+      .toolbar { jobApplicationBadge(application.status.rawValue) },
+    )
+    .frame(width: .full)
   }
 }

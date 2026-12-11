@@ -6,17 +6,13 @@ import Core
 
 /// Photos and videos the grid shows: the newest 60.
 let STORY_GALLERY_COUNT = 60
-/// Close's target: 52.
-let STORY_GALLERY_HIT = 52.0
 /// Tiles in a row: 3, 2 apart.
 let STORY_GALLERY_COLUMNS = 3
 
 struct StoryGallerySheet: View {
   let onPick: (PickedDocument) -> Void
   let onCamera: () -> Void
-  let onClose: () -> Void
 
-  @Environment(\.safeAreaInsets) private var insets
   @State private var items: [PickedDocument] = []
   @State private var loaded: Bool = false
 
@@ -73,24 +69,6 @@ struct StoryGallerySheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .none) {
-        Card {
-          ZStack { Icon(.close).size(.lg).foregroundStyle(.white) }
-          .frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
-        }
-        .style(.plain)
-        .label(String.common(.close))
-        .onPress { onClose() }
-        Text(String(localized: "stories.camera.addToStory", defaultValue: "Add to story"))
-        .font(.lg)
-        .weight(.bold)
-        .foregroundStyle(.white)
-        .textAlign(.center)
-        .grow()
-        ZStack {}.frame(width: STORY_GALLERY_HIT, height: STORY_GALLERY_HIT)
-      }
-      .padding(.top, insets.top)
-      .frame(width: .full)
       Text(String(localized: "stories.camera.recents", defaultValue: "Recents"))
       .font(.lg)
       .weight(.semibold)
@@ -111,6 +89,9 @@ struct StoryGallerySheet: View {
       }
     }
     .frame(width: .full, height: .full)
+    // The sheet's toolbar (Bloom's one, ADR 0018 of Bloom): "Add to story" in its middle, the sheet's close, under the status bar (the sheet is
+    // the whole window).
+    .topToolbar(TopToolbar(String(localized: "stories.camera.addToStory", defaultValue: "Add to story")).titleAlign(.center).safeArea(true))
     .background(.black)
     .colorScope(.dark)
     .task {

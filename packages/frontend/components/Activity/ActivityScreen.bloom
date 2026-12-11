@@ -342,7 +342,6 @@ struct CollabAcceptSheet: View {
 
   var body: some View {
     VStack(alignment: .center, spacing: .lg) {
-      Text(String(localized: "collab.acceptTitle", defaultValue: "Accept invite?")).font(.xl).leading("28px").weight(.bold).textAlign(.center)
       Text(
         String(
           localized: "collab.acceptSubtitle",
@@ -372,5 +371,7 @@ struct CollabAcceptSheet: View {
     .padding(.horizontal, .lg)
     .padding(.bottom, .xxxl)
     .padding(.top, .sm)
+    .topToolbar(TopToolbar(String(localized: "collab.acceptTitle", defaultValue: "Accept invite?")).titleAlign(.center))
+    .frame(width: .full)
   }
 }

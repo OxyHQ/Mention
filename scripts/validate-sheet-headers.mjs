@@ -15,7 +15,11 @@
  * beside its title) is the toolbar's and allowed, and so is one of `ALLOWED` (a close
  * that is not a sheet's header, with why). A × that removes or denies something (an
  * attachment, a search, a request) is named for what it does and is not read.
- * Comments are stripped first. `test-validate-sheet-headers.mjs` mutation-tests it.
+ * The second mark is a title drawn as the sheet's first row: the first view of what a
+ * `BottomSheet` shows (its own content, or the root stack of a view it shows), down
+ * through the stacks it opens with, is a title `Text` (at a title's size, bold,
+ * semibold or a heading; a section's heading at the text's size is the content's). Comments are stripped
+ * first. `test-validate-sheet-headers.mjs` mutation-tests it.
  */
 
 import { readdir, readFile } from 'node:fs/promises';
@@ -96,6 +100,79 @@ export function handMadeCloses(source) {
   return found;
 }
 
+/** `text` from the `{` or `(` at `open` to its match, exclusive. */
+function block(text, open) {
+  const opener = text[open];
+  const shut = opener === '{' ? '}' : ')';
+  let depth = 0;
+  for (let k = open; k < text.length; k += 1) {
+    if (text[k] === opener) depth += 1;
+    else if (text[k] === shut) {
+      depth -= 1;
+      if (depth === 0) return text.slice(open + 1, k);
+    }
+  }
+  return text.slice(open + 1);
+}
+
+const STACK = /^(?:VStack|HStack|ZStack|Group|ScrollView)\b[^{]*\{\s*$/;
+const HEADING_SIZE = /\.font\((?:\.lg|\.xl|\.xxl|\.title\d?|"1[89]"|"2\d")\)/;
+
+/** Whether the first view of `body` (down through the stacks it opens with) is a heading `Text`. */
+export function opensWithTitle(body) {
+  const lines = body.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (line === '' || line.startsWith('let ') || line.startsWith('var ')) continue;
+    if (STACK.test(line)) continue;
+    if (!line.startsWith('Text(')) return false;
+    // The Text's chain: its line and the modifier lines under it.
+    let chain = line;
+    for (let k = i + 1; k < lines.length && /^\s*[.)]/.test(lines[k]); k += 1)
+      chain += lines[k].trim();
+    // A title's size, and its weight or its heading role (a section's heading, at the text's own size, is the content's).
+    return (
+      HEADING_SIZE.test(chain) &&
+      /\.weight\(\.(?:bold|semibold)\)|\.role\(\.header\)|\.headingLevel\(/.test(chain)
+    );
+  }
+  return false;
+}
+
+/** Each view a file shows in a `BottomSheet`, and each `BottomSheet`'s own content, with its line. */
+function sheetContents(text) {
+  const found = [];
+  const sheet = /\bBottomSheet\s*([{(])/g;
+  for (let match = sheet.exec(text); match; match = sheet.exec(text)) {
+    const inner = block(text, match.index + match[0].length - 1);
+    const line = text.slice(0, match.index).split('\n').length;
+    found.push({
+      line,
+      inner,
+      names: [...inner.matchAll(/\b([A-Z][A-Za-z0-9]+)\(/g)].map((m) => m[1]),
+    });
+  }
+  return found;
+}
+
+/** Every view struct of the app: its body's text, by name. */
+function bodies(sources) {
+  const byName = new Map();
+  for (const [path, text] of sources) {
+    const struct = /\bstruct\s+([A-Z][A-Za-z0-9]*)\s*:\s*View\s*\{/g;
+    for (let match = struct.exec(text); match; match = struct.exec(text)) {
+      const own = block(text, match.index + match[0].length - 1);
+      const at = own.search(/\bvar body: some View \{/);
+      if (at < 0) continue;
+      const open = own.indexOf('{', at);
+      const start =
+        text.slice(0, match.index).split('\n').length + own.slice(0, open).split('\n').length - 1;
+      byName.set(match[1], { path, body: block(own, open), line: start });
+    }
+  }
+  return byName;
+}
+
 const files = await walk(join(repositoryRoot, FRONTEND));
 const failures = [];
 if (files.length < MINIMUM_FILES) {
@@ -103,10 +180,31 @@ if (files.length < MINIMUM_FILES) {
     `scanned ${files.length} .bloom files under ${FRONTEND}, expected at least ${MINIMUM_FILES}: the traversal is broken or the tree moved`,
   );
 }
-for (const file of files) {
-  const path = relative(join(repositoryRoot, FRONTEND), file);
+const sources = [];
+for (const file of files)
+  sources.push([
+    relative(join(repositoryRoot, FRONTEND), file),
+    stripComments(await readFile(file, 'utf8')),
+  ]);
+const views = bodies(sources);
+const titled = new Set();
+for (const [path, text] of sources) {
+  for (const { line, inner, names } of sheetContents(text)) {
+    if (opensWithTitle(inner)) titled.add(`${path}:${line}`);
+    for (const name of names) {
+      const view = views.get(name);
+      if (view && opensWithTitle(view.body)) titled.add(`${view.path}:${view.line}`);
+    }
+  }
+}
+for (const at of titled) {
+  failures.push(
+    `${FRONTEND}/${at}  a sheet's title drawn as its first row: a sheet's title is its TopToolbar's (\`.topToolbar(TopToolbar(title))\`, Bloom's ADR 0018)`,
+  );
+}
+for (const [path, source] of sources) {
   if (ALLOWED.has(path)) continue;
-  for (const { line } of handMadeCloses(await readFile(file, 'utf8'))) {
+  for (const { line } of handMadeCloses(source)) {
     failures.push(
       `${FRONTEND}/${path}:${line}  a close drawn by hand: a sheet's header is its TopToolbar (\`.topToolbar(TopToolbar(title))\`), which ends with the sheet's close (Bloom's ADR 0018)`,
     );

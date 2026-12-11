@@ -19,12 +19,6 @@ public struct PostLanguageSheet: View {
     // The original's rows are 4 apart, the headings 8 above their rows and "Translate to" 16 below the last rendition.
     VStack(alignment: .leading, spacing: .xl) {
       VStack(alignment: .leading, spacing: .sm) {
-        Text(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in"))
-        .font(.md)
-        .weight(.semibold)
-        .foregroundStyle(.foreground)
-        .padding(.horizontal, .xs)
-        .role(.header)
         VStack(alignment: .leading, spacing: .xs) {
           for option in options {
             Card {
@@ -90,5 +84,7 @@ public struct PostLanguageSheet: View {
     .padding(.bottom, .xl)
     .frame(width: .full)
     .background(.background)
+    .topToolbar(TopToolbar(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in")))
+    .frame(width: .full)
   }
 }

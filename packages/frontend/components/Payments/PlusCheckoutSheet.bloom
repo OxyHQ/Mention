@@ -225,7 +225,6 @@ public struct PlusCheckoutSheet: View {
     let consent = consentParts()
     let canContinue = signedIn && review != none && accepted() && country != none && (outcome == "pending" || (state.purchaseAvailable && !hasAccess))
     VStack(alignment: .leading, spacing: .lg) {
-      Text(String(localized: "plus.payment.title", defaultValue: "Pay with Peable")).font(.lg).weight(.semibold).role(.header)
       if let offer = state.offer, let price = offer.price {
         let total = majorUnits(price.amountMinorUnits, currency: price.currency).formatted(currency: price.currency, locale: locale.identifier)
         // The order (`items`, `dueTodayMinorUnits`, `recurring`): Mention Plus for the period, and what is due today.
@@ -322,5 +321,7 @@ public struct PlusCheckoutSheet: View {
       defer { stop() }
       await Task.cancellation
     }
+    .topToolbar(TopToolbar(String(localized: "plus.payment.title", defaultValue: "Pay with Peable")))
+    .frame(width: .full)
   }
 }

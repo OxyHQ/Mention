@@ -165,7 +165,6 @@ public struct PostBoostInfo: View {
     // The original's 12 under the content (`pb-3`), inside the sheet's 16.
     VStack(alignment: .leading, spacing: .none) {
     VStack(alignment: .leading, spacing: .md) {
-      Text(String(localized: "promotion.postInfo", defaultValue: "Post info")).font(.lg).weight(.semibold).role(.header)
       Text(String(localized: "promotion.boosted", defaultValue: "This post has a Boost.")).weight(.semibold)
       if let payer = payerName() {
         Text(String(localized: "promotion.paidBy", args: ["payer": payer], defaultValue: "Boost paid for by {payer}"))
@@ -198,6 +197,8 @@ public struct PostBoostInfo: View {
     .padding(.bottom, .md)
     }
     .padding(.all, .lg)
+    .frame(width: .full)
+    .topToolbar(TopToolbar(String(localized: "promotion.postInfo", defaultValue: "Post info")))
     .frame(width: .full)
   }
 }
