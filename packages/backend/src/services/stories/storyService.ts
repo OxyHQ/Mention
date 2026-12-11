@@ -676,7 +676,8 @@ export function parseCreateStory(
       height: media ? (optionalPositiveInt(input.height, 'height') ?? null) : null,
       durationSec: kind === 'video' && duration != null ? duration : null,
       alt: optionalText(input.alt, 'alt') ?? null,
-      text: kind === 'text' ? (text ?? null) : null,
+      // A text story's words, or a picture's or a video's caption (the viewer shows it under the story).
+      text: kind === 'text' || kind === 'image' || kind === 'video' ? (text ?? null) : null,
       background: kind === 'text' || kind === 'post' ? (background ?? null) : null,
       backgroundEnd: kind === 'text' || kind === 'post' ? (backgroundEnd ?? null) : null,
       sharedPostId: sharedPostId ?? null,

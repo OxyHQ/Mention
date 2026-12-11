@@ -95,7 +95,7 @@ export const stories = pgTable(
     height: integer(),
     durationSec: doublePrecision(),
     alt: text(),
-    /** A text story's words. */
+    /** A text story's words, or a picture's or a video's caption. */
     text: text(),
     /** A text story's colour, `#RRGGBB`, or the colour behind a shared post's card. */
     background: text(),
