@@ -69,8 +69,12 @@ export interface BackfillMediaMetadataResult {
    * no source to ask, so the sweep never visits them; counted once per run.
    */
   remoteOnly?: number;
-  /** The last post the sweep looked at: pass it as `--after-post-id` to resume. */
-  resumeAfterPostId?: string | null;
+  /**
+   * When the last post the sweep looked at was created (its uuid v7 id's time),
+   * ISO 8601: pass it as `--after-time` to resume. A time, not the id: the
+   * logger redacts post ids, and an operator reads the cursor from the log.
+   */
+  resumeAfterTime?: string | null;
   /** False when the sweep stopped at its time budget before the last candidate. */
   reachedEnd?: boolean;
 }
@@ -287,13 +291,28 @@ async function refreshFileMediaMetadata(
   return result;
 }
 
+/** The creation time a uuid v7 id carries (its first 48 bits, ms), ISO 8601; null for any other id. */
+export function uuidV7Time(id: string | null): string | null {
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-7/i.test(id)) return null;
+  const ms = Number.parseInt(id.slice(0, 8) + id.slice(9, 13), 16);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+/** The smallest uuid v7 of an instant: every post created at or after it sorts after it. */
+export function uuidV7Floor(time: string): string {
+  const ms = Date.parse(time);
+  if (!Number.isFinite(ms) || ms < 0) throw new Error('--after-time must be an ISO 8601 time');
+  const hex = Math.trunc(ms).toString(16).padStart(12, '0');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-7000-8000-000000000000`;
+}
+
 export async function backfillMediaMetadata(
   opts: {
     batchSize?: number;
     dryRun?: boolean;
     fileId?: string;
-    /** Resume after this post (`resumeAfterPostId` of an earlier run). */
-    afterPostId?: string;
+    /** Resume with the posts created at or after this time (`resumeAfterTime` of an earlier run). */
+    afterTime?: string;
     /** Stop after the page that crosses this many seconds, with a resume cursor. */
     maxSeconds?: number;
     /** Test seam: the clock, in ms. */
@@ -361,7 +380,7 @@ export async function backfillMediaMetadata(
     hasAudio: 0,
     noAudio: 0,
   };
-  let lastId: string | null = opts.afterPostId ?? null;
+  let lastId: string | null = opts.afterTime === undefined ? null : uuidV7Floor(opts.afterTime);
   /** The page's identity-guarded intrinsic writes, applied together. */
   const pendingWrites: FileMediaMetadataWrite[] = [];
 
@@ -505,7 +524,7 @@ export async function backfillMediaMetadata(
       unresolved,
       remoteOnly,
       filled,
-      resumeAfterPostId: lastId,
+      resumeAfterTime: uuidV7Time(lastId),
     });
 
     if (rows.length < pageSize) {
@@ -525,7 +544,7 @@ export async function backfillMediaMetadata(
     unresolved,
     remoteOnly,
     filled,
-    resumeAfterPostId: lastId,
+    resumeAfterTime: uuidV7Time(lastId),
     reachedEnd,
   };
 }
@@ -542,7 +561,7 @@ async function main(): Promise<void> {
       'after-file-id': { type: 'string' },
       passes: { type: 'string' },
       'pass-delay-seconds': { type: 'string' },
-      'after-post-id': { type: 'string' },
+      'after-time': { type: 'string' },
       'max-seconds': { type: 'string' },
     },
   });
@@ -586,7 +605,7 @@ async function main(): Promise<void> {
     const result = await backfillMediaMetadata({
       dryRun,
       fileId,
-      afterPostId: values['after-post-id'],
+      afterTime: values['after-time'],
       maxSeconds,
     });
     logger.info('[backfillMediaMetadata] complete', { dryRun, fileId, ...result });

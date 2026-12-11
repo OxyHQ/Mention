@@ -302,8 +302,9 @@ and height, and for a video its duration, byte size (`size_bytes`), audio track
 the changed posts' detail caches. A filled row leaves the candidate set, and
 a remote URL Oxy never mirrored is never one (it has no source). The workflow
 gives the sweep a 3000 s budget: it stops after the page that crosses it and
-prints `resumeAfterPostId`; dispatch again with `after_post_id` set to it to go
-on (exit 75 says there is more).
+prints `resumeAfterTime` (the creation time of the last post it read; post ids
+are redacted from logs); dispatch again with `after_time` set to it to go on
+(exit 75 says there is more).
 
 Its `[backfillMediaMetadata] complete` line reports posts `updated`, `skipped`,
 `unresolved` (Oxy could not answer: exit 75, re-run), `remoteOnly` (federated
