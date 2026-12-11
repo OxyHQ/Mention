@@ -1,11 +1,13 @@
 // A profile's highlights, under its bio and above its tabs, as Instagram's: BloomSocial's `StoryHighlights` row over the person's
-// highlights the reader may see, a press opening one in the stories viewer. On the reader's own profile the row leads with "New"
-// (pick stories from the archive, then a title and a cover: `HighlightEditor`, on every platform, since it is no camera), and the
-// viewer's "…" menu edits the highlight, removes the story in front from it, or deletes it.
+// highlights the reader may see, a press opening one in the stories viewer. On the reader's own profile, once they have made a story
+// (up now or in their archive: what a highlight is made from), the row leads with "New" (pick stories from the archive, then a title
+// and a cover: `HighlightEditor`, on every platform, since it is no camera), and the viewer's "…" menu edits the highlight, removes
+// the story in front from it, or deletes it.
 //
-// The row's room is held from the first frame: on the reader's own profile always (its "New" is there whatever they keep), on
-// another's while the profile says it keeps highlights (`highlightsCount`) and they are not read yet, as their skeleton. Signed out
-// there is no row (highlights are read signed in, as stories are).
+// The row's room is held from the first frame: on the reader's own profile while they have a story (`GET /profile/design`'s
+// `hasStories`, read with the profile, or one up in the stories store), else, as on another's, while the profile says the person
+// keeps highlights (`highlightsCount`) and they are not read yet, as their skeleton. With no highlights and no story there is no
+// row, the owner's included. Signed out there is no row (highlights are read signed in, as stories are).
 
 import Core
 import MentionTypes
@@ -32,11 +34,17 @@ public func highlightOwnMenu() -> [StoryMenuAction] {
   ]
 }
 
-/// Whether a profile's row is drawn: signed in, and on the reader's own profile, or when the person has highlights the reader may
-/// see, or (not read yet) when the profile says they keep some.
-public func highlightsRowShown(own: Bool, signedIn: Bool, read: [HydratedStoryHighlight]?, expected: Bool) -> Bool {
+/// Whether a profile's row is drawn: signed in, and on the reader's own profile once they have made a story (its "New"), or when
+/// the person has highlights the reader may see, or (not read yet) when the profile says they keep some.
+public func highlightsRowShown(
+  own: Bool,
+  signedIn: Bool,
+  read: [HydratedStoryHighlight]?,
+  expected: Bool,
+  madeStories: Bool,
+) -> Bool {
   if !signedIn { return false }
-  if own { return true }
+  if own && madeStories { return true }
   if let list = read { return !list.isEmpty }
   return expected
 }
@@ -50,6 +58,8 @@ public struct ProfileHighlights: View {
   let readerId: String
   /// The profile says the person keeps highlights (`GET /profile/design`'s `highlightsCount`): the row's room is held until read.
   let expected: Bool
+  /// The profile says the reader, on their own, has a story to make a highlight from (`GET /profile/design`'s `hasStories`).
+  var madeStories: Bool = false
   /// A link's address, or the app's path a mention opens.
   var onLink: (String) -> Void = { _ in }
 
@@ -63,6 +73,9 @@ public struct ProfileHighlights: View {
   @State private var editing: HighlightEditing? = none
 
   func own() -> Bool { !readerId.isEmpty && readerId == userId }
+
+  /// "New" is offered: the reader's own profile, and they have a story (as the profile said, or one up now, shared since).
+  func canMake() -> Bool { own() && (madeStories || StoryStore.shared.hasStories(userId)) }
 
   func highlights() -> [HydratedStoryHighlight] { store.highlights(userId) ?? [] }
 
@@ -152,7 +165,13 @@ public struct ProfileHighlights: View {
   public var body: some View {
     // A yes or no, the row's values handed in as its arguments, so a store change never draws the row (and its open viewer) anew.
     VStack(spacing: .none) {
-      if highlightsRowShown(own: own(), signedIn: !readerId.isEmpty, read: store.highlights(userId), expected: expected) {
+      if highlightsRowShown(
+        own: own(),
+        signedIn: !readerId.isEmpty,
+        read: store.highlights(userId),
+        expected: expected,
+        madeStories: canMake(),
+      ) {
         StoryHighlights(
           highlights: highlights().map { storyHighlight($0) },
           open: $open,
@@ -160,7 +179,7 @@ public struct ProfileHighlights: View {
           own: own(),
           loading: store.highlights(userId) == none,
           ownMenu: highlightOwnMenu(),
-          onNew: { editing = HighlightEditing() },
+          onNew: canMake() ? { editing = HighlightEditing() } : none,
           onEmpty: { id in edit(id, items: []) },
           onMenu: { id, item, action in Task { await act(id, item: item, action: action) } },
           onOverlay: { id, item, layer in overlay(id, item: item, overlay: layer) },

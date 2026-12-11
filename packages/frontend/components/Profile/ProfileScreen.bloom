@@ -1186,6 +1186,7 @@ struct ProfileSummary: View {
           userId: user.id,
           readerId: session.accountId ?? "",
           expected: (design?.highlightsCount ?? 0) > 0,
+          madeStories: design?.hasStories == true,
           onLink: onLink,
         )
       }

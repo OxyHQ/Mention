@@ -11,7 +11,7 @@ import type { ProfileLayout } from '@mention/shared-types/profileUrls';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { loadPublicReputationTotal } from '../services/accounts/publicReputationTotal';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
-import { highlightsCountOf } from '../services/stories/highlightCount';
+import { hasStoriesOf, highlightsCountOf } from '../services/stories/highlightCount';
 
 const router = Router();
 
@@ -36,6 +36,11 @@ interface PublicProfileDesignResponse {
    * first frame (each reader may see fewer: `GET /stories/highlights/users/:userId` decides).
    */
   highlightsCount?: number;
+  /**
+   * Only to the owner reading their own profile, and only when true: they have at least one story,
+   * up now or in their archive, which is what a highlight is made from (the row's "New").
+   */
+  hasStories?: true;
   profileHeaderImage?: string;
   profileMedia?: ProfileMedia;
   /**
@@ -86,6 +91,12 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     const reputationRead = loadPublicReputationTotal(userId);
     const highlightsRead = highlightsCountOf(userId);
     highlightsRead.catch(() => undefined);
+    // The owner's alone (an expired story is private to its author); failing, the profile still
+    // answers, without "New".
+    const storiesRead =
+      currentUserId !== undefined && currentUserId === userId
+        ? hasStoriesOf(userId).catch(() => false)
+        : Promise.resolve(false);
     const [erased, doc] = await Promise.all([isAccountErased(userId), loadUserSettings(userId)]);
 
     // An account Oxy told us was deleted has no profile to describe. Without this
@@ -111,10 +122,11 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     // User has access - return full profile design data with privacy info
     const response = extractPublicProfileData(doc, userId) as PublicProfileDesignResponse;
 
-    const [{ counts, remote }, reputationTotal, highlightsCount] = await Promise.all([
+    const [{ counts, remote }, reputationTotal, highlightsCount, hasStories] = await Promise.all([
       factsRead,
       reputationRead,
       highlightsRead,
+      storiesRead,
     ]);
 
     response.postsCount = counts.postsCount;
@@ -122,6 +134,7 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     response.repliesCount = counts.repliesCount;
     if (reputationTotal !== undefined) response.reputationTotal = reputationTotal;
     if (highlightsCount > 0) response.highlightsCount = highlightsCount;
+    if (hasStories) response.hasStories = true;
     if (remote) response.remote = remote;
 
     // Report the same resolved policy used by the access check, including the

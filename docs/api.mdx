@@ -381,7 +381,10 @@ stories each, a title of 1 to 30 characters.
 | DELETE | `/stories/highlights/:id` | The author's own; its stories stay in the archive |
 
 `GET /profile/design/:userId` carries `highlightsCount` while the account keeps some, so a
-client can hold the highlights row's room from the first frame.
+client can hold the highlights row's room from the first frame. To the owner reading their own
+profile alone it also carries `hasStories: true` while their archive holds a story, up now or
+down: what a highlight is made from, so the row offers "New" only then (no highlights and no
+story: no row, as for anyone else).
 
 ## Search and statistics
 
