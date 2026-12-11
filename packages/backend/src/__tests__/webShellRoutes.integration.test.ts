@@ -116,6 +116,7 @@ import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, postOriginEngagement, userSettings } from '../db/schema';
+import { resolveBannerUrl } from '../utils/mediaResolver';
 import { eq } from 'drizzle-orm';
 import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
@@ -1136,6 +1137,34 @@ describe('webShell routes (integration)', () => {
     expect(seeded.status).toBe(200);
     expect(seeded.text).not.toContain('mp-pf-name');
     expect(seeded.text).toContain('<h1 class="mp-title">Nate</h1>');
+  });
+
+  it("preloads a profile's banner at the URL the app's header asks for, its largest picture", async () => {
+    await getDb()
+      .insert(userSettings)
+      .values({ oxyUserId: AUTHOR, profileHeaderImage: 'banner-file-id' })
+      .onConflictDoUpdate({
+        target: userSettings.oxyUserId,
+        set: { profileHeaderImage: 'banner-file-id' },
+      });
+    try {
+      stubFetch({
+        ok: true,
+        body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } } },
+      });
+      const res = await request(makeApp()).get('/@nate');
+      expect(res.status).toBe(200);
+      const banner = resolveBannerUrl('banner-file-id') as string;
+      expect(banner).toMatch(/^https:\/\//);
+      expect(res.text).toContain(
+        `<link rel="preload" as="image" href="${banner.replace(/&/g, '&amp;')}" fetchpriority="high" data-mention-lcp>`,
+      );
+    } finally {
+      await getDb()
+        .update(userSettings)
+        .set({ profileHeaderImage: null })
+        .where(eq(userSettings.oxyUserId, AUTHOR));
+    }
   });
 
   it("tells search engines a local profile's public post count", async () => {
