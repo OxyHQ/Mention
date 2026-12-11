@@ -248,7 +248,8 @@
           "failure": "Impossibile completare il pagamento",
           "expired": "Questa richiesta di pagamento è scaduta"
         }
-      }
+      },
+      "cancelAnytime": "Annulla quando vuoi in {{settings}} → Plus"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Addebito in USD.",
@@ -2929,10 +2930,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: un social network connesso al fediverso",
-    "defaultDescription": "Mention è un social network sul web, con app mobili in arrivo. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso.",
+    "defaultDescription": "Mention è un social network sul web. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso.",
     "home": {
       "title": "Mention: un social network connesso al fediverso",
-      "description": "Mention è un social network sul web, con app mobili in arrivo. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso."
+      "description": "Mention è un social network sul web. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso."
     },
     "explore": {
       "title": "Esplora - Mention",

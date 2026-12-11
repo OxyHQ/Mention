@@ -4,6 +4,8 @@
 /// Mention's legal pages (React Native's `MENTION_TERMS_URL`, `MENTION_PRIVACY_URL`), also Settings' About page.
 public let mentionTermsURL: String = "https://oxy.so/transparency/legal/terms/#section-24"
 public let mentionPrivacyURL: String = "https://oxy.so/transparency/legal/privacy/#section-11"
+/// Oxy's point of contact under the EU Digital Services Act (arts. 11 and 12), for authorities and for the people who use Mention: Settings' Help & Support.
+public let mentionDSAContactURL: String = "mailto:legal@oxy.so"
 
 public struct SignupLegalNotice: View {
   /// Its line's height: 16 alone (the sidebar), 20 in the invitation, where the original nests it in the description's paragraph

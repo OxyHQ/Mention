@@ -6,8 +6,8 @@ product copy, app-store listings, package descriptions and generated text.
 ## What Mention is
 
 Mention is a consumer-facing **social network**: people create accounts,
-write and read posts, follow each other, and see a feed. It is on the web, with
-mobile apps coming soon, and it federates with the wider Fediverse over
+write and read posts, follow each other, and see a feed. It is on the web, and
+it federates with the wider Fediverse over
 ActivityPub (and reads from AT Protocol) so a Mention account can be followed
 from, and can follow, accounts on other networks — see
 [Fediverse](./fediverse.mdx).
@@ -40,8 +40,8 @@ comparison.
   over ActivityPub", not "manages your social media" or "monitors your
   mentions across platforms."
 - Do not rename the product or add a prefix/suffix (no "Oxy Mention").
-- The iOS and Android apps are not in the App Store or Google Play yet (Android
-  is coming soon): do not say Mention is available on them, link a download or
+- The iOS and Android apps are not in the App Store or Google Play yet, and
+  public copy does not announce them as coming soon: do not say Mention is available on them, link a download or
   show a store badge. One codebase builds all three, which is not a release.
 - Do not claim trademark clearance, ownership, or non-infringement in
   product copy — that is a legal determination, not something a README or

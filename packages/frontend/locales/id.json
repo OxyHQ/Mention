@@ -248,7 +248,8 @@
           "failure": "Pembayaran tidak dapat diselesaikan",
           "expired": "Permintaan pembayaran ini sudah kedaluwarsa"
         }
-      }
+      },
+      "cancelAnytime": "Batalkan kapan saja di {{settings}} → Plus"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Ditagih dalam USD.",
@@ -2890,10 +2891,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: jejaring sosial yang terhubung ke Fediverse",
-    "defaultDescription": "Mention adalah jejaring sosial di web, dengan aplikasi seluler segera hadir. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
+    "defaultDescription": "Mention adalah jejaring sosial di web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
     "home": {
       "title": "Mention: jejaring sosial yang terhubung ke Fediverse",
-      "description": "Mention adalah jejaring sosial di web, dengan aplikasi seluler segera hadir. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
+      "description": "Mention adalah jejaring sosial di web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
     },
     "explore": {
       "title": "Jelajahi - Mention",

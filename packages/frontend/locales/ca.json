@@ -248,7 +248,8 @@
           "failure": "No s'ha pogut completar el pagament",
           "expired": "Aquesta sol·licitud de pagament ha caducat"
         }
-      }
+      },
+      "cancelAnytime": "Cancel·la quan vulguis a {{settings}} → Plus"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Es cobra en USD.",
@@ -2929,10 +2930,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: una xarxa social connectada al Fediverse",
-    "defaultDescription": "Mention és una xarxa social al web, amb aplicacions mòbils ben aviat. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
+    "defaultDescription": "Mention és una xarxa social al web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
     "home": {
       "title": "Mention: una xarxa social connectada al Fediverse",
-      "description": "Mention és una xarxa social al web, amb aplicacions mòbils ben aviat. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
+      "description": "Mention és una xarxa social al web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
     },
     "explore": {
       "title": "Explora - Mention",

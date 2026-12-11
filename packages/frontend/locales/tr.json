@@ -248,7 +248,8 @@
           "failure": "Ödeme tamamlanamadı",
           "expired": "Bu ödeme isteğinin süresi doldu"
         }
-      }
+      },
+      "cancelAnytime": "İstediğin zaman {{settings}} → Plus bölümünden iptal edebilirsin"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · USD olarak tahsil edilir.",
@@ -2890,10 +2891,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse'e bağlı bir sosyal ağ",
-    "defaultDescription": "Mention; web’de bir sosyal ağ, mobil uygulamalar çok yakında. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur.",
+    "defaultDescription": "Mention; web’de bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur.",
     "home": {
       "title": "Mention: Fediverse'e bağlı bir sosyal ağ",
-      "description": "Mention; web’de bir sosyal ağ, mobil uygulamalar çok yakında. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur."
+      "description": "Mention; web’de bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur."
     },
     "explore": {
       "title": "Keşfet - Mention",

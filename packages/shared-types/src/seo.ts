@@ -43,7 +43,7 @@ export function siteStructuredData({
           ? { '@type': 'ImageObject', url: logoUrl }
           : {
               '@type': 'ImageObject',
-              url: `${origin}/icons/mention-512.png`,
+              url: `${origin}/icons/icon-512.png`,
               width: 512,
               height: 512,
             },

@@ -248,7 +248,8 @@
           "failure": "भुगतान पूरा नहीं हो सका",
           "expired": "इस भुगतान अनुरोध की अवधि खत्म हो गई है"
         }
-      }
+      },
+      "cancelAnytime": "{{settings}} → Plus में कभी भी रद्द करें"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · शुल्क USD में लिया जाएगा।",
@@ -2890,10 +2891,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse से जुड़ा एक सोशल नेटवर्क",
-    "defaultDescription": "Mention वेब पर एक सोशल नेटवर्क है, और मोबाइल ऐप जल्द आ रहे हैं। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।",
+    "defaultDescription": "Mention वेब पर एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।",
     "home": {
       "title": "Mention: Fediverse से जुड़ा एक सोशल नेटवर्क",
-      "description": "Mention वेब पर एक सोशल नेटवर्क है, और मोबाइल ऐप जल्द आ रहे हैं। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।"
+      "description": "Mention वेब पर एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।"
     },
     "explore": {
       "title": "एक्सप्लोर - Mention",

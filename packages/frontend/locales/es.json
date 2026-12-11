@@ -248,7 +248,8 @@
           "failure": "No se pudo completar el pago",
           "expired": "Esta solicitud de pago ha caducado"
         }
-      }
+      },
+      "cancelAnytime": "Cancela cuando quieras en {{settings}} → Plus"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Se cobra en USD.",
@@ -2929,10 +2930,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: una red social conectada al fediverso",
-    "defaultDescription": "Mention es una red social en la web, con apps móviles muy pronto. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso.",
+    "defaultDescription": "Mention es una red social en la web. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso.",
     "home": {
       "title": "Mention: una red social conectada al fediverso",
-      "description": "Mention es una red social en la web, con apps móviles muy pronto. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso."
+      "description": "Mention es una red social en la web. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso."
     },
     "explore": {
       "title": "Explorar - Mention",

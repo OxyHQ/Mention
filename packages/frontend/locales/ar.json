@@ -248,7 +248,8 @@
           "failure": "تعذّر إتمام الدفع",
           "expired": "انتهت صلاحية طلب الدفع هذا"
         }
-      }
+      },
+      "cancelAnytime": "يمكنك الإلغاء في أي وقت من {{settings}} ← Plus"
     },
     "payment": {
       "displayEstimate": "{{estimate}} · تُحصَّل الرسوم بالدولار الأمريكي.",
@@ -3046,10 +3047,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: شبكة اجتماعية متصلة بـ Fediverse",
-    "defaultDescription": "Mention شبكة اجتماعية على الويب، وتطبيقات الهاتف المحمول قريبًا. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse.",
+    "defaultDescription": "Mention شبكة اجتماعية على الويب. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse.",
     "home": {
       "title": "Mention: شبكة اجتماعية متصلة بـ Fediverse",
-      "description": "Mention شبكة اجتماعية على الويب، وتطبيقات الهاتف المحمول قريبًا. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse."
+      "description": "Mention شبكة اجتماعية على الويب. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse."
     },
     "explore": {
       "title": "استكشاف - Mention",

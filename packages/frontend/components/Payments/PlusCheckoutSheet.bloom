@@ -290,6 +290,16 @@ public struct PlusCheckoutSheet: View {
         Text(String(localized: "plus.checkout.card.hint", defaultValue: "You'll enter your card on Peable's secure checkout page."))
         .font(.sm)
         .foregroundStyle(.muted)
+        // How to cancel, before paying: the settings' own names (the sidebar's Settings, the Plus page), so the path is the one the payer finds.
+        Text(
+          String(
+            localized: "plus.checkout.cancelAnytime",
+            args: ["settings": String(localized: "sidebar.settings", defaultValue: "Settings")],
+            defaultValue: "Cancel anytime in {settings} → Plus",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.muted)
         Button(String(localized: "plus.payment.continue", defaultValue: "Continue to payment"))
         .size(.large)
         .disabled(!canContinue || pending)

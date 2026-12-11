@@ -98,7 +98,7 @@ export const MEDIA_PROXY_UNCACHED = { param: 'cache', value: 'none' } as const;
 /** Backend route that extracts a poster frame for remote videos. */
 const MEDIA_POSTER_PATH = '/media/poster';
 
-/** Our backend's own public origin (e.g. `https://api.mention.earth`). */
+/** Our backend's own public origin (e.g. `https://api.mention.org`). */
 function getPublicBase(): string {
   return config.publicApiUrl;
 }
