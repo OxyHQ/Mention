@@ -14,12 +14,11 @@ import Session
 // The type: the original sets the name at 15 and the handle and bio at 13; the font scale has neither
 // (9 11 12.5 14 16 18), so they are 16 and 12.5.
 
-/// The tile's avatar, the bio's lines and its line height (`AVATAR_SIZE`, `BIO_LINES`, `BIO_LINE_HEIGHT`):
-/// two lines of bio are reserved even when there is none, so every tile of a row puts its Follow button at
-/// the same height.
+/// The tile's avatar and the bio's lines (`AVATAR_SIZE`, `BIO_LINES`). The tiles of a row are as tall as the
+/// tallest (the row stretches them) and the account's part takes what the Follow button leaves, so every
+/// Follow button of a row sits at the same height with no room held for a bio that is not there.
 private let suggestedTile = defineTokens({ avatarSize: { tile: 64 } })
 let SUGGESTED_BIO_LINES = 2
-let SUGGESTED_BIO_LINE_HEIGHT = 18.0
 
 /// How the tile names an account (and the dismiss button with it): the degradation ladder display name,
 /// else @handle, else "Unknown user": an unresolved profile never leaks its raw id, not even into a screen
@@ -60,6 +59,8 @@ public struct SuggestedProfileCard: View {
             .size(suggestedTile.avatarSize.tile)
         }
         .alignSelf(.center)
+        // The name (with its marks) and the handle are one line each, as wide as the tile and no wider: a long one ends in an
+        // ellipsis (`UserName`'s `numberOfLines: 1`), the marks after the name stay whole.
         VStack(alignment: .center, spacing: .none) {
           HStack(spacing: .none) {
             ProfileHoverCard(username: handle) { Text(name).font("16").leading("20px").weight(.bold).lines(1) }.shrink(.normal)
@@ -73,22 +74,24 @@ public struct SuggestedProfileCard: View {
           }
           .align(.center)
           .justify(.center)
+          .alignSelf(.stretch)
           if let handle, name != "@\(handle)" {
             ProfileHoverCard(username: handle) {
               Text("@\(handle)").font("12.5").leading("18px").foreground(.muted).lines(1).textAlign(.center)
             }
-            .alignSelf(.center)
+            .alignSelf(.stretch)
           }
         }
         .alignSelf(.stretch)
-        Text(bio)
-          .font("12.5")
-          .leading("18px")
-          .foreground(.muted)
-          .lines(SUGGESTED_BIO_LINES)
-          .textAlign(.center)
-          .alignSelf(.stretch)
-          .frame(minHeight: Double(SUGGESTED_BIO_LINES) * SUGGESTED_BIO_LINE_HEIGHT)
+        if !bio.isEmpty {
+          Text(bio)
+            .font("12.5")
+            .leading("18px")
+            .foreground(.muted)
+            .lines(SUGGESTED_BIO_LINES)
+            .textAlign(.center)
+            .alignSelf(.stretch)
+        }
       }
       .align(.center)
       .flex("1")
@@ -127,7 +130,6 @@ public struct SuggestedProfileCardSkeleton: View {
           Skeleton("text").frame(width: SUGGESTED_SKELETON_BIO_A).leading("18px")
           Skeleton("text").frame(width: SUGGESTED_SKELETON_BIO_B).leading("18px")
         }
-        .frame(minHeight: Double(SUGGESTED_BIO_LINES) * SUGGESTED_BIO_LINE_HEIGHT)
       }
       .align(.center)
       Skeleton("pill").frame(width: .full, height: .xxxl)

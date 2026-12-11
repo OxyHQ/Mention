@@ -19,22 +19,21 @@ let WELCOME_PACK_FACES_WIDTH = 120.0
 let WELCOME_PACK_BUTTON_WIDTH = 96.0
 let WELCOME_PACK_BUTTON_HEIGHT = 32.0
 
-/// A section's title and the line under it, with an action at its end (a Follow all).
+/// A section's title and the line under it, with an action at its end (a Follow all): Bloom's section toolbar.
 struct WelcomeSectionHead: View {
   let title: String
   var detail: String? = none
   var action: View? = none
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
+    TopToolbar(
       VStack(alignment: .leading, spacing: "2xs") {
-        Text(title).font(.headline).weight(.semibold).headingLevel(2)
+        Text(title).font(.headline).weight(.semibold)
         if let detail { Text(detail).font(.body).foregroundStyle(.muted) }
-      }
-      .flex("1")
-      if let action { action }
-    }
-    .frame(width: .full)
+      },
+    )
+    .presentation(.section)
+    .toolbar { if let action { action } }
   }
 }
 

@@ -182,20 +182,24 @@ struct PokesList: View {
     )
   }
 
-  /// A section's heading (`renderSectionHeader`): its title (15 bold) with its count, and "See all" / "Show less".
+  /// A section's heading (`renderSectionHeader`), Bloom's section toolbar: its title (15 bold) with its count, and "See all" / "Show less".
   func heading(_ title: String, count: Int? = none, all: Bool = false, onToggle: (() -> Void)? = none) -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      HStack(spacing: .none) {
-        Text(title).font(.md).weight(.bold)
-        if let n = count, n > 0 { Text(" (\(n))").font(.md).foregroundStyle(.muted) }
-      }
-      .grow()
-      if let toggle = onToggle {
-        Button(all ? String(localized: "pokes.showLess", defaultValue: "Show less") : String(localized: "pokes.seeAll", defaultValue: "See all"))
-        .style(.plain)
-        .tint(.accent)
-        .size(.compact)
-        .onPress { toggle() }
+    VStack(spacing: .none) {
+      TopToolbar(
+        HStack(spacing: .none) {
+          Text(title).font(.md).weight(.bold).lines(1).shrink(.normal)
+          if let n = count, n > 0 { Text(" (\(n))").font(.md).foregroundStyle(.muted) }
+        },
+      )
+      .presentation(.section)
+      .toolbar {
+        if let toggle = onToggle {
+          Button(all ? String(localized: "pokes.showLess", defaultValue: "Show less") : String(localized: "pokes.seeAll", defaultValue: "See all"))
+          .style(.plain)
+          .tint(.accent)
+          .size(.compact)
+          .onPress { toggle() }
+        }
       }
     }
     .padding(.horizontal, .lg)

@@ -168,11 +168,10 @@ public struct VideoComments: View {
     .label(order)
   }
 
-  /// On the page: the heading and the order, a row of the page's (the page's own toolbar is above it).
+  /// On the page: the heading and the order, Bloom's section toolbar (the page's own toolbar is above it).
   func pageRow() -> View {
-    HStack(alignment: .center, spacing: .sm) {
-      heading().grow()
-      sortMenu(compact: true)
+    VStack(spacing: .none) {
+      TopToolbar(heading()).presentation(.section).toolbar { sortMenu(compact: true) }
     }
     .padding(.horizontal, .lg)
     .padding(.vertical, .sm)

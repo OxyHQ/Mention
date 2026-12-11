@@ -46,10 +46,21 @@ public struct InterstitialShell: View {
     let counts = !loading && !slides.isEmpty
     let seeMoreLabel = String(localized: "feed.interstitial.seeMore", defaultValue: "See more")
     VStack(spacing: .md) {
-      HStack(spacing: .md) {
-        Text(title).weight(.bold).font("16").leading("24px").lines(1).shrink(.normal)
-        Spacer()
-        Button(Text(seeMoreLabel)).style(.subtle).tint(.neutral).size(.compact).onPress { seeMore() }.label(seeMoreLabel)
+      // The band's title and its way out, Bloom's section toolbar (its headline, one line with an ellipsis). "See more" sits beside the title
+      // from a wide screen on, as the original's header group; a phone has no room for it there, and reaches it as the row's last card.
+      VStack(spacing: .none) {
+        TopToolbar(title)
+          .presentation(.section)
+          .toolbar {
+            Button(Text(seeMoreLabel))
+              .style(.outline)
+              .tint(.neutral)
+              .size(.compact)
+              .onPress { seeMore() }
+              .label(seeMoreLabel)
+              .hidden()
+              .when(.md) { v in v.hidden(false) }
+          }
       }
       .padding(.horizontal, .md)
       // Placeholders sit in the same row as the cards they stand in for, so nothing shifts when the
