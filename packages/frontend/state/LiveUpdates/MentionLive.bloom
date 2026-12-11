@@ -4,7 +4,8 @@
 // - `/`, as the signed-in reader (`auth: { token }`, the session's bearer, asked anew on every connection): the post rooms
 //   (`joinPost`/`leavePost` while a post's actions are on screen), whose `post:liked`, `post:reposted`, `post:replied`,
 //   `post:saved` and their undoes carry each counter whole (`counters`), and `feed:updated`, which every socket hears
-//   (`followingGeneration`, the Following timeline's "new posts" check).
+//   (`followingGeneration`, the Following timeline's "new posts" check); and a person's presence room (`subscribePresence` /
+//   `unsubscribePresence` while their profile is on screen), whose `user:presence` says whether they are online (`online`).
 // - `/notifications` is ActivityStore's (the inbox and its badge).
 // - `/public`, anyone, while a trends widget is shown: `trends:updated` (`trendsGeneration`, the widget reads again).
 //
@@ -32,6 +33,12 @@ public func mentionEngagementCounts(_ data: JSONValue) -> [String: Int] {
   return counts
 }
 
+/// A person's presence room (`presence:<id>`, `presenceRoom`): joined with `subscribePresence <id>`, which answers with their
+/// `user:presence` and sends each change after it; left with `unsubscribePresence <id>`.
+public func mentionPresenceRoom(_ userId: String) -> SocketIORoom {
+  SocketIORoom(key: "presence:\(userId)", join: "subscribePresence", leave: "unsubscribePresence", payload: String.encode(userId))
+}
+
 /// A post's room (`post:<id>`): joined with `joinPost <id>`, left with `leavePost <id>`.
 public func mentionPostRoom(_ id: String) -> SocketIORoom {
   SocketIORoom(key: "post:\(id)", join: "joinPost", leave: "leavePost", payload: String.encode(id))
@@ -48,6 +55,8 @@ public final class MentionLive {
   public private(set) var trendsGeneration: Int = 0
   /// One more for each `feed:updated` of the Following timeline: its "new posts" check runs.
   public private(set) var followingGeneration: Int = 0
+  /// Whether each person watched is online, as their last `user:presence` said (`usePresence`); none until it has.
+  public private(set) var presence: [String: Bool] = [:]
   /// The connection to Mention's server, the app's one.
   @ObservationIgnored public let socket = SocketIOClient.shared(mentionAPIBase)
   @ObservationIgnored private var configured = false
@@ -102,6 +111,28 @@ public final class MentionLive {
     if viewer == none || id.isEmpty { return {} }
     configure()
     return socket.subscribe(mentionPostRoom(id), settle: 1.0)
+  }
+
+  /// A `user:presence` (`{ userId, online }`): the person's state as the server may tell this reader (a hidden one reads offline).
+  public func presenceChanged(_ data: JSONValue) {
+    guard let id = data["userId"]?.string, let online = data["online"]?.bool else { return }
+    presence[id] = online
+  }
+
+  /// Whether `userId` is online now (`usePresence`): false until their presence has been said.
+  public func online(_ userId: String) -> Bool { presence[userId] == true }
+
+  /// A person's presence while their profile is on screen and someone is signed in (`usePresence`: the room is the signed-in
+  /// namespace's): their room joined, its answer and every change after it heard; the call it returns leaves it.
+  public func watchPresence(_ userId: String) -> () -> Void {
+    if userId.isEmpty || !MentionSession.shared.signedIn { return {} }
+    configure()
+    let stopSignal = socket.on("user:presence") { data in self.presenceChanged(data) }
+    let leave = socket.subscribe(mentionPresenceRoom(userId))
+    return {
+      leave()
+      stopSignal()
+    }
   }
 
   /// The trends signal while a trends widget is shown, for anyone (`/public`, no account): each one, and each connection after a

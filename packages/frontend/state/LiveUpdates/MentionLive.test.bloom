@@ -28,3 +28,17 @@ test("the live counters a row draws: the newest event over the post it holds, un
   #expect(await live.count("p1", "replies", shown: 3) == 3)
   #expect(await live.count("p1", "likes", shown: 15) == 15)
 }
+
+test("a person's presence room is joined with subscribePresence and left with unsubscribePresence; user:presence says if they are online") {
+  let room = mentionPresenceRoom("u1")
+  #expect(room.key == "presence:u1")
+  #expect(room.join == "subscribePresence")
+  #expect(room.leave == "unsubscribePresence")
+  #expect(JSON.stringify(room.payload) == "\"u1\"")
+  let live = MentionLive()
+  #expect(await !live.online("u1"))
+  await live.presenceChanged(JSON.parse("{\"userId\":\"u1\",\"online\":true}"))
+  #expect(await live.online("u1"))
+  await live.presenceChanged(JSON.parse("{\"userId\":\"u1\",\"online\":false}"))
+  #expect(await !live.online("u1"))
+}
