@@ -695,6 +695,56 @@ public final class ComposeStore {
     recipientsError = false
   }
 
+  // MARK: A link's intent
+
+  /// Fills the root box from a link's intent (`applyIntent`): its text, poll, article, event, place, sources and settings, and the
+  /// schedule. A share brings content, never an identity or a lane: whose post it is stays the author's choice.
+  public func applyIntent(_ intent: ComposeIntent) {
+    var b = root
+    let body = composeIntentBody(intent)
+    // An unreadable quoted post's link, already in the text, stays after what the link writes (`quoteFallbackUrl`).
+    if !body.isEmpty { b.text = b.text.isEmpty ? body : "\(body) \(b.text)" }
+    if !intent.pollOptions.isEmpty {
+      b.showPoll = true
+      b.pollOptions = intent.pollOptions
+      b.pollDays = intent.pollDays
+    }
+    if let article = intent.article { b.article = article }
+    if let event = intent.event { b.event = event }
+    if let place = intent.place {
+      b.location = ComposeLocation(
+        latitude: place.latitude,
+        longitude: place.longitude,
+        address: place.address ?? composePlaceName(place.latitude, place.longitude),
+      )
+    }
+    if !intent.sources.isEmpty {
+      b.sources = intent.sources.enumerated().map { (index, url) in
+        ComposeSource(id: "source_\(Int(Date.now.millisecondsSince1970))_intent_\(index)", url: url)
+      }
+    }
+    if let sensitive = intent.sensitive { b.sensitive = sensitive }
+    if let permission = intent.replyPermission { b.replyPermission = [permission] }
+    if let quotes = intent.quotesDisabled { b.quotesDisabled = quotes }
+    put(b)
+    if let at = intent.scheduledFor { scheduledAt = at }
+  }
+
+  /// A remote image or video from a link (`applyMediaUrl`): the server fetches and uploads it (`POST /posts/intent-media`), then it is
+  /// attached; a failure says so and leaves the rest of the composer as it is.
+  public func attachIntentMedia(_ url: String, _ client: HTTPClient) async {
+    let response = try? await client.send(.post, "/posts/intent-media", json: jsonObject(["url": String.encode(url)]))
+    let payload = try? response?.json()
+    guard let fileId = payload?["fileId"]?.string, !fileId.isEmpty else {
+      toast(String(localized: "compose.mediaUrlFailed", defaultValue: "Couldn't attach the shared media"), type: "error")
+      return
+    }
+    let kind = composeMediaKind(contentType: payload?["contentType"]?.string ?? "image/*")
+    var b = root
+    if !b.media.contains(where: { $0.id == fileId }) { b.media.append(ComposeMedia(id: fileId, kind: kind)) }
+    put(b)
+  }
+
   // MARK: The reply and the quote
 
   /// The reply or quote this composer was opened for, read once (the original parses its params once per route entry).

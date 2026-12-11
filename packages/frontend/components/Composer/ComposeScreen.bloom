@@ -27,6 +27,8 @@ public enum ComposePresentation: Equatable {
 public struct ComposeScreen: View {
   var context: ComposeContext = .fresh
   var presentation: ComposePresentation = .pushed
+  /// What the link that opened `/compose` asks it to hold (`?text=&url=&hashtags=…`, `ComposeIntent`).
+  var intent: ComposeIntent? = none
 
   var body: some View {
     // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing a pushed composer
@@ -43,7 +45,7 @@ public struct ComposeScreen: View {
       hidesBack: presentation == .tab,
       pending: ComposeSkeleton(hidesBack: presentation == .tab),
     ) {
-      ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation)
+      ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation, intent: presentation == .tab ? none : intent)
     }
   }
 }
@@ -113,6 +115,7 @@ func composeContextKey(_ context: ComposeContext) -> String {
 struct ComposeEditor: View {
   let context: ComposeContext
   var presentation: ComposePresentation = .pushed
+  var intent: ComposeIntent? = none
 
   @State private var store = ComposeStore()
   /// The box Oxy's file picker adds to while it is open.
@@ -175,6 +178,31 @@ struct ComposeEditor: View {
         dismiss()
       }
     }
+  }
+
+  /// The link's intent, once per composer (`applyIntent`): an edit or a reply takes none, and a reader with saved drafts is asked first
+  /// whether the shared content replaces them in front ("Use shared content?").
+  func applyIntent() async {
+    guard let wanted = intent, composeIntentHasContent(wanted), context.editId == none, context.replyId == none else { return }
+    if !ComposeDraftShelf.shared.list(viewerId()).isEmpty {
+      let use = await confirm(
+        title: String(localized: "compose.intent.conflictTitle", defaultValue: "Use shared content?"),
+        message: String(
+          localized: "compose.intent.conflictDescription",
+          defaultValue: "You have a saved draft. Replace it with the shared content or keep editing your draft?",
+        ),
+        confirmLabel: String(localized: "compose.intent.useShared", defaultValue: "Use shared content"),
+        cancelLabel: String(localized: "compose.intent.keepDraft", defaultValue: "Keep draft"),
+      )
+      if !use { return }
+    }
+    store.applyIntent(wanted)
+    // A community page's "Post": the community, when it is one the author has joined (the chip needs its name).
+    if let id = wanted.community, let response = try? await client.send(.get, "/communities/joined"),
+      let payload = try? response.json(), let found = composeCommunities(payload).first(where: { $0.id == id }) {
+      store.setCommunity(found)
+    }
+    if let media = wanted.mediaUrl { await store.attachIntentMedia(media, client) }
   }
 
   /// A draft chosen in the sheet (`onLoadDraft`): the work in front is saved first (`prepareDraftSwitch`), then the draft opens.
@@ -667,6 +695,7 @@ struct ComposeEditor: View {
         let handed = ComposePendingMedia.shared.take()
         if !handed.isEmpty { store.addMedia(COMPOSE_MAIN_ID, handed) }
       }
+      await applyIntent()
     }
     // The link cards, half a second after the addresses change (`useLinkDetection`).
     .task(id: store.linkKey) {

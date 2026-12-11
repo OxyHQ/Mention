@@ -88,8 +88,10 @@ Avisos:
 - ✅ Programar, borradores en el dispositivo y en la cuenta, varios idiomas con «Translate with
   AI» y vistas previas de enlaces.
 - ✅ `/video-upload` funciona entero dentro de la app.
-- ❌ No lee los enlaces con intención de publicar (`?text=&url=&hashtags=`,
-  [`INTENT_URL.md`](../packages/frontend/docs/INTENT_URL.md)).
+- ✅ `/compose` lee los enlaces con intención de publicar (`?text=&url=&hashtags=` y el resto de
+  [`INTENT_URL.md`](../packages/frontend/docs/INTENT_URL.md), `ComposeIntent.bloom`), con el aviso «Use shared content?» si
+  hay borradores. `/write` no lee ninguno, como la original. Solo faltan las claves `thread[N].text`: una ruta de Bloom lee
+  sus parámetros por nombre y esas claves no lo son.
 - ❌ No recibe texto ni medios desde el menú Compartir del sistema operativo.
 - ❌ No tiene el bloqueo para cuentas supervisadas (`composeEligibility` de la original).
 - Commits:

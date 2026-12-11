@@ -1,0 +1,26 @@
+// A link's intent, held to the original's `parseComposeIntent` and `buildComposeText`.
+
+import Composer
+
+test("a link's intent is read field by field, a bad value dropping only itself") {
+  let intent = composeIntent([
+    "text": "<b>Look</b> at this",
+    "url": "https://example.com/a",
+    "hashtags": "#Tech,tech,news",
+    "via": "@podcasts",
+    "mentions": "alice,@bob,alice",
+    "sources": "javascript:alert(1),https://a.com",
+    "pollOptions": "Vim|Emacs",
+    "pollDurationDays": "3",
+    "lat": "120",
+    "lng": "2",
+    "quotePostId": "p1",
+  ])
+  #expect(composeIntentBody(intent) == "@alice @bob Look at this https://example.com/a #tech #news via @podcasts")
+  #expect(intent.sources == ["https://a.com/"])
+  #expect(intent.pollOptions == ["Vim", "Emacs"])
+  #expect(intent.pollDays == 3)
+  #expect(intent.place == none)
+  #expect(composeIntentContext(intent) == ComposeContext.quote("p1"))
+  #expect(!composeIntentHasContent(composeIntent(["url": "javascript:alert(1)"])))
+}

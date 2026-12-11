@@ -47,7 +47,7 @@ private struct HomiioBatchInput: Codable {
 private let homiioAPI = "https://api.homiio.com/api/v1"
 
 /// A case's page (`getHomiioCaseUrl`).
-func homiioCaseURL(_ id: String) -> String { "https://homiio.com/evictions/\(percentEncoded(id))" }
+public func homiioCaseURL(_ id: String) -> String { "https://homiio.com/evictions/\(percentEncoded(id))" }
 
 /// `HomiioCaseCard`: every state occupies the same box. A card `height` tall (the row's) on the card
 /// fill with a hairline and 16 corners, "Homiio" over the case's title, its area, when, its status

@@ -1,0 +1,215 @@
+// What a link into the composer asks it to hold (`utils/composeIntent.ts`, `docs/INTENT_URL.md`): `/compose?text=&url=&hashtags=…`
+// from another site's "Share with Mention" button, the web app's share target, and the system's share menu. Pure: an unknown key is
+// not read, a bad value drops that one field and keeps the rest, every address is an http(s) URL, and text loses its HTML.
+
+import Core
+import MentionTypes
+import Post
+
+/// The longest text an intent writes (`MAX_POST_LENGTH`), after it is put together.
+public let COMPOSE_INTENT_MAX_TEXT = 500
+/// The most hashtags, handles and sources an intent brings (`MAX_HASHTAGS`, `MAX_MENTIONS`, `MAX_SOURCES`).
+let COMPOSE_INTENT_MAX_TAGS = 10
+let COMPOSE_INTENT_MAX_SOURCES = 5
+/// The days a poll from an intent may run (`POLL_DURATION_MIN_DAYS` … `MAX`), seven when it says none.
+let COMPOSE_INTENT_POLL_MIN_DAYS = 1
+let COMPOSE_INTENT_POLL_MAX_DAYS = 7
+
+/// The place an intent names (`ComposeIntentLocation`).
+public struct ComposeIntentPlace: Equatable {
+  public let latitude: Double
+  public let longitude: Double
+  public var address: String? = none
+}
+
+/// A parsed intent (`ComposeIntent`). The reply, quote and edit ids choose the composer's context; the rest fills it.
+public struct ComposeIntent: Equatable {
+  public var text: String? = none
+  public var url: String? = none
+  /// One remote image or video, fetched and uploaded by the server (`POST /posts/intent-media`).
+  public var mediaUrl: String? = none
+  public var hashtags: [String] = []
+  public var via: String? = none
+  public var mentions: [String] = []
+  public var replyToPostId: String? = none
+  public var quotePostId: String? = none
+  public var editPostId: String? = none
+  /// The community (an Oxy account id) a community page's "Post" opens the composer in.
+  public var community: String? = none
+  public var pollOptions: [String] = []
+  public var pollDays: Int = COMPOSE_POLL_DAYS
+  public var article: ComposeArticle? = none
+  public var event: ComposeEvent? = none
+  public var place: ComposeIntentPlace? = none
+  public var sources: [String] = []
+  public var scheduledFor: Date? = none
+  public var sensitive: Bool? = none
+  public var replyPermission: ReplyPermission? = none
+  public var quotesDisabled: Bool? = none
+}
+
+/// The query's values by key, as the route read them: a key the link left out is absent.
+public typealias ComposeIntentParams = [String: String]
+
+let COMPOSE_INTENT_HTML = Regex(pattern: "<[^>]*>", flags: "")
+
+/// Trimmed and without HTML tags; none when nothing is left (`sanitizeText`).
+func composeIntentText(_ raw: String?) -> String? {
+  guard let value = raw else { return none }
+  let cleaned = value.replacing(COMPOSE_INTENT_HTML, with: "").trimmed()
+  return cleaned.isEmpty ? none : cleaned
+}
+
+/// An http or https address, else none (`validateHttpUrl`).
+public func composeIntentURL(_ raw: String?) -> String? {
+  guard let value = raw?.trimmed(), !value.isEmpty, let parsed = URL.parse(value) else { return none }
+  if parsed.scheme != "http" && parsed.scheme != "https" { return none }
+  if parsed.host.isEmpty { return none }
+  return parsed.absoluteString
+}
+
+/// `1`, `true`, `yes`, `on` and their opposites (`parseBool`); anything else none.
+func composeIntentBool(_ raw: String?) -> Bool? {
+  let value = (raw ?? "").trimmed().lowercased()
+  if ["1", "true", "yes", "on"].contains(value) { return true }
+  if ["0", "false", "no", "off"].contains(value) { return false }
+  return none
+}
+
+/// The items of a list split on `separator`, trimmed, the empty ones dropped.
+func composeIntentList(_ raw: String?, _ separator: String) -> [String] {
+  (raw ?? "").components(separatedBy: separator).map { $0.trimmed() }.filter { !$0.isEmpty }
+}
+
+/// A number written as one, else none.
+func composeIntentNumber(_ raw: String?) -> Double? {
+  guard let value = raw?.trimmed(), !value.isEmpty else { return none }
+  return Double(value)
+}
+
+/// A date (`YYYY-MM-DD`) or a full ISO 8601 instant, else none (`validateIsoDate`): nothing `Date.parse` would guess at.
+func composeIntentDate(_ raw: String?) -> Date? {
+  guard let value = raw?.trimmed() else { return none }
+  let shape = Regex(pattern: "^\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$", flags: "")
+  if !value.contains(shape) { return none }
+  return try? Date(value, strategy: .iso8601)
+}
+
+/// A hashtag as it is stored (`normalizeHashtag`): lowercased, no `#`, letters (with their marks), digits and `_` only
+/// (`composeTagChar`, the rule the composer's own tags follow).
+public func composeIntentHashtag(_ raw: String) -> String? {
+  var tag = ""
+  for ch in raw.lowercased().characters {
+    let one = String(ch)
+    if composeTagChar(one) { tag += one }
+  }
+  // A mark with no letter before it is not a tag's start (`HASHTAG_LEADING_MARKS`).
+  while let first = tag.first, !first.isLetter && !first.isNumber && String(first) != "_" { tag = tag.dropFirst() }
+  return tag.isEmpty ? none : tag
+}
+
+/// A handle (`normalizeHandle`): no leading `@`, letters, digits, `_`, `-` and `.` only.
+public func composeIntentHandle(_ raw: String) -> String? {
+  let allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-."
+  var handle = ""
+  for ch in raw.trimmed().droppingPrefix("@").characters {
+    if allowed.contains(String(ch)) { handle += String(ch) }
+  }
+  return handle.isEmpty ? none : handle
+}
+
+/// The values kept once each, in order, `limit` at most.
+func composeIntentUnique(_ values: [String], _ limit: Int) -> [String] {
+  Array(values.uniqued(by: { $0 }).prefix(limit))
+}
+
+/// The intent a link's query holds (`parseComposeIntent`). `title` is the web share target's and Android's subject: the text when the
+/// link gives none.
+public func composeIntent(_ raw: ComposeIntentParams, now: Date = Date.now) -> ComposeIntent {
+  var intent = ComposeIntent()
+  intent.text = composeIntentText(raw["text"]) ?? composeIntentText(raw["title"])
+  intent.url = composeIntentURL(raw["url"])
+  // Sharing a Homiio case is its page's link (`getHomiioCaseUrl`), which the composer turns into its card.
+  if let caseId = composeIntentText(raw["homiioCaseId"]), caseId.count <= 200 { intent.url = homiioCaseURL(caseId) }
+  intent.mediaUrl = composeIntentURL(raw["mediaUrl"])
+  intent.hashtags = composeIntentUnique(composeIntentList(raw["hashtags"], ",").compactMap { composeIntentHashtag($0) }, COMPOSE_INTENT_MAX_TAGS)
+  intent.via = composeIntentHandle(raw["via"] ?? "")
+  intent.mentions = composeIntentUnique(composeIntentList(raw["mentions"], ",").compactMap { composeIntentHandle($0) }, COMPOSE_INTENT_MAX_TAGS)
+  intent.replyToPostId = composeIntentText(raw["replyToPostId"])
+  intent.quotePostId = composeIntentText(raw["quotePostId"])
+  intent.editPostId = composeIntentText(raw["editPostId"])
+  intent.community = composeIntentText(raw["community"])
+
+  let options = composeIntentList(raw["pollOptions"], "|").compactMap { composeIntentText($0) }
+  if options.count >= COMPOSE_POLL_MIN_OPTIONS {
+    intent.pollOptions = Array(options.prefix(COMPOSE_POLL_MAX_OPTIONS))
+    if let days = composeIntentNumber(raw["pollDurationDays"]) {
+      let rounded = Int(days.rounded())
+      if rounded >= COMPOSE_INTENT_POLL_MIN_DAYS && rounded <= COMPOSE_INTENT_POLL_MAX_DAYS { intent.pollDays = rounded }
+    }
+  }
+
+  let articleTitle = composeIntentText(raw["articleTitle"])
+  let articleBody = composeIntentText(raw["articleBody"])
+  if articleTitle != none || articleBody != none {
+    intent.article = ComposeArticle(title: articleTitle ?? "", body: articleBody ?? "")
+  }
+
+  // An event is attached once it has a name; its date is today's when the link gives none.
+  if let name = composeIntentText(raw["eventName"]) {
+    intent.event = ComposeEvent(
+      name: name,
+      date: (composeIntentDate(raw["eventDate"]) ?? now).iso8601,
+      location: composeIntentText(raw["eventLocation"]) ?? "",
+      description: composeIntentText(raw["eventDescription"]) ?? "",
+    )
+  }
+
+  if let lat = composeIntentNumber(raw["lat"]), let lng = composeIntentNumber(raw["lng"]),
+    lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0 {
+    intent.place = ComposeIntentPlace(latitude: lat, longitude: lng, address: composeIntentText(raw["address"]))
+  }
+
+  intent.sources = composeIntentUnique(composeIntentList(raw["sources"], ",").compactMap { composeIntentURL($0) }, COMPOSE_INTENT_MAX_SOURCES)
+  if let at = composeIntentDate(raw["scheduledFor"]), at > now { intent.scheduledFor = at }
+  intent.sensitive = composeIntentBool(raw["sensitive"])
+  let permission = (raw["replyPermission"] ?? "").trimmed().lowercased()
+  if permission == "anyone" { intent.replyPermission = .anyone }
+  if permission == "following" { intent.replyPermission = .following }
+  intent.quotesDisabled = composeIntentBool(raw["quotesDisabled"])
+  return intent
+}
+
+/// Whether the intent brings anything to put in the composer (`hasIntentContent`, less the context's ids).
+public func composeIntentHasContent(_ intent: ComposeIntent) -> Bool {
+  intent.text != none || intent.url != none || intent.mediaUrl != none || !intent.hashtags.isEmpty || intent.via != none ||
+    !intent.mentions.isEmpty || intent.community != none || !intent.pollOptions.isEmpty || intent.article != none ||
+    intent.event != none || intent.place != none || !intent.sources.isEmpty || intent.scheduledFor != none ||
+    intent.sensitive != none || intent.replyPermission != none || intent.quotesDisabled != none
+}
+
+/// The text the intent writes (`buildComposeText`): `@mentions text url #tags via @handle`, 500 characters at most, cut at a word
+/// with an ellipsis when it is longer.
+public func composeIntentBody(_ intent: ComposeIntent) -> String {
+  var parts: [String] = []
+  if !intent.mentions.isEmpty { parts.append(intent.mentions.map { "@\($0)" }.joined(separator: " ")) }
+  if let text = intent.text { parts.append(text) }
+  if let url = intent.url { parts.append(url) }
+  if !intent.hashtags.isEmpty { parts.append(intent.hashtags.map { "#\($0)" }.joined(separator: " ")) }
+  if let via = intent.via { parts.append("via @\(via)") }
+  let joined = parts.joined(separator: " ").trimmed()
+  if joined.characters.count <= COMPOSE_INTENT_MAX_TEXT { return joined }
+  let clamped = joined.prefix(COMPOSE_INTENT_MAX_TEXT)
+  if let space = clamped.lastIndex(of: " "), space > 0 && space >= COMPOSE_INTENT_MAX_TEXT - 40 {
+    return "\(clamped.prefix(space).trimmingEnd())…"
+  }
+  return "\(clamped.prefix(COMPOSE_INTENT_MAX_TEXT - 1).trimmingEnd())…"
+}
+
+/// The composer an intent opens (`editPostId`, `replyToPostId`, `quotePostId`, in that order): a new post when it names none.
+public func composeIntentContext(_ intent: ComposeIntent) -> ComposeContext {
+  if let id = intent.editPostId { return .edit(id) }
+  if let id = intent.replyToPostId { return .reply(id) }
+  if let id = intent.quotePostId { return .quote(id) }
+  return .fresh
+}
