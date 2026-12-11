@@ -180,11 +180,7 @@ public final class DeckSync {
       let pending = local()
       if record.dirty && (pending.syncEnabled || remoteBase()?.syncEnabled != false) {
         status("saving")
-        let outgoing = pending.syncEnabled ? pending : WireWorkspace(
-          syncEnabled: false,
-          panels: [:],
-          order: [],
-        )
+        let outgoing = deckOutgoing(pending)
         let body = SavePayload(baseRevision: record.revision, state: outgoing)
         do {
           let reply = try await http.send(.put, "deck", json: SavePayload.encode(body))
@@ -212,6 +208,12 @@ public final class DeckSync {
       busy = false
       if owner != generation { return }
       status("error")
+      // A refusal the same request would draw again (a 400, a 401, a 403…) waits for the next change of the reader's, or the next start: retrying it
+      // only repeats the refusal every 30 s for as long as the page is open.
+      if !deckSyncRetries(error.httpStatus) {
+        retries = 0
+        return
+      }
       retries = retries + 1
       schedule(min(30000, 1000 * pow2(min(retries - 1, 5))))
     }
@@ -231,6 +233,24 @@ public func deckStaysDirty(wasDirty: Bool, sent: Bool, remote: WireWorkspace?, n
   if !sent && !wasDirty { return false }
   guard let held = remote else { return true }
   return next.syncEnabled ? !deckSameForSync(next, held) : held.syncEnabled != false
+}
+
+/// Whether a failed read or save is tried again on its own: the network failing (no status), the server failing (5xx), a timeout (408) or a limit (429).
+/// Any other refusal (a 400 the same body draws again, a 401 or 403 of the session) waits for the reader's next change.
+public func deckSyncRetries(_ status: Int?) -> Bool {
+  guard let code = status else { return true }
+  return code >= 500 || code == 408 || code == 429
+}
+
+/// What `PUT /deck` sends for the workspace here: always a body the API accepts (`deckWorkspaceUpdateSchema`). The Deck's snapshot is the device's, not the
+/// wire's: a column wider than 620 (or narrower than 300), a scroll place not measured yet (-1), a selected column that is not one of the saved ones, or a history
+/// past its window are each refused with a 400 for the whole workspace, which then stayed unsent. It takes the bounds of what the account answers
+/// (`normalizeWorkspace`): widths clamped, unmeasured places and broken histories dropped, the selection one of the columns, the order exactly the columns. Sync
+/// off sends the preference alone.
+public func deckOutgoing(_ pending: WireWorkspace) -> WireWorkspace {
+  if !pending.syncEnabled { return WireWorkspace(syncEnabled: false, panels: [:], order: []) }
+  return normalizeWorkspace(boundWorkspace(pending)) ??
+    WireWorkspace(syncEnabled: true, panels: ["deck-0": leadingWirePanel()], order: ["deck-0"])
 }
 
 /// `PUT /deck`'s body (`DeckWorkspaceUpdate`).

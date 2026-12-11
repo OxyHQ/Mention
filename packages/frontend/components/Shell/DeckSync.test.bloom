@@ -80,3 +80,42 @@ test("a change the reader made is still one: another page, another place, anothe
   #expect(!deckSameForSync(base, added))
   #expect(deckStaysDirty(wasDirty: true, sent: false, remote: base, next: moved))
 }
+
+test("PUT /deck always sends a body the API accepts: a wide column, an unmeasured place, a stray selection and a broken history are bounded, not refused with a 400") {
+  var wide = WirePanel(source: "following", width: 780.0, resizable: true, appearance: "solid")
+  wide.scrollOffsets = [scrollWireKey("deck-2", "root"): -1.0, scrollWireKey("deck-2", "a"): 320.0]
+  wide.navigation = WireNavigation(
+    entries: [WireRoute(key: "root", name: "/feeds/view/following")],
+    index: 3,
+  )
+  let pending = WireWorkspace(
+    syncEnabled: true,
+    panels: [
+      "deck-0": WirePanel(source: "explore", width: 390.0, resizable: true, appearance: "solid"),
+      "deck-2": wide,
+    ],
+    order: ["deck-0", "deck-2", "deck-9"],
+    activePanel: "main",
+  )
+  let sent = deckOutgoing(pending)
+  let column = sent.panels["deck-2"]
+  #expect(column?.width == 620.0)
+  #expect(column?.scrollOffsets == [scrollWireKey("deck-2", "a"): 320.0])
+  #expect(column?.navigation == none)
+  #expect(sent.order == ["deck-0", "deck-2"])
+  #expect(sent.activePanel == none)
+  // Sync off: the preference alone.
+  var off = pending
+  off.syncEnabled = false
+  #expect(deckOutgoing(off) == WireWorkspace(syncEnabled: false, panels: [:], order: []))
+}
+
+test("a refusal the same request draws again is not retried on a timer: only the network, the server, a timeout or a limit") {
+  #expect(deckSyncRetries(none))
+  #expect(deckSyncRetries(503))
+  #expect(deckSyncRetries(429))
+  #expect(deckSyncRetries(408))
+  #expect(!deckSyncRetries(400))
+  #expect(!deckSyncRetries(401))
+  #expect(!deckSyncRetries(403))
+}
