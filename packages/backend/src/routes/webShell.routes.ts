@@ -105,10 +105,9 @@ import {
 } from '../services/webshell/prerenderProfile';
 import { loadProfileFrameBanner } from '../services/webshell/profileFrameDesign';
 import {
-  FRAME_GATE_SOURCES,
   deprioritizeAppBoot,
   firstPaintFontUrl,
-  frameGateHtml,
+  prerenderHideHtml,
   injectPrerender,
   postPath,
   prerenderPost,
@@ -816,10 +815,10 @@ async function serveShell(
   const head =
     HEAD_HINTS +
     lcpPreloadHtml(og) +
-    (frame ? frameGateHtml() + prerenderStyle(firstPaintFontUrl(shell), frame.css) : '') +
+    (frame ? prerenderHideHtml() + prerenderStyle(firstPaintFontUrl(shell), frame.css) : '') +
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '');
-  // The theme prepaint and the frame's gate are inline scripts; authorize exactly their bytes.
-  authorizeInlineScripts(res, [...inlineScriptHashes(shell), ...(frame ? FRAME_GATE_SOURCES : [])]);
+  // The shell's own inline scripts (the theme prepaint); authorize exactly their bytes.
+  authorizeInlineScripts(res, inlineScriptHashes(shell));
   const document = renderShellWithOg(injectHeadHtml(shell, head), og);
   const noscript = status === 200 ? layer?.noscript : undefined;
   const html = injectPrerender(
@@ -834,8 +833,8 @@ async function serveShell(
  * {@link serveShell} would put into the shell, as JSON, for Bloom's edge Worker
  * to merge into the shell of its own release. The status, `Cache-Control` and
  * every header the route set are the page's own. Nothing here reads the shell:
- * the first frame goes on every success that has one (its gate style hides it
- * from a browser that runs scripts, as in the HTML document), the font is the
+ * the first frame goes on every success that has one (its style hides it from
+ * a browser that runs scripts, as in the HTML document; no inline script), the font is the
  * system's, and the CSP of the merged page is the Worker's, not this one's.
  */
 function serveDocumentParts(
@@ -854,7 +853,7 @@ function serveDocumentParts(
   const head =
     HEAD_HINTS +
     lcpPreloadHtml(og) +
-    (frame ? frameGateHtml() + prerenderStyle(undefined, frame.css) : '') +
+    (frame ? prerenderHideHtml() + prerenderStyle(undefined, frame.css) : '') +
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '') +
     (og ? buildDocumentHeadHtml(og) : '');
   const noscript = status === 200 ? layer?.noscript : undefined;

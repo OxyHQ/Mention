@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import type { HydratedPost } from '@mention/shared-types';
-import { createHash } from 'node:crypto';
 import {
-  FRAME_GATE_SCRIPT,
-  FRAME_GATE_SOURCES,
   firstPaintFontUrl,
-  frameGateHtml,
   injectPrerender,
+  prerenderHideHtml,
   prerenderPost,
   prerenderStyle,
   renderPostList,
@@ -144,41 +141,15 @@ describe('the rollout', () => {
   });
 });
 
-describe('the frame is for signed-out readers', () => {
-  function runGate(stored: string | null): boolean {
-    const attributes = new Map<string, string>();
-    const context = {
-      localStorage: { getItem: () => stored },
-      document: {
-        documentElement: { setAttribute: (k: string, v: string) => attributes.set(k, v) },
-      },
-    };
-    new Function('localStorage', 'document', FRAME_GATE_SCRIPT)(
-      context.localStorage,
-      context.document,
-    );
-    return attributes.has('data-mention-signed-in');
-  }
-
-  it('marks a document whose browser holds an Oxy session, and hides the frame there', () => {
-    expect(runGate(JSON.stringify({ sessionId: 's', userId: 'u', deviceId: 'd' }))).toBe(true);
-    expect(runGate(JSON.stringify({ deviceId: 'd' }))).toBe(false);
-    expect(runGate(null)).toBe(false);
-    expect(runGate('not json')).toBe(false);
-    expect(frameGateHtml()).toContain(
+describe('the frame is for crawlers and readers without JavaScript', () => {
+  it('is hidden from every browser that runs scripts by a style, never by an inline script', () => {
+    expect(prerenderHideHtml()).toContain(
       `<style id="seo-prerender-hide">#mention-prerender{display:none!important}</style>`,
     );
-    expect(frameGateHtml()).toContain(
-      '[data-mention-signed-in] #mention-prerender{display:none!important}',
+    expect(prerenderHideHtml()).toContain(
+      '<noscript><style>#mention-prerender{display:block!important}</style></noscript>',
     );
-  });
-
-  it('is authorized by its own hash', () => {
-    const hash = createHash('sha256').update(FRAME_GATE_SCRIPT).digest('base64');
-    expect(FRAME_GATE_SOURCES).toEqual([`'sha256-${hash}'`]);
-    expect(frameGateHtml()).toContain(
-      `<script data-mention-frame-gate>${FRAME_GATE_SCRIPT}</script>`,
-    );
+    expect(prerenderHideHtml()).not.toContain('<script');
   });
 });
 
