@@ -1,0 +1,16 @@
+// A marketplace feed's rating (the original's Bloom `Rating`: five stars at `sm` in the primary colour, the value to one digit and the
+// review count). `MarketplaceRating.native.bloom` draws one star until Android draws `Rating`.
+
+public struct MarketplaceRating: View {
+  let average: Double
+  let count: Int
+
+  public var body: some View {
+    Rating(average.formatted(fractionDigits: 1))
+    .style(.stars)
+    .size(.sm)
+    .fillValue(average)
+    .starTint(.primary)
+    .count(count > 0 ? count.compact(rounding: .towardZero, locale: "en") : none)
+  }
+}

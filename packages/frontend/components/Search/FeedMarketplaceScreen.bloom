@@ -52,16 +52,8 @@ struct MarketplaceFeedStats: View {
   var body: some View {
     HStack(spacing: .md) {
       if feed.averageRating > 0 {
-        // The original is Bloom's `Rating` (stars, `sm`, in the primary colour), which the DOM renderer does not draw
-        // yet (B0960): a star, the value to one digit and the review count, in the same row.
-        HStack(spacing: "3") {
-          Icon(.starFill).size("13").foreground(.primary)
-          Text(feed.averageRating.formatted(fractionDigits: 1)).font(.sm).weight(.semibold)
-          if feed.ratingsCount > 0 {
-            Text("(\(feed.ratingsCount.compact(rounding: .towardZero, locale: "en")))").font(.sm).foreground(.muted)
-          }
-        }
-        .align(.center)
+        // Bloom's `Rating`: five stars on the web, one on Android until it draws them.
+        MarketplaceRating(average: feed.averageRating, count: feed.ratingsCount)
       }
       if feed.subscriberCount > 0 {
         HStack(spacing: "3") {
