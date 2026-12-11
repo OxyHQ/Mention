@@ -974,7 +974,7 @@ describe('webShell routes (integration)', () => {
     });
   });
 
-  it("serves a channel at /@<handle> as a publication's page, an Organization", async () => {
+  it('serves a channel at /@<handle>, an Organization by its kind', async () => {
     stubFetch({ ok: true, body: { data: { username: 'news', kind: 'channel' } } });
 
     const res = await request(makeApp()).get('/@news');
