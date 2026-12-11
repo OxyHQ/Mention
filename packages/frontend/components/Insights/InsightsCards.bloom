@@ -321,14 +321,25 @@ public struct InsightsColumnsCard: View {
 }
 
 /// `LineChartCard`: the headline over the views as one line (Bloom's `Sparkline`, sharp, its area filled), the Y axis's four ticks
-/// beside it and the first, middle and last dates under it; the stat tiles under that. The original's hover readout is not drawn.
+/// beside it and the first, middle and last dates under it; the stat tiles under that. The point under the pointer (a finger's while it
+/// scrubs) takes the headline: its full date over its value (`getPointTitle`, `format`), the line marking it.
 public struct InsightsLineCard: View {
   let title: String
   let headline: String
   let points: [InsightsPoint]
   var stats: [InsightsTile] = []
   let axis: (Double) -> String
+  /// A point's value in the headline (`format`).
+  let format: (Double) -> String
   let label: String
+  /// The point under the pointer (`activeIndex`), none when it is off the line.
+  @State private var hovered: Int? = none
+
+  /// The point the headline reads, while one is under the pointer.
+  func shown() -> InsightsPoint? {
+    guard let index = hovered, index >= 0, index < points.count else { return none }
+    return points[index]
+  }
 
   func ticks() -> [Double] {
     let top = insightsTop(points.map { $0.value }) * 1.1
@@ -343,8 +354,9 @@ public struct InsightsLineCard: View {
   }
 
   var body: some View {
+    let point = shown()
     InsightsCardSurface(gap: .xl) {
-      InsightsHeadline(label: title, value: headline)
+      InsightsHeadline(label: point?.fullLabel ?? title, value: point.map { format($0.value) } ?? headline)
       VStack(spacing: .sm) {
         HStack(spacing: .sm) {
           VStack(alignment: .trailing, spacing: .none) {
@@ -357,6 +369,7 @@ public struct InsightsLineCard: View {
           Sparkline(points.map { $0.value })
           .shape(.sharp)
           .filled()
+          .activeIndex($hovered)
           .frame(width: .full, height: INSIGHTS_PLOT)
           .grow()
         }

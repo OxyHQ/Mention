@@ -472,6 +472,7 @@ struct InsightsDashboard: View {
               points: f.series,
               stats: tiles,
               axis: { value in value.compact(rounding: .towardZero, locale: "en") },
+              format: { value in f.whole(value) },
               label: String(localized: "insights.viewsByPublicationDate", defaultValue: "Views by publication date · UTC"),
             )
           }
