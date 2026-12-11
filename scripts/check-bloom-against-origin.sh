@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Bloom app (packages/frontend) the way deploy-web-beta.yml does, on this machine, before a push.
 #
-# The beta builds the pushed commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's, OxyHQ/Gemies' and OxyHQ/Allo's `bloom`
+# The beta builds the pushed commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's, OxyHQ/Gemies' `bloom` and OxyHQ/Allo's `main`
 # branches on GitHub, with a compiler built from that Bloom and no node_modules. A check run in the owner's
 # checkout reads instead the shared Bloom/oxy/Gemies/Allo checkouts (often ahead of origin, or with uncommitted
 # work) and the root node_modules (whose TS declarations resolve names, like `IconComponent`, that a clean
@@ -9,7 +9,7 @@
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Mention/.worktrees/app   this repository at HEAD (committed work only)
-#   <tmp>/Bloom, <tmp>/oxy, <tmp>/Gemies, <tmp>/Allo   Bloom at origin/main, the others at origin/bloom, freshly fetched
+#   <tmp>/Bloom, <tmp>/oxy, <tmp>/Gemies, <tmp>/Allo   Bloom and Allo at origin/main, oxy and Gemies at origin/bloom, freshly fetched
 #   <tmp>/Mention/.worktrees/oxy -> ../../oxy
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
 # and `bloom test` in the app; with `--android`, also `bloom build android --check-only` (the Android project
@@ -178,8 +178,9 @@ if [[ -n "$wait_for" ]]; then
   done
 fi
 
-# Each repository's line: Bloom's is `main` (its only branch since its first official release), the others' `bloom`.
-line_of() { if [[ $1 == Bloom ]]; then echo main; else echo bloom; fi; }
+# Each repository's line: Bloom's and Allo's are `main` (Bloom's only branch since its first official release; Allo's
+# since its launch), oxy's and Gemies' `bloom`.
+line_of() { case $1 in Bloom | Allo) echo main ;; *) echo bloom ;; esac; }
 for r in Bloom oxy Gemies Allo; do
   git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || skip_or_fail "cannot fetch $r's origin/$(line_of "$r")"
 done
@@ -207,9 +208,9 @@ if [[ ! -x "$bin/bloom" ]]; then
 fi
 
 head_sha="$(git -C "$repo" rev-parse HEAD)"
-oxy_sha="$(git -C "$root/oxy" rev-parse origin/bloom)"
-gemies_sha="$(git -C "$root/Gemies" rev-parse origin/bloom)"
-allo_sha="$(git -C "$root/Allo" rev-parse origin/bloom)"
+oxy_sha="$(git -C "$root/oxy" rev-parse "origin/$(line_of oxy)")"
+gemies_sha="$(git -C "$root/Gemies" rev-parse "origin/$(line_of Gemies)")"
+allo_sha="$(git -C "$root/Allo" rev-parse "origin/$(line_of Allo)")"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-check.XXXXXX")"
 mkdir -p "$tmp/Mention/.worktrees"
 git -C "$repo" worktree add --quiet --detach "$tmp/Mention/.worktrees/app" "$head_sha"
@@ -219,7 +220,7 @@ git -C "$root/Gemies" worktree add --quiet --detach "$tmp/Gemies" "$gemies_sha"
 git -C "$root/Allo" worktree add --quiet --detach "$tmp/Allo" "$allo_sha"
 ln -s ../../oxy "$tmp/Mention/.worktrees/oxy"
 
-say "Mention ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main) and origin/bloom of oxy ${oxy_sha:0:9}, Gemies ${gemies_sha:0:9}, Allo ${allo_sha:0:9}"
+say "Mention ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main), oxy ${oxy_sha:0:9} and Gemies ${gemies_sha:0:9} (origin/bloom), Allo ${allo_sha:0:9} (origin/main)"
 cd "$tmp/Mention/.worktrees/app/packages/frontend"
 "$bin/bloom" check --platform web
 "$bin/bloom" test

@@ -10,7 +10,7 @@ name: Deploy Web (Bloom)
 #
 # What it builds with is what the beta builds with: the app at the released commit and the repositories
 # `packages/frontend/bloom.json` reads by path, laid out as the owner's tree (Mention/.worktrees/app, Bloom, oxy,
-# Gemies, Allo, and the link Mention/.worktrees/oxy), each at the head of the line below at that moment. The compiler
+# Gemies, Allo, and the link Mention/.worktrees/oxy), each at the head of the line below (env) at that moment. The compiler
 # is built FROM SOURCE at that Bloom commit (cached by it). The job summary records the five SHAs. Nothing is uploaded
 # unless the Worker targets are Mention's own and the app checks, passes its tests and builds.
 #
@@ -47,12 +47,13 @@ env:
   RUST_TOOLCHAIN: 1.99.0
   WRANGLER_VERSION: '4.130.0'
   AWS_REGION: us-west-2
-  # The line of each repository `bloom.json` reads by path. Bloom has only `main`; oxy's Bloom packages are on its
-  # `main`; Gemies' and Allo's SDK Bloom packages are on their `bloom` until each of them moves to `main`.
+  # The line of each repository `bloom.json` reads by path: Bloom's and Allo's `main`; oxy's and Gemies' `bloom`, until
+  # each of them is on its `main` (oxy's Bloom packages move with oxy#2560; then this says `main`, before oxy's `bloom`
+  # is deleted).
   BLOOM_REF: main
-  OXY_REF: main
+  OXY_REF: bloom
   GEMIES_REF: bloom
-  ALLO_REF: bloom
+  ALLO_REF: main
 
 jobs:
   scope:

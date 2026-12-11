@@ -13,9 +13,9 @@ name: Deploy Web Beta (Bloom)
 #
 # What it builds with: the app at the pushed commit, and the repositories `packages/frontend/bloom.json`
 # reads by path at the HEAD of their line at that moment (OxyHQ/Bloom's `main`, its only branch since its
-# first official release: the compiler and `ui/`; the others' `bloom`: OxyHQ/oxy: OxyCore and OxyServices; OxyHQ/Gemies and OxyHQ/Allo: their SDKs' Bloom packages). The compiler is built
+# first official release: the compiler and `ui/`; OxyHQ/Allo's `main` and the others' `bloom`: OxyHQ/oxy: OxyCore and OxyServices; OxyHQ/Gemies and OxyHQ/Allo: their SDKs' Bloom packages). The compiler is built
 # FROM SOURCE here (no compiler with the DOM the app needs is published), cached by Bloom's commit. The
-# job summary records the five SHAs. A push to Bloom's `main` or oxy's, Gemies' or Allo's `bloom` alone does not redeploy:
+# job summary records the five SHAs. A push to Bloom's `main` or oxy's or Gemies' `bloom` or Allo's `main` alone does not redeploy:
 # the next push here, or a manual run (`gh workflow run deploy-web-beta.yml --ref bloom`), picks up
 # their latest `bloom`.
 #
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Allo
-          ref: bloom
+          ref: main
           path: Allo
           persist-credentials: false
       - name: Lay out the owner's tree and record what is built
@@ -106,7 +106,7 @@ jobs:
             echo "| OxyHQ/Bloom | main | \`$bloom_sha\` |"
             echo "| OxyHQ/oxy | bloom | \`$oxy_sha\` |"
             echo "| OxyHQ/Gemies | bloom | \`$gemies_sha\` |"
-            echo "| OxyHQ/Allo | bloom | \`$allo_sha\` |"
+            echo "| OxyHQ/Allo | main | \`$allo_sha\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       # The DOM build bundles with bun, and `bloom test` runs on it.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
