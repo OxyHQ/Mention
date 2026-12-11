@@ -722,9 +722,12 @@ function describeShellFailure(error: unknown): Record<string, unknown> {
 
 /**
  * A profile or post preview: its metadata may be a minute old, and a crawler or a
- * shared-link unfurl hitting it again is served from cache.
+ * shared-link unfurl hitting it again is served from cache. `stale-if-error`: the
+ * Bloom Worker (and Cloudflare) serve the last copy for a day only while this
+ * service fails or refuses (a release, a limiter), instead of a 503 (Bloom ADR 0013).
  */
-const ENTITY_PREVIEW_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600';
+const ENTITY_PREVIEW_CACHE =
+  'public, max-age=60, s-maxage=300, stale-while-revalidate=3600, stale-if-error=86400';
 
 /**
  * The homepage is the app's front door (and explore a page of the app like it),
