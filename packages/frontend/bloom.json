@@ -131,6 +131,23 @@
     // Clips' addresses that are no page, as main's backend answers them (`appRoutePolicy`: only `/clips/<postId>` is one): the bare
     // `/clips`, which the app sends on to the first clip, and a clip's media index. 404 with `noindex`, the body still the app.
     "notFound": ["/clips", "/clips/[postId]/[mediaIndex]"],
+    // Every page's security headers (Bloom's `web.security`): above all a Content Security Policy whose `script-src` is the page's
+    // own files and the hashes of its own inline scripts, nothing else (no inline or eval script, no other site's script), because
+    // the page is a device of the reader's Allo chats (Allo's ADR 0003: an XSS here could use its keys while it runs). Allo's engine
+    // is wasm (`webAssembly`: 'wasm-unsafe-eval', never 'unsafe-eval'); Trusted Types hold (Bloom's runtime writes no markup from
+    // strings); only `/embed/<id>` may be framed by other sites. Mention shows the fediverse, so images, video and link-preview
+    // players come from any https host, and the page talks to Mention's, Oxy's, Allo's and its sibling apps' APIs and sockets.
+    "security": {
+      "sensitive": false,
+      "webAssembly": true,
+      "trustedTypes": true,
+      "embeds": ["/embed/[id]"],
+      "connect": ["https:", "wss:"],
+      "images": ["https:", "data:", "blob:"],
+      "media": ["https:", "data:", "blob:"],
+      "frames": ["https:"],
+      "workers": ["blob:"],
+    },
   },
   "dependencies": {
     "Bloom": "3.0.0",
