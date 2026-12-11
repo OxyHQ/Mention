@@ -8,7 +8,17 @@ import { lookupManyOf } from '../helpers/oxyLookup';
 
 import express from 'express';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, inArray, or } from 'drizzle-orm';
 
@@ -119,6 +129,7 @@ import { closePostgres, connectPostgres, type Database } from '../../db/postgres
 import { notifications } from '../../db/schema/discovery';
 import { stories, storyCloseFriends, storyMutes, storyViews } from '../../db/schema/stories';
 import storiesRouter from '../../routes/stories.routes';
+import { originalPhotoGate } from '../../services/posts/access/postMediaLimits';
 
 let db: Database;
 const createdUserIds: string[] = [];
@@ -219,6 +230,10 @@ describe('POST /stories', () => {
   });
 
   it('takes an original-quality photo, as the story or a photo layer, from Mention Plus only', async () => {
+    originalPhotoGate.enforced = true;
+    onTestFinished(() => {
+      originalPhotoGate.enforced = false;
+    });
     const author = userId('author');
     mocks.assets.set('hd-photo', { mime: 'image/jpeg', width: 2560, height: 1440 });
     mocks.assets.set('original-photo', { mime: 'image/jpeg', width: 4032, height: 3024 });
