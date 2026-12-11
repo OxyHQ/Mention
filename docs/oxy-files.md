@@ -299,8 +299,11 @@ The sweep visits posts with a media row still missing one of Oxy's facts: width
 and height, and for a video its duration, byte size (`size_bytes`), audio track
 (`has_audio`) and HLS stamp. It asks Oxy once per page (`by-ids` in chunks of
 100, retried with backoff), writes only the facts Oxy answered, and invalidates
-the changed posts' detail caches. A filled row leaves the candidate set, so a
-run cut by the container's time bound loses nothing and a re-run resumes.
+the changed posts' detail caches. A filled row leaves the candidate set, and
+a remote URL Oxy never mirrored is never one (it has no source). The workflow
+gives the sweep a 3000 s budget: it stops after the page that crosses it and
+prints `resumeAfterPostId`; dispatch again with `after_post_id` set to it to go
+on (exit 75 says there is more).
 
 Its `[backfillMediaMetadata] complete` line reports posts `updated`, `skipped`,
 `unresolved` (Oxy could not answer: exit 75, re-run), `remoteOnly` (federated
