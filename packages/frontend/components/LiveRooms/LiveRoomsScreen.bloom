@@ -15,7 +15,8 @@ import Session
 import StoryMaker
 
 /// `joinLiveRoom(id)` as the reader in front: the app's room becomes this one, its sheet open, its audio on LiveKit. False, and nothing
-/// joined, with nobody signed in.
+/// joined, with nobody signed in. On the main actor, where the session is read.
+@MainActor
 public func joinLiveRoomAsReader(_ id: String, oxy: HTTPClient, language: String) -> Bool {
   let session = MentionSession.shared
   guard let me = session.accountId, !id.isEmpty else { return false }
