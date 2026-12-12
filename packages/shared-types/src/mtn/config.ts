@@ -485,6 +485,24 @@ export const MtnConfig = {
          */
         maxScore: 25,
       },
+      /**
+       * LOW-RESOLUTION penalty on the video surfaces (Clips, Watch). Keyed on a
+       * video's SHORT edge, its "p" (a 1280×720 or 720×1280 video is 720p), read
+       * from the stored width and height. The first tier whose `belowPx` the
+       * short edge is under applies; at 480p and above the video is neutral. A
+       * video without stored dimensions is neutral too: nothing is guessed.
+       *
+       * Mild on purpose: it orders a blurry upload below a sharp one of similar
+       * standing, and never buries one people actually watch. Below 320 px on
+       * the LONG edge a video is GIF-like and not recommended at all
+       * (`GIF_LIKE_MAX_EDGE_PX`), so these tiers start above that.
+       */
+      lowResolutionPenalty: {
+        tiers: [
+          { belowPx: 360, multiplier: 0.8 },
+          { belowPx: 480, multiplier: 0.9 },
+        ],
+      },
     },
   },
 

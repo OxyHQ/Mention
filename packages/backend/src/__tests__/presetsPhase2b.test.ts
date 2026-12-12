@@ -59,6 +59,7 @@ describe('preset definitions include Phase 2b signals', () => {
       'dwellTime',
       'videoRetention',
       'videoDurationMatch',
+      'lowResolutionPenalty',
     ]);
     expect(forYouIds).toContain('weightedTopicAffinity');
     expect(forYouIds).toContain('activitySubscriptionBoost');

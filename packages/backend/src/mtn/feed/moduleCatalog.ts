@@ -543,6 +543,10 @@ const SIGNAL_LABELS: Record<string, { label: string; description: string }> = {
     label: 'Starter-pack curation',
     description: 'Lift accounts other people curated into starter packs that were actually used.',
   },
+  lowResolutionPenalty: {
+    label: 'Low-resolution penalty',
+    description: 'Rank videos under 480p a little lower.',
+  },
 };
 
 /** Whether a registry module should be offered to the custom-feed builder. */

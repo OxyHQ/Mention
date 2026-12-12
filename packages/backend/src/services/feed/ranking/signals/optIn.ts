@@ -441,6 +441,7 @@ export const OPT_IN_SIGNALS: readonly OptInScorer[] = [
     score: (post, ctx) =>
       videoDurationMatchBoost(post, ctx.preferredVideoDurationBand, ctx.watchAnchorDurationBand),
   },
+  { id: 'lowResolutionPenalty', score: (post) => lowResolutionPenalty(post) },
 ];
 
 /**
@@ -465,6 +466,43 @@ export function videoRetentionBoost(
     const ratioLift = ((avgCompletionRatio - 0.55) / 0.45) * 0.3;
     const completionBonus = completionRate >= 0.5 ? (completionRate - 0.5) * 0.2 : 0;
     return Math.min(1.4, 1.05 + ratioLift + completionBonus);
+  }
+  return 1.0;
+}
+
+/**
+ * The short edge (the "p") of the post's sharpest video with stored dimensions,
+ * or `undefined` when none of its videos has them.
+ */
+export function videoShortEdgePx(post: RankablePost): number | undefined {
+  const media = post?.content?.media;
+  if (!Array.isArray(media)) return undefined;
+  let best: number | undefined;
+  for (const item of media) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as { type?: unknown; width?: unknown; height?: unknown };
+    if (entry.type !== 'video') continue;
+    const { width, height } = entry;
+    if (typeof width !== 'number' || typeof height !== 'number') continue;
+    if (!(width > 0) || !(height > 0)) continue;
+    const shortEdge = Math.min(width, height);
+    if (best === undefined || shortEdge > best) best = shortEdge;
+  }
+  return best;
+}
+
+/**
+ * `lowResolutionPenalty` — a mild multiplier (< 1) for a video whose short edge
+ * is under 480 px, per `MtnConfig.ranking.optInSignals.lowResolutionPenalty`.
+ * Neutral (`1.0`) at 480p and above, for a post without video, and for a video
+ * whose dimensions were never stored (a remote video Mention could not
+ * measure): an unknown resolution is not a low one.
+ */
+export function lowResolutionPenalty(post: RankablePost): number {
+  const shortEdge = videoShortEdgePx(post);
+  if (shortEdge === undefined) return 1.0;
+  for (const tier of R.optInSignals.lowResolutionPenalty.tiers) {
+    if (shortEdge < tier.belowPx) return tier.multiplier;
   }
   return 1.0;
 }
