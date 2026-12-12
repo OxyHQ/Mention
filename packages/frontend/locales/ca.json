@@ -3514,6 +3514,9 @@
       "views": "Nombre de visualitzacions",
       "landscape": "Horitzontal",
       "vertical": "Vertical"
+    },
+    "videos": {
+      "placeholder": "Cerca vídeos"
     }
   },
   "connections": {
@@ -4745,7 +4748,8 @@
       "unavailableDetail": "Pot ser privada o s’ha suprimit."
     },
     "home": {
-      "continue": "Continua mirant"
+      "continue": "Continua mirant",
+      "forYou": "Per a tu"
     },
     "player": {
       "volume": "Volum",
@@ -4978,5 +4982,15 @@
   },
   "chartCards": {
     "changePeriod": "Canvia el període"
+  },
+  "tv": {
+    "signIn": {
+      "title": "Inicia la sessió a Mention",
+      "scan": "Escaneja el codi amb la càmera del telèfon.",
+      "type": "O obre aquesta adreça al telèfon i introdueix el codi:"
+    },
+    "signOut": {
+      "title": "Vols tancar la sessió de Mention en aquest televisor?"
+    }
   }
 }

@@ -3514,6 +3514,9 @@
       "views": "Nombre de vues",
       "landscape": "Horizontale",
       "vertical": "Verticale"
+    },
+    "videos": {
+      "placeholder": "Rechercher des vidéos"
     }
   },
   "connections": {
@@ -4745,7 +4748,8 @@
       "unavailableDetail": "Elle est peut-être privée, ou a été supprimée."
     },
     "home": {
-      "continue": "Reprendre la lecture"
+      "continue": "Reprendre la lecture",
+      "forYou": "Pour vous"
     },
     "player": {
       "volume": "Volume",
@@ -4978,5 +4982,15 @@
   },
   "chartCards": {
     "changePeriod": "Changer de période"
+  },
+  "tv": {
+    "signIn": {
+      "title": "Se connecter à Mention",
+      "scan": "Scannez le code avec l’appareil photo de votre téléphone.",
+      "type": "Ou ouvrez cette adresse sur votre téléphone et saisissez le code :"
+    },
+    "signOut": {
+      "title": "Se déconnecter de Mention sur ce téléviseur ?"
+    }
   }
 }

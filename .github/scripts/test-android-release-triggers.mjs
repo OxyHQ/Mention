@@ -1,5 +1,6 @@
 // Mention for Android (`release-native`) releases itself to Play's beta track: on a push to main that touches the app, a daily
-// cron and a dispatch, only when the plan says so, one at a time, never to production, and a failure opens an issue.
+// cron and a dispatch, only when the plan says so, one at a time, never to production, and a failure opens an issue. Its TV
+// bundle (`release-tv`) follows each phone release at the same version, on the beta track's TV form factor, once enabled.
 // Run: bun .github/scripts/test-android-release-triggers.mjs
 
 const path = new URL('../workflows/android-release.yml', import.meta.url);
@@ -44,8 +45,9 @@ const expression = (inner) => `$${'{{'} ${inner} }}`;
 
 const jobs = workflow.jobs ?? {};
 check(
-  JSON.stringify(Object.keys(jobs)) === JSON.stringify(['plan', 'release-native', 'report']),
-  `plan, release-native and report, found: ${Object.keys(jobs).join(', ')}`,
+  JSON.stringify(Object.keys(jobs)) ===
+    JSON.stringify(['plan', 'release-native', 'release-tv', 'report']),
+  `plan, release-native, release-tv and report, found: ${Object.keys(jobs).join(', ')}`,
 );
 const release = jobs['release-native'] ?? {};
 check(
@@ -76,13 +78,30 @@ check(
   release.with?.['release-notes'] === expression('needs.plan.outputs.notes'),
   "What's new is the plan's",
 );
+const tv = jobs['release-tv'] ?? {};
+check(
+  JSON.stringify(tv.needs) === JSON.stringify(['plan', 'release-native']) &&
+    tv.if === "needs.plan.outputs.release == 'true' && vars.ANDROID_TV_RELEASE == 'true'",
+  'release-tv follows the phone release, once ANDROID_TV_RELEASE is enabled',
+);
+check(
+  tv.uses === release.uses && tv.with?.tv === true && tv.with?.['tag-prefix'] === 'android-tv',
+  "release-tv is oxy's workflow with tv, tagged android-tv-v<version>",
+);
+check(
+  tv.with?.version === release.with?.version &&
+    tv.with?.['play-track'] === release.with?.['play-track'] &&
+    tv.with?.['expect-package'] === release.with?.['expect-package'],
+  "release-tv is the phone's version and track, of the same package",
+);
 check(
   jobs.plan?.steps?.some((step) => step.run?.includes('plan-android-beta.mjs')),
   "the plan is oxy's plan-android-beta.mjs",
 );
 check(
   String(jobs.report?.if).includes("needs.release-native.result == 'failure'") &&
-    String(jobs.report?.if).includes("needs.plan.result == 'failure'"),
+    String(jobs.report?.if).includes("needs.plan.result == 'failure'") &&
+    String(jobs.report?.if).includes("needs.release-tv.result == 'failure'"),
   'a failed plan or release is reported',
 );
 

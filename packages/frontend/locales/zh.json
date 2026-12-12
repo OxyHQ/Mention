@@ -3471,6 +3471,9 @@
       "views": "观看次数",
       "landscape": "横屏",
       "vertical": "竖屏"
+    },
+    "videos": {
+      "placeholder": "搜索视频"
     }
   },
   "connections": {
@@ -4689,7 +4692,8 @@
       "unavailableDetail": "它可能是私享的，或已被删除。"
     },
     "home": {
-      "continue": "继续观看"
+      "continue": "继续观看",
+      "forYou": "为你推荐"
     },
     "player": {
       "volume": "音量",
@@ -4922,5 +4926,15 @@
   },
   "chartCards": {
     "changePeriod": "更改时间段"
+  },
+  "tv": {
+    "signIn": {
+      "title": "登录 Mention",
+      "scan": "用手机相机扫描二维码。",
+      "type": "或在手机上打开此地址并输入代码："
+    },
+    "signOut": {
+      "title": "要在这台电视上退出 Mention 吗？"
+    }
   }
 }

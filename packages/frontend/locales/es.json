@@ -3514,6 +3514,9 @@
       "views": "Número de visualizaciones",
       "landscape": "Horizontal",
       "vertical": "Vertical"
+    },
+    "videos": {
+      "placeholder": "Buscar vídeos"
     }
   },
   "connections": {
@@ -4745,7 +4748,8 @@
       "unavailableDetail": "Puede ser privada o se eliminó."
     },
     "home": {
-      "continue": "Seguir viendo"
+      "continue": "Seguir viendo",
+      "forYou": "Para ti"
     },
     "player": {
       "volume": "Volumen",
@@ -4978,5 +4982,15 @@
   },
   "chartCards": {
     "changePeriod": "Cambiar periodo"
+  },
+  "tv": {
+    "signIn": {
+      "title": "Inicia sesión en Mention",
+      "scan": "Escanea el código con la cámara de tu teléfono.",
+      "type": "O abre esta dirección en tu teléfono e introduce el código:"
+    },
+    "signOut": {
+      "title": "¿Cerrar sesión de Mention en esta TV?"
+    }
   }
 }

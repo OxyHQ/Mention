@@ -1,0 +1,122 @@
+// A video on a TV (Bloom's docs/tv.mdx §4, §6): the player across the screen, driven by the remote (Bloom's TV player: the centre plays
+// or pauses, left and right seek, down goes into its bar, Back hides the bar and then leaves), and Replies in a panel at its side while
+// it plays. The panel is closed at first: past the end of the player's bar the D-pad reaches its Replies button, which opens it; its
+// close, or Back, folds it again. With the bar hidden, down is the next video (the first of the videos like this one, which autoplay
+// also goes to); up shows the bar. The post, its warning, where the reader stopped and the history are Watch's (`WatchPlayer`).
+
+import Core
+import Media
+import MediaParts
+import MentionTypes
+import Post
+import Profile
+import Routes
+import Watch
+
+/// The Replies panel's width beside the player, in points (a third of a 960-point TV).
+let TV_REPLIES_WIDTH = 320.0
+/// How many videos like this one are read for the next one.
+let TV_RELATED = 8
+
+@reuse
+struct WatchVideo: View {
+  let id: String
+  let mediaIndex: Int?
+  let t: Int?
+  let list: String?
+  let shuffle: Int?
+
+  @Environment(\.profileClient) private var client
+  private let state = WatchState.shared
+  @State private var post: HydratedPost? = none
+  @State private var loaded = false
+  @State private var related: [ProfileVideoEntry] = []
+  @State private var replies = false
+
+  func readPost() async {
+    loaded = false
+    replies = false
+    let read = (await postByID(client, id))?.post
+    if let shown = read, let source = watchVideoSource(shown, index: mediaIndex) {
+      let stopped = WatchProgress.shared.resumeSeconds(
+        shown.id,
+        mediaIndex: source.mediaIndex,
+        hydrated: shown.viewerState.resumePosition,
+        hydratedIndex: shown.viewerState.resumeMediaIndex,
+      )
+      let from = (t ?? 0) > 0 ? Double(t ?? 0) : (stopped.flatMap { mediaResumePoint($0, duration: source.durationSec ?? 0) } ?? 0)
+      state.begin(shown.id, at: from)
+    }
+    post = read
+    loaded = true
+  }
+
+  /// The videos like this one (`relatedTo`), this one left out: the first is the next.
+  func readRelated() async {
+    let page = try? await descriptorFeedPage(client, "videos", limit: TV_RELATED, orientation: "landscape", relatedTo: id)
+    related = firstVideoEntries(page?.posts ?? [], landscape: true).filter { $0.postId != id }
+  }
+
+  func next() -> ProfileVideoEntry? { related.first }
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      if let shown = post, let video = watchVideoSource(shown, index: mediaIndex) {
+        WatchPlayer(
+          video: video,
+          concealed: watchWarned(shown) && !state.isRevealed(shown.id),
+          warning: watchWarning(shown),
+          onReveal: { state.reveal(shown.id) },
+          rounded: false,
+          upNext: next().map { coming in VideoUpNext(title: coming.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: coming.posterUri) },
+          onAutoplayNext: { if let coming = next() { push(href: profileVideoPath(coming)) } },
+          onNext: next() == none ? none : { if let coming = next() { push(href: profileVideoPath(coming)) } },
+        )
+        .grow()
+        .shrink(.normal)
+        .defaultFocus()
+        if replies {
+          VideoComments(
+            post: shown,
+            title: String(localized: "videos.replies", defaultValue: "Replies"),
+            count: postReplyCount(shown),
+            onOpen: { target in push(Route.p(id: target)) },
+            onLink: { path in push(href: path) },
+            onClose: { replies = false },
+            onTime: { seconds in state.seek(shown.id, to: seconds) },
+            duration: video.durationSec ?? 0,
+          )
+          .frame(width: TV_REPLIES_WIDTH, height: .full)
+          .background(.surfaceFill)
+          .safeAreaPadding(.vertical)
+          .focusSection()
+          .defaultFocus()
+          .onExitCommand { replies = false }
+        } else {
+          VStack(alignment: .center, spacing: .none) {
+            Button(Icon(.chat3))
+              .shape(.circle)
+              .style(.glass)
+              .label(String(localized: "videos.replies", defaultValue: "Replies"))
+              .onPress { replies = true }
+          }
+          .padding(.horizontal, .md)
+          .safeAreaPadding(.right)
+        }
+      } else if !loaded {
+        Skeleton("box").frame(width: .full, height: .full)
+      } else {
+        EmptyState(String(localized: "videos.unavailable", defaultValue: "Video unavailable")).frame(width: .full)
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    .task(id: id) {
+      Task { await readRelated() }
+      await readPost()
+    }
+    // Consent lasts as long as this page.
+    .onDisappear { state.conceal(id) }
+  }
+}

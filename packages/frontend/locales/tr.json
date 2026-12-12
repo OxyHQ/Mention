@@ -3471,6 +3471,9 @@
       "views": "Görüntülenme sayısı",
       "landscape": "Yatay",
       "vertical": "Dikey"
+    },
+    "videos": {
+      "placeholder": "Video ara"
     }
   },
   "connections": {
@@ -4689,7 +4692,8 @@
       "unavailableDetail": "Gizli olabilir ya da silinmiş."
     },
     "home": {
-      "continue": "İzlemeye devam et"
+      "continue": "İzlemeye devam et",
+      "forYou": "Senin için"
     },
     "player": {
       "volume": "Ses düzeyi",
@@ -4922,5 +4926,15 @@
   },
   "chartCards": {
     "changePeriod": "Dönemi değiştir"
+  },
+  "tv": {
+    "signIn": {
+      "title": "Mention'da oturum aç",
+      "scan": "Kodu telefonunun kamerasıyla tara.",
+      "type": "Ya da bu adresi telefonunda aç ve kodu gir:"
+    },
+    "signOut": {
+      "title": "Bu TV'de Mention oturumu kapatılsın mı?"
+    }
   }
 }
