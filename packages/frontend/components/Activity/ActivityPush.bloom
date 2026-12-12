@@ -67,7 +67,7 @@ public final class ActivityPush {
 
   /// The account the server holds this device's token for, and the token; none when it holds none (as far as this app knows).
   @ObservationIgnored private var account: String? = none
-  @ObservationIgnored private var token: String? = none
+  @ObservationIgnored private var heldToken: String? = none
 
   public init() {}
 
@@ -82,7 +82,10 @@ public final class ActivityPush {
       await unregister(client)
       return {}
     }
-    MentionSession.shared.beforeSignOut = { await ActivityPush.shared.unregister(client) }
+    // Bound to a name first: an async closure assigned straight to the property compiled on Android as one fired in a view's
+    // scope (`scope.launch`, which a class has not), so the app's Kotlin did not build.
+    let leaving: () async -> Void = { await ActivityPush.shared.unregister(client) }
+    MentionSession.shared.beforeSignOut = leaving
     if await Permissions.status(.notifications) == .undetermined {
       let _ = await Permissions.request(.notifications)
     }
@@ -96,24 +99,24 @@ public final class ActivityPush {
 
   /// Registers `token` for `viewer`, unless the server already holds it for them.
   public func register(_ client: HTTPClient, viewer: String, token next: PushToken, locale: String) async {
-    if account == viewer && token == next.value { return }
+    if account == viewer && heldToken == next.value { return }
     do {
       let _ = try await sendActivity(client, pushTokenRegisterRequest(next, locale: locale))
       account = viewer
-      token = next.value
+      heldToken = next.value
     } catch {}
   }
 
   /// Takes this device's token off the account signed in (the one it was registered for, or the device's own token when this launch
   /// registered none: a switch turned off before), while that account is still the one signed in.
   public func unregister(_ client: HTTPClient) async {
-    var known = token
+    var known = heldToken
     if known == none { known = (await Notifications.pushToken())?.value }
     guard let held = known else { return }
     do {
       let _ = try await sendActivity(client, pushTokenUnregisterRequest(held))
       account = none
-      token = none
+      heldToken = none
     } catch {}
   }
 
