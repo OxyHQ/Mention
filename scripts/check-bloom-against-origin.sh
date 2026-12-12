@@ -60,8 +60,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 say() { echo "check-bloom-against-origin: $*" >&2; }
+# A push that asked to wait for a Bloom pull request (BLOOM_WAIT_FOR) is never skipped: the check against the new main is what
+# it waits for, and a skip (cargo not on PATH) passed it before the wait, against the Bloom it needed to be newer than.
 skip_or_fail() {
-  if $hook; then
+  if $hook && [[ -z "$wait_for" ]]; then
     say "$1; skipped (CI's web deploy still checks it)."
     finished=true
     exit 0
