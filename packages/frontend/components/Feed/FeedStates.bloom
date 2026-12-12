@@ -278,8 +278,8 @@ public struct NewPostsFace {
 /// "N new posts", floating at the head of a timeline (`NewPostsPill`); "N+ new posts" when the check's
 /// page was all new. The feed floats it over its rows under the toolbar (`FeedList.floating`), 8 under the toolbar's
 /// foot (`NEW_POSTS_PILL_GAP`); the wrapper lets touches through everywhere but the button and paints nothing.
-/// The capsule is X's: the theme's inverted surface (`.tint(.inverse)`: light on a dark theme), the new posts'
-/// authors' faces overlapping, the arrow in a small circle of the page's own colours, then the count.
+/// The capsule is X's: a solid fill in the theme's tertiary with its content in `onTertiary`, the new posts' authors'
+/// faces overlapping, the arrow in a small circle of the same pair reversed, then the count.
 public struct NewPostsPill: View {
   let count: Int
   let overflow: Bool
@@ -291,15 +291,15 @@ public struct NewPostsPill: View {
       VStack(alignment: .center, spacing: .none) {
         Button {
           if !faces.isEmpty {
-            // Cut out of one another by the capsule's own fill (the inverse surface: the theme's text colour).
-            AvatarGroup(faces).size(.xs).max(3).ringColor(.foreground)
+            // Cut out of one another by the capsule's own fill (the theme's tertiary).
+            AvatarGroup(faces).size(.xs).max(3).ringColor(.tertiary)
           }
           ZStack {
             Icon(.arrowUp).size(.xs)
           }
           .frame(width: .xl, height: .xl)
-          .background(.background)
-          .foreground(.foreground)
+          .background(.onTertiary)
+          .foreground(.tertiary)
           .corner(.full)
           Text(
             overflow ? String(localized: "feed.newPostsOverflow", count: count) : String(
@@ -309,7 +309,12 @@ public struct NewPostsPill: View {
           )
         }
         .size(.sm)
-        .tint(.inverse)
+        // A solid capsule in the theme's tertiary, its content in the pair the theme gives it: opaque, never glass or a
+        // translucent button fill, so the posts under it never show through.
+        .style(.plain)
+        .background(.tertiary)
+        .foreground(.onTertiary)
+        .corner(.full)
         .onPress { onPress() }
       }
       .frame(width: .full)
