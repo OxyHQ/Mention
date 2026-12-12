@@ -95,6 +95,66 @@ test("a repost's actions act on its original, as its row draws it") {
   #expect(shown.reposts == 1)
 }
 
+/// A plain repost as the API sends one (mention.org/p/01a269cf…): the reposter's empty post "p1", no counts of its own, over the
+/// original "orig" by another author with two likes.
+func plainRepost() -> HydratedPost {
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isDownvoted\": false, \"isReposted\": false, \"isSaved\": false"
+  let rest = """
+  "attachments": {}, "authors": [], "viewerState": {\(state)},
+  "permissions": {"canReply": false, "canDelete": false, "canPin": false, "canViewSources": false},
+  "metadata": {"visibility": "public", "createdAt": "2026-12-11T08:00:00.000Z", "updatedAt": "2026-12-11T08:00:00.000Z"}
+  """
+  let original = """
+  {"id": "orig", "content": {"text": "$FAIR"}, "user": {"id": "u1", "username": "faircoin", "name": {"displayName": "FairCoin"}, "kind": "personal"},
+  "engagement": {"likes": 2, "downvotes": 0, "reposts": 2, "replies": 1, "saves": 0}, \(rest)}
+  """
+  return try! JSON.decode(
+    HydratedPost.self,
+    from: """
+    {"id": "p1", "content": {"text": ""}, "user": {"id": "u2", "username": "petrovsky", "name": {}, "kind": "personal"},
+    "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": 0, "saves": 0}, \(rest),
+    "repost": {"actor": {"id": "u2", "username": "petrovsky", "name": {}, "kind": "personal"}, "originalPost": \(original)}}
+    """,
+  )
+}
+
+/// Each write a repost's row makes, from the post its actions act on: the request sent, and what the bar then draws for the original
+/// and for the repost itself.
+@MainActor
+func repostRowWrite(_ action: PostWriteAction) async -> String {
+  let wire = EngagementWire()
+  let store = engagementStore(wire)
+  let acting = postViewPost(plainRepost())
+  let bar = postEngagementShown(acting)
+  _ = await postWrite(action, acting, store: store)
+  let drawn = store.current(bar)
+  let wrapper = store.current(PostEngagementShown(id: "p1"))
+  let body = wire.sent.first?.body?["originalPostId"]?.string ?? ""
+  return "\(wire.sent.first?.path ?? "") \(body) \(drawn.likes) \(drawn.liked) \(drawn.saved) \(drawn.reposts) \(drawn.reposted) " +
+    "\(wrapper.liked || wrapper.saved || wrapper.reposted)"
+}
+
+test("a repost's row draws its original's counts and every write names the original, its count changing at once") {
+  let acting = postViewPost(plainRepost())
+  let bar = postEngagementShown(acting)
+  #expect(bar.id == "orig")
+  #expect(bar.likes == 2)
+  #expect(bar.reposts == 2)
+  #expect(bar.replies == 1)
+  #expect(await repostRowWrite(.like) == "/posts/orig/like  3 true false 2 false false")
+  #expect(await repostRowWrite(.save) == "/posts/orig/save  2 false true 2 false false")
+  #expect(await repostRowWrite(.repost) == "/feed/repost orig 2 false false 3 true false")
+}
+
+test("a repost's reply, quote, send and share name its original and its author") {
+  let acting = postViewPost(plainRepost())
+  #expect(postReplyAddress(acting.id) == "/compose/reply/orig")
+  #expect(postQuoteAddress(acting.id) == "/compose/quote/orig")
+  #expect(postPermalink(acting.id).hasSuffix("/p/orig"))
+  #expect(postAlloShareLink(acting.id).contains("orig"))
+  #expect(postShareMessage(acting) == "FairCoin (@faircoin): $FAIR")
+}
+
 @MainActor
 func everyWrite() async -> [String] {
   var paths: [String] = []

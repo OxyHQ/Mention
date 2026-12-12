@@ -57,18 +57,18 @@ func itemStat(_ key: String, _ value: Double) -> ItemStat {
   return ItemStat(key: key, count: n, label: label)
 }
 
-/// The block's contents for the focal post itself, a repost too (its own counts: the TSX reads
-/// `viewPost`, the post read by its id).
+/// The block's contents for the focal post: its own time, and the restrictions and counts of `counts`, the post its actions act on
+/// (a repost's original, `postViewPost`), so a like drawn on the bar is the like counted under it.
 ///
 /// Every counter the author publishes is listed, zeroes included. A counter the author hides
 /// (`hideLikeCounts`) is `null` on the wire and is left out. The wire's `null` and absent read
 /// alike here (`none`): the likes and reposts are always on the wire, so `none` is hidden; the quotes
 /// and saves are absent from feed DTOs, so `none` is 0 until the detail's own read, as the TSX
 /// reads `undefined`. Quotes are left out when the author turned quoting off.
-func itemDetail(_ post: HydratedPost) -> ItemDetail {
-  let shown = itemParts(post)
+func itemDetail(_ post: HydratedPost, counts: HydratedPost? = none) -> ItemDetail {
+  let shown = itemParts(counts ?? post)
   var out = ItemDetail()
-  out.time = itemFullTimestamp(shown.metadata.createdAt)
+  out.time = itemFullTimestamp(itemParts(post).metadata.createdAt)
   let replies = shown.metadata.replyPermission ?? []
   if replies.contains(.nobody) {
     out.restrictions

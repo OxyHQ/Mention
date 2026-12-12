@@ -462,17 +462,6 @@ struct ItemData: Equatable {
   /// a post whose author is not known.
   var replyTo: PostUser? = none
   var replyUnknown: Bool = false
-  var replies: Int = 0
-  var reposts: Int = 0
-  var likes: Int = 0
-  /// The downvotes, drawn only by the vote pill (its score is the likes less them).
-  var downvotes: Int = 0
-  var saves: Int = 0
-  var isLiked: Bool = false
-  var isDownvoted: Bool = false
-  var isReposted: Bool = false
-  var isSaved: Bool = false
-  var canReply: Bool = true
   /// The author's content warning; empty: none.
   var warning: String = ""
   /// The media sits behind the sensitive cover until the reader reveals it.
@@ -517,16 +506,6 @@ struct ItemData: Equatable {
       a.isBoost == b.isBoost &&
       a.pinned == b.pinned &&
       a.replyUnknown == b.replyUnknown &&
-      a.replies == b.replies &&
-      a.reposts == b.reposts &&
-      a.likes == b.likes &&
-      a.downvotes == b.downvotes &&
-      a.saves == b.saves &&
-      a.isLiked == b.isLiked &&
-      a.isDownvoted == b.isDownvoted &&
-      a.isReposted == b.isReposted &&
-      a.isSaved == b.isSaved &&
-      a.canReply == b.canReply &&
       a.warning == b.warning &&
       a.sensitive == b.sensitive &&
       a.reposter?.id == b.reposter?.id &&
@@ -660,17 +639,6 @@ func itemData(
   if let context = post.replyContext {
     row.replyUnknown = post.parentPostId != none && context.parentAuthor == none
   }
-  row.replies = itemCount(shown.engagement.replies)
-  // PostItem hands PostActions `reposts` as its boosts.
-  row.reposts = itemCount(shown.engagement.reposts)
-  row.likes = itemCount(shown.engagement.likes)
-  row.downvotes = itemCount(shown.engagement.downvotes)
-  row.saves = itemCount(shown.engagement.saves)
-  row.isLiked = shown.viewerState.isLiked
-  row.isDownvoted = shown.viewerState.isDownvoted
-  row.isReposted = shown.viewerState.isReposted
-  row.isSaved = shown.viewerState.isSaved
-  row.canReply = postAcceptsReplies(shown.metadata)
   row.warning = (shown.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
   row.sensitive = shown.metadata.isSensitive ?? false
   row.byline = shown.authors.map {

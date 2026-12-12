@@ -233,18 +233,23 @@ public struct PostItem: View, Equatable {
   /// The article's reader is open (`isArticleModalVisible`).
   @State private var articleOpen: Bool = false
 
+  /// The post every action and count of the row is about (PostItem.tsx's `viewPost`): a repost's original, the post the row
+  /// draws, on Post detail too, where the focal row draws the repost itself under its reposter. Like, reply, repost, quote, save,
+  /// send, share, translate, the counts, the ⋯ menu and opening the post all name it; only the reposter's line is the repost's own.
+  func acting() -> HydratedPost { postViewPost(post) }
+
   /// The article card or the menu's "Open article" pressed (`openArticleSheet`): the host's, else the row's reader.
   func openArticle(_ id: String) {
     if let host = onArticle {
       host(id)
-    } else if postViewPost(post).attachments.article != none {
+    } else if acting().attachments.article != none {
       articleOpen = true
     }
   }
 
   /// The reader of the post's article: its card's title, and its body as the post carries it (read from the server without one).
   func articleReader() -> View {
-    let article = postViewPost(post).attachments.article
+    let article = acting().attachments.article
     return BottomSheet {
       Deferred {
         PostArticleReader(
@@ -287,7 +292,7 @@ public struct PostItem: View, Equatable {
 
   /// The author opened from this post (its avatar or its name): the profile's anonymous visit credits the post (`noteProfileVisitOrigin`).
   func visitAuthor(_ row: ItemData) {
-    TrafficReports.shared.noteProfileVisitOrigin(row.user.id, postId: post.id)
+    TrafficReports.shared.noteProfileVisitOrigin(row.user.id, postId: row.id)
     onProfile(row.user)
   }
 
@@ -375,7 +380,7 @@ public struct PostItem: View, Equatable {
   /// The ⋯ (PostHeader's `menu`): the post's own menu.
   func menu() -> View {
     Deferred {
-      PostMenuButton(post: post, feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
+      PostMenuButton(post: acting(), feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
     } placeholder: { PostMenuTrigger() }
   }
 
@@ -395,7 +400,7 @@ public struct PostItem: View, Equatable {
               highlights.onTime?(Double(r.href) ?? 0)
             } else {
               // A web link in the text is counted (anonymously, with the device's consent) without delaying the open.
-              if r.kind == "url" { TrafficReports.shared.reportLinkClick(post.id) }
+              if r.kind == "url" { TrafficReports.shared.reportLinkClick(row.id) }
               onLink(r.href)
             }
           },
@@ -504,6 +509,7 @@ public struct PostItem: View, Equatable {
   /// the body.
   func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
     let language = languageView(row)
+    let subject = acting()
     VStack(alignment: .leading, spacing: .md) {
       if let location = row.location {
         PostLocation(location: location)
@@ -532,7 +538,7 @@ public struct PostItem: View, Equatable {
             } else if nested {
               onMedia(i)
             } else {
-              onOpen(post.id)
+              onOpen(row.id)
             }
           },
           opensGallery: !nested,
@@ -568,7 +574,7 @@ public struct PostItem: View, Equatable {
       // A nested post is read, not acted on: no note and no actions (`!isNested`).
       if !nested {
         // Below everything the author posted, above the actions: context ABOUT the post.
-        if let note = post.communityNote {
+        if let note = subject.communityNote ?? post.communityNote {
           if note.status == .shown {
             PostNoteCard(note: note, onSource: onLink, onAbout: { if let about = noteAbout.open { about(note) } else { onNoteAbout() } })
             .padding(.leading, inset)
@@ -577,15 +583,16 @@ public struct PostItem: View, Equatable {
           }
         }
         PostActionRow(
-          row: row,
-          onLike: { postToggleLike(post, source: feedDescriptor) },
-          onDownvote: { postToggleDownvote(post) },
-          onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(post.id)) } } },
-          onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
-          onSend: { postSend(post) { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } } },
-          onShare: { postShare(post) },
-          onSave: { postToggleSave(post, source: feedDescriptor) },
-          boost: postBoost(post),
+          shown: postEngagementShown(subject),
+          canReply: postAcceptsReplies(subject.metadata),
+          onLike: { postToggleLike(subject, source: feedDescriptor) },
+          onDownvote: { postToggleDownvote(subject) },
+          onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(subject.id)) } } },
+          onRepost: { postOpenRepostMenu(subject, source: feedDescriptor) },
+          onSend: { postSend(subject) { if let url = URL(string: postAlloShareLink(subject.id)) { openURL(url) } } },
+          onShare: { postShare(subject) },
+          onSave: { postToggleSave(subject, source: feedDescriptor) },
+          boost: postBoost(subject),
           canTranslate: language.canTranslate,
           isTranslated: language.isTranslated,
           translating: language.translating,
@@ -598,7 +605,7 @@ public struct PostItem: View, Equatable {
           },
           onTranslateHold: { languagesOpen = true },
           // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.
-          onInsights: detail && post.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(post) }) : none,
+          onInsights: detail && subject.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(subject) }) : none,
         )
         .sheet(
           languagesOpen,
@@ -632,8 +639,10 @@ public struct PostItem: View, Equatable {
   }
 
   var body: some View {
-    // Deleted, no longer shared, or "less like this" in this feed (the reader's menu): gone at once, back if the server refuses.
-    if PostEngagement.shared.isRemoved(post.id, feed: feedDescriptor) {
+    // Deleted, no longer shared, or "less like this" in this feed (the reader's menu, on the post the row draws): gone at once, back
+    // if the server refuses.
+    let engagement = PostEngagement.shared
+    if engagement.isRemoved(post.id, feed: feedDescriptor) || engagement.isRemoved(acting().id, feed: feedDescriptor) {
       EmptyView()
     } else {
       drawn().sheet(articleOpen, { articleReader() }, { onDismiss: { articleOpen = false } })
@@ -754,9 +763,10 @@ public struct PostItem: View, Equatable {
         }
         if !head.closed {
           blocks(row, inset: POST_HPAD, top: gap)
+          // Its counts are the ones its actions change: a repost's original's.
           PostDetailStats(
-            post: post,
-            detail: itemDetail(post),
+            post: acting(),
+            detail: itemDetail(post, counts: acting()),
             likers: likers,
             onLikes: onLikes,
             onReposts: onReposts,
