@@ -269,18 +269,38 @@ public struct FeedFooter: View {
   }
 }
 
+/// A face on the "N new posts" pill: one author of the new posts (`feedNewPostFaces`), as Bloom's AvatarGroup draws it.
+public struct NewPostsFace {
+  public let id: String
+  public var uri: String? = none
+}
+
 /// "N new posts", floating at the head of a timeline (`NewPostsPill`); "N+ new posts" when the check's
-/// page was all new. The feed positions it; the wrapper lets touches through everywhere but the button.
+/// page was all new. The feed floats it over its rows under the toolbar (`FeedList.floating`), 8 under the toolbar's
+/// foot (`NEW_POSTS_PILL_GAP`); the wrapper lets touches through everywhere but the button and paints nothing.
+/// The capsule is X's: the theme's inverted surface (`.tint(.inverse)`: light on a dark theme), the new posts'
+/// authors' faces overlapping, the arrow in a small circle of the page's own colours, then the count.
 public struct NewPostsPill: View {
   let count: Int
   let overflow: Bool
+  var faces: [NewPostsFace] = []
   let onPress: () -> Void
 
   var body: some View {
     if count != 0 {
       VStack(alignment: .center, spacing: .none) {
         Button {
-          Icon(.arrowUp)
+          if !faces.isEmpty {
+            // Cut out of one another by the capsule's own fill (the inverse surface: the theme's text colour).
+            AvatarGroup(faces).size(.xs).max(3).ringColor(.foreground)
+          }
+          ZStack {
+            Icon(.arrowUp).size(.xs)
+          }
+          .frame(width: .xl, height: .xl)
+          .background(.background)
+          .foreground(.foreground)
+          .corner(.full)
           Text(
             overflow ? String(localized: "feed.newPostsOverflow", count: count) : String(
               localized: "feed.newPosts",
@@ -289,10 +309,11 @@ public struct NewPostsPill: View {
           )
         }
         .size(.sm)
-        .tint(.accent)
+        .tint(.inverse)
         .onPress { onPress() }
       }
       .frame(width: .full)
+      .padding(.top, .sm)
       .allowsHitTesting(.children)
       .liveRegion(.polite)
     }

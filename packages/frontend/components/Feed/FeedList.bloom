@@ -85,8 +85,8 @@ func feedListItemType(_ item: FeedListItem) -> String {
 
 /// The feed: its rows in a virtual list, keyed and recycled by `feedRowKey` and `feedRowType`, with what
 /// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the caller's header, a strip
-/// pinned under the toolbar, the empty state (the skeleton included) when there are no rows, the
-/// footer and pull to refresh. The next page is asked for two viewports before the end
+/// pinned under the toolbar, a view floating over the rows (the "N new posts" pill), the empty state
+/// (the skeleton included) when there are no rows, the footer and pull to refresh. The next page is asked for two viewports before the end
 /// (`onEndReachedThreshold`).
 public struct FeedList: View {
   let rows: [FeedRow]
@@ -105,6 +105,12 @@ public struct FeedList: View {
   var strip: View? = none
   /// Under the header and the strip, scrolling away with the rows (Explore's trends).
   var after: View? = none
+  /// Over the rows, held under the toolbar (and under the strip) whatever the scroll: the "N new posts" pill. It is no row:
+  /// it takes no room and paints nothing of its own, so only its own surface shows (Bloom's `.floatingContent`). The list
+  /// takes it once: what changes is inside it.
+  var floating: View? = none
+  /// Each change takes the list back to its first row (the pill pressed: the new posts at the top).
+  var toTop: Int = 0
   /// What a list with no rows draws: its skeleton, its error or its empty copy.
   var empty: View? = none
   /// Under the rows.
@@ -117,6 +123,8 @@ public struct FeedList: View {
   var onAwayFromTop: ((Bool) -> Void)? = none
   /// What the reader saw (`useFeedImpressionTracker`): the feed's impression session, one per feed and reader.
   @State private var seen = ImpressionSession()
+  /// The row the list scrolls to the top (`.scrollPosition(id:)`), written back to none once it has.
+  @State private var target: String? = none
 
   /// The empty state is a row under the strip and the row after it; without them it is the list's own.
   func emptyIsRow() -> Bool { strip != none || after != none }
@@ -165,7 +173,12 @@ public struct FeedList: View {
     .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
     .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
     .onAwayFromTop(onAwayFromTop)
+    .scrollPosition(id: $target)
+    .onChange(of: toTop) { _, _ in
+      target = feedListItems(rows, strip: strip != none, after: after != none, empty: false).first.map { feedListItemKey($0) }
+    }
     .headerContent(header ?? VStack(spacing: .none) {})
+    .floatingContent(floating ?? VStack(spacing: .none) {})
     .emptyState(emptyIsRow() ? VStack(spacing: .none) {} : (empty ?? VStack(spacing: .none) {}))
     .footerContent(footer ?? VStack(spacing: .none) {})
     .onDisappear { seen.end() }

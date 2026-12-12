@@ -43,10 +43,14 @@ public struct Feed: View {
   @State private var model = FeedModel(feedType: type)
   /// What the last "new posts" check found above the page (`useNewPosts`, or the return to a stale feed).
   @State private var found: [String] = []
+  /// The faces of their authors, for the pill (`feedNewPostFaces`).
+  @State private var faces: [NewPostsFace] = []
   /// A Deck column's policy (`useFeedLiveUpdates`): its feed reads itself again as the server signals, held while the reader reads further down.
   @Environment(\.feedUpdatePolicy) private var policy
   /// The list is scrolled away from its top: the reader is reading.
   @State private var reading = false
+  /// Each change takes the list back to its first row (`FeedList.toTop`).
+  @State private var toTop = 0
   /// A signal arrived that has not been read yet (held while reading, or while a read is running).
   @State private var pending = false
   @State private var updating = false
@@ -85,13 +89,21 @@ public struct Feed: View {
     if !AppLifecycle.isForeground { return }
     guard let head = try? await read(none) else { return }
     model.headRead()
-    found = feedNewPostIds(head: head.items, loaded: model.content.items)
+    let ids = feedNewPostIds(head: head.items, loaded: model.content.items)
+    found = ids
+    faces = feedNewPostFaces(head: head.items, found: ids)
   }
 
-  /// The pill pressed: the first page read again, the new posts at the top.
+  /// The pill pressed (`showNewPosts`): the list back at its top and the first page read again, the new posts at the top once it lands
+  /// (a reader further down kept their place while the rows above them changed, so the list goes to its top again then).
   func showNewPosts() {
     found = []
-    Task { await model.reload(read, keepRows: true) }
+    faces = []
+    if reading { toTop += 1 }
+    Task {
+      await model.reload(read, keepRows: true)
+      if reading { toTop += 1 }
+    }
   }
 
   /// The feed back in sight (its screen in front again, its tab chosen again): nothing while what it holds is fresh (a minute); once stale,
@@ -102,7 +114,9 @@ public struct Feed: View {
     if model.fresh(now: Date.now.millisecondsSince1970) { return }
     model.headRead()
     guard let head = try? await read(none) else { return }
-    found = feedNewPostIds(head: head.items, loaded: model.content.items)
+    let ids = feedNewPostIds(head: head.items, loaded: model.content.items)
+    found = ids
+    faces = feedNewPostFaces(head: head.items, found: ids)
   }
 
   var body: some View {
@@ -115,11 +129,17 @@ public struct Feed: View {
       card: card,
       onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
       header: header,
-      // "N new posts" floats at the head of the timeline, pinned under the toolbar while the reader is further down (`NewPostsPill`).
-      strip: newCount > 0
-        ? NewPostsPill(count: newCount, overflow: found.count >= FEED_NEW_POSTS_PROBE_LIMIT, onPress: { showNewPosts() })
-        : strip,
+      strip: strip,
       after: after,
+      // "N new posts" floats over the timeline under the toolbar, wherever the reader is (`NewPostsPill`): no row, no bar behind it.
+      // Always handed (it draws nothing at 0): the list takes its floating view once, and the count changes inside it.
+      floating: NewPostsPill(
+        count: newCount,
+        overflow: found.count >= FEED_NEW_POSTS_PROBE_LIMIT,
+        faces: faces,
+        onPress: { showNewPosts() },
+      ),
+      toTop: toTop,
       empty: FeedEmptyState(
         loading: model.loading,
         failure: model.failure,
@@ -139,7 +159,7 @@ public struct Feed: View {
       ),
       refreshing: model.refreshing,
       onRefresh: { Task { await model.reload(read, keepRows: true) } },
-      onAwayFromTop: policy.decided ? { away in reading = away } : none,
+      onAwayFromTop: { away in reading = away },
     )
     // The pages this feed showed the account in front before (`FeedPages`) are drawn at once and read again behind them; else the
     // first page is read on the skeleton.

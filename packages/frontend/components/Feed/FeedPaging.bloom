@@ -6,6 +6,7 @@
 
 import Post
 import MentionTypes
+import Core
 
 // MARK: Paging
 
@@ -150,6 +151,20 @@ public func feedNewPostIds(head: [HydratedPost], loaded: [HydratedPost]) -> [Str
   var newest = 0.0
   for post in loaded { newest = max(newest, feedCreatedAtMs(post)) }
   return head.filter { feedCreatedAtMs($0) > newest }.map { $0.id }
+}
+
+/// The faces the "N new posts" pill shows (X's): the authors of the found posts, newest first, each once, at most
+/// `limit`.
+public func feedNewPostFaces(head: [HydratedPost], found: [String], limit: Int = 3) -> [NewPostsFace] {
+  var faces: [NewPostsFace] = []
+  var seen = Set<String>()
+  for post in head {
+    if faces.count >= limit { break }
+    if !found.contains(post.id) || seen.contains(post.user.id) { continue }
+    seen.insert(post.user.id)
+    faces.append(NewPostsFace(id: post.user.id, uri: oxyImageURL(post.user.avatar, variant: "w96")))
+  }
+  return faces
 }
 
 /// How many of the found posts are still not loaded: derived, so any other read that brings them in

@@ -108,3 +108,11 @@ test("only the home Following timeline checks for new posts") {
   #expect(!feedChecksNewPosts("for_you"))
   #expect(!feedChecksNewPosts("following|lane"))
 }
+
+test("the pill's faces are the new posts' authors, newest first, each once, three at most") {
+  let head = [testPost("n3"), testPost("n2"), testPost("n1"), testPost("old")]
+  let faces = feedNewPostFaces(head: head, found: ["n3", "n2", "n1"])
+  #expect(faces.map { $0.id } == ["u-n3", "u-n2", "u-n1"])
+  #expect(feedNewPostFaces(head: head, found: ["n3", "n2", "n1"], limit: 2).count == 2)
+  #expect(feedNewPostFaces(head: head, found: []).isEmpty)
+}
