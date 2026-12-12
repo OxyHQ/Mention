@@ -82,15 +82,23 @@ describe('parseFeedInteractionBatch', () => {
     }
   });
 
-  it('strips any supplied post identifier from aggregate playback telemetry', () => {
-    expect(
-      parseFeedInteractionBatch({
-        interactions: [{ ...CLIP, surface: 'watch', swipedAway: false, postUri: 'private' }],
-      }),
-    ).toEqual({
+  it("keeps the played post, which feeds that video's anonymous retention aggregate", () => {
+    const watched = { ...CLIP, surface: 'watch', swipedAway: false, postUri: 'post-1' };
+    expect(parseFeedInteractionBatch({ interactions: [watched] })).toEqual({
       ok: true,
-      interactions: [{ ...CLIP, surface: 'watch', swipedAway: false }],
+      interactions: [watched],
     });
+    // Without one, the summary only feeds the playback metrics.
+    expect(parseFeedInteractionBatch({ interactions: [CLIP] })).toEqual({
+      ok: true,
+      interactions: [CLIP],
+    });
+  });
+
+  it('rejects a played post that cannot be a post id', () => {
+    for (const postUri of ['', '   ', 42, 'x'.repeat(129)]) {
+      expect(parseFeedInteractionBatch({ interactions: [{ ...CLIP, postUri }] }).ok).toBe(false);
+    }
   });
 
   it('rejects a batch over the cap', () => {

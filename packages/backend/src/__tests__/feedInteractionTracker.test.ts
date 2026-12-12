@@ -44,6 +44,12 @@ vi.mock('../services/engagement/dwellAggregate', () => ({
   recordDwell: (postId: string, durationMs: number) => recordDwell(postId, durationMs),
 }));
 
+const recordVideoRetention = vi.fn((_params: unknown) => Promise.resolve());
+vi.mock('../services/watch/videoSignals', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/watch/videoSignals')>()),
+  recordVideoRetention: (params: unknown) => recordVideoRetention(params),
+}));
+
 vi.mock('../services/feed/UserPreferenceService', () => ({
   userPreferenceService: {
     recordInteractions: (userId: string, entries: unknown[]) => recordInteractions(userId, entries),
@@ -208,6 +214,52 @@ describe('applyImpressionSignals', () => {
       expect(recordDedupedView).not.toHaveBeenCalled();
       expect(recordDwell).not.toHaveBeenCalled();
       expect(recordInteractions).not.toHaveBeenCalled();
+      expect(recordVideoRetention).not.toHaveBeenCalled();
+      const rows = await getDb()
+        .select()
+        .from(feedInteractions)
+        .where(eq(feedInteractions.userId, playbackViewer));
+      expect(rows).toEqual([]);
+    });
+
+    it("feeds a named post's retention, only for another reader's public, published post", async () => {
+      const playbackViewer = scope.user('retention-viewer');
+      const shown = await seedPost(scope, { oxyUserId: AUTHOR });
+      const own = await seedPost(scope, { oxyUserId: playbackViewer });
+      const hidden = await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        visibility: PostVisibility.PRIVATE,
+      });
+      const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+      const playback = (postUri: string) => ({
+        event: 'video_playback' as const,
+        surface: 'clips' as const,
+        feedDescriptor: 'videos' as const,
+        postUri,
+        userId: playbackViewer,
+        timestamp: new Date(),
+        playedMs: 30_000,
+        activeMs: 30_000,
+        mediaDurationMs: 40_000,
+        swipedAway: false,
+      });
+
+      await trackFeedInteractions([
+        playback(shown.id),
+        playback(own.id),
+        playback(hidden.id),
+        playback(draft.id),
+        playback('not-a-post'),
+      ]);
+
+      expect(recordVideoRetention).toHaveBeenCalledTimes(1);
+      expect(recordVideoRetention).toHaveBeenCalledWith({
+        viewerId: playbackViewer,
+        postId: shown.id,
+        playedMs: 30_000,
+        mediaDurationMs: 40_000,
+      });
+      // Like any playback summary, it writes no analytics row.
       const rows = await getDb()
         .select()
         .from(feedInteractions)

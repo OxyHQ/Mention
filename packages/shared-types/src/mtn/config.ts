@@ -486,6 +486,39 @@ export const MtnConfig = {
         maxScore: 25,
       },
       /**
+       * RETENTION on the video surfaces (Clips, Watch): how much of a video its
+       * viewers watch and how many finish it, from the players' playback
+       * summaries (first pass, no seeks), counted once per viewer.
+       *
+       * BAYESIAN: a video's share and completion rate are smoothed toward its
+       * duration band's prior as if it had `priorWeight` more views at the
+       * prior, so a new video sits exactly at the prior (neutral, 1.0) and moves
+       * away only as its own views accumulate. A short video is read against
+       * short videos (they are finished far more often), a long one against
+       * long ones.
+       *
+       * The multiplier is `1 + liftScale · (Δshare + completionWeight ·
+       * Δcompletion)`, the deltas between the smoothed values and the prior,
+       * clamped to [min, max].
+       */
+      videoRetention: {
+        /** Views of prior weight: a video's own views outweigh it from this many on. */
+        priorWeight: 10,
+        completionWeight: 0.5,
+        liftScale: 1,
+        min: 0.75,
+        max: 1.4,
+        /** Views a band needs before its measured average replaces the default prior. */
+        minPriorSamples: 50,
+        /** The prior until a band has `minPriorSamples` views (`all`: unknown length). */
+        defaultPriors: {
+          short: { ratio: 0.5, completion: 0.3 },
+          medium: { ratio: 0.35, completion: 0.15 },
+          long: { ratio: 0.2, completion: 0.05 },
+          all: { ratio: 0.4, completion: 0.2 },
+        },
+      },
+      /**
        * LOW-RESOLUTION penalty on the video surfaces (Clips, Watch). Keyed on a
        * video's SHORT edge, its "p" (a 1280×720 or 720×1280 video is 720p), read
        * from the stored width and height. The first tier whose `belowPx` the

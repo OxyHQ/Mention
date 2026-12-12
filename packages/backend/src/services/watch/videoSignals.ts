@@ -3,22 +3,30 @@
  *
  * Bridges two blind spots in the video/clips recommendation loop without
  * requiring schema migrations:
- *  1. Per-video retention aggregates (`video:ret:v1:<postId>`) fed when
- *     viewers make progress in `watchHistory.ts` (once per `(viewer, post)`
- *     for its highest reached progress / completion, preventing repeat-report
- *     pumping). The per-viewer progress that dedupes it lives in ONE hash per
- *     viewer (`video:prog:v2:<viewerId>`, field = post id), so clearing the
- *     history or erasing the account can drop it by the account id alone
- *     ({@link forgetViewerVideoSignals}).
+ *  1. Per-video retention aggregates (`video:ret:v1:<postId>`: views `n`, the sum
+ *     of their watched shares `ratioSum`, and `completed`) fed by the players'
+ *     playback summaries (`video_playback`, Clips and Watch, one per view, batched
+ *     with the app's other telemetry): the first pass through the media, with no
+ *     seeks or replays, so a jump to the end is not a completion. Counted once per
+ *     `(viewer, post)` at its highest share, so reporting again cannot pump it.
+ *     The same deltas feed one aggregate per duration band
+ *     (`video:ret:prior:v1:<band>`), the prior a video with few views is read
+ *     against ({@link getVideoRetentionPriors}). The aggregates are anonymous
+ *     counts, like a view counter. The per-viewer progress that dedupes them
+ *     lives in ONE hash per viewer (`video:prog:v2:<viewerId>`, field = post
+ *     id), so clearing the history or erasing the account drops it by the
+ *     account id alone ({@link forgetViewerVideoSignals}).
  *  2. Viewer co-watch graph (`watch:session:v1:<viewerId>` ->
  *     `video:cowatch:v1:<postId>`) recording videos a viewer engaged deeply
- *     with in the same trailing session window.
+ *     with in the same trailing session window, from the watch history (so a
+ *     paused history feeds none of it).
  *  3. Viewer watch profile (`loadViewerWatchProfile`) reading `watch_history`
  *     for completed-video suppression, watched-topic affinities, recent seed
  *     IDs, and preferred duration band (`short` | `medium` | `long`).
  */
 
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { MtnConfig } from '@mention/shared-types';
 import { getDb } from '../../db/postgres';
 import { postClassificationTopicRefs, posts } from '../../db/schema';
 import { watchHistory } from '../../db/schema/watch';
@@ -30,15 +38,15 @@ import { logger } from '../../utils/logger';
 export const VIDEO_COMPLETION_RATIO = 0.85;
 /** Minimum completion ratio to count as meaningful watch engagement (co-watch / topic inference). */
 export const VIDEO_ENGAGED_RATIO = 0.5;
-/** Minimum watch ratio samples before retention scoring moves off neutral (1.0). */
-export const MIN_RETENTION_SAMPLES = 3;
 
 const RETENTION_PREFIX = 'video:ret:v1:';
+const RETENTION_PRIOR_PREFIX = 'video:ret:prior:v1:';
 const VIEWER_PROGRESS_PREFIX = 'video:prog:v2:';
 const VIEWER_SESSION_PREFIX = 'watch:session:v1:';
 const COWATCH_PREFIX = 'video:cowatch:v1:';
 
 const RETENTION_TTL_SECONDS = 14 * 24 * 60 * 60; // 14 days
+const RETENTION_PRIOR_TTL_SECONDS = 30 * 24 * 60 * 60;
 const VIEWER_PROGRESS_TTL_SECONDS = 14 * 24 * 60 * 60;
 const VIEWER_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 const COWATCH_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -49,12 +57,22 @@ const MAX_COWATCH_NEIGHBORS = 40;
 const MAX_WATCH_HISTORY_PROFILE_ROWS = 50;
 
 export type VideoDurationBand = 'short' | 'medium' | 'long';
+/** A duration band, or `all` for every video (a video whose length is unknown). */
+export type VideoRetentionPriorKey = VideoDurationBand | 'all';
+const PRIOR_KEYS: readonly VideoRetentionPriorKey[] = ['short', 'medium', 'long', 'all'];
 
 export interface VideoRetentionStats {
   avgCompletionRatio: number;
   completionRate: number;
   sampleCount: number;
 }
+
+/** What a typical video of a band keeps: its average watched share and its completion rate. */
+export interface VideoRetentionPrior {
+  ratio: number;
+  completion: number;
+}
+export type VideoRetentionPriors = Record<VideoRetentionPriorKey, VideoRetentionPrior>;
 
 export interface ViewerWatchProfile {
   /** Videos the viewer already finished (>= 85% watched) — suppressed on Clips/Watch. */
@@ -92,14 +110,151 @@ export function isVideoCompleted(
 }
 
 /**
- * Record incremental watch progress for `(viewerId, postId)` into per-video
- * retention aggregates and, when deeply engaged, the co-watch graph.
- *
- * Keeps the viewer's highest observed ratio for the post, and whether its
- * completion and co-watch were already counted, in the field `<postId>` of
- * `video:prog:v2:<viewerId>` (`ratio|completed|cowatched`), so repeated 5s
- * heartbeats update only the positive delta and increment `n` at most once per
- * viewer.
+ * One viewer's progress in one post, the field `<postId>` of
+ * `video:prog:v2:<viewerId>`: `ratio|completed|cowatched`. `ratio` is the highest
+ * share a playback summary reported (empty: no summary counted yet; a co-watch
+ * from the history can come first), `completed` whether one counted a
+ * completion, `cowatched` whether the history fed the co-watch graph.
+ */
+interface ViewerProgress {
+  ratio: number | undefined;
+  completed: boolean;
+  cowatched: boolean;
+}
+
+function parseViewerProgress(value: string | null | undefined): ViewerProgress {
+  if (typeof value !== 'string') return { ratio: undefined, completed: false, cowatched: false };
+  const [ratio, completed, cowatched] = value.split('|');
+  const parsed = ratio === undefined || ratio === '' ? Number.NaN : Number(ratio);
+  return {
+    ratio: Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : undefined,
+    completed: completed === '1',
+    cowatched: cowatched === '1',
+  };
+}
+
+function formatViewerProgress(progress: ViewerProgress): string {
+  return [
+    progress.ratio === undefined ? '' : String(progress.ratio),
+    progress.completed ? '1' : '0',
+    progress.cowatched ? '1' : '0',
+  ].join('|');
+}
+
+/** Writes the viewer's progress for a post, dropping the whole hash once it outgrows its bound. */
+async function saveViewerProgress(
+  viewerId: string,
+  postId: string,
+  progress: ViewerProgress,
+  extra?: (multi: ReturnType<ReturnType<typeof getRedisClient>['multi']>) => void,
+): Promise<void> {
+  const redis = getRedisClient();
+  const progressKey = `${VIEWER_PROGRESS_PREFIX}${viewerId}`;
+  const multi = redis.multi();
+  extra?.(multi);
+  multi.hSet(progressKey, postId, formatViewerProgress(progress));
+  multi.expire(progressKey, VIEWER_PROGRESS_TTL_SECONDS);
+  multi.hLen(progressKey);
+  const replies = await multi.execAsPipeline();
+  if (Number(replies[replies.length - 1]) > MAX_VIEWER_PROGRESS_POSTS) {
+    await redis.del(progressKey);
+  }
+}
+
+/**
+ * What a playback summary says about the view: the share of the media its first
+ * pass played and whether that finished it. `undefined` when the length is
+ * unknown or nothing played.
+ */
+export function playbackRetention(
+  playedMs: number,
+  mediaDurationMs: number | undefined,
+): { ratio: number; completed: boolean; durationSec: number } | undefined {
+  if (
+    typeof mediaDurationMs !== 'number' ||
+    !Number.isFinite(mediaDurationMs) ||
+    mediaDurationMs <= 0 ||
+    !Number.isFinite(playedMs) ||
+    playedMs <= 0
+  ) {
+    return undefined;
+  }
+  const ratio = Math.min(1, playedMs / mediaDurationMs);
+  const durationSec = mediaDurationMs / 1000;
+  return { ratio, completed: isVideoCompleted(playedMs / 1000, durationSec), durationSec };
+}
+
+/**
+ * Fold one view's playback into the post's retention aggregate and its duration
+ * band's prior. Counted once per `(viewer, post)`: the view adds 1 to `n` the
+ * first time, then only the positive change of its highest share, and its
+ * completion once. Never throws; a Redis outage is a no-op.
+ */
+export async function recordVideoRetention(params: {
+  viewerId: string;
+  postId: string;
+  playedMs: number;
+  mediaDurationMs?: number;
+}): Promise<void> {
+  const { viewerId, postId } = params;
+  const view = playbackRetention(params.playedMs, params.mediaDurationMs);
+  if (!viewerId || !postId || !view) return;
+
+  const redis = getRedisClient();
+  if (!redis.isReady) return;
+
+  await withRedisFallback(
+    redis,
+    async () => {
+      const prior = parseViewerProgress(
+        await redis.hGet(`${VIEWER_PROGRESS_PREFIX}${viewerId}`, postId),
+      );
+      const sampleIncrement = prior.ratio === undefined ? 1 : 0;
+      const deltaRatio = Math.max(0, view.ratio - (prior.ratio ?? 0));
+      const completedIncrement = view.completed && !prior.completed ? 1 : 0;
+      if (deltaRatio <= 0 && sampleIncrement === 0 && completedIncrement === 0) return;
+
+      const band = durationBandOf(view.durationSec);
+      const aggregates = [
+        { key: `${RETENTION_PREFIX}${postId}`, ttl: RETENTION_TTL_SECONDS },
+        ...(band
+          ? [{ key: `${RETENTION_PRIOR_PREFIX}${band}`, ttl: RETENTION_PRIOR_TTL_SECONDS }]
+          : []),
+        { key: `${RETENTION_PRIOR_PREFIX}all`, ttl: RETENTION_PRIOR_TTL_SECONDS },
+      ];
+      await saveViewerProgress(
+        viewerId,
+        postId,
+        {
+          ratio: Math.max(prior.ratio ?? 0, view.ratio),
+          completed: prior.completed || view.completed,
+          cowatched: prior.cowatched,
+        },
+        (multi) => {
+          for (const { key, ttl } of aggregates) {
+            if (deltaRatio > 0) multi.hIncrByFloat(key, 'ratioSum', deltaRatio);
+            if (sampleIncrement > 0) multi.hIncrBy(key, 'n', sampleIncrement);
+            if (completedIncrement > 0) multi.hIncrBy(key, 'completed', completedIncrement);
+            multi.expire(key, ttl);
+          }
+        },
+      );
+    },
+    undefined,
+    'recordVideoRetention',
+  ).catch((error: unknown) => {
+    logger.debug('[VideoSignals] failed to record video retention', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+  });
+}
+
+/**
+ * Record the watch history's progress for `(viewerId, postId)` into the co-watch
+ * graph: the first time the reader is past {@link VIDEO_ENGAGED_RATIO} of the
+ * video, it joins their session's co-watched videos. Retention is not counted
+ * here: a history position follows seeks, so it is the playback summaries'
+ * ({@link recordVideoRetention}).
  */
 export async function recordVideoWatchSignal(params: {
   viewerId: string;
@@ -118,7 +273,7 @@ export async function recordVideoWatchSignal(params: {
     return;
   }
   const ratio = Math.min(1, Math.max(0, positionSec / durationSec));
-  if (ratio <= 0) return;
+  if (ratio < VIDEO_ENGAGED_RATIO) return;
 
   const redis = getRedisClient();
   if (!redis.isReady) return;
@@ -126,55 +281,12 @@ export async function recordVideoWatchSignal(params: {
   await withRedisFallback(
     redis,
     async () => {
-      const progressKey = `${VIEWER_PROGRESS_PREFIX}${viewerId}`;
-      const prior = await redis.hGet(progressKey, postId);
-      const [priorRatio, priorCompleted, priorCoWatched] =
-        typeof prior === 'string' ? prior.split('|') : [];
-      const prevRatio = Number(priorRatio ?? 0);
-      const prevSampled = typeof prior === 'string';
-      const prevCompleted = priorCompleted === '1';
-      const prevCoWatched = priorCoWatched === '1';
-
-      const boundedPrev = Number.isFinite(prevRatio) ? Math.min(1, Math.max(0, prevRatio)) : 0;
-      const deltaRatio = Math.max(0, ratio - boundedPrev);
-      const nowCompleted = isVideoCompleted(positionSec, durationSec);
-      const completedIncrement = nowCompleted && !prevCompleted ? 1 : 0;
-      const sampleIncrement = prevSampled ? 0 : 1;
-
-      if (deltaRatio > 0 || sampleIncrement > 0 || completedIncrement > 0) {
-        const retKey = `${RETENTION_PREFIX}${postId}`;
-        const multi = redis.multi();
-        if (deltaRatio > 0) {
-          multi.hIncrByFloat(retKey, 'ratioSum', deltaRatio);
-        }
-        if (sampleIncrement > 0) {
-          multi.hIncrBy(retKey, 'n', sampleIncrement);
-        }
-        if (completedIncrement > 0) {
-          multi.hIncrBy(retKey, 'completed', completedIncrement);
-        }
-        multi.expire(retKey, RETENTION_TTL_SECONDS);
-
-        multi.hSet(
-          progressKey,
-          postId,
-          [
-            String(Math.max(boundedPrev, ratio)),
-            nowCompleted || prevCompleted ? '1' : '0',
-            ratio >= VIDEO_ENGAGED_RATIO || prevCoWatched ? '1' : '0',
-          ].join('|'),
-        );
-        multi.expire(progressKey, VIEWER_PROGRESS_TTL_SECONDS);
-        multi.hLen(progressKey);
-        const replies = await multi.execAsPipeline();
-        if (Number(replies[replies.length - 1]) > MAX_VIEWER_PROGRESS_POSTS) {
-          await redis.del(progressKey);
-        }
-      }
-
-      if (ratio >= VIDEO_ENGAGED_RATIO && !prevCoWatched) {
-        await recordCoWatch(viewerId, postId);
-      }
+      const prior = parseViewerProgress(
+        await redis.hGet(`${VIEWER_PROGRESS_PREFIX}${viewerId}`, postId),
+      );
+      if (prior.cowatched) return;
+      await saveViewerProgress(viewerId, postId, { ...prior, cowatched: true });
+      await recordCoWatch(viewerId, postId);
     },
     undefined,
     'recordVideoWatchSignal',
@@ -246,7 +358,8 @@ export async function forgetViewerVideoSignals(viewerId: string, postId?: string
 
 /**
  * Batch-read per-video retention aggregates (`avgCompletionRatio`, `completionRate`, `sampleCount`).
- * Only returns entries with at least one sample; callers require `>= MIN_RETENTION_SAMPLES`.
+ * Only returns entries with at least one sample; the ranking smooths them toward
+ * their band's prior ({@link getVideoRetentionPriors}).
  */
 export async function getVideoRetentionStats(
   postIds: readonly string[],
@@ -281,6 +394,40 @@ export async function getVideoRetentionStats(
     },
     result,
     'getVideoRetentionStats',
+  );
+}
+
+/**
+ * The prior each duration band's videos are read against: the band's measured
+ * average share and completion rate once it has
+ * `videoRetention.minPriorSamples` views, else the configured default. Always
+ * returns every band; a Redis outage reads the defaults.
+ */
+export async function getVideoRetentionPriors(): Promise<VideoRetentionPriors> {
+  const config = MtnConfig.ranking.optInSignals.videoRetention;
+  const defaults: VideoRetentionPriors = { ...config.defaultPriors };
+  const redis = getRedisClient();
+  return withRedisFallback(
+    redis,
+    async () => {
+      const rows = await Promise.all(
+        PRIOR_KEYS.map((key) => redis.hGetAll(`${RETENTION_PRIOR_PREFIX}${key}`)),
+      );
+      const priors: VideoRetentionPriors = { ...defaults };
+      rows.forEach((row, index) => {
+        const n = Number(row?.n);
+        const ratioSum = Number(row?.ratioSum);
+        const completed = Number(row?.completed ?? 0);
+        if (!Number.isFinite(n) || n < config.minPriorSamples || !Number.isFinite(ratioSum)) return;
+        priors[PRIOR_KEYS[index]] = {
+          ratio: Math.min(1, Math.max(0, ratioSum / n)),
+          completion: Number.isFinite(completed) ? Math.min(1, Math.max(0, completed / n)) : 0,
+        };
+      });
+      return priors;
+    },
+    defaults,
+    'getVideoRetentionPriors',
   );
 }
 

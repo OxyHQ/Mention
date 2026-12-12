@@ -635,7 +635,21 @@ dwell. Watch measures playback while its detail page is focused. Clips measures
 clips shown in its feeds. A summary includes active time and first-pass progress
 through the media. Use reported exposures as the denominator for qualified
 plays, completion, and early swipes in Clips. Compare the rates within each
-duration band. Playback summaries update aggregate telemetry only.
+duration band.
+
+A summary also names its post, and the server folds it into that video's
+retention (`recordVideoRetention`): its views, the sum of their watched shares
+and its completions, counted once per reader at their highest share, and only
+for another reader's public, published post. These are anonymous counts in
+Redis, like a view counter; the per-reader progress that dedupes them expires
+and goes with a cleared history or an erased account. No raw row is kept. The
+same counts feed one aggregate per duration band, the prior. The Videos feed's
+`videoRetention` signal reads a video's share and completion rate smoothed
+toward its band's prior as if it had 10 more views at it
+(`MtnConfig.ranking.optInSignals.videoRetention`), so a video nobody has
+watched yet ranks exactly neutral and moves only as its own views come in. A
+history position does not count toward retention (it follows seeks); it feeds
+the co-watch graph.
 
 ### The Videos lanes with a reader language
 

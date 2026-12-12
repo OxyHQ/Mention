@@ -271,7 +271,7 @@ test("a batch is the body the backend reads") {
 
 @MainActor
 func session(_ surface: PlaybackSurface, _ out: Sink, durationSec: Double? = none) -> PlaybackSession {
-  PlaybackSession(surface: surface, feedDescriptor: "videos", durationSec: durationSec, report: { out.sent.append($0) })
+  PlaybackSession(surface: surface, feedDescriptor: "videos", postId: "p1", durationSec: durationSec, report: { out.sent.append($0) })
 }
 
 @MainActor
@@ -289,7 +289,7 @@ func watchedClip() -> [FeedInteraction] {
 
 test("a watched clip reports its playback and the swipe away, once") {
   #expect(await watchedClip() == [
-    FeedInteraction(feedDescriptor: "videos", event: "video_playback", surface: "clips", playedMs: 500, activeMs: 500, mediaDurationMs: 8000, swipedAway: true),
+    FeedInteraction(feedDescriptor: "videos", postUri: "p1", event: "video_playback", surface: "clips", playedMs: 500, activeMs: 500, mediaDurationMs: 8000, swipedAway: true),
   ])
 }
 

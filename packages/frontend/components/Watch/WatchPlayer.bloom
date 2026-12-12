@@ -129,7 +129,7 @@ public struct WatchPlayer: View {
     // While the video is shown (revealed): its playback, reported when it goes or another takes its place; and the post's view.
     .task(id: "\(video.postId):\(video.mediaIndex):\(concealed)") {
       if concealed { return }
-      let session = PlaybackSession.start(surface: .watch, feedDescriptor: "videos", durationSec: video.durationSec)
+      let session = PlaybackSession.start(surface: .watch, feedDescriptor: "videos", postId: video.postId, durationSec: video.durationSec)
       playback = session
       // Reported as the task ends: a cancelled task does not run past its `await`, its `defer` does. The history keeps the last position.
       let watching = video.postId

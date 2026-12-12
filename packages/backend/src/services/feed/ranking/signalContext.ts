@@ -16,7 +16,11 @@
 
 import type { PostClassification } from '@mention/shared-types';
 import type { UserBehaviorRecord } from '../../../db/userProfile/userBehaviorRecord';
-import type { VideoDurationBand, VideoRetentionStats } from '../../watch/videoSignals';
+import type {
+  VideoDurationBand,
+  VideoRetentionPriors,
+  VideoRetentionStats,
+} from '../../watch/videoSignals';
 
 export const WEIGHTED_TOPIC_AFFINITY = 'weightedTopicAffinity';
 // Let repeated engagement shape ranking without a few passive impressions
@@ -139,6 +143,8 @@ export interface OptInSignalContext {
   authorTrustTiers?: Map<string, string>;
   /** postId → retention metrics (`avgCompletionRatio`, `completionRate`, `sampleCount`) for `videoRetention`. */
   videoRetentionStats?: Map<string, VideoRetentionStats>;
+  /** Each duration band's prior the `videoRetention` metrics are smoothed toward. */
+  videoRetentionPriors?: VideoRetentionPriors;
   /** Dominant duration band inferred from viewer's `watch_history` (or Watch anchor) for `videoDurationMatch`. */
   preferredVideoDurationBand?: VideoDurationBand;
   /** Duration band of the active Watch `relatedTo` anchor video, if any. */
@@ -286,6 +292,8 @@ export interface SignalContext {
   authorTrustTiers?: Map<string, string>;
   /** postId → retention metrics (`avgCompletionRatio`, `completionRate`, `sampleCount`) for `videoRetention`. */
   videoRetentionStats?: Map<string, VideoRetentionStats>;
+  /** Each duration band's prior the `videoRetention` metrics are smoothed toward. */
+  videoRetentionPriors?: VideoRetentionPriors;
   /** Dominant duration band inferred from viewer's `watch_history` (or Watch anchor) for `videoDurationMatch`. */
   preferredVideoDurationBand?: VideoDurationBand;
   /** Duration band of the active Watch `relatedTo` anchor video, if any. */
@@ -358,6 +366,7 @@ export function buildSignalContext(
     authorStarterPackScores: context.authorStarterPackScores,
     authorTrustTiers: context.authorTrustTiers,
     videoRetentionStats: context.videoRetentionStats,
+    videoRetentionPriors: context.videoRetentionPriors,
     preferredVideoDurationBand: context.preferredVideoDurationBand,
     watchAnchorDurationBand: context.watchAnchorDurationBand,
   };
