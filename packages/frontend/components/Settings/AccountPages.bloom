@@ -100,10 +100,22 @@ public struct EditProfileSettingsPage: View {
   }
 }
 
-/// The profile header (`BannerSection.bloom`): its title and hint, then the banner (the viewer's settings' `profileHeaderImage`, Oxy's
-/// `banner` rendition) with Edit and its remove button, or the dashed "Upload header image" box. A removal is painted at once and put back
-/// with a toast when the save fails. Upload and Edit open Oxy's file picker in a sheet (`showBottomSheet({ screen: "FileManagement",
-/// props: { selectMode, defaultVisibility: "public" } })`): an image picked is saved as the banner, anything else is ignored.
+/// The banner the profile header shows: the change just made (`""` a removal) until its save answers, else the viewer's settings'
+/// `profileHeaderImage`, else none (`""`).
+public func profileHeaderShown(stored: String?, override: String?) -> String { override ?? stored ?? "" }
+
+/// What a pick from Oxy's file picker makes the banner: the first file when it is an image, else nothing (a banner is public-facing:
+/// the picker makes it public).
+public func profileHeaderPick(_ files: [OxyFile]) -> String? {
+  guard let file = files.first, file.contentType.hasPrefix("image/") else { return none }
+  return file.id
+}
+
+/// The profile header (`BannerSection.bloom`), drawn as Settings draws a picture it sets: a "Profile header" section whose row says the
+/// recommended size and wears the banner at its end (Bloom's `SettingsImagePreview`, Oxy's `banner` rendition), as the profile photo's
+/// row wears the avatar. With no banner the row is "Upload header image"; with one it is Edit, and a Remove row follows it (its
+/// danger button, as Account's Sign out). The first row's press opens Oxy's file picker in a sheet (`FileManagementScreen`, `selectMode`, `defaultVisibility: "public"`). A change is painted at once and
+/// put back with a toast when the save fails.
 struct ProfileHeaderSection: View {
   private let session = MentionSession.shared
   private let settings = ViewerSettings.shared
@@ -112,7 +124,7 @@ struct ProfileHeaderSection: View {
   @State private var pickerOpen = false
 
   func headerImage() -> String {
-    override ?? settings.document["profileHeaderImage"]?.string ?? ""
+    profileHeaderShown(stored: settings.document["profileHeaderImage"]?.string, override: override)
   }
 
   func openPicker() { pickerOpen = true }
@@ -131,82 +143,42 @@ struct ProfileHeaderSection: View {
     }
   }
 
-  /// `onSelect`: one file, kept only when it is an image (a banner is public-facing: the picker makes it public).
   func picked(_ files: [OxyFile]) {
     pickerOpen = false
-    guard let file = files.first else { return }
-    if file.contentType.hasPrefix("image/") { save(file.id) }
+    if let fileId = profileHeaderPick(files) { save(fileId) }
   }
 
   var body: some View {
     let image = headerImage()
+    let saving = override != none
     let headerLabel = String(localized: "settings.profileHeader", defaultValue: "Profile header")
-    VStack(alignment: .leading, spacing: .md) {
-      // The hint under the title, past the glyph (`pl-[34px]`).
-      HStack(alignment: .top, spacing: .md) {
-        Icon(.image).size(.md).foreground(.foreground)
-        VStack(alignment: .leading, spacing: .xs) {
-          Text(headerLabel).font("16").weight(.semibold)
-          Text(String(localized: "settings.uploadHeaderHint", defaultValue: "Recommended: 1500x500px"))
-          .font(.sm)
-          .foregroundStyle(.muted)
-        }
-      }
-      if !image.isEmpty {
-        Card {
-          VStack(spacing: .none) {
-            Image(oxyImageURL(image, variant: "banner") ?? "")
-            .contentFit(.cover)
-            .frame(width: .full)
-            .aspectRatio(3.0)
-            HStack(alignment: .center, spacing: .sm) {
-              HStack(alignment: .center, spacing: .sm) {
-                Icon(.camera).size(.sm).foreground(.foreground)
-                Text(String.common(.edit)).font(.sm).weight(.semibold)
-              }
-              .grow()
-              Button(Icon(.deleteBin))
-              .iconOnly()
-              .size(.compact)
-              .style(.subtle)
-              .tint(.neutral)
-              .label("\(String.common(.remove)) \(headerLabel)")
-              .onPress { save("") }
-            }
-            .padding(.horizontal, .md)
-            .padding(.vertical, .sm)
-          }
-          .background(.mutedFill)
-          .border(.border, .thin)
-          .corner(.xl)
-        }
-        .style(.plain)
+    let upload = String(localized: "settings.uploadHeader", defaultValue: "Upload header image")
+    SettingsSection(headerLabel) {
+      GroupedSection {
+        GroupedSectionItem(image.isEmpty ? upload : String.common(.edit))
+        .wrapControl()
+        .description(String(localized: "settings.uploadHeaderHint", defaultValue: "Recommended: 1500x500px"))
+        .trailing(SettingsImagePreview(image: oxyImageURL(image, variant: "banner"), aspectRatio: 3.0))
+        .chevron(false)
+        .disabled(saving)
         .onPress { openPicker() }
-        .label("\(String.common(.edit)) \(headerLabel)")
-      } else {
-        Card {
-          VStack(alignment: .center, spacing: .sm) {
-            ZStack { Icon(.camera).size(.md).foreground(.primary) }
-            .frame(width: "44", height: "44")
-            .background("primary/10")
-            .corner(.full)
-            Text(String(localized: "settings.uploadHeader", defaultValue: "Upload header image")).font(.sm).weight(.semibold)
-          }
-          .frame(width: .full)
-          .aspectRatio(3.0)
-          .justify(.center)
-          .background(.mutedFill)
-          .border(.border, .thin)
-          .corner(.xl)
+        .label(image.isEmpty ? upload : "\(String.common(.edit)) \(headerLabel)")
+        if !image.isEmpty {
+          // As Account's Sign out: the row and its compact danger button.
+          GroupedSectionItem(String.common(.remove))
+          .wrapControl()
+          .trailing(
+            Button(String.common(.remove))
+            .size(.compact)
+            .style(.subtle)
+            .tint(.danger)
+            .disabled(saving)
+            .label("\(String.common(.remove)) \(headerLabel)")
+            .onPress { save("") },
+          )
         }
-        .style(.plain)
-        .frame(width: .full)
-        .onPress { openPicker() }
-        .label(String(localized: "settings.uploadHeader", defaultValue: "Upload header image"))
       }
     }
-    .padding(.horizontal, .xl)
-    .padding(.vertical, .lg)
     .sheet(
       pickerOpen,
       {
