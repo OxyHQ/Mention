@@ -325,8 +325,9 @@ export async function buildPostSummary(params: {
   const finalText = await resolveMentionText(storedBody, postMentions, mentionCache);
 
   // The body as plain text and its entities, served beside it (additive): a widget, a notification or a third-party
-  // client draws them without parsing the markup. From the facets stored with the body when it has them (found once,
-  // at write time); a body written before them, or rewritten without them, is scanned here instead.
+  // client draws them without parsing the markup. From the facets stored with the body (found once, at write time). A
+  // body written before migration 0195 is scanned here until `backfillBodyFacets` has filled it; that fallback goes
+  // once the backfill is complete.
   const { text: plainText, facets } =
     resolved.facets && resolved.text === storedBody
       ? postTextFromStored(

@@ -1,6 +1,6 @@
 /**
- * `backfillBodyFacets` against real rows, and the two seams it relies on: the write path stores a body's facets with
- * it, and a direct-SQL body rewrite (the repair scripts) clears them (migration 0195's trigger).
+ * `backfillBodyFacets` against real rows, and the seam it relies on: every body is written with its facets, by the
+ * repository and by a repair script alike (`variantBodyColumns`).
  *
  * It sweeps EVERY rendition with NULL facets and every disagreeing `has_links`, so it runs on its own database
  * (`isolatedDatabaseFiles.ts`).
@@ -14,6 +14,7 @@ import { closePostgres, connectPostgres, type Database } from '../../db/postgres
 import { posts } from '../../db/schema/posts';
 import { postContentVariants } from '../../db/schema/postContent';
 import { insertPostRecord } from '../../db/posts/postRepository';
+import { variantBodyColumns } from '../../db/posts/variantBody';
 import { backfillBodyFacets } from '../../scripts/backfillBodyFacets';
 
 let db: Database;
@@ -72,7 +73,7 @@ afterAll(async () => {
   await closePostgres();
 });
 
-describe('the write path and the trigger', () => {
+describe('the one write path', () => {
   it('stores a body with its facets, a bare domain a link, and derives has_links from them', async () => {
     const id = await seed('…Ya disponible en mention.org. #hash');
     const row = await facetsOf(id);
@@ -81,13 +82,16 @@ describe('the write path and the trigger', () => {
     expect((await hasLinksOf([id]))[id]).toBe(true);
   });
 
-  it('clears the facets when a body is rewritten without them', async () => {
-    const id = await seed('see mention.org');
+  it('stores the facets of a body a repair script rewrites, through the one write path', async () => {
+    const id = await seed('nothing here');
     await db
       .update(postContentVariants)
-      .set({ body: 'nothing here' })
+      .set(variantBodyColumns('now see mention.org'))
       .where(eq(postContentVariants.postId, id));
-    expect((await facetsOf(id)).facets).toBeNull();
+    expect((await facetsOf(id)).facets?.[0]).toMatchObject({
+      type: 'link',
+      url: 'https://mention.org',
+    });
   });
 });
 

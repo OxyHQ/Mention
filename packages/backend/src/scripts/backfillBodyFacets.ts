@@ -2,9 +2,9 @@
  * One-shot: store each rendition's entities (`post_content_variants.body_facets`, migration 0195) for the bodies
  * written before the column existed or rewritten without it, and recompute `posts.has_links` from the same scan.
  *
- * WHY. New bodies get their facets when they are written (`postRepository`, `toStoredFacets`), so a read serves
- * `content.plainText` and `content.facets` without scanning. A body with NULL facets is still served correctly, by a
- * scan at read time; this fills the rest so no read pays for it. The same pass repairs `has_links`, whose meaning
+ * WHY. Every body gets its facets when it is written (`variantBodyColumns`), so a read serves `content.plainText` and
+ * `content.facets` without scanning. The bodies written before migration 0195 have none; until this has filled them
+ * they are scanned at read time, and once it has, that fallback goes. The same pass repairs `has_links`, whose meaning
  * widened with Clarity's link detector: a bare domain with a real TLD (`mention.org`) is a link now, so `filter:links`
  * finds the posts that carry one. The derivation is the write path's own (`postTextHasLink` over every rendition),
  * never a SQL twin of it, so the two cannot drift; this replaces `backfillPostHasLinks`, whose `~* 'https?://'` no

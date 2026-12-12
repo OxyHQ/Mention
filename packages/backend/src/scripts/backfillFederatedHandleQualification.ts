@@ -62,6 +62,7 @@ import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { federatedActors } from '../db/schema/federation';
 import { identityDomainOfActor } from '../connectors/activitypub/identityDomain';
 
@@ -159,7 +160,7 @@ export async function backfillFederatedHandleQualification(
         // once logged 213 written while modifying nothing.
         const updated = await db
           .update(postContentVariants)
-          .set({ body: next })
+          .set(variantBodyColumns(next))
           .where(eq(postContentVariants.id, row.id))
           .returning({ id: postContentVariants.id });
         written += updated.length;

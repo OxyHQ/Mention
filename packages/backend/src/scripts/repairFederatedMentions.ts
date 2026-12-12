@@ -216,6 +216,7 @@ import type { PostContentVariant } from '@mention/shared-types';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants, postMentions } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { isLiveEntityId } from '@oxy.so/db';
 import { logger } from '../utils/logger';
 import {
@@ -1111,7 +1112,7 @@ export async function repairFederatedMentions(
           for (const [variantId, body] of op.variantBodies) {
             const updated = await tx
               .update(postContentVariants)
-              .set({ body })
+              .set(variantBodyColumns(body))
               .where(eq(postContentVariants.id, variantId))
               .returning({ id: postContentVariants.id });
             if (updated.length > 0) touched = true;

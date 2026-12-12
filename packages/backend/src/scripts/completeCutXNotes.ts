@@ -40,6 +40,7 @@ import { and, eq, gt, like } from 'drizzle-orm';
 import { mayBeCutNote, resolveBridgedBody } from '../connectors/activitypub/xFullText';
 import { connectPostgres, getDb } from '../db/postgres';
 import { postContentVariants, postSourceKeys } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { posts } from '../db/schema/posts';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { logger } from '../utils/logger';
@@ -131,7 +132,7 @@ export async function completeCutXNotes(
       result.written += await db.transaction(async (tx) => {
         const updated = await tx
           .update(postContentVariants)
-          .set({ body })
+          .set(variantBodyColumns(body))
           .where(
             and(eq(postContentVariants.id, row.variantId), eq(postContentVariants.body, row.body)),
           )

@@ -81,6 +81,7 @@ import {
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants, postMedia } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { findPostRecords } from '../db/posts/postRepository';
 import type { PostRecord } from '../db/posts/postRecord';
 import { normalizeAlt } from '../services/media/MediaMetadataService';
@@ -304,7 +305,7 @@ async function applyPostUpdate(post: PostRecord, update: DocumentUpdate): Promis
       if (row) {
         await db
           .update(postContentVariants)
-          .set({ body: value })
+          .set(variantBodyColumns(value))
           .where(eq(postContentVariants.id, row.id));
         written += 1;
       }

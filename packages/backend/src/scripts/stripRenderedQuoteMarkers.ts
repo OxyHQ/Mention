@@ -58,6 +58,7 @@ import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { stripRenderedQuoteMarker } from '../connectors/activitypub/helpers';
 
 export interface StripQuoteMarkerResult {
@@ -127,7 +128,7 @@ export async function stripRenderedQuoteMarkers(
     // has already been cleaned.
     const updated = await db
       .update(postContentVariants)
-      .set({ body: cleaned })
+      .set(variantBodyColumns(cleaned))
       .where(and(eq(postContentVariants.id, row.variantId), eq(postContentVariants.body, row.body)))
       .returning({ id: postContentVariants.id });
     written += updated.length;

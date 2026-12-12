@@ -74,6 +74,7 @@ import { isLiveEntityId } from '@oxy.so/db';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { connectPostgres, getDb, type Transaction } from '../db/postgres';
 import { postContentVariants } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { posts } from '../db/schema/posts';
 import { invalidate as invalidatePostDetailCache } from '../services/posts/postDetailCache';
 import { stripHiddenHashtags } from '../services/posts/postVariants';
@@ -212,7 +213,7 @@ async function writePage(
       // cleaned body matches nothing on a second run.
       const updated = await tx
         .update(postContentVariants)
-        .set({ body: plan.after })
+        .set(variantBodyColumns(plan.after))
         .where(and(eq(postContentVariants.id, plan.id), eq(postContentVariants.body, plan.before)))
         .returning({ id: postContentVariants.id });
       written += updated.length;

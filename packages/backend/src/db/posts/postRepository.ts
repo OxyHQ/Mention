@@ -1,4 +1,4 @@
-import { toStoredFacets } from '@mention/shared-types/textEntities';
+import { variantBodyColumns } from './variantBody';
 import { rememberVariantFacets } from './variantFacets';
 import { commerceReferencesFromAttachments } from '../../utils/commerceReferences';
 import {
@@ -1652,9 +1652,8 @@ async function insertChildRows(
         position,
         tag: variant.tag ?? null,
         source: variant.source,
-        body: variant.text,
-        // Its entities, found once here so no read scans it again (`post_content_variants.body_facets`).
-        bodyFacets: toStoredFacets(variant.text),
+        // The body with its facets, the one way a body is written (`variantBody.ts`).
+        ...variantBodyColumns(variant.text),
         articleTitle: variant.article?.title ?? null,
         articleBody: variant.article?.body ?? null,
         articleExcerpt: variant.article?.excerpt ?? null,
@@ -2261,8 +2260,8 @@ export async function replacePostContent(
         // Not covered, and deliberately: the two one-shot repair scripts that
         // `UPDATE post_content_variants` directly (`normalizeFederatedText`,
         // `repairFederatedMentions` — the latter can fold a profile URL into a
-        // `[mention:<id>]` placeholder, removing a link). `backfillBodyFacets`
-        // is the repair for any row they leave stale (their body rewrite also clears `body_facets`, migration 0195).
+        // `[mention:<id>]` placeholder, removing a link). They write the body through
+        // `variantBodyColumns` (its facets with it); `backfillBodyFacets` is the repair for any `has_links` they leave stale.
         hasLinks: postTextHasLink(content.variants),
         // Same seam, same reason: the renditions land here, so the languages
         // their machine translations cover follow them (an edit that drops the
@@ -2438,8 +2437,7 @@ export async function storeMachineVariant(
       position: survivors.length,
       tag: variant.tag,
       source: 'machine',
-      body: variant.text,
-      bodyFacets: toStoredFacets(variant.text),
+      ...variantBodyColumns(variant.text),
       articleTitle: variant.article?.title ?? null,
       articleBody: variant.article?.body ?? null,
       articleExcerpt: variant.article?.excerpt ?? null,

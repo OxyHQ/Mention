@@ -289,10 +289,10 @@ export const postContentVariants = pgTable(
      * `content.plainText` and `content.facets` without scanning (`postTextFromStored`).
      *
      * A jsonb array of objects, which this file's contract otherwise refuses, because it is a derived READ CACHE of
-     * `body` and nothing queries it by element: it is rebuilt from the body at any time. NULL means "not computed":
-     * the reader falls back to scanning, and `backfillBodyFacets` fills it. A trigger (migration 0195) sets it NULL
-     * whenever `body` changes without it, so a repair script that rewrites a body with direct SQL can never leave
-     * facets pointing into text that is gone.
+     * `body` and nothing queries it by element: it is rebuilt from the body at any time. Every write of `body` goes
+     * through `variantBodyColumns` (`db/posts/variantBody.ts`), which writes both, and `variantBodyWrites.test.ts`
+     * fails on one that does not. NULL only on rows written before migration 0195: `backfillBodyFacets` fills them,
+     * and reads scan those until it has.
      */
     bodyFacets: jsonb().$type<StoredTextFacet[]>(),
     /**
