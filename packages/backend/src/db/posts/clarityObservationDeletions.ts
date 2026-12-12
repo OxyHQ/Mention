@@ -3,7 +3,7 @@
  * Queued in the transaction that removes its card (a post deleted, a card an edit replaced), drained by
  * `ClarityObservationDeletionJob`. See the table's docblock.
  */
-import { and, asc, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { asc, inArray, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { clarityObservationDeletions, postLinkPreviews } from '../schema/postContent';
 import { posts } from '../schema/posts';
@@ -25,22 +25,15 @@ export async function queueObservationDeletionsOfPosts(
   tx: DatabaseOrTransaction,
   where: SQL,
 ): Promise<void> {
-  await tx
-    .insert(clarityObservationDeletions)
-    .select(
-      tx
-        .select({
-          observationId: sql<string>`${postLinkPreviews.clarityObservationId}`.as('observation_id'),
-        })
-        .from(postLinkPreviews)
-        .where(
-          and(
-            isNotNull(postLinkPreviews.clarityObservationId),
-            inArray(postLinkPreviews.postId, tx.select({ id: posts.id }).from(posts).where(where)),
-          ),
-        ),
-    )
-    .onConflictDoNothing();
+  // Raw `insert … select`: drizzle's builder wants every column of the table selected, in order.
+  await tx.execute(sql`
+    insert into ${clarityObservationDeletions} (observation_id)
+    select ${postLinkPreviews.clarityObservationId}
+    from ${postLinkPreviews}
+    where ${postLinkPreviews.clarityObservationId} is not null
+      and ${postLinkPreviews.postId} in (select ${posts.id} from ${posts} where ${where})
+    on conflict do nothing
+  `);
 }
 
 /** The queued deletions to try next: the fewest tries first, then the oldest. */
