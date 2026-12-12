@@ -371,12 +371,12 @@ public struct StoryAddYoursEntry: Codable {
 @unknownCase(other) public enum StoryLayerKind: String, Codable, CaseIterable {
   case avatar
   case hashtag
-  case mention
-  case location
   case poll
+  case location
   case text
   case question
   case reply
+  case mention
   case sticker
   case link
   case music
