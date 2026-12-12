@@ -541,6 +541,7 @@ struct ClipPage: View, Equatable {
         overlay()
       } else if let url = URL.parse(reel.url) {
         ClipVideo(
+          postId: reel.id,
           url: url,
           poster: reel.poster.flatMap { URL.parse($0) },
           captions: reel.captions,
@@ -848,6 +849,8 @@ struct ClipCaption: View {
 /// unlikes) with the heart. Over it, at its foot, the page's overlay and under that the progress along the page's edge (the
 /// scrubber's track, white at a quarter, and its white fill), over the shade as the original's is.
 struct ClipVideo: View {
+  /// The reel's post, whose playback is reported.
+  let postId: String
   let url: URL
   let poster: URL?
   /// Its caption tracks: the words of the one in the reader's language over the picture while the reader keeps captions on.
@@ -885,7 +888,7 @@ struct ClipVideo: View {
 
   func startPlayback() {
     if !active || playback != none { return }
-    if let feed = playbackFeed { playback = PlaybackSession.start(surface: .clips, feedDescriptor: feed) }
+    if let feed = playbackFeed { playback = PlaybackSession.start(surface: .clips, feedDescriptor: feed, postId: postId) }
   }
 
   /// The reel leaves the front: its playback is reported, a swipe away when the reader moved to another reel.

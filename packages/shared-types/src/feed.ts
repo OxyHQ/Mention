@@ -273,6 +273,13 @@ export interface VideoPlaybackInteractionInput {
   event: 'video_playback';
   surface: 'clips' | 'watch';
   feedDescriptor: 'videos' | 'following';
+  /**
+   * The id of the post whose video played. With it the view counts toward the
+   * video's retention (how much of it viewers watch, how many finish it), an
+   * anonymous per-video aggregate the Videos feed ranks by; without it the
+   * summary only feeds the playback metrics.
+   */
+  postUri?: string;
   /** Played media progress during the first pass, without jumps or repeats. */
   playedMs: number;
   /** Actively watched wall-clock time that produced the first-pass progress. */

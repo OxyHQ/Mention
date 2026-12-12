@@ -260,8 +260,13 @@ export class FeedRankingService {
     if (enabledSignals.has('videoRetention')) {
       loads.push(
         (async () => {
-          const { getVideoRetentionStats } = await import('../watch/videoSignals.js');
-          optIn.videoRetentionStats = await getVideoRetentionStats(postIds());
+          const { getVideoRetentionPriors, getVideoRetentionStats } = await import(
+            '../watch/videoSignals.js'
+          );
+          [optIn.videoRetentionStats, optIn.videoRetentionPriors] = await Promise.all([
+            getVideoRetentionStats(postIds()),
+            getVideoRetentionPriors(),
+          ]);
         })(),
       );
     }

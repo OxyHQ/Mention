@@ -2,7 +2,9 @@
 // `hooks/useVideoPlaybackMetrics.ts`): the Watch page's video, the reel in front on Clips. It counts while the app is in front and
 // the video plays (a position arrives only while it plays; a pause, a seek or a hidden page starts a new span), and when it ends it
 // reports how much of the media played the first time, the time that took, the media's length and, on Clips, whether the viewer
-// swiped to another reel once it could play. Only a signed-in reader is measured.
+// swiped to another reel once it could play. Only a signed-in reader is measured. The report names the post (`postUri`): the server
+// folds it into that video's anonymous retention (how much of it viewers watch, how many finish it), once per reader, which Clips and
+// Watch's suggestions rank by.
 
 /// The surfaces a playback is reported from (`VideoPlaybackInteractionInput.surface`).
 public enum PlaybackSurface: String {
@@ -16,6 +18,8 @@ public final class PlaybackSession {
   public let surface: PlaybackSurface
   /// The feed the video came from: `videos`, or on Clips `following` (the backend takes no other).
   public let feedDescriptor: String
+  /// The post whose video plays.
+  public let postId: String
   private let measurement: PlaybackMeasurement
   /// The video was on screen in front of the viewer at some point: only then is it reported.
   private var exposed: Bool
@@ -28,12 +32,14 @@ public final class PlaybackSession {
   public init(
     surface: PlaybackSurface,
     feedDescriptor: String,
+    postId: String,
     durationSec: Double? = none,
     inFront: Bool = true,
     report: (FeedInteraction) -> Void,
   ) {
     self.surface = surface
     self.feedDescriptor = feedDescriptor
+    self.postId = postId
     self.measurement = PlaybackMeasurement(durationSec: durationSec)
     self.exposed = inFront
     self.report = report
@@ -41,12 +47,13 @@ public final class PlaybackSession {
 
   /// A session reported to the shared queue for the reader signed in now, following the app's place in front; none when nobody is
   /// signed in (`useVideoPlaybackMetrics`' `viewerId` gate).
-  public static func start(surface: PlaybackSurface, feedDescriptor: String, durationSec: Double? = none) -> PlaybackSession? {
+  public static func start(surface: PlaybackSurface, feedDescriptor: String, postId: String, durationSec: Double? = none) -> PlaybackSession? {
     let queue = Telemetry.shared
     if queue.currentReader.isEmpty { return none }
     let session = PlaybackSession(
       surface: surface,
       feedDescriptor: feedDescriptor,
+      postId: postId,
       durationSec: durationSec,
       inFront: AppLifecycle.isForeground,
       report: { interaction in queue.enqueue(interaction) },
@@ -90,6 +97,7 @@ public final class PlaybackSession {
     report(
       FeedInteraction(
         feedDescriptor: feedDescriptor,
+        postUri: postId.isEmpty ? none : postId,
         event: "video_playback",
         surface: surface.rawValue,
         playedMs: summary.playedMs,

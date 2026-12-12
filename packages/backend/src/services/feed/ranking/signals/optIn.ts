@@ -19,8 +19,8 @@ import { MtnConfig } from '@mention/shared-types';
 import { readableInViewerLanguages } from '../../../../mtn/feed/feedLanguage';
 import {
   durationBandOf,
-  MIN_RETENTION_SAMPLES,
   type VideoDurationBand,
+  type VideoRetentionPriors,
   type VideoRetentionStats,
 } from '../../../watch/videoSignals';
 import type { RankablePost, RankingUserBehavior, SignalContext } from '../signalContext';
@@ -434,7 +434,8 @@ export const OPT_IN_SIGNALS: readonly OptInScorer[] = [
   // golden-master baselines are untouched.
   {
     id: 'videoRetention',
-    score: (post, ctx) => videoRetentionBoost(post, ctx.videoRetentionStats),
+    score: (post, ctx) =>
+      videoRetentionBoost(post, ctx.videoRetentionStats, ctx.videoRetentionPriors),
   },
   {
     id: 'videoDurationMatch',
@@ -444,29 +445,65 @@ export const OPT_IN_SIGNALS: readonly OptInScorer[] = [
   { id: 'lowResolutionPenalty', score: (post) => lowResolutionPenalty(post) },
 ];
 
+/** The duration band of the post's first video with a known length. */
+export function postVideoDurationBand(post: RankablePost): VideoDurationBand | undefined {
+  const media = post?.content?.media;
+  if (!Array.isArray(media)) return undefined;
+  for (const item of media) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as { type?: unknown; durationSec?: unknown };
+    if (entry.type === 'video' && typeof entry.durationSec === 'number') {
+      const band = durationBandOf(entry.durationSec);
+      if (band) return band;
+    }
+  }
+  return undefined;
+}
+
 /**
- * `videoRetention` — lifts videos with strong completion / watch-ratio signals
- * from `watch_history` and gently downranks high early-drop videos once
- * `MIN_RETENTION_SAMPLES` have been observed. Neutral (`1.0`) below threshold.
+ * `videoRetention` — lifts videos their viewers watch through and lowers the
+ * ones they leave, from the players' playback summaries
+ * (`MtnConfig.ranking.optInSignals.videoRetention`). The video's average watched
+ * share and completion rate are smoothed toward its duration band's prior with
+ * `priorWeight` views of weight, so a video with no views is exactly neutral
+ * (`1.0`): a new video is not buried, it is read as typical until its own views
+ * say otherwise.
  */
 export function videoRetentionBoost(
   post: RankablePost,
   retentionStats: Map<string, VideoRetentionStats> | undefined,
+  priors: VideoRetentionPriors | undefined,
 ): number {
-  if (!retentionStats || retentionStats.size === 0) return 1.0;
-  const stats = post?.id ? retentionStats.get(post.id) : undefined;
-  if (!stats || stats.sampleCount < MIN_RETENTION_SAMPLES) return 1.0;
+  const stats = post?.id ? retentionStats?.get(post.id) : undefined;
+  if (!stats || !(stats.sampleCount > 0)) return 1.0;
+  const config = R.optInSignals.videoRetention;
+  const band = postVideoDurationBand(post) ?? 'all';
+  const prior = priors?.[band] ?? config.defaultPriors[band];
+  const views = stats.sampleCount;
+  const weight = config.priorWeight;
+  const share = (stats.avgCompletionRatio * views + prior.ratio * weight) / (views + weight);
+  const completion = (stats.completionRate * views + prior.completion * weight) / (views + weight);
+  const lift = share - prior.ratio + config.completionWeight * (completion - prior.completion);
+  return Math.min(config.max, Math.max(config.min, 1 + config.liftScale * lift));
+}
 
-  const { avgCompletionRatio, completionRate } = stats;
-  if (avgCompletionRatio < 0.25) {
-    // Low average watch ratio -> gentle downrank without burying completely.
-    return 0.75 + (avgCompletionRatio / 0.25) * 0.2;
-  }
-  if (avgCompletionRatio >= 0.55) {
-    const ratioLift = ((avgCompletionRatio - 0.55) / 0.45) * 0.3;
-    const completionBonus = completionRate >= 0.5 ? (completionRate - 0.5) * 0.2 : 0;
-    return Math.min(1.4, 1.05 + ratioLift + completionBonus);
-  }
+/**
+ * `videoDurationMatch` — nudges videos whose duration band (`short` < 60s,
+ * `medium` 1–10m, `long` >= 10m) matches either the Watch anchor video or the
+ * viewer's inferred duration preference from `watch_history`.
+ */
+export function videoDurationMatchBoost(
+  post: RankablePost,
+  preferredBand: VideoDurationBand | undefined,
+  anchorBand: VideoDurationBand | undefined,
+): number {
+  const targetBand = anchorBand ?? preferredBand;
+  if (!targetBand) return 1.0;
+  const postBand = postVideoDurationBand(post);
+  if (!postBand) return 1.0;
+  if (postBand === targetBand) return 1.18;
+  // On Watch (`anchorBand` set), gently avoid jumping from a long-form video into a short clip.
+  if (anchorBand === 'long' && postBand === 'short') return 0.9;
   return 1.0;
 }
 
@@ -504,37 +541,6 @@ export function lowResolutionPenalty(post: RankablePost): number {
   for (const tier of R.optInSignals.lowResolutionPenalty.tiers) {
     if (shortEdge < tier.belowPx) return tier.multiplier;
   }
-  return 1.0;
-}
-
-/**
- * `videoDurationMatch` — nudges videos whose duration band (`short` < 60s,
- * `medium` 1–10m, `long` >= 10m) matches either the Watch anchor video or the
- * viewer's inferred duration preference from `watch_history`.
- */
-export function videoDurationMatchBoost(
-  post: RankablePost,
-  preferredBand: VideoDurationBand | undefined,
-  anchorBand: VideoDurationBand | undefined,
-): number {
-  const targetBand = anchorBand ?? preferredBand;
-  if (!targetBand) return 1.0;
-
-  const media = post?.content?.media;
-  if (!Array.isArray(media)) return 1.0;
-  let postBand: VideoDurationBand | undefined;
-  for (const item of media) {
-    if (!item || typeof item !== 'object') continue;
-    const entry = item as { type?: unknown; durationSec?: unknown };
-    if (entry.type === 'video' && typeof entry.durationSec === 'number') {
-      postBand = durationBandOf(entry.durationSec);
-      if (postBand) break;
-    }
-  }
-  if (!postBand) return 1.0;
-  if (postBand === targetBand) return 1.18;
-  // On Watch (`anchorBand` set), gently avoid jumping from a long-form video into a short clip.
-  if (anchorBand === 'long' && postBand === 'short') return 0.9;
   return 1.0;
 }
 

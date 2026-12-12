@@ -6,7 +6,11 @@
  */
 
 import { MtnConfig, PostVisibility } from '@mention/shared-types';
-import type { FeedInteractionInput, RankedFeedInteractionInput } from '@mention/shared-types';
+import type {
+  FeedInteractionInput,
+  RankedFeedInteractionInput,
+  VideoPlaybackInteractionInput,
+} from '@mention/shared-types';
 import { logger } from '../../utils/logger';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
@@ -31,6 +35,7 @@ const IS_FEDERATED = sql<boolean>`(
 )`;
 import { recordDedupedView } from '../../services/engagement/feedViewCounter';
 import { recordDwell } from '../../services/engagement/dwellAggregate';
+import { recordVideoRetention } from '../../services/watch/videoSignals';
 import { feedSeenPostsService } from '../../services/feed/FeedSeenPostsService';
 import {
   type InteractionEntry,
@@ -51,6 +56,53 @@ type InteractionAttribution = {
 
 /** A ranking interaction with its server-assigned attribution. */
 export type FeedInteractionData = RankedFeedInteractionInput & InteractionAttribution;
+/** A playback summary with its server-assigned attribution. */
+export type VideoPlaybackData = VideoPlaybackInteractionInput & InteractionAttribution;
+
+/**
+ * A playback summary that names its post feeds the video's retention aggregate
+ * (`recordVideoRetention`), under the same gate as an impression: the post must
+ * be a public, published post, and a viewer's playback of their OWN video counts
+ * nothing. The ids are bound against the `text` id column, so one that is not a
+ * local post matches no row. Never throws: telemetry must not fail the request.
+ *
+ * Exported for unit testing; called only by {@link trackFeedInteractions}.
+ */
+export async function applyPlaybackRetention(
+  playbacks: readonly VideoPlaybackData[],
+): Promise<void> {
+  const postIds = [
+    ...new Set(playbacks.map((playback) => playback.postUri).filter((id) => !!id)),
+  ] as string[];
+  if (postIds.length === 0) return;
+  try {
+    const eligible = await getDb()
+      .select({ id: posts.id, oxyUserId: posts.oxyUserId })
+      .from(posts)
+      .where(
+        and(
+          inArray(posts.id, postIds),
+          eq(posts.visibility, PostVisibility.PUBLIC),
+          eq(posts.status, 'published'),
+        ),
+      );
+    const postById = new Map(eligible.map((post) => [post.id, post]));
+    await Promise.all(
+      playbacks.map((playback) => {
+        const post = playback.postUri ? postById.get(playback.postUri) : undefined;
+        if (!post || (post.oxyUserId && post.oxyUserId === playback.userId)) return undefined;
+        return recordVideoRetention({
+          viewerId: playback.userId,
+          postId: post.id,
+          playedMs: playback.playedMs,
+          mediaDurationMs: playback.mediaDurationMs,
+        });
+      }),
+    );
+  } catch (error) {
+    logger.warn('[FeedInteractionTracker] Failed to record playback retention', error);
+  }
+}
 
 /**
  * Record a batch of feed interactions for analytics and ranking feedback.
@@ -77,9 +129,11 @@ export async function trackFeedInteractions(
   const ranked: FeedInteractionData[] = [];
   const impressionAt: number[] = [];
   const impressions: FeedInteractionData[] = [];
+  const playbacks: VideoPlaybackData[] = [];
   interactions.forEach((interaction, index) => {
     if (interaction.event === 'video_playback') {
       recordVideoPlayback(interaction);
+      if (interaction.postUri) playbacks.push(interaction);
       return;
     }
     ranked.push(interaction);
@@ -89,6 +143,7 @@ export async function trackFeedInteractions(
     }
   });
   const viewCounts: Array<number | null> = interactions.map(() => null);
+  if (playbacks.length > 0) await applyPlaybackRetention(playbacks);
   if (ranked.length === 0) return viewCounts;
   try {
     await getDb()

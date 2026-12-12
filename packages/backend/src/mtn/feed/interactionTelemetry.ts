@@ -53,11 +53,14 @@ function isPlaybackTime(value: unknown): value is number {
   );
 }
 
+/** A playback's post is a local post id (a uuid); anything longer is not one. */
+const MAX_PLAYBACK_POST_URI_LENGTH = 128;
+
 function parseVideoPlayback(
   feedDescriptor: string,
   value: Record<string, unknown>,
 ): VideoPlaybackInteractionInput | string {
-  const { surface, playedMs, activeMs, mediaDurationMs, swipedAway } = value;
+  const { surface, playedMs, activeMs, mediaDurationMs, swipedAway, postUri } = value;
   if (
     (surface !== 'clips' && surface !== 'watch') ||
     (feedDescriptor !== 'videos' && !(surface === 'clips' && feedDescriptor === 'following'))
@@ -74,10 +77,19 @@ function parseVideoPlayback(
   ) {
     return 'Invalid video playback summary';
   }
+  if (
+    postUri !== undefined &&
+    (typeof postUri !== 'string' ||
+      postUri.trim().length === 0 ||
+      postUri.length > MAX_PLAYBACK_POST_URI_LENGTH)
+  ) {
+    return 'Invalid postUri for video playback';
+  }
   return {
     event: 'video_playback',
     surface,
     feedDescriptor,
+    ...(postUri !== undefined ? { postUri } : {}),
     playedMs,
     activeMs,
     mediaDurationMs,
