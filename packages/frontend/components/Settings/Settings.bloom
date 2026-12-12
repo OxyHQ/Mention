@@ -27,19 +27,21 @@ func settingsPage(_ id: String, _ icon: Glyph) -> SettingsDialogPage {
   SettingsDialogPage(id: id, title: settingsPageTitle(id) ?? id, icon: icon)
 }
 
-/// The list of pages, as the navigation groups them ("Settings", "Preferences"). Read when drawn, so the titles follow the
-/// language. The pages under a section (`privacy/blocked`, `notifications/subscriptions`, `fediverse/transparency`) are
-/// opened from their section's page and are not listed.
+/// The list of pages, as the navigation groups them ("Settings", "Preferences"), in the order they are drawn: the one place that order is
+/// declared, for the web's dialog (which opens on the first page) and the native list alike. The account first, then the profile and the
+/// shop it carries, privacy, notifications and the account's connections; then how the app reads (appearance, accessibility, the deck and
+/// the feeds, media), the language, Plus and About. A new page goes into the group where it fits, never on top. Read when drawn, so the
+/// titles follow the language. The pages under a section (`privacy/blocked`, `notifications/subscriptions`, `fediverse/transparency`)
+/// are opened from their section's page and are not listed.
 public func settingsPageGroups() -> [SettingsDialogGroup] {
   [
     SettingsDialogGroup(
       id: "personal",
       title: String(localized: "settings.title", defaultValue: "Settings"),
       pages: [
-        settingsPage("commerce", .shoppingBag3),
         settingsPage("account", .user),
-        settingsPage("plus", .sparkling),
         settingsPage("edit-profile", .edit),
+        settingsPage("commerce", .shoppingBag3),
         settingsPage("privacy", .eyeOff),
         settingsPage("notifications", .notification3),
         settingsPage("fediverse", .earth),
@@ -61,6 +63,7 @@ public func settingsPageGroups() -> [SettingsDialogGroup] {
         settingsPage("upload-quality", .image),
         settingsPage("thread-preferences", .chat3),
         settingsPage("language", .global),
+        settingsPage("plus", .sparkling),
         settingsPage("about", .information),
       ],
     ),
