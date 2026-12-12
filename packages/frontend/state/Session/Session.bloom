@@ -92,7 +92,7 @@ public final class MentionSession {
       id: user.id,
       username: user.username,
       displayName: profileName(user),
-      avatar: oxyImageURL(user.avatar, variant: "thumb"),
+      avatar: avatarImageURL(user.avatar),
     )
   }
 

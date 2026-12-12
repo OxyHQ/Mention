@@ -3,6 +3,8 @@
 // three faces, for the people the signed-in reader follows who follow this account. The screen reads
 // them with the reader's Oxy client and gives them here; a signed-out reader gives none.
 
+import Core
+
 /// How many mutual followers are read for the faces (`MUTUALS_SAMPLE_LIMIT`).
 let PROFILE_MUTUALS_SAMPLE = 3
 
@@ -99,7 +101,7 @@ public struct ProfileFollowedBy: View {
               u in
               ProfileMutualFace(
                 id: u.id,
-                uri: profileImageURL(u.avatar, variant: "w96"),
+                uri: avatarImageURL(u.avatar),
                 displayName: profileMutualName(u),
                 username: u.username,
               )

@@ -30,7 +30,7 @@ func composePeopleRows(_ users: [SearchUser]) -> [ComposeSuggestion] {
       id: user.id,
       label: name.isEmpty ? "@\(handle)" : name,
       handle: name.isEmpty ? none : "@\(handle)",
-      avatar: oxyImageURL(user.avatar, variant: "thumb"),
+      avatar: avatarImageURL(user.avatar),
       value: handle,
       displayName: name,
     )

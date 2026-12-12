@@ -396,7 +396,7 @@ struct FeedDetailPage: View {
   func reviewRow(_ review: FeedReview) -> View {
     VStack(alignment: .leading, spacing: .sm) {
       HStack(alignment: .top, spacing: "10") {
-        Avatar(oxyImageURL(review.reviewer?.avatar, variant: "thumb") ?? "", { name: feedReviewerName(review.reviewer) })
+        Avatar(avatarImageURL(review.reviewer?.avatar) ?? "", { name: feedReviewerName(review.reviewer) })
         .size(feedDetailSizes.space.reviewer)
         VStack(alignment: .leading, spacing: "3") {
           Text(feedReviewerName(review.reviewer)).font(.md).weight(.semibold).lines(1)

@@ -286,7 +286,7 @@ public func storyShared(_ post: StorySharedPost, card: StoryCardPlacement?) -> S
     available: post.available,
     author: post.user.map { user in user.username ?? storyName(user) } ?? "",
     authorId: post.user?.id,
-    authorAvatar: post.user.flatMap { user in oxyImageURL(user.avatar, variant: "thumb") },
+    authorAvatar: post.user.flatMap { user in avatarImageURL(user.avatar) },
     image: clip ? (media?.posterUrl ?? media?.thumbUrl) : media?.url,
     video: clip ? media?.url : none,
     aspect: aspect,
@@ -327,7 +327,7 @@ public func storyUser(_ entry: StoryTrayUser) -> StoryUser {
   StoryUser(
     id: entry.user.id,
     name: storyName(entry.user),
-    avatar: oxyImageURL(entry.user.avatar, variant: "thumb"),
+    avatar: avatarImageURL(entry.user.avatar),
     items: entry.items.map { storyItem($0) },
     closeFriends: entry.closeFriends,
     isOwn: entry.isOwn,

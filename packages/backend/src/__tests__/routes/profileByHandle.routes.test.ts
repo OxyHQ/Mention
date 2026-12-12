@@ -50,6 +50,7 @@ vi.mock('../../utils/cache', async (importOriginal) => {
 });
 
 import profileByHandleRoutes from '../../routes/profileByHandle.routes';
+import { invalidateProfilesByHandle } from '../../services/accounts/profileByHandle';
 
 const VIEWER_HEADER = 'x-test-viewer';
 
@@ -356,5 +357,33 @@ describe('GET /profile/by-handle on an explicit refresh', () => {
     const after = await get('atrupar.com@bsky.social');
     expect(serviceRequest).toHaveBeenCalledTimes(2);
     expect(after.body.profile.bio).toBe('edited');
+  });
+});
+
+describe('GET /profile/by-handle after Oxy changes the account', () => {
+  it('drops the cached profile under every handle it was read by, so the header never names a replaced avatar', async () => {
+    // Oxy replaced the account's avatar copy and deleted the old one; until the
+    // fix the header kept the old file id here while the posts showed the new one.
+    serviceRequest.mockResolvedValue({ ...federated, avatar: 'old-avatar-file' });
+    await get('atrupar.com@bsky.social');
+    await get('@Atrupar.com@Bsky.Social');
+    expect(serviceRequest).toHaveBeenCalledTimes(1);
+
+    serviceRequest.mockResolvedValue({ ...federated, avatar: 'new-avatar-file' });
+    await invalidateProfilesByHandle(['fed-atrupar']);
+
+    const after = await get('atrupar.com@bsky.social');
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+    expect(after.body.profile.avatar).toBe('new-avatar-file');
+  });
+
+  it("leaves other accounts' cached profiles alone", async () => {
+    serviceRequest.mockResolvedValueOnce(federated).mockResolvedValueOnce(local);
+    await get('atrupar.com@bsky.social');
+    await get('alice');
+
+    await invalidateProfilesByHandle(['local-alice']);
+    await get('atrupar.com@bsky.social');
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
   });
 });

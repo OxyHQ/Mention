@@ -205,10 +205,10 @@ struct PrivateMentionsList: View {
     let time = Date.parse(iso8601: c.lastActivityAt)?.formatted(.relativeTime(presentation: .named, unitsStyle: .abbreviated), now: now) ?? ""
     let face: View = people.count > 1
       ? AvatarGroup(people.enumerated().map { (i, p) in
-        NotificationFace(id: "\(i)", uri: oxyImageURL(p.avatar, variant: "thumb"), name: privateParticipantName(p))
+        NotificationFace(id: "\(i)", uri: avatarImageURL(p.avatar), name: privateParticipantName(p))
       })
       .layout(.cluster)
-      : Avatar(oxyImageURL(people.first?.avatar, variant: "thumb") ?? "", { name: title })
+      : Avatar(avatarImageURL(people.first?.avatar) ?? "", { name: title })
     return ListItem(title)
     .supporting(preview)
     .supportingLines(1)

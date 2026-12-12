@@ -10,6 +10,6 @@ import Session
   return AlloPeople(
     readerId: session.accountId,
     fetch: { request in try await session.oxyClient(language: language).send(.get, request.path, query: request.query).json() },
-    picture: { avatar in oxyImageURL(avatar, variant: "thumb") ?? "" },
+    picture: { avatar in avatarImageURL(avatar) ?? "" },
   )
 }

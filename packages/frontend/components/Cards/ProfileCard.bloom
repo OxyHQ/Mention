@@ -138,7 +138,7 @@ public struct ProfileCard: View {
       if let leading {
         leading
       } else {
-        Avatar(oxyImageURL(profile.avatar, variant: "thumb") ?? "", { name: name ?? handle ?? "" })
+        Avatar(avatarImageURL(profile.avatar) ?? "", { name: name ?? handle ?? "" })
         .size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
       }
     }

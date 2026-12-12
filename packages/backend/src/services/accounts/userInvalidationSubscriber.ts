@@ -57,6 +57,7 @@ import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { logger } from '../../utils/logger';
 import { invalidateViewerLanguages } from '../../utils/viewerLanguage';
 import { invalidate as invalidateUserSummaries } from './userSummaryCache';
+import { invalidateProfilesByHandle } from './profileByHandle';
 import { invalidateOxyAuthorVisibility } from './oxyAuthorVisibilityCache';
 import { publishAliasChange } from '../federation/aliasPublication';
 import { scheduleAuthorPostPagePurge } from '../webshell/postPageEdgePurge';
@@ -109,6 +110,7 @@ export async function startUserInvalidationSubscriber(): Promise<UserInvalidatio
           void publishAliasChange(event);
           return Promise.all([
             invalidateUserSummaries([event.userId]),
+            invalidateProfilesByHandle([event.userId]),
             invalidateViewerLanguages([event.userId]),
             invalidateOxyAuthorVisibility([event.userId]),
           ]).then(() =>

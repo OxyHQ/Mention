@@ -161,8 +161,8 @@ public func starterPackCard(_ pack: StarterPack) -> StarterPackCardData {
     creator: pack.creator,
     memberCount: pack.memberCount,
     useCount: pack.useCount,
-    // The list answers the faces as Oxy file ids: their 96 renditions (`MEDIA_VARIANT_AVATAR`).
-    memberAvatars: pack.memberAvatars.compactMap { oxyImageURL($0, variant: "w96") },
+    // The list answers the faces as Oxy file ids: drawn as every avatar is (`avatarImageURL`).
+    memberAvatars: pack.memberAvatars.compactMap { avatarImageURL($0) },
     totalMembers: pack.memberCount,
     memberIds: pack.memberIds,
   )

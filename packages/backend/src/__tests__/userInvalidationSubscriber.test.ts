@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   quit: vi.fn(),
   publisherQuit: vi.fn(),
   invalidateUserSummaries: vi.fn(),
+  invalidateProfilesByHandle: vi.fn(),
   invalidateViewerLanguages: vi.fn(),
   invalidateOxyAuthorVisibility: vi.fn(),
   serviceInvalidate: vi.fn(() => 0),
@@ -65,6 +66,10 @@ vi.mock('../runtime/oxyClient', () => ({
 
 vi.mock('../services/accounts/userSummaryCache', () => ({
   invalidate: mocks.invalidateUserSummaries,
+}));
+
+vi.mock('../services/accounts/profileByHandle', () => ({
+  invalidateProfilesByHandle: mocks.invalidateProfilesByHandle,
 }));
 
 vi.mock('../utils/viewerLanguage', () => ({
@@ -118,11 +123,13 @@ describe('startUserInvalidationSubscriber', () => {
     });
   });
 
-  it('drops the Redis summary, the viewer languages, the author visibility AND both per-process SDK caches', async () => {
+  it('drops the Redis summary, the cached profile, the viewer languages, the author visibility AND both per-process SDK caches', async () => {
     await startUserInvalidationSubscriber();
     deliver(VALID);
 
     expect(mocks.invalidateUserSummaries).toHaveBeenCalledWith(['user-1']);
+    // The profile header reads it: kept, it named a replaced avatar copy Oxy had deleted.
+    expect(mocks.invalidateProfilesByHandle).toHaveBeenCalledWith(['user-1']);
     expect(mocks.invalidateViewerLanguages).toHaveBeenCalledWith(['user-1']);
     expect(mocks.invalidateOxyAuthorVisibility).toHaveBeenCalledWith(['user-1']);
     // Both clients, or one task keeps answering from its own stale copy.

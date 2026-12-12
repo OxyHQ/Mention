@@ -59,11 +59,11 @@ struct WelcomePackCard: View {
   func faces() -> [StarterPackFace] {
     var out: [StarterPackFace] = []
     for (index, member) in pack.members.prefix(WELCOME_PACK_FACES).enumerated() {
-      out.append(StarterPackFace(id: "\(pack.id)-\(index)", uri: oxyImageURL(member.avatar, variant: "thumb")))
+      out.append(StarterPackFace(id: "\(pack.id)-\(index)", uri: avatarImageURL(member.avatar)))
     }
     if out.isEmpty {
       for (index, uri) in pack.memberAvatars.prefix(WELCOME_PACK_FACES).enumerated() {
-        out.append(StarterPackFace(id: "\(pack.id)-\(index)", uri: oxyImageURL(uri, variant: "thumb")))
+        out.append(StarterPackFace(id: "\(pack.id)-\(index)", uri: avatarImageURL(uri)))
       }
     }
     return out

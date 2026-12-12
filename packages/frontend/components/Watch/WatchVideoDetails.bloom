@@ -77,7 +77,7 @@ public struct WatchVideoDetails: View {
     HStack(alignment: .center, spacing: .md) {
       HStack(alignment: .center, spacing: .md) {
         // The channel's avatar and name preview it on hover (`ProfileHoverCard`), as a post's author's do.
-        ProfileHoverCard(username: handle) { Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: author }).size(.lg) }
+        ProfileHoverCard(username: handle) { Avatar(avatarImageURL(post.user.avatar) ?? "", { name: author }).size(.lg) }
         VStack(alignment: .leading, spacing: .none) {
           HStack(alignment: .center, spacing: .none) {
             ProfileHoverCard(username: handle) {
@@ -276,7 +276,7 @@ public struct WatchVideoDetails: View {
         if let top = topComment {
           HStack(alignment: .center, spacing: .sm) {
             ProfileHoverCard(username: postHandle(top.user)) {
-              Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+              Avatar(avatarImageURL(top.user.avatar) ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
             }
             Text(linkPlainText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
           }

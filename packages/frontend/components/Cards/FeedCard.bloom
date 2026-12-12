@@ -77,7 +77,7 @@ public struct FeedCard: View {
     let stats = feedStats(feed)
     let memberFaces = (feed.memberAvatars ?? [])
       .enumerated()
-      .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: oxyImageURL(uri, variant: "w96")) }
+      .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: avatarImageURL(uri)) }
     Card {
       VStack(spacing: isRow ? .xs : .sm) {
         HStack(spacing: .md) {
@@ -85,7 +85,7 @@ public struct FeedCard: View {
             leading
           } else {
             // `AccountAvatar(variant: MEDIA_VARIANT_AVATAR)`: the feed's own picture, else its creator's, at Oxy's `w96`.
-            Avatar(oxyImageURL(feed.avatar ?? feed.creator?.avatar, variant: "w96")).size(.lg).shape(.squircle)
+            Avatar(avatarImageURL(feed.avatar ?? feed.creator?.avatar)).size(.lg).shape(.squircle)
           }
           VStack {
             Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)

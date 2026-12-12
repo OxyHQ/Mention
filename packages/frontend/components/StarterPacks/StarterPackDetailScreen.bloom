@@ -100,7 +100,7 @@ public struct StarterPackDetailScreen: View {
     VStack(alignment: .center, spacing: .lg) {
       if !members.isEmpty {
         AvatarGroup(
-          members.map { m in StarterPackHeroFace(id: m.id, uri: oxyImageURL(m.avatar, variant: "thumb"), name: m.displayName) },
+          members.map { m in StarterPackHeroFace(id: m.id, uri: avatarImageURL(m.avatar), name: m.displayName) },
         )
         .size(starterPackSizes.avatarSize.hero)
         .max(8)

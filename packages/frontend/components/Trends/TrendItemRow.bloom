@@ -111,7 +111,7 @@ public struct TrendItemRow: View {
         displayName: actor.name.displayName,
         username: normalizedUserHandle(actor),
         // A bare Oxy file id is its image's address in Oxy's cloud (`MEDIA_VARIANT_AVATAR`'s rendition); an absolute URL stays.
-        uri: oxyImageURL(actor.avatar, variant: "w96"),
+        uri: avatarImageURL(actor.avatar),
       )
     } : []
     let title = trend.displayName.isEmpty ? trend.text : trend.displayName

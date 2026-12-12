@@ -40,7 +40,7 @@ public struct StoryArchiveScreen: View {
     return StoryUser(
       id: profile?.id ?? session.accountId ?? "",
       name: profile?.displayName ?? profile?.username ?? "",
-      avatar: oxyImageURL(profile?.avatar, variant: "thumb"),
+      avatar: avatarImageURL(profile?.avatar),
       isOwn: true,
     )
   }

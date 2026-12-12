@@ -140,9 +140,9 @@ public struct NotificationRow: View {
   /// An actor's avatar: the row's 40 (Bloom's own), or a group's 24 (`.sm`).
   func avatar(_ actor: NotificationActor, small: Bool = false) -> View {
     if small {
-      Avatar(oxyImageURL(actor.avatar, variant: "thumb") ?? "", { name: notificationActorLabel(actor) }).size(.sm)
+      Avatar(avatarImageURL(actor.avatar) ?? "", { name: notificationActorLabel(actor) }).size(.sm)
     } else {
-      Avatar(oxyImageURL(actor.avatar, variant: "thumb") ?? "", { name: notificationActorLabel(actor) })
+      Avatar(avatarImageURL(actor.avatar) ?? "", { name: notificationActorLabel(actor) })
     }
   }
 
@@ -169,7 +169,7 @@ public struct NotificationRow: View {
         VStack(alignment: .leading, spacing: .xs) {
           if group.isGroup && actors.count > 1 && !expanded {
             AvatarGroup(actors.enumerated().map { (i, a) in
-              NotificationFace(id: "\(i)", uri: oxyImageURL(a.avatar, variant: "thumb"), name: notificationActorLabel(a))
+              NotificationFace(id: "\(i)", uri: avatarImageURL(a.avatar), name: notificationActorLabel(a))
             })
             .size(.sm)
             .max(NOTIFICATION_STRIP_ACTORS)

@@ -78,7 +78,7 @@ public struct KnownLikersRow: View {
             AvatarGroup(
               known.likers.map {
                 u in
-                KnownLikerFace(id: u.id, uri: itemRenderURL(u.avatar, variant: "w96"), displayName: knownLikerName(u), username: u.username)
+                KnownLikerFace(id: u.id, uri: avatarImageURL(u.avatar), displayName: knownLikerName(u), username: u.username)
               },
             )
             .size(.xs)

@@ -172,7 +172,7 @@ struct ProfileAboutContent: View {
       // The avatar, then the name 12 under it (`marginTop: 12`) and the 15/20 handle 4 under the name; 20 under the handle (`.padding(.bottom, .xl)`).
       VStack(alignment: .center, spacing: .md) {
         ProfileAvatar(
-          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          avatarUri: avatarImageURL(user.avatar),
           name: profileDisplayName(user.name, user.username),
           size: PROFILE_ABOUT_AVATAR,
           ring: 0.0,

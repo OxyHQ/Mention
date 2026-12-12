@@ -150,7 +150,7 @@ struct ListMembersEditorPage: View {
   func personRow(_ person: ListPerson, trailing: View) -> View {
     HStack(spacing: .md) {
       Avatar(
-        oxyImageURL(person.avatar, variant: "thumb") ?? "",
+        avatarImageURL(person.avatar) ?? "",
         { name: person.displayName ?? person.username },
       )
       .size(.lg)

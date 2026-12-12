@@ -22,7 +22,7 @@ public struct FeedComposerPrompt: View {
         // The original's `PressableScale` over the avatar and the prompt (`minWidth: 0, flex: 1`, a 12 gap): the row opens the composer.
         HStack(alignment: .center, spacing: .md) {
           // `AccountAvatar(size: 32, variant: MEDIA_VARIANT_AVATAR)`: the reader's picture at Oxy's `w96`, else their initials.
-          Avatar(oxyImageURL(reader.avatar, variant: "w96"), { name: reader.name }).size(.md)
+          Avatar(avatarImageURL(reader.avatar), { name: reader.name }).size(.md)
           // `prompt`: 16/20 in the muted ink, taking the rest of the row.
           Text(String(localized: "compose.placeholder", defaultValue: "What's new?"))
           .font("16")

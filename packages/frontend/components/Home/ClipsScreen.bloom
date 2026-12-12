@@ -157,7 +157,7 @@ func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
     wide: ratio > 0 ? ratio > 1 : video.orientation == .landscape,
     name: postUserName(post.user),
     handle: post.user.username ?? "",
-    avatar: oxyImageURL(post.user.avatar, variant: "thumb"),
+    avatar: avatarImageURL(post.user.avatar),
     caption: caption,
     expandable: caption.characters.count > CLIPS_CAPTION_EXPAND,
     likes: Int(post.engagement.likes ?? 0),

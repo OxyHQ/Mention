@@ -111,7 +111,7 @@ public struct PublicationSummary: View {
       // The masthead and its controls, 16 apart, and 16 under them.
       VStack(alignment: .center, spacing: .lg) {
         PublicationHeader(
-          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          avatarUri: avatarImageURL(user.avatar),
           name: profileDisplayName(user.name, user.username),
           handle: user.username,
           trustScore: asTrustScore(user.trustScore),
