@@ -702,6 +702,12 @@
       "create": "Buat ruang",
       "creating": "Membuat...",
       "createFailed": "Ruang tidak dapat dibuat. Periksa koneksi dan pastikan kamu sudah masuk, lalu coba lagi."
+    },
+    "sent": "Postinganmu terkirim",
+    "replySent": "Balasanmu terkirim",
+    "pending": {
+      "sending": "Memposting…",
+      "failed": "Postinganmu tidak terkirim."
     }
   },
   "post": {

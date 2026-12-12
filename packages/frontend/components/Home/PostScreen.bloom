@@ -120,7 +120,7 @@ public struct PostScreen: View {
     await model.reload(read(post))
   }
   /// The reply bar pinned at the foot (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
-  /// replies; "Reply privately" on a private mention. A confirmed reply reads the replies again.
+  /// replies; "Reply privately" on a private mention. A reply sent is in the replies at once (`PendingPosts`), nothing read again.
   func replyBar(_ shown: ProfilePost) -> View {
     ReplyComposer(
       client: client,
@@ -129,7 +129,6 @@ public struct PostScreen: View {
         localized: "privateMentions.replyPlaceholder",
         defaultValue: "Reply privately",
       ) : String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply"),
-      onPosted: { _ in Task { await readReplies() } },
     )
     .padding(.horizontal, .sm)
     .padding(.top, .sm)

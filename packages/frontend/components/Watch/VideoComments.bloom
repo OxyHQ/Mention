@@ -229,10 +229,8 @@ public struct VideoComments: View {
       replyingTo: replyingTo,
       onCancelReplyingTo: { replyingTo = none },
       placeholder: String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply"),
-      onPosted: { _ in
-        onWrote()
-        Task { await model.reload(read()) }
-      },
+      // The reply is in the comments the moment it is sent (`PendingPosts`); the count moves once the server has it.
+      onPosted: { _ in onWrote() },
     )
     .padding(.horizontal, .md)
     .padding(.vertical, .sm)

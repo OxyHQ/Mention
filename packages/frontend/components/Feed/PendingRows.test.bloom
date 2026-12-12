@@ -1,0 +1,125 @@
+// The reader's own new posts in the feeds (`PendingPosts` through `FeedModel.rows`): at the top in the first rows read after they are
+// written, the server's post in the same row once it answers (no second row, no new key, nothing read again), and a refused one kept.
+
+import Feed
+import PendingPosts
+import MentionTypes
+
+func author() -> PostUser { pendingAuthor(id: "me", username: "me", displayName: "Me", avatar: none) ?? fatal("author") }
+
+func written(_ local: String, parent: String? = none, quoted: HydratedPost? = none) -> HydratedPost {
+  pendingPostCopy(localId: local, author: author(), content: jsonObject(["text": String.encode("new")]), parentId: parent, quoted: quoted)
+    ?? fatal("copy")
+}
+
+func answered(_ id: String) -> HydratedPost {
+  var post = written(id)
+  post.id = id
+  return post
+}
+
+func rowKeys(_ model: FeedModel) -> [String] { model.rows.map { feedRowKey($0) } }
+
+func pendingOf(_ model: FeedModel) -> [PendingPostState?] {
+  model.rows.compactMap { row in
+    if case let .post(post) = row { return post.pending }
+    return none
+  }
+}
+
+test("a new post is at the top of Home in the first rows read after it is written") {
+  let store = PendingPosts()
+  let model = FeedModel(feedType: FeedType.forYou, feedKey: "for_you", pending: store)
+  await model.reload({ _ in testPage(["a", "b"]) })
+  let _ = store.add(written("local-1"), send: { answered("s1") })
+  // Nothing has been sent or read yet: the rows already have it.
+  #expect(rowIds(model) == ["local-1", "a", "b"])
+  #expect(pendingOf(model).first == PendingPostState.sending)
+}
+
+test("the server's post takes the row's place: same key, no duplicate, nothing read again") {
+  let store = PendingPosts()
+  let model = FeedModel(feedType: FeedType.forYou, feedKey: "for_you", pending: store)
+  var reads = 0
+  let read: FeedPageRead = { _ in
+    reads += 1
+    return reads == 1 ? testPage(["a", "b"]) : testPage(["s1", "a", "b"])
+  }
+  await model.reload(read)
+  let local = store.add(written("local-1"), send: { answered("s1") })
+  let before = rowKeys(model)
+  let _ = try! await store.send(local)
+  #expect(reads == 1)
+  #expect(rowKeys(model) == before)
+  #expect(rowIds(model) == ["s1", "a", "b"])
+  #expect(pendingOf(model).first == PendingPostState.sent)
+  // The feed read again (a pull) has the post itself: one row, still under the key it was drawn with.
+  await model.reload(read, keepRows: true)
+  #expect(rowIds(model) == ["s1", "a", "b"])
+  #expect(rowKeys(model)[0] == local)
+}
+
+test("a refused post stays at the top, failed, and Retry brings the server's post into the same row") {
+  let store = PendingPosts()
+  let model = FeedModel(feedType: FeedType.following, feedKey: "following", pending: store)
+  await model.reload({ _ in testPage(["a"]) })
+  var offline = true
+  let local = store.add(written("local-1"), send: {
+    if offline { throw RuntimeError(message: "offline") }
+    return answered("s1")
+  })
+  let _ = try? await store.send(local)
+  #expect(rowIds(model) == ["local-1", "a"])
+  #expect(pendingOf(model).first == PendingPostState.failed)
+  offline = false
+  await store.retryTelling(local)
+  #expect(rowIds(model) == ["s1", "a"])
+  #expect(rowKeys(model)[0] == local)
+}
+
+test("a reply is drawn at the top of its thread's replies, never at Home") {
+  let store = PendingPosts()
+  let home = FeedModel(feedType: FeedType.forYou, feedKey: "for_you", pending: store)
+  let thread = FeedModel(feedType: FeedType.replies, pending: store)
+  thread.thread(under: "p1", threaded: false)
+  await home.reload({ _ in testPage(["a"]) })
+  await thread.reload({ _ in testPage(["r1"]) })
+  let local = store.add(written("local-r", parent: "p1"), parentId: "p1", send: { answered("s-r") })
+  #expect(rowIds(thread) == ["local-r", "r1"])
+  #expect(rowIds(home) == ["a"])
+  let _ = try! await store.send(local)
+  #expect(rowIds(thread) == ["s-r", "r1"])
+  #expect(rowKeys(thread)[0] == local)
+}
+
+test("a reply to one of the replies shown is drawn in the thread too") {
+  let store = PendingPosts()
+  let thread = FeedModel(feedType: FeedType.replies, pending: store)
+  thread.thread(under: "p1", threaded: false)
+  await thread.reload({ _ in testPage(["r1"]) })
+  let _ = store.add(written("local-rr", parent: "r1"), parentId: "r1", send: { answered("s-rr") })
+  #expect(rowIds(thread) == ["local-rr", "r1"])
+}
+
+test("a quote is drawn at Home and on the author's profile, with the post it quotes") {
+  let store = PendingPosts()
+  let home = FeedModel(feedType: FeedType.forYou, feedKey: "for_you", pending: store)
+  let profile = FeedModel(feedType: FeedType.posts, feedKey: "profile:me:posts", pending: store)
+  let elsewhere = FeedModel(feedType: FeedType.posts, feedKey: "profile:someone:posts", pending: store)
+  await home.reload({ _ in testPage(["a"]) })
+  await profile.reload({ _ in testPage(["m"]) })
+  await elsewhere.reload({ _ in testPage(["x"]) })
+  let _ = store.add(written("local-q", quoted: testPost("a")), send: { answered("s-q") })
+  #expect(rowIds(home) == ["local-q", "a"])
+  #expect(rowIds(profile) == ["local-q", "m"])
+  #expect(rowIds(elsewhere) == ["x"])
+  if case let .post(row) = home.rows[0] { #expect(row.item.quotedPost?.id == "a") } else { #expect(false) }
+}
+
+test("a feed the reader's posts are not part of draws none") {
+  let store = PendingPosts()
+  let explore = FeedModel(feedType: FeedType.explore, feedKey: "explore:trending", pending: store)
+  await explore.reload({ _ in testPage(["a"]) })
+  let _ = store.add(written("local-1"), send: { answered("s1") })
+  #expect(rowIds(explore) == ["a"])
+}
