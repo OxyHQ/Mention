@@ -32,6 +32,7 @@ import StoryMaker
 import ViewerSettings
 // The root's sheets load when they first open (and at the page's first idle moment), never with the first page: on the web each is a chunk
 // of its own, drawn in a `Deferred` with Bloom's skeleton for the moment it is not there; Android holds every view and draws them at once.
+import lazy { MentionChatRequestsReader } from "AlloChats"
 import lazy { AskAliaSheet } from "AskAlia"
 import lazy { CommunityNoteSheet } from "CommunityNotes"
 import lazy { AccountExplainerContent } from "Explainers"
@@ -123,6 +124,8 @@ public struct MentionRoot: View {
         // Oxy's terms-change notice, floating over the top of every screen, below the status bar (`MentionTermsNotice`), after the app so it
         // draws above it.
         .overlay(MentionTermsNotice(), .top)
+        // The message requests' count on Chat's entry, read for the account in front once Allo's SDK has loaded (never with the first page).
+        .overlay(Deferred { MentionChatRequestsReader() }, .bottom)
         // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
         .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
         // What an account's marks mean (the trust seal, the fediverse mark, a channel's megaphone), one dialog for the app, from the bottom

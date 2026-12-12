@@ -79,8 +79,8 @@ public final class ProfilePreviewStore {
 }
 
 /// The card's content for `username`. `onProfile` opens the person (the card's own press: the host's route) and `onOpen` an app path of the card (a
-/// count's list, a mention or a tag of the bio); an address on the web opens as the bio's links do. Its action is Oxy's follow button, as on the profile,
-/// which draws nothing signed out or on the reader's own card.
+/// count's list, a mention or a tag of the bio); an address on the web opens as the bio's links do. Its actions are the person's Chat and Oxy's follow
+/// button, as on the profile; neither is drawn on the reader's own card.
 public struct ProfilePreview: View {
   let username: String
   var onProfile: (ProfileUser) -> Void = { _ in }
@@ -131,13 +131,19 @@ public struct ProfilePreview: View {
         },
         onPressProfile: { if let shown = user { onProfile(shown) } },
         badge: user.map { marks($0) },
+        // Chat (the profile's paper plane, `ProfileChatButton`), then Oxy's follow button, at the row's end.
         action: user.map { shown in
-          OxyFollowButton(
-            account: MentionSession.shared.account,
-            userId: shown.id,
-            username: shown.username,
-            verb: shown.kind == "community" ? "join" : "follow",
-          )
+          HStack {
+            ProfileChatButton(user: shown)
+            OxyFollowButton(
+              account: MentionSession.shared.account,
+              userId: shown.id,
+              username: shown.username,
+              verb: shown.kind == "community" ? "join" : "follow",
+            )
+          }
+          .align(.center)
+          .spacing(.sm)
         },
         // Only with someone to name: an empty row would leave the card's gap under the counts.
         footer: user.flatMap { shown in

@@ -1,0 +1,109 @@
+// A person's Chat button (the original's "Message @handle in Allo", `usePersonProfileView`'s `handleDM`, its paper plane): on the
+// profile's header beside Follow and the "…" menu, as on X and Instagram, and on the hover card. One action for every place
+// (`openChat`): signed out it asks to sign in; signed in it opens `/chat/<their account id>`, where Allo's rule places the chat
+// (Allo itself at that conversation when it is installed on the phone, else AlloSDK's conversation here): their conversation, or a
+// new one the first message starts. Someone not on Allo yet still gets it: the message waits for their first device.
+//
+// Drawn as Allo can reach the person (`profileChatState`): never on the reader's own account, nor on one Allo has no keys for
+// (federated, agent, automated: Allo's own rule, AlloSDK's `alloRecipient`); not across a block; stilled, saying why, when the
+// person's chat settings take no chat from the reader. The last two are Allo's answer for the reader (`MentionChatAcceptance`), the
+// same rule Allo enforces when the chat is made.
+
+import AlloChat
+import AlloChats
+import Session
+
+/// What a person's Chat button is for the reader.
+public enum ProfileChatState: Equatable {
+  /// No button: the reader's own account, an account Allo cannot reach, or a block.
+  case hidden
+  /// Signed out: a press asks to sign in.
+  case signIn
+  /// A press opens the chat.
+  case open
+  /// The person takes no chat from the reader: drawn stilled, saying so.
+  case closed
+}
+
+/// Whether Allo can hold a chat with `user` at all (Allo's rule for who a chat can go to): a local Oxy account, never a federated
+/// profile (it can never hold this platform's keys), an agent or an automated one.
+public func profileChatReachable(_ user: ProfileUser) -> Bool {
+  if user.id.isEmpty || profileIsFederated(user) {
+    return false
+  }
+  if (user.isAgent ?? false) || (user.isAutomated ?? false) {
+    return false
+  }
+  if let type = user.type, type != "local" {
+    return false
+  }
+  return true
+}
+
+/// The Chat button for `user`, read by `readerId` (none signed out) with Allo's answer for them (none until read: open, since a
+/// refused chat says so when sent).
+public func profileChatState(_ user: ProfileUser, readerId: String?, acceptance: AlloAcceptance?) -> ProfileChatState {
+  if user.id == readerId || !profileChatReachable(user) {
+    return .hidden
+  }
+  guard readerId != none else {
+    return .signIn
+  }
+  if acceptance == AlloAcceptance.blocked {
+    return .hidden
+  }
+  if acceptance == AlloAcceptance.closed {
+    return .closed
+  }
+  return .open
+}
+
+/// The chat with the person whose Oxy account is `accountId`: signed out, the sign-in; else `/chat/<id>` (their conversation, or a
+/// new one). Every Chat of a person goes through here.
+@MainActor
+public func openChat(with accountId: String) {
+  let session = MentionSession.shared
+  if !session.signedIn {
+    session.signIn()
+    return
+  }
+  push(href: "/chat/\(percentEncoded(accountId))")
+}
+
+/// The paper plane: Bloom's icon Button, as the profile's bell beside it. Signed in, it asks Allo once whether the person takes a
+/// chat from the reader.
+public struct ProfileChatButton: View {
+  let user: ProfileUser
+  private let session = MentionSession.shared
+
+  public var body: some View {
+    ProfileChatFace(user: user, state: profileChatState(user, readerId: session.accountId, acceptance: MentionChatAcceptance.shared.people[user.id]))
+    // Asked once the reader's chats are there for the account in front (they follow the session by a moment).
+    .task(id: "\(user.id)|\(session.accountId ?? "")|\(MentionAllo.shared.chat() != none)") {
+      if session.signedIn { await MentionChatAcceptance.shared.read(user.id) }
+    }
+  }
+}
+
+/// The button as its state draws it: nothing when hidden, stilled with its reason when closed.
+struct ProfileChatFace: View {
+  let user: ProfileUser
+  let state: ProfileChatState
+
+  var body: some View {
+    if state != .hidden {
+      Button(Icon(.sendPlaneFill))
+      .iconOnly()
+      .style(.subtle)
+      .tint(.neutral)
+      .disabled(state == .closed)
+      .label(
+        state == .closed
+          ? String(localized: "profile.actions.chatClosed", args: ["handle": user.username], defaultValue: "@{handle} doesn't take chats from you")
+          : String(localized: "profile.actions.chat", args: ["handle": user.username], defaultValue: "Chat with @{handle}"),
+      )
+      .testID("profile-chat")
+      .onPress { openChat(with: user.id) }
+    }
+  }
+}

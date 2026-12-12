@@ -1062,7 +1062,9 @@
       "more": "Més opcions per a @{{handle}}",
       "askAlia": "Pregunta a l'Alia sobre @{{handle}}",
       "analytics": "Analítiques",
-      "storyArchive": "Arxiu de stories"
+      "storyArchive": "Arxiu de stories",
+      "chat": "Xateja amb @{{handle}}",
+      "chatClosed": "@{{handle}} no accepta xats teus"
     },
     "allo": {
       "notInstalled": "Allo no està instal·lat. Obtén Allo per enviar un missatge a @{{handle}}, o continua al web."
@@ -1434,7 +1436,9 @@
       },
       "watchHistory": "Historial de reproduccions",
       "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist",
-      "closeFriendsDesc": "Tria qui veu les teves stories per a Millors amics"
+      "closeFriendsDesc": "Tria qui veu les teves stories per a Millors amics",
+      "chat": "Xat",
+      "chatDesc": "Qui et pot escriure i les sol·licituds de missatges"
     },
     "livePresence": {
       "title": "Presència en directe",

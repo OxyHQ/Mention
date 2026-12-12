@@ -1043,7 +1043,9 @@
       "more": "@{{handle}}のその他の操作",
       "askAlia": "@{{handle}} についてAliaに聞く",
       "analytics": "アナリティクス",
-      "storyArchive": "ストーリーズのアーカイブ"
+      "storyArchive": "ストーリーズのアーカイブ",
+      "chat": "@{{handle}} さんとチャット",
+      "chatClosed": "@{{handle}} さんはあなたからのチャットを受け付けていません"
     },
     "allo": {
       "notInstalled": "Allo がインストールされていません。@{{handle}} にメッセージを送るには Allo を入手するか、ウェブで続けてください。"
@@ -1413,7 +1415,9 @@
       },
       "watchHistory": "再生履歴",
       "watchHistoryDesc": "視聴した動画の確認、履歴の一時停止や削除",
-      "closeFriendsDesc": "親しい友達向けストーリーズを見られる人を選びます"
+      "closeFriendsDesc": "親しい友達向けストーリーズを見られる人を選びます",
+      "chat": "チャット",
+      "chatDesc": "メッセージを送れる人とメッセージリクエスト"
     },
     "livePresence": {
       "title": "ライブ表示",

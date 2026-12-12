@@ -1043,7 +1043,9 @@
       "more": "@{{handle}} için diğer seçenekler",
       "askAlia": "Alia'ya @{{handle}} hakkında sor",
       "analytics": "Analizler",
-      "storyArchive": "Hikaye arşivi"
+      "storyArchive": "Hikaye arşivi",
+      "chat": "@{{handle}} ile sohbet et",
+      "chatClosed": "@{{handle}} senden sohbet kabul etmiyor"
     },
     "allo": {
       "notInstalled": "Allo yüklü değil. @{{handle}} kullanıcısına mesaj göndermek için Allo'yu edinin veya web'de devam edin."
@@ -1413,7 +1415,9 @@
       },
       "watchHistory": "İzleme geçmişi",
       "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle",
-      "closeFriendsDesc": "Yakın Arkadaşlar hikayelerini kimin göreceğini seç"
+      "closeFriendsDesc": "Yakın Arkadaşlar hikayelerini kimin göreceğini seç",
+      "chat": "Sohbet",
+      "chatDesc": "Sana kimler yazabilir ve mesaj istekleri"
     },
     "livePresence": {
       "title": "Canlı durumu",

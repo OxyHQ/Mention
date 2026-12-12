@@ -125,6 +125,8 @@ public func settingsPageTitle(_ page: String) -> String? {
     return String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends")
   case "privacy/blocked":
     return String(localized: "settings.privacy.blockedProfiles", defaultValue: "Blocked profiles")
+  case "privacy/chat":
+    return String(localized: "settings.privacy.chat", defaultValue: "Chat")
   case "privacy/hidden-words":
     return String(localized: "settings.privacy.hiddenWords", defaultValue: "Hidden Words")
   case "privacy/hide-counts":

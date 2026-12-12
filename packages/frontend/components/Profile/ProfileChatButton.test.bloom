@@ -1,0 +1,31 @@
+// A person's Chat button (`ProfileChatButton`): drawn as Allo can reach them and as they take a chat from the reader.
+
+import AlloChat
+import Profile
+
+func person(_ id: String, type: String? = "local", federated: Bool? = none, agent: Bool? = none, automated: Bool? = none) -> ProfileUser {
+  ProfileUser(id: id, username: "ana", type: type, isFederated: federated, isAgent: agent, isAutomated: automated)
+}
+
+test("never on the reader's own account, nor on one Allo cannot reach (federated, agent, automated)") {
+  #expect(profileChatState(person("me"), readerId: "me", acceptance: none) == ProfileChatState.hidden)
+  #expect(profileChatState(person("u1", type: "federated"), readerId: "me", acceptance: none) == ProfileChatState.hidden)
+  #expect(profileChatState(person("u1", federated: true), readerId: "me", acceptance: none) == ProfileChatState.hidden)
+  #expect(profileChatState(person("u1", type: "agent"), readerId: "me", acceptance: none) == ProfileChatState.hidden)
+  #expect(profileChatState(person("u1", automated: true), readerId: "me", acceptance: none) == ProfileChatState.hidden)
+  #expect(profileChatState(person(""), readerId: "me", acceptance: none) == ProfileChatState.hidden)
+  // An account whose type the answer does not say is a local one.
+  #expect(profileChatReachable(person("u1", type: none)))
+}
+
+test("signed out it shows and asks to sign in; signed in it opens, before Allo answers too") {
+  #expect(profileChatState(person("u1"), readerId: none, acceptance: none) == ProfileChatState.signIn)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: none) == ProfileChatState.open)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.accepts(request: true)) == ProfileChatState.open)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.accepts(request: false)) == ProfileChatState.open)
+}
+
+test("hidden across a block, stilled when the person takes no chat from the reader") {
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.blocked) == ProfileChatState.hidden)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.closed) == ProfileChatState.closed)
+}

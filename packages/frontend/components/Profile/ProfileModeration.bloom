@@ -35,6 +35,18 @@ public func profileBlockRequest(_ userId: String) -> ProfileModerationRequest {
   ProfileModerationRequest(oxy: true, method: .post, path: "/privacy/blocked/\(percentEncoded(userId))")
 }
 
+/// Blocks `userId` as the reader (`handleBlock`'s writes): on Oxy, then Mention told to drop its held lists (best effort). True when
+/// the block was kept. The profile's "…" Block and a chat request's Block (Allo enforces Oxy's blocks both ways).
+public func profileBlock(_ userId: String, mention: HTTPClient, oxy: HTTPClient) async -> Bool {
+  do {
+    let _ = try await profileModerationSend(profileBlockRequest(userId), mention: mention, oxy: oxy)
+  } catch {
+    return false
+  }
+  let _ = try? await profileModerationSend(profilePrivacyRefreshRequest(), mention: mention, oxy: oxy)
+  return true
+}
+
 /// `POST /privacy/refresh` on Mention (`refreshPrivacyLists`): drops the reader's held Oxy lists, so the feed stops showing a person
 /// just blocked now rather than when its window expires. Best effort: the block has already been kept.
 public func profilePrivacyRefreshRequest() -> ProfileModerationRequest {

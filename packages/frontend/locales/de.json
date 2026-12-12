@@ -1043,7 +1043,9 @@
       "more": "Weitere Optionen für @{{handle}}",
       "askAlia": "Alia zu @{{handle}} fragen",
       "analytics": "Statistiken",
-      "storyArchive": "Story-Archiv"
+      "storyArchive": "Story-Archiv",
+      "chat": "Mit @{{handle}} chatten",
+      "chatClosed": "@{{handle}} nimmt keine Chats von dir an"
     },
     "allo": {
       "notInstalled": "Allo ist nicht installiert. Hol dir Allo, um @{{handle}} zu schreiben, oder mach im Web weiter."
@@ -1413,7 +1415,9 @@
       },
       "watchHistory": "Wiedergabeverlauf",
       "watchHistoryDesc": "Angesehene Videos ansehen, pausieren oder löschen",
-      "closeFriendsDesc": "Wähle, wer deine Storys für enge Freunde sieht"
+      "closeFriendsDesc": "Wähle, wer deine Storys für enge Freunde sieht",
+      "chat": "Chat",
+      "chatDesc": "Wer dir schreiben kann, und Nachrichtenanfragen"
     },
     "livePresence": {
       "title": "Live-Präsenz",

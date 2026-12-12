@@ -145,11 +145,9 @@ public struct ProfileMenu: View {
         destructive: true,
       )
       if !sure { return }
-      do {
-        let _ = try await send(profileBlockRequest(userId))
-        let _ = try? await send(profilePrivacyRefreshRequest())
+      if await profileBlock(userId, mention: client, oxy: oxy) {
         toast(String(localized: "profile.blocked", args: ["username": handle], defaultValue: "@{username} has been blocked"), type: "success")
-      } catch {
+      } else {
         toast(String(localized: "profile.blockFailed", defaultValue: "Failed to block user"), type: "error")
       }
     }
