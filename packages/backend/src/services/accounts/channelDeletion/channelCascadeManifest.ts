@@ -1861,6 +1861,10 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
     'who created a job row, for audit only; an organization/project operator, never a channel',
   ],
   [
+    'post_link_previews.clarityObservationId',
+    "Clarity's own id for a federated link card stored there, not an Oxy account or a Mention post",
+  ],
+  [
     'mention_jobs.clarityDocumentId',
     "Clarity's own foreign document id, not an Oxy account at all",
   ],
