@@ -44,7 +44,7 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 
 `mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
 `.github/workflows/deploy-web.yml` on a change of Mention's own, and by
-`.github/workflows/deploy-web-dependencies.yml` when the head of Bloom, oxy, Gemies or Allo it builds with moves (checked
+`.github/workflows/deploy-web-dependencies.yml` when the head of Bloom, oxy, Gemies, Allo or Clarity it builds with moves (checked
 every 15 minutes against the tag `deployed/web-deps`, which each release writes): a fix that lands only in one of them
 reaches mention.org within the quarter hour, through the same gates.
 

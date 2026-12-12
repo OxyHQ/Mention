@@ -24,3 +24,9 @@ test("an unfurl's documents become cards in the text's order, a failed one none"
   #expect(cards[0].site == "Bee")
   #expect(cards[0].sources == ["https://b.com"])
 }
+
+test("a bare domain gets a card and is cut from the text as written, the other links keeping their whole address") {
+  #expect(composeLinkURLs("ya en mention.org y https://www.example.com/a/very/long/path/to/a/page") == ["https://mention.org", "https://www.example.com/a/very/long/path/to/a/page"])
+  #expect(composeRemovingURL("ya en mention.org y https://www.example.com/a/very/long/path/to/a/page", "https://mention.org") == "ya en y https://www.example.com/a/very/long/path/to/a/page")
+  #expect(composeLinkURLs("hola https://mention.org/@nate") == [])
+}

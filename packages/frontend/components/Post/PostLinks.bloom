@@ -2,6 +2,7 @@
 // card, which document each shows, and which addresses the body then leaves out. Pure Bloom over
 // addresses (no wire types), so the web, the native app and the TS tests read one answer.
 
+import ClarityLinks
 import Core
 
 /// A document's two addresses, as the link cards read them: where it is (`canonicalUrl`) and the
@@ -19,96 +20,8 @@ struct ItemLinkPlan: Equatable {
   var sources: [String] = []
 }
 
-/// The address that starts at `i` (`textEntities`' url: `https?://` or a bare `www.`, then every
-/// character up to a space), untrimmed; none when none starts there. Anywhere in a word, as the
-/// pattern has no boundary; case as written (`HTTP://` and `WWW.` are not addresses).
-func itemURLRunAt(_ chars: [Character], _ i: Int) -> String? {
-  let n = chars.count
-  var head = 0
-  if chars[i] == "h" {
-    var probe = ""
-    var k = i
-    while k < n && k < i + 8 {
-      probe = probe + chars[k]
-      k = k + 1
-    }
-    if probe.hasPrefix("https://") { head = 8 } else if probe.hasPrefix("http://") { head = 7 }
-  } else if chars[i] == "w" &&
-    i + 3 < n &&
-    chars[i + 1] == "w" &&
-    chars[i + 2] == "w" &&
-    chars[i + 3] == "." {
-    head = 4
-  }
-  if head == 0 || i + head >= n || chars[i + head].isWhitespace { return none }
-  var run = ""
-  var j = i
-  while j < n && !chars[j].isWhitespace {
-    run = run + chars[j]
-    j = j + 1
-  }
-  return run
-}
-
-/// `trimUrlTrailingPunctuation`: the run without the sentence's punctuation after it (`.`, `,`,
-/// `;`, `:`, `!`, `?`, quotes, `»`), and without a closing `)` or `]` it does not open.
-func itemTrimURL(_ raw: String) -> String {
-  var url = raw
-  while url.count > 0 {
-    let c = url.characters.last ?? ""
-    if c == ")" || c == "]" {
-      let opener: Character = c == ")" ? "(" : "["
-      var closes = 0
-      var opens = 0
-      for ch in url.characters {
-        if ch == c { closes = closes + 1 }
-        if ch == opener { opens = opens + 1 }
-      }
-      if closes <= opens { break }
-    } else if !(c == "." ||
-      c == "," ||
-      c == ";" ||
-      c == ":" ||
-      c == "!" ||
-      c == "?" ||
-      c == "\"" ||
-      c == "'" ||
-      c == "\u{2019}" ||
-      c == "\u{201D}" ||
-      c == "\u{00BB}") {
-      break
-    }
-    url = url.dropLast()
-  }
-  return url
-}
-
-/// `toOpenableUrl`: a bare `www.` address opened over https.
-func itemOpenable(_ url: String) -> String {
-  url.hasPrefix("https://") || url.hasPrefix("http://") ? url : "https://\(url)"
-}
-
-/// The body's addresses, in order and once each, openable (`extractUrls`: every address the
-/// pattern finds, a mention's or a tag's too, trimmed).
-func itemURLs(_ text: String) -> [String] {
-  let chars = text.characters
-  let n = chars.count
-  var urls: [String] = []
-  var i = 0
-  while i < n {
-    if let run = itemURLRunAt(chars, i) {
-      let url = itemTrimURL(run)
-      if !url.isEmpty {
-        let open = itemOpenable(url)
-        if !urls.contains(open) { urls.append(open) }
-      }
-      i = i + run.characters.count
-      continue
-    }
-    i = i + 1
-  }
-  return urls
-}
+/// The body's addresses, in order and once each, openable (`extractUrls`: every link the scan finds, trimmed).
+func itemURLs(_ text: String) -> [String] { linkAddresses(text) }
 
 /// `withoutCardLinks`: the body without the addresses a card (`shown`, its sources) or the quote's
 /// embed (`quoted`) already shows: one with no punctuation after it is removed with its line when it
@@ -123,22 +36,23 @@ func itemWithoutCardLinks(_ text: String, _ shown: [String], _ quoted: [String])
   var cuts: [[Int]] = []
   var i = 0
   while i < n {
-    if let run = itemURLRunAt(chars, i) {
-      let end = i + run.characters.count
-      let url = itemTrimURL(run)
-      if !url.isEmpty && url == run {
-        let open = itemOpenable(url)
+    if let found = clarityLinkAt(chars, i) {
+      let end = found.consumed
+      // Only a link with nothing trailing it is cut: the sentence's punctuation stays with its words.
+      if let link = found.link, link.end == end {
+        let open = link.href
+        let start = link.start
         if shownKeys.contains(itemLinkKey(open)) || quotedKeys.contains(itemQuotedKey(open)) {
-          var lineStart = i
+          var lineStart = start
           while lineStart > 0 && chars[lineStart - 1] != "\n" { lineStart = lineStart - 1 }
           var lineEnd = end
           while lineEnd < n && chars[lineEnd] != "\n" { lineEnd = lineEnd + 1 }
-          let before = itemSlice(chars, lineStart, i).trimmingStart().trimmingEnd()
+          let before = itemSlice(chars, lineStart, start).trimmingStart().trimmingEnd()
           let after = itemSlice(chars, end, lineEnd).trimmingStart().trimmingEnd()
           if before.isEmpty && after.isEmpty {
             cuts.append([lineStart, lineEnd < n ? lineEnd + 1 : lineEnd])
           } else if itemSlice(chars, end, n).trimmingStart().trimmingEnd().isEmpty {
-            cuts.append([i, end])
+            cuts.append([start, end])
           }
         }
       }

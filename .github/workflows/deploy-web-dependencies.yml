@@ -1,7 +1,7 @@
 name: Deploy Web when its repositories move
 
 # mention.org is built from Mention's main AND the heads of the repositories `packages/frontend/bloom.json` reads by path
-# (deploy-web.yml's BLOOM_REF, OXY_REF, GEMIES_REF and ALLO_REF). deploy-web.yml releases on a change of Mention's own; a
+# (deploy-web.yml's BLOOM_REF, OXY_REF, GEMIES_REF, ALLO_REF and CLARITY_REF). deploy-web.yml releases on a change of Mention's own; a
 # fix that lands only in Bloom or oxy (the Oxy session, a Bloom runtime fix) reached mention.org only with Mention's next
 # web change. This check closes that: every 15 minutes it compares those heads with the ones the last release was built
 # with (the annotated tag `deployed/web-deps`, written by deploy-web.yml once a release is up) and, when one moved, asks

@@ -171,6 +171,9 @@
     "GemiesSDK": { "path": "../../../../../Gemies/packages/sdk/bloom" },
     // Allo (Allo's SDK Bloom package: the share sheet's "Send to" grid and the links into Allo) from the Allo checkout beside these.
     "AlloSDK": { "path": "../../../../../Allo/packages/sdk/bloom" },
+    // Links in text (Clarity's SDK's Bloom package, `ClarityLinks`): full URLs, `www.` hosts and bare domains with a real TLD,
+    // shown as X shows them, from the Clarity checkout beside these. The server's detector is the same SDK's TypeScript.
+    "ClaritySDK": { "path": "../../../../../Clarity/packages/sdk/bloom" },
     // The wire types the backend and the frontend share (`scripts/generateBloomTypes.mjs` writes them).
     "MentionTypes": { "path": "../shared-types" },
   },

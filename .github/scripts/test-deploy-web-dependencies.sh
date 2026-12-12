@@ -34,8 +34,8 @@ check() {
   local status=0
   : >"$work/gh.log"
   (cd "$work" && env -i PATH="$work/bin:$PATH" HOME="$HOME" GH_LOG="$work/gh.log" GITHUB_REPOSITORY=OxyHQ/Mention \
-    BLOOM_REF=main OXY_REF=bloom GEMIES_REF=bloom ALLO_REF=main \
-    BLOOM_HEAD="$bloom" OTHER_HEAD="$a" BUILT="Bloom=$a oxy=$a Gemies=$a Allo=$a" \
+    BLOOM_REF=main OXY_REF=bloom GEMIES_REF=bloom ALLO_REF=main CLARITY_REF=main \
+    BLOOM_HEAD="$bloom" OTHER_HEAD="$a" BUILT="Bloom=$a oxy=$a Gemies=$a Allo=$a Clarity=$a" \
     bash "$script" --moved >/dev/null 2>&1) || status=$?
   if [[ "$status" != "$expected" ]]; then
     echo "FAIL: $name: exit $status, expected $expected"

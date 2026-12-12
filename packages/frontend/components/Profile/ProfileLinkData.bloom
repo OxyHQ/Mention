@@ -70,11 +70,7 @@ public func prettifyUrl(_ url: String) -> String {
 /// openable addresses.
 func profileBioUrls(_ bio: String) -> [String] {
   var out: [String] = []
-  for run in linkifyRuns(bio) {
-    if run.kind != "url" { continue }
-    if out.contains(run.href) { continue }
-    out.append(run.href)
-  }
+  for address in linkAddresses(bio) where !linkIsOwnProfile(address) { out.append(address) }
   return out
 }
 
