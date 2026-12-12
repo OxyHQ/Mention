@@ -74,6 +74,7 @@ import {
 } from './oxyFiles';
 import {
   postAttachments,
+  clarityObservationDeletions,
   postClassificationTopicRefs,
   postLinkPreviews,
   postMedia,
@@ -866,6 +867,13 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
       'identifier. The consumer already tolerates a stale id: it intersects these ' +
       "with the sweep's live candidate filter rather than trusting them alone, " +
       'which is what keeps a dangling row costing nothing beyond being skipped.',
+  },
+  {
+    table: clarityObservationDeletions,
+    column: clarityObservationDeletions.observationId,
+    reason:
+      "Clarity's id for an observation Mention no longer holds: its card (`post_link_previews`) is already gone, " +
+      "which is why it is queued here. A foreign service's key, with nothing in this database to reference.",
   },
   {
     table: postLinkPreviews,

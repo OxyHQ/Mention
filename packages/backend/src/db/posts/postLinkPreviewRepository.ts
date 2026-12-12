@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
+import { queueObservationDeletions } from './clarityObservationDeletions';
 import { postLinkPreviews } from '../schema/postContent';
 
 /**
@@ -16,22 +17,24 @@ export interface StoredLinkPreview {
 
 /**
  * Replace every card of one post with `previews`, in order. An empty list clears
- * them: an edit that dropped the link, or its card, takes the card with it.
- * Answers the Clarity references the replaced cards held, for the caller to
- * delete there too.
+ * them: an edit that dropped the link, or its card, takes the card with it. The
+ * replaced cards' Clarity observations are queued for deletion in the same
+ * transaction (`clarity_observation_deletions`).
  */
 export async function replacePostLinkPreviews(
   postId: string,
   previews: readonly StoredLinkPreview[],
   db: DatabaseOrTransaction = getDb(),
-): Promise<string[]> {
-  const replaced: string[] = [];
+): Promise<void> {
   const write = async (tx: DatabaseOrTransaction) => {
     const gone = await tx
       .delete(postLinkPreviews)
       .where(eq(postLinkPreviews.postId, postId))
       .returning({ observationId: postLinkPreviews.clarityObservationId });
-    for (const row of gone) if (row.observationId) replaced.push(row.observationId);
+    await queueObservationDeletions(
+      tx,
+      gone.flatMap((row) => (row.observationId ? [row.observationId] : [])),
+    );
     if (previews.length === 0) return;
     await tx.insert(postLinkPreviews).values(
       previews.map((preview, position) => ({
@@ -45,7 +48,6 @@ export async function replacePostLinkPreviews(
   };
   if ('transaction' in db) await db.transaction(write);
   else await write(db);
-  return replaced;
 }
 
 /** Record the Clarity reference of one stored card, if the card is still the one that was pushed (same position, same URL). */

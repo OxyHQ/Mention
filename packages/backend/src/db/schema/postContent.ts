@@ -671,6 +671,20 @@ export const postLinkPreviews = pgTable(
   ],
 );
 
+/**
+ * `clarity_observation_deletions` — the Clarity observations (a federated card stored there, `post_link_previews`'
+ * `clarity_observation_id`) that Mention no longer holds and Clarity must forget: written in the SAME transaction that
+ * removes the card, when its post is deleted (`deletePostRows`, the only DELETE on `posts`, account erasure included)
+ * or its card is replaced by an edit (`replacePostLinkPreviews`), and drained by `ClarityObservationDeletionJob`,
+ * which calls Clarity's `DELETE /v1/documents/observations/:id` (safe to repeat) and removes the row once it answered.
+ * A failed call stays queued and is tried again, `attempts` counting the tries.
+ */
+export const clarityObservationDeletions = pgTable('clarity_observation_deletions', {
+  observationId: text().primaryKey(),
+  queuedAt: timestamptz().notNull().defaultNow(),
+  attempts: integer().notNull().default(0),
+});
+
 /** `post_sources` — external sources cited in the post, in author order. */
 export const postSources = pgTable(
   'post_sources',

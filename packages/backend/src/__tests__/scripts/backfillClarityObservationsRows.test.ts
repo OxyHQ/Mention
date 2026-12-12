@@ -4,14 +4,14 @@
  * fake that answers like `ClarityClient` (the same id for the same post and URL).
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
 import { syncClarityObservations } from '../../connectors/shared/linkPreviews';
 import { replacePostLinkPreviews } from '../../db/posts/postLinkPreviewRepository';
-import { insertPostRecord } from '../../db/posts/postRepository';
+import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
-import { postLinkPreviews } from '../../db/schema/postContent';
+import { clarityObservationDeletions, postLinkPreviews } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import { backfillClarityObservations, cardSource } from '../../scripts/backfillClarityObservations';
 
@@ -51,6 +51,15 @@ async function seed(activityId: string): Promise<string> {
   return record.id;
 }
 
+/** Which of these observations wait in `clarity_observation_deletions`. */
+async function queued(ids: readonly string[]): Promise<string[]> {
+  const rows = await db
+    .select({ id: clarityObservationDeletions.observationId })
+    .from(clarityObservationDeletions)
+    .where(inArray(clarityObservationDeletions.observationId, [...ids]));
+  return rows.map((row) => row.id);
+}
+
 async function referencesOf(postId: string): Promise<(string | null)[]> {
   const rows = await db
     .select({ id: postLinkPreviews.clarityObservationId })
@@ -66,37 +75,50 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await db.delete(posts).where(eq(posts.oxyUserId, AUTHOR));
+  await db.delete(clarityObservationDeletions);
 });
 
 afterAll(async () => {
   await closePostgres();
 });
 
-describe('the dual write', () => {
-  it('records each card’s Clarity reference and deletes the replaced cards’ there', async () => {
+describe('the dual write and the deletion queue', () => {
+  it('records each card’s Clarity reference, and queues a replaced card’s for deletion in the same write', async () => {
     const postId = await seed('https://remote.example/notes/1');
     const clarity = fakeClarity();
     const card = { url: 'https://example.test/a', title: 'A' };
     await replacePostLinkPreviews(postId, [card]);
-    await syncClarityObservations(postId, [card], 'activitypub', [], clarity);
+    await syncClarityObservations(postId, [card], 'activitypub', clarity);
     const [first] = await referencesOf(postId);
     expect(first).toContain('https://example.test/a');
     expect(clarity.observed[0]).toMatchObject({ source: 'activitypub' });
     expect(clarity.observed[0].subject.endsWith(`/p/${postId}`)).toBe(true);
 
-    const replaced = await replacePostLinkPreviews(postId, [
-      { url: 'https://example.test/b', title: 'B' },
-    ]);
-    expect(replaced).toEqual([first]);
+    await replacePostLinkPreviews(postId, [{ url: 'https://example.test/b', title: 'B' }]);
+    expect(await queued([first as string])).toEqual([first]);
     await syncClarityObservations(
       postId,
       [{ url: 'https://example.test/b', title: 'B' }],
       'activitypub',
-      replaced,
       clarity,
     );
-    expect(clarity.deleted).toEqual([first]);
     expect((await referencesOf(postId))[0]).toContain('https://example.test/b');
+  });
+
+  it('queues a deleted post’s card observations in the deleting transaction', async () => {
+    const postId = await seed('https://remote.example/notes/9');
+    await replacePostLinkPreviews(postId, [{ url: 'https://example.test/z', title: 'Z' }]);
+    await syncClarityObservations(
+      postId,
+      [{ url: 'https://example.test/z', title: 'Z' }],
+      'activitypub',
+      fakeClarity(),
+    );
+    const [reference] = await referencesOf(postId);
+
+    await deletePostRecord(postId, undefined);
+
+    expect(await queued([reference as string])).toEqual([reference]);
   });
 });
 

@@ -1380,6 +1380,13 @@
       "when": 1797064461214,
       "tag": "0196_post_link_previews_clarity_observation",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797067352717,
+      "tag": "0197_clarity_observation_deletions",
+      "breakpoints": true
     }
   ]
 }

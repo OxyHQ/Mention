@@ -93,7 +93,7 @@ export type RemoteLinkPreviewSource = 'activitypub' | 'atproto';
  *
  * DUAL WRITE (the move of link storage to Clarity): each card is also pushed to
  * Clarity as an observation of this post (`POST /v1/documents/observations`), and
- * its reference stored beside it; the replaced cards' observations are deleted
+ * its reference stored beside it; the replaced cards' observations are queued for deletion
  * there. Off the ingest's path (tracked background work), and best-effort the
  * same way: a card Clarity has not answered for keeps a NULL reference, which
  * `backfillClarityObservations` fills. Reads stay on this table until the move.
@@ -103,9 +103,8 @@ export async function storeRemoteLinkPreviews(
   previews: readonly RemoteLinkPreview[],
   source: RemoteLinkPreviewSource,
 ): Promise<void> {
-  let replaced: string[];
   try {
-    replaced = await replacePostLinkPreviews(postId, previews);
+    await replacePostLinkPreviews(postId, previews);
   } catch (error) {
     logger.warn('[Federation] could not store link previews', {
       postId,
@@ -113,7 +112,7 @@ export async function storeRemoteLinkPreviews(
     });
     return;
   }
-  trackBackgroundWork(syncClarityObservations(postId, previews, source, replaced));
+  trackBackgroundWork(syncClarityObservations(postId, previews, source));
 }
 
 /** This post as an observation's subject: its permanent page. */
@@ -122,19 +121,18 @@ export function linkPreviewSubject(postId: string): string {
 }
 
 /**
- * Push one post's cards to Clarity and record each reference; delete the
- * observations of the cards they replaced. Never throws.
+ * Push one post's cards to Clarity and record each reference. Never throws. The
+ * replaced cards' observations are not deleted here: `replacePostLinkPreviews`
+ * queued them (`clarity_observation_deletions`) in the transaction that replaced them.
  */
 export async function syncClarityObservations(
   postId: string,
   previews: readonly RemoteLinkPreview[],
   source: RemoteLinkPreviewSource,
-  replaced: readonly string[] = [],
-  client?: Pick<ClarityClient, 'observeDocument' | 'deleteObservation'>,
+  client?: Pick<ClarityClient, 'observeDocument'>,
 ): Promise<void> {
   try {
     const clarity = client ?? (await getClarityClient());
-    for (const observationId of replaced) await clarity.deleteObservation(observationId);
     for (const [position, preview] of previews.entries()) {
       const { id } = await clarity.observeDocument({
         url: preview.url,

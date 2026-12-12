@@ -34,6 +34,7 @@
  * definition as {@link countPostRows}.
  */
 
+import { queueObservationDeletionsOfPosts } from './clarityObservationDeletions';
 import { isRepostType } from '@mention/shared-types';
 import { DEADLOCK_DETECTED, type SelectedRow, sqlStateOf } from '@oxy.so/db';
 import { type SQL, sql } from 'drizzle-orm';
@@ -207,6 +208,9 @@ export async function deletePostRows(
   { leaving, among = where }: DeletePostRowsOptions = {},
 ): Promise<RemovedPostRow[]> {
   await lockCountedTargets(tx, among);
+  // The cards' Clarity observations go with the posts: queued here, in the deleting transaction, for
+  // `ClarityObservationDeletionJob` (the cards themselves cascade with their posts).
+  await queueObservationDeletionsOfPosts(tx, where);
   const removed = await tx.delete(posts).where(where).returning(REMOVED_ROW_COLUMNS);
   await countPostRows(removed, -1, tx, leaving);
   return removed;
