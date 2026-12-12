@@ -260,7 +260,7 @@ async function readFilePrefix(filePath: string, maxBytes: number): Promise<Buffe
  * refusal per remaining entry (the failure is handled here either way, so the
  * signal is a RETURN value and not a rejection).
  */
-async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'> {
+async function processEntry(remoteUrl: string): Promise<'cached' | 'done' | 'budget-spent'> {
   const dir = await mkdtemp(join(tmpdir(), TEMP_DIR_PREFIX));
   let uploadedMediaFileId: string | undefined;
   let budgetSpent = false;
@@ -300,7 +300,7 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
       contentType,
       sizeBytes,
     });
-    return 'done';
+    return 'cached';
   } catch (error) {
     if (error instanceof MediaStoreUnavailableError) {
       // Upload capability is not available — do NOT churn failCount toward a
@@ -633,25 +633,30 @@ function deriveFilename(remoteUrl: string, contentType: string, typedByBytes = f
 }
 
 /**
- * Drain a bounded batch of due `pending` entries with bounded concurrency.
- * No-ops when the write side is disabled (upload capability blocked upstream),
- * so no broken upload traffic is generated. Overlap-guarded by the scheduler.
+ * Drain a bounded batch of due `pending` entries with bounded concurrency, and
+ * answer the URLs it cached. No-ops when the write side is disabled (upload
+ * capability blocked upstream), so no broken upload traffic is generated.
+ * Overlap-guarded by the scheduler.
  */
-export async function runCacheWorkerOnce(): Promise<void> {
+export async function runCacheWorkerOnce(): Promise<string[]> {
+  const cachedUrls: string[] = [];
   if (!isMediaCacheEnabled()) {
     logger.debug('[MediaCache] Worker skipped — media cache disabled (blocked upstream)');
-    return;
+    return cachedUrls;
   }
 
   const due = await findDueMediaCacheEntries(MEDIA_CACHE_WORKER_BATCH_SIZE);
 
-  if (due.length === 0) return;
+  if (due.length === 0) return cachedUrls;
 
   logger.info(`[MediaCache] Caching ${due.length} pending media entries`);
 
   for (let i = 0; i < due.length; i += MEDIA_CACHE_WORKER_CONCURRENCY) {
     const batch = due.slice(i, i + MEDIA_CACHE_WORKER_CONCURRENCY);
     const settled = await Promise.allSettled(batch.map((remoteUrl) => processEntry(remoteUrl)));
+    settled.forEach((result, index) => {
+      if (result.status === 'fulfilled' && result.value === 'cached') cachedUrls.push(batch[index]);
+    });
 
     // Stop the sweep the moment Oxy says the write budget is spent. The
     // remaining entries would each buy one refusal and nothing else; they are
@@ -662,7 +667,8 @@ export async function runCacheWorkerOnce(): Promise<void> {
       logger.info('[MediaCache] Worker stopping early; media-write budget spent', {
         remaining: due.length - (i + batch.length),
       });
-      return;
+      return cachedUrls;
     }
   }
+  return cachedUrls;
 }

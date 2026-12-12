@@ -867,13 +867,14 @@ its next read, older Bluesky history when the walk cut short is reopened by a fo
 opening the profile. A post that no read reaches again is not imported. Bluesky mentions
 kept as links stay links.
 
-## Synced media is native media (`remotePostMedia.ts`)
+## Synced media is native media (`connectors/shared/remotePostMedia.ts`)
 
 A synced post's media lives in Oxy like a native post's: `post_media.media_id`
 is an Oxy file id owned by the federated author, `remote_url` keeps where it came
 from. Ingestion copies it (`materializeFederatedMedia`); an item it could not copy
 then keeps its remote URL, and the media cache's copy of it is never evicted while
-a post shows it.
+a post shows it. Once the cache worker holds that copy, the posts showing
+the item are copied from it (`copyPostsShowing`).
 
 `copyPostMediaToOxy` makes such a post native later, taking the bytes from the
 cache's copy, else the remote URL, else the origin: a signed URL that has expired

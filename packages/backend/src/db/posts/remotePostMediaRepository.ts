@@ -70,6 +70,28 @@ export async function pageRemotePostMedia(
     .limit(limit);
 }
 
+/** Posts showing `remoteUrl` as an item, at most `limit` (the `media_id` indexes). */
+export async function findPostsShowingRemoteMedia(
+  remoteUrl: string,
+  limit: number,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<string[]> {
+  const [shared, localized] = await Promise.all([
+    db
+      .selectDistinct({ postId: postMedia.postId })
+      .from(postMedia)
+      .where(eq(postMedia.mediaId, remoteUrl))
+      .limit(limit),
+    db
+      .selectDistinct({ postId: postContentVariants.postId })
+      .from(postVariantMedia)
+      .innerJoin(postContentVariants, eq(postContentVariants.id, postVariantMedia.variantId))
+      .where(eq(postVariantMedia.mediaId, remoteUrl))
+      .limit(limit),
+  ]);
+  return [...new Set([...shared, ...localized].map((row) => row.postId))].slice(0, limit);
+}
+
 /** Whose Oxy namespace a synced post's files belong in: its federated author's. */
 export interface RemoteMediaOwner {
   ownerOxyUserId: string;
