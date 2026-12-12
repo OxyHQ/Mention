@@ -1383,7 +1383,7 @@ export class InboxProcessingService {
     );
     // The edit's cards replace the old ones — an edit that dropped a link, or
     // its card, takes the card with it.
-    await storeRemoteLinkPreviews(existingPost.id, built.linkPreviews);
+    await storeRemoteLinkPreviews(existingPost.id, built.linkPreviews, 'activitypub');
     // An edit can add, change or remove the poll.
     if (ownerOxyUserId) await syncFederatedPoll(existingPost.id, ownerOxyUserId, built.poll);
     // An edit can add links the original never had; warm their cards like any

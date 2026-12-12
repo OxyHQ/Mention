@@ -224,7 +224,7 @@
   "author": "Mention Team",
   "license": "UNLICENSED",
   "dependencies": {
-    "@clarity.surf/sdk": "0.13.0",
+    "@clarity.surf/sdk": "0.14.0",
     "@oxy.so/contracts": "catalog:",
     "@oxy.so/federation": "^3.4.1",
     "@oxy.so/utils": "catalog:",

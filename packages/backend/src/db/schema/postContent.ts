@@ -653,6 +653,13 @@ export const postLinkPreviews = pgTable(
     url: text().notNull(),
     title: text(),
     description: text(),
+    /**
+     * The same card as stored in Clarity (`POST /v1/documents/observations`), which every Oxy app reads link
+     * information from: the reference that replaces `title` and `description` once reads move there. Written beside
+     * them while both are kept (dual write), NULL until Clarity has answered for this card (`backfillClarityObservations`
+     * fills the older rows). Read only by id, so the card stays this post's, as here.
+     */
+    clarityObservationId: text(),
   },
   (t) => [
     check('post_link_previews_position_check', sql`${t.position} >= 0`),

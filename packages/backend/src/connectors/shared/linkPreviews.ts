@@ -1,5 +1,12 @@
 import { normalizeInlineText } from '@oxy.so/core';
-import { replacePostLinkPreviews } from '../../db/posts/postLinkPreviewRepository';
+import {
+  replacePostLinkPreviews,
+  setPostLinkPreviewObservation,
+} from '../../db/posts/postLinkPreviewRepository';
+import { config } from '../../config';
+import { trackBackgroundWork } from '../../runtime/backgroundWork';
+import { getClarityClient } from '../../utils/clarityClient';
+import type { ClarityClient } from '@clarity.surf/sdk' with { 'resolution-mode': 'import' };
 import { logger } from '../../utils/logger';
 
 /**
@@ -76,19 +83,70 @@ export function remoteLinkPreview(card: {
   return { url, ...(title ? { title } : {}), ...(description ? { description } : {}) };
 }
 
+/** The network a federated card came from, as Clarity's observations name it. */
+export type RemoteLinkPreviewSource = 'activitypub' | 'atproto';
+
 /**
  * Store a federated post's cards, replacing any it had. Best-effort: the post is
  * already stored, and a card is a fallback — a failure here must not fail (and so
  * retry) the ingest that stored it, whose redelivery the dedup would drop anyway.
+ *
+ * DUAL WRITE (the move of link storage to Clarity): each card is also pushed to
+ * Clarity as an observation of this post (`POST /v1/documents/observations`), and
+ * its reference stored beside it; the replaced cards' observations are deleted
+ * there. Off the ingest's path (tracked background work), and best-effort the
+ * same way: a card Clarity has not answered for keeps a NULL reference, which
+ * `backfillClarityObservations` fills. Reads stay on this table until the move.
  */
 export async function storeRemoteLinkPreviews(
   postId: string,
   previews: readonly RemoteLinkPreview[],
+  source: RemoteLinkPreviewSource,
 ): Promise<void> {
+  let replaced: string[];
   try {
-    await replacePostLinkPreviews(postId, previews);
+    replaced = await replacePostLinkPreviews(postId, previews);
   } catch (error) {
     logger.warn('[Federation] could not store link previews', {
+      postId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return;
+  }
+  trackBackgroundWork(syncClarityObservations(postId, previews, source, replaced));
+}
+
+/** This post as an observation's subject: its permanent page. */
+export function linkPreviewSubject(postId: string): string {
+  return `${config.web.origin.replace(/\/$/, '')}/p/${postId}`;
+}
+
+/**
+ * Push one post's cards to Clarity and record each reference; delete the
+ * observations of the cards they replaced. Never throws.
+ */
+export async function syncClarityObservations(
+  postId: string,
+  previews: readonly RemoteLinkPreview[],
+  source: RemoteLinkPreviewSource,
+  replaced: readonly string[] = [],
+  client?: Pick<ClarityClient, 'observeDocument' | 'deleteObservation'>,
+): Promise<void> {
+  try {
+    const clarity = client ?? (await getClarityClient());
+    for (const observationId of replaced) await clarity.deleteObservation(observationId);
+    for (const [position, preview] of previews.entries()) {
+      const { id } = await clarity.observeDocument({
+        url: preview.url,
+        ...(preview.title ? { title: preview.title } : {}),
+        ...(preview.description ? { description: preview.description } : {}),
+        source,
+        subject: linkPreviewSubject(postId),
+      });
+      await setPostLinkPreviewObservation(postId, position, preview.url, id);
+    }
+  } catch (error) {
+    logger.warn('[Federation] could not store link previews in Clarity', {
       postId,
       error: error instanceof Error ? error.message : String(error),
     });
