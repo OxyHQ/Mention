@@ -1,4 +1,6 @@
 import Shell
+import Deck
+import Core
 
 func workspace(_ order: [String], sync: Bool = true) -> WireWorkspace {
   WireWorkspace(syncEnabled: sync, panels: [:], order: order)
@@ -118,4 +120,34 @@ test("a refusal the same request draws again is not retried on a timer: only the
   #expect(!deckSyncRetries(400))
   #expect(!deckSyncRetries(401))
   #expect(!deckSyncRetries(403))
+}
+
+/// A Deck snapshot of saved columns, each a feed, in order.
+func snapshotOf(_ ids: [String]) -> DeckSnapshot {
+  DeckSnapshot(
+    panels: ids.map { id in DeckPanelRecord(id: id, source: feedAddress("trending"), parts: [DeckPartRecord(id: "\(id)#0", source: feedAddress("trending"))]) },
+    active: ids.first,
+    next: 0,
+  )
+}
+
+test("a reorder goes to the account and comes back in the same order: the columns never jump") {
+  let sent = deckToWire(snapshotOf(["deck-2", "deck-1", "deck-3"]), homeScreen: none, syncEnabled: true)
+  #expect(sent.order == ["deck-0", "deck-2", "deck-1", "deck-3"])
+  let back = deckFromWire(normalizeWorkspace(sent) ?? sent)
+  #expect(back.panels.map { r in r.id } == ["deck-2", "deck-1", "deck-3"])
+  // The order is the reader's change: it is sent.
+  let before = deckToWire(snapshotOf(["deck-1", "deck-2", "deck-3"]), homeScreen: none, syncEnabled: true)
+  #expect(!deckSameForSync(before, sent))
+}
+
+test("a column that holds the original's first id (deck-0) stays where it is on the way to the account and back, and moving it is a change") {
+  // A column made here as deck-0 (new ids started at 0 before they started past the defaults'), third in the row.
+  let sent = deckToWire(snapshotOf(["deck-1", "deck-2", "deck-0"]), homeScreen: none, syncEnabled: true)
+  #expect(sent.order == ["deck-1", "deck-2", "deck-0"])
+  #expect(sent.panels["deck-0"]?.source == "trending")
+  let back = deckFromWire(normalizeWorkspace(deckOutgoing(sent)) ?? sent)
+  #expect(back.panels.map { r in r.id } == ["deck-1", "deck-2", "deck-0"])
+  let moved = deckToWire(snapshotOf(["deck-0", "deck-1", "deck-2"]), homeScreen: none, syncEnabled: true)
+  #expect(!deckSameForSync(sent, moved))
 }
