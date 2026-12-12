@@ -13,7 +13,7 @@
  *   bun packages/backend/dist/src/scripts/copyRemotePostMedia.js --dry-run
  *   bun packages/backend/dist/src/scripts/copyRemotePostMedia.js --dry-run --post <id>
  *   bun packages/backend/dist/src/scripts/copyRemotePostMedia.js --confirm=copyRemotePostMedia \
- *     --max-seconds 3000 --concurrency 6 [--after <resumeAfter>]
+ *     --max-seconds 3000 --concurrency 6 [--expiring-only] [--after <resumeAfter>]
  *
  * The dry run reads only: posts and items by where their bytes would come from
  * (the cache's copy, the live URL, the origin for an expired URL), the hosts,
@@ -131,6 +131,8 @@ export interface CopyRemoteMediaSummary {
 
 interface RunOptions {
   dryRun: boolean;
+  /** Only posts with an item whose URL states an expiry (Meta's `oe`, signed S3/GCS…): the first pass, before those URLs lapse. */
+  expiringOnly?: boolean;
   after?: string;
   maxSeconds: number;
   concurrency: number;
@@ -163,7 +165,10 @@ export async function copyRemotePostMedia(options: RunOptions): Promise<CopyRemo
       break;
     }
     cursor = page[page.length - 1].mediaId;
-    const postIds = [...new Set(page.map((row) => row.postId))].filter((id) => !seenPosts.has(id));
+    const rows = options.expiringOnly
+      ? page.filter((row) => urlExpiresAt(row.mediaId) !== undefined)
+      : page;
+    const postIds = [...new Set(rows.map((row) => row.postId))].filter((id) => !seenPosts.has(id));
     for (const id of postIds) seenPosts.add(id);
 
     if (options.dryRun) {
@@ -205,6 +210,7 @@ async function describePosts(
       increment(summary.hosts, getRemoteHost(item.id) ?? 'unknown');
       const cached = facts.get(item.id);
       const expiresAt = urlExpiresAt(item.id);
+      if (expiresAt) increment(summary.byOutcome, 'signed-url');
       if (cached?.state === 'cached') {
         increment(summary.byOutcome, 'from-cache');
         summary.estimatedBytes += cached.sizeBytes ?? 0;
@@ -316,6 +322,7 @@ async function main(): Promise<void> {
       after: { type: 'string' },
       'max-seconds': { type: 'string' },
       concurrency: { type: 'string' },
+      'expiring-only': { type: 'boolean', default: false },
     },
   });
   const dryRun = values['dry-run'];
@@ -336,6 +343,7 @@ async function main(): Promise<void> {
     }
     const summary = await copyRemotePostMedia({
       dryRun,
+      expiringOnly: values['expiring-only'],
       after: values.after,
       maxSeconds: wholeNumber(values['max-seconds'], 'max-seconds', 3000, 86_400),
       concurrency: wholeNumber(
