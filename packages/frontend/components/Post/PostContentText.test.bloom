@@ -1,0 +1,22 @@
+// A post's body drawn large when it is only emoji (jumbo emoji, BloomUI's `JumboEmoji`): one to three emoji alone, as the body's runs
+// read them; a link, a mention, a tag or a cashtag keeps it text.
+
+import Core
+import Post
+
+test("a body of one to three emoji alone is drawn large") {
+  #expect(postJumboEmoji(linkifyRuns("😂")) == 1)
+  #expect(postJumboEmoji(linkifyRuns("🇪🇸 👍🏽")) == 2)
+  #expect(postJumboEmoji(linkifyRuns("👨‍👩‍👧‍👦❤️‍🔥1️⃣\n")) == 3)
+}
+
+test("words, a fourth emoji, a cashtag, a mention, a tag or a link keep the body text") {
+  #expect(postJumboEmoji(linkifyRuns("hola 😂")) == 0)
+  #expect(postJumboEmoji(linkifyRuns("😂😂😂😂")) == 0)
+  #expect(postJumboEmoji(linkifyRuns("$FAIR")) == 0)
+  #expect(postJumboEmoji(linkifyRuns("$FAIR 🚀")) == 0)
+  #expect(postJumboEmoji(linkifyRuns("@nate 👋")) == 0)
+  #expect(postJumboEmoji(linkifyRuns("#mention 🔥")) == 0)
+  #expect(postJumboEmoji(linkifyRuns("https://mention.org 🔥")) == 0)
+  #expect(postJumboEmoji([]) == 0)
+}
