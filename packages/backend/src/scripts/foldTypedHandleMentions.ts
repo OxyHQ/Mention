@@ -25,6 +25,7 @@ import {
 } from '@mention/shared-types/mentions';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { postContentVariants, postMentions } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { posts } from '../db/schema/posts';
 import { foldProfileLinkMentions } from '../services/posts/profileLinkMentions';
 import { logger } from '../utils/logger';
@@ -102,7 +103,7 @@ export async function foldTypedHandleMentions(
       for (const variant of content.variants) {
         await tx
           .update(postContentVariants)
-          .set({ body: variant.text })
+          .set(variantBodyColumns(variant.text))
           .where(eq(postContentVariants.id, variant.id));
       }
       if (added.length > 0) {

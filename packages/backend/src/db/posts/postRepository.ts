@@ -1,3 +1,5 @@
+import { variantBodyColumns } from './variantBody';
+import { rememberVariantFacets } from './variantFacets';
 import { commerceReferencesFromAttachments } from '../../utils/commerceReferences';
 import {
   recordNewFederationImport,
@@ -98,7 +100,7 @@ import {
   resolvePostAudience,
 } from './postAudience';
 import { ApiError } from '../../utils/error';
-import { postTextHasHttpLink } from '../../utils/postSearchMetadata';
+import { postTextHasLink } from '../../utils/postSearchMetadata';
 import { translatedBaseLanguages } from '../../services/posts/postVariants';
 import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
 import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postCounters';
@@ -679,7 +681,7 @@ function assembleVariants(
           })
         : undefined;
 
-    return compact<PostContentVariant>({
+    const variant = compact<PostContentVariant>({
       tag: optional(row.tag),
       source: row.source,
       text: row.body,
@@ -691,6 +693,9 @@ function assembleVariants(
       article,
       createdAt: row.variantCreatedAt?.toISOString(),
     });
+    // Beside the object, never on it: it travels to every consumer of the post (`variantFacets.ts`).
+    rememberVariantFacets(variant, row.bodyFacets);
+    return variant;
   });
 }
 
@@ -1338,7 +1343,7 @@ function toPostInsert(input: PostRecordInput, id: string): PostInsert {
     // caller-supplied, and only the outbox backfill remembered to supply it — so
     // every post written by any other path stored `has_links = false` however
     // many URLs it contained, and `filter:links` matched none of them.
-    hasLinks: postTextHasHttpLink(content.variants),
+    hasLinks: postTextHasLink(content.variants),
     translatedLanguages: translatedBaseLanguages(content.variants),
     isEdited: false,
     language: input.language ?? null,
@@ -1647,7 +1652,8 @@ async function insertChildRows(
         position,
         tag: variant.tag ?? null,
         source: variant.source,
-        body: variant.text,
+        // The body with its facets, the one way a body is written (`variantBody.ts`).
+        ...variantBodyColumns(variant.text),
         articleTitle: variant.article?.title ?? null,
         articleBody: variant.article?.body ?? null,
         articleExcerpt: variant.article?.excerpt ?? null,
@@ -2254,9 +2260,9 @@ export async function replacePostContent(
         // Not covered, and deliberately: the two one-shot repair scripts that
         // `UPDATE post_content_variants` directly (`normalizeFederatedText`,
         // `repairFederatedMentions` — the latter can fold a profile URL into a
-        // `[mention:<id>]` placeholder, removing a link). `backfillPostHasLinks`
-        // is the repair for any row they leave stale.
-        hasLinks: postTextHasHttpLink(content.variants),
+        // `[mention:<id>]` placeholder, removing a link). They write the body through
+        // `variantBodyColumns` (its facets with it); `backfillBodyFacets` is the repair for any `has_links` they leave stale.
+        hasLinks: postTextHasLink(content.variants),
         // Same seam, same reason: the renditions land here, so the languages
         // their machine translations cover follow them (an edit that drops the
         // translations clears it).
@@ -2431,7 +2437,7 @@ export async function storeMachineVariant(
       position: survivors.length,
       tag: variant.tag,
       source: 'machine',
-      body: variant.text,
+      ...variantBodyColumns(variant.text),
       articleTitle: variant.article?.title ?? null,
       articleBody: variant.article?.body ?? null,
       articleExcerpt: variant.article?.excerpt ?? null,

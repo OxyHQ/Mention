@@ -2,7 +2,7 @@
 import { sanitizePodcast } from '../../../utils/podcastReference';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vibbr';
-import { toPostText } from '@mention/shared-types/textEntities';
+import { postTextFromStored, toPostText } from '@mention/shared-types/textEntities';
 import {
   type HydratedPost,
   type HydratedPostSummary,
@@ -40,7 +40,7 @@ import type { PostContentVariant, StoredPostContent } from '@mention/shared-type
 import type { ExtendedViewerContext, RawPost, ViewerContext } from './types';
 import type { ClarityDocumentMap } from './contentMaps';
 import { extractReferenceIds, extractRepostOriginalId, resolveId } from './graph';
-import { resolveMentionText } from './mentions';
+import { declaredMentionIdentities, resolveMentionText } from './mentions';
 import { isFallbackUserSummary } from './userSummaries';
 
 /**
@@ -321,15 +321,21 @@ export async function buildPostSummary(params: {
   // This ensures mentions are always displayed correctly. Runs on the RESOLVED
   // body (`content.text` is already this reader's language), so a localized
   // rendition never leaks a raw `[mention:<id>]` placeholder.
-  const finalText = await resolveMentionText(
-    typeof content?.text === 'string' ? content.text : '',
-    postMentions,
-    mentionCache,
-  );
+  const storedBody = typeof content?.text === 'string' ? content.text : '';
+  const finalText = await resolveMentionText(storedBody, postMentions, mentionCache);
 
   // The body as plain text and its entities, served beside it (additive): a widget, a notification or a third-party
-  // client draws them without parsing the markup.
-  const { text: plainText, facets } = toPostText(finalText);
+  // client draws them without parsing the markup. From the facets stored with the body (found once, at write time). A
+  // body written before migration 0195 is scanned here until `backfillBodyFacets` has filled it; that fallback goes
+  // once the backfill is complete.
+  const { text: plainText, facets } =
+    resolved.facets && resolved.text === storedBody
+      ? postTextFromStored(
+          storedBody,
+          resolved.facets,
+          declaredMentionIdentities(postMentions, mentionCache),
+        )
+      : toPostText(finalText);
 
   if (content) {
     content.text = finalText;

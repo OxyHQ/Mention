@@ -661,6 +661,121 @@ export function toPostText(text: string): { text: string; facets: PostTextFacet[
   return { text: out + text.slice(cursor), facets };
 }
 
+/**
+ * One entity of a STORED body (`post_content_variants.body_facets`), by its UTF-16 offsets in that body: found once,
+ * when the body is written, so a read never scans it again.
+ *
+ * A stored body holds a local mention as its placeholder (`[mention:<id>]`, `userId`), which becomes a label only at
+ * read time, and an imported one as its markup (`label`, and `handle` or `url`); everything else as written. The
+ * served facets ({@link PostTextFacet}) point into the plain text built from these by {@link postTextFromStored}.
+ */
+export interface StoredTextFacet {
+  type: 'mention' | 'link' | 'hashtag' | 'cashtag';
+  start: number;
+  end: number;
+  userId?: string;
+  label?: string;
+  handle?: string;
+  url?: string;
+  display?: string;
+  tag?: string;
+}
+
+/** The kinds a stored body's facets are made of: {@link FACET_KINDS} and the placeholder a local mention is stored as. */
+const STORED_FACET_KINDS: readonly TextEntityKind[] = [...FACET_KINDS, 'mentionPlaceholder'];
+
+/** The entities of a body as stored, for `body_facets`: the one scan, at write time. */
+export function toStoredFacets(body: string): StoredTextFacet[] {
+  const facets: StoredTextFacet[] = [];
+  if (!body) return facets;
+  for (const entity of scanTextEntities(body, { kinds: STORED_FACET_KINDS })) {
+    const { start } = entity;
+    if (entity.kind === 'mentionPlaceholder') {
+      facets.push({ type: 'mention', start, end: entity.end, userId: entity.value });
+    } else if (entity.kind === 'mentionDisplay') {
+      const target = entity.value;
+      facets.push(
+        /^https?:\/\//i.test(target)
+          ? { type: 'mention', start, end: entity.end, label: entity.label ?? '', url: target }
+          : {
+              type: 'mention',
+              start,
+              end: entity.end,
+              label: entity.label ?? '',
+              handle: target.replace(/^@+/, ''),
+            },
+      );
+    } else if (entity.kind === 'url') {
+      const { url } = trimUrlTrailingPunctuation(entity.value);
+      if (!url) continue;
+      facets.push({
+        type: 'link',
+        start,
+        end: start + url.length,
+        url: toOpenableUrl(url),
+        display: displayUrl(url),
+      });
+    } else if (entity.kind === 'federatedHandle') {
+      facets.push({ type: 'mention', start, end: entity.end, handle: entity.value });
+    } else {
+      facets.push({
+        type: entity.kind === 'hashtag' ? 'hashtag' : 'cashtag',
+        start,
+        end: entity.end,
+        tag: entity.value,
+      });
+    }
+  }
+  return facets;
+}
+
+/** Whether a body carries a link (`posts.has_links`): a full URL, a `www.` host or a bare domain, from its facets. */
+export function storedFacetsHaveLink(facets: readonly StoredTextFacet[]): boolean {
+  return facets.some((facet) => facet.type === 'link');
+}
+
+/**
+ * A stored body as the API serves it beside `text` ({@link toPostText}'s answer), from the facets stored with it:
+ * no scan. `mention` names a placeholder's account (its label and handle) when it resolves; an unresolved placeholder
+ * stays as written, as it does in `text`.
+ */
+export function postTextFromStored(
+  body: string,
+  stored: readonly StoredTextFacet[],
+  mention: (userId: string) => { label: string; handle: string } | undefined,
+): { text: string; facets: PostTextFacet[] } {
+  const facets: PostTextFacet[] = [];
+  let out = '';
+  let cursor = 0;
+  for (const facet of stored) {
+    if (facet.start < cursor || facet.end > body.length) continue;
+    out += body.slice(cursor, facet.start);
+    const start = out.length;
+    if (facet.type === 'mention' && facet.userId !== undefined) {
+      const who = mention(facet.userId);
+      if (!who) {
+        out += body.slice(facet.start, facet.end);
+      } else {
+        out += who.label;
+        facets.push({ type: 'mention', start, end: out.length, handle: who.handle });
+      }
+    } else if (facet.type === 'mention' && facet.label !== undefined) {
+      out += facet.label;
+      facets.push(
+        facet.url !== undefined
+          ? { type: 'mention', start, end: out.length, url: facet.url }
+          : { type: 'mention', start, end: out.length, handle: facet.handle ?? '' },
+      );
+    } else {
+      out += body.slice(facet.start, facet.end);
+      const { userId: _userId, label: _label, start: _start, end: _end, ...rest } = facet;
+      facets.push({ ...rest, start, end: out.length });
+    }
+    cursor = facet.end;
+  }
+  return { text: out + body.slice(cursor), facets };
+}
+
 /** Count located entities by kind, for callers that need both the strip and the tally. */
 export function countTextEntities(entities: readonly TextEntity[], kind: TextEntityKind): number {
   let total = 0;

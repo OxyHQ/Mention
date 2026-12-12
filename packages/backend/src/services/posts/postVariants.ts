@@ -1,3 +1,5 @@
+import type { StoredTextFacet } from '@mention/shared-types/textEntities';
+import { storedVariantFacets } from '../../db/posts/variantFacets';
 import { sanitizePodcast } from '../../utils/podcastReference';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vibbr';
@@ -71,6 +73,8 @@ export interface ResolvedVariant {
   text: string;
   media?: MediaItem[];
   article?: PostArticleContent;
+  /** The entities of `text` as stored with it (`body_facets`), when they were computed. */
+  facets?: StoredTextFacet[];
 }
 
 export type AuthorVariantValidation =
@@ -397,6 +401,12 @@ export function resolveViewerTag(
   return machine?.tag ?? getPrimaryVariant(content)?.tag;
 }
 
+/** The facets stored with a loaded rendition, as a spread (`variantFacets.ts`); nothing for one loaded without them. */
+function withStoredFacets(variant: PostContentVariant): { facets?: StoredTextFacet[] } {
+  const facets = storedVariantFacets(variant);
+  return facets ? { facets } : {};
+}
+
 /**
  * Resolve ONE rendition of the post for `requestedTag`, applying THE RULE. An
  * absent/unknown tag resolves to the primary; a post with no variants at all
@@ -415,6 +425,7 @@ export function resolveVariant(content: StoredPostContent, requestedTag?: string
   return {
     ...(chosen.tag ? { tag: chosen.tag } : {}),
     text: chosen.text,
+    ...withStoredFacets(chosen),
     // `media` present REPLACES the set; absent inherits the shared set, whose
     // descriptions the variant's `alt` map localizes.
     media: chosen.media ?? localizeAlt(content.media, chosen.alt),

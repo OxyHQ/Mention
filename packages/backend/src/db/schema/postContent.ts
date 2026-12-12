@@ -33,6 +33,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { MediaItem } from '@mention/shared-types';
+import type { StoredTextFacet } from '@mention/shared-types/textEntities';
 import { createdAt, generatedId, inList, timestamptz, tsvector, updatedAt } from '@oxy.so/db';
 import { posts } from './posts';
 
@@ -282,6 +283,18 @@ export const postContentVariants = pgTable(
      * batches by `scripts/backfillVariantPostCreatedAt.ts` outside the migrator.
      */
     postCreatedAt: timestamptz(),
+    /**
+     * The body's entities (mentions, links, hashtags, cashtags) by their offsets in `body`, found ONCE when the body is
+     * written (`toStoredFacets`, the shared scan with Clarity's link detector), so a read builds the served
+     * `content.plainText` and `content.facets` without scanning (`postTextFromStored`).
+     *
+     * A jsonb array of objects, which this file's contract otherwise refuses, because it is a derived READ CACHE of
+     * `body` and nothing queries it by element: it is rebuilt from the body at any time. Every write of `body` goes
+     * through `variantBodyColumns` (`db/posts/variantBody.ts`), which writes both, and `variantBodyWrites.test.ts`
+     * fails on one that does not. NULL only on rows written before migration 0195: `backfillBodyFacets` fills them,
+     * and reads scan those until it has.
+     */
+    bodyFacets: jsonb().$type<StoredTextFacet[]>(),
     /**
      * The full-text index over the rendition's body.
      *

@@ -177,7 +177,7 @@ const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   { name: 'purgeFlattenedRetweets', call: /\bpurgeFlattenedRetweets\s*\(/ },
   { name: 'stripRenderedQuoteMarkers', call: /\bstripRenderedQuoteMarkers\s*\(/ },
   { name: 'stripTrailingHashtagLines', call: /\bstripTrailingHashtagLines\s*\(/ },
-  { name: 'backfillPostHasLinks', call: /\bbackfillPostHasLinks\s*\(/ },
+  { name: 'backfillBodyFacets', call: /\bbackfillBodyFacets\s*\(/ },
   { name: 'backfillPostHashtags', call: /\bbackfillPostHashtags\s*\(/ },
   { name: 'backfillPostEngagementRanks', call: /\bbackfillPostEngagementRanks\s*\(/ },
   { name: 'backfillVariantPostCreatedAt', call: /\bbackfillVariantPostCreatedAt\s*\(/ },

@@ -37,6 +37,7 @@ import { and, asc, eq, gt, ilike, inArray, isNotNull } from 'drizzle-orm';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants } from '../db/schema/postContent';
+import { variantBodyColumns } from '../db/posts/variantBody';
 import { expandTcoLinks } from '../connectors/activitypub/tcoLinks';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
@@ -144,7 +145,7 @@ export async function expandFederatedTcoLinks(
       if (!dryRun) {
         const updated = await db
           .update(postContentVariants)
-          .set({ body: next })
+          .set(variantBodyColumns(next))
           .where(eq(postContentVariants.id, row.id))
           .returning({ id: postContentVariants.id });
         result.written += updated.length;

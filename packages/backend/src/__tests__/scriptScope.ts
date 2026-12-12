@@ -160,10 +160,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       'Pages every post by primary key and copies the hashtags of each listed one into post_hashtags.',
   },
-  backfillPostHasLinks: {
+  backfillBodyFacets: {
     scope: 'whole-table',
     reason:
-      'Every post whose has_links column disagrees with its own renditions, in both directions.',
+      'Pages every rendition with NULL body_facets by id, stores its facets, and rewrites ' +
+      'has_links on every post whose column disagrees with its own renditions, in both directions.',
   },
   repairInstagramReelPosters: {
     scope: 'whole-table',
