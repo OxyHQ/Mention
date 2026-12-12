@@ -148,7 +148,19 @@ public final class FeedModel {
   public func headRead() { headReadAt = Date.now.millisecondsSince1970 }
 
   /// Whether what is held is fresh at `now`: the head was read in the last `FEED_NEW_POSTS_MIN_INTERVAL_MS` (a minute), so a return to the feed reads nothing.
-  public func fresh(now: Double) -> Bool { headReadAt > 0.0 && now - headReadAt < FEED_NEW_POSTS_MIN_INTERVAL_MS }
+  /// A feed that holds no posts is never fresh: an empty answer is not kept as one.
+  public func fresh(now: Double) -> Bool {
+    !pageRows.isEmpty && headReadAt > 0.0 && now - headReadAt < FEED_NEW_POSTS_MIN_INTERVAL_MS
+  }
+
+  /// The feed back in sight (its screen in front again, its tab chosen again) holding no posts, its answer empty or failed: its first
+  /// page read again, on its skeleton, so a profile whose posts came back empty once (a read made as another account, a transient
+  /// answer) is never left at "No posts yet" while the tab is kept. Whether it read; a feed with posts is the caller's quiet head check.
+  public func readAgainIfEmpty(_ read: FeedPageRead) async -> Bool {
+    if reading || !pageRows.isEmpty { return false }
+    await reload(read, quietly: true)
+    return true
+  }
 
   /// Newer reads of the first page supersede what is in flight: a late page never lands on a fresh one.
   private var epoch: Int = 0

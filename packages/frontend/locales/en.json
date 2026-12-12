@@ -1222,7 +1222,11 @@
       "recent": "Latest",
       "popular": "Popular",
       "oldest": "Oldest"
-    }
+    },
+    "mutedBadge": "Muted",
+    "unmuteFailed": "Failed to unmute user",
+    "unmuteUser": "Unmute @{{username}}",
+    "unmuted": "@{{username}} has been unmuted"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "No results",
     "invalidDate": "Invalid Date",
     "openOnWeb": "Open on mention.org",
-    "comingToApp": "This screen is coming to the app soon."
+    "comingToApp": "This screen is coming to the app soon.",
+    "undo": "Undo"
   },
   "fediverse": {
     "sheet": {

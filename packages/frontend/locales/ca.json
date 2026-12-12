@@ -1243,7 +1243,11 @@
       "recent": "Més recents",
       "popular": "Populars",
       "oldest": "Més antics"
-    }
+    },
+    "mutedBadge": "Silenciat",
+    "unmuteFailed": "No s'ha pogut deixar de silenciar l'usuari",
+    "unmuteUser": "Deixa de silenciar @{{username}}",
+    "unmuted": "Has deixat de silenciar @{{username}}"
   },
   "podcast": {
     "card": {
@@ -1856,7 +1860,8 @@
     "noResults": "Cap resultat",
     "invalidDate": "Data no vàlida",
     "openOnWeb": "Obre a mention.org",
-    "comingToApp": "Aquesta pantalla arribarà aviat a l’app."
+    "comingToApp": "Aquesta pantalla arribarà aviat a l’app.",
+    "undo": "Desfés"
   },
   "fediverse": {
     "sheet": {

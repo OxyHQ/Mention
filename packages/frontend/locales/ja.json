@@ -1222,7 +1222,11 @@
       "recent": "最新",
       "popular": "人気",
       "oldest": "古い順"
-    }
+    },
+    "mutedBadge": "ミュート中",
+    "unmuteFailed": "ミュートを解除できませんでした",
+    "unmuteUser": "@{{username}}のミュートを解除",
+    "unmuted": "@{{username}}のミュートを解除しました"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "結果がありません",
     "invalidDate": "無効な日付",
     "openOnWeb": "mention.orgで開く",
-    "comingToApp": "この画面はまもなくアプリに登場します。"
+    "comingToApp": "この画面はまもなくアプリに登場します。",
+    "undo": "元に戻す"
   },
   "fediverse": {
     "sheet": {

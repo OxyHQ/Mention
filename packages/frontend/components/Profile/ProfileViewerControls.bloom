@@ -2,7 +2,7 @@
 // (`OxyFollowButton`, oxy's services package, the original's `FollowButton`), painted right at once from the profile's
 // own word on the reader's follow, and joined rather than followed for a community (`followVerbForAccountKind`), then the bell
 // (`SubscribeBell`: every new post of the author notified) and Chat (`ProfileChatButton`, the original's paper plane beside the
-// bell). It draws
+// bell), and before them, on an account the reader muted, X's Muted mark (`ProfileMutedButton`). It draws
 // nothing signed out or on the reader's own account. Not drawn yet: the bridge that keeps a federated account's follow
 // in step with its network (`useFederatedFollowSync`).
 
@@ -12,10 +12,15 @@ import Session
 public struct ProfileViewerControls: View {
   let user: ProfileUser
 
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+
   public var body: some View {
     // Follow, then the bell (YouTube's beside Subscribe): the reader told about every new post (`SubscribeBell`), then Chat, as the
-    // original grouped its bell and its message button (`profile-interaction-actions`).
+    // original grouped its bell and its message button (`profile-interaction-actions`). An account the reader muted says so first,
+    // as X does (`ProfileMutedButton`: a press unmutes).
     HStack(alignment: .center, spacing: .sm) {
+      ProfileMutedButton(user: user)
       OxyFollowButton(
         account: MentionSession.shared.account,
         userId: user.id,
@@ -26,5 +31,7 @@ public struct ProfileViewerControls: View {
       SubscribeBell(authorId: user.id, name: user.name?.displayName ?? "@\(user.username)")
       ProfileChatButton(user: user)
     }
+    // Whether the reader muted the account, read each time the profile is shown (a mute made elsewhere is seen).
+    .task(id: "\(user.id)|\(MentionSession.shared.accountId ?? "")") { await profileReadMuted(user.id, mention: client, oxy: oxy) }
   }
 }

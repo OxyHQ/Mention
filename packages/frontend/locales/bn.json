@@ -1222,7 +1222,11 @@
       "recent": "সর্বশেষ",
       "popular": "জনপ্রিয়",
       "oldest": "পুরোনো"
-    }
+    },
+    "mutedBadge": "মিউট করা",
+    "unmuteFailed": "ব্যবহারকারীকে আনমিউট করা যায়নি",
+    "unmuteUser": "@{{username}}-কে আনমিউট করুন",
+    "unmuted": "@{{username}}-কে আনমিউট করা হয়েছে"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "কোনো ফলাফল নেই",
     "invalidDate": "অবৈধ তারিখ",
     "openOnWeb": "mention.org-এ খুলুন",
-    "comingToApp": "এই স্ক্রিনটি শীঘ্রই অ্যাপে আসছে।"
+    "comingToApp": "এই স্ক্রিনটি শীঘ্রই অ্যাপে আসছে।",
+    "undo": "পূর্বাবস্থায় ফেরান"
   },
   "fediverse": {
     "sheet": {

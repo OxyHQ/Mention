@@ -1222,7 +1222,11 @@
       "recent": "最新",
       "popular": "热门",
       "oldest": "最早"
-    }
+    },
+    "mutedBadge": "已静音",
+    "unmuteFailed": "无法取消静音该用户",
+    "unmuteUser": "取消静音 @{{username}}",
+    "unmuted": "已取消静音 @{{username}}"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "无结果",
     "invalidDate": "无效日期",
     "openOnWeb": "在 mention.org 上打开",
-    "comingToApp": "此页面即将在应用中推出。"
+    "comingToApp": "此页面即将在应用中推出。",
+    "undo": "撤销"
   },
   "fediverse": {
     "sheet": {

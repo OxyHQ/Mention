@@ -1,0 +1,142 @@
+// Whether the reader muted an account, as Mention's API says it (`GET /mute/check/:id`, `{ isMuted }`), and the mute and the unmute
+// (`POST /mute {mutedId}`, `DELETE /mute/:id`), as X shows it: a profile the reader muted says so beside Follow ("Muted", the speaker
+// with a slash), one press unmutes with Undo in the toast, and the "…" menu offers Unmute in place of Mute. One store per account in
+// front (Bloom's `AccountScoped`), so the profile's button, its menu and a person's hover card say the same thing, and a change made
+// in one is drawn in the others at once. Muted words are not shown here: they hide posts elsewhere, never an account.
+
+import Session
+
+/// `GET /mute/check/:id` (`muteService.isMuted`), answered `{ isMuted }`.
+public func profileMuteCheckRequest(_ userId: String) -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: false, method: .get, path: "/mute/check/\(percentEncoded(userId))")
+}
+
+/// `DELETE /mute/:id` (`muteService.unmuteUser`).
+public func profileUnmuteRequest(_ userId: String) -> ProfileModerationRequest {
+  ProfileModerationRequest(oxy: false, method: .delete, path: "/mute/\(percentEncoded(userId))")
+}
+
+/// The answer of a mute check: `{ isMuted }`, none when it says nothing.
+public func profileMutedOf(_ body: JSONValue?) -> Bool? { body?.object?["isMuted"]?.bool }
+
+/// Which accounts the reader in front muted, as far as this device has read or changed them.
+@Observable
+public final class ProfileMutes {
+  static let scoped = AccountScoped { _ in ProfileMutes() }
+  /// The mutes of the account in front.
+  public static var shared: ProfileMutes {
+    ProfileMutes.scoped.current
+  }
+
+  public private(set) var muted: [String: Bool] = [:]
+  /// A mute or an unmute on its way, by account: a check that answers meanwhile does not undo what was pressed.
+  @ObservationIgnored private var writing: Set<String> = Set()
+
+  public init() {}
+
+  /// Whether the reader muted `userId`: false until read.
+  public func isMuted(_ userId: String) -> Bool { muted[userId] ?? false }
+
+  /// Reads whether the reader muted `userId` (each time a profile or a card of it is shown: a mute made elsewhere is seen). A failed
+  /// read keeps what was known.
+  public func read(_ userId: String, send: (ProfileModerationRequest) async throws -> JSONValue?) async {
+    if userId.isEmpty { return }
+    guard let answer = try? await send(profileMuteCheckRequest(userId)), let known = profileMutedOf(answer) else { return }
+    if writing.contains(userId) { return }
+    muted = muted.setting(userId, known)
+  }
+
+  /// Mutes (`on`) or unmutes `userId`: drawn at once, put back when the server refuses. Whether the server kept it.
+  public func set(_ userId: String, muted on: Bool, send: (ProfileModerationRequest) async throws -> JSONValue?) async -> Bool {
+    if userId.isEmpty { return false }
+    let was = muted[userId] ?? !on
+    writing.insert(userId)
+    muted = muted.setting(userId, on)
+    do {
+      let _ = try await send(on ? profileMuteRequest(userId) : profileUnmuteRequest(userId))
+      writing.remove(userId)
+      return true
+    } catch {
+      writing.remove(userId)
+      muted = muted.setting(userId, was)
+      return false
+    }
+  }
+}
+
+/// Mutes `handle` as the reader and says so with the original's toast (also what an unmute's Undo does).
+@MainActor
+public func profileMuteTelling(_ userId: String, handle: String, send: (ProfileModerationRequest) async throws -> JSONValue?) async {
+  let reader = MentionSession.shared.accountId
+  let kept = await ProfileMutes.shared.set(userId, muted: true, send: send)
+  // Another account came in front meanwhile: its screens say nothing of this one's write.
+  if MentionSession.shared.accountId != reader { return }
+  if kept {
+    toast(String(localized: "profile.muted", args: ["username": handle], defaultValue: "@{username} has been muted"), type: "success")
+  } else {
+    toast(String(localized: "profile.muteFailed", defaultValue: "Failed to mute user"), type: "error")
+  }
+}
+
+/// Unmutes `handle` as the reader and says so, with Undo in the toast, which mutes again (`profileMuteTelling`).
+@MainActor
+public func profileUnmuteTelling(_ userId: String, handle: String, send: (ProfileModerationRequest) async throws -> JSONValue?) async {
+  let reader = MentionSession.shared.accountId
+  let kept = await ProfileMutes.shared.set(userId, muted: false, send: send)
+  if MentionSession.shared.accountId != reader { return }
+  if !kept {
+    toast(String(localized: "profile.unmuteFailed", defaultValue: "Failed to unmute user"), type: "error")
+    return
+  }
+  toast(
+    String(localized: "profile.unmuted", args: ["username": handle], defaultValue: "@{username} has been unmuted"),
+    type: "success",
+    action: String(localized: "common.undo", defaultValue: "Undo"),
+    onAction: { Task { await profileMuteTelling(userId, handle: handle, send: send) } },
+  )
+}
+
+/// X's muted mark beside Follow on a profile the reader muted: the speaker with a slash and "Muted" in a wide window, the glyph alone
+/// on a phone's narrow header and in a hover card's row (`compact`), as X draws it, in the danger tint X gives it. A press unmutes, with Undo in the toast. Nothing when the reader
+/// did not mute the account, is signed out, or it is their own.
+public struct ProfileMutedButton: View {
+  let user: ProfileUser
+  var compact: Bool = false
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  private let viewport = Viewport.shared
+
+  func unmute() {
+    let userId = user.id
+    let handle = user.username
+    let mention = client
+    let oxyClient = oxy
+    Task {
+      await profileUnmuteTelling(userId, handle: handle, send: { r in try await profileModerationSend(r, mention: mention, oxy: oxyClient) })
+    }
+  }
+
+  public var body: some View {
+    if session.signedIn && user.id != session.accountId && ProfileMutes.shared.isMuted(user.id) {
+      let label = String(localized: "profile.unmuteUser", args: ["username": user.username], defaultValue: "Unmute @{username}")
+      if compact || !viewport.wide {
+        Button(Icon(.volumeMute)).iconOnly().style(.subtle).tint(.danger).label(label).onPress { unmute() }
+      } else {
+        Button(Icon(.volumeMute), Text(String(localized: "profile.mutedBadge", defaultValue: "Muted")))
+        .style(.subtle)
+        .tint(.danger)
+        .label(label)
+        .onPress { unmute() }
+      }
+    }
+  }
+}
+
+/// Reads whether the reader muted `userId`, through the profile's clients: what a profile and a hover card run when shown.
+@MainActor
+public func profileReadMuted(_ userId: String, mention: HTTPClient, oxy: HTTPClient) async {
+  if !MentionSession.shared.signedIn || userId == MentionSession.shared.accountId { return }
+  await ProfileMutes.shared.read(userId, send: { r in try await profileModerationSend(r, mention: mention, oxy: oxy) })
+}

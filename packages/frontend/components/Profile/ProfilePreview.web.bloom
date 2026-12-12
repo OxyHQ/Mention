@@ -131,9 +131,11 @@ public struct ProfilePreview: View {
         },
         onPressProfile: { if let shown = user { onProfile(shown) } },
         badge: user.map { marks($0) },
-        // Chat (the profile's paper plane, `ProfileChatButton`), then Oxy's follow button, at the row's end.
+        // The muted mark when the reader muted the person (its glyph alone: a press unmutes), Chat (the profile's paper plane,
+        // `ProfileChatButton`), then Oxy's follow button, at the row's end.
         action: user.map { shown in
           HStack {
+            ProfileMutedButton(user: shown, compact: true)
             ProfileChatButton(user: shown)
             OxyFollowButton(
               account: MentionSession.shared.account,
@@ -160,6 +162,10 @@ public struct ProfilePreview: View {
     // The card wears the person's own colour (`resolveProfileColor`).
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
-    .task(id: key) { await store.read(client, oxy, username, viewerId: viewer) }
+    .task(id: key) {
+      await store.read(client, oxy, username, viewerId: viewer)
+      // Whether the reader muted the person, once the card knows who it is.
+      if let shown = store.users[key] { await profileReadMuted(shown.id, mention: client, oxy: oxy) }
+    }
   }
 }

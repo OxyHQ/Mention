@@ -1243,7 +1243,11 @@
       "recent": "Più recenti",
       "popular": "Popolari",
       "oldest": "Meno recenti"
-    }
+    },
+    "mutedBadge": "Silenziato",
+    "unmuteFailed": "Impossibile riattivare l'utente",
+    "unmuteUser": "Riattiva @{{username}}",
+    "unmuted": "Hai riattivato @{{username}}"
   },
   "podcast": {
     "card": {
@@ -1856,7 +1860,8 @@
     "noResults": "Nessun risultato",
     "invalidDate": "Data non valida",
     "openOnWeb": "Apri su mention.org",
-    "comingToApp": "Questa schermata arriverà presto nell’app."
+    "comingToApp": "Questa schermata arriverà presto nell’app.",
+    "undo": "Annulla"
   },
   "fediverse": {
     "sheet": {

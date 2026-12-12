@@ -132,6 +132,33 @@ test("posts of blocked accounts are not drawn") {
   #expect(rowIds(model) == ["a", "c"])
 }
 
+test("an empty answer is never fresh, and the feed back in sight reads its first page again") {
+  let model = FeedModel(feedType: FeedType.posts)
+  var reads = 0
+  let read: FeedPageRead = { _ in
+    reads += 1
+    // The first answer has nothing (a read made as another account, a transient answer); the next has the posts.
+    return reads == 1 ? FeedPageContent() : testPage(["a"], next: none)
+  }
+  await model.reload(read)
+  #expect(model.rows.isEmpty)
+  #expect(!model.fresh(now: model.headReadAt + 1000.0))
+  #expect(await model.readAgainIfEmpty(read))
+  #expect(rowIds(model) == ["a"])
+  // With its posts it is the caller's quiet head check, not a read here.
+  #expect(!(await model.readAgainIfEmpty(read)))
+  #expect(reads == 2)
+}
+
+test("a failed feed back in sight reads its first page again") {
+  let model = FeedModel(feedType: FeedType.posts)
+  await model.reload({ _ in throw NetworkDown() })
+  #expect(model.failure == FeedFailureKind.offline)
+  #expect(await model.readAgainIfEmpty({ _ in testPage(["a"]) }))
+  #expect(model.failure == none)
+  #expect(rowIds(model) == ["a"])
+}
+
 test("a feed is fresh for a minute after its head was read, and a check renews it") {
   let model = FeedModel(feedType: FeedType.forYou)
   #expect(!model.fresh(now: Date.now.millisecondsSince1970))

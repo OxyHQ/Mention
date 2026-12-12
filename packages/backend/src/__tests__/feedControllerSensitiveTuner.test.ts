@@ -313,11 +313,12 @@ describe('MtnFeedController.getFeed → the viewer’s own posts', () => {
     ];
   }
 
+  // On a timeline: a profile's tab sends a signed-in adult every sensitive post flagged (profileTabFeedRules.test.ts).
   async function idsFor(me: string, response: unknown): Promise<string[]> {
     engineRun.mockResolvedValueOnce(response);
     const req = {
       accessToken: 'test-viewer-session',
-      query: { descriptor: `author|${me}` },
+      query: { descriptor: 'for_you' },
       user: { id: me },
     } as never;
     const res = makeRes();
@@ -340,7 +341,7 @@ describe('MtnFeedController.getFeed → the viewer’s own posts', () => {
     ]);
   });
 
-  it('keeps them on a flat page, such as their likes', async () => {
+  it('keeps them on a flat page', async () => {
     const me = viewer('own-flat');
 
     expect(

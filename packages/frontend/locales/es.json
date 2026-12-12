@@ -1243,7 +1243,11 @@
       "recent": "Más recientes",
       "popular": "Populares",
       "oldest": "Más antiguos"
-    }
+    },
+    "mutedBadge": "Silenciado",
+    "unmuteFailed": "No se pudo dejar de silenciar al usuario",
+    "unmuteUser": "Dejar de silenciar a @{{username}}",
+    "unmuted": "Has dejado de silenciar a @{{username}}"
   },
   "podcast": {
     "card": {
@@ -1856,7 +1860,8 @@
     "noResults": "Sin resultados",
     "invalidDate": "Fecha no válida",
     "openOnWeb": "Abrir en mention.org",
-    "comingToApp": "Esta pantalla llegará pronto a la app."
+    "comingToApp": "Esta pantalla llegará pronto a la app.",
+    "undo": "Deshacer"
   },
   "fediverse": {
     "sheet": {

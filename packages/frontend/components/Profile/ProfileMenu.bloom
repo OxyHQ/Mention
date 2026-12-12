@@ -5,8 +5,8 @@
 // is disabled (the reports API rejects it).
 //
 // Signed in, each row does the original's write (`ProfileModeration`): the poke flips to "Unpoke" at once and back if refused (its
-// state read half a second after the profile is drawn, `useDeferredToggle`), the mute is sent as pressed, the block asks first
-// (destructive) and then tells Mention to drop its held lists, and Report opens the report sheet (`ReportSheet`, the post's,
+// state read half a second after the profile is drawn, `useDeferredToggle`), the mute (Unmute on an account the reader muted,
+// `ProfileMutes`) is sent as pressed, the block asks first (destructive) and then tells Mention to drop its held lists, and Report opens the report sheet (`ReportSheet`, the post's,
 // as the original's `ReportModal` is one for both); each says how it went with the original's toast. "Add/remove from lists" opens
 // the app's lists sheet and "Add/remove from starter packs" its starter packs sheet. An account the reader operates (an
 // organization, project, bot or channel they may speak as, `useOperatesAccount`) gets no mute or block and a disabled Report.
@@ -113,17 +113,17 @@ public struct ProfileMenu: View {
     }
   }
 
-  /// Mute (`handleMute`): sent as pressed, no question first, as the original.
-  func mute() {
+  /// Mute or, on an account the reader muted, Unmute (`handleMute`): sent as pressed, no question first, as the original, through the
+  /// one store of the reader's mutes (`ProfileMutes`), so the profile's Muted mark follows at once; an unmute offers Undo.
+  func toggleMute() {
     let handle = account.username
     let userId = account.id
+    let muted = ProfileMutes.shared.isMuted(userId)
     Task {
-      var kept = true
-      do { let _ = try await send(profileMuteRequest(userId)) } catch { kept = false }
-      if kept {
-        toast(String(localized: "profile.muted", args: ["username": handle], defaultValue: "@{username} has been muted"), type: "success")
+      if muted {
+        await profileUnmuteTelling(userId, handle: handle, send: { r in try await send(r) })
       } else {
-        toast(String(localized: "profile.muteFailed", defaultValue: "Failed to mute user"), type: "error")
+        await profileMuteTelling(userId, handle: handle, send: { r in try await send(r) })
       }
     }
   }
@@ -273,13 +273,11 @@ public struct ProfileMenu: View {
       Divider()
       if !viewerOperatesAccount {
         Item(
-          String(
-            localized: "profile.muteUser",
-            args: ["username": handle],
-            defaultValue: "Mute @{username}",
-          ),
+          ProfileMutes.shared.isMuted(account.id)
+            ? String(localized: "profile.unmuteUser", args: ["username": handle], defaultValue: "Unmute @{username}")
+            : String(localized: "profile.muteUser", args: ["username": handle], defaultValue: "Mute @{username}"),
         )
-        .onPress { signedIn { mute() } }
+        .onPress { signedIn { toggleMute() } }
         Item(
           String(
             localized: "profile.blockUser",
