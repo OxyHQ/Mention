@@ -1,24 +1,36 @@
 name: Android release
 
-# Builds and releases Mention for Android on Oxy's build machine: Bloom's Kotlin/Compose host from
-# `.bloom` (`bloomc build android --target native --store`), as `org.mention.app`, on Play's open
-# testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews each
-# release), with no APK on the GitHub release: testers get every update from Play. Its version is
-# bloom.json's `app` (`version`, `build`), its tags `android-native-v<version>`. It runs ONLY when
-# someone dispatches this workflow: a push to main, even one that bumps bloom.json's version, never
-# uploads to Play (.github/scripts/test-android-release-triggers.mjs checks this).
+# Releases Mention for Android on its own: Bloom's Kotlin/Compose host from `.bloom`, built and signed on Oxy's build machine by
+# oxy's android-release.yml (`bloom build android --store`, Allo's engine for arm64-v8a, armeabi-v7a and x86_64), as
+# `org.mention.app`, on Play's open testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews
+# each release), with no APK on the GitHub release. Its tags are `android-native-v<version>`.
+# oxy docs/engineering/build-and-deploy.md#native-android-releases ("Automatic betas").
 #
-# oxy's workflow builds Allo's engine (liballo_engine.so) for the ABIs the app ships (arm64-v8a, armeabi-v7a,
-# x86_64), with R8 and the ecosystem key's release signing (`bloom build android --store` on seldon). A `none`
-# dispatch builds, checks and archives only. Every run keeps the AAB and APKs as its artifact for three days, and a
-# release carries "What's new" in English and Spanish (the dispatch's notes).
-# oxy docs/engineering/build-and-deploy.md#native-android-releases.
+# When: a push to main that touches the app, a daily cron (GitHub's crons run hours late here, so the push is the main trigger
+# and the cron only catches Bloom, oxy, Allo or Gemies moving while Mention does not), or a dispatch. The `plan` job (oxy's
+# .github/scripts/plan-android-beta.mjs, on a hosted runner) releases only when the app's paths changed since the last
+# `android-native-v*` tag, or a repository beside it moved on the paths the app reads since the commits that release was built
+# with. An automatic run never makes the first native release: with no tag yet it stops, and that one is dispatched by hand.
 #
-# Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch. Every beta is a new version
-# with `version` and `build` bumped together; oxy's workflow refuses a build number that isn't the
-# version's, and a versionCode that isn't above every one Play holds for the package.
+# Version: nobody bumps it. The plan computes the last release's patch plus one (bloom.json's `app.version` when someone set it
+# above the last release, for a new minor or major) and oxy's workflow writes it with its build (versionCode = major * 1,000,000
+# + minor * 1,000 + patch) into the checkout's bloom.json; the repository's bloom.json is the floor, the tags are the record.
+# "What's new" (en-US, es-ES) lists the newest merged PR titles since the last tag; a dispatch can write its own.
+#
+# Never production (oxy's workflow refuses it: a release reaches production only by promotion in Play Console), one release at
+# a time (the concurrency group queues, never cancels a running release), and a failed run opens or updates the issue
+# "Android beta release is failing", which the next release closes.
+# .github/scripts/test-android-release-triggers.mjs checks these.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - packages/frontend/**
+      - packages/shared-types/**
+      - google-services.json
+  schedule:
+    - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       native-track:
@@ -27,20 +39,67 @@ on:
         options: [beta, none]
         default: beta
       notes-en:
-        description: What's new on Play, in English (500 characters at most).
+        description: What's new on Play, in English (500 characters at most; empty writes it from the merged PRs).
         type: string
-        default: 'The new Mention, built on Bloom: faster, a fresh design, chat with Allo, stories and more.'
+        default: ''
       notes-es:
-        description: What's new on Play, in Spanish (500 characters at most).
+        description: What's new on Play, in Spanish (500 characters at most; empty writes it from the merged PRs).
         type: string
-        default: 'El nuevo Mention, hecho con Bloom: más rápido, nuevo diseño, chat con Allo, historias y más.'
+        default: ''
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      notes: ${{ steps.plan.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/oxy
+          ref: main
+          path: .oxy
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Whether, at which version, with which notes
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          TAG_PREFIX: android-native
+          BLOOM_JSON: packages/frontend/bloom.json
+          APP_PATHS: packages/frontend packages/shared-types google-services.json
+          # What the app reads beside Mention (bloom.json's path dependencies and what they reach), at oxy's `bloom-refs` lines.
+          UPSTREAM: >-
+            Bloom@main:compiler,runtime,stdlib,ui,Cargo.toml,Cargo.lock
+            oxy@main:packages/core,packages/services
+            Allo@main:packages/sdk/bloom,packages/engine
+            Gemies@bloom:packages/sdk/bloom
+          NOTES_EN: ${{ inputs.notes-en }}
+          NOTES_ES: ${{ inputs.notes-es }}
+          # The first native release's "What's new" (2.3.0, dispatched by hand).
+          FIRST_NOTES_EN: 'The new Mention, built on Bloom: faster, a fresh design, chat with Allo, stories and more.'
+          FIRST_NOTES_ES: 'El nuevo Mention, hecho con Bloom: más rápido, nuevo diseño, chat con Allo, historias y más.'
+        run: node .oxy/.github/scripts/plan-android-beta.mjs
+
   release-native:
-    if: github.event_name == 'workflow_dispatch'
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     permissions:
       contents: write
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
@@ -56,4 +115,33 @@ jobs:
       expect-package: org.mention.app
       # The AAB and APKs as the run's artifact for three days, to install the signed build on a test phone.
       upload-artifacts: true
-      release-notes: ${{ format('[{{"language":"en-US","text":{0}}},{{"language":"es-ES","text":{1}}}]', toJSON(inputs.notes-en), toJSON(inputs.notes-es)) }}
+      version: ${{ needs.plan.outputs.version }}
+      release-notes: ${{ needs.plan.outputs.notes }}
+
+  report:
+    name: Report
+    needs: [plan, release-native]
+    if: always() && (needs.plan.result == 'failure' || needs.release-native.result == 'failure' || needs.release-native.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FAILED: ${{ needs.plan.result == 'failure' || needs.release-native.result == 'failure' }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: Android beta release is failing
+    steps:
+      - name: Open, update or close the failure issue
+        run: |
+          set -euo pipefail
+          open="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")"
+          if [ "$FAILED" = true ]; then
+            body="The Android beta ${VERSION:-plan} failed ($GITHUB_EVENT_NAME of $GITHUB_SHA): $RUN_URL"
+            if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi
+            echo "::error::$body"
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Android beta $VERSION released: $RUN_URL"
+          fi

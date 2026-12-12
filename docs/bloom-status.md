@@ -553,7 +553,8 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
    - La clave de subida en Play Console → Integridad de la app debe ser también `B8:AB:37…:A5:8D` (la de CI).
    - En Oxy (staff): el registro de `org.mention.app` con ese certificado (`PUT /applications/:appId/recognition`).
    - Firebase para `org.mention.app` (`google-services.json` nuevo).
-   - Lanzar a mano `android-release.yml` (pista `beta`) para el primer build de prueba abierta.
+   - Lanzar a mano `android-release.yml` (pista `beta`) para el primer build de prueba abierta. Después cada beta sale sola
+     (un push que toca la app o el cron diario, con la versión calculada; ver la cabecera del workflow).
 5. **Push.** El código está (el módulo `Notifications` de Bloom y `ActivityPush` en la app). Lo que tienes que
    preparar tú:
    - en Firebase (el proyecto `mention-a7a53`), dos apps Android, `org.mention.app` y `org.mention.app.dev`, y
@@ -592,14 +593,14 @@ Es la misma estructura que monta CI.
 ```bash
 mkdir OxyHQ && cd OxyHQ
 git clone https://github.com/OxyHQ/Mention.git
-git clone https://github.com/OxyHQ/Bloom.git        # main, cuando salga la release de Bloom (hoy: -b bloom)
-git clone -b bloom https://github.com/OxyHQ/oxy.git
+git clone https://github.com/OxyHQ/Bloom.git
+git clone https://github.com/OxyHQ/oxy.git
 git clone -b bloom https://github.com/OxyHQ/Gemies.git
-git clone -b bloom https://github.com/OxyHQ/Allo.git
+git clone https://github.com/OxyHQ/Allo.git
 
-# la app en un worktree de la rama bloom, y el enlace que espera para oxy
+# la app en un worktree de main, y el enlace que espera para oxy
 cd Mention
-git worktree add .worktrees/app bloom
+git worktree add --detach .worktrees/app main
 ln -s ../../oxy .worktrees/oxy
 cd ..
 
