@@ -47,6 +47,8 @@ public struct WireWorkspace: Codable, Equatable {
 public struct WireResponse: Codable, Equatable {
   public var revision: Int
   public var state: WireWorkspace? = none
+  /// The palettes of the columns' colours, as the server solved them when the workspace was saved (Bloom's `.colorPalette`).
+  public var palettes: [JSONValue]? = none
 }
 
 /// The sources a column can hold, by the name the wire gives them (`DECK_SOURCES`) and the address of the screen that shows them.

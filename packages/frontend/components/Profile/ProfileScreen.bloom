@@ -906,6 +906,7 @@ public struct ProfileScreen: View {
     // shell around it, until it leaves.
     .colorPreset(profilePreset(user()?.color))
     .seed(profileSeed(user()?.color))
+    .colorPalette(user()?.colorPalette)
     // A publication has no banner to float over: its toolbar keeps its own room, as on a page that fails to load.
     .topToolbarPlacement(!publication() && (load == .loading || user() != nil) ? .overlay : .inset)
     .topToolbar(

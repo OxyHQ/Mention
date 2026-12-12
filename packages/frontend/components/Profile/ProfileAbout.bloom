@@ -142,6 +142,7 @@ public struct ProfileAboutScreen: View {
     .title(String(localized: "profile.about.title", defaultValue: "About"))
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
+    .colorPalette(user?.colorPalette)
     .task(id: username) { await readAccount() }
   }
 }

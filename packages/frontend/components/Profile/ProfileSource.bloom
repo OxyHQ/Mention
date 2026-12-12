@@ -78,6 +78,8 @@ public struct ProfileUser: Codable, Equatable {
   public var avatar: String? = none
   /// A Bloom preset key or a hex.
   public var color: String? = none
+  /// The palette of `color`, solved by Oxy where it was saved (Bloom's `.colorPalette`): the profile is drawn in it on its first frame.
+  public var colorPalette: JSONValue? = none
   public var bio: String? = none
   public var description: String? = none
   public var website: String? = none

@@ -29,6 +29,9 @@ public final class ShellState {
   public private(set) var syncEnabled: Bool = true
   /// How the sync stands (`DeckSyncStatus`: local, loading, saving, saved, error): what the Deck settings say under the switch.
   public private(set) var syncStatus: String = "local"
+  /// The palettes of the Deck columns' colours, solved by the server when the workspace was saved (`palettes` of `GET /deck`): given to the Deck
+  /// (`.colorPalette`), so each column is drawn in its colour on its first frame.
+  public var deckPalettes: [JSONValue] = []
 
   private let store = KeyValueStore(name: "mention.shell")
   private var modes: [String: Bool] = [:]

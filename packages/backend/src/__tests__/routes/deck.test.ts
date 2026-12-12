@@ -4,6 +4,7 @@ import request from 'supertest';
 import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DeckWorkspaceState } from '@mention/shared-types/deck';
+import { colorPalette } from '@oxy.so/bloom-language/paint-engine';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deckWorkspaces } from '../../db/schema/deck';
 import { ERASURE_STEPS } from '../../services/accounts/accountErasure/erasureSteps';
@@ -83,7 +84,10 @@ describe('private Deck workspace persistence', () => {
 
     await getDb().insert(deckWorkspaces).values({ oxyUserId: owner, revision: 1, state: legacy });
     expect((await read(owner).expect(200)).body.state).toEqual(current);
-    expect((await write(owner, 1, legacy).expect(200)).body.state).toEqual(current);
+    const written = (await write(owner, 1, legacy).expect(200)).body;
+    expect(written.state).toEqual(current);
+    // The kept column's colour is solved when the workspace is saved, and sent apart (`palettes`).
+    expect(written.palettes).toEqual([JSON.parse(JSON.stringify(colorPalette('blue')))]);
   });
 
   it('round trips the optional desktop home preference and preserves it on sync opt-out', async () => {
@@ -104,15 +108,15 @@ describe('private Deck workspace persistence', () => {
   it('requires auth and returns absence without inventing layout defaults', async () => {
     await request(app).get('/deck').expect(401);
     const result = await read(user()).expect(200);
-    expect(result.body).toEqual({ revision: 0, state: null });
+    expect(result.body).toEqual({ revision: 0, state: null, palettes: [] });
     expect(result.headers['cache-control']).toBe('private, no-store');
   });
   it('round trips layout, route history, selected route and scroll only to its owner', async () => {
     const owner = user();
     const other = user();
     await write(owner, 0).expect(200);
-    expect((await read(owner)).body).toEqual({ revision: 1, state: state() });
-    expect((await read(other)).body).toEqual({ revision: 0, state: null });
+    expect((await read(owner)).body).toEqual({ revision: 1, state: state(), palettes: [] });
+    expect((await read(other)).body).toEqual({ revision: 0, state: null, palettes: [] });
     const edited = state();
     edited.panels.first.width = 500;
     await write(other, 0, edited).expect(200);
@@ -142,7 +146,11 @@ describe('private Deck workspace persistence', () => {
   });
   it('does not resurrect a missing row from a stale revision', async () => {
     const owner = user();
-    expect((await write(owner, 3).expect(409)).body).toEqual({ revision: 0, state: null });
+    expect((await write(owner, 3).expect(409)).body).toEqual({
+      revision: 0,
+      state: null,
+      palettes: [],
+    });
   });
   it('disabling sync changes only preference; reenabling publishes the local snapshot', async () => {
     const owner = user();
