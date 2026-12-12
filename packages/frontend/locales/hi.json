@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "इस टीवी पर Mention से साइन आउट करें?"
-    }
+    },
+    "author": "चैनल",
+    "channelLatest": "नवीनतम",
+    "channelPopular": "लोकप्रिय"
   }
 }

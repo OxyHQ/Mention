@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "このテレビで Mention からログアウトしますか?"
-    }
+    },
+    "author": "チャンネル",
+    "channelLatest": "最新",
+    "channelPopular": "人気"
   }
 }

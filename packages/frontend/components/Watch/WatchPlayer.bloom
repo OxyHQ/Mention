@@ -50,6 +50,9 @@ public struct WatchPlayer: View {
   /// The videos before and after it (a TV remote's up and down with its controls hidden, its media keys, the Assistant); none: none.
   var onPrevious: (() -> Void)? = none
   var onNext: (() -> Void)? = none
+  /// The app's actions beside play in the bar (a TV's Replies and channel), and pressing one; none: none.
+  var actions: [VideoAction] = []
+  var onAction: ((Int) -> Void)? = none
 
   @Environment(\.profileClient) private var client
   private let state = WatchState.shared
@@ -120,6 +123,8 @@ public struct WatchPlayer: View {
         .onEnded { playback?.ended() }
         .onPreviousVideo(onPrevious)
         .onNextVideo(onNext)
+        .playerActions(actions)
+        .onPlayerAction(onAction)
         // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
         // player in full screen stays there (never an `.id` that would build it again and drop its full screen).
         .frame(width: .full, height: .full)

@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "Bu TV'de Mention oturumu kapatılsın mı?"
-    }
+    },
+    "author": "Kanal",
+    "channelLatest": "En yeni",
+    "channelPopular": "Popüler"
   }
 }

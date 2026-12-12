@@ -4991,6 +4991,9 @@
     },
     "signOut": {
       "title": "Vols tancar la sessió de Mention en aquest televisor?"
-    }
+    },
+    "author": "Canal",
+    "channelLatest": "El més recent",
+    "channelPopular": "Populars"
   }
 }

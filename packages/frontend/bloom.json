@@ -27,8 +27,12 @@
       "monochrome": "assets/images/mention-icon_monochrome.png",
     },
     // The TV bundle (`bloom build android --tv`, Bloom's docs/tv.mdx): Watch on Android TV and Google TV, from these sources with
-    // the `.tv.bloom` files first, on Play's Android TV track. The banner is the TV launcher's (320 × 180).
-    "tv": { "banner": "assets/images/tv-banner.png" },
+    // the `.tv.bloom` files first, on Play's Android TV track. The banner is the TV launcher's (320 × 180). It carries only the routes
+    // the TV draws (Home's shelves, a video, Search, a channel): every other screen, and the modules only it uses, is left out.
+    "tv": {
+      "banner": "assets/images/tv-banner.png",
+      "routes": ["index", "watch/**", "search/**", "@[username]/(tabs)/watch", "+not-found"],
+    },
     "splash": "#0B0B0F",
     "splashImage": "assets/images/splash-logo.png",
     // Android's Firebase config (push, Bloom's `Notifications`): the build takes the client of `org.mention.app` (and of

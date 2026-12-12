@@ -1,0 +1,45 @@
+// A shelf of a TV's page (Bloom's docs/tv.mdx §6): the TV bundle's alone (`.tv.bloom`), shared by Home and a channel.
+
+import Core
+import MediaParts
+import Profile
+
+/// A landscape card's and a clip's width on a TV's shelf, in points (a 1080p TV is 960 wide: four videos and a peek of the fifth).
+public let TV_VIDEO_CARD = 208.0
+public let TV_CLIP_CARD = 136.0
+/// How many videos a shelf reads.
+public let TV_SHELF_PAGE = 16
+
+/// A shelf: its title, then its cards scrolling sideways, a focus section (its first card where the D-pad first enters it); its skeleton
+/// while it is read, nothing when it has no videos.
+public struct TVShelf: View {
+  public let title: String
+  public let videos: [ProfileVideoEntry]
+  public let loading: Bool
+  public var kind: VideoCardKind = .watch
+  /// The page's first shelf takes the focus as the page is drawn.
+  public var first: Bool = false
+  public let onPlace: (String) -> Void
+
+  func width() -> Double { kind == .clip ? TV_CLIP_CARD : TV_VIDEO_CARD }
+
+  public var body: some View {
+    if loading && videos.isEmpty {
+      MediaShelf(title: title, gap: .md) {
+        for key in 0..<5 { VideoCardSkeleton(kind: kind).frame(width: width()).id(key) }
+      }
+    } else if !videos.isEmpty {
+      MediaShelf(title: title, gap: .md) {
+        for (index, video) in videos.enumerated() {
+          // A clip opens in the TV's player too, the one screen it has for a video.
+          ProfileVideoCard(video: video, onPlace: { path in onPlace(kind == .clip ? watchAddress(video.postId, index: video.index) : path) }, kind: kind)
+            .frame(width: width())
+            .defaultFocus(index == 0)
+            .id(video.postId)
+        }
+      }
+      .focusSection()
+      .defaultFocus(first)
+    }
+  }
+}

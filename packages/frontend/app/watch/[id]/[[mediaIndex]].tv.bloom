@@ -1,8 +1,9 @@
 // A video on a TV (Bloom's docs/tv.mdx §4, §6): the player across the screen, driven by the remote (Bloom's TV player: the centre plays
 // or pauses, left and right seek, down goes into its bar, Back hides the bar and then leaves), and Replies in a panel at its side while
-// it plays. The panel is closed at first: past the end of the player's bar the D-pad reaches its Replies button, which opens it; its
-// close, or Back, folds it again. With the bar hidden, down is the next video (the first of the videos like this one, which autoplay
-// also goes to); up shows the bar. The post, its warning, where the reader stopped and the history are Watch's (`WatchPlayer`).
+// it plays. Replies and the author's channel are the player's own actions, beside play in its bar (down from the picture, then right):
+// Replies opens the panel, whose close, or Back, folds it again; the channel opens the channel's page. With the bar hidden, down is the
+// next video (the first of the videos like this one, which autoplay also goes to); up shows the bar. The post, its warning, where the
+// reader stopped and the history are Watch's (`WatchPlayer`). A link in a reply goes where the TV has a screen: a video, a channel.
 
 import Core
 import Media
@@ -59,6 +60,33 @@ struct WatchVideo: View {
 
   func next() -> ProfileVideoEntry? { related.first }
 
+  /// The player's actions: Replies, then the author's channel.
+  func actions(_ shown: HydratedPost) -> [VideoAction] {
+    let author = shown.user.name.displayName ?? shown.user.username.map { "@\($0)" } ?? String(localized: "tv.author", defaultValue: "Channel")
+    return [
+      VideoAction(label: String(localized: "videos.replies", defaultValue: "Replies"), icon: .chat3),
+      VideoAction(label: author, icon: .accountCircle),
+    ]
+  }
+
+  func act(_ shown: HydratedPost, _ index: Int) {
+    if index == 0 {
+      replies = !replies
+    } else if let handle = shown.user.username {
+      push(href: profileTabAddress(handle, "watch"))
+    }
+  }
+
+  /// A link of a reply, where the TV has a screen for it: a video, a channel (a person's address is their channel); else nowhere.
+  func follow(_ path: String) {
+    if path.hasPrefix("/watch/") {
+      push(href: path)
+    } else if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2)).components(separatedBy: "/").first ?? ""
+      if !handle.isEmpty { push(href: profileTabAddress(handle, "watch")) }
+    }
+  }
+
   var body: some View {
     HStack(alignment: .center, spacing: .none) {
       if let shown = post, let video = watchVideoSource(shown, index: mediaIndex) {
@@ -71,6 +99,8 @@ struct WatchVideo: View {
           upNext: next().map { coming in VideoUpNext(title: coming.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: coming.posterUri) },
           onAutoplayNext: { if let coming = next() { push(href: profileVideoPath(coming)) } },
           onNext: next() == none ? none : { if let coming = next() { push(href: profileVideoPath(coming)) } },
+          actions: actions(shown),
+          onAction: { index in act(shown, index) },
         )
         .grow()
         .shrink(.normal)
@@ -80,8 +110,8 @@ struct WatchVideo: View {
             post: shown,
             title: String(localized: "videos.replies", defaultValue: "Replies"),
             count: postReplyCount(shown),
-            onOpen: { target in push(Route.p(id: target)) },
-            onLink: { path in push(href: path) },
+            onOpen: { _ in },
+            onLink: { path in follow(path) },
             onClose: { replies = false },
             onTime: { seconds in state.seek(shown.id, to: seconds) },
             duration: video.durationSec ?? 0,
@@ -92,16 +122,6 @@ struct WatchVideo: View {
           .focusSection()
           .defaultFocus()
           .onExitCommand { replies = false }
-        } else {
-          VStack(alignment: .center, spacing: .none) {
-            Button(Icon(.chat3))
-              .shape(.circle)
-              .style(.glass)
-              .label(String(localized: "videos.replies", defaultValue: "Replies"))
-              .onPress { replies = true }
-          }
-          .padding(.horizontal, .md)
-          .safeAreaPadding(.right)
         }
       } else if !loaded {
         Skeleton("box").frame(width: .full, height: .full)

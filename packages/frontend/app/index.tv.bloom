@@ -1,7 +1,7 @@
 // Home on a TV (Bloom's docs/tv.mdx §6): Watch's shelves, each a titled row that scrolls sideways under a page that scrolls down, each row
 // a focus section the D-pad enters as one. Continue watching (each card with where the reader stopped) and Following for a signed-in
 // reader, For you (the wide videos), Clips (the tall ones) and one shelf per topic; each on its skeleton while it is read and gone when it
-// has nothing. The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip its reel.
+// has nothing. The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip too (the TV's one player).
 
 import Core
 import Media
@@ -11,11 +11,7 @@ import Routes
 import Session
 import Watch
 
-/// A landscape card's and a clip's width on a TV's shelf, in points (a 1080p TV is 960 wide: four videos and a peek of the fifth).
-let TV_VIDEO_CARD = 208.0
-let TV_CLIP_CARD = 136.0
-/// How many videos a shelf reads, and how many topics have a shelf.
-let TV_SHELF_PAGE = 16
+/// How many topics have a shelf.
 let TV_TOPIC_SHELVES = 6
 
 struct Home: View {
@@ -120,39 +116,6 @@ struct Home: View {
       await readWatched()
     }
     .onScreenFocus { if session.signedIn { Task { await readWatched() } } }
-  }
-}
-
-/// A shelf: its title, then its cards scrolling sideways, a focus section (its first card where the D-pad first enters it); its skeleton
-/// while it is read, nothing when it has no videos.
-private struct TVShelf: View {
-  let title: String
-  let videos: [ProfileVideoEntry]
-  let loading: Bool
-  var kind: VideoCardKind = .watch
-  /// The page's first shelf takes the focus as the page is drawn.
-  var first: Bool = false
-  let onPlace: (String) -> Void
-
-  func width() -> Double { kind == .clip ? TV_CLIP_CARD : TV_VIDEO_CARD }
-
-  var body: some View {
-    if loading && videos.isEmpty {
-      MediaShelf(title: title, gap: .md) {
-        for key in 0..<5 { VideoCardSkeleton(kind: kind).frame(width: width()).id(key) }
-      }
-    } else if !videos.isEmpty {
-      MediaShelf(title: title, gap: .md) {
-        for (index, video) in videos.enumerated() {
-          ProfileVideoCard(video: video, onPlace: onPlace, kind: kind)
-            .frame(width: width())
-            .defaultFocus(index == 0)
-            .id(video.postId)
-        }
-      }
-      .focusSection()
-      .defaultFocus(first)
-    }
   }
 }
 
