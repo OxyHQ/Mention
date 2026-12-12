@@ -348,8 +348,10 @@ and the Cloudflare `/p/*` cache rule leaves ActivityPub requests out
 
 ## Remote media
 
-Federated media remains stored as its original remote URL. Browser and native
-clients use the backend's guarded media routes:
+Synced media is copied into Oxy at ingestion, like native media
+([details](./federation-behaviors.md#synced-media-is-native-media-remotepostmediats)).
+An item not copied yet keeps its original remote URL, which browser and native
+clients reach through the backend's guarded media routes:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -360,10 +362,7 @@ clients use the backend's guarded media routes:
 Upstream requests use DNS pinning, private-address denial, redirect
 revalidation, content-type checks, byte limits, stream abort, and timeouts.
 SVG is rejected. Frequently used remote media can be cached in Oxy object
-storage when the cache-write feature is enabled. With
-`FEDERATION_UNREQUESTED_MEDIA=enforce`, the media of posts nobody asked for is
-served from its origin and never copied
-([details](./federation-behaviors.md#media-of-posts-nobody-asked-for-originmediats)).
+storage when the cache-write feature is enabled.
 
 ### Federated banners
 

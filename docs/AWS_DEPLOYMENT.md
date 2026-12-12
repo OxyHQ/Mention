@@ -157,12 +157,11 @@ or the remote bytes themselves. When a Cache Rule caches them at the edge,
 federated media Mention stops serving for a policy reason leaves the edge at once,
 on both API hosts (`packages/backend/src/services/media/mediaEdgePurge.ts`):
 
-| Removal                                                                                   | Where                                                         |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| A blocked domain's content purged (the domain, and the off-domain media of its posts)     | `scripts/purgeBlockedDomainContent.ts` (manual and automatic) |
-| The proxy refusing a blocked host (`media_proxy_blocked_host_total`), once a day per host | `routes/media.ts`                                             |
-| A moderation restrict of a post                                                           | `ModerationEnforcementService.ts`                             |
-| An account erased or a channel deleted, batch by batch                                    | `erasePosts.ts`, `channelCascadeQueries.ts`                   |
+| Removal                                                                               | Where                                                         |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A blocked domain's content purged (the domain, and the off-domain media of its posts) | `scripts/purgeBlockedDomainContent.ts` (manual and automatic) |
+| A moderation restrict of a post                                                       | `ModerationEnforcementService.ts`                             |
+| An account erased or a channel deleted, batch by batch                                | `erasePosts.ts`, `channelCascadeQueries.ts`                   |
 
 It purges by cache tag, not by URL. Each response carries `Cache-Tag:
 mention-media-url:<hash of the remote URL>` and `mention-media-host:<host>` for the
@@ -220,7 +219,6 @@ and what to measure.
 | `FEDERATION_IMPORT_QUALITY`        | `shadow`  | `off`, `enforce`    | Changes which screen drops a note, only while discovery admission is `enforce`. A dropped note is imported only if its page is read again.                                                        |
 | `FEDERATION_IMPORT_ADMISSION`      | `shadow`  | `off`, `enforce`    | Posts nobody asked for are dropped, and come in only if read again. A Bluesky mention kept as a link stays one.                                                                                   |
 | `FEDERATION_PROFILE_VIEW_POLICY`   | `shadow`  | `off`, `enforce`    | Signed-out views of remote profiles are served what is stored once the budget is spent. Nothing is removed.                                                                                       |
-| `FEDERATION_UNREQUESTED_MEDIA`     | `off`     | `shadow`, `enforce` | Off: every synced item is copied to Oxy, like native media. Media left at its origin under `enforce` is gone if the origin drops it.                                                              |
 | `FEDERATION_ORIGIN_TOTALS`         | `shadow`  | `off`, `enforce`    | Stores totals read from the origin. Rows already stored stay.                                                                                                                                     |
 | `FEDERATION_ORIGIN_TOTALS_DISPLAY` | `off`     | `on`                | Display only. Needs totals being stored.                                                                                                                                                          |
 | `FEDERATION_ORIGIN_PEOPLE`         | `off`     | `shadow`, `enforce` | Reads from other networks when a list is opened.                                                                                                                                                  |

@@ -25,7 +25,6 @@ import {
 } from '../shared/upstreamPostKey';
 import { absorbTransportCopy, transportCopyFacts } from '../shared/transportCopies';
 import { findRecordedTransportCopies } from '../../db/posts/postTransportCopyRepository';
-import { releaseOriginMedia } from '../shared/originMedia';
 import { toStoredContent } from '../../services/posts/postVariants';
 import {
   linkPreviewKey,
@@ -908,7 +907,6 @@ async function prepareNormalizedPost(
   post: AtprotoNormalizedPost,
   ownerOxyUserId: string,
   did: string,
-  unrequested?: UnrequestedImport,
 ) {
   const media: MediaItem[] = (post.media ?? []).map((item) => ({
     id: item.id,
@@ -930,7 +928,6 @@ async function prepareNormalizedPost(
   const materialized = await materializeFederatedMedia(media, attachments, ownerOxyUserId, {
     activityId: post.activityId,
     actorUri: did,
-    unrequested,
   });
   const links = await resolveThreadAndQuoteLinks(post);
   const content: PostContent = {
@@ -953,9 +950,8 @@ async function createPostFromNormalized(
   ownerOxyUserId: string,
   did: string,
   instanceDomain: string,
-  unrequested: UnrequestedImport | undefined,
 ): Promise<boolean> {
-  const { content, links } = await prepareNormalizedPost(post, ownerOxyUserId, did, unrequested);
+  const { content, links } = await prepareNormalizedPost(post, ownerOxyUserId, did);
 
   try {
     const created = await getPostCreator().create({
@@ -1233,10 +1229,6 @@ async function importPostViewBatch(
     offered.set(uri, { uri, did, view: view as AtprotoPostView });
   }
   const seen = await findPostsByFederatedObjects([...offered.keys()]);
-  // A signed-in person asked for these: what is held of them is asked for now.
-  if (!options.asContext && options.origin === 'requested_profile') {
-    await releaseOriginMedia([...seen.values()].map((post) => post.id));
-  }
 
   let candidates = [...offered.values()];
   // Whether nobody asked for one of the batch's posts: what its mentions answer to.
@@ -1429,7 +1421,6 @@ async function importPostViewBatch(
         entry.oxyUserId,
         entry.did,
         entry.instanceDomain,
-        unrequestedOf(candidate),
       );
       // A creation that failed (or lost the dedup race) is listed, not created.
       imported.push({ uri, post: entry.post, created });

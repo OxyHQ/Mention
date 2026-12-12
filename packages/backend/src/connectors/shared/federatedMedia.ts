@@ -4,14 +4,6 @@ import { recordAccessAndMaybeEnqueue } from '../../services/media/mediaCache/cac
 import { persistRemoteMediaForFederatedOwnerDetailed } from '../../services/media/mediaCache/cacheWorker';
 import { mediaMetadataService } from '../../services/media/MediaMetadataService';
 import { isAbsoluteHttpUrl, getRemoteHost } from './url';
-import {
-  countFederatedMedia,
-  importHostingRule,
-  leaveAtOrigin,
-  mediaHostingRule,
-  type UnrequestedMediaImport,
-} from './originMedia';
-import { config } from '../../config';
 import type { ApMediaType } from '../activitypub/apMedia';
 
 /**
@@ -36,23 +28,16 @@ export type ExtractedMediaAttachment = { type: 'media'; id: string; mediaType: A
  * from both the media list and matching attachments; soft failures keep the
  * original remote URL and queue it for a later cache attempt.
  *
- * With `FEDERATION_UNREQUESTED_MEDIA=enforce`, an item of a post nobody asked
- * for (`unrequested`) may instead stay at its origin, neither downloaded nor
- * queued (`./originMedia`).
+ * Every remote item is copied, whoever asked for the post: synced media is
+ * native media (`docs/federation-behaviors.md`, "Synced media is native media").
  */
 export async function materializeFederatedMedia(
   media: MediaItem[],
   attachments: ExtractedMediaAttachment[],
   ownerOxyUserId: string | null | undefined,
-  context: { activityId?: string; actorUri?: string; unrequested?: UnrequestedMediaImport } = {},
+  context: { activityId?: string; actorUri?: string } = {},
 ): Promise<{ media: MediaItem[]; attachments: ExtractedMediaAttachment[] }> {
   if (media.length === 0) return { media, attachments };
-
-  const mode = config.federation.unrequestedMedia;
-  const importRule =
-    mode !== 'off' && media.some((item) => isAbsoluteHttpUrl(item.id))
-      ? await importHostingRule(context)
-      : undefined;
 
   const idMap = new Map<string, string>();
   const removedRemoteUrls = new Set<string>();
@@ -65,15 +50,7 @@ export async function materializeFederatedMedia(
       continue;
     }
 
-    const rule = mode === 'off' ? undefined : mediaHostingRule(item, importRule);
-    if (mode === 'enforce' && rule === 'unrequested') {
-      countFederatedMedia(rule, item.type, context.unrequested);
-      outputMedia.push(leaveAtOrigin(item));
-      continue;
-    }
-
     if (!ownerOxyUserId) {
-      if (rule) countFederatedMedia(rule, item.type, context.unrequested);
       void recordAccessAndMaybeEnqueue(remoteUrl);
       outputMedia.push(item);
       continue;
@@ -89,10 +66,6 @@ export async function materializeFederatedMedia(
         mediaType: item.type === 'video' ? 'video' : 'image',
       },
     );
-    if (rule) {
-      const copiedBytes = persistedResult.ok ? persistedResult.media.sizeBytes : undefined;
-      countFederatedMedia(rule, item.type, context.unrequested, copiedBytes);
-    }
 
     if (!persistedResult.ok) {
       if (persistedResult.reason === 'owned-elsewhere') {

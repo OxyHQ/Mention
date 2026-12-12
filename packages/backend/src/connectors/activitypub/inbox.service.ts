@@ -42,7 +42,6 @@ import { PostType, PostVisibility } from '@mention/shared-types';
 import { extractApLanguage, extractApLanguages } from './apLanguage';
 import { countImportAdmission } from '../shared/admissionPolicy';
 import { storeRemoteLinkPreviews } from '../shared/linkPreviews';
-import { unrequestedEdit } from '../shared/originMedia';
 import { pollVoteService } from '../../services/posts/PollVoteService';
 import {
   isFediverseSharingEnabled,
@@ -1230,7 +1229,6 @@ export class InboxProcessingService {
         author: { ...editActor, uri: actorUri, oxyUserId: editor },
         importReason: 'inbox_follow',
         ingestPath: 'inbox',
-        unrequestedMedia: unrequestedEdit(existingPost.content.media),
         importQuoted: (uri) => outboxSyncService.ensureQuotedNote(uri),
       });
       if (edited.skip) {
@@ -1258,7 +1256,6 @@ export class InboxProcessingService {
       actorUri,
       identityDomain: identityDomainOfActor(editActor),
       ingestPath: 'update',
-      unrequested: unrequestedEdit(existingPost.content.media),
     });
 
     const derivedType =

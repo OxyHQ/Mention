@@ -63,9 +63,7 @@ import {
   mediaEdgePurgeZoneIds,
   planMediaEdgePurge,
   purgeMediaEdge,
-  resetRefusedMediaEdgePurgeMemory,
   runMediaEdgePurge,
-  scheduleRefusedMediaEdgePurge,
 } from '../../services/media/mediaEdgePurge';
 import {
   mediaHostTag,
@@ -144,7 +142,6 @@ beforeEach(() => {
   mocks.enqueue.mockResolvedValue(true);
   cloudflareAlwaysSucceeds();
   vi.stubGlobal('fetch', fetchMock);
-  resetRefusedMediaEdgePurgeMemory();
   redis.counters.clear();
   redis.fail = false;
 });
@@ -377,41 +374,6 @@ describe('runMediaEdgePurge and the job', () => {
     mocks.token = undefined;
     await runMediaEdgePurge(EARTH_ZONE, ['t'], 'media_moderation');
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('scheduleRefusedMediaEdgePurge', () => {
-  it('purges the refused host once per process and day, deduplicated across the fleet', async () => {
-    scheduleRefusedMediaEdgePurge('https://spam.example/a.jpg', 'https://spam.example/a.jpg');
-    scheduleRefusedMediaEdgePurge('https://spam.example/b.jpg', 'https://spam.example/b.jpg');
-    await vi.waitFor(() => expect(mocks.enqueue).toHaveBeenCalledTimes(2));
-
-    for (const [data, options] of enqueued()) {
-      expect(data).toMatchObject({
-        tags: [mediaHostTag('spam.example')],
-        reason: 'media_domain_block',
-      });
-      expect(options.dedupeKey).toMatch(
-        /^media\|[0-9a-f]{32}\|\d+\|refused\|spam\.example\|\d{4}-\d{2}-\d{2}$/,
-      );
-    }
-  });
-
-  it('also names the asked-for URL when a redirect led to the blocked host', async () => {
-    scheduleRefusedMediaEdgePurge('https://short.example/x', 'https://spam.example/x.jpg');
-    await vi.waitFor(() => expect(mocks.enqueue).toHaveBeenCalled());
-    expect(enqueued()[0][0].tags).toEqual([
-      mediaHostTag('spam.example'),
-      mediaUrlTag('https://short.example/x'),
-    ]);
-  });
-
-  it('never throws', () => {
-    mocks.enqueue.mockRejectedValue(new Error('redis down'));
-    expect(() => scheduleRefusedMediaEdgePurge('::', '::')).not.toThrow();
-    expect(() =>
-      scheduleRefusedMediaEdgePurge('https://spam.example/a', 'https://spam.example/a'),
-    ).not.toThrow();
   });
 });
 
