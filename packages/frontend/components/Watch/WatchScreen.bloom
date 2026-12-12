@@ -140,7 +140,8 @@ public struct WatchScreen: View {
 
   /// The next page of wide videos (`useInfiniteQuery`): appended, each post once.
   func readVideos(first: Bool) async {
-    if !first && (!hasMore || loadingVideos) { return }
+    // Signed out, the videos are their first page (`readsPastFirstPage`): their end is the sign-up call to action.
+    if !first && (!hasMore || loadingVideos || !readsPastFirstPage()) { return }
     loadingVideos = true
     videosFailed = false
     do {
@@ -339,6 +340,8 @@ public struct WatchScreen: View {
           .onPress { Task { await readVideos(first: posts.isEmpty) } }
         }
       }
+      // A signed-out reader's videos end with the sign-up call to action.
+      SignedOutListEnd(shown: !loadingVideos && !empty)
     }
     .padding(.bottom, .xl)
   }

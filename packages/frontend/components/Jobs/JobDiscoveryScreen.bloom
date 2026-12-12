@@ -259,7 +259,8 @@ public struct JobDiscoveryScreen: View {
 
   /// The next page, once, while there is one.
   func loadMore() async {
-    guard let cursor = next, !loadingMore, !loading else { return }
+    // Signed out, the jobs are their first page (`readsPastFirstPage`): their end is the sign-up call to action.
+    guard let cursor = next, !loadingMore, !loading, readsPastFirstPage() else { return }
     loadingMore = true
     let seen = visited + [cursor]
     visited = seen
@@ -411,7 +412,14 @@ public struct JobDiscoveryScreen: View {
     .headerContent(filters())
     .headerFitsContent()
     .onEndReached(next == none ? none : { Task { await loadMore() } }, 0.5)
-    .footerContent(VStack(spacing: .none) { if loadingMore { ListSkeleton(count: 2) } }.padding(.vertical, .lg))
+    .footerContent(
+      VStack(spacing: .none) {
+        if loadingMore { ListSkeleton(count: 2) }
+        // A signed-out reader's jobs end with the sign-up call to action.
+        SignedOutListEnd(shown: !loading && !results.isEmpty)
+      }
+      .padding(.vertical, .lg),
+    )
     .topToolbar(
       TopToolbar(String(localized: "jobs.discovery.title", defaultValue: "Jobs"))
         .presentation(.floating)

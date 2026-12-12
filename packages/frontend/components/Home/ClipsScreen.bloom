@@ -136,6 +136,38 @@ public func clipsStillLoading(loading: Bool, awaitingTarget: Bool, failed: Bool,
   loading || awaitingTarget || (!failed && hasMore)
 }
 
+/// Whether the reel ends with the sign-up call to action as its next page (owner rule, 2026-12-12): a signed-out reader gets the first
+/// batch and no more (the server sends no next page), so once it is read and shows a reel, the page after the last reel invites them
+/// to sign up instead of a next batch.
+public func clipsEndsWithSignUp(reels: Int, signedIn: Bool, loading: Bool) -> Bool {
+  !signedIn && reels > 0 && !loading
+}
+
+/// A page of the reel: a reel, or the sign-up call to action after a signed-out reader's first batch (`clipsEndsWithSignUp`).
+enum ClipsPage: Equatable {
+  case reel(ClipReel)
+  case signUp
+}
+
+/// The call to action's page key: never a post's id.
+let CLIPS_SIGN_UP_PAGE = "\u{0}signUp"
+
+func clipsPageKey(_ page: ClipsPage) -> String {
+  switch page {
+  case let .reel(reel):
+    return reel.id
+  case .signUp:
+    return CLIPS_SIGN_UP_PAGE
+  }
+}
+
+/// The reel's pages: its reels, then the call to action when `signUp`.
+func clipsPages(_ reels: [ClipReel], signUp: Bool) -> [ClipsPage] {
+  var out = reels.map { ClipsPage.reel($0) }
+  if signUp { out.append(ClipsPage.signUp) }
+  return out
+}
+
 /// `toVideoPost`: a post as a reel, none when it carries no playable video. Posts that merely contain a video qualify (a
 /// video among pictures); the first tall one is preferred, or the one at `mediaIndex` of the post's media when it is a video
 /// (the video a feed row's press opened).
@@ -283,7 +315,7 @@ public struct ClipsScreen: View {
   func documentHead(_ list: [ClipReel]) -> DocumentHead {
     // The reel in front, found here rather than in the body: the body reads no `current`, so the page in front changing recomposes the
     // title and the tasks that read it (Bloom's scoped `.documentTitle` and `.task(id:)`), not the whole screen.
-    let id = current ?? list.first?.id
+    let id = current == CLIPS_SIGN_UP_PAGE ? list.last?.id : (current ?? list.first?.id)
     let shown = list.first(where: { $0.id == id })
     // The author as the backend names them (`videoFacts`): the display name, else `@handle`.
     if let reel = shown {
@@ -293,8 +325,12 @@ public struct ClipsScreen: View {
     return DocumentHead()
   }
 
-  /// The reel in front: the one the list settled on, else the first.
-  func front(_ list: [ClipReel]) -> String? { current ?? list.first?.id }
+  /// The reel in front: the one the list settled on, else the first; the last one while the sign-up page is in front (the address and
+  /// the suggestions stay on the clip just watched).
+  func front(_ list: [ClipReel]) -> String? {
+    if current == CLIPS_SIGN_UP_PAGE { return list.last?.id }
+    return current ?? list.first?.id
+  }
 
   /// The title's place: the two feeds as plain labels over the video, the selected one white.
   func tabs() -> View {
@@ -321,7 +357,12 @@ public struct ClipsScreen: View {
 
   /// No reel to show: the skeleton while a read can still bring one (`clipsStillLoading`), else the empty or failed state with "Try again".
   func status() -> View {
-    if clipsStillLoading(loading: model.loading, awaitingTarget: awaitingTarget(), failed: model.failure != none, hasMore: model.hasMore) {
+    if clipsStillLoading(
+      loading: model.loading,
+      awaitingTarget: awaitingTarget(),
+      failed: model.failure != none,
+      hasMore: model.hasMore && readsPastFirstPage(),
+    ) {
       ClipsSkeleton()
     } else {
       EmptyState(
@@ -371,26 +412,32 @@ public struct ClipsScreen: View {
       if list.isEmpty {
         status()
       } else {
-        VirtualList(list, { row in
-          ClipPage(
-            reel: row.item,
-            active: current.map { $0 == row.item.id } ?? (row.index == 0),
-            playbackFeed: playbackFeed(row.item),
-            onReveal: { revealed = revealed.setting(row.item.id, true) },
-            onProfile: { onProfile(row.item.post.user) },
-            onReplies: { replies.open(row.item.post) },
-            onSend: { postSend(row.item.post) { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } } },
-            menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
-            onPrevious: { step(from: row.item.id, by: -1) },
-            onNext: { step(from: row.item.id, by: 1) },
-          )
+        let signUp = clipsEndsWithSignUp(reels: list.count, signedIn: signedIn || MentionSession.shared.resolving, loading: model.loading)
+        VirtualList(clipsPages(list, signUp: signUp), { row in
+          switch row.item {
+          case let .reel(reel):
+            ClipPage(
+              reel: reel,
+              active: current.map { $0 == reel.id } ?? (row.index == 0),
+              playbackFeed: playbackFeed(reel),
+              onReveal: { revealed = revealed.setting(reel.id, true) },
+              onProfile: { onProfile(reel.post.user) },
+              onReplies: { replies.open(reel.post) },
+              onSend: { postSend(reel.post) { if let url = URL(string: postAlloShareLink(reel.id)) { openURL(url) } } },
+              menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
+              onPrevious: { step(from: reel.id, by: -1) },
+              onNext: { step(from: reel.id, by: 1) },
+            )
+          case .signUp:
+            ClipsSignUpPage()
+          }
         })
-        .itemKey { row, _ in row.id }
+        .itemKey { page, _ in clipsPageKey(page) }
         // A reel a page, one per fling; the page in front is `current` (none until the first settles).
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $current)
         .environment(postMenuHandlers, menuHandlers())
-        .onEndReached(feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none, 2)
+        .onEndReached(feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false, signedIn: readsPastFirstPage()) ? loadMore : none, 2)
       }
     }
     .frame(width: .full, height: .full)
@@ -437,7 +484,9 @@ public struct ClipsScreen: View {
     }
     // Pages that held no playable reel: the next one is read while the skeleton shows, never the empty state before the feed's end.
     .task(id: "\(list.isEmpty)|\(model.content.next ?? "")|\(model.loading)") {
-      if list.isEmpty && !awaitingTarget() && !model.loading && model.failure == none && model.hasMore { await model.more(read()) }
+      if list.isEmpty && !awaitingTarget() && !model.loading && model.failure == none && model.hasMore && readsPastFirstPage() {
+        await model.more(read())
+      }
     }
     // A reel's replies over it on a phone; a wide window draws them in the context panel (`ClipsContextPanel`).
     .sheet(
@@ -491,6 +540,17 @@ public struct ClipsScreen: View {
       if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }
       replies.close()
     }
+  }
+}
+
+/// The page after a signed-out reader's first batch: the sign-up call to action (`SignedOutListEnd`), a page of the reel as a reel is,
+/// on the reel's black.
+struct ClipsSignUpPage: View {
+  var body: some View {
+    ZStack { SignedOutListEnd() }
+    .alignment(.center)
+    .frame(width: .full, height: .full)
+    .background(.black)
   }
 }
 

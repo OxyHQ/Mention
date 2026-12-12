@@ -222,7 +222,7 @@ public struct SavedScreen: View {
           onLink: { href in push(href: href) },
           onLongPress: session.signedIn ? { id in moving = id } : none,
         ),
-        onMore: session.signedIn && feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
+        onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false, signedIn: session.signedIn) ? loadMore : none,
         strip: strip(),
         empty: empty(),
         footer: footer(),

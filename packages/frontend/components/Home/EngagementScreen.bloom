@@ -202,13 +202,12 @@ public struct EngagementScreen: View {
       if originStatus == "idle" || originStatus == "ok" { Task { await readOrigin() } }
       return
     }
-    if loading || loadingMore || !hasMore { return }
+    if loading || loadingMore || !hasMore || !readsPastFirstPage() { return }
     guard let cursor = next else { return }
     Task { await read(cursor) }
   }
 
-  /// What a list with no rows draws (`empty()`): the skeleton, the failure with "Try again", or "No likes yet".
-  func empty() -> View {
+  func queryContent() -> View {
     QueryContent(
       loading: loading || (hasOrigin && (originStatus == "idle" || originStatus == "loading")),
       failed: failed,
@@ -228,6 +227,16 @@ public struct EngagementScreen: View {
       } else {
         EmptyState(String(localized: "post.engagement.noReposts", defaultValue: "No reposts yet"))
       }
+    }
+  }
+
+  /// What a list with no rows draws (`empty()`): the skeleton, the failure with "Try again", or "No likes yet". Signed out the list is
+  /// the signed-in reader's (the server answers 401): the sign-up call to action in its place, never "Couldn't load this list".
+  func empty() -> View {
+    if !MentionSession.shared.signedIn && !MentionSession.shared.resolving {
+      SignedOutListEnd()
+    } else {
+      queryContent()
     }
   }
 

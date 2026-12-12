@@ -128,7 +128,7 @@ public struct Feed: View {
       actions: actions,
       feedDescriptor: descriptor.isEmpty ? none : descriptor,
       card: card,
-      onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
+      onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false, signedIn: session.signedIn) ? loadMore : none,
       header: header,
       strip: strip,
       after: after,

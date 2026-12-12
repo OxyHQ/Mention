@@ -26,3 +26,12 @@ test("no reel yet is the skeleton while a read can still bring one, the empty or
   #expect(!clipsStillLoading(loading: false, awaitingTarget: false, failed: false, hasMore: false))
   #expect(!clipsStillLoading(loading: false, awaitingTarget: false, failed: true, hasMore: true))
 }
+
+test("signed out, the page after the first batch's last reel is the sign-up call to action") {
+  #expect(clipsEndsWithSignUp(reels: 12, signedIn: false, loading: false))
+  // Signed in, the reel reads its next batch instead.
+  #expect(!clipsEndsWithSignUp(reels: 12, signedIn: true, loading: false))
+  // Not before a reel is shown, nor while the batch is read.
+  #expect(!clipsEndsWithSignUp(reels: 0, signedIn: false, loading: false))
+  #expect(!clipsEndsWithSignUp(reels: 3, signedIn: false, loading: true))
+}

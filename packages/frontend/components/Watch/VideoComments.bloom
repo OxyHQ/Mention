@@ -211,7 +211,7 @@ public struct VideoComments: View {
             loading: model.loading,
             failed: model.failure != none,
             descriptor: "replies",
-            signedIn: false,
+            signedIn: MentionSession.shared.signedIn,
             loadsOnRequest: true,
           ),
           onLoadMore: { Task { await model.more(read()) } },

@@ -7,6 +7,7 @@
 import Post
 import MentionTypes
 import PendingPosts
+import Session
 
 /// What one page of a feed brings (`FeedPageContent`): its posts (the flat form), the slices that group
 /// them into threads and reposts, the placements of the recommendation cards, and the cursor of the
@@ -156,6 +157,9 @@ public final class FeedModel {
   private var visited: Set<String> = Set()
   /// A cursor already recovered from, so an expired one is recovered from once.
   private var recovered: String? = none
+  /// Whether the next page may be read, asked each time it would be (`readsPastFirstPage`: signed in). Signed out the first page is the
+  /// whole feed, so no next page is ever asked for, whatever a page says.
+  private let pagesPastFirst: () async -> Bool
 
   public init(
     feedType: FeedType? = none,
@@ -164,7 +168,9 @@ public final class FeedModel {
     leadingPostId: String? = none,
     feedKey: String = "",
     pending: PendingPosts? = none,
+    pagesPastFirst: () async -> Bool = { readsPastFirstPage() },
   ) {
+    self.pagesPastFirst = pagesPastFirst
     self.feedType = feedType
     self.currentUserId = currentUserId
     self.blocked = blocked
@@ -264,6 +270,7 @@ public final class FeedModel {
   /// One next page: whether a read was made.
   private func readMore(_ read: FeedPageRead) async -> Bool {
     guard !loading, hasMore, let cursor = content.next, !visited.contains(cursor) else { return false }
+    if !(await pagesPastFirst()) { return false }
     if recovered == cursor { return false }
     let mine = epoch
     visited.insert(cursor)

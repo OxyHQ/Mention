@@ -13,6 +13,7 @@
 import Cards
 import Core
 import Profile
+import Session
 import Trends
 
 /// History days per request.
@@ -147,7 +148,8 @@ public struct ExploreTrending: View {
 
   func loadMore() async {
     let current = page
-    if loadingMore || current >= totalPages { return }
+    // Signed out, the history is its first page (`readsPastFirstPage`): its end is the sign-up call to action.
+    if loadingMore || current >= totalPages || !readsPastFirstPage() { return }
     loadingMore = true
     do {
       let reply = try await client.get(
@@ -264,7 +266,7 @@ public struct ExploreTrending: View {
             }
             .id(section.key)
           }
-          if page < totalPages {
+          if page < totalPages && readsPastFirstPage() {
             if loadingMore {
               VStack {
                 TrendItemRowSkeleton(showBorder: true)
@@ -283,6 +285,8 @@ public struct ExploreTrending: View {
               .padding(.vertical, .md)
             }
           }
+          // A signed-out reader's trends end with the sign-up call to action.
+          SignedOutListEnd()
         }
       }
     }

@@ -124,6 +124,22 @@ export const feedIPRateLimiter = rateLimit({
 });
 
 /**
+ * The feed's two per-IP budgets (10 a second, 50 a minute), for a signed-out
+ * reader of any other list on the public API. The same limiters and the same
+ * stores, so what an address reads of lists and of feeds is one budget, as it is
+ * one reader. A signed-in reader is not held to them here (their feed reads keep
+ * the feed's own). Signed out, every list is its first page
+ * (`signedOutFirstPage.ts`), so this bounds how many first pages one address
+ * reads, not how deep. `req.ip` is the reader behind Cloudflare and the ALB
+ * (`hashedIpKey`), never the edge's own address.
+ */
+export const signedOutListRateLimiters: RequestHandler[] = [feedIPRateLimiter, feedRateLimiter].map(
+  (limiter): RequestHandler =>
+    (req, res, next) =>
+      (req as AuthRequest).user?.id ? next() : limiter(req, res, next),
+);
+
+/**
  * Rate limiter for the AI translation endpoints.
  *
  * These are the only routes where a cheap request buys EXPENSIVE work: a call can

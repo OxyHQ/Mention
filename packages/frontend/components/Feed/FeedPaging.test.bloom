@@ -15,10 +15,15 @@ test("a home timeline's end is worth telling, a profile's is not") {
 }
 
 test("the end asks for the next page by itself unless the feed loads on request or is busy") {
-  #expect(feedCanAutoLoad(hasMore: true, loading: false, loadsOnRequest: false))
-  #expect(!feedCanAutoLoad(hasMore: false, loading: false, loadsOnRequest: false))
-  #expect(!feedCanAutoLoad(hasMore: true, loading: true, loadsOnRequest: false))
-  #expect(!feedCanAutoLoad(hasMore: true, loading: false, loadsOnRequest: true))
+  #expect(feedCanAutoLoad(hasMore: true, loading: false, loadsOnRequest: false, signedIn: true))
+  #expect(!feedCanAutoLoad(hasMore: false, loading: false, loadsOnRequest: false, signedIn: true))
+  #expect(!feedCanAutoLoad(hasMore: true, loading: true, loadsOnRequest: false, signedIn: true))
+  #expect(!feedCanAutoLoad(hasMore: true, loading: false, loadsOnRequest: true, signedIn: true))
+}
+
+test("signed out, the end of a list never asks for a next page, whatever the page said") {
+  #expect(!feedCanAutoLoad(hasMore: true, loading: false, loadsOnRequest: false, signedIn: false))
+  #expect(!feedCanAutoLoad(hasMore: false, loading: false, loadsOnRequest: false, signedIn: false))
 }
 
 test("an empty page is read past a bounded number of times") {
@@ -52,7 +57,15 @@ test("a feed's footer follows what it is doing") {
   #expect(kind(rows: 3, more: true, request: true) == FeedFooterKind.offer)
   // A home timeline read to its end, for someone signed in.
   #expect(kind(rows: 3) == FeedFooterKind.caughtUp)
-  #expect(kind(rows: 3, signedIn: false) == FeedFooterKind.empty)
+  // Signed out, a list's one page ends with the sign-up call to action, whatever it is and whatever the page said; nothing before it.
+  #expect(kind(rows: 3, signedIn: false) == FeedFooterKind.signUp)
+  #expect(kind(rows: 3, more: true, signedIn: false) == FeedFooterKind.signUp)
+  #expect(kind(rows: 3, more: true, failed: true, signedIn: false) == FeedFooterKind.signUp)
+  #expect(kind(rows: 3, more: true, signedIn: false, request: true) == FeedFooterKind.signUp)
+  #expect(kind(rows: 3, signedIn: false, descriptor: "author|u1|posts") == FeedFooterKind.signUp)
+  #expect(kind(rows: 3, signedIn: false, descriptor: "replies") == FeedFooterKind.signUp)
+  #expect(kind(rows: 3, more: true, loading: true, signedIn: false) == FeedFooterKind.empty)
+  #expect(kind(rows: 0, signedIn: false) == FeedFooterKind.empty)
   #expect(kind(rows: 3, descriptor: "author|u1|posts") == FeedFooterKind.empty)
   #expect(kind(rows: 3, more: true) == FeedFooterKind.empty)
 }
