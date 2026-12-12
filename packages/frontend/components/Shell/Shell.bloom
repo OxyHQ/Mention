@@ -705,6 +705,8 @@ public struct MentionShell: View {
             more: { panel in ColumnFeedSwitches(deck: deck, panel: panel) },
             colors: deckColors(),
           )
+          // Each column's colour as the server solved it when the workspace was saved: drawn on its first frame.
+          .colorPalette(shell.deckPalettes)
         } placeholder: { DeckLeadingPlaceholder() }
       } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),

@@ -13,6 +13,11 @@ export interface DeckPanelState {
   resizable: boolean;
   appearance: 'solid' | 'plain';
   colorPreset?: string;
+  /**
+   * The palette of `colorPreset`, solved by the server when the workspace is saved (`@oxy.so/bloom-language/paint-engine`). Held in
+   * the stored workspace only: a response lifts every panel's into `palettes`, and a client never sends one.
+   */
+  colorPalette?: Record<string, unknown>;
   liveUpdates?: boolean;
   pauseWhileReading?: boolean;
   navigation?: { entries: DeckRoute[]; index: number };
@@ -29,6 +34,8 @@ export interface DeckWorkspaceState {
 export interface DeckWorkspaceResponse {
   revision: number;
   state: DeckWorkspaceState | null;
+  /** The palettes of the panels' colours (Bloom's `.colorPalette`), so the Deck draws each column's colour on its first frame. */
+  palettes?: Record<string, unknown>[];
 }
 /** A 409 returns DeckWorkspaceResponse with the latest server revision/state. */
 export interface DeckWorkspaceUpdate {

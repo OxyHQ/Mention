@@ -98,6 +98,7 @@ public struct ProfilePreview: View {
     // The card wears the person's own colour (`resolveProfileColor`).
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
+    .colorPalette(user?.colorPalette)
     .task(id: key) {
       // A person that is not there, or an outage, leaves the card as it is.
       var shown: ProfileUser? = none

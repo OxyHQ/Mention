@@ -110,6 +110,16 @@ public final class MentionSession {
     return out
   }
 
+  /// The palettes of the account's colour and its theme's, as Oxy solved them where they were saved (`colorPalette`, `themePalette` of
+  /// `GET /users/me`): the app is drawn in its colour on its first frame (Bloom's `.colorPalette`).
+  public var accountPalettes: [JSONValue] {
+    guard let user = account.user else { return [] }
+    var palettes: [JSONValue] = []
+    if let own = user.raw.object?["colorPalette"] { palettes.append(own) }
+    if let theme = user.raw.object?["themePalette"] { palettes.append(theme) }
+    return palettes
+  }
+
   /// The account's colour as it stores it (oxy's `resolveAccountColor`: `color`, else `themePreference.colorPreset`), once read.
   public var accountColor: String? {
     guard let user = account.user else { return none }

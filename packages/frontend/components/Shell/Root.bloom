@@ -184,6 +184,7 @@ public struct MentionRoot: View {
     // Mention's colour (`useAccountThemeSync`): the account's own once it is read, when the reader may wear it, else the one last worn, else
     // `APP_DEFAULT_COLOR_PRESET` (`lib/colorEntitlement.ts`).
     .colorPreset(session.colorPreset)
+    .colorPalette(session.accountPalettes)
     .colorScope(appearance.scheme)
     .haptics(preferences.haptics)
     // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with `AskAlia.shared.ask()`, the

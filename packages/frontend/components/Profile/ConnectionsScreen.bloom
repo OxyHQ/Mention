@@ -335,6 +335,7 @@ public struct ConnectionsScreen: View {
     // The account's own colour, as its profile wears it (`ProfileShell`'s `resolveProfileColor`, the connections screen's `colorPreset` / `seed`).
     .colorPreset(profilePreset(account?.color))
     .seed(profileSeed(account?.color))
+    .colorPalette(account?.colorPalette)
     .task(id: username) { await readAccount() }
   }
 }

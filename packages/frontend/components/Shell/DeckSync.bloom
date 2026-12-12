@@ -17,6 +17,8 @@ struct SyncRecord: Codable, Equatable {
   /// The account's copy at `revision`, as the JSON the wire holds; none before the account was read.
   var base: String? = none
   var dirty: Bool = false
+  /// The palettes of the columns' colours the account answered with last (`WireResponse.palettes`): the Deck has them from the first frame.
+  var palettes: [JSONValue]? = none
 }
 
 public final class DeckSync {
@@ -58,6 +60,7 @@ public final class DeckSync {
     deck = state
     client = http
     record = store.value(SyncRecord.self, for: next) ?? SyncRecord()
+    ShellState.shared.deckPalettes = record.palettes ?? []
     settled = none
     loaded = false
     retries = 0
@@ -159,6 +162,10 @@ public final class DeckSync {
     }
     record.revision = remote.revision
     record.base = remoteState.map { s in JSON.encode(WireWorkspace.self, s) }
+    if let palettes = remote.palettes {
+      record.palettes = palettes
+      ShellState.shared.deckPalettes = palettes
+    }
     record.dirty = deckStaysDirty(wasDirty: wasDirty, sent: sent != none, remote: remoteState, next: next)
     settled = local()
     keep()
