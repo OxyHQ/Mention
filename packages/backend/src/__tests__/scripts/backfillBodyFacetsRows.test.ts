@@ -15,7 +15,7 @@ import { posts } from '../../db/schema/posts';
 import { postContentVariants } from '../../db/schema/postContent';
 import { insertPostRecord } from '../../db/posts/postRepository';
 import { variantBodyColumns } from '../../db/posts/variantBody';
-import { backfillBodyFacets } from '../../scripts/backfillBodyFacets';
+import { backfillBodyFacets, bodyFacetsDryRunConcern } from '../../scripts/backfillBodyFacets';
 
 let db: Database;
 const AUTHOR = 'oxy-body-facets-backfill-author';
@@ -131,6 +131,21 @@ describe('backfillBodyFacets', () => {
     const second = await backfillBodyFacets({ dryRun: false });
     expect(second.scanned).toBe(0);
     expect(second.filled).toBe(0);
+  });
+
+  it('tells an expected has_links loss (a mention kept as its source link) from a missed link', async () => {
+    const mention = await seed('[@@alice@example.social](https://example.social/@alice) hi');
+    const missed = await seed('see HTTP:/broken but https://example.test/a was here');
+    await asBefore(mention, true);
+    await asBefore(missed, false);
+
+    const preview = await backfillBodyFacets({ dryRun: true, postIds: [mention, missed] });
+    expect(preview.hasLinksToFalse).toBe(1);
+    expect(preview.toFalseUnexplained).toBe(0);
+    expect(bodyFacetsDryRunConcern(preview)).toBeNull();
+    expect(
+      bodyFacetsDryRunConcern({ ...preview, scanned: 1000, toFalseUnexplained: 101 }),
+    ).toContain('101 posts would lose has_links');
   });
 
   it('stops at its deadline and resumes after the last id it finished', async () => {

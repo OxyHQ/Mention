@@ -7,10 +7,12 @@
  * can move to Clarity with every card there. It uses the same push (`syncClarityObservations` is per post; this is
  * per card, with the same request), so the two cannot disagree on what a card is.
  *
- * GENTLE AND RESUMABLE. Cards are paged by id (`--after-id`); `--max-seconds` stops a run between batches with
- * `resumeAfterId` and exit 75 (work left, not a crash). Clarity's crawl queue is shared, but an observation never
- * enqueues a crawl: it is a row read by id. The shared backfill guard paces batches.
- *
+ * ONE RUN, ACROSS NIGHTS. Batches run only inside the shared guard's off-peak UTC window and sleep outside it, so one
+ * run started at any hour works through the cards over as many nights as it takes. An applied run records where it
+ * got to after every batch (`admin_script_cursors`, scope `cards`) and resumes there when started again; one that
+ * finished with every card taken says so and does nothing. `--dry-run-first` (with a write run) counts first, under
+ * the same window. An observation never enqueues a Clarity crawl: it is a row read by id.
+
  * SAFETY:
  *  1. `--dry-run` defaults to true: it counts the cards it would push, by network, and writes nothing anywhere.
  *  2. A write run needs `--confirm=backfillClarityObservations` (`assertAdminMutationAllowed`).
@@ -18,9 +20,10 @@
  *     meanwhile keeps NULL and its new self was pushed by its own write.
  *  4. Idempotent: Clarity answers the same id for the same post and URL, and a filled card leaves the candidate set.
  *
- * Runnable as an ECS one-shot (`run-clarity-observations-backfill.yml`, dry run first):
- *   bun packages/backend/dist/src/scripts/backfillClarityObservations.js --max-seconds=3000
- *   bun packages/backend/dist/src/scripts/backfillClarityObservations.js --max-seconds=3000 --dry-run=false \
+ * Runnable as an ECS one-shot (`run-clarity-observations-backfill.yml`, which launches it and returns; its `report`
+ * mode reads the task's progress):
+ *   bun packages/backend/dist/src/scripts/backfillClarityObservations.js
+ *   bun packages/backend/dist/src/scripts/backfillClarityObservations.js --dry-run=false --dry-run-first=true \
  *     --confirm=backfillClarityObservations
  */
 
@@ -42,6 +45,7 @@ import {
   EXIT_BACKFILL_STOPPED,
   fixedPauseThrottle,
 } from './lib/backfillThrottle';
+import { readAdminScriptCursor, recordAdminScriptCursor } from './lib/adminScriptCursor';
 import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'backfillClarityObservations';
@@ -92,6 +96,8 @@ export async function backfillClarityObservations(
     client?: ObservationClient;
     /** Only these posts' cards (the suites); every post when absent. */
     postIds?: readonly string[];
+    /** Called after each batch with the last id finished and the cards reached so far (the resume cursor). */
+    onBatch?: (cursor: string, scanned: number) => Promise<unknown>;
   } = {},
 ): Promise<ClarityObservationsBackfillResult> {
   const dryRun = opts.dryRun ?? true;
@@ -165,13 +171,27 @@ export async function backfillClarityObservations(
         });
       }
     }
+    if (opts.onBatch) await opts.onBatch(cursor, result.scanned);
   }
   return result;
 }
 
+/** Where an applied run has got to (`admin_script_cursors`), so a stopped or dead run resumes there. */
+const CURSOR_SCOPE = 'cards';
+
 async function main(): Promise<void> {
-  const args = parseScriptArgs(['dry-run', 'after-id', 'max-seconds', ...BACKFILL_THROTTLE_ARGS]);
+  const args = parseScriptArgs([
+    'dry-run',
+    'dry-run-first',
+    'after-id',
+    'max-seconds',
+    ...BACKFILL_THROTTLE_ARGS,
+  ]);
   const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const dryRunFirst = booleanArg('dry-run-first', args['dry-run-first'], false);
+  if (dryRunFirst && dryRun) {
+    throw new Error('--dry-run-first goes with a write run (--dry-run=false)');
+  }
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const maxSeconds = Number(args['max-seconds'] ?? '0');
   if (!Number.isFinite(maxSeconds) || maxSeconds < 0) {
@@ -180,15 +200,55 @@ async function main(): Promise<void> {
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();
   const startedAt = Date.now();
-  logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, afterId: args['after-id'], maxSeconds });
+  const deadline = maxSeconds > 0 ? startedAt + maxSeconds * 1000 : undefined;
+  logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, dryRunFirst, maxSeconds });
+
+  if (dryRun) {
+    const result = await backfillClarityObservations({
+      dryRun: true,
+      afterId: args['after-id'] || undefined,
+      throttle,
+      deadline,
+    });
+    logger.info(`[${SCRIPT_NAME}] dry run complete`, {
+      ...result,
+      elapsedSec: Math.round((Date.now() - startedAt) / 1000),
+    });
+    if (result.stopped) process.exitCode = EXIT_BACKFILL_STOPPED;
+    return;
+  }
+
+  const recorded = await readAdminScriptCursor(SCRIPT_NAME, CURSOR_SCOPE);
+  if (recorded?.completedAt && !args['after-id']) {
+    logger.info(`[${SCRIPT_NAME}] already complete`, { completedAt: recorded.completedAt });
+    return;
+  }
+  if (dryRunFirst && !recorded) {
+    // The counts, by network, before the first push; an observation is a row read by id, so any count is sane.
+    const preview = await backfillClarityObservations({ dryRun: true, throttle, deadline });
+    logger.info(`[${SCRIPT_NAME}] dry run complete`, preview);
+    if (preview.stopped) {
+      process.exitCode = EXIT_BACKFILL_STOPPED;
+      return;
+    }
+  }
+  const previously = recorded?.scanned ?? 0;
   const result = await backfillClarityObservations({
-    dryRun,
-    afterId: args['after-id'] || undefined,
+    dryRun: false,
+    afterId: args['after-id'] || recorded?.cursor || undefined,
     throttle,
-    deadline: maxSeconds > 0 ? startedAt + maxSeconds * 1000 : undefined,
+    deadline,
+    onBatch: (cursor, scanned) =>
+      recordAdminScriptCursor(SCRIPT_NAME, CURSOR_SCOPE, { cursor, scanned: previously + scanned }),
   });
+  if (!result.stopped) {
+    await recordAdminScriptCursor(SCRIPT_NAME, CURSOR_SCOPE, {
+      cursor: result.resumeAfterId,
+      scanned: previously + result.scanned,
+      completed: result.failed === 0,
+    });
+  }
   logger.info(`[${SCRIPT_NAME}] complete`, {
-    dryRun,
     ...result,
     elapsedSec: Math.round((Date.now() - startedAt) / 1000),
   });
