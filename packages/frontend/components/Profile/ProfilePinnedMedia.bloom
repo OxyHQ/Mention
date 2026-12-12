@@ -30,11 +30,11 @@ public func viewerPinnedMedia(_ document: [String: JSONValue]) -> ProfilePinnedM
 }
 
 /// The preview's play and pause disc (`SongPreviewButton`, `md`: 36 points): Bloom's Button, solid in the accent and round, its own
-/// spinner while it loads.
-struct ProfileSongButton: View {
-  let playing: Bool
-  let loading: Bool
-  let onPress: () -> Void
+/// spinner while it loads. Settings → Edit profile's pinned song row wears it too.
+public struct ProfileSongButton: View {
+  public let playing: Bool
+  public let loading: Bool
+  public let onPress: () -> Void
 
   var body: some View {
     Button(Icon(playing ? .pauseFill : .playFill).size(.sm))

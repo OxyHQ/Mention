@@ -146,18 +146,21 @@ struct PinnedMediaRow: View {
 }
 
 /// The one song preview the picker plays (`useProfileSongPreview`'s coordinator): its player, the song's id, and whether it was asked to
-/// play and has not started (its disc spins). A model, so the sheet's end stops what plays now.
+/// play and has not started (its disc spins). A model, so the sheet's end stops what plays now. Settings → Edit profile's pinned song
+/// plays its preview through one too.
 @Observable
-final class PinnedMediaPreview {
-  private(set) var player: VideoPlayer? = none
-  private(set) var playingId: String? = none
-  private(set) var starting: Bool = false
+public final class PinnedMediaPreview {
+  public private(set) var player: VideoPlayer? = none
+  public private(set) var playingId: String? = none
+  public private(set) var starting: Bool = false
 
-  func playing(_ id: String) -> Bool { playingId == id && (player?.isPlaying ?? false) }
-  func loading(_ id: String) -> Bool { playingId == id && starting }
+  public init() {}
+
+  public func playing(_ id: String) -> Bool { playingId == id && (player?.isPlaying ?? false) }
+  public func loading(_ id: String) -> Bool { playingId == id && starting }
 
   /// Plays `id`'s clip, or stops it when it is the one playing; any other stops first.
-  func toggle(_ id: String, _ source: String?) {
+  public func toggle(_ id: String, _ source: String?) {
     let same = playingId == id
     stop()
     if same { return }
@@ -170,7 +173,7 @@ final class PinnedMediaPreview {
   }
 
   /// The player started (its disc stops spinning) or stopped; stopped by itself (its 30 seconds ran out), nothing is left playing.
-  func changed(_ now: Bool) {
+  public func changed(_ now: Bool) {
     if now {
       starting = false
     } else if !starting {
@@ -178,7 +181,7 @@ final class PinnedMediaPreview {
     }
   }
 
-  func stop() {
+  public func stop() {
     player?.pause()
     player = none
     playingId = none
