@@ -168,7 +168,7 @@ public final class ViewerSettings {
   }
 
   /// `updateField` with a string (`profileHeaderImage`: the banner's file id, `""` removing it).
-  public func updateField(_ key: String, text: String) async throws {
+  public func updateText(_ key: String, _ text: String) async throws {
     try await updateField(key, String.encode(text))
   }
 

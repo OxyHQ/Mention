@@ -61,11 +61,11 @@ func bioEdited() async -> (String?, String?, String?, String?, Int?, String?, St
   return (
     before,
     shown?.bio,
-    store.user(handle: "nate")?.bio,
+    store.userByHandle("nate")?.bio,
     shown?.name?.displayName,
     shown?._count?.followers,
     shown?.avatar,
-    store.user(handle: "NATE")?.updatedAt,
+    store.userByHandle("NATE")?.updatedAt,
   )
 }
 
@@ -159,7 +159,7 @@ func headerSaved(_ wire: StoreSettingsWire) async -> (String, String?, String?, 
   let account = StoreAccount()
   let store = ownProfileStore(account, settings: settings)
   store.hold(storeProfile("me", "nate", bio: "hi", updatedAt: "2026-12-12T10:00:00.000Z"))
-  store.hold(design: storeDesign("me", header: "banner-1"))
+  store.holdDesign(storeDesign("me", header: "banner-1"))
   settings.paint("privacy", ["profileVisibility": String.encode("public")])
   settings.send = { _ in
     // Settings' row and the profile's header (and its hover card) while the save is on the wire.
@@ -168,7 +168,7 @@ func headerSaved(_ wire: StoreSettingsWire) async -> (String, String?, String?, 
     return try! JSON.parse(wire.answer)
   }
   var threw = false
-  do { try await settings.updateField("profileHeaderImage", text: "banner-2") } catch { threw = true }
+  do { try await settings.updateText("profileHeaderImage", "banner-2") } catch { threw = true }
   return (
     wire.drawnDuring.joined(separator: ","),
     settings.document["profileHeaderImage"]?.string,
@@ -233,7 +233,7 @@ test("a renamed account is shown under its new handle, the read's counts kept") 
 func channelLayoutPainted() async -> (String?, String?, Bool) {
   let store = ProfileStore()
   store.ownSource = { ProfileOwnSource(id: "me") }
-  store.hold(design: storeDesign("channel-1", header: ""))
+  store.holdDesign(storeDesign("channel-1", header: ""))
   store.paint(layout: "publication", for: "channel-1")
   let chosen = store.design("channel-1")?.profileLayout
   store.paint(layout: none, for: "channel-1")

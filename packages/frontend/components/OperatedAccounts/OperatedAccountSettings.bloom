@@ -79,32 +79,34 @@ struct ChannelProfileLayoutSettings: View {
     read = true
   }
 
-  /// The choice through Bloom's `Mutation`: drawn here and on the channel's page at once (`ProfileStore`), the layout the server
-  /// answers in its place, and the one before put back everywhere with a toast when the save is refused.
+  /// The layout before put back here and on the channel's page (none: its default).
+  func restore(_ value: String?) {
+    layout = value
+    ProfileStore.shared.paint(layout: value, for: accountId)
+  }
+
+  /// `value` drawn here and on the channel's page (`ProfileStore`).
+  func show(_ value: String) { restore(value) }
+
+  /// The layout the server keeps once `value` is saved.
+  @MainActor
+  func send(_ value: String) async throws -> String {
+    let request = operatedProfileLayoutRequest(accountId, value)
+    let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+    return operatedProfileLayout(try? response.json()) ?? value
+  }
+
+  /// The choice through Bloom's `Mutation`: drawn here and on the channel's page at once, the layout the server answers in its
+  /// place, and the one before put back everywhere with a toast when the save is refused.
   func save(_ value: String) {
     let previous = layout
-    let id = accountId
-    let profiles = ProfileStore.shared
-    let call = Mutation<String, String>(
+    let call = Mutation(
       key: ["operated-profile-layout"],
       failure: String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."),
-      optimistic: { _, chosen in
-        layout = chosen
-        profiles.paint(layout: chosen, for: id)
-      },
-      reconcile: { _, saved, _ in
-        layout = saved
-        profiles.paint(layout: saved, for: id)
-      },
-      rollback: { _, _, _ in
-        layout = previous
-        profiles.paint(layout: previous, for: id)
-      },
-    ) { (chosen: String) in
-      let request = operatedProfileLayoutRequest(id, chosen)
-      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
-      return operatedProfileLayout(try? response.json()) ?? chosen
-    }
+      optimistic: { _, chosen in show(chosen) },
+      reconcile: { _, saved, _ in show(saved) },
+      rollback: { _, _, _ in restore(previous) },
+    ) { (chosen: String) in try await send(chosen) }
     saving = true
     Task {
       _ = await call.run(value)
