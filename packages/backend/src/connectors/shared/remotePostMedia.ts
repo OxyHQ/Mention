@@ -16,6 +16,7 @@
 
 import type { MediaItem } from '@mention/shared-types';
 import { extractApMedia } from '../activitypub/helpers';
+import { fittingBridgedXVideo } from '../activitypub/xVideo';
 import { fetchActivityPubDocument } from '../originEngagement/fetch';
 import { getRemoteHost, isAbsoluteHttpUrl } from './url';
 import { hasUrlExpired } from './urlExpiry';
@@ -155,6 +156,11 @@ export async function copyPostMediaToOxy(
     const expired = hasUrlExpired(item.id, now());
     if (!expired) {
       result = await persist(item.id, item);
+      if (!result.ok && result.reason === 'too-large') {
+        // A bridged tweet's X video over the copy's cap: X's best rendition that fits.
+        const smaller = await fittingBridgedXVideo(owner.activityId, item.id);
+        if (smaller) return persist(smaller, item);
+      }
       if (result.ok || result.reason === 'budget-spent' || !originRefused(result)) return result;
     }
     const fresh = await readOrigin();

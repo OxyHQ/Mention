@@ -10,6 +10,7 @@ const deps = vi.hoisted(() => ({
   discard: vi.fn(),
   enrich: vi.fn(),
   showing: vi.fn(),
+  xRendition: vi.fn(),
 }));
 
 vi.mock('../../db/posts/postRepository', () => ({ loadPostRecord: deps.loadPost }));
@@ -35,6 +36,9 @@ vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
 }));
 vi.mock('../../services/media/mediaMetadataEnrichJob', () => ({
   enqueueMediaMetadataEnrich: deps.enrich,
+}));
+vi.mock('../../connectors/activitypub/xVideo', () => ({
+  fittingBridgedXVideo: deps.xRendition,
 }));
 vi.mock('../../connectors/originEngagement/fetch', () => ({
   fetchActivityPubDocument: deps.fetchObject,
@@ -200,6 +204,38 @@ describe('copying a synced post’s media into Oxy', () => {
 
     expect(await copyPostMediaToOxy('post', () => NOW)).toMatchObject({ items: ['deferred'] });
     expect(deps.discard).toHaveBeenCalledWith(['orphan']);
+  });
+
+  it('copies X’s best rendition that fits when the bridged X video is too large', async () => {
+    const note = 'https://bird.makeup/users/brivael/statuses/2131517208438153349';
+    const huge = 'https://video.twimg.com/amplify_video/1/vid/avc1/3840x2160/a.mp4';
+    const fits = 'https://video.twimg.com/amplify_video/1/vid/avc1/1920x1080/b.mp4?tag=29';
+    deps.owner.mockResolvedValue({ ...owner, activityId: note });
+    deps.loadPost.mockResolvedValue(post([{ id: huge, type: 'video' }]));
+    deps.persist
+      .mockResolvedValueOnce({ ok: false, reason: 'too-large', permanent: false })
+      .mockResolvedValueOnce(file('fits'));
+    deps.xRendition.mockResolvedValue(fits);
+
+    expect(await copyPostMediaToOxy('post', () => NOW)).toMatchObject({ items: ['copied'] });
+    expect(deps.xRendition).toHaveBeenCalledWith(note, huge);
+    expect(deps.persist.mock.calls.map(([url]) => url)).toEqual([huge, fits]);
+    // The stored item (the bridge's address) is the one that becomes the file.
+    expect(deps.replace).toHaveBeenCalledWith(
+      'post',
+      huge,
+      file('fits').media,
+      expect.any(Function),
+    );
+  });
+
+  it('leaves a too-large video with no smaller rendition for a later pass', async () => {
+    deps.loadPost.mockResolvedValue(post([{ id: 'https://media.example/a.mp4', type: 'video' }]));
+    deps.persist.mockResolvedValue({ ok: false, reason: 'too-large', permanent: false });
+    deps.xRendition.mockResolvedValue(undefined);
+
+    expect(await copyPostMediaToOxy('post', () => NOW)).toMatchObject({ items: ['deferred'] });
+    expect(deps.persist).toHaveBeenCalledTimes(1);
   });
 
   it('copies nothing for a post with no federated author account', async () => {

@@ -38,6 +38,7 @@ import {
   contentTypeFamilyFromString,
   isAllowedMediaType,
   isHlsManifestType,
+  isSeekableMediaType,
 } from '../services/media/mediaCache/mediaTypes';
 import { cachedMediaCdnUrl, isMediaCacheEnabled } from '../services/media/mediaCache/oxyMediaStore';
 import {
@@ -1000,11 +1001,22 @@ router.get(
       return;
     }
 
-    // Reject over-large declared bodies up front (streamed bytes are also capped).
-    // The upstream answered fine (200/206) — this is OUR policy rejecting an
-    // oversized body, so it is 413 Payload Too Large, not a 502 gateway error.
+    // Reject an over-large declared picture up front (streamed bytes are also
+    // capped). The upstream answered fine (200/206) — this is OUR policy
+    // rejecting an oversized body, so it is 413 Payload Too Large, not a 502.
+    //
+    // Never a video or a sound: a player reads them in pieces, and its first
+    // request (`Range: bytes=0-` in a browser, none at all in Android's player)
+    // declares the whole file. Refused, a remote video over the cap played
+    // nowhere ("Video unavailable": a 631 MB 4K video from X); relayed, each
+    // response still stops at the stream cap and the deadline below, and the
+    // player asks for the rest from where it stopped.
     const declaredLength = Number(response.headers['content-length']);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_CONTENT_BYTES) {
+    if (
+      Number.isFinite(declaredLength) &&
+      declaredLength > MAX_CONTENT_BYTES &&
+      !isSeekableMediaType(family)
+    ) {
       response.destroy();
       logger.warn('[MediaProxy] Upstream body exceeds cap', { declaredLength });
       res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Upstream media too large' });
