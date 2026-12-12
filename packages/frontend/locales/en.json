@@ -4903,6 +4903,18 @@
     "supply": "Circulating supply",
     "liquidity": "Liquidity",
     "volume24h": "24h volume",
-    "source": "Data from the FairCoin Explorer"
+    "source": "Data from the FairCoin Explorer",
+    "getFair": "Get FAIR",
+    "chartLabel": "FairCoin price chart",
+    "range": {
+      "day": "1D",
+      "week": "1W",
+      "month": "1M",
+      "year": "1Y",
+      "all": "ALL"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Change period"
   }
 }

@@ -5122,6 +5122,18 @@
     "supply": "المعروض المتداول",
     "liquidity": "السيولة",
     "volume24h": "حجم التداول خلال 24 ساعة",
-    "source": "بيانات من مستكشف FairCoin"
+    "source": "بيانات من مستكشف FairCoin",
+    "getFair": "احصل على FAIR",
+    "chartLabel": "مخطط سعر FairCoin",
+    "range": {
+      "day": "1ي",
+      "week": "1أ",
+      "month": "1ش",
+      "year": "1س",
+      "all": "الكل"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "تغيير الفترة"
   }
 }

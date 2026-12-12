@@ -4903,6 +4903,18 @@
     "supply": "প্রচলিত সরবরাহ",
     "liquidity": "তারল্য",
     "volume24h": "২৪ ঘণ্টার ভলিউম",
-    "source": "FairCoin এক্সপ্লোরার থেকে তথ্য"
+    "source": "FairCoin এক্সপ্লোরার থেকে তথ্য",
+    "getFair": "FAIR নিন",
+    "chartLabel": "FairCoin মূল্যের চার্ট",
+    "range": {
+      "day": "১দি",
+      "week": "১স",
+      "month": "১মা",
+      "year": "১ব",
+      "all": "সব"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "সময়কাল বদলান"
   }
 }

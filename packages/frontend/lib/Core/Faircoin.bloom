@@ -69,3 +69,25 @@ public final class RailWidgets {
     store.setValue(RailWidgetsRecord.self, RailWidgetsRecord(faircoinPrice: on), for: "record")
   }
 }
+
+/// The point `$FAIR`'s chart is scrubbed to (its lazy panel hands it to the page's header): its USD price and the USD price the
+/// range started at, so the header shows that price and its change since; none at rest, when the header shows the market's.
+public struct FaircoinScrub: Equatable {
+  public let usd: Double
+  public let fromUsd: Double
+}
+
+/// A scrubbed point's price in `currency` (the market's EUR rate for euros), as the header writes the market's.
+public func faircoinScrubPriceText(_ scrub: FaircoinScrub, market: FaircoinMarket, currency: String, locale: String) -> String {
+  let rate = currency == "EUR" ? (market.price.EUR ?? market.price.USD) / market.price.USD : 1.0
+  let currencyShown = currency == "EUR" && market.price.EUR != none ? "EUR" : "USD"
+  return (scrub.usd * rate).formatted(fractionDigits: 2...4, currency: currencyShown, locale: locale)
+}
+
+/// A scrubbed point's change since its range began (`+1.5%`), signed as the market's is; none from a price of nothing.
+public func faircoinScrubChangeText(_ scrub: FaircoinScrub, locale: String) -> String? {
+  if scrub.fromUsd <= 0.0 { return none }
+  let change = scrub.usd / scrub.fromUsd - 1.0
+  let text = change.formatted(fractionDigits: 0...2, percent: true, locale: locale)
+  return change > 0.0 ? "+\(text)" : text
+}

@@ -31,8 +31,6 @@ public final class FaircoinLive {
 
   /// The last market read (kept on the device): what a shown view draws.
   public private(set) var market: FaircoinMarket? = none
-  /// Which way the last read moved the dollar price (1 up, -1 down, 0 neither): the way the price's digits roll.
-  public private(set) var direction: Int = 0
   /// Whether the market could not be read and there is none to show.
   public private(set) var failed = false
 
@@ -100,11 +98,8 @@ public final class FaircoinLive {
     }
   }
 
-  /// A market read: shown, its direction from the one before, kept on the device.
+  /// A market read: shown and kept on the device (the price's digits roll the way it moved: `FaircoinPriceText`).
   public func apply(_ next: FaircoinMarket) {
-    if let before = market {
-      direction = next.price.USD > before.price.USD ? 1 : next.price.USD < before.price.USD ? -1 : 0
-    }
     market = next
     failed = false
     store?.setValue(FaircoinMarket.self, next, for: "market")

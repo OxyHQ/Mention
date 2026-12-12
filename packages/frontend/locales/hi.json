@@ -4903,6 +4903,18 @@
     "supply": "परिसंचारी आपूर्ति",
     "liquidity": "तरलता",
     "volume24h": "24 घंटे का वॉल्यूम",
-    "source": "FairCoin एक्सप्लोरर से डेटा"
+    "source": "FairCoin एक्सप्लोरर से डेटा",
+    "getFair": "FAIR पाएं",
+    "chartLabel": "FairCoin मूल्य चार्ट",
+    "range": {
+      "day": "1दि",
+      "week": "1स",
+      "month": "1म",
+      "year": "1व",
+      "all": "सभी"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "अवधि बदलें"
   }
 }

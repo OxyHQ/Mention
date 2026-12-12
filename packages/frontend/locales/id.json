@@ -4903,6 +4903,18 @@
     "supply": "Pasokan beredar",
     "liquidity": "Likuiditas",
     "volume24h": "Volume 24 jam",
-    "source": "Data dari penjelajah FairCoin"
+    "source": "Data dari penjelajah FairCoin",
+    "getFair": "Dapatkan FAIR",
+    "chartLabel": "Grafik harga FairCoin",
+    "range": {
+      "day": "1H",
+      "week": "1M",
+      "month": "1B",
+      "year": "1T",
+      "all": "SEMUA"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Ubah periode"
   }
 }

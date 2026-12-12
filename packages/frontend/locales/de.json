@@ -4903,6 +4903,18 @@
     "supply": "Umlaufmenge",
     "liquidity": "Liquidität",
     "volume24h": "24-h-Volumen",
-    "source": "Daten vom FairCoin-Explorer"
+    "source": "Daten vom FairCoin-Explorer",
+    "getFair": "FAIR holen",
+    "chartLabel": "FairCoin-Kursdiagramm",
+    "range": {
+      "day": "1T",
+      "week": "1W",
+      "month": "1M",
+      "year": "1J",
+      "all": "ALLE"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Zeitraum ändern"
   }
 }

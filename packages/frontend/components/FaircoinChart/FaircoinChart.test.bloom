@@ -1,0 +1,43 @@
+import ChartCards
+import FaircoinChart
+import MentionTypes
+
+func market(usd: Double, eur: Double? = none, at: String) -> FaircoinMarket {
+  var price = FaircoinPrice(USD: usd)
+  price.EUR = eur
+  return FaircoinMarket(symbol: "FAIR", name: "FairCoin", price: price, updatedAt: at)
+}
+
+func history(_ points: [FaircoinHistoryPoint]) -> FaircoinHistory {
+  FaircoinHistory(range: "1d", points: points, hasVolume: false, updatedAt: "2026-12-12T12:00:00.000Z")
+}
+
+let day = history([
+  FaircoinHistoryPoint(at: "2026-12-11T12:00:00.000Z", usd: 0.48),
+  FaircoinHistoryPoint(at: "2026-12-12T11:55:00.000Z", usd: 0.4908),
+])
+
+test("Get FAIR opens FAIRWallet's buy screen, else Peable, else FAIRWallet on the web") {
+  #expect(faircoinGetLink(fairWallet: true, peable: true) == "fairwallet://buy/quote")
+  #expect(faircoinGetLink(fairWallet: false, peable: true) == "peable://")
+  #expect(faircoinGetLink(fairWallet: false, peable: false) == "https://wallet.fairco.in/buy/quote")
+}
+
+test("the chart's points are the history's, ended by a newer market price, in the reader's currency") {
+  let same = faircoinChartPoints(day, market: market(usd: 0.4908, at: "2026-12-12T11:59:00.000Z"), currency: "USD", locale: "en")
+  #expect(same.count == 2)
+  let moved = faircoinChartPoints(day, market: market(usd: 0.5, at: "2026-12-12T11:59:00.000Z"), currency: "USD", locale: "en")
+  #expect(moved.count == 3)
+  #expect(moved[2].value == 0.5)
+  let older = faircoinChartPoints(day, market: market(usd: 0.5, at: "2026-12-12T11:00:00.000Z"), currency: "USD", locale: "en")
+  #expect(older.count == 2)
+  let euros = faircoinChartPoints(day, market: market(usd: 0.4908, eur: 0.24540, at: "2026-12-12T11:59:00.000Z"), currency: "EUR", locale: "en")
+  #expect(abs(euros[0].value - 0.24) < 0.000001)
+  #expect(faircoinChartPoints(none, market: none, currency: "USD", locale: "en").isEmpty)
+}
+
+test("a point's time is the hour in a day and the date beyond a month") {
+  #expect(faircoinPointLabel("2026-12-11T12:00:00.000Z", range: "1d", locale: "en") != "")
+  #expect(faircoinPointLabel("nope", range: "1d", locale: "en") == "")
+  #expect(faircoinPointLabel("2026-07-16T12:00:00.000Z", range: "all", locale: "en").contains("2026"))
+}
