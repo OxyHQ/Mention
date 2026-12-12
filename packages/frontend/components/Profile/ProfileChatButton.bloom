@@ -91,8 +91,9 @@ public struct ProfileChatButton: View {
       )
       .testID("profile-chat")
       .onPress { openChat(with: user.id) }
-      // Asked once the reader's chats are there for the account in front (they follow the session by a moment).
-      .task(id: "\(user.id)|\(session.accountId ?? "")|\(MentionAllo.shared.chat() != none)") {
+      // Asked once the account in front has answered (`GET /users/me`: its bearer is there). Never through `MentionAllo`: that file
+      // is Allo's SDK (its screens, its engine), which loads when Chat is pressed, not with every profile.
+      .task(id: "\(user.id)|\(session.accountId ?? "")|\(session.profile != none)") {
         if session.signedIn { await MentionChatAcceptance.shared.read(user.id) }
       }
     }
