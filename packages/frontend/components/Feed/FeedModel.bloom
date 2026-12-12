@@ -91,6 +91,8 @@ public final class FeedModel {
   public private(set) var failure: FeedFailureKind? = none
   /// The posts as loaded, for what reads them (the new-posts check).
   public private(set) var content: FeedPageContent = FeedPageContent()
+  /// Moves each time pages land: what keeps a copy of them (`FeedPages`) follows it.
+  public private(set) var revision: Int = 0
 
   /// Newer reads of the first page supersede what is in flight: a late page never lands on a fresh one.
   private var epoch: Int = 0
@@ -144,16 +146,24 @@ public final class FeedModel {
     if replacing { visited = Set() }
     failure = none
     rebuild()
+    revision += 1
+  }
+
+  /// The pages this feed showed before (`FeedPages`), drawn at once, before its first page is read again.
+  public func resume(_ held: FeedPageContent) {
+    land(held, replacing: true)
+    loading = false
   }
 
   /// The first page read (or again, as a retry or a reload) and the rows replaced: the feed's own load,
   /// which a "Try again" and the home signal repeat. With `keepRows` the rows stay until it lands (a
-  /// pull to refresh); without, the feed is on its skeleton meanwhile.
-  public func reload(_ read: FeedPageRead, keepRows: Bool = false) async {
+  /// pull to refresh); without, the feed is on its skeleton meanwhile. `quietly` draws no pull's spinner
+  /// (the pages it showed before, read again behind them).
+  public func reload(_ read: FeedPageRead, keepRows: Bool = false, quietly: Bool = false) async {
     epoch += 1
     let mine = epoch
     loading = true
-    refreshing = keepRows
+    refreshing = keepRows && !quietly
     failure = none
     do {
       let page = try await withFeedRetry { try await read(none) }

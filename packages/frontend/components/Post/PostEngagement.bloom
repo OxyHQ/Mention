@@ -5,7 +5,11 @@
 // What the rows draw is the post they hold with this store over it: the reader's state (liked, downvoted, saved, reposted) in
 // `flags`, and the counts in MentionLive's counters, the ones the post's room updates (`MentionLive.count`), so a write and the
 // room's events land in the same place. A second press of the same action on the same post while the first is on the wire is
-// ignored (`inFlightEngagements`), and a write answered after the account changed is dropped (`viewerStateEpoch`).
+// ignored (`inFlightEngagements`).
+//
+// The reader's state is theirs alone: one store per account (Bloom's `AccountScoped`), so a post liked as one account is never drawn
+// liked for another, a write answered after the person switched lands in the store of the account that made it, and switching back
+// finds it as it was. The counts are everyone's, one set for every account (MentionLive's).
 
 import Core
 import LiveUpdates
@@ -271,8 +275,12 @@ public func postWrite(
 @Observable
 @MainActor
 public final class PostEngagement {
-  /// The app's one store, its counts MentionLive's.
-  public static let shared = PostEngagement(counts: MentionLive.shared.counters)
+  /// One store per account, their counts MentionLive's (everyone's).
+  static let scoped = AccountScoped { _ in PostEngagement(counts: MentionLive.shared.counters) }
+  /// The store of the account in front.
+  public static var shared: PostEngagement {
+    PostEngagement.scoped.current
+  }
 
   /// The reader's own state by post and flag (`liked`, `downvoted`, `saved`, `reposted`), 1 or 0, over the post a row holds.
   public let flags = LiveCounters()
@@ -291,7 +299,6 @@ public final class PostEngagement {
   /// The posts gone from the reader's screens: deleted, no longer shared (by id), or said "less like this" about (by `id|feed`, only that feed).
   public private(set) var removed: [String: Bool] = [:]
   @ObservationIgnored private var inFlight: [String: Bool] = [:]
-  @ObservationIgnored private var epoch: Int = 0
   @ObservationIgnored private var clock: Double = 0.0
 
   public init(counts: LiveCounters) { self.counts = counts }
@@ -303,16 +310,6 @@ public final class PostEngagement {
       if response.text.isEmpty { return none }
       return try? response.json()
     }
-  }
-
-  /// Another account in front: its writes start afresh, and the previous reader's still in flight change nothing when they answer.
-  public func viewerChanged() {
-    epoch += 1
-    inFlight = [:]
-    overrides = [:]
-    removed = [:]
-    listMembers = [:]
-    listPending = [:]
   }
 
   /// The reader's `flag` on post `id` to draw, over `shown`, the state the row holds.
@@ -381,19 +378,17 @@ public final class PostEngagement {
     let guardKey = "\(shown.id):\(family.rawValue)"
     if inFlight[guardKey] ?? false { return false }
     inFlight[guardKey] = true
-    let started = epoch
     draw(optimistic, from: shown)
     do {
       let answer = try await deliver(request)
-      if started != epoch { return false }
       inFlight[guardKey] = false
       let settled = settle(optimistic, answer)
       draw(settled, from: optimistic)
       return true
     } catch {
-      if started != epoch { return false }
       inFlight[guardKey] = false
       draw(shown, from: optimistic)
+      if isCancelled(error) { return false }
       if let report = failed { report("Failed to \(key)", error) }
       return false
     }
@@ -447,19 +442,17 @@ public final class PostEngagement {
     guard let deliver = send else { return false }
     if inFlight[key] ?? false { return false }
     inFlight[key] = true
-    let started = epoch
     apply()
     do {
       let body = try await deliver(request)
-      if started != epoch { return false }
       inFlight[key] = false
       answer(body)
       return true
     } catch {
-      if started != epoch { return false }
       inFlight[key] = false
       if kept(error) { return true }
       undo()
+      if isCancelled(error) { return false }
       if let report = failed { report("Failed to \(key)", error) }
       return false
     }

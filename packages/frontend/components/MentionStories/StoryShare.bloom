@@ -9,7 +9,11 @@ import MentionTypes
 @Observable
 @MainActor
 public final class StoryShare {
-  public static let shared = StoryShare()
+  static let scoped = AccountScoped(.whileInFront) { _ in StoryShare() }
+  /// "Add to your story" of the account in front: another account in front closes it.
+  public static var shared: StoryShare {
+    StoryShare.scoped.current
+  }
 
   /// The post going on the story.
   public private(set) var post: HydratedPost? = none

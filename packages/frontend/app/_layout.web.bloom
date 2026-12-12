@@ -53,14 +53,17 @@ private struct AppStack: View {
   var body: some View {
     // A group, no box of its own: the stack is the panel's as it is alone, and the dialog takes no room until it opens over the page.
     Group {
-      NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
+      // Each screen is drawn for the account in front (`PerAccount`): another account in front draws it again as that account, its
+      // reads made again and nothing the one before held kept, while the stack keeps its place.
+      NavigationStack(root: Route.home) { route in PerAccount { RouteScreen(route: route) } }
       .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
       // A page of the app is `noindex` unless its screen says its own robots (`PageHead.bloom`), as the backend's `X-Robots-Tag` says for
       // every app route with no page of its own (`appRoutePolicy`). A claim outside every screen ranks under every screen's (Bloom's
       // document head), so Home's `index,follow` stays; on the first address the backend's head holds it.
       .documentMeta("robots", "noindex")
       // The settings (`MentionSettingsModal`): a dialog over the page, opened by `mentionSettings` from the sidebar, a settings link or a page.
-      if settings { Deferred { MentionSettingsDialog() } }
+      // Drawn for the account in front, as the screens are: a switch made from it never leaves one account's settings over another's.
+      if settings { PerAccount { Deferred { MentionSettingsDialog() } } }
       // The keyboard's shortcuts and their `?` help (`KeyboardShortcutsHost`), once for the app: no room taken.
       if settings { Deferred { KeyboardShortcutsHost() } }
     }
@@ -71,6 +74,17 @@ private struct AppStack: View {
 /// built once for each kind and kept while the address moves within it (a video to the next, a post to a profile keep the rail as it is, and the
 /// rail follows what it reads); an expression read where the shell draws it would build the panel again at every address.
 private struct RouteContext: View {
+  let onOpen: (MentionLink) -> Void
+  let onSearch: (String) -> Void
+
+  var body: some View {
+    // The rail is drawn for the account in front, as the screens are (who to follow, the trends for them).
+    PerAccount { RouteContextPanel(onOpen: onOpen, onSearch: onSearch) }
+  }
+}
+
+/// The context panel of the page in front, for the account in front.
+private struct RouteContextPanel: View {
   let onOpen: (MentionLink) -> Void
   let onSearch: (String) -> Void
   @Environment(\.pathname) private var pathname

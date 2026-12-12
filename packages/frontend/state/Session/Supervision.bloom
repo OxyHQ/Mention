@@ -10,7 +10,11 @@ import OxyAccountCenter
 @MainActor
 @Observable
 public final class MentionSupervision {
-  public static let shared = MentionSupervision()
+  static let scoped = AccountScoped { _ in MentionSupervision() }
+  /// The supervision check of the account in front, one per account.
+  public static var shared: MentionSupervision {
+    MentionSupervision.scoped.current
+  }
 
   public private(set) var store = SupervisionStore()
   @ObservationIgnored private var account: String? = none

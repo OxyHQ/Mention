@@ -63,8 +63,11 @@ public func viewerSettingsMerged(
 @MainActor
 @Observable
 public final class ViewerSettings {
-  /// The app's one store.
-  public static let shared = ViewerSettings()
+  static let scoped = AccountScoped { _ in ViewerSettings() }
+  /// The settings of the account in front: one document per account, so switching back finds it at once and one account's settings are never drawn, or saved, for another.
+  public static var shared: ViewerSettings {
+    ViewerSettings.scoped.current
+  }
 
   /// The document as last read or saved; empty until read (every reader treats a missing field as its default).
   public private(set) var document: [String: JSONValue] = [:]

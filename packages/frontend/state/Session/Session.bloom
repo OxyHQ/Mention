@@ -8,7 +8,12 @@
 //
 // The calls to Mention's API as the reader are `client()`: the account's `client(_:)`, which asks the session for
 // its bearer on every request and, on a 401, for a new one once. It is what the pure screens read as
-// `\.profileClient`, so a bearer that expires and is refreshed never leaves them holding a stale one. The refresh is
+// `\.profileClient`, so a bearer that expires and is refreshed never leaves them holding a stale one.
+//
+// Whatever depends on who is reading belongs to the account in front (Bloom's `AccountScope`, which the account keeps): the
+// screens are drawn for it (`PerAccount` in the layouts), each store of the reader's own state is one per account
+// (`AccountScoped`), and `client()` is that account's (`scoped()`): once another account is in front, nothing made for the one
+// before is sent. What anyone reads the same (a post's counts, who wears a check, who is live) is one store for every account. The refresh is
 // the device-secret mint, connected at every cold boot, a returning session painted from what the device saved
 // included (oxy's `OxyAccount.coldBoot`): before that, a painted session's refreshes asked nobody, and 15 minutes
 // after its bearer was minted every call was a 401 until a reload. Its first request waits for that mint when the
@@ -194,21 +199,33 @@ public final class MentionSession {
     await account.signOut()
   }
 
-  /// Mention's API as the reader: every request carries the session's bearer (read anew each time, the session
+  /// Mention's API as the reader in front: every request carries the session's bearer (read anew each time, the session
   /// refreshes it when it is due), and a 401 asks the session for a new one once. With nobody signed in the
-  /// requests carry none, which is what the signed-out screens send.
+  /// requests carry none, which is what the signed-out screens send. It belongs to the account in front when it is made
+  /// (`scoped()`): once another is in front, a request it would send is not sent (`AccountLeft`, a cancellation).
   public func client(language: String) -> HTTPClient {
+    account.client(mentionPublicClient(language: language)).scoped()
+  }
+
+  /// Mention's API as whoever is in front, for what anyone reads the same (who wears the gold check): a store shared by every
+  /// account holds it, and its requests carry the bearer of the account in front when they go.
+  public func sharedClient(language: String) -> HTTPClient {
     account.client(mentionPublicClient(language: language))
   }
 
   /// Oxy's API as the reader (the account's follows and mutual followers): the same bearer, since Oxy's API
   /// is what issued it.
   public func oxyClient(language: String) -> HTTPClient {
-    account.client(oxyPublicClient(language: language))
+    account.client(oxyPublicClient(language: language)).scoped()
+  }
+
+  /// Syra's API as whoever is in front, for what anyone reads the same (who is live in a room).
+  public func sharedSyraClient(language: String) -> HTTPClient {
+    account.client(syraPublicClient(language: language))
   }
 
   /// Syra's API as the reader (who is live in a room): the same bearer, which authenticates across apps.
   public func syraClient(language: String) -> HTTPClient {
-    account.client(syraPublicClient(language: language))
+    account.client(syraPublicClient(language: language)).scoped()
   }
 }

@@ -8,12 +8,22 @@
 import AppShell
 import MentionTypes
 
+/// The watch page's post and the account that read it.
+struct WatchPublished {
+  let post: HydratedPost
+  let account: String
+}
+
 @Observable
 public final class WatchState {
   public static let shared = WatchState()
 
-  /// The post of the watch page in front, while its details are the context panel's (`usePublishWatchDetails`).
-  public private(set) var post: HydratedPost? = none
+  /// The post of the watch page in front, while its details are the context panel's (`usePublishWatchDetails`), as the account in front
+  /// read it: one another account read (its likes, its saves) is never drawn for this one, whose page publishes its own.
+  public var post: HydratedPost? {
+    published?.account == AccountScope.shared.key ? published?.post : none
+  }
+  private var published: WatchPublished? = none
   /// The videos opened behind their warning, for as long as their page stays (`revealVideo`, `concealVideo`).
   public private(set) var revealed: [String] = []
   /// Whether the next suggestion plays when a video ends (the player's autoplay switch).
@@ -68,11 +78,11 @@ public final class WatchState {
 
   /// The page publishes its post when its details move to the panel. (Written through methods: an assignment through `.shared`
   /// from another module is dropped by the compiler.)
-  public func publish(_ next: HydratedPost) { post = next }
+  public func publish(_ next: HydratedPost) { published = WatchPublished(post: next, account: AccountScope.shared.key) }
 
   /// The page that goes takes its post away, unless another page has already published its own.
   public func withdraw(_ id: String) {
-    if post?.id == id { post = none }
+    if published?.post.id == id { published = none }
   }
 
   /// The player of the video `key` (`watchKey`): the one the shell's dock keeps for it (the page coming back to the video playing on in the

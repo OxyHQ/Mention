@@ -13,7 +13,11 @@ import Session
 @Observable
 @MainActor
 public final class PostMenuState {
-  public static let shared = PostMenuState()
+  static let scoped = AccountScoped(.whileInFront) { _ in PostMenuState() }
+  /// The post menu's sheets and what it read for the account in front (its lanes, whether "Show less like this" is offered): made anew for each account in front, so a sheet one account opened never opens for another.
+  public static var shared: PostMenuState {
+    PostMenuState.scoped.current
+  }
 
   /// The post being reported: its Report sheet is open while there is one.
   public private(set) var reporting: HydratedPost? = none

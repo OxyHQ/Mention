@@ -14,7 +14,11 @@ public struct LiveSetup: Equatable {
 @Observable
 @MainActor
 public final class LiveSetupHandoff {
-  public static let shared = LiveSetupHandoff()
+  static let scoped = AccountScoped(.whileInFront) { _ in LiveSetupHandoff() }
+  /// The live room set up by the account in front: another account in front drops it.
+  public static var shared: LiveSetupHandoff {
+    LiveSetupHandoff.scoped.current
+  }
   public private(set) var pending: LiveSetup? = none
 
   public func hand(_ setup: LiveSetup) { pending = setup }

@@ -23,7 +23,11 @@ public enum ComposeContext: Equatable {
 /// does, or it would take the files out from under the composer that was opened for them.
 @MainActor
 public final class ComposePendingMedia {
-  public static let shared = ComposePendingMedia()
+  static let scoped = AccountScoped(.whileInFront) { _ in ComposePendingMedia() }
+  /// The files handed to the next composer of the account in front (uploaded to its Oxy files): another account in front drops them.
+  public static var shared: ComposePendingMedia {
+    ComposePendingMedia.scoped.current
+  }
   private var files: [OxyFile] = []
 
   /// Leaves `files` for the next pushed composer, in place of anything left before.

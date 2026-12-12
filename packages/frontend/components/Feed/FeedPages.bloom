@@ -1,0 +1,40 @@
+// The pages each feed last showed the account in front, by feed (`Feed`'s `feedKey`): a feed drawn again for the same account
+// (switching back to it, coming back to a screen) starts from them at once and reads its first page again behind them, so it never
+// waits on its skeleton for what it showed a moment ago. One store per account (Bloom's `AccountScoped`): the posts carry what the
+// reader did to them (`viewerState`), so one account's pages are never drawn for another.
+
+/// How many feeds an account keeps the pages of, the one shown longest ago going first.
+public let FEED_PAGES_KEPT = 12
+
+@MainActor
+public final class FeedPages {
+  static let scoped = AccountScoped { _ in FeedPages() }
+  /// The pages of the account in front.
+  public static var shared: FeedPages {
+    FeedPages.scoped.current
+  }
+
+  var held: [String: FeedPageContent] = [:]
+  /// The feeds held, the one shown last at the end.
+  var order: [String] = []
+
+  public init() {}
+
+  /// What `feed` last showed, or none.
+  public func pages(_ feed: String) -> FeedPageContent? {
+    held[feed]
+  }
+
+  /// `feed` shows `content` now.
+  public func keep(_ feed: String, _ content: FeedPageContent) {
+    if feed.isEmpty || content.items.isEmpty { return }
+    held[feed] = content
+    var next = order.filter { $0 != feed }
+    next.append(feed)
+    while next.count > FEED_PAGES_KEPT {
+      held.removeValue(forKey: next[0])
+      next = Array(next.dropFirst())
+    }
+    order = next
+  }
+}

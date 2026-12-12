@@ -113,7 +113,9 @@ private struct AppStack: View {
       leading: StoryCameraPage(),
       leadingOpen: Binding(get: StoryCamera.shared.open, set: { on in StoryCamera.shared.open = on }),
     ) { route in
-      RouteScreen(route: route)
+      // Each screen is drawn for the account in front (`PerAccount`): another account in front draws it again as that account, its
+      // reads made again and nothing the one before held kept, while the stack and its tabs keep their place.
+      PerAccount { RouteScreen(route: route) }
       // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
       // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
       .bottomToolbar(AppFoot(immersive: immersive(route)), { placement: "overlay", foot: "bleed" })

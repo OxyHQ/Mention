@@ -721,13 +721,20 @@ public func storyDraftFrom(_ text: String) -> StoryDraft? {
   return draft
 }
 
-/// The draft kept on this device, one at a time (`mention.story-draft`).
+/// The draft kept on this device, one at a time per account (`mention.story-draft@<account>`): another account in front has its own,
+/// and an account that leaves the device takes its draft with it.
 @MainActor
 public final class StoryDraftShelf {
-  public static let shared = StoryDraftShelf()
-  private let store = KeyValueStore(name: "mention.story-draft")
+  static let scoped = AccountScoped(onForget: { account in accountStore("mention.story-draft", account).clear() }) { account in
+    StoryDraftShelf(store: accountStore("mention.story-draft", account))
+  }
+  /// The shelf of the account in front.
+  public static var shared: StoryDraftShelf {
+    StoryDraftShelf.scoped.current
+  }
+  private let store: KeyValueStore
 
-  public init() {}
+  public init(store: KeyValueStore) { self.store = store }
 
   public func load() -> StoryDraft? { store.string("draft").flatMap { storyDraftFrom($0) } }
 

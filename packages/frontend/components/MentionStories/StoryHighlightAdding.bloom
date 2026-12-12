@@ -9,7 +9,11 @@ import Stories
 @Observable
 @MainActor
 public final class StoryHighlightAdding {
-  public static let shared = StoryHighlightAdding()
+  static let scoped = AccountScoped(.whileInFront) { _ in StoryHighlightAdding() }
+  /// "Add to highlight" of the account in front: another account in front closes it.
+  public static var shared: StoryHighlightAdding {
+    StoryHighlightAdding.scoped.current
+  }
 
   /// The story, by id.
   public private(set) var itemId: String = ""

@@ -20,38 +20,20 @@ import AlloShare
 import OxyHost
 import Session
 
-/// The reader's chat device, one per signed-in account.
+/// The reader's chat device, one per signed-in account (Bloom's `AccountScoped`): each account's keys stay in its own device, which
+/// is only ever asked as that account (its bearer while it is in front, none once another is), and goes when the account leaves.
 @MainActor
 public final class MentionAllo {
   public static let shared = MentionAllo()
 
-  var chats: [String: AlloChat] = [:]
+  let devices: AccountScoped<AlloChat?> = AccountScoped { account in mentionAlloDevice(account) }
 
   /// The signed-in account's device of its chats, none signed out.
   public func chat() -> AlloChat? {
-    let session = MentionSession.shared
-    guard let account = session.accountId else {
+    if MentionSession.shared.accountId == none {
       return none
     }
-    if let held = self.chats[account] {
-      return held
-    }
-    let made = AlloChat(host: AlloChatHost(
-      accountId: account,
-      platform: ALLO_DEVICE_PLATFORM,
-      deviceName: alloDeviceName(app: "Mention"),
-      authorization: { await session.account.authorization() },
-      appAssertion: { await session.account.appAssertion()?.assertion },
-      clientId: mentionOxyClientId,
-      notify: alloChatNotifiesHere(),
-      // A message to someone with no chat device yet waits sealed on this device (Allo's deferred delivery): Mention tells them
-      // someone wrote ("<name> sent you a message", a content-free notification); opening Chat makes their device and delivers.
-      tellRecipient: { person in
-        let _ = try? await session.client(language: "").send(.post, "/allo/chat-requests", json: jsonObject(["recipientId": String.encode(person)]))
-      },
-    ))
-    self.chats[account] = made
-    return made
+    return self.devices.current
   }
 
   /// The share sheet's direct send: through the reader's device, none signed out.
@@ -61,6 +43,29 @@ public final class MentionAllo {
     }
     return AlloDirect(send: { text, person in await chat.send(text, to: person) })
   }
+}
+
+/// `account`'s device of its chats, none for nobody signed in.
+func mentionAlloDevice(_ account: String) -> AlloChat? {
+  if account.isEmpty {
+    return none
+  }
+  let session = MentionSession.shared
+  return AlloChat(host: AlloChatHost(
+    accountId: account,
+    platform: ALLO_DEVICE_PLATFORM,
+    deviceName: alloDeviceName(app: "Mention"),
+    // The account's bearer while it is in front; none once another is, so its device never acts as the next account.
+    authorization: { AccountScope.shared.key == account ? await session.account.authorization() : none },
+    appAssertion: { await session.account.appAssertion()?.assertion },
+    clientId: mentionOxyClientId,
+    notify: alloChatNotifiesHere(),
+    // A message to someone with no chat device yet waits sealed on this device (Allo's deferred delivery): Mention tells them
+    // someone wrote ("<name> sent you a message", a content-free notification); opening Chat makes their device and delivers.
+    tellRecipient: { person in
+      let _ = try? await session.client(language: "").scoped(to: account).send(.post, "/allo/chat-requests", json: jsonObject(["recipientId": String.encode(person)]))
+    },
+  ))
 }
 
 /// The chats, as the rule places them: Allo at the same place when it is installed, else AlloSDK's screens over the reader's device.

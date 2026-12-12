@@ -1,6 +1,6 @@
 // The reader's inbox (`NotificationsScreen`'s queries and mutations): the pages read so far, the server's unread total, the
-// accounts Oxy resolved for actors the server did not populate, the chosen filter tab and the groups the reader opened. One for
-// the app, held per account: a sign-in as someone else starts it again, so one account's notifications are never shown to another.
+// accounts Oxy resolved for actors the server did not populate, the chosen filter tab and the groups the reader opened. One per
+// account (Bloom's `AccountScoped`), so one account's notifications are never shown to another and switching back finds them.
 //
 // Every read and write goes through the session's clients the screen hands it (`\.profileClient`, `\.profileOxyClient`), each bound
 // to the viewer (`X-Mention-Expected-Viewer`). A write is painted at once and put back when the server refuses it (the original's
@@ -15,7 +15,13 @@ import LiveUpdates
 @Observable
 @MainActor
 public final class ActivityStore {
-  public static let shared = ActivityStore()
+  /// One inbox per account (Bloom's `AccountScoped`): switching back to an account finds its notifications and its badge at once,
+  /// read again behind them, and nothing of one account's inbox is ever drawn for another.
+  static let scoped = AccountScoped { _ in ActivityStore() }
+  /// The inbox of the account in front.
+  public static var shared: ActivityStore {
+    ActivityStore.scoped.current
+  }
 
   /// The account the store holds; another one starts it again.
   public private(set) var account: String? = none
