@@ -10,7 +10,7 @@ import Trends
 
 /// One trend as the widgets draw it: the fields they show, never the server's whole answer.
 public struct WidgetTrend: Codable, Equatable {
-  /// The name as drawn: a hashtag with its `#`, anything else as the server names it.
+  /// The name as drawn: a hashtag with its `#`, a cashtag with its symbol's sign (`⊜FAIR`), anything else as the server names it.
   public let name: String
   /// `hashtag`, `topic`, or another kind (drawn as a plain trend).
   public let kind: String
@@ -38,7 +38,8 @@ public func trendsWidgetData() async throws -> TrendsWidgetEntry {
     let hashtag = trend.type == .hashtag
     let bare = text.hasPrefix("#") ? text.dropFirst() : text
     trends.append(WidgetTrend(
-      name: hashtag ? "#\(bare)" : trend.displayName,
+      // A cashtag as the registry draws it in text (`⊜FAIR`).
+      name: hashtag ? "#\(bare)" : trendCashtag(trend).map { cashtagMark($0) } ?? trend.displayName,
       kind: trend.type.rawValue,
       volume: trend.volume > 0 ? trend.volume : 0,
       url: trendURL(trend),

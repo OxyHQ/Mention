@@ -1,7 +1,10 @@
-// The symbols a cashtag can name (`$FAIR`), as data: one registry the app reads wherever a cashtag is drawn or opened,
-// never a branch per symbol. FairCoin (FAIRWallet, the FairCoin explorer) is Oxy's own coin, so `$FAIR` means it.
+// The symbols a cashtag can name (`$FAIR`), as data: the registry is the server's (`CASHTAG_REGISTRY`, `@mention/shared-types`'s
+// `cashtags.ts`, generated into MentionTypes), read here wherever a cashtag is drawn or opened, never a branch per symbol. Each entry
+// lists every way it is written (`$FAIR`, `⊜FAIR`, `#FAIR`, `#FairCoin`, `FairCoin`): any of them opens the same page.
 
-/// A symbol the app knows by name.
+import MentionTypes
+
+/// A symbol the app knows by name: a registry entry, its icon as a glyph.
 public struct CashtagSymbol {
   /// The ticker, upper case, without its `$`.
   public let symbol: String
@@ -10,16 +13,32 @@ public struct CashtagSymbol {
   /// The mark drawn before the cashtag, when the symbol has one.
   public var icon: Glyph? = none
   /// The symbol's own sign (FairCoin's ⊜, U+229C): a post's text draws it in its cashtag's `$` place (`⊜FAIR`), as text, so it
-  /// flows, wraps and presses with the cashtag on every platform; the cashtag is still read and stored as `$FAIR`.
+  /// flows, wraps and presses with the cashtag on every platform; the cashtag is still read as `$FAIR`.
   public var sign: String? = none
   /// Whether Mention serves the symbol's market (`GET /faircoin/market`): its search, the cashtag's page, opens with it.
   public var market: Bool = false
+  /// Every way a post or a search writes the symbol, matched in any case.
+  public var aliases: [String] = []
 }
 
-/// The symbols the app knows, FairCoin first. Adding one is adding an entry.
-public let cashtagSymbols: [CashtagSymbol] = [
-  CashtagSymbol(symbol: "FAIR", name: "FairCoin", icon: .faircoin, sign: "⊜", market: true),
-]
+/// The glyph a registry entry's icon names. Bloom compiles each glyph name to its own import, so a name read from data is looked up
+/// here; a name the app does not draw is no icon.
+func cashtagGlyph(_ name: String?) -> Glyph? {
+  if name == "faircoin" { return .faircoin }
+  return none
+}
+
+/// The symbols the app knows, in the registry's order (FairCoin first). Adding one is adding a registry entry on the server.
+public let cashtagSymbols: [CashtagSymbol] = CASHTAG_REGISTRY.map { entry in
+  CashtagSymbol(
+    symbol: entry.symbol,
+    name: entry.name,
+    icon: cashtagGlyph(entry.icon),
+    sign: entry.sign,
+    market: entry.market,
+    aliases: entry.aliases,
+  )
+}
 
 /// The symbol a cashtag or a search query names (`$FAIR`, `$fair`, `FAIR`), or none when the app does not know it.
 public func cashtagSymbol(_ tag: String) -> CashtagSymbol? {
@@ -30,9 +49,32 @@ public func cashtagSymbol(_ tag: String) -> CashtagSymbol? {
   return cashtagSymbols.first(where: { $0.symbol == wanted })
 }
 
-/// The symbol a search query is about: only a query that is one cashtag (`$FAIR`), never a word that happens to spell one.
+/// The symbol a search query is about: a query that is one of its aliases (`$FAIR`, `⊜FAIR`, `#FairCoin`, `FairCoin`, any case),
+/// never a word that happens to spell its ticker (`FAIR`) or a longer query.
 public func searchCashtagSymbol(_ query: String) -> CashtagSymbol? {
-  let q = query.trimmed()
-  if !q.hasPrefix("$") || q.contains(" ") { return none }
-  return cashtagSymbol(q)
+  let q = query.trimmed().lowercased()
+  if q.isEmpty { return none }
+  return cashtagSymbols.first(where: { symbol in symbol.aliases.contains(where: { $0.lowercased() == q }) })
+}
+
+/// The symbol a hashtag (`FairCoin`, without its `#`) is an alias of: a press on it opens the cashtag's page, not the tag's.
+public func cashtagForHashtag(_ tag: String) -> CashtagSymbol? {
+  if tag.isEmpty { return none }
+  return searchCashtagSymbol("#\(tag)")
+}
+
+/// The symbol a trend's term stands for (`$fair`, the server's cashtag term), none for any other term.
+public func cashtagTrendSymbol(_ term: String) -> CashtagSymbol? {
+  if !term.hasPrefix("$") { return none }
+  return cashtagSymbol(term)
+}
+
+/// The cashtag's page: its search (`/search/%24FAIR`).
+public func cashtagSearchPath(_ symbol: CashtagSymbol) -> String {
+  "/search/\(percentEncoded("$\(symbol.symbol)"))"
+}
+
+/// The cashtag as it is drawn as text: its sign in the `$`'s place when it has one (`⊜FAIR`), else `$FAIR`.
+public func cashtagMark(_ symbol: CashtagSymbol) -> String {
+  "\(symbol.sign ?? "$")\(symbol.symbol)"
 }

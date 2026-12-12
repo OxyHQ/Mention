@@ -31,7 +31,7 @@ const MAX_TRENDING_HISTORY_LIMIT = 20;
  *
  * Query params:
  *   limit  — max items (1-50, default 20)
- *   type   — filter by type: hashtag, topic, entity (default: all)
+ *   type   — filter by type: hashtag, topic, entity, person, cashtag (default: all)
  *   lang   — the reader's content languages (e.g. `es-ES,en`). Filters the list,
  *            except for resolved global concepts. Part of the
  *            cache key, which is why it is a query parameter rather than

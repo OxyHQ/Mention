@@ -1,0 +1,49 @@
+// A cashtag trend's market line, for a symbol whose market Mention serves (`$FAIR`): its price in the reader's display currency and its
+// 24 h change, from the cached market (`GET /faircoin/market`) and live while shown (`FaircoinLive`, the server's `faircoin:updated`, no
+// polling). Its own file so `TrendItemRow` loads it lazily (`import lazy`): a first load never carries the market, the account's
+// currency or the live reader. Painted from the last market read; a skeleton of the line holds its place only before the first read
+// ever, and with no market it draws nothing.
+
+import Core
+import LiveUpdates
+import OxyAccountCenter
+import OxyHost
+import Session
+
+public struct TrendMarketLine: View {
+  /// The row's size: `large` reads at the row's larger label size.
+  var large: Bool = false
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  private let live = FaircoinLive.shared
+
+  var body: some View {
+    Group {
+      if let market = live.market {
+        let currency = faircoinPriceCurrency(market, display: displayCurrency(session.account.user))
+        HStack(spacing: .xs) {
+          Text(faircoinPriceText(market, currency: currency, locale: locale.identifier))
+          .font(large ? .sm : .xs)
+          .weight(.semibold)
+          .foreground(.foreground)
+          if let change = faircoinChangeText(market, locale: locale.identifier) {
+            Text(String(localized: "trend.cashtag.change24h", args: ["change": change], defaultValue: "{change} 24h"))
+            .font(large ? .sm : .xs)
+            .weight(.medium)
+            .foreground(faircoinChangeIsDown(market) ? .error : .success)
+          }
+        }
+        .align(.baseline)
+      } else if !live.failed {
+        // Only before the first market read ever (the last one is kept on the device): the line's place, so nothing moves.
+        TrendMarketSkeleton(large: large)
+      }
+    }
+    // Live while shown: the market read now and again on each `faircoin:updated`; nothing listens once the row is gone.
+    .task {
+      let stop = live.watch()
+      defer { stop() }
+      await Task.cancellation
+    }
+  }
+}

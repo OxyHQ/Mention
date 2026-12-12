@@ -3542,6 +3542,9 @@
       "video-games": "वीडियो गेम",
       "science": "विज्ञान",
       "other": ""
+    },
+    "cashtag": {
+      "change24h": "24 घंटे में {{change}}"
     }
   },
   "transparency": {

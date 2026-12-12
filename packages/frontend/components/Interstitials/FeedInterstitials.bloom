@@ -505,6 +505,7 @@ struct TrendingTopicsBand: View {
   /// Where a trend leads: a person's profile, else the term's feed (`navigateToTrend`).
   func path(_ trend: Trend) -> String? {
     if let handle = trendPersonHandle(trend) { return "/@\(handle)" }
+    if let cashtag = trendCashtagPath(trend) { return cashtag }
     if trend.text.isBlank { return none }
     return "/t/\(percentEncoded(trend.text))"
   }

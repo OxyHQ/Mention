@@ -19,9 +19,14 @@
  * whereas this has one post.
  */
 
-import { MtnConfig } from '@mention/shared-types';
+import {
+  cashtagForHashtag,
+  cashtagTrendTerm,
+  findCashtagAliases,
+  MtnConfig,
+} from '@mention/shared-types';
 import { stripMentionPlaceholders } from '@mention/shared-types/mentions';
-import { stripTextEntities } from '@mention/shared-types/textEntities';
+import { scanTextEntities, stripTextEntities } from '@mention/shared-types/textEntities';
 
 /**
  * Function words dropped before phrases are built, unioned across the languages
@@ -667,12 +672,26 @@ export function extractTrendTerms(input: TrendTermInput): string[] {
     terms.push(term);
   };
 
+  // A cashtag the registry knows enters as ONE term, its own (`$fair`), under
+  // every spelling of it: `$FAIR`, `⊜FAIR`, `#FairCoin` and the bare word
+  // `FairCoin` are one subject, so they are one count, and none of them is also
+  // a term of its own. First, as the explicit tag the author chose it to be.
+  const cashtags = cashtagAliasesInProse(input.text);
+  for (const { entry } of cashtags) push(cashtagTrendTerm(entry));
+  for (const hashtag of input.hashtags ?? []) {
+    const entry = cashtagForHashtag(hashtag);
+    if (entry) push(cashtagTrendTerm(entry));
+  }
+
   // A window onto a longer capitalized name is not a subject of its own. For
   // example, `New York City` used to donate `city`, `york` and `york city`, and
   // those fragments could independently clear the author floor. Keep only a
   // complete naming run; a shorter alias still enters from posts that actually
   // use it on its own (`Trump` as well as `Donald Trump`).
-  for (const phrase of collectTrendPhraseEntries(input.text, input.languages)) {
+  for (const phrase of collectTrendPhraseEntries(
+    withoutCashtagAliases(input.text, cashtags),
+    input.languages,
+  )) {
     if (phrase.whole) push(phrase.text);
   }
 
@@ -680,6 +699,7 @@ export function extractTrendTerms(input: TrendTermInput): string[] {
   // (the composer's own tag field, or a federated `tag` array) is still a term,
   // but the body is what the post is about, so the cap protects the body first.
   for (const hashtag of input.hashtags ?? []) {
+    if (cashtagForHashtag(hashtag)) continue;
     const token = normalizeToken(hashtag);
     if (token && isKeepableToken(hashtag, token, minTokenLength, maxTokenLength)) {
       push(token);
@@ -687,6 +707,34 @@ export function extractTrendTerms(input: TrendTermInput): string[] {
   }
 
   return terms;
+}
+
+/** The cashtag aliases a text writes, outside its links (`…/tags#faircoin` is part of an address). */
+function cashtagAliasesInProse(text: string | null | undefined) {
+  const found = findCashtagAliases(text);
+  if (found.length === 0 || !text) return found;
+  const links = scanTextEntities(text, URL_SCAN);
+  return found.filter(({ start, end }) =>
+    links.every((link) => end <= link.start || start >= link.end),
+  );
+}
+
+/**
+ * `text` with each cashtag alias cut out: a comma in its place, so the words on
+ * either side of it never glue into a phrase nobody wrote.
+ */
+function withoutCashtagAliases(
+  text: string | null | undefined,
+  aliases: readonly { start: number; end: number }[],
+): string | null | undefined {
+  if (!text || aliases.length === 0) return text;
+  let out = '';
+  let cursor = 0;
+  for (const { start, end } of aliases) {
+    out += `${text.slice(cursor, start)} , `;
+    cursor = end;
+  }
+  return out + text.slice(cursor);
 }
 
 /**

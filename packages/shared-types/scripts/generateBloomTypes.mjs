@@ -28,6 +28,7 @@ const ROOTS = [
   'applePodcastCollectionId',
   'AvatarIdentitySummary',
   'CLIPS_MIN_HEIGHT_TO_WIDTH',
+  'CASHTAG_REGISTRY',
   'CommerceReference',
   'CommunityBan',
   'CommunityNoteRating',
@@ -136,6 +137,9 @@ const ROOTS = [
   'WatchHistorySettings',
   'WatchPositionsResponse',
 ];
+
+/** The constant lists of records written as Bloom data (`constText`), not left in TS. */
+const RECORD_LISTS = new Set(['CASHTAG_REGISTRY']);
 
 const src = path.join(pkg, 'src');
 const program = ts.createProgram([path.join(src, 'index.ts')], {
@@ -611,6 +615,52 @@ function constText(name, decl) {
   if (ts.isNumericLiteral(e)) return `public let ${name} = ${e.text}\n`;
   if (ts.isArrayLiteralExpression(e) && e.elements.every((x) => ts.isStringLiteral(x))) {
     return `public let ${name}: [String] = [${e.elements.map((x) => `"${x.text}"`).join(', ')}]\n`;
+  }
+  // A list of records of a declared interface (`CASHTAG_REGISTRY: CashtagDefinition[]`): data the app reads as the server
+  // does, each record the struct's memberwise init, its fields in the struct's order. Only the lists named in
+  // RECORD_LISTS: another (`PRESET_FEEDS`) stays TS while the app keeps its own.
+  const element =
+    decl.type && ts.isArrayTypeNode(decl.type) && ts.isTypeReferenceNode(decl.type.elementType)
+      ? decl.type.elementType.typeName.getText()
+      : null;
+  if (
+    RECORD_LISTS.has(name) &&
+    element &&
+    decls.has(element) &&
+    ts.isArrayLiteralExpression(e) &&
+    e.elements.every((x) => ts.isObjectLiteralExpression(x))
+  ) {
+    const literal = (v) => {
+      if (ts.isStringLiteral(v) || ts.isNoSubstitutionTemplateLiteral(v))
+        return JSON.stringify(v.text);
+      if (ts.isNumericLiteral(v)) return v.text;
+      if (v.kind === ts.SyntaxKind.TrueKeyword) return 'true';
+      if (v.kind === ts.SyntaxKind.FalseKeyword) return 'false';
+      if (ts.isArrayLiteralExpression(v)) {
+        const items = v.elements.map(literal);
+        return items.includes(null) ? null : `[${items.join(', ')}]`;
+      }
+      return null;
+    };
+    const order = checker
+      .getPropertiesOfType(checker.getTypeAtLocation(decls.get(element).name))
+      .map((p) => p.getName());
+    const records = [];
+    for (const record of e.elements) {
+      const fields = new Map();
+      for (const p of record.properties) {
+        if (!ts.isPropertyAssignment(p)) return null;
+        const value = literal(p.initializer);
+        if (value === null) return null;
+        fields.set(p.name.getText(), value);
+      }
+      const args = order
+        .filter((f) => fields.has(f))
+        .map((f) => `${fieldName(f)}: ${fields.get(f)}`);
+      records.push(`  ${element}(${args.join(', ')}),`);
+    }
+    want(element);
+    return `public let ${name}: [${element}] = [\n${records.join('\n')}\n]\n`;
   }
   return null;
 }

@@ -8,6 +8,7 @@ import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
 import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
 import { findPostSearchPage, findPostSearchPageByViews } from '../services/search/postSearch';
+import { postSearchTextQuery } from '../services/search/cashtagSearch';
 import {
   VideoSearchFilterError,
   decodeViewsCursor,
@@ -173,7 +174,8 @@ function parseSearchOperators(raw: string): ParsedOperators {
     remaining = remaining.replace(match[0], '');
   }
 
-  result.textQuery = remaining.replace(/\s+/g, ' ').trim();
+  // A cashtag's alias alone (`#FairCoin`) is that cashtag's search: every alias's posts, in one query.
+  result.textQuery = postSearchTextQuery(remaining.replace(/\s+/g, ' ').trim());
   return result;
 }
 

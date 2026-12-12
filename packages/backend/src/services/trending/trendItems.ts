@@ -12,7 +12,7 @@
  */
 
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
-import { MtnConfig } from '@mention/shared-types';
+import { cashtagForTrendTerm, isCashtagTrendTerm, MtnConfig } from '@mention/shared-types';
 import { TopicType } from '@oxy.so/core';
 import { getDb } from '../../db/postgres';
 import { trending, TrendingType } from '../../db/schema/discovery';
@@ -73,7 +73,8 @@ export interface TrendItem {
  * a term most of whose posts spelled it with a `#` is a hashtag; a term people
  * mostly just wrote is an entity.
  */
-function resolveTrendType(input: {
+export function resolveTrendType(input: {
+  term: string;
   hasTopic: boolean;
   topicVolume: number;
   hashtagVolume: number;
@@ -85,6 +86,9 @@ function resolveTrendType(input: {
   // that can return nothing for a slug this instance classifies perfectly well,
   // and gating the type on it filed `politics` as an `entity` on the live list.
   // The registry linkage still rides separately, in `topicId`.
+  // A cashtag's term (`$fair`) is what it is however it was written: only a
+  // cashtag's term starts with `$`.
+  if (isCashtagTrendTerm(input.term)) return TrendingType.CASHTAG;
   if (input.hasTopic || input.topicVolume > 0) return TrendingType.TOPIC;
   return input.hashtagVolume * 2 >= input.volume ? TrendingType.HASHTAG : TrendingType.ENTITY;
 }
@@ -136,6 +140,7 @@ export async function buildTrendItems(
 
     return {
       type: resolveTrendType({
+        term: trend.term,
         hasTopic: Boolean(topicDoc),
         topicVolume: candidate?.topicVolume ?? 0,
         hashtagVolume: candidate?.hashtagVolume ?? 0,
@@ -318,12 +323,23 @@ export async function loadTrendAppearances(
  * something new — `orioles` was a trade last week and is a no-hitter today —
  * so carrying the old headline forward would be worse than having none.
  */
+/** A cashtag's row name (`$FAIR`): its symbol, as written in a post. */
+export function cashtagTrendLabel(term: string): TrendLabel | undefined {
+  const entry = cashtagForTrendTerm(term);
+  return entry ? { displayName: `$${entry.symbol}`, category: 'other' } : undefined;
+}
+
 async function resolveTrendLabels(
   ranked: readonly ScoredTrend[],
   startedAt: ReadonlyMap<string, Date>,
   candidates: ReadonlyMap<string, TermCandidate>,
 ): Promise<Map<string, TrendLabel>> {
   const labels = new Map<string, TrendLabel>();
+  // A cashtag is named by the registry, never labelled from its posts.
+  for (const trend of ranked) {
+    const label = cashtagTrendLabel(trend.term);
+    if (label) labels.set(trend.term, label);
+  }
   // The term a row's name is derived from: its own, unless a merged row's
   // fuller member names the story better (see `pickLabelTerm`).
   const labelTermOf = (term: string): string => candidates.get(term)?.labelTerm ?? term;

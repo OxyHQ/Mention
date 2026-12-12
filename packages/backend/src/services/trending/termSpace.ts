@@ -33,6 +33,7 @@ import { arrayOverlaps, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { posts } from '../../db/schema/posts';
 import { qualified } from '@oxy.so/db';
+import { cashtagHashtagAliases } from '@mention/shared-types';
 
 /**
  * The columns whose contents may PROPOSE a trend — author-asserted only.
@@ -105,7 +106,23 @@ export function trendTermMatchSql(terms: string | readonly string[]): SQL {
  */
 export function trendCandidateUnionSql(): SQL {
   return sql.join(
-    TREND_CANDIDATE_COLUMNS.map((column) => sql`coalesce(${qualified(column)}, array[]::text[])`),
+    TREND_CANDIDATE_COLUMNS.map((column) => {
+      const values = sql`coalesce(${qualified(column)}, array[]::text[])`;
+      return column === posts.hashtags ? withoutCashtagHashtags(values) : values;
+    }),
     sql` || `,
+  );
+}
+
+/**
+ * A post's hashtags without those that spell a registry cashtag (`#FairCoin`,
+ * `#FAIR`): extraction already counted them as the cashtag's own term (`$fair`),
+ * so they never propose a trend of their own as well. Cheap: one `array_remove`
+ * per alias, and the registry holds a handful.
+ */
+function withoutCashtagHashtags(values: SQL): SQL {
+  return cashtagHashtagAliases().reduce<SQL>(
+    (kept, tag) => sql`array_remove(${kept}, ${tag}::text)`,
+    values,
   );
 }

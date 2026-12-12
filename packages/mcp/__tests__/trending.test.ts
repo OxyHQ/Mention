@@ -25,6 +25,15 @@ describe('trend formatter', () => {
     );
   });
 
+  it('names a cashtag by its symbol, as a cashtag', () => {
+    expect(
+      formatTrend(
+        { type: 'cashtag', name: '$fair', displayName: '$FAIR', volume: 8, authorCount: 5 },
+        0,
+      ),
+    ).toBe('1. $FAIR (cashtag, 8 posts by 5 people)');
+  });
+
   it('copes with legacy shapes', () => {
     expect(formatTrend({ hashtag: '#fediverse', count: 3 }, 2)).toBe(
       '3. #fediverse (hashtag, 3 posts)',

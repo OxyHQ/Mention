@@ -1,0 +1,24 @@
+// Generated from `src/cashtags.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// The symbols Mention knows, FairCoin first.
+public let CASHTAG_REGISTRY: [CashtagDefinition] = [
+  CashtagDefinition(symbol: "FAIR", name: "FairCoin", icon: "faircoin", sign: "⊜", market: true, aliases: ["$FAIR", "⊜FAIR", "#FAIR", "#FairCoin", "FairCoin"]),
+]
+
+/// A symbol Mention knows by name.
+public struct CashtagDefinition: Codable {
+  /// The ticker, upper case, without its `$`.
+    public var symbol: String
+  /// What the symbol is called: the label its search wears.
+    public var name: String
+  /// The name of the mark the app draws before it (a glyph of Bloom's icon set), when it has one.
+    public var icon: String? = none
+  /// The symbol's own sign (FairCoin's ⊜, U+229C): a post's text may write it in the `$`'s place
+  /// (`⊜FAIR`), and the app draws it there; either way it is the same cashtag.
+    public var sign: String? = none
+  /// Whether Mention serves the symbol's market (`GET /faircoin/market`): its search opens with it.
+    public var market: Bool
+  /// Every way a post or a search writes the symbol, matched case-insensitively on word
+  /// boundaries: each is the same cashtag in search and in trends.
+    public var aliases: [String]
+}

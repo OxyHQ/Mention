@@ -12,7 +12,7 @@
  */
 
 import { and, eq, gte, sql, type SQL } from 'drizzle-orm';
-import { MtnConfig, PostVisibility } from '@mention/shared-types';
+import { isCashtagTrendTerm, MtnConfig, PostVisibility } from '@mention/shared-types';
 import { config } from '../../config';
 import type { Transaction } from '../../db/postgres';
 import { withStatementTimeout } from '../../utils/withStatementTimeout';
@@ -161,7 +161,8 @@ export async function remeasureTermGroups(
 
 /** Required breadth for a candidate, based on how explicitly authors named it. */
 export function requiredAuthorsForTerm(input: { term: string; hashtagVolume: number }): number {
-  return input.term.includes(' ') || input.hashtagVolume > 0
+  // A cashtag (`$fair`) is as explicit as a hashtag: its authors wrote the symbol.
+  return input.term.includes(' ') || input.hashtagVolume > 0 || isCashtagTrendTerm(input.term)
     ? MtnConfig.trending.detection.minAuthors
     : MtnConfig.trending.detection.minBareEntityAuthors;
 }
@@ -301,16 +302,21 @@ export async function aggregateTermCandidates(now: Date): Promise<TermCandidateR
   // the whole reason this is a second query: a post saying both `Ukraine` and
   // `Kyiv` is ONE post, and a sum would report it as two — inflating the very
   // number the reporting floors are applied to.
+  //
+  // A cashtag (`$fair`) is never merged into a story, nor a story into it: it is
+  // a symbol with a page of its own, and its row is drawn through the registry,
+  // so it stays its own row under its own term.
+  const clusterable = solo.filter((candidate) => !isCashtagTrendTerm(candidate.measurement.term));
   const pairs = await loadTermPairs(
     windowMatch,
-    solo.map((candidate) => candidate.measurement.term),
+    clusterable.map((candidate) => candidate.measurement.term),
   );
   const conceptPairs = [
-    ...buildConceptPairs(solo),
-    ...(await loadNameFragmentPairs(windowMatch, solo)),
+    ...buildConceptPairs(clusterable),
+    ...(await loadNameFragmentPairs(windowMatch, clusterable)),
   ];
   const { clusters, linkedPairs, refusedForSize, refusedForCoherence } = clusterTrendTerms(
-    solo.map((candidate) => ({
+    clusterable.map((candidate) => ({
       term: candidate.measurement.term,
       volume: candidate.measurement.volume,
     })),
@@ -334,7 +340,7 @@ export async function aggregateTermCandidates(now: Date): Promise<TermCandidateR
   }
   const aliases = buildClusterMap(clusters);
   // Second pass: names of one story that are not written in the same posts.
-  const synchrony = await mergeSynchronizedStories(windowMatch, windowStart, solo, aliases);
+  const synchrony = await mergeSynchronizedStories(windowMatch, windowStart, clusterable, aliases);
   const allLinkedPairs = [...linkedPairs, ...synchrony.linkedPairs];
 
   if (aliases.size === 0) {

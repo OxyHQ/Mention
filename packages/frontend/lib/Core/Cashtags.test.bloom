@@ -1,6 +1,7 @@
 // The cashtag registry (`Cashtags.bloom`): data, read the same for any spelling of a known symbol.
 
 import Core
+import MentionTypes
 
 test("$FAIR is FairCoin, in any case, with or without its $") {
   #expect(cashtagSymbol("$FAIR")?.name == "FairCoin")
@@ -13,10 +14,31 @@ test("a symbol the registry does not hold is none") {
   #expect(cashtagSymbol("$")?.name == none)
 }
 
-test("only a query that is one cashtag names a symbol") {
+test("only a query that is one of a symbol's aliases names it, in any case") {
   #expect(searchCashtagSymbol(" $FAIR ")?.name == "FairCoin")
+  #expect(searchCashtagSymbol("⊜FAIR")?.name == "FairCoin")
+  #expect(searchCashtagSymbol("#faircoin")?.name == "FairCoin")
+  #expect(searchCashtagSymbol("#FAIR")?.name == "FairCoin")
+  #expect(searchCashtagSymbol("FairCoin")?.name == "FairCoin")
   #expect(searchCashtagSymbol("FAIR")?.name == none)
   #expect(searchCashtagSymbol("$FAIR price")?.name == none)
+}
+
+test("the registry is the server's, generated: every alias of FAIR, its sign and its icon") {
+  #expect(CASHTAG_REGISTRY.first?.symbol == "FAIR")
+  #expect(cashtagSymbols.first?.aliases == ["$FAIR", "⊜FAIR", "#FAIR", "#FairCoin", "FairCoin"])
+  #expect(cashtagSymbols.count == CASHTAG_REGISTRY.count)
+}
+
+test("a hashtag alias, a trend's term and a page: FAIR's") {
+  #expect(cashtagForHashtag("FairCoin")?.symbol == "FAIR")
+  #expect(cashtagForHashtag("bloom")?.symbol == none)
+  #expect(cashtagTrendSymbol("$fair")?.symbol == "FAIR")
+  #expect(cashtagTrendSymbol("fair")?.symbol == none)
+  if let fair = cashtagSymbol("FAIR") {
+    #expect(cashtagSearchPath(fair) == "/search/%24FAIR")
+    #expect(cashtagMark(fair) == "⊜FAIR")
+  }
 }
 
 test("FairCoin's cashtag wears ⊜, as its icon and its sign, and its page opens with its market") {
@@ -33,6 +55,14 @@ test("a known symbol's sign takes its cashtag's $: drawn ⊜FAIR, read $FAIR, op
   #expect(linkRunLabel(runs[1]) == "$FAIR")
   #expect(runs[3] == LinkRun(text: "$AAPL", kind: "route", href: "/search/%24AAPL"))
   #expect(linkRunLabel(runs[3]) == "$AAPL")
+}
+
+test("⊜FAIR written in a post is the FAIR cashtag, and #FairCoin opens its page") {
+  let runs = linkifyRuns("Paid in ⊜FAIR via #FairCoin, not #bloom")
+  #expect(runs[1] == LinkRun(text: "⊜FAIR", kind: "route", href: "/search/%24FAIR", label: "$FAIR"))
+  #expect(runs[3] == LinkRun(text: "#FairCoin", kind: "route", href: "/search/%24FAIR"))
+  #expect(runs[5] == LinkRun(text: "#bloom", kind: "route", href: "/hashtag/bloom"))
+  #expect(linkifyRuns("⊜FAIRX and ⊜AAPL").count == 1)
 }
 
 test("the plain renderer keeps $FAIR: a widget, a notification or a share cannot draw the sign") {

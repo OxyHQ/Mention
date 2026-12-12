@@ -32,6 +32,8 @@ export type TrendEventType =
   | 'entity'
   /** An account many people are mentioning; `text` is its Oxy account id. */
   | 'person'
+  /** A symbol of the cashtag registry; `text` is its term, `$fair`. */
+  | 'cashtag'
   /**
    * A measured term that is not a classified row.
    *

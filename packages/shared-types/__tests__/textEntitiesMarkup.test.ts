@@ -37,6 +37,7 @@ function byPatternAlone(text: string, options: ScanTextEntitiesOptions): Found[]
       if (trimmed(g.handle)) entity = ['bareHandle', start, trimmed(g.handle)];
     } else if (g.hashtag !== undefined) entity = ['hashtag', start, g.hashtag];
     else if (g.cashtag !== undefined) entity = ['cashtag', start, g.cashtag];
+    else if (g.signedCashtag !== undefined) entity = ['cashtag', start, g.signedCashtag.slice(1)];
     if (entity && (!wanted || wanted.has(entity[0]))) found.push(entity);
   }
   return found;
@@ -70,6 +71,7 @@ const PIECES = [
   '@',
   '#',
   '$A',
+  '⊜FAIR',
   ' ',
   '\n',
   ' ',

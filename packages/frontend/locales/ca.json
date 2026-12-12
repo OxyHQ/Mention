@@ -3585,6 +3585,9 @@
       "video-games": "Videojocs",
       "science": "Ciència",
       "other": ""
+    },
+    "cashtag": {
+      "change24h": "{{change}} en 24 h"
     }
   },
   "transparency": {

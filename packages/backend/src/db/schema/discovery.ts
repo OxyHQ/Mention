@@ -30,7 +30,7 @@ import { createdAt, generatedId, inList, timestamptz, tsvector, updatedAt } from
 import { posts } from './posts';
 
 /** The vocabulary the `trending.type` CHECK enforces. */
-export const TRENDING_TYPES = ['hashtag', 'topic', 'entity', 'person'] as const;
+export const TRENDING_TYPES = ['hashtag', 'topic', 'entity', 'person', 'cashtag'] as const;
 
 /**
  * The same strings as a string ENUM — the PUBLIC vocabulary.
@@ -54,6 +54,11 @@ export enum TrendingType {
    * (the link), never a term: a person's row is never matched to posts by text.
    */
   PERSON = 'person',
+  /**
+   * A symbol of the cashtag registry (`@mention/shared-types` `CASHTAG_REGISTRY`):
+   * `name` is its term, `$fair`, which every spelling of it counts as.
+   */
+  CASHTAG = 'cashtag',
 }
 
 /**
@@ -68,12 +73,14 @@ const _trendingTypeCoversVocabulary: Record<(typeof TRENDING_TYPES)[number], Tre
   topic: TrendingType.TOPIC,
   entity: TrendingType.ENTITY,
   person: TrendingType.PERSON,
+  cashtag: TrendingType.CASHTAG,
 };
 const _vocabularyCoversTrendingType: Record<TrendingType, (typeof TRENDING_TYPES)[number]> = {
   [TrendingType.HASHTAG]: 'hashtag',
   [TrendingType.TOPIC]: 'topic',
   [TrendingType.ENTITY]: 'entity',
   [TrendingType.PERSON]: 'person',
+  [TrendingType.CASHTAG]: 'cashtag',
 };
 void _trendingTypeCoversVocabulary;
 void _vocabularyCoversTrendingType;

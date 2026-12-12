@@ -1,0 +1,19 @@
+// A cashtag trend (`$fair`, the server's term for every spelling of FAIR) is drawn and opened through the registry.
+
+import Core
+import Trends
+
+test("a cashtag trend is its registry symbol: named FairCoin with its post count, shared as $FAIR, opening $FAIR's page") {
+  var fair = Trend(id: "cashtag:$fair", type: .cashtag, text: "$fair", displayName: "$FAIR")
+  fair.volume = 1200
+  #expect(trendCashtag(fair)?.symbol == "FAIR")
+  #expect(trendCashtagPath(fair) == "/search/%24FAIR")
+  #expect(trendURL(fair) == "https://mention.org/search/%24FAIR")
+  #expect(trendShareName(fair) == "$FAIR")
+  #expect(trendLabel(fair).hasPrefix("FairCoin · "))
+}
+
+test("a cashtag the registry does not know, or any other trend, is no cashtag") {
+  #expect(trendCashtag(Trend(id: "cashtag:$aapl", type: .cashtag, text: "$aapl", displayName: "$AAPL"))?.symbol == none)
+  #expect(trendCashtagPath(Trend(id: "hashtag:fair", type: .hashtag, text: "fair", displayName: "fair")) == none)
+}

@@ -3585,6 +3585,9 @@
       "video-games": "Videogiochi",
       "science": "Scienza",
       "other": ""
+    },
+    "cashtag": {
+      "change24h": "{{change}} in 24 ore"
     }
   },
   "transparency": {
