@@ -113,47 +113,6 @@ export async function lookupMediaCacheRow(
   };
 }
 
-/** The holders of one URL read by {@link findPostMediaHolders}. */
-const MEDIA_HOLDER_LIMIT = 20;
-
-/** A post holding a URL as its media: how it stores the item, and whose it is. */
-export interface PostMediaHolder {
-  /** `false` when the bytes were deliberately left at the origin; null when not recorded. */
-  cachedFromFederation: boolean | null;
-  actorUri: string | null;
-}
-
-/** Posts whose shared media names `remoteUrl` (`post_media_media_id_idx`), bounded. */
-export async function findPostMediaHolders(
-  remoteUrl: string,
-  db: DatabaseOrTransaction = getDb(),
-): Promise<PostMediaHolder[]> {
-  return db
-    .select({
-      cachedFromFederation: postMedia.cachedFromFederation,
-      actorUri: posts.federationActorUri,
-    })
-    .from(postMedia)
-    .innerJoin(posts, eq(posts.id, postMedia.postId))
-    .where(eq(postMedia.mediaId, remoteUrl))
-    .limit(MEDIA_HOLDER_LIMIT);
-}
-
-/**
- * Forget that these posts' media was deliberately left at the origin, so a later
- * view may queue a copy of it. The stored items keep their remote URLs.
- */
-export async function clearOriginOnlyMedia(
-  postIds: readonly string[],
-  db: DatabaseOrTransaction = getDb(),
-): Promise<void> {
-  if (postIds.length === 0) return;
-  await db
-    .update(postMedia)
-    .set({ cachedFromFederation: null })
-    .where(and(inArray(postMedia.postId, [...postIds]), eq(postMedia.cachedFromFederation, false)));
-}
-
 /** Refresh an existing row at most once per interval across all API tasks. */
 export async function touchMediaCacheAccess(
   remoteUrl: string,

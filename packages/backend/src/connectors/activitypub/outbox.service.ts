@@ -57,7 +57,6 @@ import {
   PROBATION_POST_LIMIT,
   type UnrequestedImport,
 } from '../shared/admissionPolicy';
-import { holdsHostedMedia, releaseOriginMedia } from '../shared/originMedia';
 import { enrichIngestedPosts } from '../../services/posts/postEnrichment';
 import { applyDetectedPrimaryTag } from '../../services/posts/postVariants';
 import { assertSafePublicUrl } from '@oxy.so/core/server';
@@ -1239,10 +1238,6 @@ export class OutboxSyncService {
     // One query for the whole page. The stored records also carry what the
     // mention self-heal compares against, so it needs no read of its own.
     const existing = await this.findExistingCandidates(candidates, importReason);
-    // A signed-in person opened this profile: what is held of it is asked for now.
-    if (origin === 'requested_profile') {
-      await releaseOriginMedia([...existing.values()].map((post) => post.id));
-    }
     // Whether anybody asked for this account's posts, asked once for the page.
     const nobodyAsked = await findUnrequestedAuthors(origin, [actor.uri]);
     const unrequested: UnrequestedImport | undefined = nobodyAsked.has(actor.uri)
@@ -1339,13 +1334,7 @@ export class OutboxSyncService {
     const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
     await this.linkOutboxReplies(built);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
-    const copies = await this.buildOutboxNotes(copyNotes, {
-      ...build,
-      // A copy never trades a post's hosted files for origin URLs.
-      hostsMedia: copyNotes.some((c) =>
-        holdsHostedMedia(existing.get(c.activityId)?.content.media),
-      ),
-    });
+    const copies = await this.buildOutboxNotes(copyNotes, build);
     for (const copy of copies.built) {
       const stored = existing.get(copy.activityId);
       if (stored) await absorbNoteCopy(stored.id, copy.post);
@@ -1512,14 +1501,11 @@ export class OutboxSyncService {
       mentionsByNote,
       importReason,
       unrequestedOf,
-      hostsMedia,
     }: {
       authors: Map<string, NoteAuthor | 'pending'>;
       mentionsByNote: Map<Record<string, unknown>, ResolvedInboundMentions>;
       importReason: FederationImportReason;
       unrequestedOf: (authorUri: string) => UnrequestedImport | undefined;
-      /** These notes' media is copied even when nobody asked for them. */
-      hostsMedia?: boolean;
     },
   ): Promise<{ built: BuiltOutboxNote[]; pendingAuthorCount: number }> {
     const built: BuiltOutboxNote[] = [];
@@ -1548,8 +1534,6 @@ export class OutboxSyncService {
         relayedBy,
         mentions: mentionsByNote.get(note) ?? NO_MENTIONS,
         audienceRefreshes,
-        // Only the media reads it here: the mentions are resolved already.
-        unrequested: hostsMedia ? undefined : unrequested,
         importQuoted: (uri) => this.ensureQuotedNote(uri, unrequested),
       });
       if (post.skip) {

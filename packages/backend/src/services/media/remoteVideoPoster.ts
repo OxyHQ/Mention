@@ -1,6 +1,5 @@
 import type { IncomingMessage } from 'node:http';
 import { SsrfRejection, safeFetch, type SafeFetchResult } from '@oxy.so/core/server';
-import { isRefusedMediaHost } from '../../connectors/shared/blockedMediaHost';
 import { logger } from '../../utils/logger';
 import { mediaFetchOptions, MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS } from '../../utils/mediaFetch';
 import { extractPosterFrame } from '../../utils/videoPoster';
@@ -13,7 +12,7 @@ const POSTER_MAX_FETCH_BYTES = 24 * 1024 * 1024;
 
 type RemotePoster =
   | { status: 'ready'; finalUrl: string; jpeg: Buffer }
-  | { status: 'blocked' | 'unsupported'; finalUrl: string }
+  | { status: 'unsupported'; finalUrl: string }
   | { status: 'forbidden'; finalUrl?: never }
   | { status: 'unavailable'; finalUrl?: string };
 
@@ -93,10 +92,6 @@ async function loadPoster(url: string, signal: AbortSignal): Promise<RemotePoste
   if (signal.aborted) {
     response.destroy();
     return { status: 'unavailable', finalUrl };
-  }
-  if (isRefusedMediaHost(finalUrl)) {
-    response.destroy();
-    return { status: 'blocked', finalUrl };
   }
   if (response.statusCode !== 200) {
     response.destroy();

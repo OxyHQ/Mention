@@ -1,7 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { Readable } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Every URL Mention hands a client for federated media reaches the proxy as a
@@ -34,7 +34,6 @@ vi.mock('../../middleware/rateLimitStore', () => ({
 const h = vi.hoisted(() => ({
   safeFetch: vi.fn(),
   lookupCacheRow: vi.fn(),
-  scheduleRefused: vi.fn(),
 }));
 
 vi.mock('@oxy.so/core/server', async (importOriginal) => ({
@@ -56,12 +55,8 @@ vi.mock('../../services/media/mediaCache/negativeCache', () => ({
   isNegativelyCached: async () => false,
   markNegativelyCached: async () => undefined,
 }));
-vi.mock('../../services/media/mediaEdgePurge', () => ({
-  scheduleRefusedMediaEdgePurge: h.scheduleRefused,
-}));
 
 import { config } from '../../config';
-import { getBlockedDomainPolicy } from '../../connectors/activitypub/federationBlockPolicy';
 import mediaRoutes, { MEDIA_CACHE_CONTROL, POSTER_CACHE_CONTROL } from '../../routes/media';
 import { MEDIA_CACHE_TTL_MS } from '../../services/media/mediaCache/constants';
 import { mediaHostTag, mediaResponseTags, mediaUrlTag } from '../../services/media/mediaEdgeTags';
@@ -70,13 +65,9 @@ import { resolveAvatarUrl, resolveMediaItems, resolveMediaRef } from '../../util
 const app = express();
 app.use('/media', mediaRoutes);
 
-const federation = config.federation as { unrequestedMedia: string };
-const defaults = { ...federation };
-
 /** A remote URL with every character the two encoders spell differently. */
 const REMOTE = "https://files.remote.example/media/a b(1)~!'*.jpg?x=1&y=é";
 const VIDEO = 'https://files.remote.example/media/clip.mp4';
-const BLOCKED = `https://${getBlockedDomainPolicy()[0].domain}/media/photo.jpg`;
 const API_HOSTS = ['api.mention.org', 'api.mention.earth'];
 
 /** The path and query of a URL Mention emitted, to send to either API host. */
@@ -108,10 +99,6 @@ beforeEach(() => {
     contentType: 'image/jpeg',
   });
   h.safeFetch.mockImplementation(async (url: string) => upstream(url, 'image/jpeg', 'bytes'));
-});
-
-afterEach(() => {
-  Object.assign(federation, defaults);
 });
 
 describe('the URLs Mention emits for federated media', () => {
@@ -198,35 +185,6 @@ describe('spellings no list of URLs could name', () => {
     expect(tagsOf(res)).toEqual(mediaResponseTags(REMOTE, 'https://cdn.other.example/x.jpg'));
     expect(tagsOf(res)).toContain(mediaHostTag('other.example'));
   });
-});
-
-describe('a blocked host', () => {
-  it.each(['/media/proxy', '/media/poster'])(
-    'refused by %s is purged from the edge, and the refusal is never cached',
-    async (path) => {
-      federation.unrequestedMedia = 'enforce';
-
-      const res = await request(app).get(path).query({ url: BLOCKED });
-
-      expect(res.status).toBe(403);
-      expect(res.headers['cache-control']).toBe('private, no-store');
-      expect(h.scheduleRefused).toHaveBeenCalledWith(BLOCKED, BLOCKED);
-    },
-  );
-
-  it.each(['/media/proxy', '/media/poster'])(
-    'reached by a redirect from %s is purged with the URL that led there',
-    async (path) => {
-      federation.unrequestedMedia = 'enforce';
-      h.lookupCacheRow.mockResolvedValue(undefined);
-      h.safeFetch.mockImplementation(async () => upstream(BLOCKED, 'video/mp4', 'bytes'));
-
-      const result = await request(app).get(path).query({ url: REMOTE });
-      expect(result.status).toBe(403);
-      expect(result.headers['cache-control']).toBe('private, no-store');
-      expect(h.scheduleRefused).toHaveBeenCalledWith(REMOTE, BLOCKED);
-    },
-  );
 });
 
 describe('the media cache’s own eviction', () => {

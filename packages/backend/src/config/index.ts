@@ -461,7 +461,6 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
     FEDERATION_FOLLOW_SYNC: mode('off'),
     FEDERATION_FOLLOW_SYNC_OVERRIDE: undefined as FollowSyncOverride | undefined,
     FEDERATION_INBOUND_GATE: mode('shadow'),
-    FEDERATION_UNREQUESTED_MEDIA: mode('off'),
     QUALITY_STORE: mode('off'),
     QUALITY_ACCOUNT_REVIEW: true,
     QUALITY_SIGNALS: mode('off'),
@@ -919,7 +918,6 @@ export const config = {
       intervalMs: environment.FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS,
       deletesPerMinute: environment.FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE,
     },
-    unrequestedMedia: environment.FEDERATION_UNREQUESTED_MEDIA,
   },
   mcp: {
     resourceUrl: environment.MENTION_MCP_PUBLIC_URL,

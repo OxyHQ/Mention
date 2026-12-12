@@ -17,7 +17,6 @@ import { buildAuthorship } from '../../utils/postAuthorship';
 import { reconcileMentionIdsForPost } from '../../utils/textProcessing';
 import type { UnrequestedImport } from '../shared/admissionPolicy';
 import { type RemoteLinkPreview, storeRemoteLinkPreviews } from '../shared/linkPreviews';
-import type { UnrequestedMediaImport } from '../shared/originMedia';
 import { getRemoteHost } from '../shared/url';
 import { captureOriginTotals } from '../originEngagement/capture';
 import { activityPubCounts, type OriginCounts } from '../originEngagement/counts';
@@ -99,12 +98,9 @@ export interface BuildPostFromNoteInput {
   mentions?: ResolvedInboundMentions;
   /**
    * Set when nobody asked for this note: its mentions create no account
-   * (`../shared/admissionPolicy`) and its media may stay at the origin
-   * (`../shared/originMedia`).
+   * (`../shared/admissionPolicy`).
    */
   unrequested?: UnrequestedImport;
-  /** An edit of a post whose media nobody asked for (`unrequestedEdit`): media only. */
-  unrequestedMedia?: UnrequestedMediaImport;
   /** The caller's memo of author re-reads ({@link resolveApAudienceFor}). */
   audienceRefreshes?: AuthorRefreshOptions['refreshes'];
   /** Imports a quoted note this instance does not hold yet; null when it cannot. */
@@ -255,7 +251,6 @@ export async function buildPostFromNote(
     // qualified (`x.com` for a bridged actor, nothing for an ordinary one).
     identityDomain: identityDomainOfActor({ networkAcct: author.networkAcct, domain: authorHost }),
     ingestPath: input.ingestPath,
-    unrequested: input.unrequested ?? input.unrequestedMedia,
   });
   if (built.skip) return built;
 

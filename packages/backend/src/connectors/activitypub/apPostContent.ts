@@ -15,7 +15,6 @@ import type { FederatedPollInput } from '../../db/polls/pollRepository';
 import { extractApPoll } from './apPoll';
 import { FEDERATION_MAX_CONTENT_LENGTH } from './constants';
 import { materializeFederatedMedia, type ExtractedMediaAttachment } from '../shared/federatedMedia';
-import type { UnrequestedMediaImport } from '../shared/originMedia';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { isMediaLinkAttachment, type ApAttachment } from './apMedia';
 import { asRecord, extractApHashtags, extractApMedia, extractDeclaredQuote } from './helpers';
@@ -72,8 +71,6 @@ export interface BuildFederatedNoteContentContext {
    * ingest defaults to true; false keeps extracted remote URLs unchanged.
    */
   materializeMedia?: boolean;
-  /** Set when nobody asked for this note: its media may stay at the origin (`../shared/originMedia`). */
-  unrequested?: UnrequestedMediaImport;
   /** Bounded observability label for the caller using the shared builder. */
   ingestPath?: 'inbox' | 'outbox' | 'dependency' | 'update' | 'backfill';
 }
@@ -624,7 +621,6 @@ async function assembleFederatedNoteContent(
       : await materializeFederatedMedia(extracted.media, extracted.attachments, ownerOxyUserId, {
           activityId: ctx.activityId,
           actorUri: ctx.actorUri,
-          unrequested: ctx.unrequested,
         });
 
   const rawSummary = extractApSummary(object);

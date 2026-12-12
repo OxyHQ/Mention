@@ -49,8 +49,7 @@ import {
   recordPostPagePurgeFailure,
   withinQueueDeadline,
 } from '../webshell/postPageEdgePurge';
-import { mediaHostOf, mediaPurgeTags } from './mediaEdgeTags';
-import { logger } from '../../utils/logger';
+import { mediaPurgeTags } from './mediaEdgeTags';
 import { metrics } from '../../utils/metrics';
 
 export type { MediaEdgePurgeReason };
@@ -222,56 +221,4 @@ export async function runMediaEdgePurge(
   if (!config.edgePurge.enabled || !token || tags.length === 0) return;
   await purgeCloudflareTags(tags, { zoneId, token });
   metrics.incrementCounter(MEDIA_EDGE_PURGED_METRIC, tags.length, { reason });
-}
-
-// --- the proxy's blocked-host refusal ----------------------------------------
-
-/** How long one process remembers a refused host it already queued a purge for. */
-const REFUSED_HOST_MEMORY_MS = 24 * 60 * 60 * 1000;
-
-/** Bound on that memory; past it, it starts again (one more enqueue per host, deduplicated by the queue). */
-const REFUSED_HOST_MEMORY_MAX = 10_000;
-
-/** Purge keys this process queued, with when it may queue them again. */
-const refusedRecently = new Map<string, number>();
-
-/** For tests. */
-export function resetRefusedMediaEdgePurgeMemory(): void {
-  refusedRecently.clear();
-}
-
-/**
- * The proxy refused media on a blocked host (`media_proxy_blocked_host_total`).
- * The origin answers it `no-store` now, but the edge may hold an answer from
- * before the block, under any of its URLs. Purge the refused host (and the
- * URL that was asked for, when a redirect led there), once a day per host
- * across the fleet: the queue drops a job whose key it already holds.
- * Fire and forget; never throws.
- */
-export function scheduleRefusedMediaEdgePurge(requestedUrl: string, refusedUrl: string): void {
-  try {
-    if (!isMediaEdgePurgeEnabled()) return;
-    const host = mediaHostOf(refusedUrl);
-    if (!host) return;
-    const viaRedirect = mediaHostOf(requestedUrl) !== host;
-    const key = viaRedirect ? `${host}|${requestedUrl}` : host;
-    const now = Date.now();
-    const until = refusedRecently.get(key);
-    if (until !== undefined && until > now) return;
-    if (refusedRecently.size >= REFUSED_HOST_MEMORY_MAX) refusedRecently.clear();
-    refusedRecently.set(key, now + REFUSED_HOST_MEMORY_MS);
-
-    const day = new Date(now).toISOString().slice(0, 10);
-    void purgeMediaEdge(
-      { domains: [host], urls: viaRedirect ? [requestedUrl] : [] },
-      'media_domain_block',
-      { dedupeKey: `refused|${key}|${day}` },
-    ).catch((error: unknown) => {
-      logger.warn('[EdgePurge] refused-host media purge could not be queued', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
-  } catch {
-    // The refusal is the enforcement; its purge must never break the response.
-  }
 }
