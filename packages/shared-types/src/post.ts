@@ -1,5 +1,4 @@
 import type { CommerceReference } from './commerce';
-import type { StoredTextFacet } from './textEntities';
 import type { HomiioCaseReference } from './homiio';
 import type { VibbrEventReference } from './vibbr';
 /**
@@ -400,11 +399,6 @@ export interface PostContentVariant {
   /** Localized long-form. `articleId` is NOT duplicated — it is the same entity. */
   article?: Pick<PostArticleContent, 'title' | 'body' | 'excerpt'>;
   createdAt?: string;
-  /**
-   * The entities of `text` as stored, found when it was written (`post_content_variants.body_facets`). Server-side
-   * only: the API serves `content.facets` instead, and never this.
-   */
-  facets?: StoredTextFacet[];
 }
 
 /**

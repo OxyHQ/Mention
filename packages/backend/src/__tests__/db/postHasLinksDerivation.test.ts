@@ -146,13 +146,15 @@ describe('has_links on create', () => {
     expect(await storedHasLinks(id)).toBe(true);
   });
 
-  it('does not treat a bare domain as a link', async () => {
-    // The column backs `filter:links`, and a plain-text domain is not something
-    // a reader can follow. This is the detector's own rule; asserted here so the
-    // write path cannot quietly widen it.
-    const id = await create(body('example.com is plain text'));
+  it('counts a bare domain with a real TLD, as the body draws it, and never a file name or an email', async () => {
+    // The column backs `filter:links`, and a bare domain the body draws as a link
+    // (Clarity's detector) is one a reader can follow: `mention.org`. A file name
+    // whose extension is no TLD, or an email, is not.
+    const linked = await create(body('…Ya disponible en mention.org.'));
+    const plain = await create(body('Node.js and index.html, write to someone@example.com'));
 
-    expect(await storedHasLinks(id)).toBe(false);
+    expect(await storedHasLinks(linked)).toBe(true);
+    expect(await storedHasLinks(plain)).toBe(false);
   });
 
   it('is false for a post with no renditions at all', async () => {

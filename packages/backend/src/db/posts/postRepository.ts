@@ -1,4 +1,5 @@
 import { toStoredFacets } from '@mention/shared-types/textEntities';
+import { rememberVariantFacets } from './variantFacets';
 import { commerceReferencesFromAttachments } from '../../utils/commerceReferences';
 import {
   recordNewFederationImport,
@@ -680,7 +681,7 @@ function assembleVariants(
           })
         : undefined;
 
-    return compact<PostContentVariant>({
+    const variant = compact<PostContentVariant>({
       tag: optional(row.tag),
       source: row.source,
       text: row.body,
@@ -691,8 +692,10 @@ function assembleVariants(
           : undefined,
       article,
       createdAt: row.variantCreatedAt?.toISOString(),
-      facets: row.bodyFacets ?? undefined,
     });
+    // Beside the object, never on it: it travels to every consumer of the post (`variantFacets.ts`).
+    rememberVariantFacets(variant, row.bodyFacets);
+    return variant;
   });
 }
 
