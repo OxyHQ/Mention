@@ -212,6 +212,8 @@ public struct PostEngagementShown: Equatable {
   public var downvotes: Int = 0
   public var saves: Int = 0
   public var reposts: Int = 0
+  /// The replies: drawn by the action bar, never written here.
+  public var replies: Int = 0
 
   public init(id: String) { self.id = id }
 }
@@ -224,7 +226,8 @@ public func postViewPost(_ post: HydratedPost) -> HydratedPost {
   return post
 }
 
-/// What a write starts from: the reader's state and the counts of the post the row draws (`postViewPost`).
+/// What a write starts from and what the action bar draws, one value so the two never name different posts: the reader's state and
+/// the counts of the post the row draws (`postViewPost`), a repost's original.
 public func postEngagementShown(_ post: HydratedPost) -> PostEngagementShown {
   let p = postViewPost(post)
   var shown = PostEngagementShown(id: p.id)
@@ -236,6 +239,7 @@ public func postEngagementShown(_ post: HydratedPost) -> PostEngagementShown {
   shown.downvotes = itemCount(p.engagement.downvotes)
   shown.saves = itemCount(p.engagement.saves)
   shown.reposts = itemCount(p.engagement.reposts)
+  shown.replies = itemCount(p.engagement.replies)
   return shown
 }
 

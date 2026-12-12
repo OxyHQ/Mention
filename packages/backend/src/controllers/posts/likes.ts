@@ -18,6 +18,7 @@ import {
 } from '../../services/engagement/postEngagementBroadcast';
 import {
   EngagementPostNotFoundError,
+  engagementTargetId,
   removeVoteCommand,
   votePostCommand,
 } from '../../services/engagement/PostEngagementCommandService';
@@ -62,7 +63,8 @@ export const likePost = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const postId = req.params.id as string;
+    // A repost's vote is its original's, the post every client draws for it.
+    const postId = await engagementTargetId(req.params.id as string);
     const value: 1 | -1 = req.body?.value === -1 ? -1 : 1;
     const surface = readInteractionSurface(req.body);
 
@@ -145,7 +147,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const postId = req.params.id as string;
+    const postId = await engagementTargetId(req.params.id as string);
     if (!(await canRequestReadPost(req, postId))) throw new EngagementPostNotFoundError(postId);
     const result = await removeVoteCommand({ userId, postId });
 

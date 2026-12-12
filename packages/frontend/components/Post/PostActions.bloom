@@ -16,7 +16,11 @@ import lazy { BoostAction } from "Payments"
 /// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
 /// save at the end.
 struct PostActionRow: View, Equatable {
-  let row: ItemData
+  /// The counts and the reader's state the bar draws, of the post its writes act on (`postEngagementShown`: a repost's original,
+  /// on Post detail too, where the row draws the repost itself): what a press changes is what the bar shows.
+  let shown: PostEngagementShown
+  /// That post takes replies (`postAcceptsReplies`).
+  var canReply: Bool = true
   let onLike: () -> Void
   /// The downvote (PostActions' `onDownvote`): with it, "Vote style: Pill" draws the vote pill in place of the heart.
   var onDownvote: (() -> Void)? = none
@@ -47,37 +51,37 @@ struct PostActionRow: View, Equatable {
   private let preferences = ThreadPreferences.shared
 
   var body: some View {
-    let likes = live.count(row.id, "likes", shown: row.likes)
-    let replies = live.count(row.id, "replies", shown: row.replies)
-    let reposts = live.count(row.id, "reposts", shown: row.reposts)
-    let saves = live.count(row.id, "saves", shown: row.saves)
-    let liked = engagement.state(row.id, "liked", shown: row.isLiked)
-    let reposted = engagement.state(row.id, "reposted", shown: row.isReposted)
-    let saved = engagement.state(row.id, "saved", shown: row.isSaved)
+    let likes = live.count(shown.id, "likes", shown: shown.likes)
+    let replies = live.count(shown.id, "replies", shown: shown.replies)
+    let reposts = live.count(shown.id, "reposts", shown: shown.reposts)
+    let saves = live.count(shown.id, "saves", shown: shown.saves)
+    let liked = engagement.state(shown.id, "liked", shown: shown.liked)
+    let reposted = engagement.state(shown.id, "reposted", shown: shown.reposted)
+    let saved = engagement.state(shown.id, "saved", shown: shown.saved)
     ActionBar {
       if preferences.voteStyle == .pill, let down = onDownvote {
         // The vote pill (`EngagementGroup`): the two arrows are adjacent halves of one control (Bloom's ButtonGroup), so neither press
         // reaches toward the other.
         ButtonGroup {
           Action(.arrowUpS, String(localized: "postActions.upvote", defaultValue: "Upvote"))
-          .count(likes - live.count(row.id, "downvotes", shown: row.downvotes))
+          .count(likes - live.count(shown.id, "downvotes", shown: shown.downvotes))
           .active(liked)
           .rollCount()
           .hitSlop(.vertical, "5")
           .hitSlop(.left, "5")
           .onPress { onLike() }
           Action(.arrowDownS, String(localized: "postActions.downvote", defaultValue: "Downvote"))
-          .active(engagement.state(row.id, "downvoted", shown: row.isDownvoted))
+          .active(engagement.state(shown.id, "downvoted", shown: shown.downvoted))
           .tint(.error)
           .hitSlop(.vertical, "5")
           .hitSlop(.right, "5")
           .onPress { down() }
         }
       } else {
-        PostLikeAction(id: row.id, likes: row.likes, liked: row.isLiked, onLike: onLike)
+        PostLikeAction(id: shown.id, likes: shown.likes, liked: shown.liked, onLike: onLike)
       }
       if let promotion = boost { Deferred { BoostAction(boost: promotion) } }
-      if row.canReply {
+      if canReply {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
         .count(replies)
         .onPress { onReply() }
@@ -117,26 +121,18 @@ struct PostActionRow: View, Equatable {
     .alignSelf(.stretch)
     .onVisible { visible in onScreen = visible }
     // The post's room while the bar is on screen (its counters' events), left when it goes or the row draws another post.
-    .task(id: onScreen ? row.id : "") {
+    .task(id: onScreen ? shown.id : "") {
       if !onScreen { return }
-      let stop = live.watchPost(row.id)
+      let stop = live.watchPost(shown.id)
       defer { stop() }
       await Task.cancellation
     }
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.row.id == b.row.id &&
-      a.row.likes == b.row.likes &&
-      a.row.downvotes == b.row.downvotes &&
-      a.row.isDownvoted == b.row.isDownvoted &&
+    a.shown == b.shown &&
+      a.canReply == b.canReply &&
       (a.onDownvote == none) == (b.onDownvote == none) &&
-      a.row.replies == b.row.replies &&
-      a.row.reposts == b.row.reposts &&
-      a.row.saves == b.row.saves &&
-      a.row.isLiked == b.row.isLiked &&
-      a.row.isReposted == b.row.isReposted &&
-      a.row.isSaved == b.row.isSaved &&
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       a.translating == b.translating &&
@@ -179,15 +175,20 @@ public struct PostActionsBar: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
+    // Every action on the post it draws: a repost's original (`postViewPost`).
+    let acting = postViewPost(post)
     PostActionRow(
-      row: itemData(post, now: Date.now, full: false, more: ""),
-      onLike: { postToggleLike(post, source: feedDescriptor) },
-      onDownvote: { postToggleDownvote(post) },
+      shown: postEngagementShown(acting),
+      canReply: postAcceptsReplies(acting.metadata),
+      onLike: { postToggleLike(acting, source: feedDescriptor) },
+      onDownvote: { postToggleDownvote(acting) },
       onReply: { onReply() },
-      onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
-      onSend: { postSend(post) { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } } },
-      onShare: { postShare(post) },
-      onSave: { postToggleSave(post, source: feedDescriptor) },
+      onRepost: { postOpenRepostMenu(acting, source: feedDescriptor) },
+      onSend: {
+        postSend(acting) { if let url = URL(string: postAlloShareLink(acting.id)) { openURL(url) } }
+      },
+      onShare: { postShare(acting) },
+      onSave: { postToggleSave(acting, source: feedDescriptor) },
     )
   }
 }

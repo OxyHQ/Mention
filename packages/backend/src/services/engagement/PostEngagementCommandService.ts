@@ -162,6 +162,24 @@ function isMirroredUpvote(row: { value: number; provenance: string | null }): bo
   return row.value === 1 && row.provenance === 'origin';
 }
 
+/**
+ * The post a like, a downvote or a save of `postId` lands on: a plain repost's
+ * original. A repost row (`repost_of`) has an empty body and exists only to
+ * point at its original, and every client draws a repost as that original with
+ * the original's counts; a vote kept on the repost row itself would be counted
+ * nowhere anyone looks, so the press would change nothing. Any other id, a
+ * quote's included (it has a body of its own), is its own target; an id that
+ * names no post is returned as it is and answers 404 as before.
+ */
+export async function engagementTargetId(postId: string): Promise<string> {
+  const [row] = await getDb()
+    .select({ repostOf: posts.repostOf })
+    .from(posts)
+    .where(eq(posts.id, postId))
+    .limit(1);
+  return row?.repostOf ?? postId;
+}
+
 async function loadPost(postId: string, tx: Transaction): Promise<EngagementPostSnapshot> {
   const [post] = await tx
     .select(POST_SNAPSHOT_COLUMNS)

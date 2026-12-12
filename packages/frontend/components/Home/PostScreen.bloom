@@ -18,10 +18,11 @@ public struct PostScreen: View {
   var onOpen: (String) -> Void = { _ in }
   var onProfile: (PostUser) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
-  /// The stats under the focal post (`PostDetailStats`): who liked it, who reposted it, its quotes.
-  var onLikes: () -> Void = {}
-  var onReposts: () -> Void = {}
-  var onQuotes: () -> Void = {}
+  /// The stats under the focal post (`PostDetailStats`): who liked it, who reposted it, its quotes, by the post they count (a
+  /// repost's original, `target`).
+  var onLikes: (String) -> Void = { _ in }
+  var onReposts: (String) -> Void = { _ in }
+  var onQuotes: (String) -> Void = { _ in }
 
   @Environment(\.profileClient) private var client
   @State private var focal: ProfilePost? = none
@@ -109,7 +110,9 @@ public struct PostScreen: View {
       if !(post.parentPostId ?? "").isEmpty { ancestors = await postAncestors(client, id) }
       if post.metadata.isThread ?? false { await readThread(post) }
       // The social proof under its actions (`useKnownLikers`): a signed-in reader's only.
-      if MentionSession.shared.signedIn { knownLikers = await postKnownLikers(client, post.id) }
+      if MentionSession.shared.signedIn {
+        knownLikers = await postKnownLikers(client, target(post))
+      }
     }
   }
 
@@ -195,10 +198,13 @@ public struct PostScreen: View {
         onOpen: { target in if target != id { onOpen(target) } },
         onProfile: onProfile,
         onLink: onLink,
-        onLikes: onLikes,
-        onReposts: onReposts,
-        onQuotes: onQuotes,
-        likers: { _ in KnownLikersRow(known: knownLikers, onPress: onLikes) },
+        onLikes: { onLikes(target(shown.post)) },
+        onReposts: { onReposts(target(shown.post)) },
+        onQuotes: { onQuotes(target(shown.post)) },
+        likers: {
+          _ in
+          KnownLikersRow(known: knownLikers, onPress: { onLikes(target(shown.post)) })
+        },
         threadPosition: positions[shown.post.id],
       )
       if !continuations.isEmpty {

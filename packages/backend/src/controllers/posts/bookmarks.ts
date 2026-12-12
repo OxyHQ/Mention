@@ -29,6 +29,7 @@ import {
 } from '../../services/engagement/postEngagementBroadcast';
 import {
   EngagementPostNotFoundError,
+  engagementTargetId,
   savePostCommand,
   unsavePostCommand,
 } from '../../services/engagement/PostEngagementCommandService';
@@ -67,7 +68,8 @@ export const savePost = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const postId = req.params.id as string;
+    // A repost's save is its original's, the post every client draws for it.
+    const postId = await engagementTargetId(req.params.id as string);
     const surface = readInteractionSurface(req.body);
 
     logger.debug('Save request received', { surface });
@@ -116,7 +118,7 @@ export const unsavePost = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const postId = req.params.id as string;
+    const postId = await engagementTargetId(req.params.id as string);
     if (!(await canRequestReadPost(req, postId))) throw new EngagementPostNotFoundError(postId);
     const result = await unsavePostCommand({ userId, postId });
 
