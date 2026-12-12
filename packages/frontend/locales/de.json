@@ -3471,6 +3471,9 @@
       "views": "Aufrufe",
       "landscape": "Horizontal",
       "vertical": "Vertikal"
+    },
+    "videos": {
+      "placeholder": "Videos suchen"
     }
   },
   "connections": {
@@ -4689,7 +4692,8 @@
       "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht."
     },
     "home": {
-      "continue": "Weiterschauen"
+      "continue": "Weiterschauen",
+      "forYou": "Für dich"
     },
     "player": {
       "volume": "Lautstärke",
@@ -4922,5 +4926,15 @@
   },
   "chartCards": {
     "changePeriod": "Zeitraum ändern"
+  },
+  "tv": {
+    "signIn": {
+      "title": "Bei Mention anmelden",
+      "scan": "Scanne den Code mit der Kamera deines Handys.",
+      "type": "Oder öffne diese Adresse auf deinem Handy und gib den Code ein:"
+    },
+    "signOut": {
+      "title": "Auf diesem Fernseher von Mention abmelden?"
+    }
   }
 }

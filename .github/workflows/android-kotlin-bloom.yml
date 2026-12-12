@@ -1,7 +1,7 @@
 name: Android Kotlin (Bloom)
 
 # The Bloom app's Android build, compiled: `bloom build android --check-only` writes the Gradle project of
-# `packages/frontend` and compiles its Kotlin (`:app:compileDebugKotlin`, no APK). `bloom check --platform android`
+# `packages/frontend` and compiles its Kotlin (`:app:compileDebugKotlin`, no APK), and `--tv` the TV bundle's. `bloom check --platform android`
 # runs no kotlinc, and the web deploy checks the web alone, so a push could pass both and still break the APK (a
 # BloomSocial function returning a `Length`, `Video(player:)` given `.autoplay()`, 2026-12-10). The pre-push hook runs
 # the same step where the Android toolchain is installed (scripts/check-bloom-against-origin.sh --android).
@@ -197,3 +197,10 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true
         run: bloom build android --check-only
+      # The TV bundle (Watch on Android TV, `.tv.bloom` first; Bloom's docs/tv.mdx), compiled the same way: android-release.yml's
+      # release-tv builds it from the same commit.
+      - name: Compile the TV bundle's Kotlin
+        working-directory: Mention/.worktrees/app/packages/frontend
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true
+        run: bloom build android --tv --check-only

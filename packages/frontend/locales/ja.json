@@ -3471,6 +3471,9 @@
       "views": "視聴回数",
       "landscape": "横長",
       "vertical": "縦長"
+    },
+    "videos": {
+      "placeholder": "動画を検索"
     }
   },
   "connections": {
@@ -4689,7 +4692,8 @@
       "unavailableDetail": "非公開か、削除された可能性があります。"
     },
     "home": {
-      "continue": "続きを見る"
+      "continue": "続きを見る",
+      "forYou": "おすすめ"
     },
     "player": {
       "volume": "音量",
@@ -4922,5 +4926,15 @@
   },
   "chartCards": {
     "changePeriod": "期間を変更"
+  },
+  "tv": {
+    "signIn": {
+      "title": "Mention にログイン",
+      "scan": "スマートフォンのカメラでコードをスキャンしてください。",
+      "type": "または、スマートフォンでこのアドレスを開き、コードを入力してください:"
+    },
+    "signOut": {
+      "title": "このテレビで Mention からログアウトしますか?"
+    }
   }
 }

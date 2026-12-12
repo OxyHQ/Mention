@@ -1,0 +1,177 @@
+// Home on a TV (Bloom's docs/tv.mdx §6): Watch's shelves, each a titled row that scrolls sideways under a page that scrolls down, each row
+// a focus section the D-pad enters as one. Continue watching (each card with where the reader stopped) and Following for a signed-in
+// reader, For you (the wide videos), Clips (the tall ones) and one shelf per topic; each on its skeleton while it is read and gone when it
+// has nothing. The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip its reel.
+
+import Core
+import Media
+import MediaParts
+import Profile
+import Routes
+import Session
+import Watch
+
+/// A landscape card's and a clip's width on a TV's shelf, in points (a 1080p TV is 960 wide: four videos and a peek of the fifth).
+let TV_VIDEO_CARD = 208.0
+let TV_CLIP_CARD = 136.0
+/// How many videos a shelf reads, and how many topics have a shelf.
+let TV_SHELF_PAGE = 16
+let TV_TOPIC_SHELVES = 6
+
+struct Home: View {
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var watched: [ProfileVideoEntry] = []
+  @State private var watchedLoading = true
+  @State private var forYou: [ProfileVideoEntry] = []
+  @State private var forYouLoading = true
+  @State private var followed: [ProfileVideoEntry] = []
+  @State private var followedLoading = true
+  @State private var clips: [ProfileVideoEntry] = []
+  @State private var clipsLoading = true
+  @State private var topics: [WatchTopic] = []
+
+  func open(_ path: String) { push(href: path) }
+
+  func readWatched() async {
+    watchedLoading = true
+    if session.signedIn, let page = try? await readWatchHistory(client) { watched = watchHistoryEntries(page.items) } else { watched = [] }
+    watchedLoading = false
+  }
+
+  func readFollowed() async {
+    followedLoading = true
+    if session.signedIn, let page = try? await descriptorFeedPage(client, "following_videos", limit: TV_SHELF_PAGE) {
+      followed = firstVideoEntries(page.posts, landscape: true)
+    } else {
+      followed = []
+    }
+    followedLoading = false
+  }
+
+  func readForYou() async {
+    forYouLoading = true
+    if let page = try? await descriptorFeedPage(client, "videos", limit: TV_SHELF_PAGE, orientation: "landscape") {
+      forYou = firstVideoEntries(page.posts, landscape: true)
+    }
+    forYouLoading = false
+  }
+
+  func readClips() async {
+    clipsLoading = true
+    if let page = try? await descriptorFeedPage(client, "videos", limit: TV_SHELF_PAGE * 2) {
+      clips = Array(firstVideoEntries(page.posts, landscape: false).prefix(TV_SHELF_PAGE))
+    }
+    clipsLoading = false
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .xl) {
+        if session.signedIn {
+          TVShelf(
+            title: String(localized: "watch.home.continue", defaultValue: "Continue watching"),
+            videos: watched,
+            loading: watchedLoading,
+            first: true,
+            onPlace: { path in open(path) },
+          )
+        }
+        TVShelf(
+          title: String(localized: "watch.home.forYou", defaultValue: "For you"),
+          videos: forYou,
+          loading: forYouLoading,
+          first: !session.signedIn,
+          onPlace: { path in open(path) },
+        )
+        if session.signedIn {
+          TVShelf(
+            title: String(localized: "videos.tabs.following", defaultValue: "Following"),
+            videos: followed,
+            loading: followedLoading,
+            onPlace: { path in open(path) },
+          )
+        }
+        TVShelf(
+          title: String(localized: "videos.clips", defaultValue: "Clips"),
+          videos: clips,
+          loading: clipsLoading,
+          kind: .clip,
+          onPlace: { path in open(path) },
+        )
+        for topic in topics.prefix(TV_TOPIC_SHELVES) {
+          TVTopicShelf(topic: topic, onPlace: { path in open(path) }).id(topic.slug)
+        }
+      }
+      .safeAreaPadding(.vertical)
+      .safeAreaPadding(.right)
+    }
+    .frame(width: .full, height: .full)
+    .task {
+      Task { await readForYou() }
+      Task { await readClips() }
+      topics = await watchTopics(client, language: locale.identifier)
+    }
+    // The reader's own shelves: read again when the session says who it is, and when the page comes back in front (a video watched since
+    // moves to the front of Continue watching).
+    .task(id: "\(session.signedIn)|\(session.accountId ?? "")") {
+      Task { await readFollowed() }
+      await readWatched()
+    }
+    .onScreenFocus { if session.signedIn { Task { await readWatched() } } }
+  }
+}
+
+/// A shelf: its title, then its cards scrolling sideways, a focus section (its first card where the D-pad first enters it); its skeleton
+/// while it is read, nothing when it has no videos.
+private struct TVShelf: View {
+  let title: String
+  let videos: [ProfileVideoEntry]
+  let loading: Bool
+  var kind: VideoCardKind = .watch
+  /// The page's first shelf takes the focus as the page is drawn.
+  var first: Bool = false
+  let onPlace: (String) -> Void
+
+  func width() -> Double { kind == .clip ? TV_CLIP_CARD : TV_VIDEO_CARD }
+
+  var body: some View {
+    if loading && videos.isEmpty {
+      MediaShelf(title: title, gap: .md) {
+        for key in 0..<5 { VideoCardSkeleton(kind: kind).frame(width: width()).id(key) }
+      }
+    } else if !videos.isEmpty {
+      MediaShelf(title: title, gap: .md) {
+        for (index, video) in videos.enumerated() {
+          ProfileVideoCard(video: video, onPlace: onPlace, kind: kind)
+            .frame(width: width())
+            .defaultFocus(index == 0)
+            .id(video.postId)
+        }
+      }
+      .focusSection()
+      .defaultFocus(first)
+    }
+  }
+}
+
+/// A topic's shelf: its wide videos (`topic|<slug>`), read as the shelf is drawn.
+private struct TVTopicShelf: View {
+  let topic: WatchTopic
+  let onPlace: (String) -> Void
+
+  @Environment(\.profileClient) private var client
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var loading = true
+
+  var body: some View {
+    TVShelf(title: topic.name, videos: videos, loading: loading, onPlace: onPlace)
+      .task(id: topic.slug) {
+        if let page = try? await descriptorFeedPage(client, "topic|\(topic.slug)", limit: TV_SHELF_PAGE, orientation: "landscape") {
+          videos = firstVideoEntries(page.posts, landscape: true)
+        }
+        loading = false
+      }
+  }
+}

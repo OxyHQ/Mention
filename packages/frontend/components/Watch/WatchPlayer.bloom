@@ -47,6 +47,9 @@ public struct WatchPlayer: View {
   /// What the shell's dock says of the video when it may play on away from the page: none for a video that may not (a warning, a private
   /// or direct post: the original's `canContinue`).
   var dock: WatchDockInfo? = none
+  /// The videos before and after it (a TV remote's up and down with its controls hidden, its media keys, the Assistant); none: none.
+  var onPrevious: (() -> Void)? = none
+  var onNext: (() -> Void)? = none
 
   @Environment(\.profileClient) private var client
   private let state = WatchState.shared
@@ -115,6 +118,8 @@ public struct WatchPlayer: View {
           WatchProgress.shared.played(client, postId: video.postId, mediaIndex: video.mediaIndex, seconds: seconds, duration: video.durationSec ?? 0)
         }
         .onEnded { playback?.ended() }
+        .onPreviousVideo(onPrevious)
+        .onNextVideo(onNext)
         // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
         // player in full screen stays there (never an `.id` that would build it again and drop its full screen).
         .frame(width: .full, height: .full)

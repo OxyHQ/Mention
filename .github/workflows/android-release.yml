@@ -20,6 +20,10 @@ name: Android release
 # Never production (oxy's workflow refuses it: a release reaches production only by promotion in Play Console), one release at
 # a time (the concurrency group queues, never cancels a running release), and a failed run opens or updates the issue
 # "Android beta release is failing", which the next release closes.
+# The TV bundle (Watch on Android TV and Google TV, `bloom build android --store --tv`; Bloom's docs/tv.mdx §6) follows each
+# phone release: the same package and version, its versionCode the phone's plus 1,000,000,000, on the open testing track's TV
+# form factor (`tv:beta`), tagged `android-tv-v<version>`. It runs once the repository variable ANDROID_TV_RELEASE is `true`,
+# which is set when Play Console has the Android TV form factor and its track (Play refuses an upload to a track it lacks).
 # .github/scripts/test-android-release-triggers.mjs checks these.
 
 on:
@@ -118,10 +122,29 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       release-notes: ${{ needs.plan.outputs.notes }}
 
+  release-tv:
+    needs: [plan, release-native]
+    if: needs.plan.outputs.release == 'true' && vars.ANDROID_TV_RELEASE == 'true'
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/frontend
+      checkout-path: Mention/.worktrees/app
+      builder: bloom-native
+      tag-prefix: android-tv
+      play-track: ${{ inputs.native-track || 'beta' }}
+      public-apks: false
+      expect-package: org.mention.app
+      upload-artifacts: true
+      version: ${{ needs.plan.outputs.version }}
+      release-notes: ${{ needs.plan.outputs.notes }}
+      tv: true
+
   report:
     name: Report
-    needs: [plan, release-native]
-    if: always() && (needs.plan.result == 'failure' || needs.release-native.result == 'failure' || needs.release-native.result == 'success')
+    needs: [plan, release-native, release-tv]
+    if: always() && (needs.plan.result == 'failure' || needs.release-native.result == 'failure' || needs.release-tv.result == 'failure' || needs.release-native.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -129,7 +152,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      FAILED: ${{ needs.plan.result == 'failure' || needs.release-native.result == 'failure' }}
+      FAILED: ${{ needs.plan.result == 'failure' || needs.release-native.result == 'failure' || needs.release-tv.result == 'failure' }}
       VERSION: ${{ needs.plan.outputs.version }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TITLE: Android beta release is failing

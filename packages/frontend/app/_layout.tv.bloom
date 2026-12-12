@@ -1,0 +1,109 @@
+// Mention's root on a TV (the TV bundle, `bloom build android --tv`; Bloom's docs/tv.mdx §6): Watch alone, in BloomUI's `TVShell`, inside
+// what the root is on every platform (`MentionRoot`: the session, Mention's colour, the sheets). The rail is the account at its top and
+// then Home (the shelves) and Search; no other screen. A TV has no keyboard for a password: the account's press, signed out, shows the
+// device sign-in in the page (BloomUI's `TVSignIn`), which a phone approves; signed in, it signs out after asking.
+
+import Core
+import OxyHost
+import Routes
+import Session
+import Shell
+import Sidebar
+import TVShell
+
+struct RootLayout: View {
+  private let session = MentionSession.shared
+  @Environment(\.pathname) private var pathname
+  /// The page shows the device sign-in in place of the screens.
+  @State private var signingIn = false
+
+  /// The rail's destination for where the stack is: Search for `/search…`, else Home.
+  func selected() -> String { pathname.hasPrefix("/search") ? "search" : "home" }
+
+  func items() -> [SidebarNavItem] {
+    [
+      SidebarNavItem(
+        id: "home",
+        label: String(localized: "sidebar.home", defaultValue: "Home"),
+        icon: { active, size in active ? Icon(.home5Fill).size(size) : Icon(.home5).size(size) },
+      ),
+      SidebarNavItem(
+        id: "search",
+        label: String(localized: "search.title", defaultValue: "Search"),
+        icon: { active, size in active ? Icon(.searchFill).size(size) : Icon(.search).size(size) },
+      ),
+    ]
+  }
+
+  /// The account at the top of the rail: the reader's picture, or Sign in.
+  func account() -> SidebarNavItem {
+    SidebarNavItem(
+      id: "you",
+      label: session.signedIn ? (session.profile?.displayName ?? String(localized: "navigation.profile", defaultValue: "Profile")) : String(localized: "auth.banner.signIn", defaultValue: "Sign in"),
+      icon: { _, size in Icon(.accountCircle).size(size) },
+      avatar: session.signedIn ? session.destinationAvatar : none,
+    )
+  }
+
+  /// Signs out after asking: a TV is shared by the household.
+  func signOut() async {
+    let sure = await confirm(
+      title: String(localized: "tv.signOut.title", defaultValue: "Sign out of Mention on this TV?"),
+      confirmLabel: String(localized: "settings.signOut", defaultValue: "Sign out"),
+      destructive: true,
+    )
+    if sure { await session.signOut() }
+  }
+
+  /// A press on the rail: the account signs in or out; Home and Search take the stack there.
+  func go(_ id: String) {
+    if id == "you" {
+      if session.signedIn { Task { await signOut() } } else { signingIn = true }
+      return
+    }
+    signingIn = false
+    replace(id == "search" ? Route.search(query: none, q: none) : Route.home)
+  }
+
+  var body: some View {
+    MentionRoot(
+      shell: TVShell(
+        account: account(),
+        items: items(),
+        selected: signingIn ? none : selected(),
+        onNavigate: { id in go(id) },
+        main: Group {
+          if signingIn && !session.signedIn {
+            TVSignInPage(account: session.account)
+          } else {
+            NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
+          }
+        },
+      ),
+    )
+    // Signed in from the phone: the page goes back to the screens.
+    .onChange(of: session.signedIn) { _, now in if now { signingIn = false } }
+  }
+}
+
+/// The device sign-in (`OxyAccount.qr`): a code asked for as the page shows, a new one when it expires, none left behind when it goes.
+private struct TVSignInPage: View {
+  let account: OxyAccount
+
+  var body: some View {
+    TVSignIn(
+      title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"),
+      scan: String(localized: "tv.signIn.scan", defaultValue: "Scan the code with your phone’s camera."),
+      type: String(localized: "tv.signIn.type", defaultValue: "Or open this address on your phone and enter the code:"),
+      payload: account.qr?.payload,
+      approvalUrl: account.qr?.approvalUrl,
+      code: account.qr?.authorizeCode,
+    )
+    .task { if account.qr == none && !account.pending { await account.requestQR() } }
+    // A code only lives a few minutes: an expired one is replaced, not reported.
+    .onChange(of: account.error) { _, failure in
+      if failure?.code == SIGN_IN_EXPIRED { Task { await account.requestQR() } }
+    }
+    .onDisappear { account.cancelSignIn() }
+  }
+}

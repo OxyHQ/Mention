@@ -1,0 +1,74 @@
+// Search on a TV (Bloom's docs/tv.mdx §6): the field the TV's own keyboard and voice search type into, and the videos that match (the
+// Videos tab's read, `searchVideosPage`) as rows of cards under it, each row a focus section. A video opens its watch page.
+
+import Core
+import Profile
+import Routes
+import Search
+
+/// The cards in a row of the results on a TV.
+let TV_SEARCH_COLUMNS = 4
+/// How long the typing rests before the videos are read (ms).
+let TV_SEARCH_DELAY = 400
+
+struct Search: View {
+  let query: String?
+  let q: String?
+
+  @Environment(\.profileClient) private var client
+  @State private var text: String = ""
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var searching = false
+  @State private var failed = false
+
+  func read(_ typed: String) async {
+    let words = typed.trimmed()
+    if words.isEmpty {
+      videos = []
+      return
+    }
+    // Typing again cancels the wait: only the words the typing rested on are read.
+    do { try await sleep(for: .milliseconds(TV_SEARCH_DELAY)) } catch { return }
+    searching = true
+    failed = false
+    do {
+      let page = try await searchVideosPage(client, words)
+      videos = firstVideoEntries(page.posts.map { found in ProfilePost(id: found.id, post: found.post) }, landscape: true)
+    } catch {
+      failed = true
+    }
+    searching = false
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .xl) {
+        TextField($text, String(localized: "search.videos.placeholder", defaultValue: "Search videos"))
+          .defaultFocus()
+        if searching && videos.isEmpty {
+          HStack(alignment: .top, spacing: .md) {
+            for key in 0..<TV_SEARCH_COLUMNS { VideoCardSkeleton(kind: .watch).grow().id(key) }
+          }
+        } else if failed {
+          EmptyState(String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos"))
+        } else if videos.isEmpty && !text.trimmed().isEmpty {
+          EmptyState(String(localized: "search.noResults", defaultValue: "No results found"))
+        } else {
+          VStack(alignment: .leading, spacing: .lg) {
+            for row in profileVideoRows(videos, columns: TV_SEARCH_COLUMNS) {
+              ProfileVideoRow(videos: row, onPlace: { path in push(href: path) }, columns: TV_SEARCH_COLUMNS, kind: .watch)
+                .focusSection()
+                .id(row.first?.postId ?? "")
+            }
+          }
+        }
+      }
+      .padding(.horizontal, .md)
+      .safeAreaPadding(.vertical)
+      .safeAreaPadding(.right)
+    }
+    .frame(width: .full, height: .full)
+    .task { text = q ?? query ?? "" }
+    .task(id: text) { await read(text) }
+  }
+}

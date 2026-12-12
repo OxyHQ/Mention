@@ -3643,6 +3643,9 @@
       "views": "عدد المشاهدات",
       "landscape": "أفقي",
       "vertical": "عمودي"
+    },
+    "videos": {
+      "placeholder": "ابحث في الفيديوهات"
     }
   },
   "connections": {
@@ -4912,7 +4915,8 @@
       "unavailableDetail": "قد تكون خاصة، أو تم حذفها."
     },
     "home": {
-      "continue": "متابعة المشاهدة"
+      "continue": "متابعة المشاهدة",
+      "forYou": "لك"
     },
     "player": {
       "volume": "مستوى الصوت",
@@ -5145,5 +5149,15 @@
   },
   "chartCards": {
     "changePeriod": "تغيير الفترة"
+  },
+  "tv": {
+    "signIn": {
+      "title": "سجّل الدخول إلى Mention",
+      "scan": "امسح الرمز بكاميرا هاتفك.",
+      "type": "أو افتح هذا العنوان على هاتفك وأدخل الرمز:"
+    },
+    "signOut": {
+      "title": "تسجيل الخروج من Mention على هذا التلفاز؟"
+    }
   }
 }
