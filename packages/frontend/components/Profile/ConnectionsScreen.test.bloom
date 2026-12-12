@@ -1,0 +1,58 @@
+import Profile
+
+/// `GET /profile/connections/:id/followers` as the API answers it: a local account and a federated one.
+func followersFixture() -> ProfileConnectionsPage {
+  let text = "{\"users\":[{\"id\":\"u1\",\"username\":\"lady\",\"name\":{\"displayName\":\"Lady\"},\"avatar\":\"f1\",\"kind\":\"personal\"}," +
+    "{\"id\":\"u2\",\"username\":\"aurius@mastodon.social\",\"name\":{\"displayName\":\"aurius\"},\"isFederated\":true," +
+    "\"federation\":{\"domain\":\"mastodon.social\"}}],\"hasMore\":true,\"nextCursor\":\"c2\"}"
+  return try! ProfileConnectionsPage.decode(try! JSON.parse(text), "ProfileConnectionsPage")
+}
+
+test("a followers page read is the strip and a row per person") {
+  let page = followersFixture()
+  let rows = connectionRows(
+    .followers,
+    ConnectionRead(people: page.users, loaded: true, next: page.nextCursor),
+  )
+  #expect(rows.map { $0.id } == ["\u{0}tabs", "u1", "u2"])
+  #expect(rows[1].user?.username == "lady")
+  #expect(rows[2].user?.isFederated == true)
+}
+
+test("a list not read yet is its skeleton, never a blank list") {
+  #expect(connectionRows(.followers, none).map { $0.id } == ["\u{0}tabs", "\u{0}loading"])
+  #expect(
+    connectionRows(.following, ConnectionRead(reading: true)).map { $0.id } ==
+      ["\u{0}tabs", "\u{0}loading"],
+  )
+}
+
+test("a first page that failed is the error with Try again, not No followers yet") {
+  let rows = connectionRows(
+    .followers,
+    ConnectionRead(loaded: true, ended: true, failed: true),
+    accountName: "Nate",
+  )
+  #expect(rows.map { $0.id } == ["\u{0}tabs", CONNECTIONS_ERROR_ROW])
+  #expect(rows[1].note == "Failed to load followers")
+  #expect(rows[1].user == none)
+}
+
+test("a list read with nobody in it says so") {
+  let rows = connectionRows(
+    .following,
+    ConnectionRead(loaded: true, ended: true),
+    accountName: "Nate",
+  )
+  #expect(rows.map { $0.id } == ["\u{0}tabs", "\u{0}note"])
+  #expect(rows[1].note == "Not following anyone yet")
+}
+
+test("a later page that failed keeps the people already read") {
+  let page = followersFixture()
+  let rows = connectionRows(
+    .followers,
+    ConnectionRead(people: page.users, loaded: true, ended: true, failed: false),
+  )
+  #expect(rows.map { $0.id } == ["\u{0}tabs", "u1", "u2"])
+}
