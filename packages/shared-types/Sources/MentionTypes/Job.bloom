@@ -16,6 +16,7 @@ public struct CreateMentionJobRequest: Codable {
 }
 
 @unknownCase(other) public enum CurrencyCode: String, Codable, CaseIterable {
+  case eUR = "EUR"
   case aED = "AED"
   case aFN = "AFN"
   case aLL = "ALL"
@@ -56,7 +57,6 @@ public struct CreateMentionJobRequest: Codable {
   case eGP = "EGP"
   case eRN = "ERN"
   case eTB = "ETB"
-  case eUR = "EUR"
   case fJD = "FJD"
   case fKP = "FKP"
   case gBP = "GBP"
@@ -242,36 +242,11 @@ public struct MentionJobPosting: Codable, Identifiable {
     public var updatedAt: String
 }
 
-@unknownCase(other) public enum MentionJobStatus: String, Codable, CaseIterable {
-  case draft
-  case published
-  case paused
-  case closed
-  case expired
-  case other
-}
-
-/// What a post attachment resolves to once denormalized server-side — same
-/// pattern as `PostPodcastContent`: the client names an id, the server fills
-/// in everything else at write time so a stale/adversarial client can never
-/// forge an employer name or a closed job's apparent status.
-public struct PostJobContent: Codable {
-    public var mentionJobId: String
-    public var title: String
-    public var employerName: String
-    public var employerOxyUserId: String
-    public var status: MentionJobStatus
-    public var canonicalUrl: String
-    public var location: MentionJobLocation? = none
-    public var workplaceType: MentionJobWorkplaceType? = none
-    public var employmentType: MentionJobEmploymentType? = none
-}
-
 /// Every field optional; `null` on a clearable field (`location`, `salary`, …) clears it.
 public struct UpdateMentionJobRequest: Codable {
+    public var location: MentionJobLocationInput? = none
     public var title: String? = none
     public var description: String? = none
-    public var location: MentionJobLocationInput? = none
     public var workplaceType: MentionJobWorkplaceType? = none
     public var employmentType: MentionJobEmploymentType? = none
     public var salary: MentionJobSalary? = none
@@ -287,23 +262,6 @@ public struct UpdateMentionJobRequest: Codable {
 public struct MentionJobLocationInput: Codable {
   public var placeId: String? = none
   public var countryCode: MentionJobLocationInputCountryCode? = none
-}
-
-@unknownCase(other) public enum MentionJobWorkplaceType: String, Codable, CaseIterable {
-  case onsite
-  case hybrid
-  case remote
-  case other
-}
-
-@unknownCase(unknown) public enum MentionJobEmploymentType: String, Codable, CaseIterable {
-  case other
-  case fullTime = "full_time"
-  case partTime = "part_time"
-  case contractCase = "contract"
-  case temporary
-  case internship
-  case unknown
 }
 
 public struct MentionJobSalary: Codable {

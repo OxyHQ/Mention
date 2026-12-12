@@ -11,6 +11,14 @@
  * becomes the source of truth for a Mention-authored job.
  */
 
+// What a post carries of a job (and the vocabularies it names) lives in `postJob.ts`: a post's types never reach the job board's.
+export * from './postJob';
+import type {
+  MentionJobEmploymentType,
+  MentionJobStatus,
+  MentionJobWorkplaceType,
+} from './postJob';
+
 import type * as ClarityVocabularies from '@clarity.surf/sdk/vocabularies' with {
   'resolution-mode': 'import',
 };
@@ -52,19 +60,6 @@ export const isCurrencyCode: (value: unknown) => value is CurrencyCode =
   vocabularies.isCurrencyCode;
 export const isCountryCode: (value: unknown) => value is CountryCode = vocabularies.isCountryCode;
 
-export const MENTION_JOB_WORKPLACE_TYPES = ['onsite', 'hybrid', 'remote'] as const;
-export type MentionJobWorkplaceType = (typeof MENTION_JOB_WORKPLACE_TYPES)[number];
-
-export const MENTION_JOB_EMPLOYMENT_TYPES = [
-  'full_time',
-  'part_time',
-  'contract',
-  'temporary',
-  'internship',
-  'other',
-] as const;
-export type MentionJobEmploymentType = (typeof MENTION_JOB_EMPLOYMENT_TYPES)[number];
-
 /**
  * Clarity's own interval vocabulary, ordered by duration. Each value maps 1:1
  * onto schema.org's `unitText` (`HOUR`, `DAY`, `WEEK`, `MONTH`, `YEAR`), which
@@ -75,14 +70,6 @@ export type MentionJobSalaryInterval = (typeof MENTION_JOB_SALARY_INTERVALS)[num
 
 export const MENTION_JOB_APPLICATION_MODES = ['mention', 'external'] as const;
 export type MentionJobApplicationMode = (typeof MENTION_JOB_APPLICATION_MODES)[number];
-
-/**
- * `draft` and `expired` are never set by a client request — `draft` is the
- * row's birth state and `expired` is set by the closesAt sweep. Every other
- * transition (`publish`/`pause`/`close`) is an explicit employer action.
- */
-export const MENTION_JOB_STATUSES = ['draft', 'published', 'paused', 'closed', 'expired'] as const;
-export type MentionJobStatus = (typeof MENTION_JOB_STATUSES)[number];
 
 /**
  * v1 employer eligibility (issue #952 "First-party Mention-authored jobs").
@@ -233,29 +220,6 @@ export interface MentionJobListFilters {
 export interface MentionJobListPage {
   jobs: MentionJobPosting[];
   nextCursor?: string;
-}
-
-/**
- * What a post attachment resolves to once denormalized server-side — same
- * pattern as `PostPodcastContent`: the client names an id, the server fills
- * in everything else at write time so a stale/adversarial client can never
- * forge an employer name or a closed job's apparent status.
- */
-export interface PostJobContent {
-  mentionJobId: string;
-  title: string;
-  employerName: string;
-  employerOxyUserId: string;
-  status: MentionJobStatus;
-  canonicalUrl: string;
-  location?: MentionJobLocation;
-  workplaceType?: MentionJobWorkplaceType;
-  employmentType?: MentionJobEmploymentType;
-}
-
-/** What a CLIENT sends when attaching a job to a post: only the Mention job id. */
-export interface PostJobInput {
-  mentionJobId: string;
 }
 
 export const MENTION_JOB_APPLICATION_STATUSES = [

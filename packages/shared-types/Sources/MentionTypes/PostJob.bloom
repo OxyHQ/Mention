@@ -1,0 +1,52 @@
+// Generated from `src/postJob.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+@unknownCase(other) public enum MentionJobStatus: String, Codable, CaseIterable {
+  case draft
+  case published
+  case paused
+  case closed
+  case expired
+  case other
+}
+
+/// What a post attachment resolves to once denormalized server-side — same
+/// pattern as `PostPodcastContent`: the client names an id, the server fills
+/// in everything else at write time so a stale/adversarial client can never
+/// forge an employer name or a closed job's apparent status.
+public struct PostJobContent: Codable {
+    public var mentionJobId: String
+    public var title: String
+    public var employerName: String
+    public var employerOxyUserId: String
+    public var status: MentionJobStatus
+    public var canonicalUrl: String
+    public var location: PostJobLocation? = none
+    public var workplaceType: MentionJobWorkplaceType? = none
+    public var employmentType: MentionJobEmploymentType? = none
+}
+
+@unknownCase(other) public enum MentionJobWorkplaceType: String, Codable, CaseIterable {
+  case onsite
+  case hybrid
+  case remote
+  case other
+}
+
+@unknownCase(unknown) public enum MentionJobEmploymentType: String, Codable, CaseIterable {
+  case other
+  case fullTime = "full_time"
+  case partTime = "part_time"
+  case contractCase = "contract"
+  case temporary
+  case internship
+  case unknown
+}
+
+public struct PostJobLocation: Codable {
+  /// GeoNames id of a Clarity place.
+    public var placeId: String? = none
+  /// ISO 3166-1 alpha-2.
+    public var countryCode: String
+    public var region: String? = none
+    public var city: String? = none
+}
