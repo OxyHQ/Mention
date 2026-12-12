@@ -4577,7 +4577,13 @@
       "edit": "编辑密友"
     },
     "archive": "归档",
-    "archiveSignIn": "登录以查看你的快拍归档"
+    "archiveSignIn": "登录以查看你的快拍归档",
+    "room": {
+      "two": "{first}、{second}",
+      "more": "{first} 等 {count} 人",
+      "label_one": "{name}，{count} 人正在直播中",
+      "label_other": "{name}，{count} 人正在直播中"
+    }
   },
   "videoUpload": {
     "signIn": "登录后即可上传视频",

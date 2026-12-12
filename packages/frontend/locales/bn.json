@@ -4577,7 +4577,13 @@
       "edit": "ঘনিষ্ঠ বন্ধু সম্পাদনা করুন"
     },
     "archive": "আর্কাইভ",
-    "archiveSignIn": "আপনার স্টোরি আর্কাইভ দেখতে সাইন ইন করুন"
+    "archiveSignIn": "আপনার স্টোরি আর্কাইভ দেখতে সাইন ইন করুন",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, {count} জনের সঙ্গে লাইভ",
+      "label_other": "{name}, {count} জনের সঙ্গে লাইভ"
+    }
   },
   "videoUpload": {
     "signIn": "ভিডিও আপলোড করতে সাইন ইন করুন",

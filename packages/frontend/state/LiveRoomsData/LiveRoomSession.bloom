@@ -133,3 +133,13 @@ public final class LiveRoomSession {
     if isActive && accountId != me { leave() }
   }
 }
+
+/// `joinLiveRoom(id)` as the reader in front: the app's room becomes this one, its sheet open, its audio on LiveKit. False, and nothing
+/// joined, with nobody signed in. On the main actor, where the session is read.
+@MainActor
+public func joinLiveRoomAsReader(_ id: String, oxy: HTTPClient, language: String) -> Bool {
+  let session = MentionSession.shared
+  guard let me = session.accountId, !id.isEmpty else { return false }
+  LiveRoomSession.shared.join(id, me: me, syra: session.syraClient(language: language), oxy: oxy)
+  return true
+}

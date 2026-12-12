@@ -4577,7 +4577,13 @@
       "edit": "करीबी दोस्त संपादित करें"
     },
     "archive": "आर्काइव",
-    "archiveSignIn": "अपना स्टोरी आर्काइव देखने के लिए साइन इन करें"
+    "archiveSignIn": "अपना स्टोरी आर्काइव देखने के लिए साइन इन करें",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, {count} व्यक्ति के साथ लाइव",
+      "label_other": "{name}, {count} लोगों के साथ लाइव"
+    }
   },
   "videoUpload": {
     "signIn": "वीडियो अपलोड करने के लिए साइन इन करें",

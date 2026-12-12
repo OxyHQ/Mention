@@ -1,0 +1,146 @@
+// The live rooms Mention shows outside Live Rooms, both read from Syra's one room listing (`GET /rooms`): the rooms of the people the
+// reader follows, for the stories row at the top of Home (`?following=true`: hosted by, or with a speaker among, them; Syra filters
+// and orders them, the latest started first; signed out it has none), and the trending rooms, for the right rail's Live Rooms
+// (`?sort=trending`: Syra's rank of listeners, speakers and how recently a room started, restricted rooms left out), for anyone.
+//
+// Both follow Syra's `rooms:live:updated` on the main namespace of Bloom's one connection to Syra (a room started or ended, or its
+// people changed): each signal, gathered over a few seconds, and each connection after a drop is a read of the list again
+// (`LiveRoomsSignal.generation`). Nothing polls.
+
+import Core
+import OxyHost
+import Session
+import Stories
+
+/// Syra's signal that the live rooms changed (`SOCKET_EVENTS.ROOMS_LIVE_UPDATED`).
+public let LIVE_ROOMS_UPDATED = "rooms:live:updated"
+/// How long the signals are gathered before the lists are read again: rooms' people change often, and one read answers them all.
+public let LIVE_ROOMS_SETTLE = 5.0
+/// How many trending rooms the rail reads.
+public let LIVE_ROOMS_TRENDING = 3
+
+/// `GET /rooms?status=live&following=true` on Syra: the live rooms of the people the reader follows.
+public func liveRoomsFollowingRequest() -> LiveRoomRequest {
+  LiveRoomRequest(
+    method: HTTPMethod.get,
+    path: "/rooms",
+    query: ["status": "live", "following": "true"],
+  )
+}
+
+/// `GET /rooms?status=live&sort=trending&limit=` on Syra: the trending live rooms.
+public func liveRoomsTrendingRequest(limit: Int = LIVE_ROOMS_TRENDING) -> LiveRoomRequest {
+  LiveRoomRequest(
+    method: HTTPMethod.get,
+    path: "/rooms",
+    query: ["status": "live", "sort": "trending", "limit": "\(limit)"],
+  )
+}
+
+/// The rooms of a listing that are live now, each once, in the listing's order: a room that ended is gone from the next read.
+public func liveRoomsNow(_ rooms: [LiveRoomInfo]) -> [LiveRoomInfo] {
+  var seen: [String] = []
+  var out: [LiveRoomInfo] = []
+  for room in rooms {
+    if room.status != "live" || seen.contains(room.id) { continue }
+    seen.append(room.id)
+    out.append(room)
+  }
+  return out
+}
+
+/// The live rooms of the people the reader follows; throws when Syra cannot be read.
+public func fetchFollowingLiveRooms(_ syra: HTTPClient) async throws -> [LiveRoomInfo] {
+  liveRoomsNow(parseLiveRooms(try await sendLiveRoom(syra, liveRoomsFollowingRequest()).json()))
+}
+
+/// The trending live rooms; throws when Syra cannot be read.
+public func fetchTrendingLiveRooms(
+  _ syra: HTTPClient,
+  limit: Int = LIVE_ROOMS_TRENDING,
+) async throws -> [LiveRoomInfo] {
+  liveRoomsNow(
+    parseLiveRooms(try await sendLiveRoom(syra, liveRoomsTrendingRequest(limit: limit)).json()),
+  )
+}
+
+/// A room's people in the order its faces and its fallback name read them: the host first, then the speakers, each once.
+public func liveRoomPeopleIds(_ room: LiveRoomInfo) -> [String] {
+  var ids: [String] = []
+  for id in [room.host] + room.speakers { if !id.isEmpty && !ids.contains(id) { ids.append(id) } }
+  return ids
+}
+
+/// The name a room's person is called by in the row: their display name, else their handle; empty when Oxy named neither.
+public func liveRoomPersonName(_ user: LiveRoomUser?) -> String {
+  if let name = user?.displayName?.trimmed(), !name.isEmpty { return name }
+  return user?.username?.trimmed() ?? ""
+}
+
+/// A room as the stories row and the rail draw it (BloomSocial's `StoryRoom`): its title, its host and speakers with their names and
+/// pictures, and everyone in it (its participants, never fewer than the people it names).
+public func liveStoryRoom(_ room: LiveRoomInfo, people: [String: LiveRoomUser]) -> StoryRoom {
+  StoryRoom(
+    id: room.id,
+    title: room.title,
+    people: liveRoomPeopleIds(room).map {
+      id in
+      StoryRoomPerson(id: id, name: liveRoomPersonName(people[id]), uri: people[id]?.avatar)
+    },
+    count: room.participants.count,
+  )
+}
+
+/// The rooms as the row draws them, their people named in one read of Oxy (`users/by-ids`).
+public func liveStoryRooms(_ rooms: [LiveRoomInfo], oxy: HTTPClient) async -> [StoryRoom] {
+  if rooms.isEmpty { return [] }
+  let people = await lookupLiveRoomUsers(oxy, rooms.flatMap { liveRoomPeopleIds($0) })
+  return rooms.map { liveStoryRoom($0, people: people) }
+}
+
+/// Syra's live-rooms signal, for anyone showing live rooms: `generation` is one more for each burst of signals and each connection
+/// after a drop or a pause; a view reads its rooms again when it changes.
+@Observable
+@MainActor
+public final class LiveRoomsSignal {
+  public static let shared = LiveRoomsSignal()
+
+  public private(set) var generation: Int = 0
+  /// Bloom's one connection to Syra, shared with the room the reader is in.
+  @ObservationIgnored private let socket = SocketIOClient.shared(syraSocketBase)
+  /// A read is already waiting for the signals to settle.
+  @ObservationIgnored private var settling = false
+
+  public init() {}
+
+  /// A signal: the lists are read again once the burst settles.
+  public func changed() {
+    if settling { return }
+    settling = true
+    Task {
+      do { try await sleep(for: .seconds(LIVE_ROOMS_SETTLE)) } catch {}
+      self.settling = false
+      self.generation += 1
+    }
+  }
+
+  /// The signal while a view shows live rooms; the call it returns stops it. The connection carries the reader's bearer when someone
+  /// is signed in, as the room's own does.
+  public func watch() -> () -> Void {
+    let client = socket
+    client.auth = {
+      guard let authorization = await MentionSession.shared.account.authorization() else {
+        return none
+      }
+      return jsonObject(["token": String.encode(authorization.droppingPrefix("Bearer "))])
+    }
+    let stopSignal = socket.on(LIVE_ROOMS_UPDATED) { _ in self.changed() }
+    let stopConnection = socket.onConnection(
+      connected: { resumed in if resumed { self.changed() } },
+    )
+    return {
+      stopSignal()
+      stopConnection()
+    }
+  }
+}

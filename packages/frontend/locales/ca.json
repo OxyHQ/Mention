@@ -4631,7 +4631,14 @@
       "edit": "Edita millors amics"
     },
     "archive": "Arxiu",
-    "archiveSignIn": "Inicia la sessió per veure el teu arxiu de stories"
+    "archiveSignIn": "Inicia la sessió per veure el teu arxiu de stories",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, en directe amb {count} persona",
+      "label_many": "{name}, en directe amb {count} persones",
+      "label_other": "{name}, en directe amb {count} persones"
+    }
   },
   "videoUpload": {
     "signIn": "Inicia la sessió per pujar vídeos",

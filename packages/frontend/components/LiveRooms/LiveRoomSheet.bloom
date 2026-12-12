@@ -10,6 +10,7 @@
 
 import Core
 import Illustrations
+import LiveRoomsData
 
 /// The speakers' tiles (64), the listeners' (40) and the requests' (36) avatars; the control circles (52) and the mini bar's (32).
 let LIVE_SPEAKER_AVATAR = 64.0

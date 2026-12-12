@@ -4631,7 +4631,14 @@
       "edit": "Modifica amici più stretti"
     },
     "archive": "Archivio",
-    "archiveSignIn": "Accedi per vedere l'archivio delle tue storie"
+    "archiveSignIn": "Accedi per vedere l'archivio delle tue storie",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, in diretta con {count} persona",
+      "label_many": "{name}, in diretta con {count} persone",
+      "label_other": "{name}, in diretta con {count} persone"
+    }
   },
   "videoUpload": {
     "signIn": "Accedi per caricare video",

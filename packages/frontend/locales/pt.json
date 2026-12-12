@@ -4631,7 +4631,14 @@
       "edit": "Editar melhores amigos"
     },
     "archive": "Arquivo",
-    "archiveSignIn": "Inicia sessão para veres o teu arquivo de stories"
+    "archiveSignIn": "Inicia sessão para veres o teu arquivo de stories",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, ao vivo com {count} pessoa",
+      "label_many": "{name}, ao vivo com {count} pessoas",
+      "label_other": "{name}, ao vivo com {count} pessoas"
+    }
   },
   "videoUpload": {
     "signIn": "Inicia sessão para carregar vídeos",
