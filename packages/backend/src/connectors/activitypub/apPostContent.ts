@@ -24,6 +24,7 @@ import { declaredApLanguage, extractApLanguage, getApContentMap } from './apLang
 import { primaryApType } from './apSchemas';
 import { expandVariantTcoLinks } from './tcoLinks';
 import { completeBridgedBody } from './xFullText';
+import { withBridgedXVideos } from './xVideo';
 import { rewriteMirrorUrls } from '../../utils/federation/mirrorTransports';
 import { metrics } from '../../utils/metrics';
 
@@ -614,7 +615,8 @@ async function assembleFederatedNoteContent(
     extractApHashtags(object),
   );
 
-  const extracted = extractApMedia(object);
+  // A bridged tweet's X video as a rendition its copy takes, with X's size and length.
+  const extracted = await withBridgedXVideos(object.id, extractApMedia(object));
   const { media, attachments } =
     ctx.materializeMedia === false
       ? extracted

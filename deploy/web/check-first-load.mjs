@@ -57,6 +57,9 @@ const LAZY = [
     "state/SettingsAPI/FeedAPI.bloom (the feed settings' API)",
     'Mention::settings.feed.presets.diverse',
   ],
+  // Allo's SDK (its inbox, its chats, its MLS engine) loads when Chat is pressed: a profile's Chat button reads Allo's answer from
+  // MentionChatAcceptance.bloom alone.
+  ['AlloSDK components/allo-inbox/AlloInbox.bloom (the chats)', 'AlloSDK::allo.inbox.newDevice'],
 ];
 
 const [dist, lists] = process.argv.slice(2);

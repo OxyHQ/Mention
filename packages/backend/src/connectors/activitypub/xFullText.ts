@@ -20,7 +20,7 @@ import { getJson } from './xTimeline';
  * `xTimeline.ts` explains. Nothing else of FxTwitter's JSON is read.
  */
 
-const FXTWITTER_STATUS_API = 'https://api.fxtwitter.com/i/status';
+export const FXTWITTER_STATUS_API = 'https://api.fxtwitter.com/i/status';
 
 /**
  * No body shorter than this can be a cut note: X cuts a note at its classic
