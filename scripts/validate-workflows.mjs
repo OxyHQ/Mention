@@ -689,8 +689,6 @@ for (const workflowName of workflowNames) {
     // The Bloom web app's Worker (public static files: no access key).
     'deploy-web.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'oxy-autobump.yml': BOT_APP,
-    // One run that deletes the retired beta's Worker.
-    'retire-web-beta.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     // The backend releases give the production Bloom Worker the edge key they write to SSM
     // (sync-bloom-edge-key.sh): Cloudflare credentials CI spends, not an app secret.
     'deploy-aws.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
