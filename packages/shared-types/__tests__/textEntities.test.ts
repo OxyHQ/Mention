@@ -8,6 +8,7 @@ import {
   qualifyBareHandles,
   scanTextEntities,
   stripTextEntities,
+  toPostText,
   toOpenableUrl,
   trimUrlTrailingPunctuation,
   type TextEntity,
@@ -682,5 +683,76 @@ describe('labelled source mentions', () => {
         (entity) => entity.value,
       ),
     ).toEqual(['https://example.org/story']);
+  });
+});
+
+// --- links are Clarity's: bare domains, and the facets the API serves ---------
+
+describe('links from Clarity', () => {
+  it('finds a bare domain whose last label is a real TLD, without the full stop after it', () => {
+    const text = '…Ya disponible en mention.org.';
+    const [entity] = scanTextEntities(text);
+    expect(entity.kind).toBe('url');
+    expect(entity.value).toBe('mention.org');
+    expect(text.slice(entity.start, entity.end)).toBe('mention.org');
+  });
+
+  it('leaves emails, handles, tags and file names alone', () => {
+    expect(kinds('write someone@mention.org, @alice@mastodon.social #mention.org Node.js')).toEqual(
+      ['federatedHandle', 'hashtag'],
+    );
+  });
+
+  it('keeps bare domains out of a scan that wants only links with a scheme', () => {
+    expect(values('mention.org www.x.com https://x.com', { bareWww: false })).toEqual([
+      'https://x.com',
+    ]);
+  });
+
+  it('lets a URL keep its #anchor and a mention keep its markup', () => {
+    expect(kinds('[@Ada](ada) mention.org/#top #tag')).toEqual([
+      'mentionDisplay',
+      'url',
+      'hashtag',
+    ]);
+  });
+});
+
+describe('toPostText', () => {
+  it('turns the markup into labels and points each facet into the plain text', () => {
+    const { text, facets } = toPostText(
+      "[@ShawnT](phaysis@mastodon.coffee) It's not smothered, see mention.org. #hash $FAIR @bob@x.social",
+    );
+    expect(text).toBe("ShawnT It's not smothered, see mention.org. #hash $FAIR @bob@x.social");
+    const at = (i: number) => text.slice(facets[i].start, facets[i].end);
+    expect(facets.map((facet) => facet.type)).toEqual([
+      'mention',
+      'link',
+      'hashtag',
+      'cashtag',
+      'mention',
+    ]);
+    expect(at(0)).toBe('ShawnT');
+    expect(facets[0].handle).toBe('phaysis@mastodon.coffee');
+    expect(at(1)).toBe('mention.org');
+    expect(facets[1]).toMatchObject({ url: 'https://mention.org', display: 'mention.org' });
+    expect(facets[2].tag).toBe('hash');
+    expect(facets[3].tag).toBe('FAIR');
+    expect(facets[4].handle).toBe('bob@x.social');
+  });
+
+  it('keeps a remote mention known by its page, and shows a long link short', () => {
+    const { text, facets } = toPostText(
+      '[@@alice@example.social](https://example.social/@alice) https://www.example.com/a/very/long/path/to/a/page',
+    );
+    expect(text.startsWith('@alice@example.social https://www.example.com/')).toBe(true);
+    expect(facets[0]).toMatchObject({ type: 'mention', url: 'https://example.social/@alice' });
+    expect(facets[1].display).toBe('example.com/a/very/long/pat…');
+  });
+
+  it('leaves markdown-looking text that is no mention as written', () => {
+    const { text, facets } = toPostText('[docs](not a link) [@](x) [@open( #ok');
+    expect(text).toBe('[docs](not a link) [@](x) [@open( #ok');
+    expect(facets.map((facet) => facet.type)).toEqual(['hashtag']);
   });
 });

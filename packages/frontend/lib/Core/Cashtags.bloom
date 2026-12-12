@@ -1,0 +1,33 @@
+// The symbols a cashtag can name (`$FAIR`), as data: one registry the app reads wherever a cashtag is drawn or opened,
+// never a branch per symbol. FairCoin (FAIRWallet, the FairCoin explorer) is Oxy's own coin, so `$FAIR` means it.
+
+/// A symbol the app knows by name.
+public struct CashtagSymbol {
+  /// The ticker, upper case, without its `$`.
+  public let symbol: String
+  /// What the symbol is called: the label a cashtag's search wears.
+  public let name: String
+  /// The mark drawn before the cashtag, when the symbol has one.
+  public var icon: Glyph? = none
+}
+
+/// The symbols the app knows, FairCoin first. Adding one is adding an entry.
+public let cashtagSymbols: [CashtagSymbol] = [
+  CashtagSymbol(symbol: "FAIR", name: "FairCoin"),
+]
+
+/// The symbol a cashtag or a search query names (`$FAIR`, `$fair`, `FAIR`), or none when the app does not know it.
+public func cashtagSymbol(_ tag: String) -> CashtagSymbol? {
+  var symbol = tag.trimmed()
+  if symbol.hasPrefix("$") { symbol = String(symbol.dropFirst()) }
+  let wanted = symbol.uppercased()
+  if wanted.isEmpty { return none }
+  return cashtagSymbols.first(where: { $0.symbol == wanted })
+}
+
+/// The symbol a search query is about: only a query that is one cashtag (`$FAIR`), never a word that happens to spell one.
+public func searchCashtagSymbol(_ query: String) -> CashtagSymbol? {
+  let q = query.trimmed()
+  if !q.hasPrefix("$") || q.contains(" ") { return none }
+  return cashtagSymbol(q)
+}

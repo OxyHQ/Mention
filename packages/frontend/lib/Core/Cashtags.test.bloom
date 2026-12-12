@@ -1,0 +1,20 @@
+// The cashtag registry (`Cashtags.bloom`): data, read the same for any spelling of a known symbol.
+
+import Core
+
+test("$FAIR is FairCoin, in any case, with or without its $") {
+  #expect(cashtagSymbol("$FAIR")?.name == "FairCoin")
+  #expect(cashtagSymbol("fair")?.name == "FairCoin")
+  #expect(cashtagSymbols.first?.symbol == "FAIR")
+}
+
+test("a symbol the registry does not hold is none") {
+  #expect(cashtagSymbol("$AAPL")?.name == none)
+  #expect(cashtagSymbol("$")?.name == none)
+}
+
+test("only a query that is one cashtag names a symbol") {
+  #expect(searchCashtagSymbol(" $FAIR ")?.name == "FairCoin")
+  #expect(searchCashtagSymbol("FAIR")?.name == none)
+  #expect(searchCashtagSymbol("$FAIR price")?.name == none)
+}

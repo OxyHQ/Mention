@@ -3,6 +3,7 @@
  * What it finds must be exactly what the pattern alone finds.
  */
 
+import { linkFromMatch } from '@clarity.surf/sdk/links';
 import { describe, expect, it } from 'bun:test';
 
 import {
@@ -25,8 +26,11 @@ function byPatternAlone(text: string, options: ScanTextEntitiesOptions): Found[]
     let entity: Found | undefined;
     if (g.mdTarget !== undefined) entity = ['mentionDisplay', start, g.mdTarget, g.mdLabel];
     else if (g.mentionId !== undefined) entity = ['mentionPlaceholder', start, g.mentionId];
-    else if (g.url !== undefined) entity = ['url', start, g.url];
-    else if (g.fedLocal !== undefined && g.fedDomain !== undefined) {
+    else if (g.linkUrl !== undefined || g.linkDomain !== undefined) {
+      // Clarity's link pattern: a bare domain starts past its boundary, and one whose last label is no TLD is no link.
+      const link = linkFromMatch(g);
+      if (link) entity = ['url', (match.index ?? 0) + link.offset, link.value];
+    } else if (g.fedLocal !== undefined && g.fedDomain !== undefined) {
       const domain = trimmed(g.fedDomain);
       if (domain.includes('.')) entity = ['federatedHandle', start, `${g.fedLocal}@${domain}`];
     } else if (g.handle !== undefined) {

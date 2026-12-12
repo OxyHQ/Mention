@@ -13,6 +13,7 @@ import {
   renderPrerenderPost,
   renderTimelineFrame,
   renderTimelineRows,
+  richText,
   shellRemovesFirstFrame,
 } from '../services/webshell/prerender';
 
@@ -59,10 +60,23 @@ describe('the first frame of a post', () => {
 
   it("shows the post's words with real links, someone else's link not vouched for", () => {
     expect(html).toContain(
-      '<a href="https://example.com/x" rel="nofollow ugc noopener" target="_blank">https://example.com/x</a>,',
+      '<a href="https://example.com/x" rel="nofollow ugc noopener" target="_blank">example.com/x</a>,',
     );
     expect(html).toContain('<a href="/hashtag/cats">#Cats</a>');
     expect(html).toContain('&lt;b&gt;this&lt;/b&gt;');
+  });
+
+  it("links a bare domain, opens this app's own links here and shows a long link short, as X does", () => {
+    expect(richText('Ya disponible en mention.org.')).toBe(
+      'Ya disponible en <a href="/">mention.org</a>.',
+    );
+    expect(richText('https://mention.org/@nate and go.dev/doc')).toBe(
+      '<a href="/@nate">mention.org/@nate</a> and <a href="https://go.dev/doc" rel="nofollow ugc noopener" target="_blank">go.dev/doc</a>',
+    );
+    expect(richText('https://www.example.com/a/very/long/path/to/a/page')).toContain(
+      '>example.com/a/very/long/pat…</a>',
+    );
+    expect(richText('someone@mention.org Node.js')).toBe('someone@mention.org Node.js');
   });
 
   it("shows the media at the card's URL with its alt text, the first one eagerly, the box reserved", () => {

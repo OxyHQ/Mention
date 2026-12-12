@@ -32,8 +32,15 @@
  * Nothing here is viewer-relative: the document is publicly cached.
  */
 import type { HydratedPost } from '@mention/shared-types';
-import { toReaderText } from '@mention/shared-types/textEntities';
+import {
+  displayUrl,
+  scanTextEntities,
+  toOpenableUrl,
+  toReaderText,
+  trimUrlTrailingPunctuation,
+} from '@mention/shared-types/textEntities';
 import { getNormalizedUserHandle } from '@oxy.so/core';
+import { config } from '../../config';
 import { resolveMediaRef } from '../../utils/mediaResolver';
 import { canonicalProfilePath, cutAtWord, escapeHtml } from './webShellRenderer';
 
@@ -257,24 +264,43 @@ export function prerenderPost(post: HydratedPost, originUrl?: string): Prerender
   };
 }
 
-const URL_OR_TAG_RE = /(https?:\/\/[^\s<]+[^\s<.,;:!?"')\]]|#[\p{L}\p{N}_]+)/gu;
+/** The web hosts that are this app (mention.org, mention.earth): a link to one opens here, as the app opens it. */
+function ownPath(href: string): string | null {
+  try {
+    const url = new URL(href);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    return config.web.hosts.includes(host) ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+}
 
-/** Reader text as HTML: escaped, with its links and hashtags as real anchors. */
+/**
+ * Reader text as HTML: escaped, with its links (full URLs, `www.` hosts and bare domains, Clarity's, shown as X shows
+ * them) and hashtags as real anchors. The same scan as the app's renderer, so the frame and the app agree.
+ */
 export function richText(text: string): string {
   let html = '';
   let last = 0;
-  for (const match of text.matchAll(URL_OR_TAG_RE)) {
-    const token = match[0];
-    const at = match.index ?? 0;
-    html += escapeHtml(text.slice(last, at));
-    if (token.startsWith('#')) {
-      const tag = token.slice(1).toLowerCase();
-      html += `<a href="/hashtag/${encodeURIComponent(tag)}">${escapeHtml(token)}</a>`;
+  for (const entity of scanTextEntities(text, {
+    kinds: ['url', 'hashtag'],
+    urlTerminator: 'html',
+  })) {
+    html += escapeHtml(text.slice(last, entity.start));
+    if (entity.kind === 'hashtag') {
+      const tag = entity.value.toLowerCase();
+      html += `<a href="/hashtag/${encodeURIComponent(tag)}">${escapeHtml(entity.raw)}</a>`;
     } else {
-      // Someone else's link: followed by people, not vouched for by Mention.
-      html += `<a href="${escapeHtml(token)}" rel="nofollow ugc noopener" target="_blank">${escapeHtml(token)}</a>`;
+      const { url, trailing } = trimUrlTrailingPunctuation(entity.value);
+      const href = toOpenableUrl(url);
+      const own = ownPath(href);
+      html += own
+        ? `<a href="${escapeHtml(own)}">${escapeHtml(displayUrl(url))}</a>`
+        : // Someone else's link: followed by people, not vouched for by Mention.
+          `<a href="${escapeHtml(href)}" rel="nofollow ugc noopener" target="_blank">${escapeHtml(displayUrl(url))}</a>`;
+      html += escapeHtml(trailing);
     }
-    last = at + token.length;
+    last = entity.end;
   }
   html += escapeHtml(text.slice(last));
   // The app draws `**bold**` as bold; so does the frame, or its words reflow
