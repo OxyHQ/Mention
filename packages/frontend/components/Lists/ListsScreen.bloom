@@ -20,7 +20,7 @@ func listsPage(_ inner: View) -> View {
   ScrollView {
     VStack(spacing: .none) { inner }
     .padding(.horizontal, .lg)
-    .padding(.top, "10")
+    .padding(.top, .smPlus)
     .padding(.bottom, .lg)
     .frame(width: .full)
   }
@@ -132,7 +132,7 @@ struct ListsDirectoryPage: View {
           push(href: "/lists/create")
         },
       )
-      .padding(.vertical, "36")
+      .padding(.vertical, .xxxxl)
       .padding(.horizontal, .xl)
     } else {
       VStack(spacing: .lg) {

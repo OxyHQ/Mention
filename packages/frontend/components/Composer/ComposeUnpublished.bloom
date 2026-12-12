@@ -309,7 +309,7 @@ struct ComposeUnpublishedSheet: View {
               .font(.xxs)
               .weight(.semibold)
               .foregroundStyle(.card)
-              .padding(.horizontal, "6")
+              .padding(.horizontal, .xsPlus)
               .padding(.vertical, .xxs)
               .background(.primary)
               .corner(.xs)
@@ -378,7 +378,7 @@ struct ComposeUnpublishedSheet: View {
     let name = (post.user.name.displayName ?? "").trimmed()
     let queuedFor = name.isEmpty ? postHandle(post.user) : name
     return ComposeUnpublishedRow(
-      head: HStack(alignment: .center, spacing: "6") {
+      head: HStack(alignment: .center, spacing: .xsPlus) {
         Icon(.calendar).size("14").foregroundStyle(.primary)
         Text(composeScheduledLabel(post, now: now)).font(.xs).leading("16px").weight(.semibold).foregroundStyle(.primary)
         if !mine {

@@ -14,6 +14,8 @@ public let PROFILE_MEDIA_PAGE = 50
 /// The grid's columns and the gap between cells (`defaultProfileGridLayout`).
 public let PROFILE_GRID_COLUMNS = 3
 public let PROFILE_GRID_GAP = 1.0
+/// The grid's gap as a token, for a stack's spacing: a hairline between cells is the grid's geometry, not a step of the scale.
+private let profileGridTokens = defineTokens({ space: { gap: 1 } })
 
 /// The tabs drawn from the author's media (`VIRTUALIZED_PROFILE_GRID_TABS`, less the shop): Media's grid, and the original's
 /// Videos tab as two, Watch (the wide videos, as cards that open the watch page) and Clips (the tall ones, as clip cards that
@@ -430,7 +432,7 @@ public struct ProfileMediaRow: View, Equatable {
   var onPlace: (String) -> Void = { _ in }
 
   var body: some View {
-    HStack(alignment: .top, spacing: "1") {
+    HStack(alignment: .top, spacing: profileGridTokens.space.gap) {
       // Equal shares (`.flex("1")`: no basis of its own, Compose's weight): a picture's own width never widens its cell.
       for cell in cells {
         ProfileMediaTile(cell: cell, onOpen: onOpen, onPlace: onPlace)
@@ -705,7 +707,7 @@ public struct ProfileGridSkeleton: View {
       if tab == "media" {
         VStack(spacing: .none) {
           for row in 0..<2 {
-            HStack(alignment: .top, spacing: "1") {
+            HStack(alignment: .top, spacing: profileGridTokens.space.gap) {
               for cell in 0..<PROFILE_GRID_COLUMNS {
                 Skeleton("box").frame(width: .full).aspectRatio(1.0).corner(.none).flex("1").id(cell)
               }

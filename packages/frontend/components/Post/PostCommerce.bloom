@@ -78,7 +78,7 @@ public struct PostCommerceCard: View, Equatable {
     .frame(width: .full, height: height)
     .background(.card)
     .border(.border, .thin)
-    .corner("14")
+    .corner(.mdPlus)
     .clipped()
   }
 

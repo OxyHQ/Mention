@@ -155,7 +155,7 @@ public struct NotificationRow: View {
     // The avatar's column is 2 wider and taller than the avatar, the badge at its corner: the badge hangs 2 past the avatar by the
     // flow, and the text starts 12 after the avatar (10 after the column).
     Card {
-      HStack(alignment: .top, spacing: "10") {
+      HStack(alignment: .top, spacing: .smPlus) {
         ZStack {
           // The badge's box cut out of the avatar where it hangs, so the gap round its disc shows the row, never a painted ring.
           ProfileHoverCard(username: notificationActorHandle(me)) {
@@ -250,13 +250,13 @@ public struct NotificationRow: View {
               }
               .padding(.top, .sm)
             } else if invite == "accepted" {
-              HStack(alignment: .center, spacing: "6") {
+              HStack(alignment: .center, spacing: .xsPlus) {
                 Icon(.checkboxCircleFill).size(.sm).foregroundStyle(.success)
                 Text(String(localized: "collab.youAccepted", defaultValue: "You accepted")).font(.md).leading("20px").foregroundStyle(.muted)
               }
               .padding(.top, .xs)
             } else if invite == "declined" {
-              HStack(alignment: .center, spacing: "6") {
+              HStack(alignment: .center, spacing: .xsPlus) {
                 Icon(.closeCircle).size(.sm).foregroundStyle(.muted)
                 Text(String(localized: "collab.youDeclined", defaultValue: "You declined")).font(.md).leading("20px").foregroundStyle(.muted)
               }

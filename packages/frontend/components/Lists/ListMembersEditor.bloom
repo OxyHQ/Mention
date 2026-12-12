@@ -163,7 +163,7 @@ struct ListMembersEditorPage: View {
     }
     .align(.center)
     .padding(.horizontal, .md)
-    .padding(.vertical, "10")
+    .padding(.vertical, .smPlus)
     .frame(width: .full)
   }
 
@@ -238,7 +238,7 @@ struct ListMembersEditorPage: View {
             )
             .onClearText { search.query = "" },
         )
-        .padding(.bottom, "10")
+        .padding(.bottom, .smPlus)
         if !search.shown.isEmpty {
           rows(search.shown, { person in resultRow(person) }).padding(.bottom, .md)
         } else {
@@ -250,7 +250,7 @@ struct ListMembersEditorPage: View {
         .font("14")
         .foreground(.muted)
         .padding(.top, .xs)
-        .padding(.bottom, "6")
+        .padding(.bottom, .xsPlus)
         if members.isEmpty {
           EmptyState(
             String(

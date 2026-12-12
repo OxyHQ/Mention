@@ -412,9 +412,9 @@ struct FeedBuilder: View {
               .padding(.horizontal, .md)
               .padding(.vertical, .xs)
               .border(.border, .thin)
-              .corner("10")
+              .corner(.smPlus)
             }
-            .padding(.vertical, "6")
+            .padding(.vertical, .xsPlus)
             .frame(width: .full)
           }
           .style(.plain)
@@ -515,7 +515,7 @@ struct FeedBuilder: View {
     }
     if descriptor.control == "enum" {
       let selected = value?.string
-      return VStack(alignment: .leading, spacing: "6") {
+      return VStack(alignment: .leading, spacing: .xsPlus) {
         Text(label).font(.sm).weight(.semibold)
         for option in descriptor.options {
           Card {
@@ -541,9 +541,9 @@ struct FeedBuilder: View {
     if descriptor.control == "multiselect" {
       let chosen = feedStrings(value)
       if !descriptor.options.isEmpty {
-        return VStack(alignment: .leading, spacing: "6") {
+        return VStack(alignment: .leading, spacing: .xsPlus) {
           Text(label).font(.sm).weight(.semibold)
-          HStack(spacing: "6") {
+          HStack(spacing: .xsPlus) {
             for option in descriptor.options {
               let on = chosen.contains(option.value)
               Chip(Text(option.labelKey.isEmpty ? option.label : String(localized: option.labelKey, defaultValue: option.label)))

@@ -397,17 +397,17 @@ struct PostJobCard: View {
         .role(.link)
         .onPress { onEmployer(job.employerOxyUserId) }
         if !badges().isEmpty {
-          HStack(spacing: "6") {
+          HStack(spacing: .xsPlus) {
             for label in badges() { Badge(label).style(.outlined).size(.sm).id(label) }
           }
           .wrap()
-          .padding(.top, "10")
+          .padding(.top, .smPlus)
         }
       }
       .padding(.all, .md)
       .background(.mutedFill)
       .border(.border, .thin)
-      .corner("14")
+      .corner(.mdPlus)
       .clipped()
     }
     .style(.plain)
@@ -500,7 +500,7 @@ private struct CommerceHydrateInput: Codable {
 }
 
 private func commerceRef(_ id: String) -> CommerceRefInput? {
-  let parts = id.split(":")
+  let parts = id.components(separatedBy: ":")
   if parts.count != 3 || parts[0] != "mercaria" { return none }
   if parts[1] != "product" && parts[1] != "collection" { return none }
   let decoded = percentDecoded(parts[2])

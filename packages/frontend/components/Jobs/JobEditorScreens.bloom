@@ -31,7 +31,7 @@ func jobsFormBody(_ content: View) -> View {
   VStack(alignment: .leading, spacing: .none) { content }
   .padding(.horizontal, .lg)
   .padding(.top, .sm)
-  .padding(.bottom, "64")
+  .padding(.bottom, .xxxxxl)
   .frame(width: .full)
 }
 

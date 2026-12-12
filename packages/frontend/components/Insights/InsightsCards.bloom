@@ -92,7 +92,7 @@ public struct InsightsHeadline: View {
   var caption: String? = none
 
   var body: some View {
-    VStack(alignment: .leading, spacing: "1") {
+    VStack(alignment: .leading, spacing: .xxs) {
       Text(label).font(.body).weight(.medium).foreground(.muted).lineLimit(1)
       if let value { Text(value).font(.title1).weight(.medium).lineLimit(1).monospacedDigit() }
       if let caption { Text(caption).font(.body2).weight(.medium).foreground(.textTertiary).monospacedDigit() }
@@ -134,16 +134,16 @@ public struct InsightsStatTiles: View {
       for (index, row) in rows().enumerated() {
         HStack(spacing: .sm) {
           for (column, tile) in row.enumerated() {
-            VStack(alignment: .leading, spacing: "1") {
+            VStack(alignment: .leading, spacing: .xxs) {
               Text(tile.label).font(.body).foreground(.muted).lineLimit(1)
               Text(tile.value).font(.body).weight(.medium).lineLimit(1).monospacedDigit()
             }
-            .padding(.horizontal, "10")
+            .padding(.horizontal, .smPlus)
             .padding(.vertical, .sm)
             .frame(width: .full)
             .grow()
             .background(.raisedFill)
-            .corner("10")
+            .corner(.smPlus)
             .id(column)
           }
         }
@@ -194,7 +194,7 @@ public struct InsightsBarListCard: View {
   func header() -> View {
     HStack(spacing: .md) {
       if tabs.isEmpty {
-        Text(title).font(.body).weight(.medium).lineLimit(1).padding(.horizontal, "10").padding(.vertical, .sm).shrink(.normal)
+        Text(title).font(.body).weight(.medium).lineLimit(1).padding(.horizontal, .smPlus).padding(.vertical, .sm).shrink(.normal)
       } else {
         Tabs($tab) {
           for item in tabs { TabItem(item.id, item.label).id(item.id) }
@@ -211,7 +211,7 @@ public struct InsightsBarListCard: View {
       .tracking("0.04em")
       .foreground(.textTertiary)
       .lineLimit(1)
-      .padding(.bottom, "10")
+      .padding(.bottom, .smPlus)
     }
     .justify(.between)
     .align(.bottom)
@@ -243,7 +243,7 @@ public struct InsightsBarListCard: View {
       }
       .justify(.between)
       .align(.center)
-      .padding(.horizontal, "10")
+      .padding(.horizontal, .smPlus)
       .frame(width: .full, height: INSIGHTS_ROW)
     }
     .alignment(.leading)
@@ -302,11 +302,11 @@ public struct InsightsColumnsCard: View {
               HStack { EmptyView() }
               .frame(width: .full, height: top > 0 ? INSIGHTS_PLOT * point.value / top : 0)
               .background(.primary)
-              .corner("10")
+              .corner(.smPlus)
             }
             .frame(width: .full, height: INSIGHTS_PLOT)
             .background(.surfaceFill)
-            .corner("10")
+            .corner(.smPlus)
             Text(point.label).font(.caption1).foreground(.muted).lineLimit(1)
           }
           .grow()
@@ -474,7 +474,7 @@ public struct InsightsHeatmapCard: View {
         .grow()
       }
       .padding(.horizontal, .sm)
-      HStack(spacing: "6") {
+      HStack(spacing: .xsPlus) {
         Text(legend.first ?? "").font(.caption1).foreground(.muted)
         for (index, share) in [0.0, 0.2, 0.4, 0.6, 1.0].enumerated() {
           InsightsHeatCell(level: insightsHeat(share, 1), swatch: true).id(index)
@@ -520,7 +520,7 @@ public struct InsightsStageCard: View {
             .trackTint(.surfaceFill)
             .decorative()
             .grow()
-            HStack(spacing: "6") {
+            HStack(spacing: .xsPlus) {
               Text(format(stage.value)).font(.body).weight(.medium).monospacedDigit()
               Text(insightsShareLabel(stage.value, total)).font(.caption1).weight(.medium).foreground(.textTertiary).monospacedDigit()
             }
@@ -579,14 +579,14 @@ public struct InsightsScoreCard: View {
           }
           .justify(.between)
           .padding(.vertical, .sm)
-          .padding(.trailing, "10")
+          .padding(.trailing, .smPlus)
           .border(index < metrics.count - 1 ? .border : .transparent, .hairline, .bottom)
           .id(index)
         }
       }
-      .padding(.leading, "10")
+      .padding(.leading, .smPlus)
       .background(.surfaceFill)
-      .corner("10")
+      .corner(.smPlus)
       .padding(.horizontal, .sm)
       if !stats.isEmpty { InsightsStatTiles(items: stats) }
     }

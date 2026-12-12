@@ -60,7 +60,7 @@ public struct PrivateBadge: View {
       .leading("16px")
       .weight(.medium)
     }
-    .padding(.horizontal, "6")
+    .padding(.horizontal, .xsPlus)
     .padding(.vertical, "2xs")
     .background(.mutedFill)
     .corner(.md)

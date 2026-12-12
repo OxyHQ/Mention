@@ -610,7 +610,7 @@ struct ComposeMediaCard: View {
               if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
               Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
             }
-            .padding(.horizontal, "6")
+            .padding(.horizontal, .xsPlus)
             .padding(.vertical, .xxs)
             .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
             .corner(.xs)
@@ -633,7 +633,7 @@ struct ComposeMediaCard: View {
     }
     .frame(width: COMPOSE_CARD_WIDTH, height: COMPOSE_CARD_HEIGHT)
     .background(.mutedFill)
-    .corner("15")
+    .corner(.lg)
     .border(.border, .thin)
     .clipped()
   }
@@ -653,7 +653,7 @@ struct ComposePollCreator: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       HStack(alignment: .center, spacing: .none) {
-        HStack(alignment: .center, spacing: "6") {
+        HStack(alignment: .center, spacing: .xsPlus) {
           Icon(.barChartHorizontal).size("18").foregroundStyle(.primary)
           Text(String(localized: "compose.poll.create", defaultValue: "Create a poll")).font(.md).weight(.bold)
         }
@@ -667,7 +667,7 @@ struct ComposePollCreator: View {
           .onPress { store.removePoll(box.id) }
       }
       .frame(width: .full)
-      .padding(.bottom, "10")
+      .padding(.bottom, .smPlus)
       TextEditor(
         Binding(get: box.pollTitle, set: { value in store.setPollTitle(box.id, value) }),
         String(localized: "compose.poll.question", defaultValue: "Poll question"),
@@ -677,7 +677,7 @@ struct ComposePollCreator: View {
       .rows(1)
       .autoResize(4)
       .frame(width: .full)
-      .padding(.bottom, "10")
+      .padding(.bottom, .smPlus)
       VStack(alignment: .leading, spacing: .sm) {
         for (index, option) in box.pollOptions.enumerated() {
           HStack(alignment: .center, spacing: .sm) {
@@ -718,19 +718,19 @@ struct ComposePollCreator: View {
               .corner(.full)
             Text(String(localized: "compose.poll.addOption", defaultValue: "Add option")).font(.sm).weight(.semibold).foregroundStyle(.primary)
           }
-          .padding(.vertical, "10")
+          .padding(.vertical, .smPlus)
           .padding(.horizontal, .md)
           .frame(width: .full)
           .border(.border, .thin)
-          .corner("10")
-          .padding(.bottom, "6")
+          .corner(.smPlus)
+          .padding(.bottom, .xsPlus)
         }
         .style(.plain)
         .frame(width: .full)
         .label(String(localized: "compose.poll.addOption", defaultValue: "Add option"))
         .onPress { store.addPollOption(box.id) }
       }
-      VStack(alignment: .leading, spacing: "6") {
+      VStack(alignment: .leading, spacing: .xsPlus) {
         Text(String(localized: "compose.poll.duration", defaultValue: "Poll length")).font(.xs).weight(.semibold).foregroundStyle(.muted)
         // The offered lengths, written out (the DOM draws a `Segmented`'s options as its direct children).
         Segmented(
@@ -772,11 +772,11 @@ struct ComposeQuoteCard: View {
     if loading {
       VStack(alignment: .leading, spacing: .sm) {
         SkeletonGroup {
-          HStack(alignment: .top, spacing: "10") {
+          HStack(alignment: .top, spacing: .smPlus) {
             Skeleton("circle").frame(width: "28", height: "28")
             VStack(alignment: .leading, spacing: .sm) {
-              Skeleton("box").frame(width: "48%", height: COMPOSE_SKELETON_LINE).corner("6")
-              Skeleton("box").frame(width: .full, height: COMPOSE_SKELETON_LINE).corner("6")
+              Skeleton("box").frame(width: "48%", height: COMPOSE_SKELETON_LINE).corner(.xsPlus)
+              Skeleton("box").frame(width: .full, height: COMPOSE_SKELETON_LINE).corner(.xsPlus)
             }
             .grow()
           }
@@ -791,7 +791,7 @@ struct ComposeQuoteCard: View {
       let name = (quoted.user.name.displayName ?? "").trimmed()
       let handle = postHandle(quoted.user)
       let text = linkPlainText(quoted.content.text ?? "")
-      HStack(alignment: .top, spacing: "10") {
+      HStack(alignment: .top, spacing: .smPlus) {
         Avatar(avatarImageURL(quoted.user.avatar) ?? "", { name: name.isEmpty ? handle : name }).frame(width: "28", height: "28")
         VStack(alignment: .leading, spacing: .xs) {
           HStack(alignment: .center, spacing: .xs) {

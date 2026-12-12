@@ -540,7 +540,7 @@ public struct ProfileShop: View {
       .columns(3)
       .minCellWidth("240")
       .spacing(.md)
-      .padding(.all, "6")
+      .padding(.all, .xsPlus)
       .frame(width: .full)
     } else if row.kind == "skeleton" {
       ListSkeleton()

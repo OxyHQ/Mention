@@ -290,7 +290,7 @@ public struct ExploreTrending: View {
         }
       }
     }
-    .padding(.bottom, "64")
+    .padding(.bottom, .xxxxxl)
     // The live batch and the first history page, in the reader's language; a failed read leaves
     // its section out, as the TS store and query do.
     .task(id: (locale.identifier, attempt)) {

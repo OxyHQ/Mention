@@ -19,7 +19,7 @@ func starterPacksPage(_ inner: View, canCreate: Bool) -> View {
   ScrollView {
     VStack(spacing: .none) { inner }
     .padding(.horizontal, .md)
-    .padding(.top, "10")
+    .padding(.top, .smPlus)
     .frame(width: .full)
   }
   .frame(width: .full)
@@ -95,7 +95,7 @@ struct StarterPacksDirectory: View {
       .action(
         Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack")).onPress { push(href: "/starter-packs/create") },
       )
-      .padding(.vertical, "36")
+      .padding(.vertical, .xxxxl)
       .padding(.horizontal, .xl)
     } else {
       VStack(spacing: .none) {

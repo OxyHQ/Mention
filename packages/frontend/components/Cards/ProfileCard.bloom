@@ -208,7 +208,7 @@ public struct ProfileCardSkeleton: View {
     HStack(spacing: .md) {
       Skeleton("circle")
       .frame(width: size == "sm" ? "36" : "44", height: size == "sm" ? "36" : "44")
-      VStack(spacing: "6") {
+      VStack(spacing: .xsPlus) {
         Skeleton("text").frame(width: "140").leading("20px")
         Skeleton("text").frame(width: profileCardSizes.space.handleLine).leading("18px")
       }

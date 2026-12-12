@@ -34,7 +34,7 @@ public struct PostLanguageSheet: View {
                   Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary)
                 }
               }
-              .padding(.horizontal, "14")
+              .padding(.horizontal, .mdPlus)
               .padding(.vertical, .md)
               .frame(width: .full)
               .background(.surface)
@@ -63,7 +63,7 @@ public struct PostLanguageSheet: View {
                 Text(language.nativeName).font("16").weight(.medium).foregroundStyle(.foreground).lineLimit(1).grow().shrink(.normal)
                 Text(language.englishName).font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.first)
               }
-              .padding(.horizontal, "14")
+              .padding(.horizontal, .mdPlus)
               .padding(.vertical, .md)
               .frame(width: .full)
               .background(.surface)

@@ -614,7 +614,7 @@ struct JobApplicationDetailSheet: View {
         }
         .padding(.bottom, .md)
       }
-      VStack(alignment: .leading, spacing: "6") {
+      VStack(alignment: .leading, spacing: .xsPlus) {
         Text(String(localized: "jobs.applications.changeStatus", defaultValue: "Change status")).font(.sm).foregroundStyle(.muted)
         HStack(spacing: .sm) {
           for value in MENTION_JOB_APPLICATION_STATUSES {

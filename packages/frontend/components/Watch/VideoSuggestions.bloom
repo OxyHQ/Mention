@@ -163,7 +163,7 @@ struct VideoSuggestionCard: View, Equatable {
           poster()
           words(heading).padding(.horizontal, .xs)
         }
-        .padding(.all, "3")
+        .padding(.all, .xs)
         .corner(.md)
         .role(.link)
       }

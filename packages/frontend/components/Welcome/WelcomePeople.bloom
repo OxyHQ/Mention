@@ -116,7 +116,7 @@ struct WelcomePackSkeleton: View {
         Skeleton("box").frame(width: WELCOME_PACK_BUTTON_WIDTH, height: WELCOME_PACK_BUTTON_HEIGHT).corner(.full)
       }
       .justify(.between)
-      VStack(alignment: .stretch, spacing: "6") {
+      VStack(alignment: .stretch, spacing: .xsPlus) {
         Skeleton("text").frame(width: "70%").leading("22px")
         Skeleton("text").frame(width: "45%").leading("20px")
       }

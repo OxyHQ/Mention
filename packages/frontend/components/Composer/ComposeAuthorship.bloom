@@ -163,7 +163,7 @@ struct ComposeChoiceSheet: View {
               for index in 0..<3 {
                 HStack(alignment: .center, spacing: .md) {
                   Skeleton("circle").frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
-                  Skeleton("box").frame(width: "50%", height: "14").corner("6")
+                  Skeleton("box").frame(width: "50%", height: "14").corner(.xsPlus)
                 }
                 .padding(.horizontal, .lg)
                 .padding(.vertical, .md)

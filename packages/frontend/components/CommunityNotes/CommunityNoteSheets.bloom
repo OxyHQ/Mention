@@ -291,7 +291,7 @@ struct RateNoteSheet: View {
               )
             }
             .padding(.horizontal, .lg)
-            .padding(.vertical, "14")
+            .padding(.vertical, .mdPlus)
             .frame(width: .full)
             .when(index > 0) { v in v.border(.border, .thin, .top) }
             .id(reason)
@@ -336,7 +336,7 @@ public struct RateNoteCard: View {
 
   func choice(_ rating: CommunityNoteRating, _ icon: Glyph, _ label: String) -> View {
     Card {
-      HStack(alignment: .center, spacing: "6") {
+      HStack(alignment: .center, spacing: .xsPlus) {
         Icon(icon).size(.sm)
         Text(label).font("14").weight(.semibold)
       }

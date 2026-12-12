@@ -56,7 +56,7 @@ struct MarketplaceFeedStats: View {
         MarketplaceRating(average: feed.averageRating, count: feed.ratingsCount)
       }
       if feed.subscriberCount > 0 {
-        HStack(spacing: "3") {
+        HStack(spacing: .xs) {
           Icon(.group).size("13").foreground(.muted)
           Text(feed.subscriberCount.compact(rounding: .towardZero, locale: "en")).font(.sm).foreground(.muted)
         }

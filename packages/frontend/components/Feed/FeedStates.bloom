@@ -38,9 +38,9 @@ struct FeedSkeletonRow: View {
     HStack(alignment: .top, spacing: .md) {
       Skeleton("circle").frame(width: FEED_SKELETON_AVATAR, height: FEED_SKELETON_AVATAR)
       VStack(alignment: .leading, spacing: .sm) {
-        Skeleton("box").frame(width: "48%", height: FEED_SKELETON_LINE).corner("6")
-        Skeleton("box").frame(width: "94%", height: FEED_SKELETON_LINE).corner("6")
-        Skeleton("box").frame(width: odd ? "68%" : "82%", height: FEED_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "48%", height: FEED_SKELETON_LINE).corner(.xsPlus)
+        Skeleton("box").frame(width: "94%", height: FEED_SKELETON_LINE).corner(.xsPlus)
+        Skeleton("box").frame(width: odd ? "68%" : "82%", height: FEED_SKELETON_LINE).corner(.xsPlus)
         // `flex-row justify-between pt-3`: the four action dots spread across the column.
         HStack(spacing: .none) {
           for dot in 0..<4 { Skeleton("circle").frame(width: FEED_SKELETON_DOT, height: FEED_SKELETON_DOT).id(dot) }

@@ -83,7 +83,7 @@ private struct LiveRoomRow: View {
         .frame(width: liveTokens.space.dot, height: liveTokens.space.dot)
         .background(liveTokens.color.live)
         .corner(.full)
-        VStack(spacing: "1") {
+        VStack(spacing: .xxs) {
           Text(room.title).font(.body2).weight(.bold).lines(1)
           HStack(alignment: .center, spacing: .xs) {
             Icon(.customerService).size("11").foreground(.muted)
@@ -108,7 +108,7 @@ private struct LiveRoomRow: View {
       WidgetItemMenu(label: room.title, actions: actions)
     }
       .align(.center)
-      .padding(.vertical, "6")
+      .padding(.vertical, .xsPlus)
     // The hairline only under a row that is not the last (`border-b-[0.5px]`).
     ZStack {
       if isLast {
@@ -165,7 +165,7 @@ public struct LiveRoomsWidget: View {
           content: VStack {
             if !settled {
               SkeletonGroup {
-                VStack(spacing: "10") {
+                VStack(spacing: .smPlus) {
                   for index in 0..<maxRooms { LiveRoomSkeleton().id(index) }
                 }
                 .padding(.vertical, .xs)

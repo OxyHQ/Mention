@@ -144,13 +144,13 @@ struct LiveRoomsList: View {
         }
         .onPress { Task { await load() } },
       )
-      .padding(.vertical, "48")
+      .padding(.vertical, .xxxxl)
       .padding(.horizontal, .xl),
       empty: EmptyState(String(localized: "liveRooms.list.empty", defaultValue: "No rooms available"))
       .illustration(RoomsIllustration(size: EMPTY_STATE_ART))
       .description(String(localized: "liveRooms.list.emptyDescription", defaultValue: "Create a room to start a live audio conversation or schedule one for later"))
       .action(Button(String(localized: "agora.createRoom", defaultValue: "Create Room")).onPress { creating = true })
-      .padding(.vertical, "48")
+      .padding(.vertical, .xxxxl)
       .padding(.horizontal, .xl),
     ) {
       VStack(spacing: .none) {

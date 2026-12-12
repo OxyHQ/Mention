@@ -104,7 +104,7 @@ public struct RightBar: View {
       WhoToFollowWidget(onOpen: onOpen)
       if footer { RailFooter() }
     }
-    .padding(.horizontal, "14")
+    .padding(.horizontal, .mdPlus)
     .padding(.top, .lg)
   }
 }

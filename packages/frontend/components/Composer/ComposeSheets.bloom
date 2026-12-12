@@ -84,7 +84,7 @@ struct ComposeScheduleSheet: View {
   }
 
   func caption(_ text: String) -> some View {
-    Text(text).font(.xs).textCase(.uppercase).tracking(.wide).foregroundStyle(.muted).padding(.bottom, "10")
+    Text(text).font(.xs).textCase(.uppercase).tracking(.wide).foregroundStyle(.muted).padding(.bottom, .smPlus)
   }
 
   var body: some View {
@@ -104,21 +104,21 @@ struct ComposeScheduleSheet: View {
             .onPress { onClear() }
         }
         .padding(.vertical, .md)
-        .padding(.horizontal, "14")
+        .padding(.horizontal, .mdPlus)
         .background(.mutedFill)
         .corner(.lg)
         .padding(.bottom, .lg)
       }
       caption(String(localized: "compose.schedule.quickPick", defaultValue: "Quick picks"))
       // Three to a row, wrapping (`HStack.wrap()` of cards 31% wide, 1.6 to 1).
-      HStack(alignment: .top, spacing: "10") {
+      HStack(alignment: .top, spacing: .smPlus) {
         for option in composeScheduleOptions(now: now) {
           Card {
-            VStack(alignment: .leading, spacing: "6") {
+            VStack(alignment: .leading, spacing: .xsPlus) {
               Text(option.label).font(.md).weight(.semibold)
               Text(composeScheduleLabel(option.date)).font("11").leading("14px").foregroundStyle(.muted)
             }
-            .padding(.all, "10")
+            .padding(.all, .smPlus)
             .frame(width: "31%")
             .aspectRatio(1.6)
             .justify(.center)

@@ -67,7 +67,7 @@ struct PostInsetRule: View {
     // The media box is a ZStack: the rule fills its cell, over the media.
     VStack(spacing: .none) {}
     .border("border/60", .hairline)
-    .corner("15")
+    .corner(.lg)
     .frame(maxWidth: .full, maxHeight: .full)
   }
 }
@@ -119,7 +119,7 @@ struct PostMediaBox: View, Equatable {
     // frame does not centre it.
     .frame(maxWidth: max(ITEM_MEDIA_MAX * aspect, ITEM_MEDIA_MIN))
     .background(.surface)
-    .corner("15")
+    .corner(.lg)
     // The picture takes the box's corners (the TSX box clips it).
     .clipped()
   }
@@ -168,7 +168,7 @@ struct PostVideoBox: View, Equatable {
     .frame(width: .fit)
     .alignSelf(.leading)
     .background(.surface)
-    .corner("15")
+    .corner(.lg)
     .clipped()
     .sharedElement(sharedVideoID(url.absoluteString))
   }

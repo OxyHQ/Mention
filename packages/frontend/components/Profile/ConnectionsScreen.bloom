@@ -402,7 +402,7 @@ struct ConnectionsInviteBanner: View {
 
   var body: some View {
     Card {
-      HStack(alignment: .center, spacing: "10") {
+      HStack(alignment: .center, spacing: .smPlus) {
         IconCircle(.groupFill).size(.md)
         VStack(alignment: .leading, spacing: .none) {
           Text(

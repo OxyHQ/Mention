@@ -116,7 +116,7 @@ public struct TrendItemRow: View {
     } : []
     let title = trend.displayName.isEmpty ? trend.text : trend.displayName
     // The text block's gaps, as the TS row's margins between its lines: the label row and the title 2, the handle 2 under a large title, the description 4 (2 small), the faces 6.
-    let text = VStack(spacing: "6") {
+    let text = VStack(spacing: .xsPlus) {
       VStack(spacing: isLarge ? .xs : .xxs) {
         VStack(spacing: .xxs) {
           HStack(spacing: .sm) {
@@ -182,7 +182,7 @@ public struct TrendItemRow: View {
     }
       .align(.center)
       .justify(.between)
-      .padding(.vertical, isLarge ? .md : "6")
+      .padding(.vertical, isLarge ? .md : .xsPlus)
     // The hairline under it (`showBorder`), as the TS row's `itemBorder`. The press carries no role,
     // as the TS row's TouchableOpacity has none.
     if showBorder {
@@ -216,7 +216,7 @@ public struct TrendItemRowSkeleton: View {
     }
       .align(.center)
       .justify(.between)
-      .padding(.vertical, "6")
+      .padding(.vertical, .xsPlus)
     if showBorder { row.border(.border, "0.5", .bottom) } else { row }
   }
 }

@@ -1161,7 +1161,7 @@ struct ProfileSummary: View {
       cutout: profileAvatarCutout(live: live.roomId(user.id) != none),
     ) {
       // The header and the summary, 6 apart (the TS header's `mb-1.5`).
-      VStack(alignment: .leading, spacing: "6") {
+      VStack(alignment: .leading, spacing: .xsPlus) {
         ProfileHeader(
           avatarUri: avatarImageURL(user.avatar),
           avatarZoomUri: avatarZoomURL(user.avatar),

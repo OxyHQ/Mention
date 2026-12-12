@@ -41,10 +41,10 @@ struct LiveRoomSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .xl) {
         Skeleton("box").frame(width: "75%", height: LIVE_ROOM_SKELETON_TITLE).corner(.sm)
-        Skeleton("box").frame(width: "45%", height: LIVE_ROOM_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "45%", height: LIVE_ROOM_SKELETON_LINE).corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: LIVE_ROOM_SKELETON_BLOCK).corner(.lg)
         for index in 0..<5 {
-          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: LIVE_ROOM_SKELETON_LINE).corner("6").id(index)
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: LIVE_ROOM_SKELETON_LINE).corner(.xsPlus).id(index)
         }
       }
       .padding(.all, .lg)
@@ -64,21 +64,21 @@ struct LiveRoomStatusChip: View {
 
   var body: some View {
     if status == "live" {
-      HStack(alignment: .center, spacing: "6") {
+      HStack(alignment: .center, spacing: .xsPlus) {
         VStack {}.frame(width: LIVE_ROOM_DOT, height: LIVE_ROOM_DOT).background(.white).corner(.full)
         Text(String(localized: "liveRooms.liveBadge", defaultValue: "LIVE")).font(.xs).weight(.bold).foreground(.white)
       }
       .padding(.horizontal, .md)
-      .padding(.vertical, "6")
+      .padding(.vertical, .xsPlus)
       .background(liveRoomTokens.color.live)
       .corner(.full)
     } else if status == "scheduled" {
-      HStack(alignment: .center, spacing: "6") {
+      HStack(alignment: .center, spacing: .xsPlus) {
         Icon(.calendar).size("14").foreground(.foreground)
         Text(String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED")).font(.xs).weight(.bold).foreground(.foreground)
       }
       .padding(.horizontal, .md)
-      .padding(.vertical, "6")
+      .padding(.vertical, .xsPlus)
       .background(.mutedFill)
       .corner(.full)
     } else {
@@ -87,7 +87,7 @@ struct LiveRoomStatusChip: View {
       .weight(.bold)
       .foreground(.muted)
       .padding(.horizontal, .md)
-      .padding(.vertical, "6")
+      .padding(.vertical, .xsPlus)
       .background(.mutedFill)
       .corner(.full)
     }

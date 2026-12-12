@@ -37,10 +37,10 @@ struct FeedDetailSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .xl) {
         Skeleton("box").frame(width: "3/4", height: "28").corner(.sm)
-        Skeleton("box").frame(width: "45%", height: "14").corner("6")
+        Skeleton("box").frame(width: "45%", height: "14").corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: feedDetailSizes.space.block).corner(.lg)
         for index in 0..<5 {
-          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: "14").corner("6").id(index)
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: "14").corner(.xsPlus).id(index)
         }
       }
       .padding(.all, .lg)
@@ -290,11 +290,11 @@ struct FeedDetailPage: View {
   /// The toolbar's title (`FeedHeaderBar`): the cover, the title over the handle and the subscribers, and ⋯; it opens the info.
   func headerTitle(_ shown: FeedDetail) -> View {
     let handle = feedPersonHandle(shown.owner)
-    return Card { HStack(alignment: .center, spacing: "10") {
+    return Card { HStack(alignment: .center, spacing: .smPlus) {
       Avatar(oxyImageURL(shown.coverImage, variant: "thumb") ?? "").size(feedDetailSizes.space.cover)
       VStack(alignment: .leading, spacing: .none) {
         Text(shown.title).font(.md).weight(.bold).leading("20px").lines(2)
-        HStack(alignment: .center, spacing: "6") {
+        HStack(alignment: .center, spacing: .xsPlus) {
           if !handle.isEmpty {
             ProfileHoverCard(username: shown.owner?.username ?? "") {
               Text(handle).font("14").leading("20px").foreground(.muted).lines(1)
@@ -375,14 +375,14 @@ struct FeedDetailPage: View {
         )
       } else {
         for keyword in shown.keywords {
-          HStack(alignment: .center, spacing: "14") {
+          HStack(alignment: .center, spacing: .mdPlus) {
             ZStack { Icon(.hashtag).size("18").foregroundStyle(.muted) }
             .frame(width: feedDetailSizes.space.topic, height: feedDetailSizes.space.topic)
             .background(.mutedFill)
             .corner(.full)
             Text(keyword).font(.md).weight(.medium)
           }
-          .padding(.vertical, "14")
+          .padding(.vertical, .mdPlus)
           .border(.border, "0.5", .bottom)
           .frame(width: .full)
           .id(keyword)
@@ -395,10 +395,10 @@ struct FeedDetailPage: View {
 
   func reviewRow(_ review: FeedReview) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .top, spacing: "10") {
+      HStack(alignment: .top, spacing: .smPlus) {
         Avatar(avatarImageURL(review.reviewer?.avatar) ?? "", { name: feedReviewerName(review.reviewer) })
         .size(feedDetailSizes.space.reviewer)
-        VStack(alignment: .leading, spacing: "3") {
+        VStack(alignment: .leading, spacing: .xs) {
           Text(feedReviewerName(review.reviewer)).font(.md).weight(.semibold).lines(1)
           HStack(alignment: .center, spacing: .sm) {
             FeedStars(value: review.rating)
@@ -504,7 +504,7 @@ struct FeedDetailPage: View {
     let handle = feedPersonHandle(shown.owner)
     let on = pinned()
     return VStack(alignment: .leading, spacing: .lg) {
-      HStack(alignment: .center, spacing: "14") {
+      HStack(alignment: .center, spacing: .mdPlus) {
         Avatar(oxyImageURL(shown.coverImage, variant: "thumb") ?? "").size(feedDetailSizes.space.infoCover)
         VStack(alignment: .leading, spacing: .xxs) {
           Text(shown.title).font("2xl").weight(.bold).leading(.close).lines(2)
@@ -546,7 +546,7 @@ struct FeedDetailPage: View {
         .font("14")
         .foreground(.muted)
       }
-      HStack(alignment: .center, spacing: "10") {
+      HStack(alignment: .center, spacing: .smPlus) {
         FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, grows: true, onPress: { toggleSubscribe() })
         Button {
           Icon(on ? .pushpinFill : .pushpin)

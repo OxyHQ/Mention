@@ -849,7 +849,7 @@ struct ClipCaption: View {
     VStack(alignment: .leading, spacing: .xs) {
       // `userHeaderRow`: the author's press, then the follow button beside it (`onVideoFollow`), 12 apart.
       HStack(alignment: .center, spacing: .md) {
-        HStack(alignment: .center, spacing: "10") {
+        HStack(alignment: .center, spacing: .smPlus) {
           // The author's avatar and name preview them on hover (`ProfileHoverCard`), as a post's do.
           ProfileHoverCard(username: reel.handle) { Avatar(reel.avatar ?? "", { name: reel.name }).size(.md) }
           VStack(alignment: .leading, spacing: .xxs) {
@@ -867,7 +867,7 @@ struct ClipCaption: View {
                 size: 13,
               )
             }
-            HStack(alignment: .center, spacing: "6") {
+            HStack(alignment: .center, spacing: .xsPlus) {
               Icon(.music2).size("13").foregroundStyle(.white)
               Text(reel.handle.isEmpty ? audio : "\(audio) · @\(reel.handle)")
               .font(.xs)

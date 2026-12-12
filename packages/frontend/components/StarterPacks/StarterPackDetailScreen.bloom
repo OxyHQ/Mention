@@ -30,10 +30,10 @@ struct StarterPackDetailSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .xl) {
         Skeleton("box").frame(width: "3/4", height: STARTER_PACK_DETAIL_TITLE).corner(.sm)
-        Skeleton("box").frame(width: "45%", height: STARTER_PACK_DETAIL_LINE).corner("6")
+        Skeleton("box").frame(width: "45%", height: STARTER_PACK_DETAIL_LINE).corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: STARTER_PACK_DETAIL_BLOCK).corner(.lg)
         for index in 0..<5 {
-          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: STARTER_PACK_DETAIL_LINE).corner("6").id(index)
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: STARTER_PACK_DETAIL_LINE).corner(.xsPlus).id(index)
         }
       }
       .padding(.all, .lg)
@@ -135,7 +135,7 @@ public struct StarterPackDetailScreen: View {
       .frame(minWidth: starterPackSizes.space.followAll)
       .padding(.top, .sm)
       if pack.useCount >= 50 {
-        HStack(spacing: "6") {
+        HStack(spacing: .xsPlus) {
           Icon(.lineChart).size("14").foregroundStyle(.muted)
           Text(String(localized: "starterPacks.detail.joined", count: pack.useCount, args: ["count": pack.useCount.compact(rounding: .towardZero, locale: "en")], defaultValue: "{count} joined")).font("14").leading("24px").weight(.semibold).foreground(.muted)
         }

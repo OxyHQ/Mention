@@ -85,7 +85,7 @@ public struct ProfileIdentity: View, Equatable {
           Badge(String(localized: "profile.followsYou", defaultValue: "Follows you")).style(.subtle).tint(.neutral).size("label-small")
         }
       }
-      .padding(.bottom, "10")
+      .padding(.bottom, .smPlus)
       // What the account is, 12 apart and 12 over what follows (the TS's `mb-3` on each).
       if primaryAccountCategoryId(accountCategories) != none || kind == "community" || memorial || locked {
         VStack(alignment: .leading, spacing: .md) {

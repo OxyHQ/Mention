@@ -168,7 +168,7 @@ struct ActivityHeader: View {
             Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
           }
           .padding(.horizontal, .lg)
-          .padding(.vertical, "14")
+          .padding(.vertical, .mdPlus)
           .frame(width: .full)
           .border(.border, .thin, .bottom)
         }

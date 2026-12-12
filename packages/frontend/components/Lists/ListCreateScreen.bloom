@@ -104,7 +104,7 @@ struct ListCreateForm: View {
       }
       .align(.center)
       .padding(.horizontal, .md)
-      .padding(.vertical, "10")
+      .padding(.vertical, .smPlus)
       .frame(width: .full)
     }
     .style(.plain)
@@ -159,7 +159,7 @@ struct ListCreateForm: View {
           )
           .padding(.top, .md)
         }
-        .padding(.bottom, "10")
+        .padding(.bottom, .smPlus)
         .frame(width: .full)
         if !search.shown.isEmpty {
           Card {
@@ -184,7 +184,7 @@ struct ListCreateForm: View {
             .font("14")
             .foreground(.muted)
             for member in members {
-              HStack(spacing: "10") {
+              HStack(spacing: .smPlus) {
                 Text("@\(member.username)").lineLimit(1).shrink(.normal)
                 Button(String(localized: "lists.create.remove", defaultValue: "Remove"))
                 .style(.plain)
@@ -193,11 +193,11 @@ struct ListCreateForm: View {
                 .onPress { remove(member.id) }
               }
               .align(.center)
-              .padding(.vertical, "6")
+              .padding(.vertical, .xsPlus)
               .id(member.id)
             }
           }
-          .padding(.top, "10")
+          .padding(.top, .smPlus)
         }
         VStack(spacing: .none) {
           Button(

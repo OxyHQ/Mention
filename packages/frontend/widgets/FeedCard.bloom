@@ -152,7 +152,7 @@ struct FeedPost: View {
         HStack {
           Text(eyebrow).font(.xs).weight(.medium).foreground(overImage ? .white : .primaryText).lines(1).grow()
           Image("widget-brand").frame(width: .xl, height: .xl).foreground(overImage ? .white : .primaryText)
-        }.spacing("6").align(.center).frame(width: .full)
+        }.spacing(.xsPlus).align(.center).frame(width: .full)
       }
       VStack {
         if !text.isEmpty && lines > 0 {

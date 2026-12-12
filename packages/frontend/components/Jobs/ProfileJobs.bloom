@@ -34,7 +34,7 @@ public struct OrganizationJobRow: View {
         }
         .frame(width: .full)
         if !badges.isEmpty {
-          HStack(spacing: "6") {
+          HStack(spacing: .xsPlus) {
             for label in badges { jobFactBadge(label).id(label) }
           }
           .wrap()

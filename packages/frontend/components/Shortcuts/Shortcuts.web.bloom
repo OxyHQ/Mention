@@ -55,7 +55,7 @@ public struct KeyboardShortcutsHost: View {
       Text(shortcut.description).font("14").leading("20px").foregroundStyle(.muted)
     }
     .justify(.between)
-    .padding(.vertical, "10")
+    .padding(.vertical, .smPlus)
     .frame(width: .full)
     .border(.border, .thin, .bottom)
   }

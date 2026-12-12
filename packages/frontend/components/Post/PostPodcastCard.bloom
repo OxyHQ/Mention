@@ -64,11 +64,11 @@ struct PostPodcastCard: View {
       if let found = show {
         HStack(alignment: .center, spacing: .md) {
           if let art = found.artworkUrl, !art.isEmpty {
-            Image(art).label("").contentFit(.cover).frame(width: POST_PODCAST_ART, height: POST_PODCAST_ART).corner("10")
+            Image(art).label("").contentFit(.cover).frame(width: POST_PODCAST_ART, height: POST_PODCAST_ART).corner(.smPlus)
           } else {
-            ZStack { Icon(.mic2).size(.lg).foregroundStyle(.muted) }.frame(width: POST_PODCAST_ART, height: POST_PODCAST_ART).background(.mutedFill).corner("10")
+            ZStack { Icon(.mic2).size(.lg).foregroundStyle(.muted) }.frame(width: POST_PODCAST_ART, height: POST_PODCAST_ART).background(.mutedFill).corner(.smPlus)
           }
-          VStack(alignment: .leading, spacing: "3") {
+          VStack(alignment: .leading, spacing: .xs) {
             Text(found.title).font(.md).leading(.close).weight(.bold).lineLimit(2)
             Text(String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased())
             .font("11")
@@ -86,7 +86,7 @@ struct PostPodcastCard: View {
           .grow()
           .shrink(.normal)
         }
-        .padding(.all, "10")
+        .padding(.all, .smPlus)
         .frame(width: .full)
       } else {
         Text(

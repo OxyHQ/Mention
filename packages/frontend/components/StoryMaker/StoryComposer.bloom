@@ -763,7 +763,7 @@ public struct StoryComposer: View {
       if sharing {
         ProgressBar(progress, 1.0).label(String(localized: "stories.create.sharing", defaultValue: "Sharing…"))
       }
-      HStack(alignment: .center, spacing: "6") {
+      HStack(alignment: .center, spacing: .xsPlus) {
         // The two pills share what the arrow leaves, half each (weights, Compose's and the DOM's flex: 1).
           audiencePill(
           Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? "" })
