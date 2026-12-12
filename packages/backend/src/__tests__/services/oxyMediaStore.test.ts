@@ -667,8 +667,13 @@ describe('oxyMediaStore write-budget cooldown', () => {
     ).toHaveLength(1);
   });
 
-  it('refuses a federated upload on the same budget as a cache upload', async () => {
-    respond = () => ({ statusCode: 429, body: 'slow down' });
+  it('keeps a durable federated copy on its own budget, apart from cache uploads', async () => {
+    // Oxy gives `/service/federation` its own ceiling (oxy#2585): a spent cache
+    // budget must not hold back the copies a synced post needs, nor the reverse.
+    respond = (request) =>
+      request.options.path.startsWith('/assets/service/cache')
+        ? { statusCode: 429, body: 'slow down' }
+        : { statusCode: 200, body: JSON.stringify({ data: { file: { id: 'oxy_durable' } } }) };
     const filePath = await mediaFile();
 
     await expect(uploadCachedMedia({ filePath, contentType: 'image/png' })).rejects.toBeInstanceOf(
@@ -676,8 +681,11 @@ describe('oxyMediaStore write-budget cooldown', () => {
     );
     await expect(
       uploadFederatedMedia({ filePath, contentType: 'image/png', ownerUserId: 'owner-1' }),
-    ).rejects.toBeInstanceOf(OxyMediaStoreThrottledError);
-
-    expect(requests).toHaveLength(1);
+    ).resolves.toMatchObject({ oxyFileId: 'oxy_durable' });
+    // The cache stays paused locally.
+    await expect(uploadCachedMedia({ filePath, contentType: 'image/png' })).rejects.toBeInstanceOf(
+      OxyMediaStoreThrottledError,
+    );
+    expect(requests).toHaveLength(2);
   });
 });
