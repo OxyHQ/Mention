@@ -60,6 +60,11 @@ const LAZY = [
   // Allo's SDK (its inbox, its chats, its MLS engine) loads when Chat is pressed: a profile's Chat button reads Allo's answer from
   // MentionChatAcceptance.bloom alone.
   ['AlloSDK components/allo-inbox/AlloInbox.bloom (the chats)', 'AlloSDK::allo.inbox.newDevice'],
+  // The job board's types: a post reads its job as `PostJob.bloom` (its location's country a string), never the job board's country list.
+  [
+    "shared-types Sources/MentionTypes/Job.bloom (the job board's CountryCode)",
+    { code: '"AD","AE","AF","AG"' },
+  ],
 ];
 
 const [dist, lists] = process.argv.slice(2);
@@ -95,11 +100,15 @@ for (const [name, budget] of Object.entries(BUDGET_KB)) {
   if (size > budget) over = true;
 }
 // The marker as a whole string literal, so a key is never found inside a longer one (`…ban` in `…banTitle`).
+// A marker is a whole string literal (`…ban` is never found in `…banTitle`), or a piece of code (`{ code }`: a module with no string of
+// its own, found by a table only it holds).
 const holds = (files, marker) =>
   [...files].some((file) => {
     const code = fs.readFileSync(path.join(dist, file), 'utf8');
+    if (typeof marker === 'object') return code.includes(marker.code);
     return ['"', "'", '`'].some((quote) => code.includes(`${quote}${marker}${quote}`));
   });
+const named = (marker) => (typeof marker === 'object' ? marker.code : marker);
 const built = fs.readdirSync(dist).filter((file) => file.endsWith('.js'));
 for (const [module, marker, only] of LAZY) {
   if (!holds(built, marker)) {

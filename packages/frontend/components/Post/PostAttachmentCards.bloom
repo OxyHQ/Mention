@@ -325,9 +325,9 @@ func jobStatusLabel(_ status: MentionJobStatus) -> String {
 
 /// `formatMentionJobLocation`: the city, the region and the country, each once, joined by ", ". The
 /// country is its ISO code: the platform's name for it (`Intl.DisplayNames`) has no Bloom API yet.
-func jobLocationText(_ location: MentionJobLocation) -> String {
+func jobLocationText(_ location: PostJobLocation) -> String {
   var parts: [String] = []
-  for part in [location.city ?? "", location.region ?? "", location.countryCode.rawValue] {
+  for part in [location.city ?? "", location.region ?? "", location.countryCode] {
     let value = part.trimmingStart().trimmingEnd()
     if !value.isEmpty && !parts.contains(value) { parts.append(value) }
   }

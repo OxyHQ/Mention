@@ -16,7 +16,7 @@ export type { Document as ClarityDocument } from '@clarity.surf/sdk' with {
 };
 import type { GeoJSONPoint } from './common';
 import type { LaneSummary } from './lane';
-import type { PostJobContent, PostJobInput } from './job';
+import type { PostJobContent, PostJobInput } from './postJob';
 
 export enum PostType {
   TEXT = 'text',
@@ -348,7 +348,7 @@ export type PostPodcastInput = PostPodcastContent;
  * never boosts the post. Re-exported here (not just imported) so a consumer of
  * `PostContent` can reach the job attachment shape without a second import.
  */
-export type { PostJobContent, PostJobInput } from './job';
+export type { PostJobContent, PostJobInput } from './postJob';
 
 /**
  * Where a localized rendition came from.
