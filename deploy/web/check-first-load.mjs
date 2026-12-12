@@ -65,6 +65,15 @@ const LAZY = [
     "shared-types Sources/MentionTypes/Job.bloom (the job board's CountryCode)",
     { code: '"AD","AE","AF","AG"' },
   ],
+  // Bloom's and oxy's, loaded only where drawn: the Deck's views (Deck mode), the stories viewer and its stickers (a story opened;
+  // the tray, a ring and the highlights draw only their tiles), and the QR encoder (a sign-in or link sheet showing a code).
+  ["Bloom ui/Sources/Deck/DeckView.bloom (the Deck's views)", 'Reset panel settings'],
+  ['Bloom ui/social/Sources/Stories/StoryViewer.bloom (the stories viewer)', 'stories.position'],
+  [
+    'Bloom ui/social/Sources/Stories/StoryStickers.bloom (the story stickers)',
+    'stories.sticker.countdownEnded',
+  ],
+  ['Bloom stdlib/Bloom/QRCode.bloom (the QR encoder)', { code: '[0,7,10,15,20,26,18,20,24,30' }],
 ];
 
 const [dist, lists] = process.argv.slice(2);

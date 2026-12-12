@@ -13,6 +13,8 @@ import Activity
 import AlloChats
 import AppShell
 import Deck
+// The Deck's views load only in Deck mode (and once the page has settled): a page with no Deck never carries them; the state and the sync stay.
+import lazy { Deck } from "Deck"
 import Core
 import Feed
 import Home
@@ -690,16 +692,21 @@ public struct MentionShell: View {
       compactGutter: 8.0,
       // Deck mode (`layout: 'deck'`): from `lg` BloomUI's `Deck` takes the room beside the sidebar (docked, no context panel), with `main` as its first panel (the page's own stack,
       // which keeps the address bar) and the saved columns after it, each a framed card with its own toolbar, scroll and history. Below `lg` there is no Deck (`useDeckAvailable`).
-      deck: shell.deck ? { Deck(
-        state: deck,
-        title: { panel in deckTitleOf(panel.source) },
-        // Each column's feed updates as its switches say (`DeckColumn`'s `FeedUpdatePolicyProvider`): live or not, held while the reader reads or not.
-        screen: { part in deckScreen(part).environment(feedUpdatePolicy, deckFeedPolicy(deck.panelOf(part.id))) },
-        add: AddPanelButton(deck: deck),
-        settings: { panel in ColumnFeedRow(deck: deck, panel: panel) },
-        more: { panel in ColumnFeedSwitches(deck: deck, panel: panel) },
-        colors: deckColors(),
-      ) } : none,
+      deck: shell.deck ? {
+        // Until the Deck's code is there, its first panel alone: the page's own screen (`deckLeading`), in its place.
+        Deferred {
+          Deck(
+            state: deck,
+            title: { panel in deckTitleOf(panel.source) },
+            // Each column's feed updates as its switches say (`DeckColumn`'s `FeedUpdatePolicyProvider`): live or not, held while the reader reads or not.
+            screen: { part in deckScreen(part).environment(feedUpdatePolicy, deckFeedPolicy(deck.panelOf(part.id))) },
+            add: AddPanelButton(deck: deck),
+            settings: { panel in ColumnFeedRow(deck: deck, panel: panel) },
+            more: { panel in ColumnFeedSwitches(deck: deck, panel: panel) },
+            colors: deckColors(),
+          )
+        } placeholder: { DeckLeadingPlaceholder() }
+      } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
     // The session names the viewer (`useDeckSync`'s `activate`): their Deck mode and their columns, each kept under their own key.
@@ -712,4 +719,11 @@ public struct MentionShell: View {
     .task(id: "\(viewer())|\(session.signedIn)|\(session.resolving)") { updateSync() }
     .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
   }
+}
+
+/// The Deck's first panel alone (`deckLeading`, the page's own screen the shell gives the Deck), drawn while the Deck's code loads.
+struct DeckLeadingPlaceholder: View {
+  @Environment(\.deckLeading) private var leading
+
+  var body: some View { leading() }
 }
