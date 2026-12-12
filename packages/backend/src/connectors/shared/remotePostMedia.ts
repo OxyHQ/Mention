@@ -15,10 +15,10 @@
  */
 
 import type { MediaItem } from '@mention/shared-types';
-import { extractApMedia } from '../../connectors/activitypub/helpers';
-import { fetchActivityPubDocument } from '../../connectors/originEngagement/fetch';
-import { getRemoteHost, isAbsoluteHttpUrl } from '../../connectors/shared/url';
-import { hasUrlExpired } from '../../connectors/shared/urlExpiry';
+import { extractApMedia } from '../activitypub/helpers';
+import { fetchActivityPubDocument } from '../originEngagement/fetch';
+import { getRemoteHost, isAbsoluteHttpUrl } from './url';
+import { hasUrlExpired } from './urlExpiry';
 import { lookupMediaCacheRow } from '../../db/federation/mediaCacheRepository';
 import { enqueueFederatedMediaDeletions } from '../../db/federation/mediaDeletionRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
@@ -32,12 +32,12 @@ import {
 } from '../../db/posts/remotePostMediaRepository';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { logger } from '../../utils/logger';
-import { enqueueMediaMetadataEnrich } from './mediaMetadataEnrichJob';
+import { enqueueMediaMetadataEnrich } from '../../services/media/mediaMetadataEnrichJob';
 import {
   type PersistFederatedMediaResult,
   persistRemoteMediaForFederatedOwnerDetailed,
-} from './mediaCache/cacheWorker';
-import { cachedMediaCdnUrl } from './mediaCache/oxyMediaStore';
+} from '../../services/media/mediaCache/cacheWorker';
+import { cachedMediaCdnUrl } from '../../services/media/mediaCache/oxyMediaStore';
 
 /** What became of one remote item. */
 export type RemoteItemOutcome =

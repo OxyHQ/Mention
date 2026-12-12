@@ -29,7 +29,7 @@ import { connectPostgres, getDb } from '../db/postgres';
 import { loadPostRecords } from '../db/posts/postRepository';
 import { findRemoteMediaOwner, pageRemotePostMedia } from '../db/posts/remotePostMediaRepository';
 import { federatedMediaCache } from '../db/schema/federation';
-import { copyPostMediaToOxy, remoteItemsOf } from '../services/media/remotePostMedia';
+import { copyPostMediaToOxy, remoteItemsOf } from '../connectors/shared/remotePostMedia';
 import { mapWithConcurrency } from '../utils/concurrency';
 import { logger } from '../utils/logger';
 import { sleep } from '../utils/sleep';

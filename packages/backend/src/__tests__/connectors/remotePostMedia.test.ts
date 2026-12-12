@@ -38,7 +38,7 @@ vi.mock('../../connectors/originEngagement/fetch', () => ({
   fetchActivityPubDocument: deps.fetchObject,
 }));
 
-import { copyPostMediaToOxy, freshUrlFor } from '../../services/media/remotePostMedia';
+import { copyPostMediaToOxy, freshUrlFor } from '../../connectors/shared/remotePostMedia';
 
 const NOW = new Date('2026-12-12T00:00:00Z');
 /** `oe` is Meta's expiry in hex Unix seconds: 0x6B0A5173 is 2026-11-28. */
