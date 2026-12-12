@@ -1711,7 +1711,12 @@
     "preferences": {
       "title": "Préférences"
     },
-    "saveFailed": "Impossible d’enregistrer les paramètres. Réessayez."
+    "saveFailed": "Impossible d’enregistrer les paramètres. Réessayez.",
+    "uploadQuality": {
+      "title": "Qualité d’envoi",
+      "signInRequired": "Connectez-vous pour choisir la qualité d’envoi",
+      "signInRequiredDesc": "Choisissez la qualité des photos et vidéos que vous partagez dans vos publications."
+    }
   },
   "liveRooms": {
     "liveBadge": "EN DIRECT",

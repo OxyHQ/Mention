@@ -58,6 +58,7 @@ public func settingsPageGroups() -> [SettingsDialogGroup] {
         settingsPage("live-presence", .broadcast),
         settingsPage("interests", .heart),
         settingsPage("external-media", .play),
+        settingsPage("upload-quality", .image),
         settingsPage("thread-preferences", .chat3),
         settingsPage("language", .global),
         settingsPage("about", .information),
@@ -97,6 +98,8 @@ public func settingsPageTitle(_ page: String) -> String? {
     return String(localized: "mcp.connections.title", defaultValue: "Connected AI")
   case "external-media":
     return String(localized: "settings.externalMedia.title", defaultValue: "External media")
+  case "upload-quality":
+    return String(localized: "settings.uploadQuality.title", defaultValue: "Upload quality")
   case "fediverse":
     return String(localized: "fediverse.settings.title", defaultValue: "Fediverse")
   case "fediverse/transparency":

@@ -1711,7 +1711,12 @@
     "preferences": {
       "title": "Preferenze"
     },
-    "saveFailed": "Impossibile salvare le impostazioni. Riprova."
+    "saveFailed": "Impossibile salvare le impostazioni. Riprova.",
+    "uploadQuality": {
+      "title": "Qualità di caricamento",
+      "signInRequired": "Accedi per scegliere la qualità di caricamento",
+      "signInRequiredDesc": "Scegli la qualità di foto e video che condividi nei post."
+    }
   },
   "liveRooms": {
     "liveBadge": "LIVE",

@@ -1690,7 +1690,12 @@
     "preferences": {
       "title": "偏好设置"
     },
-    "saveFailed": "无法保存设置。请重试。"
+    "saveFailed": "无法保存设置。请重试。",
+    "uploadQuality": {
+      "title": "上传画质",
+      "signInRequired": "登录以选择上传画质",
+      "signInRequiredDesc": "选择你在帖子中分享的照片和视频的画质。"
+    }
   },
   "liveRooms": {
     "liveBadge": "直播中",

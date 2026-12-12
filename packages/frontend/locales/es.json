@@ -1711,7 +1711,12 @@
     "preferences": {
       "title": "Preferencias"
     },
-    "saveFailed": "No se pudieron guardar los ajustes. Inténtalo de nuevo."
+    "saveFailed": "No se pudieron guardar los ajustes. Inténtalo de nuevo.",
+    "uploadQuality": {
+      "title": "Calidad de subida",
+      "signInRequired": "Inicia sesión para elegir la calidad de subida",
+      "signInRequiredDesc": "Elige la calidad de las fotos y los vídeos que compartes en tus publicaciones."
+    }
   },
   "liveRooms": {
     "liveBadge": "VIVO",

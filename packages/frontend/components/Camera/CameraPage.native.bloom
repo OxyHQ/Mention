@@ -9,6 +9,7 @@ import Composer
 import Core
 import OxyAccountCenter
 import Session
+import Uploads
 
 /// The shutter: a 76 ring, 4 white, around the core (62 white for a photo, 58 red for a video).
 let CAMERA_SHUTTER = 76.0
@@ -85,7 +86,7 @@ public struct CameraPage: View {
       progress = none
     }
     do {
-      let file = try await uploadOxyFile(session.account, shot, visibility: "private", onProgress: { share in progress = share })
+      let file = try await uploadOxyFile(session.account, shot, visibility: "private", quality: await MentionUploadQuality.shared.level(), videoQuality: await MentionUploadQuality.shared.videoLevel(), onProgress: { share in progress = share })
       guard let done = file else {
         uploadFailed = true
         return none

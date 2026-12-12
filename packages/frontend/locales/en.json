@@ -1690,7 +1690,12 @@
     "preferences": {
       "title": "Preferences"
     },
-    "saveFailed": "Could not save settings. Please try again."
+    "saveFailed": "Could not save settings. Please try again.",
+    "uploadQuality": {
+      "title": "Upload quality",
+      "signInRequired": "Sign in to choose your upload quality",
+      "signInRequiredDesc": "Choose the quality of the photos and videos you share in posts."
+    }
   },
   "liveRooms": {
     "liveBadge": "LIVE",

@@ -1,0 +1,65 @@
+// The reader's upload quality in Mention: OxyServices' choice (`UploadQualitySetting`, kept on the account as the `mention`
+// app's), and whether they have Mention Plus (`GET /plus/features`), which Original needs. Every upload of a post, a story or a
+// video asks `level()` for the level it is encoded at (a post's video `videoLevel()`, held to Mention's video limits);
+// Settings → Upload quality shows and changes it. Mention's server holds what a client sends to the same limits (the
+// publishing API's video limits, and the original-photo ceiling once it is on: `originalPhotoGate`).
+
+import OxyAccountCenter
+import OxyCore
+import Session
+
+/// The level a post's video is encoded at: Mention publishes a video from an account without Plus up to 720p (its free limit),
+/// so it is Standard whatever was chosen; with Plus, the chosen level.
+public func mentionVideoLevel(_ chosen: UploadQuality, plus: Bool) -> UploadQuality {
+  plus ? chosen : UploadQuality.standard
+}
+
+/// Whether a `GET /plus/features` answer gives `viewer` Mention Plus (an answer for another account gives nobody).
+public func uploadPlusGranted(_ body: JSONValue?, viewer: String?) -> Bool {
+  guard let doc = body, let me = viewer, doc["accountId"]?.string == me else { return false }
+  return doc["hasPlus"]?.bool ?? false
+}
+
+@Observable
+@MainActor
+public final class MentionUploadQuality {
+  public static let shared = MentionUploadQuality()
+
+  /// The reader's choice, on their account.
+  public let setting = UploadQualitySetting(app: "mention")
+  /// Whether the reader has Mention Plus.
+  public private(set) var plus = false
+  var plusOwner: String? = none
+
+  public init() {}
+
+  /// The reader's choice and their Plus, read once per account (`refresh` reads the Plus again, as after a purchase).
+  public func load(refresh: Bool = false) async {
+    let session = MentionSession.shared
+    guard session.signedIn else { return }
+    await setting.load(session.account)
+    let me = session.accountId
+    if refresh || plusOwner != me {
+      let body = try? await session.client(language: "").send(.get, "/plus/features").json()
+      plus = uploadPlusGranted(body, viewer: me)
+      plusOwner = me
+    }
+  }
+
+  /// The level the reader's next upload is encoded at (Original only with Plus).
+  public func level() async -> UploadQuality {
+    await load()
+    return setting.effective(plus: plus)
+  }
+
+  /// The level the reader's next post video is encoded at (`mentionVideoLevel`).
+  public func videoLevel() async -> UploadQuality {
+    await load()
+    return mentionVideoLevel(setting.chosen, plus: plus)
+  }
+
+  /// The post video level as it stands (read before with `load`).
+  public var videoLevelNow: UploadQuality {
+    mentionVideoLevel(setting.chosen, plus: plus)
+  }
+}

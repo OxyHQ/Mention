@@ -59,6 +59,8 @@ struct SettingsPageBody: View {
       InterestsSettingsPage()
     case "external-media":
       ExternalMediaSettingsPage()
+    case "upload-quality":
+      UploadQualitySettingsPage()
     case "privacy/close-friends":
       CloseFriendsList()
     case "privacy/blocked":

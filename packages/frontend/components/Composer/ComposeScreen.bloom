@@ -13,6 +13,7 @@ import Session
 import MentionTypes
 import OxyAccountCenter
 import OxyHost
+import Uploads
 
 /// How a composer was reached (`ComposePresentation`, `useComposeExit`), the only thing its two routes disagree about. `pushed` is
 /// `/compose`, the composer as a destination (a reply, a quote, an edit, a share), left with Back to wherever the reader came from.
@@ -151,6 +152,8 @@ struct ComposeEditor: View {
   @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
+  /// The level the photos and videos uploaded here are encoded at (Settings → Upload quality).
+  private let uploadQuality = MentionUploadQuality.shared
 
   func viewerId() -> String { session.accountId ?? "" }
 
@@ -186,7 +189,7 @@ struct ComposeEditor: View {
     for shared in files {
       guard let url = URL(string: shared.url) else { continue }
       let document = PickedDocument(url: url, name: url.path.components(separatedBy: "/").last ?? "shared", size: none, mimeType: shared.mimeType)
-      let uploaded = try? await uploadOxyFile(session.account, document, visibility: "private", onProgress: { _ in })
+      let uploaded = try? await uploadOxyFile(session.account, document, visibility: "private", quality: await uploadQuality.level(), videoQuality: await uploadQuality.videoLevel(), onProgress: { _ in })
       if let file = uploaded {
         store.addMedia(COMPOSE_MAIN_ID, [file])
       } else {
@@ -427,7 +430,13 @@ struct ComposeEditor: View {
         FileManagementScreen(
           account: session.account,
           use: .pick,
-          options: OxyFilePickOptions(multiSelect: true, disabledMimeTypes: ["audio/", "application/pdf"], defaultVisibility: "private"),
+          options: OxyFilePickOptions(
+            multiSelect: true,
+            disabledMimeTypes: ["audio/", "application/pdf"],
+            defaultVisibility: "private",
+            uploadQuality: uploadQuality.setting.effective(plus: uploadQuality.plus),
+            videoUploadQuality: uploadQuality.videoLevelNow,
+          ),
           close: { picking = none },
           picked: { files in
             if let target = picking {
@@ -727,6 +736,7 @@ struct ComposeEditor: View {
     .task(id: session.accountId ?? "") {
       await MentionSupervision.shared.load()
       store.setUnsupervised(MentionSupervision.shared.unsupervised)
+      await uploadQuality.load()
     }
     .task(id: mediaKey()) { await store.readMediaURLs(session.oxyClient(language: "")) }
   }

@@ -1711,7 +1711,12 @@
     "preferences": {
       "title": "Preferències"
     },
-    "saveFailed": "No s’han pogut desar els ajustos. Torna-ho a provar."
+    "saveFailed": "No s’han pogut desar els ajustos. Torna-ho a provar.",
+    "uploadQuality": {
+      "title": "Qualitat de pujada",
+      "signInRequired": "Inicia la sessió per triar la qualitat de pujada",
+      "signInRequiredDesc": "Tria la qualitat de les fotos i els vídeos que comparteixes a les publicacions."
+    }
   },
   "liveRooms": {
     "liveBadge": "EN DIRECTE",
