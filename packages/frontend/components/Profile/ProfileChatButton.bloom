@@ -76,20 +76,8 @@ public struct ProfileChatButton: View {
   private let session = MentionSession.shared
 
   public var body: some View {
-    ProfileChatFace(user: user, state: profileChatState(user, readerId: session.accountId, acceptance: MentionChatAcceptance.shared.people[user.id]))
-    // Asked once per person for the account in front.
-    .task(id: "\(user.id)|\(session.accountId ?? "")") {
-      if session.signedIn { await MentionChatAcceptance.shared.read(user.id) }
-    }
-  }
-}
-
-/// The button as its state draws it: nothing when hidden, stilled with its reason when closed.
-struct ProfileChatFace: View {
-  let user: ProfileUser
-  let state: ProfileChatState
-
-  var body: some View {
+    let state = profileChatState(user, readerId: session.accountId, acceptance: MentionChatAcceptance.shared.people[user.id])
+    // Nothing when hidden, stilled with its reason when closed.
     if state != .hidden {
       Button(Icon(.sendPlaneFill))
       .iconOnly()
@@ -103,6 +91,10 @@ struct ProfileChatFace: View {
       )
       .testID("profile-chat")
       .onPress { openChat(with: user.id) }
+      // Asked once the reader's chats are there for the account in front (they follow the session by a moment).
+      .task(id: "\(user.id)|\(session.accountId ?? "")|\(MentionAllo.shared.chat() != none)") {
+        if session.signedIn { await MentionChatAcceptance.shared.read(user.id) }
+      }
     }
   }
 }
