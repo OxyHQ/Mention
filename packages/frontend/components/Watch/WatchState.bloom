@@ -6,6 +6,7 @@
 // point, a link's `?t=`, a time pressed in the description or a comment) and where it is now (Share's "Start at").
 
 import AppShell
+import MediaParts
 import MentionTypes
 
 /// The watch page's post and the account that read it.
@@ -89,7 +90,10 @@ public final class WatchState {
   /// dock), else the page's own, made once.
   public func player(_ key: String, _ url: URL) -> VideoPlayer {
     if key == playerKey, let made = current { return made }
-    let made = MediaDock.shared.kept(key) ?? VideoPlayer(url: url)
+    // The app's one player of the video (`MediaPlayers`): the post's video in the feed opens here playing on, the same playback. The
+    // page plays it to its end (autoplay goes on from there), where the feed's box looped it.
+    let made = MediaDock.shared.kept(key) ?? MediaPlayers.shared.player(url.absoluteString, url: url)
+    if MediaDock.shared.kept(key) == none { made.loops = false }
     playerKey = key
     current = made
     return made

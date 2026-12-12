@@ -1,0 +1,24 @@
+// The post a press opens, handed to the page it opens (its watch page, its reel): the page draws it at once from what the feed already
+// has, and reads it again from the server behind it. So a post's video pressed in the feed has its twin on the page from the page's
+// first frame, and the video moves there as one view (`.sharedElement`) instead of the page waiting for a read with nothing to land on.
+
+import MentionTypes
+
+/// The post last pressed open (`shared`): one, replaced by the next press.
+@Observable
+public final class PostOpening {
+  public static let shared = PostOpening()
+
+  @ObservationIgnored private var held: HydratedPost? = none
+
+  public init() {}
+
+  /// A press opens `post`'s page.
+  public func hand(_ post: HydratedPost) { held = post }
+
+  /// The post handed for `id`, if the press that opened its page handed it.
+  public func peek(_ id: String) -> HydratedPost? {
+    guard let post = held, post.id == id else { return none }
+    return post
+  }
+}

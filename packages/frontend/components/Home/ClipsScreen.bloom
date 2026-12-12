@@ -231,17 +231,25 @@ public struct ClipsScreen: View {
     return reel
   }
 
-  /// Whether the clip the address names is still being read: nothing is shown before it.
+  /// The reel of the post the press that opened this address handed over (`PostOpening`): first and in front from the screen's first frame,
+  /// while its own read is under way, so the feed's video it was pressed from moves into it (`.sharedElement`).
+  func opening() -> ClipReel? {
+    guard let id = targetPostId, target == none, targetRead != id, addressed != id else { return none }
+    return PostOpening.shared.peek(id).flatMap { clipReel($0, mediaIndex: targetMediaIndex) }
+  }
+
+  /// Whether the clip the address names is still being read: nothing is shown before it (but the reel handed over by the press).
   func awaitingTarget() -> Bool {
-    clipsAwaitTarget(targetPostId: targetPostId, addressed: addressed, readFor: targetRead)
+    opening() == none && clipsAwaitTarget(targetPostId: targetPostId, addressed: addressed, readFor: targetRead)
   }
 
   func reels() -> [ClipReel] {
     var out: [ClipReel] = []
     if awaitingTarget() { return out }
-    if let first = target { if !(dismissed[first.id] ?? false) { out.append(withLocalState(first)) } }
+    let lead = target ?? opening()
+    if let first = lead { if !(dismissed[first.id] ?? false) { out.append(withLocalState(first)) } }
     for post in model.content.items {
-      if post.id == target?.id || (dismissed[post.id] ?? false) { continue }
+      if post.id == lead?.id || (dismissed[post.id] ?? false) { continue }
       if let found = clipReel(post) { out.append(withLocalState(found)) }
     }
     return out
@@ -866,7 +874,8 @@ struct ClipVideo: View {
   var onPrevious: () -> Void = {}
   var onNext: () -> Void = {}
 
-  @State private var player = VideoPlayer(url: url)
+  /// The app's one player of the video (`MediaPlayers`): a post's video pressed in the feed opens here playing on, the same playback.
+  @State private var player = MediaPlayers.shared.player(url.absoluteString, url: url)
   /// A wide window (`isWideWindow`, the desktop): the reel drawn whole in its column (`frameMedia`'s `contain`).
   private let viewport = Viewport.shared
   /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
@@ -936,6 +945,8 @@ struct ClipVideo: View {
         // the column's shape), centred with the black at its sides, else it fills the page.
         .videoGravity(wide || viewport.wide ? .fit : .fill)
         .frame(width: .full, height: .full)
+        // The video's shared view: the post's box pressed in the feed grows into this reel, and Back shrinks it back (`sharedVideoID`).
+        .sharedElement(sharedVideoID(url.absoluteString))
         // No fill of its own: the bands beside a reel drawn whole are the backdrop over the page's black.
         .background(.transparent)
         .onPress {
@@ -1007,7 +1018,9 @@ struct ClipVideo: View {
       startPlayback()
     }
     .onDisappear {
-      player.pause()
+      // The reel in front leaves its player playing: the feed's video it was opened from takes it back and plays on (`MediaPlayers`);
+      // drawn nowhere, the runtime stops it with its view. A reel beside it is paused already (`sync`).
+      if !active { player.pause() }
       stopPlayback(swiped: false)
     }
   }

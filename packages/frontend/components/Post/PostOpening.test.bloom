@@ -1,0 +1,20 @@
+// The post a press opens is handed to the page it opens (`PostOpening`): that post's page finds it at once, another page does not, and
+// the next press replaces it.
+
+import MentionTypes
+import Post
+
+func openingPost(_ id: String) -> HydratedPost {
+  try! JSON.decode(HydratedPost.self, from: "{\(postBody(id, media: TALL))}")
+}
+
+test("the page of the post pressed finds it at once, another page does not") {
+  let opening = PostOpening()
+  #expect(opening.peek("p1") == none)
+  opening.hand(openingPost("p1"))
+  #expect(opening.peek("p1")?.id == "p1")
+  #expect(opening.peek("p2") == none)
+  opening.hand(openingPost("p2"))
+  #expect(opening.peek("p1") == none)
+  #expect(opening.peek("p2")?.id == "p2")
+}
