@@ -1,0 +1,44 @@
+import Core
+import Settings
+import SettingsDialog
+
+test("settings: the list's order is declared once, the account first and the shop with the profile") {
+  let groups = settingsPageGroups()
+  #expect(groups.map { $0.id } == ["personal", "preferences"])
+  #expect(
+    groups[0].pages.map { $0.id } ==
+      [
+        "account",
+        "edit-profile",
+        "commerce",
+        "privacy",
+        "notifications",
+        "fediverse",
+        "connected-ai",
+      ],
+  )
+  #expect(
+    groups[1].pages.map { $0.id } ==
+      [
+        "appearance",
+        "accessibility",
+        "deck",
+        "feed",
+        "for-you",
+        "live-presence",
+        "interests",
+        "external-media",
+        "upload-quality",
+        "thread-preferences",
+        "language",
+        "plus",
+        "about",
+      ],
+  )
+}
+
+test("settings: the web's dialog opens on the account, and every listed page has its title") {
+  let groups = settingsPageGroups()
+  #expect(firstSettingsPage(groups) == "account")
+  for group in groups { for page in group.pages { #expect(settingsPageTitle(page.id) != none) } }
+}
