@@ -551,11 +551,11 @@ public struct ClipsScreen: View {
   }
 }
 
-/// The page after a signed-out reader's first batch: the sign-up call to action (`SignedOutListEnd`), a page of the reel as a reel is,
-/// on the reel's black.
+/// The page after a signed-out reader's first batch: the short sign-in card (`SignedOutListEnd`), centred, a page of the reel as a reel
+/// is, on the reel's black.
 struct ClipsSignUpPage: View {
   var body: some View {
-    ZStack { SignedOutListEnd() }
+    ZStack { SignedOutListEnd(card: true) }
     .alignment(.center)
     .frame(width: .full, height: .full)
     .background(.black)

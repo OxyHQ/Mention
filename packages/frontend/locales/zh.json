@@ -4110,7 +4110,8 @@
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",
-      "subtitle": "Mention 上的用户总是第一时间知晓。"
+      "subtitle": "Mention 上的用户总是第一时间知晓。",
+      "listEnd": "登录以查看更多"
     }
   },
   "welcome": {

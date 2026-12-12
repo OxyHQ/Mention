@@ -4160,7 +4160,8 @@
       "createAccount": "Créer un compte",
       "signIn": "Se connecter",
       "title": "Ne rate rien de ce qui se passe",
-      "subtitle": "Sur Mention, on est les premiers au courant."
+      "subtitle": "Sur Mention, on est les premiers au courant.",
+      "listEnd": "Connectez-vous pour en voir plus"
     }
   },
   "welcome": {

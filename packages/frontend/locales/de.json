@@ -4110,7 +4110,8 @@
       "createAccount": "Konto erstellen",
       "signIn": "Anmelden",
       "title": "Verpasse nicht, was gerade passiert",
-      "subtitle": "Menschen auf Mention wissen es zuerst."
+      "subtitle": "Menschen auf Mention wissen es zuerst.",
+      "listEnd": "Melde dich an, um mehr zu sehen"
     }
   },
   "welcome": {

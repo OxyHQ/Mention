@@ -4160,7 +4160,8 @@
       "createAccount": "Crear cuenta",
       "signIn": "Iniciar sesión",
       "title": "No te pierdas lo que está pasando",
-      "subtitle": "Quienes están en Mention se enteran antes."
+      "subtitle": "Quienes están en Mention se enteran antes.",
+      "listEnd": "Inicia sesión para ver más"
     }
   },
   "welcome": {
