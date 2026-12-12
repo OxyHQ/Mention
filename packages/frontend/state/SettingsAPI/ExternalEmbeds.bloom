@@ -1,0 +1,41 @@
+// The external media providers (Settings › External media, a post's embedded player): their names and a toggle's patch. A file of its
+// own, apart from the feed settings' API (`FeedAPI`), so a feed's rows read a provider's name without the rest of the settings' code.
+
+/// The providers in their display order (`EXTERNAL_EMBED_SOURCES`).
+public let EXTERNAL_EMBED_SOURCES: [String] = [
+  "youtube", "youtubeShorts", "vimeo", "twitch", "giphy", "spotify", "appleMusic", "soundcloud", "flickr", "bandcamp",
+]
+
+/// A provider's name (`externalEmbedLabels`).
+public func externalEmbedLabel(_ source: String) -> String {
+  switch source {
+  case "youtube":
+    return "YouTube"
+  case "youtubeShorts":
+    return "YouTube Shorts"
+  case "vimeo":
+    return "Vimeo"
+  case "twitch":
+    return "Twitch"
+  case "giphy":
+    return "GIPHY"
+  case "spotify":
+    return "Spotify"
+  case "appleMusic":
+    return "Apple Music"
+  case "soundcloud":
+    return "SoundCloud"
+  case "flickr":
+    return "Flickr"
+  case "bandcamp":
+    return "Bandcamp"
+  default:
+    return source
+  }
+}
+
+/// What a provider's toggle saves (`setPref(source, prefs[source] == "show" ? "hide" : "show")`): only that provider, as the
+/// `externalEmbeds` section's patch (`ViewerSettings.update("externalEmbeds", …)`: `PUT /profile/settings` with `{ externalEmbeds }`).
+public func externalEmbedTogglePatch(_ prefs: [String: JSONValue], _ source: String) -> [String: JSONValue] {
+  [source: String.encode(prefs[source]?.string == "show" ? "hide" : "show")]
+}

@@ -1,0 +1,9 @@
+// An account's about page as its route draws it (`app/@[username]/about.bloom`). A file of its own, apart from `ProfileRoute`, so the
+// about page's code (`ProfileAbout`) loads with its own route and never with a profile's first load.
+
+/// An account's about page (`ProfileAboutScreen`, `/@<handle>/about`).
+public struct AboutRoute: View {
+  let username: String
+
+  public var body: some View { ProfileAboutScreen(username: username) }
+}

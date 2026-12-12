@@ -10,6 +10,8 @@ import Core
 import LiveUpdates
 import MentionTypes
 import Payments
+// The Boost button (with the payments API) loads where a post carries a balance, never with a feed's first load.
+import lazy { BoostAction } from "Payments"
 
 /// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
 /// save at the end.
@@ -74,7 +76,7 @@ struct PostActionRow: View, Equatable {
       } else {
         PostLikeAction(id: row.id, likes: row.likes, liked: row.isLiked, onLike: onLike)
       }
-      if let promotion = boost { BoostAction(boost: promotion) }
+      if let promotion = boost { Deferred { BoostAction(boost: promotion) } }
       if row.canReply {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
         .count(replies)

@@ -80,12 +80,6 @@ public func plusBillingCountryRequest() -> AccountSettingsRequest {
 
 // MARK: - Boost
 
-/// An amount of money behind a post (`PromotionAmount`).
-public struct PromotionAmount: Equatable {
-  public let currency: String
-  public let amount: Double
-}
-
 /// Someone who boosted the post (`Booster`).
 public struct Booster: Equatable, Identifiable {
   public let oxyUserId: String
