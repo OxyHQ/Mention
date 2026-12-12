@@ -789,6 +789,9 @@ public struct PostContentVariant: Codable {
   /// Localized long-form. `articleId` is NOT duplicated — it is the same entity.
     public var article: PostContentVariantArticle? = none
     public var createdAt: String? = none
+  /// The entities of `text` as stored, found when it was written (`post_content_variants.body_facets`). Server-side
+  /// only: the API serves `content.facets` instead, and never this.
+    public var facets: [StoredTextFacet]? = none
 }
 
 /// TS: `Pick<PostArticleContent, "title" | "body" | "excerpt">`.

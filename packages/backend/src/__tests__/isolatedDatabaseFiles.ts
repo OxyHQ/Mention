@@ -503,13 +503,13 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
       "other suites' open transactions as well as rewrite their rows.",
   },
   {
-    path: 'src/__tests__/scripts/backfillPostHasLinksRows.test.ts',
-    jobEntryPoint: 'backfillPostHasLinks',
+    path: 'src/__tests__/scripts/backfillBodyFacetsRows.test.ts',
+    jobEntryPoint: 'backfillBodyFacets',
     reason:
-      'Sweeps every post in the table whose `has_links` column disagrees with its stored ' +
-      'renditions and rewrites the column on each — it takes no scope, because a repair that ' +
-      "only fixed the caller's rows would repair nothing in production. Its suite runs it with " +
-      '`dryRun: false`, and the rows it would eat are the deliberately-disagreeing ones ' +
+      'Pages every rendition in `post_content_variants` whose `body_facets` is NULL, stores them, ' +
+      'and rewrites `has_links` on every post whose column disagrees with its renditions — in ' +
+      'production it takes no scope, so its suite runs it with `dryRun: false` over the whole ' +
+      'table, where it would eat the deliberately-disagreeing rows ' +
       '`routes/searchPosts.test.ts` seeds to prove `has:links` reads the column, not the body.',
   },
 

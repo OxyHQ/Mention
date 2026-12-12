@@ -69,19 +69,41 @@ export async function replaceMentionPlaceholders(
   // undeclared or unresolved mention is left as its original placeholder.
   const replacements = new Map<string, string>();
   for (const mentionId of declaredMentionIds) {
-    const mentionUser = mentionCache.get(mentionId);
-    if (mentionUser && !isFallbackUserSummary(mentionUser)) {
-      // Canonical handle (`username@domain` for federated) owns both the label
-      // fallback and the link target, so they can never diverge.
-      const handle = getNormalizedUserHandle(mentionUser);
-      if (!handle) continue;
-      // A mention with no display name renders as `@handle` — never `@undefined`.
-      const mentionLabel = mentionUser.name?.displayName?.trim() || handle;
-      replacements.set(mentionId, `[@${mentionLabel}](${handle})`);
-    }
+    const who = mentionIdentity(mentionCache.get(mentionId));
+    if (who) replacements.set(mentionId, `[@${who.label}](${who.handle})`);
   }
 
   return text.replace(/\[mention:([^\]]+)\]/g, (placeholder, mentionId: string) => {
     return replacements.get(mentionId) ?? placeholder;
   });
+}
+
+/**
+ * What a resolved mention reads as: its label and the handle it opens. The one rule for the hydrated markup above and
+ * for the served plain text built from stored facets (`postTextFromStored`), so the two never disagree. None for an
+ * unresolved account (no summary, the degraded fallback, or no handle).
+ */
+export function mentionIdentity(
+  mentionUser: PostUser | undefined,
+): { label: string; handle: string } | undefined {
+  if (!mentionUser || isFallbackUserSummary(mentionUser)) return undefined;
+  // Canonical handle (`username@domain` for federated) owns both the label
+  // fallback and the link target, so they can never diverge.
+  const handle = getNormalizedUserHandle(mentionUser);
+  if (!handle) return undefined;
+  // A mention with no display name renders as `@handle` — never `@undefined`.
+  return { label: mentionUser.name?.displayName?.trim() || handle, handle };
+}
+
+/**
+ * The resolved identity of each of a post's declared mentions, for the plain text built from stored facets: an id the
+ * post does not declare, or one that did not resolve, is none (its placeholder stays as written, as in `text`).
+ * Call after {@link resolveMentionText}, which resolves the declared ids into `mentionCache`.
+ */
+export function declaredMentionIdentities(
+  postMentions: readonly string[],
+  mentionCache: Map<string, PostUser>,
+): (userId: string) => { label: string; handle: string } | undefined {
+  const declared = new Set<string>(normalizeMentionIds(postMentions));
+  return (userId) => (declared.has(userId) ? mentionIdentity(mentionCache.get(userId)) : undefined);
 }

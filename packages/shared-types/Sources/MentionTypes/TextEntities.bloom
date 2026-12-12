@@ -1,0 +1,21 @@
+// Generated from `src/textEntities.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public struct StoredTextFacet: Codable {
+    public var type: StoredTextFacetType
+    public var start: Double
+    public var end: Double
+    public var userId: String? = none
+    public var label: String? = none
+    public var handle: String? = none
+    public var url: String? = none
+    public var display: String? = none
+    public var tag: String? = none
+}
+
+@unknownCase(other) public enum StoredTextFacetType: String, Codable, CaseIterable {
+  case hashtag
+  case cashtag
+  case mention
+  case link
+  case other
+}

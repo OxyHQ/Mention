@@ -1,3 +1,4 @@
+import type { StoredTextFacet } from '@mention/shared-types/textEntities';
 import { sanitizePodcast } from '../../utils/podcastReference';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vibbr';
@@ -71,6 +72,8 @@ export interface ResolvedVariant {
   text: string;
   media?: MediaItem[];
   article?: PostArticleContent;
+  /** The entities of `text` as stored with it (`body_facets`), when they were computed. */
+  facets?: StoredTextFacet[];
 }
 
 export type AuthorVariantValidation =
@@ -415,6 +418,7 @@ export function resolveVariant(content: StoredPostContent, requestedTag?: string
   return {
     ...(chosen.tag ? { tag: chosen.tag } : {}),
     text: chosen.text,
+    ...(chosen.facets ? { facets: chosen.facets } : {}),
     // `media` present REPLACES the set; absent inherits the shared set, whose
     // descriptions the variant's `alt` map localizes.
     media: chosen.media ?? localizeAlt(content.media, chosen.alt),

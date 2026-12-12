@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'bun:test';
-import { postTextHasHttpLink } from '../../utils/postSearchMetadata';
+import { postTextHasLink } from '../../utils/postSearchMetadata';
 
-describe('postTextHasHttpLink', () => {
+describe('postTextHasLink', () => {
   it('checks every localized variant without treating arbitrary text as a link', () => {
     expect(
-      postTextHasHttpLink([{ text: 'sin enlace' }, { text: 'See HTTPS://example.com/docs' }]),
+      postTextHasLink([{ text: 'sin enlace' }, { text: 'See https://example.com/docs' }]),
     ).toBe(true);
-    expect(postTextHasHttpLink([{ text: 'example.com is plain text' }])).toBe(false);
-    expect(postTextHasHttpLink(undefined)).toBe(false);
+    expect(postTextHasLink([{ text: 'Node.js and index.html are files' }])).toBe(false);
+    expect(postTextHasLink(undefined)).toBe(false);
+  });
+
+  it('counts a bare domain with a real TLD, as the body draws it, and never an email or a handle', () => {
+    expect(postTextHasLink([{ text: '…Ya disponible en mention.org.' }])).toBe(true);
+    expect(postTextHasLink([{ text: 'someone@mention.org @alice@mastodon.social' }])).toBe(false);
   });
 });

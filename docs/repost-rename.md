@@ -77,7 +77,7 @@ It is idempotent: a second run over a finished corpus writes nothing.
 
 `backfillRepostValues` (`--dry-run` first, then `--confirm=backfillRepostValues`,
 optionally `--shard=k/N`) is IO-bound on the shared instance, so its CLI run, like the other corpus
-backfills (`backfillPostHashtags`, `backfillPostHasLinks`, `repairPostCounters`,
+backfills (`backfillPostHashtags`, `backfillBodyFacets`, `repairPostCounters`,
 `backfillVariantPostCreatedAt`, `backfillUpstreamPostKeys`, and the window alone for
 `backfillPostLanguages`), goes through `scripts/lib/backfillThrottle.ts`. Batches run only inside an
 off-peak UTC window, `--throttle-window=01-07` by default (`HH-HH`, may wrap midnight, e.g. `22-04`;

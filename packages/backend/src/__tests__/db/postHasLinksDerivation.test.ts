@@ -4,7 +4,7 @@
  *
  * ## What this pins, and why it is not a unit test of the detector
  *
- * `postTextHasHttpLink` already has its own unit test
+ * `postTextHasLink` already has its own unit test
  * (`utils/postSearchMetadata.test.ts`). That test passed the entire time the bug
  * was live, because the detector was never wrong — it was simply not CALLED by
  * any writer except the ActivityPub outbox backfill. `hasLinks` was an optional
@@ -30,7 +30,7 @@
  *
  * ## Mutation results (each applied, diffed, run, restored)
  *
- *  - `toPostInsert`: `postTextHasHttpLink(content.variants)` -> `false`
+ *  - `toPostInsert`: `postTextHasLink(content.variants)` -> `false`
  *      => 3 fail. Both create cases that expect TRUE, plus the link-removing
  *         edit case, whose precondition is a created row that already has one.
  *         The two create cases expecting FALSE stay green, correctly: `false` is
@@ -41,7 +41,7 @@
  *         case stays green, also correctly — nothing should change there, and a
  *         red on it would mean this file was asserting the write rather than the
  *         value.
- *  - `replacePostContent`: `postTextHasHttpLink(content.variants)` -> `true`
+ *  - `replacePostContent`: `postTextHasLink(content.variants)` -> `true`
  *      => 1 fails, the link-removing edit case. That is the whole point of
  *         having it: every other case in this file is green under a derivation
  *         that can only ever set the flag.
@@ -156,7 +156,7 @@ describe('has_links on create', () => {
   });
 
   it('is false for a post with no renditions at all', async () => {
-    // A bare boost. `postTextHasHttpLink(undefined)` is the path taken.
+    // A bare boost. `postTextHasLink(undefined)` is the path taken.
     const id = await create({ variants: [] });
 
     expect(await storedHasLinks(id)).toBe(false);

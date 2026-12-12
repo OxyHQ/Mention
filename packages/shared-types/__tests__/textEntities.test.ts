@@ -8,7 +8,10 @@ import {
   qualifyBareHandles,
   scanTextEntities,
   stripTextEntities,
+  postTextFromStored,
+  storedFacetsHaveLink,
   toPostText,
+  toStoredFacets,
   toOpenableUrl,
   trimUrlTrailingPunctuation,
   type TextEntity,
@@ -754,5 +757,53 @@ describe('toPostText', () => {
     const { text, facets } = toPostText('[docs](not a link) [@](x) [@open( #ok');
     expect(text).toBe('[docs](not a link) [@](x) [@open( #ok');
     expect(facets.map((facet) => facet.type)).toEqual(['hashtag']);
+  });
+});
+
+describe('stored facets', () => {
+  const people: Record<string, { label: string; handle: string }> = {
+    u1: { label: 'ShawnT', handle: 'phaysis@mastodon.coffee' },
+    u2: { label: 'Ada', handle: 'ada' },
+  };
+  /** What hydration does to a stored body: each resolved placeholder becomes its markup. */
+  const hydrate = (text: string) =>
+    text.replace(/\[mention:([^\]\s]+)\]/g, (raw, id: string) =>
+      people[id] ? `[@${people[id].label}](${people[id].handle})` : raw,
+    );
+
+  it('serve exactly what scanning the hydrated body serves, without scanning it', () => {
+    const bodies = [
+      "[mention:u1] It's not smothered, see mention.org. #hash $FAIR @bob@x.social",
+      'hi [mention:u2][mention:u1] and [mention:gone] www.example.com/a?b=1',
+      '[@@alice@example.social](https://example.social/@alice) https://www.example.com/a/very/long/path/to/a/page',
+      '[docs](not a link) [@](x) [@open( #ok someone@mention.org Node.js',
+      '',
+    ];
+    for (const body of bodies) {
+      const served = postTextFromStored(body, toStoredFacets(body), (id) => people[id]);
+      expect({ body, served }).toEqual({ body, served: toPostText(hydrate(body)) });
+    }
+  });
+
+  it('keep an unresolved placeholder as written and drop a facet past the body', () => {
+    const body = 'to [mention:gone] mention.org';
+    expect(postTextFromStored(body, toStoredFacets(body), () => undefined).text).toBe(body);
+    expect(
+      postTextFromStored(
+        'short',
+        [{ type: 'hashtag', start: 2, end: 99, tag: 'x' }],
+        () => undefined,
+      ),
+    ).toEqual({
+      text: 'short',
+      facets: [],
+    });
+  });
+
+  it('say whether a body carries a link, a bare domain included', () => {
+    expect(storedFacetsHaveLink(toStoredFacets('see mention.org'))).toBe(true);
+    expect(storedFacetsHaveLink(toStoredFacets('#tag @a@b.social someone@mention.org'))).toBe(
+      false,
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { toStoredFacets } from '@mention/shared-types/textEntities';
 import { commerceReferencesFromAttachments } from '../../utils/commerceReferences';
 import {
   recordNewFederationImport,
@@ -98,7 +99,7 @@ import {
   resolvePostAudience,
 } from './postAudience';
 import { ApiError } from '../../utils/error';
-import { postTextHasHttpLink } from '../../utils/postSearchMetadata';
+import { postTextHasLink } from '../../utils/postSearchMetadata';
 import { translatedBaseLanguages } from '../../services/posts/postVariants';
 import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
 import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postCounters';
@@ -690,6 +691,7 @@ function assembleVariants(
           : undefined,
       article,
       createdAt: row.variantCreatedAt?.toISOString(),
+      facets: row.bodyFacets ?? undefined,
     });
   });
 }
@@ -1338,7 +1340,7 @@ function toPostInsert(input: PostRecordInput, id: string): PostInsert {
     // caller-supplied, and only the outbox backfill remembered to supply it — so
     // every post written by any other path stored `has_links = false` however
     // many URLs it contained, and `filter:links` matched none of them.
-    hasLinks: postTextHasHttpLink(content.variants),
+    hasLinks: postTextHasLink(content.variants),
     translatedLanguages: translatedBaseLanguages(content.variants),
     isEdited: false,
     language: input.language ?? null,
@@ -1648,6 +1650,8 @@ async function insertChildRows(
         tag: variant.tag ?? null,
         source: variant.source,
         body: variant.text,
+        // Its entities, found once here so no read scans it again (`post_content_variants.body_facets`).
+        bodyFacets: toStoredFacets(variant.text),
         articleTitle: variant.article?.title ?? null,
         articleBody: variant.article?.body ?? null,
         articleExcerpt: variant.article?.excerpt ?? null,
@@ -2254,9 +2258,9 @@ export async function replacePostContent(
         // Not covered, and deliberately: the two one-shot repair scripts that
         // `UPDATE post_content_variants` directly (`normalizeFederatedText`,
         // `repairFederatedMentions` — the latter can fold a profile URL into a
-        // `[mention:<id>]` placeholder, removing a link). `backfillPostHasLinks`
-        // is the repair for any row they leave stale.
-        hasLinks: postTextHasHttpLink(content.variants),
+        // `[mention:<id>]` placeholder, removing a link). `backfillBodyFacets`
+        // is the repair for any row they leave stale (their body rewrite also clears `body_facets`, migration 0195).
+        hasLinks: postTextHasLink(content.variants),
         // Same seam, same reason: the renditions land here, so the languages
         // their machine translations cover follow them (an edit that drops the
         // translations clears it).
@@ -2432,6 +2436,7 @@ export async function storeMachineVariant(
       tag: variant.tag,
       source: 'machine',
       body: variant.text,
+      bodyFacets: toStoredFacets(variant.text),
       articleTitle: variant.article?.title ?? null,
       articleBody: variant.article?.body ?? null,
       articleExcerpt: variant.article?.excerpt ?? null,
