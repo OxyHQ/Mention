@@ -1,0 +1,9 @@
+import Profile
+import Settings
+
+test("pinned media in settings: a song reads its kind and artist, a show its kind and author, either its kind alone without one") {
+  #expect(pinnedMediaSettingsLine(ProfilePinnedMedia(type: "song", title: "Blue", artist: "Ana")) == "Song · Ana")
+  #expect(pinnedMediaSettingsLine(ProfilePinnedMedia(type: "podcast", title: "Talks", author: "Oxy")) == "Podcast · Oxy")
+  #expect(pinnedMediaSettingsLine(ProfilePinnedMedia(type: "song", title: "Blue")) == "Song")
+  #expect(pinnedMediaSettingsLine(ProfilePinnedMedia(type: "podcast", title: "Talks", author: "")) == "Podcast")
+}

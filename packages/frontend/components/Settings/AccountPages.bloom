@@ -197,37 +197,72 @@ struct ProfileHeaderSection: View {
   }
 }
 
-/// The pinned song or show (`PinnedMediaSection.bloom`): the current pick as the profile draws it for its owner, or "Add" when there is
-/// none. Either opens the picker (`ProfileMediaPicker`) in a sheet.
+/// The line under a pinned song's or show's title in Settings: its kind ("Song", "Podcast"), then its artist or its author when it has one.
+public func pinnedMediaSettingsLine(_ media: ProfilePinnedMedia) -> String {
+  let kind = media.type == "podcast"
+    ? String(localized: "profile.media.podcastLabel", defaultValue: "Podcast")
+    : String(localized: "profile.media.tabSong", defaultValue: "Song")
+  let by = (media.type == "podcast" ? media.author : media.artist) ?? ""
+  return by.isEmpty ? kind : "\(kind) · \(by)"
+}
+
+/// The pinned song or show (`PinnedMediaSection.bloom`), drawn as Settings draws a picture it sets: a "Profile media" section whose row is
+/// the pinned title with its kind and artist or author under it and its cover art at its end (Bloom's `SettingsImagePreview`), or "Add
+/// song or podcast" with the empty picture while nothing is pinned. The row opens the picker (`ProfileMediaPicker`) in a sheet, where it
+/// is changed or removed. A song with a preview has a "Play preview" row with the profile's disc (`ProfileSongButton`), which plays its
+/// 30 seconds and stops them.
 struct PinnedMediaSection: View {
   private let settings = ViewerSettings.shared
   @State private var pickerOpen = false
+  @State private var preview = PinnedMediaPreview()
 
   func media() -> ProfilePinnedMedia? { viewerPinnedMedia(settings.document) }
 
-  func openPicker() { pickerOpen = true }
+  func openPicker() {
+    preview.stop()
+    pickerOpen = true
+  }
 
   var body: some View {
-    VStack {
-      if let pinned = media() {
-        ProfilePinnedMediaView(media: pinned, kind: pinned.type, isOwnProfile: true, onEdit: { openPicker() })
-      } else {
-        Card {
-          HStack(alignment: .center, spacing: .sm) {
-            ZStack { Icon(.add).size(.sm).foreground(.primary) }
-            .frame(width: .xxxl, height: .xxxl)
-            .background(.mutedFill)
-            .corner(.full)
-            Text(String(localized: "profile.media.add", defaultValue: "Add a song or podcast")).foregroundStyle(.primary).font(.md)
+    let add = String(localized: "profile.media.add", defaultValue: "Add song or podcast")
+    let edit = String(localized: "profile.media.edit", defaultValue: "Edit profile media")
+    SettingsSection(String(localized: "profile.media.title", defaultValue: "Profile media")) {
+      GroupedSection {
+        if let pinned = media() {
+          GroupedSectionItem(pinned.title)
+          .wrapControl()
+          .description(pinnedMediaSettingsLine(pinned))
+          .trailing(SettingsImagePreview(image: pinned.artworkUrl))
+          .chevron(false)
+          .onPress { openPicker() }
+          .label(edit)
+          if pinned.type == "song" && pinned.previewUrl != none {
+            let id = pinned.syraTrackId ?? pinned.title
+            let playing = preview.playing(id)
+            GroupedSectionItem(
+              playing
+                ? String(localized: "profile.media.song.pause", defaultValue: "Pause preview")
+                : String(localized: "profile.media.song.play", defaultValue: "Play preview"),
+            )
+            .wrapControl()
+            .trailing(ProfileSongButton(playing: playing, loading: preview.loading(id), onPress: { preview.toggle(id, pinned.previewUrl) }))
           }
+        } else {
+          GroupedSectionItem(add)
+          .wrapControl()
+          .trailing(SettingsImagePreview(image: none))
+          .chevron(false)
+          .onPress { openPicker() }
+          .label(add)
         }
-        .style(.plain)
-        .onPress { openPicker() }
-        .label(String(localized: "profile.media.add", defaultValue: "Add a song or podcast"))
       }
     }
-    .padding(.horizontal, .xl)
-    .padding(.vertical, .md)
+    // A preview that started stops spinning; one that ran out leaves nothing playing; leaving the page stops it.
+    .onChange(of: preview.player?.isPlaying ?? false) { _, now in preview.changed(now) }
+    .task {
+      defer { preview.stop() }
+      await Task.cancellation
+    }
     .sheet(
       pickerOpen,
       { BottomSheet { ProfileMediaPicker(current: media(), onClose: { pickerOpen = false }) } },
