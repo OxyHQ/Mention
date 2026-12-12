@@ -23,11 +23,13 @@ public struct FaircoinPriceWidget: View {
   @State private var failed = false
 
   var body: some View {
+    // The registry's FairCoin (`$FAIR`): its name and icon.
+    let symbol = cashtagSymbols.first(where: { $0.market })
     Group {
-      if !(failed && market == none) {
+      if let symbol, !(failed && market == none) {
         BaseWidget(
-          title: "FairCoin",
-          icon: Icon(.faircoin).size(.sm).foreground(.foreground),
+          title: symbol.name,
+          icon: Icon(symbol.icon ?? .faircoin).size(.sm).foreground(.foreground),
           divider: divider,
           content: VStack(spacing: .xs) {
             if let current = market {
@@ -52,7 +54,7 @@ public struct FaircoinPriceWidget: View {
             }
           },
         )
-        .onPress { onOpen(.place(path: "/search/\(percentEncoded("$FAIR"))")) }
+        .onPress { onOpen(.place(path: "/search/\(percentEncoded("$\(symbol.symbol)"))")) }
         .cursor(.pointer)
       }
     }

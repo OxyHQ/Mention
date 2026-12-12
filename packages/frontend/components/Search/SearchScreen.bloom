@@ -869,7 +869,7 @@ public struct SearchScreen: View {
       } else if row.kind == "topicContext" {
         TopicContextNotices(surface: .search, query: row.term, onOpen: onOpen, inset: true)
       } else if row.kind == "cashtagMarket" {
-        FaircoinMarketHeader()
+        if let symbol = cashtagSymbol(row.term) { FaircoinMarketHeader(symbol: symbol) }
       } else if row.kind == "header" {
         if row.action == "clear" {
           sectionHeader(
@@ -1122,7 +1122,7 @@ public struct SearchScreen: View {
       // market Mention serves, that market (`$FAIR`'s page: its price, change, supply and market data).
       if let symbol = searchCashtagSymbol(committed) {
         let kind = symbol.market ? "cashtagMarket" : "header"
-        out.append(SearchRow(id: "cashtag-\(symbol.symbol)", kind: kind, title: symbol.name))
+        out.append(SearchRow(id: "cashtag-\(symbol.symbol)", kind: kind, title: symbol.name, term: symbol.symbol))
       }
     }
     out += suggestionRows(isIdle)

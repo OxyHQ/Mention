@@ -32,6 +32,8 @@ private struct FaircoinFigure: View {
 }
 
 public struct FaircoinMarketHeader: View {
+  /// The cashtag the page is (`$FAIR`): its icon, name and ticker.
+  let symbol: CashtagSymbol
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
   @State private var market: FaircoinMarket? = none
@@ -44,10 +46,10 @@ public struct FaircoinMarketHeader: View {
   var body: some View {
     VStack(spacing: .md) {
       HStack(spacing: .sm) {
-        Icon(.faircoinFill).size(.xl).foreground(.foreground)
+        if let glyph = symbol.icon { Icon(glyph).size(.xl).foreground(.foreground) }
         VStack(spacing: .none) {
-          Text("FairCoin").font("18").leading("24px").weight(.bold)
-          Text("$FAIR").font(.sm).foreground(.muted)
+          Text(symbol.name).font("18").leading("24px").weight(.bold)
+          Text("$\(symbol.symbol)").font(.sm).foreground(.muted)
         }
       }
       .align(.center)
