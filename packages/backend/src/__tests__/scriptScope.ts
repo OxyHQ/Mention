@@ -228,6 +228,14 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
       'the import only asks which of the items it was handed the target already holds. The ' +
       'suite mints a fresh target account per test, so no other file can see its ledger rows.',
   },
+  moveChannelToAllo: {
+    scope: 'caller-scoped',
+    reason:
+      'The driving select is the channel account’s own posts (`posts.oxy_user_id = ' +
+      '<channel>`), and `findChannelMoves` reads only the ids it was handed. The suite ' +
+      'seeds a scoped channel account and a test-only Allo handle, so no other file ' +
+      'sees its rows.',
+  },
   assertPostgresPopulated: {
     scope: 'caller-scoped',
     reason:
