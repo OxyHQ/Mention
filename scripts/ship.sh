@@ -20,7 +20,7 @@
 #
 # In Bloom, the printed pull request number is what an app's push waits for when it needs this change on main:
 #   BLOOM_WAIT_FOR=<number> git push      (Gemies/Mention scripts/check-bloom-against-origin.sh --wait-for)
-# After the merge, sync the shared checkout (scripts/sync-shared-checkout.sh; the repository's AGENTS.md says where it is).
+# After the merge there is nothing to sync: Bloom's mirror updater (scripts/update-mirrors.sh) fast-forwards the shared checkouts.
 #
 # ONE file for every repository that ships this way: Bloom's scripts/ship.sh is the canonical copy, and another repository's is the
 # same bytes (its own check fails when it differs: Mention's scripts/check-ship-copy.sh). The repository is the remote's
