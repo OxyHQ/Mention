@@ -35,25 +35,10 @@
     "noReports": "ستظهر هنا بلاغات المحتوى الجديدة لمراجعتها."
   },
   "plus": {
-    "settings": {
-      "cancel": "إلغاء الاشتراك",
-      "renews": "يتجدد في {{date}}",
-      "canceled": "تمت جدولة الإلغاء. ينتهي Plus في {{date}}.",
-      "status": "يرجى مراجعة الدفع.",
-      "noSubscription": "لا يوجد اشتراك مستقل في Plus.",
-      "loadFailed": "تعذّر تحميل اشتراك Plus.",
-      "cancelFailed": "تعذّر إلغاء الاشتراك. حاول مرة أخرى.",
-      "withdraw": "انسحب من العقد هنا",
-      "confirmWithdrawal": "تأكيد الانسحاب",
-      "withdrawalReceived": "تم استلام طلب الانسحاب. تحقق من بريدك الإلكتروني لاستلام التأكيد.",
-      "withdrawalFailed": "تعذّر إرسال طلب الانسحاب. حاول مرة أخرى.",
-      "firstRenewal": "أول تجديد إذا اشتركت اليوم: {{date}}"
-    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
-      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -193,7 +178,6 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
-        "hint": "ستُدخل بطاقتك في صفحة الدفع الآمنة من Peable.",
         "open": "المتابعة إلى الدفع بالبطاقة"
       },
       "taxPending": "Calculated at checkout",
@@ -248,47 +232,18 @@
           "failure": "تعذّر إتمام الدفع",
           "expired": "انتهت صلاحية طلب الدفع هذا"
         }
-      },
-      "cancelAnytime": "يمكنك الإلغاء في أي وقت من {{settings}} ← Plus"
+      }
     },
     "payment": {
       "displayEstimate": "{{estimate}} · تُحصَّل الرسوم بالدولار الأمريكي.",
-      "cadenceLabel": "فترة الفوترة",
-      "cadenceMonth": "شهري",
-      "cadenceYear": "سنوي · وفّر 20%",
-      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
-      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
-      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
-      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
-      "rateLimited": "نظام الدفع مزدحم حاليًا. انتظر لحظة ثم تابع مرة أخرى لإعادة محاولة عملية الدفع نفسها.",
-      "providerUnavailable": "مزوّد الدفع غير متاح مؤقتًا. حاول مرة أخرى بعد لحظات لمتابعة عملية الدفع نفسها.",
-      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
-      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
-      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
-      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
-      "signIn": "Sign in to continue",
-      "continue": "Continue to payment",
-      "checkStatus": "Check payment status",
-      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
-      "included": "You already have Mention Plus.",
-      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
-      "yearlyPrice": "{{price}} / year, tax included",
-      "annexD": "الملحق D (Oxy One)",
-      "termsLink": "الشروط",
-      "immediateStart": "أوافق على {{terms}} وأريد البدء الآن؛ إذا انسحبت خلال 14 يومًا، فسأسترد قيمة الجزء غير المستخدم.",
-      "taxInclusiveSuffix": {
-        "month": "/ شهر، شامل الضريبة",
-        "year": "/ سنة، شامل الضريبة"
-      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
-      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -303,17 +258,10 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
-      "cadenceYearShort": "Annual",
-      "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "فتح صفحة الدفع",
-      "billingCountry": "بلد الفاتورة",
-      "billingCountryChoose": "اختر دولة",
-      "unavailableInCountry": "لا نستطيع البيع إلى المملكة المتحدة بعد. سنفتحه بمجرد الانتهاء من تسجيلنا الضريبي في المملكة المتحدة."
+      "openCheckout": "فتح صفحة الدفع"
     },
     "freeBenefitSocial": "انشر وتابع وتحدث عبر الفيديفرس",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
-    "exploreOxyOne": "استكشف Oxy One",
-    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",

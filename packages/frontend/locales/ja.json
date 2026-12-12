@@ -35,25 +35,10 @@
     "noReports": "確認が必要な新しいコンテンツの報告がここに表示されます。"
   },
   "plus": {
-    "settings": {
-      "cancel": "サブスクリプションを解約",
-      "renews": "{{date}}に更新",
-      "canceled": "解約を予約しました。Plusは{{date}}に終了します。",
-      "status": "お支払いをご確認ください。",
-      "noSubscription": "Plus単体のサブスクリプションはありません。",
-      "loadFailed": "Plusのサブスクリプションを読み込めませんでした。",
-      "cancelFailed": "サブスクリプションを解約できませんでした。もう一度お試しください。",
-      "withdraw": "ここで契約を撤回する",
-      "confirmWithdrawal": "契約の撤回を確定する",
-      "withdrawalReceived": "契約の撤回を受け付けました。受領確認はメールでご確認ください。",
-      "withdrawalFailed": "撤回を送信できませんでした。もう一度お試しください。",
-      "firstRenewal": "本日登録した場合の初回更新日：{{date}}"
-    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
-      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -193,7 +178,6 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
-        "hint": "カード情報は Peable の安全な支払いページで入力します。",
         "open": "カード支払いに進む"
       },
       "taxPending": "Calculated at checkout",
@@ -248,47 +232,18 @@
           "failure": "支払いを完了できませんでした",
           "expired": "この支払いリクエストは期限切れです"
         }
-      },
-      "cancelAnytime": "{{settings}} → Plus でいつでも解約できます"
+      }
     },
     "payment": {
       "displayEstimate": "{{estimate}} · 米ドルで請求されます。",
-      "cadenceLabel": "請求期間",
-      "cadenceMonth": "月払い",
-      "cadenceYear": "年払い · 20%お得",
-      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
-      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
-      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
-      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
-      "rateLimited": "現在、お支払いが混み合っています。しばらく待ってから、もう一度続行すると同じお支払い手続きを再試行できます。",
-      "providerUnavailable": "お支払いプロバイダーが一時的に利用できません。しばらくしてからもう一度お試しいただくと、同じお支払い手続きを続行できます。",
-      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
-      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
-      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
-      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
-      "signIn": "Sign in to continue",
-      "continue": "Continue to payment",
-      "checkStatus": "Check payment status",
-      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
-      "included": "You already have Mention Plus.",
-      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
-      "yearlyPrice": "{{price}} / year, tax included",
-      "annexD": "付属書D（Oxy One）",
-      "termsLink": "利用規約",
-      "immediateStart": "{{terms}}に同意し、今すぐ利用を開始することを希望します。14日以内に契約を撤回した場合、未使用分の返金を受けます。",
-      "taxInclusiveSuffix": {
-        "month": "／月（税込）",
-        "year": "／年（税込）"
-      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
-      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -303,17 +258,10 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
-      "cadenceYearShort": "Annual",
-      "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "支払いページを開く",
-      "billingCountry": "請求先国",
-      "billingCountryChoose": "国を選択",
-      "unavailableInCountry": "まだイギリスでは販売できません。英国の税務登録が完了次第、提供を開始します。"
+      "openCheckout": "支払いページを開く"
     },
     "freeBenefitSocial": "フェディバース全体で投稿、フォロー、会話",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
-    "exploreOxyOne": "Oxy One を見る",
-    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",

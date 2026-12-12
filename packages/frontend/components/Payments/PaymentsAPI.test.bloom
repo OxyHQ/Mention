@@ -1,45 +1,13 @@
-// Buying Mention Plus and a Boost, held to the original's request builders and checks (`plusCheckout.ts`, `plusBilling.ts`,
-// `checkoutProviderError.ts`, `billingCountry.ts`, `BoostSheet.tsx`, Peable's `sheetSourceFromUrl`/`hostedUrlFor`). None of these
-// requests is sent here: what a purchase would send is read as data.
+// Buying a Boost and Mention Plus's features, held to the original's request builders and checks (`BoostSheet.tsx`,
+// `useMentionPlusFeatures`, Peable's `hostedUrlFor`). Mention Plus's offer and checkout are OxyServices' (`PlusAPI.test.bloom`). None of
+// these requests is sent here: what a purchase would send is read as data.
 
+import OxyAccountCenter
 import Payments
 import SettingsAPI
 
 let SECRET = "cs_0123456789abcdef01234567_secret_0123456789abcdef"
 
-func catalogue(_ annual: Int = 4790, purchase: String = "available", currency: String = "USD") -> PlusCatalogue? {
-  plusCatalogue(
-    try? JSON.parse(
-      "{\"schemaVersion\":1,\"productId\":\"mention\",\"purchase\":\"\(purchase)\",\"plans\":["
-        + "{\"productId\":\"mention\",\"offerId\":\"mention_plus_monthly\",\"offerVersion\":1,\"displayName\":\"Mention Plus\",\"price\":{\"currency\":\"USD\",\"amountMinorUnits\":499,\"interval\":\"month\",\"trial\":\"none\",\"taxTreatment\":\"inclusive\",\"merchantTotal\":\"final\"}},"
-        + "{\"productId\":\"mention\",\"offerId\":\"mention_plus_annual\",\"offerVersion\":1,\"displayName\":\"Mention Plus annual\",\"price\":{\"currency\":\"\(currency)\",\"amountMinorUnits\":\(annual),\"interval\":\"year\",\"trial\":\"none\",\"taxTreatment\":\"inclusive\",\"merchantTotal\":\"final\"}}"
-        + "]}",
-    ),
-  )
-}
-
-test("Peable's hosted checkout: only its own /c/<session>#cs=<secret> is opened, the secret naming that session") {
-  #expect(peableSessionId(SECRET) == "cs_0123456789abcdef01234567")
-  #expect(peableSessionId("cs_short_secret_0123456789abcdef") == none)
-  let hosted = peableHostedCheckoutURL(clientSecret: SECRET)
-  #expect(hosted == "https://checkout.peable.to/c/cs_0123456789abcdef01234567#cs=\(SECRET)")
-  #expect(peableCheckoutURL(hosted ?? "") == hosted)
-  // Another origin, a user, a query, another session's secret or no secret are never opened.
-  #expect(peableCheckoutURL("https://evil.example/c/cs_0123456789abcdef01234567#cs=\(SECRET)") == none)
-  #expect(peableCheckoutURL("https://checkout.peable.to@evil.example/c/cs_0123456789abcdef01234567#cs=\(SECRET)") == none)
-  #expect(peableCheckoutURL("https://checkout.peable.to/c/cs_0123456789abcdef01234567?x=1#cs=\(SECRET)") == none)
-  #expect(peableCheckoutURL("https://checkout.peable.to/c/cs_ffffffffffffffffffffffff#cs=\(SECRET)") == none)
-  #expect(peableCheckoutURL("https://checkout.peable.to/c/cs_0123456789abcdef01234567") == none)
-  #expect(peableCheckoutURL("http://checkout.peable.to/c/cs_0123456789abcdef01234567#cs=\(SECRET)") == none)
-}
-
-test("a request id is a version 4 UUID") {
-  let id = paymentRequestId()
-  #expect(id.count == 36)
-  #expect(id[14..<15] == "4")
-  #expect(["8", "9", "a", "b"].contains(id[19..<20]))
-  #expect(id != paymentRequestId())
-}
 
 test("money: an ISO currency's minor units") {
   #expect(currencyDigits("USD") == 2)
@@ -49,104 +17,16 @@ test("money: an ISO currency's minor units") {
   #expect(majorUnits(500, currency: "JPY") == 500.0)
 }
 
-test("plus: the public catalogue is read from Oxy and only the bound offers are sold") {
-  let read = plusCatalogueRequest()
-  #expect(read.oxy)
-  #expect(read.method == HTTPMethod.get)
-  #expect(read.path == "/billing/product-plans/mention")
-  guard let all = catalogue() else { #expect(false); return }
-  let monthly = plusOfferState(all, cadence: "month")
-  #expect(monthly.offer?.offerId == "mention_plus_monthly")
-  #expect(monthly.purchaseAvailable)
-  // Twelve months of 4.99 less 20% is 47.90: the annual offer is sold only at exactly that total, in the same currency.
-  #expect(annualPlusTotal(499) == 4790)
-  #expect(plusOfferState(all, cadence: "year").offer?.offerId == "mention_plus_annual")
-  #expect(plusOfferState(catalogue(4800) ?? all, cadence: "year").offer == none)
-  #expect(plusOfferState(catalogue(currency: "EUR") ?? all, cadence: "year").offer == none)
-  // A catalogue that is not on sale offers the price but no purchase.
-  let closed = plusOfferState(catalogue(purchase: "unavailable") ?? all, cadence: "month")
-  #expect(closed.offer != none)
-  #expect(!closed.purchaseAvailable)
-}
-
-test("plus: the checkout review and the checkout go to Oxy's billing for the account, with what the payer accepted") {
-  let review = plusReviewRequest()
-  #expect(review.oxy)
-  #expect(review.path == "/billing/mention-plus/checkout")
-  #expect(plusCheckoutReview(try? JSON.parse("{\"termsVersion\":\"\",\"renewalDates\":{\"month\":\"2027-01-10T00:00:00Z\",\"year\":\"2027-12-10T00:00:00Z\"}}")) == none)
-  guard let reviewed = plusCheckoutReview(
-    try? JSON.parse("{\"termsVersion\":\"2026-11\",\"renewalDates\":{\"month\":\"2027-01-10T00:00:00Z\",\"year\":\"2027-12-10T00:00:00Z\"}}"),
-  ) else { #expect(false); return }
-  #expect(reviewed.renewal("year") == "2027-12-10T00:00:00Z")
-  guard let offer = plusOfferState(catalogue() ?? PlusCatalogue(productId: ""), cadence: "month").offer, let price = offer.price else {
-    #expect(false)
-    return
-  }
-  let start = plusCheckoutRequest(
-    accountId: "acc",
-    offer: offer,
-    price: price,
-    idempotencyKey: "key-1",
-    country: "es",
-    review: reviewed,
-    cadence: "month",
-  )
-  #expect(start.oxy)
-  #expect(start.method == HTTPMethod.post)
-  #expect(start.path == "/billing/mention-plus/checkout")
-  #expect(start.body?["expectedSubjectAccountId"]?.string == "acc")
-  #expect(start.body?["offerId"]?.string == "mention_plus_monthly")
-  #expect(start.body?["offerVersion"]?.number == 1.0)
-  #expect(start.body?["idempotencyKey"]?.string == "key-1")
-  #expect(start.body?["country"]?.string == "ES")
-  #expect(start.body?["review"]?["immediateStart"]?.bool == true)
-  #expect(start.body?["review"]?["termsVersion"]?.string == "2026-11")
-  #expect(start.body?["review"]?["amountMinorUnits"]?.number == 499.0)
-  #expect(start.body?["review"]?["currency"]?.string == "USD")
-  #expect(start.body?["review"]?["renewalDate"]?.string == "2027-01-10T00:00:00Z")
-}
-
-test("plus: the checkout's answers and refusals") {
-  #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"pending\",\"intentId\":\"i\",\"checkoutUrl\":\"https://checkout.peable.to/c/x\"}"))?.checkoutUrl
-    == "https://checkout.peable.to/c/x")
-  #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"fulfilled\",\"intentId\":\"i\"}"))?.state == "fulfilled")
-  #expect(plusCheckoutResult(try? JSON.parse("{\"state\":\"paid\"}")) == none)
-  // Oxy's success envelope is read through (`unwrapResponse`).
-  #expect(plusCheckoutResult(try? JSON.parse("{\"data\":{\"state\":\"closed\",\"intentId\":\"i\"}}"))?.state == "closed")
-  #expect(plusCheckoutFailureKey(status: 403, codes: ["PURCHASES_UNAVAILABLE_IN_COUNTRY"]) == "unavailableInCountry")
-  #expect(plusCheckoutFailureKey(status: 409, codes: ["PAYMENT_REVIEW_REQUIRED"]) == "review")
-  #expect(plusCheckoutFailureKey(status: 502, codes: ["CHECKOUT_PROVIDER_UNAVAILABLE"]) == "providerUnavailable")
-  #expect(plusCheckoutFailureKey(status: 429, codes: []) == "rateLimited")
-  #expect(plusCheckoutFailureKey(status: 500, codes: []) == "failed")
-  #expect(paymentErrorCodes("{\"error\":{\"code\":\"CHECKOUT_PROVIDER_RATE_LIMITED\"}}") == ["CHECKOUT_PROVIDER_RATE_LIMITED"])
-}
-
-test("plus: an operation keeps its key until it ends, per account and offer") {
-  let binding = PLUS_MONTHLY_BINDING
-  #expect(plusCheckoutStorageKey(accountId: "a b", binding: binding) == "mention.plus.checkout.a%20b.mention.mention_plus_monthly.1")
-  let first = plusCheckoutKey(accountId: "test-acc", binding: binding)
-  #expect(plusCheckoutKey(accountId: "test-acc", binding: binding) == first)
-  // A delayed answer of an older operation never erases a newer key.
-  clearPlusCheckoutKey(accountId: "test-acc", binding: binding, completed: "older")
-  #expect(plusCheckoutKey(accountId: "test-acc", binding: binding) == first)
-  clearPlusCheckoutKey(accountId: "test-acc", binding: binding, completed: first)
-  #expect(plusCheckoutKey(accountId: "test-acc", binding: binding) != first)
-}
-
-test("plus: the billing country a locale suggests") {
-  #expect(defaultBillingCountry("es-ES") == "ES")
-  #expect(defaultBillingCountry("zh-Hant-TW") == "TW")
-  #expect(defaultBillingCountry("es_MX") == "MX")
-  #expect(defaultBillingCountry("es") == none)
-  #expect(defaultBillingCountry("en-Latn-US") == "US")
-}
-
 test("plus: the suggested billing country is where the reader's address is, asked of Mention") {
   #expect(!plusBillingCountryRequest().oxy)
   #expect(plusBillingCountryRequest().path == "/plus/billing-country")
-  #expect(plusBillingCountry(try? JSON.parse("{\"country\":\"es\"}")) == "ES")
-  #expect(plusBillingCountry(try? JSON.parse("{\"country\":null}")) == none)
-  #expect(plusBillingCountry(try? JSON.parse("{\"country\":\"ZZ\"}")) == none)
+}
+
+test("plus: Mention Plus is OxyServices' product, what it gives grows with the features that apply") {
+  #expect(MENTION_PLUS.productId == "mention")
+  #expect(mentionPlusBenefits(none).map { $0.id } == ["social"])
+  let all = PlusFeatures(accountId: "acc", enforced: true, hasPlus: false, goldCheckEnabled: true)
+  #expect(mentionPlusBenefits(all).map { $0.id } == ["social", "insights", "schedule", "edit", "video", "gold"])
 }
 
 test("plus: the features are the reader's own") {
@@ -227,6 +107,3 @@ test("boost: what a refused contribution means") {
   #expect(rejection.decisionId == "d1")
 }
 
-test("plus: how to cancel names the settings' own path") {
-  #expect(plusCancelAnytimeLine() == "Cancel anytime in Settings → Plus")
-}

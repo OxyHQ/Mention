@@ -4,6 +4,16 @@ Mention Plus is purchasable as a standalone product and is also included with Ox
 Oxy remains authoritative for both subscription sources; Mention does not create
 a second price catalogue or paid-access flag.
 
+The Plus page, its checkout sheet and Settings → Plus are OxyServices' shared Plus
+(`OxyAccountCenter`'s `PlusScreen`, `PlusCheckoutSheet`, `PlusSettings`, `PlusAPI`),
+the one every app that sells a Plus shows (Allo Plus too), parameterised by product
+(`MENTION_PLUS`). Mention supplies only what is its own: what Plus gives
+(`mentionPlusBenefits`, from `GET /plus/features`), the billing country its server
+suggests (`GET /plus/billing-country`) and the art of the "being readied" state. The
+shared screens call Oxy's product-parameterised routes,
+`/billing/product-plans/mention/checkout` and `/billing/product-plans/mention/withdrawals`,
+the same handlers as the `/billing/mention-plus/*` names below.
+
 ## Legal release and subscription management
 
 Settings → Plus shows the standalone subscription's next renewal date. Cancel

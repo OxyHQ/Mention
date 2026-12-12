@@ -11,6 +11,7 @@
 // The original pays inside Peable's own sheet (`PeableSheetCheckout`, React); a Bloom app pays on the same session's hosted page.
 
 import Core
+import OxyAccountCenter
 import Session
 import SettingsAPI
 
