@@ -2,6 +2,7 @@
 // the moment a press lands, the server's counts over it, and the post back as it was when the server refuses.
 
 import MentionTypes
+import PendingPosts
 import Post
 
 /// A post as the API sends it, liked or not, saved or not; `repostOf` makes it a repost of that post's id.
@@ -398,4 +399,77 @@ test("a vote's answer: the server's likes and state, a hidden count leaving what
   #expect(settled.liked)
   #expect(postVoteSettled(drawn, JSON.parse("{\"likesCount\":null,\"liked\":true}")) == drawn)
   #expect(postVoteSettled(drawn, none) == drawn)
+}
+
+// ---- A reply's count: the reader's reply counts on the post it answers from the moment it is sent (`PendingPosts`), in the one
+// count every place draws (`PostEngagement.count`), and the server's own count takes over without counting it twice.
+
+/// The reader's reply to "p1" as the composer writes it, under `localId`.
+func replyCountCopy(_ localId: String) -> HydratedPost {
+  let author = pendingAuthor(id: "me", username: "me", displayName: "Me", avatar: none) ?? fatal("author")
+  return pendingPostCopy(localId: localId, author: author, content: jsonObject(["text": String.encode("hi")]), parentId: "p1")
+    ?? fatal("reply")
+}
+
+struct ReplyCountRefused: Error {}
+
+/// "p1"'s reply count, read with 5: before the reply, while it is sent, once the server kept it (or refused it), and after the post's
+/// room said the server's count (6, which has the reply).
+@MainActor
+func replyCounts(refuse: Bool) async -> [Int] {
+  let pending = PendingPosts()
+  let store = PostEngagement(counts: LiveCounters())
+  store.pendingPosts = pending
+  let before = store.count("p1", "replies", shown: 5)
+  var during = 0
+  let local = pending.add(replyCountCopy("local-r1"), parentId: "p1", send: {
+    during = await store.count("p1", "replies", shown: 5)
+    if refuse { throw ReplyCountRefused() }
+    return replyCountCopy("local-r1")
+  })
+  _ = try? await pending.send(local)
+  let after = store.count("p1", "replies", shown: 5)
+  _ = store.counts.set("p1", "replies", refuse ? 5 : 6, version: Date.now.millisecondsSince1970 + 1000.0)
+  let room = store.count("p1", "replies", shown: 5)
+  // The post read again (its count has the reply): counted once.
+  let reread = store.count("p1", "replies", shown: refuse ? 5 : 6)
+  return [before, during, after, room, reread]
+}
+
+test("a reply counts on the post it answers the moment it is sent, once, and the server's count takes over") {
+  #expect(await replyCounts(refuse: false) == [5, 6, 6, 6, 6])
+}
+
+test("a reply the server refuses leaves the post's count as it was") {
+  #expect(await replyCounts(refuse: true) == [5, 6, 5, 5, 5])
+}
+
+/// A reply first drawn only after the server kept it (the post was not on screen as it was sent): a read made since may hold it,
+/// so it is not added.
+@MainActor
+func replyCountFirstSeenSent() async -> Int {
+  let pending = PendingPosts()
+  let store = PostEngagement(counts: LiveCounters())
+  store.pendingPosts = pending
+  let local = pending.add(replyCountCopy("local-r2"), parentId: "p1", send: { replyCountCopy("local-r2") })
+  _ = try? await pending.send(local)
+  return store.count("p1", "replies", shown: 6)
+}
+
+test("a reply first drawn after the server kept it is not counted again over a newer read") {
+  #expect(await replyCountFirstSeenSent() == 6)
+}
+
+/// "p1"'s likes read with 3, before and after the room said 4.
+@MainActor
+func likeCounts() async -> [Int] {
+  let store = PostEngagement(counts: LiveCounters())
+  store.pendingPosts = PendingPosts()
+  let before = store.count("p1", "likes", shown: 3)
+  _ = store.counts.set("p1", "likes", 4, version: 1.0)
+  return [before, store.count("p1", "likes", shown: 3)]
+}
+
+test("every count but the replies is the store's alone") {
+  #expect(await likeCounts() == [3, 4])
 }

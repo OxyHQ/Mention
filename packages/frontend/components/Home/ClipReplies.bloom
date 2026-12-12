@@ -6,6 +6,7 @@
 import Core
 import Watch
 import MentionTypes
+import Post
 
 /// Which reel's replies are open, if any: the Clips screen opens them, and the sheet (a phone) or the context panel (a wide window)
 /// draws them. One state for both, so a window that crosses `lg` keeps them open in the other form.
@@ -19,8 +20,6 @@ public final class ClipRepliesState {
 
   /// The post whose replies are open.
   public private(set) var post: HydratedPost? = none
-  /// The replies the reader wrote here, by post: added to the counts the post carries until the feed is read again.
-  public private(set) var added: [String: Int] = [:]
 
   public func open(_ post: HydratedPost) { self.post = post }
 
@@ -31,11 +30,12 @@ public final class ClipRepliesState {
     if let open = post, open.id != next.id { post = next }
   }
 
-  /// A reply written under `postId`.
-  public func wrote(_ postId: String) { added = added.setting(postId, (added[postId] ?? 0) + 1) }
-
-  /// A post's reply count with the reader's own added.
-  public func replies(_ post: HydratedPost) -> Int { Int(post.engagement.replies ?? 0) + (added[post.id] ?? 0) }
+  /// A post's reply count as every place draws it (`PostEngagement.count` on `store`, the account in front's unless given): the
+  /// room's newest and the reader's own replies from the moment they are sent, over the count the post was read with.
+  @MainActor
+  public func replies(_ post: HydratedPost, store: PostEngagement? = none) -> Int {
+    postReplyCount(post, store: store)
+  }
 }
 
 public struct ClipReplies: View {
@@ -57,7 +57,6 @@ public struct ClipReplies: View {
       onOpen: onOpen,
       onLink: onLink,
       onClose: onClose,
-      onWrote: { state.wrote(post.id) },
     )
   }
 }

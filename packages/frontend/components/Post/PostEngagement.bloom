@@ -14,6 +14,7 @@
 import Core
 import LiveUpdates
 import MentionTypes
+import PendingPosts
 
 /// One write as the server takes it.
 public struct PostEngagementRequest: Equatable {
@@ -243,6 +244,13 @@ public func postEngagementShown(_ post: HydratedPost) -> PostEngagementShown {
   return shown
 }
 
+/// A post's reply count as every place draws it (`PostEngagement.count` on `store`, the account in front's unless given): the room's
+/// newest and the reader's own replies from the moment they are sent, over the count the post was read with.
+@MainActor
+public func postReplyCount(_ post: HydratedPost, store: PostEngagement? = none) -> Int {
+  (store ?? PostEngagement.shared).count(post.id, "replies", shown: itemCount(post.engagement.replies))
+}
+
 /// The reader's writes a post's actions make: every one the action bar, a reel's column and the menu's Save draw goes through
 /// `postWrite`, whose switch has a write for each.
 public enum PostWriteAction: String {
@@ -304,6 +312,12 @@ public final class PostEngagement {
   public private(set) var removed: [String: Bool] = [:]
   @ObservationIgnored private var inFlight: [String: Bool] = [:]
   @ObservationIgnored private var clock: Double = 0.0
+  /// The reader's posts sent from here (`PendingPosts`, the account's): their replies count on the posts they answer from the moment
+  /// they are sent. None: the account in front's.
+  @ObservationIgnored public var pendingPosts: PendingPosts? = none
+  /// The count each of the reader's replies was first drawn over while it was being sent, by its `localId`: once the post's count
+  /// moves from it (the room's count, which has the reply, or a new read of the post) the reply is in it and is not added again.
+  @ObservationIgnored private var replyBases: [String: Int] = [:]
 
   public init(counts: LiveCounters) { self.counts = counts }
 
@@ -321,9 +335,29 @@ public final class PostEngagement {
     flags.count(id, flag, shown: shown ? 1 : 0) == 1
   }
 
-  /// The `field` count of post `id` to draw over `shown`.
+  /// The `field` count of post `id` to draw over `shown`, the one count every place that draws a post's numbers reads (its row's
+  /// action bar, Post detail's line under it, Watch, Clips): the server's newest (the post's room) over the post as it was read, and
+  /// for its replies the reader's own on their way or just sent (`PendingPosts`), so a reply counts the moment it is sent.
   public func count(_ id: String, _ field: String, shown: Int) -> Int {
-    counts.count(id, field, shown: shown)
+    let base = counts.count(id, field, shown: shown)
+    if field != "replies" { return base }
+    return base + repliesWritten(id, base: base)
+  }
+
+  /// The reader's replies to `id` sending or sent (a failed one is not counted) that the drawn count `base` does not hold yet: each
+  /// counts over the count it was first drawn over while being sent, until that count moves. One first drawn only after the server
+  /// had it is not added: a read made since may already hold it.
+  private func repliesWritten(_ id: String, base: Int) -> Int {
+    var added = 0
+    for entry in (pendingPosts ?? PendingPosts.shared).entries {
+      if entry.parentId != id || entry.state == .failed { continue }
+      if replyBases[entry.localId] == none {
+        if entry.state != .sending { continue }
+        replyBases[entry.localId] = base
+      }
+      if replyBases[entry.localId] == base { added += 1 }
+    }
+    return added
   }
 
   /// The post as drawn now: the row's copy with this store over it.

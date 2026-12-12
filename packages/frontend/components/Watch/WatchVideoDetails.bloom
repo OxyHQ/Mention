@@ -262,7 +262,7 @@ public struct WatchVideoDetails: View {
   /// The comments card (YouTube's): "Comments 123", then the top comment (the author's avatar and two lines of the words), or
   /// "Add a comment…" when there is none yet; pressed, the comments open.
   func commentsCard() -> View {
-    let count = Int(post.engagement.replies ?? 0)
+    let count = postReplyCount(post)
     Card {
       VStack(alignment: .leading, spacing: .sm) {
         HStack(alignment: .center, spacing: .sm) {
@@ -302,7 +302,7 @@ public struct WatchVideoDetails: View {
   func comments(inline: Bool) -> View {
     VideoComments(
       post: post,
-      count: Int(post.engagement.replies ?? 0),
+      count: postReplyCount(post),
       onOpen: onOpen,
       onLink: onLink,
       inline: inline,
@@ -320,7 +320,7 @@ public struct WatchVideoDetails: View {
     let named = post.user.name.displayName ?? ""
     let author = !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)")
     let heading = !text.heading.isEmpty ? linkPlainText(text.heading) : (warning.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : warning)
-    let canReply = postAcceptsReplies(post.metadata) || (post.engagement.replies ?? 0) > 0
+    let canReply = postAcceptsReplies(post.metadata) || postReplyCount(post) > 0
     VStack(alignment: .leading, spacing: .md) {
       // The title, three lines unless the author wrote it.
       if !text.heading.isEmpty {
