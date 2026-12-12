@@ -27,7 +27,7 @@ line_of() {
 }
 
 heads=""
-for pair in Bloom:BLOOM_REF oxy:OXY_REF Gemies:GEMIES_REF Allo:ALLO_REF; do
+for pair in Bloom:BLOOM_REF oxy:OXY_REF Gemies:GEMIES_REF Allo:ALLO_REF Clarity:CLARITY_REF; do
   name="${pair%%:*}"
   line="$(line_of "${pair#*:}")"
   [[ -n "$line" ]] || { echo "::error::$workflow names no ${pair#*:}"; exit 1; }

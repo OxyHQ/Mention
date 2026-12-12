@@ -7,7 +7,7 @@ name: Android Kotlin (Bloom)
 # the same step where the Android toolchain is installed (scripts/check-bloom-against-origin.sh --android).
 #
 # It builds what deploy-web.yml builds: the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and
-# OxyHQ/Allo's `main` and OxyHQ/Gemies' `bloom`, laid out as the owner's tree, with a compiler built from that Bloom (the web
+# OxyHQ/Allo's and OxyHQ/Clarity's `main` and OxyHQ/Gemies' `bloom`, laid out as the owner's tree, with a compiler built from that Bloom (the web
 # deploy's cache entry, by Bloom's commit). Gradle's dependencies and build cache are kept by setup-gradle (written on
 # pushes to `main`, read by pull requests).
 
@@ -76,6 +76,12 @@ jobs:
           ref: main
           path: Allo
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Clarity
+          ref: main
+          path: Clarity
+          persist-credentials: false
       - name: Lay out the owner's tree and record what is built
         id: sources
         run: |
@@ -93,6 +99,7 @@ jobs:
             echo "| OxyHQ/oxy | \`$(git -C oxy rev-parse HEAD)\` |"
             echo "| OxyHQ/Gemies | \`$(git -C Gemies rev-parse HEAD)\` |"
             echo "| OxyHQ/Allo | \`$(git -C Allo rev-parse HEAD)\` |"
+            echo "| OxyHQ/Clarity | \`$(git -C Clarity rev-parse HEAD)\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       # The beta's cache entries: the compiler of this Bloom commit, else cargo's (by Bloom's Cargo.lock).
       - name: Restore the compiler of this Bloom commit

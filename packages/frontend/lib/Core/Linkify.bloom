@@ -1,11 +1,12 @@
-// Text as `LinkifiedText` cuts it (`components/common/LinkifiedText.tsx` over `scanLinkifyEntities`),
-// as pure Bloom: the same file on the web and on Android, held to the TS by
-// `utils/__tests__/linkifyBloom.test.ts`. The scan is `scanTextEntities`'s regex for the kinds a
-// reading surface links (`mentionDisplay`, `federatedHandle`, `url`, `hashtag`, `cashtag`), written
-// out character by character: at each position the alternatives are tried in the regex's order,
-// the leftmost match wins, and scanning resumes after it. A bare `@name` stays prose on purpose
-// (`linkifyPattern.ts`: it would name whoever holds that name here).
+// Text as `LinkifiedText` cuts it, as pure Bloom: the same file on the web and on Android. The scan is
+// `scanTextEntities`'s (`@mention/shared-types/textEntities`) for the kinds a reading surface links
+// (`mentionDisplay`, `federatedHandle`, `url`, `hashtag`, `cashtag`), written out character by character: at each
+// position the alternatives are tried in its order, the leftmost match wins, and scanning resumes after it. Links are
+// Clarity's (`ClarityLinks`, the Bloom package of the SDK the server's scan uses): full URLs, `www.` hosts and bare
+// domains with a real TLD, shown as X shows them; one on this app's own hosts opens here. A bare `@name` stays prose on
+// purpose (it would name whoever holds that name here).
 
+import ClarityLinks
 import MediaParts
 
 /// A run of text: plain (`kind` empty), an address (`url`, `href` the address to open), a place of
@@ -15,7 +16,22 @@ public struct LinkRun: Equatable {
   public let text: String
   public var kind: String = ""
   public var href: String = ""
+  /// A link's address, openable (`https://` added to a bare one), whatever it opens as: an address outside, a place here or a
+  /// profile's mention. Empty for every other run.
+  public var address: String = ""
 }
+
+/// A text's addresses, in order and once each, openable (the server's `extractUrls`): its link runs' addresses.
+public func linkAddresses(_ text: String) -> [String] {
+  var out: [String] = []
+  for run in linkifyRuns(text) {
+    if !run.address.isEmpty && !out.contains(run.address) { out.append(run.address) }
+  }
+  return out
+}
+
+/// Whether an address is a profile on this app's own hosts: a mention, never a card (`isOwnProfileLink`).
+public func linkIsOwnProfile(_ address: String) -> Bool { linkOwnProfile(address) != none }
 
 /// The hosts that serve this app's own profile pages (`OWN_PROFILE_HOSTS`: the public instance's
 /// web hosts): a URL naming a profile on one of them reads as the mention it is.
@@ -64,38 +80,6 @@ func linkFind(_ chars: [Character], _ from: Int, _ target: Character) -> Int {
   return -1
 }
 
-/// `url` without the punctuation that only trailed it (`trimUrlTrailingPunctuation`): a closing
-/// bracket goes only when unbalanced.
-func linkTrimURL(_ raw: [Character]) -> Int {
-  var end = raw.count
-  while end > 0 {
-    let c = raw[end - 1]
-    if c == ")" || c == "]" {
-      let opener: Character = c == ")" ? "(" : "["
-      var closes = 0
-      var opens = 0
-      var i = 0
-      while i < end {
-        if raw[i] == c { closes = closes + 1 }
-        if raw[i] == opener { opens = opens + 1 }
-        i = i + 1
-      }
-      if closes <= opens { break }
-    } else if !".,;:!?\"'’”»".contains("\(c)") {
-      break
-    }
-    end = end - 1
-  }
-  return end
-}
-
-/// An address as it opens (`toOpenableUrl`): a bare `www.` one over https.
-func linkOpenable(_ url: String) -> String {
-  let lower = url.lowercased()
-  if lower.hasPrefix("http://") || lower.hasPrefix("https://") { return url }
-  return "https://\(url)"
-}
-
 /// A handle as a profile route reads it (`getNormalizedUserHandle({ username })`): trimmed, its
 /// leading `@`s dropped; none when empty or when it holds `/`, `?` or `#`.
 func linkHandle(_ value: String) -> String? {
@@ -110,7 +94,7 @@ func linkHandle(_ value: String) -> String? {
 /// The handle a URL names when it is a profile page on this app's own hosts
 /// (`ownProfileLinkHandle`: `/@name` or `/ap/users/name`), else none.
 func linkOwnProfile(_ url: String) -> String? {
-  guard let parsed = URL(string: linkOpenable(url)) else { return none }
+  guard let parsed = URL(string: openableURL(url)) else { return none }
   let scheme = parsed.scheme.lowercased()
   if scheme != "https" && scheme != "http" && scheme != "https:" && scheme != "http:" {
     return none
@@ -136,6 +120,21 @@ func linkOwnProfile(_ url: String) -> String? {
     return none
   }
   return handle
+}
+
+/// The app's own path a URL names when it is on this app's own hosts (`/p/<id>`, `/`, with its query and fragment), else
+/// none: such a link opens here, as a route, never outside.
+func linkOwnPath(_ url: String) -> String? {
+  guard let parsed = URL(string: openableURL(url)) else { return none }
+  let scheme = parsed.scheme.lowercased()
+  if scheme != "https" && scheme != "http" && scheme != "https:" && scheme != "http:" { return none }
+  var host = parsed.host.lowercased()
+  if host.hasPrefix("www.") { host = host.dropFirst(4) }
+  if !linkOwnHosts.contains(host) { return none }
+  var path = parsed.path.isEmpty ? "/" : parsed.path
+  if !parsed.query.isEmpty { path = path + "?" + parsed.query }
+  if !parsed.fragment.isEmpty { path = path + "#" + parsed.fragment }
+  return path
 }
 
 /// A match: the characters `start..<end` it took, as runs (an entity and the plain around it).
@@ -169,37 +168,26 @@ func linkMentionDisplay(_ chars: [Character], _ at: Int) -> LinkMatch? {
   return LinkMatch(end: targetEnd + 1, runs: [LinkRun(text: label)])
 }
 
-/// An address at `at` (`url`): `http(s)://` or `www.` and what follows up to whitespace, less the
-/// punctuation that trailed it. One naming a profile here is that mention (`@name`).
+/// A link at `at` (Clarity's pattern there, `clarityLinkAt`): a URL or `www.` host starting at `at`, or a bare domain after a
+/// boundary character at `at` (that character stays prose). Shown as X shows it (`displayURL`); one naming a profile here
+/// is that mention (`@name`), one on this app's own hosts opens here (`route`), any other outside (`url`). A bare domain
+/// whose last label is no TLD takes its span as prose, as the server's scan does.
 func linkURL(_ chars: [Character], _ at: Int) -> LinkMatch? {
-  var rest = -1
-  if linkHas(chars, at, "https://") {
-    rest = at + 8
-  } else if linkHas(chars, at, "http://") {
-    rest = at + 7
-  } else if linkHas(chars, at, "www.") {
-    rest = at + 4
+  guard let found = clarityLinkAt(chars, at) else { return none }
+  guard let link = found.link else {
+    return LinkMatch(end: found.consumed, runs: [LinkRun(text: linkSpan(chars, at, found.consumed))])
   }
-  if rest < 0 || rest >= chars.count || chars[rest].isWhitespace { return none }
-  var end = rest
-  while end < chars.count && !chars[end].isWhitespace { end = end + 1 }
-  var raw: [Character] = []
-  var i = at
-  while i < end {
-    raw.append(chars[i])
-    i = i + 1
-  }
-  let kept = linkTrimURL(raw)
-  let url = linkSpan(chars, at, at + kept)
-  let trailing = linkSpan(chars, at + kept, end)
   var runs: [LinkRun] = []
-  if let handle = linkOwnProfile(url) {
-    runs.append(LinkRun(text: "@\(handle)", kind: "route", href: "/@\(handle)"))
+  if link.start > at { runs.append(LinkRun(text: linkSpan(chars, at, link.start))) }
+  if let handle = linkOwnProfile(link.url) {
+    runs.append(LinkRun(text: "@\(handle)", kind: "route", href: "/@\(handle)", address: link.href))
+  } else if let path = linkOwnPath(link.url) {
+    runs.append(LinkRun(text: link.display, kind: "route", href: path, address: link.href))
   } else {
-    runs.append(LinkRun(text: url, kind: "url", href: linkOpenable(url)))
+    runs.append(LinkRun(text: link.display, kind: "url", href: link.href, address: link.href))
   }
-  if !trailing.isEmpty { runs.append(LinkRun(text: trailing)) }
-  return LinkMatch(end: end, runs: runs)
+  if found.consumed > link.end { runs.append(LinkRun(text: linkSpan(chars, link.end, found.consumed))) }
+  return LinkMatch(end: found.consumed, runs: runs)
 }
 
 /// A tag, a cashtag or a two-part handle whose sigil is at `at`.
@@ -297,12 +285,12 @@ public func linkRunsCut(_ runs: [LinkRun], limit: Int) -> [LinkRun]? {
       out.append(r)
       left = left - n
     } else {
-      out.append(LinkRun(text: r.text.prefix(left), kind: r.kind, href: r.href))
+      out.append(LinkRun(text: r.text.prefix(left), kind: r.kind, href: r.href, address: r.address))
       left = 0
     }
   }
   guard let last = out.last else { return [LinkRun(text: "…")] }
-  out[out.count - 1] = LinkRun(text: last.text + "…", kind: last.kind, href: last.href)
+  out[out.count - 1] = LinkRun(text: last.text + "…", kind: last.kind, href: last.href, address: last.address)
   return out
 }
 

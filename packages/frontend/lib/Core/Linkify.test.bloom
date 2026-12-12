@@ -20,11 +20,11 @@ test("everything that is not a mention stays as written: tags, cashtags, handles
   #expect(linkPlainText("") == "")
 }
 
-test("the plain renderer says what the rich one draws") {
+test("the plain renderer says what the rich one draws, but for a link's short form") {
   let samples = [
     "[@ShawnT](phaysis@mastodon.coffee) It's not smothered, but there are shredded onions in the hash",
-    "Poeh, [@OneWorld](oneworld@mstdn.social) met [@Iris van Rooij](iris@scholar.social) #AI $NVDA https://example.com/x.",
-    "next trx [@FediTree](feditree@masto.es) @someone@instance.social [link](https://example.com)",
+    "Poeh, [@OneWorld](oneworld@mstdn.social) met [@Iris van Rooij](iris@scholar.social) #AI $NVDA example.com/x.",
+    "next trx [@FediTree](feditree@masto.es) @someone@instance.social [link](example.com)",
   ]
   for sample in samples { #expect(linkPlainText(sample) == shown(sample)) }
 }
@@ -37,4 +37,21 @@ test("the rich renderer opens a mention's profile, local or remote") {
 
 test("a page's words are the plain text on one line") {
   #expect(pageText("  [@ShawnT](phaysis@mastodon.coffee)\n\nhash   browns ") == "ShawnT hash browns")
+}
+
+test("a bare domain with a real TLD is a link, shown short; an email, a handle or a file name is not") {
+  let runs = linkifyRuns("…Ya disponible en mention.org. Y en go.dev/doc, no en someone@mention.org ni Node.js")
+  #expect(runs[1] == LinkRun(text: "mention.org", kind: "route", href: "/", address: "https://mention.org"))
+  #expect(runs[3] == LinkRun(text: "go.dev/doc", kind: "url", href: "https://go.dev/doc", address: "https://go.dev/doc"))
+  #expect(runs.count == 5)
+  let long = linkifyRuns("https://www.example.com/a/very/long/path/to/a/page")
+  #expect(long == [LinkRun(text: "example.com/a/very/long/pat…", kind: "url", href: "https://www.example.com/a/very/long/path/to/a/page", address: "https://www.example.com/a/very/long/path/to/a/page")])
+}
+
+test("a link to this app opens here: a post as its path, a profile as its mention") {
+  let post = linkifyRuns("https://mention.org/p/01a26550?ref=x")
+  #expect(post == [LinkRun(text: "mention.org/p/01a26550?ref=x", kind: "route", href: "/p/01a26550?ref=x", address: "https://mention.org/p/01a26550?ref=x")])
+  let profile = linkifyRuns("www.mention.earth/@nate")
+  #expect(profile == [LinkRun(text: "@nate", kind: "route", href: "/@nate", address: "https://www.mention.earth/@nate")])
+  #expect(linkAddresses("mention.org and https://x.com and mention.org") == ["https://mention.org", "https://x.com"])
 }

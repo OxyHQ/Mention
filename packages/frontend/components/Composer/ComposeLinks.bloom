@@ -3,6 +3,7 @@
 // documents' cap) and drawn as the feed draws a link (`PostLinkCard`); a card's × takes its address out of the text. A failed
 // unfurl shows no card: it is nothing the author can act on.
 
+import ClarityLinks
 import Core
 import Post
 
@@ -12,22 +13,30 @@ public let COMPOSE_MAX_LINKS = 4
 /// The addresses of a text, each once, openable, in order (`extractUrls`), at most four.
 public func composeLinkURLs(_ text: String) -> [String] {
   var out: [String] = []
-  for run in linkifyRuns(text) {
-    if run.kind == "url" && !run.href.isEmpty && !out.contains(run.href) { out.append(run.href) }
-  }
+  for address in linkAddresses(text) where !linkIsOwnProfile(address) { out.append(address) }
   return Array(out.prefix(COMPOSE_MAX_LINKS))
 }
 
 /// The text without an address (`removeUrlFromText`): each place it is written, with the spaces before it, then runs of spaces
 /// made one and the ends trimmed.
 public func composeRemovingURL(_ text: String, _ url: String) -> String {
+  // Cut from the text as written (Clarity's spans), so every other link keeps its whole address, not its short form.
+  let chars = text.characters
   var out = ""
-  for run in linkifyRuns(text) {
-    if run.kind == "url" && run.href == url {
-      while out.hasSuffix(" ") || out.hasSuffix("\t") { out = String(out.dropLast()) }
-      continue
+  var at = 0
+  for link in findLinks(text) where link.href == url {
+    var k = at
+    while k < link.start {
+      out = out + chars[k]
+      k = k + 1
     }
-    out += run.text
+    while out.hasSuffix(" ") || out.hasSuffix("\t") { out = String(out.dropLast()) }
+    at = link.end
+  }
+  var k = at
+  while k < chars.count {
+    out = out + chars[k]
+    k = k + 1
   }
   let spaces = (try? Regex.compile("[^\\S\\r\\n]{2,}")) ?? Regex(pattern: "  +")
   return spaces.replacing(in: out, with: " ").trimmed()

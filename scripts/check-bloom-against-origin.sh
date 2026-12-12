@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Checks the Bloom app (packages/frontend) the way deploy-web.yml does, on this machine, before a push.
 #
-# The web deploy builds the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and OxyHQ/Allo's `main` and OxyHQ/Gemies' `bloom`
+# The web deploy builds the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's, OxyHQ/Allo's and OxyHQ/Clarity's `main` and OxyHQ/Gemies' `bloom`
 # branches on GitHub, with a compiler built from that Bloom and no node_modules. A check run in the owner's
-# checkout reads instead the shared Bloom/oxy/Gemies/Allo checkouts (often ahead of origin, or with uncommitted
+# checkout reads instead the shared Bloom/oxy/Gemies/Allo/Clarity checkouts (often ahead of origin, or with uncommitted
 # work) and the root node_modules (whose TS declarations resolve names, like `IconComponent`, that a clean
 # tree does not have). So a commit that checks here can fail the web deploy after it.
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Mention/.worktrees/app   this repository at HEAD (committed work only)
-#   <tmp>/Bloom, <tmp>/oxy, <tmp>/Gemies, <tmp>/Allo   Bloom, oxy and Allo at origin/main, Gemies at origin/bloom, freshly fetched
+#   <tmp>/Bloom, <tmp>/oxy, <tmp>/Gemies, <tmp>/Allo, <tmp>/Clarity   Bloom, oxy, Allo and Clarity at origin/main, Gemies at
+#                                                      origin/bloom, freshly fetched
 #   <tmp>/Mention/.worktrees/oxy -> ../../oxy
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
 # and `bloom test` in the app; with `--android`, also `bloom build android --check-only` (the Android project
@@ -31,7 +32,7 @@
 # pid). Concurrent Kotlin compiles in one shared daemon ran out of memory (GC overhead limit exceeded) and blocked pushes for
 # an hour. A queued push waits its turn; a holder that died is reaped; after $ANDROID_CHECK_LOCK_WAIT minutes (default 45) the
 # check FAILS with who holds the lock, it never skips. The compile builds in a tree kept per repo
-# (<root>/.android-build/android-check/Mention/{Mention/.worktrees/app,Bloom,oxy,Gemies,Allo}, worktrees moved to this commit and origin/bloom, their
+# (<root>/.android-build/android-check/Mention/{Mention/.worktrees/app,Bloom,oxy,Gemies,Allo,Clarity}, worktrees moved to this commit and origin/bloom, their
 # generated .bloom/ and Gradle's build kept, so it is incremental), with a fixed heap ($ANDROID_CHECK_GRADLE_HEAP, default
 # 4g; $ANDROID_CHECK_KOTLIN_HEAP, default 6g) every repo's check shares, so one warm Gradle and Kotlin daemon serves them all.
 #
@@ -121,7 +122,7 @@ tmp=""
 cleanup() {
   for lock in ${held_locks[@]+"${held_locks[@]}"}; do lock_release "$lock"; done
   [[ -n "$tmp" ]] || return 0
-  for wt in "$tmp/Mention/.worktrees/app:$repo" "$tmp/Bloom:$root/Bloom" "$tmp/oxy:$root/oxy" "$tmp/Gemies:$root/Gemies" "$tmp/Allo:$root/Allo"; do
+  for wt in "$tmp/Mention/.worktrees/app:$repo" "$tmp/Bloom:$root/Bloom" "$tmp/oxy:$root/oxy" "$tmp/Gemies:$root/Gemies" "$tmp/Allo:$root/Allo" "$tmp/Clarity:$root/Clarity"; do
     git -C "${wt#*:}" worktree remove --force "${wt%%:*}" >/dev/null 2>&1 || true
   done
   rm -rf "$tmp"
@@ -150,7 +151,7 @@ root="${OXYHQ_ROOT:-$(dirname "$main_repo")}"
 cache="${BLOOM_ORIGIN_CHECK_CACHE:-$root/.android-build/bloom-origin-check}"
 
 [[ -f "$repo/packages/frontend/bloom.json" ]] || { say "no Bloom app at this commit; nothing to check."; finished=true; exit 0; }
-for r in Bloom oxy Gemies Allo; do
+for r in Bloom oxy Gemies Allo Clarity; do
   git -C "$root/$r" rev-parse --git-dir >/dev/null 2>&1 || skip_or_fail "no $r checkout at $root/$r"
 done
 command -v cargo >/dev/null 2>&1 || skip_or_fail "cargo is not on PATH (export the Bloom toolchain's CARGO_HOME, RUSTUP_HOME and PATH)"
@@ -178,10 +179,10 @@ if [[ -n "$wait_for" ]]; then
   done
 fi
 
-# Each repository's line: Bloom's and Allo's are `main` (Bloom's only branch since its first official release; Allo's
+# Each repository's line: Bloom's, Allo's and Clarity's are `main` (Bloom's only branch since its first official release; Allo's
 # since its launch, oxy's since oxy#2560), Gemies' `bloom`.
 line_of() { case $1 in Gemies) echo bloom ;; *) echo main ;; esac; }
-for r in Bloom oxy Gemies Allo; do
+for r in Bloom oxy Gemies Allo Clarity; do
   git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || skip_or_fail "cannot fetch $r's origin/$(line_of "$r")"
 done
 bloom_sha="$(git -C "$root/Bloom" rev-parse origin/main)"
@@ -211,6 +212,7 @@ head_sha="$(git -C "$repo" rev-parse HEAD)"
 oxy_sha="$(git -C "$root/oxy" rev-parse "origin/$(line_of oxy)")"
 gemies_sha="$(git -C "$root/Gemies" rev-parse "origin/$(line_of Gemies)")"
 allo_sha="$(git -C "$root/Allo" rev-parse "origin/$(line_of Allo)")"
+clarity_sha="$(git -C "$root/Clarity" rev-parse "origin/$(line_of Clarity)")"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-check.XXXXXX")"
 mkdir -p "$tmp/Mention/.worktrees"
 git -C "$repo" worktree add --quiet --detach "$tmp/Mention/.worktrees/app" "$head_sha"
@@ -218,9 +220,10 @@ git -C "$root/Bloom" worktree add --quiet --detach "$tmp/Bloom" "$bloom_sha"
 git -C "$root/oxy" worktree add --quiet --detach "$tmp/oxy" "$oxy_sha"
 git -C "$root/Gemies" worktree add --quiet --detach "$tmp/Gemies" "$gemies_sha"
 git -C "$root/Allo" worktree add --quiet --detach "$tmp/Allo" "$allo_sha"
+git -C "$root/Clarity" worktree add --quiet --detach "$tmp/Clarity" "$clarity_sha"
 ln -s ../../oxy "$tmp/Mention/.worktrees/oxy"
 
-say "Mention ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main), oxy ${oxy_sha:0:9} (origin/main), Gemies ${gemies_sha:0:9} (origin/bloom), Allo ${allo_sha:0:9} (origin/main)"
+say "Mention ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main), oxy ${oxy_sha:0:9} (origin/main), Gemies ${gemies_sha:0:9} (origin/bloom), Allo ${allo_sha:0:9} (origin/main), Clarity ${clarity_sha:0:9} (origin/main)"
 cd "$tmp/Mention/.worktrees/app/packages/frontend"
 "$bin/bloom" check --platform web
 "$bin/bloom" test
@@ -253,6 +256,7 @@ if $android; then
     kept_worktree "$root/oxy" "$kept/oxy" "$oxy_sha"
     kept_worktree "$root/Gemies" "$kept/Gemies" "$gemies_sha"
     kept_worktree "$root/Allo" "$kept/Allo" "$allo_sha"
+    kept_worktree "$root/Clarity" "$kept/Clarity" "$clarity_sha"
     ln -sfn ../../oxy "$kept/Mention/.worktrees/oxy"
     export GRADLE_OPTS="${GRADLE_OPTS:+$GRADLE_OPTS }-Dorg.gradle.jvmargs=-Xmx${ANDROID_CHECK_GRADLE_HEAP:-4g} -Dorg.gradle.project.kotlin.daemon.jvmargs=-Xmx${ANDROID_CHECK_KOTLIN_HEAP:-6g}"
     cd "$kept/Mention/.worktrees/app/packages/frontend"

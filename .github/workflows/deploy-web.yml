@@ -9,7 +9,7 @@ name: Deploy Web (Bloom)
 #
 # What it builds with: the app at the released commit and the repositories
 # `packages/frontend/bloom.json` reads by path, laid out as the owner's tree (Mention/.worktrees/app, Bloom, oxy,
-# Gemies, Allo, and the link Mention/.worktrees/oxy), each at the head of the line below (env) at that moment. The compiler
+# Gemies, Allo, Clarity, and the link Mention/.worktrees/oxy), each at the head of the line below (env) at that moment. The compiler
 # is built FROM SOURCE at that Bloom commit (cached by it). The job summary records the five SHAs. Nothing is uploaded
 # unless the Worker targets are Mention's own and the app checks, passes its tests and builds.
 #
@@ -52,12 +52,13 @@ env:
   # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
   ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
-  # The line of each repository `bloom.json` reads by path: Bloom's, oxy's and Allo's `main`; Gemies' `bloom` (Gemies
-  # stays on it).
+  # The line of each repository `bloom.json` reads by path: Bloom's, oxy's, Allo's and Clarity's `main`; Gemies' `bloom`
+  # (Gemies stays on it). Clarity's is its SDK's Bloom package (`ClaritySDK`: links in text).
   BLOOM_REF: main
   OXY_REF: main
   GEMIES_REF: bloom
   ALLO_REF: main
+  CLARITY_REF: main
 
 jobs:
   scope:
@@ -109,7 +110,7 @@ jobs:
           else
             git fetch --tags --no-recurse-submodules origin
           fi
-      # A release asked for because Bloom, oxy, Gemies or Allo moved (deploy-web-dependencies.yml) rebuilds main as it is:
+      # A release asked for because Bloom, oxy, Gemies, Allo or Clarity moved (deploy-web-dependencies.yml) rebuilds main as it is:
       # nothing of Mention's changed, the app's code from those repositories did. So does any run whose own web paths did not
       # change while one of those heads moved since the last release (`deployed/web-deps`): GitHub runs this repository's
       # schedules hours late, so every CI pass of main is also the check (deploy-web-dependencies.sh says why).
@@ -180,6 +181,12 @@ jobs:
           ref: ${{ env.ALLO_REF }}
           path: Allo
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Clarity
+          ref: ${{ env.CLARITY_REF }}
+          path: Clarity
+          persist-credentials: false
       - name: Lay out the owner's tree and record what is built
         id: sources
         run: |
@@ -187,7 +194,7 @@ jobs:
           ln -s ../../oxy Mention/.worktrees/oxy
           bloom_sha="$(git -C Bloom rev-parse HEAD)"
           echo "bloom=$bloom_sha" >>"$GITHUB_OUTPUT"
-          echo "dependencies=Bloom=$bloom_sha oxy=$(git -C oxy rev-parse HEAD) Gemies=$(git -C Gemies rev-parse HEAD) Allo=$(git -C Allo rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+          echo "dependencies=Bloom=$bloom_sha oxy=$(git -C oxy rev-parse HEAD) Gemies=$(git -C Gemies rev-parse HEAD) Allo=$(git -C Allo rev-parse HEAD) Clarity=$(git -C Clarity rev-parse HEAD)" >>"$GITHUB_OUTPUT"
           {
             echo "### Mention web (mention.org)"
             echo
@@ -198,6 +205,7 @@ jobs:
             echo "| OxyHQ/oxy | $OXY_REF | \`$(git -C oxy rev-parse HEAD)\` |"
             echo "| OxyHQ/Gemies | $GEMIES_REF | \`$(git -C Gemies rev-parse HEAD)\` |"
             echo "| OxyHQ/Allo | $ALLO_REF | \`$(git -C Allo rev-parse HEAD)\` |"
+            echo "| OxyHQ/Clarity | $CLARITY_REF | \`$(git -C Clarity rev-parse HEAD)\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -364,6 +372,6 @@ jobs:
           DEPENDENCIES: ${{ needs.deploy-web.outputs.dependencies }}
         run: |
           set -euo pipefail
-          [[ "$DEPENDENCIES" =~ ^Bloom=[0-9a-f]{40}\ oxy=[0-9a-f]{40}\ Gemies=[0-9a-f]{40}\ Allo=[0-9a-f]{40}$ ]] || { echo "::error::unexpected dependencies: $DEPENDENCIES"; exit 1; }
+          [[ "$DEPENDENCIES" =~ ^Bloom=[0-9a-f]{40}\ oxy=[0-9a-f]{40}\ Gemies=[0-9a-f]{40}\ Allo=[0-9a-f]{40}\ Clarity=[0-9a-f]{40}$ ]] || { echo "::error::unexpected dependencies: $DEPENDENCIES"; exit 1; }
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com tag -f -a deployed/web-deps -m "$DEPENDENCIES" "$DEPLOY_SHA"
           git push --force origin refs/tags/deployed/web-deps
