@@ -93,6 +93,17 @@ public final class FeedModel {
   public private(set) var content: FeedPageContent = FeedPageContent()
   /// Moves each time pages land: what keeps a copy of them (`FeedPages`) follows it.
   public private(set) var revision: Int = 0
+  /// When the head of the feed was last read (its first page landed, or a new-posts check read it), in milliseconds since 1970; 0 before.
+  public private(set) var headReadAt: Double = 0.0
+
+  /// A read of the feed is in flight (its first page, a next page, a reload): `loading` is also true before the first one begins.
+  public var reading: Bool { epoch > 0 && loading }
+
+  /// A check read the head (`checkNewPosts`, the return to a stale feed): what is held is as fresh as that read.
+  public func headRead() { headReadAt = Date.now.millisecondsSince1970 }
+
+  /// Whether what is held is fresh at `now`: the head was read in the last `FEED_NEW_POSTS_MIN_INTERVAL_MS` (a minute), so a return to the feed reads nothing.
+  public func fresh(now: Double) -> Bool { headReadAt > 0.0 && now - headReadAt < FEED_NEW_POSTS_MIN_INTERVAL_MS }
 
   /// Newer reads of the first page supersede what is in flight: a late page never lands on a fresh one.
   private var epoch: Int = 0
@@ -143,7 +154,10 @@ public final class FeedModel {
   private func land(_ page: FeedPageContent, replacing: Bool) {
     content = feedMergeContent(replacing ? FeedPageContent() : content, page)
     hasMore = page.next != none
-    if replacing { visited = Set() }
+    if replacing {
+      visited = Set()
+      headReadAt = Date.now.millisecondsSince1970
+    }
     failure = none
     rebuild()
     revision += 1

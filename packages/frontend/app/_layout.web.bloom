@@ -39,6 +39,7 @@ private struct AppStack: View {
   @Environment(\.deckHosted) private var hosted
   @Environment(\.deckOpenSplit) private var split
   @Environment(\.deckChannel) private var channel
+  private let session = MentionSession.shared
 
   /// A column is built inside the Deck: its own split. The main screen is built once, outside every layout (the shell moves it between the standard shell, the Deck and the compact
   /// window), so it asks the shell's channel, which says whether a Deck draws it now.
@@ -55,7 +56,10 @@ private struct AppStack: View {
     Group {
       // Each screen is drawn for the account in front (`PerAccount`): another account in front draws it again as that account, its
       // reads made again and nothing the one before held kept, while the stack keeps its place.
-      NavigationStack(root: Route.home) { route in PerAccount { RouteScreen(route: route) } }
+      // The sidebar's and the bar's places are kept once shown (`mentionDestinations`): pressed again, each is the page it was left as.
+      NavigationStack(root: Route.home, destinations: mentionDestinations(me: session.profile?.username)) { route in
+        PerAccount { RouteScreen(route: route) }
+      }
       .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
       // A page of the app is `noindex` unless its screen says its own robots (`PageHead.bloom`), as the backend's `X-Robots-Tag` says for
       // every app route with no page of its own (`appRoutePolicy`). A claim outside every screen ranks under every screen's (Bloom's
@@ -137,7 +141,9 @@ struct RootLayout: View {
       return
     }
     let route = mentionPlace(id)
-    if href(route) != pathname {
+    // Clips in front is Clips at any reel (`/clips/<postId>`): pressed again, it is a reselect, not a visit.
+    let inFront = href(route) == pathname || (id == "clips" && onClips())
+    if !inFront {
       push(route)
     } else if !Browser.scrollPageToTop() {
       // The destination in front pressed again (`pressOpenTab="reselect"`): a page scrolled down goes back to its top, and at the top its
