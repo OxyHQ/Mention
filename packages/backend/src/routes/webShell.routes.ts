@@ -1002,7 +1002,9 @@ async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
     hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
   });
   if (showsFirstFrame(req)) {
-    const page = await keptAnonymousFirstPage('for_you', HOME_FEED_PAGE, req);
+    const page = await keptAnonymousFirstPage('for_you', HOME_FEED_PAGE, req, {
+      firstLanguageOnly: true,
+    });
     const items = ((page as { items?: unknown[] } | null)?.items ?? []) as HydratedPost[];
     // The rows the app draws as the frame does, up to the first it draws in another shape: every row is where the app's is.
     const posts = timelineRows(

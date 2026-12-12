@@ -300,8 +300,14 @@ export async function keptAnonymousFirstPage(
   descriptor: FeedDescriptor,
   limit: number,
   req: Request,
+  options: { firstLanguageOnly?: boolean } = {},
 ) {
-  const requestLanguages = requestLanguageCandidates(req);
+  const candidates = requestLanguageCandidates(req);
+  // A page's own request carries the browser's whole `Accept-Language` (`es-ES,es;q=0.9,en;q=0.8`); the app's asks with its one
+  // locale (`es-ES`, `withReaderLanguage`). Read as the app will ask, its page is the one kept for it.
+  const requestLanguages = options.firstLanguageOnly
+    ? { ...candidates, accepted: candidates.accepted.slice(0, 1) }
+    : candidates;
   const languages = languageLadder(requestLanguages);
   const namespace = anonNamespaceFor(descriptor);
   const keyIn = (part: string): string =>
