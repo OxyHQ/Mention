@@ -709,6 +709,12 @@
       "create": "Crea la sala",
       "creating": "S'està creant...",
       "createFailed": "No s'ha pogut crear la sala. Comprova la connexió i que has iniciat la sessió, i torna-ho a provar."
+    },
+    "sent": "S'ha enviat la teva publicació",
+    "replySent": "S'ha enviat la teva resposta",
+    "pending": {
+      "sending": "Publicant…",
+      "failed": "No s'ha enviat la teva publicació."
     }
   },
   "post": {

@@ -14,6 +14,7 @@ import MentionTypes
 import OxyAccountCenter
 import OxyHost
 import Uploads
+import PendingPosts
 
 /// How a composer was reached (`ComposePresentation`, `useComposeExit`), the only thing its two routes disagree about. `pushed` is
 /// `/compose`, the composer as a destination (a reply, a quote, an edit, a share), left with Back to wherever the reader came from.
@@ -255,9 +256,20 @@ struct ComposeEditor: View {
     }
   }
 
+  /// Who the post goes out as, as a post carries its author: the account chosen in Post as, else the reader.
+  func author() -> PostUser? {
+    if let account = store.effectivePublishAs {
+      return pendingAuthor(id: account.id, username: account.username, displayName: account.name, avatar: account.avatar)
+    }
+    guard let me = session.profile else { return none }
+    return pendingAuthor(id: me.id, username: me.username, displayName: me.displayName, avatar: me.avatar)
+  }
+
+  /// Post pressed: a post that goes out now is drawn at once where the reader was (`PendingPosts`) and the composer closes back to it
+  /// while it is sent; anything else closes once the server confirmed it.
   func publish(now: Bool = false) {
     Task {
-      if await store.publish(client, viewer: viewerId(), publishNow: now) {
+      if await store.publish(client, viewer: viewerId(), publishNow: now, author: author()) {
         // Finished work is nowhere the reader can land on again (`leaveAfterPublish`): the tab gives its place to Home.
         if presentation == .tab { replace(href: "/") } else { dismiss() }
       }

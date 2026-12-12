@@ -709,6 +709,12 @@
       "create": "Crea stanza",
       "creating": "Creazione...",
       "createFailed": "Impossibile creare la stanza. Controlla la connessione e di aver effettuato l'accesso, poi riprova."
+    },
+    "sent": "Il tuo post è stato inviato",
+    "replySent": "La tua risposta è stata inviata",
+    "pending": {
+      "sending": "Pubblicazione…",
+      "failed": "Il tuo post non è stato inviato."
     }
   },
   "post": {

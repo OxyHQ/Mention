@@ -9,6 +9,7 @@
 
 import Post
 import MentionTypes
+import PendingPosts
 
 /// How deep a conversation's replies indent before "View conversation" takes over.
 public let FEED_MAX_THREAD_NESTING_DEPTH = 3
@@ -49,6 +50,12 @@ public struct FeedPostRow {
   public var repostShownAbove: Bool = false
   /// PostItem's row, read ahead of the scroll (`feedPrebuild`); none: PostItem reads it as it draws.
   public var prebuilt: PostItemRow? = none
+  /// The client id of a post the reader wrote here (`PendingPosts`): the row's key, before and after the server's answer, so the
+  /// row is the same one when the server's post takes the place of the client's copy.
+  public var localKey: String? = none
+  /// A post the reader wrote here, drawn before the server has it (sending, failed) or as the server answered (sent); none: a post
+  /// of the feed's pages.
+  public var pending: PendingPostState? = none
 }
 
 /// What a feed draws: a post, or a recommendation card (its placement; the card loads its own
@@ -111,6 +118,7 @@ public func feedRowKey(_ row: FeedRow) -> String {
   case let .interstitial(slot, _):
     return slot.key
   case let .post(post):
+    if let local = post.localKey { return local }
     let itemId = feedItemKey(post.item)
     return post.sliceKey != itemId ? "\(post.sliceKey):\(itemId)" : itemId
   }

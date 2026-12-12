@@ -709,6 +709,12 @@
       "create": "Créer le salon",
       "creating": "Création...",
       "createFailed": "Impossible de créer le salon. Vérifiez votre connexion et que vous êtes connecté, puis réessayez."
+    },
+    "sent": "Votre post a été envoyé",
+    "replySent": "Votre réponse a été envoyée",
+    "pending": {
+      "sending": "Publication…",
+      "failed": "Votre post n'a pas été envoyé."
     }
   },
   "post": {

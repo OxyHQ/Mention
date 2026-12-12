@@ -13,6 +13,7 @@
 import Post
 import MentionTypes
 import Telemetry
+import PendingPosts
 
 /// How many viewports before the end the next page is asked for (`LOAD_MORE_THRESHOLD`): a feed page
 /// runs the whole gather-rank-hydrate pipeline server-side, and at one screen of lead a steady scroll
@@ -217,6 +218,43 @@ struct FeedRowFailure: View {
   }
 }
 
+/// Above a post the reader wrote here while the server does not have it: "Posting…" while it is sent, or that it was not sent,
+/// with Retry (sent again in its place) and Discard (gone from every list).
+struct FeedPendingStatus: View {
+  let localId: String
+  let state: PendingPostState
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      if state == .failed {
+        Text(String(localized: "compose.pending.failed", defaultValue: "Your post wasn't sent."))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .grow()
+        Button(Text(String.common(.retry)))
+        .style(.subtle)
+        .size(.compact)
+        .testID("pending-retry")
+        .onPress { Task { await PendingPosts.shared.retryTelling(localId) } }
+        Button(Text(String(localized: "common.discard", defaultValue: "Discard")))
+        .style(.plain)
+        .size(.compact)
+        .testID("pending-discard")
+        .onPress { PendingPosts.shared.discard(localId) }
+      } else {
+        ProgressView().size(.sm)
+        Text(String(localized: "compose.pending.sending", defaultValue: "Posting…"))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .grow()
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.top, .sm)
+    .frame(width: .full)
+  }
+}
+
 /// One row of the feed: a post in its place, or a card.
 public struct FeedRowView: View {
   let row: FeedRow
@@ -241,7 +279,8 @@ public struct FeedRowView: View {
           FeedPostCell(row: post, actions: actions, feedDescriptor: feedDescriptor, onSeen: onSeen)
         }
       }
-      .resetKey(post.item.id)
+      // By the row's key, not the post's id: a post the reader wrote here keeps its row when the server's post takes its place.
+      .resetKey(feedRowKey(row))
       .fallback { context in FeedRowFailure(onRetry: context.retry) }
     }
   }
@@ -271,7 +310,12 @@ struct FeedPostCell: View {
 
   func cell() -> View {
     // A repost draws its original: what a press acts on is the post shown.
-    let shown = feedShownPost(row.item)
+    // A list builds a row once for its key: a post the reader wrote here is read live from `PendingPosts` (its state, then the server's
+    // post in the client's copy's place), so the same row draws each change, never made again.
+    let live = row.localKey.flatMap { PendingPosts.shared.entry($0) }
+    let item = live?.post ?? row.item
+    let pending = live?.state ?? row.pending
+    let shown = feedShownPost(item)
     let showThread = row.isIncompleteThread && row.isThreadLastChild
     let showMore = row.isIncompleteThread && row.truncatedChildCount > 0
     let branch = row.replyBranch
@@ -284,9 +328,15 @@ struct FeedPostCell: View {
     let trunks = branch?.continuingDepths ?? []
     // A thread of the feed (`isThreadUnit`): its rows are one slice.
     let unit = row.isThreadParent || row.isThreadChild
+    // A post the reader wrote here that the server does not have (sending, failed) is drawn dimmed and does nothing pressed (it has
+    // no id the server knows), under the line that says where it stands.
+    let waiting = pending == .sending || pending == .failed
     let content = VStack(alignment: .leading, spacing: .none) {
+      if waiting, let local = row.localKey, let state = pending {
+        FeedPendingStatus(localId: local, state: state).padding(.leading, indent)
+      }
       PostItem(
-        post: row.item,
+        post: item,
         thread: PostThread(
           fromAbove: row.isThreadChild,
           below: row.isThreadParent,
@@ -308,9 +358,11 @@ struct FeedPostCell: View {
         onSocial: { if let context = row.socialContext { actions.onSocial(shown, context) } },
         replyBranch: branch != none && row.nestingDepth > 0,
         indent: indent,
-        prebuilt: row.prebuilt,
+        prebuilt: live == none ? row.prebuilt : none,
       )
-      .onVisible { visible in if let onSeen { onSeen(row.item.id, visible) } }
+      .opacity(waiting ? "60" : "opaque")
+      .allowsHitTesting(!waiting)
+      .onVisible { visible in if let onSeen, !waiting { onSeen(item.id, visible) } }
       // The links under the post are indented as it is.
       VStack(alignment: .leading, spacing: .none) {
       if showThread {

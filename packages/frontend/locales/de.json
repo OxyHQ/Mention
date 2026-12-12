@@ -702,6 +702,12 @@
       "create": "Raum erstellen",
       "creating": "Wird erstellt...",
       "createFailed": "Der Raum konnte nicht erstellt werden. Prüfe deine Verbindung und ob du angemeldet bist, und versuche es erneut."
+    },
+    "sent": "Dein Beitrag wurde gesendet",
+    "replySent": "Deine Antwort wurde gesendet",
+    "pending": {
+      "sending": "Wird gepostet…",
+      "failed": "Dein Beitrag wurde nicht gesendet."
     }
   },
   "post": {

@@ -6,6 +6,7 @@
 
 import Post
 import MentionTypes
+import PendingPosts
 
 /// What one page of a feed brings (`FeedPageContent`): its posts (the flat form), the slices that group
 /// them into threads and reposts, the placements of the recommendation cards, and the cursor of the
@@ -77,9 +78,53 @@ public final class FeedModel {
   /// A post drawn above the feed already (a profile's pinned post): never drawn again.
   private let leadingPostId: String?
 
-  /// The rows the list draws: threads, reposts, evidence lines and card placements, each post row with
+  /// The rows of the pages read: threads, reposts, evidence lines and card placements, each post row with
   /// what it draws read ahead (`feedPrebuild`).
-  public private(set) var rows: [FeedRow] = []
+  public private(set) var pageRows: [FeedRow] = []
+
+  /// The rows the list draws: the reader's own posts this list's pages do not have yet first (`PendingPosts`: drawn the moment
+  /// they are written, sending, failed or just sent), then the pages' rows. Read as the list draws, so a post written now is in
+  /// the first frame drawn after it, wherever this list is.
+  public var rows: [FeedRow] {
+    guard let at = place else { return pageRows }
+    let store = pendingStore()
+    if store.entries.isEmpty { return pageRows }
+    let now = Date.now.millisecondsSince1970
+    // A thread's replies also draw a reply to one of the replies shown (the reader answering a reply), at the top as the others.
+    let mine = store.entries.filter { e in
+      if pendingDrawn(e, at: at, now: now) { return true }
+      guard case .replies = at, let parent = e.parentId, pageIds.contains(parent) else { return false }
+      return e.state != .sent || now - e.at <= PENDING_SENT_SHOWN_MS
+    }
+    if mine.isEmpty { return pageRows }
+    let shown = mine.filter { !pageIds.contains($0.post.id) }
+    if shown.isEmpty { return pageRows }
+    return shown.map { pendingRow($0) } + pageRows
+  }
+
+  /// Which of the reader's new posts this list draws (`pendingPlace(feedKey:)`, or a thread's replies); none: none.
+  @ObservationIgnored private var place: PendingPlace? = none
+  /// The store of the reader's new posts (the account in front's unless one is given, as a test gives).
+  @ObservationIgnored private let pending: PendingPosts?
+  /// The ids of the posts the pages hold: a new post they have is drawn there, not on top.
+  @ObservationIgnored private var pageIds: Set<String> = Set()
+  /// Each new post's row as last built, by its client id and version: built once per change, not on every draw.
+  @ObservationIgnored private var pendingBuilt: [String: FeedRow] = [:]
+
+  func pendingStore() -> PendingPosts { pending ?? PendingPosts.shared }
+
+  /// A new post's row: keyed by its client id (the server's post takes the same row), what it draws read ahead.
+  private func pendingRow(_ entry: PendingPost) -> FeedRow {
+    let memo = "\(entry.localId)#\(entry.version)"
+    if let built = pendingBuilt[memo] { return built }
+    let row = FeedRow.post(
+      row: FeedPostRow(item: entry.post, sliceKey: entry.localId, localKey: entry.localId, pending: entry.state),
+    )
+    let built = feedPrebuild([row], now: Date.now.millisecondsSince1970)[0]
+    pendingBuilt = pendingBuilt.filter { (key, _) in !key.hasPrefix("\(entry.localId)#") }
+    pendingBuilt[memo] = built
+    return built
+  }
   public private(set) var hasMore: Bool = false
   /// A read is in flight, its retries included: a feed with no rows is on its skeleton, never on its
   /// empty state, until it ends. True from the start, before the first read begins.
@@ -117,11 +162,15 @@ public final class FeedModel {
     currentUserId: String? = none,
     blocked: Set<String> = Set(),
     leadingPostId: String? = none,
+    feedKey: String = "",
+    pending: PendingPosts? = none,
   ) {
     self.feedType = feedType
     self.currentUserId = currentUserId
     self.blocked = blocked
     self.leadingPostId = leadingPostId
+    self.place = pendingPlace(feedKey: feedKey)
+    self.pending = pending
   }
 
   /// Post detail's replies: the post they are under, and whether they are drawn as a tree of conversations
@@ -133,6 +182,7 @@ public final class FeedModel {
   public func thread(under postId: String?, threaded: Bool) {
     threadPostId = postId
     self.threaded = threaded
+    place = postId.map { PendingPlace.replies($0) }
   }
 
   /// The rows of the pages held, built when they change (a row kept from before keeps what it read).
@@ -148,7 +198,18 @@ public final class FeedModel {
       threadPostId: threadPostId,
       leadingPostId: leadingPostId,
     )
-    rows = feedPrebuild(buildFeedRows(input), now: Date.now.millisecondsSince1970, previous: rows)
+    let built = feedPrebuild(buildFeedRows(input), now: Date.now.millisecondsSince1970, previous: pageRows)
+    pageIds = Set(content.items.map { $0.id } + content.slices.flatMap { slice in slice.items.map { $0.post.id } })
+    // A post the reader wrote here keeps the row it was drawn in once the pages have it (its client id is its key).
+    let store = pendingStore()
+    if place == none || store.entries.isEmpty {
+      pageRows = built
+      return
+    }
+    pageRows = built.map { row in
+      guard case let .post(post) = row, let local = store.localId(of: post.item.id) else { return row }
+      return FeedRow.post(row: post.with(localKey: local))
+    }
   }
 
   private func land(_ page: FeedPageContent, replacing: Bool) {
@@ -232,7 +293,7 @@ public final class FeedModel {
   private func advancePastEmpty(_ read: FeedPageRead, _ mine: Int) async {
     var advances = 0
     while mine == epoch && feedShouldAdvancePastEmpty(
-      empty: rows.isEmpty,
+      empty: pageRows.isEmpty,
       hasMore: hasMore,
       loading: loading,
       failed: failure != none,

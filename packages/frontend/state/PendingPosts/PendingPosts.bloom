@@ -1,0 +1,364 @@
+// The reader's own posts from the moment they press Post (as X does): each is drawn at once at the top of the lists it belongs in
+// (Home's For you and Following, a Deck column of them, the author's profile, the thread a reply answers), sent behind it, and the
+// server's answer takes its place under the same row (Bloom's `Mutation`: `optimistic:`, `reconcile:`, `rollback:`), so nothing is
+// read again and nothing is drawn twice. A post the server refused stays where it was drawn, marked to try again or discard; it never
+// vanishes. One store per account (Bloom's `AccountScoped`): one account's posts are never drawn for another.
+//
+// Every list reads it through `FeedModel` (`PendingPlace`), and every way of writing a post publishes through it: the composer
+// (a post, a thread's first post, a quote, a reply) and the compact reply bar.
+
+import MentionTypes
+
+/// Where a post sent from here stands.
+public enum PendingPostState: Equatable {
+  /// Drawn, and on its way to the server.
+  case sending
+  /// The server refused it, or could not be reached: drawn with Retry and Discard.
+  case failed
+  /// The server has it: the post drawn is the server's.
+  case sent
+}
+
+/// A post the reader wrote here, as the lists draw it.
+public struct PendingPost {
+  /// The client's id: the row's key for as long as it is drawn, before and after the server's answer, so the row is never made
+  /// again when the id changes.
+  public let localId: String
+  /// What is drawn: the client's copy until the server answers, then the server's post.
+  public var post: HydratedPost
+  public var state: PendingPostState = .sending
+  /// The post a reply answers; none for a post of its own (a quote and a thread's first post included).
+  public var parentId: String? = none
+  /// When it was written, in milliseconds since 1970.
+  public let at: Double
+  /// Moves on each change: a copy of the row built from it follows it.
+  public var version: Int = 0
+}
+
+/// Which of the reader's posts a list draws before its own pages have them.
+public enum PendingPlace: Equatable {
+  /// Home's For you and Following, and a Deck column of either: the reader's new posts and quotes.
+  case home
+  /// An account's tab (`profile:<id>:<tab>`): that account's new posts and quotes, and on its Replies tab its replies too.
+  case profile(String, Bool)
+  /// A thread's replies under a post: the replies to it.
+  case replies(String)
+}
+
+/// The place of the feed `feedKey` (`Feed`'s key): none for a list the reader's new posts are not part of (Explore, a hashtag, a
+/// list, a custom feed).
+public func pendingPlace(feedKey: String) -> PendingPlace? {
+  if feedKey == "for_you" || feedKey == "following" { return .home }
+  let parts = feedKey.components(separatedBy: ":")
+  if parts.count == 3 && parts[0] == "profile" && !parts[1].isEmpty {
+    if parts[2] == "posts" { return .profile(parts[1], false) }
+    if parts[2] == "replies" { return .profile(parts[1], true) }
+  }
+  return none
+}
+
+/// How long a sent post stays at the top of a list whose pages do not have it yet.
+public let PENDING_SENT_SHOWN_MS = 30.0 * 60.0 * 1000.0
+
+/// How many of the reader's posts are kept (the oldest sent go first; one still sending or failed is never dropped).
+public let PENDING_POSTS_KEPT = 20
+
+/// Whether `entry` is drawn at `place` at `now`.
+public func pendingDrawn(_ entry: PendingPost, at place: PendingPlace, now: Double) -> Bool {
+  if entry.state == .sent && now - entry.at > PENDING_SENT_SHOWN_MS { return false }
+  let reply = entry.parentId != none
+  switch place {
+  case .home:
+    return !reply
+  case let .profile(account, replies):
+    return entry.post.user.id == account && (replies || !reply)
+  case let .replies(postId):
+    return entry.parentId == postId
+  }
+}
+
+/// The message of what a send throws when the server answered without the post (`PublicationUnconfirmedError`): it may or may not
+/// be out.
+public let PENDING_UNCONFIRMED = "pending-post-unconfirmed"
+
+/// The message of what a send throws for a post discarded before it went (never shown: a discarded post is drawn nowhere).
+let PENDING_DISCARDED = "pending-post-discarded"
+
+/// What a failed send tells the reader (`handlePost`'s `reasonToToast`): too fast, the server's reason for refusing it, no
+/// connection, or that something went wrong.
+public func pendingFailureMessage(_ error: Error, reply: Bool = false) -> String {
+  if error.message == PENDING_UNCONFIRMED {
+    return reply
+      ? String(localized: "compose.replyUnconfirmed", defaultValue: "Could not confirm your reply. Check the conversation before trying again.")
+      : String(
+        localized: "compose.publishUnconfirmed",
+        defaultValue: "Could not confirm the result. Check whether the change took effect before trying again.",
+      )
+  }
+  if let failure = error as? HTTPError {
+    let answer = try? JSON.parse(failure.body)
+    let detail = answer?["message"]?.string ?? answer?["error"]?["message"]?.string ?? ""
+    if failure.status == 429 {
+      return String(localized: "compose.errors.rateLimited", defaultValue: "You're posting too fast. Please wait a moment and try again.")
+    }
+    if failure.status >= 400 && failure.status < 500 {
+      return String(localized: "compose.errors.publishFailedDetail", args: ["detail": detail], defaultValue: "Your post could not be published. {detail}")
+    }
+    return String(localized: "compose.errors.publishFailed", defaultValue: "Something went wrong publishing your post. Please try again.")
+  }
+  return String(localized: "common.errors.offline", defaultValue: "No connection. Check your network and try again.")
+}
+
+/// The reader's posts sent from here, newest first.
+@Observable
+public final class PendingPosts {
+  static let scoped = AccountScoped { _ in PendingPosts() }
+  /// The posts of the account in front.
+  public static var shared: PendingPosts {
+    PendingPosts.scoped.current
+  }
+
+  public private(set) var entries: [PendingPost] = []
+  /// Each post's request, kept for Retry: the post the server wrote, none when it answered without one.
+  @ObservationIgnored private var sends: [String: () async throws -> HydratedPost?] = [:]
+  /// What each post's writer does once the server has it (the composer's draft spent), whichever send got it there.
+  @ObservationIgnored private var landed: [String: (HydratedPost) -> Void] = [:]
+  @ObservationIgnored private var made = 0
+
+  public init() {}
+
+  /// A new client id.
+  public func nextLocalId(now: Double = Date.now.millisecondsSince1970) -> String {
+    made += 1
+    return "local-\(Int(now))-\(made)"
+  }
+
+  public func entry(_ localId: String) -> PendingPost? {
+    entries.first(where: { $0.localId == localId })
+  }
+
+  /// The client id the server's post `serverId` was drawn under, while it is kept.
+  public func localId(of serverId: String) -> String? {
+    entries.first(where: { $0.state == .sent && $0.post.id == serverId })?.localId
+  }
+
+  /// The posts `place` draws at `now`, newest first.
+  public func drawn(at place: PendingPlace, now: Double) -> [PendingPost] {
+    if entries.isEmpty { return [] }
+    return entries.filter { pendingDrawn($0, at: place, now: now) }
+  }
+
+  private func put(_ localId: String, _ change: (PendingPost) -> PendingPost) {
+    entries = entries.map { e in
+      if e.localId != localId { return e }
+      var next = change(e)
+      next.version = e.version + 1
+      return next
+    }
+  }
+
+  private func mark(_ localId: String, _ state: PendingPostState) {
+    put(localId) { e in
+      var next = e
+      next.state = state
+      return next
+    }
+  }
+
+  /// The server's post in the place of the client's copy: the same row, now the server's.
+  private func confirm(_ localId: String, _ sent: HydratedPost) {
+    put(localId) { e in
+      var next = e
+      next.post = sent
+      next.state = .sent
+      return next
+    }
+    sends.removeValue(forKey: localId)
+    if let done = landed[localId] {
+      landed.removeValue(forKey: localId)
+      done(sent)
+    }
+  }
+
+  /// Draws `post` (the client's copy, under its id) now, before anything is sent, so the lists drawn next have it, and keeps how to
+  /// send it (`send`, also Retry's) and what its writer does once the server has it (`onSent`). Its id, for `send(_:)`.
+  public func add(
+    _ post: HydratedPost,
+    parentId: String? = none,
+    now: Double = Date.now.millisecondsSince1970,
+    send: () async throws -> HydratedPost?,
+    onSent: ((HydratedPost) -> Void)? = none,
+  ) -> String {
+    sends[post.id] = send
+    if let done = onSent { landed[post.id] = done }
+    entries = [PendingPost(localId: post.id, post: post, parentId: parentId, at: now)] + entries
+    trim()
+    return post.id
+  }
+
+  /// Sends the post `localId` (`add`ed, or failed and retried) through Bloom's `Mutation`: drawn sending, then the server's post in
+  /// its place (`reconcile:`), or kept, failed (`rollback:`). Throws what the send threw (`PENDING_UNCONFIRMED` when the server
+  /// answered without the post).
+  public func send(_ localId: String) async throws -> HydratedPost {
+    let call = Mutation(
+      key: ["pending-post"],
+      optimistic: { _, id in self.mark(id, .sending) },
+      reconcile: { _, sent, id in self.confirm(id, sent) },
+      rollback: { _, _, id in self.mark(id, .failed) },
+    ) { (id: String) in
+      guard let request = self.sends[id] else { throw RuntimeError(message: PENDING_DISCARDED) }
+      guard let sent = try await request() else { throw RuntimeError(message: PENDING_UNCONFIRMED) }
+      return sent
+    }
+    return try await call(localId)
+  }
+
+  /// `send`, telling the reader how it went: "Your post was sent" with View (the post), or why it failed (the post stays where it
+  /// is drawn, with Retry and Discard). The server's post, or none when it failed.
+  public func sendTelling(_ localId: String) async -> HydratedPost? {
+    let reply = entry(localId)?.parentId != none
+    do {
+      let sent = try await send(localId)
+      pendingTellSent(sent, reply: reply)
+      return sent
+    } catch {
+      if !isCancelled(error) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
+      return none
+    }
+  }
+
+  /// Retry pressed on a failed post: sent again in its place, told as `sendTelling` tells it.
+  public func retryTelling(_ localId: String) async {
+    guard let e = entry(localId), e.state == .failed else { return }
+    let _ = await sendTelling(localId)
+  }
+
+  /// A failed post given up: it goes from every list.
+  public func discard(_ localId: String) {
+    entries = entries.filter { $0.localId != localId }
+    sends.removeValue(forKey: localId)
+    landed.removeValue(forKey: localId)
+  }
+
+  /// At most `PENDING_POSTS_KEPT`, the oldest sent going first.
+  private func trim() {
+    var sent = entries.filter { $0.state == .sent }.count
+    if entries.count <= PENDING_POSTS_KEPT || sent == 0 { return }
+    var over = entries.count - PENDING_POSTS_KEPT
+    var kept: [PendingPost] = []
+    for e in entries.reversed() {
+      if over > 0 && e.state == .sent && sent > 0 {
+        over -= 1
+        sent -= 1
+        continue
+      }
+      kept.append(e)
+    }
+    entries = kept.reversed()
+  }
+}
+
+/// "Your post was sent" (or "Your reply was sent"), with View opening the post.
+func pendingTellSent(_ sent: HydratedPost, reply: Bool) {
+  let id = sent.id
+  toast(
+    reply
+      ? String(localized: "compose.replySent", defaultValue: "Your reply was sent")
+      : String(localized: "compose.sent", defaultValue: "Your post was sent"),
+    type: "success",
+    action: String(localized: "common.view", defaultValue: "View"),
+    onAction: { push(href: "/p/\(percentEncoded(id))") },
+  )
+}
+
+/// The author of a post written here, as a post carries its author: the reader, or the account they publish as.
+public func pendingAuthor(id: String, username: String?, displayName: String?, avatar: String?) -> PostUser? {
+  var name: [String: JSONValue] = [:]
+  if let shown = displayName { name["displayName"] = String.encode(shown) }
+  var fields: [String: JSONValue] = ["id": String.encode(id), "name": jsonObject(name)]
+  if let handle = username { fields["username"] = String.encode(handle) }
+  if let picture = avatar { fields["avatar"] = String.encode(picture) }
+  return try? PostUser.decode(jsonObject(fields), "PostUser")
+}
+
+/// The client's copy of a post the reader just wrote, under `localId`: what is known before the server answers (who, when, the
+/// text and the pictures, the post it answers or quotes, its visibility), the rest as a new post has it (no counts, the author's
+/// own). `content` is the request's (`text`, `media`); a picture's `id` may be the preview URL the composer read for it, as a
+/// private file is drawn before it is published. None when it cannot be read as a post.
+public func pendingPostCopy(
+  localId: String,
+  author: PostUser,
+  content: JSONValue,
+  parentId: String? = none,
+  quoted: HydratedPost? = none,
+  visibility: String = "public",
+  now: Date = Date.now,
+) -> HydratedPost? {
+  var fields: [String: JSONValue] = [:]
+  fields["text"] = content["text"] ?? String.encode("")
+  if let media = content["media"] { fields["media"] = media }
+  let at = String.encode(now.iso8601)
+  var skeleton: [String: JSONValue] = [
+    "id": String.encode(localId),
+    "content": jsonObject(fields),
+    "attachments": jsonObject([:]),
+    "user": PostUser.encode(author),
+    "authors": Array.encode([JSONValue](), { $0 }),
+    "engagement": jsonObject([:]),
+    "viewerState": jsonObject([
+      "isOwner": Bool.encode(true),
+      "isCollaborator": Bool.encode(false),
+      "isLiked": Bool.encode(false),
+      "isDownvoted": Bool.encode(false),
+      "isReposted": Bool.encode(false),
+      "isSaved": Bool.encode(false),
+    ]),
+    "permissions": jsonObject([
+      "canReply": Bool.encode(false),
+      "canDelete": Bool.encode(false),
+      "canPin": Bool.encode(false),
+      "canViewSources": Bool.encode(false),
+    ]),
+    "metadata": jsonObject(["visibility": String.encode(visibility), "createdAt": at, "updatedAt": at]),
+  ]
+  if let parent = parentId { skeleton["parentPostId"] = String.encode(parent) }
+  var decoded = try? HydratedPost.decode(jsonObject(skeleton), "HydratedPost")
+  if decoded == none && fields["media"] != none {
+    // A picture the post cannot read is left for the server's answer to draw.
+    fields["media"] = none
+    skeleton["content"] = jsonObject(fields)
+    decoded = try? HydratedPost.decode(jsonObject(skeleton), "HydratedPost")
+  }
+  guard let read = decoded else { return none }
+  if let q = quoted {
+    var quoting = read
+    quoting.quotedPost = pendingSummary(q)
+    return quoting
+  }
+  return read
+}
+
+/// A post as the summary a quote carries of it.
+func pendingSummary(_ s: HydratedPost) -> HydratedPostSummary {
+  HydratedPostSummary(
+    id: s.id,
+    content: s.content,
+    attachments: s.attachments,
+    documents: s.documents,
+    documentsPending: s.documentsPending,
+    user: s.user,
+    authors: s.authors,
+    authorship: s.authorship,
+    engagement: s.engagement,
+    viewerState: s.viewerState,
+    permissions: s.permissions,
+    metadata: s.metadata,
+    crosspost: s.crosspost,
+    importedFrom: s.importedFrom,
+    lane: s.lane,
+    community: s.community,
+    parentPostId: s.parentPostId,
+    replyContext: s.replyContext,
+    communityNote: s.communityNote,
+  )
+}

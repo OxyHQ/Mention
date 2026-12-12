@@ -8,6 +8,7 @@ import Profile
 import Session
 import MentionTypes
 import OxyAccountCenter
+import PendingPosts
 
 /// The reply or quote a composer was opened for (the original's `replyToPostId` and `quote` params).
 public enum ComposeContext: Equatable {
@@ -75,6 +76,8 @@ public final class ComposeStore {
   /// The device draft this work is kept in (`currentDraftId`): none until the first autosave or a draft is opened.
   public private(set) var draftId: String? = none
   private var made = 0
+  /// The request last drawn in place (its path and body): a second press before the composer has closed does not post it twice.
+  @ObservationIgnored private var handedOff: String? = none
 
   public init() {}
 
@@ -850,9 +853,35 @@ public final class ComposeStore {
     )
   }
 
+  /// Whether publishing draws the post at once and sends it behind (`PendingPosts`, as X does): a new post, a thread, a quote or a
+  /// reply that goes out now to the lists it belongs in. An edit, a scheduled post and a private mention (which no list draws) wait
+  /// for the server with the composer open, as before.
+  public var publishesInPlace: Bool {
+    editing == none && context.editId == none && scheduledAt == none && !direct
+  }
+
+  /// What a post published here is drawn as before the server has it (`pendingPostCopy`): the root box's text and pictures (each by
+  /// the preview URL read for it, a private file not being public yet), the post it answers or quotes, under `localId` by `author`.
+  public func pendingCopy(localId: String, author: PostUser, now: Date = Date.now) -> HydratedPost? {
+    let content = composeContent(root, now: now)
+    let media = Array.encode(root.media, { item in
+      jsonObject(["id": String.encode(mediaURLs[item.id] ?? item.id), "type": String.encode(item.kind.rawValue)])
+    })
+    return pendingPostCopy(
+      localId: localId,
+      author: author,
+      content: jsonObject(["text": content["text"] ?? String.encode(""), "media": media]),
+      parentId: context.replyId,
+      quoted: quoted,
+      now: now,
+    )
+  }
+
   /// Publishes (`handlePost`): refuses empty or overlong work and a private mention that mentions nobody, sends the one request,
-  /// and says how it went as the original does. True once the server confirmed it; the composer then closes.
-  public func publish(_ client: HTTPClient, viewer: String = "", publishNow: Bool = false) async -> Bool {
+  /// and says how it went. A post that goes out now (`publishesInPlace`) by a known `author` is drawn at once in its lists and sent
+  /// behind them: true at once, the composer closes, its draft kept until the server has the post. Anything else is true once the
+  /// server confirmed it.
+  public func publish(_ client: HTTPClient, viewer: String = "", publishNow: Bool = false, author: PostUser? = none) async -> Bool {
     if posting { return false }
     if context.editId != none && editing == none { return false }
     // Editing a scheduled post: "Post now", or clearing its time, publishes it; the author is asked first.
@@ -893,6 +922,26 @@ public final class ComposeStore {
       return false
     }
     guard let sending = request() else { return false }
+    if publishesInPlace, let me = author {
+      let fingerprint = "\(sending.path) \(JSON.stringify(sending.body))"
+      if handedOff == fingerprint { return false }
+      let pending = PendingPosts.shared
+      if let copy = pendingCopy(localId: pending.nextLocalId(), author: me) {
+        // The work is kept as a draft until the server has it: a post that fails, or an app closed meanwhile, loses nothing.
+        saveDraft(viewer)
+        let spent = draftId
+        // Drawn now, before the composer closes: the list it closes back to has the post in its first frame.
+        let local = pending.add(
+          copy,
+          parentId: context.replyId,
+          send: { try await composeSend(client, sending, copy) },
+          onSent: { _ in if let id = spent { ComposeDraftShelf.shared.delete(viewer, id) } },
+        )
+        handedOff = fingerprint
+        Task { let _ = await pending.sendTelling(local) }
+        return true
+      }
+    }
     posting = true
     defer { posting = false }
     do {
@@ -938,6 +987,28 @@ public final class ComposeStore {
       return false
     }
   }
+}
+
+/// Sends `request` and reads the post it wrote (`createPost`, `createReply`, `createThread`: the post, the reply, or the thread's first
+/// post), as the server hydrated it for the reader. A server that confirmed it without a post it can read gives `copy` under the id
+/// it named; none when it did not confirm it (`PENDING_UNCONFIRMED`). Throws what the request threw.
+public func composeSend(_ client: HTTPClient, _ request: ComposeRequest, _ copy: HydratedPost) async throws -> HydratedPost? {
+  let response = try await client.send(request.put ? .put : .post, request.path, json: request.body)
+  guard let answer = try? response.json() else { return none }
+  return composePublished(answer, copy)
+}
+
+/// The post a publish answer carries (`{ success, post }`, `{ success, reply }`, `{ success, posts }`), or `copy` under the id it
+/// names; none when the answer is not a success.
+public func composePublished(_ answer: JSONValue, _ copy: HydratedPost) -> HydratedPost? {
+  if answer["success"]?.bool != true { return none }
+  let written = answer["post"] ?? answer["reply"] ?? answer["posts"]?.array?.first
+  guard let wire = written else { return copy }
+  if let post = try? HydratedPost.decode(wire, "HydratedPost") { return post }
+  guard let id = wire["id"]?.string, !id.isEmpty else { return copy }
+  var named = copy
+  named.id = id
+  return named
 }
 
 extension ComposeContext {
