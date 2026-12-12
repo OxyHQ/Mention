@@ -88,11 +88,14 @@ public struct RightBar: View {
   var onSearch: (String) -> Unit = { _ in }
   /// The footer is the web's.
   var footer: Bool = true
+  /// The widgets the reader turned on (FairCoin's price).
+  private let railWidgets = RailWidgets.shared
 
   var body: some View {
     VStack(spacing: .lg) {
       RailSearchBar(onSearch: onSearch)
       LiveRoomsWidget(onOpen: onOpen, divider: true)
+      if railWidgets.faircoinPrice { FaircoinPriceWidget(onOpen: onOpen, divider: true) }
       // The topic page's own widgets while it is in front, above the shared ones (`WidgetManager`'s `topicTerm`): read from the address, never
       // published by the screen, so a covered or closed topic page leaves none behind.
       if let term = topicRailTerm(pathname) { Deferred { TopicRailWidgets(term: term, onOpen: onOpen) } placeholder: { ListSkeleton() } }

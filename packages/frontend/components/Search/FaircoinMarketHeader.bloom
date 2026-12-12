@@ -1,0 +1,104 @@
+// `$FAIR`'s page: the cashtag's search opens with FairCoin's market above the posts that mention it. ⊜, the name and the ticker; the
+// price in the reader's display currency and its 24 h change; the market cap, the circulating supply, the liquidity and the 24 h
+// volume (a dash while the Explorer has none); and where the numbers come from. Read from Mention's API (`GET /faircoin/market`, the server reads
+// the Explorer and keeps it a minute) now and every minute while shown. Until the first answer a skeleton of the same lines holds
+// every line's place, so nothing moves when it lands; with no answer the header keeps its name and drops the numbers.
+
+import Core
+import MentionTypes
+import OxyAccountCenter
+import OxyHost
+import Session
+
+/// The skeleton's lines: the price's and a figure's widths.
+private let headerTokens = defineTokens({ space: { priceLine: 140, figureLine: 72 } })
+
+/// One figure under the price: what it is, muted, over its value.
+private struct FaircoinFigure: View {
+  let label: String
+  let value: String?
+
+  var body: some View {
+    VStack(spacing: .none) {
+      Text(label).font(.sm).foreground(.muted).lines(1)
+      if let value {
+        Text(value).font(.md).weight(.semibold).lines(1)
+      } else {
+        SkeletonGroup { Skeleton("text").frame(width: headerTokens.space.figureLine).font(.md) }
+      }
+    }
+    .flex("1")
+  }
+}
+
+public struct FaircoinMarketHeader: View {
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var market: FaircoinMarket? = none
+  @State private var failed = false
+
+  func figure(_ label: String, _ value: String?) -> View {
+    FaircoinFigure(label: label, value: market == none ? none : value ?? "—")
+  }
+
+  var body: some View {
+    VStack(spacing: .md) {
+      HStack(spacing: .sm) {
+        Icon(.faircoinFill).size(.xl).foreground(.foreground)
+        VStack(spacing: .none) {
+          Text("FairCoin").font("18").leading("24px").weight(.bold)
+          Text("$FAIR").font(.sm).foreground(.muted)
+        }
+      }
+      .align(.center)
+      if !(failed && market == none) {
+        HStack(spacing: .sm) {
+          if let current = market {
+            let currency = faircoinPriceCurrency(current, display: displayCurrency(session.account.user))
+            Text(faircoinPriceText(current, currency: currency, locale: locale.identifier)).font("2xl").leading("32px").weight(.bold)
+            if let change = faircoinChangeText(current, locale: locale.identifier) {
+              Text(change).font(.md).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
+            }
+          } else {
+            SkeletonGroup { Skeleton("text").frame(width: headerTokens.space.priceLine).font("2xl").leading("32px") }
+          }
+        }
+        .align(.baseline)
+        HStack(spacing: .md) {
+          figure(
+            String(localized: "faircoin.marketCapLabel", defaultValue: "Market cap"),
+            faircoinUsdText(market?.marketCapUsd, locale: locale.identifier),
+          )
+          figure(
+            String(localized: "faircoin.supply", defaultValue: "Circulating supply"),
+            faircoinAmountText(market?.circulatingSupply, locale: locale.identifier),
+          )
+          figure(
+            String(localized: "faircoin.liquidity", defaultValue: "Liquidity"),
+            faircoinUsdText(market?.liquidityUsd, locale: locale.identifier),
+          )
+          figure(
+            String(localized: "faircoin.volume24h", defaultValue: "24h volume"),
+            faircoinUsdText(market?.volume24hUsd, locale: locale.identifier),
+          )
+        }
+        Text(String(localized: "faircoin.source", defaultValue: "Data from the FairCoin Explorer")).font(.xs).foreground(.muted)
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .border(.border, .thin, .bottom)
+    .task {
+      while true {
+        do {
+          market = try await fetchFaircoinMarket(session.sharedClient(language: locale.identifier))
+          failed = false
+        } catch {
+          if isCancelled(error) { return }
+          failed = true
+        }
+        do { try await sleep(for: faircoinMarketRefresh) } catch { return }
+      }
+    }
+  }
+}

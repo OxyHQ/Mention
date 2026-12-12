@@ -47,6 +47,7 @@ export * from './feed';
 
 // Topic context notices (config-driven context card above results)
 export * from './topicContext';
+export * from './faircoin';
 
 // Language tags for multilingual post content (BCP-47 content tags, base-subtag matching)
 export * from './language';

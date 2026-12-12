@@ -1461,7 +1461,12 @@
         "openPost": "পোস্ট খুলুন",
         "title": "\"আরও পড়ুন\" ট্যাপ করলে"
       },
-      "title": "চেহারা"
+      "title": "চেহারা",
+      "rail": {
+        "title": "সাইডবার",
+        "faircoinPrice": "FairCoin-এর দাম",
+        "faircoinPriceDescription": "চওড়া স্ক্রিনে টাইমলাইনের পাশে FAIR-এর দাম দেখান।"
+      }
     },
     "account": {
       "exportData": "আপনার ডেটা এক্সপোর্ট করুন",
@@ -4872,5 +4877,13 @@
     "title": "চ্যাট",
     "signIn": "চ্যাট ব্যবহার করতে সাইন ইন করুন",
     "signInDesc": "Mention ও Allo-তে মানুষদের সঙ্গে আপনার চ্যাট, এন্ড-টু-এন্ড এনক্রিপ্টেড।"
+  },
+  "faircoin": {
+    "marketCap": "বাজার মূলধন {{amount}}",
+    "marketCapLabel": "বাজার মূলধন",
+    "supply": "প্রচলিত সরবরাহ",
+    "liquidity": "তারল্য",
+    "volume24h": "২৪ ঘণ্টার ভলিউম",
+    "source": "FairCoin এক্সপ্লোরার থেকে তথ্য"
   }
 }

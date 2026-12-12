@@ -18,3 +18,18 @@ test("only a query that is one cashtag names a symbol") {
   #expect(searchCashtagSymbol("FAIR")?.name == none)
   #expect(searchCashtagSymbol("$FAIR price")?.name == none)
 }
+
+test("FairCoin's cashtag wears ⊜, as its icon and its sign, and its page opens with its market") {
+  let fair = cashtagSymbol("$FAIR")
+  #expect(fair?.sign == "⊜")
+  #expect(fair?.icon != none)
+  #expect(fair?.market == true)
+}
+
+test("a known symbol's cashtag is its sign then the cashtag, both opening its page") {
+  let runs = linkifyRuns("Paid in $FAIR and $AAPL")
+  #expect(runs.count == 5)
+  #expect(runs[1] == LinkRun(text: "⊜\u{2009}", kind: "route", href: "/search/%24FAIR"))
+  #expect(runs[2] == LinkRun(text: "$FAIR", kind: "route", href: "/search/%24FAIR"))
+  #expect(runs[4] == LinkRun(text: "$AAPL", kind: "route", href: "/search/%24AAPL"))
+}

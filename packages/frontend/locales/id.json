@@ -1461,7 +1461,12 @@
         "openPost": "Buka postingan",
         "title": "Saat \"Baca selengkapnya\" diketuk"
       },
-      "title": "Tampilan"
+      "title": "Tampilan",
+      "rail": {
+        "title": "Bilah samping",
+        "faircoinPrice": "Harga FairCoin",
+        "faircoinPriceDescription": "Tampilkan harga FAIR di samping linimasa pada layar lebar."
+      }
     },
     "account": {
       "exportData": "Ekspor data Anda",
@@ -4872,5 +4877,13 @@
     "title": "Chat",
     "signIn": "Masuk untuk menggunakan Chat",
     "signInDesc": "Chat Anda dengan orang-orang di Mention dan Allo, terenkripsi end-to-end."
+  },
+  "faircoin": {
+    "marketCap": "Kapitalisasi pasar {{amount}}",
+    "marketCapLabel": "Kapitalisasi pasar",
+    "supply": "Pasokan beredar",
+    "liquidity": "Likuiditas",
+    "volume24h": "Volume 24 jam",
+    "source": "Data dari penjelajah FairCoin"
   }
 }

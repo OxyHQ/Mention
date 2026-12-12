@@ -1503,7 +1503,12 @@
         "openPost": "Открыть пост",
         "title": "По нажатию «Читать далее»"
       },
-      "title": "Внешний вид"
+      "title": "Внешний вид",
+      "rail": {
+        "title": "Боковая панель",
+        "faircoinPrice": "Курс FairCoin",
+        "faircoinPriceDescription": "Показывать курс FAIR рядом с лентой на широких экранах."
+      }
     },
     "account": {
       "exportData": "Экспорт данных",
@@ -4982,5 +4987,13 @@
     "title": "Чат",
     "signIn": "Войдите, чтобы пользоваться чатом",
     "signInDesc": "Ваши чаты с людьми в Mention и Allo со сквозным шифрованием."
+  },
+  "faircoin": {
+    "marketCap": "Капитализация {{amount}}",
+    "marketCapLabel": "Капитализация",
+    "supply": "В обращении",
+    "liquidity": "Ликвидность",
+    "volume24h": "Объём за 24 ч",
+    "source": "Данные из обозревателя FairCoin"
   }
 }

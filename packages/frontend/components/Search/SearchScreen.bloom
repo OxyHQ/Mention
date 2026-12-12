@@ -868,6 +868,8 @@ public struct SearchScreen: View {
         band()
       } else if row.kind == "topicContext" {
         TopicContextNotices(surface: .search, query: row.term, onOpen: onOpen, inset: true)
+      } else if row.kind == "cashtagMarket" {
+        FaircoinMarketHeader()
       } else if row.kind == "header" {
         if row.action == "clear" {
           sectionHeader(
@@ -1116,9 +1118,11 @@ public struct SearchScreen: View {
     // Above the results, scrolling with them; not asked while there is no query.
     if !committed.isEmpty {
       out.append(SearchRow(id: "topic-context", kind: "topicContext", term: committed))
-      // A cashtag the registry knows (`$FAIR`) is labelled by what it names: "FairCoin" over its results.
+      // A cashtag the registry knows (`$FAIR`) is labelled by what it names: "FairCoin" over its results, or, for a symbol whose
+      // market Mention serves, that market (`$FAIR`'s page: its price, change, supply and market data).
       if let symbol = searchCashtagSymbol(committed) {
-        out.append(SearchRow(id: "cashtag-\(symbol.symbol)", kind: "header", title: symbol.name))
+        let kind = symbol.market ? "cashtagMarket" : "header"
+        out.append(SearchRow(id: "cashtag-\(symbol.symbol)", kind: kind, title: symbol.name))
       }
     }
     out += suggestionRows(isIdle)

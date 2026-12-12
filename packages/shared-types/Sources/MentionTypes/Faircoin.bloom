@@ -1,0 +1,37 @@
+// Generated from `src/faircoin.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// `GET /api/faircoin/market`'s body.
+public struct FaircoinMarketResponse: Codable {
+    public var market: FaircoinMarket
+}
+
+/// FairCoin's market, as `GET /api/faircoin/market` answers it (`{ market }`): the `$FAIR` page's header and the
+/// right rail's price widget. Read by the backend from the FairCoin Explorer and kept a minute; a client never asks
+/// the Explorer.
+public struct FaircoinMarket: Codable {
+  /// The ticker, `FAIR`.
+    public var symbol: String
+  /// `FairCoin`.
+    public var name: String
+  /// One FAIR in each display currency an Oxy account can choose: USD always, EUR while the ECB's rate is fresh.
+    public var price: FaircoinPrice
+  /// The price's change over 24 hours, in percent (`-3.25` is 3.25 % down); `null` when the Explorer has none.
+    @jsNull public var change24h: Double?
+  /// US dollars. The Explorer's own, else the price times the circulating supply.
+    @jsNull public var marketCapUsd: Double?
+    @jsNull public var volume24hUsd: Double?
+    @jsNull public var liquidityUsd: Double?
+  /// Whole FAIR.
+    @jsNull public var circulatingSupply: Double?
+    @jsNull public var totalSupply: Double?
+    @jsNull public var blockHeight: Double?
+    @jsNull public var masternodeCount: Int?
+  /// When the Explorer last priced FAIR (ISO 8601).
+    public var updatedAt: String
+}
+
+/// One FAIR's price per display currency.
+public struct FaircoinPrice: Codable {
+    public var USD: Double
+    @jsNull public var EUR: Double?
+}

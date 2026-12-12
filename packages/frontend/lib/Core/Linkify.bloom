@@ -215,6 +215,10 @@ func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
     }
     let tag = linkSpan(chars, at + 1, end)
     let run = LinkRun(text: "$\(tag)", kind: "route", href: "/search/\(percentEncoded("$\(tag)"))")
+    // A symbol the registry knows by its sign (`$FAIR`'s ⊜) wears it before the cashtag, a thin space apart, opening the same page.
+    if let sign = cashtagSymbol(tag)?.sign {
+      return LinkMatch(end: end, runs: [LinkRun(text: "\(sign)\u{2009}", kind: "route", href: run.href), run])
+    }
     return LinkMatch(end: end, runs: [run])
   }
   if c == "@" {

@@ -40,6 +40,7 @@ const ROOTS = [
   'CustomFeedListResponse',
   'externalEmbedLabels',
   'EXTERNAL_EMBED_SOURCES',
+  'FaircoinMarketResponse',
   'FeedInterstitialSlot',
   'FeedPostSlice',
   'FeedType',
