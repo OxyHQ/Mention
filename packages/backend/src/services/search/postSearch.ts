@@ -109,7 +109,11 @@ function withinWindow(
  * cannot raise a syntax error on arbitrary input. The GIN-indexed
  * `search_vector` is what lets a rare word be found without a scan.
  */
-export function postTextMatchSql(textQuery: string | SQL, window: PostSearchWindow = {}): SQL {
+export function postTextMatchSql(
+  textQuery: string | SQL,
+  window: PostSearchWindow = {},
+  match?: SQL,
+): SQL {
   return exists(
     getDb()
       .select({ one: sql`1` })
@@ -119,6 +123,8 @@ export function postTextMatchSql(textQuery: string | SQL, window: PostSearchWind
           eq(postContentVariants.postId, posts.id),
           sql`${postContentVariants.searchVector} @@ ${typeof textQuery === 'string' ? sql`websearch_to_tsquery('english', ${textQuery})` : textQuery}`,
           ...withinWindow(postContentVariants.postCreatedAt, window),
+          // A recheck of the candidates the index found (a cashtag's: its facet or another alias).
+          ...(match ? [match] : []),
         ),
       ),
   ) as SQL;
@@ -154,12 +160,17 @@ export function postSearchWindowQuery(
   textQuery: string | SQL,
   window: PostSearchWindow,
   limit: number,
+  match?: SQL,
 ) {
   return db
     .select({ id: posts.id })
     .from(posts)
     .where(
-      and(where, ...withinWindow(posts.createdAt, window), postTextMatchSql(textQuery, window)),
+      and(
+        where,
+        ...withinWindow(posts.createdAt, window),
+        postTextMatchSql(textQuery, window, match),
+      ),
     )
     .orderBy(...chronoOrderBy())
     .limit(limit);
@@ -168,6 +179,8 @@ export function postSearchWindowQuery(
 /** The text half of a posts search. */
 export interface PostSearchText {
   query: string;
+  /** A recheck on each candidate rendition beside the text match (`postSearchText`: a cashtag's). */
+  match?: SQL;
   /**
    * The newest `created_at` the page may contain — the cursor's, when paging.
    * The windows reach back from here, so page two starts at page one's end
@@ -196,7 +209,14 @@ export async function findPostSearchPage(
 
     const ids: string[] = [];
     for (const window of postSearchWindows(text.newest ?? new Date())) {
-      const page = await postSearchWindowQuery(tx, where, parsedQuery, window, limit - ids.length);
+      const page = await postSearchWindowQuery(
+        tx,
+        where,
+        parsedQuery,
+        window,
+        limit - ids.length,
+        text.match,
+      );
       ids.push(...page.map((row) => row.id));
       if (ids.length >= limit) break;
     }
@@ -224,11 +244,11 @@ export function viewsOrderBy(): SQL[] {
 export async function findPostSearchPageByViews(
   where: SQL | undefined,
   limit: number,
-  text?: { query: string },
+  text?: { query: string; match?: SQL },
 ): Promise<PostRecord[]> {
   return getDb().transaction(async (tx) => {
     const parsedQuery = await applyPostSearchPlanner(tx, text?.query);
-    const matched = text ? and(where, postTextMatchSql(parsedQuery)) : where;
+    const matched = text ? and(where, postTextMatchSql(parsedQuery, {}, text.match)) : where;
     const page = await tx
       .select({ id: posts.id })
       .from(posts)

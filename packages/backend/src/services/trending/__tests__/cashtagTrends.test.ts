@@ -46,8 +46,12 @@ describe('cashtag trend terms', () => {
     );
   });
 
-  it('opens nothing on a word that is no alias', () => {
+  it('opens nothing on a word that is no alias: the bare word fair is never the cashtag', () => {
+    expect(extractTrendTerms({ text: "That's not fair" })).not.toContain('$fair');
     expect(extractTrendTerms({ text: 'That was not fair at all' })).not.toContain('$fair');
+    expect(
+      extractTrendTerms({ text: 'Off to the County Fair with Fair Trade coffee' }),
+    ).not.toContain('$fair');
     expect(extractTrendTerms({ text: 'FairCoins and US$FAIR' })).not.toContain('$fair');
   });
 });

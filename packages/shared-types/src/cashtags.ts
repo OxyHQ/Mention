@@ -148,8 +148,10 @@ export function cashtagForHashtag(tag: string): CashtagDefinition | undefined {
 }
 
 /**
- * The full-text search that finds a cashtag's posts under any alias, as one `websearch_to_tsquery`
- * input: each alias's word, without its sigil or sign, once (`fair or faircoin`).
+ * The full-text query that finds the candidates for a cashtag's posts under any alias, as one
+ * `websearch_to_tsquery` input: each alias's word, without its sigil or sign, once (`fair or
+ * faircoin`). It also finds the bare word (`not fair`): the backend's search rechecks each candidate
+ * for the stored cashtag facet or a written alias (`services/search/cashtagSearch.ts`).
  */
 export function cashtagSearchQuery(entry: CashtagDefinition): string {
   const words = entry.aliases

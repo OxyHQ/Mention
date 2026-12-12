@@ -8,7 +8,7 @@ import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
 import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
 import { findPostSearchPage, findPostSearchPageByViews } from '../services/search/postSearch';
-import { postSearchTextQuery } from '../services/search/cashtagSearch';
+import { postSearchText } from '../services/search/cashtagSearch';
 import {
   VideoSearchFilterError,
   decodeViewsCursor,
@@ -174,8 +174,7 @@ function parseSearchOperators(raw: string): ParsedOperators {
     remaining = remaining.replace(match[0], '');
   }
 
-  // A cashtag's alias alone (`#FairCoin`) is that cashtag's search: every alias's posts, in one query.
-  result.textQuery = postSearchTextQuery(remaining.replace(/\s+/g, ' ').trim());
+  result.textQuery = remaining.replace(/\s+/g, ' ').trim();
   return result;
 }
 
@@ -491,6 +490,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // Planned per search, not from a cached generic plan, and a text match is
       // read one time window at a time — the reasons, and the measurements, are
       // in `services/search/postSearch.ts`.
+      // A cashtag's alias alone (`#FairCoin`) is that cashtag's search: its posts under every alias, never the bare word.
+      const searchText = operators.textQuery ? postSearchText(operators.textQuery) : undefined;
       const fetchAfter = (last: SearchRow | undefined, size: number) => {
         if (byViews) {
           const viewsAnchor = last
@@ -499,16 +500,14 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           return findPostSearchPageByViews(
             and(...conditions, ...(viewsAnchor ? [viewsKeyset(viewsAnchor)] : [])),
             size,
-            operators.textQuery ? { query: operators.textQuery } : undefined,
+            searchText,
           );
         }
         const anchor = last ?? requestCursor;
         return findPostSearchPage(
           and(...conditions, ...(anchor ? [chronoKeyset(posts, anchor)] : [])),
           size,
-          operators.textQuery
-            ? { query: operators.textQuery, newest: anchor?.createdAt }
-            : undefined,
+          searchText ? { ...searchText, newest: anchor?.createdAt } : undefined,
         );
       };
 
