@@ -19,7 +19,7 @@
 
 import type { PostEngagementListKind } from '@mention/shared-types';
 import { normalizeFederatedAcct } from '@mention/shared-types/federation';
-import { normalizeInlineText } from '@oxy.so/core';
+import { cleanDisplayName } from '@oxy.so/core';
 import { atprotoIdentityHandle } from '@oxy.so/federation';
 import { asRecord } from '../activitypub/helpers';
 import { getMastodonJson, mastodonApiSupport } from '../activitypub/mastodonPublicStatuses';
@@ -43,10 +43,7 @@ const MAX_KEY_LENGTH = 300;
 const MAX_HANDLE_LENGTH = 320;
 const MAX_NAME_LENGTH = 80;
 const MAX_AVATAR_URL_LENGTH = 300;
-
-/** Marks and overrides that reorder the text around them. */
-const BIDI_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-/** What no account handle holds: controls, zero-width characters and the above. */
+/** What no account handle holds: controls, zero-width and bidi characters. */
 const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}]/u;
 
 const FXTWITTER_API = 'https://api.fxtwitter.com/2/status';
@@ -119,11 +116,15 @@ export function isOriginCursor(source: OriginTarget['source'], cursor: string): 
   return source === 'activitypub' ? /^\d{1,30}$/.test(cursor) : /^[\x21-\x7e]{1,512}$/.test(cursor);
 }
 
-/** A one-line display name that cannot reorder what is drawn around it. */
+/**
+ * The name the original network gives a person Oxy does not know yet, cleaned by Oxy's own rule
+ * for a synced name (`cleanDisplayName`: no emoji, symbols, digits, invisible or bidi characters,
+ * fancy-font letters made plain), so it reads as the name Oxy would store for them. Nothing real
+ * left: undefined, and the list shows the handle.
+ */
 function nameOf(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const visible = normalizeInlineText(value.replace(BIDI_CONTROLS, ''));
-  const name = Array.from(visible).slice(0, MAX_NAME_LENGTH).join('').trim();
+  const name = Array.from(cleanDisplayName(value)).slice(0, MAX_NAME_LENGTH).join('').trim();
   return name || undefined;
 }
 

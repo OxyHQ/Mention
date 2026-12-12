@@ -327,6 +327,25 @@ describe('what an origin may put in a name', () => {
     });
   });
 
+  it('is cleaned by Oxy’s rule for a synced name, and none is left when nothing real is', async () => {
+    server(() =>
+      answer(200, [
+        account('benroyce@two.example', {
+          display_name: '⏩︎VOTE⏪︎ ᶜʸⁿⁱᶜⁱˢᵐ⁼ᵃᶜᶜᵉᵖᵗᵃⁿᶜᵉ (Ben Royce)',
+        }),
+        account('fire@two.example', { display_name: '🔥🔥 2024' }),
+      ]),
+    );
+    const page = await fetchOriginPeople(status('clean.example'), 'likes');
+    expect(page).toMatchObject({
+      people: [
+        { handle: 'benroyce@two.example', displayName: 'VOTE cynicism acceptance Ben Royce' },
+        { handle: 'fire@two.example' },
+      ],
+    });
+    expect(page.kind === 'ok' && page.people[1].displayName).toBeUndefined();
+  });
+
   it('leaves out a handle that hides characters', async () => {
     server(() => answer(200, [account(`eve${RLO}@two.example`), account('ok@two.example')]));
     await expect(fetchOriginPeople(status('handles.example'), 'likes')).resolves.toMatchObject({
