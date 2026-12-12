@@ -1,10 +1,11 @@
 // `$FAIR`'s page: the cashtag's search opens with FairCoin's market above the posts that mention it. ⊜, the name and the ticker; the
 // price in the reader's display currency and its 24 h change; the market cap, the circulating supply, the liquidity and the 24 h
-// volume (a dash while the Explorer has none); and where the numbers come from. Read from Mention's API (`GET /faircoin/market`, the server reads
-// the Explorer and keeps it a minute) now and every minute while shown. Until the first answer a skeleton of the same lines holds
-// every line's place, so nothing moves when it lands; with no answer the header keeps its name and drops the numbers.
+// volume (a dash while the Explorer has none); and where the numbers come from. Live while shown (`FaircoinLive`: the server's
+// `faircoin:updated`, no polling) and painted from the last market read; only before the first read ever does a skeleton of the
+// same lines hold every line's place, so nothing moves when it lands; with no market the header keeps its name and drops the numbers.
 
 import Core
+import LiveUpdates
 import MentionTypes
 import OxyAccountCenter
 import OxyHost
@@ -12,6 +13,35 @@ import Session
 
 /// The skeleton's lines: the price's and a figure's widths.
 private let headerTokens = defineTokens({ space: { priceLine: 140, figureLine: 72 } })
+
+/// FAIR's price. When a new one lands it dims a little and back, inked the way it moved (green up, red down) meanwhile: a live
+/// change said without moving a box. The first price drawn does not.
+struct FaircoinPriceText: View {
+  let text: String
+  let direction: Int
+  /// The page's 24/32 rather than the widget's large.
+  var large: Bool = false
+  @State private var drawn = ""
+  @State private var moved = false
+
+  var body: some View {
+    Group {
+      if large {
+        Text(text).font("2xl").leading("32px").weight(.bold).foreground(moved ? (direction < 0 ? .error : .success) : .foreground).opacity(moved ? "70" : .opaque).animation(.fade, moved)
+      } else {
+        Text(text).font(.lg).weight(.bold).foreground(moved ? (direction < 0 ? .error : .success) : .foreground).opacity(moved ? "70" : .opaque).animation(.fade, moved)
+      }
+    }
+    .task(id: text) {
+      let first = drawn.isEmpty
+      drawn = text
+      if first || direction == 0 { return }
+      moved = true
+      do { try await sleep(for: .milliseconds(1200)) } catch {}
+      moved = false
+    }
+  }
+}
 
 /// One figure under the price: what it is, muted, over its value.
 private struct FaircoinFigure: View {
@@ -36,11 +66,10 @@ public struct FaircoinMarketHeader: View {
   let symbol: CashtagSymbol
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
-  @State private var market: FaircoinMarket? = none
-  @State private var failed = false
+  private let live = FaircoinLive.shared
 
   func figure(_ label: String, _ value: String?) -> View {
-    FaircoinFigure(label: label, value: market == none ? none : value ?? "—")
+    FaircoinFigure(label: label, value: live.market == none ? none : value ?? "—")
   }
 
   var body: some View {
@@ -53,11 +82,11 @@ public struct FaircoinMarketHeader: View {
         }
       }
       .align(.center)
-      if !(failed && market == none) {
+      if !(live.failed && live.market == none) {
         HStack(spacing: .sm) {
-          if let current = market {
+          if let current = live.market {
             let currency = faircoinPriceCurrency(current, display: displayCurrency(session.account.user))
-            Text(faircoinPriceText(current, currency: currency, locale: locale.identifier)).font("2xl").leading("32px").weight(.bold)
+            FaircoinPriceText(text: faircoinPriceText(current, currency: currency, locale: locale.identifier), direction: live.direction, large: true)
             if let change = faircoinChangeText(current, locale: locale.identifier) {
               Text(change).font(.md).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
             }
@@ -69,19 +98,19 @@ public struct FaircoinMarketHeader: View {
         HStack(spacing: .md) {
           figure(
             String(localized: "faircoin.marketCapLabel", defaultValue: "Market cap"),
-            faircoinUsdText(market?.marketCapUsd, locale: locale.identifier),
+            faircoinUsdText(live.market?.marketCapUsd, locale: locale.identifier),
           )
           figure(
             String(localized: "faircoin.supply", defaultValue: "Circulating supply"),
-            faircoinAmountText(market?.circulatingSupply, locale: locale.identifier),
+            faircoinAmountText(live.market?.circulatingSupply, locale: locale.identifier),
           )
           figure(
             String(localized: "faircoin.liquidity", defaultValue: "Liquidity"),
-            faircoinUsdText(market?.liquidityUsd, locale: locale.identifier),
+            faircoinUsdText(live.market?.liquidityUsd, locale: locale.identifier),
           )
           figure(
             String(localized: "faircoin.volume24h", defaultValue: "24h volume"),
-            faircoinUsdText(market?.volume24hUsd, locale: locale.identifier),
+            faircoinUsdText(live.market?.volume24hUsd, locale: locale.identifier),
           )
         }
         Text(String(localized: "faircoin.source", defaultValue: "Data from the FairCoin Explorer")).font(.xs).foreground(.muted)
@@ -90,17 +119,11 @@ public struct FaircoinMarketHeader: View {
     .padding(.horizontal, .md)
     .padding(.vertical, .md)
     .border(.border, .thin, .bottom)
+    // Live while shown: the market read now and again on each `faircoin:updated`; nothing listens or reads once it is gone.
     .task {
-      while true {
-        do {
-          market = try await fetchFaircoinMarket(session.sharedClient(language: locale.identifier))
-          failed = false
-        } catch {
-          if isCancelled(error) { return }
-          failed = true
-        }
-        do { try await sleep(for: faircoinMarketRefresh) } catch { return }
-      }
+      let stop = live.watch()
+      defer { stop() }
+      await Task.cancellation
     }
   }
 }

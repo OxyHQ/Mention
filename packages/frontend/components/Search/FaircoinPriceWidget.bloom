@@ -1,11 +1,12 @@
 // The right rail's FairCoin price (off until the reader turns it on in Settings, Appearance; the rail loads it lazily, so a first load
 // never carries it): FAIR's price in the reader's
-// display currency, its 24 h change and its market cap, on the rail's widget card with ⊜ at the title's end. Read from Mention's
-// API (`GET /faircoin/market`, the server reads the Explorer) now and every minute while shown; a skeleton of the same lines holds
-// its place until the first answer, and with no answer it draws nothing. A press opens `$FAIR`'s page, where a cashtag opens.
+// display currency, its 24 h change and its market cap, on the rail's widget card with ⊜ at the title's end. Live while shown
+// (`FaircoinLive`: the server's `faircoin:updated`, no polling), painted from the last market read; a skeleton of the same lines
+// holds its place only before the first read ever, and with no market it draws nothing. A press opens `$FAIR`'s page.
 
 import Cards
 import Core
+import LiveUpdates
 import MentionTypes
 import OxyAccountCenter
 import OxyHost
@@ -19,23 +20,22 @@ public struct FaircoinPriceWidget: View {
   var divider: Bool = false
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
-  @State private var market: FaircoinMarket? = none
-  @State private var failed = false
+  private let live = FaircoinLive.shared
 
   var body: some View {
     // The registry's FairCoin (`$FAIR`): its name and icon.
     let symbol = cashtagSymbols.first(where: { $0.market })
     Group {
-      if let symbol, !(failed && market == none) {
+      if let symbol, !(live.failed && live.market == none) {
         BaseWidget(
           title: symbol.name,
           icon: Icon(symbol.icon ?? .faircoin).size(.sm).foreground(.foreground),
           divider: divider,
           content: VStack(spacing: .xs) {
-            if let current = market {
+            if let current = live.market {
               let currency = faircoinPriceCurrency(current, display: displayCurrency(session.account.user))
               HStack(spacing: .sm) {
-                Text(faircoinPriceText(current, currency: currency, locale: locale.identifier)).font(.lg).weight(.bold)
+                FaircoinPriceText(text: faircoinPriceText(current, currency: currency, locale: locale.identifier), direction: live.direction)
                 if let change = faircoinChangeText(current, locale: locale.identifier) {
                   Text(change).font(.sm).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
                 }
@@ -58,17 +58,11 @@ public struct FaircoinPriceWidget: View {
         .cursor(.pointer)
       }
     }
+    // Live while shown: the market read now and again on each `faircoin:updated`; nothing listens or reads once it is gone.
     .task {
-      while true {
-        do {
-          market = try await fetchFaircoinMarket(session.sharedClient(language: locale.identifier))
-          failed = false
-        } catch {
-          if isCancelled(error) { return }
-          failed = true
-        }
-        do { try await sleep(for: faircoinMarketRefresh) } catch { return }
-      }
+      let stop = live.watch()
+      defer { stop() }
+      await Task.cancellation
     }
   }
 }

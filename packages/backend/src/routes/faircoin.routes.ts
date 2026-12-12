@@ -18,7 +18,10 @@ export function createFaircoinRouter({
   const router = Router();
   if (config.runtime.isProduction) router.use(feedIPRateLimiter);
 
-  /** GET /api/faircoin/market: the price (USD, EUR when the ECB's rate is fresh), 24 h change, supply and market data. */
+  /**
+   * GET /api/faircoin/market: the price (USD, EUR when the ECB's rate is fresh), 24 h change, supply and market data.
+   * `?at=<updatedAt>` (a `faircoin:updated` notice's time) is read by nobody here: it makes the address new at the edge.
+   */
   router.get('/market', async (_req, res) => {
     const current = await market.read();
     if (!current) {

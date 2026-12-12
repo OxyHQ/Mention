@@ -1,4 +1,5 @@
 import {
+  type FaircoinUpdatedPayload,
   PUBLIC_REALTIME_EVENTS,
   PUBLIC_REALTIME_NAMESPACE,
   type TrendsUpdatedPayload,
@@ -23,4 +24,16 @@ export const emitTrendsUpdated = (calculatedAt: string): void => {
   getRuntimeSocketServer()
     ?.of(PUBLIC_REALTIME_NAMESPACE)
     .emit(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, payload);
+};
+
+/**
+ * Broadcast that FairCoin's market changed on the PUBLIC namespace: a notice with
+ * the market's time, never the market (the namespace's admission rule). A client
+ * showing it reads `GET /faircoin/market?at=<updatedAt>` again.
+ */
+export const emitFaircoinUpdated = (updatedAt: string): void => {
+  const payload: FaircoinUpdatedPayload = { updatedAt };
+  getRuntimeSocketServer()
+    ?.of(PUBLIC_REALTIME_NAMESPACE)
+    .emit(PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED, payload);
 };

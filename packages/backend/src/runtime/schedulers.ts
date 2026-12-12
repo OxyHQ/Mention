@@ -34,6 +34,14 @@ export function startSchedulers(): void {
     logger.warn('Failed to initialize trending service', error);
   }
 
+  // FairCoin's market (45-s interval): the one Explorer reader, and the `faircoin:updated` notice.
+  try {
+    const { faircoinMarketWatcher } = require('../services/faircoin/faircoinMarketWatcher');
+    faircoinMarketWatcher.start();
+  } catch (error) {
+    logger.warn('Failed to start the FairCoin market watcher', error);
+  }
+
   // Explore warm-up (4-min interval): keeps the day of posts Explore scores in the
   // database cache so a cold anonymous build is seconds, not a full disk read.
   try {
@@ -264,6 +272,13 @@ export async function stopSchedulers(): Promise<void> {
     trendingService.cleanup();
   } catch (error) {
     logger.warn('Failed to stop trending service', error);
+  }
+
+  try {
+    const { faircoinMarketWatcher } = require('../services/faircoin/faircoinMarketWatcher');
+    faircoinMarketWatcher.stop();
+  } catch (error) {
+    logger.warn('Failed to stop the FairCoin market watcher', error);
   }
 
   try {
