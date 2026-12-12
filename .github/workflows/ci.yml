@@ -697,12 +697,169 @@ jobs:
   # backend suite actually ran. Nothing about the judgement changed: same
   # refusal of a missing or extra shard, same merge, same floors, same gate.
   #
+  # The web app as production builds it (deploy-web.yml's build, without the upload): it checks, passes its tests and
+  # builds, and every first load stays within its budget (deploy/web/check-first-load.mjs). Here so an over-budget change
+  # cannot merge: run only in the deploy, one merged and then blocked every release of mention.org (#2760). The repositories
+  # `packages/frontend/bloom.json` reads by path are laid out as the owner's tree at the head of their lines, as the deploy
+  # does. Steps are gated by the frontend's scope (ci-scope.sh), so the check stays `success` when nothing reaches the app.
+  web-first-load:
+    name: Web app builds within its first-load budget
+    needs: provenance
+    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      # deploy-web.yml's: the compiler's toolchain, Allo's chat engine's, and each repository's line.
+      RUST_TOOLCHAIN: 1.99.0
+      ALLO_ENGINE_TOOLCHAIN: 1.100.1
+      BLOOM_REF: main
+      OXY_REF: main
+      GEMIES_REF: bloom
+      ALLO_REF: main
+      CLARITY_REF: main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: Mention/.worktrees/app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide whether the web app must be built
+        id: scope
+        working-directory: Mention/.worktrees/app
+        env:
+          CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
+        run: bash .github/scripts/ci-scope.sh frontend
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.scope.outputs.run == 'true'
+        with:
+          repository: OxyHQ/Bloom
+          ref: ${{ env.BLOOM_REF }}
+          path: Bloom
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.scope.outputs.run == 'true'
+        with:
+          repository: OxyHQ/oxy
+          ref: ${{ env.OXY_REF }}
+          path: oxy
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.scope.outputs.run == 'true'
+        with:
+          repository: OxyHQ/Gemies
+          ref: ${{ env.GEMIES_REF }}
+          path: Gemies
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.scope.outputs.run == 'true'
+        with:
+          repository: OxyHQ/Allo
+          ref: ${{ env.ALLO_REF }}
+          path: Allo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.scope.outputs.run == 'true'
+        with:
+          repository: OxyHQ/Clarity
+          ref: ${{ env.CLARITY_REF }}
+          path: Clarity
+          persist-credentials: false
+      - name: Lay out the owner's tree
+        id: sources
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          ln -s ../../oxy Mention/.worktrees/oxy
+          echo "bloom=$(git -C Bloom rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: steps.scope.outputs.run == 'true'
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # The compiler of this Bloom commit, under deploy-web.yml's and android-kotlin-bloom.yml's cache key; a hit skips cargo.
+      - name: Restore the compiler of this Bloom commit
+        id: bloom-bin
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      - name: Restore cargo's cache
+        if: steps.scope.outputs.run == 'true' && steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Bloom/target
+          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
+          restore-keys: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+      - name: Build the Bloom compiler from source
+        if: steps.scope.outputs.run == 'true' && steps.bloom-bin.outputs.cache-hit != 'true'
+        working-directory: Bloom
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build -p bloomc --bins --locked --release
+          mkdir -p "$RUNNER_TEMP/bloom-bin"
+          install -m 755 target/release/bloom target/release/bloomc "$RUNNER_TEMP/bloom-bin/"
+      - name: Put the compiler on PATH
+        if: steps.scope.outputs.run == 'true'
+        run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+      # Allo's chat engine as wasm, which the web build bundles (a chunk of its own, never in a first load).
+      - name: Restore the chat engine's cargo cache
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Allo/packages/engine/target
+          key: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-${{ hashFiles('Allo/packages/engine/Cargo.lock') }}
+          restore-keys: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-
+      - name: Build Allo's chat engine for the web
+        if: steps.scope.outputs.run == 'true'
+        working-directory: Allo/packages/engine
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$ALLO_ENGINE_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          RUSTUP_TOOLCHAIN="$ALLO_ENGINE_TOOLCHAIN" ./scripts/build-wasm.sh
+          test -s bloom/bindings/AlloEngineWeb/web/allo_engine_wasm.js
+      - name: Check the app for the web
+        if: steps.scope.outputs.run == 'true'
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bloom check --platform web
+      - name: Test the app
+        if: steps.scope.outputs.run == 'true'
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bloom test
+      # deploy/web/build.sh ends with check-first-load.mjs: a first load over its budget fails here.
+      - name: Build the web app within its first-load budgets
+        if: steps.scope.outputs.run == 'true'
+        working-directory: Mention/.worktrees/app
+        env:
+          BLOOM_CMD: bloom
+        run: deploy/web/build.sh
+
   # `if: always()` so this still runs — and still fails — when something above
   # it failed or was cancelled.
   ci-complete:
     name: CI complete
     needs:
-      [provenance, quality, quality-rescue, tests, tests-rescue, backend-test, backend-test-rescue]
+      [
+        provenance,
+        quality,
+        quality-rescue,
+        tests,
+        tests-rescue,
+        backend-test,
+        backend-test-rescue,
+        web-first-load,
+      ]
     if: always()
     # Hosted: the required check must never wait on Seldon.
     runs-on: ubuntu-latest
@@ -932,6 +1089,13 @@ jobs:
               failures+=("$job did not pass: $result")
             fi
           done
+          # The web app's build and first-load budgets (no Seldon rescue): as the heavy jobs, skipped only on a queue-verified push.
+          web="$(jq -r '."web-first-load".result' <<<"$RESULTS")"
+          if [ "$verified" = true ]; then
+            [ "$web" = skipped ] || failures+=("web-first-load ran on a queue-verified push: $web")
+          elif [ "$web" != success ]; then
+            failures+=("web-first-load did not pass: $web")
+          fi
           if [ "$verified" = true ]; then
             echo "::notice::${GITHUB_SHA} passed CI complete in the merge queue on this exact tree; the heavy jobs were not re-run."
           fi
