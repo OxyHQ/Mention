@@ -35,25 +35,10 @@
     "noReports": "পর্যালোচনার জন্য নতুন কনটেন্ট রিপোর্ট এখানে দেখা যাবে।"
   },
   "plus": {
-    "settings": {
-      "cancel": "সাবস্ক্রিপশন বাতিল করুন",
-      "renews": "{{date}} তারিখে নবায়ন হবে",
-      "canceled": "বাতিলের সময় নির্ধারিত হয়েছে। Plus শেষ হবে {{date}} তারিখে।",
-      "status": "পেমেন্ট পরীক্ষা করুন।",
-      "noSubscription": "কোনো স্বতন্ত্র Plus সাবস্ক্রিপশন নেই।",
-      "loadFailed": "Plus সাবস্ক্রিপশন লোড করা যায়নি।",
-      "cancelFailed": "সাবস্ক্রিপশন বাতিল করা যায়নি। আবার চেষ্টা করুন।",
-      "withdraw": "এখানে চুক্তি থেকে প্রত্যাহার করুন",
-      "confirmWithdrawal": "প্রত্যাহার নিশ্চিত করুন",
-      "withdrawalReceived": "প্রত্যাহারের অনুরোধ পেয়েছি। প্রাপ্তিস্বীকারের জন্য আপনার ইমেইল দেখুন।",
-      "withdrawalFailed": "প্রত্যাহারের অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।",
-      "firstRenewal": "আজ সাবস্ক্রাইব করলে প্রথম নবায়ন: {{date}}"
-    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
-      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -193,7 +178,6 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
-        "hint": "আপনি Peable-এর সুরক্ষিত পেমেন্ট পেজে কার্ডের তথ্য দেবেন।",
         "open": "কার্ডে পেমেন্টে এগিয়ে যান"
       },
       "taxPending": "Calculated at checkout",
@@ -248,47 +232,18 @@
           "failure": "পেমেন্ট সম্পন্ন করা যায়নি",
           "expired": "এই পেমেন্ট অনুরোধের মেয়াদ শেষ"
         }
-      },
-      "cancelAnytime": "{{settings}} → Plus-এ গিয়ে যেকোনো সময় বাতিল করুন"
+      }
     },
     "payment": {
       "displayEstimate": "{{estimate}} · USD-তে চার্জ করা হবে।",
-      "cadenceLabel": "বিলিং সময়কাল",
-      "cadenceMonth": "মাসিক",
-      "cadenceYear": "বার্ষিক · ২০% সাশ্রয়",
-      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
-      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
-      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
-      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
-      "rateLimited": "এই মুহূর্তে পেমেন্টে অনেক চাপ রয়েছে। একটু অপেক্ষা করুন, তারপর একই চেকআউট আবার চেষ্টা করতে চালিয়ে যান।",
-      "providerUnavailable": "পেমেন্ট প্রদানকারী সাময়িকভাবে অনুপলব্ধ। একই চেকআউট চালিয়ে যেতে কিছুক্ষণ পরে আবার চেষ্টা করুন।",
-      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
-      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
-      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
-      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
-      "signIn": "Sign in to continue",
-      "continue": "Continue to payment",
-      "checkStatus": "Check payment status",
-      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
-      "included": "You already have Mention Plus.",
-      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
-      "yearlyPrice": "{{price}} / year, tax included",
-      "annexD": "পরিশিষ্ট D (Oxy One)",
-      "termsLink": "শর্তাবলি",
-      "immediateStart": "আমি {{terms}} মেনে নিচ্ছি এবং এখনই শুরু করতে চাই; ১৪ দিনের মধ্যে চুক্তি থেকে সরে এলে অব্যবহৃত অংশের মূল্য ফেরত পাব।",
-      "taxInclusiveSuffix": {
-        "month": "/ মাস, করসহ",
-        "year": "/ বছর, করসহ"
-      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
-      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -303,17 +258,10 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
-      "cadenceYearShort": "Annual",
-      "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "পেমেন্ট খুলুন",
-      "billingCountry": "বিলিং দেশ",
-      "billingCountryChoose": "একটি দেশ নির্বাচন করুন",
-      "unavailableInCountry": "আমরা এখনো যুক্তরাজ্যে বিক্রি করতে পারি না। যুক্তরাজ্যে আমাদের কর নিবন্ধন সম্পন্ন হলেই আমরা এটি চালু করব।"
+      "openCheckout": "পেমেন্ট খুলুন"
     },
     "freeBenefitSocial": "পুরো ফেডিভার্সে পোস্ট করুন, ফলো করুন ও কথা বলুন",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
-    "exploreOxyOne": "Oxy One দেখুন",
-    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",

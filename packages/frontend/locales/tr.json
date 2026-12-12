@@ -35,25 +35,10 @@
     "noReports": "Yeni içerik bildirimleri incelenmek üzere burada görünür."
   },
   "plus": {
-    "settings": {
-      "cancel": "Aboneliği iptal et",
-      "renews": "Yenileme tarihi: {{date}}",
-      "canceled": "İptal planlandı. Plus {{date}} tarihinde sona erecek.",
-      "status": "Ödemenizi kontrol edin.",
-      "noSubscription": "Bağımsız bir Plus aboneliğiniz yok.",
-      "loadFailed": "Plus aboneliğiniz yüklenemedi.",
-      "cancelFailed": "Aboneliğiniz iptal edilemedi. Tekrar deneyin.",
-      "withdraw": "Sözleşmeden burada cayın",
-      "confirmWithdrawal": "Caymayı onayla",
-      "withdrawalReceived": "Cayma bildirimi alındı. Alındı onayı için e-postanızı kontrol edin.",
-      "withdrawalFailed": "Cayma bildirimi gönderilemedi. Tekrar deneyin.",
-      "firstRenewal": "Bugün abone olursanız ilk yenileme: {{date}}"
-    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
-      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -193,7 +178,6 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
-        "hint": "Kartını Peable'ın güvenli ödeme sayfasında gireceksin.",
         "open": "Kartla ödemeye devam et"
       },
       "taxPending": "Calculated at checkout",
@@ -248,47 +232,18 @@
           "failure": "Ödeme tamamlanamadı",
           "expired": "Bu ödeme isteğinin süresi doldu"
         }
-      },
-      "cancelAnytime": "İstediğin zaman {{settings}} → Plus bölümünden iptal edebilirsin"
+      }
     },
     "payment": {
       "displayEstimate": "{{estimate}} · USD olarak tahsil edilir.",
-      "cadenceLabel": "Fatura dönemi",
-      "cadenceMonth": "Aylık",
-      "cadenceYear": "Yıllık · %20 tasarruf",
-      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
-      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
-      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
-      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
-      "rateLimited": "Ödemeler şu anda çok yoğun. Biraz bekleyin, ardından aynı ödemeyi yeniden denemek için devam edin.",
-      "providerUnavailable": "Ödeme sağlayıcısı geçici olarak kullanılamıyor. Aynı ödemeye devam etmek için birkaç dakika sonra yeniden deneyin.",
-      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
-      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
-      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
-      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
-      "signIn": "Sign in to continue",
-      "continue": "Continue to payment",
-      "checkStatus": "Check payment status",
-      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
-      "included": "You already have Mention Plus.",
-      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
-      "yearlyPrice": "{{price}} / year, tax included",
-      "annexD": "Ek D (Oxy One)",
-      "termsLink": "Koşulları",
-      "immediateStart": "{{terms}} kabul ediyorum ve hemen başlamak istiyorum; 14 gün içinde cayarsam kullanılmayan kısmın bedelini geri alırım.",
-      "taxInclusiveSuffix": {
-        "month": "/ ay, vergiler dahil",
-        "year": "/ yıl, vergiler dahil"
-      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
-      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -303,17 +258,10 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
-      "cadenceYearShort": "Annual",
-      "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "Ödemeyi aç",
-      "billingCountry": "Fatura ülkesi",
-      "billingCountryChoose": "Ülke seçin",
-      "unavailableInCountry": "Henüz Birleşik Krallık'ta satış yapamıyoruz. İngiltere vergi kayıt işlemlerimiz tamamlandığında açacağız."
+      "openCheckout": "Ödemeyi aç"
     },
     "freeBenefitSocial": "Fediverse genelinde paylaş, takip et ve sohbet et",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
-    "exploreOxyOne": "Oxy One’ı keşfet",
-    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",

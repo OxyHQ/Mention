@@ -35,25 +35,10 @@
     "noReports": "新的内容举报会显示在这里，供你审核。"
   },
   "plus": {
-    "settings": {
-      "cancel": "取消订阅",
-      "renews": "将于 {{date}} 续订",
-      "canceled": "已安排取消。Plus 将于 {{date}} 到期。",
-      "status": "请检查付款。",
-      "noSubscription": "没有独立的 Plus 订阅。",
-      "loadFailed": "无法加载你的 Plus 订阅。",
-      "cancelFailed": "无法取消订阅。请重试。",
-      "withdraw": "在此撤回合同",
-      "confirmWithdrawal": "确认撤回",
-      "withdrawalReceived": "已收到撤回申请。请查收确认邮件。",
-      "withdrawalFailed": "无法提交撤回申请。请重试。",
-      "firstRenewal": "今天订阅的首次续订日期：{{date}}"
-    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
-      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -193,7 +178,6 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
-        "hint": "你将在 Peable 的安全付款页面输入银行卡。",
         "open": "继续用银行卡付款"
       },
       "taxPending": "Calculated at checkout",
@@ -248,47 +232,18 @@
           "failure": "无法完成付款",
           "expired": "此付款请求已过期"
         }
-      },
-      "cancelAnytime": "可随时在 {{settings}} → Plus 中取消"
+      }
     },
     "payment": {
       "displayEstimate": "{{estimate}} · 以美元收费。",
-      "cadenceLabel": "计费周期",
-      "cadenceMonth": "每月",
-      "cadenceYear": "每年 · 省 20%",
-      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
-      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
-      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
-      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
-      "rateLimited": "目前支付请求较多。请稍候，然后再次继续以重试同一笔结账。",
-      "providerUnavailable": "支付服务商暂时不可用。请稍后重试，以继续同一笔结账。",
-      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
-      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
-      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
-      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
-      "signIn": "Sign in to continue",
-      "continue": "Continue to payment",
-      "checkStatus": "Check payment status",
-      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
-      "included": "You already have Mention Plus.",
-      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
-      "yearlyPrice": "{{price}} / year, tax included",
-      "annexD": "附件 D（Oxy One）",
-      "termsLink": "条款",
-      "immediateStart": "我接受{{terms}}并希望立即开始使用；如果我在14天内撤回合同，将获得未使用部分的退款。",
-      "taxInclusiveSuffix": {
-        "month": "/ 月，含税",
-        "year": "/ 年，含税"
-      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
-      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -303,17 +258,10 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
-      "cadenceYearShort": "Annual",
-      "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "打开付款页面",
-      "billingCountry": "账单国家",
-      "billingCountryChoose": "选择国家",
-      "unavailableInCountry": "我们暂时无法在英国销售。我们的英国税务登记完成后将立即开放。"
+      "openCheckout": "打开付款页面"
     },
     "freeBenefitSocial": "在整个联邦宇宙中发帖、关注和交流",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
-    "exploreOxyOne": "了解 Oxy One",
-    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",

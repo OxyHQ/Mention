@@ -387,10 +387,7 @@ struct GoldCheckSettings: View {
     if let response = try? await session.client(language: "").send(badge.method, badge.path) {
       enabled = reputationCheckEnabled(try? response.json())
     }
-    let access = plusAccessRequest(id)
-    if let response = try? await session.oxyClient(language: "").send(access.method, access.path) {
-      hasPlus = plusAccessGranted(try? response.json(), accountId: id) == true
-    }
+    hasPlus = await readPlusAccess(MENTION_PLUS, session.account, accountId: id)
   }
 
   func setGold(_ on: Bool) {

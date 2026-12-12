@@ -35,25 +35,10 @@
     "noReports": "New content reports will appear here for review."
   },
   "plus": {
-    "settings": {
-      "cancel": "Cancel subscription",
-      "renews": "Renews on {{date}}",
-      "canceled": "Cancellation scheduled. Plus ends on {{date}}.",
-      "status": "Payment needs attention.",
-      "noSubscription": "No standalone Plus subscription.",
-      "loadFailed": "Could not load your Plus subscription.",
-      "cancelFailed": "Could not cancel your subscription. Try again.",
-      "withdraw": "Withdraw from contract here",
-      "confirmWithdrawal": "Confirm withdrawal",
-      "withdrawalReceived": "Withdrawal received. Check your email for the acknowledgement.",
-      "withdrawalFailed": "Could not submit your withdrawal. Try again.",
-      "firstRenewal": "First renewal if you subscribe today: {{date}}"
-    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
-      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -193,7 +178,6 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
-        "hint": "You'll enter your card on Peable's secure checkout page.",
         "open": "Continue to card payment"
       },
       "taxPending": "Calculated at checkout",
@@ -248,50 +232,18 @@
           "failure": "The payment could not be completed",
           "expired": "This payment request has expired"
         }
-      },
-      "cancelAnytime": "Cancel anytime in {{settings}} → Plus"
+      }
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Charged in USD.",
-      "cadenceLabel": "Billing period",
-      "cadenceMonth": "Monthly",
-      "cadenceYear": "Annual · save 20%",
-      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
-      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
-      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
-      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
-      "rateLimited": "Payments are busy right now. Wait a moment, then continue again to retry the same checkout.",
-      "providerUnavailable": "The payment provider is temporarily unavailable. Try again in a few moments to continue the same checkout.",
-      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
-      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
-      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
-      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
-      "signIn": "Sign in to continue",
-      "continue": "Continue to payment",
-      "checkStatus": "Check payment status",
-      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
-      "included": "You already have Mention Plus.",
-      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
-      "yearlyPrice": "{{price}} / year, tax included",
-      "annexD": "Annex D (Oxy One)",
-      "termsLink": "Terms",
-      "immediateStart": "I accept the {{terms}} and want to start now; if I withdraw within 14 days I get back the unused part.",
-      "billingCountry": "Billing country",
-      "billingCountryChoose": "Choose a country",
-      "unavailableInCountry": "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.",
-      "taxInclusiveSuffix": {
-        "month": "/ month, tax included",
-        "year": "/ year, tax included"
-      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
-      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -306,14 +258,10 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
-      "cadenceYearShort": "Annual",
-      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Open checkout"
     },
     "freeBenefitSocial": "Post, follow and talk across the fediverse",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
-    "exploreOxyOne": "Explore Oxy One",
-    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",

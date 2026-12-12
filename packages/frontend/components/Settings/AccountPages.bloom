@@ -264,20 +264,13 @@ struct PinnedMediaSection: View {
   }
 }
 
-/// Plus (`pages/plus.bloom`): the viewer's own Mention Plus subscriptions, with cancel and withdrawal; the skeleton while the session is
-/// read, and its one line signed out.
+/// Plus (`pages/plus.bloom`): the viewer's own Mention Plus subscriptions, with cancel and withdrawal (OxyServices' `PlusSettings`, the
+/// one Settings → Plus of every app's Plus).
 public struct PlusSettingsPage: View {
   private let session = MentionSession.shared
 
   var body: some View {
-    if session.resolving {
-      SettingsSkeleton()
-    } else if let accountId = session.accountId {
-      // A new account starts over: nothing in flight carries across.
-      PlusSubscriptions(accountId: accountId).id(accountId)
-    } else {
-      Text(String(localized: "plus.payment.signInRequired", defaultValue: "Sign in to subscribe or check whether you already have Mention Plus."))
-    }
+    PlusSettings(product: MENTION_PLUS, account: session.account)
   }
 }
 
@@ -287,177 +280,6 @@ func sendAccountRequest(_ request: AccountSettingsRequest) async throws -> HTTPR
   let session = MentionSession.shared
   let client = request.oxy ? session.oxyClient(language: "") : session.client(language: "")
   return try await client.send(request.method, request.path, query: request.query, json: request.body)
-}
-
-/// The subscriptions (`Subscriptions`): Oxy's named sources that are Mention Plus (`GET /billing/product-subscriptions`) and the open
-/// withdrawals (`GET /billing/mention-plus/withdrawals`); the skeleton while read, the error line and Try again, "No standalone Plus
-/// subscription", or a group per subscription.
-struct PlusSubscriptions: View {
-  let accountId: String
-  @State private var sources: [PlusSubscription]? = none
-  @State private var withdrawals: [PlusWithdrawal] = []
-  @State private var failed = false
-
-  func load() async {
-    failed = false
-    sources = none
-    do {
-      let response = try await sendAccountRequest(plusSubscriptionsRequest(accountId))
-      let read = plusSubscriptions(try response.json())
-      if let answer = try? await sendAccountRequest(plusWithdrawalsRequest(accountId)) {
-        withdrawals = plusWithdrawals(try? answer.json())
-      }
-      sources = read
-    } catch {
-      failed = true
-    }
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: .lg) {
-      if failed {
-        Text(String(localized: "plus.settings.loadFailed", defaultValue: "Could not load your Plus subscription."))
-        Button(String.common(.retry)).onPress { Task { await load() } }
-      } else if let all = sources {
-        let shown = visiblePlusSources(all, withdrawals)
-        if shown.isEmpty {
-          Text(String(localized: "plus.settings.noSubscription", defaultValue: "No standalone Plus subscription."))
-        } else {
-          for source in shown {
-            PlusSubscriptionGroup(
-              source: source,
-              accountId: accountId,
-              withdrawal: withdrawals.first { $0.sourceId == source.sourceId },
-            )
-            .id(source.sourceId)
-          }
-        }
-      } else {
-        SettingsSkeleton()
-      }
-    }
-    .task { await load() }
-  }
-}
-
-/// One subscription (`Subscription`): its offer's name and how it stands (renews on, ends on, withdrawn, needs attention), Cancel
-/// subscription while it can be (`POST /billing/product-subscriptions/cancel`, its request id kept across retries), and, while a
-/// withdrawal is open, "Withdraw from contract here" then its confirmation (`POST /billing/mention-plus/withdrawals`).
-struct PlusSubscriptionGroup: View {
-  let source: PlusSubscription
-  let accountId: String
-  var withdrawal: PlusWithdrawal? = none
-  /// `idle`, `saving`, `scheduled` or `failed`.
-  @State private var status = "idle"
-  /// `idle`, `confirm`, `saving`, `received` or `failed`.
-  @State private var withdrawalStep = "idle"
-  @State private var actionId: String? = none
-  @State private var pending = false
-
-  func cancel() {
-    if pending || !source.canCancel || source.cancelAtPeriodEnd { return }
-    pending = true
-    status = "saving"
-    let requestId = actionId ?? SecureRandom.hex(byteCount: 16)
-    actionId = requestId
-    Task {
-      do {
-        _ = try await sendAccountRequest(plusCancelRequest(source.sourceId, accountId: accountId, actionId: requestId))
-        status = "scheduled"
-      } catch {
-        status = "failed"
-      }
-      pending = false
-    }
-  }
-
-  func confirmWithdrawal() {
-    guard let open = withdrawal else { return }
-    if open.requestedAt != none || pending { return }
-    pending = true
-    withdrawalStep = "saving"
-    Task {
-      do {
-        _ = try await sendAccountRequest(plusWithdrawRequest(accountId, sourceId: source.sourceId))
-        withdrawalStep = "received"
-      } catch {
-        withdrawalStep = "failed"
-      }
-      pending = false
-    }
-  }
-
-  func description(scheduled: Bool, withdrawn: Bool) -> String {
-    if status == "failed" {
-      return String(localized: "plus.settings.cancelFailed", defaultValue: "Could not cancel your subscription. Try again.")
-    }
-    let date = (Date.parse(iso8601: source.periodEnd) ?? Date.now).formatted(date: .long, timeZone: "UTC")
-    switch plusDescriptionKey(source, scheduled: scheduled, withdrawn: withdrawn) {
-    case "withdrawalReceived":
-      return String(
-        localized: "plus.settings.withdrawalReceived",
-        defaultValue: "Withdrawal received. Check your email for the acknowledgement.",
-      )
-    case "canceled":
-      return String(localized: "plus.settings.canceled", args: ["date": date], defaultValue: "Cancellation scheduled. Plus ends on {date}.")
-    case "renews":
-      return String(localized: "plus.settings.renews", args: ["date": date], defaultValue: "Renews on {date}")
-    default:
-      return String(localized: "plus.settings.status", defaultValue: "Payment needs attention.")
-    }
-  }
-
-  var body: some View {
-    let scheduled = source.cancelAtPeriodEnd || status == "scheduled"
-    let withdrawn = withdrawalStep == "received" || withdrawal?.requestedAt != none
-    let withdrawLabel = String(localized: "plus.settings.withdraw", defaultValue: "Withdraw from contract here")
-    GroupedSection {
-      if source.canCancel && !scheduled && !withdrawn {
-        GroupedSectionItem(source.offerName ?? String(localized: "sidebar.accountMenu.plus", defaultValue: "Mention Plus"))
-        .wrapControl()
-        .description(description(scheduled: scheduled, withdrawn: withdrawn))
-        .trailing(
-          Button(String(localized: "plus.settings.cancel", defaultValue: "Cancel subscription"))
-          .style(.subtle)
-          .tint(.danger)
-          .loading(status == "saving")
-          .disabled(status == "saving" || withdrawalStep == "saving")
-          .onPress { cancel() },
-        )
-      } else {
-        GroupedSectionItem(source.offerName ?? String(localized: "sidebar.accountMenu.plus", defaultValue: "Mention Plus"))
-        .wrapControl()
-        .description(description(scheduled: scheduled, withdrawn: withdrawn))
-      }
-      if withdrawal != none && !withdrawn {
-        if withdrawalStep == "idle" {
-          Button(withdrawLabel).style(.subtle).onPress { withdrawalStep = "confirm" }
-        } else {
-          GroupedSectionItem(withdrawLabel)
-          .wrapControl()
-          .description(
-            withdrawalStep == "failed" ? String(
-              localized: "plus.settings.withdrawalFailed",
-              defaultValue: "Could not submit your withdrawal. Try again.",
-            ) : "",
-          )
-          .trailing(
-            HStack(spacing: .sm) {
-              Button(String.common(.cancel))
-              .style(.subtle)
-              .disabled(withdrawalStep == "saving")
-              .onPress { withdrawalStep = "idle" }
-              Button(String(localized: "plus.settings.confirmWithdrawal", defaultValue: "Confirm withdrawal"))
-              .tint(.danger)
-              .loading(withdrawalStep == "saving")
-              .disabled(status == "saving" || withdrawalStep == "saving")
-              .onPress { confirmWithdrawal() }
-            },
-          )
-        }
-      }
-    }
-  }
 }
 
 /// The shop (`pages/commerce.bloom`): the signed-in account's storefront (`StorefrontSettings`); signed out the original draws nothing.
