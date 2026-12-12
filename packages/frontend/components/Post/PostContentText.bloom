@@ -78,6 +78,7 @@ struct PostBody: View, Equatable {
           username: mentionPreview(r),
         ) { Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } } : r.kind != "" ? Text(r.text)
           .foregroundStyle(.primary)
+          .label(linkRunLabel(r))
           .onPress { onRun(r) } : InlineMarkdown(r.text)
       },
     )

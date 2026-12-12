@@ -9,8 +9,8 @@ public struct CashtagSymbol {
   public let name: String
   /// The mark drawn before the cashtag, when the symbol has one.
   public var icon: Glyph? = none
-  /// The symbol's own sign, written before its cashtag in a post's text (FairCoin's ⊜, U+229C): text, so it flows, wraps and
-  /// presses with the cashtag on every platform.
+  /// The symbol's own sign (FairCoin's ⊜, U+229C): a post's text draws it in its cashtag's `$` place (`⊜FAIR`), as text, so it
+  /// flows, wraps and presses with the cashtag on every platform; the cashtag is still read and stored as `$FAIR`.
   public var sign: String? = none
   /// Whether Mention serves the symbol's market (`GET /faircoin/market`): its search, the cashtag's page, opens with it.
   public var market: Bool = false

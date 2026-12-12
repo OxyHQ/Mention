@@ -1,4 +1,5 @@
-// The right rail's FairCoin price (off until the reader turns it on in Settings, Appearance): FAIR's price in the reader's
+// The right rail's FairCoin price (off until the reader turns it on in Settings, Appearance; the rail loads it lazily, so a first load
+// never carries it): FAIR's price in the reader's
 // display currency, its 24 h change and its market cap, on the rail's widget card with ⊜ at the title's end. Read from Mention's
 // API (`GET /faircoin/market`, the server reads the Explorer) now and every minute while shown; a skeleton of the same lines holds
 // its place until the first answer, and with no answer it draws nothing. A press opens `$FAIR`'s page, where a cashtag opens.
@@ -8,7 +9,6 @@ import Core
 import MentionTypes
 import OxyAccountCenter
 import OxyHost
-import Search
 import Session
 
 /// The skeleton's lines: the price's and the market cap's widths.
