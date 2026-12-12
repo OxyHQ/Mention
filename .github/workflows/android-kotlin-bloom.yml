@@ -18,12 +18,11 @@ on:
       - 'packages/frontend/**'
       - 'packages/shared-types/**'
       - '.github/workflows/android-kotlin-bloom.yml'
+  # Every pull request and merge group: the check is required, and the scope job below skips it when nothing it builds from changed.
   pull_request:
     branches: [main]
-    paths:
-      - 'packages/frontend/**'
-      - 'packages/shared-types/**'
-      - '.github/workflows/android-kotlin-bloom.yml'
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
@@ -41,9 +40,47 @@ env:
   ANDROID_PACKAGES: platforms;android-37.0 build-tools;37.0.0
 
 jobs:
+  # Whether the change reaches the Android app (packages/frontend, packages/shared-types or this workflow). The check below is a required status of main's merge rules, so it
+  # runs on every pull request and merge group (no `paths:` filter, which would leave it pending forever) and is skipped,
+  # which counts as passing, when nothing it builds from changed. A red Kotlin check merged once because it was not required
+  # (Mention #2800, 2026-12-12).
+  scope:
+    name: What the Android app is built from
+    if: github.repository == 'OxyHQ/Mention'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.diff.outputs.android }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          case "$EVENT" in
+            pull_request) base=$PR_BASE; head=$PR_HEAD ;;
+            merge_group) base=$QUEUE_BASE; head=$QUEUE_HEAD ;;
+            *) echo "android=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          # A compare lists at most 300 files: more than that, or an error, builds it.
+          if ! files=$(gh api "repos/${{ github.repository }}/compare/$base...$head" --jq '.files[].filename'); then
+            echo "android=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          if [ "$count" -ge 300 ] || printf '%s\n' "$files" | grep -qE '^(packages/frontend/|packages/shared-types/|\.github/workflows/android-kotlin-bloom\.yml$)'; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android=false" >> "$GITHUB_OUTPUT"
+          fi
+
   compile:
     name: The Android app's Kotlin compiles
-    if: github.repository == 'OxyHQ/Mention'
+    needs: scope
+    if: github.repository == 'OxyHQ/Mention' && needs.scope.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
