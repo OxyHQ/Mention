@@ -130,6 +130,17 @@ export function startSchedulers(): void {
     logger.warn('Failed to start story countdown job', error);
   }
 
+  // Clarity observation deletions (leader-gated): every minute, Clarity forgets the federated cards of deleted posts
+  // and of cards an edit replaced (`clarity_observation_deletions`).
+  try {
+    const {
+      clarityObservationDeletionJob,
+    } = require('../services/federation/ClarityObservationDeletionJob');
+    clarityObservationDeletionJob.start();
+  } catch (error) {
+    logger.warn('Failed to start Clarity observation deletion job', error);
+  }
+
   // Quality account notes (leader-gated, quiet hours only): reads again the
   // notes that weigh against an account, a few per minute. A no-op while
   // `QUALITY_STORE` is off.
