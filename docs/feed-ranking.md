@@ -616,12 +616,19 @@ sitemap lists each at its canonical page. Watch's catalog stays landscape-only.
 A GIF-like video (`isGifLikeMedia`: shorter than 10 s, at most 320 px on its
 longest side, under 48 kb/s, an animated image turned video, or with no audio
 track; each signal abstains when its fact is unknown) is never recommended: every Videos lane,
-Clips and Watch's suggestions carry `notGifLikeVideoSql` in their media rule,
-whatever floor or orientation a request asks for. The media resolver marks it
+Clips and Watch's suggestions hold a 10 s duration floor in their media rule
+(`videoDurationFloor`) and drop the other GIF-like videos with the
+`notGifLikeVideo` filter, whatever floor or orientation a request asks for. The media resolver marks it
 `gifLike` on the wire, and the app plays it in its post like a GIF (muted,
 looping, its tap opening neither Watch nor Clips) and draws no video card for
 it. The thresholds are named constants in `videoKind.ts`. The audio track is
 Oxy's probe (`hasAudio` in `by-ids`), stored as `post_media.has_audio`.
+
+The Videos feed (Clips, and Watch's suggestions) ranks a blurry video a little
+lower: `lowResolutionPenalty` reads the short edge of the post's sharpest video
+from its stored width and height, 0.8 under 360 px and 0.9 under 480 px
+(`MtnConfig.ranking.optInSignals.lowResolutionPenalty`). A video whose
+dimensions were never stored is not penalised.
 
 Watch and Clips report foreground playback summaries separately from viewport
 dwell. Watch measures playback while its detail page is focused. Clips measures

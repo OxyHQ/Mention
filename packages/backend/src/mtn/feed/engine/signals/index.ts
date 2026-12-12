@@ -66,6 +66,7 @@ const SIGNAL_WEIGHT_KEYS: Record<string, string> = {
   trustTierBoost: 'trustTierBoost',
   videoRetention: 'videoRetention',
   videoDurationMatch: 'videoDurationMatch',
+  lowResolutionPenalty: 'lowResolutionPenalty',
 };
 
 export const signalModules: SignalModule[] = Object.entries(SIGNAL_WEIGHT_KEYS).map(

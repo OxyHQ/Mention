@@ -326,15 +326,17 @@ export const videosDefinition: FeedDefinition = {
   title: 'Videos',
   mode: 'ranked',
   sources: [enabled('videos', { includeTrending: true }), enabled('videoAffinity')],
-  // The preset set PLUS `dwellTime`, `videoRetention`, and `videoDurationMatch`
-  // for video-specific consumption quality. No `portraitBoost`: each request
-  // reads one orientation's lane (Clips the tall videos, Watch the wide ones),
-  // so a portrait preference has nothing left to order.
+  // The preset set PLUS `dwellTime`, `videoRetention`, `videoDurationMatch` and
+  // `lowResolutionPenalty` for video-specific consumption quality. No
+  // `portraitBoost`: each request reads one orientation's lane (Clips the tall
+  // videos, Watch the wide ones), so a portrait preference has nothing left to
+  // order.
   signals: [
     ...buildPresetRankingSignals(),
     enabled('dwellTime'),
     enabled('videoRetention'),
     enabled('videoDurationMatch'),
+    enabled('lowResolutionPenalty'),
   ],
   // A GIF-like video (a loop, a converted GIF, a silent clip) is never
   // recommended: it plays inline in its post.
