@@ -543,7 +543,7 @@ public struct ProfileScreen: View {
       if shownId != found.id { tabReads.forget() }
       let profiles = ProfileStore.shared
       profiles.hold(found, handle: username)
-      if let held = read { profiles.hold(design: held) }
+      if let held = read { profiles.holdDesign(held) }
       shownId = found.id
       load = .loaded
       // As shown: the reader's own settings over their own design.

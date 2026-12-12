@@ -197,7 +197,7 @@ public final class ProfileStore {
   }
 
   /// The person read by `handle`.
-  public func user(handle: String) -> ProfileUser? {
+  public func userByHandle(_ handle: String) -> ProfileUser? {
     guard let id = ids[profileStoreKey(handle)] else { return none }
     return user(id)
   }
@@ -221,7 +221,7 @@ public final class ProfileStore {
   }
 
   /// A read of a person's design (`GET /profile/design/:id`).
-  public func hold(design: ProfileDesign) {
+  public func holdDesign(_ design: ProfileDesign) {
     var next = designs
     next[design.oxyUserId] = design
     designs = next
@@ -233,11 +233,11 @@ public final class ProfileStore {
     guard let held = designs[id] else { return }
     var next = held
     next.profileLayout = layout
-    hold(design: next)
+    holdDesign(next)
   }
 
   /// The reader's mutual followers with `id`.
-  public func hold(mutuals found: ProfileMutuals, for id: String) {
+  public func holdMutuals(_ found: ProfileMutuals, for id: String) {
     var next = mutuals
     next[id] = found
     mutuals = next
@@ -257,7 +257,7 @@ public final class ProfileStore {
     if key.isEmpty { return none }
     let now = Date.now.millisecondsSince1970
     let recent = readAt[key].map { now - $0 < ProfileStore.stale } ?? false
-    var person = user(handle: key)
+    var person = userByHandle(key)
     if fresh || !recent || person == none {
       if reading[key] == true { return person }
       reading[key] = true
@@ -265,13 +265,13 @@ public final class ProfileStore {
       guard let found = try await profileByHandle(client, key) else { return none }
       let design = try? await profileDesign(client, found.id)
       hold(found, handle: key)
-      if let read = design { hold(design: read) }
+      if let read = design { holdDesign(read) }
       readAt[key] = now
       person = user(found.id)
     }
     if let viewer = viewerId, let reader = oxy, let shown = person {
       if !recent || mutuals[shown.id] == none {
-        hold(mutuals: await profileMutuals(reader, shown.id, viewerId: viewer), for: shown.id)
+        holdMutuals(await profileMutuals(reader, shown.id, viewerId: viewer), for: shown.id)
       }
     }
     return person

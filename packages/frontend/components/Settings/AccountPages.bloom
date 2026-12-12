@@ -128,7 +128,7 @@ struct ProfileHeaderSection: View {
     saving = true
     Task {
       do {
-        try await settings.updateField("profileHeaderImage", text: fileId)
+        try await settings.updateText("profileHeaderImage", fileId)
       } catch {
         toast(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."), type: "error")
       }

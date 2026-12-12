@@ -43,7 +43,7 @@ public struct ProfilePreview: View {
   var body: some View {
     let store = ProfileStore.shared
     let key = profileHandleKey(username)
-    let user = store.user(handle: key)
+    let user = store.userByHandle(key)
     let design = user.flatMap { store.design($0.id) }
     let facts = user.map { profileAccountFacts($0, design) }
     let viewer = MentionSession.shared.accountId
