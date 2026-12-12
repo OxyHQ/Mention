@@ -142,7 +142,22 @@ const MAX_COOLDOWN_MS = 10 * 60 * 1000;
  * for this. The cap it protects is per APPLICATION, so a shared deadline would
  * be more precise but not more correct.
  */
-const writeBudgetCooldownUntil: Record<'upload' | 'delete', number> = { upload: 0, delete: 0 };
+/**
+ * Oxy keeps one write budget per kind of write: cache uploads, durable federated
+ * copies (`/service/federation`, its own ceiling since oxy#2585) and cache
+ * deletes. A spent one pauses only its own kind.
+ */
+type WriteBudget = 'cache-upload' | 'federation-upload' | 'delete';
+
+const writeBudgetCooldownUntil: Record<WriteBudget, number> = {
+  'cache-upload': 0,
+  'federation-upload': 0,
+  delete: 0,
+};
+
+function operationOf(budget: WriteBudget): 'upload' | 'delete' {
+  return budget === 'delete' ? 'delete' : 'upload';
+}
 
 /** The wait a 429 names (`retryAfterSecondsOf`), bounded; else the budget window. */
 function cooldownFromRetryAfter(retryAfterSeconds: number | undefined): number {
@@ -154,16 +169,16 @@ function cooldownFromRetryAfter(retryAfterSeconds: number | undefined): number {
  * Refuse locally while the cooldown holds. Called before the request is built,
  * so a refused write costs no socket, no service token and no stream.
  */
-function assertWriteBudget(operation: 'upload' | 'delete'): void {
-  const remaining = writeBudgetCooldownUntil[operation] - Date.now();
+function assertWriteBudget(budget: WriteBudget): void {
+  const remaining = writeBudgetCooldownUntil[budget] - Date.now();
   if (remaining > 0) {
-    throw new OxyMediaStoreThrottledError(operation, remaining);
+    throw new OxyMediaStoreThrottledError(operationOf(budget), remaining);
   }
 }
 
 /** Open (or extend) the cooldown after Oxy reported the budget spent. */
 function beginWriteBudgetCooldown(
-  operation: 'upload' | 'delete',
+  budget: WriteBudget,
   retryAfterSeconds: number | undefined,
 ): OxyMediaStoreThrottledError {
   const cooldownMs = cooldownFromRetryAfter(retryAfterSeconds);
@@ -175,22 +190,23 @@ function beginWriteBudgetCooldown(
   // refused concurrently both compute `until` from a still-zero deadline, and the
   // second call's `until` is later than the first call's just because it read the
   // clock a moment after — comparing deadlines logged both.
-  const wasAlreadyCoolingDown = writeBudgetCooldownUntil[operation] > now;
-  if (until > writeBudgetCooldownUntil[operation]) {
-    writeBudgetCooldownUntil[operation] = until;
+  const wasAlreadyCoolingDown = writeBudgetCooldownUntil[budget] > now;
+  if (until > writeBudgetCooldownUntil[budget]) {
+    writeBudgetCooldownUntil[budget] = until;
   }
   if (!wasAlreadyCoolingDown) {
     logger.warn('[MediaCache] Oxy media-write budget spent; pausing this operation', {
-      operation,
+      operation: budget,
       cooldownSeconds: Math.ceil(cooldownMs / 1000),
     });
   }
-  return new OxyMediaStoreThrottledError(operation, cooldownMs);
+  return new OxyMediaStoreThrottledError(operationOf(budget), cooldownMs);
 }
 
 /** Test seam: forget the cooldowns so a case starts from an unspent budget. */
 export function resetWriteBudgetCooldowns(): void {
-  writeBudgetCooldownUntil.upload = 0;
+  writeBudgetCooldownUntil['cache-upload'] = 0;
+  writeBudgetCooldownUntil['federation-upload'] = 0;
   writeBudgetCooldownUntil.delete = 0;
 }
 
@@ -292,14 +308,15 @@ export function cachedMediaCdnUrl(oxyFileId: string, variant?: string): string {
  * {@link OxyMediaStoreRequestError}. A failure with no HTTP status (a network
  * error, a timeout) is rethrown as it is.
  */
-function rethrowAs(operation: 'upload' | 'delete') {
+function rethrowAs(budget: WriteBudget) {
+  const operation = operationOf(budget);
   return (failure: unknown): never => {
     // Read by shape (the SDK rejects with an `OxyApiError`): `status`, `code`, `message`.
     const error = failure as Partial<OxyApiError> | null;
     if (typeof error?.status !== 'number' || error.status < 400) throw failure;
     const message = error.message ?? '';
     if (error.status === 429) {
-      throw beginWriteBudgetCooldown(operation, retryAfterSecondsOf(error));
+      throw beginWriteBudgetCooldown(budget, retryAfterSecondsOf(error));
     }
     if (error.status === 409 && error.code === OWNED_ELSEWHERE_CODE) {
       throw new OxyMediaOwnedElsewhereError();
@@ -324,12 +341,12 @@ export async function uploadCachedMedia(source: CachedMediaSource): Promise<Uplo
   if (!isMediaCacheEnabled()) {
     throw new MediaStoreUnavailableError('upload');
   }
-  assertWriteBudget('upload');
+  assertWriteBudget('cache-upload');
 
   const bytes = await openAsBlob(source.filePath, { type: source.contentType });
   const { file } = await getServiceOxyClient()
     .assets.mediaCache.upload(bytes, source.contentType, uploadDescription(source))
-    .catch(rethrowAs('upload'));
+    .catch(rethrowAs('cache-upload'));
   return uploaded(source, file?.id);
 }
 
@@ -349,7 +366,7 @@ export async function uploadFederatedMedia(source: FederatedMediaSource): Promis
   if (!isMediaCacheEnabled()) {
     throw new MediaStoreUnavailableError('upload');
   }
-  assertWriteBudget('upload');
+  assertWriteBudget('federation-upload');
 
   const bytes = await openAsBlob(source.filePath, { type: source.contentType });
   const { file, deduplicated } = await getServiceOxyClient()
@@ -357,7 +374,7 @@ export async function uploadFederatedMedia(source: FederatedMediaSource): Promis
       ...uploadDescription(source),
       ...(source.metadata ? { metadata: source.metadata } : {}),
     })
-    .catch(rethrowAs('upload'));
+    .catch(rethrowAs('federation-upload'));
   return { ...uploaded(source, file?.id), ...(deduplicated ? { deduplicated: true } : {}) };
 }
 
