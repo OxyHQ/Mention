@@ -702,6 +702,12 @@
       "create": "Oda oluştur",
       "creating": "Oluşturuluyor...",
       "createFailed": "Oda oluşturulamadı. Bağlantını ve oturum açtığını kontrol edip tekrar dene."
+    },
+    "sent": "Gönderin gönderildi",
+    "replySent": "Yanıtın gönderildi",
+    "pending": {
+      "sending": "Gönderiliyor…",
+      "failed": "Gönderin gönderilemedi."
     }
   },
   "post": {

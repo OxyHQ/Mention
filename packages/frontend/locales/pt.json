@@ -709,6 +709,12 @@
       "create": "Criar sala",
       "creating": "Criando...",
       "createFailed": "Não foi possível criar a sala. Verifique a sua conexão e se você entrou, e tente de novo."
+    },
+    "sent": "Sua publicação foi enviada",
+    "replySent": "Sua resposta foi enviada",
+    "pending": {
+      "sending": "Publicando…",
+      "failed": "Sua publicação não foi enviada."
     }
   },
   "post": {

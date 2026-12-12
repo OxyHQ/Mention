@@ -1,0 +1,91 @@
+// Publishing in place (as X does): Post draws the post at once where the reader was and the composer closes while it is sent; the
+// server's answer is read back as the post it wrote, a reply and a quote included.
+
+import Composer
+import PendingPosts
+import MentionTypes
+
+func reader() -> PostUser { pendingAuthor(id: "me", username: "me", displayName: "Me", avatar: none) ?? fatal("author") }
+
+/// A client whose requests go nowhere (a closed local port): a send fails.
+func closedPort() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+
+func wire(_ id: String) -> JSONValue {
+  let json = """
+  {"id":"\(id)","content":{"text":"hi"},"attachments":{},"user":{"id":"me","name":{}},"authors":[],"engagement":{},
+  "viewerState":{"isOwner":true,"isCollaborator":false,"isLiked":false,"isDownvoted":false,"isReposted":false,"isSaved":false},
+  "permissions":{"canReply":true,"canDelete":true,"canPin":true,"canViewSources":false},
+  "metadata":{"visibility":"public","createdAt":"2026-12-12T10:00:00Z","updatedAt":"2026-12-12T10:00:00Z"}}
+  """
+  return try! JSON.parse(json)
+}
+
+@MainActor
+func composed(_ text: String) -> ComposeStore {
+  let store = ComposeStore()
+  store.setText(COMPOSE_MAIN_ID, text)
+  return store
+}
+
+@MainActor
+func copyOf(_ text: String, _ local: String) -> HydratedPost {
+  composed(text).pendingCopy(localId: local, author: reader()) ?? fatal("copy")
+}
+
+test("a post, a reply and a thread's answer are read back as the post the server wrote") {
+  let copy = await copyOf("hi", "local-1")
+  let post = composePublished(jsonObject(["success": Bool.encode(true), "post": wire("s1")]), copy)
+  #expect(post?.id == "s1")
+  let reply = composePublished(jsonObject(["success": Bool.encode(true), "reply": wire("s2")]), copy)
+  #expect(reply?.id == "s2")
+  let thread = composePublished(jsonObject(["success": Bool.encode(true), "posts": Array.encode([wire("s3"), wire("s4")], { $0 })]), copy)
+  #expect(thread?.id == "s3")
+  // Confirmed without a post it can read: the copy under the id the server named.
+  let named = composePublished(jsonObject(["success": Bool.encode(true), "post": jsonObject(["id": String.encode("s5")])]), copy)
+  #expect(named?.id == "s5")
+  #expect(named?.content.text == "hi")
+  // Not confirmed: none (the reader is told it may or may not be out).
+  #expect(composePublished(jsonObject(["success": Bool.encode(false)]), copy) == none)
+}
+
+test("the copy is the reader's post as written, under its client id") {
+  let copy = await copyOf("an answer", "local-2")
+  #expect(copy.id == "local-2")
+  #expect(copy.content.text == "an answer")
+  #expect(copy.user.id == "me")
+  #expect(copy.parentPostId == none)
+  #expect(copy.quotedPost?.id == none)
+}
+
+@MainActor
+func publishedInPlace() async -> (Bool, Int, PendingPostState?) {
+  let store = composed("hello world")
+  let pending = PendingPosts.shared
+  let before = pending.entries.count
+  let closes = await store.publish(closedPort(), viewer: "", author: reader())
+  // Drawn before anything was answered: the composer closes back to a list that has it.
+  let drawn = pending.entries.count - before
+  // A second press before the composer has closed posts nothing more.
+  let again = await store.publish(closedPort(), viewer: "", author: reader())
+  if again || pending.entries.count - before != 1 { return (false, -1, none) }
+  let state = pending.entries.first?.state
+  return (closes, drawn, state)
+}
+
+test("Post closes the composer with the post drawn at once, sending") {
+  let (closes, drawn, state) = await publishedInPlace()
+  #expect(closes)
+  #expect(drawn == 1)
+  #expect(state == PendingPostState.sending)
+}
+
+@MainActor
+func scheduledWaits() -> Bool {
+  let store = composed("later")
+  store.schedule(Date.now.addingTimeInterval(3600.0))
+  return store.publishesInPlace
+}
+
+test("a scheduled post is not drawn in place: no list shows it until it goes out") {
+  #expect(!(await scheduledWaits()))
+}

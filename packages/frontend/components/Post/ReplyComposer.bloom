@@ -1,7 +1,9 @@
 // The compact reply composer (`components/Post/CompactReplyComposer.tsx`): the reader's avatar and one field in BloomUI's message pill,
 // which grows to four lines and sends with its own disc. It replies to the post it is opened on, or to one of its replies the reader
-// chose ("Replying to @name" over the field, with a way back), writes it with `POST /feed/reply` and clears itself once the server
-// confirmed the reply. The one reply composer of the app: a reel's replies use it, and Post detail's reply bar is the same view.
+// chose ("Replying to @name" over the field, with a way back), and writes it with `POST /feed/reply` through `PendingPosts`: the reply
+// is in the thread the moment it is sent and the field is clear, the server's reply takes its place, and one the server refused stays
+// in the thread with Retry and Discard. The one reply composer of the app: a reel's replies use it, and Post detail's reply bar is the
+// same view.
 //
 // Text only, as the original's first inline composer was: pictures and GIFs stay the full composer's. A reply is at most
 // `REPLY_TEXT_LIMIT` characters (`COMPACT_REPLY_TEXT_LIMIT`, counted as Compose and the backend count them).
@@ -10,6 +12,7 @@ import ChatComposer
 import Core
 import Session
 import MentionTypes
+import PendingPosts
 
 /// The longest compact reply (`COMPACT_REPLY_TEXT_LIMIT`).
 public let REPLY_TEXT_LIMIT = 250
@@ -62,41 +65,28 @@ public struct ReplyComposer: View {
 
   private let session = MentionSession.shared
   @State private var draft: String = ""
-  @State private var sending: Bool = false
+
+  /// The reader as a reply's author, once their account is read.
+  func author() -> PostUser? {
+    guard let me = session.profile else { return none }
+    return pendingAuthor(id: me.id, username: me.username, displayName: me.displayName, avatar: me.avatar)
+  }
 
   func send(_ text: String) {
-    guard let body = replySendableText(text) else { return }
-    if sending { return }
-    sending = true
+    guard let body = replySendableText(text), let me = author() else { return }
     let target = replyingTo?.id ?? postId
-    Task {
-      do {
-        let reply = try await postCreateReply(client, target, body)
-        if reply == none {
-          toast(
-            String(
-              localized: "compose.replyUnconfirmed",
-              defaultValue: "Could not confirm your reply. Check the conversation before trying again.",
-            ),
-            type: "error",
-          )
-        } else {
-          // Cleared only when nothing was typed meanwhile (`clearIfUnchanged`).
-          if draft == text { draft = "" }
-          onCancelReplyingTo()
-          onPosted(reply)
-        }
-      } catch {
-        toast(
-          String(
-            localized: "compose.replyUnconfirmed",
-            defaultValue: "Could not confirm your reply. Check the conversation before trying again.",
-          ),
-          type: "error",
-        )
-      }
-      sending = false
-    }
+    let pending = PendingPosts.shared
+    guard let copy = pendingPostCopy(
+      localId: pending.nextLocalId(),
+      author: me,
+      content: jsonObject(["text": String.encode(body)]),
+      parentId: target,
+    ) else { return }
+    // The reply is in the thread now, and the field is clear for the next.
+    draft = ""
+    onCancelReplyingTo()
+    let local = pending.add(copy, parentId: target, send: { try await postCreateReply(client, target, body) }, onSent: { reply in onPosted(reply) })
+    Task { let _ = await pending.sendTelling(local) }
   }
 
   var body: some View {
@@ -134,7 +124,7 @@ public struct ReplyComposer: View {
           sendLabel: String(localized: "common.reply", defaultValue: "Reply"),
           stopLabel: "",
           disabled: over,
-          busy: sending,
+          busy: false,
           onSubmit: { text in send(text) },
           onStop: none,
           accessoryLabel: "",

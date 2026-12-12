@@ -1,0 +1,125 @@
+import PendingPosts
+import MentionTypes
+
+func me() -> PostUser { pendingAuthor(id: "me", username: "me", displayName: "Me", avatar: none) ?? fatal("author") }
+
+func copy(_ local: String, parent: String? = none, quoted: HydratedPost? = none) -> HydratedPost {
+  pendingPostCopy(localId: local, author: me(), content: jsonObject(["text": String.encode("hello")]), parentId: parent, quoted: quoted)
+    ?? fatal("copy")
+}
+
+func served(_ id: String) -> HydratedPost {
+  var post = copy(id)
+  post.id = id
+  return post
+}
+
+test("a feed's key says which of the reader's new posts it draws") {
+  #expect(pendingPlace(feedKey: "for_you") == PendingPlace.home)
+  #expect(pendingPlace(feedKey: "following") == PendingPlace.home)
+  #expect(pendingPlace(feedKey: "profile:me:posts") == PendingPlace.profile("me", false))
+  #expect(pendingPlace(feedKey: "profile:me:replies") == PendingPlace.profile("me", true))
+  #expect(pendingPlace(feedKey: "profile:me:media") == none)
+  #expect(pendingPlace(feedKey: "explore:trending") == none)
+  #expect(pendingPlace(feedKey: "hashtag:bloom") == none)
+}
+
+test("the client's copy is the reader's own post: text, author, the post it answers or quotes") {
+  let quoted = served("q1")
+  let post = copy("local-1", quoted: quoted)
+  #expect(post.id == "local-1")
+  #expect(post.content.text == "hello")
+  #expect(post.user.id == "me")
+  #expect(post.viewerState.isOwner)
+  #expect(post.quotedPost?.id == "q1")
+  #expect(post.parentPostId == none)
+  #expect(copy("local-2", parent: "p1").parentPostId == "p1")
+}
+
+test("a post is drawn the moment it is added, sending, before anything is sent") {
+  let store = PendingPosts()
+  var asked = 0
+  let local = store.add(copy("local-1"), send: {
+    asked += 1
+    return served("s1")
+  })
+  #expect(asked == 0)
+  #expect(store.entries.count == 1)
+  #expect(store.entry(local)?.state == PendingPostState.sending)
+  #expect(store.drawn(at: PendingPlace.home, now: Date.now.millisecondsSince1970).map { $0.localId } == ["local-1"])
+}
+
+test("the server's post takes the copy's place under the same id, once") {
+  let store = PendingPosts()
+  var landed: [String] = []
+  let local = store.add(copy("local-1"), send: { served("s1") }, onSent: { post in landed.append(post.id) })
+  let sent = try! await store.send(local)
+  #expect(sent.id == "s1")
+  #expect(store.entries.count == 1)
+  #expect(store.entry(local)?.state == PendingPostState.sent)
+  #expect(store.entry(local)?.post.id == "s1")
+  #expect(store.localId(of: "s1") == local)
+  #expect(landed == ["s1"])
+}
+
+test("a refused post stays, failed, and Retry sends it again in its place") {
+  let store = PendingPosts()
+  var fails = true
+  let local = store.add(copy("local-1"), send: {
+    if fails { throw RuntimeError(message: "offline") }
+    return served("s1")
+  })
+  let failed = try? await store.send(local)
+  #expect(failed == none)
+  #expect(store.entry(local)?.state == PendingPostState.failed)
+  #expect(store.drawn(at: PendingPlace.home, now: Date.now.millisecondsSince1970).count == 1)
+  fails = false
+  await store.retryTelling(local)
+  #expect(store.entry(local)?.state == PendingPostState.sent)
+  #expect(store.entry(local)?.post.id == "s1")
+  #expect(store.entries.count == 1)
+}
+
+test("an answer without the post is a failure the reader is told may have gone out") {
+  let store = PendingPosts()
+  let local = store.add(copy("local-1"), send: { none })
+  do {
+    let _ = try await store.send(local)
+    #expect(false)
+  } catch {
+    #expect(error.message == PENDING_UNCONFIRMED)
+    #expect(pendingFailureMessage(error).contains("Could not confirm"))
+  }
+  #expect(store.entry(local)?.state == PendingPostState.failed)
+}
+
+test("Discard takes a failed post out of every list") {
+  let store = PendingPosts()
+  let local = store.add(copy("local-1"), send: { throw RuntimeError(message: "offline") })
+  let _ = try? await store.send(local)
+  store.discard(local)
+  #expect(store.entries.isEmpty)
+}
+
+test("a reply is drawn in its thread, not at home; a post and a quote at home and on the author's profile") {
+  let now = Date.now.millisecondsSince1970
+  let reply = PendingPost(localId: "r", post: copy("r", parent: "p1"), parentId: "p1", at: now)
+  let quote = PendingPost(localId: "q", post: copy("q", quoted: served("x")), at: now)
+  #expect(pendingDrawn(reply, at: PendingPlace.replies("p1"), now: now))
+  #expect(!pendingDrawn(reply, at: PendingPlace.replies("p2"), now: now))
+  #expect(!pendingDrawn(reply, at: PendingPlace.home, now: now))
+  #expect(!pendingDrawn(reply, at: PendingPlace.profile("me", false), now: now))
+  #expect(pendingDrawn(reply, at: PendingPlace.profile("me", true), now: now))
+  #expect(pendingDrawn(quote, at: PendingPlace.home, now: now))
+  #expect(pendingDrawn(quote, at: PendingPlace.profile("me", false), now: now))
+  #expect(!pendingDrawn(quote, at: PendingPlace.profile("someone", false), now: now))
+}
+
+test("a sent post leaves the top of the lists after a while; one sending or failed never does") {
+  let now = Date.now.millisecondsSince1970
+  var old = PendingPost(localId: "o", post: served("s"), at: now - PENDING_SENT_SHOWN_MS - 1.0)
+  old.state = PendingPostState.sent
+  #expect(!pendingDrawn(old, at: PendingPlace.home, now: now))
+  old.state = PendingPostState.failed
+  #expect(pendingDrawn(old, at: PendingPlace.home, now: now))
+}

@@ -702,6 +702,12 @@
       "create": "创建房间",
       "creating": "正在创建...",
       "createFailed": "无法创建房间。请检查网络连接并确认已登录，然后重试。"
+    },
+    "sent": "你的帖子已发送",
+    "replySent": "你的回复已发送",
+    "pending": {
+      "sending": "正在发布…",
+      "failed": "你的帖子未发送。"
     }
   },
   "post": {

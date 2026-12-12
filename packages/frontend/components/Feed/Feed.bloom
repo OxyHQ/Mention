@@ -40,7 +40,8 @@ public struct Feed: View {
   private let live = MentionLive.shared
   /// The viewer's feed ranking (Settings → Feed, Settings → For You): a save the server accepted reads the first page again.
   private let ranking = FeedRanking.shared
-  @State private var model = FeedModel(feedType: type)
+  /// Its pages and rows, and the reader's own new posts it draws on top (`PendingPosts`, by its key: Home's, a profile's).
+  @State private var model = FeedModel(feedType: type, feedKey: feedKey)
   /// What the last "new posts" check found above the page (`useNewPosts`, or the return to a stale feed).
   @State private var found: [String] = []
   /// A Deck column's policy (`useFeedLiveUpdates`): its feed reads itself again as the server signals, held while the reader reads further down.
@@ -98,7 +99,7 @@ public struct Feed: View {
   /// its head read quietly behind the posts, and what is newer than them offered by the "N new posts" pill, never put in the list under
   /// the reader. A feed with nothing held is its first read's (`.task(id: feedKey)`).
   func revalidate() async {
-    if model.reading || model.rows.isEmpty || !AppLifecycle.isForeground { return }
+    if model.reading || model.pageRows.isEmpty || !AppLifecycle.isForeground { return }
     if model.fresh(now: Date.now.millisecondsSince1970) { return }
     model.headRead()
     guard let head = try? await read(none) else { return }
@@ -144,8 +145,8 @@ public struct Feed: View {
     // The pages this feed showed the account in front before (`FeedPages`) are drawn at once and read again behind them; else the
     // first page is read on the skeleton.
     .task(id: feedKey) {
-      if let held = FeedPages.shared.pages(feedKey), model.rows.isEmpty { model.resume(held) }
-      await model.reload(read, keepRows: !model.rows.isEmpty, quietly: true)
+      if let held = FeedPages.shared.pages(feedKey), model.pageRows.isEmpty { model.resume(held) }
+      await model.reload(read, keepRows: !model.pageRows.isEmpty, quietly: true)
     }
     .onChange(of: model.revision) { _, _ in FeedPages.shared.keep(feedKey, model.content) }
     // Each `feed:updated` of the Following timeline schedules one check (a newer signal starts its wait again).

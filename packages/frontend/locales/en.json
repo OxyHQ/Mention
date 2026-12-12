@@ -702,6 +702,12 @@
       "create": "Create Room",
       "creating": "Creating...",
       "createFailed": "Couldn't create the room. Check your connection and that you're signed in, then try again."
+    },
+    "sent": "Your post was sent",
+    "replySent": "Your reply was sent",
+    "pending": {
+      "sending": "Posting…",
+      "failed": "Your post wasn't sent."
     }
   },
   "post": {
