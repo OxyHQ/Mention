@@ -45,6 +45,15 @@ export const MEDIA_ALLOWED_TYPE_PREFIXES = [
 ] as const;
 
 /**
+ * True when a content-type family is a video or a sound: media a player reads in
+ * ranges and resumes where a response stopped, so no single response has to
+ * carry the whole file.
+ */
+export function isSeekableMediaType(family: string): boolean {
+  return family.startsWith(MEDIA_VIDEO_TYPE_PREFIX) || family.startsWith('audio/');
+}
+
+/**
  * Content types explicitly rejected even though they match an allowed prefix.
  * SVG matches `image/` but is an XML document that can embed scripts; we never
  * relay or store it same-origin.

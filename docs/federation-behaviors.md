@@ -890,6 +890,16 @@ dry run first (counts by source, cache state, host, and the bytes Oxy would
 store), then `apply` with `COPY REMOTE MEDIA`; a run that reaches its budget
 dispatches the next one with its cursor (`chain`) until a run reaches the end.
 
+An X video from the bridge (`connectors/activitypub/xVideo.ts`) comes as X's
+highest-bitrate MP4 with no size or length: a four-minute 4K video is 631 MB, over
+the copy's `MEDIA_CACHE_MAX_VIDEO_BYTES`. Ingestion asks FxTwitter for the tweet's
+renditions and stores the best one whose file fits, with X's width, height and
+duration; `copyPostMediaToOxy` does the same for a stored X video Oxy refused as too
+large. Oxy probes the copy and makes its ladder and poster. A remote video that is
+still not copied plays from its source: the media proxy relays a video or a sound
+whatever its declared length (each response stops at the stream cap and the
+deadline, and the player asks for the rest), and refuses only an oversized picture.
+
 Public native Bluesky posts that fell back to a PDS video URL can recover
 through the same durable upload as other federated media. The cache worker
 prioritizes a recently viewed eligible copy on each tick. Opening the post

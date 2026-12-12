@@ -382,6 +382,113 @@ describe('GET /media/proxy — upstream status mapping', () => {
     expect(res.status).toBe(413);
   });
 
+  describe('a video or a sound over the cap', () => {
+    let server: http.Server | undefined;
+
+    afterEach(async () => {
+      server?.closeAllConnections();
+      if (server) await new Promise<void>((resolve) => server?.close(() => resolve()));
+      server = undefined;
+    });
+
+    /** The status and headers the viewer gets, read as soon as they arrive (the body never ends). */
+    async function firstResponse(range?: string) {
+      server = app.listen(0);
+      await new Promise<void>((resolve) => server?.once('listening', resolve));
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('test server did not bind');
+      return new Promise<http.IncomingMessage>((resolve, reject) => {
+        const viewer = http.get(
+          {
+            port: address.port,
+            path: `/media/proxy?url=${encodeURIComponent(REMOTE)}`,
+            headers: range ? { Range: range } : {},
+          },
+          (res) => {
+            resolve(res);
+            viewer.destroy();
+          },
+        );
+        viewer.on('error', (error) => {
+          if (!viewer.destroyed) reject(error);
+        });
+      });
+    }
+
+    /** An upstream declaring `length` bytes that sends its first one and stays open. */
+    function openUpstream(status: number, headers: Record<string, string>) {
+      const response = fakeResponse(status, headers);
+      response.pipe = vi.fn((dest: NodeJS.WritableStream) => {
+        dest.write(Buffer.from('x'));
+        return dest;
+      });
+      return response;
+    }
+
+    // A 4K video from X is 631 MB: the browser's first request (`bytes=0-`)
+    // declares all of it, and a refusal was "Video unavailable".
+    const total = 631 * 1024 * 1024;
+
+    it('relays a ranged video from its first byte however large the file', async () => {
+      safeFetch.mockResolvedValue({
+        response: openUpstream(206, {
+          'content-type': 'video/mp4',
+          'content-length': String(total),
+          'content-range': `bytes 0-${total - 1}/${total}`,
+        }),
+        finalUrl: REMOTE,
+      });
+
+      const res = await firstResponse('bytes=0-');
+
+      expect(res.statusCode).toBe(206);
+      expect(res.headers['content-range']).toBe(`bytes 0-${total - 1}/${total}`);
+      expect(res.headers['accept-ranges']).toBe('bytes');
+    });
+
+    it('relays an unranged request too (Android’s player asks for the file whole)', async () => {
+      safeFetch.mockResolvedValue({
+        response: openUpstream(200, {
+          'content-type': 'video/mp4',
+          'content-length': String(total),
+        }),
+        finalUrl: REMOTE,
+      });
+
+      const res = await firstResponse();
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-length']).toBe(String(total));
+    });
+
+    it('relays a long sound the same way', async () => {
+      safeFetch.mockResolvedValue({
+        response: openUpstream(200, {
+          'content-type': 'audio/mpeg',
+          'content-length': String(total),
+        }),
+        finalUrl: REMOTE,
+      });
+
+      expect((await firstResponse()).statusCode).toBe(200);
+    });
+
+    it('never schedules a copy of a video over the copy cap', async () => {
+      mediaCacheEnabled.value = true;
+      safeFetch.mockResolvedValue({
+        response: openUpstream(200, {
+          'content-type': 'video/mp4',
+          'content-length': String(total),
+        }),
+        finalUrl: REMOTE,
+      });
+
+      await firstResponse();
+
+      expect(cacheStore.recordAccessAndMaybeEnqueue).not.toHaveBeenCalled();
+    });
+  });
+
   it('does NOT negative-cache request-specific 400 responses', async () => {
     safeFetch.mockResolvedValue({
       response: fakeResponse(400),
