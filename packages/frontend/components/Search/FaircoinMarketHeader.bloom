@@ -1,44 +1,38 @@
 // `$FAIR`'s page: the cashtag's search opens with FairCoin's market above the posts that mention it. ⊜, the name and the ticker; the
-// price in the reader's display currency and its 24 h change; the market cap, the circulating supply, the liquidity and the 24 h
+// price in the reader's display currency and its 24 h change, its digits rolling to each new price; the price chart with its range
+// chips and "Get FAIR" (`FaircoinChart`, loaded lazily: scrubbing it shows the point's price and its change since the range began
+// in place of the market's); the market cap, the circulating supply, the liquidity and the 24 h
 // volume (a dash while the Explorer has none); and where the numbers come from. Live while shown (`FaircoinLive`: the server's
 // `faircoin:updated`, no polling) and painted from the last market read; only before the first read ever does a skeleton of the
 // same lines hold every line's place, so nothing moves when it lands; with no market the header keeps its name and drops the numbers.
 
 import Core
+import FaircoinChart
 import LiveUpdates
 import MentionTypes
 import OxyAccountCenter
 import OxyHost
 import Session
 
-/// The skeleton's lines: the price's and a figure's widths.
-private let headerTokens = defineTokens({ space: { priceLine: 140, figureLine: 72 } })
+import lazy { FaircoinChartPanel } from "FaircoinChart"
 
-/// FAIR's price. When a new one lands it dims a little and back, inked the way it moved (green up, red down) meanwhile: a live
-/// change said without moving a box. The first price drawn does not.
+/// The skeleton's lines: the price's and a figure's widths.
+private let headerTokens = defineTokens({ space: { priceLine: 140, figureLine: 72, chartRoom: 292 } })
+
+/// FAIR's price. When a new one lands, the digits that changed roll to it (`.contentTransition(.numeric, value)`), up when it rose
+/// and down when it fell, the rest staying put; the first price drawn does not roll, and neither does any under reduced motion.
 struct FaircoinPriceText: View {
   let text: String
-  let direction: Int
+  /// The price itself: which way it moved.
+  let value: Double
   /// The page's 24/32 rather than the widget's large.
   var large: Bool = false
-  @State private var drawn = ""
-  @State private var moved = false
 
   var body: some View {
-    Group {
-      if large {
-        Text(text).font("2xl").leading("32px").weight(.bold).foreground(moved ? (direction < 0 ? .error : .success) : .foreground).opacity(moved ? "70" : .opaque).animation(.fade, moved)
-      } else {
-        Text(text).font(.lg).weight(.bold).foreground(moved ? (direction < 0 ? .error : .success) : .foreground).opacity(moved ? "70" : .opaque).animation(.fade, moved)
-      }
-    }
-    .task(id: text) {
-      let first = drawn.isEmpty
-      drawn = text
-      if first || direction == 0 { return }
-      moved = true
-      do { try await sleep(for: .milliseconds(1200)) } catch {}
-      moved = false
+    if large {
+      Text(text).font("2xl").leading("32px").weight(.bold).monospacedDigit().contentTransition(.numeric, value).animation(.roll, value)
+    } else {
+      Text(text).font(.lg).weight(.bold).monospacedDigit().contentTransition(.numeric, value).animation(.roll, value)
     }
   }
 }
@@ -67,6 +61,8 @@ public struct FaircoinMarketHeader: View {
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
   private let live = FaircoinLive.shared
+  /// The point the chart is scrubbed to: its price and change stand in for the market's meanwhile.
+  @State private var scrub: FaircoinScrub? = none
 
   func figure(_ label: String, _ value: String?) -> View {
     FaircoinFigure(label: label, value: live.market == none ? none : value ?? "—")
@@ -86,15 +82,30 @@ public struct FaircoinMarketHeader: View {
         HStack(spacing: .sm) {
           if let current = live.market {
             let currency = faircoinPriceCurrency(current, display: displayCurrency(session.account.user))
-            FaircoinPriceText(text: faircoinPriceText(current, currency: currency, locale: locale.identifier), direction: live.direction, large: true)
-            if let change = faircoinChangeText(current, locale: locale.identifier) {
-              Text(change).font(.md).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
+            if let scrub {
+              Text(faircoinScrubPriceText(scrub, market: current, currency: currency, locale: locale.identifier))
+                .font("2xl")
+                .leading("32px")
+                .weight(.bold)
+                .monospacedDigit()
+              if let change = faircoinScrubChangeText(scrub, locale: locale.identifier) {
+                Text(change).font(.md).weight(.medium).foreground(scrub.usd < scrub.fromUsd ? .error : .success)
+              }
+            } else {
+              FaircoinPriceText(text: faircoinPriceText(current, currency: currency, locale: locale.identifier), value: current.price.USD, large: true)
+              if let change = faircoinChangeText(current, locale: locale.identifier) {
+                Text(change).font(.md).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
+              }
             }
           } else {
             SkeletonGroup { Skeleton("text").frame(width: headerTokens.space.priceLine).font("2xl").leading("32px") }
           }
         }
         .align(.baseline)
+        // The chart and "Get FAIR", loaded on their own: until they are, their room is held empty, so nothing moves when they land.
+        Deferred { FaircoinChartPanel(scrub: $scrub) } placeholder: {
+          SkeletonGroup { Skeleton("box").frame(width: .full, height: headerTokens.space.chartRoom) }
+        }
         HStack(spacing: .md) {
           figure(
             String(localized: "faircoin.marketCapLabel", defaultValue: "Market cap"),

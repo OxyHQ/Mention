@@ -39,3 +39,12 @@ test("FAIR and dollar amounts are compact, FAIR with ⊜") {
   #expect(faircoinUsdText(3811352.0, locale: "en") == "$3.8M")
   #expect(faircoinAmountText(none, locale: "en") == none)
 }
+
+test("a scrubbed point is written in the reader's currency, its change since the range began signed") {
+  let m = market()
+  let scrub = FaircoinScrub(usd: 0.5, fromUsd: 0.4)
+  #expect(faircoinScrubPriceText(scrub, market: m, currency: "USD", locale: "en") == "$0.50")
+  #expect(faircoinScrubChangeText(scrub, locale: "en") == "+25%")
+  #expect(faircoinScrubChangeText(FaircoinScrub(usd: 0.3, fromUsd: 0.4), locale: "en") == "-25%")
+  #expect(faircoinScrubChangeText(FaircoinScrub(usd: 0.3, fromUsd: 0.0), locale: "en") == none)
+}

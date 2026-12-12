@@ -57,6 +57,11 @@
       { "package": "you.allo.app" },
       // The same on iOS: the `allo` scheme Allo opens (`LSApplicationQueriesSchemes`).
       { "scheme": "allo" },
+      // FAIRWallet and Peable: where `$FAIR`'s "Get FAIR" goes (FAIRWallet's buy screen, else Peable, else FAIRWallet's web).
+      { "package": "in.fairco.walletapp" },
+      { "package": "to.peable.app" },
+      { "scheme": "fairwallet" },
+      { "scheme": "peable" },
     ],
     "platforms": { "ios": 17, "android": 26, "web": true },
     // The home-screen widgets (Bloom's docs/home-screen-widgets.mdx), the original app's five (`modules/mention-widgets`):

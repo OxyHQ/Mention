@@ -4903,6 +4903,18 @@
     "supply": "流通供給量",
     "liquidity": "流動性",
     "volume24h": "24時間の取引量",
-    "source": "FairCoin エクスプローラーのデータ"
+    "source": "FairCoin エクスプローラーのデータ",
+    "getFair": "FAIRを入手",
+    "chartLabel": "FairCoinの価格チャート",
+    "range": {
+      "day": "1日",
+      "week": "1週",
+      "month": "1か月",
+      "year": "1年",
+      "all": "すべて"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "期間を変更"
   }
 }

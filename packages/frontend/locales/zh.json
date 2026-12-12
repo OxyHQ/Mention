@@ -4903,6 +4903,18 @@
     "supply": "流通供应量",
     "liquidity": "流动性",
     "volume24h": "24 小时交易量",
-    "source": "数据来自 FairCoin 浏览器"
+    "source": "数据来自 FairCoin 浏览器",
+    "getFair": "获取 FAIR",
+    "chartLabel": "FairCoin 价格走势图",
+    "range": {
+      "day": "1天",
+      "week": "1周",
+      "month": "1月",
+      "year": "1年",
+      "all": "全部"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "更改时间段"
   }
 }

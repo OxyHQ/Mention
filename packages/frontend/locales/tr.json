@@ -4903,6 +4903,18 @@
     "supply": "Dolaşımdaki arz",
     "liquidity": "Likidite",
     "volume24h": "24 saatlik hacim",
-    "source": "Veriler FairCoin gezgininden"
+    "source": "Veriler FairCoin gezgininden",
+    "getFair": "FAIR al",
+    "chartLabel": "FairCoin fiyat grafiği",
+    "range": {
+      "day": "1G",
+      "week": "1H",
+      "month": "1A",
+      "year": "1Y",
+      "all": "TÜMÜ"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Dönemi değiştir"
   }
 }

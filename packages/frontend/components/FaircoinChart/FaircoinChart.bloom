@@ -1,0 +1,180 @@
+// `$FAIR`'s price chart, under the price in the page's header (X's `$AAPL` search): FairCoin's price over a range (1D 1W 1M 1Y ALL,
+// `GET /faircoin/market/history`) in Bloom's `PriceChart`, then the "Get FAIR" button. Its own module, loaded lazily by the header
+// (`import lazy`), so the page's first load carries none of it nor Bloom's chart.
+//
+// Each range's history is kept on the device (the last read of it), so a range already seen paints at its first frame; one never
+// seen keeps the chart's room empty until it lands, and draws in. The live market (`FaircoinLive`) ends the line: a price newer
+// than the history's last point becomes its last point, so the line slides to it. Scrubbing hands the point to the header
+// (`scrub`): its price and its change since the range began, back to the market's once the scrub ends.
+
+import ChartCards
+import Core
+import LiveUpdates
+import MentionTypes
+import OxyAccountCenter
+import OxyHost
+import Session
+
+/// The ranges, as the Explorer's history has them (`1y` is all of it until FairCoin's price is a year old).
+public let FAIRCOIN_RANGES: [String] = ["1d", "1w", "1m", "1y", "all"]
+
+/// FAIRWallet's and Peable's apps (Android's application id, iOS's scheme), where "Get FAIR" goes: FAIRWallet's buy screen, else
+/// Peable, else FAIRWallet's web.
+let FAIRWALLET_ANDROID = "in.fairco.walletapp"
+let FAIRWALLET_SCHEME = "fairwallet"
+let PEABLE_ANDROID = "to.peable.app"
+let PEABLE_SCHEME = "peable"
+let FAIRWALLET_BUY_WEB = "https://wallet.fairco.in/buy/quote"
+
+/// Where "Get FAIR" opens: FAIRWallet's buy screen when it is installed, else Peable when it is, else FAIRWallet's on the web.
+public func faircoinGetLink(fairWallet: Bool, peable: Bool) -> String {
+  if fairWallet { return "\(FAIRWALLET_SCHEME)://buy/quote" }
+  if peable { return "\(PEABLE_SCHEME)://" }
+  return FAIRWALLET_BUY_WEB
+}
+
+/// FairCoin's price over `range` (`GET /faircoin/market/history`); `version`, a `faircoin:updated` notice's time, makes it a new
+/// address at the edge.
+public func fetchFaircoinHistory(_ client: HTTPClient, range: String, version: String = "") async throws -> FaircoinHistory {
+  var query: [String: String] = ["range": range]
+  if !version.isEmpty { query["at"] = version }
+  return try await client.get("faircoin/market/history", as: FaircoinHistoryResponse.self, query: query).history
+}
+
+/// A point's time as the scrub writes it: the hour in a day, the day and hour in a week or a month, the date beyond.
+public func faircoinPointLabel(_ iso: String, range: String, locale: String) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return "" }
+  if range == "1d" { return date.formatted(.dateTime.hour().minute(), locale: locale) }
+  if range == "1w" || range == "1m" { return date.formatted(.dateTime.month(.abbreviated).day().hour().minute(), locale: locale) }
+  return date.formatted(.dateTime.month(.abbreviated).day().year(), locale: locale)
+}
+
+/// The chart's points: the history's prices (USD) in `currency` at the market's rate, and the market's price after them when it
+/// is newer than their last, so the line ends where the header's price is.
+public func faircoinChartPoints(_ history: FaircoinHistory?, market: FaircoinMarket?, currency: String, locale: String) -> [PricePoint] {
+  let rate: Double = market.map { m in currency == "EUR" ? (m.price.EUR ?? m.price.USD) / m.price.USD : 1.0 } ?? 1.0
+  var points: [PricePoint] = (history?.points ?? []).map { p in
+    PricePoint(label: faircoinPointLabel(p.at, range: history?.range ?? "1d", locale: locale), value: p.usd * rate, volume: p.volumeUsd)
+  }
+  if let market, let last = history?.points.last, let lastAt = Date.parse(iso8601: last.at), let marketAt = Date.parse(iso8601: market.updatedAt) {
+    if marketAt.isAfter(lastAt) && market.price.USD != last.usd {
+      points.append(PricePoint(label: faircoinPointLabel(market.updatedAt, range: history?.range ?? "1d", locale: locale), value: market.price.USD * rate))
+    }
+  }
+  return points
+}
+
+/// The USD prices of the chart's points (the history's, then the market's when it ends the line): what a scrub hands the header.
+func faircoinChartUsd(_ history: FaircoinHistory?, market: FaircoinMarket?) -> [Double] {
+  var usd: [Double] = (history?.points ?? []).map { $0.usd }
+  if let market, let last = history?.points.last, let lastAt = Date.parse(iso8601: last.at), let marketAt = Date.parse(iso8601: market.updatedAt) {
+    if marketAt.isAfter(lastAt) && market.price.USD != last.usd { usd.append(market.price.USD) }
+  }
+  return usd
+}
+
+/// Each range's last history read, kept on the device so a range seen before paints at once.
+struct FaircoinHistoryRecord: Codable, Equatable {
+  var history: FaircoinHistory
+}
+
+@Observable
+@MainActor
+public final class FaircoinHistoryStore {
+  public static let shared = FaircoinHistoryStore()
+
+  /// Each range's history, as last read (or kept).
+  public private(set) var histories: [String: FaircoinHistory] = [:]
+  /// The history last shown: a range chosen keeps it drawn until its own lands, so the line morphs to it instead of vanishing.
+  public private(set) var lastShown: FaircoinHistory? = none
+
+  @ObservationIgnored private let store = KeyValueStore(name: "mention.faircoin.history")
+  @ObservationIgnored private var loading: [String: Bool] = [:]
+
+  public init() {}
+
+  /// The history to draw for `range`: its own, else the one last shown.
+  public func shown(_ range: String) -> FaircoinHistory? { histories[range] ?? lastShown }
+
+  /// The history of `range`: the one kept on the device at once, then a fresh read.
+  public func load(_ range: String) async {
+    if histories[range] == none, let kept = store.value(FaircoinHistoryRecord.self, for: range) {
+      histories[range] = kept.history
+    }
+    if let now = histories[range] { lastShown = now }
+    if loading[range] == true { return }
+    loading[range] = true
+    defer { loading[range] = false }
+    do {
+      let next = try await fetchFaircoinHistory(MentionSession.shared.sharedClient(language: ""), range: range)
+      histories[range] = next
+      lastShown = next
+      store.setValue(FaircoinHistoryRecord.self, FaircoinHistoryRecord(history: next), for: range)
+    } catch {}
+  }
+}
+
+/// The chart and the "Get FAIR" button, under the price.
+public struct FaircoinChartPanel: View {
+  /// The scrubbed point, for the header; none at rest.
+  @Binding var scrub: FaircoinScrub?
+  @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
+  @State private var range: String = "1d"
+  @State private var hovered: Int? = none
+  private let session = MentionSession.shared
+  private let live = FaircoinLive.shared
+  private let histories = FaircoinHistoryStore.shared
+
+  var body: some View {
+    let history = histories.shown(range)
+    let market = live.market
+    let currency = market.map { faircoinPriceCurrency($0, display: displayCurrency(session.account.user)) } ?? "USD"
+    let points = faircoinChartPoints(history, market: market, currency: currency, locale: locale.identifier)
+    let usd = faircoinChartUsd(history, market: market)
+    VStack(spacing: .md) {
+      PriceChart(
+        points: points,
+        hovered: Binding(get: hovered, set: { at in
+          hovered = at
+          scrub = at.flatMap { i in i >= 0 && i < usd.count ? FaircoinScrub(usd: usd[i], fromUsd: usd[0]) : none }
+        }),
+        ranges: FAIRCOIN_RANGES.map { ChartRangeOption(id: $0, label: rangeLabel($0)) },
+        range: range,
+        onRangeChange: { next in
+          range = next
+          scrub = none
+        },
+        format: { $0.formatted(fractionDigits: 2...4, currency: currency, locale: locale.identifier) },
+        accessibilityLabel: String(localized: "faircoin.chartLabel", defaultValue: "FairCoin price chart"),
+      )
+      Button(String(localized: "faircoin.getFair", defaultValue: "Get FAIR"))
+        .style(.solid)
+        .tint(.inverse)
+        .size(.large)
+        .frame(width: .full)
+        .onPress { getFair() }
+    }
+    .task(id: range) { await histories.load(range) }
+  }
+
+  /// A range's chip.
+  func rangeLabel(_ id: String) -> String {
+    switch id {
+    case "1d": return String(localized: "faircoin.range.day", defaultValue: "1D")
+    case "1w": return String(localized: "faircoin.range.week", defaultValue: "1W")
+    case "1m": return String(localized: "faircoin.range.month", defaultValue: "1M")
+    case "1y": return String(localized: "faircoin.range.year", defaultValue: "1Y")
+    default: return String(localized: "faircoin.range.all", defaultValue: "ALL")
+    }
+  }
+
+  /// FAIRWallet's buy screen, Peable, or FAIRWallet on the web.
+  func getFair() {
+    let link = faircoinGetLink(
+      fairWallet: InstalledApps.isInstalled(android: FAIRWALLET_ANDROID, ios: FAIRWALLET_SCHEME),
+      peable: InstalledApps.isInstalled(android: PEABLE_ANDROID, ios: PEABLE_SCHEME),
+    )
+    if let url = URL(string: link) { openURL(url) }
+  }
+}

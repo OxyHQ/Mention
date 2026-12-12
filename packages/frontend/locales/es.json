@@ -4958,6 +4958,18 @@
     "supply": "Suministro en circulación",
     "liquidity": "Liquidez",
     "volume24h": "Volumen 24 h",
-    "source": "Datos del explorador de FairCoin"
+    "source": "Datos del explorador de FairCoin",
+    "getFair": "Conseguir FAIR",
+    "chartLabel": "Gráfico del precio de FairCoin",
+    "range": {
+      "day": "1D",
+      "week": "1S",
+      "month": "1M",
+      "year": "1A",
+      "all": "TODO"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Cambiar periodo"
   }
 }

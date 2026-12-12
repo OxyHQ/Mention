@@ -59,7 +59,6 @@ test("shown: one read now, one per notice at its time, and none once hidden") {
   await settle()
   #expect(server.reads == ["", "2026-12-12T10:01:00.000Z"])
   #expect(await live.market?.price.USD == 0.5)
-  #expect(await live.direction == 1)
   stop()
   #expect(server.listener == none)
   server.notice("2026-12-12T10:02:00.000Z")

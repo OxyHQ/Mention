@@ -5013,6 +5013,18 @@
     "supply": "В обращении",
     "liquidity": "Ликвидность",
     "volume24h": "Объём за 24 ч",
-    "source": "Данные из обозревателя FairCoin"
+    "source": "Данные из обозревателя FairCoin",
+    "getFair": "Получить FAIR",
+    "chartLabel": "График цены FairCoin",
+    "range": {
+      "day": "1Д",
+      "week": "1Н",
+      "month": "1М",
+      "year": "1Г",
+      "all": "ВСЁ"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Изменить период"
   }
 }

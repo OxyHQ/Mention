@@ -35,7 +35,7 @@ public struct FaircoinPriceWidget: View {
             if let current = live.market {
               let currency = faircoinPriceCurrency(current, display: displayCurrency(session.account.user))
               HStack(spacing: .sm) {
-                FaircoinPriceText(text: faircoinPriceText(current, currency: currency, locale: locale.identifier), direction: live.direction)
+                FaircoinPriceText(text: faircoinPriceText(current, currency: currency, locale: locale.identifier), value: current.price.USD)
                 if let change = faircoinChangeText(current, locale: locale.identifier) {
                   Text(change).font(.sm).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
                 }

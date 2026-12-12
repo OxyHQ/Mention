@@ -4958,6 +4958,18 @@
     "supply": "Subministrament en circulació",
     "liquidity": "Liquiditat",
     "volume24h": "Volum 24 h",
-    "source": "Dades de l'explorador de FairCoin"
+    "source": "Dades de l'explorador de FairCoin",
+    "getFair": "Aconsegueix FAIR",
+    "chartLabel": "Gràfic del preu de FairCoin",
+    "range": {
+      "day": "1D",
+      "week": "1S",
+      "month": "1M",
+      "year": "1A",
+      "all": "TOT"
+    }
+  },
+  "chartCards": {
+    "changePeriod": "Canvia el període"
   }
 }
