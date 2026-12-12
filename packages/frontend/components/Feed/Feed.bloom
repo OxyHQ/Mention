@@ -34,6 +34,11 @@ public struct Feed: View {
   var after: View? = none
   /// A change reads the first page again, keeping the rows until it lands (`reloadKey`: the screen reselected).
   var reloadKey: Int = 0
+  /// The pull to refresh drawn by the screen's own view (Home's toolbar logo): told the pull's progress (`FeedList.onPull`). None:
+  /// Bloom's standard spinner.
+  var onPull: ((Double) -> Void)? = none
+  /// Told when the feed starts and stops refreshing (its first page read again with the rows kept), for the screen's own indicator.
+  var onRefreshing: ((Bool) -> Void)? = none
 
   private let session = MentionSession.shared
   /// Mention's realtime: the Following timeline's `feed:updated` signals.
@@ -161,9 +166,16 @@ public struct Feed: View {
         onLoadMore: loadMore,
       ),
       refreshing: model.refreshing,
-      onRefresh: { Task { await model.reload(read, keepRows: true) } },
+      // A pull at the top reads the first page again: what the "N new posts" pill offered lands at the top, so the pill goes.
+      onRefresh: {
+        found = []
+        faces = []
+        Task { await model.reload(read, keepRows: true) }
+      },
+      onPull: onPull,
       onAwayFromTop: { away in reading = away },
     )
+    .onChange(of: model.refreshing) { _, now in onRefreshing?(now) }
     // The pages this feed showed the account in front before (`FeedPages`) are drawn at once and read again behind them; else the
     // first page is read on the skeleton.
     .task(id: feedKey) {

@@ -7,7 +7,7 @@
 // suggested-feeds band reads too. The button is drawn signed out too, as the original's; a press then asks to sign in.
 //
 // A subscription the server refuses goes back to what it was, with the original's toast; a pull reads the first page again
-// (native: `.refreshable` draws nothing on the DOM, as the original's `RefreshControl` was the native list's only).
+// (a finger, or a trackpad on the web, past the list's top: Bloom's `.refreshable`).
 
 import Cards
 import Core
