@@ -40,6 +40,7 @@ import {
   trimUrlTrailingPunctuation,
 } from '@mention/shared-types/textEntities';
 import { getNormalizedUserHandle } from '@oxy.so/core';
+import { canonicalFederationHost } from '@oxy.so/federation';
 import { config } from '../../config';
 import { resolveMediaRef } from '../../utils/mediaResolver';
 import { canonicalProfilePath, cutAtWord, escapeHtml } from './webShellRenderer';
@@ -268,8 +269,10 @@ export function prerenderPost(post: HydratedPost, originUrl?: string): Prerender
 function ownPath(href: string): string | null {
   try {
     const url = new URL(href);
-    const host = url.hostname.toLowerCase().replace(/^www\./, '');
-    return config.web.hosts.includes(host) ? `${url.pathname}${url.search}${url.hash}` : null;
+    const host = canonicalFederationHost(url.hostname);
+    return config.web.hosts.some((own) => canonicalFederationHost(own) === host)
+      ? `${url.pathname}${url.search}${url.hash}`
+      : null;
   } catch {
     return null;
   }
