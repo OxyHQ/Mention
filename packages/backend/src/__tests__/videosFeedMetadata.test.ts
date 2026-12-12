@@ -1,7 +1,6 @@
 /**
  * The Videos feed's METADATA OPTIONS — orientation and minimum duration —
- * against a real database, plus the portrait-first ordering the Reels surface
- * depends on.
+ * against a real database.
  *
  * ## Why the old shape had to go
  *
@@ -11,72 +10,19 @@
  * there was, the shape could not answer the only question that matters: does a
  * landscape clip appear in a portrait feed?
  *
- * The portrait-first ORDERING case was worse. It defined its own comparator
- * inside the test and then sorted three literals with it — a closed loop that
- * would stay green if `FeedEngine` stopped preferring portrait entirely. It is
- * replaced by a run of the real engine over the real `videos` source, with
- * ranking pinned to a TIE so the portrait preference is the only thing that can
- * decide the order.
- *
  * ## Division of labour with its two sibling files
  *
  * - `videosFeed.test.ts` pins the BASE predicate (public / published / not a
  *   boost / a video row with real dimensions).
  * - `videosQueryUnknownMetadata.test.ts` pins the "unknown is not a value" rule
  *   that governs an ABSENT duration or orientation.
- * - This file pins what the OPTIONS do when the metadata IS present, and the
- *   ordering that follows.
+ * - This file pins what the OPTIONS do when the metadata IS present.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { portraitBoost } from '../services/feed/ranking/signals/optIn';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { and, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 import type { MediaItem } from '@mention/shared-types';
-
-// Collaborator substitutions, NOT query-shape mocks: ranking is pinned to a tie
-// so the portrait preference is measurable, slicing is one-slice-per-post so a
-// row maps to a row, and hydration would otherwise reach Oxy over the network.
-// Every id asserted below is a real row read back out of Postgres.
-//
-// The stub applies the REAL `portraitBoost` on top of the pinned tie. The
-// preference used to be an absolute sort key inside `FeedEngine`, so a flat
-// stub was enough to expose it; it is a ranking SIGNAL now (an absolute key
-// broke the prefix invariant the score cursor pages on), which means a stub that
-// replaces ranking wholesale would replace the very thing under test. Everything
-// else stays tied, so the assertions below still measure one variable.
-const rankPosts = vi.fn(async (candidates: Array<Record<string, unknown>>) => {
-  for (const candidate of candidates) {
-    candidate.finalScore = portraitBoost(candidate as Parameters<typeof portraitBoost>[0]);
-  }
-  return candidates;
-});
-vi.mock('../services/feed/FeedRankingService', () => ({
-  feedRankingService: {
-    rankPosts: (...args: unknown[]) => rankPosts(...(args as Parameters<typeof rankPosts>)),
-  },
-}));
-
-vi.mock('../services/posts/ThreadSlicingService', () => ({
-  threadSlicingService: {
-    sliceFeed: vi.fn(async (candidates: Array<{ id: string }>) => ({
-      slices: candidates.map((post) => ({
-        _sliceKey: post.id,
-        items: [{ post, isThreadParent: false, isThreadChild: false, isThreadLastChild: false }],
-        isIncompleteThread: false,
-      })),
-      additionalPostIds: [],
-    })),
-  },
-}));
-
-vi.mock('../services/posts/PostHydrationService', () => ({
-  postHydrationService: {
-    hydrateSlices: vi.fn(async (slices: unknown[]) => slices),
-    hydratePosts: vi.fn(async (records: unknown[]) => records),
-  },
-  resolveUserSummaries: vi.fn(async () => new Map()),
-}));
 
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
 import { posts } from '../db/schema/posts';
@@ -85,10 +31,7 @@ import { CHRONO_DESC, findPostRecords, insertPostRecord } from '../db/posts/post
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { FeedQueryBuilder, type VideosQueryOptions } from '../utils/feedQueryBuilder';
 import { videosSource } from '../mtn/feed/engine/sources/discoverySources';
-import { FeedEngine } from '../mtn/feed/engine/FeedEngine';
-import { FeedModuleRegistry } from '../mtn/feed/engine/FeedModuleRegistry';
-import type { FeedDefinition, FeedEngineContext } from '../mtn/feed/engine/types';
-import { sameMillisecondIds } from './helpers/tiedIds';
+import type { FeedEngineContext } from '../mtn/feed/engine/types';
 
 let db: Database;
 
@@ -135,7 +78,6 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  vi.clearAllMocks();
   await db.delete(posts).where(inArray(posts.oxyUserId, [AUTHOR, OTHER_AUTHOR]));
 });
 
@@ -182,7 +124,7 @@ describe('the orientation option', () => {
     expect(await admitted({})).toEqual([portrait]);
   });
 
-  it.each(['portrait', 'landscape', 'square'] as const)(
+  it.each(['portrait', 'landscape'] as const)(
     'restricts to %s when asked for it explicitly',
     async (orientation) => {
       const fixtures = await orientationFixtures();
@@ -190,20 +132,15 @@ describe('the orientation option', () => {
     },
   );
 
-  it("applies NO orientation filter for 'all', including to a video that has none", async () => {
-    /**
-     * `'all'` is the one setting whose NAME promises there is no filter, so the
-     * post whose orientation was never persisted has to come back too. The
-     * regression this replaces emitted `{$exists: true}` for `'all'` — still a
-     * filter, and one that quietly required the column to be populated.
-     */
-    const { portrait, landscape, square, unset } = await orientationFixtures();
-    expect(await admitted({ orientation: 'all' })).toEqual(
-      [portrait, landscape, square, unset].sort(),
-    );
+  it('reads a square video, or one with no orientation, in neither lane', async () => {
+    // Clips reads `portrait`, Watch reads `landscape`, and nothing reads a lane
+    // of every orientation: a square video belongs to neither surface.
+    const { portrait, landscape } = await orientationFixtures();
+    expect(await admitted({ orientation: 'portrait' })).toEqual([portrait]);
+    expect(await admitted({ orientation: 'landscape' })).toEqual([landscape]);
   });
 
-  it("still requires real dimensions under 'all', which the player needs for layout", async () => {
+  it('requires real dimensions, which the player needs for layout', async () => {
     const sized = await create([
       video({ id: 'm-sized', orientation: 'landscape', width: 1920, height: 1080 }),
     ]);
@@ -211,7 +148,7 @@ describe('the orientation option', () => {
     await create([{ id: 'm-no-height', type: 'video', width: 1920, orientation: 'landscape' }]);
     await create([{ id: 'm-no-dimensions', type: 'video', orientation: 'landscape' }]);
 
-    expect(await admitted({ orientation: 'all' })).toEqual([sized]);
+    expect(await admitted({ orientation: 'landscape' })).toEqual([sized]);
   });
 });
 
@@ -252,20 +189,22 @@ describe('the minimum-duration option', () => {
 
   it('keeps the public / published / non-boost base match under any override', async () => {
     // The options widen the CONTENT predicate; they must never relax the base.
-    const visible = await create([video({ id: 'm-ok', durationSec: 30 })]);
-    await create([video({ id: 'm-private', durationSec: 30 })], {
+    const visible = await create([video({ id: 'm-ok', orientation: 'portrait', durationSec: 30 })]);
+    await create([video({ id: 'm-private', orientation: 'portrait', durationSec: 30 })], {
       visibility: PostVisibility.PRIVATE,
     });
-    await create([video({ id: 'm-draft', durationSec: 30 })], { status: 'draft' });
-    const original = await create([video({ id: 'm-original', durationSec: 30 })]);
-    await create([video({ id: 'm-boost', durationSec: 30 })], {
+    await create([video({ id: 'm-draft', orientation: 'portrait', durationSec: 30 })], {
+      status: 'draft',
+    });
+    const original = await create([
+      video({ id: 'm-original', orientation: 'portrait', durationSec: 30 }),
+    ]);
+    await create([video({ id: 'm-boost', orientation: 'portrait', durationSec: 30 })], {
       type: PostType.REPOST,
       boostOf: original,
     });
 
-    expect(await admitted({ orientation: 'all', minDurationSec: 1 })).toEqual(
-      [visible, original].sort(),
-    );
+    expect(await admitted({ minDurationSec: 1 })).toEqual([visible, original].sort());
   });
 });
 
@@ -276,12 +215,14 @@ describe('the minimum-duration option', () => {
  * `notGifLikeVideo` filter's, on the candidates: `videoDurationFloor`.)
  */
 describe('the GIF-like duration floor', () => {
-  const WIDEST: VideosQueryOptions = { orientation: 'all', minDurationSec: 1 };
+  const WIDEST: VideosQueryOptions = { orientation: 'portrait', minDurationSec: 1 };
 
   it('keeps a video under 10 s out of both forms of the rule, whatever the request', async () => {
-    const short = await create([video({ id: 'g-short', durationSec: 9.5 })]);
-    const ten = await create([video({ id: 'g-10s', durationSec: 10 })]);
-    const unprobed = await create([video({ id: 'g-unprobed' })]);
+    const short = await create([
+      video({ id: 'g-short', orientation: 'portrait', durationSec: 9.5 }),
+    ]);
+    const ten = await create([video({ id: 'g-10s', orientation: 'portrait', durationSec: 10 })]);
+    const unprobed = await create([video({ id: 'g-unprobed', orientation: 'portrait' })]);
 
     expect(await admitted(WIDEST)).toEqual([ten, unprobed].sort());
     const rows = await db
@@ -294,130 +235,6 @@ describe('the GIF-like duration floor', () => {
         ),
       );
     expect(rows.map((row) => row.postId).sort()).toEqual([ten, unprobed].sort());
-  });
-});
-
-describe('portrait-first ordering on the served page', () => {
-  /**
-   * Shaped like `videosDefinition`. `id: 'videos'` is load-bearing — the
-   * portrait preference in `FeedEngine.finalizeRanked` is keyed on it, so a feed
-   * that renamed itself would silently lose the preference, and this fixture
-   * would catch that.
-   */
-  const definition: FeedDefinition = {
-    id: 'videos',
-    title: 'Videos',
-    mode: 'ranked',
-    sources: [{ module: 'videos', enabled: true }],
-    signals: [],
-    filters: [],
-    execution: { threadGrouping: false, replyContext: false, hydrateMaxDepth: 0 },
-  };
-
-  async function emittedIds(mine: readonly string[]): Promise<string[]> {
-    const registry = new FeedModuleRegistry();
-    registry.register(videosSource);
-    const page = await new FeedEngine(registry).run(
-      definition,
-      { videoFilters: { orientation: 'all' } } as FeedEngineContext,
-      { limit: 50 },
-    );
-    // Restricted to this file's fixtures: a concurrent suite's video posts are
-    // legitimately in the same feed, and they are not what is under test.
-    return page.slices
-      .flatMap((slice) => slice.items.map((item) => item.post.id))
-      .filter((id) => mine.includes(id));
-  }
-
-  /**
-   * THE LANDSCAPE POST CARRIES THE HIGHER ID, AND THAT IS THE ENTIRE TEST.
-   *
-   * On a ranking tie `finalizeRanked` falls through to
-   * `readCandidateId(b).localeCompare(readCandidateId(a))` — DESCENDING id — so
-   * giving the landscape clip the higher id makes the tiebreak alone produce
-   * `[landscape, portrait]`. The assertion is the OPPOSITE order, so it can only
-   * pass if the portrait preference did the work.
-   *
-   * The ids are SUPPLIED rather than left to insertion order, and that is a
-   * correctness fix rather than tidying. `uuidv7()` has no monotonic counter, so
-   * two rows written back to back share a millisecond and order on their RANDOM
-   * tail — "insert the portrait first" therefore bought this control only about
-   * half the time, and the other half the id tiebreak agreed with the assertion
-   * and it passed whether or not the preference existed. That failure mode is
-   * GREEN, not red: nothing reports a check that has stopped discriminating.
-   *
-   * Mutation-tested — renaming the definition away from `videos` (the id the
-   * preference is keyed on) had to make this go RED, and with the ids pinned this
-   * way it does on every run rather than half of them.
-   */
-  it('emits a portrait clip before a landscape one when ranking ties', async () => {
-    const [portraitId, landscapeId] = sameMillisecondIds(2);
-    const portrait = await create(
-      [video({ id: 'm-port', orientation: 'portrait', durationSec: 30 })],
-      {
-        id: portraitId,
-      },
-    );
-    const landscape = await create(
-      [
-        video({
-          id: 'm-land',
-          width: 1920,
-          height: 1080,
-          orientation: 'landscape',
-          durationSec: 30,
-        }),
-      ],
-      {
-        id: landscapeId,
-        oxyUserId: OTHER_AUTHOR,
-        authorship: [{ oxyUserId: OTHER_AUTHOR, role: 'owner', status: 'accepted' }],
-      },
-    );
-
-    // The control, stated rather than assumed: the id tiebreak alone would say
-    // `[landscape, portrait]`, so the expected order below is the one only the
-    // portrait preference can produce.
-    expect(landscape > portrait).toBe(true);
-    expect(await emittedIds([portrait, landscape])).toEqual([portrait, landscape]);
-    expect(rankPosts).toHaveBeenCalled();
-  });
-
-  it('does not treat a portrait IMAGE as a portrait video', async () => {
-    // `hasPortraitVideo` requires BOTH `type: 'video'` and the orientation. A
-    // post carrying a portrait image alongside a landscape clip is landscape as
-    // far as the Reels surface is concerned — so the genuinely portrait clip
-    // still leads despite carrying the LOWER id, which the descending-id tiebreak
-    // would otherwise place second. Supplied for the same reason as the case
-    // above: minting order does not decide id order.
-    const [portraitId, landscapeId] = sameMillisecondIds(2);
-    const trulyPortrait = await create(
-      [video({ id: 'm-tall-video', orientation: 'portrait', durationSec: 30 })],
-      { id: portraitId },
-    );
-    const imagePlusLandscape = await create(
-      [
-        video({
-          id: 'm-wide',
-          width: 1920,
-          height: 1080,
-          orientation: 'landscape',
-          durationSec: 30,
-        }),
-        { id: 'm-tall-photo', type: 'image', width: 1080, height: 1920, orientation: 'portrait' },
-      ],
-      {
-        id: landscapeId,
-        oxyUserId: OTHER_AUTHOR,
-        authorship: [{ oxyUserId: OTHER_AUTHOR, role: 'owner', status: 'accepted' }],
-      },
-    );
-
-    expect(imagePlusLandscape > trulyPortrait).toBe(true);
-    expect(await emittedIds([trulyPortrait, imagePlusLandscape])).toEqual([
-      trulyPortrait,
-      imagePlusLandscape,
-    ]);
   });
 });
 

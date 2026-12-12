@@ -661,9 +661,8 @@ describe('videoContinuationReadsSingle: the tail model', () => {
     setVideoTailModelForTests({
       'es|portrait|20': 2,
       'en|portrait|20': 0.5,
-      'es|square|20': 3,
+      'es|landscape|20': 3,
       'es|portrait|30': 2.5,
-      'es|all|20': 1,
     });
     // Default filter (portrait, 20 s).
     expect(videoContinuationReadsSingle(ctx(['es']), 5, 31)).toBe(false);
@@ -675,10 +674,12 @@ describe('videoContinuationReadsSingle: the tail model', () => {
     // A language with no tail (fewer than four pages of rows): single.
     expect(videoContinuationReadsSingle(ctx(['es', 'fi']), 50, 31)).toBe(true);
     // The filter's own bucket.
-    expect(videoContinuationReadsSingle(ctx(['es'], { orientation: 'square' }), 2.5, 31)).toBe(
+    expect(videoContinuationReadsSingle(ctx(['es'], { orientation: 'landscape' }), 2.5, 31)).toBe(
       true,
     );
-    expect(videoContinuationReadsSingle(ctx(['es'], { orientation: 'all' }), 2.5, 31)).toBe(false);
+    expect(videoContinuationReadsSingle(ctx(['es'], { orientation: 'landscape' }), 3.5, 31)).toBe(
+      false,
+    );
     // A duration floor between buckets uses the stricter bucket; above every bucket: single.
     expect(videoContinuationReadsSingle(ctx(['es'], { minDurationSec: 25 }), 2.2, 31)).toBe(true);
     expect(videoContinuationReadsSingle(ctx(['es'], { minDurationSec: 25 }), 2.6, 31)).toBe(false);

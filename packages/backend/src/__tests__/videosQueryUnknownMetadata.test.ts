@@ -163,20 +163,9 @@ describe('duration applies when known and abstains when absent', () => {
   });
 });
 
-describe("orientation 'all' means no orientation filter, not a presence check", () => {
-  it('admits a video whose orientation was never persisted', async () => {
-    /**
-     * The second half of the same rule. The regression it replaces compiled
-     * `'all'` to `{$exists: true}`, which reads as "any orientation" and behaves
-     * as "the column must be populated" — silently excluding exactly the
-     * federated rows the setting exists to reach.
-     */
-    const unset = await create({
-      id: 'm-orientationless',
-      type: 'video',
-      width: 1080,
-      height: 1920,
-    });
+describe('an orientation that was never persisted', () => {
+  it('is in no lane: Clips and Watch each read one stored orientation', async () => {
+    await create({ id: 'm-orientationless', type: 'video', width: 1080, height: 1920 });
     const portrait = await create({
       id: 'm-portrait',
       type: 'video',
@@ -185,9 +174,8 @@ describe("orientation 'all' means no orientation filter, not a presence check", 
       orientation: 'portrait',
     });
 
-    expect(await admitted({ orientation: 'all' })).toEqual([unset, portrait].sort());
-    // …and the DEFAULT still filters, so `'all'` is doing real work above.
-    expect(await admitted({})).toEqual([portrait]);
+    expect(await admitted({ orientation: 'portrait' })).toEqual([portrait]);
+    expect(await admitted({ orientation: 'landscape' })).toEqual([]);
   });
 
   it('keeps requiring real dimensions, which are not optional metadata', async () => {
@@ -198,10 +186,16 @@ describe("orientation 'all' means no orientation filter, not a presence check", 
      * means an unenforceable policy. Mastodon advertises dimensions, so requiring
      * them costs almost nothing against the real corpus.
      */
-    const sized = await create({ id: 'm-sized', type: 'video', width: 1080, height: 1920 });
-    await create({ id: 'm-unsized', type: 'video' });
-    await create({ id: 'm-half-sized', type: 'video', width: 1080 });
+    const sized = await create({
+      id: 'm-sized',
+      type: 'video',
+      width: 1080,
+      height: 1920,
+      orientation: 'portrait',
+    });
+    await create({ id: 'm-unsized', type: 'video', orientation: 'portrait' });
+    await create({ id: 'm-half-sized', type: 'video', width: 1080, orientation: 'portrait' });
 
-    expect(await admitted({ orientation: 'all', minDurationSec: 1 })).toEqual([sized]);
+    expect(await admitted({ orientation: 'portrait', minDurationSec: 1 })).toEqual([sized]);
   });
 });

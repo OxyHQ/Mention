@@ -42,15 +42,13 @@ describe('preset definitions include Phase 2b signals', () => {
   });
 
   /**
-   * Videos carries the SAME shared set as For You, plus exactly one signal of its
-   * own. Asserted as "For You's set, then `portraitBoost`" rather than as set
-   * equality, so a Phase 2b module that stops reaching Videos still goes red —
-   * the property this guards — while the one deliberate difference is named.
+   * Videos carries the SAME shared set as For You, plus its video-surface
+   * signals. Asserted as "For You's set, then the video signals" rather than as
+   * set equality, so a Phase 2b module that stops reaching Videos still goes red —
+   * the property this guards — while the deliberate differences are named.
    *
-   * `portraitBoost` is Videos-only because the reels screen is full-screen. It is
-   * a signal rather than a sort key: an absolute portrait-first sort broke the
-   * prefix invariant `FeedEngine.finalizeRanked`'s score cursor pages on, and
-   * could drop landscape videos from every page.
+   * No `portraitBoost`: a request reads one orientation's lane (Clips `portrait`,
+   * Watch `landscape`), so there is no mix of orientations for it to order.
    */
   it('videosDefinition retains shared signals plus video-surface signals, without ForYou bell priority', () => {
     const forYouIds = forYouDefinition.signals.map((ref) => ref.module);
@@ -58,7 +56,6 @@ describe('preset definitions include Phase 2b signals', () => {
     expect(videoIds).toEqual([
       // The For You-only bell priority.
       ...forYouIds.filter((id) => id !== 'activitySubscriptionBoost'),
-      'portraitBoost',
       'dwellTime',
       'videoRetention',
       'videoDurationMatch',
@@ -67,5 +64,6 @@ describe('preset definitions include Phase 2b signals', () => {
     expect(forYouIds).toContain('activitySubscriptionBoost');
     expect(videoIds).not.toContain('activitySubscriptionBoost');
     expect(videoIds).not.toContain('promotion');
+    expect(videoIds).not.toContain('portraitBoost');
   });
 });

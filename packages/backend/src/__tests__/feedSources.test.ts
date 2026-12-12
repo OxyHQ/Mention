@@ -461,12 +461,12 @@ describe('the videos source', () => {
     // Under 10 s a video is GIF-like (`isGifLikeMedia`): no floor a client sends brings it back.
     await videoPost({ ...PORTRAIT, durationSec: 5 }, { createdAt: at(-3_000) });
 
-    const everyOrientation = await videosSource.gather(
-      { currentUserId: VIEWER, seenPostIds: [], videoFilters: { orientation: 'all' } },
+    const wide = await videosSource.gather(
+      { currentUserId: VIEWER, seenPostIds: [], videoFilters: { orientation: 'landscape' } },
       {},
       500,
     );
-    expect(suiteIdsOf(everyOrientation)).toEqual([portrait.id, landscape.id]);
+    expect(suiteIdsOf(wide)).toEqual([landscape.id]);
 
     const shortAllowed = await videosSource.gather(
       { currentUserId: VIEWER, seenPostIds: [], videoFilters: { minDurationSec: 3 } },

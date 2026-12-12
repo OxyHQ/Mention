@@ -28,6 +28,7 @@ import {
   excludeSeenSql,
   notARepostSql,
   notCollapsedCrosspostSql,
+  VIDEO_FEED_ORIENTATIONS,
 } from '../../../../utils/feedQueryBuilder';
 import { discoverySafeSql } from '../../feedSafety';
 import { logger } from '../../../../utils/logger';
@@ -205,7 +206,7 @@ const TAIL_ROWS = 124;
 /** The page size the margin is measured in; a bigger page reads with the single query. */
 const TAIL_PAGE_ROWS = 31;
 const TAIL_MODEL_MS = 60 * 60 * 1000;
-const TAIL_ORIENTATIONS = ['portrait', 'landscape', 'square', 'all'] as const;
+const TAIL_ORIENTATIONS = VIDEO_FEED_ORIENTATIONS;
 /** The duration floors with a bucket: the lane's default, and 30 s. */
 const TAIL_DURATIONS = [MtnConfig.videosFeed.minDurationSec, 30] as const;
 
@@ -228,7 +229,7 @@ function tailModelSql(): SQL {
     buckets.map(
       ({ orientation, floor }, index) => sql`bool_or(
         (m.duration_sec >= ${floor} or m.duration_sec is null)
-        ${orientation === 'all' ? sql`` : sql`and m.orientation = ${orientation}`}
+        and m.orientation = ${orientation}
       ) as ${sql.identifier(`b${index}`)}`,
     ),
     sql`, `,
