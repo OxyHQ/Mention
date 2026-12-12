@@ -10,6 +10,7 @@
 import Core
 import Deck
 import Home
+import LiveRoomsData
 import Profile
 import Routes
 import Search

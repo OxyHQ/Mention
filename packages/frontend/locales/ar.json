@@ -4795,7 +4795,17 @@
       "edit": "تعديل الأصدقاء المقربين"
     },
     "archive": "الأرشيف",
-    "archiveSignIn": "سجّل الدخول لرؤية أرشيف قصصك"
+    "archiveSignIn": "سجّل الدخول لرؤية أرشيف قصصك",
+    "room": {
+      "two": "{first} و{second}",
+      "more": "{first} و{count} آخرون",
+      "label_zero": "{name}، مباشر مع {count} شخص",
+      "label_one": "{name}، مباشر مع شخص واحد",
+      "label_two": "{name}، مباشر مع شخصين",
+      "label_few": "{name}، مباشر مع {count} أشخاص",
+      "label_many": "{name}، مباشر مع {count} شخصًا",
+      "label_other": "{name}، مباشر مع {count} شخص"
+    }
   },
   "videoUpload": {
     "signIn": "سجّل الدخول لرفع الفيديوهات",

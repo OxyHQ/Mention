@@ -4580,7 +4580,13 @@
       "edit": "Edit close friends"
     },
     "archive": "Archive",
-    "archiveSignIn": "Sign in to see your story archive"
+    "archiveSignIn": "Sign in to see your story archive",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, live with {count} person",
+      "label_other": "{name}, live with {count} people"
+    }
   },
   "videoUpload": {
     "signIn": "Sign in to upload videos",

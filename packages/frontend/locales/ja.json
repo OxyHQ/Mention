@@ -4580,7 +4580,13 @@
       "edit": "親しい友達を編集"
     },
     "archive": "アーカイブ",
-    "archiveSignIn": "ストーリーズのアーカイブを見るにはログインしてください"
+    "archiveSignIn": "ストーリーズのアーカイブを見るにはログインしてください",
+    "room": {
+      "two": "{first}、{second}",
+      "more": "{first} ほか{count}人",
+      "label_one": "{name}、{count}人とライブ中",
+      "label_other": "{name}、{count}人とライブ中"
+    }
   },
   "videoUpload": {
     "signIn": "動画をアップロードするにはサインインしてください",

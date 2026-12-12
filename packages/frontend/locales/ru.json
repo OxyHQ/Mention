@@ -4688,7 +4688,15 @@
       "edit": "Изменить близких друзей"
     },
     "archive": "Архив",
-    "archiveSignIn": "Войдите, чтобы увидеть архив историй"
+    "archiveSignIn": "Войдите, чтобы увидеть архив историй",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, в эфире: {count} человек",
+      "label_few": "{name}, в эфире: {count} человека",
+      "label_many": "{name}, в эфире: {count} человек",
+      "label_other": "{name}, в эфире: {count} человека"
+    }
   },
   "videoUpload": {
     "signIn": "Войдите, чтобы загружать видео",

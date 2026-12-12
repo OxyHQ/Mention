@@ -6,6 +6,7 @@
 // catalogue pickers) are not drawn here yet. Room Settings (the host's): recording while the room is live (Start, Stop) and Delete Room.
 
 import Core
+import LiveRoomsData
 
 /// The cards' icon discs (36), the breakdown's (32), the cover's height (100).
 let LIVE_STAT_DISC = 36.0

@@ -4634,7 +4634,14 @@
       "edit": "Modifier les amis proches"
     },
     "archive": "Archives",
-    "archiveSignIn": "Connectez-vous pour voir vos archives de stories"
+    "archiveSignIn": "Connectez-vous pour voir vos archives de stories",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, en direct avec {count} personne",
+      "label_many": "{name}, en direct avec {count} personnes",
+      "label_other": "{name}, en direct avec {count} personnes"
+    }
   },
   "videoUpload": {
     "signIn": "Connecte-toi pour importer des vidéos",

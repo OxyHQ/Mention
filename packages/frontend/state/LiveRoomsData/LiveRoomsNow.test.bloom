@@ -1,0 +1,117 @@
+import Core
+import LiveRoomsData
+import Stories
+
+func room(
+  _ id: String,
+  title: String = "",
+  host: String = "h",
+  speakers: [String] = [],
+  listeners: Int = 0,
+  status: String = "live",
+) -> LiveRoomInfo {
+  LiveRoomInfo(
+    id: id,
+    title: title,
+    host: host,
+    status: status,
+    participants: (0..<listeners).map { "listener-\(id)-\($0)" },
+    speakers: speakers,
+  )
+}
+
+func people() -> [String: LiveRoomUser] {
+  [
+    "alex": LiveRoomUser(
+      id: "alex",
+      username: "alex",
+      displayName: "Alex",
+      avatar: "https://cdn/alex.jpg",
+    ),
+    "sara": LiveRoomUser(id: "sara", username: "sara", displayName: ""),
+    "bo": LiveRoomUser(id: "bo", username: "bo", displayName: "Bo"),
+    "cy": LiveRoomUser(id: "cy", displayName: "Cy"),
+  ]
+}
+
+test("live rooms: the row asks Syra for the followed people's rooms, the rail for the trending ones") {
+  #expect(liveRoomsFollowingRequest().path == "/rooms")
+  #expect(liveRoomsFollowingRequest().query == ["status": "live", "following": "true"])
+  #expect(liveRoomsTrendingRequest().query == ["status": "live", "sort": "trending", "limit": "3"])
+  #expect(liveRoomsTrendingRequest(limit: 6).query["limit"] == "6")
+}
+
+test("live rooms: a room appears while it is live and leaves the row once it ends") {
+  let first = liveRoomsNow([room("a"), room("b")])
+  #expect(first.map { $0.id } == ["a", "b"])
+  // The next read: "a" ended (gone from Syra's live listing, or listed ended), "c" started.
+  let next = liveRoomsNow([room("b"), room("a", status: "ended"), room("c")])
+  #expect(next.map { $0.id } == ["b", "c"])
+  // A scheduled room is not live yet; a room listed twice is drawn once.
+  #expect(
+    liveRoomsNow([room("s", status: "scheduled"), room("b"), room("b")]).map { $0.id } == ["b"],
+  )
+}
+
+test("live rooms: a room's people are its host, then its speakers, each once") {
+  #expect(
+    liveRoomPeopleIds(room("r", host: "alex", speakers: ["sara", "alex", "bo", ""])) ==
+      ["alex", "sara", "bo"],
+  )
+}
+
+test("live rooms: a person is named by their display name, else their handle") {
+  let known = people()
+  #expect(liveRoomPersonName(known["alex"]) == "Alex")
+  #expect(liveRoomPersonName(known["sara"]) == "sara")
+  #expect(liveRoomPersonName(known["cy"]) == "Cy")
+  #expect(liveRoomPersonName(none) == "")
+}
+
+test("live rooms: the row's item is the room's title, its people's faces and everyone in it") {
+  let item = liveStoryRoom(
+    room("r", title: "Friday jams", host: "alex", speakers: ["sara"], listeners: 5),
+    people: people(),
+  )
+  #expect(item.id == "r" && item.title == "Friday jams")
+  #expect(item.people.map { $0.name } == ["Alex", "sara"])
+  #expect(item.people[0].uri == "https://cdn/alex.jpg")
+  #expect(storyRoomName(item) == "Friday jams")
+  #expect(storyRoomCount(item) == 5)
+  #expect(storyRoomOthers(item) == 3)
+  #expect(storyRoomLabel(item) == "Friday jams, live with 5 people")
+}
+
+test("live rooms: an untitled room is named by its people, host first") {
+  let known = people()
+  #expect(storyRoomName(liveStoryRoom(room("r", host: "alex"), people: known)) == "Alex")
+  #expect(
+    storyRoomName(liveStoryRoom(room("r", host: "alex", speakers: ["sara"]), people: known)) ==
+      "Alex + sara",
+  )
+  let crowd = liveStoryRoom(
+    room("r", host: "bo", speakers: ["alex", "sara", "cy"], listeners: 9),
+    people: known,
+  )
+  #expect(storyRoomName(crowd) == "Bo +3")
+  #expect(storyRoomLabel(crowd) == "Bo +3, live with 9 people")
+  // Nobody Oxy could name: no name, and the faces still count.
+  let unknown = liveStoryRoom(room("r", host: "ghost"), people: [:])
+  #expect(storyRoomName(unknown) == "" && storyRoomCount(unknown) == 1)
+}
+
+test("live rooms: the row is Add first, then the live rooms, then the people's stories") {
+  let me = StoryUser(id: "me", name: "Me", isOwn: true)
+  let rooms = liveRoomsNow([room("r1", title: "Jams"), room("r2", title: "News")]).map {
+    liveStoryRoom($0, people: people())
+  }
+  let following = [StoryUser(id: "ana", name: "Ana"), StoryUser(id: "bo", name: "Bo")]
+  #expect(
+    storyTrayEntries(own: me, rooms: rooms, users: following).map { $0.id } ==
+      ["me", "room-r1", "room-r2", "ana", "bo"],
+  )
+  // No rooms: the row is as it was.
+  #expect(
+    storyTrayEntries(own: me, rooms: [], users: following).map { $0.id } == ["me", "ana", "bo"],
+  )
+}

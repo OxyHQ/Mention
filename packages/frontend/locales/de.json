@@ -4580,7 +4580,13 @@
       "edit": "Enge Freunde bearbeiten"
     },
     "archive": "Archiv",
-    "archiveSignIn": "Melde dich an, um dein Story-Archiv zu sehen"
+    "archiveSignIn": "Melde dich an, um dein Story-Archiv zu sehen",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, live mit {count} Person",
+      "label_other": "{name}, live mit {count} Personen"
+    }
   },
   "videoUpload": {
     "signIn": "Melde dich an, um Videos hochzuladen",

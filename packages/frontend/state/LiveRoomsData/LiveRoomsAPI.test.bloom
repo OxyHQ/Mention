@@ -1,4 +1,4 @@
-import LiveRooms
+import LiveRoomsData
 
 test("live rooms: the lists are GET /rooms with the status, the room GET /rooms/:id") {
   let live = liveRoomsRequest("live")

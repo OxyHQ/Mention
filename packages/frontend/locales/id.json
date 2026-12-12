@@ -4580,7 +4580,13 @@
       "edit": "Edit teman dekat"
     },
     "archive": "Arsip",
-    "archiveSignIn": "Masuk untuk melihat arsip cerita Anda"
+    "archiveSignIn": "Masuk untuk melihat arsip cerita Anda",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, siaran langsung bersama {count} orang",
+      "label_other": "{name}, siaran langsung bersama {count} orang"
+    }
   },
   "videoUpload": {
     "signIn": "Masuk untuk mengunggah video",

@@ -4580,7 +4580,13 @@
       "edit": "Yakın Arkadaşları düzenle"
     },
     "archive": "Arşiv",
-    "archiveSignIn": "Hikaye arşivini görmek için giriş yap"
+    "archiveSignIn": "Hikaye arşivini görmek için giriş yap",
+    "room": {
+      "two": "{first} + {second}",
+      "more": "{first} +{count}",
+      "label_one": "{name}, {count} kişiyle canlı",
+      "label_other": "{name}, {count} kişiyle canlı"
+    }
   },
   "videoUpload": {
     "signIn": "Video yüklemek için giriş yap",

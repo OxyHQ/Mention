@@ -2,6 +2,8 @@
 // glyph for a live room, the quiet secondary surface with the calendar for any other), its title (semibold, one line) over "N listening" or its
 // status and " · topic" (12 on 16, muted, one line), and the arrow when it opens something. And the list's skeleton (`RoomsListSkeleton`).
 
+import LiveRoomsData
+
 /// The disc of a room's state (`IconCircle`, 40; 34 compact): the live red under the white live room glyph, else the secondary surface under the
 /// calendar in the text's colour.
 struct RoomStatusDisc: View {

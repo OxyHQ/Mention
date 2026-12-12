@@ -9,20 +9,11 @@
 import Core
 import Home
 import Illustrations
+import LiveRoomsData
 import Profile
 import QueryContent
 import Session
 import StoryMaker
-
-/// `joinLiveRoom(id)` as the reader in front: the app's room becomes this one, its sheet open, its audio on LiveKit. False, and nothing
-/// joined, with nobody signed in. On the main actor, where the session is read.
-@MainActor
-public func joinLiveRoomAsReader(_ id: String, oxy: HTTPClient, language: String) -> Bool {
-  let session = MentionSession.shared
-  guard let me = session.accountId, !id.isEmpty else { return false }
-  LiveRoomSession.shared.join(id, me: me, syra: session.syraClient(language: language), oxy: oxy)
-  return true
-}
 
 /// A section's disc (`w-9 h-9`).
 let LIVE_ROOMS_SECTION_DISC = 36.0

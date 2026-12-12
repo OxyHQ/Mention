@@ -1,4 +1,4 @@
-import LiveRooms
+import LiveRoomsData
 
 test("live room socket: the audio grant is POST /rooms/:id/token and needs its token and its URL") {
   #expect(liveRoomTokenRequest("r 1").path == "/rooms/r%201/token")
