@@ -14,7 +14,7 @@ import { revalidateAnonymousFeed } from '../../services/feed/revalidateAnonymous
  * Flow: parse descriptor → resolve FeedAPI → fetch → apply tuner → respond.
  */
 
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import {
   BOOST_AMOUNT_PARAM,
   isAuthorVideoSort,
@@ -289,42 +289,6 @@ function anonNamespaceFor(descriptor: FeedDescriptor): string {
     : descriptor === 'media'
       ? `${ANON_FEED_CACHE_NAMESPACE}:media-v2`
       : ANON_FEED_CACHE_NAMESPACE;
-}
-
-/**
- * The first page of `descriptor` (`limit` posts) a signed-out reader with `req`'s languages is answered with right now, as
- * `getFeed` keeps it (fresh or stale, else the previous rules' page), or null when none is kept: never built here. The
- * homepage's first frame draws it (webShell's `homeFrame`): the same posts the app's Home then reads from `GET /feed/mtn`.
- */
-export async function keptAnonymousFirstPage(
-  descriptor: FeedDescriptor,
-  limit: number,
-  req: Request,
-) {
-  const requestLanguages = requestLanguageCandidates(req);
-  const languages = languageLadder(requestLanguages);
-  const namespace = anonNamespaceFor(descriptor);
-  const keyIn = (part: string): string =>
-    anonFeedCache.buildKey({
-      namespace: part,
-      type: descriptor,
-      limit,
-      cursor: undefined,
-      languages,
-    });
-  try {
-    const kept = await anonFeedCache.read(
-      keyIn(recommendationCacheNamespace(descriptor, namespace)),
-      requestLanguages,
-      anonFreshMsFor(descriptor),
-    );
-    if (kept?.page) return kept.page;
-    const previous = previousRecommendationCacheNamespace(descriptor, namespace);
-    return previous ? await readPreviousRulesPage(keyIn(previous), requestLanguages) : null;
-  } catch (error) {
-    logger.warn('[MtnFeedController] Kept anonymous first page unreadable', error);
-    return null;
-  }
 }
 
 /** The author whose profile's FIRST page this request is, or undefined for any other page. */
