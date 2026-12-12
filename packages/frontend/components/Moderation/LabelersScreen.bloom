@@ -36,7 +36,6 @@ func labelerSubscribeButton(_ subscribed: Bool, busy: Bool, size: String = "sm",
   .shape(.pill)
   .style(subscribed ? .outline : .solid)
   .loading(busy)
-  .stopPropagation()
   .onPress { press() }
 }
 

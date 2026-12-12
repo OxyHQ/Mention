@@ -262,16 +262,14 @@ public struct PostMenuButton: View {
     let permission = shown().metadata.replyPermission ?? [.anyone]
     let quotesOff = shown().metadata.quotesDisabled ?? false
     Menu(
-      // Bloom's Button, plain and round, level with the name line (24 under a fine pointer, a 44 target under a finger). It is a
-      // pressable of its own, as the original's is: the innermost pressable takes the press, so opening the menu does not also open
-      // the post under it.
+      // Bloom's Button, plain and round, level with the name line (24 under a fine pointer, a 44 target under a finger). A control
+      // takes its own press in Bloom (the innermost pressable), so opening the menu does not also open the post under it.
       trigger ?? Button(Icon(.moreFill).size("18").foregroundStyle(.muted))
         .iconOnly()
         .style(.plain)
         .shape(.circle)
         .size(.compact)
-        .label(label)
-        .onPress {},
+        .label(label),
     ) {
       for (index, group) in groups.enumerated() {
         if index > 0 { Divider() }
