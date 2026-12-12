@@ -280,6 +280,7 @@ jobs:
           bash .github/scripts/test-check-schema-migration-parity.sh
           bun .github/scripts/test-runtime-image-audit.mjs
           bun .github/scripts/test-android-release-triggers.mjs
+          bash scripts/test-sync-shared-checkout.sh
 
       # The production images' build inputs (each Dockerfile, its context,
       # target and both .dockerignore files) must match the one reviewed pin in

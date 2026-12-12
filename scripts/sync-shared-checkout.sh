@@ -5,7 +5,12 @@
 #
 #   scripts/sync-shared-checkout.sh [upstream]        (default: the branch's upstream, else origin/main)
 #
-# The same script (and scripts/check-stale-worktree.mjs) lives in Bloom, Mention, Gemies and oxy.
+# The same script (and scripts/check-stale-worktree.mjs) lives in Bloom, Mention, Allo, Gemies and oxy.
+#
+# Every failure is loud: a line that fails prints "sync-shared-checkout: FAILED" with the step and where the backup is,
+# and the exit status is not 0. An upstream that no longer exists (a deleted branch, still in the clone's remote-tracking
+# refs or as the branch's configured upstream) fails instead of syncing to a stale copy of it; so does a file whose hunks
+# conflict with upstream, and a HEAD that does not contain upstream afterwards.
 #
 # 1. Backs up the working tree's diff and its untracked files' list (BLOOM_SYNC_BACKUP_DIR, else
 #    $TMPDIR/bloom-sync).
@@ -28,7 +33,22 @@ if [ -z "${BLOOM_SYNC_COPY:-}" ]; then
   BLOOM_SYNC_COPY=$copy exec bash "$copy" "$@"
 fi
 
-upstream=${1:-$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)}
+fail() {
+  echo "sync-shared-checkout: FAILED: $*" >&2
+  exit 1
+}
+trap 'echo "sync-shared-checkout: FAILED at line ${LINENO} (${BASH_COMMAND}); the diff from before the sync is in ${backup:-no backup yet}." >&2' ERR
+
+branch=$(git symbolic-ref -q --short HEAD || true)
+if [ -n "${1:-}" ]; then
+  upstream=$1
+elif upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null); then
+  :
+elif [ -n "${branch}" ] && merge=$(git config "branch.${branch}.merge"); then
+  fail "${branch}'s upstream (${merge#refs/heads/}) is gone; pass the line to sync to (scripts/sync-shared-checkout.sh origin/main)."
+else
+  upstream=origin/main
+fi
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
@@ -52,7 +72,10 @@ echo "sync-shared-checkout: backup in $backup/$stamp.patch"
 
 # 2. Local commits on the upstream branch.
 remote=${upstream%%/*}
-git fetch -q "$remote"
+# --prune: a branch deleted upstream leaves the clone too, so a stale copy of it can never be synced to.
+git fetch -q --prune "${remote}"
+git rev-parse -q --verify "${upstream}^{commit}" >/dev/null ||
+  fail "${upstream} does not exist after fetching ${remote} (a deleted branch?); pass the line to sync to (origin/main)."
 old=$(git rev-parse HEAD)
 work=$(mktemp -d "${TMPDIR:-/tmp}/bloom-sync-wt.XXXXXX")
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/bloom-sync.XXXXXX")
@@ -82,6 +105,7 @@ done
 new=$(git -C "$work" rev-parse HEAD)
 
 # 3. The working tree onto the new HEAD.
+conflicts=0
 edited=$(git diff --name-only --diff-filter=M "$old")
 changed=$(git diff --no-renames --name-status "$old" "$new")
 while IFS= read -r f; do
@@ -95,6 +119,7 @@ while IFS= read -r f; do
     if cmp -s "$f" "$scratch/$f.mine"; then cp "$scratch/$f.out" "$f"; else echo "  left    $f (changed while syncing)"; fi
   else
     echo "  left    $f (its hunks conflict with $upstream: merge them by hand)"
+    conflicts=$((conflicts + 1))
   fi
 done <<<"$edited"
 while IFS=$'\t' read -r status f; do
@@ -114,6 +139,7 @@ while IFS=$'\t' read -r status f; do
 done <<<"$changed"
 git reset -q --soft "$new"
 git reset -q
+git merge-base --is-ancestor "${upstream}" HEAD || fail "HEAD does not contain ${upstream} after the sync."
 echo "sync-shared-checkout: $(git rev-parse --abbrev-ref HEAD) is $upstream + $(git rev-list --count "$upstream..HEAD") unpublished commit(s)"
 
 # 4. Generated files from the tree, then the guard.
@@ -125,8 +151,18 @@ else
   echo "sync-shared-checkout: no bun, so runtime/web's generated modules were taken from $upstream, not regenerated." >&2
 fi
 runner=$(command -v bun || command -v node)
+status=0
 if [ -f scripts/check-stale-worktree.mjs ]; then
-  "$runner" scripts/check-stale-worktree.mjs --upstream "$upstream" .
+  "$runner" scripts/check-stale-worktree.mjs --upstream "$upstream" . || status=$?
 else
   echo "sync-shared-checkout: no scripts/check-stale-worktree.mjs at $upstream, so nothing checked the tree for stale copies." >&2
 fi
+if [ "${conflicts}" -gt 0 ]; then
+  echo "sync-shared-checkout: FAILED: ${conflicts} file(s) left with hunks that conflict with ${upstream}; merge them by hand (backup: ${backup}/${stamp}.patch)." >&2
+  exit 1
+fi
+if [ "${status}" -ne 0 ]; then
+  echo "sync-shared-checkout: FAILED: check-stale-worktree found a hunk that puts back what ${upstream} replaced (backup: ${backup}/${stamp}.patch)." >&2
+  exit "${status}"
+fi
+echo "sync-shared-checkout: OK, $(git rev-parse --abbrev-ref HEAD) is on ${upstream}."
