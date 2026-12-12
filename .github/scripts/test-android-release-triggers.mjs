@@ -1,5 +1,5 @@
-// Mention for Android (`release-native`) reaches Play only when someone dispatches
-// android-release.yml; a push to main never uploads it.
+// Mention for Android (`release-native`) releases itself to Play's beta track: on a push to main that touches the app, a daily
+// cron and a dispatch, only when the plan says so, one at a time, never to production, and a failure opens an issue.
 // Run: bun .github/scripts/test-android-release-triggers.mjs
 
 const path = new URL('../workflows/android-release.yml', import.meta.url);
@@ -13,46 +13,77 @@ const check = (ok, message) => {
   }
 };
 
-// Evaluates a job's `if:` for one event. Only the forms this workflow uses are
-// accepted (event name, `inputs.app`, string literals, ==, !=, &&, ||, parentheses);
-// anything else fails the test rather than being guessed at.
-const runs = (job, { event, app }) => {
-  const expression = workflow.jobs[job].if;
-  if (expression === undefined) return true;
-  const grammar = /^(\s|github\.event_name|inputs\.app|'[a-z_-]*'|==|!=|&&|\|\||\(|\))+$/;
-  if (typeof expression !== 'string' || !grammar.test(expression)) {
-    throw new Error(`${job}'s if: is outside what this test understands: ${expression}`);
-  }
-  const js = expression
-    .replaceAll('github.event_name', JSON.stringify(event))
-    .replaceAll('inputs.app', JSON.stringify(app ?? ''))
-    .replaceAll('==', '===')
-    .replaceAll('!=', '!==');
-  return Function(`return (${js});`)();
-};
-
-const triggers = Object.keys(workflow.on ?? {});
+const on = workflow.on ?? {};
 check(
-  triggers.length === 1 && triggers[0] === 'workflow_dispatch',
-  `only workflow_dispatch triggers it, found: ${triggers.join(', ')}`,
+  JSON.stringify(Object.keys(on).sort()) ===
+    JSON.stringify(['push', 'schedule', 'workflow_dispatch']),
+  `push, schedule and workflow_dispatch trigger it, found: ${Object.keys(on).join(', ')}`,
+);
+check(
+  JSON.stringify(on.push?.branches) === JSON.stringify(['main']),
+  'a push triggers it only on main',
+);
+check(
+  Array.isArray(on.push?.paths) && on.push.paths.includes('packages/frontend/**'),
+  "a push triggers it only when it touches the app's paths",
+);
+check(on.schedule?.length === 1, 'one daily cron, the fallback for repositories beside the app');
+check(
+  JSON.stringify(on.workflow_dispatch?.inputs?.['native-track']?.options) ===
+    JSON.stringify(['beta', 'none']),
+  'a dispatch chooses beta or none, never production',
 );
 
-check(!runs('release-native', { event: 'push' }), 'release-native must not run on a push');
 check(
-  runs('release-native', { event: 'workflow_dispatch' }),
-  'release-native runs when dispatched',
+  workflow.concurrency?.group && workflow.concurrency['cancel-in-progress'] === false,
+  'one release at a time, never cancelling a running one',
+);
+
+// A workflow expression, `${{ … }}`.
+const expression = (inner) => `$${'{{'} ${inner} }}`;
+
+const jobs = workflow.jobs ?? {};
+check(
+  JSON.stringify(Object.keys(jobs)) === JSON.stringify(['plan', 'release-native', 'report']),
+  `plan, release-native and report, found: ${Object.keys(jobs).join(', ')}`,
+);
+const release = jobs['release-native'] ?? {};
+check(
+  release.if === "needs.plan.outputs.release == 'true'",
+  'release-native runs only when the plan says so',
 );
 check(
-  Object.keys(workflow.jobs).length === 1,
-  `release-native is the only job, found: ${Object.keys(workflow.jobs).join(', ')}`,
+  release.uses === 'OxyHQ/oxy/.github/workflows/android-release.yml@main',
+  "release-native is oxy's workflow at main",
 );
 check(
-  workflow.jobs['release-native'].with?.['tag-prefix'] === 'android-native',
+  release.with?.['tag-prefix'] === 'android-native',
   'release-native tags android-native-v<version>',
 );
 check(
-  workflow.jobs['release-native'].with?.['play-track'] !== 'production',
-  'release-native never targets production',
+  release.with?.['play-track'] === expression("inputs.native-track || 'beta'"),
+  'release-native goes to beta',
+);
+check(
+  !JSON.stringify(release.with ?? {}).includes('production'),
+  'release-native never names production',
+);
+check(
+  release.with?.version === expression('needs.plan.outputs.version'),
+  "the version is the plan's, never a manual bump",
+);
+check(
+  release.with?.['release-notes'] === expression('needs.plan.outputs.notes'),
+  "What's new is the plan's",
+);
+check(
+  jobs.plan?.steps?.some((step) => step.run?.includes('plan-android-beta.mjs')),
+  "the plan is oxy's plan-android-beta.mjs",
+);
+check(
+  String(jobs.report?.if).includes("needs.release-native.result == 'failure'") &&
+    String(jobs.report?.if).includes("needs.plan.result == 'failure'"),
+  'a failed plan or release is reported',
 );
 
 if (failures > 0) process.exit(1);

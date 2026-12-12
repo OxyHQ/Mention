@@ -62,9 +62,9 @@ either off. The move itself is planned in
 
 The native apps ship outside AWS:
 
-| Surface                         | How it ships                                                                                                 | Workflow                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play beta track, only when someone dispatches the workflow | `.github/workflows/android-release.yml` (calls oxy's) |
+| Surface                         | How it ships                                                                                                                                                                                 | Workflow                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play beta track, automatically after a push that touches the app or when Bloom/oxy/Allo/Gemies moved (daily cron), with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
 
 Its version is `bloom.json`'s `app.version` and `app.build`.
 
