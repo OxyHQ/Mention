@@ -1427,6 +1427,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'Paid delivery evidence survives deletion of the post.',
   },
   {
+    table: 'channel_moves',
+    column: 'mentionPostId',
+    scope: 'channel-posts',
+    action: 'retain',
+    why: 'The record of a post moved to Allo, kept for the move’s rollback (Allo ADR 0004 §8).',
+  },
+  {
     table: 'post_boost_decisions',
     column: 'postId',
     scope: 'channel-posts',
@@ -1649,6 +1656,7 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
  * topic ids, file ids and run ids too. Each is dismissed once, here, in writing.
  */
 export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
+  ['channel_moves.alloPostId', 'An Allo channel message id, in another service.'],
   ['post_boost_ads.withdrawalId', 'Idempotency key for an Oxy billing request.'],
   [
     'post_boost_impressions.adId',

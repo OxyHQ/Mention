@@ -48,6 +48,7 @@ import {
   federatedMediaPosters,
 } from './federation';
 import { laneMutes, lanes } from './channels';
+import { channelMoves } from './channelMoves';
 import { gifs } from './discovery';
 import { postImports } from './imports';
 import { mentionJobApplications, mentionJobs } from './jobs';
@@ -241,6 +242,18 @@ export function isOxyAccountColumn(column: PgColumn): boolean {
  * like.
  */
 export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[] = [
+  {
+    table: channelMoves,
+    column: channelMoves.mentionPostId,
+    reason:
+      'An evidence row that must outlive its post: the moved post is deleted here and the row ' +
+      'is the move’s record, what a rollback reads (Allo ADR 0004 §8).',
+  },
+  {
+    table: channelMoves,
+    column: channelMoves.alloPostId,
+    reason: "An Allo channel message id: Allo's key, in another service's database.",
+  },
   {
     table: postBoostAds,
     column: postBoostAds.postId,
