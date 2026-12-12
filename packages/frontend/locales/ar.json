@@ -1119,7 +1119,9 @@
       "more": "خيارات أخرى لـ@{{handle}}",
       "askAlia": "اسأل Alia عن @{{handle}}",
       "analytics": "التحليلات",
-      "storyArchive": "أرشيف القصص"
+      "storyArchive": "أرشيف القصص",
+      "chat": "الدردشة مع @{{handle}}",
+      "chatClosed": "@{{handle}} لا يقبل محادثات منك"
     },
     "allo": {
       "notInstalled": "تطبيق Allo غير مثبّت. نزّل Allo لمراسلة @{{handle}}، أو تابع على الويب."
@@ -1497,7 +1499,9 @@
       },
       "watchHistory": "سجل المشاهدة",
       "watchHistoryDesc": "اعرض الفيديوهات التي شاهدتها أو أوقف السجل مؤقتًا أو امسحه",
-      "closeFriendsDesc": "اختر من يرى قصصك للأصدقاء المقربين"
+      "closeFriendsDesc": "اختر من يرى قصصك للأصدقاء المقربين",
+      "chat": "الدردشة",
+      "chatDesc": "من يمكنه مراسلتك، وطلبات الرسائل"
     },
     "livePresence": {
       "title": "الحضور المباشر",

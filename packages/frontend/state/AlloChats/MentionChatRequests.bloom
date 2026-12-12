@@ -1,0 +1,22 @@
+// How many message requests wait for the reader (Allo's message requests: chats from people they do not follow, which Allo never
+// notifies), the quiet count on Chat's entry in the sidebar, as X's "Message requests". It is how someone learns of a request, with
+// or without a chat device of their own yet. A file of its own with no import of Allo's SDK: the sidebar, on Mention's first page,
+// reads it; `MentionChatRequestsReader` (drawn lazily) and the chats fill it.
+
+/// The count, one per account (Bloom's `AccountScoped`): another account's is never drawn for the one in front.
+@Observable
+@MainActor
+public final class MentionChatRequests {
+  static let scoped = AccountScoped { _ in MentionChatRequests() }
+  /// The account in front's.
+  public static var shared: MentionChatRequests {
+    MentionChatRequests.scoped.current
+  }
+
+  /// 0 until read, and signed out.
+  public private(set) var count: Int = 0
+
+  public func set(_ value: Int) {
+    count = value < 0 ? 0 : value
+  }
+}

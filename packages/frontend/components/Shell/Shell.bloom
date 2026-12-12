@@ -10,6 +10,7 @@
 // the sidebar's switch, `/deck` and Deck as the home screen turn it on (`app/_layout.web.bloom`).
 
 import Activity
+import AlloChats
 import AppShell
 import Deck
 import Core
@@ -320,17 +321,29 @@ let mentionSidebarState = SidebarState()
 /// The sidebar's destinations (`useMentionDestinations`): each row with its line glyph, also on the row in front (the kit's sidebar marks that row with its fill, not
 /// with the destination's `activeIcon`, which is the bar's).
 /// Profile's row is the reader's own picture (`avatar`, the session's `destinationAvatar`), as the original's `ProfileAvatar`; Activity's carries the unread total
-/// (`unread`, the destination's `badge: unreadCount`), the bottom bar's own mark.
-func mentionSidebarItems(_ signedIn: Bool, communities: Bool = false, avatar: DestinationAvatar? = none, unread: Int = 0) -> [SidebarNavItem] {
+/// (`unread`, the destination's `badge: unreadCount`), the bottom bar's own mark; Chat's the message requests waiting (`requests`, Allo's: a request is never
+/// notified, so this count is how the reader learns of one, as X's "Message requests").
+func mentionSidebarItems(_ signedIn: Bool, communities: Bool = false, avatar: DestinationAvatar? = none, unread: Int = 0, requests: Int = 0) -> [SidebarNavItem] {
   mentionSidebarRows(signedIn, communities: communities).map { row in
     SidebarNavItem(
       id: row.id,
       label: row.label,
       icon: { _, size in DestinationIcon(id: row.id, active: false, size: size) },
       avatar: row.id == "you" ? avatar : none,
-      badge: row.id == "activity" && unread > 0 ? TabBadge.count(unread) : none,
+      badge: mentionSidebarBadge(row.id, unread: unread, requests: requests),
     )
   }
+}
+
+/// A destination's mark in the sidebar: Activity's unread total, Chat's message requests; none at 0.
+public func mentionSidebarBadge(_ id: String, unread: Int, requests: Int) -> TabBadge? {
+  if id == "activity" && unread > 0 {
+    return TabBadge.count(unread)
+  }
+  if id == "chat" && requests > 0 {
+    return TabBadge.count(requests)
+  }
+  return none
 }
 
 /// The signed-out account actions at the foot (`SignedOutSidebarAccount`): Create account is the primary action and Sign in stays available; collapsed, two icon buttons.
@@ -481,6 +494,7 @@ public struct MentionSidebar: View {
         communities: canUseCommunities(session.profile?.username),
         avatar: session.destinationAvatar,
         unread: ActivityStore.shared.unread,
+        requests: session.signedIn ? MentionChatRequests.shared.count : 0,
       ),
       selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,

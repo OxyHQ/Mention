@@ -1,13 +1,18 @@
 import AlloChats
 import Home
+import Profile
 import Routes
 
-/// Chat (`/chat`, Allo's end-to-end encrypted chats inside Mention): the recent chats, and `/chat/<id>` one conversation. The
-/// screens are AlloSDK's, placed by its rule (`MentionChatsScreen`): AlloSDK's screens over Mention's own device, on the web as on
-/// Android and iOS, or Allo itself when it is installed on the phone. This route only hands in Mention's navigation: a conversation
-/// is pushed over the list, a person opens their profile. Signed out it is the sign-in prompt.
+/// Chat (`/chat`, Allo's end-to-end encrypted chats inside Mention): the recent chats, and `/chat/<id>` one conversation, by its id or
+/// by the other person's Oxy account id (a profile's Chat: their conversation, or a new one). The screens are AlloSDK's, placed by its
+/// rule (`MentionChatsScreen`): AlloSDK's screens over Mention's own device, on the web as on Android and iOS, or Allo itself when it
+/// is installed on the phone. This route only hands in Mention's navigation: a conversation is pushed over the list, a person opens
+/// their profile, a message request's Block is the reader's Oxy block, and a conversation that went (a request deleted or blocked)
+/// leaves. Signed out it is the sign-in prompt.
 struct Chats: View {
   let id: String?
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
 
   var body: some View {
     SessionGate(
@@ -19,7 +24,11 @@ struct Chats: View {
         conversationId: id,
         onOpen: { conversation in push(Route.chats(id: conversation)) },
         onProfile: { person in if !person.handle.isEmpty { push(Route.profile(username: person.handle)) } },
+        block: { person in await profileBlock(person, mention: client, oxy: oxy) },
+        onClosed: { dismiss() },
       )
     }
+    // The Requests' count on Chat's entry is read again as the chats open (a request accepted or deleted here moves it).
+    .task(id: id ?? "") { await mentionReadChatRequests() }
   }
 }

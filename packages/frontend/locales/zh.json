@@ -1043,7 +1043,9 @@
       "more": "@{{handle}} 的更多选项",
       "askAlia": "向 Alia 询问 @{{handle}}",
       "analytics": "数据分析",
-      "storyArchive": "快拍归档"
+      "storyArchive": "快拍归档",
+      "chat": "与 @{{handle}} 聊天",
+      "chatClosed": "@{{handle}} 不接受你的聊天"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"
@@ -1413,7 +1415,9 @@
       },
       "watchHistory": "观看记录",
       "watchHistoryDesc": "查看、暂停或清除你看过的视频",
-      "closeFriendsDesc": "选择谁能看到你的密友快拍"
+      "closeFriendsDesc": "选择谁能看到你的密友快拍",
+      "chat": "聊天",
+      "chatDesc": "谁可以给你发消息，以及消息请求"
     },
     "livePresence": {
       "title": "直播状态",

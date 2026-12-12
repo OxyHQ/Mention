@@ -8,3 +8,10 @@ test("the recent chats and every conversation belong to Chat; another path start
   #expect(destinationOf("/chat/0190f2a4-6b1c-7e2a-9c3d-1f2e3a4b5c6d") == "chat")
   #expect(destinationOf("/chats") == "")
 }
+
+test("Chat's entry counts the message requests waiting, Activity its unread total; nothing at 0") {
+  #expect(mentionSidebarBadge("chat", unread: 4, requests: 2) == TabBadge.count(2))
+  #expect(mentionSidebarBadge("chat", unread: 4, requests: 0) == none)
+  #expect(mentionSidebarBadge("activity", unread: 4, requests: 2) == TabBadge.count(4))
+  #expect(mentionSidebarBadge("explore", unread: 4, requests: 2) == none)
+}

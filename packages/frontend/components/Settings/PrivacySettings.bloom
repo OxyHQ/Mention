@@ -248,6 +248,12 @@ public struct PrivacySettingsPage: View {
               .trailing(
                 privacyOpenButton(String(localized: "settings.privacy.tagsAndMentions", defaultValue: "Tags and mentions"), "privacy/tags-mentions"),
               )
+              // Who can start a chat with the reader, and their message requests: Allo's chat settings (`MentionChatSettings`), the same
+              // screen Allo's own Settings shows, kept on Allo and enforced there.
+              GroupedSectionItem(String(localized: "settings.privacy.chat", defaultValue: "Chat"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.chatDesc", defaultValue: "Who can message you, and message requests"))
+              .trailing(privacyOpenButton(String(localized: "settings.privacy.chat", defaultValue: "Chat"), "privacy/chat"))
               GroupedSectionItem(String(localized: "settings.privacy.onlineStatus.title", defaultValue: "Online status"))
               .wrapControl()
               .description(String(localized: "settings.privacy.onlineStatusDesc", defaultValue: "Show when you are active"))

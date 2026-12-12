@@ -1043,7 +1043,9 @@
       "more": "Opsi lain untuk @{{handle}}",
       "askAlia": "Tanya Alia tentang @{{handle}}",
       "analytics": "Analitik",
-      "storyArchive": "Arsip cerita"
+      "storyArchive": "Arsip cerita",
+      "chat": "Ngobrol dengan @{{handle}}",
+      "chatClosed": "@{{handle}} tidak menerima obrolan darimu"
     },
     "allo": {
       "notInstalled": "Allo belum terpasang. Dapatkan Allo untuk mengirim pesan ke @{{handle}}, atau lanjutkan di web."
@@ -1413,7 +1415,9 @@
       },
       "watchHistory": "Riwayat tontonan",
       "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton",
-      "closeFriendsDesc": "Pilih siapa yang melihat cerita Teman dekat Anda"
+      "closeFriendsDesc": "Pilih siapa yang melihat cerita Teman dekat Anda",
+      "chat": "Obrolan",
+      "chatDesc": "Siapa yang bisa mengirimimu pesan, dan permintaan pesan"
     },
     "livePresence": {
       "title": "Kehadiran live",

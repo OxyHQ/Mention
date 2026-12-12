@@ -2,6 +2,7 @@
 // shell draws the settings dialog from the first frame, closed, and the pages, most of the settings' code, load when it first draws one
 // or once the page is idle, never with the page's first screen.
 
+import AlloChats
 import Core
 import Home
 import MentionStories
@@ -65,6 +66,8 @@ struct SettingsPageBody: View {
       CloseFriendsList()
     case "privacy/blocked":
       BlockedSettingsPage()
+    case "privacy/chat":
+      MentionChatSettings()
     case "privacy/restricted":
       RestrictedSettingsPage()
     case "privacy/muted-accounts":
