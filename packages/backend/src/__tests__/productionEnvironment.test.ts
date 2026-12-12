@@ -85,7 +85,7 @@ describe('the environment the backend reads', () => {
       FEDERATION_ORIGIN_CHANGES: 'off',
       FEDERATION_FOLLOW_SYNC: 'off',
       FEDERATION_INBOUND_GATE: 'shadow',
-      FEDERATION_UNREQUESTED_MEDIA: 'shadow',
+      FEDERATION_UNREQUESTED_MEDIA: 'off',
       QUALITY_STORE: 'off',
       QUALITY_ACCOUNT_REVIEW: true,
       QUALITY_SIGNALS: 'off',

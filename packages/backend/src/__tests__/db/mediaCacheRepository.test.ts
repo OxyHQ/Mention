@@ -11,7 +11,10 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { closePostgres, connectPostgres, getDb, getPostgresClient } from '../../db/postgres';
 import * as schema from '../../db/schema';
+import { PostType, PostVisibility } from '@mention/shared-types';
+import { insertPostRecord } from '../../db/posts/postRepository';
 import { federatedMediaCache } from '../../db/schema/federation';
+import { posts } from '../../db/schema/posts';
 import {
   findDueMediaCacheEntries,
   findEvictableMediaCacheEntries,
@@ -307,6 +310,35 @@ describe('the cached and evicted transitions', () => {
     expect(row?.posterFileId).toBeNull();
     expect(row?.cachedAt).toBeNull();
     expect(row?.sizeBytes).toBeNull();
+  });
+
+  it('never evicts the copy of media a live post still shows by its remote URL', async () => {
+    const held = url('held-by-post.jpg');
+    const cutoff = new Date('2024-01-01T00:00:00.000Z');
+    const idle = {
+      state: 'cached' as const,
+      oxyFileId: 'file-held',
+      lastAccessedAt: new Date('2023-06-01T00:00:00.000Z'),
+    };
+    await seed(held, idle);
+    const owner = 'oxy-media-cache-repository-owner';
+    const record = await insertPostRecord({
+      oxyUserId: owner,
+      authorship: [{ oxyUserId: owner, role: 'owner', status: 'accepted' }],
+      type: PostType.IMAGE,
+      visibility: PostVisibility.PUBLIC,
+      status: 'published',
+      content: { media: [{ id: held, type: 'image' }] },
+    });
+    try {
+      const whileHeld = await findEvictableMediaCacheEntries(cutoff, 50);
+      expect(whileHeld.some((candidate) => candidate.remoteUrl === held)).toBe(false);
+    } finally {
+      await getDb().delete(posts).where(eq(posts.id, record.id));
+    }
+
+    const afterDelete = await findEvictableMediaCacheEntries(cutoff, 50);
+    expect(afterDelete.some((candidate) => candidate.remoteUrl === held)).toBe(true);
   });
 
   it('allows for a recent access within the timestamp refresh interval before evicting', async () => {
