@@ -9,6 +9,7 @@ import Search
 import SettingsDialog
 // A topic's widgets load when a topic page is in front (and once the first page has settled), never with the first page.
 import lazy { TopicRailWidgets } from "Search"
+import lazy { FaircoinPriceWidget } from "Search"
 
 /// The rail's search box (`components/SearchBar.bloom`): the same field the Search screen draws,
 /// pinned to the top of the rail. Submitting opens Search seeded with the term.
@@ -95,7 +96,7 @@ public struct RightBar: View {
     VStack(spacing: .lg) {
       RailSearchBar(onSearch: onSearch)
       LiveRoomsWidget(onOpen: onOpen, divider: true)
-      if railWidgets.faircoinPrice { FaircoinPriceWidget(onOpen: onOpen, divider: true) }
+      if railWidgets.faircoinPrice { Deferred { FaircoinPriceWidget(onOpen: onOpen, divider: true) } placeholder: { ListSkeleton() } }
       // The topic page's own widgets while it is in front, above the shared ones (`WidgetManager`'s `topicTerm`): read from the address, never
       // published by the screen, so a covered or closed topic page leaves none behind.
       if let term = topicRailTerm(pathname) { Deferred { TopicRailWidgets(term: term, onOpen: onOpen) } placeholder: { ListSkeleton() } }
