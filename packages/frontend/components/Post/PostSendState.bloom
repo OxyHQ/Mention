@@ -1,0 +1,33 @@
+// Which post's share sheet is open, in a file of its own: the app's root opens and closes the sheet by it, and naming it there must not
+// bring the sheet's grid and actions (Allo's SDK, the post's commands) into the first page's code.
+
+import Core
+import MentionTypes
+import Session
+
+/// The post being shared, while the sheet is open.
+@Observable
+@MainActor
+public final class PostSend {
+  public static let shared = PostSend()
+
+  public private(set) var post: HydratedPost? = none
+  /// The sheet is open (a sheet's condition is a Bool of its own).
+  public private(set) var open: Bool = false
+
+  public func start(_ post: HydratedPost) {
+    self.post = post
+    open = true
+  }
+
+  public func close() {
+    open = false
+    post = none
+  }
+}
+
+/// The send plane and Share of a post: the share sheet, signed in; signed out, `signedOut` (Allo's picker, or the system's sheet).
+@MainActor
+public func postSend(_ post: HydratedPost, signedOut: () -> Void) {
+  if MentionSession.shared.signedIn { PostSend.shared.start(post) } else { signedOut() }
+}

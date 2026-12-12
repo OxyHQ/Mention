@@ -23,6 +23,12 @@ import Watch
 // The live room's mini bar loads when the reader first joins a room, never with the first page (a chunk of its own on the web).
 import LiveRooms
 import lazy { LiveRoomDock } from "LiveRooms"
+// What the first frame of a page never draws loads when it is first drawn (and once the first page has settled), never with the first
+// page: the settings dialog and the shortcuts' help (closed until asked for), Clips' and a video's own context panels (only on those pages).
+import lazy { MentionSettingsDialog } from "Settings"
+import lazy { KeyboardShortcutsHost } from "Shortcuts"
+import lazy { ClipsContextPanel } from "Home"
+import lazy { WatchSuggestionsRail } from "Watch"
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
 /// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
@@ -54,9 +60,9 @@ private struct AppStack: View {
       // document head), so Home's `index,follow` stays; on the first address the backend's head holds it.
       .documentMeta("robots", "noindex")
       // The settings (`MentionSettingsModal`): a dialog over the page, opened by `mentionSettings` from the sidebar, a settings link or a page.
-      if settings { MentionSettingsDialog() }
+      if settings { Deferred { MentionSettingsDialog() } }
       // The keyboard's shortcuts and their `?` help (`KeyboardShortcutsHost`), once for the app: no room taken.
-      if settings { KeyboardShortcutsHost() }
+      if settings { Deferred { KeyboardShortcutsHost() } }
     }
   }
 }
@@ -73,11 +79,11 @@ private struct RouteContext: View {
     if pathname == "/clips" || pathname.hasPrefix("/clips/") {
       // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
       // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`).
-      ClipsContextPanel(onPlace: { path in push(href: path) })
+      Deferred { ClipsContextPanel(onPlace: { path in push(href: path) }) } placeholder: { ListSkeleton() }
     } else if pathname.hasPrefix("/watch/") {
       // A video's watch page has its suggested videos there on a wide window: the player and the details in the main panel, the suggestions
       // in the rail beside it (YouTube's two columns in the shell's own).
-      WatchSuggestionsRail(onPlace: { path in push(href: path) })
+      Deferred { WatchSuggestionsRail(onPlace: { path in push(href: path) }) } placeholder: { ListSkeleton() }
     } else {
       RightBar(onOpen: onOpen, onSearch: onSearch)
     }

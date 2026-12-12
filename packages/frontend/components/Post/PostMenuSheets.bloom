@@ -1,0 +1,54 @@
+// The sheets a post menu's row opens at the app's root (Report, a promoted post's Post info), in a file of their own: the root draws them
+// lazily (`import lazy`), so their forms leave the first page's code, while `PostMenuState` (what opens them) stays with the page.
+
+import Core
+import MentionTypes
+import Payments
+import Session
+
+/// The Report sheet a menu row opened, at the app's root (`.sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() })`): its write is
+/// `PostEngagement.report`, said with the original's toast.
+public struct PostReportSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let post = state.reporting {
+        ReportSheet(
+          onSubmit: { categories, details in
+            state.dismiss()
+            Task {
+              postMenuSaid(
+                await PostEngagement.shared.report(post, categories: categories, details: details),
+                done: String(
+                  localized: "postActions.thankYouReport",
+                  defaultValue: "Thank you for helping keep our community safe.",
+                ),
+                failed: String(
+                  localized: "postActions.failedToSubmitReport",
+                  defaultValue: "Failed to submit report. Please try again.",
+                ),
+              )
+            }
+          },
+          onClose: { state.dismiss() },
+        )
+      }
+    }
+    .label(String(localized: "postActions.reportPost", defaultValue: "Report post"))
+  }
+}
+
+/// A promoted post's "Post info" a menu row opened, at the app's root.
+public struct PostInfoSheetHost: View {
+  private let state = PostMenuState.shared
+
+  var body: some View {
+    BottomSheet {
+      if let promotion = state.postInfo {
+        PostBoostInfo(promotion: promotion, onClose: { state.dismiss() })
+      }
+    }
+    .label(String(localized: "promotion.postInfo", defaultValue: "Post info"))
+  }
+}

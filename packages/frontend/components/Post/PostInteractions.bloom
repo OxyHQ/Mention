@@ -23,49 +23,6 @@ import Stories
 /// hands out.
 public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(postId)" }
 
-/// Whether the reader may write now (`requireSession`'s `canUsePrivateApi`). When not, it toasts "Sign in to
-/// interact with posts." (`postActions.signInRequired`, `id: post-session-required`, type info) and returns false,
-/// as the original does. The original's other text, "Your session is loading. Try again in a moment.", is for a
-/// reader who is authenticated but whose session cannot make a private call yet: `MentionSession.signedIn` is true
-/// only once it can, so the sign-in text is the only one left.
-@MainActor public func postRequireSession() -> Bool {
-  if MentionSession.shared.signedIn { return true }
-  toast(
-    String(localized: "postActions.signInRequired", defaultValue: "Sign in to interact with posts."),
-    type: "info",
-    id: "post-session-required",
-  )
-  return false
-}
-
-/// A write of the reader's (`postWrite`) once the session check lets it through; signed out it sends nothing.
-@MainActor public func postToggle(_ action: PostWriteAction, _ post: HydratedPost, source: String? = none) {
-  if !postRequireSession() { return }
-  Task { _ = await postWrite(action, post, store: PostEngagement.shared, source: source) }
-}
-
-/// Like or unlike (`toggleLike`).
-@MainActor public func postToggleLike(_ post: HydratedPost, source: String? = none) { postToggle(.like, post, source: source) }
-
-/// Downvote or take it back (`toggleDownvote`, the vote pill's down arrow).
-@MainActor public func postToggleDownvote(_ post: HydratedPost) { postToggle(.downvote, post) }
-
-/// Save or unsave (`toggleSave`).
-@MainActor public func postToggleSave(_ post: HydratedPost, source: String? = none) { postToggle(.save, post, source: source) }
-
-/// Repost or undo it (`toggleRepost`).
-@MainActor public func postToggleRepost(_ post: HydratedPost, source: String? = none) { postToggle(.repost, post, source: source) }
-
-/// Whether the reader has reposted the post, as drawn now.
-@MainActor public func postIsReposted(_ post: HydratedPost) -> Bool {
-  PostEngagement.shared.current(postEngagementShown(post)).reposted
-}
-
-/// Whether the reader has saved the post, as drawn now (the menu's Save or Unsave).
-@MainActor public func postIsSaved(_ post: HydratedPost) -> Bool {
-  PostEngagement.shared.current(postEngagementShown(post)).saved
-}
-
 /// The repost options (`showRepostMenu`), after the session check: Repost (Undo repost once reposted) and Quote, which opens the
 /// composer quoting the post (`/compose/quote/<id>`); a post whose quotes are off offers only the repost. Both act on the post the
 /// row draws (a repost's original).
@@ -94,21 +51,6 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
       if id == "quote" && postRequireSession() { push(href: postQuoteAddress(shown.id)) }
     },
   )
-}
-
-/// The author's handle as a share names it (`getNormalizedUserHandle`): a federated account's is
-/// `username@instance` unless its username already names the instance; a route-like value is none.
-public func postHandle(_ user: PostUser) -> String {
-  var name = user.username ?? ""
-  while name.hasPrefix("@") { name = String(name.dropFirst()) }
-  if name.isEmpty || name.contains("/") || name.contains("?") || name.contains("#") { return "" }
-  let federated = user.isFederated ?? false
-  var instance = user.instance ?? user.federation?.domain ?? ""
-  while instance.hasPrefix("@") { instance = String(instance.dropFirst()) }
-  if federated && !instance.isEmpty && !name.contains("@") && !instance.contains("/") {
-    return "\(name)@\(instance)"
-  }
-  return name
 }
 
 /// A post's body as a reader reads it (`toReaderText`): a mention is its label, the rest as written.

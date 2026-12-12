@@ -7,7 +7,10 @@ import Cards
 import Core
 import MentionTypes
 import QueryContent
+import SettingsDialog
 import Stories
+// The "Add to highlight" sheet and its editor load when the sheet first opens (and once the first page has settled), never with the first page.
+import lazy { StoryHighlightAddHost } from "./StoryHighlightAdd"
 
 /// A person's picture in an "Add yours" chain: 20.
 let STORY_CHAIN_AVATAR = 20.0
@@ -142,7 +145,7 @@ public struct StoryStickerSheetsHost: View {
       adding.open,
       // The sheet fills: Bloom's Android backend takes a sheet's sizing only as a literal (.fill, .content, .fullScreen), and the
       // highlight editor needs the whole sheet; the list of highlights fitted its content before (`adding.creating ? .fill : .content`).
-      { BottomSheet(StoryHighlightAddHost(client: client)).sizing(.fill) },
+      { BottomSheet(Deferred { StoryHighlightAddHost(client: client) } placeholder: { ListSkeleton() }).sizing(.fill) },
       { onDismiss: { adding.close() } },
     )
   }

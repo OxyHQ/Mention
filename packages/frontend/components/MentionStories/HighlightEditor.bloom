@@ -35,7 +35,7 @@ func highlightCoverPicture(_ item: StoryItem) -> String? {
   return item.kind == .video ? item.poster : item.url
 }
 
-struct HighlightEditor: View {
+public struct HighlightEditor: View {
   let client: HTTPClient
   /// The reader's highlight being edited; none: a new one.
   let highlight: HydratedStoryHighlight?

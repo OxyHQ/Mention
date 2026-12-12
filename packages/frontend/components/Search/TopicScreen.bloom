@@ -150,21 +150,6 @@ struct TopicWidgets: View {
   }
 }
 
-/// The term of the topic page at `pathname` (`/t/<term>`, the address `MentionLink.topic` makes), none at any other address. The rail draws that
-/// topic's widgets for the screen in front: `pathname` is its address (Bloom's `\.pathname` follows every push, Back and Forward), so a topic page
-/// covered by another screen, or gone, puts none there, and the rail is the next page's from the frame that page is drawn in.
-public func topicRailTerm(_ pathname: String) -> String? {
-  let path = pathname.components(separatedBy: "?").first ?? pathname
-  if !path.hasPrefix("/t/") { return none }
-  let rest = String(path.dropFirst(3))
-  let segment = rest.hasSuffix("/") ? rest.droppingSuffix("/") : rest
-  if segment.isEmpty || segment.contains("/") { return none }
-  return percentDecoded(segment)
-}
-
-/// The topic's widgets are the right rail's (the web has one): the host says so, and the screen then draws none of its own. Where there is no rail (Android) they sit under the heading.
-public let topicWidgetsInRail = EnvironmentKey("topicWidgetsInRail", default: false)
-
 /// The widgets of a topic by its term (`TopicWidgetStack`): each reads its own data, so whoever draws them, the screen or the rail, hands over only the term.
 struct TopicWidgetStack: View {
   let term: String

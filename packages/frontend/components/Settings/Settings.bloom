@@ -161,21 +161,6 @@ public struct SettingsPageView: View {
   }
 }
 
-/// The settings dialog of the web (`MentionSettingsModal`): drawn once by the shell, shown while `mentionSettings` says. On native it draws nothing (the settings are
-/// the `/settings` route's screens).
-public struct MentionSettingsDialog: View {
-  var body: some View {
-    SettingsDialog(
-      state: mentionSettings,
-      title: String(localized: "settings.title", defaultValue: "Settings"),
-      groups: settingsPageGroups(),
-      page: { id in SettingsPageView(id: id, onOpenPage: { next in mentionSettings.show(next) }) },
-      pageTitle: { id in settingsPageTitle(id) },
-      labels: settingsLabels(),
-    )
-  }
-}
-
 /// `/settings` and `/settings/<page>`: on native the list or the page, a screen of the stack; on the web the address opens the dialog at its page and goes back.
 public struct SettingsScreen: View {
   let page: String?

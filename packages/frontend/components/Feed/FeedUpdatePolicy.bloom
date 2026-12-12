@@ -1,0 +1,15 @@
+// How a screen above wants its feed updated, in a file of its own: the web's shell provides it for a Deck column, and naming it there must
+// not bring the feed's views (and the post views they draw) into the first page's code.
+
+/// How a screen above wants its feed updated (`FeedUpdatePolicy` of the original's `feedUpdatePolicyContext`): a Deck column's own switches, "Update in
+/// real time" and "Pause updates while reading". Screen policy only: the socket and the feed's reads keep their owners.
+public struct FeedUpdatePolicy: Equatable {
+  /// A screen above decides how the feed updates (`useHasFeedUpdatePolicy`: a Deck column); false, none does.
+  public var decided: Bool = false
+  public var liveUpdates: Bool = false
+  public var pauseWhileReading: Bool = true
+}
+
+/// The policy of the screen the feed is in (a Deck column provides its own); undecided anywhere else, where the home Following timeline says
+/// "N new posts" instead.
+public let feedUpdatePolicy = EnvironmentKey("feedUpdatePolicy", default: FeedUpdatePolicy())

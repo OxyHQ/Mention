@@ -4,23 +4,28 @@
 // draws its target alone. The card's follow is Oxy's follow button (`ProfilePreview`).
 
 import Core
+// The card's view loads when a card first opens (and once the first page has settled), never with the first page.
+import lazy { ProfilePreview } from "./ProfilePreview"
 
 /// What draws the card a hover opens, for the app's routes.
 public func appProfilePreview() -> ProfilePreviewHost {
   ProfilePreviewHost(
     draw: { username, close in
-      ProfilePreview(
-        username: username,
-        onProfile: { user in
-          close()
-          push(href: profileBasePath(user.username))
-        },
-        // A count's list, the In common list, a mention or a tag of the bio.
-        onOpen: { path in
-          close()
-          push(href: path)
-        },
-      )
+      // Until the card's view is there, the card itself, loading: its size and its place from the first frame.
+      Deferred {
+        ProfilePreview(
+          username: username,
+          onProfile: { user in
+            close()
+            push(href: profileBasePath(user.username))
+          },
+          // A count's list, the In common list, a mention or a tag of the bio.
+          onOpen: { path in
+            close()
+            push(href: path)
+          },
+        )
+      } placeholder: { UserHoverCard(username, { username: username, loading: true }) }
     },
   )
 }

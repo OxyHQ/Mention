@@ -9,19 +9,6 @@ import MentionTypes
 import FeedRules
 import LiveUpdates
 
-/// How a screen above wants its feed updated (`FeedUpdatePolicy` of the original's `feedUpdatePolicyContext`): a Deck column's own switches, "Update in
-/// real time" and "Pause updates while reading". Screen policy only: the socket and the feed's reads keep their owners.
-public struct FeedUpdatePolicy: Equatable {
-  /// A screen above decides how the feed updates (`useHasFeedUpdatePolicy`: a Deck column); false, none does.
-  public var decided: Bool = false
-  public var liveUpdates: Bool = false
-  public var pauseWhileReading: Bool = true
-}
-
-/// The policy of the screen the feed is in (a Deck column provides its own); undecided anywhere else, where the home Following timeline says
-/// "N new posts" instead.
-public let feedUpdatePolicy = EnvironmentKey("feedUpdatePolicy", default: FeedUpdatePolicy())
-
 /// The feed signal a feed reads itself again on (`subscribeToFeedUpdates`): Following's own, For You's for every other feed (the server
 /// signals only those two, and the feed is read again through its own authorized query).
 public func feedLiveSignal(_ descriptor: String) -> String { descriptor == "following" ? "following" : "for_you" }

@@ -1,0 +1,32 @@
+// A post's summary as the row it draws (a repost's original, a quote) and a count as a whole number, in a file of their own: the reader's
+// engagement store reads them at the app's root, and naming them there must not bring the row's data and embeds into the first page's code.
+
+import MentionTypes
+
+/// A count off the wire (a JS number, null for none).
+func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
+
+/// A post summary (a quote's subject, a repost's original) as the post a PostItem draws.
+func itemPostOf(_ s: HydratedPostSummary) -> HydratedPost {
+  HydratedPost(
+    id: s.id,
+    content: s.content,
+    attachments: s.attachments,
+    documents: s.documents,
+    documentsPending: s.documentsPending,
+    user: s.user,
+    authors: s.authors,
+    authorship: s.authorship,
+    engagement: s.engagement,
+    viewerState: s.viewerState,
+    permissions: s.permissions,
+    metadata: s.metadata,
+    crosspost: s.crosspost,
+    importedFrom: s.importedFrom,
+    lane: s.lane,
+    community: s.community,
+    parentPostId: s.parentPostId,
+    replyContext: s.replyContext,
+    communityNote: s.communityNote,
+  )
+}

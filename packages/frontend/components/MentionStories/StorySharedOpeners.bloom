@@ -1,0 +1,18 @@
+// Where a shared post's card in a story goes, in a file of its own: the app's root sets it for every surface, and naming it there must not
+// bring the story surfaces (their menus, the viewer's handlers) into the first page's code.
+
+import Core
+import Stories
+
+/// Where a shared post's card goes (BloomSocial's `storySharedActions`): a clip to Clips (`/clips/<id>`), a post to its page, the
+/// author's name to their profile. One set for every surface, set once at the app's root.
+@MainActor
+public func storySharedOpeners() -> StorySharedActions {
+  StorySharedActions(
+    open: {
+      post in
+      push(href: post.video != none ? clipAddress(post.id) : "/p/\(percentEncoded(post.id))")
+    },
+    author: { post in if !post.author.isEmpty { push(href: "/@\(percentEncoded(post.author))") } },
+  )
+}

@@ -601,9 +601,6 @@ func itemCluster(_ byline: [ItemByline], author: String?, reposter: PostUser?) -
   return members.count > 1 ? members : []
 }
 
-/// A count off the wire (a JS number, null for none).
-func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
-
 /// `postAcceptsReplies`: the post's own `replyPermission`, never `permissions.canReply` (viewer-resolved: false for a
 /// signed-out reader, who must still see the reply action and be asked to sign in).
 public func postAcceptsReplies(_ metadata: PostMetadataState) -> Bool {
@@ -775,32 +772,6 @@ func itemFresh(_ row: ItemData, now: Date) -> Bool {
   if row.time != timeAgo(row.createdAt, now: now) { return false }
   return true
 }
-
-/// A post summary (a quote's subject, a repost's original) as the post a PostItem draws.
-func itemPostOf(_ s: HydratedPostSummary) -> HydratedPost {
-  HydratedPost(
-    id: s.id,
-    content: s.content,
-    attachments: s.attachments,
-    documents: s.documents,
-    documentsPending: s.documentsPending,
-    user: s.user,
-    authors: s.authors,
-    authorship: s.authorship,
-    engagement: s.engagement,
-    viewerState: s.viewerState,
-    permissions: s.permissions,
-    metadata: s.metadata,
-    crosspost: s.crosspost,
-    importedFrom: s.importedFrom,
-    lane: s.lane,
-    community: s.community,
-    parentPostId: s.parentPostId,
-    replyContext: s.replyContext,
-    communityNote: s.communityNote,
-  )
-}
-
 
 /// An event as its card draws it (`PostAttachmentEvent`): the date's day, month, year and time in
 /// the reader's language, empty when the date does not read.
