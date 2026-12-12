@@ -222,6 +222,7 @@ public struct AppearanceSettingsPage: View {
   private let session = MentionSession.shared
   private let settings = ViewerSettings.shared
   private let appearance = Appearance.shared
+  private let railWidgets = RailWidgets.shared
   @State private var source: String = AccountThemeSource.stored()
 
   /// `useAccountThemeControls`' effective source: `app` whenever no session can reach the account.
@@ -354,6 +355,22 @@ public struct AppearanceSettingsPage: View {
                 { value: "full", label: String(localized: "settings.appearance.collapseBio.full", defaultValue: "Always show full") },
               ],
             ),
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.appearance.rail.title", defaultValue: "Sidebar")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.appearance.rail.faircoinPrice", defaultValue: "FairCoin price"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.appearance.rail.faircoinPriceDescription",
+              defaultValue: "Show FAIR's price beside the timeline on wide screens.",
+            ),
+          )
+          .trailing(
+            Toggle(Binding(get: railWidgets.faircoinPrice, set: { on in railWidgets.setFaircoinPrice(on) }))
+            .label(String(localized: "settings.appearance.rail.faircoinPrice", defaultValue: "FairCoin price")),
           )
         }
       }

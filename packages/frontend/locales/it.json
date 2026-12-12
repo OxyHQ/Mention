@@ -1486,7 +1486,12 @@
         "openPost": "Apri il post",
         "title": "Al tocco su \"Leggi di più\""
       },
-      "title": "Aspetto"
+      "title": "Aspetto",
+      "rail": {
+        "title": "Barra laterale",
+        "faircoinPrice": "Prezzo di FairCoin",
+        "faircoinPriceDescription": "Mostra il prezzo di FAIR accanto alla timeline sugli schermi ampi."
+      }
     },
     "account": {
       "exportData": "Esporta i tuoi dati",
@@ -4931,5 +4936,13 @@
     "title": "Chat",
     "signIn": "Accedi per usare Chat",
     "signInDesc": "Le tue chat con le persone su Mention e Allo, crittografate end-to-end."
+  },
+  "faircoin": {
+    "marketCap": "Capitalizzazione {{amount}}",
+    "marketCapLabel": "Capitalizzazione",
+    "supply": "Offerta circolante",
+    "liquidity": "Liquidità",
+    "volume24h": "Volume 24 h",
+    "source": "Dati dall'explorer di FairCoin"
   }
 }

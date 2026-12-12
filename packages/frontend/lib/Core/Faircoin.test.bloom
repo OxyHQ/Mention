@@ -1,0 +1,41 @@
+// FairCoin's market as the reader sees it (`Faircoin.bloom`): the price in their display currency, the signed change, FAIR and
+// USD amounts compact, in Bloom's currency formats.
+
+import Core
+import MentionTypes
+
+func market(usd: Double = 0.4908, eur: Double? = 0.4462, change: Double? = 1.5) -> FaircoinMarket {
+  var price = FaircoinPrice(USD: usd)
+  price.EUR = eur
+  var m = FaircoinMarket(symbol: "FAIR", name: "FairCoin", price: price, updatedAt: "2026-12-12T07:09:34.813Z")
+  m.change24h = change
+  return m
+}
+
+test("the price is in the reader's display currency when the market has it, else in dollars") {
+  #expect(faircoinPriceCurrency(market(), display: "EUR") == "EUR")
+  #expect(faircoinPriceCurrency(market(eur: none), display: "EUR") == "USD")
+  #expect(faircoinPriceCurrency(market(), display: "USD") == "USD")
+  #expect(faircoinPriceCurrency(market(), display: "FAIR") == "USD")
+}
+
+test("the price is written as its currency is, up to four decimals") {
+  #expect(faircoinPriceText(market(), currency: "USD", locale: "en") == "$0.4908")
+  #expect(faircoinPriceText(market(usd: 2.5), currency: "USD", locale: "en") == "$2.50")
+  #expect(faircoinPriceText(market(), currency: "EUR", locale: "en") == "€0.4462")
+}
+
+test("a rise is signed, a fall carries its minus, and no change is none") {
+  #expect(faircoinChangeText(market(change: 1.5), locale: "en") == "+1.5%")
+  #expect(faircoinChangeText(market(change: -3.25), locale: "en") == "-3.25%")
+  #expect(faircoinChangeText(market(change: 0.0), locale: "en") == "0%")
+  #expect(faircoinChangeText(market(change: none), locale: "en") == none)
+  #expect(faircoinChangeIsDown(market(change: -0.1)))
+  #expect(!faircoinChangeIsDown(market(change: none)))
+}
+
+test("FAIR and dollar amounts are compact, FAIR with ⊜") {
+  #expect(faircoinAmountText(7778270.0, locale: "en") == "⊜7.8M")
+  #expect(faircoinUsdText(3811352.0, locale: "en") == "$3.8M")
+  #expect(faircoinAmountText(none, locale: "en") == none)
+}

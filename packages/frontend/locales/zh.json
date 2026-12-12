@@ -1465,7 +1465,12 @@
         "openPost": "打开帖子",
         "title": "点按“阅读更多”时"
       },
-      "title": "外观"
+      "title": "外观",
+      "rail": {
+        "title": "侧边栏",
+        "faircoinPrice": "FairCoin 价格",
+        "faircoinPriceDescription": "在宽屏上于时间线旁显示 FAIR 的价格。"
+      }
     },
     "account": {
       "exportData": "导出你的数据",
@@ -4876,5 +4881,13 @@
     "title": "聊天",
     "signIn": "登录以使用聊天",
     "signInDesc": "你在 Mention 和 Allo 上与他人的聊天，经过端到端加密。"
+  },
+  "faircoin": {
+    "marketCap": "市值 {{amount}}",
+    "marketCapLabel": "市值",
+    "supply": "流通供应量",
+    "liquidity": "流动性",
+    "volume24h": "24 小时交易量",
+    "source": "数据来自 FairCoin 浏览器"
   }
 }

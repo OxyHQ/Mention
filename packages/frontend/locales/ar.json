@@ -1549,7 +1549,12 @@
         "openPost": "فتح المنشور",
         "title": "عند الضغط على «قراءة المزيد»"
       },
-      "title": "المظهر"
+      "title": "المظهر",
+      "rail": {
+        "title": "الشريط الجانبي",
+        "faircoinPrice": "سعر FairCoin",
+        "faircoinPriceDescription": "اعرض سعر FAIR بجانب الخط الزمني على الشاشات العريضة."
+      }
     },
     "account": {
       "exportData": "تصدير بياناتك",
@@ -5095,5 +5100,13 @@
     "title": "الدردشة",
     "signIn": "سجّل الدخول لاستخدام الدردشة",
     "signInDesc": "محادثاتك مع الأشخاص على Mention وAllo، مشفّرة من طرف إلى طرف."
+  },
+  "faircoin": {
+    "marketCap": "القيمة السوقية {{amount}}",
+    "marketCapLabel": "القيمة السوقية",
+    "supply": "المعروض المتداول",
+    "liquidity": "السيولة",
+    "volume24h": "حجم التداول خلال 24 ساعة",
+    "source": "بيانات من مستكشف FairCoin"
   }
 }

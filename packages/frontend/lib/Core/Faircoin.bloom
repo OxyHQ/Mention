@@ -1,0 +1,72 @@
+// FairCoin's market (`$FAIR`'s page, the right rail's price widget): read from Mention's API (`GET /faircoin/market`), which reads
+// the FairCoin Explorer itself and keeps it a minute, so the app never asks the Explorer. Amounts are written with Bloom's currency
+// formats: FAIR is one of them (`⊜1.2K`), as USD and EUR are.
+
+import MentionTypes
+
+/// How often a shown market is read again: the server keeps it a minute.
+public let faircoinMarketRefresh: Duration = .minutes(1)
+
+/// FairCoin's market now (`GET /faircoin/market`).
+public func fetchFaircoinMarket(_ client: HTTPClient) async throws -> FaircoinMarket {
+  try await client.get("faircoin/market", as: FaircoinMarketResponse.self).market
+}
+
+/// The currency a reader sees FAIR's price in: their Oxy display currency when the market has it (EUR while the ECB's rate is
+/// fresh), else USD. FAIR priced in FAIR says nothing, so a reader who shows prices in FAIR sees USD.
+public func faircoinPriceCurrency(_ market: FaircoinMarket, display: String) -> String {
+  display == "EUR" && market.price.EUR != none ? "EUR" : "USD"
+}
+
+/// One FAIR in `currency` (`$0.4908`, `0,4462 €`): up to four decimals, as a coin under a dollar reads.
+public func faircoinPriceText(_ market: FaircoinMarket, currency: String, locale: String) -> String {
+  let value = currency == "EUR" ? market.price.EUR ?? market.price.USD : market.price.USD
+  return value.formatted(fractionDigits: 2...4, currency: currency, locale: locale)
+}
+
+/// The 24 h change (`+1.5%`, `-3.25%`, `0%`), signed so a rise reads as one; none when the Explorer has no change.
+public func faircoinChangeText(_ market: FaircoinMarket, locale: String) -> String? {
+  guard let change = market.change24h else { return none }
+  let text = (change / 100.0).formatted(fractionDigits: 0...2, percent: true, locale: locale)
+  return change > 0.0 ? "+\(text)" : text
+}
+
+/// Whether the change is a fall: the change is painted as one.
+public func faircoinChangeIsDown(_ market: FaircoinMarket) -> Bool { (market.change24h ?? 0.0) < 0.0 }
+
+/// An amount of FAIR, compact (`⊜7.8M`).
+public func faircoinAmountText(_ amount: Double?, locale: String) -> String? {
+  amount.map { $0.compact(currency: "FAIR", locale: locale) }
+}
+
+/// An amount of US dollars, compact (`$3.8M`).
+public func faircoinUsdText(_ amount: Double?, locale: String) -> String? {
+  amount.map { $0.compact(currency: "USD", locale: locale) }
+}
+
+/// What the right rail shows beside its own widgets, kept on the device. The FairCoin price is off until the reader turns it on
+/// (Settings, Appearance): the rail has no markets slot of its own.
+struct RailWidgetsRecord: Codable, Equatable {
+  var faircoinPrice: Bool? = none
+}
+
+@Observable
+public final class RailWidgets {
+  public static let shared = RailWidgets()
+
+  /// The FairCoin price widget (off by default).
+  public private(set) var faircoinPrice: Bool = false
+
+  private let store = KeyValueStore(name: "mention.rail")
+
+  public init() {
+    if let saved = store.value(RailWidgetsRecord.self, for: "record") {
+      faircoinPrice = saved.faircoinPrice ?? false
+    }
+  }
+
+  public func setFaircoinPrice(_ on: Bool) {
+    faircoinPrice = on
+    store.setValue(RailWidgetsRecord.self, RailWidgetsRecord(faircoinPrice: on), for: "record")
+  }
+}

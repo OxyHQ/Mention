@@ -65,6 +65,7 @@ import { createOxyFileEventsRoutes } from './routes/oxyFileEvents.routes';
 import trendingRoutes from './routes/trending.routes';
 import topicsRoutes from './routes/topics.routes';
 import topicContextRoutes from './routes/topicContext.routes';
+import faircoinRoutes from './routes/faircoin.routes';
 import entityFollowRoutes from './routes/entity-follow.routes';
 import mediaRoutes from './routes/media';
 import recommendationsRoutes from './routes/recommendations';
@@ -180,6 +181,8 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/trending', trendingRoutes);
   publicApi.use('/topics', topicsRoutes);
   publicApi.use('/topic-context', topicContextRoutes);
+  // FairCoin's market, read from its Explorer by the server and kept a minute.
+  publicApi.use('/faircoin', faircoinRoutes);
   publicApi.use('/federation', optionalAuth, federationApiRoutes);
   publicApi.use('/feeds', optionalAuth, customFeedsRoutes);
   publicApi.use('/recommendations', optionalAuth, recommendationsRoutes);

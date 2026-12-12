@@ -1,0 +1,74 @@
+// The right rail's FairCoin price (off until the reader turns it on in Settings, Appearance): FAIR's price in the reader's
+// display currency, its 24 h change and its market cap, on the rail's widget card with ⊜ at the title's end. Read from Mention's
+// API (`GET /faircoin/market`, the server reads the Explorer) now and every minute while shown; a skeleton of the same lines holds
+// its place until the first answer, and with no answer it draws nothing. A press opens `$FAIR`'s page, where a cashtag opens.
+
+import Cards
+import Core
+import MentionTypes
+import OxyAccountCenter
+import OxyHost
+import Search
+import Session
+
+/// The skeleton's lines: the price's and the market cap's widths.
+private let widgetTokens = defineTokens({ space: { priceLine: 120, capLine: 150 } })
+
+public struct FaircoinPriceWidget: View {
+  let onOpen: (MentionLink) -> Unit
+  var divider: Bool = false
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var market: FaircoinMarket? = none
+  @State private var failed = false
+
+  var body: some View {
+    // The registry's FairCoin (`$FAIR`): its name and icon.
+    let symbol = cashtagSymbols.first(where: { $0.market })
+    Group {
+      if let symbol, !(failed && market == none) {
+        BaseWidget(
+          title: symbol.name,
+          icon: Icon(symbol.icon ?? .faircoin).size(.sm).foreground(.foreground),
+          divider: divider,
+          content: VStack(spacing: .xs) {
+            if let current = market {
+              let currency = faircoinPriceCurrency(current, display: displayCurrency(session.account.user))
+              HStack(spacing: .sm) {
+                Text(faircoinPriceText(current, currency: currency, locale: locale.identifier)).font(.lg).weight(.bold)
+                if let change = faircoinChangeText(current, locale: locale.identifier) {
+                  Text(change).font(.sm).weight(.medium).foreground(faircoinChangeIsDown(current) ? .error : .success)
+                }
+              }
+              .align(.baseline)
+              if let cap = faircoinUsdText(current.marketCapUsd, locale: locale.identifier) {
+                Text(String(localized: "faircoin.marketCap", args: ["amount": cap], defaultValue: "Market cap {amount}")).font(.sm).foreground(.muted)
+              }
+            } else {
+              SkeletonGroup {
+                VStack(spacing: .xs) {
+                  Skeleton("text").frame(width: widgetTokens.space.priceLine).font(.lg)
+                  Skeleton("text").frame(width: widgetTokens.space.capLine).font(.sm)
+                }
+              }
+            }
+          },
+        )
+        .onPress { onOpen(.place(path: "/search/\(percentEncoded("$\(symbol.symbol)"))")) }
+        .cursor(.pointer)
+      }
+    }
+    .task {
+      while true {
+        do {
+          market = try await fetchFaircoinMarket(session.sharedClient(language: locale.identifier))
+          failed = false
+        } catch {
+          if isCancelled(error) { return }
+          failed = true
+        }
+        do { try await sleep(for: faircoinMarketRefresh) } catch { return }
+      }
+    }
+  }
+}

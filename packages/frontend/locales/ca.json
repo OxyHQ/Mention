@@ -1486,7 +1486,12 @@
         "openPost": "Obre la publicació",
         "title": "En tocar «Llegeix-ne més»"
       },
-      "title": "Aparença"
+      "title": "Aparença",
+      "rail": {
+        "title": "Barra lateral",
+        "faircoinPrice": "Preu de FairCoin",
+        "faircoinPriceDescription": "Mostra el preu de FAIR al costat de la cronologia en pantalles amples."
+      }
     },
     "account": {
       "exportData": "Exporta les teves dades",
@@ -4931,5 +4936,13 @@
     "title": "Xat",
     "signIn": "Inicia la sessió per fer servir Xat",
     "signInDesc": "Els teus xats amb gent de Mention i Allo, xifrats d'extrem a extrem."
+  },
+  "faircoin": {
+    "marketCap": "Capitalització {{amount}}",
+    "marketCapLabel": "Capitalització",
+    "supply": "Subministrament en circulació",
+    "liquidity": "Liquiditat",
+    "volume24h": "Volum 24 h",
+    "source": "Dades de l'explorador de FairCoin"
   }
 }

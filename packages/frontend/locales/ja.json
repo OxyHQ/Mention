@@ -1465,7 +1465,12 @@
         "openPost": "投稿を開く",
         "title": "「続きを読む」をタップしたとき"
       },
-      "title": "外観"
+      "title": "外観",
+      "rail": {
+        "title": "サイドバー",
+        "faircoinPrice": "FairCoin の価格",
+        "faircoinPriceDescription": "広い画面ではタイムラインの横に FAIR の価格を表示します。"
+      }
     },
     "account": {
       "exportData": "データをエクスポート",
@@ -4876,5 +4881,13 @@
     "title": "チャット",
     "signIn": "チャットを使うにはログインしてください",
     "signInDesc": "Mention と Allo の人たちとのチャット。エンドツーエンドで暗号化されています。"
+  },
+  "faircoin": {
+    "marketCap": "時価総額 {{amount}}",
+    "marketCapLabel": "時価総額",
+    "supply": "流通供給量",
+    "liquidity": "流動性",
+    "volume24h": "24時間の取引量",
+    "source": "FairCoin エクスプローラーのデータ"
   }
 }

@@ -1465,7 +1465,12 @@
         "openPost": "Open post",
         "title": "On \"Read more\" tap"
       },
-      "title": "Appearance"
+      "title": "Appearance",
+      "rail": {
+        "title": "Sidebar",
+        "faircoinPrice": "FairCoin price",
+        "faircoinPriceDescription": "Show FAIR's price beside the timeline on wide screens."
+      }
     },
     "account": {
       "exportData": "Export your data",
@@ -4876,5 +4881,13 @@
     "title": "Chat",
     "signIn": "Sign in to use Chat",
     "signInDesc": "Your chats with people on Mention and Allo, end-to-end encrypted."
+  },
+  "faircoin": {
+    "marketCap": "Market cap {{amount}}",
+    "marketCapLabel": "Market cap",
+    "supply": "Circulating supply",
+    "liquidity": "Liquidity",
+    "volume24h": "24h volume",
+    "source": "Data from the FairCoin Explorer"
   }
 }

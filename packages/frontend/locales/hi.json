@@ -1465,7 +1465,12 @@
         "openPost": "पोस्ट खोलें",
         "title": "\"और पढ़ें\" पर टैप करने पर"
       },
-      "title": "दिखावट"
+      "title": "दिखावट",
+      "rail": {
+        "title": "साइडबार",
+        "faircoinPrice": "FairCoin की कीमत",
+        "faircoinPriceDescription": "चौड़ी स्क्रीन पर टाइमलाइन के पास FAIR की कीमत दिखाएँ।"
+      }
     },
     "account": {
       "exportData": "अपना डेटा निर्यात करें",
@@ -4876,5 +4881,13 @@
     "title": "चैट",
     "signIn": "चैट इस्तेमाल करने के लिए साइन इन करें",
     "signInDesc": "Mention और Allo पर लोगों के साथ आपकी चैट, एंड-टू-एंड एन्क्रिप्टेड।"
+  },
+  "faircoin": {
+    "marketCap": "मार्केट कैप {{amount}}",
+    "marketCapLabel": "मार्केट कैप",
+    "supply": "परिसंचारी आपूर्ति",
+    "liquidity": "तरलता",
+    "volume24h": "24 घंटे का वॉल्यूम",
+    "source": "FairCoin एक्सप्लोरर से डेटा"
   }
 }

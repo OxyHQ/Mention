@@ -1465,7 +1465,12 @@
         "openPost": "Beitrag öffnen",
         "title": "Beim Tippen auf „Mehr lesen“"
       },
-      "title": "Darstellung"
+      "title": "Darstellung",
+      "rail": {
+        "title": "Seitenleiste",
+        "faircoinPrice": "FairCoin-Kurs",
+        "faircoinPriceDescription": "Zeigt den FAIR-Kurs neben der Timeline auf breiten Bildschirmen."
+      }
     },
     "account": {
       "exportData": "Daten exportieren",
@@ -4876,5 +4881,13 @@
     "title": "Chat",
     "signIn": "Melde dich an, um Chat zu nutzen",
     "signInDesc": "Deine Chats mit Leuten auf Mention und Allo, Ende-zu-Ende-verschlüsselt."
+  },
+  "faircoin": {
+    "marketCap": "Marktkapitalisierung {{amount}}",
+    "marketCapLabel": "Marktkapitalisierung",
+    "supply": "Umlaufmenge",
+    "liquidity": "Liquidität",
+    "volume24h": "24-h-Volumen",
+    "source": "Daten vom FairCoin-Explorer"
   }
 }
