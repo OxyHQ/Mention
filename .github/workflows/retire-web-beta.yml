@@ -1,0 +1,42 @@
+name: Retire the web beta
+
+# One run, by hand, from main: deletes the Worker `mention-web` (beta.mention.org, the Bloom web app's beta before it
+# moved to mention.org) with its custom domain, whose DNS record Cloudflare made for it and removes with it. Nothing
+# else is touched: mention.org is the Worker `mention-web-production` (deploy-web.yml). Run it only once
+# packages/frontend/bloom.json's `links` no longer names beta.mention.org: on Android 11 and below one App Links host that
+# fails verification fails them all. Remove this file once it has run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_VERSION: '4.130.0'
+
+jobs:
+  retire:
+    if: github.ref == 'refs/heads/main' && github.repository == 'OxyHQ/Mention'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-mention-web
+      cancel-in-progress: false
+    steps:
+      - name: Delete the beta Worker and its custom domain
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler delete --name mention-web --force
+      - name: Check beta.mention.org no longer answers the app
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            code="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' https://beta.mention.org/entry.js || true)"
+            if [[ "$code" != 200 ]]; then echo "beta.mention.org/entry.js answers $code: retired." >>"$GITHUB_STEP_SUMMARY"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::beta.mention.org still serves the app"; exit 1

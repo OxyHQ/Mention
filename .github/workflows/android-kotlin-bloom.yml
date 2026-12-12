@@ -2,24 +2,24 @@ name: Android Kotlin (Bloom)
 
 # The Bloom app's Android build, compiled: `bloom build android --check-only` writes the Gradle project of
 # `packages/frontend` and compiles its Kotlin (`:app:compileDebugKotlin`, no APK). `bloom check --platform android`
-# runs no kotlinc, and the web beta checks the web alone, so a push could pass both and still break the APK (a
+# runs no kotlinc, and the web deploy checks the web alone, so a push could pass both and still break the APK (a
 # BloomSocial function returning a `Length`, `Video(player:)` given `.autoplay()`, 2026-12-10). The pre-push hook runs
 # the same step where the Android toolchain is installed (scripts/check-bloom-against-origin.sh --android).
 #
-# It builds what deploy-web-beta.yml builds: the pushed commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and
-# OxyHQ/Allo's `main` and OxyHQ/Gemies' `bloom`, laid out as the owner's tree, with a compiler built from that Bloom (the beta's
-# cache entry, by Bloom's commit). Gradle's dependencies and build cache are kept by setup-gradle (written on pushes
-# to `bloom`, read by pull requests).
+# It builds what deploy-web.yml builds: the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and
+# OxyHQ/Allo's `main` and OxyHQ/Gemies' `bloom`, laid out as the owner's tree, with a compiler built from that Bloom (the web
+# deploy's cache entry, by Bloom's commit). Gradle's dependencies and build cache are kept by setup-gradle (written on
+# pushes to `main`, read by pull requests).
 
 on:
   push:
-    branches: [bloom]
+    branches: [main]
     paths:
       - 'packages/frontend/**'
       - 'packages/shared-types/**'
       - '.github/workflows/android-kotlin-bloom.yml'
   pull_request:
-    branches: [bloom]
+    branches: [main]
     paths:
       - 'packages/frontend/**'
       - 'packages/shared-types/**'
@@ -34,7 +34,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The compiler's pinned toolchain, as deploy-web-beta.yml and Bloom's own CI pin it.
+  # The compiler's pinned toolchain, as deploy-web.yml and Bloom's own CI pin it.
   RUST_TOOLCHAIN: 1.99.0
   # What the generated project builds with (Bloom's android.rs): Gradle 9.4.1, compileSdk 37.
   GRADLE_VERSION: 9.4.1
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # `packages/frontend/bloom.json` reads its siblings by the paths of the owner's checkout (deploy-web-beta.yml).
+      # `packages/frontend/bloom.json` reads its siblings by the paths of the owner's checkout (deploy-web.yml).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: Mention/.worktrees/app

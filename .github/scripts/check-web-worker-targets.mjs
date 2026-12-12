@@ -1,22 +1,16 @@
 /**
  * The web Worker owns its name and its hostname.
  *
- * `deploy/web/wrangler.toml` is the Bloom web app's beta (`mention-web`, the custom domain
- * `beta.mention.org`, deploy-web-beta.yml); `deploy/web/wrangler.production.toml` is the same app on
+ * `deploy/web/wrangler.production.toml` is the Bloom web app on
  * `mention.org` (`mention-web-production`, a zone route in front of the apex's DNS record,
  * deploy-web.yml). `wrangler deploy` replaces whatever Worker has the configured name and claims
  * whatever route or custom domain is configured, with no error from Cloudflare, so a config that named
- * another Worker or host would overwrite it. Static: it reads the files the deploy workflows deploy from.
+ * another Worker or host would overwrite it. Static: it reads the file the deploy workflow deploys from.
  */
 
 import { readFileSync } from 'node:fs';
 
 const EXPECTED = [
-  {
-    file: 'deploy/web/wrangler.toml',
-    name: 'mention-web',
-    hosts: ['beta.mention.org'],
-  },
   {
     file: 'deploy/web/wrangler.production.toml',
     name: 'mention-web-production',

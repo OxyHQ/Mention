@@ -13,7 +13,7 @@ on:
         default: https://mention.org
       new_url:
         description: Origin of the Bloom app
-        default: https://beta.mention.org
+        default: https://mention.org
       username:
         description: A local account to open the profile routes with
         default: oxy

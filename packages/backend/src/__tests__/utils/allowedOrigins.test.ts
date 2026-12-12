@@ -38,16 +38,14 @@ describe('isAllowedOrigin', () => {
     expect(isAllowedOrigin('https://mention.org')).toBe(true);
   });
 
-  it('allows the temporary beta host exactly, in and out of production, and no neighbour', async () => {
+  it('no longer allows the retired beta host, nor a neighbour of the web hosts', async () => {
     for (const isProduction of [true, false]) {
       const { isAllowedOrigin } = await loadFor(isProduction);
-      expect(isAllowedOrigin('https://beta.mention.org')).toBe(true);
       for (const origin of [
+        'https://beta.mention.org',
         'https://evil.mention.org',
-        'https://beta2.mention.org',
-        'http://beta.mention.org',
-        'https://beta.mention.org:8443',
-        'https://beta.mention.org.evil.example',
+        'http://mention.org',
+        'https://mention.org.evil.example',
         'https://beta.gemies.ai',
       ]) {
         expect(isAllowedOrigin(origin)).toBe(false);

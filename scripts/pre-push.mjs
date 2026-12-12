@@ -87,7 +87,7 @@ export function buildChecks(scripts, hasFile = existsSync) {
     });
   }
   // The Bloom app against Bloom's, oxy's and Allo's origin/main and Gemies' origin/bloom, as the web deploy builds it
-  // (deploy-web-beta.yml), never against the shared checkouts beside this one or node_modules. When
+  // (deploy-web.yml), never against the shared checkouts beside this one or node_modules. When
   // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
   // where the Android toolchain is installed), as android-kotlin-bloom.yml does.
   if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/frontend/bloom.json')) {

@@ -1,6 +1,6 @@
-# The Bloom web app on https://mention.org: the production twin of `wrangler.toml` (the beta), released by
-# `deploy-web.yml` from `main`. The same build, the same Bloom Worker (Bloom ADR 0013), another Worker name, so a
-# push that still deploys the beta (`deploy-web-beta.yml`) never touches production's routes or code.
+# The Bloom web app on https://mention.org, released by `deploy-web.yml` from `main`: the Bloom Worker (Bloom ADR 0013)
+# `bloom build web` writes, with the build's static files. (The beta Worker `mention-web` on beta.mention.org was
+# retired once mention.org ran this app.)
 #
 # A zone route, not a custom domain: `mention.org` keeps its proxied DNS record (the CNAME to the edge), and this
 # route puts the Worker in front of it. Taking the route off (`wrangler delete` of this Worker, or deleting the route

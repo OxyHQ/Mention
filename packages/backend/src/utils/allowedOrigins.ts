@@ -14,14 +14,6 @@ const isProduction = config.runtime.isProduction;
 const FRONTEND_URL = config.frontendUrl ?? 'https://mention.earth';
 
 /**
- * TEMPORARY: the beta host of the new Bloom web app, served before it moves to
- * `mention.org`. An exact origin, not an alias: it is no web host of this
- * backend (no apex proxy, no cache purge), it only calls the API. Remove this
- * constant, and its spread below, when the beta host is retired.
- */
-const TEMPORARY_BETA_ORIGINS: readonly string[] = ['https://beta.mention.org'];
-
-/**
  * The Bloom web app's local dev server (`bloom dev web --port 4350`), allowed
  * in production too so a working copy can call `api.mention.org` directly. One
  * exact origin: no other port, no `127.0.0.1`, no LAN address.
@@ -35,12 +27,7 @@ const LOCAL_BLOOM_DEV_ORIGINS: readonly string[] = ['http://localhost:4350'];
  * `Access-Control-Allow-Origin` for anything else stays FRONTEND_URL (`app.ts`).
  */
 const PRODUCTION_ORIGINS: readonly string[] = [
-  ...new Set([
-    FRONTEND_URL,
-    ...config.web.aliasOrigins,
-    ...TEMPORARY_BETA_ORIGINS,
-    ...LOCAL_BLOOM_DEV_ORIGINS,
-  ]),
+  ...new Set([FRONTEND_URL, ...config.web.aliasOrigins, ...LOCAL_BLOOM_DEV_ORIGINS]),
 ];
 
 /**

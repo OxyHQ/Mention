@@ -2,13 +2,12 @@ name: Deploy Web (Bloom)
 
 # Releases the Mention web app, pure Bloom (`packages/frontend`, `bloom build web --renderer dom --release`), to
 # https://mention.org: the Worker `mention-web-production` of `deploy/web/wrangler.production.toml`, a zone route in
-# front of the apex's DNS record. The beta (`deploy-web-beta.yml`, `mention-web` on beta.mention.org) is another
-# Worker, so neither ever touches the other.
+# front of the apex's DNS record. (The beta, beta.mention.org, was retired once mention.org ran this app.)
 #
 # Admission as every production release here: CI green on main for this exact commit (a `workflow_run` of CI, or a
 # manual run that names the SHA and its CI run), and the commit still on main. The API is production's.
 #
-# What it builds with is what the beta builds with: the app at the released commit and the repositories
+# What it builds with: the app at the released commit and the repositories
 # `packages/frontend/bloom.json` reads by path, laid out as the owner's tree (Mention/.worktrees/app, Bloom, oxy,
 # Gemies, Allo, and the link Mention/.worktrees/oxy), each at the head of the line below (env) at that moment. The compiler
 # is built FROM SOURCE at that Bloom commit (cached by it). The job summary records the five SHAs. Nothing is uploaded
@@ -203,7 +202,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      # The compiler binaries of this exact Bloom commit (the same cache key as the beta's); a hit skips cargo.
+      # The compiler binaries of this exact Bloom commit (the same cache key as android-kotlin-bloom.yml's); a hit skips cargo.
       - name: Restore the compiler of this Bloom commit
         id: bloom-bin
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

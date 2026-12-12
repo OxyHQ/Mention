@@ -41,7 +41,6 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 | ------------------------------------------------ | ------------------------------------------ | ----------------- | -------------------------------------- |
 | `api.mention.earth` and the `mention.earth` apex | AWS ECS service `mention`, port `3000`     | `oxy/mention`     | `.github/workflows/deploy-aws.yml`     |
 | `mcp.mention.earth`                              | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml` |
-| `beta.mention.org` (the Bloom web app)           | Cloudflare Worker `mention-web`            | —                 | `.github/workflows/deploy-web.yml`     |
 
 `mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
 `.github/workflows/deploy-web.yml` on a change of Mention's own, and by
