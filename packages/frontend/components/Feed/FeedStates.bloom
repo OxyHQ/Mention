@@ -278,8 +278,8 @@ public struct NewPostsFace {
 /// "N new posts", floating at the head of a timeline (`NewPostsPill`); "N+ new posts" when the check's
 /// page was all new. The feed floats it over its rows under the toolbar (`FeedList.floating`), 8 under the toolbar's
 /// foot (`NEW_POSTS_PILL_GAP`); the wrapper lets touches through everywhere but the button and paints nothing.
-/// The capsule is X's: a solid fill in the theme's tertiary with its content in `onTertiary`, the new posts' authors'
-/// faces overlapping, the arrow in a small circle of the same pair reversed, then the count.
+/// The capsule is X's: Bloom's solid Button in the theme's tertiary (`.tint(.action)`), the new posts' authors' faces
+/// overlapping, the arrow in a small circle of the tertiary pair reversed (`onTertiary`, `tertiary`), then the count.
 public struct NewPostsPill: View {
   let count: Int
   let overflow: Bool
@@ -309,12 +309,9 @@ public struct NewPostsPill: View {
           )
         }
         .size(.sm)
-        // A solid capsule in the theme's tertiary, its content in the pair the theme gives it: opaque, never glass or a
-        // translucent button fill, so the posts under it never show through.
-        .style(.plain)
-        .background(.tertiary)
-        .foreground(.onTertiary)
-        .corner(.full)
+        // Bloom's solid Button in the tone whose role is the theme's tertiary (`action`), as Bloom paints it.
+        .style(.solid)
+        .tint(.action)
         .onPress { onPress() }
       }
       .frame(width: .full)
