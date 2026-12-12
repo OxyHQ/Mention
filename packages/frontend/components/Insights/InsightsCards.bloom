@@ -200,6 +200,8 @@ public struct InsightsBarListCard: View {
           for item in tabs { TabItem(item.id, item.label).id(item.id) }
         }
         .style(.underline)
+        // The row rules itself edge to edge under the strip and the label (Bloom's BarListCard header): one line, not the strip's too.
+        .separator(.none)
         .shrink(.normal)
       }
       Text(metricLabel)
