@@ -1,0 +1,69 @@
+// The counts under a focal post (`postDetailCounts`): read from the reader's engagement store, the one the action bar reads, so a
+// like or a save shows in this line the moment it is pressed, and goes back with it when the server refuses.
+
+import MentionTypes
+import Post
+
+/// A post read with 2 likes, 2 reposts, 1 quote and no saves.
+func detailCountsPost() -> HydratedPost {
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isDownvoted\": false, \"isReposted\": false, \"isSaved\": false"
+  return try! JSON.decode(
+    HydratedPost.self,
+    from: """
+    {"id": "orig", "content": {"text": "$FAIR"}, "attachments": {}, "authors": [],
+    "user": {"id": "u1", "username": "faircoin", "name": {}, "kind": "personal"},
+    "engagement": {"likes": 2, "downvotes": 0, "reposts": 2, "replies": 0, "saves": 0, "quotes": 1},
+    "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+    "metadata": {"visibility": "public", "createdAt": "2026-12-12T12:32:00.000Z", "updatedAt": "2026-12-12T12:32:00.000Z"}}
+    """,
+  )
+}
+
+struct DetailCountsRefused: Error {}
+
+/// The detail's counts before a press, while its write is on the wire, and after the server answered (or refused).
+@MainActor
+func detailCountsAround(_ action: PostWriteAction, refuse: Bool) async -> [String] {
+  let post = detailCountsPost()
+  let store = PostEngagement(counts: LiveCounters())
+  var during = ""
+  let line = { postDetailCounts(post, store: store).map { "\($0.count) \($0.key)" }.joined(", ") }
+  store.send = { _ in
+    during = line()
+    if refuse { throw DetailCountsRefused() }
+    return none
+  }
+  let before = line()
+  _ = await postWrite(action, post, store: store)
+  return [before, during, line()]
+}
+
+test("the detail's counts change with a like or a save the moment it is pressed, from the action bar's store") {
+  #expect(
+    await detailCountsAround(.like, refuse: false) ==
+      [
+        "2 likes, 2 reposts, 1 quotes, 0 saves",
+        "3 likes, 2 reposts, 1 quotes, 0 saves",
+        "3 likes, 2 reposts, 1 quotes, 0 saves",
+      ],
+  )
+  #expect(
+    await detailCountsAround(.save, refuse: false) ==
+      [
+        "2 likes, 2 reposts, 1 quotes, 0 saves",
+        "2 likes, 2 reposts, 1 quotes, 1 saves",
+        "2 likes, 2 reposts, 1 quotes, 1 saves",
+      ],
+  )
+}
+
+test("a like the server refuses leaves the detail's counts as they were") {
+  #expect(
+    await detailCountsAround(.like, refuse: true) ==
+      [
+        "2 likes, 2 reposts, 1 quotes, 0 saves",
+        "3 likes, 2 reposts, 1 quotes, 0 saves",
+        "2 likes, 2 reposts, 1 quotes, 0 saves",
+      ],
+  )
+}
