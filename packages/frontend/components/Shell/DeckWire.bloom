@@ -118,10 +118,19 @@ func isDefaultLeadingWire(_ state: WireWorkspace) -> Bool {
   return history.entries[0].name == "/explore"
 }
 
-/// The workspace the Deck holds, as the wire says it (`DeckState.snapshot()` in the original's terms).
-func deckToWire(_ snapshot: DeckSnapshot, homeScreen: Bool?, syncEnabled: Bool) -> WireWorkspace {
-  var panels: [String: WirePanel] = ["deck-0": leadingWirePanel()]
-  var order: [String] = ["deck-0"]
+/// Whether `deck-0` is one of the wire's columns as any other (someone customised the original's first column, or a column of this app took the id), not the
+/// untouched Explore this app's main panel stands for: then its place in the order is the reader's to change, like any column's.
+func holdsLeadingColumn(_ state: WireWorkspace) -> Bool {
+  state.panels["deck-0"] != none && !isDefaultLeadingWire(state)
+}
+
+/// The workspace the Deck holds, as the wire says it (`DeckState.snapshot()` in the original's terms). The original's untouched first column goes first, unless
+/// a column here holds its id (`deck-0`): then that column is written where it is, as it is, and read back there (`deckFromWire`), so its place never changes on
+/// the way to the account and back.
+public func deckToWire(_ snapshot: DeckSnapshot, homeScreen: Bool?, syncEnabled: Bool) -> WireWorkspace {
+  let ownLeading = snapshot.panels.contains { r in r.id == "deck-0" }
+  var panels: [String: WirePanel] = ownLeading ? [:] : ["deck-0": leadingWirePanel()]
+  var order: [String] = ownLeading ? [] : ["deck-0"]
   for record in snapshot.panels {
     guard let source = wireSource(record.source) else { continue }
     var panel = WirePanel(
@@ -171,7 +180,7 @@ func deckSyncRoute(_ name: String) -> String {
 /// A workspace as far as the reader can have changed it, for telling a change of theirs from the Deck saying the same workspace in its own words once it is
 /// drawn: a column's history by its addresses (an entry's key is renumbered as its navigator restores it, a feed's address rewritten), its scroll places by the
 /// entry's place in that history and only where it is scrolled (the top, 0, is no place, and an unmeasured one is -1, which the wire refuses), and the columns' order
-/// without the leading one, which this app always draws first.
+/// without the original's untouched first column, which this app always draws first (a column that holds its id is in the order: moving it is a change).
 public func deckSyncForm(_ state: WireWorkspace) -> WireWorkspace {
   var panels: [String: WirePanel] = [:]
   for id in state.panels.keys {
@@ -191,7 +200,8 @@ public func deckSyncForm(_ state: WireWorkspace) -> WireWorkspace {
     panels[id] = panel
   }
   var order: [String] = []
-  for id in state.order { if id != "deck-0" && !order.contains(id) { order.append(id) } }
+  let ownLeading = holdsLeadingColumn(state)
+  for id in state.order { if (ownLeading || id != "deck-0") && !order.contains(id) { order.append(id) } }
   return WireWorkspace(
     homeScreen: state.homeScreen,
     syncEnabled: state.syncEnabled,
@@ -205,7 +215,7 @@ public func deckSyncForm(_ state: WireWorkspace) -> WireWorkspace {
 public func deckSameForSync(_ a: WireWorkspace, _ b: WireWorkspace) -> Bool { deckSyncForm(a) == deckSyncForm(b) }
 
 /// A wire workspace as the Deck takes it (`DeckState.apply`): the original's untouched first column is the main panel, not a saved column.
-func deckFromWire(_ state: WireWorkspace) -> DeckSnapshot {
+public func deckFromWire(_ state: WireWorkspace) -> DeckSnapshot {
   let leading = isDefaultLeadingWire(state)
   var records: [DeckPanelRecord] = []
   for id in state.order {
@@ -309,7 +319,7 @@ func normalizeNavigation(_ value: WireNavigation) -> WireNavigation? {
   return WireNavigation(entries: entries, index: value.index - start)
 }
 
-func normalizeWorkspace(_ value: WireWorkspace) -> WireWorkspace? {
+public func normalizeWorkspace(_ value: WireWorkspace) -> WireWorkspace? {
   var panels: [String: WirePanel] = [:]
   for id in value.panels.keys.sorted().prefix(DECK_PANELS_MAX) {
     guard let found = value.panels[id], safeId(id) else { continue }
