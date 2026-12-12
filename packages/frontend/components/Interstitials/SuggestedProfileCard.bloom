@@ -55,7 +55,7 @@ public struct SuggestedProfileCard: View {
       VStack(alignment: .center, spacing: .sm) {
         // The avatar, the name and the handle each preview the person on hover (`ProfileHoverCard`), centred in the tile.
         ProfileHoverCard(username: handle) {
-          Avatar(oxyImageURL(profile.avatar, variant: "thumb") ?? "", { name: name })
+          Avatar(avatarImageURL(profile.avatar) ?? "", { name: name })
             .size(suggestedTile.avatarSize.tile)
         }
         .alignSelf(.center)

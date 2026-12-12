@@ -123,7 +123,7 @@ public struct ReplyComposer: View {
         .padding(.horizontal, .sm)
       }
       HStack(alignment: .center, spacing: .sm) {
-        Avatar(oxyImageURL(session.profile?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? "" }).size(.md)
+        Avatar(avatarImageURL(session.profile?.avatar) ?? "", { name: session.profile?.displayName ?? "" }).size(.md)
         PortableComposer(
           draft: $draft,
           layout: "pill",

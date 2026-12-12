@@ -115,7 +115,7 @@ public struct ProfilePreview: View {
     UserHoverCard(
       user.map { profileDisplayName($0.name, $0.username) } ?? username,
       {
-        avatar: profileImageURL(user?.avatar, variant: "thumb"),
+        avatar: avatarImageURL(user?.avatar),
         // The profile's banner (`profileHeaderImage`), or the popover fill without one (and while the person is read).
         cover: profileImageURL(store.designs[key]?.profileHeaderImage, variant: "w640") ?? "",
         username: user?.username ?? username,

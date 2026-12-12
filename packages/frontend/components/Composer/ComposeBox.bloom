@@ -38,9 +38,9 @@ struct ComposeAvatar: View {
   var body: some View {
     let user = session.account.user
     if let other = account {
-      Avatar(oxyImageURL(other.avatar, variant: "thumb") ?? "", { name: other.name }).frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+      Avatar(avatarImageURL(other.avatar) ?? "", { name: other.name }).frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
     } else {
-      Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
+      Avatar(avatarImageURL(user?.avatar) ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
         .frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
     }
   }
@@ -792,7 +792,7 @@ struct ComposeQuoteCard: View {
       let handle = postHandle(quoted.user)
       let text = linkPlainText(quoted.content.text ?? "")
       HStack(alignment: .top, spacing: "10") {
-        Avatar(oxyImageURL(quoted.user.avatar, variant: "thumb") ?? "", { name: name.isEmpty ? handle : name }).frame(width: "28", height: "28")
+        Avatar(avatarImageURL(quoted.user.avatar) ?? "", { name: name.isEmpty ? handle : name }).frame(width: "28", height: "28")
         VStack(alignment: .leading, spacing: .xs) {
           HStack(alignment: .center, spacing: .xs) {
             if !name.isEmpty { Text(name).font(.sm).weight(.semibold).lineLimit(1).shrink(.normal) }

@@ -356,7 +356,7 @@ struct StarterPackEditForm: View {
   func personRow(_ person: ListPerson, trailing: View) -> View {
     let shown = person.displayName ?? person.username
     HStack(spacing: .md) {
-      Avatar(oxyImageURL(person.avatar, variant: "w96") ?? "", { name: shown })
+      Avatar(avatarImageURL(person.avatar) ?? "", { name: shown })
       VStack(alignment: .leading, spacing: .none) {
         Text(shown).weight(.medium).lines(1)
         Text("@\(person.username)").font("14").foreground(.muted).lines(1)

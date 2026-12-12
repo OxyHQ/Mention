@@ -27,7 +27,7 @@ public func communityModeratorFaces(_ body: JSONValue) -> [CommunityModeratorFac
     guard let id = user["id"]?.string, !id.isEmpty else { return none }
     return CommunityModeratorFace(
       id: id,
-      uri: oxyImageURL(user["avatar"]?.string, variant: "thumb"),
+      uri: avatarImageURL(user["avatar"]?.string),
       displayName: user["name"]?["displayName"]?.string,
       username: user["username"]?.string,
     )

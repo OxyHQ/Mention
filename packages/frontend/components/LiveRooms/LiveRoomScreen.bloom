@@ -105,7 +105,7 @@ struct LiveRoomPile: View {
       let user = users[id]
       LiveRoomFace(
         id: id,
-        uri: oxyImageURL(user?.avatar, variant: "thumb"),
+        uri: avatarImageURL(user?.avatar),
         displayName: liveRoomUserName(user, id),
         username: user?.username,
       )
@@ -352,7 +352,7 @@ struct LiveRoomPage: View {
         liveRoomHeading(String(localized: "liveRooms.host", defaultValue: "Host"))
         ProfileHoverCard(username: host?.username) {
           HStack(alignment: .center, spacing: .md) {
-            Avatar(oxyImageURL(host?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(host, shown.host) })
+            Avatar(avatarImageURL(host?.avatar) ?? "", { name: liveRoomUserName(host, shown.host) })
             .frame(width: LIVE_ROOM_HOST_AVATAR, height: LIVE_ROOM_HOST_AVATAR)
             .shape(.squircle)
             VStack(alignment: .leading, spacing: "2xs") {

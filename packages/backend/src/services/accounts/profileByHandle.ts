@@ -117,10 +117,42 @@ async function readPublicProfile(handle: string): Promise<OxyUser | null> {
 async function readSharedProfile(handle: string): Promise<OxyUser | null> {
   const profile = await readPublicProfile(handle);
   if (!profile?.id) return null;
+  await rememberHandleOf(profile.id, handle);
   // Oxy's anonymous answer carries no `relationship`; strip one anyway so a
   // shared entry can never hand one viewer another's.
   const { relationship: _relationship, ...shared } = profile;
   return shared as OxyUser;
+}
+
+/**
+ * The handles an account's cached profile is kept under, by Oxy user id: Oxy's
+ * user invalidation names an id, and the profile is cached by handle.
+ */
+const handlesKey = (userId: string) => `${CACHE_PREFIX}id:${userId}`;
+
+async function rememberHandleOf(userId: string, handle: string): Promise<void> {
+  const known = (await profileByHandleCache.get<string[]>(handlesKey(userId))) ?? [];
+  if (known.includes(handle)) return;
+  await profileByHandleCache.set(handlesKey(userId), [...known, handle].slice(-8));
+}
+
+/**
+ * Drop the cached public profile of these Oxy users, under every handle it was
+ * read by. Oxy's user invalidation calls this (`userInvalidationSubscriber`)
+ * when an account's identity changes: a replaced avatar copy is deleted on
+ * Oxy's side, and a profile kept here would point the header at a file that is
+ * gone while the account's posts, whose author cache the same signal clears,
+ * already show the new one. Never throws.
+ */
+export async function invalidateProfilesByHandle(userIds: readonly string[]): Promise<void> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return;
+  const lists = await profileByHandleCache.getMany<string[]>(ids.map(handlesKey));
+  const keys = ids.map(handlesKey);
+  for (const handles of lists) {
+    for (const handle of handles ?? []) keys.push(`${CACHE_PREFIX}${handle}`);
+  }
+  await profileByHandleCache.delete(keys);
 }
 
 const profileTtlSeconds = (profile: OxyUser | null) =>

@@ -62,3 +62,26 @@ public func oxyImageURL(_ ref: String?, variant: String) -> String? {
   if r.hasPrefix("http://") || r.hasPrefix("https://") { return r }
   return "\(oxyCloud)/\(r)?variant=\(variant)"
 }
+
+/// The rendition every avatar is drawn at: Oxy's `thumb`, the 256 box.
+public let avatarVariant = "thumb"
+
+/// A person's picture (an account's `avatar`: an Oxy file id, or an address), the one way every surface draws it: a
+/// profile's header, the hover card, a post's author, lists, Deck, notifications, Allo. One rendition, so a header and a
+/// post of the same account ask for the same address and can never show two different pictures (one of them a copy Oxy
+/// has replaced). An address (`https:`, `data:`, `blob:`, `file:`, a path) is drawn as it is. None for no picture.
+public func avatarImageURL(_ ref: String?) -> String? {
+  guard let r = ref else { return none }
+  if r.isEmpty { return none }
+  for scheme in ["data:", "blob:", "file:", "/"] {
+    if r.hasPrefix(scheme) { return r }
+  }
+  return oxyImageURL(r, variant: avatarVariant)
+}
+
+/// A person's picture at full size, what the media viewer opens over `avatarImageURL`'s.
+public func avatarZoomURL(_ ref: String?) -> String? {
+  guard let r = ref else { return none }
+  if r.isEmpty { return none }
+  return oxyImageURL(r, variant: "w2048")
+}

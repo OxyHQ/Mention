@@ -112,6 +112,6 @@ public func widgetPost(_ item: JSONValue) -> WidgetPost? {
     imageAlt: alt.isEmpty ? none : alt,
     authorName: name,
     authorHandle: handle.hasPrefix("@") ? handle.dropFirst() : handle,
-    avatar: oxyImageURL(member(user, "avatar"), variant: "w96"),
+    avatar: avatarImageURL(member(user, "avatar")),
   )
 }

@@ -334,7 +334,7 @@ struct StoryAddYoursSheet: View {
     StoryUser(
       id: entry.user.id,
       name: storyName(entry.user),
-      avatar: oxyImageURL(entry.user.avatar, variant: "thumb"),
+      avatar: avatarImageURL(entry.user.avatar),
       items: [storyItem(entry.story)],
     )
   }
@@ -356,7 +356,7 @@ struct StoryAddYoursSheet: View {
       // The sheet holds the story under it still; the story opened from it runs.
       .environment(storyViewerHold, StoryViewerHold())
       HStack(alignment: .center, spacing: .xs) {
-        Avatar(oxyImageURL(entry.user.avatar, variant: "thumb") ?? "", { name: storyName(entry.user) })
+        Avatar(avatarImageURL(entry.user.avatar) ?? "", { name: storyName(entry.user) })
         .frame(width: STORY_CHAIN_AVATAR, height: STORY_CHAIN_AVATAR)
         Text(entry.user.username ?? storyName(entry.user)).font(.xs).weight(.semibold).lineLimit(1).shrink(.normal)
       }

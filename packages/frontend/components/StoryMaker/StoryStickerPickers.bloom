@@ -323,7 +323,7 @@ struct StoryStickerForm: View {
       )
       for person in people {
         row(
-          oxyImageURL(person.avatar, variant: "thumb"),
+          avatarImageURL(person.avatar),
           displayNameOrHandle(person.name?.displayName, person.username ?? ""),
           "@\(person.username ?? person.handle ?? "")",
           glyph: .user,

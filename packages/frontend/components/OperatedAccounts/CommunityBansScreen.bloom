@@ -104,7 +104,7 @@ struct CommunityBansContent: View {
         if !(ban.reason ?? at).isEmpty { Text(ban.reason ?? at).font(.body2).foregroundStyle(.muted).lineLimit(1) }
       },
     )
-    .prefix(Avatar(oxyImageURL(ban.avatar, variant: "thumb") ?? "", { name: name }).size(.lg))
+    .prefix(Avatar(avatarImageURL(ban.avatar) ?? "", { name: name }).size(.lg))
     .trailing(
       Button(String(localized: "communities.unban", defaultValue: "Lift ban"))
       .size(.compact)

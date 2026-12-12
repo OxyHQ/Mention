@@ -205,7 +205,7 @@ public struct FeedsScreen: View {
     VStack(spacing: .none) {
       if let feed = card.feed {
         feedsRow(
-          Avatar(oxyImageURL(feed.avatar, variant: "thumb") ?? "", { name: feed.displayName }).size(feedsRowSizes.avatarSize.row),
+          Avatar(avatarImageURL(feed.avatar) ?? "", { name: feed.displayName }).size(feedsRowSizes.avatarSize.row),
           VStack(alignment: .leading, spacing: .xxs) {
             feedsRowTitle(feed.displayName)
             Text(customByline(feed)).font(.sm).foreground(.muted).lines(1)

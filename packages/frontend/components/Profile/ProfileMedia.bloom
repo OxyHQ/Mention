@@ -213,7 +213,7 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
           landscape: landscape,
           addressIndex: i == defaultIndex ? none : i,
           author: author.isEmpty ? none : author,
-          avatar: oxyImageURL(p.user.avatar, variant: "w96"),
+          avatar: avatarImageURL(p.user.avatar),
           processing: item.processing ?? false,
           resume: (p.viewerState.resumeMediaIndex ?? 0) == i ? p.viewerState.resumePosition : none,
         ),

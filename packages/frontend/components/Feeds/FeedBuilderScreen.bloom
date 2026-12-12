@@ -374,7 +374,7 @@ struct FeedBuilder: View {
       Text(String(localized: "feeds.builder.addAccounts", defaultValue: "Add accounts")).font(.sm).weight(.semibold)
       for person in store.accounts {
         HStack(alignment: .center, spacing: .md) {
-          Avatar(oxyImageURL(person.avatar, variant: "thumb") ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
+          Avatar(avatarImageURL(person.avatar) ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
           VStack(alignment: .leading, spacing: .none) {
             Text(person.displayName ?? person.username).font(.md).weight(.semibold).lines(1)
             Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)
@@ -400,7 +400,7 @@ struct FeedBuilder: View {
         for person in search.shown {
           Card {
             HStack(alignment: .center, spacing: .md) {
-              Avatar(oxyImageURL(person.avatar, variant: "thumb") ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
+              Avatar(avatarImageURL(person.avatar) ?? "", { name: person.displayName ?? person.username }).size(feedBuilderSizes.avatarSize.row)
               VStack(alignment: .leading, spacing: .none) {
                 Text(person.displayName ?? person.username).font(.md).weight(.semibold).lines(1)
                 Text("@\(person.username)").font(.sm).foreground(.muted).lines(1)

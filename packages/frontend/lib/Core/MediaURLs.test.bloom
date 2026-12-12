@@ -1,0 +1,28 @@
+// A person's picture has one address (`avatarImageURL`): a profile's header asked Oxy's `thumb` and the account's posts its
+// `w96`, two addresses of one file, and when Oxy replaced the account's copy the header went blank while the posts showed it.
+
+import Core
+
+test("an avatar's Oxy file id is drawn at the one avatar rendition") {
+  #expect(avatarImageURL("01a2694b-7d9b-7650-8c8b-418ba5995438") == "https://cloud.oxy.so/01a2694b-7d9b-7650-8c8b-418ba5995438?variant=thumb")
+  #expect(avatarVariant == "thumb")
+}
+
+test("an avatar that is already an address is drawn as it is") {
+  #expect(avatarImageURL("https://files.example/a.png") == "https://files.example/a.png")
+  #expect(avatarImageURL("data:image/png;base64,AAAA") == "data:image/png;base64,AAAA")
+  #expect(avatarImageURL("blob:https://mention.org/1") == "blob:https://mention.org/1")
+  #expect(avatarImageURL("/assets/default.png") == "/assets/default.png")
+}
+
+test("no avatar is no address, never a broken one") {
+  #expect(avatarImageURL(none) == none)
+  #expect(avatarImageURL("") == none)
+  #expect(avatarZoomURL(none) == none)
+  #expect(avatarZoomURL("") == none)
+}
+
+test("the media viewer opens the same picture at full size") {
+  #expect(avatarZoomURL("abc") == "https://cloud.oxy.so/abc?variant=w2048")
+  #expect(avatarZoomURL("https://files.example/a.png") == "https://files.example/a.png")
+}

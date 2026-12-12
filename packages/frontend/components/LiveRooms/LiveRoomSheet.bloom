@@ -82,7 +82,7 @@ struct LiveSpeakerTile: View {
   var body: some View {
     VStack(alignment: .center, spacing: "2xs") {
       ZStack {
-        Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(user, participant.userId) })
+        Avatar(avatarImageURL(user?.avatar) ?? "", { name: liveRoomUserName(user, participant.userId) })
         .frame(width: LIVE_SPEAKER_AVATAR, height: LIVE_SPEAKER_AVATAR)
         .shape(.squircle)
         .border(speaking && !participant.isMuted ? .primary : .transparent, .thick)
@@ -364,7 +364,7 @@ public struct LiveRoomSheet: View {
           Text(String(localized: "liveRooms.listenersCount", args: ["count": "\(listeners().count)"], defaultValue: "Listeners ({count})")).font(.sm).weight(.semibold).foreground(.muted)
           HStack(alignment: .center, spacing: .md) {
             for person in listeners() {
-              Avatar(oxyImageURL(users[person.userId]?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(users[person.userId], person.userId) })
+              Avatar(avatarImageURL(users[person.userId]?.avatar) ?? "", { name: liveRoomUserName(users[person.userId], person.userId) })
               .frame(width: LIVE_LISTENER_AVATAR, height: LIVE_LISTENER_AVATAR)
               .shape(.squircle)
               .id(person.userId)
@@ -380,7 +380,7 @@ public struct LiveRoomSheet: View {
           Text(String(localized: "liveRooms.requests", defaultValue: "Requests to speak")).font(.sm).weight(.semibold).foreground(.muted).padding(.bottom, .xs)
           for userId in connection().speakerRequests {
             HStack(alignment: .center, spacing: "10") {
-              Avatar(oxyImageURL(users[userId]?.avatar, variant: "thumb") ?? "", { name: liveRoomUserName(users[userId], userId) })
+              Avatar(avatarImageURL(users[userId]?.avatar) ?? "", { name: liveRoomUserName(users[userId], userId) })
               .frame(width: LIVE_REQUEST_AVATAR, height: LIVE_REQUEST_AVATAR)
               .shape(.squircle)
               Text(liveRoomUserName(users[userId], userId)).font(.sm).weight(.medium).lineLimit(1).grow().shrink(.normal)

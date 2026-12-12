@@ -201,7 +201,7 @@ struct ComposePublishAsSheet: View {
       title: String(localized: "compose.publishAs.title", defaultValue: "Post as"),
       noneTitle: String(localized: "compose.publishAs.none", defaultValue: "Myself"),
       noneSubtitle: String(localized: "compose.publishAs.noneSubtitle", defaultValue: "The post goes out under your own name, as always"),
-      rows: accounts.map { a in ComposeChoice(id: a.id, title: a.name, subtitle: a.username.isEmpty ? none : "@\(a.username)", avatar: oxyImageURL(a.avatar, variant: "thumb") ?? "") },
+      rows: accounts.map { a in ComposeChoice(id: a.id, title: a.name, subtitle: a.username.isEmpty ? none : "@\(a.username)", avatar: avatarImageURL(a.avatar) ?? "") },
       current: current,
       loading: loading,
       empty: String(
@@ -234,7 +234,7 @@ struct ComposeCommunitySheet: View {
       title: String(localized: "compose.community.title", defaultValue: "Post in a community"),
       noneTitle: String(localized: "compose.community.none", defaultValue: "No community"),
       noneSubtitle: String(localized: "compose.community.noneSubtitle", defaultValue: "The post appears on your profile, as always"),
-      rows: communities.map { c in ComposeChoice(id: c.id, title: c.name, subtitle: "!\(c.username)", avatar: oxyImageURL(c.avatar, variant: "thumb") ?? "") },
+      rows: communities.map { c in ComposeChoice(id: c.id, title: c.name, subtitle: "!\(c.username)", avatar: avatarImageURL(c.avatar) ?? "") },
       current: current,
       loading: loading,
       empty: String(localized: "compose.community.empty", defaultValue: "Join a community to post in it."),
@@ -309,7 +309,7 @@ struct ComposeCollaboratorsSheet: View {
     ComposeChoiceSheet(
       title: String(localized: "collab.inviteCollaborators", defaultValue: "Invite collaborators"),
       rows: people.filter { p in !chosen.contains(where: { $0.id == p.id }) }.map { p in
-        ComposeChoice(id: p.id, title: p.name, subtitle: "@\(p.username)", avatar: oxyImageURL(p.avatar, variant: "thumb") ?? "")
+        ComposeChoice(id: p.id, title: p.name, subtitle: "@\(p.username)", avatar: avatarImageURL(p.avatar) ?? "")
       },
       current: none,
       loading: loading,

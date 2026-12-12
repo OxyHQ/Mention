@@ -70,7 +70,7 @@ func itemAuthor(_ user: PostUser) -> ItemAuthor {
     name: postAuthorName(user),
     named: !postUserOwnName(user).isEmpty,
     handle: user.username ?? "",
-    avatar: itemRenderURL(user.avatar, variant: "w96"),
+    avatar: avatarImageURL(user.avatar),
     isFederated: federated,
     kind: user.kind?.rawValue,
     trustScore: user.trustScore,
@@ -587,7 +587,7 @@ func itemAuthorUser(_ a: HydratedAuthor) -> PostUser {
 func itemCluster(_ byline: [ItemByline], author: String?, reposter: PostUser?) -> [String] {
   var members: [String] = byline.map { $0.avatar ?? "" }
   if let by = reposter {
-    let avatar = itemRenderURL(by.avatar, variant: "w96") ?? ""
+    let avatar = avatarImageURL(by.avatar) ?? ""
     if let at = byline.firstIndex(where: { $0.user.id == by.id }) {
       if at > 0 {
         var led: [String] = [members[at]]
@@ -678,7 +678,7 @@ func itemData(
     ItemByline(
       name: itemBylineName(a),
       user: itemAuthorUser(a),
-      avatar: itemRenderURL(a.avatar, variant: "w96"),
+      avatar: avatarImageURL(a.avatar),
     )
   }
   row.bylineWriter = shown.authors.contains { $0.role == .writer }
