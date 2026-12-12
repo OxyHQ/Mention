@@ -4110,7 +4110,8 @@
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
-      "subtitle": "Mentionのみんなが、いちばん早く知っています。"
+      "subtitle": "Mentionのみんなが、いちばん早く知っています。",
+      "listEnd": "ログインしてもっと見る"
     }
   },
   "welcome": {

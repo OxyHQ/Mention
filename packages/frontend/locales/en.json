@@ -4110,7 +4110,8 @@
       "createAccount": "Create account",
       "signIn": "Sign in",
       "title": "Don’t miss what’s happening",
-      "subtitle": "People on Mention are the first to know."
+      "subtitle": "People on Mention are the first to know.",
+      "listEnd": "Sign in to see more"
     }
   },
   "welcome": {

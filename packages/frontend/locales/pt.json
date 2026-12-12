@@ -4160,7 +4160,8 @@
       "createAccount": "Criar conta",
       "signIn": "Iniciar sessão",
       "title": "Não percas o que se passa",
-      "subtitle": "Quem está no Mention é o primeiro a saber."
+      "subtitle": "Quem está no Mention é o primeiro a saber.",
+      "listEnd": "Inicie sessão para ver mais"
     }
   },
   "welcome": {

@@ -4309,7 +4309,8 @@
       "createAccount": "إنشاء حساب",
       "signIn": "تسجيل الدخول",
       "title": "لا تفوّت ما يحدث",
-      "subtitle": "من هم على Mention يعرفون أولًا."
+      "subtitle": "من هم على Mention يعرفون أولًا.",
+      "listEnd": "سجّل الدخول لرؤية المزيد"
     }
   },
   "welcome": {

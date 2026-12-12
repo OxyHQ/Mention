@@ -4110,7 +4110,8 @@
       "createAccount": "Hesap oluştur",
       "signIn": "Giriş yap",
       "title": "Neler olduğunu kaçırma",
-      "subtitle": "Mention'daki insanlar her şeyi ilk öğrenenlerdir."
+      "subtitle": "Mention'daki insanlar her şeyi ilk öğrenenlerdir.",
+      "listEnd": "Daha fazlasını görmek için giriş yap"
     }
   },
   "welcome": {
