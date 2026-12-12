@@ -134,7 +134,9 @@ struct PostMediaBox: View, Equatable {
 /// `mediaBoxStyle`): its own width under the 420 ceiling, never wider than the column, never narrower than 100, and the height that
 /// width gives, so a tall video is narrow, not a wide box with black bars. Its shape is the server's from the first paint, else the
 /// video's once it loads (Bloom's `Video` under `.frame(maxHeight:)`); the box hugs it. It plays looping while it is on screen,
-/// its poster until the first frame.
+/// its poster until the first frame. Its player is the app's one player of the video (`MediaPlayers`) and the box is the video's
+/// shared view (`.sharedElement`): pressed, its watch page or its reel opens out of it with the same playback, and Back brings it
+/// back here playing on.
 struct PostVideoBox: View, Equatable {
   let media: ItemMedia
   let url: URL
@@ -144,7 +146,8 @@ struct PostVideoBox: View, Equatable {
   var body: some View {
     let gif = media.kind == "gif"
     ZStack {
-      Video(url: url, poster: gif ? none : URL.parse(media.url))
+      Video(player: MediaPlayers.shared.player(url.absoluteString, url: url))
+      .poster(gif ? none : URL.parse(media.url))
       // PostAttachmentVideo's `contentFit="contain"`.
       .contentFit(.contain)
       // A gif, or a GIF-like video, is always silent; a video sounds as the app's audio session says.
@@ -167,6 +170,7 @@ struct PostVideoBox: View, Equatable {
     .background(.surface)
     .corner("15")
     .clipped()
+    .sharedElement(sharedVideoID(url.absoluteString))
   }
 
   static func == (a: Self, b: Self) -> Bool {
@@ -226,3 +230,7 @@ public func mediaCaptions(_ item: MediaItem) -> [VideoCaption] {
   }
   return out
 }
+
+/// The shared view of a video wherever it is drawn (a post's box, its watch page's player, its reel): what it plays, so the three
+/// pair (`.sharedElement`) and draw one player (`MediaPlayers`).
+public func sharedVideoID(_ address: String) -> String { "video:\(URL.parse(address)?.absoluteString ?? address)" }

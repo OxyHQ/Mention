@@ -528,6 +528,8 @@ public struct PostItem: View, Equatable {
           onTap: {
             i in
             if let address = postVideoAddress(post, row.media[i].key) {
+              // The page draws the post at once from what the row has (`PostOpening`): its video moves there as one view.
+              PostOpening.shared.hand(postViewPost(post))
               onLink(address)
             } else if nested {
               onMedia(i)

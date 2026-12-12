@@ -14,6 +14,7 @@ import AppShell
 import Core
 import Media
 import MediaParts
+import Post
 import Profile
 import MentionTypes
 
@@ -38,6 +39,9 @@ public struct WatchVideoScreen: View {
   @State private var loaded: Bool = false
   /// How many times a video still processing was read again.
   @State private var processingReads: Int = 0
+  /// The page was opened by a press on the post's video in a feed (`PostOpening`): the video came playing from there (`MediaPlayers`) and
+  /// the feed shows it again as the page goes, playing on, so the shell's dock does not take it.
+  @State private var fromFeed: Bool = PostOpening.shared.peek(id) != none
 
   func documentHead() -> DocumentHead {
     guard let shown = post else { return loaded ? missingPostHead() : DocumentHead() }
@@ -52,6 +56,11 @@ public struct WatchVideoScreen: View {
   func startPlayer(_ shown: HydratedPost, _ source: WatchVideoSource) {
     if let at = startAt, at > 0 {
       state.begin(shown.id, at: Double(at))
+      return
+    }
+    // The video playing in the feed it was pressed from goes on where it is (`MediaPlayers`, `.sharedElement`): no start to move it to.
+    if let playing = MediaPlayers.shared.existing(URL.parse(source.url)?.absoluteString ?? source.url), playing.isPlaying {
+      state.begin(shown.id, at: 0)
       return
     }
     // The video playing on in the shell's dock goes on where it is: no start to move it to.
@@ -137,11 +146,16 @@ public struct WatchVideoScreen: View {
     }
   }
 
+  /// The post the page draws: the one read, else, until the read is done, the one the press that opened it handed over (`PostOpening`),
+  /// so the feed's video it was pressed from moves into the player from the page's first frame.
+  func shownPost() -> HydratedPost? { post ?? (loaded ? none : PostOpening.shared.peek(id)) }
+
   var body: some View {
-    let video = post.flatMap { watchVideoSource($0, index: mediaIndex) }
+    let current = shownPost()
+    let video = current.flatMap { watchVideoSource($0, index: mediaIndex) }
     let sidebar = hasSidebar()
     ScrollView {
-      if let shown = post, let playing = video {
+      if let shown = current, let playing = video {
         VStack(alignment: .leading, spacing: .lg) {
           WatchPlayer(
             video: playing,
@@ -153,7 +167,7 @@ public struct WatchVideoScreen: View {
             onAutoplayNext: { playNext(shown) },
             endScreen: endScreen(shown),
             onEndScreen: { index in openEndScreen(shown, index) },
-            dock: dockInfo(shown),
+            dock: fromFeed ? none : dockInfo(shown),
           )
           // The playlist played, folded to its next video under the player; a wide window draws it in the context panel.
           if !sidebar && queueId != none && queue.position(shown.id) >= 0 {

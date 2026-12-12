@@ -126,6 +126,8 @@ public struct WatchPlayer: View {
     .background(.black)
     .corner(rounded ? .lg : .none)
     .clipped()
+    // The video's shared view: the post's video pressed in the feed opens out of its box into this one, playing on (`sharedVideoID`).
+    .sharedElement(sharedVideoID(video.url))
     // While the video is shown (revealed): its playback, reported when it goes or another takes its place; and the post's view.
     .task(id: "\(video.postId):\(video.mediaIndex):\(concealed)") {
       if concealed { return }
