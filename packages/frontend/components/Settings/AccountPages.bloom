@@ -100,10 +100,6 @@ public struct EditProfileSettingsPage: View {
   }
 }
 
-/// The banner the profile header shows: the change just made (`""` a removal) until its save answers, else the viewer's settings'
-/// `profileHeaderImage`, else none (`""`).
-public func profileHeaderShown(stored: String?, override: String?) -> String { override ?? stored ?? "" }
-
 /// What a pick from Oxy's file picker makes the banner: the first file when it is an image, else nothing (a banner is public-facing:
 /// the picker makes it public).
 public func profileHeaderPick(_ files: [OxyFile]) -> String? {
@@ -114,32 +110,29 @@ public func profileHeaderPick(_ files: [OxyFile]) -> String? {
 /// The profile header (`BannerSection.bloom`), drawn as Settings draws a picture it sets: a "Profile header" section whose row says the
 /// recommended size and wears the banner at its end (Bloom's `SettingsImagePreview`, Oxy's `banner` rendition), as the profile photo's
 /// row wears the avatar. With no banner the row is "Upload header image"; with one it is Edit, and a Remove row follows it (its
-/// danger button, as Account's Sign out). The first row's press opens Oxy's file picker in a sheet (`FileManagementScreen`, `selectMode`, `defaultVisibility: "public"`). A change is painted at once and
-/// put back with a toast when the save fails.
+/// danger button, as Account's Sign out). The first row's press opens Oxy's file picker in a sheet (`FileManagementScreen`, `selectMode`, `defaultVisibility: "public"`). A change is saved
+/// as every field of the settings document is (`ViewerSettings.updateField`): painted at once here and on the profile, the server's
+/// document kept, and put back with a toast when the save fails.
 struct ProfileHeaderSection: View {
   private let session = MentionSession.shared
   private let settings = ViewerSettings.shared
-  /// The banner just changed, shown until the save answers.
-  @State private var override: String? = none
+  @State private var saving = false
   @State private var pickerOpen = false
 
-  func headerImage() -> String {
-    profileHeaderShown(stored: settings.document["profileHeaderImage"]?.string, override: override)
-  }
+  /// The banner: the settings document's (a change is painted there the moment it is made, `""` a removal), else none (`""`).
+  func headerImage() -> String { settings.document["profileHeaderImage"]?.string ?? "" }
 
   func openPicker() { pickerOpen = true }
 
   func save(_ fileId: String) {
-    override = fileId
-    let request = profileHeaderImageRequest(fileId)
+    saving = true
     Task {
       do {
-        _ = try await session.client(language: "").send(request.method, request.path, json: request.body)
-        await settings.load(force: true)
+        try await settings.updateField("profileHeaderImage", text: fileId)
       } catch {
         toast(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."), type: "error")
       }
-      override = none
+      saving = false
     }
   }
 
@@ -150,7 +143,6 @@ struct ProfileHeaderSection: View {
 
   var body: some View {
     let image = headerImage()
-    let saving = override != none
     let headerLabel = String(localized: "settings.profileHeader", defaultValue: "Profile header")
     let upload = String(localized: "settings.uploadHeader", defaultValue: "Upload header image")
     SettingsSection(headerLabel) {

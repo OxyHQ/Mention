@@ -5,13 +5,6 @@ func file(_ id: String, _ contentType: String) -> OxyFile {
   OxyFile(id: id, filename: "\(id).bin", contentType: contentType, length: 1, uploadDate: "2026-12-12T00:00:00Z")
 }
 
-test("profile header: the change just made is shown until its save answers, a removal too") {
-  #expect(profileHeaderShown(stored: "banner-1", override: none) == "banner-1")
-  #expect(profileHeaderShown(stored: "banner-1", override: "banner-2") == "banner-2")
-  #expect(profileHeaderShown(stored: "banner-1", override: "") == "")
-  #expect(profileHeaderShown(stored: none, override: none) == "")
-}
-
 test("profile header: a pick makes the banner only when its first file is an image") {
   #expect(profileHeaderPick([file("a", "image/jpeg"), file("b", "image/png")]) == "a")
   #expect(profileHeaderPick([file("v", "video/mp4"), file("b", "image/png")]) == none)

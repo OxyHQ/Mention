@@ -211,13 +211,3 @@ public func accountThemeUpdate(mode: String, colorPreset: String) -> JSONValue {
   jsonObject(["themePreference": jsonObject(["mode": String.encode(portableThemeMode(mode)), "colorPreset": String.encode(colorPreset)])])
 }
 
-// MARK: - Profile header
-
-/// `PUT /profile/settings` `{ profileHeaderImage }` (`updateMySettings`): the banner's file id, `""` removing it.
-public func profileHeaderImageRequest(_ fileId: String) -> AccountSettingsRequest {
-  AccountSettingsRequest(
-    method: HTTPMethod.put,
-    path: "/profile/settings",
-    body: jsonObject(["profileHeaderImage": String.encode(fileId)]),
-  )
-}

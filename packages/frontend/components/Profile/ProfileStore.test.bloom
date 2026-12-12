@@ -1,0 +1,250 @@
+// The reader's profiles (`ProfileStore`): a profile edited anywhere is the same profile on every surface at once (the profile's header,
+// its about page, the hover card and Settings' own rows), a refused save goes back, and the server's answer is what stays.
+
+import Profile
+import ViewerSettings
+
+/// A profile as `GET /profile/by-handle` answers it.
+func storeProfile(_ id: String, _ username: String, bio: String, updatedAt: String, followers: Int = 10) -> ProfileUser {
+  try! JSON.decode(
+    ProfileUser.self,
+    from: """
+    {"id": "\(id)", "username": "\(username)", "name": {"displayName": "Nate"}, "bio": "\(bio)", "avatar": "old-avatar",
+     "updatedAt": "\(updatedAt)", "_count": {"followers": \(followers), "following": 3}}
+    """,
+  )
+}
+
+/// The reader's account as Oxy's `GET /users/me` (or `PUT /users/me`'s answer) holds it.
+func storeAccount(bio: String, updatedAt: String, name: String = "Nate", username: String = "nate") -> JSONValue {
+  try! JSON.parse(
+    """
+    {"id": "me", "username": "\(username)", "name": {"displayName": "\(name)"}, "bio": "\(bio)", "avatar": "new-avatar",
+     "updatedAt": "\(updatedAt)"}
+    """,
+  )
+}
+
+/// A design as `GET /profile/design/:id` answers it.
+func storeDesign(_ id: String, header: String) -> ProfileDesign {
+  try! JSON.decode(
+    ProfileDesign.self,
+    from: """
+    {"oxyUserId": "\(id)", "postsCount": 4, "profileHeaderImage": "\(header)", "profileLayout": "standard",
+     "privacy": {"profileVisibility": "public", "showLikes": false, "searchEngineIndexing": true}}
+    """,
+  )
+}
+
+/// The reader's account, which Oxy's editor changes.
+final class StoreAccount {
+  var record: JSONValue? = none
+}
+
+@MainActor
+func ownProfileStore(_ account: StoreAccount, settings: ViewerSettings? = none) -> ProfileStore {
+  let store = ProfileStore()
+  store.ownSource = { ProfileOwnSource(id: "me", record: account.record, settings: settings?.document) }
+  return store
+}
+
+@MainActor
+func bioEdited() async -> (String?, String?, String?, String?, Int?, String?, String?) {
+  let account = StoreAccount()
+  account.record = storeAccount(bio: "old", updatedAt: "2026-12-12T10:00:00.000Z")
+  let store = ownProfileStore(account)
+  store.hold(storeProfile("me", "nate", bio: "old", updatedAt: "2026-12-12T10:00:00.000Z"), handle: "@Nate")
+  let before = store.user("me")?.bio
+  // Oxy's editor saved the bio: the account holds the server's answer.
+  account.record = storeAccount(bio: "new", updatedAt: "2026-12-12T10:05:00.000Z", name: "Nate I.")
+  let shown = store.user("me")
+  return (
+    before,
+    shown?.bio,
+    store.user(handle: "nate")?.bio,
+    shown?.name?.displayName,
+    shown?._count?.followers,
+    shown?.avatar,
+    store.user(handle: "NATE")?.updatedAt,
+  )
+}
+
+test("an edit of the reader's bio in Oxy's editor shows at once wherever the profile is read, nothing read again") {
+  let (before, profile, byHandle, name, followers, avatar, updated) = await bioEdited()
+  #expect(before == "old")
+  // The profile's header and the about page read the person by id, the hover card by handle: each has the new bio.
+  #expect(profile == "new")
+  #expect(byHandle == "new")
+  #expect(name == "Nate I.")
+  #expect(avatar == "new-avatar")
+  #expect(updated == "2026-12-12T10:05:00.000Z")
+  // What only the read knows (the counts) is kept.
+  #expect(followers == 10)
+}
+
+@MainActor
+func newerRead() async -> (String?, String?) {
+  let account = StoreAccount()
+  account.record = storeAccount(bio: "from this device", updatedAt: "2026-12-12T10:00:00.000Z")
+  let store = ownProfileStore(account)
+  // Edited on another device after this one read the account: the read is newer and wins.
+  store.hold(storeProfile("me", "nate", bio: "from another device", updatedAt: "2026-12-12T11:00:00.000Z"))
+  let own = store.user("me")?.bio
+  // Another person is the read as it is, whatever the reader's account says.
+  store.hold(storeProfile("ada", "ada", bio: "Ada's", updatedAt: "2026-12-12T09:00:00.000Z"))
+  return (own, store.user("ada")?.bio)
+}
+
+@MainActor
+func bioCleared() async -> (String?, String?) {
+  let account = StoreAccount()
+  account.record = storeAccount(bio: "old", updatedAt: "2026-12-12T10:00:00.000Z")
+  let store = ownProfileStore(account)
+  store.hold(storeProfile("me", "nate", bio: "old", updatedAt: "2026-12-12T10:00:00.000Z"))
+  // Oxy leaves an empty bio out of the account it answers with.
+  account.record = try! JSON.parse("{\"id\": \"me\", \"username\": \"nate\", \"name\": {\"displayName\": \"Nate\"}, \"updatedAt\": \"2026-12-12T10:06:00.000Z\"}")
+  let shown = store.user("me")
+  return (shown?.bio, shown?.avatar)
+}
+
+test("a bio cleared in Oxy's editor is gone at once, as is a picture removed") {
+  let (bio, avatar) = await bioCleared()
+  #expect(bio == none)
+  #expect(avatar == none)
+}
+
+test("the server's newer profile wins over the account the device holds, and another person is the read as it is") {
+  let (own, other) = await newerRead()
+  #expect(own == "from another device")
+  #expect(other == "Ada's")
+}
+
+@MainActor
+func staleRead() async -> (String?, Int?) {
+  let store = ProfileStore()
+  store.ownSource = { ProfileOwnSource(id: none) }
+  store.hold(storeProfile("ada", "ada", bio: "edited", updatedAt: "2026-12-12T11:00:00.000Z", followers: 10))
+  // A read from a cache that has not seen the edit yet: its identity is older, its counts are new.
+  store.hold(storeProfile("ada", "ada", bio: "before the edit", updatedAt: "2026-12-12T10:00:00.000Z", followers: 11))
+  let held = store.user("ada")
+  return (held?.bio, held?._count?.followers)
+}
+
+test("a read older than the profile held keeps the held identity and takes the read's counts") {
+  let (bio, followers) = await staleRead()
+  #expect(bio == "edited")
+  #expect(followers == 11)
+}
+
+/// The settings server, faked: what each surface drew while the save was on the wire, and what it answers.
+final class StoreSettingsWire {
+  var refuse: Bool = false
+  var answer: String = ""
+  var drawnDuring: [String] = []
+}
+
+struct StoreSettingsRefused: Error {}
+
+/// The banner Settings' row draws and the one the profile's header draws.
+@MainActor
+func headerDrawn(_ settings: ViewerSettings, _ store: ProfileStore) -> String {
+  let row = settings.document["profileHeaderImage"]?.string ?? ""
+  let header = store.design("me")?.profileHeaderImage ?? ""
+  return "\(row) \(header)"
+}
+
+@MainActor
+func headerSaved(_ wire: StoreSettingsWire) async -> (String, String?, String?, Bool) {
+  let settings = ViewerSettings()
+  let account = StoreAccount()
+  let store = ownProfileStore(account, settings: settings)
+  store.hold(storeProfile("me", "nate", bio: "hi", updatedAt: "2026-12-12T10:00:00.000Z"))
+  store.hold(design: storeDesign("me", header: "banner-1"))
+  settings.paint("privacy", ["profileVisibility": String.encode("public")])
+  settings.send = { _ in
+    // Settings' row and the profile's header (and its hover card) while the save is on the wire.
+    wire.drawnDuring.append(await headerDrawn(settings, store))
+    if wire.refuse { throw StoreSettingsRefused() }
+    return try! JSON.parse(wire.answer)
+  }
+  var threw = false
+  do { try await settings.updateField("profileHeaderImage", text: "banner-2") } catch { threw = true }
+  return (
+    wire.drawnDuring.joined(separator: ","),
+    settings.document["profileHeaderImage"]?.string,
+    store.design("me")?.profileHeaderImage,
+    threw,
+  )
+}
+
+test("a new banner is drawn by Settings and the profile the moment it is chosen, and the server's answer is what stays") {
+  let wire = StoreSettingsWire()
+  // The server keeps the banner under the id it stored it as.
+  wire.answer = "{\"data\": {\"profileHeaderImage\": \"banner-2-stored\", \"privacy\": {\"profileVisibility\": \"public\"}}}"
+  let (during, row, header, threw) = await headerSaved(wire)
+  #expect(during == "banner-2 banner-2")
+  #expect(row == "banner-2-stored")
+  #expect(header == "banner-2-stored")
+  #expect(!threw)
+}
+
+test("a banner the server refuses is drawn while it is on the wire and put back everywhere after, the refusal rethrown") {
+  let wire = StoreSettingsWire()
+  wire.refuse = true
+  let (during, row, header, threw) = await headerSaved(wire)
+  #expect(during == "banner-2 banner-2")
+  // The document had no banner of its own before: the row is empty again and the profile has none.
+  #expect(row == none)
+  #expect(header == none)
+  #expect(threw)
+}
+
+test("the reader's own design is the settings document's banner, pinned media, layout and privacy, the read's counts kept") {
+  let doc = viewerSettingsDocument(
+    try! JSON.parse(
+      """
+      {"profileHeaderImage": "", "profileLayout": "publication", "privacy": {"profileVisibility": "private", "showLikes": true},
+       "profileCustomization": {"profileMedia": {"type": "song", "title": "Song", "syraTrackId": "t1"}}}
+      """,
+    ),
+  )
+  let shown = profileDesignShown(storeDesign("me", header: "banner-1"), settings: doc)
+  #expect(shown?.profileHeaderImage == none)
+  #expect(shown?.profileLayout == "publication")
+  #expect(shown?.privacy?.profileVisibility == "private")
+  #expect(shown?.privacy?.showLikes == true)
+  #expect(shown?.privacy?.searchEngineIndexing == true)
+  #expect(shown?.profileMedia?.title == "Song")
+  #expect(shown?.postsCount == 4)
+  // Before the document is read, the design is the read's.
+  #expect(profileDesignShown(storeDesign("me", header: "banner-1"), settings: none)?.profileHeaderImage == "banner-1")
+}
+
+test("a renamed account is shown under its new handle, the read's counts kept") {
+  let held = storeProfile("me", "nate", bio: "hi", updatedAt: "2026-12-12T10:00:00.000Z")
+  let shown = profileUserShown(held, record: storeAccount(bio: "hi", updatedAt: "2026-12-12T10:05:00.000Z", username: "nate2"))
+  #expect(shown?.username == "nate2")
+  #expect(shown?._count?.followers == 10)
+  #expect(profileIsOlder("2026-12-12T10:00:00.000Z", than: "2026-12-12T10:00:01.000Z"))
+  #expect(!profileIsOlder(none, than: "2026-12-12T10:00:01.000Z"))
+}
+
+@MainActor
+func channelLayoutPainted() async -> (String?, String?, Bool) {
+  let store = ProfileStore()
+  store.ownSource = { ProfileOwnSource(id: "me") }
+  store.hold(design: storeDesign("channel-1", header: ""))
+  store.paint(layout: "publication", for: "channel-1")
+  let chosen = store.design("channel-1")?.profileLayout
+  store.paint(layout: none, for: "channel-1")
+  // A page never read is not made up.
+  store.paint(layout: "publication", for: "unknown")
+  return (chosen, store.design("channel-1")?.profileLayout, store.design("unknown") == none)
+}
+
+test("a layout an operator chooses for a channel is drawn on the channel's page at once, and put back the same way") {
+  let (chosen, back, unknown) = await channelLayoutPainted()
+  #expect(chosen == "publication")
+  #expect(back == none)
+  #expect(unknown)
+}

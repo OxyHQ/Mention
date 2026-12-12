@@ -224,8 +224,9 @@ public struct ProfileScreen: View {
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
   @State private var load: ProfileLoad = .loading
-  @State private var user: ProfileUser? = none
-  @State private var design: ProfileDesign? = none
+  /// The account shown, once read: the account and its design are read from the reader's profiles (`ProfileStore`), so an edit made
+  /// anywhere (Settings, Oxy's editors, another column) shows here at once.
+  @State private var shownId: String? = none
   /// The tab shown: the one chosen in place (Writers), else the routed page's (`RoutedTab`).
   @State private var chosen: String? = none
   @State private var routed: String? = none
@@ -255,14 +256,19 @@ public struct ProfileScreen: View {
   /// The owner's picker of the pinned song or show is open.
   @State private var mediaPickerOpen: Bool = false
 
+  /// The account shown, as the reader's profiles hold it.
+  func user() -> ProfileUser? { shownId.flatMap { ProfileStore.shared.user($0) } }
+  /// Its design (Mention's half: the banner, the counts, the privacy, the layout).
+  func design() -> ProfileDesign? { shownId.flatMap { ProfileStore.shared.design($0) } }
+
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
 
   /// Whether the page is a publication's (`profileIsPublication`): the account's own layout once read, the one last drawn for
   /// this handle while it is read.
   func publication() -> Bool {
-    guard let account = user else { return ProfileLayoutMemory.shared.publication(username) }
-    return profileIsPublication(kind: account.kind, isFederated: profileIsFederated(account), stored: design?.profileLayout)
+    guard let account = user() else { return ProfileLayoutMemory.shared.publication(username) }
+    return profileIsPublication(kind: account.kind, isFederated: profileIsFederated(account), stored: design()?.profileLayout)
   }
 
   /// Oxy's API as the reader, in the reader's language.
@@ -278,14 +284,14 @@ public struct ProfileScreen: View {
   /// rules): on the address the page was served for, the backend's own head stays.
   func documentHead() -> DocumentHead {
     if load == .notFound || load == .failed { return unavailableProfileHead() }
-    guard let account = user else { return DocumentHead() }
+    guard let account = user() else { return DocumentHead() }
     let shown = profileDisplayName(account.name, account.username)
     return profilePageHead(
       handle: account.username,
       name: shown == account.username ? none : shown,
       bio: account.bio ?? account.description,
-      visibility: design?.privacy?.profileVisibility,
-      searchEngineIndexing: design?.privacy?.searchEngineIndexing,
+      visibility: design()?.privacy?.profileVisibility,
+      searchEngineIndexing: design()?.privacy?.searchEngineIndexing,
       tab: active(),
       kind: account.kind,
       verified: account.verified ?? false,
@@ -295,17 +301,17 @@ public struct ProfileScreen: View {
 
   /// A tab's address (`profileTabHref`): `posts` is the bare profile, a lane `/@user/lane/<id>`, every other tab `/@user/<tab>`.
   func tabPath(_ key: String) -> String {
-    let base = "/@\(user?.username ?? profileHandleKey(username))"
+    let base = "/@\(user()?.username ?? profileHandleKey(username))"
     if let lane = profileTabLane(key) { return "\(base)/lane/\(lane)" }
     return key == "posts" ? base : "\(base)/\(key)"
   }
 
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
-    "https://mention.org\(profileBasePath(user?.username ?? profileHandleKey(username)))"
+    "https://mention.org\(profileBasePath(user()?.username ?? profileHandleKey(username)))"
   }
 
-  func isPrivate() -> Bool { profileVisibilityIsPrivate(design?.privacy) }
+  func isPrivate() -> Bool { profileVisibilityIsPrivate(design()?.privacy) }
 
   /// The reader's own profile (`viewerOwnsProfile`): a local account whose id is the reader's.
   func owns(_ account: ProfileUser) -> Bool {
@@ -314,7 +320,7 @@ public struct ProfileScreen: View {
   }
 
   func isOwn() -> Bool {
-    guard let account = user else { return false }
+    guard let account = user() else { return false }
     return owns(account)
   }
 
@@ -350,9 +356,9 @@ public struct ProfileScreen: View {
   /// account shows them, the lanes after Posts, and Lanes at the end of the reader's own.
   func tabs() -> [ProfileTabItem] {
     profileTabs(
-      kind: user?.kind,
+      kind: user()?.kind,
       publication: publication(),
-      showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      showsLikes: isOwn() || (design()?.privacy?.showLikes ?? false),
       disclosesWriters: writersDisclosed,
       lanes: lanes,
       manageLanes: isOwn() && onManageLanes != none,
@@ -381,9 +387,9 @@ public struct ProfileScreen: View {
     tab key: String? = none,
     hidden: Bool? = none,
   ) async {
-    guard let account = read ?? user else { return }
+    guard let account = read ?? user() else { return }
     let filter = key ?? active()
-    if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) {
+    if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design()?.privacy)) {
       return
     }
     // Signed out, a tab is its first page (`readsPastFirstPage`): its end is the sign-up call to action, never a next page.
@@ -426,9 +432,9 @@ public struct ProfileScreen: View {
 
   /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once: a tab shown again keeps them.
   func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
-    guard let account = read ?? user else { return }
+    guard let account = read ?? user() else { return }
     let key = tab ?? active()
-    if !profileCollectionTabs.contains(key) || (hidden ?? withholds(account, design?.privacy)) {
+    if !profileCollectionTabs.contains(key) || (hidden ?? withholds(account, design()?.privacy)) {
       return
     }
     let found = await profileCollectionCards(reader(), account.id, key)
@@ -439,9 +445,9 @@ public struct ProfileScreen: View {
   /// theirs, `GET /playlists`, Watch later first: the one place their private playlists and Watch later are listed), and the Watch tab's
   /// featured video (the pinned post, `GET /feed/user/:id/pinned`), each read once the tab is first shown.
   func readExtras(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
-    guard let account = read ?? user else { return }
+    guard let account = read ?? user() else { return }
     let key = tab ?? active()
-    if hidden ?? withholds(account, design?.privacy) { return }
+    if hidden ?? withholds(account, design()?.privacy) { return }
     if key == "playlists" && tabReads.playlists == none {
       let found = owns(account) ? profileOwnPlaylists((try? await readMyPlaylists(reader()))?.playlists ?? [])
         : (try? await readUserPlaylists(reader(), account.id))?.playlists ?? []
@@ -509,12 +515,6 @@ public struct ProfileScreen: View {
     writersReading = false
   }
 
-  /// The account's design read again (the owner just changed what it pins), the rest kept.
-  func readDesign() async {
-    guard let account = user else { return }
-    if let read = try? await profileDesign(reader(), account.id) { design = read }
-  }
-
   func readProfile() async {
     load = .loading
     do {
@@ -540,16 +540,20 @@ public struct ProfileScreen: View {
         }
       }
       // Another account's tabs read nothing of this one's.
-      if user?.id != found.id { tabReads.forget() }
-      user = found
-      design = read
+      if shownId != found.id { tabReads.forget() }
+      let profiles = ProfileStore.shared
+      profiles.hold(found, handle: username)
+      if let held = read { profiles.hold(design: held) }
+      shownId = found.id
       load = .loaded
-      let isPublication = profileIsPublication(kind: found.kind, isFederated: profileIsFederated(found), stored: read?.profileLayout)
+      // As shown: the reader's own settings over their own design.
+      let shown = profiles.design(found.id)
+      let isPublication = profileIsPublication(kind: found.kind, isFederated: profileIsFederated(found), stored: shown?.profileLayout)
       ProfileLayoutMemory.shared.remember(username, publication: isPublication)
       // One anonymous visit of a local profile that is not the reader's own (`useReportProfileVisit`); whether anything is sent at all
       // is the device's consent, in the reporter.
       if !owns(found) && !profileIsFederated(found) { TrafficReports.shared.reportProfileVisit(found.id) }
-      let hidden = withholds(found, read?.privacy)
+      let hidden = withholds(found, shown?.privacy)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
       await readExtras(read: found, tab: active(), hidden: hidden)
@@ -614,7 +618,7 @@ public struct ProfileScreen: View {
     if publication() {
       PublicationSummary(
         user: account,
-        design: design,
+        design: design(),
         isOwnProfile: isOwn(),
         isSelf: isOwn() && viewerUsername == account.username,
         below: isOwn() ? none : belowSummary,
@@ -636,7 +640,7 @@ public struct ProfileScreen: View {
     } else {
       ProfileSummary(
         user: account,
-        design: design,
+        design: design(),
         isOwnProfile: isOwn(),
         isSelf: isOwn() && viewerUsername == account.username,
         below: isOwn() ? none : belowSummary,
@@ -752,7 +756,7 @@ public struct ProfileScreen: View {
         ProfileRow(
           id: "\u{0}note",
           note: String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon"),
-          web: "https://mention.org/@\(user?.username ?? profileHandleKey(username))/\(key)",
+          web: "https://mention.org/@\(user()?.username ?? profileHandleKey(username))/\(key)",
         ),
       )
     } else if let why = tabReads.read(key)?.failure {
@@ -813,7 +817,7 @@ public struct ProfileScreen: View {
   }
 
   /// The list's head: the summary under the banner, once the account is read.
-  func head() -> View { if let account = user { summary(account) } else { EmptyView() } }
+  func head() -> View { if let account = user() { summary(account) } else { EmptyView() } }
 
   /// The tab strip, marking the tab shown; a press opens the tab (`select`).
   func strip() -> View {
@@ -823,7 +827,7 @@ public struct ProfileScreen: View {
   /// The list of tab `key` under `head` and `strip`, or what the profile is while it has no account to show (loading, missing,
   /// failed). A tab opens at the top with the summary showing, as a tab's own route does on the web (`app/(app)/[username]/<tab>`).
   func tabList(_ key: String, _ head: View, _ strip: View) -> View {
-    if let account = user, isFeedTab(key) && !withholds(account, design?.privacy) {
+    if let account = user(), isFeedTab(key) && !withholds(account, design()?.privacy) {
       // A tab of posts: the feed every list of posts is, under the summary and the strip.
       Feed(
         feedKey: "profile:\(account.id):\(key)",
@@ -835,10 +839,10 @@ public struct ProfileScreen: View {
       )
       .frame(width: .full)
       .id("list:\(key)")
-    } else if let account = user, let host = hostedTab, profileHostedTabs.contains(key) && !withholds(account, design?.privacy) {
+    } else if let account = user(), let host = hostedTab, profileHostedTabs.contains(key) && !withholds(account, design()?.privacy) {
       // A tab another module draws (Jobs, the Shop), under the same summary and strip.
       host(ProfileHostedTab(key: key, account: account, owns: isOwn(), head: head, strip: strip)).frame(width: .full).id("list:\(key)")
-    } else if let account = user {
+    } else if let account = user() {
       VirtualList(
         rows(key),
         {
@@ -900,34 +904,34 @@ public struct ProfileScreen: View {
     // fails the header keeps its room. Its Back is the stack's (Bloom draws it where there is a screen to go back to).
     // The account's own colour (`ProfileShell`'s `Screen colorPreset` / `seed`, `resolveProfileColor`): this screen, its panel and, outside Deck, the
     // shell around it, until it leaves.
-    .colorPreset(profilePreset(user?.color))
-    .seed(profileSeed(user?.color))
+    .colorPreset(profilePreset(user()?.color))
+    .seed(profileSeed(user()?.color))
     // A publication has no banner to float over: its toolbar keeps its own room, as on a page that fails to load.
-    .topToolbarPlacement(!publication() && (load == .loading || user != nil) ? .overlay : .inset)
+    .topToolbarPlacement(!publication() && (load == .loading || user() != nil) ? .overlay : .inset)
     .topToolbar(
       // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line, then the
       // trust seal. The header passes no `isFederated`, so a federated account's name has no
       // fediverse mark there.
       TopToolbar(
         HStack(alignment: .center, spacing: .none) {
-          Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+          Text(user().map { profileDisplayName($0.name, $0.username) } ?? "")
           .font(.md)
           .weight(.bold)
           .lineLimit(1)
           .shrink(.normal)
-          AccountMarks(trustScore: asTrustScore(user?.trustScore), accountId: user?.id)
+          AccountMarks(trustScore: asTrustScore(user()?.trustScore), accountId: user()?.id)
         },
       )
         .titleReveal(.onDock)
         // Over the banner (ProfilePageHeader's `overMedia`): its glyphs alone, light, and the band runs under the status bar, from the
         // window's top, while the toolbar keeps the status bar's room; it takes its own look as the tab strip docks under it.
-        .tone(!publication() && (load == .loading || user != nil) ? .onImage : .default)
+        .tone(!publication() && (load == .loading || user() != nil) ? .onImage : .default)
         .toolbar {
           // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
           // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
           // link and "View on <instance>" moved into the header's "…" menu.
           // Neither on the reader's own profile.
-          if let account = user {
+          if let account = user() {
             if !isOwn() {
               // A publication's toolbar carries the host's own actions only (the bell): no Ask Alia.
               if !publication() {
@@ -963,9 +967,8 @@ public struct ProfileScreen: View {
         BottomSheet {
           Deferred {
             ProfileMediaPicker(
-              current: design?.profileMedia,
+              current: design()?.profileMedia,
               onClose: { mediaPickerOpen = false },
-              onSaved: { Task { await readDesign() } },
             )
           } placeholder: { FormSkeleton() }
         }

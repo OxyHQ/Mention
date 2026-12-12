@@ -1,0 +1,279 @@
+// The profiles the reader has read, one store per account (Bloom's `AccountScoped`): every surface that shows a person's profile (the
+// profile's header, its about page, the hover card, the Deck's profile columns) reads the person from here, so a profile read or changed
+// once is the same profile everywhere. A design is the reader's (a private profile is redacted for someone without access), so another
+// account in front never sees this one's.
+//
+// The reader's own profile is never a copy. Its identity (name, avatar, bio, links, location…) is Oxy's account (`GET /users/me`, which
+// Oxy's editors write: `OxyAccount.updateProfile` holds the server's answer), and its look (the banner, the pinned song or show, the
+// layout, the privacy) is the reader's settings document (`ViewerSettings`, whose saves paint at once and put the previous document back
+// when refused). Both are laid over what a read brought here when the reader's own profile is read, so an edit shows on the profile, the
+// hover card and the about page the moment it is made, without reading anything again. A read newer than Oxy's account (an edit made on
+// another device) wins over it.
+
+import Core
+import OxyClient
+import OxyHost
+import Session
+import ViewerSettings
+
+/// What the store lays over the reader's own profile: the reader's id, their account as Oxy holds it (`/users/me`'s record) and their
+/// settings document once read (none until then: the design as read is kept).
+public struct ProfileOwnSource {
+  public var id: String? = none
+  public var record: JSONValue? = none
+  public var settings: [String: JSONValue]? = none
+}
+
+/// The reader in front: Oxy's account and the settings document of the account in front.
+@MainActor
+public func profileOwnSource() -> ProfileOwnSource {
+  let session = MentionSession.shared
+  let settings = ViewerSettings.shared
+  return ProfileOwnSource(
+    id: session.accountId,
+    record: session.account.user?.raw,
+    settings: settings.loaded ? settings.document : none,
+  )
+}
+
+/// The key a handle is held under: no `@`, no spaces, lower case (the backend's `profileHandleKey`).
+public func profileStoreKey(_ handle: String) -> String { profileHandleKey(handle).lowercased() }
+
+/// Whether `a` was written before `b` (both ISO 8601). Unknown on either side is not older.
+public func profileIsOlder(_ a: String?, than b: String?) -> Bool {
+  guard let left = a.flatMap({ Date.parse(iso8601: $0) }), let right = b.flatMap({ Date.parse(iso8601: $0) }) else { return false }
+  return left.millisecondsSince1970 < right.millisecondsSince1970
+}
+
+/// The fields of a profile that are the person's identity, Oxy's: what an edit of the profile changes.
+public let PROFILE_IDENTITY_FIELDS: [String] = [
+  "username",
+  "name",
+  "avatar",
+  "color",
+  "bio",
+  "description",
+  "website",
+  "links",
+  "linksMetadata",
+  "primaryLocation",
+  "pronouns",
+  "updatedAt",
+]
+
+/// The identity fields Oxy's account record (`/users/me`, `PUT /users/me`'s answer) always speaks for: one it leaves out is one the
+/// account does not have (a bio cleared is sent as no bio). The others (`website`, `primaryLocation`, `pronouns`) only when it carries them.
+public let PROFILE_OWN_FIELDS: [String] = ["username", "name", "avatar", "color", "bio", "description", "links", "linksMetadata", "updatedAt"]
+
+/// `base` with the identity fields of `source` (those `present` names; absent ones are kept).
+func profileIdentity(_ base: ProfileUser, from source: ProfileUser, present: [String]) -> ProfileUser {
+  var next = base
+  if present.contains("name") { next.name = source.name }
+  if present.contains("avatar") { next.avatar = source.avatar }
+  if present.contains("color") { next.color = source.color }
+  if present.contains("bio") { next.bio = source.bio }
+  if present.contains("description") { next.description = source.description }
+  if present.contains("website") { next.website = source.website }
+  if present.contains("links") { next.links = source.links }
+  if present.contains("linksMetadata") { next.linksMetadata = source.linksMetadata }
+  if present.contains("primaryLocation") { next.primaryLocation = source.primaryLocation }
+  if present.contains("pronouns") { next.pronouns = source.pronouns }
+  if present.contains("updatedAt") { next.updatedAt = source.updatedAt }
+  if present.contains("username"), !source.username.isEmpty { next = profileRenamed(next, source.username) }
+  return next
+}
+
+/// `user` under another handle (a renamed account): `username` is a `let`, so the record is made again with every other field kept.
+func profileRenamed(_ user: ProfileUser, _ username: String) -> ProfileUser {
+  if user.username == username { return user }
+  var next = ProfileUser(id: user.id, username: username)
+  next.name = user.name
+  next.avatar = user.avatar
+  next.color = user.color
+  next.bio = user.bio
+  next.description = user.description
+  next.website = user.website
+  next.createdAt = user.createdAt
+  next.updatedAt = user.updatedAt
+  next.links = user.links
+  next.linksMetadata = user.linksMetadata
+  next._count = user._count
+  next.followersCount = user.followersCount
+  next.followingCount = user.followingCount
+  next.reputationTotal = user.reputationTotal
+  next.kind = user.kind
+  next.type = user.type
+  next.isFederated = user.isFederated
+  next.isAgent = user.isAgent
+  next.isAutomated = user.isAutomated
+  next.instance = user.instance
+  next.federation = user.federation
+  next.accountCategories = user.accountCategories
+  next.relationship = user.relationship
+  next.verified = user.verified
+  next.trustLevel = user.trustLevel
+  next.trustScore = user.trustScore
+  next.primaryLocation = user.primaryLocation
+  next.pronouns = user.pronouns
+  next.usernameChangeCount = user.usernameChangeCount
+  next.connectedVia = user.connectedVia
+  next.communities = user.communities
+  return next
+}
+
+/// A read of a person over the one held: the read, unless the held one is newer (an edit the read's cache has not seen yet), whose
+/// identity is then kept over the read's other fields (its counts, the reader's relationship).
+public func profileUserMerged(_ held: ProfileUser?, _ incoming: ProfileUser) -> ProfileUser {
+  guard let kept = held, kept.id == incoming.id, profileIsOlder(incoming.updatedAt, than: kept.updatedAt) else { return incoming }
+  return profileIdentity(incoming, from: kept, present: PROFILE_IDENTITY_FIELDS)
+}
+
+/// The reader's own profile as shown: the profile read (`held`) with Oxy's account (`record`, `/users/me`) laid over its identity,
+/// unless the read is newer than the account. Another's profile, or none read, is the read as it is.
+public func profileUserShown(_ held: ProfileUser?, record: JSONValue?) -> ProfileUser? {
+  guard let base = held, let raw = record, let members = raw.object else { return held }
+  guard let own = try? ProfileUser.decode(raw, "ProfileUser"), own.id == base.id else { return held }
+  if profileIsOlder(own.updatedAt, than: base.updatedAt) { return held }
+  return profileIdentity(base, from: own, present: PROFILE_IDENTITY_FIELDS.filter { PROFILE_OWN_FIELDS.contains($0) || members[$0] != none })
+}
+
+/// The reader's own design as shown: the design read (`held`) with the settings document laid over the fields it keeps (the banner,
+/// the pinned song or show, the layout, the privacy), so a change saved in Settings shows on the profile at once. Without a document
+/// (not read yet) it is the design as read.
+public func profileDesignShown(_ held: ProfileDesign?, settings: [String: JSONValue]?) -> ProfileDesign? {
+  guard let read = held, let document = settings else { return held }
+  var design = read
+  let header = document["profileHeaderImage"]?.string ?? ""
+  design.profileHeaderImage = header.isEmpty ? none : header
+  design.profileMedia = viewerPinnedMedia(document)
+  design.profileLayout = document["profileLayout"]?.string
+  if let privacy = document["privacy"]?.object {
+    var shown = design.privacy ?? ProfilePrivacy()
+    if let visibility = privacy["profileVisibility"]?.string { shown.profileVisibility = visibility }
+    if let indexing = privacy["searchEngineIndexing"]?.bool { shown.searchEngineIndexing = indexing }
+    if let likes = privacy["showLikes"]?.bool { shown.showLikes = likes }
+    design.privacy = shown
+  }
+  return design
+}
+
+@MainActor
+@Observable
+public final class ProfileStore {
+  static let scoped = AccountScoped { _ in ProfileStore() }
+  /// The profiles of the account in front.
+  public static var shared: ProfileStore {
+    ProfileStore.scoped.current
+  }
+
+  /// Each person as last read, by Oxy id.
+  public private(set) var users: [String: ProfileUser] = [:]
+  /// Each person's id by the handles they were read by (`profileStoreKey`).
+  public private(set) var ids: [String: String] = [:]
+  /// Mention's half of each person (`profileDesign`), by id.
+  public private(set) var designs: [String: ProfileDesign] = [:]
+  /// The reader's mutual followers with each person, by id (the hover card's row).
+  public private(set) var mutuals: [String: ProfileMutuals] = [:]
+  /// What the store lays over the reader's own profile: none is the reader in front (`profileOwnSource`); the tests give their own.
+  @ObservationIgnored public var ownSource: (() -> ProfileOwnSource)? = none
+  @ObservationIgnored private var readAt: [String: Double] = [:]
+  @ObservationIgnored private var reading: [String: Bool] = [:]
+
+  /// A read kept this long is shown again without reading (`PROFILE_STALE_TIME`, five minutes).
+  static let stale = 300000.0
+
+  public init() {}
+
+  func own() -> ProfileOwnSource {
+    if let given = ownSource { return given() }
+    return profileOwnSource()
+  }
+
+  /// The person `id` as shown: the reader's own with their account and settings laid over it.
+  public func user(_ id: String) -> ProfileUser? {
+    let source = own()
+    let held = users[id]
+    return source.id == id ? profileUserShown(held, record: source.record) : held
+  }
+
+  /// The person read by `handle`.
+  public func user(handle: String) -> ProfileUser? {
+    guard let id = ids[profileStoreKey(handle)] else { return none }
+    return user(id)
+  }
+
+  /// The person's design as shown: the reader's own with their settings laid over it.
+  public func design(_ id: String) -> ProfileDesign? {
+    let source = own()
+    let held = designs[id]
+    return source.id == id ? profileDesignShown(held, settings: source.settings) : held
+  }
+
+  /// A read of a person (`GET /profile/by-handle`), by the handle it was asked by: held over what was (`profileUserMerged`).
+  public func hold(_ incoming: ProfileUser, handle: String? = none) {
+    var nextUsers = users
+    nextUsers[incoming.id] = profileUserMerged(users[incoming.id], incoming)
+    users = nextUsers
+    var nextIds = ids
+    nextIds[profileStoreKey(incoming.username)] = incoming.id
+    if let asked = handle { nextIds[profileStoreKey(asked)] = incoming.id }
+    ids = nextIds
+  }
+
+  /// A read of a person's design (`GET /profile/design/:id`).
+  public func hold(design: ProfileDesign) {
+    var next = designs
+    next[design.oxyUserId] = design
+    designs = next
+  }
+
+  /// A layout an operator of `id` (a channel the reader speaks as) just chose, painted on its held design (none: its default), so its
+  /// page shows it at once; the save's answer, or the layout before a refused save, is painted the same way.
+  public func paint(layout: String?, for id: String) {
+    guard let held = designs[id] else { return }
+    var next = held
+    next.profileLayout = layout
+    hold(design: next)
+  }
+
+  /// The reader's mutual followers with `id`.
+  public func hold(mutuals found: ProfileMutuals, for id: String) {
+    var next = mutuals
+    next[id] = found
+    mutuals = next
+  }
+
+  /// Reads the person by `handle` and their design unless read within five minutes (`fresh` reads anyway), then, for a signed-in reader,
+  /// the people they follow who follow the person (`withMutuals`). The person, or none when there is none to show; an outage throws
+  /// and leaves what was held.
+  public func read(
+    _ client: HTTPClient,
+    handle: String,
+    fresh: Bool = false,
+    oxy: HTTPClient? = none,
+    viewerId: String? = none,
+  ) async throws -> ProfileUser? {
+    let key = profileStoreKey(handle)
+    if key.isEmpty { return none }
+    let now = Date.now.millisecondsSince1970
+    let recent = readAt[key].map { now - $0 < ProfileStore.stale } ?? false
+    var person = user(handle: key)
+    if fresh || !recent || person == none {
+      if reading[key] == true { return person }
+      reading[key] = true
+      defer { reading[key] = false }
+      guard let found = try await profileByHandle(client, key) else { return none }
+      let design = try? await profileDesign(client, found.id)
+      hold(found, handle: key)
+      if let read = design { hold(design: read) }
+      readAt[key] = now
+      person = user(found.id)
+    }
+    if let viewer = viewerId, let reader = oxy, let shown = person {
+      if !recent || mutuals[shown.id] == none {
+        hold(mutuals: await profileMutuals(reader, shown.id, viewerId: viewer), for: shown.id)
+      }
+    }
+    return person
+  }
+}

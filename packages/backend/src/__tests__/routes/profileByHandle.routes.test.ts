@@ -377,6 +377,36 @@ describe('GET /profile/by-handle after Oxy changes the account', () => {
     expect(after.body.profile.avatar).toBe('new-avatar-file');
   });
 
+  it('serves every edited profile field of a local account at once, not only the avatar', async () => {
+    // Oxy publishes the same `profile` invalidation for any edit of the account
+    // (`updateUserProfile`): a bio, a name, links or a place.
+    serviceRequest.mockResolvedValue({ ...local, bio: 'before', links: [] });
+    await get('alice');
+    await get('@Alice');
+
+    const edited = {
+      ...local,
+      bio: 'after',
+      name: { displayName: 'Alice Edited' },
+      links: ['https://alice.example'],
+      primaryLocation: 'Barcelona',
+    };
+    serviceRequest.mockResolvedValue(edited);
+    await invalidateProfilesByHandle(['local-alice']);
+
+    const after = await get('alice');
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+    expect(after.body.profile).toMatchObject({
+      bio: 'after',
+      name: { displayName: 'Alice Edited' },
+      links: ['https://alice.example'],
+      primaryLocation: 'Barcelona',
+    });
+    // Under the other spelling it was read by too.
+    expect((await get('@Alice')).body.profile.bio).toBe('after');
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves other accounts' cached profiles alone", async () => {
     serviceRequest.mockResolvedValueOnce(federated).mockResolvedValueOnce(local);
     await get('atrupar.com@bsky.social');

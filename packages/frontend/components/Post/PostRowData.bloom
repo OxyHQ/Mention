@@ -43,24 +43,24 @@ public func postAuthorName(_ user: PostUser) -> String {
 }
 
 /// A post's author as the name line draws it.
-struct ItemAuthor: Equatable {
+public struct ItemAuthor: Equatable {
   /// The Oxy account's id: what the reputation check is asked about.
-  var id: String = ""
+  public var id: String = ""
   /// The name, or `@handle` when the account has none (PostHeader's `hasDisplayName`).
-  let name: String
+  public var name: String
   /// The account has a name of its own: the @handle follows it. Without one the name is the `@handle` and the handle is not
   /// said twice.
-  var named: Bool = true
+  public var named: Bool = true
   /// The handle without its `@`.
-  let handle: String
+  public var handle: String
   /// The avatar at the row's rendition; none for Bloom's default avatar.
-  var avatar: String? = none
+  public var avatar: String? = none
   /// A fediverse account: its mark after the name.
-  var isFederated: Bool = false
+  public var isFederated: Bool = false
   /// The Oxy account kind (`personal`, `channel`…): a channel's megaphone after the name.
-  var kind: String? = none
+  public var kind: String? = none
   /// Oxy's reputation percentage as the server sent it (`PostUser.trustScore`): the trust seal.
-  var trustScore: Double? = none
+  public var trustScore: Double? = none
 }
 
 func itemAuthor(_ user: PostUser) -> ItemAuthor {
@@ -75,6 +75,27 @@ func itemAuthor(_ user: PostUser) -> ItemAuthor {
     kind: user.kind?.rawValue,
     trustScore: user.trustScore,
   )
+}
+
+/// The reader's own post drawn with their account as it is now (the name, the handle and the picture `GET /users/me` holds, which an
+/// edit of the profile changes at once), not as the post was read: a row of anyone else is as read. A name the account does not have
+/// leaves the `@handle` in its place.
+public func itemOwnAuthor(
+  _ author: ItemAuthor,
+  ownId: String?,
+  name: String?,
+  handle: String?,
+  avatar: String?,
+) -> ItemAuthor {
+  guard let reader = ownId, !reader.isEmpty, author.id == reader else { return author }
+  var next = author
+  let shownHandle = handle ?? author.handle
+  let own = (name ?? "").trimmed()
+  next.handle = shownHandle
+  next.named = !own.isEmpty
+  next.name = own.isEmpty ? (shownHandle.isEmpty ? "" : "@\(shownHandle)") : own
+  next.avatar = avatar
+  return next
 }
 
 /// A link's preview card (Bloom's `LinkPreviewCard`).
@@ -400,7 +421,7 @@ func itemCells(_ shown: ItemParts, _ row: ItemData) -> [ItemCell] {
 struct ItemData: Equatable {
   let id: String
   let user: PostUser
-  let author: ItemAuthor
+  var author: ItemAuthor
   let time: String
   /// When the post shown was posted, which `time` is read from.
   var createdAt: String = ""
@@ -744,7 +765,7 @@ func itemFresh(_ row: ItemData, now: Date) -> Bool {
 /// An event as its card draws it (`PostAttachmentEvent`): the date's day, month, year and time in
 /// the reader's language, empty when the date does not read.
 public struct ItemEvent: Equatable {
-  public let name: String
+  public var name: String
   /// The day of the month, as a number ("5"; `Date.getDate`).
   public var day: String = ""
   /// The month, short ("Dec"; `month: 'short'`), drawn in capitals.

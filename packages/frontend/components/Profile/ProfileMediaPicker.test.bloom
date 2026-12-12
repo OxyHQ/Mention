@@ -18,3 +18,21 @@ test("a search page keeps its rows and starts the next one a page's size on, and
   #expect(pinnedMediaChoice("song", "t1", startSec: 15)["startSec"]?.number == 15.0)
   #expect(pinnedMediaChoice("podcast", "s1", startSec: 15)["syraPodcastId"]?.string == "s1")
 }
+
+test("a pick is drawn as the pinned media from the press, as the server keeps it once resolved") {
+  let hit = PinnedMediaHit(id: "t1", title: "Song", subtitle: "Band", artworkUrl: "https://syra/a/t1", durationSec: 200.0, previewUrl: "https://syra/p/t1")
+  let painted = pinnedMediaPainted(["profileCustomization": jsonObject(["theme": String.encode("dark")])], pinnedMediaShown("song", hit, startSec: 15))
+  let shown = viewerPinnedMedia(painted)
+  #expect(shown?.title == "Song")
+  #expect(shown?.artist == "Band")
+  #expect(shown?.syraTrackId == "t1")
+  #expect(shown?.startSec == 15)
+  #expect(shown?.previewUrl == "https://syra/p/t1")
+  // The document's other customization is kept.
+  #expect(painted["profileCustomization"]?["theme"]?.string == "dark")
+  let show = viewerPinnedMedia(pinnedMediaPainted([:], pinnedMediaShown("podcast", PinnedMediaHit(id: "s1", title: "Show", subtitle: "Ana"), startSec: 0)))
+  #expect(show?.author == "Ana")
+  #expect(show?.syraPodcastId == "s1")
+  // A removal is drawn at once too.
+  #expect(viewerPinnedMedia(pinnedMediaPainted(painted, JSONValue.null)) == none)
+}

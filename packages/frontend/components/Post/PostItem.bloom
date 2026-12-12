@@ -657,7 +657,7 @@ public struct PostItem: View, Equatable {
     let at = now ?? Date.now
     // The feed's row, while it is still this post's and says today's ages; else read here.
     let kept = whole ? none : prebuilt.flatMap { p in p.row(post, now: at) }
-    let row = kept ??
+    var read = kept ??
       itemData(
         post,
         now: at,
@@ -665,6 +665,10 @@ public struct PostItem: View, Equatable {
         more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
         record: detail,
       )
+    // The reader's own post names them as their account is now.
+    let me = MentionSession.shared.profile
+    read.author = itemOwnAuthor(read.author, ownId: me?.id, name: me?.displayName, handle: me?.username, avatar: me?.avatar)
+    let row = read
     // The reader's translation, in place of the drawn post's own body.
     let language = languageView(row)
     let translated: [LinkRun]? = language.displayText.map {

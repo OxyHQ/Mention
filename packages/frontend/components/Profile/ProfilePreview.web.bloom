@@ -5,78 +5,13 @@
 // own colour. While the person is read the card is its skeleton, in the card's own geometry, so nothing jumps when they arrive; a person that cannot be
 // read leaves it as it is, as the original does (`loading: !profile || loading`).
 //
-// The person is read with the profile's own source (`profileByHandle`, and `profileDesign` for a federated account's counts) and the mutual followers with
-// the reader's Oxy client (`profileMutuals`, `useMutualFollowers`); a card opened again within five minutes shows what was read, not a skeleton.
+// The person is the reader's profiles' (`ProfileStore`, which reads `profileByHandle`, `profileDesign` for the banner and a federated account's
+// counts, and the mutual followers with the reader's Oxy client, `useMutualFollowers`): the card shows the profile the profile page shows, an
+// edit of the reader's own included, and a card opened again within five minutes shows what was read, not a skeleton.
 
 import Core
 import OxyFollow
 import Session
-
-/// What a card has read of a person, by handle. Shared by every card, so a person's second opening is immediate.
-@Observable
-public final class ProfilePreviewStore {
-  public static let shared = ProfilePreviewStore()
-
-  public private(set) var users: [String: ProfileUser] = [:]
-  /// The counts a card shows (a federated account's are its origin's, from the design read).
-  public private(set) var facts: [String: ProfileAccountFacts] = [:]
-  /// Mention's half of the person (`profileDesign`): the banner across the top of the card.
-  public private(set) var designs: [String: ProfileDesign] = [:]
-  /// The reader's mutual followers with the person, by reader and handle (`<readerId>/<handle>`): another reader knows other people.
-  public private(set) var mutuals: [String: ProfileMutuals] = [:]
-  @ObservationIgnored private var readAt: [String: Double] = [:]
-  @ObservationIgnored private var reading: [String: Bool] = [:]
-
-  /// `PROFILE_STALE_TIME`: five minutes.
-  static let stale = 300000.0
-
-  /// The key of a reader's mutual followers with a handle.
-  public static func mutualsKey(_ viewerId: String, _ handle: String) -> String { "\(viewerId)/\(profileHandleKey(handle))" }
-
-  /// Reads the person (and their counts) unless it was read within five minutes or is being read, then, for a signed-in reader, the people they follow
-  /// who follow the person. A person that is not there, or an outage, leaves the card as it is.
-  public func read(_ client: HTTPClient, _ oxy: HTTPClient, _ handle: String, viewerId: String?) async {
-    let key = profileHandleKey(handle)
-    if key.isEmpty || reading[key] == true { return }
-    let now = Date.now.millisecondsSince1970
-    let fresh = readAt[key].map { now - $0 < ProfilePreviewStore.stale } ?? false
-    reading[key] = true
-    if !fresh || users[key] == none {
-      do {
-        if let found = try await profileByHandle(client, key) {
-          // The banner, and a federated account's counts.
-          var read: ProfileDesign? = none
-          do { read = try await profileDesign(client, found.id) } catch { read = none }
-          if let design = read {
-            var nextDesigns = designs
-            nextDesigns[key] = design
-            designs = nextDesigns
-          }
-          var nextUsers = users
-          nextUsers[key] = found
-          users = nextUsers
-          var nextFacts = facts
-          nextFacts[key] = profileAccountFacts(found, read)
-          facts = nextFacts
-          readAt[key] = now
-        }
-      } catch {
-
-        // The card stays as it is.
-      }
-    }
-    if let viewer = viewerId, let person = users[key] {
-      let mutualsKey = ProfilePreviewStore.mutualsKey(viewer, key)
-      if !fresh || mutuals[mutualsKey] == none {
-        let found = await profileMutuals(oxy, person.id, viewerId: viewer)
-        var next = mutuals
-        next[mutualsKey] = found
-        mutuals = next
-      }
-    }
-    reading[key] = false
-  }
-}
 
 /// The card's content for `username`. `onProfile` opens the person (the card's own press: the host's route) and `onOpen` an app path of the card (a
 /// count's list, a mention or a tag of the bio); an address on the web opens as the bio's links do. Its actions are the person's Chat and Oxy's follow
@@ -88,7 +23,6 @@ public struct ProfilePreview: View {
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxy
   @Environment(\.openURL) private var openURL
-  private let store = ProfilePreviewStore.shared
 
   /// The account's marks (the trust seal, the fediverse or channel marker) after the name, at 16; inert: the card's own press goes to the profile.
   func marks(_ user: ProfileUser) -> View {
@@ -107,17 +41,19 @@ public struct ProfilePreview: View {
   }
 
   var body: some View {
+    let store = ProfileStore.shared
     let key = profileHandleKey(username)
-    let user = store.users[key]
-    let facts = store.facts[key]
+    let user = store.user(handle: key)
+    let design = user.flatMap { store.design($0.id) }
+    let facts = user.map { profileAccountFacts($0, design) }
     let viewer = MentionSession.shared.accountId
-    let mutuals = viewer.flatMap { store.mutuals[ProfilePreviewStore.mutualsKey($0, key)] }
+    let mutuals = viewer == none ? none : user.flatMap { store.mutuals[$0.id] }
     UserHoverCard(
       user.map { profileDisplayName($0.name, $0.username) } ?? username,
       {
         avatar: avatarImageURL(user?.avatar),
         // The profile's banner (`profileHeaderImage`), or the popover fill without one (and while the person is read).
-        cover: profileImageURL(store.designs[key]?.profileHeaderImage, variant: "w640") ?? "",
+        cover: profileImageURL(design?.profileHeaderImage, variant: "w640") ?? "",
         username: user?.username ?? username,
         bio: user?.bio.flatMap { bio in
           bio.isEmpty ? none : LinkifiedText(runs: linkifyRuns(bio), onRun: { r in link(r.href) }, lines: 3)
@@ -163,9 +99,11 @@ public struct ProfilePreview: View {
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
     .task(id: key) {
-      await store.read(client, oxy, username, viewerId: viewer)
+      // A person that is not there, or an outage, leaves the card as it is.
+      var shown: ProfileUser? = none
+      do { shown = try await ProfileStore.shared.read(client, handle: key, oxy: oxy, viewerId: viewer) } catch {}
       // Whether the reader muted the person, once the card knows who it is.
-      if let shown = store.users[key] { await profileReadMuted(shown.id, mention: client, oxy: oxy) }
+      if let person = shown { await profileReadMuted(person.id, mention: client, oxy: oxy) }
     }
   }
 }
