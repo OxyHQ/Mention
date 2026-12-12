@@ -261,14 +261,20 @@ public struct PostItem: View, Equatable {
 
   func reveal(_ key: String) { revealed = revealed.setting(key, true) }
 
-  /// The languages the reader reads: the account's own, then the app's.
-  func readerLanguages() -> [String] {
-    postReaderLanguages(MentionSession.shared.languages, app: locale.identifier)
+  /// The reader's language: their Oxy language, else the app's.
+  func readerLanguage() -> String {
+    postReaderLanguage(MentionSession.shared.languages, app: locale.identifier)
   }
 
-  /// What the reader reads of this post in another language: the body in place of its own and the translate action.
-  func languageView() -> PostLanguageView {
-    PostLanguageStore.shared.reading(post, readerLanguages: readerLanguages())
+  /// The posts this row reads out, whose language the translate action follows (`postLanguageGroup`): the post it draws (a
+  /// repost's original, `itemData`'s `shown`), then the post nested in it (`row.quote`).
+  func languageGroup(_ row: ItemData) -> [HydratedPost] {
+    postLanguageGroup(post, nestedPost: row.quote, record: detail)
+  }
+
+  /// The body in place of the drawn post's own, and the translate action for the whole row.
+  func languageView(_ row: ItemData) -> PostLanguageView {
+    PostLanguageStore.shared.readingRow(languageGroup(row), readerLanguage: readerLanguage())
   }
 
   /// The author opened from this post (its avatar or its name): the profile's anonymous visit credits the post (`noteProfileVisitOrigin`).
@@ -487,7 +493,7 @@ public struct PostItem: View, Equatable {
   /// the gutter itself (`leftOffset`) so a strip scrolls the whole width. `top` under the header or
   /// the body.
   func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
-    let language = languageView()
+    let language = languageView(row)
     VStack(alignment: .leading, spacing: .md) {
       if let location = row.location {
         PostLocation(location: location)
@@ -573,9 +579,12 @@ public struct PostItem: View, Equatable {
           canTranslate: language.canTranslate,
           isTranslated: language.isTranslated,
           translating: language.translating,
+          // Translating is the session's (`POST /posts/:id/translate`): a signed-out reader is asked to sign in first.
           onTranslate: {
-            PostLanguageStore.shared
-            .toggle(post, readerLanguages: readerLanguages(), language: locale.identifier)
+            if postRequireSession() {
+              PostLanguageStore.shared
+              .toggleRow(languageGroup(row), readerLanguage: readerLanguage(), language: locale.identifier)
+            }
           },
           onTranslateHold: { languagesOpen = true },
           // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.
@@ -585,13 +594,14 @@ public struct PostItem: View, Equatable {
           languagesOpen,
           {
             BottomSheet {
-              let picking = PostLanguageStore.shared.picking(post)
+              let picking = PostLanguageStore.shared.pickingRow(languageGroup(row), readerLanguage: readerLanguage())
               PostLanguageSheet(
                 options: picking.options,
                 activeTag: picking.activeTag,
                 onSelect: { tag in
                   languagesOpen = false
-                  PostLanguageStore.shared.choose(post, tag, language: locale.identifier)
+                  PostLanguageStore.shared
+                  .chooseRow(languageGroup(row), tag, readerLanguage: readerLanguage(), language: locale.identifier)
                 },
               )
             }
@@ -632,8 +642,8 @@ public struct PostItem: View, Equatable {
         more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
         record: detail,
       )
-    // The reader's translation, in place of the post's own body.
-    let language = languageView()
+    // The reader's translation, in place of the drawn post's own body.
+    let language = languageView(row)
     let translated: [LinkRun]? = language.displayText.map {
       t in
       itemBodyRuns(

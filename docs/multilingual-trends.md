@@ -169,3 +169,7 @@ backfill first so the multilingual trend job reads corrected inputs:
 bun packages/backend/dist/src/scripts/backfillPostLanguages.js --dry-run
 bun packages/backend/dist/src/scripts/backfillPostLanguages.js --confirm=backfillPostLanguages
 ```
+
+In production it runs through `run-post-languages-backfill.yml` (dry run by
+default; `remote_only` keeps to federated posts): each run stops after 3000
+seconds (`--max-seconds`, exit 75) and an apply run resumes from its cursor.
