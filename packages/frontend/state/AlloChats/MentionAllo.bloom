@@ -11,14 +11,60 @@
 // The chats (`/chat`, `/chat/<id>`) go where AlloSDK's rule says (`alloChatPlaceHere`, one place for it): with Allo installed on the
 // phone they open in Allo at the same place, and this device takes no chat notifications; otherwise (a phone without Allo, the web)
 // AlloSDK's chat screens run here, a phone's with a quiet invitation to get Allo. The share sheet sends directly either way.
+//
+// Photos, videos and files in a chat are end to end (Allo's ADR 0005): the same file selector as the composer's, handing over what
+// was chosen without uploading it; each photo encoded at the reader's upload quality (a video at their post video level), sealed by
+// AlloSDK on the device, and only the ciphertext uploaded, as a private, encrypted Oxy file of theirs.
 
 import AlloChat
 import AlloInbox
 import AlloLinks
 import AlloPlace
 import AlloShare
+import OxyAccountCenter
 import OxyHost
 import Session
+import Uploads
+
+/// A chat attachment's picker options: any file, several at once (each is sealed on the device before it is uploaded).
+let MENTION_ATTACHMENT_PICK = OxyFilePickOptions(multiSelect: true, maxSelection: 10)
+
+/// Thrown when an attachment's account is no longer the one in front: nothing goes out as the next account.
+struct MentionAttachmentAccountGone: Error {}
+
+/// `account`'s chat attachments over its Oxy files (Allo's ADR 0005): AlloSDK seals and opens; Mention picks, encodes, uploads the
+/// ciphertext and reads it back by id, only while `account` is the one in front.
+func mentionAttachmentsHost(_ account: String) -> AlloAttachmentsHost {
+  let session = MentionSession.shared
+  return AlloAttachmentsHost(
+    picker: { done, cancel in
+      FileManagementScreen(
+        account: session.account,
+        use: .pick,
+        options: MENTION_ATTACHMENT_PICK,
+        close: { cancel() },
+        handOff: { documents in done(documents) },
+      )
+    },
+    encode: { document in
+      let quality = MentionUploadQuality.shared
+      let level = alloAttachmentKind(document.mimeType ?? "") == "video" ? await quality.videoLevel() : await quality.level()
+      return await encodedForUpload(document, quality: level)
+    },
+    upload: { document, progress in
+      if AccountScope.shared.key != account {
+        throw MentionAttachmentAccountGone()
+      }
+      return try await uploadEncryptedOxyFile(session.account, document, onProgress: progress).id
+    },
+    url: { id in AccountScope.shared.key == account ? await oxyFileURL(session.account, id) : none },
+    delete: { id in
+      if AccountScope.shared.key == account {
+        let _ = try? await session.account.send(.delete, "/assets/\(percentEncoded(id))")
+      }
+    },
+  )
+}
 
 /// The reader's chat device, one per signed-in account (Bloom's `AccountScoped`): each account's keys stay in its own device, which
 /// is only ever asked as that account (its bearer while it is in front, none once another is), and goes when the account leaves.
@@ -51,7 +97,7 @@ func mentionAlloDevice(_ account: String) -> AlloChat? {
     return none
   }
   let session = MentionSession.shared
-  return AlloChat(host: AlloChatHost(
+  var host = AlloChatHost(
     accountId: account,
     platform: ALLO_DEVICE_PLATFORM,
     deviceName: alloDeviceName(app: "Mention"),
@@ -65,7 +111,9 @@ func mentionAlloDevice(_ account: String) -> AlloChat? {
     tellRecipient: { person in
       let _ = try? await session.client(language: "").scoped(to: account).send(.post, "/allo/chat-requests", json: jsonObject(["recipientId": String.encode(person)]))
     },
-  ))
+  )
+  host.attachments = mentionAttachmentsHost(account)
+  return AlloChat(host: host)
 }
 
 /// The chats, as the rule places them: Allo at the same place when it is installed, else AlloSDK's screens over the reader's device.
