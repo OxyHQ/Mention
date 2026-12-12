@@ -304,6 +304,35 @@ describe('GET /search — what the query selects', () => {
   });
 });
 
+describe('GET /search — a cashtag', () => {
+  it("finds a cashtag's posts under every alias, never the bare word fair", async () => {
+    const author = scope.user('cashtag-author');
+    const write = (text: string) =>
+      seedPost(scope, {
+        oxyUserId: author,
+        authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
+        content: { variants: [{ source: 'author', text, tag: 'en' }] },
+      });
+    const included = [
+      await write('Buying $FAIR today'),
+      await write('Paid in ⊜FAIR'),
+      await write('Love #FairCoin'),
+      await write('What is FairCoin worth'),
+      await write('Tagged #FAIR'),
+    ];
+    await write("That's not fair at all");
+    await write('A fair price, Fair enough');
+    await write('FairCoins and unfaircoin');
+    mocks.getProfileByUsername.mockResolvedValue({ id: author });
+
+    const expected = included.map((post) => post.id).sort();
+    // `from:` keeps the shared database's other posts out; what is left of the query is the alias alone.
+    for (const alias of ['$FAIR', '⊜FAIR', '#FairCoin', 'FairCoin', '$fair']) {
+      expect((await idsFor({ query: `${alias} from:writer` })).sort()).toEqual(expected);
+    }
+  });
+});
+
 describe('GET /search — order and pagination', () => {
   it('ranks a term-dense post below a newer sparse one', async () => {
     // The whole no-`ts_rank` guarantee in one test. `dense` repeats the term
