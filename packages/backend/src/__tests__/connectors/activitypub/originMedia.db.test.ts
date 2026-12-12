@@ -230,6 +230,8 @@ describe('FEDERATION_UNREQUESTED_MEDIA on the discovery backfill of a stranger',
   });
 
   it('shadow copies everything, as before, and counts what enforce would not', async () => {
+    federation.unrequestedMedia = 'shadow';
+
     const media = await sync();
 
     expect(copied()).toEqual([CLIP, PHOTO, SIGNED, UNSIZED].sort());
