@@ -43,15 +43,23 @@ import { qualified } from '@oxy.so/db';
 import { getDb } from '../db/postgres';
 import { postAttachments, postMedia, posts } from '../db/schema';
 
+/**
+ * The orientations a video lane reads: Clips' tall videos and Watch's wide ones.
+ * A square video is in neither (the owner's call: no square videos in Watch's
+ * catalog), so there is no lane for it, and no "every orientation" lane either:
+ * no surface reads one.
+ */
+export const VIDEO_FEED_ORIENTATIONS = ['portrait', 'landscape'] as const;
+export type VideoFeedOrientation = (typeof VIDEO_FEED_ORIENTATIONS)[number];
+
 export interface VideosQueryOptions {
   /** Minimum video duration in seconds (defaults to {@link MtnConfig.videosFeed.minDurationSec}). */
   minDurationSec?: number;
   /**
    * Restrict to videos with this stored orientation.
    * Omit to use {@link MtnConfig.videosFeed.defaultOrientation} (`portrait`).
-   * Pass `'all'` to include every orientation with persisted metadata.
    */
-  orientation?: 'portrait' | 'landscape' | 'square' | 'all';
+  orientation?: VideoFeedOrientation;
 }
 
 /**
@@ -272,13 +280,8 @@ export class FeedQueryBuilder {
       gt(postMedia.height, 0),
       // A video Oxy no longer serves (ADR 0043) is no video to watch.
       isNull(postMedia.withheld),
+      eq(postMedia.orientation, orientation),
     ];
-
-    // `'all'` is the one setting whose NAME promises no filtering, so it must
-    // not compile to a filter.
-    if (orientation !== 'all') {
-      mediaConditions.push(eq(postMedia.orientation, orientation));
-    }
 
     const conditions: SQL[] = [
       eq(posts.visibility, PostVisibility.PUBLIC),
@@ -345,13 +348,8 @@ export class FeedQueryBuilder {
       gt(postMedia.height, 0),
       // Same rule as the `EXISTS` form: a withheld video is no video to watch.
       isNull(postMedia.withheld),
+      eq(postMedia.orientation, orientation),
     ];
-
-    // `'all'` is the one setting whose NAME promises no filtering, so it must
-    // not compile to a filter.
-    if (orientation !== 'all') {
-      conditions.push(eq(postMedia.orientation, orientation));
-    }
 
     return and(...conditions) as SQL;
   }

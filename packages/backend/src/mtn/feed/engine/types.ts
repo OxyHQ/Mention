@@ -15,6 +15,7 @@ import type { PostRecord } from '../../../db/posts/postRecord';
 import type { OxyClient } from '../../../utils/privacyHelpers';
 import type { CachedUserSummary } from '../../../services/accounts/userSummaryCache';
 import type { VideoDurationBand } from '../../../services/watch/videoSignals';
+import type { VideoFeedOrientation } from '../../../utils/feedQueryBuilder';
 
 /**
  * A candidate post as returned by a source, before hydration.
@@ -146,7 +147,7 @@ export interface FeedEngineContext extends FeedContext {
    * Applied by {@link FeedQueryBuilder.buildVideosQuery} — reads persisted media fields only.
    */
   videoFilters?: {
-    orientation?: 'portrait' | 'landscape' | 'square' | 'all';
+    orientation?: VideoFeedOrientation;
     minDurationSec?: number;
     /** Readable Watch anchor; the contextual shelf does not paginate. */
     relatedTo?: string;

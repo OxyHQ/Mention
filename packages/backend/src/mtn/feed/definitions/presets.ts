@@ -326,11 +326,12 @@ export const videosDefinition: FeedDefinition = {
   title: 'Videos',
   mode: 'ranked',
   sources: [enabled('videos', { includeTrending: true }), enabled('videoAffinity')],
-  // The preset set PLUS `portraitBoost`, `dwellTime`, `videoRetention`, and
-  // `videoDurationMatch` for video-specific consumption quality.
+  // The preset set PLUS `dwellTime`, `videoRetention`, and `videoDurationMatch`
+  // for video-specific consumption quality. No `portraitBoost`: each request
+  // reads one orientation's lane (Clips the tall videos, Watch the wide ones),
+  // so a portrait preference has nothing left to order.
   signals: [
     ...buildPresetRankingSignals(),
-    enabled('portraitBoost'),
     enabled('dwellTime'),
     enabled('videoRetention'),
     enabled('videoDurationMatch'),

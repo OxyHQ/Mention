@@ -114,6 +114,10 @@ that carry a video. A channel's videos tab, `author|<oxyUserId>|videos`, takes
 first; another value answers `400`. `popular` and `oldest` page with their own
 cursor, and `sort` is ignored on the other tabs.
 
+The `videos` feed reads one orientation's lane: `&orientation=portrait` (the
+default; Clips) or `&orientation=landscape` (Watch). Another value answers
+`400`; a square video is in neither lane.
+
 Watch requests one page of suggestions with
 `GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<postId>`.
 The anchor must be readable by the requesting viewer. The response omits the

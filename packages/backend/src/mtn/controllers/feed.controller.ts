@@ -62,6 +62,7 @@ import {
 } from '../feed/interstitials/interstitialTelemetry';
 import { FeedResponseBuilder } from '../../utils/FeedResponseBuilder';
 import { queryString } from '../../utils/queryParams';
+import { VIDEO_FEED_ORIENTATIONS } from '../../utils/feedQueryBuilder';
 import { UserPrivacyManager } from '../UserPrivacyManager';
 import { trackFeedInteractions } from '../feed/FeedInteractionTracker';
 import { parseFeedInteractionBatch } from '../feed/interactionTelemetry';
@@ -357,21 +358,21 @@ function parseAuthorVideoSort(
   return sort === 'recent' ? undefined : sort;
 }
 
+/**
+ * The videos feed's `orientation` and `minDuration`. `orientation` is one of the
+ * lanes a surface reads (`portrait`: Clips, `landscape`: Watch); any other value
+ * is `null`, a 400, never a silent fall back to the default lane.
+ */
 function parseVideoFeedFilters(
   descriptor: FeedDescriptor,
   query: AuthRequest['query'],
-): FeedEngineContext['videoFilters'] | undefined {
+): FeedEngineContext['videoFilters'] | undefined | null {
   if (parseFeedDescriptor(descriptor).source !== 'videos') return undefined;
 
-  const orientationRaw =
-    typeof query.orientation === 'string' ? query.orientation.trim().toLowerCase() : '';
-  const orientation =
-    orientationRaw === 'portrait' ||
-    orientationRaw === 'landscape' ||
-    orientationRaw === 'square' ||
-    orientationRaw === 'all'
-      ? orientationRaw
-      : undefined;
+  const orientationParam = queryString(query.orientation);
+  const orientationRaw = orientationParam?.trim().toLowerCase() ?? '';
+  const orientation = VIDEO_FEED_ORIENTATIONS.find((lane) => lane === orientationRaw);
+  if (query.orientation !== undefined && !orientation) return null;
 
   const minDurationRaw =
     typeof query.minDuration === 'string' ? parseInt(query.minDuration, 10) : NaN;
@@ -421,6 +422,10 @@ class MtnFeedController {
         MtnConfig.feed.maxLimit,
       );
       const requestedVideoFilters = parseVideoFeedFilters(descriptor, req.query);
+      if (requestedVideoFilters === null) {
+        reply(400, { success: false, error: 'Invalid orientation: portrait or landscape' });
+        return;
+      }
       const relatedTo = queryString(req.query.relatedTo)?.trim();
       if (
         req.query.relatedTo !== undefined &&

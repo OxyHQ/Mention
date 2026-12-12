@@ -346,6 +346,30 @@ describe('MtnFeedController.getFeed → engine', () => {
     expect(engineRun).not.toHaveBeenCalled();
   });
 
+  it.each(['all', 'square', 'vertical', ''])(
+    'rejects a videos orientation no surface reads: %j',
+    async (orientation) => {
+      const res = makeRes();
+      await mtnFeedController.getFeed(
+        { query: { descriptor: 'videos', orientation } } as never,
+        res as never,
+      );
+      expect(res.statusCode).toBe(400);
+      expect(engineRun).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['portrait', 'landscape', 'LANDSCAPE'])('reads the %s lane', async (orientation) => {
+    const res = makeRes();
+    await mtnFeedController.getFeed(
+      { query: { descriptor: 'videos', orientation } } as never,
+      res as never,
+    );
+    expect(engineRun.mock.calls[0]?.[1]).toMatchObject({
+      videoFilters: { orientation: orientation.toLowerCase() },
+    });
+  });
+
   it.each([
     ['explore', 'mtn:quote-v2:locale-v1:explore-v4:reco-v1'],
     ['media', 'mtn:quote-v2:locale-v1:media-v2:reco-v1'],

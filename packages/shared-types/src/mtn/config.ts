@@ -364,9 +364,10 @@ export const MtnConfig = {
         boost: 1.1,
       },
       /**
-       * PORTRAIT boost for the reels surface — a portrait video fills the screen
-       * the Videos feed is built around, so it is genuinely the better item to
-       * show there.
+       * PORTRAIT boost — a portrait video fills a full-screen reel. No preset
+       * enables it any more: the Videos feed reads one orientation's lane per
+       * request (Clips `portrait`, Watch `landscape`), so there is nothing to
+       * order by orientation; it stays available to custom feeds.
        *
        * A MULTIPLIER, deliberately, where this was once an absolute sort key
        * placed above the score. That key broke the invariant every ranked page
@@ -376,9 +377,6 @@ export const MtnConfig = {
        * (portrait, score) instead, so a landscape video scoring ABOVE the anchor
        * was pushed out of the window and then excluded by the next page's
        * `score < cursor` filter — dropped from every page, permanently.
-       * Unreachable at the default `orientation: 'portrait'`, which filters the
-       * pool to one orientation; reachable the moment a caller passes
-       * `?orientation=all`, which is a documented public parameter.
        *
        * As a multiplier it expresses the same preference without the skip: a
        * portrait video outranks a comparable landscape one, and a markedly

@@ -1405,8 +1405,9 @@ export class FeedEngine {
       // (portrait, score) rather than of score, and the cursor minted below is
       // score-descending — so a landscape video scoring above the page anchor was
       // pushed out of the window and then excluded by every later page's
-      // `score < cursor` filter. The preference now lives in the score itself, as
-      // the `portraitBoost` signal the Videos definition enables.
+      // `score < cursor` filter. Each request now reads one orientation's lane,
+      // so there is no mix to order (`portraitBoost` remains a signal for custom
+      // feeds).
       const sorted = ranked.sort((a, b) => {
         const diff = readCandidateScore(b) - readCandidateScore(a);
         if (Math.abs(diff) < MtnConfig.feed.scoreEpsilon) {
