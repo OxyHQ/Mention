@@ -1,0 +1,26 @@
+// The open explainer's steps, drawn in the app's one explainer dialog (the root's): a file of its own, loaded the first time a mark
+// asks for one, so the steps, their pictures and the trust rules' read stay out of the first page.
+
+/// The explainer in front at its step; its buttons step through it and close it.
+public struct AccountExplainerContent: View {
+  /// Oxy's API as the reader (`MentionSession.oxyClient`): the trust explainer reads the rules that earn reputation with it.
+  let oxy: HTTPClient
+  private let explainers = AccountExplainers.shared
+
+  public var body: some View {
+    switch explainers.shown {
+    case .trust:
+      TrustInfoSteps(
+        step: explainers.step,
+        score: explainers.trustScore,
+        oxy: oxy,
+        onPrimary: { explainers.forward() },
+        onSecondary: { explainers.back() },
+      )
+    case .fediverse:
+      FediverseInfoSteps(step: explainers.step, onPrimary: { explainers.forward() }, onSecondary: { explainers.back() })
+    case .channel:
+      ChannelInfoSteps(step: explainers.step, onPrimary: { explainers.forward() }, onSecondary: { explainers.back() })
+    }
+  }
+}

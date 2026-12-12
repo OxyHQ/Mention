@@ -1,0 +1,91 @@
+// Which explainer of an account's marks is open (`showTrustInfo`, `showFediverseInfo`, `showChannelInfo`): one dialog for the app,
+// whichever mark asked for it, opened from the root by this store. In a file of its own: the root names it, and naming it must not
+// bring the explainers' steps and pictures into the first page's code (they load the first time one opens, `AccountExplainerContent`).
+//
+// Only the account's own pages opt the marks in (the profile's identity, a channel's masthead, the About page's rows): everywhere else
+// a mark sits in a row that is already a tap, and stays a labelled image (`AccountMarks`).
+
+/// The marks that explain themselves: the trust seal, the fediverse mark of a remote account, a channel's megaphone.
+public enum AccountExplainer: String, Equatable {
+  case trust
+  case fediverse
+  case channel
+}
+
+/// Every explainer has three steps.
+public let ACCOUNT_EXPLAINER_STEPS = 3
+
+/// A step's picture, a square (`IllustrationSlot`'s `size={168}`): the placeholder holds its box while the steps load.
+public let EXPLAINER_ART = 168.0
+
+/// The explainer in front, and its step.
+@Observable
+@MainActor
+public final class AccountExplainers {
+  /// The app's one dialog.
+  public static let shared = AccountExplainers()
+
+  /// The explainer drawn; it stays while the dialog closes, so its content does not change under the exit.
+  public private(set) var shown: AccountExplainer = .trust
+  /// The dialog is open.
+  public private(set) var presented: Bool = false
+  /// One was opened in this visit: the dialog draws its content (and loads it) from then on, never at the app's start.
+  public private(set) var requested: Bool = false
+  /// The step in front, from 0.
+  public private(set) var step: Int = 0
+  /// The score of the account whose seal was pressed (`TrustInfoOptions.score`), "this account" on the scale's step.
+  public private(set) var trustScore: Double? = none
+
+  public init() {}
+
+  /// Opens an explainer at its first step (each request mounted a new one in the original).
+  func open(_ explainer: AccountExplainer, score: Double?) {
+    shown = explainer
+    trustScore = score
+    step = 0
+    requested = true
+    presented = true
+  }
+
+  /// The trust seal's explainer (`showTrustInfo({ score })`).
+  public func explainTrust(score: Double?) { open(.trust, score: score) }
+
+  /// The fediverse mark's explainer (`showFediverseInfo()`).
+  public func explainNetwork() { open(.fediverse, score: none) }
+
+  /// A channel's megaphone's explainer (`showChannelInfo()`).
+  public func explainChannel() { open(.channel, score: none) }
+
+  /// The forward button: the next step, or on the last one close.
+  public func forward() {
+    if step < ACCOUNT_EXPLAINER_STEPS - 1 {
+      step = step + 1
+    } else {
+      presented = false
+    }
+  }
+
+  /// The back button: the step before, or on the first one close (Cancel).
+  public func back() {
+    if step == 0 {
+      presented = false
+    } else {
+      step = step - 1
+    }
+  }
+
+  /// Escape, the backdrop or the sheet's drag closed it.
+  public func dismiss() { presented = false }
+}
+
+/// The dialog's accessible name (`label` of each original `Dialog`).
+public func accountExplainerLabel(_ explainer: AccountExplainer) -> String {
+  switch explainer {
+  case .trust:
+    return String(localized: "trust.explainer.title", defaultValue: "Trust badge")
+  case .fediverse:
+    return String(localized: "fediverse.badge.a11yLabel", defaultValue: "About fediverse sharing")
+  case .channel:
+    return String(localized: "channels.explainer.title", defaultValue: "About channels")
+  }
+}

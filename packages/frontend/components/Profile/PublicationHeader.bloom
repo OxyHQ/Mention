@@ -14,6 +14,7 @@
 // publication without following the people who write for it.
 
 import Core
+import Explainers
 
 /// The avatar's edge-to-edge footprint: `ProfileSkeleton` draws the placeholder it replaces, and a skeleton holds the EXACT
 /// box the real content lands in, so the two read this one number.
@@ -118,6 +119,9 @@ public struct PublicationSummary: View {
           kind: user.kind,
           accountCategories: user.accountCategories,
           privacy: design?.privacy,
+          // The account's own page: a channel's megaphone and the seal explain themselves here.
+          onExplainChannel: { AccountExplainers.shared.explainChannel() },
+          onExplainTrust: { AccountExplainers.shared.explainTrust(score: asTrustScore(user.trustScore)) },
         )
         ProfileHeaderControls(
           isOwnProfile: isOwnProfile,

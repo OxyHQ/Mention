@@ -1,0 +1,61 @@
+// The channel explainer (`components/Channels/ChannelInfoDialog.bloom`): the three facts a reader needs, in the order the questions
+// arrive: what following one commits you to, why there is no reply box, and whose words these are. Each names something the reader
+// can see on the page behind the dialog. The megaphone in its tinted circle over each step, the dots, and two equal buttons.
+
+/// The steps' strings, in order (`STEP_KEYS`).
+let CHANNEL_INFO_STEPS: [(String, String)] = [
+  ("channels.explainer.step1.title", "channels.explainer.step1.body"),
+  ("channels.explainer.step2.title", "channels.explainer.step2.body"),
+  ("channels.explainer.step3.title", "channels.explainer.step3.body"),
+]
+
+/// One step of the explainer (`ChannelInfoDialogContent`): the megaphone, the title and body, the dots, and Cancel/Back beside
+/// Next/Got it, each an equal half of the row (the split must not move as the labels change from card to card and language to language).
+public struct ChannelInfoSteps: View {
+  let step: Int
+  let onPrimary: () -> Void
+  let onSecondary: () -> Void
+
+  public var body: some View {
+    let keys = CHANNEL_INFO_STEPS[step]
+    VStack(spacing: .none) {
+      VStack(spacing: .lg) {
+        VStack { Icon(.megaphone).size("40").foregroundStyle(.primary) }
+        .frame(width: "80", height: "80")
+        .background("primary/10")
+        .corner(.full)
+        .align(.center)
+        .justify(.center)
+        Text(String(localized: keys.0)).font(.xl).leading("28px").weight(.bold).textAlign(.center)
+        Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
+      }
+      .align(.center)
+      .padding(.vertical, .lg)
+      ExplainerDots(count: CHANNEL_INFO_STEPS.count, step: step)
+      HStack(alignment: .center, spacing: .md) {
+        Button(
+          step == 0 ? String(localized: "channels.explainer.cancel", defaultValue: "Cancel") : String(
+            localized: "channels.explainer.back",
+            defaultValue: "Back",
+          ),
+        )
+        .style(.plain)
+        .tint(.neutral)
+        .size(.large)
+        .grow()
+        .onPress { onSecondary() }
+        Button(
+          step == CHANNEL_INFO_STEPS.count - 1 ? String(localized: "channels.explainer.done", defaultValue: "Got it") : String(
+            localized: "channels.explainer.next",
+            defaultValue: "Next",
+          ),
+        )
+        .style(.solid)
+        .tint(.accent)
+        .size(.large)
+        .grow()
+        .onPress { onPrimary() }
+      }
+    }
+  }
+}

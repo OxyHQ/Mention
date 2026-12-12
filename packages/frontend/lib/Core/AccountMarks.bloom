@@ -85,9 +85,9 @@ func goldCheckSide(_ px: Int) -> Double {
 private let markTokens = defineTokens({ color: { trust: "#0095F6", goldLight: "#9b6b00", goldDark: "#e5b544" } })
 
 /// The seal at `size` (`TrustSeal`): the verified badge, tinted from the muted tone toward blue as
-/// the score rises (a score of 1 is the muted tone, 100 is `#0095F6`). Not a control: no surface
-/// we draw passes `onExplainTrust`, so it is a labelled image.
-struct TrustSeal: View {
+/// the score rises (a score of 1 is the muted tone, 100 is `#0095F6`): a labelled image, the trust
+/// explainer's samples too. `AccountTrustBadge` makes it a control where a surface opts it in.
+public struct TrustSeal: View {
   let score: Double
   let size: Int
 

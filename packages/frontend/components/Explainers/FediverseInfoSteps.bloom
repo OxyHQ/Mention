@@ -1,6 +1,7 @@
 // The fediverse explainer (`components/Fediverse/FediverseInfoDialogContent.tsx`): three steps (what the fediverse is, how sharing
 // works, staying in control), each with its picture, the dots of where the reader is, and one row of buttons: the way back on the
-// left, the way forward on the right. Bloom's dialog, from the bottom on a narrow window and centred from `md`.
+// left, the way forward on the right. A profile's fediverse mark opens it (`AccountExplainers`), and Settings' Fediverse page with
+// its own dialog, whose last step turns sharing on.
 
 import Illustrations
 
@@ -11,27 +12,48 @@ let FEDIVERSE_INFO_STEPS: [(String, String)] = [
   ("fediverse.sheet.step3.title", "fediverse.sheet.step3.body"),
 ]
 
-/// The illustration's square (`IllustrationSlot`'s `size={168}`).
-let FEDIVERSE_INFO_ART = 168.0
 /// A progress dot (`w-2 h-2`).
-let FEDIVERSE_INFO_DOT = 8.0
+let EXPLAINER_DOT = 8.0
+
+/// The dots of where the reader is (`w-2 h-2 rounded-full`, `bg-primary` on the step in front, `bg-border` on the others), 8
+/// apart and 16 above and under them.
+struct ExplainerDots: View {
+  let count: Int
+  let step: Int
+
+  var body: some View {
+    HStack(spacing: .sm) {
+      for index in 0..<count {
+        ZStack {}
+        .frame(width: EXPLAINER_DOT, height: EXPLAINER_DOT)
+        .background(index == step ? .primary : .border)
+        .corner(.full)
+        .id(index)
+      }
+    }
+    .justify(.center)
+    .align(.center)
+    .padding(.vertical, .lg)
+    .accessibilityHidden(true)
+  }
+}
 
 /// One step of the explainer (`FediverseInfoSteps`): its picture, title and body, the dots, and Back/Cancel beside Next/Got it
 /// (or "Turn on sharing" on the last step when sharing is off, `showEnableCta`).
-struct FediverseInfoSteps: View {
+public struct FediverseInfoSteps: View {
   let step: Int
-  let showEnableCta: Bool
+  var showEnableCta: Bool = false
   let onPrimary: () -> Void
   let onSecondary: () -> Void
 
   func art() -> View {
     switch step {
     case 0:
-      FediverseNetworkIllustration(size: FEDIVERSE_INFO_ART)
+      FediverseNetworkIllustration(size: EXPLAINER_ART)
     case 1:
-      FediverseVisibilityIllustration(size: FEDIVERSE_INFO_ART)
+      FediverseVisibilityIllustration(size: EXPLAINER_ART)
     default:
-      FediverseControlIllustration(size: FEDIVERSE_INFO_ART)
+      FediverseControlIllustration(size: EXPLAINER_ART)
     }
   }
 
@@ -46,28 +68,17 @@ struct FediverseInfoSteps: View {
     return String(localized: "fediverse.sheet.back", defaultValue: "Back")
   }
 
-  var body: some View {
+  public var body: some View {
     let keys = FEDIVERSE_INFO_STEPS[step]
     VStack(spacing: .none) {
       VStack(spacing: .lg) {
         art()
-        Text(String(localized: keys.0)).font(.xl).weight(.bold).textAlign(.center)
+        Text(String(localized: keys.0)).font(.xl).leading("28px").weight(.bold).textAlign(.center)
         Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
       }
       .align(.center)
       .padding(.vertical, .lg)
-      HStack(spacing: .sm) {
-        for index in 0..<FEDIVERSE_INFO_STEPS.count {
-          ZStack {}
-          .frame(width: FEDIVERSE_INFO_DOT, height: FEDIVERSE_INFO_DOT)
-          .background(index == step ? .primary : .border)
-          .corner(.full)
-          .id(index)
-        }
-      }
-      .justify(.center)
-      .align(.center)
-      .padding(.vertical, .lg)
+      ExplainerDots(count: FEDIVERSE_INFO_STEPS.count, step: step)
       // The secondary takes only its label's width and gives way first; the primary, with the longest label, takes the rest.
       HStack(spacing: .md) {
         Button(secondaryLabel()).style(.plain).tint(.neutral).size(.large).shrink(.normal).onPress { onSecondary() }

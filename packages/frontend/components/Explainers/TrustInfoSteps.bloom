@@ -1,0 +1,159 @@
+// The trust explainer (`components/Trust/TrustInfoDialogContent.tsx`): three steps (what the badge means, its scale, what earns
+// reputation), each with its picture, the dots of where the reader is, and one row of buttons. The scale's step draws the badge at four
+// sample percentages and, from a profile, the account's own; the last step lists the rules that earn reputation, read from Oxy.
+
+import Core
+import Illustrations
+import OxyAccountCenter
+
+/// Sample percentages, drawn once each so the grey-to-blue scale of the badge can be seen (`SAMPLE_SCORES`).
+let TRUST_SAMPLE_SCORES: [Int] = [10, 40, 70, 100]
+
+/// Each step's title and paragraphs, in order (`STEPS`).
+let TRUST_INFO_STEPS: [(String, [String])] = [
+  ("trust.explainer.title", ["trust.explainer.meaning", "trust.explainer.notForSale"]),
+  ("profile.about.trustScore", ["trust.explainer.scale", "trust.explainer.noBadge"]),
+  ("trust.explainer.earnTitle", ["trust.explainer.yourScore"]),
+]
+
+/// The rules that EARN reputation, grouped by Oxy's own categories in the server's order (`earningRulesByCategory`).
+public func earningRulesByCategory(_ rules: [TrustRule]) -> [TrustRuleSection] {
+  var order: [String] = []
+  var groups: [String: [TrustRule]] = [:]
+  for rule in rules {
+    if rule.points <= 0 { continue }
+    if let held = groups[rule.category] {
+      groups[rule.category] = held + [rule]
+    } else {
+      order.append(rule.category)
+      groups[rule.category] = [rule]
+    }
+  }
+  return order.map { category in TrustRuleSection(category: category, rules: groups[category] ?? []) }
+}
+
+/// One step of the explainer (`TrustInfoSteps`): its picture and title, on the scale's step the samples and "this account", its
+/// paragraphs, on the last step the earning rules, the dots, and Cancel/Back beside Next/Got it. Its words are Bloom's `Text` as the
+/// original draws them: the body size (13) in the foreground colour, the paragraphs on its 24 lines and the rules on 20.
+public struct TrustInfoSteps: View {
+  let step: Int
+  /// The score (0-100) of the account whose badge was pressed, shown as "this account".
+  var score: Double? = none
+  /// Oxy's API as the reader, for the rules of the last step.
+  let oxy: HTTPClient
+  let onPrimary: () -> Void
+  let onSecondary: () -> Void
+
+  func art() -> View {
+    switch step {
+    case 0:
+      TrustMeaningIllustration(size: EXPLAINER_ART)
+    case 1:
+      TrustLevelsIllustration(size: EXPLAINER_ART)
+    default:
+      TrustEarningIllustration(size: EXPLAINER_ART)
+    }
+  }
+
+  /// The samples, each its badge over its percentage, and the account's own under them.
+  func scale() -> View {
+    VStack(alignment: .center, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        for sample in TRUST_SAMPLE_SCORES {
+          VStack(alignment: .center, spacing: .xs) {
+            TrustSeal(score: Double(sample), size: 22)
+            Text("\(sample)%").font(.body2)
+          }
+          .id(sample)
+        }
+      }
+      if let own = score {
+        if own > 0.0 {
+          Text(
+            String(
+              localized: "trust.explainer.thisAccount",
+              args: ["score": "\(Int(own))"],
+              defaultValue: "This account has earned {score}% trust.",
+            ),
+          )
+          .font(.body2)
+          .weight(.semibold)
+          .textAlign(.center)
+        }
+      }
+    }
+  }
+
+  public var body: some View {
+    let keys = TRUST_INFO_STEPS[step]
+    let isFirstStep = step == 0
+    let isLastStep = step == TRUST_INFO_STEPS.count - 1
+    VStack(spacing: .none) {
+      VStack(spacing: .lg) {
+        art()
+        Text(String(localized: keys.0)).font(.title2).weight(.semibold).textAlign(.center)
+        if step == 1 { scale() }
+        for key in keys.1 {
+          Text(String(localized: key)).font(.body2).leading("24px").textAlign(.center).id(key)
+        }
+      }
+      .align(.center)
+      .padding(.vertical, .lg)
+      if isLastStep { TrustEarningRules(oxy: oxy) }
+      ExplainerDots(count: TRUST_INFO_STEPS.count, step: step)
+      HStack(spacing: .md) {
+        Button(isFirstStep ? String.common(.cancel) : String.common(.back))
+        .style(.plain)
+        .tint(.neutral)
+        .size(.large)
+        .shrink(.normal)
+        .onPress { onSecondary() }
+        Button(
+          isLastStep ? String(localized: "trust.explainer.done", defaultValue: "Got it") : String.common(.next),
+        )
+        .style(.solid)
+        .tint(.accent)
+        .size(.large)
+        .grow()
+        .onPress { onPrimary() }
+      }
+      .align(.center)
+    }
+  }
+}
+
+/// What earns reputation (`TrustEarningRules`): each category's name over its rules, each rule's description beside its points. The
+/// numbers live on Oxy and change with its rules, so they are read (`GET /reputation/rules`, the same for everyone), never written
+/// down here (the session's Oxy client); a failed read leaves the section out, the explainer is complete without it.
+struct TrustEarningRules: View {
+  /// Oxy's API as the reader (the session's client, which the root hands down).
+  let oxy: HTTPClient
+  @State private var groups: [TrustRuleSection] = []
+
+  func load() async {
+    let answer = try? await oxy.get("/reputation/rules", as: JSONValue.self)
+    groups = earningRulesByCategory(readTrustRules(answer?.object?["data"] ?? answer))
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      for group in groups {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(String(localized: "trust.rules.categories.\(group.category)", defaultValue: group.category))
+          .font(.body2)
+          .weight(.semibold)
+          for rule in group.rules {
+            HStack(alignment: .top, spacing: .md) {
+              Text(rule.description).font(.body2).leading("20px").grow()
+              Text("+\(rule.points)").font(.body2).weight(.semibold)
+            }
+            .id(rule.actionType)
+          }
+        }
+        .id(group.category)
+      }
+    }
+    .frame(width: .full)
+    .task { await load() }
+  }
+}

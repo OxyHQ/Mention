@@ -8,6 +8,7 @@
 // and the screen redirects them there, carrying the `about` segment across.
 
 import Core
+import Explainers
 
 /// The detail block's height (`DetailSkeleton`'s 180), and the avatar's size on the about page (`ABOUT_AVATAR_SIZE`).
 let PROFILE_DETAIL_BLOCK = 180.0
@@ -272,7 +273,8 @@ struct ProfileAboutContent: View {
         .title(String(localized: "profile.about.details", defaultValue: "Account details"))
       }
       // Trust: the reputation percentage, the same badge as beside the name. Absent at 0: no reputation yet is
-      // not a fact to list.
+      // not a fact to list. The row opens the explainer, the one door to it on this screen (the badge beside the
+      // name stays inert here, like the fediverse mark).
       if let score = trust {
         if score != 0.0 {
           GroupedSection {
@@ -281,6 +283,7 @@ struct ProfileAboutContent: View {
             )
             .leadingView(AccountTrustBadge(score: score, accountId: none, size: 18))
             .value(Int(score).formatted(percent: true))
+            .onPress { AccountExplainers.shared.explainTrust(score: score) }
           }
           .title(String(localized: "profile.about.trust", defaultValue: "Trust"))
         }
@@ -294,8 +297,8 @@ struct ProfileAboutContent: View {
   }
 }
 
-/// The Fediverse section of a federated account: its network, home server, cross-network handle and a link to the
-/// original profile.
+/// The Fediverse section of a federated account: its network, home server, cross-network handle, a link to the
+/// original profile and, for an ActivityPub account, the fediverse explainer.
 struct ProfileAboutFediverse: View {
   let user: ProfileUser
   let network: String
@@ -332,6 +335,14 @@ struct ProfileAboutFediverse: View {
         )
         .leadingView(Icon(.externalLink).size(.md).foreground(.muted))
         .onPress { onOpen(href) }
+      }
+      // The explainer describes ActivityPub's fediverse, so only an ActivityPub account's section offers it.
+      if network == "activitypub" {
+        GroupedSectionItem(
+          String(localized: "fediverse.about.learnMore", defaultValue: "Learn more about the fediverse"),
+        )
+        .leadingView(Icon(.fediverse).size(.md).foreground(.muted))
+        .onPress { AccountExplainers.shared.explainNetwork() }
       }
     }
     .title(String(localized: "fediverse.about.title", defaultValue: "Fediverse"))

@@ -1,0 +1,93 @@
+// The explainers of an account's marks (`AccountExplainers`): which one a mark opens, its steps, and the rules the trust explainer lists.
+
+import Explainers
+import OxyAccountCenter
+
+/// The store as a line: what is shown, at which step, open or not, requested or not, and the score.
+@MainActor
+func explainerState(_ e: AccountExplainers) -> String {
+  "\(e.shown.rawValue) \(e.step) \(e.presented ? "open" : "closed") \(e.requested ? "requested" : "idle") \(e.trustScore.map { "\(Int($0))" } ?? "-")"
+}
+
+@MainActor
+func openingEachMark() -> [String] {
+  let e = AccountExplainers()
+  var states = [explainerState(e)]
+  e.explainTrust(score: 87.0)
+  states.append(explainerState(e))
+  e.explainNetwork()
+  states.append(explainerState(e))
+  e.explainChannel()
+  states.append(explainerState(e))
+  return states
+}
+
+@MainActor
+func steppingThrough() -> [String] {
+  let e = AccountExplainers()
+  e.explainNetwork()
+  var states: [String] = []
+  e.forward()
+  states.append(explainerState(e))
+  e.forward()
+  states.append(explainerState(e))
+  e.back()
+  states.append(explainerState(e))
+  e.forward()
+  e.forward()
+  states.append(explainerState(e))
+  // Opened again, it starts over; back on its first step is Cancel.
+  e.explainChannel()
+  states.append(explainerState(e))
+  e.back()
+  states.append(explainerState(e))
+  return states
+}
+
+test("each mark opens its own explainer at the first step; only the seal carries a score") {
+  #expect(
+    await openingEachMark() == [
+      "trust 0 closed idle -",
+      "trust 0 open requested 87",
+      "fediverse 0 open requested -",
+      "channel 0 open requested -",
+    ],
+  )
+}
+
+test("forward steps through the three steps and closes on the last; back on the first closes; closing keeps what it drew") {
+  #expect(
+    await steppingThrough() == [
+      "fediverse 1 open requested -",
+      "fediverse 2 open requested -",
+      "fediverse 1 open requested -",
+      "fediverse 2 closed requested -",
+      "channel 0 open requested -",
+      "channel 0 closed requested -",
+    ],
+  )
+}
+
+test("each explainer's dialog is named for it") {
+  #expect(accountExplainerLabel(AccountExplainer.trust) == "Trust badge")
+  #expect(accountExplainerLabel(AccountExplainer.fediverse) == "About fediverse sharing")
+  #expect(accountExplainerLabel(AccountExplainer.channel) == "About channels")
+}
+
+test("only the rules that earn reputation are listed, by category in the server's order") {
+  let answer: JSONValue? = try? JSON.parse(
+    """
+    { "rules": [
+      { "actionType": "endorsed", "points": 2, "category": "social", "description": "Endorsed" },
+      { "actionType": "spam", "points": -10, "category": "penalty", "description": "Spam" },
+      { "actionType": "attested", "points": 25, "category": "physical", "description": "Attested" },
+      { "actionType": "followed", "points": 1, "category": "social", "description": "Followed" },
+      { "actionType": "neutral", "points": 0, "category": "other", "description": "Nothing" }
+    ] }
+    """,
+  )
+  let groups = earningRulesByCategory(readTrustRules(answer))
+  #expect(groups.map { $0.category } == ["social", "physical"])
+  #expect(groups[0].rules.map { $0.actionType } == ["endorsed", "followed"])
+  #expect(groups[1].rules.map { $0.points } == [25])
+}
