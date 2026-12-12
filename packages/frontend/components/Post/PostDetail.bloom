@@ -92,6 +92,21 @@ func itemDetail(_ post: HydratedPost, counts: HydratedPost? = none) -> ItemDetai
   return out
 }
 
+/// The counts as drawn now: each one the reader's engagement store holds for post `id` (`PostEngagement`, its counters the post's room
+/// updates too) over the one the post was read with, so a like pressed on the action bar shows in this line at the same moment, as
+/// everywhere else the post is drawn.
+@MainActor
+func itemLiveStats(_ stats: [ItemStat], id: String, store: PostEngagement) -> [ItemStat] {
+  stats.map { s in itemStat(s.key, Double(store.count(id, s.key, shown: s.count))) }
+}
+
+/// The counts under a focal post as drawn now (`itemDetail`'s, over `store`): what PostDetailStats shows for `post`, the post its
+/// actions act on.
+@MainActor
+public func postDetailCounts(_ post: HydratedPost, store: PostEngagement) -> [ItemStat] {
+  itemLiveStats(itemDetail(post).stats, id: post.id, store: store)
+}
+
 /// The block a focal post carries under its action bar (PostDetailStats): the caller's known-likers
 /// row, the timestamp line with the author's restrictions, and the counts. Each line has its own
 /// rule across the row, as the row's own bottom border; the row's bottom padding closes the block.
@@ -136,7 +151,7 @@ struct PostDetailStats: View {
       }
       if !detail.stats.isEmpty {
         HStack(alignment: .center, spacing: .lg) {
-          for stat in detail.stats {
+          for stat in itemLiveStats(detail.stats, id: post.id, store: PostEngagement.shared) {
             // The saves open no list.
             if stat.key == "saves" {
               HStack(alignment: .center, spacing: .xs) {
