@@ -1,6 +1,7 @@
 // A post's title and body (components/Post/PostContentText.tsx, and PostItem.tsx's headline and thread-position chip).
 
 import Core
+import JumboEmoji
 import MentionTypes
 
 /// The chip's text: the place, a space on each side (` 1/3 `), so the fill reaches past the digits.
@@ -39,8 +40,16 @@ func mentionPreview(_ run: LinkRun) -> String? {
   return handle.isEmpty || handle.contains("/") ? none : handle
 }
 
+/// How many emoji a body is when it is drawn large (BloomUI's `jumboEmojiCount`, 1 to 3): one plain run that is only emoji. A link, a
+/// mention, a tag, a cashtag or a "Read more" is a run of its own kind, so a body with one is text.
+public func postJumboEmoji(_ runs: [LinkRun]) -> Int {
+  runs.count == 1 && runs[0].kind == "" ? jumboEmojiCount(runs[0].text) : 0
+}
+
 /// The body, as runs: links, mentions and tags in the primary ink, each opening its own place; the prose between them is inline
 /// Markdown (PostContentText's `InlineMarkdown`: `**strong**`, `*emphasis*`, `~~strike~~`, `` `code` ``), Bloom's own parser and runs.
+/// A body that is only one to three emoji is drawn large (`JumboEmoji`), in feed rows, Post detail, quotes and replies alike, with or
+/// without media.
 struct PostBody: View, Equatable {
   let runs: [LinkRun]
   let onRun: (LinkRun) -> Void
@@ -55,6 +64,35 @@ struct PostBody: View, Equatable {
       localized: "post.threadPosition",
       defaultValue: "Post {index} of {total} in thread",
     )
+    let jumbo = postJumboEmoji(runs)
+    if jumbo > 0 {
+      // The emoji at their own type role, and the thread's chip beside them at its own size.
+      HStack(alignment: .center, spacing: .xs) {
+        JumboEmoji(text: runs[0].text, count: jumbo)
+        if let p = position {
+          Text(itemThreadChip(p)).font("11").foregroundStyle(.muted).background(.surface).corner(.full).label(itemThreadLabel(p, label))
+        }
+      }
+    } else {
+      PostRuns(runs: runs, onRun: onRun, large: large, position: position, label: label)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.runs == b.runs && a.large == b.large && a.position == b.position
+  }
+}
+
+/// The body drawn as text: its runs, then the thread's chip.
+struct PostRuns: View {
+  let runs: [LinkRun]
+  let onRun: (LinkRun) -> Void
+  let large: Bool
+  let position: PostThreadPosition?
+  /// What assistive technology reads for the chip, its place not yet filled in.
+  let label: String
+
+  var body: some View {
     // The chip rides as two runs of its own after the body's: the no-break space, then the place
     // (kind `position`, its `href` what it reads).
     let shown = position.map {
@@ -85,9 +123,5 @@ struct PostBody: View, Equatable {
     // PostContentText's 15/20, or 17/22 on the focal post.
     .font(large ? .lg : .md)
     .leading(large ? "22px" : "20px")
-  }
-
-  static func == (a: Self, b: Self) -> Bool {
-    a.runs == b.runs && a.large == b.large && a.position == b.position
   }
 }
