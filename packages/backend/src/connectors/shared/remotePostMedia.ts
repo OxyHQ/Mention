@@ -24,6 +24,7 @@ import { enqueueFederatedMediaDeletions } from '../../db/federation/mediaDeletio
 import type { PostRecord } from '../../db/posts/postRecord';
 import { loadPostRecord } from '../../db/posts/postRepository';
 import {
+  findPostsShowingRemoteMedia,
   findRemoteMediaOwner,
   postMediaItems,
   type RemoteMediaOwner,
@@ -233,4 +234,29 @@ async function readOriginMedia(owner: RemoteMediaOwner): Promise<OriginMedia> {
   return answer.kind === 'status' && (answer.status === 404 || answer.status === 410)
     ? { kind: 'gone' }
     : { kind: 'unreadable' };
+}
+
+/** Posts copied per cached URL: one URL is almost always one post. */
+const POSTS_PER_CACHED_URL = 5;
+
+/**
+ * Copy the posts that show media the media cache just cached: an item ingestion
+ * could not copy is queued to the cache, and once the cache holds it the post
+ * becomes native from that copy. Never throws; a post left out is copied by the
+ * next pass of `copyRemotePostMedia`.
+ */
+export async function copyPostsShowing(cachedUrls: readonly string[]): Promise<void> {
+  for (const url of cachedUrls) {
+    try {
+      const postIds = await findPostsShowingRemoteMedia(url, POSTS_PER_CACHED_URL);
+      for (const postId of postIds) {
+        const outcome = await copyPostMediaToOxy(postId);
+        if (outcome.kind === 'budget-spent') return;
+      }
+    } catch (error) {
+      logger.warn('[RemoteMedia] could not copy the posts of a cached item', {
+        reason: error instanceof Error ? error.message : 'unknown',
+      });
+    }
+  }
 }

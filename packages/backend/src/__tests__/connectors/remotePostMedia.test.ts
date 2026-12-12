@@ -9,6 +9,7 @@ const deps = vi.hoisted(() => ({
   fetchObject: vi.fn(),
   discard: vi.fn(),
   enrich: vi.fn(),
+  showing: vi.fn(),
 }));
 
 vi.mock('../../db/posts/postRepository', () => ({ loadPostRecord: deps.loadPost }));
@@ -17,6 +18,7 @@ vi.mock('../../db/posts/remotePostMediaRepository', async (importOriginal) => {
   return {
     postMediaItems: actual.postMediaItems,
     findRemoteMediaOwner: deps.owner,
+    findPostsShowingRemoteMedia: deps.showing,
     replaceRemoteMediaWithDurableFile: deps.replace,
     stillOwnedBy: () => async () => true,
   };
@@ -38,7 +40,11 @@ vi.mock('../../connectors/originEngagement/fetch', () => ({
   fetchActivityPubDocument: deps.fetchObject,
 }));
 
-import { copyPostMediaToOxy, freshUrlFor } from '../../connectors/shared/remotePostMedia';
+import {
+  copyPostMediaToOxy,
+  copyPostsShowing,
+  freshUrlFor,
+} from '../../connectors/shared/remotePostMedia';
 
 const NOW = new Date('2026-12-12T00:00:00Z');
 /** `oe` is Meta's expiry in hex Unix seconds: 0x6B0A5173 is 2026-11-28. */
@@ -227,5 +233,36 @@ describe('matching a stored item to the origin’s fresh one', () => {
     expect(
       freshUrlFor('https://x.example/1?sig=a', 0, 2, items('https://x.example/p')),
     ).toBeUndefined();
+  });
+});
+
+describe('copying the posts that show media the cache just cached', () => {
+  it('copies each post from the cache’s copy, and stops at Oxy’s write budget', async () => {
+    const url = 'https://media.example/a.jpg';
+    deps.showing.mockResolvedValue(['post']);
+    deps.loadPost.mockResolvedValue(post([{ id: url, type: 'image' }]));
+    deps.cacheRow.mockResolvedValue({ state: 'cached', oxyFileId: 'cache-file' });
+    deps.persist.mockResolvedValueOnce(file('durable')).mockResolvedValue({
+      ok: false,
+      reason: 'budget-spent',
+      permanent: false,
+      retryAfterMs: 1000,
+    });
+
+    await copyPostsShowing([url, 'https://media.example/b.jpg', 'https://media.example/c.jpg']);
+
+    expect(deps.replace).toHaveBeenCalledWith(
+      'post',
+      url,
+      file('durable').media,
+      expect.any(Function),
+    );
+    // The second URL hit the budget, so the third was never tried.
+    expect(deps.showing).toHaveBeenCalledTimes(2);
+  });
+
+  it('never throws when a lookup fails', async () => {
+    deps.showing.mockRejectedValue(new Error('database down'));
+    await expect(copyPostsShowing(['https://media.example/a.jpg'])).resolves.toBeUndefined();
   });
 });

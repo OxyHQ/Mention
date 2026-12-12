@@ -40,6 +40,7 @@ import {
   isPermanentlyUnavailableOutboxReason,
 } from '../../connectors/activitypub/ActivityPubConnector';
 import { runCacheWorkerOnce } from '../media/mediaCache/cacheWorker';
+import { copyPostsShowing } from '../../connectors/shared/remotePostMedia';
 import { runEvictionOnce } from '../media/mediaCache/evictionJob';
 import { drainFederatedMediaDeletions } from '../media/mediaCache/federatedMediaDeletion';
 import { drainFileReferenceSync } from '../media/oxyFiles/fileReferenceSync';
@@ -1235,6 +1236,9 @@ class FederationJobScheduler {
         logger.warn('[Atproto] Cached video repair sweep failed', repair.reason);
       }
       if (cache.status === 'rejected') throw cache.reason;
+      // What ingestion could not copy, the cache now holds: the posts showing it
+      // become native from that copy.
+      await copyPostsShowing(cache.value);
     } finally {
       this.isMediaCacheWorkerRunning = false;
     }
