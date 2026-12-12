@@ -386,6 +386,8 @@ public struct ProfileScreen: View {
     if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) {
       return
     }
+    // Signed out, a tab is its first page (`readsPastFirstPage`): its end is the sign-up call to action, never a next page.
+    if !fresh && !readsPastFirstPage() { return }
     var held = tabReads.read(filter) ?? ProfileTabRead()
     if held.reading || (!fresh && (held.ended || !held.loaded)) { return }
     held.reading = true
@@ -491,7 +493,7 @@ public struct ProfileScreen: View {
   /// A publication's writers (`useChannelWriters`): the first page, or the next. The read succeeding is what puts the
   /// Writers tab in the strip; a refusal is the server's answer "there is no list here", so it is not retried.
   func readWriters(_ account: ProfileUser, more: Bool = false) async {
-    if writersReading { return }
+    if writersReading || (more && !readsPastFirstPage()) { return }
     writersReading = true
     do {
       let page = try await profileChannelWriters(
@@ -802,6 +804,14 @@ public struct ProfileScreen: View {
     return out
   }
 
+  /// Whether tab `key` has its first page on screen, for the sign-up call to action at its end (`SignedOutListEnd`): a grid tab's posts,
+  /// the writers.
+  func signedOutListShown(_ key: String) -> Bool {
+    if key == "writers" { return !writers.isEmpty }
+    guard profileGridTabs.contains(key), let held = tabReads.read(key) else { return false }
+    return held.loaded && !held.posts.isEmpty
+  }
+
   /// The list's head: the summary under the banner, once the account is read.
   func head() -> View { if let account = user { summary(account) } else { EmptyView() } }
 
@@ -847,6 +857,8 @@ public struct ProfileScreen: View {
       .headerContent(head)
       .stickyIndices([0])
       .onEndReached({ Task { await readPosts() } }, 2)
+      // A signed-out reader's grid or writers end with the sign-up call to action once they are on screen.
+      .footerContent(SignedOutListEnd(shown: signedOutListShown(key)))
       .frame(width: .full)
       .id("list:\(key)")
     } else if load == .notFound {

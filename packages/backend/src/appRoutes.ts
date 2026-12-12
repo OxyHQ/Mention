@@ -1,5 +1,10 @@
 import commerceRoutes from './routes/commerce';
-import { mediaRateLimiter, postWriteRateLimiter } from './middleware/security';
+import {
+  mediaRateLimiter,
+  postWriteRateLimiter,
+  signedOutListRateLimiters,
+} from './middleware/security';
+import { signedOutFirstPage } from './middleware/signedOutFirstPage';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
@@ -94,6 +99,24 @@ import {
 import federationContentRoutes from './connectors/activitypub/routes/ap.routes';
 import federationApiRoutes from './connectors/connectors.routes';
 
+/**
+ * The public mounts whose answers are lists (beyond `/feed`, which carries the same limiters itself):
+ * what a signed-out address reads there is bounded per IP (`signedOutListRateLimiters`).
+ */
+export const SIGNED_OUT_LIST_MOUNTS = [
+  '/search',
+  '/hashtags',
+  '/trending',
+  '/topics',
+  '/feeds',
+  '/recommendations',
+  '/starter-packs',
+  '/profile/connections',
+  '/posts/hashtag',
+  '/posts/topic',
+  '/federation',
+];
+
 export interface AppRoutes {
   health: RequestHandler;
   webTelemetry: RequestHandler;
@@ -148,6 +171,15 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use(createMentionCapabilityEffectIdempotency());
   const mcpEffectIdempotency = createMcpEffectIdempotency();
   publicApi.use(mcpEffectIdempotency);
+  // Signed out, every list is its first page: a cursor is a 401 `signInRequired` and no answer
+  // carries a next page (`middleware/signedOutFirstPage.ts`). Here, after the authentication above
+  // has said who is reading, so it holds for every public list, present and future.
+  publicApi.use(signedOutFirstPage);
+  // The lists that are not feeds hold a signed-out address to the feed's per-IP budgets (the feed
+  // router applies them itself), in production as the feed's are.
+  if (config.runtime.isProduction) {
+    publicApi.use(SIGNED_OUT_LIST_MOUNTS, ...signedOutListRateLimiters);
+  }
   publicApi.get('/plus/features', getMentionPlusFeatures);
   publicApi.get('/plus/billing-country', getPlusBillingCountry);
   publicApi.use('/hashtags', hashtagsRoutes);

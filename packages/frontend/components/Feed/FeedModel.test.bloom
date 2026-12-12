@@ -39,7 +39,7 @@ test("the first page lands: rows, no failure, the skeleton ends") {
 }
 
 test("the next page is appended, and a cursor is never read twice") {
-  let model = FeedModel(feedType: FeedType.forYou)
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { true })
   var asked: [String] = []
   let read: FeedPageRead = { cursor in
     asked.append(cursor ?? "first")
@@ -71,7 +71,7 @@ test("a failed first page is retried, then classified; Try again reads it again"
 }
 
 test("a failed next page keeps the rows and can be asked for again") {
-  let model = FeedModel(feedType: FeedType.forYou)
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { true })
   await model.reload({ _ in testPage(["a"], next: "c1") })
   await model.more({ _ in throw NetworkDown() })
   #expect(model.failure == FeedFailureKind.offline)
@@ -83,7 +83,7 @@ test("a failed next page keeps the rows and can be asked for again") {
 }
 
 test("pages that hold nothing to show are read past, a bounded number of times") {
-  let model = FeedModel(feedType: FeedType.forYou)
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { true })
   var reads = 0
   await model.reload({ cursor in
     reads += 1
@@ -97,7 +97,7 @@ test("pages that hold nothing to show are read past, a bounded number of times")
 }
 
 test("an empty page followed by one with posts stops advancing") {
-  let model = FeedModel(feedType: FeedType.forYou)
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { true })
   var reads = 0
   await model.reload({ cursor in
     reads += 1
@@ -106,6 +106,30 @@ test("an empty page followed by one with posts stops advancing") {
   })
   #expect(reads == 3)
   #expect(rowIds(model) == ["a"])
+}
+
+test("signed out, the first page is the whole feed: no next page is read, whatever the page said") {
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { false })
+  var asked: [String] = []
+  let read: FeedPageRead = { cursor in
+    asked.append(cursor ?? "first")
+    return cursor == none ? testPage(["a"], next: "c1") : testPage(["b"], next: "c2")
+  }
+  await model.reload(read)
+  await model.more(read)
+  await model.more(read)
+  #expect(asked == ["first"])
+  #expect(rowIds(model) == ["a"])
+}
+
+test("signed out, an empty first page is not read past") {
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { false })
+  var reads = 0
+  await model.reload({ cursor in
+    reads += 1
+    return FeedPageContent(next: "c\(reads)")
+  })
+  #expect(reads == 1)
 }
 
 test("a refresh keeps the rows and replaces them when it lands") {

@@ -1,0 +1,24 @@
+// Signed out, every list is its first page (owner rule, 2026-12-12): no list reads a next page for a reader with no session, and a list
+// whose first page is on screen ends with the sign-up call to action (`SignedOutListEnd`).
+
+import Session
+
+test("a list's end is the sign-up call to action only for a signed-out reader with the first page on screen") {
+  #expect(signedOutListEndShows(shown: true, signedIn: false, resolving: false))
+  // Signed in: the list pages on, its end is its own.
+  #expect(!signedOutListEndShows(shown: true, signedIn: true, resolving: false))
+  // The session is still being restored: nothing yet, never a flash of the invitation.
+  #expect(!signedOutListEndShows(shown: true, signedIn: false, resolving: true))
+  // The first page is not on screen (loading, empty, failed): its own state, not the invitation.
+  #expect(!signedOutListEndShows(shown: false, signedIn: false, resolving: false))
+}
+
+/// Whether a list may read past its first page, and whether anyone is signed in, as a test with no session has them.
+@MainActor
+func pagingWithNoSession() -> (Bool, Bool) { (readsPastFirstPage(), MentionSession.shared.signedIn) }
+
+test("with no session, no list reads past its first page") {
+  let (pages, signedIn) = await pagingWithNoSession()
+  #expect(!signedIn)
+  #expect(!pages)
+}

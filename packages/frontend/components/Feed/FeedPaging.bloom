@@ -23,11 +23,12 @@ public func feedShowsCaughtUp(_ descriptor: String) -> Bool {
   return FEED_CAUGHT_UP_SOURCES.contains(source)
 }
 
-/// Whether reaching the end of the list requests the next page by itself (`canAutoLoadFeed`): there
+/// Whether reaching the end of the list requests the next page by itself (`canAutoLoadFeed`): the
+/// reader is signed in (signed out every list is its first page, ended by `SignedOutListEnd`), there
 /// is one, nothing is being read, and the feed does not load on request (a minor's, oxy ADR 0068,
 /// where the footer's "Load more" is how the next page is asked for).
-public func feedCanAutoLoad(hasMore: Bool, loading: Bool, loadsOnRequest: Bool) -> Bool {
-  !loadsOnRequest && hasMore && !loading
+public func feedCanAutoLoad(hasMore: Bool, loading: Bool, loadsOnRequest: Bool, signedIn: Bool) -> Bool {
+  signedIn && !loadsOnRequest && hasMore && !loading
 }
 
 /// Pages read on the reader's behalf before an empty list is left as it is

@@ -190,6 +190,8 @@ public struct ConnectionsScreen: View {
     guard let a = read ?? account else { return }
     let which = list ?? active()
     if which != .followers && which != .following { return }
+    // Signed out, a list is its first page (`readsPastFirstPage`): its end is the sign-up call to action, never a next page.
+    if !fresh && !readsPastFirstPage() { return }
     var held = reads.read(which) ?? ConnectionRead()
     if held.reading || (!fresh && (held.ended || !held.loaded)) { return }
     held.reading = true
@@ -301,6 +303,8 @@ public struct ConnectionsScreen: View {
       )
       .stickyIndices([0])
       .onEndReached({ Task { await readPage() } }, 2)
+      // A signed-out reader's list ends with the sign-up call to action once its people are on screen.
+      .footerContent(SignedOutListEnd(shown: !(reads.read(which)?.people.isEmpty ?? true)))
       .frame(width: .full)
       .id("connections:\(key)")
     }

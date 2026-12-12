@@ -398,6 +398,8 @@ public struct SearchScreen: View {
   func loadMore() async {
     if activeTab == "all" || committed.isEmpty || loadingMore || loading { return }
     if nextPage == none && nextCursor == none { return }
+    // Signed out, results are their first page (`readsPastFirstPage`): their end is the sign-up call to action.
+    if !readsPastFirstPage() { return }
     loadingMore = true
     do {
       let more = try await fetchPage(committed, tab: activeTab, page: nextPage, cursor: nextCursor)
@@ -1139,7 +1141,12 @@ public struct SearchScreen: View {
     .stickyIndices([1])
     .onEndReached({ Task { await loadMore() } }, 0.5)
     .footerContent(
-      VStack { if loadingMore { ListSkeleton(count: 2) } }.padding(.bottom, "64"),
+      VStack {
+        if loadingMore { ListSkeleton(count: 2) }
+        // A signed-out reader's results end with the sign-up call to action.
+        SignedOutListEnd(shown: !committed.isEmpty && !loading && !failed && hasResults())
+      }
+      .padding(.bottom, "64"),
     )
     // Its head (`PageHead.bloom`): the original's `seo.search` title and description, `noindex`.
     .documentTitle(searchPageHead().title)

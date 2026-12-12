@@ -114,7 +114,8 @@ public struct FeedMarketplaceScreen: View {
 
   /// The next page, near the end of the list, while there is more.
   func readMore() async {
-    if loading || loadingMore || feeds.count >= total { return }
+    // Signed out, the marketplace is its first page (`readsPastFirstPage`): its end is the sign-up call to action.
+    if loading || loadingMore || feeds.count >= total || !readsPastFirstPage() { return }
     loadingMore = true
     if let next = await marketplacePage(client, pageQuery(page + 1)) {
       feeds = feeds + next.feeds
@@ -227,6 +228,8 @@ public struct FeedMarketplaceScreen: View {
             }
             .padding(.all, .lg)
           }
+          // A signed-out reader's feeds end with the sign-up call to action.
+          SignedOutListEnd(shown: !loading && !feeds.isEmpty)
         }
       }
       .padding(.bottom, .xl)

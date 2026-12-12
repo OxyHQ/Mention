@@ -283,6 +283,7 @@ public struct PostScreen: View {
             hasMore: model.hasMore,
             loading: model.loading,
             loadsOnRequest: false,
+            signedIn: readsPastFirstPage(),
           ) ? loadMore : none,
           header: thread(shown),
           empty: FeedEmptyState(
@@ -299,7 +300,7 @@ public struct PostScreen: View {
               loading: model.loading,
               failed: model.failure != none,
               descriptor: "replies",
-              signedIn: false,
+              signedIn: MentionSession.shared.signedIn,
             ),
             onLoadMore: loadMore,
           ),

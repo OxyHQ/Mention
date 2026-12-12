@@ -650,6 +650,20 @@ challenge.
 - Pagination and error bodies are endpoint-specific; do not assume one global
   envelope.
 - Feed and search cursors are opaque and must be returned unchanged.
+- Signed out, every list is its first page (owner rule, 2026-12-12;
+  `middleware/signedOutFirstPage.ts`, mounted once on the public API). A GET
+  without a session that asks for a later page (`cursor` or any `…Cursor`,
+  `offset` past 0, `page` past 1) is `401 { success: false, error:
+  "signInRequired" }`, never data. Every other signed-out answer has
+  `nextCursor` and `nextOffset` null, `hasMore` false and `totalPages` at most 1
+  (at the top, in `data` and in `pagination`); the items and every other field,
+  a single post's and a profile header's included, are unchanged. A session, an
+  MCP token or a capability token acting for an account pages as before. The
+  app ends a signed-out list with the sign-up call to action. Outside `/feed`,
+  whose router carries them already, the list mounts (`SIGNED_OUT_LIST_MOUNTS`)
+  hold a signed-out address to the feed's per-IP budgets (10 a second, 50 a
+  minute, production). ActivityPub collections and the server-rendered pages
+  are not on this router and are unchanged.
 - API rate limiting excludes the apex browser asset plane.
 - Structured request logs include a request ID, normalized route template,
   duration, and result without secrets or private payloads.

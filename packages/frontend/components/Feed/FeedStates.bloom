@@ -7,6 +7,7 @@
 
 import Illustrations
 import MentionTypes
+import Session
 
 /// The skeleton row's measures (`FeedSkeleton`): the avatar (`POST_ITEM_SPACING.AVATAR_SIZE`), a line's
 /// height, an action dot.
@@ -211,6 +212,8 @@ public enum FeedFooterKind: Equatable {
   case offer
   /// A home timeline read to its end: "You're all caught up."
   case caughtUp
+  /// A signed-out reader's list, its one page read: the sign-up call to action (`SignedOutListEnd`).
+  case signUp
 }
 
 /// Which footer a feed draws (`useFeedCore`): `rowCount` is what is presented; the error is reported
@@ -225,6 +228,8 @@ public func feedFooterKind(
   loadsOnRequest: Bool = false,
 ) -> FeedFooterKind {
   let hasRows = rowCount > 0
+  // Signed out, the first page is the whole list (the server sends no next one): its end invites to sign up, never a next page's skeleton.
+  if !signedIn { return hasRows && !loading ? .signUp : .empty }
   if loading && hasRows { return .loading }
   if failed && hasRows && hasMore { return .retry }
   if loadsOnRequest && hasRows && hasMore && !loading { return .offer }
@@ -263,6 +268,8 @@ public struct FeedFooter: View {
       .frame(width: .full)
       .padding(.vertical, .xxl)
       .padding(.horizontal, .xl)
+    case .signUp:
+      SignedOutListEnd()
     case .empty:
       VStack(spacing: .none) {}
     }

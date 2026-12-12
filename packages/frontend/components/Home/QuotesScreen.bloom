@@ -4,6 +4,7 @@
 import Feed
 import Post
 import Profile
+import Session
 import MentionTypes
 
 public struct QuotesScreen: View {
@@ -34,6 +35,7 @@ public struct QuotesScreen: View {
         hasMore: model.hasMore,
         loading: model.loading,
         loadsOnRequest: false,
+        signedIn: readsPastFirstPage(),
       ) ? loadMore : none,
       empty: FeedEmptyState(
         loading: model.loading,
@@ -48,7 +50,7 @@ public struct QuotesScreen: View {
           loading: model.loading,
           failed: model.failure != none,
           descriptor: "quotes",
-          signedIn: false,
+          signedIn: MentionSession.shared.signedIn,
         ),
         onLoadMore: loadMore,
       ),
