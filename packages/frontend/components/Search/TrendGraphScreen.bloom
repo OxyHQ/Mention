@@ -71,7 +71,7 @@ public struct TrendGraphScreen: View {
       rank: none,
       recId: none,
     )
-    onOpen(.topic(name: term))
+    onOpen(trendTermLink(term))
   }
 
   /// One term: its name first, the measurement trailing.

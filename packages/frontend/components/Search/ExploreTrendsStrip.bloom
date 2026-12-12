@@ -53,7 +53,7 @@ public struct ExploreTrendsStrip: View {
       rank: position,
       recId: trend.recId,
     )
-    onOpen(.topic(name: trend.text))
+    onOpen(trendTermLink(trend.text))
   }
 
   /// The rows (or, while it reads, their skeleton: the same five rows and "Show more"'s pill, so what is under it stays put)

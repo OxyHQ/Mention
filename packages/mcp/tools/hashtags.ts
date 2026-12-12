@@ -5,13 +5,14 @@ import { formatFeed } from '../lib/formatters.js';
 import type { MentionToolRegistrar } from '../lib/tool-registry.js';
 
 /**
- * One trend as a person reads it: its name, whether it's a hashtag or a topic,
+ * One trend as a person reads it: its name, whether it's a hashtag, a cashtag or a topic,
  * and how many posts and people carry it. The ranking score is internal and
  * meaningless outside the ranker, so it is not shown.
  */
 export function formatTrend(h: Record<string, unknown>, i: number): string {
   const raw = String(h.displayName || h.name || h.hashtag || h.tag || h.label || 'unknown');
-  const isHashtag = h.type === 'hashtag' || raw.startsWith('#');
+  const isCashtag = h.type === 'cashtag';
+  const isHashtag = !isCashtag && (h.type === 'hashtag' || raw.startsWith('#'));
   const name = isHashtag ? `#${raw.replace(/^#/, '')}` : raw;
   const posts =
     typeof h.volume === 'number'
@@ -33,7 +34,8 @@ export function formatTrend(h: Record<string, unknown>, i: number): string {
       ? ` · ${(h.languages as string[]).join(', ')}`
       : '';
   const about = typeof h.description === 'string' && h.description ? ` — ${h.description}` : '';
-  return `${i + 1}. ${name} (${isHashtag ? 'hashtag' : 'topic'}${size ? `, ${size}` : ''}${langs})${about}`;
+  const kind = isCashtag ? 'cashtag' : isHashtag ? 'hashtag' : 'topic';
+  return `${i + 1}. ${name} (${kind}${size ? `, ${size}` : ''}${langs})${about}`;
 }
 
 export function registerHashtagsTools(server: MentionToolRegistrar): void {

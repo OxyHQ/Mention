@@ -3542,6 +3542,9 @@
       "video-games": "Gim Video",
       "science": "Sains",
       "other": ""
+    },
+    "cashtag": {
+      "change24h": "{{change}} dalam 24 jam"
     }
   },
   "transparency": {

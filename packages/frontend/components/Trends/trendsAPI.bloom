@@ -103,15 +103,28 @@ public func trendPersonHandle(_ trend: Trend) -> String? {
   return normalizedUserHandle(account)
 }
 
-/// A trend's address on the web (`buildTrendUrl`): the person's profile, else the term's feed.
+/// The registry symbol a cashtag trend is (`$fair`: FairCoin), none for any other trend.
+public func trendCashtag(_ trend: Trend) -> CashtagSymbol? {
+  trend.type == .cashtag ? cashtagTrendSymbol(trend.text) : none
+}
+
+/// Where a cashtag trend opens: its symbol's page (`/search/%24FAIR`), none for any other trend.
+public func trendCashtagPath(_ trend: Trend) -> String? {
+  trendCashtag(trend).map { cashtagSearchPath($0) }
+}
+
+/// A trend's address on the web (`buildTrendUrl`): the person's profile, a cashtag's page, else the term's feed.
 public func trendURL(_ trend: Trend) -> String {
   if let handle = trendPersonHandle(trend) { return "\(mentionWebBase)/@\(handle)" }
+  if let path = trendCashtagPath(trend) { return "\(mentionWebBase)\(path)" }
   return "\(mentionWebBase)/t/\(percentEncoded(trend.text))"
 }
 
-/// The name a trend is shared by (`useTrendItemMenu`'s `trendName`): a person by name, a hashtag with its `#`, else its term.
+/// The name a trend is shared by (`useTrendItemMenu`'s `trendName`): a person by name, a cashtag by its symbol (`$FAIR`), a hashtag
+/// with its `#`, else its term.
 public func trendShareName(_ trend: Trend) -> String {
   if trend.type == .person { return trend.displayName }
+  if let symbol = trendCashtag(trend) { return "$\(symbol.symbol)" }
   if trend.type == .hashtag {
     var tag = trend.hashtag.isEmpty ? trend.text : trend.hashtag
     while tag.hasPrefix("#") { tag = String(tag.dropFirst()) }

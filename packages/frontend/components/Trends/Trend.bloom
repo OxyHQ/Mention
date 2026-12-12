@@ -33,6 +33,8 @@ public enum TrendType: String, Codable, Equatable {
   case entity
   /// An account many people are mentioning: the trend's `text` is its Oxy account id.
   case person
+  /// A symbol of the cashtag registry: the trend's `text` is its term (`$fair`), which every spelling of it counts as.
+  case cashtag
 }
 
 /// One trend (`interfaces/Trend.ts`).

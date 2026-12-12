@@ -8,6 +8,8 @@
 // flat. The arrow and the chart are alternatives, never both.
 
 import Core
+// A cashtag's market line (its price and 24 h change, live) loads when a market symbol's trend is first drawn, never with a first load.
+import lazy { TrendMarketLine } from "./TrendMarket"
 
 /// The sparkline's box (50 × 24) and a face's side (18, what the server stores per trend).
 private let trendSizes = defineTokens(
@@ -32,6 +34,17 @@ public struct TrendFace {
 /// big it is, in DISTINCT AUTHORS when known ("312 people" is a stronger claim than "312 posts").
 /// A person is not filed in a category: how many people mention them is what says something.
 public func trendLabel(_ trend: Trend) -> String {
+  // A cashtag says what its symbol is called and how many posts write it (`FairCoin · 120 posts`).
+  if let symbol = trendCashtag(trend) {
+    if trend.volume <= 0 { return symbol.name }
+    let posts = String(
+      localized: "trend.postCount",
+      count: Int(trend.volume),
+      args: ["formatted": trend.volume.compact(rounding: .towardZero, locale: "en")],
+      defaultValue: "{formatted} posts",
+    )
+    return "\(symbol.name) · \(posts)"
+  }
   if trend.type == .person {
     let people = trend.authorCount ?? 0
     return people > 0 ? String(
@@ -114,7 +127,8 @@ public struct TrendItemRow: View {
         uri: avatarImageURL(actor.avatar),
       )
     } : []
-    let title = trend.displayName.isEmpty ? trend.text : trend.displayName
+    let cashtag = trendCashtag(trend)
+    let title = cashtag.map { "$\($0.symbol)" } ?? (trend.displayName.isEmpty ? trend.text : trend.displayName)
     // The text block's gaps, as the TS row's margins between its lines: the label row and the title 2, the handle 2 under a large title, the description 4 (2 small), the faces 6.
     let text = VStack(spacing: .xsPlus) {
       VStack(spacing: isLarge ? .xs : .xxs) {
@@ -125,13 +139,30 @@ public struct TrendItemRow: View {
           }
           .align(.center)
           VStack(spacing: isLarge ? .xxs : .none) {
-            // Wraps to a second line rather than cutting a long name mid-word in the narrow rail; two
-            // lines is the cap.
-            Text(title).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(2)
+            if let cashtag {
+              // A cashtag is drawn through the registry: its icon in the `$`'s place (`⊜FAIR`).
+              HStack(spacing: .xxs) {
+                if let glyph = cashtag.icon {
+                  Icon(glyph).size(isLarge ? .md : .sm).foreground(.foreground)
+                  Text(cashtag.symbol).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(1)
+                } else {
+                  Text(cashtagMark(cashtag)).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(1)
+                }
+              }
+              .align(.center)
+            } else {
+              // Wraps to a second line rather than cutting a long name mid-word in the narrow rail; two
+              // lines is the cap.
+              Text(title).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(2)
+            }
             if let personHandle {
               Text("@\(personHandle)").font(isLarge ? .sm : .xs).foreground(.muted).lines(1)
             }
           }
+        }
+        // A symbol whose market Mention serves shows its price and 24 h change; any other cashtag, its counts only.
+        if let cashtag, cashtag.market {
+          Deferred { TrendMarketLine(large: isLarge) } placeholder: { TrendMarketSkeleton(large: isLarge) }
         }
         if !trend.description.isEmpty {
           Text(trend.description).font(isLarge ? .sm : .xs).foreground(.muted).lines(isLarge ? 2 : 1)
@@ -220,3 +251,15 @@ public struct TrendItemRowSkeleton: View {
     if showBorder { row.border(.border, "0.5", .bottom) } else { row }
   }
 }
+
+/// A cashtag's market line (`TrendMarketLine`) while it loads or before its first read: one text line as tall as the line it stands for.
+public struct TrendMarketSkeleton: View {
+  var large: Bool = false
+
+  var body: some View {
+    SkeletonGroup { Skeleton("text").frame(width: trendMarketTokens.space.line).font(large ? .sm : .xs) }
+  }
+}
+
+/// The skeleton line's width: about a price and its change.
+private let trendMarketTokens = defineTokens({ space: { line: 96 } })

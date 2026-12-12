@@ -3542,6 +3542,9 @@
       "video-games": "Video oyunları",
       "science": "Bilim",
       "other": ""
+    },
+    "cashtag": {
+      "change24h": "24 saatte {{change}}"
     }
   },
   "transparency": {

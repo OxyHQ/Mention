@@ -160,6 +160,11 @@ public struct FeedsScreen: View {
       rank: rank,
       recId: trend.recId,
     )
+    // A cashtag opens its symbol's page, as it does everywhere.
+    if let path = trendCashtagPath(trend) {
+      onOpen(.place(path: path))
+      return
+    }
     openDescriptor("trend|\(trend.text)")
   }
 

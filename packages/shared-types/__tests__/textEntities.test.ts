@@ -243,6 +243,27 @@ describe('cashtag', () => {
   it('does not open on a $ inside a word', () => {
     expect(kinds('US$5')).toEqual([]);
   });
+
+  it("reads a registry symbol written with its sign (⊜FAIR) as that symbol's cashtag", () => {
+    const found = scanTextEntities('Paid in ⊜FAIR, not $FAIR');
+    expect(found.map((entity) => [entity.kind, entity.raw, entity.value])).toEqual([
+      ['cashtag', '⊜FAIR', 'FAIR'],
+      ['cashtag', '$FAIR', 'FAIR'],
+    ]);
+  });
+
+  it('opens no cashtag on a sign before another symbol, inside a word or before a longer word', () => {
+    expect(kinds('⊜AAPL a⊜FAIR ⊜FAIRX')).toEqual([]);
+  });
+
+  it('stores ⊜FAIR as the FAIR cashtag facet, as $FAIR is', () => {
+    expect(toStoredFacets('⊜FAIR up')).toEqual([
+      { type: 'cashtag', start: 0, end: 5, tag: 'FAIR' },
+    ]);
+    expect(toPostText('⊜FAIR up').facets).toEqual([
+      { type: 'cashtag', start: 0, end: 5, tag: 'FAIR' },
+    ]);
+  });
 });
 
 // --- bare handles -----------------------------------------------------------

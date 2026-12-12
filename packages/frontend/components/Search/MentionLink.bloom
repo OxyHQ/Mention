@@ -2,6 +2,8 @@
 // shows them maps each link to its own route (the native app's `Route`, the web's address through
 // `mentionLinkPath`), so the one source runs on React, the DOM and Android alike.
 
+import Core
+
 /// A place Search or Explore opens.
 public enum MentionLink: Equatable {
   /// A person's profile by handle (`user` or `user@domain`); a local channel opens its channel page.
@@ -29,6 +31,12 @@ public enum MentionLink: Equatable {
   case place(path: String)
 }
 
+/// Where a trend's term opens (`/t/<term>`), or, for a registry cashtag's term (`$fair`), its symbol's page (`/search/%24FAIR`).
+public func trendTermLink(_ term: String) -> MentionLink {
+  if let symbol = cashtagTrendSymbol(term) { return .place(path: cashtagSearchPath(symbol)) }
+  return .topic(name: term)
+}
+
 /// The web's address of `link`: what a web host pushes (a new entry, an Explore tab's included: the screen stays while its tab
 /// changes), and the same place on mention.org.
 public func mentionLinkPath(_ link: MentionLink) -> String {
@@ -38,6 +46,8 @@ public func mentionLinkPath(_ link: MentionLink) -> String {
   case let .topic(name):
     return "/t/\(percentEncoded(name))"
   case let .hashtag(tag):
+    // A tag that spells a registry cashtag (`#FairCoin`) opens the cashtag's page.
+    if let symbol = cashtagForHashtag(tag) { return cashtagSearchPath(symbol) }
     return "/hashtag/\(percentEncoded(tag))"
   case let .feed(id):
     return "/feeds/\(percentEncoded(id))"

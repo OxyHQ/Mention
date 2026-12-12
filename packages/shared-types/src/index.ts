@@ -49,6 +49,9 @@ export * from './feed';
 export * from './topicContext';
 export * from './faircoin';
 
+// The cashtag registry: the symbols a `$TAG` names and every spelling of each
+export * from './cashtags';
+
 // Language tags for multilingual post content (BCP-47 content tags, base-subtag matching)
 export * from './language';
 

@@ -1,0 +1,14 @@
+// Where a trend's term opens: its topic page, or a registry cashtag's page.
+
+import Search
+
+test("a cashtag's term opens its symbol's page; any other term its topic") {
+  #expect(trendTermLink("$fair") == MentionLink.place(path: "/search/%24FAIR"))
+  #expect(trendTermLink("solar power") == MentionLink.topic(name: "solar power"))
+  #expect(mentionLinkPath(trendTermLink("$fair")) == "/search/%24FAIR")
+}
+
+test("a hashtag that spells a cashtag opens the cashtag's page; any other its own") {
+  #expect(mentionLinkPath(MentionLink.hashtag(tag: "FairCoin")) == "/search/%24FAIR")
+  #expect(mentionLinkPath(MentionLink.hashtag(tag: "bloom")) == "/hashtag/bloom")
+}

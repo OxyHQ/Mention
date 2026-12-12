@@ -159,7 +159,7 @@ struct RootLayout: View {
     if href(route) != pathname { push(route) }
   }
 
-  /// The right rail's presses: a person's profile, a topic, an Explore tab; the places with no screen yet open on mention.org.
+  /// The right rail's presses: a person's profile, a topic, an Explore tab, a place by its path; the places with no screen yet open on mention.org.
   func open(_ link: MentionLink) {
     switch link {
     case let .profile(handle):
@@ -171,9 +171,12 @@ struct RootLayout: View {
     case let .topic(name):
       push(Route.t(name: name))
     case let .hashtag(tag):
-      push(Route.hashtag(tag: tag))
+      push(href: mentionLinkPath(.hashtag(tag: tag)))
     case .trendGraph:
       push(Route.trendGraph)
+    case let .place(path):
+      // A place the rail names by its path: a cashtag's page (`/search/%24FAIR`), a live room.
+      push(href: path)
     default:
       break
     }

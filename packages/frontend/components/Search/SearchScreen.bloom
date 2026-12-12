@@ -311,7 +311,7 @@ public struct SearchScreen: View {
       rank: position,
       recId: trend.recId,
     )
-    onOpen(.topic(name: trend.text))
+    onOpen(trendTermLink(trend.text))
   }
 
   func openPerson(_ profile: ProfileCardData) {

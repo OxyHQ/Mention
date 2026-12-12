@@ -195,7 +195,7 @@ func linkURL(_ chars: [Character], _ at: Int) -> LinkMatch? {
   return LinkMatch(end: found.consumed, runs: runs)
 }
 
-/// A tag, a cashtag or a two-part handle whose sigil is at `at`.
+/// A tag, a cashtag (`$FAIR`, or a symbol's sign, `⊜FAIR`) or a two-part handle whose sigil is at `at`.
 func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
   let n = chars.count
   if at >= n { return none }
@@ -206,8 +206,9 @@ func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
     var end = at + 2
     while end < n && linkContinues(chars[end]) { end = end + 1 }
     let tag = linkSpan(chars, at + 1, end)
-    let run = LinkRun(text: "#\(tag)", kind: "route", href: "/hashtag/\(percentEncoded(tag))")
-    return LinkMatch(end: end, runs: [run])
+    // A tag that spells a registry cashtag (`#FairCoin`, `#FAIR`) opens the cashtag's page, as written.
+    let href = cashtagForHashtag(tag).map { cashtagSearchPath($0) } ?? "/hashtag/\(percentEncoded(tag))"
+    return LinkMatch(end: end, runs: [LinkRun(text: "#\(tag)", kind: "route", href: href)])
   }
   if c == "$" {
     // `$` and one to six capitals, then maybe `.` and one or two (`$BRK.B`).
@@ -225,6 +226,14 @@ func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
     if let sign = cashtagSymbol(tag)?.sign {
       return LinkMatch(end: end, runs: [LinkRun(text: "\(sign)\(tag)", kind: "route", href: run.href, label: run.text)])
     }
+    return LinkMatch(end: end, runs: [run])
+  }
+  // A registry symbol written with its own sign in the `$`'s place (`⊜FAIR`): the same cashtag as `$FAIR`, drawn as written.
+  if let symbol = cashtagSymbols.first(where: { $0.sign == "\(c)" }) {
+    let end = at + 1 + symbol.symbol.characters.count
+    if end > n || linkSpan(chars, at + 1, end) != symbol.symbol { return none }
+    if end < n && linkContinues(chars[end]) { return none }
+    let run = LinkRun(text: cashtagMark(symbol), kind: "route", href: cashtagSearchPath(symbol), label: "$\(symbol.symbol)")
     return LinkMatch(end: end, runs: [run])
   }
   if c == "@" {

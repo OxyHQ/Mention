@@ -21,6 +21,14 @@ and name fragments join a short form to the fuller name it belongs to.
 - A **story** is one batch's coherent group of terms. It is temporal.
 - A **topic** is the stable Oxy registry category. Mention never creates one
   from arbitrary extracted prose.
+- A **cashtag** is a symbol of the cashtag registry (`CASHTAG_REGISTRY`,
+  `packages/shared-types/src/cashtags.ts`). Every alias it lists (`$FAIR`,
+  `⊜FAIR`, `#FAIR`, `#FairCoin` and the word `FairCoin`, any case, on word
+  boundaries) is extracted as its one term, `$fair`, and none of them counts as a
+  term or hashtag of its own. It is measured like a hashtag (windows, ranking,
+  per-author cap, a hashtag's author floor), never merged into a story, and stored
+  as type `cashtag`, named by its symbol (`$FAIR`). The app draws it through the
+  registry and opens it at `/search/$FAIR`.
 
 Language and region are independent. A Spanish post does not imply Spain, and a
 US author does not imply that a post is about the United States. Material

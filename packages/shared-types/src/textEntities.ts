@@ -47,6 +47,7 @@
  */
 
 import type * as ClarityLinks from '@clarity.surf/sdk/links' with { 'resolution-mode': 'import' };
+import { cashtagForSigned, signedCashtagSource } from './cashtags';
 import { HASHTAG_BODY_SOURCE, HASHTAG_BOUNDARY_SOURCE } from './hashtags';
 import type { PostTextFacet } from './post';
 import {
@@ -114,7 +115,7 @@ export interface TextEntity {
    *  - `mentionDisplay`     a username, `handle@instance`, or source HTTP(S) URL
    *  - `bareHandle`         the handle without its `@`
    *  - `hashtag`            the tag without its `#`
-   *  - `cashtag`            the symbol without its `$`
+   *  - `cashtag`            the symbol without its `$` (or its sign, `⊜FAIR`)
    */
   value: string;
   /** The visible label. `mentionDisplay` only; `undefined` for every other kind. */
@@ -239,7 +240,13 @@ const HANDLE_BODY_SOURCE = `[${UNICODE_LETTER_RANGES}${UNICODE_NUMBER_RANGES}${U
 function sigilSource(kinds: ReadonlySet<TextEntityKind>): string {
   const alternatives: string[] = [];
   if (kinds.has('hashtag')) alternatives.push(`#(?<hashtag>${HASHTAG_BODY_SOURCE})`);
-  if (kinds.has('cashtag')) alternatives.push(CASHTAG_SOURCE);
+  if (kinds.has('cashtag')) {
+    alternatives.push(CASHTAG_SOURCE);
+    // A symbol written with its own sign in the `$`'s place (`⊜FAIR`, the registry's): the same
+    // cashtag, so a post that writes it is stored and served as `$FAIR` is.
+    const signed = signedCashtagSource();
+    if (signed) alternatives.push(`(?<signedCashtag>${signed})(?![A-Za-z0-9_])`);
+  }
   // BEFORE `bareHandle`, and that order is the whole thing: both can match at the
   // same index, and the first alternative written wins. Put the bare form first
   // and `@expo@x.com` yields `@expo` — a handle that names a DIFFERENT account,
@@ -524,6 +531,10 @@ function classify(
   }
   if (groups.cashtag !== undefined) {
     return { kind: 'cashtag', raw, start, end, value: groups.cashtag };
+  }
+  if (groups.signedCashtag !== undefined) {
+    const entry = cashtagForSigned(groups.signedCashtag);
+    return entry ? { kind: 'cashtag', raw, start, end, value: entry.symbol } : null;
   }
   return null;
 }

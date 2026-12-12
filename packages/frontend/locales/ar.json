@@ -3714,6 +3714,9 @@
       "video-games": "ألعاب فيديو",
       "science": "علوم",
       "other": ""
+    },
+    "cashtag": {
+      "change24h": "{{change}} خلال 24 ساعة"
     }
   },
   "transparency": {
