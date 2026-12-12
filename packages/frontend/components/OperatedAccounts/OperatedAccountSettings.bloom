@@ -10,6 +10,7 @@ import Illustrations
 import OxyAccountCenter
 import OxyCore
 import OxyHost
+import Profile
 import Routes
 import Session
 import Settings
@@ -78,19 +79,35 @@ struct ChannelProfileLayoutSettings: View {
     read = true
   }
 
+  /// The choice through Bloom's `Mutation`: drawn here and on the channel's page at once (`ProfileStore`), the layout the server
+  /// answers in its place, and the one before put back everywhere with a toast when the save is refused.
   func save(_ value: String) {
-    let request = operatedProfileLayoutRequest(accountId, value)
     let previous = layout
-    layout = value
+    let id = accountId
+    let profiles = ProfileStore.shared
+    let call = Mutation<String, String>(
+      key: ["operated-profile-layout"],
+      failure: String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."),
+      optimistic: { _, chosen in
+        layout = chosen
+        profiles.paint(layout: chosen, for: id)
+      },
+      reconcile: { _, saved, _ in
+        layout = saved
+        profiles.paint(layout: saved, for: id)
+      },
+      rollback: { _, _, _ in
+        layout = previous
+        profiles.paint(layout: previous, for: id)
+      },
+    ) { (chosen: String) in
+      let request = operatedProfileLayoutRequest(id, chosen)
+      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+      return operatedProfileLayout(try? response.json()) ?? chosen
+    }
     saving = true
     Task {
-      do {
-        let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
-        layout = operatedProfileLayout(try? response.json()) ?? value
-      } catch {
-        layout = previous
-        toast(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."), type: "error")
-      }
+      _ = await call.run(value)
       saving = false
     }
   }

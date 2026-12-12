@@ -1,0 +1,20 @@
+// A post's name line: the reader's own posts name them as their account is now, so an edit of the profile shows on every row at once.
+
+import Post
+
+test("the reader's own post is drawn with their account's name, handle and picture as they are now; another's as read") {
+  let read = ItemAuthor(id: "me", name: "Nate", handle: "nate", avatar: "old-avatar")
+  let own = itemOwnAuthor(read, ownId: "me", name: "Nate I.", handle: "nate2", avatar: "new-avatar")
+  #expect(own.name == "Nate I.")
+  #expect(own.named)
+  #expect(own.handle == "nate2")
+  #expect(own.avatar == "new-avatar")
+  // The account's name removed: the @handle stands in for it, and the picture removed is Bloom's default.
+  let unnamed = itemOwnAuthor(read, ownId: "me", name: "  ", handle: "nate", avatar: none)
+  #expect(unnamed.name == "@nate")
+  #expect(!unnamed.named)
+  #expect(unnamed.avatar == none)
+  // Another's post, and a signed-out reader's, are as read.
+  #expect(itemOwnAuthor(ItemAuthor(id: "ada", name: "Ada", handle: "ada"), ownId: "me", name: "Nate I.", handle: "nate", avatar: none).name == "Ada")
+  #expect(itemOwnAuthor(read, ownId: none, name: "Nate I.", handle: "nate", avatar: none).name == "Nate")
+}

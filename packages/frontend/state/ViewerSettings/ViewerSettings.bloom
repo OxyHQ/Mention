@@ -76,6 +76,8 @@ public final class ViewerSettings {
   /// Whether the read failed (the pages show their defaults and a save still goes through).
   public private(set) var failed: Bool = false
 
+  public init() {}
+
   /// The account the document is for, and a counter that drops an answer meant for a previous one.
   @ObservationIgnored private var viewer: String? = none
   @ObservationIgnored private var reading: Bool = false
@@ -134,47 +136,59 @@ public final class ViewerSettings {
     reading = false
   }
 
-  /// Saves the changed fields of one section (`useViewerSettingsSection().update`): paints them at once, sends only them, keeps the
-  /// saved document the server answers with, and puts the previous document back if the save fails, rethrowing so the page can
-  /// say so.
+  /// Sends a save as the reader in front and answers its body (the tests give their own).
+  @ObservationIgnored public var send: ((ViewerSettingsRequest) async throws -> JSONValue)? = none
+
+  func sent(_ request: ViewerSettingsRequest) async throws -> JSONValue {
+    if let given = send { return try await given(request) }
+    let response = try await MentionSession.shared.client(language: "").send(request.method, request.path, json: request.body)
+    return try response.json()
+  }
+
+  /// Saves the changed fields of one section (`useViewerSettingsSection().update`): painted at once, sent alone, the saved document the
+  /// server answers kept (`save`).
   public func update(_ section: String, _ patch: [String: JSONValue]) async throws {
-    let session = MentionSession.shared
-    let previous = document
-    let mine = epoch
-    document = viewerSettingsMerged(document, section, patch)
-    let request = viewerSettingsSaveRequest(section, patch)
-    do {
-      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
-      if mine != epoch { return }
-      if let saved = viewerSettingsDocument(try response.json()) {
-        if !saved.isEmpty { document = saved }
-      }
-    } catch {
-      if mine == epoch { document = previous }
-      throw error
+    try await save(viewerSettingsSaveRequest(section, patch)) { document in viewerSettingsMerged(document, section, patch) }
+  }
+
+  /// Saves one field of the document's top level (`profileLayout`, `profileHeaderImage`, `profileMedia`), as `update` saves a section's.
+  /// `painted` is what the document shows until the server answers when the field is not stored as it is sent (a pinned song is sent
+  /// as its ids and kept resolved, under `profileCustomization`); none paints the field itself.
+  public func updateField(
+    _ key: String,
+    _ value: JSONValue,
+    painted: (([String: JSONValue]) -> [String: JSONValue])? = none,
+  ) async throws {
+    try await save(viewerSettingsFieldRequest(key, value)) { document in
+      if let paint = painted { return paint(document) }
+      var next = document
+      next[key] = value
+      return next
     }
   }
 
-  /// Saves one field of the document's top level (`profileLayout`), as `update` saves a section's: painted at once, the saved
-  /// document kept, the previous one put back if the save fails (rethrown).
-  public func updateField(_ key: String, _ value: JSONValue) async throws {
-    let session = MentionSession.shared
+  /// `updateField` with a string (`profileHeaderImage`: the banner's file id, `""` removing it).
+  public func updateField(_ key: String, text: String) async throws {
+    try await updateField(key, String.encode(text))
+  }
+
+  /// A save through Bloom's `Mutation`: the document `change` makes is painted at once (every reader of the document, the reader's
+  /// own profile included, shows it), the document the server answers takes its place (`reconcile:`, the server's value wins), and a
+  /// refusal puts back the document as it was before (`rollback:`) and is rethrown for the page to say so. An answer meant for an
+  /// account no longer in front changes nothing.
+  func save(_ request: ViewerSettingsRequest, _ change: ([String: JSONValue]) -> [String: JSONValue]) async throws {
     let previous = document
     let mine = epoch
-    var next = document
-    next[key] = value
-    document = next
-    let request = viewerSettingsFieldRequest(key, value)
-    do {
-      let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
-      if mine != epoch { return }
-      if let saved = viewerSettingsDocument(try response.json()) {
-        if !saved.isEmpty { document = saved }
-      }
-    } catch {
-      if mine == epoch { document = previous }
-      throw error
-    }
+    let call = Mutation(
+      key: ["viewer-settings"],
+      optimistic: { _, _ in self.document = change(self.document) },
+      reconcile: { _, body, _ in
+        if mine != self.epoch { return }
+        if let saved = viewerSettingsDocument(body), !saved.isEmpty { self.document = saved }
+      },
+      rollback: { _, _, _ in if mine == self.epoch { self.document = previous } },
+    ) { (sending: ViewerSettingsRequest) in try await self.sent(sending) }
+    _ = try await call(request)
   }
 
   /// Whether this account has not been through `/welcome` (`useWelcomeStatus().needsWelcome`): true only once the server has

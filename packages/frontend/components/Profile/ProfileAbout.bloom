@@ -99,32 +99,32 @@ public struct ProfileAboutScreen: View {
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
   @State private var load: ProfileLoad = .loading
-  @State private var user: ProfileUser? = none
-  @State private var design: ProfileDesign? = none
+  /// The account, once read: it and its design are the reader's profiles' (`ProfileStore`), so an edit shows here at once.
+  @State private var shownId: String? = none
 
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  func user() -> ProfileUser? { shownId.flatMap { ProfileStore.shared.user($0) } }
 
   func readAccount() async {
     load = .loading
     do {
-      guard let found = try await profileByHandle(reader(), username) else {
+      guard let found = try await ProfileStore.shared.read(reader(), handle: username, fresh: true) else {
         load = .notFound
         return
       }
-      var read: ProfileDesign? = none
-      do { read = try await profileDesign(reader(), found.id) } catch { read = none }
-      user = found
-      design = read
+      shownId = found.id
       load = .loaded
     } catch { load = .failed }
   }
 
   var body: some View {
+    let user = user()
     ScrollView {
       if let account = user {
         ProfileAboutContent(
           user: account,
-          design: design,
+          design: ProfileStore.shared.design(account.id),
           onOpen: { href in if let url = URL(string: href) { openURL(url) } },
         )
       } else if load == .notFound {

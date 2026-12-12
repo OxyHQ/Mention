@@ -75,6 +75,29 @@ public func pinnedMediaChoice(_ kind: String, _ id: String, startSec: Int) -> JS
     : jsonObject(["type": String.encode("podcast"), "syraPodcastId": String.encode(id)])
 }
 
+/// What the profile shows of a pick while its save is on the wire (`profileCustomization.profileMedia`, as the server keeps it once
+/// resolved): a song with its artist, start, length and preview, or a show with its author. The server's own takes its place.
+public func pinnedMediaShown(_ kind: String, _ hit: PinnedMediaHit, startSec: Int) -> JSONValue {
+  var fields: [String: JSONValue] = ["type": String.encode(kind), "title": String.encode(hit.title)]
+  if let art = hit.artworkUrl { fields["artworkUrl"] = String.encode(art) }
+  if kind == "song" {
+    fields["syraTrackId"] = String.encode(hit.id)
+    fields["startSec"] = Int.encode(startSec)
+    if let artist = hit.subtitle { fields["artist"] = String.encode(artist) }
+    if let clip = hit.previewUrl { fields["previewUrl"] = String.encode(clip) }
+    if let length = hit.durationSec { fields["durationSec"] = Double.encode(length) }
+  } else {
+    fields["syraPodcastId"] = String.encode(hit.id)
+    if let author = hit.subtitle { fields["author"] = String.encode(author) }
+  }
+  return jsonObject(fields)
+}
+
+/// The settings document showing `shown` as the pinned media (`null`: none) until the server answers.
+public func pinnedMediaPainted(_ document: [String: JSONValue], _ shown: JSONValue) -> [String: JSONValue] {
+  viewerSettingsMerged(document, "profileCustomization", ["profileMedia": shown])
+}
+
 /// The pick already pinned, as the picker's selection of its kind; none for the other kind.
 func pinnedMediaHit(_ media: ProfilePinnedMedia?, _ kind: String) -> PinnedMediaHit? {
   guard let pinned = media, pinned.type == kind else { return none }
@@ -189,12 +212,10 @@ public final class PinnedMediaPreview {
   }
 }
 
-/// The picker (`MediaPickerSheet`), its title in the sheet's bar. `current` is what is pinned now; `onSaved` runs once a save or a
-/// removal went through, before the sheet closes.
+/// The picker (`MediaPickerSheet`), its title in the sheet's bar. `current` is what is pinned now.
 public struct ProfileMediaPicker: View {
   let current: ProfilePinnedMedia?
   let onClose: () -> Void
-  var onSaved: () -> Void = {}
 
   @Environment(\.profileClient) private var client
   @State private var kind: String = "song"
@@ -269,18 +290,18 @@ public struct ProfileMediaPicker: View {
     loading = false
   }
 
-  /// Saves `value` as the pinned media (`null` removes it), then says so and closes; a failure keeps the sheet open.
-  func save(_ value: JSONValue, done: String) {
+  /// Saves `value` as the pinned media (`null` removes it), shown as `shown` on the profile and in Settings from the press until the
+  /// server's resolved pick takes its place, then says so and closes; a failure puts the previous one back and keeps the sheet open.
+  func save(_ value: JSONValue, shown: JSONValue, done: String) {
     if saving { return }
     saving = true
     Task {
       do {
         // The settings document the server answers with, the pick resolved in its `profileCustomization`.
-        try await ViewerSettings.shared.updateField("profileMedia", value)
+        try await ViewerSettings.shared.updateField("profileMedia", value, painted: { document in pinnedMediaPainted(document, shown) })
         saving = false
         preview.stop()
         toast(done, type: "success")
-        onSaved()
         onClose()
       } catch {
         saving = false
@@ -388,6 +409,7 @@ public struct ProfileMediaPicker: View {
       .onPress {
         save(
           pinnedMediaChoice(kind, hit.id, startSec: min(startSec, latest)),
+          shown: pinnedMediaShown(kind, hit, startSec: min(startSec, latest)),
           done: String(localized: "profile.media.saved", defaultValue: "Profile media updated"),
         )
       }
@@ -425,7 +447,7 @@ public struct ProfileMediaPicker: View {
         .disabled(saving)
         .frame(width: .full)
         .onPress {
-          save(JSONValue.null, done: String(localized: "profile.media.removed", defaultValue: "Profile media removed"))
+          save(JSONValue.null, shown: JSONValue.null, done: String(localized: "profile.media.removed", defaultValue: "Profile media removed"))
         }
       }
     }

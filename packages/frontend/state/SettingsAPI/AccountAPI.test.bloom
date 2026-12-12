@@ -81,13 +81,6 @@ test("the account's colour and theme are written to the Oxy account's portable t
   #expect(colorPresetLabel("blue") == "Blue")
 }
 
-test("the profile header is saved as a top-level field, empty removing it") {
-  let request = profileHeaderImageRequest("")
-  #expect(request.method == HTTPMethod.put)
-  #expect(request.path == "/profile/settings")
-  #expect(request.body?["profileHeaderImage"]?.string == "")
-}
-
 test("Oxy's answers are read inside their { data } envelope, a page's as it is") {
   let page = try JSON.parse("{\"data\":[],\"nextCursor\":null}")
   // A page travels whole: its `data` stays beside its cursor.
