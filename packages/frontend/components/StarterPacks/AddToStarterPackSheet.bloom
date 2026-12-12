@@ -173,7 +173,7 @@ public struct AddToStarterPackSheet: View {
                 .weight(.semibold)
                 .foregroundStyle(.primary)
               }
-              .padding(.vertical, "14")
+              .padding(.vertical, .mdPlus)
             }
             .style(.plain)
             .onPress { create() }

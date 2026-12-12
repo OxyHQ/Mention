@@ -29,7 +29,7 @@ struct PostCorrectionNotice: View, Equatable {
       .foregroundStyle(.primary)
       .lineLimit(1)
     }
-    .padding(.top, "6")
+    .padding(.top, .xsPlus)
     .onPress { onPress() }
   }
 

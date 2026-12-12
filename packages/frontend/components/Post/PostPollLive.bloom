@@ -51,7 +51,7 @@ public struct PostPollLive: View {
           StatBar(option.text, share, 100.0)
           .trailing(Text(percent.formatted(percent: true)).font("14").leading("20px").weight(.semibold))
           // The option's tap target: 6 over and under its labelled bar; a locked poll dims it.
-          .padding(.vertical, "6")
+          .padding(.vertical, .xsPlus)
           .opacity(locked ? "90" : "opaque")
           .label("\(option.text), \(percent.formatted(percent: true))")
           .role(.button)
@@ -60,12 +60,12 @@ public struct PostPollLive: View {
         }
       }
       .alignSelf(.stretch)
-      HStack(spacing: "6") {
+      HStack(spacing: .xsPlus) {
         Text(String(localized: "post.poll.votes", count: total, args: ["count": "\(total)"], defaultValue: total == 1 ? "{count} vote" : "{count} votes")).font(.xs).leading("16px").foregroundStyle(.muted)
         Text("\u{00B7}").foregroundStyle(.muted)
         Text(ended ? String(localized: "post.poll.ended", defaultValue: "Ended") : String(localized: "post.poll.active", defaultValue: "Active")).font(.xs).leading("16px").foregroundStyle(.muted)
       }
-      .padding(.top, "10")
+      .padding(.top, .smPlus)
     }
     .padding(.all, .md)
     .frame(width: .full)

@@ -93,7 +93,7 @@ public struct TrendGraphScreen: View {
         .foreground(.muted)
       }
       .justify(.between)
-      .padding(.vertical, "6")
+      .padding(.vertical, .xsPlus)
     }
     .style(.plain)
     .pressFade("70")
@@ -179,7 +179,7 @@ public struct TrendGraphScreen: View {
           Skeleton("text").frame(width: "80").leading("24px")
         }
         .justify(.between)
-        .padding(.vertical, "6")
+        .padding(.vertical, .xsPlus)
         .border(.border, "0.5", .bottom)
         .id(index)
       }
@@ -266,7 +266,7 @@ public struct TrendGraphScreen: View {
         content()
       }
       .frame(width: .full)
-      .padding(.bottom, "64")
+      .padding(.bottom, .xxxxxl)
     }
     .frame(width: .full)
     .topToolbar(

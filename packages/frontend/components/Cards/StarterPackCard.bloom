@@ -7,6 +7,8 @@ import Session
 
 /// The most faces in the cluster before the count (`MAX_ROW_AVATARS`).
 private let maxRowAvatars = 4
+/// The footer lines up with the details: 12 + the 40 picture + 12 in, the card's geometry rather than a step of the scale.
+private let starterPackCardTokens = defineTokens({ space: { footerInset: 64 } })
 
 /// A member face, as Bloom's `AvatarGroup` reads one.
 public struct StarterPackFace {
@@ -143,7 +145,7 @@ public struct StarterPackCard: View {
       // The footer lines up with the details: 64 in (12 + the 40 picture + 12), 12 at the end and under it.
       if let footer {
         VStack(alignment: .leading, spacing: .none) { footer }
-        .padding(.leading, "64")
+        .padding(.leading, starterPackCardTokens.space.footerInset)
         .padding(.trailing, .md)
         .padding(.bottom, .md)
         .frame(width: .full)
@@ -166,7 +168,7 @@ public struct StarterPackCardSkeleton: View {
   var body: some View {
     HStack(alignment: .top, spacing: .md) {
       Skeleton("circle").frame(width: STARTER_PACK_SKELETON_DISC, height: STARTER_PACK_SKELETON_DISC)
-      VStack(alignment: .leading, spacing: "6") {
+      VStack(alignment: .leading, spacing: .xsPlus) {
         Skeleton("box").frame(width: "65%", height: STARTER_PACK_SKELETON_TITLE).corner(.xs)
         Skeleton("box").frame(width: "45%", height: STARTER_PACK_SKELETON_LINE).corner(.xs)
         Skeleton("box").frame(width: "80%", height: STARTER_PACK_SKELETON_TEXT).corner(.xs)

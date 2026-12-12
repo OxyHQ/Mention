@@ -262,7 +262,7 @@ struct WatchVideoSkeleton: View {
     VStack(alignment: .leading, spacing: .lg) {
       Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0)
       VStack(alignment: .leading, spacing: .md) {
-        Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner("6")
+        Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner(.xsPlus)
         HStack(alignment: .center, spacing: .md) {
           Skeleton("circle").frame(width: WATCH_SKELETON_AVATAR, height: WATCH_SKELETON_AVATAR)
           Skeleton("box").frame(width: "2/5", height: WATCH_SKELETON_LINE)

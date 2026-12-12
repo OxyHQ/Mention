@@ -35,7 +35,7 @@ struct PostPollCard: View {
     }
     .frame(width: .full)
     .border(.border, .thin)
-    .corner("15")
+    .corner(.lg)
     // `overflow-hidden`.
     .clipped()
   }

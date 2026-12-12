@@ -33,7 +33,7 @@ struct LiveStatCard: View {
   let fill: Color
 
   var body: some View {
-    VStack(alignment: .center, spacing: "6") {
+    VStack(alignment: .center, spacing: .xsPlus) {
       ZStack { Icon(glyph).size(.md).foreground(tone) }
       .alignment(.center)
       .frame(width: LIVE_STAT_DISC, height: LIVE_STAT_DISC)
@@ -45,7 +45,7 @@ struct LiveStatCard: View {
     .padding(.all, .lg)
     .background(.card)
     .border(.border, .thin)
-    .corner("14")
+    .corner(.mdPlus)
     .frame(width: .full)
   }
 }
@@ -68,7 +68,7 @@ struct LiveBreakdownRow: View {
       Text(label).font(.md).weight(.medium).grow().shrink(.normal)
       Text("\(value)").font(.lg).weight(.bold)
     }
-    .padding(.all, "14")
+    .padding(.all, .mdPlus)
     .background(.card)
     .border(.border, .thin)
     .corner(.md)
@@ -85,7 +85,7 @@ struct LiveMetaRow: View {
       Text(label).font(.sm).weight(.medium).foreground(.muted)
       Text(value).font(.sm).weight(.semibold).lineLimit(1).textAlign(.end).grow().shrink(.normal)
     }
-    .padding(.all, "14")
+    .padding(.all, .mdPlus)
     .background(.card)
     .border(.border, .thin)
     .corner(.md)
@@ -106,12 +106,12 @@ public struct LiveInsightsPanel: View {
     VStack(alignment: .leading, spacing: .none) {
       ScrollView {
         VStack(alignment: .leading, spacing: .none) {
-          VStack(alignment: .leading, spacing: "10") {
-            HStack(alignment: .start, spacing: "10") {
+          VStack(alignment: .leading, spacing: .smPlus) {
+            HStack(alignment: .start, spacing: .smPlus) {
               LiveStatCard(glyph: .group, label: String(localized: "liveRooms.insights.current", defaultValue: "Current"), value: "\(people.count)", tone: .primary, fill: .primarySubtle).grow().shrink(.normal)
               LiveStatCard(glyph: .lineChart, label: String(localized: "liveRooms.insights.peak", defaultValue: "Peak"), value: peak, tone: .warning, fill: .warningSubtle).grow().shrink(.normal)
             }
-            HStack(alignment: .start, spacing: "10") {
+            HStack(alignment: .start, spacing: .smPlus) {
               LiveStatCard(glyph: .userAdd, label: String(localized: "liveRooms.insights.totalJoined", defaultValue: "Total Joined"), value: joined, tone: .success, fill: .successSubtle)
               .grow()
               .shrink(.normal)
@@ -137,7 +137,7 @@ public struct LiveInsightsPanel: View {
               livePanelSection(String(localized: "liveRooms.insights.tags", defaultValue: "Tags"))
               HStack(alignment: .center, spacing: .sm) {
                 for tag in tags {
-                  Text("#\(tag)").font(.sm).weight(.semibold).foreground(.primary).padding(.horizontal, .md).padding(.vertical, "6").background(.primarySubtle).corner(.full).id(tag)
+                  Text("#\(tag)").font(.sm).weight(.semibold).foreground(.primary).padding(.horizontal, .md).padding(.vertical, .xsPlus).background(.primarySubtle).corner(.full).id(tag)
                 }
               }
               .wrap()
@@ -197,12 +197,12 @@ struct LiveCredential: View {
         Text(value).font(.sm).font(.mono).lineLimit(1).grow().shrink(.normal)
         Button(Icon(.fileCopyLine).foreground(.primary)).shape(.circle).style(.plain).size(.compact).label(String(localized: "liveRooms.stream.copy", args: ["label": label], defaultValue: "Copy {label}")).onPress { onCopy() }
       }
-      .padding(.leading, "14")
+      .padding(.leading, .mdPlus)
       .padding(.trailing, .xs)
       .padding(.vertical, .xs)
       .background(.card)
       .border(.border, .thin)
-      .corner("10")
+      .corner(.smPlus)
     }
   }
 }
@@ -342,7 +342,7 @@ public struct LiveStreamPanel: View {
   }
 
   func urlSection() -> View {
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       TextField($streamUrl, String(localized: "liveRooms.stream.urlPlaceholder", defaultValue: "Stream URL (m3u8, Icecast, etc.)")).keyboard(.url).autocapitalize(.none).autocorrect(false)
     }
     .padding(.horizontal, .lg)
@@ -352,12 +352,12 @@ public struct LiveStreamPanel: View {
   func rtmpSection() -> View {
     let rtmpLabel = String(localized: "liveRooms.stream.rtmpUrl", defaultValue: "RTMP URL")
     let keyLabel = String(localized: "liveRooms.stream.keyLabel", defaultValue: "Stream Key")
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       if let made = key {
         VStack(alignment: .leading, spacing: .md) {
           LiveCredential(label: rtmpLabel, value: made.rtmpUrl, onCopy: { copy(made.rtmpUrl, rtmpLabel) })
           LiveCredential(label: keyLabel, value: made.streamKey, onCopy: { copy(made.streamKey, keyLabel) })
-          HStack(alignment: .start, spacing: "6") {
+          HStack(alignment: .start, spacing: .xsPlus) {
             Icon(.informationFill).size(.sm).foreground(.muted)
             Text(String(localized: "liveRooms.stream.rtmpHint", defaultValue: "Use these in OBS or your streaming app. Audio will play in the room once you start streaming."))
             .font(.sm)
@@ -381,7 +381,7 @@ public struct LiveStreamPanel: View {
           .alignSelf(.center)
         }
       } else {
-        VStack(alignment: .center, spacing: "10") {
+        VStack(alignment: .center, spacing: .smPlus) {
           ProgressView()
           Text(String(localized: "liveRooms.stream.generating", defaultValue: "Generating stream key...")).font(.sm).foreground(.muted)
         }
@@ -394,7 +394,7 @@ public struct LiveStreamPanel: View {
   }
 
   func infoSection() -> View {
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       livePanelSection(String(localized: "liveRooms.stream.infoSection", defaultValue: "Stream Info (optional)"))
       TextField($title, String(localized: "lists.create.titleLabel", defaultValue: "Title")).maxLength(200)
       Card {
@@ -413,7 +413,7 @@ public struct LiveStreamPanel: View {
         .frame(width: .full, height: LIVE_COVER_HEIGHT)
         .background(.card)
         .border(.border, .thin)
-        .corner("10")
+        .corner(.smPlus)
         .clipped()
       }
       .style(.plain)
@@ -460,7 +460,7 @@ public struct LiveStreamPanel: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: "10") {
+      HStack(alignment: .center, spacing: .smPlus) {
         LiveModeTab(glyph: .link, label: String(localized: "liveRooms.stream.urlTab", defaultValue: "Stream URL"), chosen: mode == "url", onPress: { choose("url") })
         LiveModeTab(glyph: .key2, label: String(localized: "liveRooms.stream.externalTab", defaultValue: "External App"), chosen: mode == "rtmp", onPress: { choose("rtmp") })
       }
@@ -527,7 +527,7 @@ public struct LiveSettingsPanel: View {
     VStack(alignment: .leading, spacing: .none) {
       VStack(alignment: .leading, spacing: .none) {
         if session.room?.status == "live" {
-          HStack(alignment: .center, spacing: "14") {
+          HStack(alignment: .center, spacing: .mdPlus) {
             if recording {
               Icon(.checkboxBlankCircle).size("22").foreground(.error)
             } else {
@@ -548,10 +548,10 @@ public struct LiveSettingsPanel: View {
             .tint(recording ? .danger : .accent)
             .onPress { record(!recording) }
           }
-          .padding(.vertical, "14")
+          .padding(.vertical, .mdPlus)
         }
         Card {
-          HStack(alignment: .center, spacing: "14") {
+          HStack(alignment: .center, spacing: .mdPlus) {
             Icon(.deleteBinLine).size("22").foreground(liveRoomTokens.color.live)
             VStack(alignment: .leading, spacing: "2xs") {
               Text(String(localized: "liveRooms.settings.delete", defaultValue: "Delete Room")).font("16").weight(.semibold).foreground(liveRoomTokens.color.live)
@@ -560,7 +560,7 @@ public struct LiveSettingsPanel: View {
             .grow()
             .shrink(.normal)
           }
-          .padding(.vertical, "14")
+          .padding(.vertical, .mdPlus)
         }
         .style(.plain)
         .label(String(localized: "liveRooms.settings.delete", defaultValue: "Delete Room"))

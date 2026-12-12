@@ -62,7 +62,7 @@ public struct ExploreStarterPacks: View {
             }
           },
         )
-        .padding(.vertical, "36")
+        .padding(.vertical, .xxxxl)
         .padding(.horizontal, .xl)
       } else {
         VStack(spacing: .none) {

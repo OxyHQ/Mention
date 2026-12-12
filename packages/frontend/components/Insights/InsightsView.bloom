@@ -34,7 +34,7 @@ public struct InsightsSkeleton: View {
         Grid {
           for index in 0..<4 {
             VStack(alignment: .leading, spacing: .lg) {
-              Skeleton("box").frame(width: "45%", height: INSIGHTS_SKELETON_LINE).corner("6")
+              Skeleton("box").frame(width: "45%", height: INSIGHTS_SKELETON_LINE).corner(.xsPlus)
               Skeleton("box").frame(width: "35%", height: "36").corner(.sm)
               Skeleton("box").frame(width: .full, height: INSIGHTS_SKELETON_PLOT).corner(.md)
               HStack(spacing: .lg) {
@@ -442,7 +442,7 @@ struct InsightsDashboard: View {
             Icon(exploring ? .arrowUpS : .arrowDownS).size(.sm).foreground(.muted)
           }
           .align(.center)
-          .padding(.horizontal, "10")
+          .padding(.horizontal, .smPlus)
           .padding(.vertical, .lg)
           .frame(width: .full)
         }

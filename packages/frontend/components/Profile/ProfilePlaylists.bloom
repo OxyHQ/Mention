@@ -61,7 +61,7 @@ public struct PlaylistCard: View, Equatable {
 
   var body: some View {
     let title = playlistTitle(playlist)
-    VStack(alignment: .leading, spacing: "10") {
+    VStack(alignment: .leading, spacing: .smPlus) {
       ZStack {
         if let uri = cover {
           Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)

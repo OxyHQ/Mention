@@ -17,7 +17,7 @@ struct PostContextLine: View, Equatable {
 
   var body: some View {
     ProfileHoverCard(username: preview) {
-      HStack(alignment: .center, spacing: "3") {
+      HStack(alignment: .center, spacing: .xs) {
         if glyph == "reply" {
           Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
         } else if glyph == "pin" {
@@ -53,7 +53,7 @@ struct PostCrosspostLine: View {
   let onVariant: (String) -> Void
 
   var body: some View {
-    HStack(alignment: .center, spacing: "3") {
+    HStack(alignment: .center, spacing: .xs) {
       Icon(.exchange).size("13").foregroundStyle(.muted)
       Text(
         ..variants

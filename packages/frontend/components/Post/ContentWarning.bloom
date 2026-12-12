@@ -15,7 +15,7 @@ struct PostWarningGate: View {
   var body: some View {
     let label = String(localized: "post.contentWarning", defaultValue: "Content warning")
     if open {
-      HStack(alignment: .center, spacing: "6") {
+      HStack(alignment: .center, spacing: .xsPlus) {
         Icon(.alert).size("13").foregroundStyle(.muted)
         Text(warning.isEmpty ? label : "\(label) · \(warning)")
         .font(.sm)
@@ -24,7 +24,7 @@ struct PostWarningGate: View {
         .shrink(.normal)
         Button(String(localized: "post.contentWarningHide", defaultValue: "Hide")).style(.plain).tint(.accent).size(.compact).onPress { onToggle() }
       }
-      .padding(.bottom, "6")
+      .padding(.bottom, .xsPlus)
     } else {
       Card {
         HStack(alignment: .center, spacing: .md) {

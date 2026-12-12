@@ -159,7 +159,7 @@ public func jobFactBadge(_ label: String) -> View {
 
 /// A labelled group of controls (Bloom's `Field`): the label above, 14 muted, 6 over its control.
 public func jobField(_ label: String, _ content: View) -> View {
-  VStack(alignment: .leading, spacing: "6") {
+  VStack(alignment: .leading, spacing: .xsPlus) {
     Text(label).font(.sm).foregroundStyle(.muted)
     content
   }

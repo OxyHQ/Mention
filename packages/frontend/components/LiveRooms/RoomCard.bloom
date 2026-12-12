@@ -75,19 +75,19 @@ let SK_28 = 28.0
 /// rounded surface (`FeaturedRoomSkeleton`).
 struct FeaturedRoomSkeleton: View {
   var body: some View {
-    VStack(alignment: .leading, spacing: "10") {
-      HStack(alignment: .center, spacing: "6") {
+    VStack(alignment: .leading, spacing: .smPlus) {
+      HStack(alignment: .center, spacing: .xsPlus) {
         Skeleton("box").frame(width: SK_48, height: SK_18).corner(.full)
-        Skeleton("box").frame(width: SK_96, height: SK_13).corner("6")
+        Skeleton("box").frame(width: SK_96, height: SK_13).corner(.xsPlus)
       }
-      Skeleton("box").frame(width: "80%", height: SK_17).corner("6")
+      Skeleton("box").frame(width: "80%", height: SK_17).corner(.xsPlus)
       HStack(alignment: .center, spacing: .none) {
         for index in 0..<3 { Skeleton("circle").frame(width: SK_36, height: SK_36).id(index) }
       }
       HStack(alignment: .center, spacing: .sm) {
         HStack(alignment: .center, spacing: .sm) {
           Skeleton("circle").frame(width: SK_20, height: SK_20)
-          Skeleton("box").frame(width: SK_120, height: SK_13).corner("6")
+          Skeleton("box").frame(width: SK_120, height: SK_13).corner(.xsPlus)
         }
         Skeleton("box").frame(width: SK_64, height: SK_28).corner(.full)
       }
@@ -108,8 +108,8 @@ struct RoomRowSkeleton: View {
     HStack(alignment: .center, spacing: .md) {
       Skeleton("circle").frame(width: SK_40, height: SK_40)
       VStack(alignment: .leading, spacing: .xs) {
-        Skeleton("box").frame(width: "65%", height: SK_15).corner("6")
-        Skeleton("box").frame(width: "40%", height: SK_13).corner("6")
+        Skeleton("box").frame(width: "65%", height: SK_15).corner(.xsPlus)
+        Skeleton("box").frame(width: "40%", height: SK_13).corner(.xsPlus)
       }
       .grow()
     }

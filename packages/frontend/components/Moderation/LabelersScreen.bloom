@@ -14,15 +14,15 @@ func labelersTitle() -> String { String(localized: "labelers.title", defaultValu
 
 /// The "Official" mark (`bg-primary`, a 10 shield and 10 bold white text, 6 across, 2 down, corner 6).
 func labelerOfficialMark() -> View {
-  HStack(spacing: "3") {
+  HStack(spacing: .xs) {
     Icon(.shieldCheck).size("10").foregroundStyle(.white)
     Text(String(localized: "labelers.official", defaultValue: "Official")).font("2xs").weight(.bold).foregroundStyle(.white)
   }
   .align(.center)
-  .padding(.horizontal, "6")
+  .padding(.horizontal, .xsPlus)
   .padding(.vertical, "2xs")
   .background(.primary)
-  .corner("6")
+  .corner(.xsPlus)
 }
 
 /// Subscribe (the accent's fill) or Unsubscribe (outlined), 90 wide at least.
@@ -61,7 +61,7 @@ struct LabelerCard: View {
         if let text = labeler.description {
           Text(text).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
         }
-        HStack(spacing: "6") {
+        HStack(spacing: .xsPlus) {
           Text(String(localized: "labelers.subscriberCount", count: labeler.subscriberCount, defaultValue: "{count} subscribers")).font(.sm).foregroundStyle(.muted)
           Text("\u{00B7}").font(.sm).foregroundStyle(.muted)
           Text(String(localized: "labelers.labelCount", count: labeler.labels.count, defaultValue: "{count} labels")).font(.sm).foregroundStyle(.muted)

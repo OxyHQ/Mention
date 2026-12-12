@@ -47,10 +47,10 @@ struct PrivacyDetailSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .xl) {
         Skeleton("box").frame(width: "3/4", height: PRIVACY_DETAIL_TITLE).corner(.sm)
-        Skeleton("box").frame(width: "45%", height: PRIVACY_DETAIL_LINE).corner("6")
+        Skeleton("box").frame(width: "45%", height: PRIVACY_DETAIL_LINE).corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: PRIVACY_DETAIL_BLOCK).corner(.lg)
         for index in 0..<5 {
-          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: PRIVACY_DETAIL_LINE).corner("6").id(index)
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: PRIVACY_DETAIL_LINE).corner(.xsPlus).id(index)
         }
       }
       .padding(.lg)

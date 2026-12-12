@@ -101,7 +101,7 @@ public struct ExploreWhoToFollow: View {
   /// Invite friends (`inviteBanner`): the group mark in the brand, the title and the line under it.
   func banner() -> View {
     Card {
-      HStack(spacing: "10") {
+      HStack(spacing: .smPlus) {
         HStack { Icon(.groupFill).size("18").foreground(.card) }
         .align(.center)
         .justify(.center)
@@ -123,7 +123,7 @@ public struct ExploreWhoToFollow: View {
         Icon(.arrowRightS).size("18").foreground(.muted)
       }
       .align(.center)
-      .padding("10")
+      .padding(.smPlus)
       .background(.card)
       .border(.border, .thin, .all)
       .corner(.xl)

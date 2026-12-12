@@ -185,7 +185,7 @@ struct WelcomePeekSkeleton: View {
   var body: some View {
     HStack(alignment: .top, spacing: .md) {
       Skeleton("circle").frame(width: WELCOME_FACE, height: WELCOME_FACE)
-      VStack(alignment: .stretch, spacing: "6") {
+      VStack(alignment: .stretch, spacing: .xsPlus) {
         Skeleton("text").frame(width: "45%").leading("20px")
         Skeleton("text").frame(width: "100%").leading("20px")
         Skeleton("text").frame(width: "70%").leading("20px")

@@ -158,7 +158,7 @@ struct ComposeSourcesSheet: View {
           .description(String(localized: "compose.sources.emptySubtitle", defaultValue: "Add credible references to support your post."))
       }
       for (index, source) in sources.enumerated() {
-        VStack(alignment: .leading, spacing: "10") {
+        VStack(alignment: .leading, spacing: .smPlus) {
           HStack(alignment: .center, spacing: .none) {
             Text(String(localized: "compose.sources.itemLabel", args: ["index": "\(index + 1)"], defaultValue: "Source {index}"))
               .font(.xs)

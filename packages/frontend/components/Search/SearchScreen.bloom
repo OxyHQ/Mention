@@ -1146,7 +1146,7 @@ public struct SearchScreen: View {
         // A signed-out reader's results end with the sign-up call to action.
         SignedOutListEnd(shown: !committed.isEmpty && !loading && !failed && hasResults())
       }
-      .padding(.bottom, "64"),
+      .padding(.bottom, .xxxxxl),
     )
     // Its head (`PageHead.bloom`): the original's `seo.search` title and description, `noindex`.
     .documentTitle(searchPageHead().title)

@@ -180,7 +180,7 @@ public struct FeedCardSkeleton: View {
     VStack(spacing: .sm) {
       HStack(spacing: .md) {
         Skeleton("circle").frame(width: .lg, height: .lg)
-        VStack(spacing: "6") {
+        VStack(spacing: .xsPlus) {
           Skeleton("text").frame(width: "140")
           Skeleton("text").frame(width: feedCardSizes.space.bylineW)
         }

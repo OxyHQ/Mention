@@ -80,10 +80,10 @@ struct ProfileDetailSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .lg) {
         Skeleton("box").frame(width: "3/4", height: .xl).corner(.md)
-        Skeleton("box").frame(width: "1/2", height: "14").corner("6")
+        Skeleton("box").frame(width: "1/2", height: "14").corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: PROFILE_DETAIL_BLOCK).corner(.lg)
         for line in 0..<5 {
-          Skeleton("box").frame(width: line == 4 ? "2/3" : .full, height: "14").corner("6").id(line)
+          Skeleton("box").frame(width: line == 4 ? "2/3" : .full, height: "14").corner(.xsPlus).id(line)
         }
       }
       .padding(.md)

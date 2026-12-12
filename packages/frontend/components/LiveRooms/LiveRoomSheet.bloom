@@ -65,9 +65,9 @@ struct LiveRoleBadge: View {
 
   var body: some View {
     if role == "host" {
-      Text(String(localized: "liveRooms.host", defaultValue: "Host")).font("2xs").weight(.semibold).foreground(.onPrimary).padding(.horizontal, "6").padding(.vertical, "2xs").background(.primary).corner(.xs)
+      Text(String(localized: "liveRooms.host", defaultValue: "Host")).font("2xs").weight(.semibold).foreground(.onPrimary).padding(.horizontal, .xsPlus).padding(.vertical, "2xs").background(.primary).corner(.xs)
     } else if role == "speaker" {
-      Text(String(localized: "liveRooms.speaker", defaultValue: "Speaker")).font("2xs").weight(.semibold).foreground(.foreground).padding(.horizontal, "6").padding(.vertical, "2xs").background(.mutedFill).corner(.xs)
+      Text(String(localized: "liveRooms.speaker", defaultValue: "Speaker")).font("2xs").weight(.semibold).foreground(.foreground).padding(.horizontal, .xsPlus).padding(.vertical, "2xs").background(.mutedFill).corner(.xs)
     }
   }
 }
@@ -150,7 +150,7 @@ struct LiveHeaderBadge: View {
       if dot { VStack {}.frame(width: LIVE_BADGE_DOT, height: LIVE_BADGE_DOT).background(.white).corner(.full) }
       Text(text).font(.xs).weight(.bold).foreground(.white)
     }
-    .padding(.horizontal, "10")
+    .padding(.horizontal, .smPlus)
     .padding(.vertical, .xs)
     .background(fill)
     .corner(.md)
@@ -205,7 +205,7 @@ struct LiveStreamCard: View {
     let elapsed = liveRoomStreamElapsed(stream, now: now)
     let withHours = length >= 3600.0
     VStack(alignment: .leading, spacing: .sm) {
-      HStack(alignment: .center, spacing: "10") {
+      HStack(alignment: .center, spacing: .smPlus) {
         if let cover = oxyImageURL(stream.image, variant: "thumb") {
           Image(cover).contentFit(.cover).frame(width: LIVE_STREAM_COVER, height: LIVE_STREAM_COVER).corner(.sm)
         } else {
@@ -256,7 +256,7 @@ struct LiveStreamCard: View {
         }
       }
     }
-    .padding(.all, "10")
+    .padding(.all, .smPlus)
     .background(.card)
     .border(.border, .thin)
     .corner(.md)
@@ -327,7 +327,7 @@ public struct LiveRoomSheet: View {
         .shrink(.normal)
       }
       .padding(.horizontal, .md)
-      .padding(.vertical, "10")
+      .padding(.vertical, .smPlus)
       .background(.mutedFill)
       .corner(.sm)
       .padding(.horizontal, .lg)
@@ -379,7 +379,7 @@ public struct LiveRoomSheet: View {
         VStack(alignment: .leading, spacing: .sm) {
           Text(String(localized: "liveRooms.requests", defaultValue: "Requests to speak")).font(.sm).weight(.semibold).foreground(.muted).padding(.bottom, .xs)
           for userId in connection().speakerRequests {
-            HStack(alignment: .center, spacing: "10") {
+            HStack(alignment: .center, spacing: .smPlus) {
               Avatar(avatarImageURL(users[userId]?.avatar) ?? "", { name: liveRoomUserName(users[userId], userId) })
               .frame(width: LIVE_REQUEST_AVATAR, height: LIVE_REQUEST_AVATAR)
               .shape(.squircle)

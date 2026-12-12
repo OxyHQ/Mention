@@ -19,10 +19,10 @@ struct LabelerDetailSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .xl) {
         Skeleton("box").frame(width: "3/4", height: LABELER_SKELETON_TITLE).corner(.sm)
-        Skeleton("box").frame(width: "45%", height: LABELER_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "45%", height: LABELER_SKELETON_LINE).corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: LABELER_SKELETON_BLOCK).corner(.lg)
         for index in 0..<5 {
-          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: LABELER_SKELETON_LINE).corner("6").id(index)
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: LABELER_SKELETON_LINE).corner(.xsPlus).id(index)
         }
       }
       .padding(.lg)
@@ -37,13 +37,13 @@ func labelSeverityBadge(_ severity: String) -> View {
   let text = labelSeverityText(severity)
   switch severity {
   case "medium":
-    return Text(text).font("11").weight(.semibold).foregroundStyle(.warningText).padding(.horizontal, "6").padding(.vertical, "2xs").background("warning/10").border("warning/30", .thin).corner("6")
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.warningText).padding(.horizontal, .xsPlus).padding(.vertical, "2xs").background("warning/10").border("warning/30", .thin).corner(.xsPlus)
   case "high":
-    return Text(text).font("11").weight(.semibold).foregroundStyle(.errorText).padding(.horizontal, "6").padding(.vertical, "2xs").background("error/10").border("error/30", .thin).corner("6")
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.errorText).padding(.horizontal, .xsPlus).padding(.vertical, "2xs").background("error/10").border("error/30", .thin).corner(.xsPlus)
   case "critical":
-    return Text(text).font("11").weight(.semibold).foregroundStyle(.onError).padding(.horizontal, "6").padding(.vertical, "2xs").background(.error).border(.error, .thin).corner("6")
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.onError).padding(.horizontal, .xsPlus).padding(.vertical, "2xs").background(.error).border(.error, .thin).corner(.xsPlus)
   default:
-    return Text(text).font("11").weight(.semibold).foregroundStyle(.muted).padding(.horizontal, "6").padding(.vertical, "2xs").background("muted/10").border("muted/30", .thin).corner("6")
+    return Text(text).font("11").weight(.semibold).foregroundStyle(.muted).padding(.horizontal, .xsPlus).padding(.vertical, "2xs").background("muted/10").border("muted/30", .thin).corner(.xsPlus)
   }
 }
 
@@ -53,11 +53,11 @@ func labelActionBadge(_ action: String) -> View {
   .font("11")
   .weight(.semibold)
   .foregroundStyle(.primary)
-  .padding(.horizontal, "6")
+  .padding(.horizontal, .xsPlus)
   .padding(.vertical, "2xs")
   .background("primary/10")
   .border("primary/25", .thin)
-  .corner("6")
+  .corner(.xsPlus)
 }
 
 func labelActionName(_ action: String) -> String {
@@ -147,7 +147,7 @@ public struct LabelerDetailScreen: View {
   }
 
   func actionChips(_ slug: String, _ current: String) -> View {
-    HStack(spacing: "6") {
+    HStack(spacing: .xsPlus) {
       for action in LABEL_ACTIONS {
         Chip(Text(labelActionName(action)))
         .style(.outline)
@@ -209,10 +209,10 @@ public struct LabelerDetailScreen: View {
       VStack(alignment: .leading, spacing: .md) {
         for (index, label) in current.labels.enumerated() {
           if index > 0 { Divider() }
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             HStack(spacing: .sm) {
               Text(label.name).font(.md).weight(.semibold).lineLimit(1).grow().shrink(.normal)
-              HStack(spacing: "6") {
+              HStack(spacing: .xsPlus) {
                 labelSeverityBadge(label.severity)
                 if let action = label.defaultAction { labelActionBadge(action) }
               }

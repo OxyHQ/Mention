@@ -209,7 +209,7 @@ public func storyPollOptions(_ written: [String]) -> [String]? {
 public func storyCountdownEnd(_ day: Date?, _ time: String?, now: Date) -> Double? {
   guard let date = day, let at = time else { return none }
   let parts = at.components(separatedBy: ":")
-  guard parts.count == 2, let hours = parts[0].toInt(), let minutes = parts[1].toInt(), hours >= 0, hours < 24, minutes >= 0,
+  guard parts.count == 2, let hours = Int(parts[0]), let minutes = Int(parts[1]), hours >= 0, hours < 24, minutes >= 0,
     minutes < 60 else { return none }
   let seconds = date.timeIntervalSince1970 + Double(hours) * 3600.0 + Double(minutes) * 60.0
   let from = now.timeIntervalSince1970

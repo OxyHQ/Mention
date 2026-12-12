@@ -197,7 +197,7 @@ struct ComposeVariantBox: View {
         .focused(Binding(get: store.focused == box.id, set: { on in if on { store.focus(box.id) } }))
         .testID("compose-variant-\(box.id)")
         if !primary.isEmpty {
-          Text(primary).font(.sm).foregroundStyle(.muted).lineLimit(3).padding(.leading, "10").border(.border, .thick, .leading)
+          Text(primary).font(.sm).foregroundStyle(.muted).lineLimit(3).padding(.leading, .smPlus).border(.border, .thick, .leading)
         }
         Button {
           if busy { Loading().size(.sm) }
@@ -250,7 +250,7 @@ struct ComposeVariantBox: View {
                   }
                   .frame(width: COMPOSE_HALF_CARD, height: COMPOSE_CARD_HEIGHT)
                   .border(.border, .thin)
-                  .corner("15")
+                  .corner(.lg)
                 }
                 .style(.plain)
                 .label(String(localized: "compose.languages.addImage", defaultValue: "Add image"))
@@ -339,7 +339,7 @@ struct ComposeVariantMediaCard: View {
               if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
               Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
             }
-            .padding(.horizontal, "6")
+            .padding(.horizontal, .xsPlus)
             .padding(.vertical, .xxs)
             .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
             .corner(.xs)
@@ -354,7 +354,7 @@ struct ComposeVariantMediaCard: View {
     }
     .frame(width: COMPOSE_CARD_WIDTH, height: COMPOSE_CARD_HEIGHT)
     .background(.mutedFill)
-    .corner("15")
+    .corner(.lg)
     .border(.border, .thin)
     .clipped()
   }

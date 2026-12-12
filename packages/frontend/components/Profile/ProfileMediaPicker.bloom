@@ -98,7 +98,7 @@ struct PinnedMediaArt: View {
 
   var body: some View {
     if let art = url {
-      Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
+      Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner(.xsPlus)
     } else {
       ZStack { Icon(kind == "song" ? .music2 : .mic2).size(.md).foreground(.muted) }
       .frame(width: "3xl", height: "3xl")

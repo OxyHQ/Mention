@@ -6,7 +6,7 @@ public struct MarketplaceRating: View {
   let count: Int
 
   public var body: some View {
-    HStack(spacing: "3") {
+    HStack(spacing: .xs) {
       Icon(.starFill).size("13").foreground(.primary)
       Text(average.formatted(fractionDigits: 1)).font(.sm).weight(.semibold)
       if count > 0 {

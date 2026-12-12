@@ -78,7 +78,7 @@ struct ComposeSkeleton: View {
         VStack(alignment: .leading, spacing: .xl) {
           for index in 0..<4 {
             VStack(alignment: .leading, spacing: .sm) {
-              Skeleton("box").frame(width: "34%", height: "14").corner("6")
+              Skeleton("box").frame(width: "34%", height: "14").corner(.xsPlus)
               Skeleton("box").frame(width: .full, height: index == 1 ? COMPOSE_SKELETON_AREA : COMPOSE_SKELETON_FIELD).corner(.md)
             }
             .id(index)
@@ -860,7 +860,7 @@ struct ComposeAddRow: View {
         )
         .font(.md)
         .foregroundStyle(.muted)
-        .padding(.top, thread ? "10" : "14")
+        .padding(.top, thread ? .smPlus : .mdPlus)
         .grow()
       }
       .padding(.horizontal, .lg)

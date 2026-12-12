@@ -111,12 +111,12 @@ struct ProfileSong: View {
       Card {
         HStack(alignment: .center, spacing: .sm) {
           if let art = song.artworkUrl {
-            Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
+            Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner(.xsPlus)
           } else {
             ZStack { Icon(.music2).size(.sm).foreground(.muted) }
             .frame(width: "3xl", height: "3xl")
             .background(.mutedFill)
-            .corner("14")
+            .corner(.mdPlus)
           }
           RawText(
             Text(song.title).weight(.semibold),
@@ -168,7 +168,7 @@ struct ProfilePodcast: View {
         }
         VStack(alignment: .leading, spacing: "2xs") {
           Text(show.title).font(.md).weight(.bold).foreground(.foreground).lineLimit(2)
-          HStack(alignment: .center, spacing: "6") {
+          HStack(alignment: .center, spacing: .xsPlus) {
             Text(
               String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased(),
             )

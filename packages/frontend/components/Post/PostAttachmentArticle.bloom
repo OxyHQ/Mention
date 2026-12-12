@@ -32,7 +32,7 @@ struct PostArticleCard: View {
       .frame(width: .full)
       .background(.card)
       .border(.border, .thin)
-      .corner("14")
+      .corner(.mdPlus)
     }
     .style(.plain)
     .frame(width: .full)

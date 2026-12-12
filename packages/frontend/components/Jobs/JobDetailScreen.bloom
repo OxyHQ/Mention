@@ -25,10 +25,10 @@ public struct JobDetailSkeleton: View {
     SkeletonGroup {
       VStack(alignment: .leading, spacing: .xl) {
         Skeleton("box").frame(width: "3/4", height: JOB_DETAIL_SKELETON_TITLE).corner(.sm)
-        Skeleton("box").frame(width: "45%", height: JOB_DETAIL_SKELETON_LINE).corner("6")
+        Skeleton("box").frame(width: "45%", height: JOB_DETAIL_SKELETON_LINE).corner(.xsPlus)
         Skeleton("box").frame(width: .full, height: JOB_DETAIL_SKELETON_BLOCK).corner(.lg)
         for index in 0..<5 {
-          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: JOB_DETAIL_SKELETON_LINE).corner("6").id(index)
+          Skeleton("box").frame(width: index == 4 ? "65%" : "100%", height: JOB_DETAIL_SKELETON_LINE).corner(.xsPlus).id(index)
         }
       }
       .padding(.all, .lg)
@@ -157,7 +157,7 @@ public struct JobDetailScreen: View {
       }
       Text(shown.description).font(.body).leading("24px").foregroundStyle(.foreground).padding(.top, .lg)
       if !shown.skills.isEmpty {
-        VStack(alignment: .leading, spacing: "6") {
+        VStack(alignment: .leading, spacing: .xsPlus) {
           Text(String(localized: "jobs.detail.skills", defaultValue: "Skills")).font(.sm).foregroundStyle(.muted)
           HStack(spacing: .sm) {
             for skill in shown.skills { Chip(Text(skill)).id(skill) }
@@ -200,7 +200,7 @@ public struct JobDetailScreen: View {
     }
     .padding(.horizontal, .lg)
     .padding(.top, .sm)
-    .padding(.bottom, "64")
+    .padding(.bottom, .xxxxxl)
     .frame(width: .full)
   }
 

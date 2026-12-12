@@ -125,7 +125,7 @@ struct ComposeRoomSheet: View {
       Text(composeRoomTypeLabel(value)).font(.sm).weight(.semibold).foregroundStyle(chosen ? .white : .foreground)
       Text(composeRoomTypeDetail(value)).font("2xs").textAlign(.center).foregroundStyle(chosen ? .white.opacity(0.8) : .muted)
     }
-    .padding(.vertical, "14")
+    .padding(.vertical, .mdPlus)
     .padding(.horizontal, .sm)
     .background(chosen ? .primary : .surface)
     .border(chosen ? .primary : .border, .thin)
@@ -136,12 +136,12 @@ struct ComposeRoomSheet: View {
 
   func speakerRow(_ value: String, _ icon: Glyph) -> some View {
     let chosen = speakers == value
-    return Card { HStack(alignment: .center, spacing: "10") {
+    return Card { HStack(alignment: .center, spacing: .smPlus) {
       Icon(icon).size("18").foregroundStyle(chosen ? .primary : .muted)
       Text(composeSpeakersLabel(value)).font("14").foregroundStyle(chosen ? .primary : .foreground).grow()
       Icon(chosen ? .checkboxCircleFill : .checkboxBlankCircle).size(.md).foregroundStyle(chosen ? .primary : .border)
     }
-    .padding(.horizontal, "14")
+    .padding(.horizontal, .mdPlus)
     .padding(.vertical, .md)
     .frame(width: .full)
     .background(.surface)
@@ -166,7 +166,7 @@ struct ComposeRoomSheet: View {
           .grow()
         }
         .padding(.horizontal, .md)
-        .padding(.vertical, "10")
+        .padding(.vertical, .smPlus)
         .background(.destructive.opacity(0.1))
         .border(.destructive, .thin)
         .corner(.md)
@@ -178,9 +178,9 @@ struct ComposeRoomSheet: View {
       }
       ScrollView {
         VStack(alignment: .leading, spacing: .lg) {
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             label(String(localized: "compose.room.type", defaultValue: "Room Type"))
-            HStack(alignment: .top, spacing: "10") {
+            HStack(alignment: .top, spacing: .smPlus) {
               typeCard("talk", .mic)
               typeCard("stage", .userCommunity)
               typeCard("broadcast", .broadcast)
@@ -189,13 +189,13 @@ struct ComposeRoomSheet: View {
             .label(String(localized: "compose.room.type", defaultValue: "Room Type"))
           }
           .padding(.horizontal, .lg)
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             label(String(localized: "compose.room.titleLabel", defaultValue: "Title *"))
             TextField($title, String(localized: "compose.room.titlePlaceholder", defaultValue: "What's your room about?")).maxLength(100)
             Text("\(title.count)/100").font("11").foregroundStyle(.textTertiary)
           }
           .padding(.horizontal, .lg)
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             label(String(localized: "compose.room.topic", defaultValue: "Topic")).padding(.horizontal, .lg)
             ScrollArea {
               HStack(alignment: .center, spacing: .sm) {
@@ -208,7 +208,7 @@ struct ComposeRoomSheet: View {
             .axis(.horizontal)
             .scrollbar(.never)
           }
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             label(String(localized: "compose.room.description", defaultValue: "Description"))
             TextEditor($about, String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect..."))
               .placeholder(String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect..."))
@@ -217,9 +217,9 @@ struct ComposeRoomSheet: View {
           }
           .padding(.horizontal, .lg)
           if type != "broadcast" {
-            VStack(alignment: .leading, spacing: "6") {
+            VStack(alignment: .leading, spacing: .xsPlus) {
               label(String(localized: "compose.room.speakers", defaultValue: "Who can speak?"))
-              VStack(alignment: .leading, spacing: "3") {
+              VStack(alignment: .leading, spacing: .xs) {
                 speakerRow("everyone", .earth)
                 speakerRow("followers", .group)
                 speakerRow("invited", .userAdd)
@@ -231,7 +231,7 @@ struct ComposeRoomSheet: View {
             }
             .padding(.horizontal, .lg)
           }
-          HStack(alignment: .center, spacing: "10") {
+          HStack(alignment: .center, spacing: .smPlus) {
             Icon(.radio).size(.md).foregroundStyle(record ? .destructive : .muted)
             VStack(alignment: .leading, spacing: .none) {
               Text(String(localized: "compose.room.record", defaultValue: "Auto-record")).font("14").weight(.medium)
@@ -243,7 +243,7 @@ struct ComposeRoomSheet: View {
             .shrink(.normal)
             Toggle($record).label(String(localized: "compose.room.record", defaultValue: "Auto-record"))
           }
-          .padding(.horizontal, "14")
+          .padding(.horizontal, .mdPlus)
           .padding(.vertical, .md)
           .background(.surface)
           .corner(.md)
@@ -252,7 +252,7 @@ struct ComposeRoomSheet: View {
         .padding(.vertical, .lg)
       }
       .frame(maxHeight: COMPOSE_ROOM_FORM_MAX)
-      VStack(alignment: .leading, spacing: "10") {
+      VStack(alignment: .leading, spacing: .smPlus) {
         Button {
           Icon(.radio)
           Text(
@@ -268,8 +268,8 @@ struct ComposeRoomSheet: View {
         .onPress { create() }
       }
       .padding(.horizontal, .lg)
-      .padding(.top, "10")
-      .padding(.bottom, "14")
+      .padding(.top, .smPlus)
+      .padding(.bottom, .mdPlus)
       .border(.border, .hairline, .top)
     }
     .frame(width: .full)
@@ -334,9 +334,9 @@ struct ComposeShowArt: View {
 
   var body: some View {
     if let art = url, !art.isEmpty {
-      Image(art).label("").contentFit(.cover).frame(width: size, height: size).corner("6")
+      Image(art).label("").contentFit(.cover).frame(width: size, height: size).corner(.xsPlus)
     } else {
-      ZStack { Icon(.mic2).size(.md).foregroundStyle(.muted) }.frame(width: size, height: size).background(.mutedFill).corner("6")
+      ZStack { Icon(.mic2).size(.md).foregroundStyle(.muted) }.frame(width: size, height: size).background(.mutedFill).corner(.xsPlus)
     }
   }
 }
@@ -358,10 +358,10 @@ struct ComposeListSkeleton: View {
       VStack(alignment: .leading, spacing: .none) {
         for index in 0..<4 {
           HStack(alignment: .center, spacing: .md) {
-            Skeleton("box").frame(width: COMPOSE_ART, height: COMPOSE_ART).corner("6")
+            Skeleton("box").frame(width: COMPOSE_ART, height: COMPOSE_ART).corner(.xsPlus)
             VStack(alignment: .leading, spacing: .xs) {
-              Skeleton("box").frame(width: "55%", height: "14").corner("6")
-              Skeleton("box").frame(width: "35%", height: COMPOSE_SKELETON_LINE).corner("6")
+              Skeleton("box").frame(width: "55%", height: "14").corner(.xsPlus)
+              Skeleton("box").frame(width: "35%", height: COMPOSE_SKELETON_LINE).corner(.xsPlus)
             }
             .grow()
           }
@@ -499,7 +499,7 @@ struct ComposePodcastCard: View {
         VStack(alignment: .leading, spacing: .xxs) {
           if let found = show {
             Text(found.title).font(.md).weight(.bold).lineLimit(2)
-            HStack(alignment: .center, spacing: "6") {
+            HStack(alignment: .center, spacing: .xsPlus) {
               Text(String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased()).font("11").weight(.semibold).tracking(.wide).foregroundStyle(.muted)
               if let author = found.author, !author.isEmpty { Text("· \(author)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal) }
             }

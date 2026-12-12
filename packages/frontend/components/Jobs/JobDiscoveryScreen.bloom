@@ -171,13 +171,13 @@ public struct JobDiscoveryCard: View {
         .onPress { onToggleSave() }
       }
       if !labels.isEmpty {
-        HStack(spacing: "6") {
+        HStack(spacing: .xsPlus) {
           for (index, label) in labels.enumerated() {
             jobFactBadge(label).id("\(label)-\(index)")
           }
         }
         .wrap()
-        .padding(.top, "10")
+        .padding(.top, .smPlus)
       }
       if let salary = jobSalaryLabel(job.salary) {
         Text(salary).font(.body).weight(.semibold).foregroundStyle(.foreground).padding(.top, .sm)
@@ -187,7 +187,7 @@ public struct JobDiscoveryCard: View {
       }
       Divider().padding(.top, .md)
       HStack(alignment: .center, spacing: .md) {
-        HStack(alignment: .center, spacing: "6") {
+        HStack(alignment: .center, spacing: .xsPlus) {
           Icon(mentionListing ? .checkboxCircleFill : .global).size("14").foregroundStyle(mentionListing ? .primary : .textTertiary)
           Text(attribution()).font(.caption1).lineLimit(1).foregroundStyle(.muted).shrink(.normal)
         }

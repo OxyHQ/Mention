@@ -172,8 +172,8 @@ public struct CameraPage: View {
             .leading("16px")
             .weight(option == mode ? .bold : .regular)
             .foregroundStyle(option == mode ? .white : .muted)
-            .padding(.horizontal, "14")
-            .padding(.vertical, "6")
+            .padding(.horizontal, .mdPlus)
+            .padding(.vertical, .xsPlus)
           }
           .style(.plain)
           .accessibilityState(selected: option == mode)

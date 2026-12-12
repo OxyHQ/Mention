@@ -36,9 +36,9 @@ public struct TrendsChipsWidget: View {
                 for index in row {
                   TrendChip(trend: trends[index])
                 }
-              }.spacing("6").frame(width: .full)
+              }.spacing(.xsPlus).frame(width: .full)
             }
-          }.spacing("6").frame(width: .full, height: .full)
+          }.spacing(.xsPlus).frame(width: .full, height: .full)
         }
       }
         .padding(.horizontal, .md)
@@ -72,7 +72,7 @@ struct TrendChip: View {
       .spacing(.xs)
       .align(.center)
       .justify(.center)
-      .padding(.horizontal, "14")
+      .padding(.horizontal, .mdPlus)
       .frame(height: "48")
       .background(.secondarySubtle)
       .corner("2xl")

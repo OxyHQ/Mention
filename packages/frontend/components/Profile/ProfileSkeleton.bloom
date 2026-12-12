@@ -47,8 +47,8 @@ struct ProfileStatsSkeleton: View {
     HStack(alignment: .top, spacing: .xl) {
       for (index, width) in widths.enumerated() {
         VStack(alignment: .leading, spacing: "2xs") {
-          Skeleton("box").frame(width: width, height: SK_STAT_LABEL_H).corner("6")
-          Skeleton("box").frame(width: SK_STAT_FIGURE_W, height: SK_STAT_FIGURE_H).corner("6")
+          Skeleton("box").frame(width: width, height: SK_STAT_LABEL_H).corner(.xsPlus)
+          Skeleton("box").frame(width: SK_STAT_FIGURE_W, height: SK_STAT_FIGURE_H).corner(.xsPlus)
         }
         .id(index)
       }
@@ -63,10 +63,10 @@ struct ProfileBioSkeleton: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .md) {
       VStack(alignment: .leading, spacing: .sm) {
-        Skeleton("box").frame(width: profileSkeletonSizes.space.bioA, height: "14").corner("6")
-        Skeleton("box").frame(width: profileSkeletonSizes.space.bioB, height: "14").corner("6")
+        Skeleton("box").frame(width: profileSkeletonSizes.space.bioA, height: "14").corner(.xsPlus)
+        Skeleton("box").frame(width: profileSkeletonSizes.space.bioB, height: "14").corner(.xsPlus)
       }
-      Skeleton("box").frame(width: SK_BIO_META_W, height: SK_BIO_META_H).corner("6")
+      Skeleton("box").frame(width: SK_BIO_META_W, height: SK_BIO_META_H).corner(.xsPlus)
     }
   }
 }
@@ -81,7 +81,7 @@ struct ProfileTabsSkeleton: View {
       for (index, width) in widths.enumerated() {
         VStack(alignment: .center, spacing: .none) {
           VStack(alignment: .center, spacing: .none) {
-            Skeleton("box").frame(width: width, height: "14").corner("6")
+            Skeleton("box").frame(width: width, height: "14").corner(.xsPlus)
           }
           .justify(.center)
           .grow()
@@ -128,7 +128,7 @@ struct SkeletonLine: View {
   var body: some View {
     ZStack {
       line.opacity("transparent")
-      Skeleton("box").frame(width: width, height: height).corner("6")
+      Skeleton("box").frame(width: width, height: height).corner(.xsPlus)
     }
     .alignment(.leading)
     .frame(width: .full)
@@ -147,7 +147,7 @@ struct PersonSkeletonBody: View {
         cutout: profileAvatarCutout(),
       ) {
         // The header and the summary 6 apart, as `ProfileSummary` draws them.
-        VStack(alignment: .leading, spacing: "6") {
+        VStack(alignment: .leading, spacing: .xsPlus) {
           // `ProfileHeader`'s row: the avatar, then the controls at the far end of the rest of the row.
           HStack(alignment: .bottom, spacing: .md) {
             ZStack {
@@ -183,7 +183,7 @@ struct PersonSkeletonBody: View {
               height: 14.0,
               line: Text(" ").font(.md).leading("20px"),
             )
-            .padding(.bottom, "10")
+            .padding(.bottom, .smPlus)
             VStack(alignment: .leading, spacing: .md) {
               ProfileStatsSkeleton(widths: PERSON_STAT_WIDTHS)
               ProfileBioSkeleton()
@@ -215,12 +215,12 @@ struct PublicationSkeletonBody: View {
           Skeleton("circle").frame(width: PUBLICATION_AVATAR_SIZE, height: PUBLICATION_AVATAR_SIZE)
           VStack(alignment: .center, spacing: .xs) {
             VStack(alignment: .center, spacing: .none) {
-              Skeleton("box").frame(width: SK_PUBLICATION_NAME_W, height: SK_NAME_H).corner("6")
+              Skeleton("box").frame(width: SK_PUBLICATION_NAME_W, height: SK_NAME_H).corner(.xsPlus)
             }
             .frame(height: "28")
             .justify(.center)
             VStack(alignment: .center, spacing: .none) {
-              Skeleton("box").frame(width: SK_PUBLICATION_HANDLE_W, height: "14").corner("6")
+              Skeleton("box").frame(width: SK_PUBLICATION_HANDLE_W, height: "14").corner(.xsPlus)
             }
             .frame(height: SK_HANDLE_LINE)
             .justify(.center)

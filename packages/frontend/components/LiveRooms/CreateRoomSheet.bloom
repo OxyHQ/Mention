@@ -144,7 +144,7 @@ public struct CreateRoomSheet: View {
         Text(kind.label).font(.sm).weight(.semibold).foreground(selected ? .onPrimary : .foreground)
         Text(kind.description).font("2xs").textAlign(.center).foreground(selected ? .onPrimary : .muted)
       }
-      .padding(.vertical, "14")
+      .padding(.vertical, .mdPlus)
       .padding(.horizontal, .sm)
       .background(selected ? .primary : .muted)
       .border(selected ? .primary : .border, .thin)
@@ -170,7 +170,7 @@ public struct CreateRoomSheet: View {
   func speakerRow(_ option: LiveRoomSpeakers, _ index: Int) -> View {
     let selected = draft.speakerPermission == option.value
     Card {
-      HStack(alignment: .center, spacing: "10") {
+      HStack(alignment: .center, spacing: .smPlus) {
         Icon(option.icon).size("18").foreground(selected ? .primary : .muted)
         Text(option.label).font("14").foreground(selected ? .primary : .foreground).grow()
         if selected {
@@ -184,7 +184,7 @@ public struct CreateRoomSheet: View {
           VStack {}.frame(width: CREATE_ROOM_RADIO, height: CREATE_ROOM_RADIO).border(.border, .thick).corner(.full)
         }
       }
-      .padding(.horizontal, "14")
+      .padding(.horizontal, .mdPlus)
       .padding(.vertical, .md)
       .background(.muted)
       .when(index == 0) { v in v.corner(.md, .top) }
@@ -205,7 +205,7 @@ public struct CreateRoomSheet: View {
           Text(message).font(.sm).leading("18px").foreground(.foreground).grow()
         }
         .padding(.horizontal, .md)
-        .padding(.vertical, "10")
+        .padding(.vertical, .smPlus)
         .background(.muted)
         .border(liveRoomTokens.color.live, .thin)
         .corner(.md)
@@ -216,22 +216,22 @@ public struct CreateRoomSheet: View {
       }
       ScrollView {
         VStack(alignment: .leading, spacing: .lg) {
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             createRoomLabel(String(localized: "compose.room.type", defaultValue: "Room Type"))
-            HStack(alignment: .stretch, spacing: "10") {
+            HStack(alignment: .stretch, spacing: .smPlus) {
               for kind in liveRoomKinds() { kindCard(kind).id(kind.value) }
             }
             .role(.radiogroup)
             .label(String(localized: "compose.room.type", defaultValue: "Room Type"))
           }
           .padding(.horizontal, .lg)
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             createRoomLabel(String(localized: "compose.room.titleLabel", defaultValue: "Title *"))
             TextField($draft.title, String(localized: "compose.room.titlePlaceholder", defaultValue: "What's your room about?")).maxLength(100)
             Text("\(draft.title.count)/100").font("11").foreground(.muted)
           }
           .padding(.horizontal, .lg)
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             createRoomLabel(String(localized: "compose.room.topic", defaultValue: "Topic")).padding(.horizontal, .lg)
             ScrollArea {
               HStack(spacing: .sm) {
@@ -244,16 +244,16 @@ public struct CreateRoomSheet: View {
             .role(.radiogroup)
             .label(String(localized: "compose.room.topic", defaultValue: "Topic"))
           }
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             createRoomLabel(String(localized: "compose.room.description", defaultValue: "Description"))
             TextEditor($draft.description, String(localized: "compose.room.description", defaultValue: "Description"))
             .placeholder(String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect...")).rows(3).maxLength(500)
           }
           .padding(.horizontal, .lg)
           if draft.type != "broadcast" {
-            VStack(alignment: .leading, spacing: "6") {
+            VStack(alignment: .leading, spacing: .xsPlus) {
               createRoomLabel(String(localized: "compose.room.speakers", defaultValue: "Who can speak?"))
-              VStack(spacing: "3") {
+              VStack(spacing: .xs) {
                 for (index, option) in liveRoomSpeakerOptions().enumerated() { speakerRow(option, index).id(option.value) }
               }
               .role(.radiogroup)
@@ -261,13 +261,13 @@ public struct CreateRoomSheet: View {
             }
             .padding(.horizontal, .lg)
           }
-          VStack(alignment: .leading, spacing: "6") {
+          VStack(alignment: .leading, spacing: .xsPlus) {
             createRoomLabel(String(localized: "liveRooms.create.schedule", defaultValue: "Schedule (Optional)"))
             TextField($draft.scheduledStart, String(localized: "liveRooms.create.schedule", defaultValue: "Schedule (Optional)"))
             .placeholder(String(localized: "liveRooms.create.schedulePlaceholder", defaultValue: "e.g., 2024-03-20 14:00"))
           }
           .padding(.horizontal, .lg)
-          HStack(alignment: .center, spacing: "10") {
+          HStack(alignment: .center, spacing: .smPlus) {
             if draft.recordingEnabled {
               Icon(.focus3).size(.md).foreground(liveRoomTokens.color.live)
             } else {
@@ -281,7 +281,7 @@ public struct CreateRoomSheet: View {
             .shrink(.normal)
             Toggle(Binding(get: draft.recordingEnabled, set: { on in draft.recordingEnabled = on })).label(String(localized: "compose.room.record", defaultValue: "Auto-record"))
           }
-          .padding(.horizontal, "14")
+          .padding(.horizontal, .mdPlus)
           .padding(.vertical, .md)
           .background(.muted)
           .corner(.md)
@@ -292,7 +292,7 @@ public struct CreateRoomSheet: View {
         .frame(width: .full)
       }
       .grow()
-      VStack(spacing: "10") {
+      VStack(spacing: .smPlus) {
         Button {
           Icon(.play)
           Text(
@@ -317,8 +317,8 @@ public struct CreateRoomSheet: View {
         }
       }
       .padding(.horizontal, .lg)
-      .padding(.top, "10")
-      .padding(.bottom, "14")
+      .padding(.top, .smPlus)
+      .padding(.bottom, .mdPlus)
       .border(.border, "0.5", .top)
     }
     .frame(width: .full)

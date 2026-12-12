@@ -390,7 +390,7 @@ public struct PlaylistScreen: View {
           SkeletonGroup {
             VStack(alignment: .leading, spacing: .md) {
               Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg)
-              Skeleton("box").frame(width: "3/4", height: LIBRARY_SKELETON_HEADING).corner("6")
+              Skeleton("box").frame(width: "3/4", height: LIBRARY_SKELETON_HEADING).corner(.xsPlus)
               Skeleton("box").frame(width: "2/5", height: VIDEO_SKELETON_META)
             }
             .padding(.horizontal, .lg)

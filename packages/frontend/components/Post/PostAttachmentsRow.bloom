@@ -142,20 +142,20 @@ struct PostAttachmentsRow: View {
       } else if covered {
         PostMediaCover(onReveal: { onReveal(i) })
         .frame(width: width, height: rowHeight)
-        .corner("15")
+        .corner(.lg)
       } else if row.media[i].playsAsGif && row.media[i].video != none {
         // A native gif (`PostAttachmentGif`) or a GIF-like video: a looping muted video, not tappable: the row's press opens the post.
         PostStripVideo(media: row.media[i])
         .frame(width: width, height: rowHeight)
         .background(.surface)
-        .corner("15")
+        .corner(.lg)
       } else if row.media[i].video != none {
         // A video plays in its cell as it does alone (`PostAttachmentVideo`).
         Card {
           PostStripVideo(media: row.media[i])
           .frame(width: width, height: rowHeight)
           .background(.surface)
-          .corner("15")
+          .corner(.lg)
         }
         .style(.plain)
         .onPress { press(i) }
@@ -168,7 +168,7 @@ struct PostAttachmentsRow: View {
           }
           .frame(width: width, height: rowHeight)
           .background(.surface)
-          .corner("15")
+          .corner(.lg)
         }
         .style(.plain)
         .onPress { press(i) }
@@ -322,7 +322,7 @@ struct PostAttachmentsRow: View {
     }
     .fullScreenCover(
       $galleryOpen,
-      Gallery(galleryItems()).page($galleryPage).mediaCorner("15").pageIndicator(.dots),
+      Gallery(galleryItems()).page($galleryPage).mediaCorner(.lg).pageIndicator(.dots),
     )
   }
 }
