@@ -116,10 +116,13 @@ public struct FeedList: View {
   var empty: View? = none
   /// Under the rows.
   var footer: View? = none
-  /// The first page is being read again with the rows kept: the pull's spinner (native).
+  /// The first page is being read again with the rows kept: the pull's spinner.
   var refreshing: Bool = false
-  /// A pull to refresh (native; `.refreshable` draws nothing on the DOM).
+  /// A pull to refresh (a finger, or a trackpad on the web, past the list's top).
   var onRefresh: () -> Void = {}
+  /// The pull drawn by a view of the screen's own (Home's toolbar logo), told its progress, 0 to 1 at the threshold (Bloom's
+  /// `.refreshable`'s `onPull`); none: Bloom's standard spinner.
+  var onPull: ((Double) -> Void)? = none
   /// Told when the list leaves its top and comes back to it (the reader reading further down); none: nothing told.
   var onAwayFromTop: ((Bool) -> Void)? = none
   /// What the reader saw (`useFeedImpressionTracker`): the feed's impression session, one per feed and reader.
@@ -172,7 +175,7 @@ public struct FeedList: View {
     // `j` / `k` (and ↓/↑ from a post) move the focus post by post, Enter opens it (the original's `focusAdjacentPost`).
     .keyboardNavigation(.rows)
     .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
-    .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
+    .refreshable({ refreshing: refreshing, onRefresh: onRefresh, onPull: onPull })
     .onAwayFromTop(onAwayFromTop)
     .scrollPosition(id: $target)
     .onChange(of: toTop) { _, _ in

@@ -102,6 +102,10 @@ public struct HomeScreen: View {
   /// reader or again when shown.
   @State private var reloads: [String: Int] = [:]
   private let reselect = ScreenReselect.shared
+  /// The pull to refresh of the tab in front, drawn by the toolbar's mark (Threads' logo): how far it is to its threshold, and whether the
+  /// tab's feed is refreshing.
+  @State private var pull = 0.0
+  @State private var refreshing = false
 
   /// The descriptor tab `key` reads (`currentTab`, For You while the key is not among the tabs).
   func descriptor(_ key: String) -> String { tabs.first(where: { $0.key == key })?.descriptor ?? "for_you" }
@@ -147,16 +151,24 @@ public struct HomeScreen: View {
           },
           header: header,
           reloadKey: reloads[key] ?? 0,
+          // The toolbar's mark is the pull's indicator: only the tab in front is pulled, and only it tells the mark it refreshes.
+          onPull: { progress in pull = progress },
+          onRefreshing: { now in if key == feed { refreshing = now } },
         )
       }
     }
     // Home pressed again while it is in front, at its top (`reselect={{ refresh: reloadCurrentTab }}`): the tab in front reads itself again.
     .onChange(of: reselect.generation("index")) { _, _ in reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1) }
+    // Another tab in front: the mark is at rest until that tab is pulled.
+    .onChange(of: feed) { _, _ in
+      pull = 0.0
+      refreshing = false
+    }
     .topToolbar(
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
       // drawer's button below `lg`) at the start; at the end Alia's launcher, a control of its own, beside Notifications' group.
       TopToolbar("")
-        .titleVisual(MentionMark(size: 28.0).role(.button).label("Mention"))
+        .titleVisual(MentionMark(size: 28.0, progress: pull, refreshing: refreshing).role(.button).label("Mention"))
         .presentation(.floating)
         .titleAlign(.center)
         .toolbarLeading(

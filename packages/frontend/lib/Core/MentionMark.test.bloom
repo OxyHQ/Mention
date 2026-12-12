@@ -1,0 +1,19 @@
+// Home's toolbar mark as the feed's pull to refresh (`MentionMark`): filled at rest, traced in with the pull, looped while refreshing.
+
+import Core
+
+test("at rest, and at the first frame, the mark is filled") {
+  #expect(mentionMarkTrace(progress: 0.0, refreshing: false) == none)
+  #expect(mentionMarkTrace(progress: -0.2, refreshing: false) == none)
+}
+
+test("pulled, its outline is drawn as far as the pull is to its threshold, whole from the threshold on") {
+  #expect(mentionMarkTrace(progress: 0.25, refreshing: false) == 0.25)
+  #expect(mentionMarkTrace(progress: 1.0, refreshing: false) == 1.0)
+  #expect(mentionMarkTrace(progress: 1.4, refreshing: false) == 1.0)
+}
+
+test("refreshing, the loop draws it, whatever the pull says") {
+  #expect(mentionMarkTrace(progress: 1.0, refreshing: true) == none)
+  #expect(mentionMarkTrace(progress: 0.0, refreshing: true) == none)
+}
