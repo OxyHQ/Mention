@@ -39,6 +39,8 @@ public struct TrustInfoSteps: View {
   let step: Int
   /// The score (0-100) of the account whose badge was pressed, shown as "this account".
   var score: Double? = none
+  /// Oxy's API as the reader, for the rules of the last step.
+  let oxy: HTTPClient
   let onPrimary: () -> Void
   let onSecondary: () -> Void
 
@@ -97,7 +99,7 @@ public struct TrustInfoSteps: View {
       }
       .align(.center)
       .padding(.vertical, .lg)
-      if isLastStep { TrustEarningRules() }
+      if isLastStep { TrustEarningRules(oxy: oxy) }
       ExplainerDots(count: TRUST_INFO_STEPS.count, step: step)
       HStack(spacing: .md) {
         Button(isFirstStep ? String.common(.cancel) : String.common(.back))
@@ -122,13 +124,14 @@ public struct TrustInfoSteps: View {
 
 /// What earns reputation (`TrustEarningRules`): each category's name over its rules, each rule's description beside its points. The
 /// numbers live on Oxy and change with its rules, so they are read (`GET /reputation/rules`, the same for everyone), never written
-/// down here; a failed read leaves the section out, the explainer is complete without it.
+/// down here (the session's Oxy client); a failed read leaves the section out, the explainer is complete without it.
 struct TrustEarningRules: View {
-  @Environment(\.locale) private var locale
+  /// Oxy's API as the reader (the session's client, which the root hands down).
+  let oxy: HTTPClient
   @State private var groups: [TrustRuleSection] = []
 
   func load() async {
-    let answer = try? await oxyPublicClient(language: locale.identifier).get("/reputation/rules", as: JSONValue.self)
+    let answer = try? await oxy.get("/reputation/rules", as: JSONValue.self)
     groups = earningRulesByCategory(readTrustRules(answer?.object?["data"] ?? answer))
   }
 

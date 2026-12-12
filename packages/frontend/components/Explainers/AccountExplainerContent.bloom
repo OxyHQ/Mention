@@ -3,6 +3,8 @@
 
 /// The explainer in front at its step; its buttons step through it and close it.
 public struct AccountExplainerContent: View {
+  /// Oxy's API as the reader (`MentionSession.oxyClient`): the trust explainer reads the rules that earn reputation with it.
+  let oxy: HTTPClient
   private let explainers = AccountExplainers.shared
 
   public var body: some View {
@@ -11,6 +13,7 @@ public struct AccountExplainerContent: View {
       TrustInfoSteps(
         step: explainers.step,
         score: explainers.trustScore,
+        oxy: oxy,
         onPrimary: { explainers.forward() },
         onSecondary: { explainers.back() },
       )

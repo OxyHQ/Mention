@@ -132,7 +132,7 @@ public struct MentionRoot: View {
           Dialog(
             Group {
               if AccountExplainers.shared.requested {
-                Deferred { AccountExplainerContent() } placeholder: {
+                Deferred { AccountExplainerContent(oxy: session.oxyClient(language: locale.identifier)) } placeholder: {
                   VStack(alignment: .center) { Skeleton("box").frame(width: EXPLAINER_ART, height: EXPLAINER_ART) }.padding(.vertical, .lg).frame(width: .full)
                 }
               }
