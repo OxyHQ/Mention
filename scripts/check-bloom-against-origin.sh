@@ -18,14 +18,14 @@
 # kotlinc, and a push that passed it broke the APK). The temporary tree is removed on exit.
 #
 #   scripts/check-bloom-against-origin.sh                    by hand (fails when a tool or the network is missing)
-#   scripts/check-bloom-against-origin.sh --hook             from the pre-push hook (skips with a warning instead)
+#   scripts/check-bloom-against-origin.sh --hook             from the pre-push hook (fails the same way: it never skips)
 #   scripts/check-bloom-against-origin.sh --wait-for <n>     first waits until OxyHQ/Bloom#<n> is merged into main
 #                                                            (BLOOM_WAIT_FOR=<n> git push does the same from the hook)
 #   scripts/check-bloom-against-origin.sh [--hook] --android  and the Android app's Kotlin
 #
 # The Android toolchain: JAVA_HOME, ANDROID_HOME and Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME, or `gradle` on PATH),
-# by default the owner's under <root>/.android-build (jdk, sdk, gradle). Without it the Android step is skipped
-# with a warning, even by hand (CI's android-kotlin-bloom.yml still compiles it).
+# by default the owner's under <root>/.android-build (jdk, sdk, gradle). Without it the check fails, from the hook too:
+# it never skips (a skipped Android check let a push break main's Android build, 2026-12-12).
 #
 # The Android step runs one at a time on this machine: every repo's check (Gemies', Mention's, Bloom's compile-apps.sh) takes
 # the same lock, $ANDROID_CHECK_LOCK (default <root>/.android-build/android-check.lock: a mkdir directory holding its holder's
@@ -39,7 +39,7 @@
 # The compiler cache: $BLOOM_ORIGIN_CHECK_CACHE, by default <the folder holding Mention, Bloom and oxy>/
 # .android-build/bloom-origin-check, with a Bloom worktree it builds in (`build/`, registered in Bloom's
 # `git worktree list`), its cargo target (`target/`) and the binaries of the last three Bloom commits (`bin/`).
-# cargo and rustc come from PATH (the owner's Bloom toolchain: CARGO_HOME, RUSTUP_HOME and its cargo/bin).
+# cargo and rustc come from PATH, else the owner's Bloom toolchain (<root>/.android-build/bloom-toolchain: cargo, rustup, node24).
 
 set -euo pipefail
 # A hook inherits GIT_DIR and friends, which would point every `git -C <other repo>` below at this one.
@@ -60,15 +60,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 say() { echo "check-bloom-against-origin: $*" >&2; }
-# A push that asked to wait for a Bloom pull request (BLOOM_WAIT_FOR) is never skipped: the check against the new main is what
-# it waits for, and a skip (cargo not on PATH) passed it before the wait, against the Bloom it needed to be newer than.
-skip_or_fail() {
-  if $hook && [[ -z "$wait_for" ]]; then
-    say "$1; skipped (CI's web deploy still checks it)."
-    finished=true
-    exit 0
-  fi
+# A check that cannot run FAILS, from the hook too, with what is missing: it never skips. A skip (cargo not on PATH, 2026-12-12)
+# passed a push whose Android Kotlin did not compile, and main's build broke. The toolchain is resolved below first.
+cannot_run() {
   say "$1."
+  say "the push is stopped: this check cannot run here, and it never skips (fix the toolchain or the checkout, then push again)."
   exit 1
 }
 
@@ -150,14 +146,22 @@ kept_worktree() { # kept_worktree <repo> <dir> <rev>
 repo="$(git rev-parse --show-toplevel)"
 main_repo="$(cd "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
 root="${OXYHQ_ROOT:-$(dirname "$main_repo")}"
+# The owner's toolchain under <root>/.android-build (Bloom's: cargo, rustup, Node 24; bun's own install), so a push from a shell
+# that never exported it still runs every check instead of stopping at a missing cargo.
+toolchain="$root/.android-build/bloom-toolchain"
+if ! command -v cargo >/dev/null 2>&1 && [[ -x "$toolchain/cargo/bin/cargo" ]]; then
+  export CARGO_HOME="$toolchain/cargo" RUSTUP_HOME="$toolchain/rustup" PATH="$toolchain/cargo/bin:$PATH"
+fi
+[[ ! -d "$toolchain/node24/bin" ]] || command -v node >/dev/null 2>&1 || export PATH="$toolchain/node24/bin:$PATH"
+command -v bun >/dev/null 2>&1 || [[ ! -x "$HOME/.bun/bin/bun" ]] || export PATH="$HOME/.bun/bin:$PATH"
 cache="${BLOOM_ORIGIN_CHECK_CACHE:-$root/.android-build/bloom-origin-check}"
 
 [[ -f "$repo/packages/frontend/bloom.json" ]] || { say "no Bloom app at this commit; nothing to check."; finished=true; exit 0; }
 for r in Bloom oxy Gemies Allo Clarity; do
-  git -C "$root/$r" rev-parse --git-dir >/dev/null 2>&1 || skip_or_fail "no $r checkout at $root/$r"
+  git -C "$root/$r" rev-parse --git-dir >/dev/null 2>&1 || cannot_run "no $r checkout at $root/$r"
 done
-command -v cargo >/dev/null 2>&1 || skip_or_fail "cargo is not on PATH (export the Bloom toolchain's CARGO_HOME, RUSTUP_HOME and PATH)"
-command -v bun >/dev/null 2>&1 || skip_or_fail "bun is not on PATH"
+command -v cargo >/dev/null 2>&1 || cannot_run "cargo is not on PATH, nor at $toolchain/cargo/bin (export the Bloom toolchain's CARGO_HOME, RUSTUP_HOME and PATH)"
+command -v bun >/dev/null 2>&1 || cannot_run "bun is not on PATH, nor at $HOME/.bun/bin"
 
 # A change that needs a Bloom pull request still in the merge queue waits for it to land on Bloom's main
 # (`BLOOM_WAIT_FOR=<number> git push`, or --wait-for <number>): polled with gh until it is merged, failing when it is
@@ -185,7 +189,7 @@ fi
 # since its launch, oxy's since oxy#2560), Gemies' `bloom`.
 line_of() { case $1 in Gemies) echo bloom ;; *) echo main ;; esac; }
 for r in Bloom oxy Gemies Allo Clarity; do
-  git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || skip_or_fail "cannot fetch $r's origin/$(line_of "$r")"
+  git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || cannot_run "cannot fetch $r's origin/$(line_of "$r")"
 done
 bloom_sha="$(git -C "$root/Bloom" rev-parse origin/main)"
 
@@ -242,11 +246,11 @@ if $android; then
     [[ -z "$gradle_bin" ]] || export BLOOM_GRADLE="$gradle_bin"
   fi
   if [[ -z "${JAVA_HOME:-}" ]] && ! command -v java >/dev/null 2>&1; then
-    say "no JDK (JAVA_HOME); the Android Kotlin check is skipped (CI's android-kotlin-bloom.yml still runs it)."
+    cannot_run "no JDK (JAVA_HOME, nor $tools/jdk) for the Android Kotlin check"
   elif [[ -z "${ANDROID_HOME:-}" || ! -d "${ANDROID_HOME}" ]]; then
-    say "no Android SDK (ANDROID_HOME); the Android Kotlin check is skipped (CI's android-kotlin-bloom.yml still runs it)."
+    cannot_run "no Android SDK (ANDROID_HOME, nor $tools/sdk) for the Android Kotlin check"
   elif [[ -z "${BLOOM_GRADLE:-}" && -z "${GRADLE_HOME:-}" ]] && ! command -v gradle >/dev/null 2>&1; then
-    say "no Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME or gradle on PATH); the Android Kotlin check is skipped."
+    cannot_run "no Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME, gradle on PATH, nor $tools/gradle's wrapper) for the Android Kotlin check"
   else
     # One Android compile on this machine at a time, in this repo's kept tree, with the heap every repo's check shares.
     android_lock="${ANDROID_CHECK_LOCK:-$tools/android-check.lock}"
