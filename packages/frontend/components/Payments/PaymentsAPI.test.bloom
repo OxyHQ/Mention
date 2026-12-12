@@ -22,11 +22,14 @@ test("plus: the suggested billing country is where the reader's address is, aske
   #expect(plusBillingCountryRequest().path == "/plus/billing-country")
 }
 
-test("plus: Mention Plus is OxyServices' product, what it gives grows with the features that apply") {
+test("plus: Mention Plus is OxyServices' product, and what it gives is the whole list on the first frame and after any load") {
   #expect(MENTION_PLUS.productId == "mention")
-  #expect(mentionPlusBenefits(none).map { $0.id } == ["social"])
-  let all = PlusFeatures(accountId: "acc", enforced: true, hasPlus: false, goldCheckEnabled: true)
-  #expect(mentionPlusBenefits(all).map { $0.id } == ["social", "insights", "schedule", "edit", "video", "gold"])
+  let whole = ["social", "insights", "schedule", "edit", "video", "gold"]
+  // The first frame's list and the one any later read gives are the same list: nothing is read to grow or shrink it.
+  let firstFrame = mentionPlusBenefits().map { $0.id }
+  let afterLoad = mentionPlusBenefits().map { $0.id }
+  #expect(firstFrame == whole)
+  #expect(afterLoad == firstFrame)
 }
 
 test("plus: the features are the reader's own") {

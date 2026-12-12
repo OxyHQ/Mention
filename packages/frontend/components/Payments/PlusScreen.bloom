@@ -1,6 +1,6 @@
 // Mention Plus (`app/(app)/plus.tsx`): OxyServices' Plus paywall (`PlusScreen`, the one every app that sells a Plus shows) for Mention
-// Plus, which Oxy One includes. Mention gives it what Plus gives (`useMentionPlusFeatures`: the limits Plus lifts while they apply,
-// the gold check while it is on), the billing country Mention's server suggests (`GET /plus/billing-country`) and its art.
+// Plus, which Oxy One includes. Mention gives it what Plus gives (`mentionPlusBenefits`, the whole list from the first frame), the
+// billing country Mention's server suggests (`GET /plus/billing-country`) and its art.
 //
 // Not drawn: the estimate in the reader's display currency under the price (`PlusDisplayEstimate`, Oxy's `useDisplayPrice`), and the
 // development-only provider harness (`plusProviderPreview`, `__DEV__`).
@@ -11,61 +11,40 @@ import OxyAccountCenter
 import Session
 import SettingsAPI
 
-/// What Mention Plus gives (`SubscriptionPlan`'s `benefits`): fediverse posting always, the limits Plus lifts while they apply, and the
-/// gold check while it is on.
-public func mentionPlusBenefits(_ features: PlusFeatures?) -> [PlusBenefit] {
-  var list = [
+/// What Mention Plus gives (`SubscriptionPlan`'s `benefits`), whole and the same from the first frame: Plus's limits apply to every
+/// account (the server holds them on, `plusRequired`), so nothing waits for `GET /plus/features` to say so. Read once, never swapped
+/// after a load: a list grown from the features' answer drew one row and then the whole list, or kept the first read's one row.
+public func mentionPlusBenefits() -> [PlusBenefit] {
+  [
     PlusBenefit(
       id: "social",
       title: String(localized: "plus.freeBenefitSocial", defaultValue: "Post, follow and talk across the fediverse"),
       glyph: .chat3,
     ),
+    PlusBenefit(
+      id: "insights",
+      title: String(localized: "plus.benefitInsights", defaultValue: "Advanced post and audience insights"),
+      glyph: .barChart,
+    ),
+    PlusBenefit(id: "schedule", title: String(localized: "plus.benefitSchedule", defaultValue: "Schedule posts"), glyph: .time),
+    PlusBenefit(id: "edit", title: String(localized: "plus.benefitEdit", defaultValue: "Edit posts for up to 24 hours"), glyph: .editBox),
+    PlusBenefit(
+      id: "video",
+      title: String(localized: "plus.benefitVideo", defaultValue: "Upload videos up to 20 minutes and 1080p"),
+      glyph: .video,
+    ),
+    PlusBenefit(
+      id: "gold",
+      title: String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"),
+      description: String(localized: "settings.appearance.goldReputationCheck.description"),
+      glyph: .verifiedBadge,
+    ),
   ]
-  if features?.enforced ?? false {
-    list.append(
-      PlusBenefit(
-        id: "insights",
-        title: String(localized: "plus.benefitInsights", defaultValue: "Advanced post and audience insights"),
-        glyph: .barChart,
-      ),
-    )
-    list.append(PlusBenefit(id: "schedule", title: String(localized: "plus.benefitSchedule", defaultValue: "Schedule posts"), glyph: .time))
-    list.append(
-      PlusBenefit(id: "edit", title: String(localized: "plus.benefitEdit", defaultValue: "Edit posts for up to 24 hours"), glyph: .editBox),
-    )
-    list.append(
-      PlusBenefit(
-        id: "video",
-        title: String(localized: "plus.benefitVideo", defaultValue: "Upload videos up to 20 minutes and 1080p"),
-        glyph: .video,
-      ),
-    )
-  }
-  if features?.goldCheckEnabled ?? false {
-    list.append(
-      PlusBenefit(
-        id: "gold",
-        title: String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"),
-        description: String(localized: "settings.appearance.goldReputationCheck.description"),
-        glyph: .verifiedBadge,
-      ),
-    )
-  }
-  return list
 }
 
 /// `/plus`.
 public struct MentionPlusScreen: View {
-  @State private var features: PlusFeatures? = none
   private let session = MentionSession.shared
-
-  /// The features' switch (`useMentionPlusFeatures`) for the account signed in now.
-  func readFeatures(_ accountId: String) async {
-    let viewer: String? = accountId.isEmpty ? none : accountId
-    if let response = try? await sendPaymentRequest(plusFeaturesRequest()) {
-      features = plusFeatures(try? response.json(), viewer: viewer)
-    }
-  }
 
   /// `GET /plus/billing-country`: the country Cloudflare places the reader's address in, the billing country suggested first.
   func suggestedCountry() async -> String? {
@@ -74,17 +53,15 @@ public struct MentionPlusScreen: View {
   }
 
   var body: some View {
-    let accountId = session.accountId ?? ""
     PlusScreen(
       product: MENTION_PLUS,
       account: session.account,
       subtitle: String(localized: "plus.plusSubtitle", defaultValue: "Subscribe to Plus on its own, or access it with Oxy One."),
       settingsName: String(localized: "sidebar.settings", defaultValue: "Settings"),
-      benefits: Binding(get: mentionPlusBenefits(features), set: { _ in }),
+      benefits: Binding(get: mentionPlusBenefits(), set: { _ in }),
       includedWithOxyOne: true,
       suggestedCountry: { await suggestedCountry() },
       notReadyArt: CommerceIllustration(size: EMPTY_STATE_ART_COMPACT),
     )
-    .task(id: accountId) { await readFeatures(accountId) }
   }
 }
