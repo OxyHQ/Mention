@@ -39,23 +39,40 @@ test("the post's declared language stands in for a post that served none") {
   #expect(postLanguageOptions(plain, "es", [:]).map { $0.tag } == ["es"])
 }
 
-test("the target is the reader's primary language, reusing a rendition only in that language") {
+test("the target is the reader's language, reusing a rendition only in that language") {
   let options = postLanguageOptions(withVariants, none, [:])
-  #expect(postTranslateTarget(options, ["en", "es"]) == "en")
-  #expect(postTranslateTarget(options, ["ca", "en"]) == "ca")
-  #expect(postTranslateTarget(options, []) == none)
+  #expect(postTranslateTarget(options, "en") == "en")
+  #expect(postTranslateTarget(options, "ca") == "ca")
+  #expect(postTranslateTarget(options, "") == none)
 }
 
-test("a reader is offered the icon only for a post they cannot already read") {
+test("the reader's language is their Oxy language, else the app's") {
+  #expect(postReaderLanguage(["es-ES", "en"], app: "en") == "es-ES")
+  #expect(postReaderLanguage([], app: "en-US") == "en-US")
+  #expect(postReaderLanguage(["  "], app: "fr") == "fr")
+}
+
+test("the icon is hidden when the post is in the reader's language and shown when it is not") {
   let options = postLanguageOptions(spanish, none, [:])
-  #expect(postShouldOfferTranslation(spanish, none, ["en"], options, isOwnPost: false))
-  #expect(!postShouldOfferTranslation(spanish, none, ["es-MX"], options, isOwnPost: false))
-  #expect(!postShouldOfferTranslation(spanish, none, ["en", "es"], options, isOwnPost: false))
-  #expect(!postShouldOfferTranslation(spanish, none, ["en"], options, isOwnPost: true))
-  #expect(!postShouldOfferTranslation(spanish, none, [], options, isOwnPost: false))
+  // Spanish post, Oxy in English: shown.
+  #expect(postShouldOfferTranslation(spanish, none, "en", options, isOwnPost: false))
+  // Spanish post, Oxy in Spanish: hidden, whatever the regions (base languages compared).
+  #expect(!postShouldOfferTranslation(spanish, none, "es", options, isOwnPost: false))
+  #expect(!postShouldOfferTranslation(spanish, none, "es-MX", options, isOwnPost: false))
+  #expect(!postShouldOfferTranslation(spanish, none, "en", options, isOwnPost: true))
+  #expect(!postShouldOfferTranslation(spanish, none, "", options, isOwnPost: false))
   #expect(
-    !postShouldOfferTranslation(content("{\"text\":\"  \"}"), "es", ["en"], [], isOwnPost: false),
+    !postShouldOfferTranslation(content("{\"text\":\"  \"}"), "es", "en", [], isOwnPost: false),
   )
+}
+
+test("a post whose language is unknown offers the icon, and translating goes to the reader's language") {
+  let unknown = content("{\"text\":\"Imagina pensar que Ada Colau se iba a quedar calladita.\"}")
+  let options = postLanguageOptions(unknown, none, [:])
+  #expect(options.isEmpty)
+  #expect(postShouldOfferTranslation(unknown, none, "en", options, isOwnPost: false))
+  #expect(postShouldOfferTranslation(unknown, none, "es", options, isOwnPost: false))
+  #expect(postTranslateTarget(options, "en") == "en")
 }
 
 test("a post the author also wrote in the reader's language offers no translation") {
@@ -66,7 +83,7 @@ test("a post the author also wrote in the reader's language offers no translatio
     none,
     [:],
   )
-  #expect(!postShouldOfferTranslation(spanish, none, ["en"], options, isOwnPost: false))
+  #expect(!postShouldOfferTranslation(spanish, none, "en", options, isOwnPost: false))
 }
 
 test("a machine rendition on hand is switched to with no request, and pressing again goes back") {
@@ -74,22 +91,22 @@ test("a machine rendition on hand is switched to with no request, and pressing a
     contentJSON: "{\"text\":\"Hola\",\"textLang\":\"es-ES\",\"variants\":[{\"tag\":\"es-ES\",\"source\":\"author\",\"text\":\"Hola\"},{\"tag\":\"en\",\"source\":\"machine\",\"text\":\"Hello\"}]}",
   )
   let store = PostLanguageStore()
-  let before = store.reading(post, readerLanguages: ["en"])
+  let before = store.reading(post, readerLanguage: "en")
   #expect(before.canTranslate)
   #expect(before.displayText == none)
   #expect(!before.isTranslated)
-  store.toggle(post, readerLanguages: ["en"], language: "en")
-  let after = store.reading(post, readerLanguages: ["en"])
+  store.toggle(post, readerLanguage: "en", language: "en")
+  let after = store.reading(post, readerLanguage: "en")
   #expect(after.displayText == "Hello")
   #expect(after.isTranslated)
   #expect(!after.translating)
-  store.toggle(post, readerLanguages: ["en"], language: "en")
-  #expect(store.reading(post, readerLanguages: ["en"]).displayText == none)
+  store.toggle(post, readerLanguage: "en", language: "en")
+  #expect(store.reading(post, readerLanguage: "en").displayText == none)
 }
 
 test("the reader's own post offers no translation") {
   let post = samplePost(owner: true, contentJSON: "{\"text\":\"Hola\",\"textLang\":\"es\"}")
-  #expect(!PostLanguageStore().reading(post, readerLanguages: ["en"]).canTranslate)
+  #expect(!PostLanguageStore().reading(post, readerLanguage: "en").canTranslate)
 }
 
 test("the picker offers the post's renditions, the one on screen ticked, and every other catalog language to translate into") {
@@ -106,10 +123,10 @@ test("the picker offers the post's renditions, the one on screen ticked, and eve
   // A rendition on hand is switched to without a request, and the picker then ticks it.
   store.choose(post, "en", language: "en")
   #expect(store.picking(post).activeTag == "en")
-  #expect(store.reading(post, readerLanguages: ["en"]).displayText == "Hello")
+  #expect(store.reading(post, readerLanguage: "en").displayText == "Hello")
   // The server's own language is no override.
   store.choose(post, "es-ES", language: "en")
-  #expect(store.reading(post, readerLanguages: ["en"]).displayText == none)
+  #expect(store.reading(post, readerLanguage: "en").displayText == none)
 }
 
 test("a language's label is its own name, its base language's, else the tag") {
@@ -119,9 +136,130 @@ test("a language's label is its own name, its base language's, else the tag") {
   #expect(postLanguageLabel("xx") == "xx")
 }
 
-test("a reader who also reads the post's language is offered no translation, whatever the app's language") {
-  let readers = postReaderLanguages(["es-ES", "en-US"], app: "en-US")
-  #expect(readers == ["es-ES", "en-US"])
+test("the Oxy language decides, whatever the app's language") {
   let options = postLanguageOptions(spanish, none, [:])
-  #expect(!postShouldOfferTranslation(spanish, none, readers, options, isOwnPost: false))
+  // Oxy in Spanish, the browser in English: a Spanish post is not offered.
+  let spanishReader = postReaderLanguage(["es-ES", "en-US"], app: "en-US")
+  #expect(!postShouldOfferTranslation(spanish, none, spanishReader, options, isOwnPost: false))
+  // Oxy in English, the browser in Spanish: it is.
+  let englishReader = postReaderLanguage(["en-US", "es-ES"], app: "es-ES")
+  #expect(postShouldOfferTranslation(spanish, none, englishReader, options, isOwnPost: false))
+}
+
+// One rule for every kind of post: the fields of a post as `/feed/mtn` serves it (the wrapper of a repost carries no body and no
+// language; its original carries both).
+
+/// A post's JSON fields: `extra` adds a repost, a quote, a parent, media or a link.
+func languagePostJSON(_ id: String, text: String, language: String?, contentExtra: String = "", extra: String = "") -> String {
+  let lang = language.map { ", \"textLang\": \"\($0)\"" } ?? ""
+  let meta = language.map { ", \"language\": \"\($0)\", \"languages\": [\"\($0)\"]" } ?? ", \"languages\": []"
+  return """
+  {"id": "\(id)", "content": {"text": "\(text)"\(lang)\(contentExtra)}, "attachments": {},
+   "user": {"id": "u-\(id)", "username": "pbustinduy@bsky.social", "name": {"displayName": "Pablo"}, "kind": "personal"},
+   "authors": [], "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true, "canStopSharing": false},
+   "metadata": {"visibility": "public", "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"\(meta)}\(extra)}
+  """
+}
+
+func languagePost(_ id: String, text: String, language: String?, contentExtra: String = "", extra: String = "") -> HydratedPost {
+  try! JSON.decode(
+    HydratedPost.self,
+    from: languagePostJSON(id, text: text, language: language, contentExtra: contentExtra, extra: extra),
+  )
+}
+
+let spanishVideo = ", \"media\": [{\"id\": \"m1\", \"type\": \"video\", \"url\": \"https://cloud.oxy.so/m1\"}]"
+
+/// What the row's action bar shows for `post` drawn in a feed (its nested post the quote's subject, or a repost's quoted post).
+func rowView(_ post: HydratedPost, reader: String = "en", store: PostLanguageStore = PostLanguageStore()) -> PostLanguageView {
+  store.readingRow(postLanguageGroup(post, nestedPost: post.quotedPost), readerLanguage: reader)
+}
+
+test("a text post in another language offers the icon; in the reader's own it does not") {
+  let post = languagePost("t1", text: "Ayer se votó un cambio de ciclo", language: "es")
+  #expect(rowView(post).canTranslate)
+  #expect(!rowView(post, reader: "es-ES").canTranslate)
+}
+
+test("a post with media offers the icon by its text's language, like any post") {
+  let post = languagePost("m1", text: "Este domingo vamos a salir a ganar", language: "es", contentExtra: spanishVideo)
+  #expect(rowView(post).canTranslate)
+  #expect(!rowView(post, reader: "es").canTranslate)
+  // A media post whose language could not be told still offers it.
+  let unknown = languagePost("m2", text: "Imagina pensar que Ada Colau se iba a quedar calladita.", language: none, contentExtra: spanishVideo)
+  #expect(rowView(unknown).canTranslate)
+  #expect(rowView(unknown, reader: "es").canTranslate)
+}
+
+test("a repost offers the icon for its original, and translating reaches the original, not the empty wrapper") {
+  let original = languagePostJSON(
+    "orig",
+    text: "Hola",
+    language: "es",
+    contentExtra: spanishVideo +
+      ", \"variants\": [{\"tag\": \"es\", \"source\": \"author\", \"text\": \"Hola\"}, {\"tag\": \"en\", \"source\": \"machine\", \"text\": \"Hello\"}]",
+  )
+  let repost = languagePost(
+    "wrapper",
+    text: "",
+    language: none,
+    extra: ", \"repost\": {\"originalPost\": \(original), \"actor\": {\"id\": \"u-r\", \"username\": \"ada\", \"name\": {\"displayName\": \"Ada\"}, \"kind\": \"personal\"}}",
+  )
+  #expect(postLanguageGroup(repost).map { $0.id } == ["orig"])
+  #expect(rowView(repost).canTranslate)
+  #expect(!rowView(repost, reader: "es").canTranslate)
+  // A rendition the original shipped with is switched to without a request, under the original's id.
+  let store = PostLanguageStore()
+  store.toggleRow(postLanguageGroup(repost), readerLanguage: "en", language: "en")
+  #expect(store.states["wrapper"] == none)
+  #expect(store.states["orig"]?.selectedTag == "en")
+  #expect(store.readingRow(postLanguageGroup(repost), readerLanguage: "en").displayText == "Hello")
+}
+
+test("a quote offers the icon for its own text and for the post it quotes") {
+  let quotedSpanish = languagePostJSON("q-es", text: "Feijóo planta a Intxaurrondo", language: "es")
+  let quotedEnglish = languagePostJSON("q-en", text: "The vote is on Sunday", language: "en")
+  // Its own text in Spanish, quoting English: offered for the quote's own text.
+  let ownSpanish = languagePost("quote1", text: "Calladito.", language: "es", extra: ", \"quotedPost\": \(quotedEnglish)")
+  #expect(postLanguageGroup(ownSpanish, nestedPost: ownSpanish.quotedPost).map { $0.id } == ["quote1", "q-en"])
+  #expect(rowView(ownSpanish).canTranslate)
+  // Its own text in English, quoting Spanish: offered for the quoted post.
+  let quotesSpanish = languagePost("quote2", text: "Worth reading", language: "en", extra: ", \"quotedPost\": \(quotedSpanish)")
+  #expect(rowView(quotesSpanish).canTranslate)
+  // Both in the reader's language: none.
+  #expect(!rowView(languagePost("quote3", text: "Read this", language: "en", extra: ", \"quotedPost\": \(quotedEnglish)")).canTranslate)
+}
+
+test("pressing a quote's icon translates only the posts in another language, and pressing again puts both back") {
+  let quoted = languagePostJSON(
+    "q-es",
+    text: "Hola",
+    language: "es",
+    contentExtra: ", \"variants\": [{\"tag\": \"es\", \"source\": \"author\", \"text\": \"Hola\"}, {\"tag\": \"en\", \"source\": \"machine\", \"text\": \"Hello\"}]",
+  )
+  let quote = languagePost("quote", text: "Look at this", language: "en", extra: ", \"quotedPost\": \(quoted)")
+  let group = postLanguageGroup(quote, nestedPost: quote.quotedPost)
+  let store = PostLanguageStore()
+  store.toggleRow(group, readerLanguage: "en", language: "en")
+  #expect(store.states["quote"] == none)
+  #expect(store.reading(group[1], readerLanguage: "en").displayText == "Hello")
+  #expect(store.readingRow(group, readerLanguage: "en").isTranslated)
+  store.toggleRow(group, readerLanguage: "en", language: "en")
+  #expect(store.reading(group[1], readerLanguage: "en").displayText == none)
+  #expect(!store.readingRow(group, readerLanguage: "en").isTranslated)
+}
+
+test("a reply and a post with a link card follow the same rule") {
+  let reply = languagePost("r1", text: "Gracias, Ada", language: "es", extra: ", \"parentPostId\": \"p0\"")
+  #expect(rowView(reply).canTranslate)
+  #expect(!rowView(reply, reader: "es").canTranslate)
+  let link = languagePost("l1", text: "Lo cuenta eldiario.es https://www.eldiario.es/politica/a", language: "es", contentExtra: ", \"linkUrl\": \"https://www.eldiario.es/politica/a\"")
+  #expect(rowView(link).canTranslate)
+}
+
+test("Post detail's focal post is read as itself") {
+  let post = languagePost("focal", text: "Una cruzada democrática", language: "es")
+  #expect(postLanguageGroup(post, record: true).map { $0.id } == ["focal"])
 }

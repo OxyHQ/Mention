@@ -1,0 +1,388 @@
+name: Run post-languages backfill
+
+# Drives `backfillPostLanguages` (docs/multilingual-trends.md): fills the
+# language of posts that lack one, so the translate action and the language
+# gates read it. Remote posts first (`remote_only`, the default): a Bluesky post
+# whose record carries no `langs`, a Note that declares no language. What the
+# origin declared is read from the post's own author renditions (the `langs` /
+# `contentMap` tags the connectors stored); a post that declares nothing goes
+# to the detector, and a body too short or ambiguous to judge stays unknown
+# (the app offers Translate on it anyway).
+#
+# Resumable and time-budgeted: the script stops after the page that reaches
+# `--max-seconds` and exits 75; a live run records its cursor in
+# `admin_script_cursors` after every committed page, and the next live run
+# resumes there. Paced for the shared database (rows per second, page pacing,
+# the `pg_stat_activity` load check).
+#
+# Shaped like `run-media-metadata-backfill.yml`: IN-VPC (the database is
+# private) and FROM `main` ONLY (the task reuses the live service's role and
+# secrets).
+#
+# AUTHORIZATION
+#   Dispatches are accepted only from an actor named in
+#   the gate step's `OPERATORS` (comma-separated).
+#
+# WHAT IT WRITES.
+#   mode=dry_run (the default) → reads only; the log says how many posts it
+#     WOULD update, how the empty ones would be filled (declared, detected,
+#     script) and the largest language changes with samples.
+#   mode=apply → writes, and requires the exact confirmation phrase. Only the
+#     language fields and their classification stamp.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry_run reports what WOULD change; apply writes'
+        required: true
+        type: choice
+        options:
+          - dry_run
+          - apply
+        default: dry_run
+      confirm_write:
+        description: 'For apply, enter: BACKFILL POST LANGUAGES'
+        required: false
+        type: string
+      remote_only:
+        description: 'Only federated posts (their own cursor)'
+        required: true
+        type: boolean
+        default: true
+      throttle_window:
+        description: 'UTC hours batches may run in (HH-HH), or always (lib/backfillThrottle.ts)'
+        required: true
+        type: string
+        default: '01-07'
+
+concurrency:
+  # Two runs would scan the same rows and race on the cursor.
+  group: backfill-post-languages
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  APP: mention
+  CLUSTER: oxy-cluster
+  SERVICE: mention
+  DEPLOY_SHA: ${{ github.sha }}
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  backfill:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.triggering_actor == github.actor
+    # Same arch as the deployed image — the service runs linux/arm64.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      # First, before the checkout and before any credential is requested.
+      - name: Authorize the dispatcher
+        env:
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          OPERATORS_NORM="${OPERATORS//[[:space:]]/}"
+          if [[ -z "$OPERATORS_NORM" ]]; then
+            echo "::error::OPERATORS is empty in run-post-languages-backfill.yml, so this workflow authorizes nobody."
+            exit 1
+          fi
+          if [[ ",${OPERATORS_NORM}," != *",${ACTOR},"* ]]; then
+            echo "::error::${ACTOR} is not listed in this workflow's OPERATORS."
+            exit 1
+          fi
+          echo "authorized dispatcher: ${ACTOR}"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 2
+
+      - name: Verify current main before building
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Production builds only what the owner reviewed: the Dockerfile, context,
+      # target and both .dockerignore files must match the ONE pin in
+      # .github/scripts/reviewed-images.json, or nothing is built or pushed.
+      # The build takes its Dockerfile, context and labels from these outputs.
+      # CI runs the same check on every pull request and merge group
+      # (`reviewed-image.py check`, ci.yml job "Build, lint and typecheck").
+      - name: Refuse unreviewed image build inputs
+        id: reviewed
+        uses: OxyHQ/oxy/.github/actions/reviewed-image@main
+        with:
+          phase: guard
+          recipe: mention
+      - name: Build and push the backfill image (its own tag; never `latest`)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.reviewed.outputs.context }}
+          file: ${{ steps.reviewed.outputs.dockerfile }}
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/oxy/${{ env.APP }}:backfill-post-languages-${{ env.DEPLOY_SHA }}
+          cache-from: type=gha,scope=mention-backend
+          provenance: true
+          sbom: true
+          labels: |-
+            org.opencontainers.image.revision=${{ env.DEPLOY_SHA }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            io.oxy.source.tree=${{ steps.reviewed.outputs.source_tree }}
+            io.oxy.build-inputs.sha256=${{ steps.reviewed.outputs.build_inputs_sha256 }}
+
+      - name: Audit final backfill runtime image
+        env:
+          IMAGE_URI: ${{ steps.ecr.outputs.registry }}/oxy/${{ env.APP }}@${{ steps.build.outputs.digest }}
+          EXPECTED_RUNTIME_ENTRY: packages/backend/dist/server.js
+          EXPECTED_WORKSPACE_PACKAGES: '@mention/backend,@mention/shared-types,@oxy.so/mention-contracts'
+          EXPECTED_RUNTIME_COMMANDS: 'bun,busybox'
+        run: bash .github/scripts/audit-runtime-image.sh
+
+      - name: Re-verify current main before the production one-shot
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Run the backfill as an ECS one-shot task
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/oxy/${{ env.APP }}@${{ steps.build.outputs.digest }}
+          MODE: ${{ inputs.mode }}
+          CONFIRM_WRITE: ${{ inputs.confirm_write }}
+          REMOTE_ONLY: ${{ inputs.remote_only }}
+          THROTTLE_WINDOW: ${{ inputs.throttle_window }}
+        run: |
+          set -euo pipefail
+          BACKFILL_TASK_DEF=""
+          TASK_ARN=""
+          TASK_STOPPED=true
+
+          cleanup() {
+            local exit_status=$?
+            trap - EXIT
+            if [[ "$TASK_STOPPED" != "true" && -n "$TASK_ARN" ]]; then
+              echo "::warning::Backfill task $TASK_ARN may still be running; the deploy role cannot call ecs:StopTask. Verify it in ECS."
+            fi
+            if [[ -n "$BACKFILL_TASK_DEF" ]]; then
+              aws ecs deregister-task-definition \
+                --task-definition "$BACKFILL_TASK_DEF" \
+                >/dev/null 2>&1 || true
+            fi
+            exit "$exit_status"
+          }
+          trap cleanup EXIT
+
+          # Parsed POSITIVELY, and an unrecognised value stops the run: an input
+          # arriving empty or mangled must never become a live run nobody asked for.
+          case "$MODE" in
+            dry_run) APPLY="false" ;;
+            apply)   APPLY="true" ;;
+            *) echo "::error::mode must be exactly dry_run or apply (got '$MODE')."; exit 1 ;;
+          esac
+
+          if [[ "$APPLY" == "true" && "$CONFIRM_WRITE" != "BACKFILL POST LANGUAGES" ]]; then
+            echo "::error::A write run requires the exact confirmation phrase."
+            exit 1
+          fi
+          case "$REMOTE_ONLY" in
+            true|false) ;;
+            *) echo "::error::remote_only must be true or false (got '$REMOTE_ONLY')."; exit 1 ;;
+          esac
+          if [[ ! "$THROTTLE_WINDOW" =~ ^([0-9]{2}-[0-9]{2}|always)$ ]]; then
+            echo "::error::throttle_window must be HH-HH or always (got '$THROTTLE_WINDOW')."
+            exit 1
+          fi
+
+          echo "mode: apply=$APPLY remote_only=$REMOTE_ONLY"
+
+          # Take the task definition and network config from the LIVE service, so
+          # the one-shot runs with the same secrets, roles, subnets and security
+          # groups the backend already runs with. Nothing is hardcoded, and
+          # nothing drifts when the service is redeployed.
+          SERVICE_JSON=$(aws ecs describe-services \
+            --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0]' --output json)
+          if [[ "$(jq -r '.status // "NONE"' <<<"$SERVICE_JSON")" != "ACTIVE" ]]; then
+            echo "::error::The production ECS service is not active."
+            exit 1
+          fi
+
+          LIVE_TASK_DEF=$(echo "$SERVICE_JSON" | jq -r '.taskDefinition')
+          SUBNETS=$(echo "$SERVICE_JSON" | jq -r '.networkConfiguration.awsvpcConfiguration.subnets | join(",")')
+          SEC_GROUPS=$(echo "$SERVICE_JSON" | jq -r '.networkConfiguration.awsvpcConfiguration.securityGroups | join(",")')
+          # Mirror the service's public-IP setting: the cluster's subnets are
+          # public with NO NAT gateway, so a task without a public IP cannot even
+          # pull its image from ECR.
+          ASSIGN_IP=$(echo "$SERVICE_JSON" | jq -r '.networkConfiguration.awsvpcConfiguration.assignPublicIp')
+
+          echo "live task definition: $LIVE_TASK_DEF"
+
+          # A throwaway revision that differs from the live one ONLY by the image.
+          aws ecs describe-task-definition --task-definition "$LIVE_TASK_DEF" \
+            --query 'taskDefinition' --output json > live-taskdef.json
+
+          CONTAINER=$(jq -r '.containerDefinitions[0].name' live-taskdef.json)
+
+          jq --arg img "$IMAGE" '
+            .containerDefinitions[0].image = $img
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                  .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
+          ' live-taskdef.json > backfill-taskdef.json
+
+          BACKFILL_TASK_DEF=$(aws ecs register-task-definition \
+            --cli-input-json file://backfill-taskdef.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+
+          echo "backfill task definition: $BACKFILL_TASK_DEF"
+
+          # The container is bounded by busybox `timeout` at 3300s from its start,
+          # which the wait below honours, so a sweep that outlives its window is stopped by
+          # the container rather than left running by a workflow that cannot call
+          # `ecs:StopTask`. Every page it committed stands, and a re-run resumes
+          # over what is left (a filled row leaves the candidate set).
+          #
+          # `--confirm` is passed only on a confirmed apply, and `--dry-run`
+          # otherwise: the script refuses a write without its confirmation.
+          OVERRIDES=$(jq -nc \
+            --arg name "$CONTAINER" \
+            --arg apply "$APPLY" \
+            --arg remote "$REMOTE_ONLY" \
+            --arg window "$THROTTLE_WINDOW" \
+            '{containerOverrides:[{
+               name: $name,
+               command: (
+                 ["busybox","timeout","-s","TERM","-k","30","3300",
+                  "bun","packages/backend/dist/src/scripts/backfillPostLanguages.js",
+                  "--max-seconds=3000", ("--throttle-window=" + $window)]
+                 + (if $remote == "true" then ["--remote-only=true"] else [] end)
+                 + (if $apply == "true"
+                    then ["--confirm=backfillPostLanguages"]
+                    else ["--dry-run=true"] end)
+               )
+             }]}')
+          # Where the service runs: its capacity provider strategy when it has
+          # one (the oxy-ec2 capacity, whose revisions are EC2-only), otherwise
+          # its launch type. A hard-coded FARGATE refuses an EC2-only revision.
+          PLACEMENT_STRATEGY=$(jq -c '.capacityProviderStrategy // []' <<<"$SERVICE_JSON")
+          if [[ "$PLACEMENT_STRATEGY" != "[]" ]]; then
+            PLACEMENT=(--capacity-provider-strategy "$PLACEMENT_STRATEGY")
+          else
+            PLACEMENT=(--launch-type "$(jq -r '.launchType // "FARGATE"' <<<"$SERVICE_JSON")")
+          fi
+          RUN_TASK_JSON=$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$BACKFILL_TASK_DEF" \
+            "${PLACEMENT[@]}" \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SEC_GROUPS],assignPublicIp=$ASSIGN_IP}" \
+            --overrides "$OVERRIDES" \
+            --started-by "gh-backfill-post-languages")
+
+          if [[ "$(jq '.failures | length' <<<"$RUN_TASK_JSON")" != "0" ]]; then
+            echo "::error::ECS refused to start the backfill task."
+            jq '.failures' <<<"$RUN_TASK_JSON"
+            exit 1
+          fi
+          TASK_ARN=$(jq -r '.tasks[0].taskArn // empty' <<<"$RUN_TASK_JSON")
+          if [[ -z "$TASK_ARN" ]]; then
+            echo "::error::ECS returned no backfill task ARN."
+            exit 1
+          fi
+          TASK_STOPPED=false
+
+          echo "task: $TASK_ARN"
+          echo "Waiting for the task to stop…"
+          # Two deadlines, provisioning and the container's own bound from its
+          # start (.github/scripts/wait-one-shot-task.sh).
+          WAITED=true
+          if bash .github/scripts/wait-one-shot-task.sh "$CLUSTER" "$TASK_ARN"; then
+            TASK_STOPPED=true
+          else
+            WAITED=false
+          fi
+
+          TASK_ID="${TASK_ARN##*/}"
+          LOG_OPTS=$(jq -r '.containerDefinitions[0].logConfiguration.options' live-taskdef.json)
+          LOG_GROUP=$(echo "$LOG_OPTS" | jq -r '."awslogs-group"')
+          LOG_PREFIX=$(echo "$LOG_OPTS" | jq -r '."awslogs-stream-prefix"')
+
+          # The newest lines, not the first: a sweep logs one progress line per
+          # page, and its totals and resume cursor are at the end. Printed even
+          # when the wait gave up, so a run that overstays still reports.
+          echo "──────── backfill output (last lines) ────────"
+          aws logs get-log-events \
+            --log-group-name "$LOG_GROUP" \
+            --log-stream-name "$LOG_PREFIX/$CONTAINER/$TASK_ID" \
+            --no-start-from-head --limit 200 \
+            --query 'events[].message' --output text || echo "(no logs retrieved)"
+          echo "──────────────────────────────────────────────"
+          [[ "$WAITED" == "true" ]] || exit 1
+
+          EXIT_CODE=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
+            --query 'tasks[0].containers[0].exitCode' --output text)
+          REASON=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
+            --query 'tasks[0].stoppedReason' --output text)
+
+          echo "exit code: $EXIT_CODE  (stopped reason: $REASON)"
+
+          # The verdict comes from the exit code, NOT from grepping the log:
+          # retrieval above is best-effort, so an unavailable log stream would
+          # otherwise read as the comfortable answer. A container killed by its
+          # own `timeout` reports 143 (SIGTERM) — that is a partial sweep whose
+          # writes are committed, not a failure, and it is reported as such so a
+          # re-run is the obvious next step rather than an investigation.
+          case "$EXIT_CODE" in
+            0)
+              echo "::notice::Post-languages backfill COMPLETE."
+              {
+                echo "### Post-languages backfill: COMPLETE"
+                echo ""
+                echo "Mode: \`$MODE\`, remote_only: \`$REMOTE_ONLY\`. The \`[backfillPostLanguages] done\` line in the output above carries the totals (scanned, updated, fills by source)."
+                echo ""
+                echo "On a dry run nothing was written: the counts are what an applied run would change."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            75)
+              echo "::warning::Post-languages backfill INCOMPLETE: it reached its time budget. Everything written stands; an apply re-run resumes from its cursor."
+              {
+                echo "### Post-languages backfill: INCOMPLETE (time budget, exit 75)"
+                echo ""
+                echo "Every committed page stands. An apply run resumes after the last one; a dry run counts only what it scanned."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            143)
+              echo "::warning::Post-languages backfill PARTIAL: the container hit its time bound. Every write stands; re-run to finish."
+              {
+                echo "### Post-languages backfill: PARTIAL (hit the time bound)"
+                echo ""
+                echo "Every committed page stands; a re-run resumes over what is left."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+            *)
+              echo "::error::Post-languages backfill FAILED (exit code $EXIT_CODE, reason: $REASON)."
+              {
+                echo "### Post-languages backfill: FAILED"
+                echo ""
+                echo "Exit code \`$EXIT_CODE\`. Read the output above."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac

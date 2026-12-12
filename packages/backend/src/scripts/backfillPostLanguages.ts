@@ -104,6 +104,9 @@
  * read pacing: --page-size, --page-pause-ms,
  * --max-pages-per-second, --max-active-queries (0 disables the
  * load check), --load-backoff-ms; cursor: --start-after-id, --reset-cursor.
+ * `--remote-only` keeps to federated posts (its own cursor scope), and
+ * `--max-seconds=<n>` stops after the page that reaches the budget and exits 75
+ * (`run-post-languages-backfill.yml` runs it that way; a re-run resumes).
  *
  * ## The scan is paced too
  *
@@ -234,6 +237,8 @@ export interface BackfillPostLanguagesResult {
   cursorWriteFailures: number;
   /** The last id whose page was fully processed (and, live, committed). */
   lastId: string | null;
+  /** False when the run stopped at its time budget before the last candidate. */
+  complete: boolean;
   /**
    * The (old → new primary language) pairs, largest first, capped at
    * {@link REPORT_TOP_PAIRS}; only the {@link REPORT_SAMPLED_PAIRS} largest keep
@@ -286,6 +291,14 @@ export interface BackfillPostLanguagesOptions {
   cursorScope?: string;
   /** Forget the stored cursor first. */
   resetCursor?: boolean;
+  /**
+   * Stop after the page that reaches this many seconds (the workflow's time
+   * budget); the result says so with `complete: false`, and a live run's cursor
+   * resumes there.
+   */
+  maxSeconds?: number;
+  /** Only federated posts (any federation column present). */
+  remoteOnly?: boolean;
   pacing?: Partial<BackfillPacing>;
   /**
    * The off-peak window (`lib/backfillThrottle.ts`); the CLI passes it. Its latency
@@ -334,6 +347,14 @@ async function countActiveQueries(): Promise<number> {
  * The federation flag is computed exactly as `assembleFederation` decides a row
  * is federated: any federation column present.
  */
+/** A federated post, decided as `assembleFederation` decides it: any federation column present. */
+const IS_FEDERATED = sql<boolean>`(${posts.federationActivityId} is not null
+    or ${posts.federationActorUri} is not null
+    or ${posts.federationInReplyTo} is not null
+    or ${posts.federationUrl} is not null
+    or ${posts.federationSensitive} is not null
+    or ${posts.federationSpoilerText} is not null)`;
+
 const SCAN_COLUMNS = {
   id: posts.id,
   hashtags: posts.hashtags,
@@ -341,12 +362,7 @@ const SCAN_COLUMNS = {
   metadataIsSensitive: posts.metadataIsSensitive,
   federationActorUri: posts.federationActorUri,
   federationSensitive: posts.federationSensitive,
-  isFederated: sql<boolean>`(${posts.federationActivityId} is not null
-    or ${posts.federationActorUri} is not null
-    or ${posts.federationInReplyTo} is not null
-    or ${posts.federationUrl} is not null
-    or ${posts.federationSensitive} is not null
-    or ${posts.federationSpoilerText} is not null)`,
+  isFederated: IS_FEDERATED,
   classificationLanguages: posts.classificationLanguages,
   classificationTrendTerms: posts.classificationTrendTerms,
   classificationVersion: posts.classificationVersion,
@@ -782,6 +798,13 @@ export async function backfillPostLanguages(
         primaryTagDisagrees,
         renditionLanguageMissing,
       ) as SQL);
+  // `--remote-only`: the posts other servers sent (a Bluesky post with no `langs`,
+  // a Note declaring no language), the ones a reader saw with no language.
+  const filter = opts.remoteOnly
+    ? ((baseFilter ? and(baseFilter, IS_FEDERATED) : IS_FEDERATED) as SQL)
+    : baseFilter;
+  const runStartedAt = now();
+  let complete = true;
 
   // Where to start: an explicit id wins, then (live only) the stored cursor.
   const cursorScope = dryRun ? undefined : opts.cursorScope;
@@ -794,6 +817,8 @@ export async function backfillPostLanguages(
   logger.info(`[${SCRIPT_NAME}] starting`, {
     dryRun,
     all: Boolean(opts.all),
+    remoteOnly: Boolean(opts.remoteOnly),
+    maxSeconds: opts.maxSeconds ?? null,
     resumed: lastId !== null,
     resumedFrom: explicitStart ? '--start-after-id' : stored ? 'stored cursor' : 'beginning',
     scopeCompletedEarlier: Boolean(stored?.completedAt),
@@ -830,7 +855,7 @@ export async function backfillPostLanguages(
     }
 
     const pageStartedAt = now();
-    const page = await scanPage(baseFilter, lastId, pageSize);
+    const page = await scanPage(filter, lastId, pageSize);
 
     if (page.length === 0) break;
 
@@ -893,10 +918,16 @@ export async function backfillPostLanguages(
     logger.info(
       `[${SCRIPT_NAME}] progress: scanned ${scanned}, updated ${updated} (retagged ${retagged}), failed ${failed}`,
     );
+    // The time budget: every write of this page committed and its cursor is
+    // recorded, so a live run resumes right after it.
+    if (opts.maxSeconds !== undefined && now() - runStartedAt >= opts.maxSeconds * 1000) {
+      complete = false;
+      break;
+    }
     await sleep(pageDelayMs(now() - pageStartedAt, pacing));
   }
 
-  if (cursorScope && lastId) {
+  if (complete && cursorScope && lastId) {
     const recorded = await recordAdminScriptCursor(SCRIPT_NAME, cursorScope, {
       cursor: lastId,
       scanned: scannedBefore + scanned,
@@ -916,6 +947,7 @@ export async function backfillPostLanguages(
     failed,
     cursorWriteFailures,
     lastId,
+    complete,
     pairs,
     crossPairs,
     fills,
@@ -930,6 +962,13 @@ function optionalNumber(name: string, raw: string | undefined): number | undefin
   }
   return value;
 }
+
+/**
+ * The exit code of a run that stopped at its time budget (`EX_TEMPFAIL`): every
+ * page it wrote stands and a live re-run resumes after it, which the workflow
+ * tells apart from a failure.
+ */
+const EXIT_INCOMPLETE = 75;
 
 async function main(): Promise<void> {
   const startedAt = Date.now();
@@ -948,11 +987,15 @@ async function main(): Promise<void> {
     'page-size',
     'start-after-id',
     'reset-cursor',
+    'max-seconds',
+    'remote-only',
     ...BACKFILL_THROTTLE_ARGS,
   ]);
   const dryRun = booleanArg('dry-run', args['dry-run'], false);
   // `--all`: re-derive every post.
   const all = booleanArg('all', args.all, false);
+  // `--remote-only`: federated posts only, under a cursor of their own.
+  const remoteOnly = booleanArg('remote-only', args['remote-only'], false);
 
   try {
     assertAdminMutationAllowed({
@@ -987,6 +1030,8 @@ async function main(): Promise<void> {
       config: { backpressure: false },
     });
 
+    const maxSeconds = optionalNumber('max-seconds', args['max-seconds']);
+
     await connectPostgres();
 
     const result = await backfillPostLanguages({
@@ -994,21 +1039,25 @@ async function main(): Promise<void> {
       dryRun,
       all,
       startAfterId: args['start-after-id'],
-      cursorScope: all ? 'all' : 'gaps',
+      cursorScope: `${all ? 'all' : 'gaps'}${remoteOnly ? '-remote' : ''}`,
       resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
+      ...(maxSeconds !== undefined && maxSeconds > 0 ? { maxSeconds } : {}),
+      remoteOnly,
       pacing,
       throttle,
     });
 
     const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
     logger.info(
-      `[${SCRIPT_NAME}] done${dryRun ? ' (dry run — no writes)' : ''}: scanned ${result.scanned}, updated ${result.updated} (retagged ${result.retagged}), failed ${result.failed} (${elapsedSeconds}s)`,
+      `[${SCRIPT_NAME}] ${result.complete ? 'done' : 'stopped at its time budget'}${dryRun ? ' (dry run — no writes)' : ''}: scanned ${result.scanned}, ${dryRun ? 'would update' : 'updated'} ${result.updated} (retagged ${result.retagged}), failed ${result.failed} (${elapsedSeconds}s)`,
+      { fills: result.fills },
     );
 
     assertAdminRunComplete(SCRIPT_NAME, {
       failed: result.failed,
       cursorWriteFailures: result.cursorWriteFailures,
     });
+    if (!result.complete) process.exitCode = EXIT_INCOMPLETE;
   } catch (error) {
     logger.error(`[${SCRIPT_NAME}] failed`, error);
     throw error;
@@ -1019,7 +1068,8 @@ async function main(): Promise<void> {
 
 if (require.main === module) {
   main()
-    .then(() => process.exit(0))
+    // `process.exitCode`, not 0: a run stopped at its time budget exits 75.
+    .then(() => process.exit(process.exitCode ?? 0))
     .catch((error) => {
       logger.error(`[${SCRIPT_NAME}] unhandled failure`, error);
       process.exit(backfillExitCode(error));
