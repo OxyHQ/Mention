@@ -74,6 +74,12 @@ const LAZY = [
     'stories.sticker.countdownEnded',
   ],
   ['Bloom stdlib/Bloom/QRCode.bloom (the QR encoder)', { code: '[0,7,10,15,20,26,18,20,24,30' }],
+  // `$FAIR`'s price chart and "Get FAIR" load once its search header draws them (`import lazy`), with Bloom's PriceChart.
+  [
+    "components/FaircoinChart/FaircoinChart.bloom ($FAIR's price chart)",
+    'Mention::faircoin.getFair',
+  ],
+  ['Bloom ui/Sources/ChartCards/PriceChart.bloom (the price chart)', 'chartCards.changePeriod'],
 ];
 
 const [dist, lists] = process.argv.slice(2);
