@@ -28,6 +28,7 @@ describe('createFaircoinMarketWatcher', () => {
     const watcher = createFaircoinMarketWatcher({
       market: { refresh: async () => reads.shift() as FaircoinMarket },
       notify: (updatedAt) => told.push(updatedAt),
+      samples: { record: async () => {} },
     });
     await watcher.runOnce();
     await watcher.runOnce();
@@ -39,6 +40,7 @@ describe('createFaircoinMarketWatcher', () => {
   it('tells nothing while the Explorer fails, and one read runs at a time', async () => {
     let calls = 0;
     const told: string[] = [];
+    const kept: number[] = [];
     const watcher = createFaircoinMarketWatcher({
       market: {
         refresh: async () => {
@@ -47,9 +49,29 @@ describe('createFaircoinMarketWatcher', () => {
         },
       },
       notify: (updatedAt) => told.push(updatedAt),
+      samples: { record: async () => kept.push(1) },
     });
     await Promise.all([watcher.runOnce(), watcher.runOnce()]);
     expect(calls).toBe(1);
     expect(told).toEqual([]);
+    expect(kept).toEqual([]);
+  });
+
+  it("keeps each read's price as a sample, at the time of the read", async () => {
+    const kept: [number, number][] = [];
+    let clock = 1_000;
+    const watcher = createFaircoinMarketWatcher({
+      market: { refresh: async () => market(0.49, 1, '2026-12-12T10:00:00.000Z') },
+      notify: () => {},
+      samples: { record: async (at, usd) => void kept.push([at, usd]) },
+      now: () => clock,
+    });
+    await watcher.runOnce();
+    clock = 46_000;
+    await watcher.runOnce();
+    expect(kept).toEqual([
+      [1_000, 0.49],
+      [46_000, 0.49],
+    ]);
   });
 });

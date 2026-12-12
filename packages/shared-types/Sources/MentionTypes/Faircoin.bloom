@@ -1,8 +1,36 @@
 // Generated from `src/faircoin.ts` by scripts/generateBloomTypes.mjs: do not edit.
 
+/// A span of FAIR's price history: a day, a week, a month, a year, or everything the Explorer has.
+@unknownCase(other) public enum FaircoinHistoryRange: String, Codable, CaseIterable {
+  case v1d = "1d"
+  case v1w = "1w"
+  case v1m = "1m"
+  case v1y = "1y"
+  case all
+  case other
+}
+
+/// `GET /api/faircoin/market/history`'s body.
+public struct FaircoinHistoryResponse: Codable {
+    public var history: FaircoinHistory
+}
+
 /// `GET /api/faircoin/market`'s body.
 public struct FaircoinMarketResponse: Codable {
     public var market: FaircoinMarket
+}
+
+/// FAIR's price over a range, as `GET /api/faircoin/market/history?range=` answers it (`{ history }`): the `$FAIR`
+/// page's chart. Read by the backend from the FairCoin Explorer (and, for a day, its own samples of the market),
+/// oldest first, at most a couple of hundred points, its last the market's current price.
+public struct FaircoinHistory: Codable {
+  /// The range asked for (`1d`, `1w`, `1m`, `1y`, `all`).
+    public var range: String
+    public var points: [FaircoinHistoryPoint]
+  /// Whether any point has a volume: the chart draws volume bars only then.
+    public var hasVolume: Bool
+  /// The last point's time (ISO 8601).
+    public var updatedAt: String
 }
 
 /// FairCoin's market, as `GET /api/faircoin/market` answers it (`{ market }`): the `$FAIR` page's header and the
@@ -28,6 +56,16 @@ public struct FaircoinMarket: Codable {
     @jsNull public var masternodeCount: Int?
   /// When the Explorer last priced FAIR (ISO 8601).
     public var updatedAt: String
+}
+
+/// One point of FAIR's price history.
+public struct FaircoinHistoryPoint: Codable {
+  /// When (ISO 8601).
+    public var at: String
+  /// One FAIR in US dollars.
+    public var usd: Double
+  /// US dollars traded in the point's bucket; `null` while no source has it (the Explorer has none yet).
+    @jsNull public var volumeUsd: Double?
 }
 
 /// One FAIR's price per display currency.
