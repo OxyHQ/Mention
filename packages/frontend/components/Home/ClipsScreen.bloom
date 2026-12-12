@@ -148,7 +148,7 @@ func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
   let ratio = video.aspectRatio ?? ((video.width ?? 0) > 0 && (video.height ?? 0) > 0 ? (video.width ?? 0) / (video.height ?? 1) : 0)
   let warning = (post.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
   let text = (post.content.text ?? "").trimmingStart().trimmingEnd()
-  let caption = warning.isEmpty ? postReaderText(text) : ""
+  let caption = warning.isEmpty ? linkPlainText(text) : ""
   return ClipReel(
     id: post.id,
     post: post,

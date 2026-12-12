@@ -229,7 +229,7 @@ public func composeDraftPreview(_ draft: ComposeSavedDraft) -> String {
 /// What an unpublished post's row says (`getServerDraftPreview`, ScheduledPostsList's `getPreview`): the text, else the article's
 /// title, the files, the poll.
 public func composePostPreview(_ post: HydratedPost) -> String {
-  let text = (post.content.text ?? "").trimmed()
+  let text = linkPlainText(post.content.text ?? "").trimmed()
   if !text.isEmpty { return text.count > 100 ? "\(String(text.prefix(100)))..." : text }
   let title = (post.content.article?.title ?? "").trimmed()
   if !title.isEmpty { return title }

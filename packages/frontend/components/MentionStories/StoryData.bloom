@@ -303,7 +303,7 @@ public func storyShared(_ post: StorySharedPost, card: StoryCardPlacement?) -> S
 public func storySharedPost(_ post: HydratedPost) -> StorySharedPost {
   let media = post.content.media ?? []
   let shown = media.first(where: { $0.type == .video }) ?? media.first(where: { $0.type == .image })
-  return StorySharedPost(id: post.id, available: true, user: post.user, text: post.content.text, media: shown)
+  return StorySharedPost(id: post.id, available: true, user: post.user, text: post.content.text.map { linkPlainText($0) }, media: shown)
 }
 
 /// A picture's or a video's width over its height, when the story says both (the viewer draws one far from 9:16 whole over its

@@ -219,3 +219,10 @@ test("a write made offline: painted as it will be sent, and the requests it send
   #expect(activityWriteRequests(.delete(["n1"]), viewerId: "v1") == [notificationDeleteRequest("n1", viewerId: "v1")])
   #expect(activityWriteRequests(.readAll, viewerId: "v1") == [notificationsReadAllRequest("v1")])
 }
+
+test("a notification's post words are plain text: a hydrated mention is its label") {
+  let body = try JSON.parse(
+    "{\"notifications\":[{\"_id\":\"n1\",\"recipientId\":\"me\",\"actorId\":\"a1\",\"type\":\"reply\",\"entityId\":\"p1\",\"entityType\":\"post\",\"createdAt\":\"2026-12-10T10:00:00.000Z\",\"post\":{\"content\":{\"text\":\"[@ShawnT](phaysis@mastodon.coffee) hash\"}}}]}",
+  )
+  #expect(notificationsPage(body).notifications[0].postText == "ShawnT hash")
+}

@@ -64,7 +64,7 @@ public func watchVideoSource(_ post: HydratedPost, index: Int? = none) -> WatchV
     fallback: source != original && !original.isEmpty ? original : none,
     poster: item.posterUrl ?? item.thumbUrl ?? oxyImageURL(item.id.isEmpty ? none : item.id, variant: "thumb"),
     durationSec: duration,
-    chapters: watchChapters(post.content.text ?? "", durationSec: duration),
+    chapters: watchChapters(linkPlainText(post.content.text ?? ""), durationSec: duration),
     captions: mediaCaptions(item),
   )
 }
@@ -86,11 +86,7 @@ public struct WatchVideoText: Equatable {
 }
 
 /// `videoTitleText`: the words as a reader reads them (a mention is its label), trimmed and on one line.
-func watchReaderLine(_ value: String) -> String {
-  let line = postReaderText(value).trimmingStart().trimmingEnd()
-  guard let spaces = try? Regex.compile("\\s+", flags: "g") else { return line }
-  return spaces.replacing(in: line, with: " ")
-}
+func watchReaderLine(_ value: String) -> String { pageText(value) }
 
 /// The heading and the description (`watchVideoText`): the written title over the caption; a caption whose first line is the
 /// title gives that line to the heading; with no title, the caption's first line is the heading unless it is already long.

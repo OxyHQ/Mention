@@ -258,6 +258,29 @@ func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
   return none
 }
 
+/// A post's body as plain text (the backend's `toReaderText`): each `[@Label](target)` mention is its label, exactly what
+/// `linkifyRuns` draws for it, and everything else stays as written. The one plain renderer, for every surface that draws
+/// no links (a home-screen widget, a notification, a share, a page's head, a story's card, an excerpt); `linkifyRuns` is
+/// the rich one, over the same scan. Printed as stored, a reader sees the markup (`[@Nate](nate@mention.org)`) instead.
+public func linkPlainText(_ text: String) -> String {
+  if !text.contains("[@") { return text }
+  let chars = text.characters
+  var out = ""
+  var plainFrom = 0
+  var p = 0
+  while p < chars.count {
+    if let m = linkMentionDisplay(chars, p) {
+      out = out + linkSpan(chars, plainFrom, p)
+      for r in m.runs { out = out + r.text }
+      p = m.end
+      plainFrom = p
+    } else {
+      p = p + 1
+    }
+  }
+  return out + linkSpan(chars, plainFrom, chars.count)
+}
+
 /// `runs` cut to `limit` visible characters, as PostContentText's preview cuts a body
 /// (`truncateInlineMarkdown`: markup and link targets cost nothing, a link's text counts), with
 /// one "…" inside the last run kept; none when the whole fits.

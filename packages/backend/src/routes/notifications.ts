@@ -28,6 +28,7 @@ import { queryString } from '../utils/queryParams';
 import { apiRateLimiter } from '../middleware/rateLimiter';
 import type { HydratedPost } from '@mention/shared-types';
 import { SYSTEM_NOTIFICATION_ACTOR_ID } from '@mention/shared-types/notification';
+import { toReaderText } from '@mention/shared-types/textEntities';
 import { requireExpectedViewer } from '../middleware/requireExpectedViewer';
 import { resolveKnownUsers } from '../utils/knownUsers';
 import { toPopulatedActor } from '../utils/notificationActor';
@@ -421,7 +422,9 @@ const listNotificationsHandler = async (req: AuthRequest, res: Response) => {
         }
 
         postMap.set(post.id, post);
-        const text = post.content.text?.trim() ?? '';
+        // Plain text as a reader reads it: a hydrated `[@Label](target)` mention is its label, and the
+        // cut below can no longer land inside the markup.
+        const text = toReaderText(post.content.text ?? '').trim();
         postPreviewMap.set(post.id, text.length > 200 ? `${text.slice(0, 200)}…` : text);
       }
     }

@@ -331,7 +331,7 @@ public func lessLikeThisEntryFrom(_ value: JSONValue) -> LessLikeThisEntry? {
   if flagged || !warning.isEmpty {
     if warning.isEmpty { entry.sensitive = true } else { entry.excerpt = warning }
   } else {
-    let text = post["content"]?.object?["text"]?.string ?? ""
+    let text = linkPlainText(post["content"]?.object?["text"]?.string ?? "")
     let excerpt = text.prefix(LESS_LIKE_THIS_EXCERPT)
     if !excerpt.isEmpty { entry.excerpt = excerpt }
   }

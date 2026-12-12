@@ -5,6 +5,7 @@
  */
 
 import type { HydratedPost, PollDetail, PollResults } from '@mention/shared-types';
+import { toReaderText } from '@mention/shared-types/textEntities';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 
 /**
@@ -23,10 +24,11 @@ export function formatPost(post: PostView): string {
 
   // A bare boost has no body of its own: what it shares is the original.
   const original = post.originalPost;
+  // Bodies as a reader reads them (`toReaderText`): a hydrated `[@Label](target)` mention is its label.
   const text =
-    post.content?.text ||
+    toReaderText(post.content?.text ?? '') ||
     (original
-      ? `↻ Reposted [${original.id || 'unknown'}] @${original.user ? getNormalizedUserHandle(original.user) || 'unknown' : 'unknown'}: ${original.content?.text || '(no text)'}`
+      ? `↻ Reposted [${original.id || 'unknown'}] @${original.user ? getNormalizedUserHandle(original.user) || 'unknown' : 'unknown'}: ${toReaderText(original.content?.text ?? '') || '(no text)'}`
       : '(no text)');
   // Say when a post is NOT public, so a client never repeats a followers-only
   // or private post to an audience its author did not choose.

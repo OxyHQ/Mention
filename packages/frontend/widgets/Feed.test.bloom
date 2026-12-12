@@ -1,0 +1,17 @@
+// The feed cards' posts (`Feed.bloom`): a home screen draws no links, so a card's words are the post's plain text.
+
+import Widgets
+
+test("a card's words are the post's plain text: a hydrated mention is its label, never the markup") {
+  let item = try JSON.parse(
+    "{\"id\":\"p1\",\"user\":{\"username\":\"nate\",\"name\":{\"displayName\":\"Nate\"}},\"content\":{\"text\":\"[@ShawnT](phaysis@mastodon.coffee) It's not smothered, but there are shredded onions in the hash #brunch\"}}",
+  )
+  #expect(widgetPost(item)?.text == "ShawnT It's not smothered, but there are shredded onions in the hash #brunch")
+}
+
+test("a content warning still stands for the words") {
+  let item = try JSON.parse(
+    "{\"id\":\"p2\",\"user\":{\"name\":{\"displayName\":\"Nate\"}},\"content\":{\"text\":\"[@Ada](ada) secret\"},\"metadata\":{\"spoilerText\":\"Spoilers\"}}",
+  )
+  #expect(widgetPost(item)?.text == "Spoilers")
+}

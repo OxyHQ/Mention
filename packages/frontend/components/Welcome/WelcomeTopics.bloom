@@ -160,7 +160,7 @@ struct WelcomePeekPost: View {
 
   var body: some View {
     let name = postUserName(post.user)
-    let text = (post.content.text ?? "").trimmed()
+    let text = linkPlainText(post.content.text ?? "").trimmed()
     HStack(alignment: .top, spacing: .md) {
       Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: name }).size(.md)
       VStack(alignment: .stretch, spacing: .xs) {

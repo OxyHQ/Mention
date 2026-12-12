@@ -284,6 +284,24 @@ describe('GET /notifications across a block', () => {
   });
 });
 
+describe('GET /notifications preview text', () => {
+  it('previews a mention as its label, never the markup, and cuts after it is gone', async () => {
+    const viewer = viewerId();
+    const mention = '[@@alice@example.social](https://example.social/@alice)';
+    await seedNotification(
+      viewer,
+      'reply',
+      await seedReferencedPost(`${'x'.repeat(190)} ${mention} after`),
+    );
+
+    const [row] = (await fetchPage(viewer)).notifications;
+
+    const plain = `${'x'.repeat(190)} @alice@example.social after`;
+    expect(row.preview).toBe(`${plain.slice(0, 200)}…`);
+    expect(row.preview).not.toContain('[@');
+  });
+});
+
 describe('GET /notifications sensitive-content gating', () => {
   it('withholds the preview text of a sensitive reply from a viewer who has not opted in', async () => {
     const viewer = viewerId();

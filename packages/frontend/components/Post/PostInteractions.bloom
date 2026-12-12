@@ -53,11 +53,6 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
   )
 }
 
-/// A post's body as a reader reads it (`toReaderText`): a mention is its label, the rest as written.
-public func postReaderText(_ text: String) -> String {
-  linkifyRuns(text).map { $0.text }.joined(separator: "")
-}
-
 /// What sharing a post says (`sharePost`): "Name (@handle): the text", or "Name (@handle) shared a post"
 /// for one with no text.
 public func postShareMessage(_ post: HydratedPost) -> String {
@@ -65,7 +60,7 @@ public func postShareMessage(_ post: HydratedPost) -> String {
   let name = named.isEmpty ? String(localized: "common.someone", defaultValue: "Someone") : named
   let handle = postHandle(post.user)
   let who = handle.isEmpty ? name : "\(name) (@\(handle))"
-  let body = postReaderText(post.content.text ?? "")
+  let body = linkPlainText(post.content.text ?? "")
   return body.isEmpty ? String(localized: "post.share.sharedPost", args: ["who": who], defaultValue: "{who} shared a post") : "\(who): \(body)"
 }
 
