@@ -35,3 +35,36 @@ export interface FaircoinPrice {
 export interface FaircoinMarketResponse {
   market: FaircoinMarket;
 }
+
+/** A span of FAIR's price history: a day, a week, a month, a year, or everything the Explorer has. */
+export type FaircoinHistoryRange = '1d' | '1w' | '1m' | '1y' | 'all';
+
+/** One point of FAIR's price history. */
+export interface FaircoinHistoryPoint {
+  /** When (ISO 8601). */
+  at: string;
+  /** One FAIR in US dollars. */
+  usd: number;
+  /** US dollars traded in the point's bucket; `null` while no source has it (the Explorer has none yet). */
+  volumeUsd: number | null;
+}
+
+/**
+ * FAIR's price over a range, as `GET /api/faircoin/market/history?range=` answers it (`{ history }`): the `$FAIR`
+ * page's chart. Read by the backend from the FairCoin Explorer (and, for a day, its own samples of the market),
+ * oldest first, at most a couple of hundred points, its last the market's current price.
+ */
+export interface FaircoinHistory {
+  /** The range asked for (`1d`, `1w`, `1m`, `1y`, `all`). */
+  range: string;
+  points: FaircoinHistoryPoint[];
+  /** Whether any point has a volume: the chart draws volume bars only then. */
+  hasVolume: boolean;
+  /** The last point's time (ISO 8601). */
+  updatedAt: string;
+}
+
+/** `GET /api/faircoin/market/history`'s body. */
+export interface FaircoinHistoryResponse {
+  history: FaircoinHistory;
+}

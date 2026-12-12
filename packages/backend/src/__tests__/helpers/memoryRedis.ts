@@ -90,6 +90,10 @@ export function createMemoryRedis() {
           queued.push(() => client.zAdd(key, member));
           return pipeline;
         },
+        zRemRangeByScore(key: string, min: number | string, max: number | string) {
+          queued.push(() => client.zRemRangeByScore(key, min, max));
+          return pipeline;
+        },
         expire(key: string, ttlSeconds: number) {
           queued.push(() => client.expire(key, ttlSeconds));
           return pipeline;
