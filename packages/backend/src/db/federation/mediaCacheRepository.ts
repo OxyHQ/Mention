@@ -30,6 +30,7 @@ import {
   like,
   lt,
   lte,
+  not,
   or,
   sql,
   type SQL,
@@ -41,7 +42,7 @@ import {
   federatedActors,
   federatedMediaCache,
 } from '../schema/federation';
-import { postMedia } from '../schema/postContent';
+import { postMedia, postVariantMedia } from '../schema/postContent';
 import { posts } from '../schema/posts';
 
 /** Lifecycle state of one remote media URL. See `db/schema/federation.ts`. */
@@ -398,7 +399,29 @@ export async function claimCachedBlueskyVideo(
   return claimed ? { remoteUrl: row.remoteUrl, oxyFileId: row.oxyFileId } : null;
 }
 
-/** `cached` entries idle since before `cutoff`, oldest access first. */
+/**
+ * Whether a post still shows `remoteUrl` as its media: the cache copy is then
+ * the only copy of bytes a live post needs (the origin's URL may have expired),
+ * so it is never evicted. Posts are deleted with their media rows, so a row
+ * here is a live post. Through `post_media_media_id_idx` and
+ * `post_variant_media_media_id_idx`.
+ */
+function heldByPost(db: DatabaseOrTransaction, remoteUrl: SQLWrapper): SQL {
+  return or(
+    exists(db.select({ one: sql`1` }).from(postMedia).where(eq(postMedia.mediaId, remoteUrl))),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(postVariantMedia)
+        .where(eq(postVariantMedia.mediaId, remoteUrl)),
+    ),
+  ) as SQL;
+}
+
+/**
+ * `cached` entries idle since before `cutoff`, oldest access first, that no
+ * post still shows ({@link heldByPost}).
+ */
 export async function findEvictableMediaCacheEntries(
   cutoff: Date,
   limit: number,
@@ -417,6 +440,7 @@ export async function findEvictableMediaCacheEntries(
       and(
         eq(federatedMediaCache.state, 'cached'),
         lt(federatedMediaCache.lastAccessedAt, recordedCutoff),
+        not(heldByPost(db, federatedMediaCache.remoteUrl)),
       ),
     )
     .orderBy(asc(federatedMediaCache.lastAccessedAt))

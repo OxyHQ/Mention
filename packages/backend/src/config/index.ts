@@ -461,7 +461,7 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
     FEDERATION_FOLLOW_SYNC: mode('off'),
     FEDERATION_FOLLOW_SYNC_OVERRIDE: undefined as FollowSyncOverride | undefined,
     FEDERATION_INBOUND_GATE: mode('shadow'),
-    FEDERATION_UNREQUESTED_MEDIA: mode('shadow'),
+    FEDERATION_UNREQUESTED_MEDIA: mode('off'),
     QUALITY_STORE: mode('off'),
     QUALITY_ACCOUNT_REVIEW: true,
     QUALITY_SIGNALS: mode('off'),

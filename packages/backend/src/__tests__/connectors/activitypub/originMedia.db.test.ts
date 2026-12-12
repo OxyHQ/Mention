@@ -225,8 +225,8 @@ afterAll(async () => {
 });
 
 describe('FEDERATION_UNREQUESTED_MEDIA on the discovery backfill of a stranger', () => {
-  it('ships measuring only', () => {
-    expect(defaults.unrequestedMedia).toBe('shadow');
+  it('ships off: every item is copied', () => {
+    expect(defaults.unrequestedMedia).toBe('off');
   });
 
   it('shadow copies everything, as before, and counts what enforce would not', async () => {

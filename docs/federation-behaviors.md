@@ -869,8 +869,11 @@ kept as links stay links.
 
 ## Media of posts nobody asked for (`originMedia.ts`)
 
-An import copies a remote post's images and videos into Oxy.
-`FEDERATION_UNREQUESTED_MEDIA` (`off`, `shadow` (default) or `enforce`;
+An import copies a remote post's images and videos into Oxy, like native media:
+synced media is never served from its origin while the post exists, and the media
+cache never evicts the copy of media a live post still shows by its remote URL
+(`findEvictableMediaCacheEntries`). `FEDERATION_UNREQUESTED_MEDIA` (`off` (default
+and production), `shadow` or `enforce`;
 `connectors/shared/originMedia.ts`) lets the media of a post nobody asked for stay
 at its origin instead, served through `/media/proxy`.
 
