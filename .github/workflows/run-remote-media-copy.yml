@@ -131,6 +131,7 @@ jobs:
           fetch-depth: 2
 
       - name: Verify current main before building
+        id: fresh_before
         run: bash .github/scripts/require-current-main.sh
 
       - name: Configure AWS credentials (OIDC, no stored keys)
@@ -185,6 +186,7 @@ jobs:
         run: bash .github/scripts/audit-runtime-image.sh
 
       - name: Re-verify current main before the production one-shot
+        id: fresh_again
         run: bash .github/scripts/require-current-main.sh
 
       - name: Run the copy as an ECS one-shot task
@@ -402,3 +404,26 @@ jobs:
             -f concurrency="$CONCURRENCY" -f max_seconds="$MAX_SECONDS" \
             -f expiring_only="$EXPIRING_ONLY" -f chain=true
           echo "::notice::Dispatched the next run of the chain."
+
+      # A chained run that main moved under (another merge landed while it built)
+      # is refused before it copies anything; it starts again on the new main with
+      # the same cursor, so the chain does not end on a race.
+      - name: Dispatch this run again on the new main
+        if: >-
+          failure() && inputs.chain &&
+          (steps.fresh_before.outcome == 'failure' || steps.fresh_again.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          CONFIRM_WRITE: ${{ inputs.confirm_write }}
+          AFTER: ${{ inputs.after }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+          MAX_SECONDS: ${{ inputs.max_seconds }}
+          EXPIRING_ONLY: ${{ inputs.expiring_only }}
+        run: |
+          set -euo pipefail
+          gh workflow run run-remote-media-copy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f mode="$MODE" -f confirm_write="$CONFIRM_WRITE" -f after="$AFTER" \
+            -f concurrency="$CONCURRENCY" -f max_seconds="$MAX_SECONDS" \
+            -f expiring_only="$EXPIRING_ONLY" -f chain=true
+          echo "::notice::main moved under this run; dispatched it again on the new main."
