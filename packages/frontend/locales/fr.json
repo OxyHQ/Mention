@@ -1243,7 +1243,11 @@
       "recent": "Plus récentes",
       "popular": "Populaires",
       "oldest": "Plus anciennes"
-    }
+    },
+    "mutedBadge": "Masqué",
+    "unmuteFailed": "Impossible de ne plus masquer l’utilisateur",
+    "unmuteUser": "Ne plus masquer @{{username}}",
+    "unmuted": "@{{username}} n’est plus masqué"
   },
   "podcast": {
     "card": {
@@ -1856,7 +1860,8 @@
     "noResults": "Aucun résultat",
     "invalidDate": "Date non valide",
     "openOnWeb": "Ouvrir sur mention.org",
-    "comingToApp": "Cet écran arrive bientôt dans l’app."
+    "comingToApp": "Cet écran arrive bientôt dans l’app.",
+    "undo": "Annuler"
   },
   "fediverse": {
     "sheet": {

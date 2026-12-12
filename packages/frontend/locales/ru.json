@@ -1264,7 +1264,11 @@
       "recent": "Новые",
       "popular": "Популярные",
       "oldest": "Старые"
-    }
+    },
+    "mutedBadge": "Заглушён",
+    "unmuteFailed": "Не удалось вернуть пользователя",
+    "unmuteUser": "Снова показывать @{{username}}",
+    "unmuted": "@{{username}} снова показывается"
   },
   "podcast": {
     "card": {
@@ -1881,7 +1885,8 @@
     "noResults": "Ничего не найдено",
     "invalidDate": "Недопустимая дата",
     "openOnWeb": "Открыть на mention.org",
-    "comingToApp": "Этот экран скоро появится в приложении."
+    "comingToApp": "Этот экран скоро появится в приложении.",
+    "undo": "Отменить"
   },
   "fediverse": {
     "sheet": {

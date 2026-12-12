@@ -1306,7 +1306,11 @@
       "recent": "الأحدث",
       "popular": "الأكثر شيوعًا",
       "oldest": "الأقدم"
-    }
+    },
+    "mutedBadge": "مكتوم",
+    "unmuteFailed": "تعذّر إلغاء كتم المستخدم",
+    "unmuteUser": "إلغاء كتم @{{username}}",
+    "unmuted": "تم إلغاء كتم @{{username}}"
   },
   "podcast": {
     "card": {
@@ -1931,7 +1935,8 @@
     "noResults": "لا توجد نتائج",
     "invalidDate": "تاريخ غير صالح",
     "openOnWeb": "افتح على mention.org",
-    "comingToApp": "ستتوفر هذه الشاشة في التطبيق قريبًا."
+    "comingToApp": "ستتوفر هذه الشاشة في التطبيق قريبًا.",
+    "undo": "تراجع"
   },
   "fediverse": {
     "sheet": {

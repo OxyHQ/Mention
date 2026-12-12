@@ -1,0 +1,78 @@
+// The reader's mutes (`ProfileMutes`): the check and the unmute are the original's requests, a mute or an unmute is drawn at once
+// and put back when the server refuses, and a check answering while one is on its way does not undo what was pressed.
+
+import Core
+import Profile
+
+/// The server, faked: what it was sent, whether it says the account is muted, and whether it refuses the writes.
+final class MuteWire {
+  var sent: [ProfileModerationRequest] = []
+  var muted: Bool = false
+  var refuse: Bool = false
+}
+
+func muteRefusal() -> Error {
+  do {
+    throw HTTPError(status: 500, body: "", message: "refused", response: HTTPResponse(status: 500, headers: [:], text: ""))
+  } catch { return error }
+}
+
+func muteSend(_ wire: MuteWire) -> (ProfileModerationRequest) async throws -> JSONValue? {
+  { request in
+    wire.sent.append(request)
+    if request.method == HTTPMethod.get { return JSON.parse("{\"isMuted\":\(wire.muted)}") }
+    if wire.refuse { throw muteRefusal() }
+    wire.muted = request.method == HTTPMethod.post
+    return none
+  }
+}
+
+test("the check and the unmute are the original's requests") {
+  let check = profileMuteCheckRequest("u 1")
+  #expect(check.method == HTTPMethod.get)
+  #expect(check.path == "/mute/check/u%201")
+  #expect(!check.oxy)
+  let unmute = profileUnmuteRequest("u1")
+  #expect(unmute.method == HTTPMethod.delete)
+  #expect(unmute.path == "/mute/u1")
+  #expect(unmute.body == none)
+  #expect(profileMutedOf(JSON.parse("{\"isMuted\":true}")) == true)
+  #expect(profileMutedOf(JSON.parse("{}")) == none)
+}
+
+test("a profile the reader muted reads as muted, and an unmute draws it unmuted") {
+  let mutes = ProfileMutes()
+  let wire = MuteWire()
+  wire.muted = true
+  #expect(!mutes.isMuted("faircoin"))
+  await mutes.read("faircoin", send: muteSend(wire))
+  #expect(mutes.isMuted("faircoin"))
+  #expect(await mutes.set("faircoin", muted: false, send: muteSend(wire)))
+  #expect(!mutes.isMuted("faircoin"))
+  #expect(wire.sent.map { $0.method } == [HTTPMethod.get, HTTPMethod.delete])
+  // Undo: muted again.
+  #expect(await mutes.set("faircoin", muted: true, send: muteSend(wire)))
+  #expect(mutes.isMuted("faircoin"))
+  #expect(wire.sent.last?.path == "/mute")
+}
+
+test("a refused unmute puts the muted mark back") {
+  let mutes = ProfileMutes()
+  let wire = MuteWire()
+  wire.muted = true
+  await mutes.read("u1", send: muteSend(wire))
+  wire.refuse = true
+  #expect(!(await mutes.set("u1", muted: false, send: muteSend(wire))))
+  #expect(mutes.isMuted("u1"))
+}
+
+test("a failed check keeps what was known, and an empty id asks nothing") {
+  let mutes = ProfileMutes()
+  let wire = MuteWire()
+  #expect(await mutes.set("u1", muted: true, send: muteSend(wire)))
+  await mutes.read("u1", send: { _ in throw muteRefusal() })
+  #expect(mutes.isMuted("u1"))
+  await mutes.read("", send: muteSend(wire))
+  #expect(!(await mutes.set("", muted: true, send: muteSend(wire))))
+  #expect(wire.sent.count == 1)
+}

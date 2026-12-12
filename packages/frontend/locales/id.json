@@ -1222,7 +1222,11 @@
       "recent": "Terbaru",
       "popular": "Populer",
       "oldest": "Terlama"
-    }
+    },
+    "mutedBadge": "Dibisukan",
+    "unmuteFailed": "Gagal membatalkan bisukan pengguna",
+    "unmuteUser": "Batal bisukan @{{username}}",
+    "unmuted": "Bisukan @{{username}} dibatalkan"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "Tidak ada hasil",
     "invalidDate": "Tanggal tidak valid",
     "openOnWeb": "Buka di mention.org",
-    "comingToApp": "Layar ini akan segera hadir di aplikasi."
+    "comingToApp": "Layar ini akan segera hadir di aplikasi.",
+    "undo": "Urungkan"
   },
   "fediverse": {
     "sheet": {

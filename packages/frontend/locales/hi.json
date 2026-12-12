@@ -1222,7 +1222,11 @@
       "recent": "नवीनतम",
       "popular": "लोकप्रिय",
       "oldest": "सबसे पुराने"
-    }
+    },
+    "mutedBadge": "म्यूट किया गया",
+    "unmuteFailed": "उपयोगकर्ता को अनम्यूट नहीं किया जा सका",
+    "unmuteUser": "@{{username}} को अनम्यूट करें",
+    "unmuted": "@{{username}} को अनम्यूट कर दिया गया"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "कोई परिणाम नहीं",
     "invalidDate": "अमान्य तारीख",
     "openOnWeb": "mention.org पर खोलें",
-    "comingToApp": "यह स्क्रीन जल्द ही ऐप में आ रही है।"
+    "comingToApp": "यह स्क्रीन जल्द ही ऐप में आ रही है।",
+    "undo": "पूर्ववत करें"
   },
   "fediverse": {
     "sheet": {

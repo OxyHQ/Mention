@@ -1222,7 +1222,11 @@
       "recent": "Neueste",
       "popular": "Beliebt",
       "oldest": "Älteste"
-    }
+    },
+    "mutedBadge": "Stummgeschaltet",
+    "unmuteFailed": "Stummschaltung konnte nicht aufgehoben werden",
+    "unmuteUser": "Stummschaltung von @{{username}} aufheben",
+    "unmuted": "Stummschaltung von @{{username}} aufgehoben"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "Keine Ergebnisse",
     "invalidDate": "Ungültiges Datum",
     "openOnWeb": "Auf mention.org öffnen",
-    "comingToApp": "Dieser Bildschirm kommt bald in die App."
+    "comingToApp": "Dieser Bildschirm kommt bald in die App.",
+    "undo": "Rückgängig"
   },
   "fediverse": {
     "sheet": {

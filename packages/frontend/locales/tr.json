@@ -1222,7 +1222,11 @@
       "recent": "En yeni",
       "popular": "Popüler",
       "oldest": "En eski"
-    }
+    },
+    "mutedBadge": "Susturuldu",
+    "unmuteFailed": "Kullanıcının sesi açılamadı",
+    "unmuteUser": "@{{username}} kullanıcısının sesini aç",
+    "unmuted": "@{{username}} kullanıcısının sesi açıldı"
   },
   "podcast": {
     "card": {
@@ -1831,7 +1835,8 @@
     "noResults": "Sonuç yok",
     "invalidDate": "Geçersiz tarih",
     "openOnWeb": "mention.org’da aç",
-    "comingToApp": "Bu ekran yakında uygulamaya gelecek."
+    "comingToApp": "Bu ekran yakında uygulamaya gelecek.",
+    "undo": "Geri al"
   },
   "fediverse": {
     "sheet": {
