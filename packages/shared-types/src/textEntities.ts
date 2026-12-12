@@ -46,12 +46,36 @@
  * one that eventually gets an exception carved into it.
  */
 
+import type * as ClarityLinks from '@clarity.surf/sdk/links' with { 'resolution-mode': 'import' };
 import { HASHTAG_BODY_SOURCE, HASHTAG_BOUNDARY_SOURCE } from './hashtags';
+import type { PostTextFacet } from './post';
 import {
   UNICODE_LETTER_RANGES,
   UNICODE_MARK_RANGES,
   UNICODE_NUMBER_RANGES,
 } from './hashtagRanges.generated';
+
+/**
+ * Links are Clarity's (`@clarity.surf/sdk/links`), as for every Oxy app: full URLs, `www.` hosts and bare domains
+ * (`mention.org`) whose last label is a real TLD, the trailing-punctuation trim and the scheme a bare link opens with.
+ * This module keeps what is Mention's (the mention markup, handles, hashtags and cashtags) and composes Clarity's link
+ * pattern into its one alternation, so precedence is still decided once.
+ *
+ * `require`, not `import`: this package emits CommonJS and the SDK's declarations are ESM-only (TS1479); the SDK ships
+ * a CommonJS build under the `require` condition of the same subpath (as `./job` reads its vocabularies).
+ */
+declare const require: (id: string) => unknown;
+const clarityLinks = require('@clarity.surf/sdk/links') as typeof ClarityLinks;
+
+/** Split a matched link from the sentence punctuation trailing it (Clarity's `trimUrlTrailingPunctuation`). */
+export const trimUrlTrailingPunctuation: typeof ClarityLinks.trimUrlTrailingPunctuation =
+  clarityLinks.trimUrlTrailingPunctuation;
+
+/** A link with a scheme, so it can be opened or fetched (Clarity's `toOpenableUrl`): a bare one gets `https://`. */
+export const toOpenableUrl: typeof ClarityLinks.toOpenableUrl = clarityLinks.toOpenableUrl;
+
+/** A link as X shows it (Clarity's `displayUrl`): no scheme, no `www.`, cut with `…`. */
+export const displayUrl: typeof ClarityLinks.displayUrl = clarityLinks.displayUrl;
 
 /** Every inline entity kind this module knows how to find. */
 export type TextEntityKind =
@@ -82,9 +106,10 @@ export interface TextEntity {
   /**
    * The entity's payload, sigil and markup stripped:
    *
-   *  - `url`                the URL exactly as written (no scheme normalization,
+   *  - `url`                the link exactly as written (no scheme normalization,
    *                         no trailing-punctuation trim — see
-   *                         {@link trimUrlTrailingPunctuation})
+   *                         {@link trimUrlTrailingPunctuation}): a full URL, a
+   *                         `www.` host or a bare domain
    *  - `mentionPlaceholder` the Oxy user id
    *  - `mentionDisplay`     a username, `handle@instance`, or source HTTP(S) URL
    *  - `bareHandle`         the handle without its `@`
@@ -116,7 +141,8 @@ export interface ScanTextEntitiesOptions {
    */
   urlTerminator?: 'whitespace' | 'html';
   /**
-   * Whether a scheme-less `www.example.com` counts as a URL. Default `true`.
+   * Whether a link written without a scheme counts: `www.example.com` and a bare
+   * domain such as `mention.org` (Clarity's `schemeless`). Default `true`.
    *
    * Off for callers that COUNT links as a bot/spam signal or resolve them as
    * citations: those need a thing that is definitely a link, and a bare `www.`
@@ -198,15 +224,6 @@ const CASHTAG_SOURCE = '\\$(?<cashtag>[A-Z]{1,6}(?:\\.[A-Z]{1,2})?)';
  */
 const HANDLE_BODY_SOURCE = `[${UNICODE_LETTER_RANGES}${UNICODE_NUMBER_RANGES}${UNICODE_MARK_RANGES}_.-]+`;
 
-/** Build the URL alternative for the requested terminator and `www.` policy. */
-function urlSource(terminator: 'whitespace' | 'html', bareWww: boolean): string {
-  // `<` ends a run only in HTML mode; in plain text it is an ordinary character
-  // that can legitimately appear in a URL's query string.
-  const stop = terminator === 'html' ? '[^\\s<]' : '[^\\s]';
-  const scheme = `https?:\\/\\/${stop}+`;
-  return bareWww ? `(?<url>${scheme}|www\\.${stop}+)` : `(?<url>${scheme})`;
-}
-
 /**
  * The sigil entities (`#tag`, `$TICKER`, `@handle`) share one leading
  * word-boundary guard, so a sigil landing inside a word opens nothing — `a#b`,
@@ -278,7 +295,11 @@ export function createTextEntityPattern(options: ScanTextEntitiesOptions = {}): 
   // must not turn into a document preview or its label into another mention.
   alternatives.push(MENTION_DISPLAY_SOURCE);
   if (wanted.has('mentionPlaceholder')) alternatives.push(MENTION_PLACEHOLDER_SOURCE);
-  if (wanted.has('url')) alternatives.push(urlSource(urlTerminator, bareWww));
+  if (wanted.has('url')) {
+    alternatives.push(
+      clarityLinks.linkPatternSource({ terminator: urlTerminator, schemeless: bareWww }),
+    );
+  }
   // The sigil entities share ONE boundary group, so they contribute a single
   // alternative rather than one each — which is also why they cannot be
   // reordered relative to one another.
@@ -413,7 +434,7 @@ export function scanTextEntities(
 
     // The boundary character is context, not part of the entity — step over it
     // so `start` points at the `#` or `$` itself.
-    const boundary = groups.boundary ?? '';
+    const boundary = groups.boundary ?? groups.linkBoundary ?? '';
     const start = matchStart + boundary.length;
     // Read off the text as written, not off the disarmed copy that was matched.
     const raw = text.slice(start, matchStart + match[0].length);
@@ -451,8 +472,14 @@ function classify(
     const value = raw.slice(PLACEHOLDER_OPENER.length, -1);
     return { kind: 'mentionPlaceholder', raw, start, end, value };
   }
-  if (groups.url !== undefined) {
-    return { kind: 'url', raw, start, end, value: raw };
+  if (groups.linkUrl !== undefined || groups.linkDomain !== undefined) {
+    // A bare domain whose last label is no TLD is no link, and its span is taken all the same: what it holds (labels,
+    // dots, a path) is nothing else either. A shorter host its labels allow is the link (`mention.org.Thanks`).
+    const link = clarityLinks.linkFromMatch(groups);
+    if (!link) return null;
+    // Read off the text as written (`raw`), not the disarmed copy the groups hold.
+    const value = raw.slice(0, link.value.length);
+    return { kind: 'url', raw: value, start, end: start + value.length, value };
   }
   if (groups.fedLocal !== undefined && groups.fedDomain !== undefined) {
     // A domain cannot end in `.` or `-` either, and prose puts a full stop right
@@ -574,76 +601,71 @@ export function toReaderText(text: string): string {
   });
 }
 
+/** The kinds a post's facets are made of: a bare `@name` stays prose, as on every reading surface. */
+const FACET_KINDS: readonly TextEntityKind[] = [
+  'mentionDisplay',
+  'federatedHandle',
+  'url',
+  'hashtag',
+  'cashtag',
+];
+
+/**
+ * A hydrated post body as plain text and the entities in it ({@link PostTextFacet}), for the API to serve beside the
+ * body: the text is {@link toReaderText}'s (a mention is its label), and each facet points into it by offset, so a
+ * client draws links, mentions and tags without parsing anything. One scan, the same the renderers use.
+ */
+export function toPostText(text: string): { text: string; facets: PostTextFacet[] } {
+  const facets: PostTextFacet[] = [];
+  if (!text) return { text: text ?? '', facets };
+  let out = '';
+  let cursor = 0;
+  for (const entity of scanTextEntities(text, { kinds: FACET_KINDS })) {
+    out += text.slice(cursor, entity.start);
+    const start = out.length;
+    if (entity.kind === 'mentionDisplay') {
+      out += entity.label ?? '';
+      const target = entity.value;
+      facets.push(
+        /^https?:\/\//i.test(target)
+          ? { type: 'mention', start, end: out.length, url: target }
+          : { type: 'mention', start, end: out.length, handle: target.replace(/^@+/, '') },
+      );
+    } else if (entity.kind === 'url') {
+      const { url, trailing } = trimUrlTrailingPunctuation(entity.value);
+      out += url;
+      facets.push({
+        type: 'link',
+        start,
+        end: out.length,
+        url: toOpenableUrl(url),
+        display: displayUrl(url),
+      });
+      out += trailing;
+    } else {
+      out += entity.raw;
+      const end = out.length;
+      if (entity.kind === 'federatedHandle') {
+        facets.push({ type: 'mention', start, end, handle: entity.value });
+      } else {
+        facets.push({
+          type: entity.kind === 'hashtag' ? 'hashtag' : 'cashtag',
+          start,
+          end,
+          tag: entity.value,
+        });
+      }
+    }
+    cursor = entity.end;
+  }
+  return { text: out + text.slice(cursor), facets };
+}
+
 /** Count located entities by kind, for callers that need both the strip and the tally. */
 export function countTextEntities(entities: readonly TextEntity[], kind: TextEntityKind): number {
   let total = 0;
   for (const entity of entities) if (entity.kind === kind) total += 1;
   return total;
-}
-
-/**
- * Sentence punctuation that is almost never part of a URL.
- *
- * A URL run is matched greedily to the next whitespace, because a URL may
- * legitimately end in most characters; deciding what actually belongs to the
- * SENTENCE rather than the link is a separate judgement, made here.
- */
-const TRAILING_URL_PUNCTUATION = new Set(['.', ',', ';', ':', '!', '?', '"', "'", '’', '”', '»']);
-
-/**
- * Closing brackets, which are trimmed only when UNBALANCED.
- *
- * Both of these appear at the end of real URLs — `…/Foo_(disambiguation)` on
- * Wikipedia, and the `]` closing an IPv6 host in `http://[::1]` — and both also
- * appear as prose wrapping a link, as in `(see https://x.com)`. Counting is what
- * separates the two; an unconditional trim silently truncates the first form,
- * which for the IPv6 case produces a URL that no longer parses.
- */
-const BALANCED_URL_BRACKETS: ReadonlyMap<string, string> = new Map([
-  [')', '('],
-  [']', '['],
-]);
-
-/** Count occurrences of a single character in a string. */
-function countChar(text: string, char: string): number {
-  let total = 0;
-  for (const candidate of text) if (candidate === char) total += 1;
-  return total;
-}
-
-/**
- * Split a matched URL run into the link and the prose punctuation trailing it,
- * so `see https://x.com.` links `https://x.com` and leaves the full stop as text.
- */
-export function trimUrlTrailingPunctuation(raw: string): { url: string; trailing: string } {
-  let end = raw.length;
-  while (end > 0) {
-    const char = raw[end - 1];
-    const opener = BALANCED_URL_BRACKETS.get(char);
-
-    if (opener !== undefined) {
-      const head = raw.slice(0, end);
-      // Balanced → the bracket belongs to the URL, and so does everything left
-      // of it, so the trim stops here.
-      if (countChar(head, char) <= countChar(head, opener)) break;
-    } else if (!TRAILING_URL_PUNCTUATION.has(char)) {
-      break;
-    }
-    end -= 1;
-  }
-  return { url: raw.slice(0, end), trailing: raw.slice(end) };
-}
-
-/**
- * Give a matched URL a scheme so it can be opened or fetched — a bare `www.`
- * match has none.
- *
- * Tests for the scheme rather than for a `www.` prefix: the input here is a
- * value this module matched, and the two alternatives are "has a scheme" and
- * "starts with `www.`", so the absence of the former is exactly the latter.
- */
-export function toOpenableUrl(url: string): string {
-  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
 /**

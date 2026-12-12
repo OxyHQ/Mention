@@ -7,6 +7,7 @@
  * listed, this reads what they wrote. Pure: each caller hands over what it read.
  */
 
+import { stripTextEntities } from '@mention/shared-types/textEntities';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { type FeedSafetyPostShape, requiresContentWarning } from '../../mtn/feed/feedSafety';
 import {
@@ -119,12 +120,10 @@ export function postMayBeIndexed(record: PostRecord, author: { indexable: boolea
 
 /** Scripts written without spaces: two characters read as about one word. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/gu;
-/** Links and mention placeholders say nothing a search could use. */
-const NOT_WORDS = /https?:\/\/\S+|\[mention:[^\]]*\]/g;
-
 function wordCount(text: Text): number {
   if (!text) return 0;
-  const prose = text.replace(NOT_WORDS, ' ');
+  // Links (bare domains included) and mention placeholders say nothing a search could use: the shared scan finds them.
+  const prose = stripTextEntities(text, { kinds: ['url', 'mentionPlaceholder'] });
   const unspaced = prose.match(UNSPACED)?.length ?? 0;
   const spaced =
     prose.replace(UNSPACED, ' ').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu)?.length ?? 0;

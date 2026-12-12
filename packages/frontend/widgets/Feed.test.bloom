@@ -15,3 +15,10 @@ test("a content warning still stands for the words") {
   )
   #expect(widgetPost(item)?.text == "Spoilers")
 }
+
+test("a card takes the server's plain text when the post carries it") {
+  let item = try JSON.parse(
+    "{\"id\":\"p3\",\"user\":{\"name\":{\"displayName\":\"Nate\"}},\"content\":{\"text\":\"[@Ada](ada) hi\",\"plainText\":\"Ada hi\"}}",
+  )
+  #expect(widgetPost(item)?.text == "Ada hi")
+}

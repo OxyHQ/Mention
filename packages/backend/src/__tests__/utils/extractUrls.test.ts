@@ -68,6 +68,20 @@ describe('extractUrls — shared entity definitions', () => {
     expect(extractUrls('and (https://z.test)')).toEqual(['https://z.test']);
   });
 
+  it('gives a bare domain a card like a pasted URL, opened over https', () => {
+    expect(extractUrls('…Ya disponible en mention.org.')).toEqual(['https://mention.org']);
+    expect(extractUrls('read go.dev/doc/install, then https://x.com')).toEqual([
+      'https://go.dev/doc/install',
+      'https://x.com',
+    ]);
+  });
+
+  it('gives no card to an email, a handle or a file name', () => {
+    expect(extractUrls('someone@mention.org @alice@mastodon.social Node.js index.html')).toEqual(
+      [],
+    );
+  });
+
   it('normalizes a host that merely starts with "http"', () => {
     // The old scheme test was `startsWith('http')`, which read this host as
     // already scheme-bearing and emitted an unopenable bare value.

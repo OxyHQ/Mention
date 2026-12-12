@@ -18,7 +18,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@aws-sdk/credential-provider-node": "3.972.100",
-        "@clarity.surf/sdk": "0.12.0",
+        "@clarity.surf/sdk": "0.13.0",
         "@crowdsource.you/contracts": "1.6.0",
         "@crowdsource.you/core": "5.4.0",
         "@gemies/sdk": "catalog:",
@@ -119,7 +119,7 @@
       "name": "@mention/shared-types",
       "version": "1.0.0",
       "dependencies": {
-        "@clarity.surf/sdk": "0.12.0",
+        "@clarity.surf/sdk": "0.13.0",
         "@mercaria.co/sdk": "0.8.0",
         "@oxy.so/contracts": "catalog:",
         "@oxy.so/federation": "^3.4.1",
@@ -428,7 +428,7 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.10", "", { "os": "win32", "cpu": "x64" }, "sha512-JxmB7xWbMJxYhuEh/3E3GuVyp0aU1Yzw2RZDF6IstobKAlpXvh3FjBx1F6g66sETvqPuBzE6l2CNGWdptIILPA=="],
 
-    "@clarity.surf/sdk": ["@clarity.surf/sdk@0.12.0", "", {}, "sha512-BkLZbWJmvROlIapdiC6fuDAtGIdDNfK+LUefgPhWIXoTg5IDunrlFwZVVjFyYGkx2JQF1rJLqNrzXhvmnBCaVA=="],
+    "@clarity.surf/sdk": ["@clarity.surf/sdk@0.13.0", "", {}, "sha512-ou2aKKTrATSN2LEXVaDMksWhwRoPwDWEze1NdNFllO3bABoZAJuaRiTHIVLoyVkxsM8YzBX0Ew5liCbkxjmNAw=="],
 
     "@crowdsource.you/contracts": ["@crowdsource.you/contracts@1.6.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-s04YD0Nnz/Ro2KJO+SH57fiAtjDYfJ/mr5qomdYzbY3i/aJ3G2tvTDD5Q54zzzqxvFfTMbyMYjBBrOqI93cW+w=="],
 

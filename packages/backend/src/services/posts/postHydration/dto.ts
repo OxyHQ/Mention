@@ -2,6 +2,7 @@
 import { sanitizePodcast } from '../../../utils/podcastReference';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vibbr';
+import { toPostText } from '@mention/shared-types/textEntities';
 import {
   type HydratedPost,
   type HydratedPostSummary,
@@ -326,8 +327,14 @@ export async function buildPostSummary(params: {
     mentionCache,
   );
 
+  // The body as plain text and its entities, served beside it (additive): a widget, a notification or a third-party
+  // client draws them without parsing the markup.
+  const { text: plainText, facets } = toPostText(finalText);
+
   if (content) {
     content.text = finalText;
+    content.plainText = plainText;
+    content.facets = facets;
   }
 
   const viewerEntry = getViewerEntry(authorship, viewerContext.viewerId);
@@ -345,7 +352,7 @@ export async function buildPostSummary(params: {
 
   return {
     id: postId,
-    content: content ?? { text: finalText },
+    content: content ?? { text: finalText, plainText, facets },
     attachments,
     documents,
     ...(documentsPending ? { documentsPending: true } : {}),

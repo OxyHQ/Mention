@@ -537,6 +537,10 @@ public struct PostContent: Codable {
   /// The tag actually served in `text` — what the UI shows as "Showing in
   /// Spanish". Absent when the post has no resolvable language.
     public var textLang: String? = none
+  /// `text` as plain text, served beside it (additive): each hydrated `[@Label](target)` mention is its label, the rest
+  /// as written. What a surface that draws no links shows (a widget, a notification, a third-party client).
+    public var plainText: String? = none
+    public var facets: [PostTextFacet]? = none
   /// Stable Mercaria references, hydrated separately from social ranking.
     public var commerce: [CommerceReference]? = none
 }
@@ -839,6 +843,16 @@ public struct PostAttachmentDescriptor: Codable {
     public var mediaType: PostAttachmentDescriptorMediaType? = none
 }
 
+public struct PostTextFacet: Codable {
+    public var type: PostTextFacetType
+    public var start: Double
+    public var end: Double
+    public var handle: String? = none
+    public var url: String? = none
+    public var display: String? = none
+    public var tag: String? = none
+}
+
 @unknownCase(other) public enum PostBylineRole: String, Codable, CaseIterable {
   case owner
   case collaborator
@@ -1014,5 +1028,13 @@ public struct CrosspostVariant: Codable {
   case image
   case video
   case gif
+  case other
+}
+
+@unknownCase(other) public enum PostTextFacetType: String, Codable, CaseIterable {
+  case hashtag
+  case cashtag
+  case mention
+  case link
   case other
 }

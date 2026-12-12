@@ -94,7 +94,10 @@ public func widgetPost(_ item: JSONValue) -> WidgetPost? {
   let preview = item["documents"]?[0]
   let media = warned ? none : item["attachments"]?["media"]?[0]
   let title = warning.isEmpty ? member(preview, "title") : ""
-  let text = warning.isEmpty ? linkPlainText(member(item["content"], "text")) : warning
+  // The server's plain text (`content.plainText`: a mention is its label), else the same renderer over the body.
+  let plain = member(item["content"], "plainText")
+  let words = plain.isEmpty ? linkPlainText(member(item["content"], "text")) : plain
+  let text = warning.isEmpty ? words : warning
   let chosen = title.isEmpty ? text : title
   let thumb = member(media, "thumbUrl")
   let url = member(media, "type") == "image" ? member(media, "url") : ""

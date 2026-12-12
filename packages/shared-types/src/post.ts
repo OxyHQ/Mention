@@ -507,8 +507,35 @@ export interface PostContent {
    * Spanish". Absent when the post has no resolvable language.
    */
   textLang?: string;
+  /**
+   * `text` as plain text, served beside it (additive): each hydrated `[@Label](target)` mention is its label, the rest
+   * as written. What a surface that draws no links shows (a widget, a notification, a third-party client).
+   */
+  plainText?: string;
+  /** The entities in {@link plainText}, by their offsets in it: mentions, links, hashtags and cashtags. */
+  facets?: PostTextFacet[];
   /** Stable Mercaria references, hydrated separately from social ranking. */
   commerce?: CommerceReference[];
+}
+
+/**
+ * One entity of a post's {@link PostContent.plainText}: `start` and `end` are UTF-16 offsets into it (`end`
+ * exclusive), so a client draws it without parsing the text.
+ *
+ *  - `mention`: an account, by its `handle` (`nate`, `alice@mastodon.social`), or by its profile page (`url`) when
+ *    it is known only by that.
+ *  - `link`: a full URL, a `www.` host or a bare domain (`mention.org`), found by Clarity's detector; `url` opens
+ *    it (`https://` added when it had no scheme) and `display` is how it reads (no scheme, no `www.`, cut with `…`).
+ *  - `hashtag` and `cashtag`: the `tag` without its `#` or `$`.
+ */
+export interface PostTextFacet {
+  type: 'mention' | 'link' | 'hashtag' | 'cashtag';
+  start: number;
+  end: number;
+  handle?: string;
+  url?: string;
+  display?: string;
+  tag?: string;
 }
 
 /**
