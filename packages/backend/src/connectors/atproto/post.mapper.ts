@@ -987,7 +987,7 @@ async function createPostFromNormalized(
     });
     // The card the author's client rendered: the fallback for a link Clarity
     // has not described yet, exactly as an ActivityPub FEP-8967 card.
-    if (post.linkPreview) await storeRemoteLinkPreviews(created.id, [post.linkPreview]);
+    if (post.linkPreview) await storeRemoteLinkPreviews(created.id, [post.linkPreview], 'atproto');
     return true;
   } catch (err) {
     if (isUniqueViolation(err)) return false;

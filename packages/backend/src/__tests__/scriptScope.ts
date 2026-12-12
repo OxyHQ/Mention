@@ -251,6 +251,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'and(..., inArray(posts.id, postIds)) when given, and the suite always passes postIds.',
   },
+  backfillClarityObservations: {
+    scope: 'caller-scoped',
+    reason:
+      'Its page select is narrowed by `inArray(post_link_previews.post_id, postIds)`, and its suite always passes `{ postIds }`.',
+  },
   repairPostCounters: {
     scope: 'caller-scoped',
     reason:

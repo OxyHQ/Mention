@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { postLinkPreviews } from '../schema/postContent';
 
@@ -17,14 +17,21 @@ export interface StoredLinkPreview {
 /**
  * Replace every card of one post with `previews`, in order. An empty list clears
  * them: an edit that dropped the link, or its card, takes the card with it.
+ * Answers the Clarity references the replaced cards held, for the caller to
+ * delete there too.
  */
 export async function replacePostLinkPreviews(
   postId: string,
   previews: readonly StoredLinkPreview[],
   db: DatabaseOrTransaction = getDb(),
-): Promise<void> {
+): Promise<string[]> {
+  const replaced: string[] = [];
   const write = async (tx: DatabaseOrTransaction) => {
-    await tx.delete(postLinkPreviews).where(eq(postLinkPreviews.postId, postId));
+    const gone = await tx
+      .delete(postLinkPreviews)
+      .where(eq(postLinkPreviews.postId, postId))
+      .returning({ observationId: postLinkPreviews.clarityObservationId });
+    for (const row of gone) if (row.observationId) replaced.push(row.observationId);
     if (previews.length === 0) return;
     await tx.insert(postLinkPreviews).values(
       previews.map((preview, position) => ({
@@ -38,6 +45,29 @@ export async function replacePostLinkPreviews(
   };
   if ('transaction' in db) await db.transaction(write);
   else await write(db);
+  return replaced;
+}
+
+/** Record the Clarity reference of one stored card, if the card is still the one that was pushed (same position, same URL). */
+export async function setPostLinkPreviewObservation(
+  postId: string,
+  position: number,
+  url: string,
+  observationId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<boolean> {
+  const updated = await db
+    .update(postLinkPreviews)
+    .set({ clarityObservationId: observationId })
+    .where(
+      and(
+        eq(postLinkPreviews.postId, postId),
+        eq(postLinkPreviews.position, position),
+        eq(postLinkPreviews.url, url),
+      ),
+    )
+    .returning({ id: postLinkPreviews.id });
+  return updated.length > 0;
 }
 
 /** The stored cards of each post in `postIds`, in order. Posts with none are absent. */

@@ -59,6 +59,14 @@ vi.mock('../../../connectors/shared/federatedMedia', () => ({
   materializeFederatedMedia: mocks.materialize,
 }));
 
+// A stored card is also pushed to Clarity (the dual write), off the import's path: Clarity is this test's boundary.
+vi.mock('../../../utils/clarityClient', () => ({
+  getClarityClient: async () => ({
+    observeDocument: async () => ({ id: 'observation-1' }),
+    deleteObservation: async () => undefined,
+  }),
+}));
+
 import {
   importAuthorFeed,
   importPostsByUri,

@@ -75,6 +75,7 @@ import {
 import {
   postAttachments,
   postClassificationTopicRefs,
+  postLinkPreviews,
   postMedia,
   postVariantAltTexts,
   postVariantMedia,
@@ -865,6 +866,14 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
       'identifier. The consumer already tolerates a stale id: it intersects these ' +
       "with the sweep's live candidate filter rather than trusting them alone, " +
       'which is what keeps a dangling row costing nothing beyond being skipped.',
+  },
+  {
+    table: postLinkPreviews,
+    column: postLinkPreviews.clarityObservationId,
+    reason:
+      "Clarity's own id for this card as stored there (`POST /v1/documents/observations`). A foreign SERVICE's " +
+      'key, like `mention_jobs.clarity_document_id`: there is no observations table in this database to ' +
+      'reference, and the row cascades with its post.',
   },
   {
     table: mentionJobs,

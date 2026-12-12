@@ -1373,6 +1373,13 @@
       "when": 1797061823471,
       "tag": "0195_post_variant_body_facets",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797064461214,
+      "tag": "0196_post_link_previews_clarity_observation",
+      "breakpoints": true
     }
   ]
 }

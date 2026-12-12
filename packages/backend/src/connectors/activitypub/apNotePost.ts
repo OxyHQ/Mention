@@ -357,7 +357,9 @@ export async function storeNoteExtras(
   if (objectUri) {
     captureOriginTotals('activitypub', [{ objectUri, counts: post.originTotals, post: 'new' }]);
   }
-  if (post.linkPreviews.length > 0) await storeRemoteLinkPreviews(postId, post.linkPreviews);
+  if (post.linkPreviews.length > 0) {
+    await storeRemoteLinkPreviews(postId, post.linkPreviews, 'activitypub');
+  }
   if (post.poll) await syncFederatedPoll(postId, post.params.oxyUserId, post.poll);
 }
 
