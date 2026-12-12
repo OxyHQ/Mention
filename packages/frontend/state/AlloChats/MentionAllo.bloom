@@ -152,41 +152,6 @@ public struct MentionChatsScreen: View {
 }
 
 
-/// Whether each person takes a new chat from the reader (a profile's Chat), one store per signed-in account (Bloom's `AccountScoped`),
-/// read with the reader's Oxy session alone (Allo's answer, the rule it enforces when a chat is made): nothing here makes a chat device.
-@Observable
-@MainActor
-public final class MentionChatAcceptance {
-  static let scoped = AccountScoped { _ in MentionChatAcceptance() }
-  /// The account in front's.
-  public static var shared: MentionChatAcceptance {
-    MentionChatAcceptance.scoped.current
-  }
-
-  /// By the person's account id; absent: not read yet.
-  public private(set) var people: [String: AlloAcceptance] = [:]
-  @ObservationIgnored private var asked: [String: Bool] = [:]
-
-  /// Reads once whether `person` takes a new chat from the reader; a failed read leaves it unread (the Chat button stays open: a
-  /// refused chat says so when it is sent).
-  public func read(_ person: String) async {
-    if person.isEmpty || asked[person] == true {
-      return
-    }
-    guard let chat = MentionAllo.shared.chat() else {
-      return
-    }
-    asked[person] = true
-    if let found = await chat.acceptance(of: person) {
-      var next = people
-      next[person] = found
-      people = next
-    } else {
-      asked[person] = false
-    }
-  }
-}
-
 /// Reads how many message requests wait for the reader into Chat's entry (`MentionChatRequests`); a failed read leaves it as it was.
 @MainActor
 public func mentionReadChatRequests() async {

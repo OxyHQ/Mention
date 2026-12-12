@@ -1,0 +1,84 @@
+// Whether a person takes a new chat from the reader (a profile's and a hover card's Chat): Allo's answer
+// (`GET /api/chat-privacy/accepts/:id`, the rule Allo enforces when a chat is made: a block either way, their "who can message
+// you"), read with the reader's Oxy session alone. A file of its own with no import of Allo's SDK (no screens, no engine, no MLS):
+// the profile's first load reads it, and everything else of the chats loads when Chat is pressed.
+
+import OxyHost
+import Session
+
+/// Allo's API (AlloSDK's `ALLO_API_URL`).
+let MENTION_ALLO_API = "https://api.allo.you"
+
+/// What Allo says of a person for the reader.
+public enum ChatAcceptance: Equatable {
+  /// They take a new chat from the reader (in their chats, or their Requests).
+  case open
+  /// A block, either way.
+  case blocked
+  /// Their chat settings take no chat from the reader.
+  case closed
+}
+
+/// `GET /api/chat-privacy/accepts/:id`'s answer (`{ data: { accepts, reason? } }`), none when it says nothing.
+public func chatAcceptance(_ body: JSONValue?) -> ChatAcceptance? {
+  guard let answer = body?["data"] ?? body else {
+    return none
+  }
+  guard let accepts = answer["accepts"]?.bool else {
+    return none
+  }
+  if accepts {
+    return .open
+  }
+  return answer["reason"]?.string == "blocked" ? .blocked : .closed
+}
+
+/// The reader's answers, one store per signed-in account (Bloom's `AccountScoped`): another account's are never drawn.
+@Observable
+@MainActor
+public final class MentionChatAcceptance {
+  static let scoped = AccountScoped { _ in MentionChatAcceptance() }
+  /// The account in front's.
+  public static var shared: MentionChatAcceptance {
+    MentionChatAcceptance.scoped.current
+  }
+
+  /// By the person's account id; absent: not read yet.
+  public private(set) var people: [String: ChatAcceptance] = [:]
+  @ObservationIgnored private var asked: [String: Bool] = [:]
+
+  /// Reads once whether `person` takes a new chat from the reader; a failed read leaves it unread (the Chat button stays open:
+  /// a refused chat says so when it is sent).
+  public func read(_ person: String) async {
+    let session = MentionSession.shared
+    guard let reader = session.accountId else {
+      return
+    }
+    if person.isEmpty || asked[person] == true {
+      return
+    }
+    guard let bearer = await session.account.authorization() else {
+      return
+    }
+    // Only ever as the account it was asked for.
+    if session.accountId != reader {
+      return
+    }
+    asked[person] = true
+    var found: ChatAcceptance? = none
+    do {
+      let client = HTTPClient(baseURL: URL(string: MENTION_ALLO_API)!).adding(header: "authorization", value: bearer)
+      let response = try await client.send(.get, "/api/chat-privacy/accepts/\(percentEncoded(person))")
+      found = chatAcceptance(try? response.json())
+    } catch {
+      found = none
+    }
+    if let answer = found {
+      var next = people
+      next[person] = answer
+      people = next
+    } else {
+      asked[person] = false
+    }
+  }
+}

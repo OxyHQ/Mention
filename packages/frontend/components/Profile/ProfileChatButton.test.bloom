@@ -1,6 +1,6 @@
 // A person's Chat button (`ProfileChatButton`): drawn as Allo can reach them and as they take a chat from the reader.
 
-import AlloChat
+import AlloChats
 import Profile
 
 func person(_ id: String, type: String? = "local", federated: Bool? = none, agent: Bool? = none, automated: Bool? = none) -> ProfileUser {
@@ -21,11 +21,18 @@ test("never on the reader's own account, nor on one Allo cannot reach (federated
 test("signed out it shows and asks to sign in; signed in it opens, before Allo answers too") {
   #expect(profileChatState(person("u1"), readerId: none, acceptance: none) == ProfileChatState.signIn)
   #expect(profileChatState(person("u1"), readerId: "me", acceptance: none) == ProfileChatState.open)
-  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.accepts(request: true)) == ProfileChatState.open)
-  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.accepts(request: false)) == ProfileChatState.open)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: ChatAcceptance.open) == ProfileChatState.open)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: ChatAcceptance.open) == ProfileChatState.open)
 }
 
 test("hidden across a block, stilled when the person takes no chat from the reader") {
-  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.blocked) == ProfileChatState.hidden)
-  #expect(profileChatState(person("u1"), readerId: "me", acceptance: AlloAcceptance.closed) == ProfileChatState.closed)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: ChatAcceptance.blocked) == ProfileChatState.hidden)
+  #expect(profileChatState(person("u1"), readerId: "me", acceptance: ChatAcceptance.closed) == ProfileChatState.closed)
+}
+
+test("Allo's answer reads as open, a block, or closed") {
+  #expect(chatAcceptance(JSON.parse("{\"data\":{\"accepts\":true,\"inbox\":\"request\"}}")) == ChatAcceptance.open)
+  #expect(chatAcceptance(JSON.parse("{\"data\":{\"accepts\":false,\"reason\":\"blocked\"}}")) == ChatAcceptance.blocked)
+  #expect(chatAcceptance(JSON.parse("{\"data\":{\"accepts\":false,\"reason\":\"nobody\"}}")) == ChatAcceptance.closed)
+  #expect(chatAcceptance(JSON.parse("{}")) == none)
 }

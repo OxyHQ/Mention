@@ -6,10 +6,9 @@
 //
 // Drawn as Allo can reach the person (`profileChatState`): never on the reader's own account, nor on one Allo has no keys for
 // (federated, agent, automated: Allo's own rule, AlloSDK's `alloRecipient`); not across a block; stilled, saying why, when the
-// person's chat settings take no chat from the reader. The last two are Allo's answer for the reader (`MentionChatAcceptance`), the
-// same rule Allo enforces when the chat is made.
+// person's chat settings take no chat from the reader. The last two are Allo's answer for the reader (`MentionChatAcceptance`, a
+// small file with no import of Allo's SDK: the chat's screens load only when Chat is pressed), the same rule Allo enforces.
 
-import AlloChat
 import AlloChats
 import Session
 
@@ -42,17 +41,17 @@ public func profileChatReachable(_ user: ProfileUser) -> Bool {
 
 /// The Chat button for `user`, read by `readerId` (none signed out) with Allo's answer for them (none until read: open, since a
 /// refused chat says so when sent).
-public func profileChatState(_ user: ProfileUser, readerId: String?, acceptance: AlloAcceptance?) -> ProfileChatState {
+public func profileChatState(_ user: ProfileUser, readerId: String?, acceptance: ChatAcceptance?) -> ProfileChatState {
   if user.id == readerId || !profileChatReachable(user) {
     return .hidden
   }
   guard readerId != none else {
     return .signIn
   }
-  if acceptance == AlloAcceptance.blocked {
+  if acceptance == ChatAcceptance.blocked {
     return .hidden
   }
-  if acceptance == AlloAcceptance.closed {
+  if acceptance == ChatAcceptance.closed {
     return .closed
   }
   return .open
@@ -78,8 +77,8 @@ public struct ProfileChatButton: View {
 
   public var body: some View {
     ProfileChatFace(user: user, state: profileChatState(user, readerId: session.accountId, acceptance: MentionChatAcceptance.shared.people[user.id]))
-    // Asked once the reader's chats are there for the account in front (they follow the session by a moment).
-    .task(id: "\(user.id)|\(session.accountId ?? "")|\(MentionAllo.shared.chat() != none)") {
+    // Asked once per person for the account in front.
+    .task(id: "\(user.id)|\(session.accountId ?? "")") {
       if session.signedIn { await MentionChatAcceptance.shared.read(user.id) }
     }
   }
