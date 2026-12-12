@@ -107,6 +107,8 @@ private struct AppStack: View {
       root: Route.home,
       // The web bar's destinations, each the place it names here; Profile is the reader's own `/@<handle>`.
       tabs: mentionBarTabs { id in mentionPlace(id, me: session.profile?.username ?? "") },
+      // The sidebar's other places (Explore, Watch, Saved…): pressed again while held under the screen in front, each comes back as it was.
+      destinations: mentionDestinations(me: session.profile?.username),
       // The web bar's FAB: compose, or the screen in front's own action (Saved's New folder).
       action: MentionComposeFAB(onCompose: onCompose),
       // The story camera before Home, as Instagram's: a swipe towards the start on Home uncovers it (the drawer is the menu button's).

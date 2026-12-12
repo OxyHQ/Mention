@@ -77,6 +77,15 @@ public func mentionPlace(_ id: String, me: String = "") -> Route {
   }
 }
 
+/// The places the sidebar and the bar open, as the stack's `destinations:` (Home is its root): each is kept once shown, as the original's tab pager kept
+/// its pages, so Home → Explore → Home shows Home as it was left (its posts, where it was scrolled), never a new Home on its skeleton. Profile is the
+/// reader's own page, once the session names them.
+public func mentionDestinations(me: String?) -> [Route] {
+  var places = ["explore", "clips", "activity", "watch", "live-rooms", "channels", "saved", "feeds", "lists", "communities"].map { id in mentionPlace(id) }
+  if let me, !me.isEmpty { places.append(Route.profile(username: me)) }
+  return places
+}
+
 /// The root around `shell` (the platform's shell with the routed screens in it).
 public struct MentionRoot: View {
   let shell: View

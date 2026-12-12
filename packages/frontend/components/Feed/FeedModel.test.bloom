@@ -131,3 +131,15 @@ test("posts of blocked accounts are not drawn") {
   await model.reload({ _ in testPage(["a", "b", "c"]) })
   #expect(rowIds(model) == ["a", "c"])
 }
+
+test("a feed is fresh for a minute after its head was read, and a check renews it") {
+  let model = FeedModel(feedType: FeedType.forYou)
+  #expect(!model.fresh(now: Date.now.millisecondsSince1970))
+  await model.reload({ _ in testPage(["a"], next: none) })
+  let read = model.headReadAt
+  #expect(read > 0.0)
+  #expect(model.fresh(now: read + 59000.0))
+  #expect(!model.fresh(now: read + 61000.0))
+  model.headRead()
+  #expect(model.headReadAt >= read)
+}
