@@ -867,6 +867,24 @@ its next read, older Bluesky history when the walk cut short is reopened by a fo
 opening the profile. A post that no read reaches again is not imported. Bluesky mentions
 kept as links stay links.
 
+## Synced media is native media (`remotePostMedia.ts`)
+
+A synced post's media lives in Oxy like a native post's: `post_media.media_id`
+is an Oxy file id owned by the federated author, `remote_url` keeps where it came
+from. Ingestion copies it (`materializeFederatedMedia`); an item it could not copy
+then keeps its remote URL, and the media cache's copy of it is never evicted while
+a post shows it.
+
+`copyPostMediaToOxy` makes such a post native later, taking the bytes from the
+cache's copy, else the remote URL, else the origin: a signed URL that has expired
+(Threads and Instagram's `cdninstagram.com`/`fbcdn.net`, `oe=` in hex Unix seconds;
+`urlExpiry.ts` reads the schemes that state a time) is fetched again from the
+post's ActivityPub object, matched by file name or position. The backfill over
+every remote item is `copyRemotePostMedia`, run by `run-remote-media-copy.yml`:
+dry run first (counts by source, cache state, host, and the bytes Oxy would
+store), then `apply` with `COPY REMOTE MEDIA`; a run that reaches its budget
+dispatches the next one with its cursor (`chain`) until a run reaches the end.
+
 ## Media of posts nobody asked for (`originMedia.ts`)
 
 An import copies a remote post's images and videos into Oxy, like native media:
