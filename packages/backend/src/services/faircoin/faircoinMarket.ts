@@ -14,8 +14,10 @@
  * (`services/faircoin/quote.ts`); without a fresh rate the EUR price is `null` and the reader sees USD.
  *
  * Both are kept in the shared cache (`utils/cache.ts`): the market a minute ({@link MARKET_FRESH_MS}), the
- * rate an hour, so every reader of every instance within a minute costs one Explorer read; the last good
- * copy is served while a refresh fails, so an Explorer outage leaves the page as it was.
+ * rate an hour; the last good copy is served while a refresh fails, so an Explorer outage leaves the page as
+ * it was. One task reads the Explorer: the scheduler leader's watcher (`faircoinMarketWatcher.ts`) refreshes
+ * the cached market every {@link MARKET_REFRESH_MS}, inside its minute, and tells the clients that show it
+ * when it changed; a request only reads the Explorer itself when no refresh has (Redis down, a cold start).
  */
 
 import type { FaircoinMarket } from '@mention/shared-types';
@@ -27,6 +29,8 @@ export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxre
 
 /** How long the market is served as it is: every reader within a minute costs one Explorer read. */
 export const MARKET_FRESH_MS = 60_000;
+/** How often the watcher reads the Explorer: inside the minute, so a request finds the market fresh. */
+export const MARKET_REFRESH_MS = 45_000;
 /** The ECB sets its rates once a working day. */
 const RATE_FRESH_MS = 60 * 60_000;
 /** A reference rate older than this (a weekend plus the Easter holidays) is not used. */
@@ -133,7 +137,9 @@ export function marketOf(
   };
 }
 
-type MarketCache = Pick<Cache, 'getOrComputeConfirmed'>;
+const MARKET_KEY = 'faircoin:v1:market';
+
+type MarketCache = Pick<Cache, 'getOrComputeConfirmed' | 'set'>;
 
 export interface FaircoinMarketReaderOptions {
   fetchImpl?: typeof fetch;
@@ -201,11 +207,17 @@ export function createFaircoinMarketReader({
     /** FairCoin's market, or `null` while the Explorer cannot price FAIR and no earlier copy is kept. */
     async read(): Promise<FaircoinMarket | null> {
       try {
-        return await marketCache.getOrComputeConfirmed('faircoin:v1:market', compute);
+        return await marketCache.getOrComputeConfirmed(MARKET_KEY, compute);
       } catch (error) {
         logger.warn('[FairCoin] Could not read the market', { error });
         return null;
       }
+    },
+    /** Reads the Explorer now and keeps what it says as the cached market (the watcher's read); throws when it cannot. */
+    async refresh(): Promise<FaircoinMarket> {
+      const market = await compute();
+      await marketCache.set(MARKET_KEY, market);
+      return market;
     },
   };
 }

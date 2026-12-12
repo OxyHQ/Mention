@@ -1,15 +1,14 @@
 // FairCoin's market (`$FAIR`'s page, the right rail's price widget): read from Mention's API (`GET /faircoin/market`), which reads
-// the FairCoin Explorer itself and keeps it a minute, so the app never asks the Explorer. Amounts are written with Bloom's currency
+// the FairCoin Explorer itself and keeps it, so the app never asks the Explorer; live through `FaircoinLive` (LiveUpdates). Amounts are written with Bloom's currency
 // formats: FAIR is one of them (`⊜1.2K`), as USD and EUR are.
 
 import MentionTypes
 
-/// How often a shown market is read again: the server keeps it a minute.
-public let faircoinMarketRefresh: Duration = .minutes(1)
-
-/// FairCoin's market now (`GET /faircoin/market`).
-public func fetchFaircoinMarket(_ client: HTTPClient) async throws -> FaircoinMarket {
-  try await client.get("faircoin/market", as: FaircoinMarketResponse.self).market
+/// FairCoin's market (`GET /faircoin/market`); `version`, a `faircoin:updated` notice's time, makes it a new address at the edge,
+/// so the edge's minute never hands back the market before it.
+public func fetchFaircoinMarket(_ client: HTTPClient, version: String = "") async throws -> FaircoinMarket {
+  let query: [String: String] = version.isEmpty ? [:] : ["at": version]
+  return try await client.get("faircoin/market", as: FaircoinMarketResponse.self, query: query).market
 }
 
 /// The currency a reader sees FAIR's price in: their Oxy display currency when the market has it (EUR while the ECB's rate is

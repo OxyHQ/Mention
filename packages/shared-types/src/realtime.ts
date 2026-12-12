@@ -35,8 +35,8 @@ export const PUBLIC_REALTIME_NAMESPACE = '/public';
 /**
  * Server → client events on {@link PUBLIC_REALTIME_NAMESPACE}.
  *
- * Every member must satisfy the admission rule documented above. Trends are the
- * first and, at time of writing, only member.
+ * Every member must satisfy the admission rule documented above: trends and
+ * FairCoin's market.
  */
 export const PUBLIC_REALTIME_EVENTS = {
   /**
@@ -50,7 +50,23 @@ export const PUBLIC_REALTIME_EVENTS = {
    * `GET /trending` — the one cached, filtered path.
    */
   TRENDS_UPDATED: 'trends:updated',
+  /**
+   * FairCoin's market changed (`GET /faircoin/market`, the same for everyone).
+   *
+   * A NOTICE, like trends': the market's time and nothing else. A client that shows
+   * the market (the `$FAIR` page, the rail's price widget) listens only while it is
+   * shown and reads `GET /faircoin/market?at=<updatedAt>` again: the time makes it a
+   * new address at the edge, so the edge's minute never hands back the older
+   * market, and every reader of that time shares one origin read.
+   */
+  FAIRCOIN_UPDATED: 'faircoin:updated',
 } as const;
+
+/** Payload of {@link PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED}. */
+export interface FaircoinUpdatedPayload {
+  /** The market's `updatedAt` (ISO 8601). */
+  updatedAt: string;
+}
 
 /** Payload of {@link PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED}. */
 export interface TrendsUpdatedPayload {

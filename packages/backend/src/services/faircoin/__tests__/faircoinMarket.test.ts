@@ -138,3 +138,22 @@ describe('createFaircoinMarketReader', () => {
     expect(market?.price).toEqual({ USD: PRICE.price, EUR: null });
   });
 });
+
+describe('refresh', () => {
+  it('reads the Explorer and keeps the market as the cached one', async () => {
+    const { fetchImpl } = explorer();
+    const kept: unknown[] = [];
+    const cache = {
+      ...uncached,
+      set: async (_key: string, value: unknown) => void kept.push(value),
+    };
+    const market = await createFaircoinMarketReader({
+      fetchImpl,
+      now: () => DAY,
+      marketCache: cache,
+      rateCache: uncached,
+    }).refresh();
+    expect(kept).toEqual([market]);
+    expect(market.price.USD).toBe(PRICE.price);
+  });
+});

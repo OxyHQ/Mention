@@ -1,0 +1,112 @@
+// FairCoin's market, live while it is shown (`$FAIR`'s page, the right rail's price widget): no client polls. The server's one
+// watcher reads the Explorer and, when what a reader sees changes, sends `faircoin:updated` on the public namespace (`/public`,
+// anyone, a notice with the market's time); a shown view listens there and reads the cached market again at that time's address.
+// The last market read is kept on the device, so a view paints it at its first frame, never a skeleton after the first read ever.
+// Nothing shown, nothing listens and nothing is read: the namespace is released with its last listener.
+
+import Core
+import MentionTypes
+import Session
+
+@Observable
+@MainActor
+public final class FaircoinLive {
+  public static let shared = FaircoinLive(
+    read: { version in try await fetchFaircoinMarket(MentionSession.shared.sharedClient(language: ""), version: version) },
+    notices: { heard in
+      // The public namespace needs no account: its socket is the app's one, its auth unread there.
+      let live = MentionLive.shared
+      let stopNotice = live.socket.on("faircoin:updated", namespace: "/public") { data in heard(data["updatedAt"]?.string ?? "") }
+      // A connection after a drop or a pause missed what changed meanwhile: read again.
+      let stopConnection = live.socket.onConnection(namespace: "/public", connected: { resumed in
+        if resumed { heard("") }
+      })
+      return {
+        stopNotice()
+        stopConnection()
+      }
+    },
+    store: KeyValueStore(name: "mention.faircoin"),
+  )
+
+  /// The last market read (kept on the device): what a shown view draws.
+  public private(set) var market: FaircoinMarket? = none
+  /// Which way the last read moved the dollar price (1 up, -1 down, 0 neither): the way the price's digits roll.
+  public private(set) var direction: Int = 0
+  /// Whether the market could not be read and there is none to show.
+  public private(set) var failed = false
+
+  @ObservationIgnored private let read: (String) async throws -> FaircoinMarket
+  @ObservationIgnored private let notices: ((String) -> Void) -> () -> Void
+  @ObservationIgnored private let store: KeyValueStore?
+  @ObservationIgnored private var watchers = 0
+  @ObservationIgnored private var stopNotices: (() -> Void)? = none
+  @ObservationIgnored private var reading = false
+  @ObservationIgnored private var pending: String? = none
+
+  /// `read`: the market at a notice's time (`""`: now); `notices`: where the notices are heard, until the call it returns;
+  /// `store`: where the last market is kept.
+  public init(
+    read: (String) async throws -> FaircoinMarket,
+    notices: ((String) -> Void) -> () -> Void,
+    store: KeyValueStore? = none,
+  ) {
+    self.read = read
+    self.notices = notices
+    self.store = store
+    if let kept = store?.value(FaircoinMarket.self, for: "market") { market = kept }
+  }
+
+  /// Live until the call it returns (a view's task while it is shown): the first watcher reads the market and listens for its
+  /// notices, the last one stops listening; those between share both.
+  public func watch() -> () -> Void {
+    watchers += 1
+    if watchers == 1 {
+      stopNotices = notices({ version in self.refresh(version) })
+      refresh("")
+    }
+    var done = false
+    return {
+      if done { return }
+      done = true
+      self.watchers -= 1
+      if self.watchers == 0 {
+        self.stopNotices?()
+        self.stopNotices = none
+      }
+    }
+  }
+
+  /// Reads the market at `version` (a notice's time, `""`: now); one read at a time, the newest asked for after it.
+  public func refresh(_ version: String) {
+    if reading {
+      pending = version
+      return
+    }
+    reading = true
+    Task { await self.load(version) }
+  }
+
+  private func load(_ version: String) async {
+    do {
+      apply(try await read(version))
+    } catch {
+      if market == none { failed = true }
+    }
+    reading = false
+    if let next = pending {
+      pending = none
+      if watchers > 0 { refresh(next) }
+    }
+  }
+
+  /// A market read: shown, its direction from the one before, kept on the device.
+  public func apply(_ next: FaircoinMarket) {
+    if let before = market {
+      direction = next.price.USD > before.price.USD ? 1 : next.price.USD < before.price.USD ? -1 : 0
+    }
+    market = next
+    failed = false
+    store?.setValue(FaircoinMarket.self, next, for: "market")
+  }
+}

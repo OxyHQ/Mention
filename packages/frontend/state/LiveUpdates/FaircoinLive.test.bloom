@@ -1,0 +1,93 @@
+// FairCoin's market live while shown (`FaircoinLive.bloom`): read once when shown and again on each notice, nothing while
+// nothing shows it, and painted from the market kept on the device.
+
+import LiveUpdates
+import MentionTypes
+
+func fairMarket(_ usd: Double) -> FaircoinMarket {
+  FaircoinMarket(symbol: "FAIR", name: "FairCoin", price: FaircoinPrice(USD: usd), updatedAt: "2026-12-12T10:00:00.000Z")
+}
+
+/// A server for the tests: counts reads and hands the notices to whoever listens.
+final class FakeFaircoinServer {
+  var reads: [String] = []
+  var price = 0.49
+  var listener: ((String) -> Void)? = none
+
+  func live(_ store: KeyValueStore? = none) -> FaircoinLive {
+    FaircoinLive(
+      read: { version in
+        self.reads.append(version)
+        return fairMarket(self.price)
+      },
+      notices: { heard in
+        self.listener = heard
+        return { self.listener = none }
+      },
+      store: store,
+    )
+  }
+
+  func notice(_ version: String) {
+    if let heard = listener { heard(version) }
+  }
+}
+
+func settle() async {
+  do { try await sleep(for: .milliseconds(20)) } catch {}
+}
+
+test("nothing shown: no read and no listener, even when the server sends a notice") {
+  let server = FakeFaircoinServer()
+  let live = server.live()
+  server.notice("2026-12-12T10:01:00.000Z")
+  await settle()
+  #expect(server.reads.isEmpty)
+  #expect(server.listener == none)
+  #expect(await live.market == none)
+}
+
+test("shown: one read now, one per notice at its time, and none once hidden") {
+  let server = FakeFaircoinServer()
+  let live = server.live()
+  let stop = await live.watch()
+  await settle()
+  #expect(server.reads == [""])
+  #expect(await live.market?.price.USD == 0.49)
+  server.price = 0.5
+  server.notice("2026-12-12T10:01:00.000Z")
+  await settle()
+  #expect(server.reads == ["", "2026-12-12T10:01:00.000Z"])
+  #expect(await live.market?.price.USD == 0.5)
+  #expect(await live.direction == 1)
+  stop()
+  #expect(server.listener == none)
+  server.notice("2026-12-12T10:02:00.000Z")
+  await settle()
+  #expect(server.reads.count == 2)
+}
+
+test("two views share one listener and one read; the last to go stops it") {
+  let server = FakeFaircoinServer()
+  let live = server.live()
+  let widget = await live.watch()
+  let page = await live.watch()
+  await settle()
+  #expect(server.reads.count == 1)
+  widget()
+  #expect(server.listener != none)
+  page()
+  #expect(server.listener == none)
+}
+
+test("the last market is kept on the device: a view paints it at once, before any read") {
+  let store = KeyValueStore(name: "mention.faircoin.test")
+  let first = FakeFaircoinServer()
+  let stop = await first.live(store).watch()
+  await settle()
+  stop()
+  let again = FakeFaircoinServer()
+  let live = again.live(store)
+  #expect(await live.market?.price.USD == 0.49)
+  #expect(again.reads.isEmpty)
+}
