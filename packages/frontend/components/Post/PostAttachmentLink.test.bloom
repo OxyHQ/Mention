@@ -1,0 +1,57 @@
+// A link card's first frame (`linkCardCover`, `linkCardLines`): it draws only the parts its link has, so no empty line,
+// no gap before a missing part and no slot for a cover it lacks takes room at its bottom.
+
+import Post
+
+func kinds(_ link: ItemLink) -> [String] { linkCardLines(link).map { $0.kind } }
+
+let mentionCard = ItemLink(
+  url: "https://mention.org",
+  title: "Mention: a social network connected to the Fediverse",
+  site: "Mention",
+  description: "Mention is a social network for iOS, Android and the web.",
+  image: "https://api.clarity.surf/images/documents/65752261/78b32605",
+)
+
+test("link card: a whole link draws its cover, then its site, title and description, nothing else") {
+  #expect(linkCardCover(mentionCard) == mentionCard.image)
+  #expect(kinds(mentionCard) == ["site", "title", "description"])
+}
+
+test("link card: no description draws no description line, nor its gap") {
+  var link = mentionCard
+  link.description = none
+  #expect(kinds(link) == ["site", "title"])
+  link.description = "  "
+  #expect(kinds(link) == ["site", "title"])
+}
+
+test("link card: no image draws no cover") {
+  var link = mentionCard
+  link.image = none
+  #expect(linkCardCover(link) == none)
+  link.image = ""
+  #expect(linkCardCover(link) == none)
+  #expect(kinds(link) == ["site", "title", "description"])
+}
+
+test("link card: no site starts with the title") {
+  var link = mentionCard
+  link.site = ""
+  #expect(kinds(link) == ["title", "description"])
+}
+
+test("link card: a long title is one title line, whatever its length; a byline closes the card") {
+  var link = mentionCard
+  link.author = "Ada Lovelace"
+  let long = ItemLink(
+    url: link.url,
+    title: "A very long title that runs on and on, past the two lines a card gives it, past any width a column has, and still on",
+    site: link.site,
+    description: link.description,
+    image: link.image,
+    author: link.author,
+  )
+  #expect(kinds(long) == ["site", "title", "description", "author"])
+  #expect(linkCardLines(long)[1].text == long.title)
+}
