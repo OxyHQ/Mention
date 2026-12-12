@@ -2,9 +2,10 @@
 // save, translate and the owner's insights at the far end. The like is a heart, or with Thread preferences' "Vote style: Pill"
 // (`useVoteStyle`, read live, so the rows on screen change with the setting) the up/down vote pill: up with the score (likes less
 // downvotes), down in red, the two halves of one control whose presses never reach into each other. Its counts are live: while the bar is on screen the post's room is
-// joined (`MentionLive.watchPost`, after a second there), and each count drawn is the newest the room said over the post the row
-// holds (`MentionLive.count`). The reader's own state (liked, reposted, saved) is drawn with their writes over it (`PostEngagement`),
-// which change it the moment a press lands and put it back if the server refuses.
+// joined (`MentionLive.watchPost`, after a second there), and each count is the one store every place draws a post's numbers from
+// (`PostEngagement.count`: the newest the room said, the reader's writes and their replies being sent, over the post the row holds).
+// The reader's own state (liked, reposted, saved) is drawn with their writes over it, which change it the moment a press lands and
+// put it back if the server refuses.
 
 import Core
 import LiveUpdates
@@ -51,10 +52,10 @@ struct PostActionRow: View, Equatable {
   private let preferences = ThreadPreferences.shared
 
   var body: some View {
-    let likes = live.count(shown.id, "likes", shown: shown.likes)
-    let replies = live.count(shown.id, "replies", shown: shown.replies)
-    let reposts = live.count(shown.id, "reposts", shown: shown.reposts)
-    let saves = live.count(shown.id, "saves", shown: shown.saves)
+    let likes = engagement.count(shown.id, "likes", shown: shown.likes)
+    let replies = engagement.count(shown.id, "replies", shown: shown.replies)
+    let reposts = engagement.count(shown.id, "reposts", shown: shown.reposts)
+    let saves = engagement.count(shown.id, "saves", shown: shown.saves)
     let liked = engagement.state(shown.id, "liked", shown: shown.liked)
     let reposted = engagement.state(shown.id, "reposted", shown: shown.reposted)
     let saved = engagement.state(shown.id, "saved", shown: shown.saved)
@@ -64,7 +65,7 @@ struct PostActionRow: View, Equatable {
         // reaches toward the other.
         ButtonGroup {
           Action(.arrowUpS, String(localized: "postActions.upvote", defaultValue: "Upvote"))
-          .count(likes - live.count(shown.id, "downvotes", shown: shown.downvotes))
+          .count(likes - engagement.count(shown.id, "downvotes", shown: shown.downvotes))
           .active(liked)
           .rollCount()
           .hitSlop(.vertical, "5")

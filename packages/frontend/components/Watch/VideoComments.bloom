@@ -57,8 +57,6 @@ public struct VideoComments: View {
   let onLink: (String) -> Void
   /// A panel's close, the last item of its toolbar (a sheet draws its own close: none there).
   var onClose: (() -> Void)? = none
-  /// A reply the reader wrote here, once the server kept it.
-  var onWrote: () -> Void = {}
   /// Part of the page (the watch page beside a wide window): no scroller of its own, the composer first.
   var inline: Bool = false
   /// A time a comment names moves the video's player there; none: prose.
@@ -229,8 +227,7 @@ public struct VideoComments: View {
       replyingTo: replyingTo,
       onCancelReplyingTo: { replyingTo = none },
       placeholder: String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply"),
-      // The reply is in the comments the moment it is sent (`PendingPosts`); the count moves once the server has it.
-      onPosted: { _ in onWrote() },
+      // The reply is in the comments, and in the post's reply count (`PostEngagement.count`), the moment it is sent (`PendingPosts`).
     )
     .padding(.horizontal, .md)
     .padding(.vertical, .sm)

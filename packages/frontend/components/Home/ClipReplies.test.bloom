@@ -1,8 +1,10 @@
-// The open replies of Clips (`ClipRepliesState`): which reel's are open, that they follow the reel in front, and the counts with the
-// reader's own replies.
+// The open replies of Clips (`ClipRepliesState`): which reel's are open, that they follow the reel in front, and their count, the
+// one store's (`PostEngagement.count`) with the reader's own replies from the moment they are sent.
 
 import Home
 import MentionTypes
+import PendingPosts
+import Post
 
 func clipPost(_ id: String, replies: Int = 0) -> HydratedPost {
   let json = """
@@ -28,14 +30,29 @@ test("replies open on a reel, follow the reel in front while open, and close") {
   #expect(state.post == none)
 }
 
-test("a reel's reply count adds the replies the reader wrote here") {
+/// A reel's reply count, read with 12: before the reader's reply and while it is sent; another reel's is its own.
+@MainActor
+func clipReplyCounts() async -> [Int] {
   let state = ClipRepliesState()
+  let pending = PendingPosts()
+  let store = PostEngagement(counts: LiveCounters())
+  store.pendingPosts = pending
   let post = clipPost("a", replies: 12)
-  #expect(state.replies(post) == 12)
-  state.wrote("a")
-  state.wrote("a")
-  #expect(state.replies(post) == 14)
-  #expect(state.replies(clipPost("b", replies: 3)) == 3)
+  let before = state.replies(post, store: store)
+  let author = pendingAuthor(id: "me", username: "me", displayName: "Me", avatar: none) ?? fatal("author")
+  let reply = pendingPostCopy(localId: "local-c1", author: author, content: jsonObject(["text": String.encode("hi")]), parentId: "a")
+    ?? fatal("reply")
+  var during = 0
+  let local = pending.add(reply, parentId: "a", send: {
+    during = state.replies(post, store: store)
+    return reply
+  })
+  _ = try? await pending.send(local)
+  return [before, during, state.replies(post, store: store), state.replies(clipPost("b", replies: 3), store: store)]
+}
+
+test("a reel's reply count is the one store's: the reader's reply counts the moment it is sent") {
+  #expect(await clipReplyCounts() == [12, 13, 13, 3])
 }
 
 test("the address follows the reel in front, and names the target's video only for the target") {
