@@ -27,7 +27,14 @@ import MentionTypes
 import OxyCore
 import OxyHost
 import Session
+import SettingsDialog
 import Telemetry
+// What the first frame of a profile does not draw loads when it is first drawn (and once the page has settled), never with a profile's
+// first load: the "…" menu's rows and sheets, the pinned song or show's picker (#2768's budget, `deploy/web/check-first-load.mjs`).
+import lazy { ProfileMenu } from "./ProfileMenu"
+import lazy { ProfileMediaPicker } from "./ProfileMediaPicker"
+// The story ring's viewer and its stickers' sheets load once the account has stories up: until then the plain avatar is in its place.
+import lazy { ProfileStoryRing } from "MentionStories"
 
 /// A row of a profile tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line
 /// (loading, empty, private, a tab still to come).
@@ -322,17 +329,20 @@ public struct ProfileScreen: View {
     if let host = moreMenu {
       host(account)
     } else {
-      ProfileMenu(
-        account: account,
-        isOwnProfile: isOwn(),
-        viewerOperatesAccount: isOwn() || operates,
-        shareUrl: profileWebURL(),
-        onShare: onShare,
-        onAbout: onAbout ??
-          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
-        onSignIn: onSignIn,
-        onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
-      )
+      // Until its code is there, the same "…" button, in its place from the first frame.
+      Deferred {
+        ProfileMenu(
+          account: account,
+          isOwnProfile: isOwn(),
+          viewerOperatesAccount: isOwn() || operates,
+          shareUrl: profileWebURL(),
+          onShare: onShare,
+          onAbout: onAbout ??
+            { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+          onSignIn: onSignIn,
+          onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
+        )
+      } placeholder: { ProfileMenuButton(handle: account.username) }
     }
   }
 
@@ -939,11 +949,13 @@ public struct ProfileScreen: View {
       mediaPickerOpen,
       {
         BottomSheet {
-          ProfileMediaPicker(
-            current: design?.profileMedia,
-            onClose: { mediaPickerOpen = false },
-            onSaved: { Task { await readDesign() } },
-          )
+          Deferred {
+            ProfileMediaPicker(
+              current: design?.profileMedia,
+              onClose: { mediaPickerOpen = false },
+              onSaved: { Task { await readDesign() } },
+            )
+          } placeholder: { FormSkeleton() }
         }
       },
       { onDismiss: { mediaPickerOpen = false } },
@@ -1113,15 +1125,17 @@ struct ProfileSummary: View {
   /// (`hasStories`): the ring reads the stories itself, so a seen mark or a heart does not draw it, and its open viewer, again.
   func storyRing() -> View? {
     guard StoryStore.shared.hasStories(user.id) else { return none }
-    return ProfileStoryRing(
-      client: client,
-      userId: user.id,
-      size: PROFILE_STORY_AVATAR,
-      // The plain avatar's gap round the story ring (`ProfileAvatarDisc`'s), cut out of the banner.
-      outerGap: PROFILE_AVATAR_RING,
-      readerId: session.accountId ?? "",
-      onLink: onLink,
-    )
+    return Deferred {
+      ProfileStoryRing(
+        client: client,
+        userId: user.id,
+        size: PROFILE_STORY_AVATAR,
+        // The plain avatar's gap round the story ring (`ProfileAvatarDisc`'s), cut out of the banner.
+        outerGap: PROFILE_AVATAR_RING,
+        readerId: session.accountId ?? "",
+        onLink: onLink,
+      )
+    } placeholder: { ProfileAvatarDisc(avatarUri: avatarImageURL(user.avatar), name: profileDisplayName(user.name, user.username)) }
   }
 
   var body: some View {
@@ -1257,5 +1271,18 @@ public struct ProfileUnavailable: View {
     }
     .padding(.horizontal, .lg)
     .padding(.top, "5xl")
+  }
+}
+
+/// The profile's "…" button as `ProfileMenu` draws it (`Button appearance="subtle" iconOnly leadingIcon={RiMoreFill}`), drawn in its
+/// place while the menu's code loads.
+struct ProfileMenuButton: View {
+  let handle: String
+
+  var body: some View {
+    Button(Icon(.moreFill))
+    .shape(.circle)
+    .style(.subtle)
+    .label(String(localized: "profile.actions.more", args: ["handle": handle], defaultValue: "More options for @{handle}"))
   }
 }

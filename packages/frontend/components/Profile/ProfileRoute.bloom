@@ -57,21 +57,3 @@ public struct ProfileBoostsRedirect: View {
     EmptyView().task { replace(href: "/@\(username)/reposts") }
   }
 }
-
-/// An account's about page (`ProfileAboutScreen`, `/@<handle>/about`).
-public struct AboutRoute: View {
-  let username: String
-
-  public var body: some View { ProfileAboutScreen(username: username) }
-}
-
-/// An account's people around the list its route draws (`page`: followers, following, in common, who may know, each its own
-/// address under `app/@[username]/(connections)`), a person opened as their profile.
-public struct ConnectionsRoute: View {
-  let username: String
-  let page: View
-
-  public var body: some View {
-    ConnectionsScreen(username: username, page: page, onProfile: { handle in push(href: "/@\(handle)") })
-  }
-}

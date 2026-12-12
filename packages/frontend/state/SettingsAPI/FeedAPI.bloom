@@ -376,45 +376,6 @@ public func livePresenceFrom(_ body: JSONValue) -> String {
 
 // MARK: External media (`stores/externalEmbedsStore.ts`, `@mention/shared-types/externalEmbeds`)
 
-/// The providers in their display order (`EXTERNAL_EMBED_SOURCES`).
-public let EXTERNAL_EMBED_SOURCES: [String] = [
-  "youtube", "youtubeShorts", "vimeo", "twitch", "giphy", "spotify", "appleMusic", "soundcloud", "flickr", "bandcamp",
-]
-
-/// A provider's name (`externalEmbedLabels`).
-public func externalEmbedLabel(_ source: String) -> String {
-  switch source {
-  case "youtube":
-    return "YouTube"
-  case "youtubeShorts":
-    return "YouTube Shorts"
-  case "vimeo":
-    return "Vimeo"
-  case "twitch":
-    return "Twitch"
-  case "giphy":
-    return "GIPHY"
-  case "spotify":
-    return "Spotify"
-  case "appleMusic":
-    return "Apple Music"
-  case "soundcloud":
-    return "SoundCloud"
-  case "flickr":
-    return "Flickr"
-  case "bandcamp":
-    return "Bandcamp"
-  default:
-    return source
-  }
-}
-
-/// What a provider's toggle saves (`setPref(source, prefs[source] == "show" ? "hide" : "show")`): only that provider, as the
-/// `externalEmbeds` section's patch (`ViewerSettings.update("externalEmbeds", …)`: `PUT /profile/settings` with `{ externalEmbeds }`).
-public func externalEmbedTogglePatch(_ prefs: [String: JSONValue], _ source: String) -> [String: JSONValue] {
-  [source: String.encode(prefs[source]?.string == "show" ? "hide" : "show")]
-}
-
 // MARK: Interests (`components/interests/TopicPicker.tsx`, `services/topicService.ts`, `services/followGraph.ts`)
 
 /// How many chosen topics are asked for related ones, and how many chips that adds (`MAX_RELATED_SEEDS`, `MAX_RELATED_CHIPS`).

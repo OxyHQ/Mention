@@ -13,30 +13,6 @@ import SettingsDialog
 // The sheet loads when a Boost button first opens it (or at the page's first idle moment), not with every post.
 import lazy { BoostSheet } from "./BoostSheet"
 
-/// What a post's Boost button needs (`BoostActionProps`): the post, its author, the money behind it and, while a Boost funds it, the
-/// disclosure.
-public struct PostBoost: Equatable {
-  public let postId: String
-  public var authorId: String = ""
-  public let balance: PromotionAmount
-  public var promotion: PaidPromotion? = none
-
-  static func == (a: Self, b: Self) -> Bool {
-    a.postId == b.postId && a.authorId == b.authorId && a.balance == b.balance && (a.promotion == none) == (b.promotion == none)
-  }
-}
-
-/// The Boost button of a post whose answer carries a balance (`viewPost.promotionBalance`), none otherwise.
-public func postBoost(_ post: HydratedPost) -> PostBoost? {
-  guard let balance = post.promotionBalance else { return none }
-  return PostBoost(
-    postId: post.id,
-    authorId: post.user.id,
-    balance: PromotionAmount(currency: balance.currency, amount: balance.amount),
-    promotion: post.paidPromotion,
-  )
-}
-
 /// The button (`BoostButton`): the rocket and the balance in its currency, named "Boost, balance …".
 public struct BoostAction: View {
   let boost: PostBoost

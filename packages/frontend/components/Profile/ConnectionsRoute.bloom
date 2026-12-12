@@ -1,0 +1,13 @@
+// An account's people as their routes draw them (`app/@[username]/(connections)`). A file of its own, apart from `ProfileRoute`, so
+// the lists' code (`ConnectionsScreen`) loads with their own routes and never with a profile's first load.
+
+/// An account's people around the list its route draws (`page`: followers, following, in common, who may know, each its own
+/// address under `app/@[username]/(connections)`), a person opened as their profile.
+public struct ConnectionsRoute: View {
+  let username: String
+  let page: View
+
+  public var body: some View {
+    ConnectionsScreen(username: username, page: page, onProfile: { handle in push(href: "/@\(handle)") })
+  }
+}

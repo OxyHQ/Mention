@@ -11,7 +11,13 @@ import Core
 import MentionTypes
 import Payments
 import Session
+import SettingsDialog
 import Telemetry
+// The language picker and the article's reader load when one first opens (and once the page has settled), never with a feed's first load.
+import lazy { PostArticleReader } from "./PostArticleReader"
+import lazy { PostLanguageSheet } from "./PostLanguageSheet"
+// The ⋯ menu's rows load when the first one is drawn (once the page has settled); until then the same ⋯ is in its place.
+import lazy { PostMenuButton } from "./PostMenu"
 
 /// A row's place in a thread (PostItem's thread props).
 public struct PostThread: Equatable {
@@ -240,15 +246,17 @@ public struct PostItem: View, Equatable {
   func articleReader() -> View {
     let article = postViewPost(post).attachments.article
     return BottomSheet {
-      PostArticleReader(
-        articleId: article?.articleId,
-        title: article?.title,
-        text: article?.body,
-        onLink: { href in
-          articleOpen = false
-          onLink(href)
-        },
-      )
+      Deferred {
+        PostArticleReader(
+          articleId: article?.articleId,
+          title: article?.title,
+          text: article?.body,
+          onLink: { href in
+            articleOpen = false
+            onLink(href)
+          },
+        )
+      } placeholder: { FormSkeleton() }
     }
     .sizing(.fullScreen)
     .scrollable(false)
@@ -366,7 +374,9 @@ public struct PostItem: View, Equatable {
 
   /// The ⋯ (PostHeader's `menu`): the post's own menu.
   func menu() -> View {
-    PostMenuButton(post: post, feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
+    Deferred {
+      PostMenuButton(post: post, feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
+    } placeholder: { PostMenuTrigger() }
   }
 
   /// The body as PostHeader's children: the title, the text and the correction notice in one block, no gap between them,
@@ -595,15 +605,17 @@ public struct PostItem: View, Equatable {
           {
             BottomSheet {
               let picking = PostLanguageStore.shared.pickingRow(languageGroup(row), readerLanguage: readerLanguage())
-              PostLanguageSheet(
-                options: picking.options,
-                activeTag: picking.activeTag,
-                onSelect: { tag in
-                  languagesOpen = false
-                  PostLanguageStore.shared
-                  .chooseRow(languageGroup(row), tag, readerLanguage: readerLanguage(), language: locale.identifier)
-                },
-              )
+              Deferred {
+                PostLanguageSheet(
+                  options: picking.options,
+                  activeTag: picking.activeTag,
+                  onSelect: { tag in
+                    languagesOpen = false
+                    PostLanguageStore.shared
+                    .chooseRow(languageGroup(row), tag, readerLanguage: readerLanguage(), language: locale.identifier)
+                  },
+                )
+              } placeholder: { ListSkeleton() }
             }
             .label(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in"))
           },
@@ -808,5 +820,18 @@ public struct PostItem: View, Equatable {
       a.nested == b.nested &&
       a.threadPosition == b.threadPosition &&
       a.post.engagement.quotes == b.post.engagement.quotes
+  }
+}
+
+/// The ⋯ as `PostMenuButton` draws it (Bloom's Button, plain and round, level with the name line), in its place while the menu's code
+/// loads.
+struct PostMenuTrigger: View {
+  var body: some View {
+    Button(Icon(.moreFill).size("18").foregroundStyle(.muted))
+    .iconOnly()
+    .style(.plain)
+    .shape(.circle)
+    .size(.compact)
+    .label(String(localized: "postActions.title", defaultValue: "Post options"))
   }
 }

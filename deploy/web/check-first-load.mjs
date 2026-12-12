@@ -7,12 +7,57 @@
 //   node deploy/web/check-first-load.mjs <dist> <preload.json>
 //
 // Measured 2026-12-11: the shell 583 → 462 KB, home 605 → 563, a post 588 → 537, a profile 639 → 599 (mention.org on a throttled 4G paints
-// after the shell and the route's chunks arrive; every 100 KB is about half a second there).
+// after the shell and the route's chunks arrive; every 100 KB is about half a second there). 2026-12-12, after #2765: home 577 → 559, a post
+// 551 → 532, a profile 615 → 581 (`LAZY` below).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const BUDGET_KB = { shell: 490, home: 620, p: 620, profile: 620 };
+
+// What no first load may hold, each moved behind `import lazy` once (#2765, and the room made after it): the module, and a string only it
+// carries into the build (a catalog key it alone says, `Mention::<key>`), and the first loads it stays out of (every one unless named). A static import that brings one back fails here, by name, even
+// while the budgets still hold. Each marker must also be somewhere in the build, so a renamed key cannot pass by being gone.
+const LAZY = [
+  [
+    'components/Profile/ProfileMenu.bloom (the profile\'s "…" menu)',
+    'Mention::profile.actions.openOnInstance',
+  ],
+  [
+    "components/Profile/ProfileMediaPicker.bloom (the pinned song or show's picker)",
+    'Mention::profile.media.podcast.empty',
+  ],
+  [
+    "components/Profile/ProfileAbout.bloom (an account's about page)",
+    'Mention::accountCategories.title',
+  ],
+  [
+    'components/Profile/ConnectionsScreen.bloom (followers and following)',
+    'Mention::connections.emptyFollowers',
+  ],
+  ["components/Post/PostMenu.bloom (a post's ⋯ menu)", 'Mention::communities.postActions.ban'],
+  [
+    'components/Post/PostLanguageSheet.bloom (Read this post in)',
+    'Mention::post.language.translateTo',
+  ],
+  [
+    "components/Post/PostArticleReader.bloom (an article's reader)",
+    'Mention::post.articleSheet.loadError',
+  ],
+  [
+    "components/Payments/BoostAction.bloom (a post's Boost and the payments API)",
+    'Mention::promotion.boosted',
+  ],
+  [
+    "components/MentionStories/StoryStickerSheets.bloom (the story ring's viewer)",
+    'Mention::stories.addYours.none',
+    ['profile'],
+  ],
+  [
+    "state/SettingsAPI/FeedAPI.bloom (the feed settings' API)",
+    'Mention::settings.feed.presets.diverse',
+  ],
+];
 
 const [dist, lists] = process.argv.slice(2);
 const preload = JSON.parse(fs.readFileSync(lists, 'utf8'));
@@ -46,6 +91,33 @@ for (const [name, budget] of Object.entries(BUDGET_KB)) {
   console.log(`check-first-load: ${name} ${size} KB (budget ${budget} KB) ${verdict}`);
   if (size > budget) over = true;
 }
+// The marker as a whole string literal, so a key is never found inside a longer one (`…ban` in `…banTitle`).
+const holds = (files, marker) =>
+  [...files].some((file) => {
+    const code = fs.readFileSync(path.join(dist, file), 'utf8');
+    return ['"', "'", '`'].some((quote) => code.includes(`${quote}${marker}${quote}`));
+  });
+const built = fs.readdirSync(dist).filter((file) => file.endsWith('.js'));
+for (const [module, marker, only] of LAZY) {
+  if (!holds(built, marker)) {
+    console.error(
+      `check-first-load: ${marker} is in no file of the build: say which string ${module} alone carries now.`,
+    );
+    over = true;
+    continue;
+  }
+  for (const name of only ?? Object.keys(BUDGET_KB)) {
+    const starts =
+      name === 'shell' ? ['entry.js'] : ['entry.js', ...(preload.routes?.[name] ?? [])];
+    if (holds(closure(starts), marker)) {
+      console.error(
+        `check-first-load: ${name}'s first load holds ${module}, which loads only when it is first drawn (\`import lazy\`).`,
+      );
+      over = true;
+    }
+  }
+}
+console.log(`check-first-load: ${LAZY.length} modules stay out of every first load`);
 if (over) {
   console.error(
     'check-first-load: a first load is over its budget: something the first frame does not draw is imported statically. Find it with the' +
