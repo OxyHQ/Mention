@@ -184,7 +184,7 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
     let concealed = postWarned(p.metadata)
     let warning = (p.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
     let titled = (p.content.title ?? "").trimmingStart().trimmingEnd()
-    let text = (p.content.text ?? "").trimmingStart().trimmingEnd()
+    let text = linkPlainText(p.content.text ?? "").trimmingStart().trimmingEnd()
     let title = !warning.isEmpty ? warning : (!titled.isEmpty ? titled : text)
     let handle = p.user.username ?? ""
     let author = p.user.name.displayName ?? (handle.isEmpty ? "" : "@\(handle)")

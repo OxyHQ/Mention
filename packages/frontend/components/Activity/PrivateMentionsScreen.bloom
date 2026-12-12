@@ -32,11 +32,6 @@ public struct PrivateConversationsPage: Equatable {
   public var nextCursor: String? = none
 }
 
-/// Text as a reader reads it (`toReaderText`): each `[@Label](target)` mention is its label.
-func privateReaderText(_ text: String) -> String {
-  linkifyRuns(text).map { $0.text }.joined(separator: "").trimmed()
-}
-
 /// A page of the answer; an item without a root is left out.
 public func privateConversationsPage(_ body: JSONValue?) -> PrivateConversationsPage {
   let o = body?.object
@@ -52,7 +47,7 @@ public func privateConversationsPage(_ body: JSONValue?) -> PrivateConversations
         lastActivityAt: activityText(c, "lastActivityAt") ?? "",
         participantIds: (c["participantIds"]?.array ?? []).compactMap { $0.string },
         author: notificationActor(user),
-        text: privateReaderText(content?["text"]?.string ?? ""),
+        text: linkPlainText(content?["text"]?.string ?? "").trimmed(),
         hasMedia: (content?["media"]?.array?.count ?? 0) > 0,
       ),
     )

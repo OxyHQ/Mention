@@ -150,7 +150,7 @@ public func notificationRecord(_ value: JSONValue) -> NotificationRecord? {
     read: o["read"]?.bool ?? false,
     createdAt: createdAt,
     preview: activityText(o, "preview"),
-    postText: activityText(content, "text"),
+    postText: activityText(content, "text").map { linkPlainText($0) },
     postThumbnail: notificationPostThumbnail(content),
     postWarned: notificationPostWarned(post),
     actor: notificationActor(o["actorId_populated"], id: actorId.isEmpty ? none : actorId),

@@ -84,6 +84,7 @@ import { config } from '../../config';
 import { ApiError } from '../../utils/error';
 import { resolveKnownUsers } from '../../utils/knownUsers';
 import { logger } from '../../utils/logger';
+import { toReaderText } from '@mention/shared-types/textEntities';
 import { resolveMediaItems } from '../../utils/mediaResolver';
 import { createNotification } from '../../utils/notificationUtils';
 import { createScopedOxyClient } from '../../utils/oxyHelpers';
@@ -294,7 +295,8 @@ export function sharedPostFor(postId: string, readable: HydratedPost | undefined
   const media = readable.content?.media ?? [];
   const shown =
     media.find((item) => item.type === 'video') ?? media.find((item) => item.type === 'image');
-  const text = readable.content?.text?.trim();
+  // The card draws plain text: a hydrated mention is its label, and the cut cannot split the markup.
+  const text = toReaderText(readable.content?.text ?? '').trim();
   return {
     id: postId,
     available: true,

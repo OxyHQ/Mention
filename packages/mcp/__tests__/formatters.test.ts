@@ -67,6 +67,27 @@ describe('reposts and audience', () => {
     expect(text).not.toContain('(no text)');
   });
 
+  it('prints a hydrated mention as its label, in a post and in what a repost shares', () => {
+    const text = formatPost({
+      id: 'b2',
+      user: { id: 'u1', username: 'nate', name: { displayName: 'Nate' } },
+      content: { text: '' },
+      originalPost: {
+        id: 'o2',
+        user: { id: 'u2', username: 'oxy', name: { displayName: 'Oxy' } },
+        content: { text: '[@ShawnT](phaysis@mastodon.coffee) hash [@Ada](ada) #brunch' },
+      },
+    });
+    expect(text).toContain('↻ Reposted [o2] @oxy: ShawnT hash Ada #brunch');
+    expect(text).not.toContain('](');
+    const own = formatPost({
+      id: 'p3',
+      user: { id: 'u1', username: 'nate', name: { displayName: 'Nate' } },
+      content: { text: 'hi [@@bob@x.social](https://x.social/@bob) [not](a mention' },
+    });
+    expect(own).toContain('hi @bob@x.social [not](a mention');
+  });
+
   it('says when a post is not public, and says nothing for a public one', () => {
     expect(
       formatPost({ id: 'p1', content: { text: 'hi' }, metadata: { visibility: 'followers' } }),

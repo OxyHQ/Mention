@@ -278,7 +278,7 @@ public struct WatchVideoDetails: View {
             ProfileHoverCard(username: postHandle(top.user)) {
               Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
             }
-            Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
+            Text(linkPlainText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
           }
         } else if session.signedIn && postAcceptsReplies(post.metadata) {
           Text(String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")).font(.sm).foregroundStyle(.muted)
@@ -319,7 +319,7 @@ public struct WatchVideoDetails: View {
     let handle = postHandle(post.user)
     let named = post.user.name.displayName ?? ""
     let author = !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)")
-    let heading = !text.heading.isEmpty ? text.heading : (warning.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : warning)
+    let heading = !text.heading.isEmpty ? linkPlainText(text.heading) : (warning.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : warning)
     let canReply = postAcceptsReplies(post.metadata) || (post.engagement.replies ?? 0) > 0
     VStack(alignment: .leading, spacing: .md) {
       // The title, three lines unless the author wrote it.

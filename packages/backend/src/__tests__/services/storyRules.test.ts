@@ -251,4 +251,19 @@ describe('sharedPostFor', () => {
     expect(sharedPostFor('post-1', post([{ id: 'pic', type: 'image' }])).media?.id).toBe('pic');
     expect(sharedPostFor('post-1', post([])).media).toBeUndefined();
   });
+
+  it('draws a hydrated mention as its label, never the markup', () => {
+    const text =
+      '[@ShawnT](phaysis@mastodon.coffee) shredded onions, [@@alice@example.social](https://example.social/@alice) #hash mention.org';
+    expect(sharedPostFor('post-1', post([], text)).text).toBe(
+      'ShawnT shredded onions, @alice@example.social #hash mention.org',
+    );
+  });
+
+  it('cuts the words after the markup is gone, so the cut never lands inside a mention', () => {
+    const text = `${'x'.repeat(270)} [@ShawnT](phaysis@mastodon.coffee) and more`;
+    const shared = sharedPostFor('post-1', post([], text));
+    expect(shared.text).not.toContain('[@');
+    expect(shared.text?.startsWith(`${'x'.repeat(270)} ShawnT`)).toBe(true);
+  });
 });

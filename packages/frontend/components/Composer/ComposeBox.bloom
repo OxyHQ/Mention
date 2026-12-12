@@ -790,7 +790,7 @@ struct ComposeQuoteCard: View {
     } else if let quoted = post {
       let name = (quoted.user.name.displayName ?? "").trimmed()
       let handle = postHandle(quoted.user)
-      let text = postReaderText(quoted.content.text ?? "")
+      let text = linkPlainText(quoted.content.text ?? "")
       HStack(alignment: .top, spacing: "10") {
         Avatar(oxyImageURL(quoted.user.avatar, variant: "thumb") ?? "", { name: name.isEmpty ? handle : name }).frame(width: "28", height: "28")
         VStack(alignment: .leading, spacing: .xs) {

@@ -227,27 +227,9 @@ public func pageAuthorName(displayName: String?, username: String?) -> String {
 /// A post's words as a reader sees them (the backend's `toReaderText` and `cardText`): a `[@Label](target)` mention reads
 /// its label, and every run of white space is one space.
 public func pageText(_ text: String?) -> String {
-  let chars = (text ?? "").characters
-  var out = ""
-  var space = false
-  var at = 0
-  while at < chars.count {
-    if let mention = linkMentionDisplay(chars, at) {
-      if space && !out.isEmpty { out = out + " " }
-      space = false
-      out = out + mention.runs.map { $0.text }.joined(separator: "")
-      at = mention.end
-    } else if chars[at].isWhitespace {
-      space = true
-      at = at + 1
-    } else {
-      if space && !out.isEmpty { out = out + " " }
-      space = false
-      out = out + chars[at]
-      at = at + 1
-    }
-  }
-  return out
+  let plain = linkPlainText(text ?? "").trimmed()
+  guard let spaces = try? Regex.compile("\\s+", flags: "g") else { return plain }
+  return spaces.replacing(in: plain, with: " ")
 }
 
 /// A post reached inside the app, titled by the backend's rule (`mapPostOg`): `<author> on Mention: "<its opening>"`, its
@@ -274,7 +256,7 @@ public func videoPageHead(words: String?, author: String?) -> DocumentHead {
   let text = cutAtWord(pageText(words), 70)
   let name = text.isEmpty ? (who.isEmpty ? "Video" : "Video by \(who)") : text
   let title = who.isEmpty ? "\(name) on \(pageBrand)" : "\(name) — \(who) on \(pageBrand)"
-  return DocumentHead(title: title, description: (words ?? "").trimmed().isEmpty ? none : cutAtWord((words ?? "").trimmed(), 200), robots: "noindex,follow")
+  return DocumentHead(title: title, description: pageText(words).isEmpty ? none : cutAtWord(pageText(words), 200), robots: "noindex,follow")
 }
 
 /// `/hashtag/<tag>`: the backend's `mapHashtagOg`, by its verdict on the tag (`indexing` on the hashtag feed's first page,

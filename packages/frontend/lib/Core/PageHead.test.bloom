@@ -145,3 +145,9 @@ test("an app page is titled as the original's <SEO> was, noindex, with no canoni
   #expect(trend.description == "Posts about Bloom on Mention")
   #expect(trend.robots == "noindex")
 }
+
+test("a video's description is its words as a reader reads them, never the mention markup") {
+  let video = videoPageHead(words: "[@ShawnT](phaysis@mastodon.coffee) makes\nhash", author: "Nate")
+  #expect(video.description == "ShawnT makes hash")
+  #expect(video.title == "ShawnT makes hash — Nate on Mention")
+}

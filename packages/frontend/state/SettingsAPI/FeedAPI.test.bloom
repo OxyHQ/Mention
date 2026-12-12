@@ -116,6 +116,8 @@ test("an entry is its author and excerpt; a gone post is unavailable; a warned o
   #expect(page.items[2].excerpt == "Spoilers")
   #expect(page.items[3].sensitive == true)
   #expect(page.items[3].excerpt == none)
+  let mentioned = try JSON.parse("{\"items\":[{\"postId\":\"p5\",\"post\":{\"content\":{\"text\":\"[@ShawnT](phaysis@mastodon.coffee) hash\"}}}]}")
+  #expect(lessLikeThisPageFrom(mentioned).items[0].excerpt == "ShawnT hash")
 }
 
 // Live presence

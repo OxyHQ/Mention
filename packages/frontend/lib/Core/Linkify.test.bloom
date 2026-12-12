@@ -1,0 +1,40 @@
+// The two renderers of a post's body (`Linkify.bloom`): `linkifyRuns`, the rich one, and `linkPlainText`, the plain one, over
+// one scan, so a surface that draws no links says exactly what a post row draws.
+
+import Core
+
+/// What the rich renderer shows, as text.
+func shown(_ text: String) -> String { linkifyRuns(text).map { $0.text }.joined(separator: "") }
+
+test("a hydrated mention reads as its label, resolved or known only by its profile page") {
+  #expect(linkPlainText("[@ShawnT](phaysis@mastodon.coffee) It's not smothered") == "ShawnT It's not smothered")
+  #expect(linkPlainText("hi [@@alice@example.social](https://example.social/@alice)!") == "hi @alice@example.social!")
+  #expect(linkPlainText("[@Ada](ada)[@Bo](bo@x.social)") == "AdaBo")
+  #expect(linkPlainText("[@Iris van Rooij](iris@scholar.social) over AI") == "Iris van Rooij over AI")
+}
+
+test("everything that is not a mention stays as written: tags, cashtags, handles, links and markdown-looking text") {
+  let text = "#brunch $AAPL @nate @bob@x.social https://example.com/a?b=1 www.example.org [docs](https://x.com) [@](x) [@open( ..."
+  #expect(linkPlainText(text) == text)
+  #expect(linkPlainText("[@unclosed](no end") == "[@unclosed](no end")
+  #expect(linkPlainText("") == "")
+}
+
+test("the plain renderer says what the rich one draws") {
+  let samples = [
+    "[@ShawnT](phaysis@mastodon.coffee) It's not smothered, but there are shredded onions in the hash",
+    "Poeh, [@OneWorld](oneworld@mstdn.social) met [@Iris van Rooij](iris@scholar.social) #AI $NVDA https://example.com/x.",
+    "next trx [@FediTree](feditree@masto.es) @someone@instance.social [link](https://example.com)",
+  ]
+  for sample in samples { #expect(linkPlainText(sample) == shown(sample)) }
+}
+
+test("the rich renderer opens a mention's profile, local or remote") {
+  let runs = linkifyRuns("[@ShawnT](phaysis@mastodon.coffee) and [@@alice@example.social](https://example.social/@alice)")
+  #expect(runs[0] == LinkRun(text: "ShawnT", kind: "route", href: "/@phaysis@mastodon.coffee"))
+  #expect(runs[2] == LinkRun(text: "@alice@example.social", kind: "route", href: "/mention?uri=https%3A%2F%2Fexample.social%2F%40alice"))
+}
+
+test("a page's words are the plain text on one line") {
+  #expect(pageText("  [@ShawnT](phaysis@mastodon.coffee)\n\nhash   browns ") == "ShawnT hash browns")
+}

@@ -115,7 +115,7 @@ public struct WatchVideoScreen: View {
     if watchWarned(shown) || !(shown.metadata.recipients ?? []).isEmpty || shown.metadata.visibility != .PUBLIC { return none }
     let named = (shown.user.name.displayName ?? "").trimmingStart().trimmingEnd()
     let handle = shown.user.username ?? ""
-    let heading = watchVideoText(title: shown.content.title, text: shown.content.text).heading
+    let heading = linkPlainText(watchVideoText(title: shown.content.title, text: shown.content.text).heading)
     return WatchDockInfo(
       title: heading.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : heading,
       author: !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)"),
