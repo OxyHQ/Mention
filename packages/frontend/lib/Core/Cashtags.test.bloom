@@ -26,10 +26,15 @@ test("FairCoin's cashtag wears ⊜, as its icon and its sign, and its page opens
   #expect(fair?.market == true)
 }
 
-test("a known symbol's cashtag is its sign then the cashtag, both opening its page") {
+test("a known symbol's sign takes its cashtag's $: drawn ⊜FAIR, read $FAIR, opening its page") {
   let runs = linkifyRuns("Paid in $FAIR and $AAPL")
-  #expect(runs.count == 5)
-  #expect(runs[1] == LinkRun(text: "⊜\u{2009}", kind: "route", href: "/search/%24FAIR"))
-  #expect(runs[2] == LinkRun(text: "$FAIR", kind: "route", href: "/search/%24FAIR"))
-  #expect(runs[4] == LinkRun(text: "$AAPL", kind: "route", href: "/search/%24AAPL"))
+  #expect(runs.count == 4)
+  #expect(runs[1] == LinkRun(text: "⊜FAIR", kind: "route", href: "/search/%24FAIR", label: "$FAIR"))
+  #expect(linkRunLabel(runs[1]) == "$FAIR")
+  #expect(runs[3] == LinkRun(text: "$AAPL", kind: "route", href: "/search/%24AAPL"))
+  #expect(linkRunLabel(runs[3]) == "$AAPL")
+}
+
+test("the plain renderer keeps $FAIR: a widget, a notification or a share cannot draw the sign") {
+  #expect(linkPlainText("Paid in $FAIR") == "Paid in $FAIR")
 }

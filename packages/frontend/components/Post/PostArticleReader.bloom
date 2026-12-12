@@ -61,7 +61,7 @@ public struct PostArticleReader: View {
 
   /// Runs as one text at the article's sizes: its links in the primary ink, pressable.
   func linked(_ text: String, title: Bool) -> View {
-    let parts = linkifyRuns(text).map { r in r.kind == "" ? Text(r.text) : Text(r.text).foregroundStyle(.primary).onPress { onLink(r.href) } }
+    let parts = linkifyRuns(text).map { r in r.kind == "" ? Text(r.text) : Text(r.text).foregroundStyle(.primary).label(linkRunLabel(r)).onPress { onLink(r.href) } }
     return title ? Text(..parts).font("24").leading(.close).weight(.bold).foregroundStyle(.foreground)
       : Text(..parts).font(.md).leading("22px").foregroundStyle(.muted)
   }

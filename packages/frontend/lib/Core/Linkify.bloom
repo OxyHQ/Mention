@@ -19,7 +19,12 @@ public struct LinkRun: Equatable {
   /// A link's address, openable (`https://` added to a bare one), whatever it opens as: an address outside, a place here or a
   /// profile's mention. Empty for every other run.
   public var address: String = ""
+  /// What the run says to a screen reader when it draws a mark in place of what is written (`⊜FAIR` says `$FAIR`); empty: its text.
+  public var label: String = ""
 }
+
+/// What a run says to a screen reader: its label, else its text.
+public func linkRunLabel(_ run: LinkRun) -> String { run.label.isEmpty ? run.text : run.label }
 
 /// A text's addresses, in order and once each, openable (the server's `extractUrls`): its link runs' addresses.
 public func linkAddresses(_ text: String) -> [String] {
@@ -215,9 +220,10 @@ func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
     }
     let tag = linkSpan(chars, at + 1, end)
     let run = LinkRun(text: "$\(tag)", kind: "route", href: "/search/\(percentEncoded("$\(tag)"))")
-    // A symbol the registry knows by its sign (`$FAIR`'s ⊜) wears it before the cashtag, a thin space apart, opening the same page.
+    // A symbol the registry knows by its sign (`$FAIR`, FairCoin's ⊜) is drawn with the sign in the `$`'s place (`⊜FAIR`), read as
+    // written (`$FAIR`) and opening the same page. Only the drawing changes: the text, its search and the plain renderer keep `$FAIR`.
     if let sign = cashtagSymbol(tag)?.sign {
-      return LinkMatch(end: end, runs: [LinkRun(text: "\(sign)\u{2009}", kind: "route", href: run.href), run])
+      return LinkMatch(end: end, runs: [LinkRun(text: "\(sign)\(tag)", kind: "route", href: run.href, label: run.text)])
     }
     return LinkMatch(end: end, runs: [run])
   }
@@ -381,9 +387,11 @@ public struct LinkifiedText: View, Equatable {
   var body: some View {
     let parts = runs.map {
       r in
-      r.kind == "" ? Text(r.text) : style == .reel ? Text(r.text).foregroundStyle(linkTokens.color.overMedia).weight(.semibold).onPress { onRun(r) } : Text(
-        r.text,
-      ).foregroundStyle(.primary).onPress { onRun(r) }
+      r.kind == "" ? Text(r.text) : style == .reel ? Text(r.text)
+        .foregroundStyle(linkTokens.color.overMedia)
+        .weight(.semibold)
+        .label(linkRunLabel(r))
+        .onPress { onRun(r) } : Text(r.text).foregroundStyle(.primary).label(linkRunLabel(r)).onPress { onRun(r) }
     }
     switch style {
     case .heading:
