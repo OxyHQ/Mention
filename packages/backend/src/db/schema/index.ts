@@ -20,6 +20,7 @@ export * from './adminScripts';
 export * from './articles';
 export * from './blocklist';
 export * from './channels';
+export * from './channelMoves';
 export * from './communities';
 export * from './discovery';
 export * from './engagement';

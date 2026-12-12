@@ -1,0 +1,223 @@
+name: Plan the channel move to Allo
+
+# Runs `moveChannelToAllo --mode=plan` (docs/channel-move-to-allo.md, Allo ADR
+# 0004 §8) against production as an ECS one-shot of the LIVE backend task
+# definition: the deployed image, unchanged, on the service's role, secrets and
+# network. No build, no new revision, nothing about the service is touched.
+#
+# READ ONLY, and only the plan: the command is fixed to `--mode=plan` and never
+# carries `--confirm`, so the script itself refuses anything else. It reads the
+# channel account's posts from Mention's database and its profile from Oxy; it
+# writes no row and calls no Allo. Apply and delete are NOT runnable from here:
+# each needs the owner's own go and its own reviewed path.
+#
+# The channel is named twice, as the script wants it: its Oxy account id and its
+# username. The script refuses a pair that does not match.
+#
+# AUTHORIZATION: only from the protected `main`, by an actor named in the gate
+# step's `OPERATORS` (comma-separated logins).
+#
+# OUTPUT: the step summary and the `channel-move-plan` artifact: the counts, and
+# one line per post with its place in the timeline, date, type, status and, for a
+# skipped post, why; for a post that moves, its shape (characters, links, quote,
+# each media's kind and whether it is re-linked or copied). Never a post's text
+# (the logger redacts ids too). The full container log is in CloudWatch (the log
+# group and stream are printed).
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel_oxy_user_id:
+        description: "The channel account's Oxy id"
+        required: true
+        type: string
+      channel_username:
+        description: "The channel account's username (without @)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: mention-channel-move-plan
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  CLUSTER: oxy-cluster
+  SERVICE: mention
+  DEPLOY_SHA: ${{ github.sha }}
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.triggering_actor == github.actor
+    runs-on: ubuntu-24.04-arm
+    # Provisioning (20 min) + the container's 3300 s bound + the stop grace.
+    timeout-minutes: 85
+    steps:
+      # First, before the checkout and before any credential is requested.
+      - name: Authorize the dispatcher and inputs
+        env:
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
+          ACTOR: ${{ github.actor }}
+          CHANNEL_ID: ${{ inputs.channel_oxy_user_id }}
+          CHANNEL_USERNAME: ${{ inputs.channel_username }}
+        run: |
+          set -euo pipefail
+          operators="${OPERATORS//[[:space:]]/}"
+          if [[ -z "$operators" ]]; then
+            echo "::error::OPERATORS is empty in run-channel-move-plan.yml, so this workflow authorizes nobody."
+            exit 1
+          fi
+          [[ ",$operators," == *",$ACTOR,"* ]] || { echo "::error::$ACTOR is not listed in this workflow's OPERATORS."; exit 1; }
+          [[ "$CHANNEL_ID" =~ ^[0-9a-zA-Z-]{20,40}$ ]] || { echo '::error::channel_oxy_user_id is not an Oxy account id'; exit 1; }
+          [[ "$CHANNEL_USERNAME" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] || { echo '::error::channel_username is not a username'; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 2
+
+      - name: Verify current main before requesting credentials
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Re-verify current main immediately before execution
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Run the plan on the live backend task definition
+        env:
+          CHANNEL_ID: ${{ inputs.channel_oxy_user_id }}
+          CHANNEL_USERNAME: ${{ inputs.channel_username }}
+        run: |
+          set -euo pipefail
+          # The script must be in the image that is live, or there is nothing to run.
+          git fetch --force --no-tags origin '+refs/tags/deployed/backend:refs/tags/deployed/backend'
+          git cat-file -e "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/moveChannelToAllo.ts" \
+            || { echo '::error::The deployed backend does not have moveChannelToAllo yet; wait for the deploy.'; exit 1; }
+
+          service_json="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0]' --output json)"
+          if [[ "$(jq -r '.status // "NONE"' <<<"$service_json")" != "ACTIVE" ]]; then
+            echo "::error::The production ECS service is not active."
+            exit 1
+          fi
+          task_definition="$(jq -r '.taskDefinition' <<<"$service_json")"
+          subnets="$(jq -r '.networkConfiguration.awsvpcConfiguration.subnets | join(",")' <<<"$service_json")"
+          security_groups="$(jq -r '.networkConfiguration.awsvpcConfiguration.securityGroups | join(",")' <<<"$service_json")"
+          assign_ip="$(jq -r '.networkConfiguration.awsvpcConfiguration.assignPublicIp' <<<"$service_json")"
+          definition_json="$(aws ecs describe-task-definition --task-definition "$task_definition" \
+            --query 'taskDefinition' --output json)"
+          container="$(jq -r '.containerDefinitions[0].name' <<<"$definition_json")"
+          echo "live task definition: $task_definition"
+
+          # An argv, never a shell line: the inputs cannot become a command.
+          overrides="$(jq -nc --arg name "$container" --arg id "$CHANNEL_ID" --arg username "$CHANNEL_USERNAME" '
+            {containerOverrides:[{
+              name: $name,
+              command: ["busybox","timeout","-s","TERM","-k","30","3300",
+                        "bun","packages/backend/dist/src/scripts/moveChannelToAllo.js",
+                        "--mode=plan",
+                        "--channel-oxy-user-id=\($id)",
+                        "--channel-username=\($username)",
+                        "--report=/tmp/channel-move-plan.json"]
+            }]}')"
+          # Where the service runs: its capacity provider strategy when it has
+          # one (the oxy-ec2 capacity, whose revisions are EC2-only), otherwise
+          # its launch type.
+          strategy="$(jq -c '.capacityProviderStrategy // []' <<<"$service_json")"
+          if [[ "$strategy" != "[]" ]]; then
+            placement=(--capacity-provider-strategy "$strategy")
+          else
+            placement=(--launch-type "$(jq -r '.launchType // "FARGATE"' <<<"$service_json")")
+          fi
+          run_json="$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$task_definition" \
+            "${placement[@]}" \
+            --network-configuration "awsvpcConfiguration={subnets=[$subnets],securityGroups=[$security_groups],assignPublicIp=$assign_ip}" \
+            --overrides "$overrides" \
+            --started-by "gh-channel-move-plan")"
+          if [[ "$(jq '.failures | length' <<<"$run_json")" != "0" ]]; then
+            echo "::error::ECS refused to start the plan task."
+            jq '.failures' <<<"$run_json"
+            exit 1
+          fi
+          task_arn="$(jq -r '.tasks[0].taskArn // empty' <<<"$run_json")"
+          [[ -n "$task_arn" ]] || { echo "::error::ECS returned no task ARN."; exit 1; }
+          log_group="$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-group"]' <<<"$definition_json")"
+          log_prefix="$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-stream-prefix"]' <<<"$definition_json")"
+          log_stream="$log_prefix/$container/${task_arn##*/}"
+          echo "task: $task_arn"
+          echo "CloudWatch: $log_group / $log_stream"
+
+          bash .github/scripts/wait-one-shot-task.sh "$CLUSTER" "$task_arn"
+
+          exit_code="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task_arn" \
+            --query 'tasks[0].containers[0].exitCode' --output text)"
+          echo "exit code: $exit_code"
+
+          # The per-post lines and the completion line. CloudWatch may trail the
+          # task's stop, so collection is retried and never assumed.
+          for attempt in 1 2 3 4 5; do
+            token=''
+            : > posts.jsonl
+            : > complete.jsonl
+            while true; do
+              args=(logs get-log-events --log-group-name "$log_group" --log-stream-name "$log_stream" --start-from-head --output json)
+              [[ -z "$token" ]] || args+=(--next-token "$token")
+              page="$(aws "${args[@]}")" || break
+              jq -c '.events[].message | fromjson? | select(.msg == "[moveChannelToAllo] post")
+                | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> posts.jsonl
+              jq -c '.events[].message | fromjson? | select(.msg == "[moveChannelToAllo] complete")
+                | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> complete.jsonl
+              next="$(jq -r '.nextForwardToken' <<<"$page")"
+              [[ "$next" != "$token" ]] || break
+              token="$next"
+            done
+            [[ ! -s complete.jsonl ]] || break
+            if (( attempt < 5 )); then sleep 3; fi
+          done
+
+          if [[ ! -s complete.jsonl || "$exit_code" != "0" ]]; then
+            echo "::error::No plan (exit code $exit_code). Read $log_group / $log_stream."
+            exit 1
+          fi
+          jq -n --slurpfile complete complete.jsonl --slurpfile posts posts.jsonl --arg sha "$DEPLOY_SHA" \
+            --arg group "$log_group" --arg stream "$log_stream" \
+            '{sourceSha:$sha, logGroup:$group, logStream:$stream, summary:$complete[0], posts:($posts | sort_by(.position))}' \
+            > channel-move-plan.json
+          jq '.summary' channel-move-plan.json
+          {
+            echo '### Channel move to Allo: plan (nothing written)'
+            echo ''
+            echo "Log: CloudWatch \`$log_group\` / \`$log_stream\`."
+            echo '```json'
+            jq '.summary' channel-move-plan.json
+            echo '```'
+            echo ''
+            echo '| # | Date | Type | Status | What it becomes, or why it is skipped |'
+            echo '| - | - | - | - | - |'
+            jq -r '.posts[] | "| \(.position) | \(.postedAt) | \(.type) | \(.status) | \(
+              if .status == "skipped" then .reason
+              elif .status == "pending" then "\(.textChars) chars, \(.links) links\(if .quote then ", quote as a link" else "" end), media: \(if (.media | length) == 0 then "none" else (.media | join(" ")) end)\(if .droppedMedia > 0 then ", \(.droppedMedia) media dropped" else "" end)\(if .droppedLocation then ", location dropped" else "" end)"
+              else "already moved" end) |"' channel-move-plan.json
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f posts.jsonl complete.jsonl
+
+      - name: Retain the plan
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: channel-move-plan
+          path: channel-move-plan.json
+          if-no-files-found: warn
+          retention-days: 30

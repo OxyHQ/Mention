@@ -36,6 +36,9 @@ replies and federation are untouched. The lane is a lens, not a destination.
 
 ## Channels
 
+The owner's channel is prepared to move to an Allo channel, once, later:
+[channel-move-to-allo](./channel-move-to-allo.md).
+
 A channel is an **Oxy account** (`kind: 'channel'`), not a Mention row.
 People follow it **without following its authors**, which is the whole
 point, and the decoupling now costs nothing: a channel post is an ORDINARY
