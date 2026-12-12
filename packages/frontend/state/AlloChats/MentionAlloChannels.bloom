@@ -24,42 +24,44 @@ public func mentionChannelMedium(_ file: OxyFile) -> AlloChannelMedia {
   return AlloChannelMedia(kind: kind, url: url, mime: file.contentType)
 }
 
+/// The reader's channels, one per account in front (Bloom's `AccountScoped`, signed out included): each only ever asked as its account.
 @MainActor
 public final class MentionAlloChannels {
   public static let shared = MentionAlloChannels()
 
-  var held: [String: AlloChannels] = [:]
+  let held: AccountScoped<AlloChannels> = AccountScoped { account in mentionAlloChannels(account) }
 
   /// The reader's channels, the public reads signed out.
   public func channels() -> AlloChannels {
-    let session = MentionSession.shared
-    let key = session.accountId ?? ""
-    if let channels = self.held[key] {
-      return channels
-    }
-    var host = AlloChannelsHost.http(readerId: session.accountId, authorization: { await session.account.authorization() })
-    if let reader = session.accountId {
-      host.operatedAccounts = {
-        let me = await session.profile
-        let you = AlloChannelOwner(id: reader, name: me?.displayName ?? me?.username ?? reader, handle: me?.username ?? "")
-        let payload = try? authPayload(await session.account.send(.get, "/accounts"))
-        let others = operatedAccounts(payload).filter { $0.accountId != reader }.map { account in
-          AlloChannelOwner(id: account.accountId, name: account.name.isEmpty ? account.username : account.name, handle: account.username)
-        }
-        return [you] + others
-      }
-      host.media = AlloChannelMediaPicker(view: { use, done, cancel in
-        FileManagementScreen(
-          account: session.account,
-          use: .pick,
-          options: use == "avatar" ? OXY_AVATAR_PICK : MENTION_CHANNEL_MEDIA_PICK,
-          close: { cancel() },
-          picked: { files in done(files.map { mentionChannelMedium($0) }) },
-        )
-      })
-    }
-    let made = AlloChannels(host: host)
-    self.held[key] = made
-    return made
+    self.held.current
   }
+}
+
+/// `account`'s channels (`""`: the public reads of nobody signed in).
+func mentionAlloChannels(_ account: String) -> AlloChannels {
+  let session = MentionSession.shared
+  let reader: String? = account.isEmpty ? none : account
+  // The account's bearer while it is in front; none once another is.
+  var host = AlloChannelsHost.http(readerId: reader, authorization: { AccountScope.shared.key == account ? await session.account.authorization() : none })
+  if let reader = reader {
+    host.operatedAccounts = {
+      let me = await session.profile
+      let you = AlloChannelOwner(id: reader, name: me?.displayName ?? me?.username ?? reader, handle: me?.username ?? "")
+      let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+      let others = operatedAccounts(payload).filter { $0.accountId != reader }.map { account in
+        AlloChannelOwner(id: account.accountId, name: account.name.isEmpty ? account.username : account.name, handle: account.username)
+      }
+      return [you] + others
+    }
+    host.media = AlloChannelMediaPicker(view: { use, done, cancel in
+      FileManagementScreen(
+        account: session.account,
+        use: .pick,
+        options: use == "avatar" ? OXY_AVATAR_PICK : MENTION_CHANNEL_MEDIA_PICK,
+        close: { cancel() },
+        picked: { files in done(files.map { mentionChannelMedium($0) }) },
+      )
+    })
+  }
+  return AlloChannels(host: host)
 }

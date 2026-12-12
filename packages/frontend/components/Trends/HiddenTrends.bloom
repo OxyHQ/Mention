@@ -8,7 +8,11 @@ import Session
 @Observable
 @MainActor
 public final class HiddenTrends {
-  public static let shared = HiddenTrends()
+  static let scoped = AccountScoped { _ in HiddenTrends() }
+  /// The trends the account in front hid, one per account.
+  public static var shared: HiddenTrends {
+    HiddenTrends.scoped.current
+  }
 
   /// The trends hidden, by id, for `viewer`.
   public private(set) var ids: [String] = []

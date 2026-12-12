@@ -122,7 +122,11 @@ public func clipMediaClips(_ parts: [ClipPart]) -> [MediaClip] {
 @Observable
 @MainActor
 public final class ClipHandoff {
-  public static let shared = ClipHandoff()
+  static let scoped = AccountScoped(.whileInFront) { _ in ClipHandoff() }
+  /// The clip handed to the next screen by the account in front: another account in front drops it.
+  public static var shared: ClipHandoff {
+    ClipHandoff.scoped.current
+  }
   /// The video waiting for the upload screen.
   public private(set) var pending: PickedDocument? = none
 

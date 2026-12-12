@@ -23,7 +23,11 @@ public struct WatchSpot: Equatable {
 @Observable
 @MainActor
 public final class WatchProgress {
-  public static let shared = WatchProgress()
+  static let scoped = AccountScoped { _ in WatchProgress() }
+  /// Where the account in front stopped in each video, one per account.
+  public static var shared: WatchProgress {
+    WatchProgress.scoped.current
+  }
 
   /// What the reader watched since the posts were read, newer than their `resumePosition`.
   public private(set) var spots: [String: WatchSpot] = [:]

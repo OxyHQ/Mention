@@ -31,7 +31,11 @@ public enum StoryStickerSheetMode: Equatable {
 @Observable
 @MainActor
 public final class StoryStickerSheets {
-  public static let shared = StoryStickerSheets()
+  static let scoped = AccountScoped(.whileInFront) { _ in StoryStickerSheets() }
+  /// A sticker's sheet of the account in front: another account in front closes it.
+  public static var shared: StoryStickerSheets {
+    StoryStickerSheets.scoped.current
+  }
 
   public private(set) var mode: StoryStickerSheetMode = .answer
   public private(set) var itemId: String = ""

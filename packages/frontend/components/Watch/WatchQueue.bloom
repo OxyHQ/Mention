@@ -66,7 +66,11 @@ public func watchQueueAddress(_ video: ProfileVideoEntry, list: String, shuffle:
 /// The queue the watch page plays: the playlist, its videos in the order played, and whether they were shuffled.
 @Observable
 public final class WatchQueue {
-  public static let shared = WatchQueue()
+  static let scoped = AccountScoped { _ in WatchQueue() }
+  /// The queue of the account in front (its playlist, private ones too): another account in front has its own, and this one finds its own again.
+  public static var shared: WatchQueue {
+    WatchQueue.scoped.current
+  }
 
   public private(set) var playlistId: String = ""
   public private(set) var playlist: Playlist? = none

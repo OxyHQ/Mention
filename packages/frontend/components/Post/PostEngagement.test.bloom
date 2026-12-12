@@ -263,23 +263,66 @@ test("a repost is drawn at once, and an undo the server refuses leaves it repost
   #expect(reposts == 2)
 }
 
-@MainActor
-func otherViewer() async -> (Bool, Bool) {
-  let wire = EngagementWire()
-  let store = PostEngagement(counts: LiveCounters())
-  store.send = { request in
-    wire.sent.append(request)
-    await store.viewerChanged()
-    throw EngagementRefused()
-  }
-  let kept = await store.toggleLike(postEngagementShown(engagementPost()))
-  return (kept, wire.sent.count == 1)
+/// Who is in front in these tests: what `AccountScope` follows.
+final class Front {
+  var account: String? = "a"
 }
 
-test("a write answered after the account changed changes nothing") {
-  let (kept, sent) = await otherViewer()
-  #expect(!kept)
-  #expect(sent)
+@MainActor
+func likedPerAccount() async -> (Bool, Bool, Bool, Bool) {
+  let front = Front()
+  AccountScope.shared.follow { front.account }
+  let wire = EngagementWire()
+  wire.answer = JSON.parse("{\"liked\":true,\"likesCount\":1}")
+  let a = PostEngagement.shared
+  a.send = { request in
+    wire.sent.append(request)
+    return wire.answer
+  }
+  _ = await a.toggleLike(postEngagementShown(engagementPost()))
+  let likedAsA = PostEngagement.shared.state("p1", "liked", shown: false)
+  front.account = "b"
+  let likedAsB = PostEngagement.shared.state("p1", "liked", shown: false)
+  front.account = "a"
+  let likedAgainAsA = PostEngagement.shared.state("p1", "liked", shown: false)
+  front.account = ""
+  let likedSignedOut = PostEngagement.shared.state("p1", "liked", shown: false)
+  return (likedAsA, likedAsB, likedAgainAsA, likedSignedOut)
+}
+
+test("a post liked as one account is never drawn liked for another, and is liked again when the first comes back") {
+  let (asA, asB, again, signedOut) = await likedPerAccount()
+  #expect(asA)
+  #expect(!asB)
+  #expect(again)
+  #expect(!signedOut)
+}
+
+@MainActor
+func answeredAfterSwitch() async -> (Bool, Bool, Bool) {
+  let front = Front()
+  AccountScope.shared.follow { front.account }
+  front.account = "c"
+  let wire = EngagementWire()
+  wire.answer = JSON.parse("{\"liked\":true,\"likesCount\":1}")
+  let c = PostEngagement.shared
+  c.send = { request in
+    wire.sent.append(request)
+    // The person switches while the like is on the wire.
+    front.account = "d"
+    return wire.answer
+  }
+  let kept = await c.toggleLike(postEngagementShown(engagementPost()))
+  let likedAsD = PostEngagement.shared.state("p1", "liked", shown: false)
+  front.account = "c"
+  return (kept, likedAsD, PostEngagement.shared.state("p1", "liked", shown: false))
+}
+
+test("a write answered after the person switched lands in the store of the account that made it") {
+  let (kept, asD, asC) = await answeredAfterSwitch()
+  #expect(kept)
+  #expect(!asD)
+  #expect(asC)
 }
 
 test("a vote's answer: the server's likes and state, a hidden count leaving what was drawn") {

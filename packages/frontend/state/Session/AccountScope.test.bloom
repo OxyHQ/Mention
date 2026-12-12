@@ -1,0 +1,33 @@
+// The reader's clients belong to the account in front (`MentionSession.client`, Bloom's `HTTPClient.scoped()`): a request made for one
+// account is never sent once another is in front, while what anyone reads the same (`sharedClient`) follows whoever is in front.
+
+import Session
+
+/// Who is in front in these tests: what `AccountScope` follows.
+final class SessionFront {
+  var account: String? = "a"
+}
+
+@MainActor
+func clientsAcrossAccounts() async -> (String?, Bool, String?) {
+  let session = MentionSession.shared
+  let front = SessionFront()
+  AccountScope.shared.follow { front.account }
+  let mine = session.client(language: "en")
+  let bound = mine.account
+  front.account = "b"
+  var refused = false
+  do {
+    _ = try await mine.send(.get, "/feed/for_you")
+  } catch {
+    refused = isCancelled(error)
+  }
+  return (bound, refused, session.sharedClient(language: "en").account)
+}
+
+test("a request made for one account is never sent once another is in front") {
+  let (bound, refused, shared) = await clientsAcrossAccounts()
+  #expect(bound == "a")
+  #expect(refused)
+  #expect(shared == none)
+}

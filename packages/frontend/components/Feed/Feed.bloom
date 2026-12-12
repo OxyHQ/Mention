@@ -131,7 +131,13 @@ public struct Feed: View {
       onRefresh: { Task { await model.reload(read, keepRows: true) } },
       onAwayFromTop: policy.decided ? { away in reading = away } : none,
     )
-    .task(id: feedKey) { await model.reload(read) }
+    // The pages this feed showed the account in front before (`FeedPages`) are drawn at once and read again behind them; else the
+    // first page is read on the skeleton.
+    .task(id: feedKey) {
+      if let held = FeedPages.shared.pages(feedKey), model.rows.isEmpty { model.resume(held) }
+      await model.reload(read, keepRows: !model.rows.isEmpty, quietly: true)
+    }
+    .onChange(of: model.revision) { _, _ in FeedPages.shared.keep(feedKey, model.content) }
     // Each `feed:updated` of the Following timeline schedules one check (a newer signal starts its wait again).
     .task(id: checksNewPosts() ? "\(feedKey)|\(live.followingGeneration)" : "") {
       if !checksNewPosts() || live.followingGeneration == 0 { return }

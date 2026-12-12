@@ -144,8 +144,11 @@ public func highlightsPutting(_ list: [HydratedStoryHighlight], _ highlight: Hyd
 @Observable
 @MainActor
 public final class HighlightStore {
-  /// The app's one store.
-  public static let shared = HighlightStore()
+  static let scoped = AccountScoped { _ in HighlightStore() }
+  /// The highlights the account in front may see, one per account.
+  public static var shared: HighlightStore {
+    HighlightStore.scoped.current
+  }
 
   /// Each person's highlights the reader may see, by their id, newest first (absent: not read yet).
   public private(set) var people: [String: [HydratedStoryHighlight]] = [:]

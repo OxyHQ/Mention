@@ -18,3 +18,4 @@ bloom dev web                 # the web app
 - Edit strings in `locales/*.json`: Bloom reads them as its catalogs.
 - A web-only or native-only file is `X.web.bloom` / `X.native.bloom`.
 - `MentionTypes` is generated in `packages/shared-types` (`generate:bloom-types` there); never edit it here.
+- What depends on who is reading belongs to the account in front (Bloom's `AccountScope`, [data stores](https://github.com/OxyHQ/Bloom/blob/main/docs/bloom-data-stores.mdx)): a store of the reader's own state is `AccountScoped` (never a `static let shared` reset on a switch), screens are drawn in `PerAccount` (the layouts), and `MentionSession.client` is scoped to the account; what anyone reads the same stays one store (`sharedClient`). Why: a like made as one account was drawn liked for the next.

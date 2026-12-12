@@ -221,20 +221,36 @@ test("a moderator's removal and ban") {
   #expect(ban)
 }
 
-@MainActor
-func otherReader() async -> (Bool, Bool) {
-  let wire = MenuWire()
-  let store = menuStore(wire)
-  _ = await store.togglePin(menuPost())
-  _ = await store.delete(menuPost())
-  store.viewerChanged()
-  return (store.overlaid(menuPost()).metadata.isPinned ?? false, store.isRemoved("p1"))
+/// Who is in front in these tests: what `AccountScope` follows.
+final class MenuFront {
+  var account: String? = "r1"
 }
 
-test("another reader starts with none of the previous one's changes") {
-  let (pinned, removed) = await otherReader()
+@MainActor
+func otherReader() async -> (Bool, Bool, Bool, Bool) {
+  let front = MenuFront()
+  AccountScope.shared.follow { front.account }
+  let wire = MenuWire()
+  let first = PostEngagement.shared
+  let store = menuStore(wire)
+  first.send = store.send
+  _ = await first.togglePin(menuPost())
+  _ = await first.delete(menuPost())
+  front.account = "r2"
+  let other = PostEngagement.shared
+  let pinnedForOther = other.overlaid(menuPost()).metadata.isPinned ?? false
+  let removedForOther = other.isRemoved("p1")
+  front.account = "r1"
+  let back = PostEngagement.shared
+  return (pinnedForOther, removedForOther, back.overlaid(menuPost()).metadata.isPinned ?? false, back.isRemoved("p1"))
+}
+
+test("another reader starts with none of the previous one's changes, which are there again when the first comes back") {
+  let (pinned, removed, pinnedBack, removedBack) = await otherReader()
   #expect(!pinned)
   #expect(!removed)
+  #expect(pinnedBack)
+  #expect(removedBack)
 }
 
 @MainActor

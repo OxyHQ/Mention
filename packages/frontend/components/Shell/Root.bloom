@@ -102,8 +102,8 @@ public struct MentionRoot: View {
     "\(session.accountId ?? "")|\(ViewerSettings.shared.isLoading)|\(pushEnabled())"
   }
 
-  /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
-  func liveClient() -> HTTPClient? { session.signedIn ? session.syraClient(language: locale.identifier) : none }
+  /// Syra's API as whoever is in front, for the poll of who is live (everyone's answer): none while nobody is signed in.
+  func liveClient() -> HTTPClient? { session.signedIn ? session.sharedSyraClient(language: locale.identifier) : none }
 
   var body: some View {
     // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
@@ -159,15 +159,19 @@ public struct MentionRoot: View {
     // toolbar's "Ask Alia" and a profile's sparkle among them.
     .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
     .task {
-      // Whether an account wears the gold reputation check, read as the reader.
-      ReputationChecks.shared.connect(session.client(language: locale.identifier))
-      // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
-      EntityFollowStore.shared.connect(session.client(language: locale.identifier))
-      // The reader's likes, reposts and saves (`PostEngagement`): Mention's API as the reader.
-      PostEngagement.shared.connect(session.client(language: locale.identifier))
+      // Whether an account wears the gold reputation check: everyone's answer, one store for every account.
+      ReputationChecks.shared.connect(session.sharedClient(language: locale.identifier))
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
+    }
+    // The stores of the reader's own state are one per account (`AccountScoped`): each account in front hands its own Mention's API as
+    // itself, so nothing one account started is ever sent as another.
+    .task(id: AccountScope.shared.key) {
+      // What a hashtag's Subscribe button asks of the server.
+      EntityFollowStore.shared.connect(session.client(language: locale.identifier))
+      // The reader's likes, reposts and saves (`PostEngagement`).
+      PostEngagement.shared.connect(session.client(language: locale.identifier))
     }
     // The signed-in reader's realtime, once per account (the original's `RealtimePostsBridge` and `RealtimeNotificationsBridge`): the
     // post rooms' counters and the feed signals on Mention's one connection, and the inbox with its badge on `/notifications`.
@@ -218,12 +222,7 @@ public struct MentionRoot: View {
       if !session.resolving { Browser.rememberSignedIn(session.signedIn) }
     }
     // Another account in front leaves the other reader's live room (`resetViewerState`).
-    .onChange(of: session.accountId ?? "") {
-      _, now in
-      LiveRoomSession.shared.viewerChanged(now)
-      // The previous reader's writes still on the wire change nothing when they answer.
-      PostEngagement.shared.viewerChanged()
-    }
+    .onChange(of: session.accountId ?? "") { _, now in LiveRoomSession.shared.viewerChanged(now) }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
   }

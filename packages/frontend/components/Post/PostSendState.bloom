@@ -9,7 +9,11 @@ import Session
 @Observable
 @MainActor
 public final class PostSend {
-  public static let shared = PostSend()
+  static let scoped = AccountScoped(.whileInFront) { _ in PostSend() }
+  /// The share sheet of the account in front: another account in front closes it.
+  public static var shared: PostSend {
+    PostSend.scoped.current
+  }
 
   public private(set) var post: HydratedPost? = none
   /// The sheet is open (a sheet's condition is a Bool of its own).

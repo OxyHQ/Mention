@@ -8,7 +8,11 @@ import Session
 @MainActor
 @Observable
 public final class FeedPins {
-  public static let shared = FeedPins()
+  static let scoped = AccountScoped { _ in FeedPins() }
+  /// The saved feeds of the account in front, one per account.
+  public static var shared: FeedPins {
+    FeedPins.scoped.current
+  }
 
   /// The whole layout as stored: every change is computed from it and written back whole.
   public private(set) var saved: [SavedFeed] = []

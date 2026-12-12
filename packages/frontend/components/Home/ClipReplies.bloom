@@ -11,7 +11,11 @@ import MentionTypes
 /// draws them. One state for both, so a window that crosses `lg` keeps them open in the other form.
 @Observable
 public final class ClipRepliesState {
-  public static let shared = ClipRepliesState()
+  static let scoped = AccountScoped(.whileInFront) { _ in ClipRepliesState() }
+  /// The replies open beside a clip, as the account in front read them: another account in front closes them.
+  public static var shared: ClipRepliesState {
+    ClipRepliesState.scoped.current
+  }
 
   /// The post whose replies are open.
   public private(set) var post: HydratedPost? = none

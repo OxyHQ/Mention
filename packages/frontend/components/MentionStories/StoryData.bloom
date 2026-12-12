@@ -386,8 +386,11 @@ public func storyPeopleWithStories(
 @Observable
 @MainActor
 public final class StoryStore {
-  /// The app's one store.
-  public static let shared = StoryStore()
+  static let scoped = AccountScoped { _ in StoryStore() }
+  /// The stories of the account in front (its tray, what it saw), one per account.
+  public static var shared: StoryStore {
+    StoryStore.scoped.current
+  }
 
   /// The tray: the reader's own first (when they have stories), then the people they follow.
   public private(set) var tray: [StoryTrayUser] = []
