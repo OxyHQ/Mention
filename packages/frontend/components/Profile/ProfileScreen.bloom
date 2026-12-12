@@ -17,6 +17,7 @@ import AskAlia
 import Cards
 import Core
 import CoverHeader
+import Explainers
 import Feed
 import Live
 import LiveUpdates
@@ -1177,6 +1178,10 @@ struct ProfileSummary: View {
           onLink: onLink,
           mutuals: mutuals,
           onMutualsPress: { onConnections(.inCommon) },
+          // The account's own page is where a reader asking "what is this?" gets the answer: its seal and its network mark explain
+          // themselves here, and nowhere else.
+          onExplainTrust: { AccountExplainers.shared.explainTrust(score: asTrustScore(user.trustScore)) },
+          onExplainNetwork: { AccountExplainers.shared.explainNetwork() },
           onEditMedia: onEditMedia,
           communityPanel: communityPanel,
         )

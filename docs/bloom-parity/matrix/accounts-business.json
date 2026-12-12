@@ -1629,14 +1629,14 @@
       "area": "Account, auth and onboarding",
       "item": "Trust explainer dialog (3 steps with illustrations) opened from a badge",
       "ref": "components/Trust/TrustInfoDialog.tsx:58",
-      "status": "missing",
+      "status": "done",
       "size": "M",
       "blocker": "none",
       "gap": "",
       "session": "reads signed out",
-      "verified": "code (not run signed in): none",
-      "newRef": "",
-      "note": ""
+      "verified": "live (browser: the test Pixel's Chrome over CDP, signed out, 2026-12-12): the seal and the network mark open their explainer on a profile, at phone width and at 1280, against the original on 4325 (same steps, words and geometry)",
+      "newRef": "packages/frontend/components/Explainers/TrustInfoSteps.bloom",
+      "note": "The earning rules are read from Oxy's /reputation/rules."
     },
     {
       "id": "auth-app-integrity",
@@ -2903,13 +2903,13 @@
       "area": "Community, notes, moderation and insights",
       "item": "Fediverse explainer dialog",
       "ref": "components/Fediverse/FediverseInfoDialog.tsx:43",
-      "status": "missing",
+      "status": "done",
       "size": "S",
       "blocker": "none",
       "gap": "",
       "session": "reads signed out",
-      "verified": "code (not run signed in): none",
-      "newRef": "",
+      "verified": "live (browser: the test Pixel's Chrome over CDP, signed out, 2026-12-12): the seal and the network mark open their explainer on a profile, at phone width and at 1280, against the original on 4325 (same steps, words and geometry); About > Learn more about the fediverse opens it too (ActivityPub accounts)",
+      "newRef": "packages/frontend/components/Explainers/FediverseInfoSteps.bloom",
       "note": ""
     },
     {

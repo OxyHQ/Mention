@@ -1979,13 +1979,13 @@
       "area": "Live rooms, channels, clips, watch",
       "item": "Channel explainer dialog (steps: what a channel is)",
       "ref": "components/Channels/ChannelInfoDialog.bloom:102",
-      "status": "missing",
+      "status": "done",
       "size": "S",
-      "blocker": "session",
+      "blocker": "none",
       "gap": "",
       "session": "needs session",
-      "verified": "code: Sources/ has no counterpart (grep of Sources for the feature finds nothing)",
-      "newRef": "",
+      "verified": "code (no channel account at hand to open signed out): a publication's masthead passes the megaphone's press to the explainer",
+      "newRef": "packages/frontend/components/Explainers/ChannelInfoSteps.bloom",
       "note": "Multi-step dialog with Next/Back/Done."
     },
     {

@@ -9,6 +9,7 @@ import Activity
 import AskAlia
 import CommunityNotes
 import Core
+import Explainers
 import Follows
 import Insights
 import Live
@@ -33,6 +34,7 @@ import ViewerSettings
 // of its own, drawn in a `Deferred` with Bloom's skeleton for the moment it is not there; Android holds every view and draws them at once.
 import lazy { AskAliaSheet } from "AskAlia"
 import lazy { CommunityNoteSheet } from "CommunityNotes"
+import lazy { AccountExplainerContent } from "Explainers"
 import lazy { PostInsightsSheetHost } from "Insights"
 import lazy { AddToListSheetHost } from "Lists"
 import lazy { LiveRoomSheetHost } from "LiveRooms"
@@ -123,6 +125,22 @@ public struct MentionRoot: View {
         .overlay(MentionTermsNotice(), .top)
         // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
         .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
+        // What an account's marks mean (the trust seal, the fediverse mark, a channel's megaphone), one dialog for the app, from the bottom
+        // and centred from `md`: an account's own page opens it (`AccountExplainers`). Its steps load the first time one opens.
+        .dialog(
+          Binding(get: AccountExplainers.shared.presented, set: { on in if !on { AccountExplainers.shared.dismiss() } }),
+          Dialog(
+            Group {
+              if AccountExplainers.shared.requested {
+                Deferred { AccountExplainerContent() } placeholder: {
+                  VStack(alignment: .center) { Skeleton("box").frame(width: EXPLAINER_ART, height: EXPLAINER_ART) }.padding(.vertical, .lg).frame(width: .full)
+                }
+              }
+            },
+          )
+          .label(accountExplainerLabel(AccountExplainers.shared.shown))
+          .presentAt(.bottom, { md: .center }),
+        )
         // The community-note flows (write, rate, about), one sheet for the app.
         .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
         // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
