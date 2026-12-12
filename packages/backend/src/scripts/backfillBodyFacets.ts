@@ -10,10 +10,15 @@
  * never a SQL twin of it, so the two cannot drift; this replaces `backfillPostHasLinks`, whose `~* 'https?://'` no
  * longer matched it.
  *
- * RESUMABLE AND TIME-BUDGETED. Renditions are paged by id (`--after-id`), so a dry run walks the same rows an applied
- * run writes. `--max-seconds` bounds a run: it stops between batches, prints `resumeAfterId`, and exits 75 (work left,
- * not a crash); a re-run with that id continues. The off-peak window and latency backpressure are the shared guard's
- * (`backfillThrottle`).
+ * ONE RUN, ACROSS NIGHTS. The shared guard (`backfillThrottle`) runs batches only inside the off-peak UTC window
+ * (01:00-07:00 by default) and sleeps outside it, so a single run started at any hour works through the table over as
+ * many nights as it takes, and backs off when the database is slow. An applied run records where it got to after
+ * every batch (`admin_script_cursors`, scope `renditions`): a run the guard stopped, or one that died, resumes there
+ * when started again, and one that finished says so and does nothing. `--after-id` starts elsewhere; `--max-seconds`
+ * bounds a run (exit 75, work left).
+ *
+ * `--dry-run-first` (with a write run): a whole dry pass first, under the same window, then the write run only if
+ * its counts are sane (`bodyFacetsDryRunConcern`); otherwise nothing is written and the run exits 1.
  *
  * SAFETY:
  *  1. `--dry-run` defaults to true: it counts the renditions it would fill and the posts whose `has_links` would
@@ -24,14 +29,15 @@
  *  4. Counts come from what Postgres reports modifying (`returning`).
  *  5. Idempotent: a filled rendition leaves the candidate set and an agreeing post is not rewritten.
  *
- * Runnable as an ECS one-shot (`run-body-facets-backfill.yml`, dry run first):
- *   bun packages/backend/dist/src/scripts/backfillBodyFacets.js --max-seconds=3000
- *   bun packages/backend/dist/src/scripts/backfillBodyFacets.js --max-seconds=3000 --dry-run=false \
+ * Runnable as an ECS one-shot (`run-body-facets-backfill.yml`, which launches it and returns; its `report` mode
+ * reads the task's progress):
+ *   bun packages/backend/dist/src/scripts/backfillBodyFacets.js
+ *   bun packages/backend/dist/src/scripts/backfillBodyFacets.js --dry-run=false --dry-run-first=true \
  *     --confirm=backfillBodyFacets
  */
 
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
-import { toStoredFacets } from '@mention/shared-types/textEntities';
+import { stripTextEntities, toStoredFacets } from '@mention/shared-types/textEntities';
 import { connectPostgres, getDb } from '../db/postgres';
 import { postContentVariants } from '../db/schema/postContent';
 import { posts } from '../db/schema/posts';
@@ -47,6 +53,7 @@ import {
   EXIT_BACKFILL_STOPPED,
   fixedPauseThrottle,
 } from './lib/backfillThrottle';
+import { readAdminScriptCursor, recordAdminScriptCursor } from './lib/adminScriptCursor';
 import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'backfillBodyFacets';
@@ -69,6 +76,15 @@ export interface BodyFacetsBackfillResult {
   hasLinksCandidates: number;
   /** Of those, the ones now carrying a link only a bare domain makes (none had `http(s)://`). */
   bareDomainOnly: number;
+  /** Of those, the ones that would LOSE `has_links`. */
+  hasLinksToFalse: number;
+  /**
+   * Of those, the ones whose bodies still hold `http(s)://` once their mention markup is set aside: a link the old
+   * `https?://` test found that the scan does not. Expected near zero; many of them would mean the scan misses links.
+   * (A federated mention kept as a link to its source profile, `[@@user](https://…)`, is a mention, not a link: those
+   * are the expected losses.)
+   */
+  toFalseUnexplained: number;
   /** Posts whose `has_links` was rewritten (always 0 on a dry run). */
   hasLinksWritten: number;
   /** The run stopped at its deadline before the end: re-run with `--after-id=<resumeAfterId>`. */
@@ -89,6 +105,8 @@ export async function backfillBodyFacets(
     throttle?: BackfillThrottle;
     /** Only these posts' renditions (the suites); every post when absent. */
     postIds?: readonly string[];
+    /** Called after each batch with the last id finished and the renditions reached so far (the resume cursor). */
+    onBatch?: (cursor: string, scanned: number) => Promise<unknown>;
   } = {},
 ): Promise<BodyFacetsBackfillResult> {
   const dryRun = opts.dryRun ?? true;
@@ -99,6 +117,8 @@ export async function backfillBodyFacets(
     filled: 0,
     hasLinksCandidates: 0,
     bareDomainOnly: 0,
+    hasLinksToFalse: 0,
+    toFalseUnexplained: 0,
     hasLinksWritten: 0,
     stopped: false,
     resumeAfterId: opts.afterId ?? '',
@@ -172,6 +192,7 @@ export async function backfillBodyFacets(
     }
 
     await repairHasLinks([...new Set(rows.map((row) => row.postId))], dryRun, result);
+    if (opts.onBatch) await opts.onBatch(cursor, result.scanned);
 
     batches += 1;
     if (batches % PROGRESS_EVERY_BATCHES === 0) {
@@ -215,6 +236,13 @@ async function repairHasLinks(
     result.hasLinksCandidates += 1;
     if (wanted && !texts.some((entry) => /https?:\/\//i.test(entry.text)))
       result.bareDomainOnly += 1;
+    if (!wanted) {
+      result.hasLinksToFalse += 1;
+      const withoutMentions = texts.map((entry) =>
+        stripTextEntities(entry.text, { kinds: MENTION_MARKUP }),
+      );
+      if (withoutMentions.some((text) => /https?:\/\//i.test(text))) result.toFalseUnexplained += 1;
+    }
     (wanted ? toTrue : toFalse).push(flag.id);
   }
   if (dryRun) return;
@@ -232,26 +260,104 @@ async function repairHasLinks(
   }
 }
 
+/** The markup of a hydrated or imported mention, set aside when telling an expected `has_links` loss from a missed link. */
+const MENTION_MARKUP = ['mentionDisplay', 'mentionPlaceholder'] as const;
+
+/** Where an applied run has got to (`admin_script_cursors`), so a run stopped by the guard or a crash resumes there. */
+const CURSOR_SCOPE = 'renditions';
+
+/**
+ * Why a dry run's counts are not sane enough to apply on their own, or none. The one rule `--dry-run-first` applies
+ * before writing: a scan that would take `has_links` from more than a handful of posts whose bodies still hold an
+ * http(s) URL outside mention markup is missing links, and nothing is written.
+ */
+export function bodyFacetsDryRunConcern(preview: BodyFacetsBackfillResult): string | null {
+  const allowed = Math.max(100, Math.ceil(preview.scanned * 0.001));
+  if (preview.toFalseUnexplained > allowed) {
+    return `${preview.toFalseUnexplained} posts would lose has_links while holding an http(s) URL (allowed ${allowed})`;
+  }
+  return null;
+}
+
 async function main(): Promise<void> {
-  const args = parseScriptArgs(['dry-run', 'after-id', 'max-seconds', ...BACKFILL_THROTTLE_ARGS]);
+  const args = parseScriptArgs([
+    'dry-run',
+    'dry-run-first',
+    'after-id',
+    'max-seconds',
+    ...BACKFILL_THROTTLE_ARGS,
+  ]);
   const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const dryRunFirst = booleanArg('dry-run-first', args['dry-run-first'], false);
+  if (dryRunFirst && dryRun) {
+    throw new Error('--dry-run-first goes with a write run (--dry-run=false)');
+  }
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const maxSeconds = Number(args['max-seconds'] ?? '0');
-  if (!Number.isFinite(maxSeconds) || maxSeconds < 0)
+  if (!Number.isFinite(maxSeconds) || maxSeconds < 0) {
     throw new Error('--max-seconds must be a number of seconds');
-  const afterId = args['after-id'] || undefined;
+  }
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();
   const startedAt = Date.now();
-  logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, afterId, maxSeconds });
+  const deadline = maxSeconds > 0 ? startedAt + maxSeconds * 1000 : undefined;
+  logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, dryRunFirst, maxSeconds });
+
+  if (dryRun) {
+    const result = await backfillBodyFacets({
+      dryRun: true,
+      afterId: args['after-id'] || undefined,
+      throttle,
+      deadline,
+    });
+    logger.info(`[${SCRIPT_NAME}] dry run complete`, {
+      ...result,
+      concern: bodyFacetsDryRunConcern(result),
+      elapsedSec: Math.round((Date.now() - startedAt) / 1000),
+    });
+    if (result.stopped) process.exitCode = EXIT_BACKFILL_STOPPED;
+    return;
+  }
+
+  const recorded = await readAdminScriptCursor(SCRIPT_NAME, CURSOR_SCOPE);
+  if (recorded?.completedAt && !args['after-id']) {
+    logger.info(`[${SCRIPT_NAME}] already complete`, { completedAt: recorded.completedAt });
+    return;
+  }
+  if (dryRunFirst && !recorded) {
+    // A whole dry pass, under the same window and guard, before the first write.
+    const preview = await backfillBodyFacets({ dryRun: true, throttle, deadline });
+    const concern = bodyFacetsDryRunConcern(preview);
+    logger.info(`[${SCRIPT_NAME}] dry run complete`, { ...preview, concern });
+    if (concern) {
+      logger.error(`[${SCRIPT_NAME}] the dry run's counts are not sane; nothing written`, {
+        concern,
+      });
+      process.exitCode = 1;
+      return;
+    }
+    if (preview.stopped) {
+      process.exitCode = EXIT_BACKFILL_STOPPED;
+      return;
+    }
+  }
+  const previously = recorded?.scanned ?? 0;
   const result = await backfillBodyFacets({
-    dryRun,
-    afterId,
+    dryRun: false,
+    afterId: args['after-id'] || recorded?.cursor || undefined,
     throttle,
-    deadline: maxSeconds > 0 ? startedAt + maxSeconds * 1000 : undefined,
+    deadline,
+    onBatch: (cursor, scanned) =>
+      recordAdminScriptCursor(SCRIPT_NAME, CURSOR_SCOPE, { cursor, scanned: previously + scanned }),
   });
+  if (!result.stopped) {
+    await recordAdminScriptCursor(SCRIPT_NAME, CURSOR_SCOPE, {
+      cursor: result.resumeAfterId,
+      scanned: previously + result.scanned,
+      completed: true,
+    });
+  }
   logger.info(`[${SCRIPT_NAME}] complete`, {
-    dryRun,
     ...result,
     elapsedSec: Math.round((Date.now() - startedAt) / 1000),
   });

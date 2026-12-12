@@ -5,9 +5,11 @@ name: Run Clarity observations backfill
 # (`POST /v1/documents/observations`) and records each reference, so reads can move to Clarity with every card
 # there. An observation is read only by its id and never enqueues a crawl.
 #
-# RESUMABLE AND TIME-BUDGETED: cards are paged by id, a run stops itself after 3000 s, and its last line names
-# `resumeAfterId`; dispatch again with that as `after_id` to continue (exit 75 = work left, not a failure). The
-# shared backfill guard paces batches.
+# ONE LAUNCH, ACROSS NIGHTS: this launches the one-shot and returns. The script keeps every batch inside the
+# off-peak UTC window (01:00-07:00, the shared backfill guard) and sleeps outside it, so a launch at any hour waits
+# for the window and works through the cards over as many nights as it takes, recording its cursor after every
+# batch; started again, it resumes there, and once finished it does nothing. Dispatch with `mode=report` and the
+# `task_arn` a launch printed to read its counts and state. busybox `timeout` bounds a task at seven days.
 #
 # Shaped like `run-body-facets-backfill.yml`: IN-VPC and FROM `main` ONLY (the task reuses the live service's role
 # and secrets, and its Oxy service identity, which Clarity authenticates).
@@ -15,24 +17,30 @@ name: Run Clarity observations backfill
 # AUTHORIZATION
 #   Dispatches are accepted only from an actor named in the gate step's `OPERATORS` (comma-separated).
 #
-# WHAT IT WRITES.
-#   mode=dry_run (the default) → reads only; the summary says how many cards it would push, by network.
-#   mode=apply → pushes each card to Clarity and records its reference, and requires the exact confirmation
-#     phrase. Never a card's text, never a post.
+# MODES.
+#   dry_run → reads only; its `dry run complete` line carries the counts.
+#   apply → counts first (`--dry-run-first`), then writes only if the counts are sane, and requires the exact
+#     confirmation phrase.
+#   report → reads a launched task's state and its own log lines; builds and launches nothing.
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'dry_run reports what WOULD change; apply writes'
+        description: 'dry_run counts; apply counts first, then writes if the counts are sane; report reads a launched run'
         required: true
         type: choice
         options:
           - dry_run
           - apply
+          - report
         default: dry_run
       confirm_write:
         description: 'For apply, enter: BACKFILL CLARITY OBSERVATIONS'
+        required: false
+        type: string
+      task_arn:
+        description: 'For report: the task ARN a launch printed'
         required: false
         type: string
       after_id:
@@ -85,11 +93,13 @@ jobs:
           echo "authorized dispatcher: ${ACTOR}"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: inputs.mode != 'report'
         with:
           ref: ${{ env.DEPLOY_SHA }}
           fetch-depth: 2
 
       - name: Verify current main before building
+        if: inputs.mode != 'report'
         run: bash .github/scripts/require-current-main.sh
 
       - name: Configure AWS credentials (OIDC, no stored keys)
@@ -99,10 +109,12 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to ECR
+        if: inputs.mode != 'report'
         id: ecr
         uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2
 
       - name: Set up Docker Buildx
+        if: inputs.mode != 'report'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Production builds only what the owner reviewed: the Dockerfile, context,
@@ -112,12 +124,14 @@ jobs:
       # CI runs the same check on every pull request and merge group
       # (`reviewed-image.py check`, ci.yml job "Build, lint and typecheck").
       - name: Refuse unreviewed image build inputs
+        if: inputs.mode != 'report'
         id: reviewed
         uses: OxyHQ/oxy/.github/actions/reviewed-image@main
         with:
           phase: guard
           recipe: mention
       - name: Build and push the backfill image (its own tag; never `latest`)
+        if: inputs.mode != 'report'
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -136,6 +150,7 @@ jobs:
             io.oxy.build-inputs.sha256=${{ steps.reviewed.outputs.build_inputs_sha256 }}
 
       - name: Audit final backfill runtime image
+        if: inputs.mode != 'report'
         env:
           IMAGE_URI: ${{ steps.ecr.outputs.registry }}/oxy/${{ env.APP }}@${{ steps.build.outputs.digest }}
           EXPECTED_RUNTIME_ENTRY: packages/backend/dist/server.js
@@ -144,9 +159,11 @@ jobs:
         run: bash .github/scripts/audit-runtime-image.sh
 
       - name: Re-verify current main before the production one-shot
+        if: inputs.mode != 'report'
         run: bash .github/scripts/require-current-main.sh
 
-      - name: Run the backfill as an ECS one-shot task
+      - name: Launch the backfill as an ECS one-shot task (it works only inside the off-peak window, over as many nights as it takes)
+        if: inputs.mode != 'report'
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/oxy/${{ env.APP }}@${{ steps.build.outputs.digest }}
           MODE: ${{ inputs.mode }}
@@ -155,48 +172,31 @@ jobs:
         run: |
           set -euo pipefail
           BACKFILL_TASK_DEF=""
-          TASK_ARN=""
-          TASK_STOPPED=true
-
           cleanup() {
             local exit_status=$?
             trap - EXIT
-            if [[ "$TASK_STOPPED" != "true" && -n "$TASK_ARN" ]]; then
-              echo "::warning::Backfill task $TASK_ARN may still be running; the deploy role cannot call ecs:StopTask. Verify it in ECS."
-            fi
+            # Deregistering the throwaway revision does not stop a task already running on it.
             if [[ -n "$BACKFILL_TASK_DEF" ]]; then
-              aws ecs deregister-task-definition \
-                --task-definition "$BACKFILL_TASK_DEF" \
-                >/dev/null 2>&1 || true
+              aws ecs deregister-task-definition --task-definition "$BACKFILL_TASK_DEF" >/dev/null 2>&1 || true
             fi
             exit "$exit_status"
           }
           trap cleanup EXIT
 
-          # Parsed POSITIVELY, and an unrecognised value stops the run: an input
-          # arriving empty or mangled must never become a live run nobody asked for.
           case "$MODE" in
             dry_run) APPLY="false" ;;
             apply)   APPLY="true" ;;
-            *) echo "::error::mode must be exactly dry_run or apply (got '$MODE')."; exit 1 ;;
+            *) echo "::error::mode must be exactly dry_run, apply or report (got '$MODE')."; exit 1 ;;
           esac
-
           if [[ "$APPLY" == "true" && "$CONFIRM_WRITE" != "BACKFILL CLARITY OBSERVATIONS" ]]; then
             echo "::error::A write run requires the exact confirmation phrase."
             exit 1
           fi
-          # A card id is a uuid: nothing else reaches the command line.
           if [[ -n "$AFTER_ID" && ! "$AFTER_ID" =~ ^[0-9a-fA-F-]{24,36}$ ]]; then
-            echo "::error::after_id must be a card id (got '$AFTER_ID')."
+            echo "::error::after_id must be a row id (got '$AFTER_ID')."
             exit 1
           fi
 
-          echo "mode: apply=$APPLY"
-
-          # Take the task definition and network config from the LIVE service, so
-          # the one-shot runs with the same secrets, roles, subnets and security
-          # groups the backend already runs with. Nothing is hardcoded, and
-          # nothing drifts when the service is redeployed.
           SERVICE_JSON=$(aws ecs describe-services \
             --cluster "$CLUSTER" --services "$SERVICE" \
             --query 'services[0]' --output json)
@@ -204,43 +204,26 @@ jobs:
             echo "::error::The production ECS service is not active."
             exit 1
           fi
-
           LIVE_TASK_DEF=$(echo "$SERVICE_JSON" | jq -r '.taskDefinition')
           SUBNETS=$(echo "$SERVICE_JSON" | jq -r '.networkConfiguration.awsvpcConfiguration.subnets | join(",")')
           SEC_GROUPS=$(echo "$SERVICE_JSON" | jq -r '.networkConfiguration.awsvpcConfiguration.securityGroups | join(",")')
-          # Mirror the service's public-IP setting: the cluster's subnets are
-          # public with NO NAT gateway, so a task without a public IP cannot even
-          # pull its image from ECR.
           ASSIGN_IP=$(echo "$SERVICE_JSON" | jq -r '.networkConfiguration.awsvpcConfiguration.assignPublicIp')
-
-          echo "live task definition: $LIVE_TASK_DEF"
-
-          # A throwaway revision that differs from the live one ONLY by the image.
           aws ecs describe-task-definition --task-definition "$LIVE_TASK_DEF" \
             --query 'taskDefinition' --output json > live-taskdef.json
-
           CONTAINER=$(jq -r '.containerDefinitions[0].name' live-taskdef.json)
-
           jq --arg img "$IMAGE" '
             .containerDefinitions[0].image = $img
             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
                   .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
           ' live-taskdef.json > backfill-taskdef.json
-
           BACKFILL_TASK_DEF=$(aws ecs register-task-definition \
             --cli-input-json file://backfill-taskdef.json \
             --query 'taskDefinition.taskDefinitionArn' --output text)
 
-          echo "backfill task definition: $BACKFILL_TASK_DEF"
-
-          # The container is bounded by busybox `timeout` at 3300s from its start (the script stops itself at 3000s),
-          # which the wait below honours, so a sweep that outlives its window is stopped by
-          # the container rather than left running by a workflow that cannot call
-          # `ecs:StopTask`. Every page it committed stands, and a re-run resumes
-          # over what is left (a filled row leaves the candidate set).
-          #
-          # `--confirm` is passed only on a confirmed apply, and `--dry-run`
-          # otherwise: the script refuses a write without its confirmation.
+          # No `--max-seconds`: the script's guard keeps every batch inside the off-peak UTC window and sleeps outside
+          # it, so one task finishes over as many nights as it takes, resuming from its recorded cursor if it is ever
+          # started again. busybox `timeout` bounds it at seven days, so nothing runs forever unnoticed. An apply counts
+          # first (`--dry-run-first`) and writes only if the counts are sane.
           OVERRIDES=$(jq -nc \
             --arg name "$CONTAINER" \
             --arg apply "$APPLY" \
@@ -248,17 +231,14 @@ jobs:
             '{containerOverrides:[{
                name: $name,
                command: (
-                 ["busybox","timeout","-s","TERM","-k","30","3300",
-                  "bun","packages/backend/dist/src/scripts/backfillClarityObservations.js","--max-seconds=3000"]
+                 ["busybox","timeout","-s","TERM","-k","30","604800",
+                  "bun","packages/backend/dist/src/scripts/backfillClarityObservations.js"]
                  + (if $after != "" then ["--after-id=" + $after] else [] end)
                  + (if $apply == "true"
-                    then ["--dry-run=false", "--confirm=backfillClarityObservations"]
+                    then ["--dry-run=false", "--dry-run-first=true", "--confirm=backfillClarityObservations"]
                     else ["--dry-run=true"] end)
                )
              }]}')
-          # Where the service runs: its capacity provider strategy when it has
-          # one (the oxy-ec2 capacity, whose revisions are EC2-only), otherwise
-          # its launch type. A hard-coded FARGATE refuses an EC2-only revision.
           PLACEMENT_STRATEGY=$(jq -c '.capacityProviderStrategy // []' <<<"$SERVICE_JSON")
           if [[ "$PLACEMENT_STRATEGY" != "[]" ]]; then
             PLACEMENT=(--capacity-provider-strategy "$PLACEMENT_STRATEGY")
@@ -271,96 +251,68 @@ jobs:
             "${PLACEMENT[@]}" \
             --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SEC_GROUPS],assignPublicIp=$ASSIGN_IP}" \
             --overrides "$OVERRIDES" \
-            --started-by "gh-backfill-clarity-observations")
-
+            --started-by "gh-backfillClarityObservations")
           if [[ "$(jq '.failures | length' <<<"$RUN_TASK_JSON")" != "0" ]]; then
             echo "::error::ECS refused to start the backfill task."
             jq '.failures' <<<"$RUN_TASK_JSON"
             exit 1
           fi
           TASK_ARN=$(jq -r '.tasks[0].taskArn // empty' <<<"$RUN_TASK_JSON")
-          if [[ -z "$TASK_ARN" ]]; then
-            echo "::error::ECS returned no backfill task ARN."
+          [[ -n "$TASK_ARN" ]] || { echo "::error::ECS returned no backfill task ARN."; exit 1; }
+          echo "::notice::Clarity observations backfill launched ($MODE): $TASK_ARN. It works inside 01:00-07:00 UTC; read it with mode=report and this task_arn."
+          {
+            echo "### Clarity observations backfill: launched ($MODE)"
+            echo ""
+            echo "Task: \`$TASK_ARN\`"
+            echo ""
+            echo "It runs batches only inside the off-peak UTC window (01:00-07:00) and sleeps outside it, over as many nights as it takes. Dispatch this workflow with \`mode=report\` and this \`task_arn\` to read its counts and state."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report a launched run
+        if: inputs.mode == 'report'
+        env:
+          TASK_ARN: ${{ inputs.task_arn }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TASK_ARN" =~ ^arn:aws:ecs:[a-z0-9-]+:[0-9]{12}:task/[A-Za-z0-9_-]+/[0-9a-f]{32}$ ]]; then
+            echo "::error::task_arn must be the ECS task ARN a launch printed (got '$TASK_ARN')."
             exit 1
           fi
-          TASK_STOPPED=false
-
-          echo "task: $TASK_ARN"
-          echo "Waiting for the task to stop…"
-          # Two deadlines, provisioning and the container's own bound from its
-          # start (.github/scripts/wait-one-shot-task.sh).
-          WAITED=true
-          if bash .github/scripts/wait-one-shot-task.sh "$CLUSTER" "$TASK_ARN"; then
-            TASK_STOPPED=true
-          else
-            WAITED=false
+          TASK_JSON=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" --query 'tasks[0]' --output json)
+          if [[ "$TASK_JSON" == "null" ]]; then
+            echo "::error::ECS no longer knows this task (stopped tasks are kept about an hour); its logs remain below."
           fi
-
-          TASK_ID="${TASK_ARN##*/}"
+          STATUS=$(jq -r '.lastStatus // "UNKNOWN"' <<<"$TASK_JSON")
+          EXIT_CODE=$(jq -r '.containers[0].exitCode // "none"' <<<"$TASK_JSON")
+          SERVICE_JSON=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0]' --output json)
+          LIVE_TASK_DEF=$(echo "$SERVICE_JSON" | jq -r '.taskDefinition')
+          aws ecs describe-task-definition --task-definition "$LIVE_TASK_DEF" --query 'taskDefinition' --output json > live-taskdef.json
+          CONTAINER=$(jq -r '.containerDefinitions[0].name' live-taskdef.json)
           LOG_OPTS=$(jq -r '.containerDefinitions[0].logConfiguration.options' live-taskdef.json)
           LOG_GROUP=$(echo "$LOG_OPTS" | jq -r '."awslogs-group"')
           LOG_PREFIX=$(echo "$LOG_OPTS" | jq -r '."awslogs-stream-prefix"')
-
-          # The newest lines, not the first: a sweep logs one progress line per
-          # page, and its totals and resume cursor are at the end. Printed even
-          # when the wait gave up, so a run that overstays still reports.
-          echo "──────── backfill output (last lines) ────────"
-          aws logs get-log-events \
-            --log-group-name "$LOG_GROUP" \
-            --log-stream-name "$LOG_PREFIX/$CONTAINER/$TASK_ID" \
-            --no-start-from-head --limit 200 \
-            --query 'events[].message' --output text || echo "(no logs retrieved)"
-          echo "──────────────────────────────────────────────"
-          [[ "$WAITED" == "true" ]] || exit 1
-
-          EXIT_CODE=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
-            --query 'tasks[0].containers[0].exitCode' --output text)
-          REASON=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
-            --query 'tasks[0].stoppedReason' --output text)
-
-          echo "exit code: $EXIT_CODE  (stopped reason: $REASON)"
-
-          # The verdict comes from the exit code, NOT from grepping the log:
-          # retrieval above is best-effort, so an unavailable log stream would
-          # otherwise read as the comfortable answer. A container killed by its
-          # own `timeout` reports 143 (SIGTERM) — that is a partial sweep whose
-          # writes are committed, not a failure, and it is reported as such so a
-          # re-run is the obvious next step rather than an investigation.
-          case "$EXIT_CODE" in
-            0)
-              echo "::notice::Clarity observations backfill COMPLETE."
-              {
-                echo "### Clarity observations backfill: COMPLETE"
-                echo ""
-                echo "Mode: \`$MODE\`. The \`[backfillClarityObservations] complete\` line above carries the totals: cards \`scanned\` (\`activitypub\`, \`atproto\`), \`recorded\` and \`failed\`."
-                echo ""
-                echo "On a dry run nothing was written: the counts are what an applied run would push."
-              } >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            75)
-              echo "::warning::Clarity observations backfill INCOMPLETE — it reached its time budget, or Clarity did not take some cards. Every reference recorded stands; dispatch again with after_id = resumeAfterId (failed cards stay candidates for a run from the start)."
-              {
-                echo "### Clarity observations backfill: INCOMPLETE (exit 75)"
-                echo ""
-                echo "Every recorded reference stands; dispatch again with \`after_id\` = \`resumeAfterId\`."
-              } >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            143)
-              echo "::warning::Clarity observations backfill PARTIAL — the container hit its time bound. Every reference recorded stands; re-run to finish."
-              {
-                echo "### Clarity observations backfill: PARTIAL (hit the time bound)"
-                echo ""
-                echo "Every recorded reference stands; a re-run picks up the cards still without one."
-              } >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-              ;;
-            *)
-              echo "::error::Clarity observations backfill FAILED (exit code $EXIT_CODE, reason: $REASON)."
-              {
-                echo "### Clarity observations backfill: FAILED"
-                echo ""
-                echo "Exit code \`$EXIT_CODE\`. Read the output above."
-              } >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-              ;;
-          esac
+          echo "status: $STATUS  exit code: $EXIT_CODE"
+          echo "──────── the script's own lines (newest last) ────────"
+          # Every page of the task's stream from its start (GetLogEvents, the call the one-shots already use), kept
+          # to the script's own lines and the guard's: a run over several nights logs far more than one page.
+          STREAM="$LOG_PREFIX/$CONTAINER/${TASK_ARN##*/}"
+          : > lines.txt
+          TOKEN=""
+          for _ in $(seq 1 200); do
+            if [[ -z "$TOKEN" ]]; then
+              PAGE=$(aws logs get-log-events --log-group-name "$LOG_GROUP" --log-stream-name "$STREAM" --start-from-head --output json) || break
+            else
+              PAGE=$(aws logs get-log-events --log-group-name "$LOG_GROUP" --log-stream-name "$STREAM" --start-from-head --next-token "$TOKEN" --output json) || break
+            fi
+            jq -r '.events[].message' <<<"$PAGE" >> lines.txt
+            NEXT=$(jq -r '.nextForwardToken' <<<"$PAGE")
+            [[ "$NEXT" != "$TOKEN" ]] || break
+            TOKEN="$NEXT"
+          done
+          grep -E '\[backfillClarityObservations\]|\[backfillThrottle\]' lines.txt | tail -n 60 || echo "(no lines from the script yet)"
+          echo "──────────────────────────────────────────────────────"
+          {
+            echo "### Clarity observations backfill: $STATUS (exit $EXIT_CODE)"
+            echo ""
+            echo "The \`[backfillClarityObservations] dry run complete\` and \`complete\` lines above carry the counts."
+          } >> "$GITHUB_STEP_SUMMARY"
