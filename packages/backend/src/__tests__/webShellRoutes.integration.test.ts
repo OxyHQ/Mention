@@ -2746,38 +2746,22 @@ describe('webShell document parts for the Bloom Worker', () => {
     expect(fetchedShell()).toBe(false);
   });
 
-  it("names a post's first frame for every reader and does not hide it when the page shows it", async () => {
+  // Owner's rule (2026-12-12): a reader sees the app itself, never this frame. It stays hidden from every browser that runs
+  // scripts, whatever the Worker says it can show (Bloom's withdrawn `X-Bloom-First-Frame`): an older Worker asked for it shown.
+  it('never names a first frame for readers: it is for crawlers and readers without JavaScript only', async () => {
     stubPublicAuthor();
     const postId = await seedOgPost();
     mockHydrated(postId, {
-      content: { text: 'shown from the first paint' },
+      content: { text: 'crawlers only' },
     } as Partial<HydratedPost>);
 
-    const res = await parts(`/p/${postId}`).set('X-Bloom-First-Frame', 'shown');
-
-    expect(res.status).toBe(200);
-    expect(res.headers.vary).toContain('X-Bloom-First-Frame');
-    const body = JSON.parse(res.text) as Parts & { firstFrame?: string };
-    // Bloom shows it over the app until the app draws the same screen: no style hides it, its own style stays.
-    expect(body.firstFrame).toBe('public');
-    expect(body.head).not.toContain('seo-prerender-hide');
-    expect(body.head).toContain('<style id="mention-prerender-style">');
-    expect(body.body).toContain('shown from the first paint');
-    // Without the header (an older Worker), the frame is for readers without JavaScript only, as before.
-    const hidden = JSON.parse((await parts(`/p/${postId}`)).text) as Parts & {
-      firstFrame?: string;
-    };
-    expect(hidden.firstFrame).toBeUndefined();
-    expect(hidden.head).toContain('<style id="seo-prerender-hide">');
-  });
-
-  it("never shows the homepage's landing over the app: it is not the app's timeline", async () => {
-    const res = await parts('/').set('X-Bloom-First-Frame', 'shown');
-
-    expect(res.status).toBe(200);
-    const body = JSON.parse(res.text) as Parts & { firstFrame?: string };
-    expect(body.firstFrame).toBeUndefined();
-    expect(body.head).toContain('<style id="seo-prerender-hide">');
+    for (const path of [`/p/${postId}`, '/']) {
+      const res = await parts(path).set('X-Bloom-First-Frame', 'shown');
+      expect(res.status).toBe(200);
+      const body = JSON.parse(res.text) as Parts & { firstFrame?: string };
+      expect(body.firstFrame).toBeUndefined();
+      expect(body.head).toContain('<style id="seo-prerender-hide">');
+    }
   });
 
   it('answers a sensitive post noindex,nofollow with no structured data and no frame', async () => {

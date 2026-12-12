@@ -115,15 +115,11 @@ import {
   prerenderStyle,
   renderPrerenderPage,
   renderPrerenderPost,
-  renderTimelineFrame,
-  renderTimelineRows,
   replaceNoscript,
   timelineRows,
   shellRemovesFirstFrame,
   avatarUrl,
-  TIMELINE_STYLE,
 } from '../services/webshell/prerender';
-import { keptAnonymousFirstPage } from '../mtn/controllers/feed.controller';
 import { pinnedPostFor } from '../controllers/feed.controller';
 import {
   accountContent,
@@ -171,12 +167,10 @@ import {
 import {
   BLOOM_DOCUMENT_CONTENT_TYPE,
   BLOOM_DOCUMENT_HEADER,
-  BLOOM_FIRST_FRAME_HEADER,
   authorizeInlineScripts,
   getProfilePalettes,
   getShell,
   inlineScriptHashes,
-  showsFirstFrame,
   wantsDocumentParts,
 } from '../services/webshell/webShellDocument';
 import {
@@ -418,8 +412,6 @@ function plainAccountFrame(
         posts,
       }),
     ),
-    // The plain page is not the app's profile (a banner, a masthead, tabs): never shown over the app.
-    shownTo: null,
     lang: dominantLanguage(posts),
   };
 }
@@ -794,13 +786,6 @@ interface FirstFrame {
    * eagerly and first (`media-first-paint.ts`).
    */
   lcpImage?: string;
-  /**
-   * Who a Bloom page shows this frame to while its app loads (Bloom's `firstFrame`, `serveDocumentParts`): every reader
-   * (`public`, the default: a post, a profile, a hashtag, the same screen the app then draws), or none (`null`: a page
-   * whose frame is not the app's screen, as the homepage's landing is not its timeline), which keeps it for readers
-   * without JavaScript and crawlers only.
-   */
-  shownTo?: 'public' | 'signed-out' | null;
 }
 
 /** The card with the frame's language and largest picture when it says none of its own. */
@@ -865,8 +850,8 @@ async function serveShell(
  * to merge into the shell of its own release. The status, `Cache-Control` and
  * every header the route set are the page's own. Nothing here reads the shell:
  * the first frame goes on every success that has one (its style hides it from
- * a browser that runs scripts, as in the HTML document, unless the page shows it: `X-Bloom-First-Frame: shown`
- * and the frame's `shownTo`; no inline script), the font is the
+ * a browser that runs scripts, as in the HTML document, always: a reader sees the app itself, never this frame;
+ * no inline script), the font is the
  * system's, and the CSP of the merged page is the Worker's, not this one's.
  */
 function serveDocumentParts(
@@ -878,23 +863,14 @@ function serveDocumentParts(
   layer: FirstFrame | null,
 ): void {
   const frame = status === 200 ? layer : null;
-  // A Bloom page that shows the first frame (`X-Bloom-First-Frame: shown`) gets it named for its readers and not hidden:
-  // it is read from the first paint and the app takes its place once it has drawn the same screen.
-  const shownTo =
-    frame && showsFirstFrame(res.req)
-      ? frame.shownTo === undefined
-        ? 'public'
-        : frame.shownTo
-      : null;
   res.status(status);
   res.setHeader('Content-Type', BLOOM_DOCUMENT_CONTENT_TYPE);
   res.setHeader('Cache-Control', status === 200 ? cacheControl : 'no-store');
   res.vary(BLOOM_DOCUMENT_HEADER);
-  res.vary(BLOOM_FIRST_FRAME_HEADER);
   const head =
     HEAD_HINTS +
     lcpPreloadHtml(og) +
-    (frame ? (shownTo ? '' : prerenderHideHtml()) + prerenderStyle(undefined, frame.css) : '') +
+    (frame ? prerenderHideHtml() + prerenderStyle(undefined, frame.css) : '') +
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '') +
     (og ? buildDocumentHeadHtml(og) : '');
   const noscript = status === 200 ? layer?.noscript : undefined;
@@ -903,7 +879,6 @@ function serveDocumentParts(
       document: 'page',
       head,
       body: frame?.html ?? '',
-      ...(shownTo ? { firstFrame: shownTo } : {}),
       ...(noscript ? { noscript } : {}),
       ...(og?.lang ? { lang: og.lang } : {}),
     }),
@@ -983,49 +958,15 @@ function serveStaticPage(
 /** The popular hashtags the homepage links; explore links all of them. */
 const HOME_HASHTAG_COUNT = 12;
 
-/** The posts the homepage's timeline frame draws: what fills a phone's window, and a little more. */
-const HOME_TIMELINE_ROWS = 6;
-/** The page the app's Home asks For You for (`PROFILE_FEED_PAGE`, ProfileFeed.bloom): the same kept page. */
-const HOME_FEED_PAGE = 20;
-
-/**
- * The homepage's content: what Mention is, where to go, and the app. A Bloom page that shows its first frame gets the app's Home
- * instead, for readers who are not signed in (whose Home it is): the For You page a signed-out reader is answered with right now
- * (`keptAnonymousFirstPage`, the same posts the app's Home then reads), drawn as its timeline. With none kept, the landing, never
- * shown over the app.
- */
-async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
+/** The homepage's content: what Mention is, where to go, and the app. For crawlers and readers without JavaScript only. */
+async function homeFrame(og: OgData): Promise<FirstFrame> {
   const content = homeContent({
     title: og.title,
     description: og.description,
     // From the last sitemap build; none before one. Never a request-time read.
     hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
   });
-  if (showsFirstFrame(req)) {
-    const page = await keptAnonymousFirstPage('for_you', HOME_FEED_PAGE, req);
-    const items = ((page as { items?: unknown[] } | null)?.items ?? []) as HydratedPost[];
-    // The rows the app draws as the frame does, up to the first it draws in another shape: every row is where the app's is.
-    const posts = timelineRows(
-      items.flatMap((post) => prerenderListPost(post) ?? []),
-      HOME_TIMELINE_ROWS,
-    );
-    if (posts.length) {
-      const first = posts[0]?.media;
-      return {
-        html: renderTimelineFrame(renderTimelineRows(posts), 'For You'),
-        css: TIMELINE_STYLE,
-        noscript: content,
-        shownTo: 'signed-out',
-        ...(first ? { lcpImage: first.url } : {}),
-      };
-    }
-  }
-  // The homepage's landing is not the app's home (its timeline): never shown over the app.
-  return {
-    html: renderPrerenderPage(content, { landing: true }),
-    noscript: content,
-    shownTo: null,
-  };
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
 /** Explore's content: the newest indexed posts and the hashtags in use. */
@@ -1044,7 +985,6 @@ async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
   return {
     html: renderPrerenderPage(content, { landing: true }),
     noscript: content,
-    shownTo: null,
   };
 }
 
@@ -1527,8 +1467,6 @@ router.get(
                 hashtagContent({ tag, posts: list.posts, related: list.related }),
                 { landing: true },
               ),
-              // A heading and a list, not the app's hashtag screen: never shown over the app.
-              shownTo: null,
               lang: dominantLanguage(list.posts),
             }
           : null,
@@ -2078,8 +2016,6 @@ router.get(
       }
       await serveShell(res, page.og, 200, undefined, ENTITY_PREVIEW_CACHE, {
         ...starterPackFrame(page),
-        // A plain page, not the app's starter pack screen: never shown over the app.
-        shownTo: null,
       });
     } catch (error) {
       logger.warn('[webShell] Starter pack page resolution failed', {
