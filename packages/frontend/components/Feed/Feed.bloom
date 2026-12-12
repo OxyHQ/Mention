@@ -109,9 +109,11 @@ public struct Feed: View {
 
   /// The feed back in sight (its screen in front again, its tab chosen again): nothing while what it holds is fresh (a minute); once stale,
   /// its head read quietly behind the posts, and what is newer than them offered by the "N new posts" pill, never put in the list under
-  /// the reader. A feed with nothing held is its first read's (`.task(id: feedKey)`).
+  /// the reader. A feed holding no posts (its answer empty or failed) reads its first page again (`readAgainIfEmpty`).
   func revalidate() async {
-    if model.reading || model.pageRows.isEmpty || !AppLifecycle.isForeground { return }
+    if model.reading || !AppLifecycle.isForeground { return }
+    if await model.readAgainIfEmpty(read) { return }
+    if model.pageRows.isEmpty { return }
     if model.fresh(now: Date.now.millisecondsSince1970) { return }
     model.headRead()
     guard let head = try? await read(none) else { return }

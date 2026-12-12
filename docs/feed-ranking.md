@@ -504,6 +504,15 @@ them. Three modules, no fourth copy of any predicate:
   `services/feed/viewerFollowGraph.ts` owns the Oxy ∪ federated follow union both
   feeds and `exclude-following` mutes read.
 
+- **A profile's own tabs** (`author|<id>|<filter>`, a lane's `lane|<id>`;
+  `isProfileTabFeed` in the feed controller) follow X's rule: the viewer's
+  muted accounts, muted words and muted lanes thin timelines, search and
+  notifications, never a profile the viewer opened, so they are not applied
+  there. A block still removes the blocked account's posts (its profile
+  answers the block itself). A signed-in adult is sent the tab's sensitive
+  posts flagged, for the app's cover, whatever their opt-in; signed out and
+  for a protected minor (`feedProfile: 'protected'`) they stay withheld.
+
 Surface behaviour: search excludes sensitive at the QUERY level and drops
 muted posts after hydration (cursor is taken from the UNFILTERED page
 window, so a short page never skips a result). Notifications withhold the

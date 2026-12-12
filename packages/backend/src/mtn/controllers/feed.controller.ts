@@ -63,7 +63,7 @@ import {
 import { FeedResponseBuilder } from '../../utils/FeedResponseBuilder';
 import { queryString } from '../../utils/queryParams';
 import { VIDEO_FEED_ORIENTATIONS } from '../../utils/feedQueryBuilder';
-import { UserPrivacyManager } from '../UserPrivacyManager';
+import { type PrivacyState, UserPrivacyManager } from '../UserPrivacyManager';
 import { trackFeedInteractions } from '../feed/FeedInteractionTracker';
 import { parseFeedInteractionBatch } from '../feed/interactionTelemetry';
 import { federatedProfileSync } from '../../connectors/federatedProfileSync';
@@ -142,6 +142,27 @@ function excludeAuthorsFromResponse(
 
   response.slices = dropSliceItems(response.slices, isExcluded);
   syncFlattenedItemsWithSlices(response);
+}
+
+/**
+ * A profile's own tabs (`author|<id>|<filter>`, and a lane's tab `lane|<id>`): a list the viewer opened on purpose.
+ *
+ * X's rule: the viewer's mutes and muted words thin what is pushed at them (timelines, search, notifications), never a profile they open,
+ * so an account they muted, or whose posts carry a muted word, shows its posts on its own profile. A block still removes the blocked
+ * account's posts (its profile answers the block itself), and a sensitive post is sent with its flag for the app to draw behind its cover
+ * (signed out and for a protected minor it stays withheld).
+ */
+export function isProfileTabFeed(descriptor: FeedDescriptor): boolean {
+  const { source } = parseFeedDescriptor(descriptor);
+  return source === 'author' || source === 'lane';
+}
+
+/** The authors whose posts a page leaves out for this viewer: on a profile's tab the ones they blocked, elsewhere those and the ones they muted. */
+export function excludedAuthorsFor(
+  descriptor: FeedDescriptor,
+  privacyState: Pick<PrivacyState, 'blockedUserIds' | 'excludedUserIds'>,
+): ReadonlySet<string> {
+  return isProfileTabFeed(descriptor) ? privacyState.blockedUserIds : privacyState.excludedUserIds;
 }
 
 /** Hard cap on the mutual-id set threaded into the Mutuals feed context. */
@@ -552,6 +573,7 @@ class MtnFeedController {
       // blocks it throws, because a feed served without them could show a
       // blocked author.
       const feedSource = parseFeedDescriptor(descriptor).source;
+      const profileTab = isProfileTabFeed(descriptor);
       const requestedSort = queryString(req.query.sort);
       if (
         feedSource === 'following' &&
@@ -586,7 +608,8 @@ class MtnFeedController {
       // (awaited) below if the built page actually has slices. `loadMuteWords`
       // never rejects (soft-fails to `[]`), so leaving it un-awaited on a blank page
       // cannot surface an unhandled rejection.
-      const muteWordsPromise = loadMuteWords(currentUserId);
+      // A profile's tab never applies them (`isProfileTabFeed`), so it reads none.
+      const muteWordsPromise = profileTab ? Promise.resolve([]) : loadMuteWords(currentUserId);
 
       // The viewer's accepted OUTBOUND federated follows, read ONCE and handed to
       // both consumers as the same pending read: the feed context merges it into
@@ -620,7 +643,7 @@ class MtnFeedController {
           activitySubscriptions: feedSource === 'for_you',
           // Profile tabs use chronological or stored relationship order and
           // never source posts from subscribed lists or learned behavior.
-          personalization: feedSource !== 'author',
+          personalization: !profileTab,
         },
       );
       const definitionRead = (async () => {
@@ -668,6 +691,8 @@ class MtnFeedController {
       ]);
       const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
+      // A lane the viewer muted is a mute too: it thins their timelines, never the publisher's profile (`isProfileTabFeed`).
+      if (profileTab) context.mutedLaneIds = [];
       context.allowsPaidPromotion = allowsPaidPromotion(ageBandOf(req.user));
       context.rendersBoostAmount = queryString(req.query[BOOST_AMOUNT_PARAM]) === '1';
       context.privacyOxyClient = requestOxyClient;
@@ -679,7 +704,7 @@ class MtnFeedController {
       // the follow graph `loadViewerFeedContext` threads; see `viewerPrivacy` on
       // `HydrationOptions` for why this keeps the fail-closed contract.
       if (privacyState) {
-        context.excludedAuthorIds = [...privacyState.excludedUserIds];
+        context.excludedAuthorIds = [...excludedAuthorsFor(descriptor, privacyState)];
         context.activitySubscribedAuthorIds = eligibleActivitySubscriptionAuthors(
           context.activitySubscribedAuthorIds,
           context.userBehavior,
@@ -778,9 +803,12 @@ class MtnFeedController {
       // a page those rules empty is not an author nobody has imported yet.
       const foundPosts = response.items.length;
 
-      // Filter out posts from blocked/muted users
-      if (privacyState && privacyState.excludedUserIds.size > 0) {
-        excludeAuthorsFromResponse(response, privacyState.excludedUserIds);
+      // Filter out posts from blocked/muted users (on a profile's tab, blocked only: `isProfileTabFeed`).
+      const excludedAuthors = privacyState
+        ? excludedAuthorsFor(descriptor, privacyState)
+        : undefined;
+      if (excludedAuthors && excludedAuthors.size > 0) {
+        excludeAuthorsFromResponse(response, excludedAuthors);
       }
 
       // The viewer's own sensitive-content opt-in, already resolved this request
@@ -788,7 +816,10 @@ class MtnFeedController {
       // `userSettings.privacy.showSensitiveContent`). `undefined` for any
       // viewer/request path that never loaded it, and `!undefined` is `true`, so
       // a missing preference fails CLOSED (sensitive content hidden).
-      const hideSensitive = !context.showSensitiveContent;
+      // A profile's tab sends a signed-in adult its sensitive posts flagged, for the app's cover; signed out and for a protected minor they
+      // stay withheld.
+      const coversSensitive = profileTab && !!currentUserId && feedProfile !== 'protected';
+      const hideSensitive = !context.showSensitiveContent && !coversSensitive;
       // A flat page (saved, likes, feedgen, the popular fallback) has no slices
       // for the tuners to see, so its gate is applied to the items themselves.
       if (hideSensitive && response.slices.length === 0) {

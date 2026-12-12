@@ -313,11 +313,16 @@ describe('MtnFeedController.getFeed → the viewer’s own posts', () => {
     ];
   }
 
-  async function idsFor(me: string, response: unknown): Promise<string[]> {
+  // On a timeline: a profile's tab sends a signed-in adult every sensitive post flagged (profileTabFeedRules.test.ts).
+  async function idsFor(
+    me: string,
+    response: unknown,
+    descriptor = 'following',
+  ): Promise<string[]> {
     engineRun.mockResolvedValueOnce(response);
     const req = {
       accessToken: 'test-viewer-session',
-      query: { descriptor: `author|${me}` },
+      query: { descriptor },
       user: { id: me },
     } as never;
     const res = makeRes();
@@ -340,11 +345,15 @@ describe('MtnFeedController.getFeed → the viewer’s own posts', () => {
     ]);
   });
 
-  it('keeps them on a flat page, such as their likes', async () => {
+  it('keeps them on a flat page, such as their bookmarks', async () => {
     const me = viewer('own-flat');
 
     expect(
-      await idsFor(me, { slices: [], items: ownAndTheirs(me), hasMore: false, totalCount: 4 }),
+      await idsFor(
+        me,
+        { slices: [], items: ownAndTheirs(me), hasMore: false, totalCount: 4 },
+        'saved',
+      ),
     ).toEqual(['my-sensitive', 'my-boost', 'my-quote']);
   });
 });

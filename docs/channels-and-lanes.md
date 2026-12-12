@@ -21,7 +21,8 @@ replies and federation are untouched. The lane is a lens, not a destination.
   `FeedEngine.gatherPool` **and** `runPopularFallback` — the second bypasses
   the first. Scope is FEEDS only, deliberately narrower than muted words: a
   lane mute is a timeline preference, not a safety rule, so search and post
-  detail still return the post.
+  detail still return the post, and so do the publisher's profile tabs
+  (`author|…`, `lane|…`), which no mute thins.
 - Descriptor `lane|<laneId>`, ONE param — the lane knows its own publisher.
   `laneSource` gates on publisher visibility **and** on
   `displayMode === 'tab'`; drop either and the descriptor becomes a back door
