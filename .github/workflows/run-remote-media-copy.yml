@@ -63,6 +63,11 @@ on:
         required: true
         type: string
         default: '3000'
+      expiring_only:
+        description: 'Only posts with a signed, expiring URL (Threads, Instagram…): the urgent first pass'
+        required: true
+        type: boolean
+        default: false
       chain:
         description: 'Dispatch the next run with the cursor until a run reaches the end'
         required: true
@@ -192,6 +197,7 @@ jobs:
           AFTER: ${{ inputs.after }}
           CONCURRENCY: ${{ inputs.concurrency }}
           MAX_SECONDS: ${{ inputs.max_seconds }}
+          EXPIRING_ONLY: ${{ inputs.expiring_only }}
         run: |
           set -euo pipefail
           COPY_TASK_DEF=""
@@ -236,6 +242,10 @@ jobs:
             echo "::error::concurrency must be a whole number from 1 to 32 (got '$CONCURRENCY')."
             exit 1
           fi
+          case "$EXPIRING_ONLY" in
+            true|false) ;;
+            *) echo "::error::expiring_only must be true or false (got '$EXPIRING_ONLY')."; exit 1 ;;
+          esac
           if [[ ! "$MAX_SECONDS" =~ ^[0-9]{2,4}$ ]] || (( MAX_SECONDS < 60 || MAX_SECONDS > 3000 )); then
             echo "::error::max_seconds must be a whole number from 60 to 3000 (got '$MAX_SECONDS')."
             exit 1
@@ -280,6 +290,7 @@ jobs:
             --arg after "$AFTER" \
             --arg concurrency "$CONCURRENCY" \
             --arg seconds "$MAX_SECONDS" \
+            --arg expiring "$EXPIRING_ONLY" \
             '{containerOverrides:[{
                name: $name,
                command: (
@@ -287,6 +298,7 @@ jobs:
                   "bun","packages/backend/dist/src/scripts/copyRemotePostMedia.js"]
                  + (if $post != "" then ["--post", $post]
                     else ["--max-seconds", $seconds, "--concurrency", $concurrency]
+                      + (if $expiring == "true" then ["--expiring-only"] else [] end)
                       + (if $after != "" then ["--after", $after] else [] end) end)
                  + (if $apply == "true"
                     then ["--confirm=copyRemotePostMedia"]
@@ -382,9 +394,11 @@ jobs:
           AFTER: ${{ steps.run.outputs.resume_after }}
           CONCURRENCY: ${{ inputs.concurrency }}
           MAX_SECONDS: ${{ inputs.max_seconds }}
+          EXPIRING_ONLY: ${{ inputs.expiring_only }}
         run: |
           set -euo pipefail
           gh workflow run run-remote-media-copy.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f mode="$MODE" -f confirm_write="$CONFIRM_WRITE" -f after="$AFTER" \
-            -f concurrency="$CONCURRENCY" -f max_seconds="$MAX_SECONDS" -f chain=true
+            -f concurrency="$CONCURRENCY" -f max_seconds="$MAX_SECONDS" \
+            -f expiring_only="$EXPIRING_ONLY" -f chain=true
           echo "::notice::Dispatched the next run of the chain."
