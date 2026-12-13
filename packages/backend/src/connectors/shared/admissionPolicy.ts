@@ -20,6 +20,8 @@
  * every decision is counted and nothing changes) or `enforce`.
  */
 
+import { MtnConfig } from '@mention/shared-types';
+import { countLetters, ownText } from '../../services/quality/postShape';
 import { config } from '../../config';
 import { distinctRemoteActorUris, type FollowStatus } from '../../db/federation/followRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
@@ -96,6 +98,7 @@ export type AdmissionRule =
   | 'discovery_screen'
   /** Past the posts one account gets per automatic read. */
   | 'probation_cap'
+  | 'repeated_body'
   /** The judge's first reason. */
   | JunkReason;
 
@@ -214,6 +217,26 @@ function readCandidate(candidate: AdmissionCandidate): QualityPost | undefined {
   }
 }
 
+// Only compare complete standalone text. Keep links, mentions, numbers and case in
+// the key so a new destination, recipient or score makes a different post.
+function comparableBody(post: QualityPost | undefined): string | undefined {
+  if (
+    !post ||
+    post.structured ||
+    post.hasImage ||
+    post.hasVideo ||
+    post.title ||
+    post.hasOtherContent !== false
+  )
+    return;
+  const body = post.body.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  if (
+    countLetters(ownText(body)) >=
+    MtnConfig.feed.recommendationQuality.pageVariety.nearDuplicate.minExactLetters
+  )
+    return body;
+}
+
 /**
  * Decide over the posts of one read, in the order read, count every new one, and
  * return those to write: all of them unless the policy is `enforce`.
@@ -237,16 +260,33 @@ export function admitImports<T extends AdmissionCandidate>(
   const { road, origin, unrequested, alreadyRead = 0, storedHistories } = context;
 
   const judged = candidates.filter((candidate) => unrequested.has(candidate.authorUri));
+  const inputs = judged.map((candidate) => ({
+    authorKey: candidate.authorUri,
+    isReply: candidate.isReply,
+    post: readCandidate(candidate),
+  }));
   const verdicts = judgeImports(
-    judged.map((candidate) => ({
-      authorKey: candidate.authorUri,
-      isReply: candidate.isReply,
-      post: readCandidate(candidate),
-    })),
+    inputs,
     consultsStoredNotes(origin) ? storedHistories : undefined,
     (index) => !judged[index].stored,
   );
-  const verdictOf = new Map(judged.map((candidate, index) => [candidate, verdicts[index]]));
+  const seen = new Map<string, Set<string>>();
+  const verdictOf = new Map(
+    judged.map((candidate, index) => {
+      const body =
+        origin === 'discovery_backfill' && !candidate.isReply
+          ? comparableBody(inputs[index].post)
+          : undefined;
+      // The local copy wins even when it came later in this batch.
+      if (body && candidate.stored) remember(candidate.authorUri, body);
+      return [candidate, { verdict: verdicts[index], body }] as const;
+    }),
+  );
+  function remember(author: string, body: string) {
+    const bodies = seen.get(author) ?? new Set<string>();
+    bodies.add(body);
+    seen.set(author, bodies);
+  }
   const readOf = new Map<string, number>();
 
   const admitted = candidates.filter((candidate) => {
@@ -263,9 +303,15 @@ export function admitImports<T extends AdmissionCandidate>(
       rule = 'probation_cap';
       drop = true;
     } else {
-      const verdict = verdictOf.get(candidate);
+      const { verdict, body } = verdictOf.get(candidate) ?? {};
       rule = verdict ? (verdict.reasons[0] ?? 'passed') : 'unreadable';
       drop = verdict?.verdict === 'junk';
+      if (!drop && body) {
+        if (seen.get(candidate.authorUri)?.has(body)) {
+          rule = 'repeated_body';
+          drop = true;
+        } else remember(candidate.authorUri, body);
+      }
     }
     countImportAdmission(road, origin, rule, drop ? 'drop' : 'admit');
     return !drop;
