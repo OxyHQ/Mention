@@ -754,8 +754,33 @@ interface FilmPlan {
   changes: FilmFieldChange[];
   /** Files named for the film that its post's media does not list yet (so Oxy knows Mention uses them). */
   newMedia: MediaItem[];
+  /**
+   * Files its post's media lists with no size, now known (Oxy measures a small image after it is stored, so a
+   * run can record it before its size exists): their width and height. A logo with no size is drawn in a
+   * guessed shape, too small or distorted.
+   */
+  sizedMedia: MediaItem[];
   /** The post's content, which the new media are added to. */
   content: PostContent | null;
+}
+
+/**
+ * The files `named` for a film that its post's media lists without a size and whose size is now known:
+ * once each, with their width and height.
+ */
+export function mediaToSize(
+  listed: readonly MediaItem[],
+  named: readonly MediaItem[],
+): MediaItem[] {
+  const unsized = new Set(
+    listed.filter((media) => !media.width || !media.height).map((media) => media.id),
+  );
+  return named.filter(
+    (media, index) =>
+      unsized.has(media.id) &&
+      Boolean(media.width && media.height) &&
+      named.findIndex((other) => other.id === media.id) === index,
+  );
 }
 
 /** A plan's line, plain (one per change), for the workflow's output. */
@@ -784,7 +809,7 @@ async function planFilm(
   };
   const changes = filmChanges(wanted, stored, scope);
   if (!inScope(scope, 'art'))
-    return { postId: stored.postId, changes, newMedia: [], content: null };
+    return { postId: stored.postId, changes, newMedia: [], sizedMedia: [], content: null };
   const record = await loadPostRecord(stored.postId);
   if (!record) throw new Error(`film post ${stored.postId} is gone`);
   const item = (file: FilmFile, type: 'image' | 'video'): MediaItem => ({
@@ -805,7 +830,8 @@ async function planFilm(
     (media, index) =>
       !listed.has(media.id) && named.findIndex((other) => other.id === media.id) === index,
   );
-  return { postId: stored.postId, changes, newMedia, content: record.content };
+  const sizedMedia = mediaToSize(record.content.media ?? [], named);
+  return { postId: stored.postId, changes, newMedia, sizedMedia, content: record.content };
 }
 
 /**
@@ -835,12 +861,15 @@ function planLines(plan: FilmPlan): string[] {
   return [
     ...plan.changes.flatMap(describeChange),
     ...plan.newMedia.map((media) => `art.postMedia +${media.id} (${media.type})`),
+    ...plan.sizedMedia.map(
+      (media) => `art.postMedia ~${media.id} (${media.width}x${media.height})`,
+    ),
   ];
 }
 
 /** Writes a plan: only the fields that differ and the files missing from the post, in one transaction. */
 async function applyPlan(plan: FilmPlan): Promise<void> {
-  if (!plan.changes.length && !plan.newMedia.length) return;
+  if (!plan.changes.length && !plan.newMedia.length && !plan.sizedMedia.length) return;
   await getDb().transaction(async (tx) => {
     if (plan.changes.length) {
       await tx
@@ -853,8 +882,15 @@ async function applyPlan(plan: FilmPlan): Promise<void> {
         })
         .where(eq(postFilms.postId, plan.postId));
     }
-    if (plan.newMedia.length && plan.content) {
-      const media = [...(plan.content.media ?? []), ...plan.newMedia];
+    if ((plan.newMedia.length || plan.sizedMedia.length) && plan.content) {
+      const sizes = new Map(plan.sizedMedia.map((media) => [media.id, media]));
+      const media = [
+        ...(plan.content.media ?? []).map((item) => {
+          const sized = sizes.get(item.id);
+          return sized ? { ...item, width: sized.width, height: sized.height } : item;
+        }),
+        ...plan.newMedia,
+      ];
       await replacePostContent(plan.postId, { ...plan.content, media }, [], tx);
     }
   });
