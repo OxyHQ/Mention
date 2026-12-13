@@ -392,7 +392,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     director: 'Jason Schmitt',
     genres: ['documentary'],
     licenseId: 'CC-BY-4.0',
-    attribution: `Paywall: The Business of Scholarship (2018), produced and directed by Jason Schmitt. Licensed under CC BY 4.0. Title logo recolored from the original by Mention. ${RE_ENCODED}`,
+    attribution: `Paywall: The Business of Scholarship (2018), produced and directed by Jason Schmitt. Licensed under CC BY 4.0. Title logo recolored by Mention, outer frame removed from the original logo. ${RE_ENCODED}`,
     rights: {
       sourceUrl: 'https://archive.org/details/PaywallTheBusinessOfScholarshipFinalMovieMastered',
       licensor: 'Jason Schmitt',
@@ -720,7 +720,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation'],
     licenseId: 'CC-BY-4.0',
     ageRating: '13',
-    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. $RE_ENCODED`,
+    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. ${RE_ENCODED}`,
     rights: {
       sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
       licensor: 'Netflix',
