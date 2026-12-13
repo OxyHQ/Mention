@@ -362,7 +362,8 @@ export const globalDiscoverySource: SourceModule = {
   id: 'globalDiscovery',
   kind: 'source',
   userComposable: true,
-  gather: async (ctx, _params, cap) => gatherGlobalLane(publicDiscoveryParams(ctx, cap)),
+  gather: async (ctx, params, cap) =>
+    gatherGlobalLane(publicDiscoveryParams(ctx, cap), params?.engagedOnly === true),
 };
 
 /** Bell subscribers explicitly chose these authors; access remains public-only. */

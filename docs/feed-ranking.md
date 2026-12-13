@@ -18,17 +18,17 @@ mixing scores and cursors from separate requests.
 | For You, signed out  | Recent public roots and recent high-engagement roots in readable languages                                   | Engagement and recency, then a wider popular fallback |
 | For You, signed in   | The same two public sources plus follows, subscriptions, lists, affinity, social activity, topics and region | Personalized ranking with room for trusted sources    |
 | Following            | Followed authors, subscribed lists and followed communities                                                  | Chronological by default, with optional relevance     |
-| Trending             | Popular public roots from the wider engagement scan                                                          | Engagement and recency                                |
+| Trending             | Popular public roots plus recent public roots with engagement                                                | Engagement and recency                                |
 | Discover             | Public originals outside the follow graph                                                                    | SQL score including recency decay and relevance       |
-| Mutuals              | Authors who follow the reader back                                                                           | Chronological                                         |
+| Mutuals              | Authors who follow the reader back                                                                           | Recent first, with author spacing inside each page    |
 | Popular with Friends | Posts with engagement by followed accounts                                                                   | Distinct social engagement and recency                |
-| Friends of Friends   | Second-degree accounts outside direct follows                                                                | Chronological                                         |
+| Friends of Friends   | Second-degree accounts outside direct follows                                                                | Recent first, with author spacing inside each page    |
 
 The stored definition of a custom feed can reference modules exposed by the
 registry. The server validates that choice and supplies the execution profile.
 `trending` and `globalDiscovery` can run with only public inputs. The former
-is the recent candidate source. The preset named Trending uses `popular`,
-which can widen its time window. A chronological custom feed passes its time
+is the recent candidate source. The preset named Trending combines `popular`,
+which can widen its time window, with `globalDiscovery` restricted to roots that already have engagement. A chronological custom feed passes its time
 and ID boundary to both public modules. Ranked sessions instead track source
 progress and pending candidates independently.
 
@@ -53,8 +53,17 @@ further topics. Older posts keep their classifications until they are processed 
 
 For signed-in readers, `GET /recommendations?topic=<slug>` uses the existing 30-day projection of public, published,
 original posts. It considers at most 2,000 recent matching rows and requires evidence on at least two UTC dates. A burst
-within a single day contributes once. The result passes through the usual account visibility, exclusion and ranking
-checks. An empty result leaves the grid without extra profiles. No permanent author category, contact list or per-viewer
+within a single day contributes once. Concurrent requests for one topic can share the in-flight public aggregate.
+Each request applies its own visibility and exclusion checks before scoring.
+
+For the eligible shortlist, one indexed batch reads up to 1,000 characters from each imported public biography.
+Matching subject and occupation terms give a bounded lift before the Oxy ranking call. Mention then orders the
+eligible profiles Oxy returned, using the public description for profiles without a previous match. A match counts
+once. A title like CEO or professor is weak evidence, and no title proves identity or replaces repeated coverage.
+For example, the same writer can qualify independently for journalism, technology and science. The profile rules
+currently cover English and Spanish. Delegated connections without a foreground viewer cannot request the personalized
+ranking. They receive a 403 before any ranking work.
+An empty result leaves the grid without extra profiles. No permanent author category, contact list or per-viewer
 copy of the evidence is stored.
 
 Automatic discovery also checks for repeated standalone prose within one import batch per author. This uses the
@@ -295,9 +304,14 @@ limits. It stores one page of IDs, preserves whole threads and leaves unserved
 reactions available for later pages. Chronological feeds, explicit custom feeds
 and stateless continuations keep their own ordering.
 
-**Page variety** applies to signed-out pages, popular-fallback pages, and every
-page of Explore and Trending
-(`packages/backend/src/mtn/feed/recommendation/pageVariety.ts`):
+**Page variety** applies to signed-out pages, popular-fallback pages, Explore and Trending.
+Personalized Home and Popular with Friends also apply it in ranked sessions when the reader allows diversity.
+The reader's chosen authors are exempt from the caps. The engine considers up to 16 adjacent slices to break
+runs of authors, topics, replies and networks. It remembers the last four mix keys in the ranked session, without
+storing post text. Following uses this ordering only in relevance mode. Mutuals and Friends of Friends spread
+authors inside the existing chronological page, preserving its watermark, thread boundaries and membership.
+
+The selection rules live in [pageVariety.ts](../packages/backend/src/mtn/feed/recommendation/pageVariety.ts).
 
 - near-identical text from different authors appears once per page (identical
   text of 25 letters or more, or 60% shared five-word shingles);
@@ -306,6 +320,8 @@ page of Explore and Trending
   which admits nine posts of one account, and the popular fallback had no cap);
 - one trending story (`storyIndex` over `trendTerms`) holds at most 3, and one
   primary topic at most a quarter of the page.
+- On mixed ranked pages one network is limited to 60% rounded up, with a minimum allowance of three.
+  The coarse groups are native, Bluesky, X and other federated posts. This uses transport metadata only.
 
 A post over a cap is deferred and fills the page only if it would otherwise be
 short. A ranked session keeps it pending and drops a collapsed copy; the popular

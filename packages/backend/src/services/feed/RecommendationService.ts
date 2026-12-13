@@ -15,6 +15,7 @@
  * re-resolve users. It only enforces the exclusion set and caching.
  */
 
+import { rankTopicProfiles } from './topicProfiles';
 import { isRecord } from '@mention/shared-types';
 import { resolvePageLimit } from '@oxy.so/utils/paging';
 import { getRedisClient } from '../../utils/redis';
@@ -373,7 +374,6 @@ export class RecommendationService {
         })
       : undefined;
     if (authors?.length === 0) return toOffsetPage([], 0, limit, 0);
-    const topicAuthors = authors && new Set(authors.map((author) => author.userId));
     const boosts = authors
       ? buildBoostsFromCandidates(authors)
       : await this.resolveBoosts(viewerId, options);
@@ -393,13 +393,8 @@ export class RecommendationService {
       // Defend against an upstream ranking regression/race that returns an id
       // it was explicitly asked to exclude.
       const result = filterExcludedProfiles(
-        topicAuthors
-          ? toOffsetPage(
-              profiles.filter((p) => topicAuthors.has(p.id)).slice(0, limit),
-              0,
-              limit,
-              0,
-            )
+        authors && input.topic
+          ? toOffsetPage(rankTopicProfiles(profiles, authors, input.topic, limit), 0, limit, 0)
           : toOffsetPage(profiles, rawCount, limit, offset),
         excludeIds,
       );

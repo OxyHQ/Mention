@@ -52,6 +52,8 @@
 
 import { MtnConfig, isVideoSurface } from '@mention/shared-types';
 import { and, arrayOverlaps, desc, eq, gte, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { profileEvidence } from './topicProfiles';
+import { federatedActors } from '../../db/schema/federation';
 import { getDb } from '../../db/postgres';
 import { entityFollows, likes } from '../../db/schema/engagement';
 import { userSettings } from '../../db/schema/userProfile';
@@ -170,6 +172,63 @@ interface AuthorAccumulator {
 }
 
 export class ContentAffinityService {
+  // Share only the public evidence while the same topic is being scanned.
+  // The caller copies it before applying any viewer-specific rules.
+  private readonly inFlightTopics = new Map<string, Promise<Map<string, AuthorAccumulator>>>();
+
+  private recurringAuthors(topic: string, since: Date) {
+    const active = this.inFlightTopics.get(topic);
+    if (active) return active;
+    const pending = this.computeTopicAffinity(
+      undefined,
+      since,
+      [{ topic, weight: 1 }],
+      true,
+    ).finally(() => this.inFlightTopics.delete(topic));
+    this.inFlightTopics.set(topic, pending);
+    return pending;
+  }
+
+  /** One indexed read over the shortlist, never a scan of all remote profiles.
+   * Give specialists a chance before truncating to the list sent to Oxy. */
+  private async weighRemoteProfiles(topic: string, authors: Map<string, AuthorAccumulator>) {
+    if (!authors.size) return;
+    try {
+      const rows = await getDb()
+        .selectDistinctOn([federatedActors.oxyUserId], {
+          id: federatedActors.oxyUserId,
+          bio: sql<string>`left(${federatedActors.summary}, 1000)`,
+        })
+        .from(federatedActors)
+        .where(
+          and(
+            inArray(federatedActors.oxyUserId, [...authors.keys()]),
+            eq(federatedActors.suspended, false),
+            isNotNull(federatedActors.summary),
+          ),
+        )
+        .orderBy(
+          federatedActors.oxyUserId,
+          sql`${federatedActors.lastFetchedAt} desc nulls last`,
+          federatedActors.id,
+        );
+      for (const { id, bio } of rows) {
+        const author = id && authors.get(id);
+        if (!author) continue;
+        const relevance = profileEvidence(bio, topic);
+        if (relevance) {
+          author.weight += 0.5 * relevance;
+          author.reasons.add('profile');
+        }
+      }
+    } catch (error) {
+      logger.warn(
+        '[ContentAffinity] profile evidence unavailable, retaining topic evidence',
+        error,
+      );
+    }
+  }
+
   /**
    * Compute content-affinity candidate authors for a viewer. Always resolves;
    * any internal error degrades the offending signal to empty (and, in the worst
@@ -199,7 +258,7 @@ export class ContentAffinityService {
     const hiddenTopics = this.collectHiddenTopics(behavior);
     if (opts.topic && hiddenTopics.has(opts.topic)) return [];
     const signals = opts.topic
-      ? [this.computeTopicAffinity(viewerId, since, [{ topic: opts.topic, weight: 1 }], true)]
+      ? [this.recurringAuthors(opts.topic, since)]
       : [
           this.computeHashtagAffinity(viewerId, since),
           this.computeTopicAffinity(
@@ -243,7 +302,10 @@ export class ContentAffinityService {
     // Blend in a MODEST author-authority lift (follower count + reach), with a
     // popularity floor: content affinity stays the dominant signal, established
     // candidates get a small bounded boost, and small creators stay ~neutral.
-    await this.applyAuthorityBlend(merged);
+    // Oxy already ranks profiles for reach. Topic chips need subject evidence
+    // instead of another remote follower-count lookup.
+    if (opts.topic) await this.weighRemoteProfiles(opts.topic, merged);
+    else await this.applyAuthorityBlend(merged);
 
     const candidates: ContentCandidate[] = Array.from(merged.entries())
       .map(([userId, acc]) => ({
@@ -366,7 +428,7 @@ export class ContentAffinityService {
    * {@link computeHashtagAffinity} but driven by inferred interest.
    */
   private async computeTopicAffinity(
-    viewerId: string,
+    viewerId: string | undefined,
     since: Date,
     preferredTopics: Array<{ topic: string; weight: number }>,
     requireRecurring = false,

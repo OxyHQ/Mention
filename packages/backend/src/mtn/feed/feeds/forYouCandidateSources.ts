@@ -54,7 +54,19 @@ import { eligibleActivitySubscriptionAuthors } from '../../../services/notificat
  */
 
 import { MtnConfig, PostVisibility } from '@mention/shared-types';
-import { and, arrayOverlaps, desc, eq, exists, gte, inArray, lte, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  arrayOverlaps,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  inArray,
+  lte,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 import { getDb } from '../../../db/postgres';
 import {
   engagementRankSql,
@@ -696,12 +708,17 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
 }
 
 /** GLOBAL (DISCOVERY): recent public, small cap, sensitive excluded (SFW). */
-export async function gatherGlobalLane(params: PublicDiscoveryParams): Promise<CandidatePost[]> {
+export async function gatherGlobalLane(
+  params: PublicDiscoveryParams,
+  engagedOnly = false,
+): Promise<CandidatePost[]> {
   const conditions = buildBaseConditions(
     params.seenPostIds,
     recencyStart(params.rankingAsOf),
     params.candidateLimit === undefined ? undefined : params.rankingAsOf,
   );
+  // Trending's second lane looks for rising public roots, not every new post.
+  if (engagedOnly) conditions.push(gt(engagementRankSql(posts), 0));
   const boundary = await chronoCursorSql(params.chronologicalCursor);
   if (boundary) conditions.push(boundary);
   return runSource(

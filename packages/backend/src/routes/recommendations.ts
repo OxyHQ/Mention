@@ -68,6 +68,15 @@ function parseOffset(query: AuthRequest['query']): number {
 router.get('/', async (req: AuthRequest, res: Response) => {
   try {
     const viewerId = req.user?.id;
+    const foregroundRankingClient = createForegroundOxyProfileClient(req);
+    // Delegated connections cannot mint the personal foreground ranking proof.
+    // Avoid the graph and topic reads for a request that cannot be fulfilled.
+    if (viewerId && !foregroundRankingClient) {
+      return res.status(403).json({
+        code: 'SERVICE_DELEGATION_NOT_AUTHORIZED',
+        error: 'Personalized recommendations require a session in Mention.',
+      });
+    }
     const limit = queryInt(req.query.limit);
     const offset = parseOffset(req.query);
     const excludeTypes = parseExcludeTypes(req.query.excludeTypes);
@@ -82,7 +91,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     const result = await recommendationService.getRecommendations({
       viewerId,
       oxyClient: createScopedOxyClient(req),
-      foregroundRankingClient: createForegroundOxyProfileClient(req),
+      foregroundRankingClient,
       limit,
       offset,
       excludeTypes,
