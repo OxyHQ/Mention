@@ -43,8 +43,8 @@ export interface CatalogFilmDefinition {
   /** The 16:9 backdrop and the 2:3 poster, cut from these frames. */
   backdrop: FilmFrame;
   poster: FilmFrame;
-  /** The muted preview played on hover or focus: `seconds` from `at`. */
-  trailer: { at: number; seconds: number };
+  /** The muted preview played on hover or focus: `seconds` from `at`. None for a NoDerivatives film. */
+  trailer?: { at: number; seconds: number };
   /** Its subtitle tracks, one source per language (`scripts/seedCatalogFilms.ts` reads them). */
   subtitles?: FilmSubtitleDefinition[];
 }
@@ -448,5 +448,40 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 6 },
     poster: { at: 92, centerX: 0.25 },
     trailer: { at: 72, seconds: 15 },
+  },
+  {
+    slug: 'dreceres',
+    kind: 'movie',
+    title: 'Dreceres – La Revolució Integral',
+    synopsis: [
+      en(
+        'In a system in crisis, some people trace new paths. This documentary enters the lives of those who have decided to disconnect from capitalism and choose other ways of relating, living, consuming and using their time, told from within the Cooperativa Integral Catalana, a decentralised network of projects covering housing, work, food, health, education and energy.',
+      ),
+      es(
+        'En un sistema en crisis, hay personas que trazan caminos nuevos. Este documental se adentra en las vidas de quienes han decidido desconectarse del capitalismo y elegir otras formas de relacionarse, vivir, consumir y usar su tiempo, contadas desde la Cooperativa Integral Catalana, una red descentralizada de proyectos de vivienda, trabajo, alimentación, salud, educación y energía.',
+      ),
+    ],
+    year: 2014,
+    runtimeMinutes: 79,
+    director: 'Gloria Matamala & Irene C. Matamala',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-NC-ND-3.0',
+    nonMonetizedLock: true,
+    attribution:
+      'Dreceres – La Revolució Integral, de Gloria Matamala e Irene C. Matamala. Licencia CC BY-NC-ND 3.0',
+    rights: {
+      sourceUrl: 'https://archive.org/details/Dreceres',
+      licensor: 'Gloria Matamala & Irene C. Matamala',
+      notes:
+        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/Dreceres/Dreceres.m4v',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 4082 },
+    poster: { at: 4272, centerX: 0.45 },
   },
 ];

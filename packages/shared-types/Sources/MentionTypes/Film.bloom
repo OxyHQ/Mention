@@ -31,6 +31,8 @@ public struct CatalogFilmDetail: Codable {
     public var director: String
   /// Genre slugs.
     public var genres: [String]
+  /// `18`: adults only; its page plays nothing until the reader reveals it.
+    public var ageRating: String? = none
   /// 2:3, a frame of the film.
     public var poster: FilmImage? = none
   /// 16:9, a frame of the film.
@@ -93,6 +95,8 @@ public struct CatalogFilm: Codable {
     public var director: String
   /// Genre slugs.
     public var genres: [String]
+  /// `18`: adults only; its page plays nothing until the reader reveals it.
+    public var ageRating: String? = none
   /// 2:3, a frame of the film.
     public var poster: FilmImage? = none
   /// 16:9, a frame of the film.

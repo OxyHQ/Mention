@@ -11,7 +11,8 @@ import {
   synopsisIn,
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
-import { canMonetize, mayPublishFilm } from '../../../services/watch/filmLicense';
+import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
+import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt } from '../../../services/watch/filmSubtitles';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
@@ -135,6 +136,20 @@ describe('a film’s license', () => {
     expect(canMonetize(permitted, 'paid')).toBe(false);
     expect(canMonetize({ ...permitted, nonMonetizedLock: true }, 'ads')).toBe(false);
     expect(canMonetize({ ...rights, allowsCommercial: true }, 'paid')).toBe(true);
+  });
+
+  it('publishes every film of the catalog, and cuts nothing from a NoDerivatives one', () => {
+    for (const film of CATALOG_FILMS) {
+      const license = FILM_LICENSES[film.licenseId];
+      const rights = {
+        allowsCommercial: license.allowsCommercial,
+        permissionDocUrl: null,
+        permissionScope: [],
+        nonMonetizedLock: film.nonMonetizedLock ?? false,
+      };
+      expect(mayPublishFilm(rights)).toBe(true);
+      if (!license.allowsDerivatives) expect(film.trailer).toBeUndefined();
+    }
   });
 });
 

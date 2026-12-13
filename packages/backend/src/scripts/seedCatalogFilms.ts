@@ -92,6 +92,8 @@ interface Probe {
   width: number;
   height: number;
   durationSec: number;
+  /** The shape of a stored pixel (width / height); 1: square. */
+  pixelAspect: number;
 }
 
 async function probe(path: string): Promise<Probe> {
@@ -102,18 +104,63 @@ async function probe(path: string): Promise<Probe> {
       '-select_streams',
       'v:0',
       '-show_entries',
-      'stream=width,height:format=duration',
+      'stream=width,height,sample_aspect_ratio:format=duration',
       '-of',
       'json',
       path,
     ]),
-  ) as { streams?: { width?: number; height?: number }[]; format?: { duration?: string } };
+  ) as {
+    streams?: { width?: number; height?: number; sample_aspect_ratio?: string }[];
+    format?: { duration?: string };
+  };
   const stream = json.streams?.[0];
   const durationSec = Number(json.format?.duration);
   if (!stream?.width || !stream.height || !Number.isFinite(durationSec)) {
     throw new Error(`ffprobe could not read ${path}`);
   }
-  return { width: stream.width, height: stream.height, durationSec };
+  const [num, den] = (stream.sample_aspect_ratio ?? '').split(':').map(Number);
+  const pixelAspect = num && den ? num / den : 1;
+  return { width: stream.width, height: stream.height, durationSec, pixelAspect };
+}
+
+/**
+ * A source with non-square pixels (PAL DV's 720x576 at 64:45), re-encoded whole to square pixels at
+ * its own height (1024x576), so no transcoder or frame cut after it can squeeze the picture. Null
+ * when its pixels are square already (within the rounding a transcode leaves, under 1%).
+ */
+async function squarePixels(source: string, out: string, facts: Probe): Promise<string | null> {
+  if (Math.abs(facts.pixelAspect - 1) <= 0.01) return null;
+  const width = Math.round((facts.width * facts.pixelAspect) / 2) * 2;
+  await run('ffmpeg', [
+    '-nostdin',
+    '-loglevel',
+    'error',
+    '-i',
+    source,
+    '-map',
+    '0:v:0',
+    '-map',
+    '0:a:0?',
+    '-vf',
+    `scale=${width}:${facts.height},setsar=1`,
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-crf',
+    '22',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'copy',
+    '-map_chapters',
+    '-1',
+    '-movflags',
+    '+faststart',
+    '-y',
+    out,
+  ]);
+  return out;
 }
 
 /** The ffmpeg crop of a frame to `ratio` (width / height), centred on `centerX` (0–1). */
@@ -125,11 +172,14 @@ export function cropFilter(ratio: number, centerX = 0.5): string {
   return `crop=${w}:${h}:${x}:(ih-${h})/2`;
 }
 
-/** The film's artwork and preview, cut from its file into `dir`. */
+/** Frames scaled to the catalog's width, never above the film's own. */
+const scaleTo = (width: number) => `scale=min(${width}\\,iw):-2`;
+
+/** The film's artwork and preview, cut from its file into `dir`. A film with no `trailer` gets no preview. */
 async function cutArtwork(source: string, dir: string, film: CatalogFilmDefinition) {
   const backdrop = join(dir, `${film.slug}-backdrop.jpg`);
   const poster = join(dir, `${film.slug}-poster.jpg`);
-  const trailer = join(dir, `${film.slug}-preview.mp4`);
+  const trailer = film.trailer ? join(dir, `${film.slug}-preview.mp4`) : undefined;
   const frame = (at: number, filter: string, out: string) =>
     run('ffmpeg', [
       '-nostdin',
@@ -152,10 +202,11 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
     ]);
   await frame(
     film.backdrop.at,
-    `${cropFilter(16 / 9, film.backdrop.centerX)},scale=1920:-2`,
+    `${cropFilter(16 / 9, film.backdrop.centerX)},${scaleTo(1920)}`,
     backdrop,
   );
-  await frame(film.poster.at, `${cropFilter(2 / 3, film.poster.centerX)},scale=1000:-2`, poster);
+  await frame(film.poster.at, `${cropFilter(2 / 3, film.poster.centerX)},${scaleTo(1000)}`, poster);
+  if (!film.trailer || !trailer) return { backdrop, poster };
   // Muted (it plays on hover), H.264 so every browser and TV plays it, its start fast.
   await run('ffmpeg', [
     '-nostdin',
@@ -169,7 +220,7 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
     source,
     '-an',
     '-vf',
-    `${cropFilter(16 / 9)},scale=1280:-2`,
+    `${cropFilter(16 / 9)},${scaleTo(1280)}`,
     '-c:v',
     'libx264',
     '-preset',
@@ -399,33 +450,48 @@ async function createFilm(
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-`));
   try {
-    const source = join(dir, `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`);
-    const bytes = await download(film.download.url, source);
+    const original = join(
+      dir,
+      `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`,
+    );
+    const bytes = await download(film.download.url, original);
     logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
-    const facts = await probe(source);
+    const originalFacts = await probe(original);
+    const squared = await squarePixels(
+      original,
+      join(dir, `${film.slug}-square.mp4`),
+      originalFacts,
+    );
+    const source = squared ?? original;
+    const mime = squared ? 'video/mp4' : film.download.mime;
+    const facts = squared ? await probe(squared) : originalFacts;
     const art = await cutArtwork(source, dir, film);
     const [posterFacts, backdropFacts, trailerFacts] = await Promise.all([
       probe(art.poster).catch(() => undefined),
       probe(art.backdrop).catch(() => undefined),
-      probe(art.trailer),
+      art.trailer ? probe(art.trailer) : undefined,
     ]);
     // One upload at a time: the feature is gigabytes.
     const files: FilmFiles = {
       video: {
-        id: await store(accountId, source, film.download.mime, operatorId),
+        id: await store(accountId, source, mime, operatorId),
         ...facts,
-        mime: film.download.mime,
+        mime,
       },
       poster: { id: await store(accountId, art.poster, 'image/jpeg', operatorId), ...posterFacts },
       backdrop: {
         id: await store(accountId, art.backdrop, 'image/jpeg', operatorId),
         ...backdropFacts,
       },
-      trailer: {
-        id: await store(accountId, art.trailer, 'video/mp4', operatorId),
-        ...trailerFacts,
-        mime: 'video/mp4',
-      },
+      ...(art.trailer
+        ? {
+            trailer: {
+              id: await store(accountId, art.trailer, 'video/mp4', operatorId),
+              ...trailerFacts,
+              mime: 'video/mp4',
+            },
+          }
+        : {}),
     };
     return await writeFilmPost(film, accountId, files);
   } finally {

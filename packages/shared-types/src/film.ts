@@ -55,6 +55,8 @@ export interface CatalogFilm {
   director: string;
   /** Genre slugs. */
   genres: string[];
+  /** `18`: adults only; its page plays nothing until the reader reveals it. */
+  ageRating?: string;
   /** 2:3, a frame of the film. */
   poster?: FilmImage;
   /** 16:9, a frame of the film. */

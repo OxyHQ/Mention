@@ -4785,6 +4785,7 @@
       "pauseTitle": "視聴履歴を一時停止しますか？"
     },
     "films": {
+      "adultsOnly": "18+ · 衝撃的な内容を含みます。成人向け",
       "title": "映画",
       "movies": "映画",
       "shorts": "短編",

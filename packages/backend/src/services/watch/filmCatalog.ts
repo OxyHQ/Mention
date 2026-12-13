@@ -181,6 +181,7 @@ export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): 
     runtimeMinutes: film.runtimeMinutes,
     director: film.director,
     genres: film.genres,
+    ...(film.ageRating ? { ageRating: film.ageRating } : {}),
     ...(poster ? { poster } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(titleLogo ? { titleLogo } : {}),

@@ -4785,6 +4785,7 @@
       "pauseTitle": "Wiedergabeverlauf pausieren?"
     },
     "films": {
+      "adultsOnly": "18+ · Drastische Inhalte, nur für Erwachsene",
       "title": "Filme",
       "movies": "Filme",
       "shorts": "Kurzfilme",
