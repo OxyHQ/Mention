@@ -1,7 +1,7 @@
 // A catalog film's page (`/watch/<slug>`, docs/film-catalog.md), Netflix's: the player across the column from its top, pinned there
-// while the rest scrolls under it, then the film's title (its official logo, else its words), the one credit line its license asks for (who holds its rights, the license linked), its
-// year, length and genres, its age rating, its synopsis in the reader's language and its director; About keeps the full credit, the
-// subtitles' sources and the original file. Then its post's action bar and replies, as any video post's. Where the reader's country
+// while the rest scrolls under it, then the film's title (its official logo, else its words), the one credit line its license asks for
+// (who holds its rights, the license linked), its year, length and genres, its age rating, its synopsis in the reader's language and
+// its director; About keeps the full credit, the subtitles' sources and the original file. Then its post's action bar and replies, as any video post's. Where the reader's country
 // may not show it (`451`), the page says so and plays nothing. One source for the web and Android; the TV draws the same page.
 
 import Core
