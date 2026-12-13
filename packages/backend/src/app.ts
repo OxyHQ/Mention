@@ -37,7 +37,7 @@ export interface AppMiddleware {
   activity?: RequestHandler;
   requestObservability: RequestHandler;
   /**
-   * Bluesky handle hosts, `<label>.mention.earth` (`middleware/blueskyHandleHost.ts`):
+   * Bluesky handle hosts, `<label>.mention.earth` (`connectors/atproto/pds/handleHost.ts`):
    * answered whole before any route, so no app surface is served on them.
    */
   handleHost?: RequestHandler;

@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import { handleOfHost } from '../connectors/atproto/pds/handles';
-import type { HandleHostAccount } from '../db/atproto/accountRepository';
-import { logger } from '../utils/logger';
+import { handleOfHost } from './handles';
+import type { HandleHostAccount } from '../../../db/atproto/accountRepository';
+import { logger } from '../../../utils/logger';
 
 /** The one path a handle host serves: atproto's HTTPS handle resolution. */
 export const ATPROTO_DID_PATH = '/.well-known/atproto-did';

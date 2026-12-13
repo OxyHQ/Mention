@@ -7,7 +7,10 @@ import type {
   NetworkId,
   NormalizedExternalActor,
 } from '@oxy.so/federation';
+import type { RequestHandler } from 'express';
 import { logger } from '../../utils/logger';
+import { findAccountByHandle } from '../../db/atproto/accountRepository';
+import { blueskyHandleHost } from './pds/handleHost';
 import {
   deleteFollow,
   upsertOutboundAcceptedSubscription,
@@ -93,6 +96,15 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
   /** Close it, saving how far it got. */
   stopLiveIngestion(): Promise<void> {
     return stopJetstreamIngestion();
+  }
+
+  /**
+   * The middleware that answers Mention's own Bluesky handle hosts,
+   * `<label>.mention.earth` (docs/bluesky-native.md#the-edge-mentionearth).
+   * Every other host passes through.
+   */
+  handleHost(webOrigin: string): RequestHandler {
+    return blueskyHandleHost({ findAccount: findAccountByHandle, webOrigin });
   }
 
   /** Deliver a local domain event. */

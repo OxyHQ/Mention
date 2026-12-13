@@ -1,8 +1,8 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import type { HandleHostAccount } from '../db/atproto/accountRepository';
-import { blueskyHandleHost } from '../middleware/blueskyHandleHost';
+import type { HandleHostAccount } from '../../../db/atproto/accountRepository';
+import { blueskyHandleHost } from '../../../connectors/atproto/pds/handleHost';
 
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx';
 

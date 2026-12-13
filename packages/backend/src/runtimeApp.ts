@@ -12,8 +12,7 @@ import { createOptionalAuth } from './middleware/optionalAuth';
 import { routeRateLimitByBearer } from './mcp/middleware/mcpRateLimiter';
 import { requestObservability } from './middleware/requestObservability';
 import { contentAccessScope } from './services/moderation/contentAccessBatcher';
-import { blueskyHandleHost } from './middleware/blueskyHandleHost';
-import { findAccountByHandle } from './db/atproto/accountRepository';
+import { atprotoConnector } from './connectors/atproto/AtprotoConnector';
 import {
   nodeinfoLocalUsersCached,
   nodeinfoStatisticsCached,
@@ -67,10 +66,7 @@ export function createRuntimeApp(activity?: RequestHandler) {
       ),
       activity,
       requestObservability,
-      handleHost: blueskyHandleHost({
-        findAccount: findAccountByHandle,
-        webOrigin: config.frontendUrl,
-      }),
+      handleHost: atprotoConnector.handleHost(config.frontendUrl),
       contentAccessScope,
       rateLimiter,
       bruteForceProtection,
