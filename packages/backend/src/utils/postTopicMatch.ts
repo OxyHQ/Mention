@@ -1,5 +1,6 @@
-import { arrayContains, eq, inArray, type SQL } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { qualified } from '@oxy.so/db';
+import { arrayContains, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { getDb } from '../db/postgres';
 import { postClassificationTopicRefs, posts } from '../db/schema';
 
@@ -51,4 +52,22 @@ export function topicSlugSql(slug: string): SQL {
         .where(arrayContains(topicPosts.classificationTopics, [normalized])),
     );
   return inArray(posts.id, matchingIds);
+}
+
+/**
+ * Same membership for an already bounded set of posts. Probe the unique
+ * (post_id, name) index per candidate. A hashed EXISTS or a union here can
+ * read the topic's entire history before considering the first recent post.
+ */
+export function topicInWindowSql(
+  slug: string,
+  id: AnyPgColumn<{ data: string }>,
+  topics: AnyPgColumn<{ data: string[] }>,
+): SQL {
+  const name = normalizeTopicSlug(slug);
+  const refs = postClassificationTopicRefs;
+  return or(
+    arrayContains(topics, [name]),
+    sql`(select true from ${refs} where ${refs.postId} = ${qualified(id)} and ${refs.name} = ${name} limit 1)`,
+  ) as SQL;
 }

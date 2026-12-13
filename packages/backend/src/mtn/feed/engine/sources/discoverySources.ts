@@ -18,11 +18,13 @@ import {
   getTableColumns,
   gte,
   inArray,
+  lt,
   lte,
   or,
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { isStatementTimeout, withStatementTimeout } from '../../../../utils/withStatementTimeout';
 import {
@@ -944,6 +946,38 @@ function exploreFinalScoreSql(now: Date, relevance: SQL, negativeTopic: SQL): SQ
 }
 
 /**
+ * Probe disjoint ranges of posts_roots_chrono_idx before looking at wide
+ * rows, languages or scores. A single newest-N window would let one burst
+ * crowd out the rest of the day. Bounds, including ties, stay fixed across
+ * a score cursor chain. Only ids cross the union.
+ */
+function exploreWindow(db: DatabaseOrTransaction, asOf: number, extended: boolean): SQL {
+  const day = MtnConfig.feed.trendingWindowMs;
+  const bounds = [0, 1, 2, 3, 4, 5, 6].map((step) => asOf - (step * day) / 6);
+  // Localized sessions can run out of new authors within a single day.
+  // Reserve two ranges for the rest of Home's discovery horizon. Existing
+  // decay and the reader's language and safety predicates still apply.
+  if (extended) bounds.push(asOf - 2 * day, asOf - MtnConfig.feed.candidateSources.recencyWindowMs);
+  const band = (i: number) =>
+    db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(
+        and(
+          eq(posts.visibility, 'public'),
+          eq(posts.status, 'published'),
+          eq(posts.isReply, false),
+          gte(posts.createdAt, new Date(bounds[i + 1])),
+          i === 0 ? lte(posts.createdAt, new Date(asOf)) : lt(posts.createdAt, new Date(bounds[i])),
+        ),
+      )
+      .orderBy(...chronoOrderBy())
+      .limit(512);
+  const ids = unionAll(band(0), band(1), ...bounds.slice(3).map((_, i) => band(i + 2)));
+  return sql`${posts.id} = any(array(${ids}))`;
+}
+
+/**
  * The statement budget of {@link exploreSource}'s candidate query. Under the
  * 60 s idle timeout of `oxy-alb`, so a slow build still answers instead of being
  * cut by the load balancer, and far below the 120 s the leader jobs get.
@@ -990,7 +1024,13 @@ export const exploreSource: SourceModule = {
     if (followingIds?.length) excludeUserIds.push(...followingIds);
 
     const rankingCeiling = new Date(rankingAsOf);
-    const trendingCutoff = new Date(rankingAsOf - MtnConfig.feed.trendingWindowMs);
+    const extended = !!ctx.paginationSession && !!viewerLanguageFilter(ctx.viewerBaseLanguages);
+    const trendingCutoff = new Date(
+      rankingAsOf -
+        (extended
+          ? MtnConfig.feed.candidateSources.recencyWindowMs
+          : MtnConfig.feed.trendingWindowMs),
+    );
 
     const conditions: SQL[] = [
       eq(posts.visibility, 'public'),
@@ -1034,21 +1074,38 @@ export const exploreSource: SourceModule = {
       );
     }
 
-    // Under its own budget, not the serving pool's 15 s. This statement scores a
-    // whole day of public originals in the reader's language (about 18,000 rows
-    // over 43,000 heap blocks, 45,000 blocks read: 23 s of I/O on 2026-11-25) and
-    // keeps only the best page of them. At 15 s it was killed every time the
-    // blocks were not already cached, so the build never finished, nothing was
-    // cached and the next reader paid for it again. Allowed to finish, the answer
-    // is cached (`anonFeedCache`) and served stale while one request refreshes it.
-    const rows = await withStatementTimeout(EXPLORE_STATEMENT_BUDGET_MS, (tx) =>
-      tx
-        .select({ ...getTableColumns(posts), finalScore })
+    // Sort only ids and scores. Fetch the shell columns by primary key
+    // after the limit. The bounded set is independent of the score cursor.
+    const scoreWindow = (tx: DatabaseOrTransaction, window?: SQL) => {
+      const winners = tx
+        .select({ id: posts.id, score: finalScore.as('explore_score') })
         .from(posts)
-        .where(and(...conditions))
+        .where(and(window, ...conditions))
         .orderBy(desc(finalScore), desc(posts.id))
-        .limit(cap + 1),
+        .limit(cap + 1)
+        .as('winners');
+      return tx
+        .select({ ...getTableColumns(posts), finalScore: winners.score })
+        .from(winners)
+        .innerJoin(posts, eq(posts.id, winners.id))
+        .orderBy(desc(winners.score), desc(winners.id));
+    };
+    let rows = await withStatementTimeout(EXPLORE_STATEMENT_BUDGET_MS, (tx) =>
+      scoreWindow(tx, exploreWindow(tx, rankingAsOf, extended)),
     );
+    // A minority language can be entirely absent from the sample. Give
+    // the complete date range a short chance to fill a thin page, retaining
+    // the same visibility, score and cursor predicates in both paths.
+    if (language && rows.length < (ctx.pageLimit ?? cap)) {
+      try {
+        // With no page to fall back to, retain the original serving budget.
+        rows = await withStatementTimeout(rows.length ? 1500 : EXPLORE_STATEMENT_BUDGET_MS, (tx) =>
+          scoreWindow(tx),
+        );
+      } catch (error) {
+        if (!isStatementTimeout(error) || !rows.length) throw error;
+      }
+    }
 
     const shells: CandidatePost[] = assembleShellRecords(rows);
     return shells.map((shell, index) => {

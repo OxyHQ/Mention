@@ -11,12 +11,12 @@ import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifi
  */
 
 import { PostVisibility } from '@mention/shared-types';
-import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../../../db/postgres';
 import { accountListMembers, posts } from '../../../../db/schema';
 import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { followedAuthorsSql } from '../../../../utils/postAuthorship';
-import { topicSlugSql } from '../../../../utils/postTopicMatch';
+import { topicInWindowSql, topicSlugSql } from '../../../../utils/postTopicMatch';
 import {
   followedCommunitiesSql,
   notCollapsedCrosspostSql,
@@ -242,6 +242,37 @@ async function gatherTopicTimeline(
   ctx: FeedEngineContext,
   cap: number,
 ): Promise<CandidatePost[]> {
+  const db = getDb();
+  const scope = and(
+    eq(posts.visibility, 'public'),
+    eq(posts.status, 'published'),
+    await chronoCursorSql(ctx.cursor),
+  );
+  // Read the exact next prefix of post_public_chrono_v1. Apply the keyset
+  // inside the limit so a deep page costs the same as the first one.
+  const recent = db
+    .select({ id: posts.id, topics: posts.classificationTopics, createdAt: posts.createdAt })
+    .from(posts)
+    .where(and(scope, notCollapsedCrosspostSql()))
+    .orderBy(...chronoOrderBy())
+    .limit(4096)
+    .as('recent');
+  const matches = db
+    .select({ id: recent.id })
+    .from(recent)
+    .where(topicInWindowSql(slug, recent.id, recent.topics))
+    .orderBy(sql`${recent.createdAt} desc nulls last`, sql`${recent.id} desc nulls last`)
+    .limit(cap);
+  const rows = await db
+    .select()
+    .from(posts)
+    .where(sql`${posts.id} = any(array(${matches}))`)
+    .orderBy(...chronoOrderBy())
+    .limit(cap);
+  if (rows.length === cap) return assemblePostRecords(rows, db);
+
+  // Sparse or absent topic. Seek by name/GIN instead of scanning successively
+  // older windows. Rebuild the whole page so both paths keep identical order.
   return fetchChrono(
     [
       topicSlugSql(slug),

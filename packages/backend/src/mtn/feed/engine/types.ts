@@ -129,7 +129,7 @@ export interface FeedEngineContext extends FeedContext {
    */
   seenPostIds?: string[];
   /**
-   * The viewer's seen-set read, started by the controller alongside the context
+   * Seen ids (or other public tabs' first-page ids for anonymous variety), started by the controller alongside the context
    * load so the engine does not pay for it as a serial round trip of its own.
    * Never rejects (`FeedSeenPostsService` falls back to memory).
    */

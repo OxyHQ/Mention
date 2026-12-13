@@ -355,7 +355,13 @@ describe('the topic source', () => {
       postClassification: { topics: ['feedsrc-topic-page'] },
     });
     const params = { slug: 'feedsrc-topic-page' };
-    expect(idsOf(await topicSource.gather({}, params, 2))).toEqual([newest.id, refsOnly.id]);
+    await runWithQueryAccounting(async (queries) => {
+      const first = await topicSource.gather({}, params, 2);
+      expect(idsOf(first)).toEqual([newest.id, refsOnly.id]);
+      // One bounded window plus one assembly. Missing the refs-only row here
+      // would silently pass correctness via the slower historical fallback.
+      expect(queries.count).toBe(2);
+    });
     expect(
       idsOf(
         await topicSource.gather(

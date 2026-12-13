@@ -35,8 +35,8 @@ import {
 import { WEIGHTED_TOPIC_AFFINITY } from '../../services/feed/ranking/signalContext';
 import type { FeedDefinition } from './engine/types';
 
-/** Explore uses double-precision decay; old numeric-power boundaries must restart. */
-export const EXPLORE_RANKING_VERSION = 4;
+/** Explore uses time bands. A cursor over the previous full-day pool must restart. */
+export const EXPLORE_RANKING_VERSION = 5;
 /** Ranked feeds without a surface-specific scoring revision. */
 export const DEFAULT_RANKING_VERSION = 2;
 

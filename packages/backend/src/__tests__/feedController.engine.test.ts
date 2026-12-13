@@ -255,7 +255,8 @@ describe('MtnFeedController.getFeed → engine', () => {
     ['videos', 'adult', true],
     ['media', 'adult', true],
     ['following', 'adult', false],
-    ['explore', 'adult', false],
+    ['explore', 'adult', true],
+    ['trending', 'adult', true],
     ['saved', 'adult', false],
     ['for_you', 'teen', false],
   ])(
@@ -284,6 +285,21 @@ describe('MtnFeedController.getFeed → engine', () => {
       }
     },
   );
+
+  it('only prefetches overlap for the first anonymous Discover page', async () => {
+    for (const cursor of [undefined, 'continuation']) {
+      const res = makeRes();
+      await mtnFeedController.getFeed(
+        { query: { descriptor: 'explore', cursor } } as never,
+        res as never,
+      );
+      expect(res.statusCode).toBe(200);
+      const prefetch = engineRun.mock.calls.at(-1)?.[1]?.seenPostIdsPrefetch;
+      if (cursor) expect(prefetch).toBeUndefined();
+      else await expect(prefetch).resolves.toEqual([]);
+    }
+    expect(getSeenPostIds).not.toHaveBeenCalled();
+  });
 
   it('runs the engine for a for_you descriptor and returns the response', async () => {
     const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
@@ -371,7 +387,7 @@ describe('MtnFeedController.getFeed → engine', () => {
   });
 
   it.each([
-    ['explore', 'mtn:quote-v2:locale-v1:explore-v4:reco-v4'],
+    ['explore', 'mtn:quote-v2:locale-v1:explore-v5:reco-v4'],
     ['media', 'mtn:quote-v2:locale-v1:media-v2:reco-v4'],
     ['videos', 'mtn:quote-v2:locale-v1:videos-v2:reco-v4'],
     ['for_you', 'mtn:quote-v2:locale-v1:reco-v4'],
@@ -804,7 +820,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       );
       anonCache.read.mockResolvedValue(null);
       anonCache.readStale.mockImplementation((async (key: string) =>
-        key === 'mtn:quote-v2:locale-v1:explore-v4:reco-v3' ? previous : null) as never);
+        key === 'mtn:quote-v2:locale-v1:explore-v5:reco-v3' ? previous : null) as never);
     }
 
     afterEach(() => {
@@ -821,13 +837,13 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.body).toEqual({ success: true, data: previous });
       expect(res.sent).toBe(1);
       expect(anonCache.readStale).toHaveBeenLastCalledWith(
-        'mtn:quote-v2:locale-v1:explore-v4:reco-v3',
+        'mtn:quote-v2:locale-v1:explore-v5:reco-v3',
         expect.anything(),
         { withoutContinuation: true },
       );
       expect(engineRun).toHaveBeenCalledOnce();
       expect(anonCache.write).toHaveBeenCalledWith(
-        'mtn:quote-v2:locale-v1:explore-v4:reco-v4',
+        'mtn:quote-v2:locale-v1:explore-v5:reco-v4',
         expect.anything(),
         expect.anything(),
       );
@@ -844,7 +860,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     it('builds live when the previous page cannot be re-authorized', async () => {
       keepOnlyThePreviousPage();
       anonCache.readStale.mockImplementation((async (key: string) => {
-        if (key === 'mtn:quote-v2:locale-v1:explore-v4:reco-v3')
+        if (key === 'mtn:quote-v2:locale-v1:explore-v5:reco-v3')
           throw new Error('safety unavailable');
         return null;
       }) as never);
