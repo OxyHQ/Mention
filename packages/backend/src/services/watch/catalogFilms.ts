@@ -368,7 +368,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://archive.org/details/PaywallTheBusinessOfScholarshipFinalMovieMastered',
       licensor: 'Jason Schmitt',
       notes:
-        "CC BY 4.0: the director's own Internet Archive upload (licenseurl by/4.0) and the Wikimedia Commons file page. File: the 1080p copy https://archive.org/details/paywall_the_business_of_scholarship_documentary (licenseurl by/4.0). paywallthemovie.com no longer belongs to the film (it serves unrelated content, checked 2026-12-13). No licensed subtitles found.",
+        "CC BY 4.0: the director's own Internet Archive upload (licenseurl by/4.0) and the Wikimedia Commons file page. File: the 1080p copy https://archive.org/details/paywall_the_business_of_scholarship_documentary (licenseurl by/4.0). paywallthemovie.com no longer belongs to the film (it serves unrelated content, checked 2026-12-13). English subtitles: the official track of https://github.com/paywallthemovie/subtitles (whose download on Amara refuses automated requests), from the copy Sau-chin Chen, its official Traditional Chinese translator, published at https://github.com/SCgeeker/Paywall_CH_Subtitles (CC BY 4.0); its closing cues credit the same transcribers, and its timing matches this file (offset 0).",
     },
     allowedCountries: null,
     featuredRank: null,
@@ -376,6 +376,17 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       url: 'https://archive.org/download/paywall_the_business_of_scholarship_documentary/paywall_the_business_of_scholarship_1080p.mp4',
       mime: 'video/mp4',
     },
+    subtitles: [
+      {
+        language: 'en',
+        label: 'English',
+        source: 'url',
+        url: 'https://raw.githubusercontent.com/SCgeeker/Paywall_CH_Subtitles/4b4ffc0cbafd1d08bc4e0974dbd5454967a4acf9/Paywall%20The%20Business%20of%20Scholarship%20CC%20BY%2040.en.srt',
+        credit: 'English subtitles by Giannis Tsakonas and contributors, CC BY 4.0',
+        creditUrl: 'https://github.com/paywallthemovie/subtitles',
+        license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      },
+    ],
     backdrop: { at: 388 },
     poster: { at: 77, centerX: 0.41 },
     trailer: { at: 22, seconds: 16 },
