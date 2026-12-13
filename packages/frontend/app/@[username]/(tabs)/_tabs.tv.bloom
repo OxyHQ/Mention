@@ -40,7 +40,7 @@ struct ProfileTabs: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .md) {
         if let account = user {
           TVChannelHead(account: account)
         } else if !read {
@@ -74,9 +74,7 @@ struct ProfileTabs: View {
           )
         }
       }
-      .padding(.horizontal, .md)
       .safeAreaPadding(.vertical)
-      .safeAreaPadding(.right)
     }
     .frame(width: .full, height: .full)
     .task(id: username) { await readChannel() }

@@ -5020,9 +5020,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Entrar no Mention",
-      "scan": "Escaneie o código com a câmera do seu celular.",
-      "type": "Ou abra este endereço no celular e digite o código:"
+      "title": "Entrar no Mention"
     },
     "signOut": {
       "title": "Sair do Mention nesta TV?"

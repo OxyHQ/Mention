@@ -64,7 +64,7 @@ struct Home: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .md) {
         if session.signedIn {
           TVShelf(
             title: String(localized: "watch.home.continue", defaultValue: "Continue watching"),
@@ -100,8 +100,8 @@ struct Home: View {
           TVTopicShelf(topic: topic, onPlace: { path in open(path) }).id(topic.slug)
         }
       }
+      // The shelves run to the screen's right edge, as a TV's rows do; the top and bottom keep the TV's safe area.
       .safeAreaPadding(.vertical)
-      .safeAreaPadding(.right)
     }
     .frame(width: .full, height: .full)
     .task {

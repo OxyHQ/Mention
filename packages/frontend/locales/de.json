@@ -4964,9 +4964,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Bei Mention anmelden",
-      "scan": "Scanne den Code mit der Kamera deines Handys.",
-      "type": "Oder öffne diese Adresse auf deinem Handy und gib den Code ein:"
+      "title": "Bei Mention anmelden"
     },
     "signOut": {
       "title": "Auf diesem Fernseher von Mention abmelden?"

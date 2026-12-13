@@ -4964,9 +4964,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "登录 Mention",
-      "scan": "用手机相机扫描二维码。",
-      "type": "或在手机上打开此地址并输入代码："
+      "title": "登录 Mention"
     },
     "signOut": {
       "title": "要在这台电视上退出 Mention 吗？"

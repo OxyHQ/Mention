@@ -53,6 +53,10 @@ public struct WatchPlayer: View {
   /// The app's actions beside play in the bar (a TV's Replies and channel), and pressing one; none: none.
   var actions: [VideoAction] = []
   var onAction: ((Int) -> Void)? = none
+  /// What it is, as the system's media controls and a TV's player chrome say it: its caption, its author, their picture.
+  var nowPlaying: VideoNowPlaying? = none
+  /// The black around the picture; none where the page lights it itself (a TV's player, over its blurred poster).
+  var letterbox: Bool = true
 
   @Environment(\.profileClient) private var client
   private let state = WatchState.shared
@@ -125,6 +129,7 @@ public struct WatchPlayer: View {
         .onNextVideo(onNext)
         .playerActions(actions)
         .onPlayerAction(onAction)
+        .nowPlaying(nowPlaying)
         // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
         // player in full screen stays there (never an `.id` that would build it again and drop its full screen).
         .frame(width: .full, height: .full)
@@ -133,7 +138,7 @@ public struct WatchPlayer: View {
     // `aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-black`.
     .frame(width: .full)
     .aspectRatio(16.0 / 9.0)
-    .background(.black)
+    .background(letterbox ? .black : .transparent)
     .corner(rounded ? .lg : .none)
     .clipped()
     // The video's shared view: the post's video pressed in the feed opens out of its box into this one, playing on (`sharedVideoID`).

@@ -1,16 +1,49 @@
-// A shelf of a TV's page (Bloom's docs/tv.mdx §6): the TV bundle's alone (`.tv.bloom`), shared by Home and a channel.
+// A shelf of a TV's page (Bloom's docs/tv.mdx §6): the TV bundle's alone (`.tv.bloom`), shared by Home and a channel. A small title over
+// a row of tiles that scrolls sideways to the screen's edge; each tile is its poster (with its views and length at its foot) in BloomUI's
+// `MediaCard`, the one focusable view, so the D-pad's ring and growth are the poster's alone; a wide video's title and channel sit under
+// it, a clip has none.
 
 import Core
 import MediaParts
 import Profile
 
-/// A landscape card's and a clip's width on a TV's shelf, in points (a 1080p TV is 960 wide: four videos and a peek of the fifth).
-public let TV_VIDEO_CARD = 208.0
-public let TV_CLIP_CARD = 136.0
+/// A wide video's tile and a clip's on a TV, in points, a TV app's (a 1080p TV is 960 wide): 268 wide at 16:9, and a clip 173 wide at
+/// 2:3 (a clip's poster is cut to it), 8 apart.
+public let TV_VIDEO_CARD = 268.0
+public let TV_CLIP_CARD = 173.0
+/// A clip's tile's shape, width over height.
+public let TV_CLIP_RATIO = 2.0 / 3.0
 /// How many videos a shelf reads.
 public let TV_SHELF_PAGE = 16
 
-/// A shelf: its title, then its cards scrolling sideways, a focus section (its first card where the D-pad first enters it); its skeleton
+/// A video's tile: its poster, the press, and for a wide one its title and channel under it.
+public struct TVVideoTile: View {
+  public let video: ProfileVideoEntry
+  public var tall: Bool = false
+  public let onPress: () -> Void
+
+  public var body: some View {
+    let width = tall ? TV_CLIP_CARD : TV_VIDEO_CARD
+    let title = video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video")
+    VStack(alignment: .leading, spacing: .sm) {
+      MediaCard(label: title, onPress: onPress) {
+        VideoThumbnail(video: video, tall: tall, foot: .stats, round: .small, ratio: tall ? TV_CLIP_RATIO : none)
+      }
+        .frame(width: width)
+      if !tall {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(title).font(.body2).weight(.medium).foreground(.foreground).lines(1)
+          if let author = video.author {
+            Text(author).font(.caption1).foreground(.muted).lines(1)
+          }
+        }
+        .frame(width: width)
+      }
+    }
+  }
+}
+
+/// A shelf: its title, then its tiles scrolling sideways, a focus section (its first tile where the D-pad first enters it); its skeleton
 /// while it is read, nothing when it has no videos.
 public struct TVShelf: View {
   public let title: String
@@ -21,24 +54,44 @@ public struct TVShelf: View {
   public var first: Bool = false
   public let onPlace: (String) -> Void
 
-  func width() -> Double { kind == .clip ? TV_CLIP_CARD : TV_VIDEO_CARD }
-
   public var body: some View {
+    let tall = kind == .clip
     if loading && videos.isEmpty {
-      MediaShelf(title: title, gap: .md) {
-        for key in 0..<5 { VideoCardSkeleton(kind: kind).frame(width: width()).id(key) }
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
+        HStack(alignment: .top, spacing: .sm) {
+          for key in 0..<6 {
+            Skeleton("box").frame(width: tall ? TV_CLIP_CARD : TV_VIDEO_CARD).aspectRatio(tall ? TV_CLIP_RATIO : 16.0 / 9.0).corner(.sm).id(key)
+          }
+        }
+        .padding(.all, .sm)
       }
     } else if !videos.isEmpty {
-      MediaShelf(title: title, gap: .md) {
-        for (index, video) in videos.enumerated() {
-          // A clip opens in the TV's player too, the one screen it has for a video.
-          ProfileVideoCard(video: video, onPlace: { path in onPlace(kind == .clip ? watchAddress(video.postId, index: video.index) : path) }, kind: kind)
-            .frame(width: width())
-            .defaultFocus(index == 0)
-            .id(video.postId)
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
+        ScrollArea {
+          HStack(alignment: .top, spacing: .sm) {
+            for (index, video) in videos.enumerated() {
+              // A clip opens in the TV's player too, the one screen it has for a video.
+              TVVideoTile(
+                video: video,
+                tall: tall,
+                onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
+              )
+              .defaultFocus(index == 0)
+              .id(video.postId)
+            }
+          }
+          // Room for the focused tile's growth (1.05) and its ring, on every side.
+          .padding(.all, .sm)
         }
+        .axis(.horizontal)
+        .scrollbar(.never)
+        .alignSelf(.stretch)
+        .label(title)
+        .focusSection()
       }
-      .focusSection()
+      .frame(width: .full)
       .defaultFocus(first)
     }
   }

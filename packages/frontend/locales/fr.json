@@ -5020,9 +5020,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Se connecter à Mention",
-      "scan": "Scannez le code avec l’appareil photo de votre téléphone.",
-      "type": "Ou ouvrez cette adresse sur votre téléphone et saisissez le code :"
+      "title": "Se connecter à Mention"
     },
     "signOut": {
       "title": "Se déconnecter de Mention sur ce téléviseur ?"

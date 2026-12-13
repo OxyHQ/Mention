@@ -1,9 +1,11 @@
 // Mention's root on a TV (the TV bundle, `bloom build android --tv`; Bloom's docs/tv.mdx §6): Watch alone, in BloomUI's `TVShell`, inside
 // what the root is on every platform (`MentionRoot`: the session, Mention's colour, the sheets). The rail is the account at its top and
 // then Home (the shelves) and Search; no other screen. A TV has no keyboard for a password: the account's press, signed out, shows the
-// device sign-in in the page (BloomUI's `TVSignIn`), which a phone approves; signed in, it signs out after asking.
+// device sign-in in the page (Oxy's `OxyDeviceSignIn`), which a phone approves; signed in, it signs out after asking. Search needs an
+// account, so signed out it is the same sign-in.
 
 import Core
+import OxyAccountSheet
 import OxyHost
 import Routes
 import Session
@@ -16,6 +18,10 @@ struct RootLayout: View {
   @Environment(\.pathname) private var pathname
   /// The page shows the device sign-in in place of the screens.
   @State private var signingIn = false
+
+  /// The device sign-in is in the page: asked for from the account, or Search signed out (Mention's search needs an account; signed in
+  /// from the phone, the page is the search).
+  func showsSignIn() -> Bool { !session.signedIn && (signingIn || pathname.hasPrefix("/search")) }
 
   /// The rail's destination for where the stack is: Search for `/search…`, else Home.
   func selected() -> String { pathname.hasPrefix("/search") ? "search" : "home" }
@@ -70,40 +76,25 @@ struct RootLayout: View {
       shell: TVShell(
         account: account(),
         items: items(),
-        selected: signingIn ? none : selected(),
+        selected: signingIn && !session.signedIn ? none : selected(),
         onNavigate: { id in go(id) },
+        // The player is the whole screen.
+        rail: showsSignIn() || !pathname.hasPrefix("/watch/"),
         main: Group {
-          if signingIn && !session.signedIn {
-            TVSignInPage(account: session.account)
+          if showsSignIn() {
+            // Oxy's device sign-in, the same on every platform: the QR, the address and the short code; it asks for a code as it
+            // shows, a new one as one expires, and none is left behind when it goes.
+            OxyDeviceSignIn(account: session.account, title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"))
           } else {
             NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
           }
         },
-      ),
+      )
+      // A TV's page is near black with white ink and focus, Mention's own colour left to its pictures (the reference's look).
+      .colorPreset(.mono)
+      .colorScope(.dark),
     )
     // Signed in from the phone: the page goes back to the screens.
     .onChange(of: session.signedIn) { _, now in if now { signingIn = false } }
-  }
-}
-
-/// The device sign-in (`OxyAccount.qr`): a code asked for as the page shows, a new one when it expires, none left behind when it goes.
-private struct TVSignInPage: View {
-  let account: OxyAccount
-
-  var body: some View {
-    TVSignIn(
-      title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"),
-      scan: String(localized: "tv.signIn.scan", defaultValue: "Scan the code with your phone’s camera."),
-      type: String(localized: "tv.signIn.type", defaultValue: "Or open this address on your phone and enter the code:"),
-      payload: account.qr?.payload,
-      approvalUrl: account.qr?.approvalUrl,
-      code: account.qr?.authorizeCode,
-    )
-    .task { if account.qr == none && !account.pending { await account.requestQR() } }
-    // A code only lives a few minutes: an expired one is replaced, not reported.
-    .onChange(of: account.error) { _, failure in
-      if failure?.code == SIGN_IN_EXPIRED { Task { await account.requestQR() } }
-    }
-    .onDisappear { account.cancelSignIn() }
   }
 }

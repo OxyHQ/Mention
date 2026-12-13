@@ -5020,9 +5020,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Inicia sesión en Mention",
-      "scan": "Escanea el código con la cámara de tu teléfono.",
-      "type": "O abre esta dirección en tu teléfono e introduce el código:"
+      "title": "Inicia sesión en Mention"
     },
     "signOut": {
       "title": "¿Cerrar sesión de Mention en esta TV?"

@@ -4964,9 +4964,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Mention'da oturum aç",
-      "scan": "Kodu telefonunun kamerasıyla tara.",
-      "type": "Ya da bu adresi telefonunda aç ve kodu gir:"
+      "title": "Mention'da oturum aç"
     },
     "signOut": {
       "title": "Bu TV'de Mention oturumu kapatılsın mı?"

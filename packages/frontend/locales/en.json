@@ -4964,9 +4964,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Sign in to Mention",
-      "scan": "Scan the code with your phone’s camera.",
-      "type": "Or open this address on your phone and enter the code:"
+      "title": "Sign in to Mention"
     },
     "signOut": {
       "title": "Sign out of Mention on this TV?"

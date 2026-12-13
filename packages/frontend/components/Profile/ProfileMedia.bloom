@@ -491,9 +491,11 @@ public struct VideoThumbnail: View, Equatable {
   var foot: VideoThumbnailFoot = .length
   var round: VideoThumbnailRound = .large
   var placeholder: Glyph = .video
+  /// Its shape, width over height, where a screen cuts the poster to its own (a TV's clip, 2:3); none: 9:16 tall, else 16:9.
+  var ratio: Double? = none
 
   var body: some View {
-    let ratio = tall ? 9.0 / 16.0 : 16.0 / 9.0
+    let shape = ratio ?? (tall ? 9.0 / 16.0 : 16.0 / 9.0)
     ZStack {
       if video.concealed {
         ZStack { Icon(.eyeOff).size(foot == .stats ? .lg : .md).foregroundStyle(.muted) }
@@ -503,7 +505,7 @@ public struct VideoThumbnail: View, Equatable {
         Image(uri)
         .contentFit(.cover)
         .frame(width: .full)
-        .aspectRatio(ratio)
+        .aspectRatio(shape)
       } else {
         ZStack { Icon(placeholder).size(foot == .stats ? .lg : .md).foregroundStyle(.muted) }
         .frame(width: .full, height: .full)
@@ -545,14 +547,14 @@ public struct VideoThumbnail: View, Equatable {
     }
     // `aspect-video w-full` (a clip's `aspect-[9/16]`): the height is the width's, whatever the poster's own shape.
     .frame(width: .full)
-    .aspectRatio(ratio)
+    .aspectRatio(shape)
     .background(.mutedFill)
     .corner(round == .small ? .sm : round == .medium ? .md : .lg)
     .clipped()
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.video == b.video && a.tall == b.tall && a.foot == b.foot && a.round == b.round
+    a.video == b.video && a.tall == b.tall && a.foot == b.foot && a.round == b.round && a.ratio == b.ratio
   }
 }
 

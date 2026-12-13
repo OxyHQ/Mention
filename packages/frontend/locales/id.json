@@ -4964,9 +4964,7 @@
   },
   "tv": {
     "signIn": {
-      "title": "Masuk ke Mention",
-      "scan": "Pindai kode dengan kamera ponsel Anda.",
-      "type": "Atau buka alamat ini di ponsel Anda dan masukkan kodenya:"
+      "title": "Masuk ke Mention"
     },
     "signOut": {
       "title": "Keluar dari Mention di TV ini?"
