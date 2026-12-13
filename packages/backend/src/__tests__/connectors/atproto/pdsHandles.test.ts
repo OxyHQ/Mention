@@ -37,6 +37,7 @@ describe('handleLabelCandidate', () => {
     expect(handleLabelCandidate('api', 1)).toBe('api-2');
     expect(handleLabelCandidate('api', 2)).toBe('api-3');
     expect(handleLabelCandidate('WWW', 1)).toBe('www-2');
+    expect(handleLabelCandidate('auth', 1)).toBe('auth-2');
   });
 
   it('keeps a numbered label within 63 characters', () => {
@@ -66,6 +67,7 @@ describe('handleOfHost', () => {
     expect(handleOfHost('mention.earth')).toBeNull();
     expect(handleOfHost('api.mention.earth')).toBeNull();
     expect(handleOfHost('www.mention.earth')).toBeNull();
+    expect(handleOfHost('auth.mention.earth')).toBeNull();
     expect(handleOfHost('a.b.mention.earth')).toBeNull();
     expect(handleOfHost('nate.mention.org')).toBeNull();
     expect(handleOfHost('evilmention.earth')).toBeNull();

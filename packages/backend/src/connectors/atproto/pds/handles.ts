@@ -19,7 +19,8 @@ export const HANDLE_DOMAIN = 'mention.earth';
 
 /**
  * Labels never given to an account: the hosts mention.earth already serves
- * (`api`, `mcp`, `cloud`, `shell`, `www`), and names a reader would take for the
+ * with their own DNS records (`api`, `mcp`, `cloud`, `shell`, `auth`, `www`; a
+ * handle there could never resolve), and names a reader would take for the
  * service itself. A reserved host is also never answered by the handle-host
  * middleware, so `api.mention.earth` keeps reaching the API.
  */
@@ -29,6 +30,7 @@ export const RESERVED_HANDLE_LABELS: ReadonlySet<string> = new Set([
   'mcp',
   'cloud',
   'shell',
+  'auth',
   'pds',
   'admin',
   'mail',
