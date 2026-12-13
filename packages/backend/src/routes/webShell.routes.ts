@@ -1836,22 +1836,12 @@ const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view 
  * A film shown worldwide is the same page everywhere and caches as any entity page; a film with
  * a country list is the reader's own page (`private`), never kept by the edge for another country.
  */
-async function serveFilmPage(req: Request, res: Response, slug: string): Promise<void> {
+async function serveFilmPage(req: Request, res: Response, slug: string): Promise<boolean> {
   try {
     const entry = await publishedFilm(slug);
     const detail = entry ? toCatalogFilmDetail(entry) : null;
-    if (!entry || !detail) {
-      await serveShell(
-        res,
-        noindexPage(
-          `${config.web.origin}${req.path}`,
-          'Film not found',
-          'This film is unavailable on Mention.',
-        ),
-        404,
-      );
-      return;
-    }
+    // No film there: the address is answered as any `/watch/<id>` naming no video.
+    if (!entry || !detail) return false;
     const allowed = filmAllowedIn(
       entry.film.allowedCountries,
       readerCountry(req.headers['cf-ipcountry']),
@@ -1864,6 +1854,7 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
       undefined,
       worldwide ? ENTITY_PREVIEW_CACHE : 'private, no-store',
     );
+    return true;
   } catch (error) {
     logger.warn('[webShell] Film page resolution failed', {
       path: req.path,
@@ -1879,6 +1870,7 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
       ),
       503,
     );
+    return true;
   }
 }
 
@@ -1912,10 +1904,7 @@ for (const kind of ['watch', 'clips'] as const) {
       const id = req.params[0];
       const path = videoPagePath(kind, id);
       // A catalog film's page: its address is its slug, never shaped like a post id.
-      if (kind === 'watch' && isFilmSlug(id)) {
-        await serveFilmPage(req, res, id);
-        return;
-      }
+      if (kind === 'watch' && isFilmSlug(id) && (await serveFilmPage(req, res, id))) return;
       try {
         const video = await resolveVideoPost(id, req);
         const page =

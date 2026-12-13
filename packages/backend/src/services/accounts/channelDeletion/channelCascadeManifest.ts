@@ -242,6 +242,15 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       '`ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'post_films',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      "A catalog film's block, which belongs to the official account's post, never a channel's; were one deleted, " +
+      'nothing of the film is left. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
     table: 'watch_history',
     column: 'postId',
     scope: 'channel-posts',
@@ -1743,6 +1752,11 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ['feed_reviews.feedId', 'the CustomFeed being reviewed'],
   ['gifs.klipyId', 'an upstream GIF provider id'],
   ['gifs.mp4FileId', 'an Oxy file id'],
+  ['post_films.videoFileId', "an Oxy file id of a catalog film's feature"],
+  ['post_films.posterFileId', "an Oxy file id of a catalog film's poster"],
+  ['post_films.backdropFileId', "an Oxy file id of a catalog film's backdrop"],
+  ['post_films.trailerFileId', "an Oxy file id of a catalog film's preview"],
+  ['post_films.titleLogoFileId', "an Oxy file id of a catalog film's title logo"],
   ['gifs.previewFileId', 'an Oxy file id'],
   [
     'labeler_label_definitions.labelerId',
