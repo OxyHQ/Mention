@@ -467,6 +467,24 @@ describe('what the candidate window excludes', () => {
     expect(ids.sort()).toEqual([authorless, attributed].sort());
   });
 
+  it('keeps band boundaries unique and extends localized sessions without admitting other languages', async () => {
+    const day = MtnConfig.feed.trendingWindowMs;
+    const localized = (age: number, tag = 'es') =>
+      create({
+        createdAt: new Date(AS_OF - age),
+        postClassification: { languages: [tag] },
+      });
+    const first = await localized(day / 6);
+    const second = await localized(day);
+    const third = await localized(day * 2);
+    await localized(day * 2, 'de');
+    await localized(MtnConfig.feed.candidateSources.recencyWindowMs + 1);
+    expect(
+      await idsOfMine(context({ paginationSession: true, viewerBaseLanguages: ['es'] })),
+    ).toEqual([first, second, third]);
+    expect(await idsOfMine(context({ viewerBaseLanguages: ['es'] }))).toEqual([first, second]);
+  });
+
   it('bounds the window at both ends of the trending window', async () => {
     const inside = await create({ createdAt: new Date(AS_OF - 60 * 60 * 1000) });
     const tooOld = await create({

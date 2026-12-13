@@ -60,6 +60,7 @@ import {
   recordRecommendationHeld,
   recordRecommendationRejected,
 } from '../feedMetrics';
+import { deferOverlap } from '../recommendation/pageOverlap';
 import { recommendationExclusion } from '../recommendation/exclusions';
 import { usesFriendEngagement } from '../definitions/socialInputs';
 import { orderByOriginal, originalId } from '../recommendation/originalVariety';
@@ -959,7 +960,11 @@ export class FeedEngine {
     // At most two new bounded source windows per request. Rejected windows keep
     // a continuation, never masquerade as the end of the source.
     const keepsPartialPage = screensRecommendations(definition);
-    for (let scan = 0; scan < 2 && candidates.length < limit * 3; scan += 1) {
+    // A pre-scored source scores the same pool on every read. Ask for
+    // two pages at once and only refill if screening left less than one
+    // page (or the minimum selection window for a small request).
+    const target = exec.preScored ? Math.max(10, limit) : limit * 3;
+    for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
       if (exhausted()) {
         if (
           candidates.length ||
@@ -988,7 +993,7 @@ export class FeedEngine {
           activeDefinition(),
           ctx,
           exec,
-          limit,
+          exec.preScored ? 2 * limit : limit,
           measureOnly,
           state,
         );
@@ -1057,6 +1062,13 @@ export class FeedEngine {
       presetWeight(definition.id, ctx),
     );
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
+    if (
+      !cursor &&
+      (definition.id === 'explore' || definition.id === 'trending') &&
+      ctx.seenPostIdsPrefetch
+    ) {
+      candidates = deferOverlap(candidates, await ctx.seenPostIdsPrefetch, limit);
+    }
     // The page is chosen from this order and the rest stays pending, so the mix
     // decides which orientations reach the page, not only where they sit on it.
     if (exec.orientationMix) candidates = interleaveOrientations(candidates, photoOrientationOf);

@@ -78,6 +78,7 @@ import { safetyRequesterFor } from '../../utils/safetyRequester';
 import { findActorsByUris } from '../../db/federation/actorRepository';
 import { distinctRemoteActorUris } from '../../db/federation/followRepository';
 import { feedSeenPostsService } from '../../services/feed/FeedSeenPostsService';
+import { publicPageIds, rememberPublicPage } from '../feed/recommendation/pageOverlap';
 import { anonFeedCache, type AnonFeedEntry } from '../../services/feed/anonFeedCache';
 import { anonFreshMsFor, anonKeepSecondsFor } from '../../services/feed/anonFeedFreshness';
 import { hasUnresolvedAuthor } from '../../services/feed/revalidateAnonymousFeed';
@@ -646,10 +647,17 @@ class MtnFeedController {
         const definition = await resolveDefinition(descriptor, resolveContext);
         // Only definitions that consume the seen set prefetch it. The hot ranked
         // presets resolve without waiting for the viewer context.
+        const secondaryPage =
+          !cursor &&
+          !relatedTo &&
+          feedProfile !== 'protected' &&
+          (descriptor === 'trending' || descriptor === 'explore');
         const seenPostIdsPrefetch =
-          currentUserId && !relatedTo && definition?.execution?.seenPosts
+          currentUserId && !relatedTo && (definition?.execution?.seenPosts || secondaryPage)
             ? feedSeenPostsService.getSeenPostIds(currentUserId)
-            : undefined;
+            : secondaryPage && anonCacheKey
+              ? publicPageIds(descriptor, requestLanguageTags)
+              : undefined;
         return {
           definition,
           resolveContext,
@@ -928,7 +936,10 @@ class MtnFeedController {
           unratedMaterialAllowed: hydrationRevisions?.unratedMaterialAllowed,
         };
         const degraded = hasUnresolvedAuthor(response);
-        if (!degraded) settleAnonBuild?.(entry);
+        if (!degraded) {
+          settleAnonBuild?.(entry);
+          if (!cursor) void rememberPublicPage(descriptor, requestLanguageTags, response.items);
+        }
         anonFeedCache
           .write(anonCacheKey, entry, {
             degraded,

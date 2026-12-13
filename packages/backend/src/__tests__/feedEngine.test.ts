@@ -1281,6 +1281,49 @@ describe('FeedEngine — persistent ranked windows', () => {
     };
   }
 
+  it.each(['explore', 'trending'])(
+    'gives %s a distinct first page but keeps every deferred post reachable',
+    async (tab) => {
+      sessionMemory.enabled = true;
+      const pool = Array.from({ length: 20 }, (_, n) => scored(n + 1, 200 - n * 5));
+      registerPool('pool', pool);
+      const def = { ...definition(['pool']), id: tab };
+      const overlap = pool.slice(0, 10).map((p) => p.id);
+      const ctx = { seenPostIdsPrefetch: Promise.resolve(overlap) };
+      const first = await engine.run(def, ctx, { limit: 10 });
+      expect(first.items.filter((p) => overlap.includes(p.id))).toHaveLength(2);
+      expect(first.nextCursor).toBeTruthy();
+      const next = await engine.run(def, ctx, { limit: 10, cursor: first.nextCursor });
+      expect([...first.items, ...next.items].map((p) => p.id).sort()).toEqual(
+        pool.map((p) => p.id).sort(),
+      );
+    },
+  );
+
+  it('reads both windows of pre-scored results in one pass', async () => {
+    sessionMemory.enabled = true;
+    const gather = vi.fn(async (_ctx, _params, cap: number) =>
+      Array.from({ length: cap + 1 }, (_, i) => scored(i + 1, 1, { finalScore: 100 - i })),
+    );
+    registry.register({
+      id: 'scores',
+      kind: 'source',
+      userComposable: false,
+      pagination: 'score',
+      gather,
+    });
+    const def = definition(['scores']);
+    const first = await engine.run(
+      { ...def, execution: { ...def.execution, preScored: true } },
+      {},
+      { limit: 10 },
+    );
+    expect(first.items).toHaveLength(10);
+    expect(first.nextCursor).toBeTruthy();
+    expect(gather).toHaveBeenCalledOnce();
+    expect(gather.mock.calls[0][2]).toBe(20);
+  });
+
   it.each([false, true])(
     'spaces reactions across page boundaries without losing them (full variety %s)',
     async (variedForEveryone) => {
