@@ -193,6 +193,7 @@ export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): 
     director: film.director,
     genres: film.genres,
     ...(film.ageRating ? { ageRating: film.ageRating } : {}),
+    ...(film.sensitiveContent ? { sensitiveContent: true } : {}),
     ...(poster ? { poster } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(titleLogo ? { titleLogo } : {}),

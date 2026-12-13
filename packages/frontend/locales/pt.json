@@ -4841,7 +4841,7 @@
       "pauseTitle": "Pausar o histórico?"
     },
     "films": {
-      "adultsOnly": "18+ · Conteúdo explícito, apenas para adultos",
+      "graphicContent": "{{age}}+ · Conteúdo explícito",
       "title": "Filmes",
       "movies": "Filmes",
       "shorts": "Curtas-metragens",

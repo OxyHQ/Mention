@@ -4785,7 +4785,7 @@
       "pauseTitle": "Jeda histori tontonan?"
     },
     "films": {
-      "adultsOnly": "18+ · Konten eksplisit, khusus dewasa",
+      "graphicContent": "{{age}}+ · Konten eksplisit",
       "title": "Film",
       "movies": "Film",
       "shorts": "Film pendek",
