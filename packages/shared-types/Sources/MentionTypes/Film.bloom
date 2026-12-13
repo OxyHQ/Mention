@@ -34,6 +34,8 @@ public struct CatalogFilmDetail: Codable {
     public var rightsHolder: String
   /// Its subtitle tracks, one per language.
     public var subtitles: [FilmSubtitle]
+  /// Its opening titles, which the player offers to skip; absent when they are not known.
+    public var intro: FilmIntro? = none
   /// Its post's counts (likes, reposts, replies, saves, quotes), exactly as `GET /posts/:id` draws
   /// them for any post: a count its owner hides is `null`. Absent when they could not be read.
     public var engagement: PostEngagementSummary? = none
@@ -202,6 +204,13 @@ public struct FilmVideo: Codable {
 public struct FilmLocalizedText: Codable {
     public var language: String
     public var text: String
+}
+
+/// A film's opening titles, in seconds into its feature: while the playhead is between them the
+/// player offers Skip intro, which seeks to `endSec`.
+public struct FilmIntro: Codable {
+    public var startSec: Double
+    public var endSec: Double
 }
 
 @unknownCase(other) public enum FilmKind: String, Codable, CaseIterable {

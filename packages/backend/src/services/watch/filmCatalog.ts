@@ -27,6 +27,7 @@ import type {
   FilmCatalogRow,
   FilmCatalogSection,
   FilmImage,
+  FilmIntro,
   FilmLocalizedText,
   FilmTitleLogo,
   FilmVideo,
@@ -394,7 +395,17 @@ export function toCatalogFilmDetail(
       license: { name: track.licenseName, url: track.licenseUrl },
       ...(track.translated ? { translated: true } : {}),
     })),
+    ...filmIntro(film),
   };
+}
+
+/** A film's intro window, only when both ends are known and it ends after it starts. */
+export function filmIntro(
+  film: Pick<PostFilmRow, 'introStart' | 'introEnd'>,
+): { intro: FilmIntro } | Record<string, never> {
+  const { introStart: startSec, introEnd: endSec } = film;
+  if (startSec === null || endSec === null || !(startSec >= 0 && endSec > startSec)) return {};
+  return { intro: { startSec, endSec } };
 }
 
 /** Where Mention serves a film's subtitle track: on the web origin, so the player reads it as its own. */

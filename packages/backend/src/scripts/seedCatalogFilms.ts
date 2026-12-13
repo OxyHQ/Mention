@@ -360,6 +360,8 @@ function filmFields(film: CatalogFilmDefinition) {
     shareAlike: license.shareAlike,
     ageRating: film.ageRating ?? null,
     sensitiveContent: film.sensitiveContent ?? false,
+    introStart: film.intro?.startSec ?? null,
+    introEnd: film.intro?.endSec ?? null,
     ...(film.nonMonetizedLock ? { nonMonetizedLock: true } : {}),
     attribution: film.attribution,
     rightsSourceUrl: film.rights.sourceUrl,

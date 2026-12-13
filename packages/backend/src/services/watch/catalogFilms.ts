@@ -68,6 +68,11 @@ export interface CatalogFilmDefinition {
    * wide enough; the page, its preview and the sitemap keep the backdrop.
    */
   backdropPool?: { key: string; fileId: string }[];
+  /**
+   * Its opening titles, in seconds into the feature as stored (the player offers Skip intro between
+   * them), measured on the file itself; none: not known, and nothing is offered.
+   */
+  intro?: { startSec: number; endSec: number };
 }
 
 export interface FilmTitleLogoDefinition {
