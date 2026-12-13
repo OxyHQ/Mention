@@ -2,8 +2,8 @@
 
 Design for publishing Mention accounts on Bluesky (AT Protocol) from our own
 infrastructure, the way Mention already publishes them on the fediverse
-(ActivityPub). Status: **design, not built**. Nothing here runs until the steps
-in [Rollout](#rollout) are approved and shipped one by one.
+(ActivityPub). Status: **design, approved 2026-12-13, not built yet**. Nothing here runs until
+the steps in [Rollout](#rollout) ship one by one.
 
 Binding requirements (the owner's spec, 2026-12-13):
 
@@ -140,7 +140,7 @@ Mention creates accounts: it mints a single-use code with the admin password
 **Relay limits.** The relay throttles new hosts that grow fast. The test user
 needs nothing special. Before turning on every account, we ask Bluesky (the
 PDS admins' channel) to raise the host's limits for pds.mention.org, and
-account creation is paced (`ATPROTO_ACCOUNT_CREATIONS_PER_HOUR`).
+account creation is paced ([Enrollment](#enrollment-the-only-switch)).
 
 Cost: one t4g.small, 50 GB gp3, snapshots and S3; about 30 USD a month at the
 start.
@@ -168,11 +168,11 @@ through `com.atproto.admin.updateAccountPassword` to the new derived value.
 
 ### Creating an account
 
-Triggered by the first outbound event of a sharing user who has no account,
-by the toggle turning on, and by the paced backfill at launch. One job per
-user, idempotent on `atproto_accounts.oxy_user_id`.
+An account is created for a user who is **enrolled**: a row in
+`atproto_accounts` (status `provisioning`), see [Enrollment](#enrollment-the-only-switch).
+One job per user, idempotent on `atproto_accounts.oxy_user_id`.
 
-1. Mention claims the handle (`atproto_accounts`, status `provisioning`).
+1. Enrollment claims the handle (`atproto_accounts`, status `provisioning`).
 2. Mention asks Oxy for the user's rotation key: Oxy creates it once
    (secp256k1), seals it and returns the public `did:key`.
 3. Mention mints an invite and calls `com.atproto.server.createAccount` with a
@@ -189,7 +189,7 @@ user, idempotent on `atproto_accounts.oxy_user_id`.
 6. Mention reports `{ did, handle }` to Oxy. Oxy checks the DID document
    (`rotationKeys[0]` is its key, the PDS is ours) and from then on resolves the
    DID to the local user, so the ingestion never mints a remote twin.
-7. Mention writes the profile record.
+7. Mention writes the profile record, then the [history](#history).
 
 Why a provisional handle: the PDS limits handles on its own service domains to
 3 to 18 characters, and refuses a non-service handle before the account exists.
@@ -292,8 +292,9 @@ exists only for these handles. Apex and `www` keep their 301 to mention.org
 ## Outbound
 
 `AtprotoConnector.deliver` stops ignoring local events. For a user with an
-active account it enqueues a write on `atproto-repo-writes` (BullMQ), and
-nothing else; the connector registry's gates (publication policy, closed
+active account it enqueues a write on `atproto-repo-writes` (BullMQ); for
+anyone else it does nothing, so the code is inert until an account exists. The
+connector registry's gates (publication policy, closed
 audience, `fediverseSharing`, no `direct` posts) are unchanged and apply first.
 Writes of one repository run one at a time (the job id carries the DID), with
 retries and a backoff that respects the PDS's `429`. Access tokens are cached in
@@ -323,11 +324,11 @@ ActivityPub, then:
 - Over 300 graphemes the text is cut at a word boundary and ends with `…` and
   a link to the post on mention.org.
 
-**Link back to mention.org.** Proposed: the link is added whenever the record
-cannot carry the whole post (text cut, a poll, more than four images, a video,
-an unsupported attachment), and the profile description ends with
-`mention.org/@<username>`. A post that fits is published as written. (Open
-question 2.)
+**Link back to mention.org.** Pending the owner's answer. Proposed: the link is
+added whenever the record cannot carry the whole post (text cut, a poll, more
+than four images, a video, an unsupported attachment), and the profile
+description ends with `mention.org/@<username>`. A post that fits is published
+as written. The alternative is a link on every post.
 
 **Media.** Up to four images as `app.bsky.embed.images`, each uploaded with
 `uploadBlob` from the stored original, re-encoded under the 1,000,000-byte limit
@@ -338,8 +339,19 @@ in the first version (the link back covers it).
 **Labels.** A post marked sensitive carries self-labels
 (`com.atproto.label.defs#selfLabels`), mapped from Mention's content warning.
 
-**History.** Only posts made after the account exists are published. (Open
-question 3.)
+### History
+
+Owner decision: when an account is created, its recent posts are published
+too. The bound is the smaller of **the last 30 days and the last 50 posts**:
+the newest 50 public posts of the last 30 days, through the same publication
+filters as a live post (`filterFederatablePosts`). They are written **oldest
+first**, on the same per-repository queue as live writes and after the profile,
+so a live post made meanwhile is never held behind a long history. Each keeps
+its original `createdAt`. The AppView sorts a post by the earlier of
+`createdAt` and the time it indexed it, so a backdated post lands at its own
+date instead of at the top of followers' timelines; bsky.app marks posts
+indexed long after their `createdAt` as archived. A reply in the history is
+written only when its parent is (the same chain rule).
 
 ## Inbound
 
@@ -384,9 +396,9 @@ privacy policy is updated by Legan before the copy ships.
 
 Lifecycle:
 
-- **On** (or never changed: absent means on, as for ActivityPub; open question
-  1): the account is created at the first outbound event, or by the launch
-  backfill.
+- **On**, including never changed (absent means on, as for ActivityPub; owner
+  decision): once enrollment is open to everyone, the account is created at the
+  user's first outbound event or by the paced launch enrollment.
 - **Off**: `sharing-changed` already queues the cleanup job; it gains an
   atproto step. `com.atproto.admin.updateSubjectStatus` deactivates the account
   (Bluesky hides it at once), then `com.atproto.admin.deleteAccount` deletes the
@@ -430,22 +442,37 @@ Oxy: `atproto_identities`, in its own migration with the contract change.
 
 ## Configuration and secrets
 
-Mention's tunables are code (`fixedEnvironment` in `config/index.ts`), changed by
-pull request, not task-definition variables:
+No new environment variable except the secrets below. Nothing about the
+rollout is configuration.
 
-- `ATPROTO_PDS_OUTBOUND`: `off` (default), `accounts` (only the usernames in
-  `ATPROTO_PDS_ACCOUNTS`), `all`.
-- `ATPROTO_PDS_PUBLIC_ORIGIN` `https://pds.mention.org`,
-  `ATPROTO_PDS_INTERNAL_ORIGIN` (the Cloud Map name),
-  `ATPROTO_HANDLE_DOMAIN` `mention.earth`,
-  `ATPROTO_PROVISIONAL_HANDLE_DOMAIN` `pds.mention.org`,
-  `ATPROTO_ACCOUNT_CREATIONS_PER_HOUR`.
+### Enrollment: the only switch
 
-Secrets, each needing the owner's OK:
+- **Outbound and inbound act only for accounts that exist.** A user without an
+  `active` row in `atproto_accounts` gets nothing written, and Jetstream's
+  filter matches nothing while the set of our DIDs is empty. Merged and
+  deployed, the code is inert.
+- **An account exists only once its user is enrolled** (a `provisioning` row).
+  Until the bulk launch the only way to enroll is the one-shot
+  `enrollBlueskyAccounts` script (dry run by default, explicit usernames),
+  dispatched like the other `run-*` one-shots. That is how the test user starts.
+- **The bulk launch is one constant in code**,
+  `ENROLL_EVERY_SHARING_ACCOUNT` (`connectors/atproto/pds/enrollment.ts`),
+  `false` until the launch pull request. With it `true`, the scheduler leader
+  enrolls sharing users at a paced rate (a code constant, sized to the limits
+  Bluesky grants the host) and a sharing user's first outbound event enrolls
+  them.
+- **Rollback** is the same constant set back to `false` plus the deactivation
+  script: no deploy-time variable either way.
+
+The hosts (`https://pds.mention.org`, the Cloud Map name, `mention.earth`,
+`pds.mention.org` for provisional handles) are code constants in the same
+module, as the AppView and PLC hosts already are.
+
+Secrets (approved by the owner, 2026-12-13):
 
 | Secret | Where | Why it cannot be avoided |
 | --- | --- | --- |
-| `ATPROTO_KEY_ENCRYPTION_KEY` | oxy-api, SSM `/oxy/oxy-api/` | Seals the rotation keys. Alternative with no new variable: derive it from Oxy's existing server key like `utils/secretBox.ts` does (open question 4) |
+| `ATPROTO_KEY_ENCRYPTION_KEY` | oxy-api, SSM `/oxy/oxy-api/` | Seals the rotation keys. Dedicated, so rotating Oxy's general server key never touches identity keys |
 | `PDS_JWT_SECRET`, `PDS_ADMIN_PASSWORD`, `PDS_PLC_ROTATION_KEY_K256_PRIVATE_KEY_HEX` | the new `mention-pds` service | The official PDS will not start without them |
 | `ATPROTO_PDS_ADMIN_PASSWORD` | Mention, bound from the same SSM parameter as `PDS_ADMIN_PASSWORD` | Invites, handle updates, deactivation and deletion are admin calls |
 
@@ -454,19 +481,21 @@ in Terraform: the official image is configured only that way.
 
 ## Rollout
 
-Each step is a pull request in English, merged only on green CI. Steps marked
-**OK** wait for approval.
+Each step is a pull request in English, merged only on green CI. The owner
+approved the plan on 2026-12-13 (the Oxy contract, the two Mention tables, the
+secrets, the Terraform through CI); each risky step is still reported as it
+lands.
 
 1. This design.
-2. **OK (Oxy contract).** Oxy: remove the did:web seam. It never ran in
-   production, so nothing observable changes.
-3. **OK (migration).** Mention, inert: the two tables, handle derivation, PDS
-   client, account lifecycle, record mapping, the write queue, the edge
-   middleware and the inbound filters, all behind `ATPROTO_PDS_OUTBOUND=off`.
-   The edge middleware only answers hosts no DNS sends yet.
-4. **OK (Oxy contract, migration, secret).** Oxy: `atproto_identities`, the three
-   endpoints, DID resolution to the local user.
-5. **OK (infra, secrets).** oxy-infra: S3 bucket, volume, capacity, ECR mirror,
+2. Oxy: remove the did:web seam. It never ran in production, so nothing
+   observable changes.
+3. Mention, inert: the two tables, handle derivation, PDS client, account
+   lifecycle, record mapping, history, the write queue, the edge middleware, the
+   inbound filters and the enrollment script. Nothing is enrolled, so nothing
+   acts. The edge middleware only answers hosts no DNS sends yet.
+4. Oxy: `atproto_identities`, the three endpoints, DID resolution to the local
+   user, the key-encryption secret.
+5. oxy-infra: S3 bucket, volume, capacity, ECR mirror,
    the `mention-pds` service, Cloud Map, `pds.mention.org` (certificate, DNS,
    edge rule and admin block), SSM parameters, snapshots, Mention's admin
    password binding, and a runbook. Then `*.mention.earth`: wildcard
@@ -474,10 +503,11 @@ Each step is a pull request in English, merged only on green CI. Steps marked
    `Terraform (us-west-2)` workflow.
 6. PDS up: `/xrpc/_health`, `com.atproto.sync.requestCrawl` to bsky.network,
    `goat relay host status pds.mention.org`.
-7. `ATPROTO_PDS_OUTBOUND=accounts` with the test user.
+7. Enroll the test user with the one-shot.
 8. Verify the done criteria (below).
-9. **OK.** Privacy policy (Legan), the toggle copy, a request to Bluesky to raise
-   the host's limits, then `all` with paced creation.
+9. Privacy policy (Legan), the toggle copy, a request to Bluesky to raise the
+   host's limits, then `ENROLL_EVERY_SHARING_ACCOUNT = true` with paced
+   creation.
 
 ## Verification (the test user)
 
@@ -498,8 +528,8 @@ profile disappears from bsky.app, the handle stops resolving).
 
 ## Rollback
 
-- Stop publishing: `ATPROTO_PDS_OUTBOUND=off`. Inbound keeps working for what
-  exists.
+- Stop enrolling: `ENROLL_EVERY_SHARING_ACCOUNT = false`. Existing accounts keep
+  publishing.
 - Hide everything on Bluesky: a script deactivates every account through the
   admin API (reversible with `activateAccount`).
 - Remove: delete the accounts (as the toggle does), then the wildcard rule and
@@ -509,23 +539,24 @@ profile disappears from bsky.app, the handle stops resolving).
 ## Not in the first version
 
 Video upload, blocks and mutes, lists, starter packs, direct messages, history
-backfill, and Bluesky follows between two Mention users (phase 2). Users cannot
+beyond the bound above, and Bluesky follows between two Mention users
+(phase 2). Users cannot
 sign in to their Bluesky account (they do not know its password); it is
 Mention's mirror of them.
 
-## Open questions for the owner
+## Decisions and open questions
 
-1. **Never touched the toggle.** Absent means on today, for ActivityPub. Does
-   that also create a Bluesky account, or only an explicit on?
-2. **Link back.** Only when the record cannot carry the whole post (proposed),
+Decided by the owner, 2026-12-13: every user with the toggle on gets an account,
+including those who never changed it; creation is paced and the host's limits
+are raised with Bluesky before the bulk launch; recent history is published
+(the bound above); the dedicated key-encryption secret; no rollout variable.
+
+Still open:
+
+1. **Link back.** Only when the record cannot carry the whole post (proposed),
    or on every post?
-3. **History.** Only new posts (proposed), or also the last few posts when the
-   account is created?
-4. **Key-encryption key in Oxy.** A dedicated secret (proposed, so rotating
-   Oxy's general server key never touches identity keys) or derived from the
-   existing one (no new variable)?
-5. **Test accounts.** The Mention test user, its toggle, and the Bluesky
+2. **Test accounts.** The Mention test user, its toggle, and the Bluesky
    account that writes the test reply.
-6. **Accounts Bridgy Fed already bridges** (people who opted in from the
+3. **Accounts Bridgy Fed already bridges** (people who opted in from the
    fediverse side) will have a twin on Bluesky. We do not contact brid.gy; those
    people can turn the bridge off themselves.
