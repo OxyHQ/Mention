@@ -6,6 +6,7 @@ import { createCache } from '../../utils/cache';
 import { logger } from '../../utils/logger';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { isAccountErased } from './accountErasure/erasedAccounts';
+import { AppProfileError, readAppProfile, type ResolvedAppProfile } from './oxyAppProfiles';
 
 /**
  * A profile by handle, local or federated, resolved by Mention's backend.
@@ -53,7 +54,7 @@ const MISS_TTL_SECONDS = 10;
 const OXY_RESOLVE_DEADLINE_MS = 12_000;
 
 /** Bumped on any change to the cached value's shape. */
-const CACHE_PREFIX = 'profile-by-handle:v1:';
+const CACHE_PREFIX = 'profile-by-handle:v2:';
 
 const profileByHandleCache = createCache({
   name: 'ProfileByHandleCache',
@@ -121,7 +122,69 @@ async function readSharedProfile(handle: string): Promise<OxyUser | null> {
   // Oxy's anonymous answer carries no `relationship`; strip one anyway so a
   // shared entry can never hand one viewer another's.
   const { relationship: _relationship, ...shared } = profile;
-  return shared as OxyUser;
+  return withMentionProfile(shared as OxyUser);
+}
+
+/**
+ * The profile as MENTION shows it: Oxy's public profile with Mention's own
+ * display name, avatar, bio and links laid over the fields the person chose to
+ * override (OxyHQ/oxy ADR 0073). `/profiles/resolve` answers the Oxy default, so
+ * the override is one more read of Mention's own per-application profile,
+ * made once per cache fill and cached with the profile (and dropped with it on
+ * Oxy's `profile.updated` and invalidation broadcast).
+ *
+ * A remote account has no override and is left as Oxy resolved it. FAIL-OPEN:
+ * when Oxy cannot answer the override read, the profile is served as the Oxy
+ * default rather than failing the page; the entry ages out within
+ * {@link PROFILE_TTL_SECONDS}. `accountType` is carried along for the page's
+ * schema.org type.
+ */
+async function withMentionProfile(profile: OxyUser): Promise<OxyUser> {
+  if (!profile.id || profile.type === 'federated' || profile.username?.includes('@')) {
+    return profile;
+  }
+  let resolved: ResolvedAppProfile;
+  try {
+    resolved = await readAppProfile(profile.id);
+  } catch (error) {
+    if (!(error instanceof AppProfileError)) {
+      logger.warn('[ProfileByHandle] Mention profile override unavailable; serving Oxy default', {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return profile;
+  }
+  return overlayAppProfile(profile, resolved);
+}
+
+/**
+ * `profile` with the fields Mention overrides replaced by their effective value,
+ * in the field each is already carried in (Oxy's own overlay does the same on
+ * `GET /profiles/username/:username`): `name.displayName`, `avatar`, `bio` with
+ * its deprecated mirror `description`, and `links` with `linksMetadata`. A field
+ * still on Oxy's value is left alone, so a person with no override is returned
+ * unchanged but for `accountType`. The legal name is never touched.
+ */
+export function overlayAppProfile(profile: OxyUser, resolved: ResolvedAppProfile): OxyUser {
+  const { profile: shown, source } = resolved;
+  const next: Record<string, unknown> = { ...profile, accountType: resolved.accountType };
+  if (source.displayName === 'app' && shown.displayName) {
+    next.name = { ...profile.name, displayName: shown.displayName };
+  }
+  if (source.avatar === 'app' && shown.avatar) next.avatar = shown.avatar;
+  if (source.bio === 'app' && shown.bio !== null) {
+    next.bio = shown.bio;
+    next.description = shown.bio;
+  }
+  if (source.links === 'app') {
+    next.links = shown.links.map((link) => link.url);
+    next.linksMetadata = shown.links.map((link) => ({
+      url: link.url,
+      title: link.title,
+      description: '',
+    }));
+  }
+  return next as unknown as OxyUser;
 }
 
 /**

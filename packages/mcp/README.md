@@ -95,7 +95,7 @@ The four external connection-management tools (`whoami`, `list-accounts`,
 `link-account`, `switch-account`) remain MCP-only; a native agent never gains
 OAuth bundle administration through a Mention content grant.
 
-## MCP tools (106 total)
+## MCP tools (108 total)
 
 ### Accounts (auth required)
 
@@ -339,6 +339,20 @@ Oxy's, not Mention's, and have no tool here.
 - `vote-poll` sends the option id `POST /polls/:id/vote` requires; `get-poll` lists each option's id, and an `optionIndex` is resolved against it. A vote cannot be taken back.
 
 ### Search, hashtags, profile
+
+| Tool             | Backend                       | Capability              |
+| ---------------- | ----------------------------- | ----------------------- |
+| `get-profile`    | `GET /profile/design/:userId` | `social.profile.read`   |
+| `update-profile` | `PATCH /profile/app-profile`  | `social.profile.update` |
+
+`update-profile` changes how the ACTIVE account looks on Mention only (display
+name, avatar, bio, links): Oxy keeps one profile per person and Mention may
+override those four fields (OxyHQ/oxy ADR 0073). Per field a value sets
+Mention's, `null` returns it to the Oxy account's, an omitted field is kept. The
+backend acts for the connection's active account on Mention's declared
+authority (`oxy:app-profiles`); no tool accepts an account id. A token without
+`social.profile.update` (every read-only connection, and any authorized before
+the capability existed) is refused with `insufficient_scope`.
 
 See `packages/mcp/tools/*.ts`. Most write and personalized reads require auth
 through `lib/auth-guard.ts`.

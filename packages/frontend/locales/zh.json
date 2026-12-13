@@ -1662,6 +1662,31 @@
       "title": "上传画质",
       "signInRequired": "登录以选择上传画质",
       "signInRequiredDesc": "选择你在帖子中分享的照片和视频的画质。"
+    },
+    "appProfile": {
+      "title": "在 Mention 上",
+      "description": "在这里显示与 Oxy 账户不同的内容。你没有改动的部分会沿用 Oxy 账户。",
+      "displayName": "显示名称",
+      "photo": "头像",
+      "bio": "简介",
+      "links": "链接",
+      "fromOxy": "来自你的 Oxy 账户",
+      "forMention": "已为 Mention 设置",
+      "notSet": "未设置",
+      "useOxy": "使用 Oxy 账户的内容",
+      "useOxyPhoto": "使用 Oxy 账户的头像",
+      "useOxyShort": "使用 Oxy 的",
+      "displayNameHelp": "显示在你的 Mention 主页和帖子旁，取代你的 Oxy 名称。留空则使用 Oxy 账户的名称。",
+      "bioHelp": "显示在你的 Mention 主页上。留空则使用 Oxy 账户的内容。",
+      "linksHelp": "每行一个链接，也可在地址后加标题。留空则使用 Oxy 账户的链接。",
+      "conflict": "你的资料在别处已更改，已重新加载：请检查后再保存。",
+      "nameLocked": "你的姓名已通过验证，只能在 Oxy 账户中更改。",
+      "notAllowed": "Mention 无法更改资料的这一部分。",
+      "notFound": "Mention 找不到你的资料，请稍后再试。",
+      "invalid": "内容似乎不正确，请检查后重试。",
+      "saveFailed": "无法保存你的资料，请重试。",
+      "linkInvalid": "每个链接必须以 https:// 或 http:// 开头。",
+      "tooManyLinks": "最多可添加 {{count}} 个链接。"
     }
   },
   "liveRooms": {

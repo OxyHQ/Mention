@@ -154,6 +154,46 @@ describe('renderShellWithOg', () => {
   });
 });
 
+describe('mapProfileOg: what the page is, from the account type Oxy gives it', () => {
+  const mainEntityType = (data: Parameters<typeof mapProfileOg>[0]) =>
+    (mapProfileOg(data)?.jsonLd as { mainEntity: { '@type': string } }).mainEntity['@type'];
+
+  it('is a schema.org Organization for an organization account and a Person for a person', () => {
+    expect(mainEntityType({ username: 'acme', accountType: 'organization' })).toBe('Organization');
+    expect(mainEntityType({ username: 'ada', accountType: 'person' })).toBe('Person');
+  });
+
+  it('follows the account type over the kind when Oxy states both', () => {
+    expect(mainEntityType({ username: 'ada', kind: 'organization', accountType: 'person' })).toBe(
+      'Person',
+    );
+  });
+
+  it('describes the profile as Mention shows it (the effective profile Oxy returned)', () => {
+    const og = mapProfileOg({
+      username: 'acme',
+      name: { displayName: 'Acme at Mention' },
+      bio: 'Mention bio',
+      links: ['https://mention.example'],
+      accountType: 'organization',
+    });
+    expect(og?.title).toBe('Acme at Mention (@acme) on Mention');
+    expect(og?.description).toBe('Mention bio');
+    const entity = (og?.jsonLd as { mainEntity: Record<string, unknown> }).mainEntity;
+    expect(entity).toMatchObject({
+      '@type': 'Organization',
+      name: 'Acme at Mention',
+      description: 'Mention bio',
+      sameAs: ['https://mention.example'],
+    });
+  });
+
+  it('keeps reading the kind for an account whose type Oxy did not say', () => {
+    expect(mainEntityType({ username: 'acme', kind: 'organization' })).toBe('Organization');
+    expect(mainEntityType({ username: 'ada' })).toBe('Person');
+  });
+});
+
 describe('mapProfileOg', () => {
   it('builds the display-name title and profile url', () => {
     const og = mapProfileOg({ username: 'nate', name: { displayName: 'Nate' }, bio: 'hi there' });

@@ -75,6 +75,29 @@ export function personActingFor(req: RequestSafetyContext, accountId: string): A
 }
 
 /**
+ * The account an owner's own write acts for (ADR 0066): the account a verified
+ * capability ticket or first-party service names, else the live MCP connection's
+ * active account (the principal behind it as requester when they operate that
+ * account), else the person's own session's account. Never a request value; one
+ * the request does not carry is a 401.
+ */
+export function ownerActingFor(req: RequestSafetyContext): ActingFor {
+  // A capability ticket's account, or the account another Oxy service acts for.
+  const declared = declaredActingFor(req);
+  if (declared) return declared;
+  if (req.mcp) {
+    const accountId = req.mcp.activeUserId?.trim();
+    if (!accountId) {
+      throw new ApiError(403, 'The MCP connection names no active account', 'MCP_ACCOUNT_MISSING');
+    }
+    return actingFor(accountId, req.mcp.requesterAccountId);
+  }
+  const accountId = req.user?.id;
+  if (!accountId) throw new ApiError(401, 'Authentication required', 'UNAUTHORIZED');
+  return personActingFor(req, accountId);
+}
+
+/**
  * Who a Safety decision is for: the person's own verified bearer, the live MCP
  * connection, or the account Mention acts for on its declared `oxy:safety`.
  */

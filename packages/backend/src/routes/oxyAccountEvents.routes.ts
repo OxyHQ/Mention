@@ -3,17 +3,21 @@ import rateLimit from 'express-rate-limit';
 import { RedisStore } from '../middleware/rateLimitStore';
 import {
   isAccountEventRefusal,
-  verifyAccountEvent,
-  type OxyAccountEvent,
+  verifyAnyAccountEvent,
+  type OxyProfileUpdatedEvent,
+  type VerifiedAccountEvent,
 } from '../services/accounts/accountErasure/oxyAccountEvents';
 import { acceptAccountEvent } from '../services/accounts/accountErasure/accountEventIntake';
+import { bothOxyClients, evictCachedUser } from '../services/accounts/cachedUserEviction';
+import { evictOxyIdentityCache } from '@oxy.so/core/server';
 import { hashedIpKey } from '../utils/ipKey';
 import { logger } from '../utils/logger';
 import { metrics } from '../utils/metrics';
 
 /**
  * `POST /webhooks/oxy/account-events`: Oxy telling Mention a person deleted their
- * account (OxyHQ/Mention#1169).
+ * account (OxyHQ/Mention#1169), or that the profile Mention shows for them changed
+ * (`profile.updated`, OxyHQ/oxy#2602).
  *
  * ## The token is the authentication
  *
@@ -27,14 +31,27 @@ import { metrics } from '../utils/metrics';
  *
  * ## Answers
  *
- * - 202: the event is durably recorded in `account_erasures` (a redelivery of an
- *   already-recorded event also gets 202, which is what stops Oxy retrying).
+ * - 202: an `account.deleted` is durably recorded in `account_erasures` (a
+ *   redelivery of an already-recorded event also gets 202, which is what stops
+ *   Oxy retrying); a `profile.updated` dropped this task's cached copies of the
+ *   profile; a verified token carrying an event type this build does not know is
+ *   acknowledged and ignored (a non-2xx would be retried and dead-lettered).
  * - 400: the body is not a compact JWS.
  * - 401: the token did not verify. Oxy retries; a genuine token never gets here.
  * - 415: wrong content type.
  * - 503: the token could not be CHECKED (Oxy's key set unreachable).
  *   Not a 401, because the event may be genuine and Oxy must retry it.
- * - 500: recording failed. Oxy retries.
+ * - 500: recording (or the cache eviction of a profile notice) failed. Oxy retries.
+ *
+ * ## `profile.updated`
+ *
+ * A notice, not a payload: it names the person and the fields that changed, never
+ * values. The page's profile is re-read from Oxy on the next look, so all this does
+ * is drop the cached copies (the by-handle profile with its app-profile overlay,
+ * the user summary, the SDK's response caches). Oxy sends it only to an
+ * application holding the `profile:events` capability, once this handler
+ * acknowledges what it does not know; the same change also reaches every task
+ * through the invalidation broadcast, which carries no application id.
  *
  * ## Bounds
  *
@@ -70,6 +87,22 @@ function answer(
   res.status(status).json(body);
 }
 
+async function handleProfileUpdated(res: Response, event: OxyProfileUpdatedEvent): Promise<void> {
+  try {
+    // The SDK's per-process response caches first (`GET /users/:id`, the profile
+    // reads), then Redis and the edge: the same sweep as Oxy's broadcast.
+    evictOxyIdentityCache(bothOxyClients().http, event.userId);
+    await evictCachedUser(event.userId, `oxy-event|${event.eventId}`);
+    answer(res, 202, 'profile_updated', { received: true, eventId: event.eventId });
+  } catch (error) {
+    logger.error('[AppProfile] webhook could not drop the cached profile', {
+      eventId: event.eventId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    answer(res, 500, 'evict_failed', { error: 'Could not refresh the profile; retry' });
+  }
+}
+
 export async function handleAccountEvent(req: Request, res: Response): Promise<void> {
   if (!req.is(TOKEN_CONTENT_TYPE)) {
     answer(res, 415, 'unsupported_media_type', {
@@ -83,9 +116,9 @@ export async function handleAccountEvent(req: Request, res: Response): Promise<v
     return;
   }
 
-  let event: OxyAccountEvent;
+  let event: VerifiedAccountEvent;
   try {
-    event = await verifyAccountEvent(token);
+    event = await verifyAnyAccountEvent(token);
   } catch (error) {
     if (isAccountEventRefusal(error)) {
       logger.warn('[AccountErasure] webhook token refused', {
@@ -98,6 +131,15 @@ export async function handleAccountEvent(req: Request, res: Response): Promise<v
       error: error instanceof Error ? error.message : String(error),
     });
     answer(res, 503, 'unverifiable', { error: 'Account event could not be verified; retry' });
+    return;
+  }
+
+  if (event.type === 'unknown') {
+    answer(res, 202, 'ignored_unknown', { received: true, ignored: true });
+    return;
+  }
+  if (event.type === 'profile.updated') {
+    await handleProfileUpdated(res, event);
     return;
   }
 

@@ -74,6 +74,7 @@ import {
   postOgCacheKey,
   videoFactsCacheKey,
 } from '../services/webshell/webShellOgCache';
+import { withAccountType } from '../services/webshell/profileAccountType';
 import {
   EMBED_CSP,
   type VideoFacts,
@@ -241,7 +242,8 @@ async function cachedProfile(
     async () => {
       // A crawler the edge verified may take the budget's reserve (`profileReadBudget.ts`).
       if (!(await drawProfileRead(Date.now(), options))) throw new ProfileReadBudgetSpentError();
-      return fetchProfile(handle, getWebShellProfileClient());
+      const profile = await fetchProfile(handle, getWebShellProfileClient());
+      return profile ? withAccountType(profile) : null;
     },
     { rethrow: true },
   );

@@ -1683,6 +1683,31 @@
       "title": "Qualitat de pujada",
       "signInRequired": "Inicia la sessió per triar la qualitat de pujada",
       "signInRequiredDesc": "Tria la qualitat de les fotos i els vídeos que comparteixes a les publicacions."
+    },
+    "appProfile": {
+      "title": "A Mention",
+      "description": "Mostra aquí alguna cosa diferent del teu compte d'Oxy. Tot el que no toquis segueix el teu compte d'Oxy.",
+      "displayName": "Nom visible",
+      "photo": "Foto de perfil",
+      "bio": "Biografia",
+      "links": "Enllaços",
+      "fromOxy": "Del teu compte d'Oxy",
+      "forMention": "Definit per a Mention",
+      "notSet": "Sense definir",
+      "useOxy": "Utilitza el del teu compte d'Oxy",
+      "useOxyPhoto": "Utilitza la foto del teu compte d'Oxy",
+      "useOxyShort": "Utilitza el d'Oxy",
+      "displayNameHelp": "Es mostra al teu perfil de Mention i al costat de les teves publicacions en lloc del teu nom d'Oxy. Deixa-ho buit per utilitzar el del teu compte d'Oxy.",
+      "bioHelp": "Es mostra al teu perfil de Mention. Deixa-ho buit per utilitzar el del teu compte d'Oxy.",
+      "linksHelp": "Un enllaç per línia, amb un títol després de l'adreça si vols. Deixa-ho buit per utilitzar el del teu compte d'Oxy.",
+      "conflict": "El teu perfil ha canviat en un altre lloc. S'ha tornat a carregar: revisa'l i desa de nou.",
+      "nameLocked": "El teu nom està verificat, de manera que només es pot canviar des del teu compte d'Oxy.",
+      "notAllowed": "Mention no pot canviar aquesta part del teu perfil.",
+      "notFound": "Mention no ha trobat el teu perfil. Torna-ho a provar d'aquí a un moment.",
+      "invalid": "Alguna cosa no quadra. Revisa-ho i torna-ho a provar.",
+      "saveFailed": "No s'ha pogut desar el teu perfil. Torna-ho a provar.",
+      "linkInvalid": "Cada enllaç ha de començar per https:// o http://.",
+      "tooManyLinks": "Pots afegir fins a {{count}} enllaços."
     }
   },
   "liveRooms": {

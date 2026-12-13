@@ -1662,6 +1662,31 @@
       "title": "アップロード画質",
       "signInRequired": "アップロード画質を選ぶにはサインインしてください",
       "signInRequiredDesc": "投稿で共有する写真と動画の画質を選択します。"
+    },
+    "appProfile": {
+      "title": "Mention では",
+      "description": "Oxy アカウントとは違う内容をここに表示できます。変更しない項目は Oxy アカウントに従います。",
+      "displayName": "表示名",
+      "photo": "プロフィール写真",
+      "bio": "自己紹介",
+      "links": "リンク",
+      "fromOxy": "Oxy アカウントの内容",
+      "forMention": "Mention 用に設定済み",
+      "notSet": "未設定",
+      "useOxy": "Oxy アカウントの内容を使う",
+      "useOxyPhoto": "Oxy アカウントの写真を使う",
+      "useOxyShort": "Oxy のを使う",
+      "displayNameHelp": "Oxy の名前の代わりに、Mention のプロフィールと投稿の横に表示されます。空のままにすると Oxy アカウントの名前を使います。",
+      "bioHelp": "Mention のプロフィールに表示されます。空のままにすると Oxy アカウントの内容を使います。",
+      "linksHelp": "1 行に 1 つのリンク。必要ならアドレスの後にタイトルを付けられます。空のままにすると Oxy アカウントの内容を使います。",
+      "conflict": "プロフィールが別の場所で変更されました。再読み込みしたので、確認してからもう一度保存してください。",
+      "nameLocked": "名前は認証済みのため、Oxy アカウントからのみ変更できます。",
+      "notAllowed": "Mention ではプロフィールのその部分を変更できません。",
+      "notFound": "Mention がプロフィールを見つけられませんでした。しばらくしてからもう一度お試しください。",
+      "invalid": "入力内容が正しくないようです。確認してもう一度お試しください。",
+      "saveFailed": "プロフィールを保存できませんでした。もう一度お試しください。",
+      "linkInvalid": "リンクは https:// または http:// で始まる必要があります。",
+      "tooManyLinks": "リンクは最大 {{count}} 件まで追加できます。"
     }
   },
   "liveRooms": {

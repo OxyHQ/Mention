@@ -1662,6 +1662,31 @@
       "title": "Yükleme kalitesi",
       "signInRequired": "Yükleme kalitesini seçmek için giriş yap",
       "signInRequiredDesc": "Gönderilerde paylaştığın fotoğraf ve videoların kalitesini seç."
+    },
+    "appProfile": {
+      "title": "Mention'da",
+      "description": "Burada Oxy hesabından farklı bir şey göster. Değiştirmediğin her şey Oxy hesabını izler.",
+      "displayName": "Görünen ad",
+      "photo": "Profil fotoğrafı",
+      "bio": "Biyografi",
+      "links": "Bağlantılar",
+      "fromOxy": "Oxy hesabından",
+      "forMention": "Mention için ayarlandı",
+      "notSet": "Ayarlanmadı",
+      "useOxy": "Oxy hesabındakini kullan",
+      "useOxyPhoto": "Oxy hesabının fotoğrafını kullan",
+      "useOxyShort": "Oxy'dekini kullan",
+      "displayNameHelp": "Oxy adın yerine Mention profilinde ve gönderilerinin yanında gösterilir. Oxy hesabındakini kullanmak için boş bırak.",
+      "bioHelp": "Mention profilinde gösterilir. Oxy hesabındakini kullanmak için boş bırak.",
+      "linksHelp": "Her satıra bir bağlantı; istersen adresten sonra bir başlık ekle. Oxy hesabındakileri kullanmak için boş bırak.",
+      "conflict": "Profilin başka bir yerde değişti. Yeniden yüklendi: kontrol edip tekrar kaydet.",
+      "nameLocked": "Adın doğrulanmış, bu yüzden yalnızca Oxy hesabından değiştirilebilir.",
+      "notAllowed": "Mention profilinin bu bölümünü değiştiremez.",
+      "notFound": "Mention profilini bulamadı. Birazdan tekrar dene.",
+      "invalid": "Bu doğru görünmüyor. Kontrol edip tekrar dene.",
+      "saveFailed": "Profilin kaydedilemedi. Lütfen tekrar dene.",
+      "linkInvalid": "Her bağlantı https:// veya http:// ile başlamalıdır.",
+      "tooManyLinks": "En fazla {{count}} bağlantı ekleyebilirsin."
     }
   },
   "liveRooms": {

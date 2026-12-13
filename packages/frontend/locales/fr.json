@@ -1683,6 +1683,31 @@
       "title": "Qualité d’envoi",
       "signInRequired": "Connectez-vous pour choisir la qualité d’envoi",
       "signInRequiredDesc": "Choisissez la qualité des photos et vidéos que vous partagez dans vos publications."
+    },
+    "appProfile": {
+      "title": "Sur Mention",
+      "description": "Affichez ici autre chose que sur votre compte Oxy. Ce que vous ne modifiez pas suit votre compte Oxy.",
+      "displayName": "Nom affiché",
+      "photo": "Photo de profil",
+      "bio": "Bio",
+      "links": "Liens",
+      "fromOxy": "Depuis votre compte Oxy",
+      "forMention": "Défini pour Mention",
+      "notSet": "Non défini",
+      "useOxy": "Utiliser celui de votre compte Oxy",
+      "useOxyPhoto": "Utiliser la photo de votre compte Oxy",
+      "useOxyShort": "Utiliser celui d'Oxy",
+      "displayNameHelp": "Affiché sur votre profil Mention et à côté de vos publications à la place de votre nom Oxy. Laissez vide pour utiliser celui de votre compte Oxy.",
+      "bioHelp": "Affichée sur votre profil Mention. Laissez vide pour utiliser celle de votre compte Oxy.",
+      "linksHelp": "Un lien par ligne, avec un titre après l'adresse si vous le souhaitez. Laissez vide pour utiliser ceux de votre compte Oxy.",
+      "conflict": "Votre profil a été modifié ailleurs. Il a été rechargé : vérifiez-le et enregistrez à nouveau.",
+      "nameLocked": "Votre nom est vérifié : il ne peut être modifié que depuis votre compte Oxy.",
+      "notAllowed": "Mention ne peut pas modifier cette partie de votre profil.",
+      "notFound": "Mention n'a pas trouvé votre profil. Réessayez dans un instant.",
+      "invalid": "Cela ne semble pas correct. Vérifiez et réessayez.",
+      "saveFailed": "Impossible d'enregistrer votre profil. Veuillez réessayer.",
+      "linkInvalid": "Chaque lien doit commencer par https:// ou http://.",
+      "tooManyLinks": "Vous pouvez ajouter jusqu'à {{count}} liens."
     }
   },
   "liveRooms": {

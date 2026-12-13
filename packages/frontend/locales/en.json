@@ -1662,6 +1662,31 @@
       "title": "Upload quality",
       "signInRequired": "Sign in to choose your upload quality",
       "signInRequiredDesc": "Choose the quality of the photos and videos you share in posts."
+    },
+    "appProfile": {
+      "title": "On Mention",
+      "description": "Show something different here than on your Oxy account. Whatever you leave alone follows your Oxy account.",
+      "displayName": "Display name",
+      "photo": "Profile photo",
+      "bio": "Bio",
+      "links": "Links",
+      "fromOxy": "From your Oxy account",
+      "forMention": "Set for Mention",
+      "notSet": "Not set",
+      "useOxy": "Use your Oxy account's",
+      "useOxyPhoto": "Use your Oxy account's photo",
+      "useOxyShort": "Use Oxy's",
+      "displayNameHelp": "Shown on your Mention profile and next to your posts instead of your Oxy name. Leave it empty to use your Oxy account's.",
+      "bioHelp": "Shown on your Mention profile. Leave it empty to use your Oxy account's.",
+      "linksHelp": "One link per line, with a title after the address if you like. Leave it empty to use your Oxy account's.",
+      "conflict": "Your profile changed somewhere else. It was reloaded: check it and save again.",
+      "nameLocked": "Your name is verified, so it can only be changed from your Oxy account.",
+      "notAllowed": "Mention can't change that part of your profile.",
+      "notFound": "Mention couldn't find your profile. Try again in a moment.",
+      "invalid": "That doesn't look right. Check it and try again.",
+      "saveFailed": "Couldn't save your profile. Please try again.",
+      "linkInvalid": "Each link must start with https:// or http://.",
+      "tooManyLinks": "You can add up to {{count}} links."
     }
   },
   "liveRooms": {

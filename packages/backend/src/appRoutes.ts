@@ -35,6 +35,7 @@ import labelerRoutes from './routes/labeler.routes';
 import statisticsRoutes, { publicStatisticsRouter } from './routes/statistics.routes';
 import { trafficEventsRouter, trafficInsightsRouter } from './routes/trafficStatistics.routes';
 import profileSettingsRoutes from './routes/profileSettings';
+import appProfileRoutes from './routes/appProfile.routes';
 import profileDesignRoutes from './routes/profileDesign';
 import profileBadgeRoutes from './routes/profileBadge';
 import profileByHandleRoutes from './routes/profileByHandle.routes';
@@ -257,6 +258,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   authenticatedApi.use('/jobs', jobsManagementRoutes);
   authenticatedApi.use('/jobs', jobApplicationsRoutes);
   authenticatedApi.use('/profile/media', profileMediaRoutes);
+  authenticatedApi.use('/profile/app-profile', appProfileRoutes);
   authenticatedApi.use('/profile', profileSettingsRoutes);
   authenticatedApi.use('/deck', deckRoutes);
   authenticatedApi.use('/subscriptions', subscriptionsRoutes);

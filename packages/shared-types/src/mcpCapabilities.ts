@@ -108,6 +108,18 @@ export const MENTION_TOOL_POLICIES: Readonly<Record<string, MentionToolPolicy>> 
     'mention_account',
     'profile',
   ]),
+  // Mention's own presentation of the ACTIVE account (the override Oxy keeps per
+  // application, OxyHQ/oxy ADR 0073): display name, avatar, bio and links. A write,
+  // so its own capability: no grant to read profiles implies one to change yours,
+  // and a connection authorized before it existed lacks it until it is re-authorized.
+  'update-profile': write(
+    'PATCH',
+    '/profile/app-profile',
+    'administer',
+    'social.profile.update',
+    ['mention_account', 'profile'],
+    { rollback: 'supported' },
+  ),
   'get-recommendations': read(
     '/recommendations',
     'social.profile.read',

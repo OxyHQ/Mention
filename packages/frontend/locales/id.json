@@ -1662,6 +1662,31 @@
       "title": "Kualitas unggahan",
       "signInRequired": "Masuk untuk memilih kualitas unggahan",
       "signInRequiredDesc": "Pilih kualitas foto dan video yang kamu bagikan di postingan."
+    },
+    "appProfile": {
+      "title": "Di Mention",
+      "description": "Tampilkan sesuatu yang berbeda di sini dari akun Oxy Anda. Apa pun yang tidak Anda ubah mengikuti akun Oxy Anda.",
+      "displayName": "Nama tampilan",
+      "photo": "Foto profil",
+      "bio": "Bio",
+      "links": "Tautan",
+      "fromOxy": "Dari akun Oxy Anda",
+      "forMention": "Diatur untuk Mention",
+      "notSet": "Belum diatur",
+      "useOxy": "Gunakan yang dari akun Oxy Anda",
+      "useOxyPhoto": "Gunakan foto akun Oxy Anda",
+      "useOxyShort": "Gunakan milik Oxy",
+      "displayNameHelp": "Ditampilkan di profil Mention dan di samping postingan Anda sebagai ganti nama Oxy Anda. Biarkan kosong untuk memakai yang dari akun Oxy Anda.",
+      "bioHelp": "Ditampilkan di profil Mention Anda. Biarkan kosong untuk memakai yang dari akun Oxy Anda.",
+      "linksHelp": "Satu tautan per baris, dengan judul setelah alamat jika mau. Biarkan kosong untuk memakai yang dari akun Oxy Anda.",
+      "conflict": "Profil Anda berubah di tempat lain. Profil dimuat ulang: periksa lalu simpan lagi.",
+      "nameLocked": "Nama Anda sudah terverifikasi, jadi hanya bisa diubah dari akun Oxy Anda.",
+      "notAllowed": "Mention tidak dapat mengubah bagian profil Anda itu.",
+      "notFound": "Mention tidak menemukan profil Anda. Coba lagi sebentar lagi.",
+      "invalid": "Sepertinya ada yang salah. Periksa lalu coba lagi.",
+      "saveFailed": "Profil Anda tidak dapat disimpan. Silakan coba lagi.",
+      "linkInvalid": "Setiap tautan harus diawali https:// atau http://.",
+      "tooManyLinks": "Anda dapat menambahkan hingga {{count}} tautan."
     }
   },
   "liveRooms": {
