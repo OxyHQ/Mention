@@ -11,6 +11,7 @@ import {
   synopsisIn,
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
+import { filmContent } from '../../../services/webshell/prerenderPages';
 import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
 import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt } from '../../../services/watch/filmSubtitles';
@@ -202,5 +203,32 @@ describe("a film's subtitles", () => {
     expect(srtToVtt('\uFEFF1\r\n00:00:01,166 --> 00:00:03,875\r\nHello\r\n')).toBe(
       'WEBVTT\n\n1\n00:00:01.166 --> 00:00:03.875\nHello\n',
     );
+  });
+});
+
+describe('a film page in the server-rendered HTML', () => {
+  it('names who holds its rights and links its license, with the rest in a collapsed About', () => {
+    const html = filmContent({
+      title: 'Pendatang',
+      year: 2023,
+      runtimeMinutes: 98,
+      synopsis: 'A family.',
+      rightsHolder: 'Kuman Pictures',
+      attribution: 'Pendatang (2023) by Kuman Pictures.',
+      license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:PENDATANG_(2023)_full_movie.webm',
+      subtitles: [
+        {
+          label: 'English',
+          credit: 'Wikimedia Commons contributors, CC BY-SA',
+          creditUrl: 'https://commons.wikimedia.org/wiki/TimedText:x.en.srt',
+        },
+      ],
+    });
+    expect(html).toContain(
+      'Kuman Pictures · <a href="https://creativecommons.org/licenses/by/3.0/" rel="license">CC BY 3.0</a>',
+    );
+    expect(html).toContain('<details><summary>About</summary>');
+    expect(html).toContain('TimedText:x.en.srt');
   });
 });

@@ -4804,7 +4804,11 @@
         "documentary": "Belgesel",
         "comedy": "Komedi"
       },
-      "subtitlesCredit": "Altyazılar ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Altyazılar ({{languages}}): {{credit}}",
+      "about": "Hakkında",
+      "credit": "Künye",
+      "subtitles": "Altyazılar",
+      "ageRating": "Yaş sınırı: {{rating}}+"
     }
   },
   "colorPreset": {

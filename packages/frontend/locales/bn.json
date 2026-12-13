@@ -4804,7 +4804,11 @@
         "documentary": "প্রামাণ্যচিত্র",
         "comedy": "কমেডি"
       },
-      "subtitlesCredit": "সাবটাইটেল ({{languages}}): {{credit}}"
+      "subtitlesCredit": "সাবটাইটেল ({{languages}}): {{credit}}",
+      "about": "সম্পর্কে",
+      "credit": "কৃতিত্ব",
+      "subtitles": "সাবটাইটেল",
+      "ageRating": "বয়সসীমা: {{rating}}+"
     }
   },
   "colorPreset": {

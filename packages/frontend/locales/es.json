@@ -4860,7 +4860,11 @@
         "documentary": "Documental",
         "comedy": "Comedia"
       },
-      "subtitlesCredit": "Subtítulos ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Subtítulos ({{languages}}): {{credit}}",
+      "about": "Acerca de",
+      "credit": "Créditos",
+      "subtitles": "Subtítulos",
+      "ageRating": "Clasificación por edad: {{rating}}+"
     }
   },
   "colorPreset": {

@@ -220,6 +220,7 @@ export function toCatalogFilmDetail(
     license: { name: film.licenseName, url: film.licenseUrl },
     attribution: film.attribution,
     sourceUrl: film.rightsSourceUrl,
+    rightsHolder: film.rightsHolder ?? film.rightsLicensor,
     subtitles: (film.subtitles ?? []).map((track) => ({
       language: track.language,
       label: track.label,

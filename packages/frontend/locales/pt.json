@@ -4860,7 +4860,11 @@
         "documentary": "Documentário",
         "comedy": "Comédia"
       },
-      "subtitlesCredit": "Legendas ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Legendas ({{languages}}): {{credit}}",
+      "about": "Sobre",
+      "credit": "Créditos",
+      "subtitles": "Legendas",
+      "ageRating": "Classificação etária: {{rating}}+"
     }
   },
   "colorPreset": {

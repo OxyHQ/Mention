@@ -4804,7 +4804,11 @@
         "documentary": "ドキュメンタリー",
         "comedy": "コメディ"
       },
-      "subtitlesCredit": "字幕（{{languages}}）: {{credit}}"
+      "subtitlesCredit": "字幕（{{languages}}）: {{credit}}",
+      "about": "詳細",
+      "credit": "クレジット",
+      "subtitles": "字幕",
+      "ageRating": "年齢制限: {{rating}}+"
     }
   },
   "colorPreset": {

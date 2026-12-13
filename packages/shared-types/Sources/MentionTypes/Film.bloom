@@ -17,6 +17,8 @@ public struct CatalogFilmDetail: Codable {
     public var attribution: String
   /// Where the original file is published.
     public var sourceUrl: String
+  /// Who holds its rights (the credit line under its title: `Kuman Pictures · CC BY 3.0`).
+    public var rightsHolder: String
   /// Its subtitle tracks, one per language.
     public var subtitles: [FilmSubtitle]
   /// The film's post.
