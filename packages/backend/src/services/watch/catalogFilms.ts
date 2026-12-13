@@ -331,7 +331,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     director: 'Hjalti Hjálmarsson',
     genres: ['animation', 'drama'],
     notes:
-      "CC BY 4.0, https://studio.blender.org/projects/coffee-run/pages/licensing/. No dialogue, so no subtitles. File: Blender's own 1080p on https://video.blender.org/w/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1.",
+      "CC BY 4.0, https://studio.blender.org/projects/coffee-run/pages/licensing/. No subtitles published. File: Blender's own 1080p on https://video.blender.org/w/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1.",
     download: {
       url: 'https://video.blender.org/download/web-videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-804.mp4',
       mime: 'video/mp4',
