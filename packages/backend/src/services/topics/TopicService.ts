@@ -14,7 +14,7 @@ import { SUBTOPICS, TOPIC_CATEGORIES } from '../moderation/contentClassification
 const KNOWN_CATEGORIES = [...TOPIC_CATEGORIES, 'none'] as const;
 
 /** Local post count a topic needs before AI enrichment considers it worth the tokens. */
-const ENRICHMENT_MIN_POST_COUNT = 5;
+const ENRICHMENT_MIN_POST_COUNT = 25;
 
 class TopicService {
   private enrichmentInterval: NodeJS.Timeout | null = null;
@@ -313,7 +313,7 @@ Return ONLY valid JSON.`;
    * Enrich topics that lack descriptions by using AI.
    * Finds popular topics from local stats, then writes metadata back to Oxy.
    */
-  async enrichTopics(limit: number = 20): Promise<number> {
+  async enrichTopics(limit: number = 5): Promise<number> {
     try {
       // Topics with high local engagement that might need enrichment. `topic_id`
       // breaks the tie: `post_count` alone is not a total order, so without it
@@ -349,7 +349,11 @@ Return ONLY valid JSON.`;
           { role: 'system', content: this.ENRICHMENT_PROMPT },
           { role: 'user', content: JSON.stringify(names) },
         ],
-        { feature: 'topic-enrichment', temperature: 0.3, maxTokens: 4000 },
+        {
+          feature: 'topic-enrichment',
+          temperature: 0.3,
+          maxTokens: Math.min(4000, 100 + 240 * names.length),
+        },
       );
 
       const parseResult = this.EnrichmentSchema.safeParse(rawResult);

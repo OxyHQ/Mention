@@ -117,6 +117,13 @@ export const SUBTOPICS = [
     es: 'Criptomonedas',
     terms: ['bitcoin', 'ethereum'],
   },
+  {
+    parent: 'finance',
+    slug: 'economics',
+    en: 'Economics',
+    es: 'Economía',
+    terms: ['macroeconomics', 'macroeconomía', 'microeconomics', 'microeconomía'],
+  },
   { parent: 'food', slug: 'recipes', en: 'Recipes', es: 'Recetas', terms: ['recipe', 'receta'] },
   { parent: 'food', slug: 'baking', en: 'Baking', es: 'Repostería', terms: ['pastry'] },
   {
@@ -296,6 +303,13 @@ export const SUBTOPICS = [
     en: 'Robotics',
     es: 'Robótica',
     terms: ['industrial robots'],
+  },
+  {
+    parent: 'tech',
+    slug: 'ai',
+    en: 'Artificial intelligence',
+    es: 'Inteligencia artificial',
+    terms: ['machine learning', 'aprendizaje automático'],
   },
   {
     parent: 'tv',

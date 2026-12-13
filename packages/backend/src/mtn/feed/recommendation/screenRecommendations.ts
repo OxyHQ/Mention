@@ -25,7 +25,11 @@ import type { AuthorImageHistory } from '../../../services/quality/imageHistory'
 import { judgePost, type JunkReason } from '../../../services/quality/judge';
 import { isShortCaptionImage, type PostShape } from '../../../services/quality/postShape';
 import { accountWeight, overrulingOf, storedRuleReason } from '../../../services/quality/standing';
-import { loadAuthorImageHistories } from '../../../services/quality/store/accountHistory';
+import { textWeight, textHistoryWeight } from '../../../services/quality/textQuality';
+import {
+  cachedTextWeight,
+  loadAuthorImageHistories,
+} from '../../../services/quality/store/accountHistory';
 import {
   observePostVerdicts,
   type RuleObservation,
@@ -149,12 +153,21 @@ export async function screenRecommendations(
   const observe = (id: string, broke?: JunkReason) =>
     observations.set(id, { applied: SCREEN_RULES, broke });
   const bodies = new Map<string, string>();
+  const weights = new Map<string, number>();
+  const checkText = new Set<string>();
   const imagesByAuthor = new Map<string, Array<readonly [string, PostShape]>>();
   for (const post of strangers) {
     const shape = shapes.get(post.id);
     if (!shape) continue;
     if (post._unassembled) bodies.set(post.id, shape.body);
     const broke = reject(post.id, shape);
+    if (!broke && !post.boostOf && !post.isReply && !post.quoteOf) {
+      const multiplier = textWeight(shape);
+      if (multiplier < 1) {
+        weights.set(post.id, multiplier);
+        if (post.oxyUserId && checkText.size < 5) checkText.add(post.oxyUserId);
+      }
+    }
     if (broke || !isShortCaptionImage(shape)) {
       observe(post.id, broke);
       continue;
@@ -167,11 +180,15 @@ export async function screenRecommendations(
     }
   }
 
-  if (imagesByAuthor.size > 0) {
-    // Filled as batches arrive, so a deadline judges whoever is already known.
-    const histories = new Map<string, AuthorImageHistory>();
+  // Read only for concrete signals. Existing image checks go first. Both
+  // share one indexed batch, cache, in-flight deduplication and deadline.
+  const histories = new Map<string, AuthorImageHistory>();
+  if (imagesByAuthor.size > 0 || checkText.size > 0) {
     try {
-      await before(deadlineAt, loadAuthorImageHistories([...imagesByAuthor.keys()], histories));
+      await before(
+        deadlineAt,
+        loadAuthorImageHistories([...imagesByAuthor.keys(), ...checkText], histories),
+      );
     } catch (error) {
       unavailable('history', descriptor, error);
     }
@@ -186,9 +203,17 @@ export async function screenRecommendations(
     }
   }
 
+  for (const post of strangers) {
+    if (!post.oxyUserId || post.boostOf || post.isReply || post.quoteOf || rejected.has(post.id))
+      continue;
+    const history = histories.get(post.oxyUserId);
+    const standing = history ? textHistoryWeight(history) : cachedTextWeight(post.oxyUserId);
+    if (standing < 1) weights.set(post.id, standing * (weights.get(post.id) ?? 1));
+  }
+
   // What the rules said, before any stored evidence overrules them.
   observePostVerdicts(observations);
-  if (!stored) return { rejected, bodies, weights: EMPTY_SCREEN.weights };
+  if (!stored) return { rejected, bodies, weights };
 
   let evidence: QualityEvidence | undefined;
   try {
@@ -196,12 +221,17 @@ export async function screenRecommendations(
   } catch (error) {
     unavailable('signals', descriptor, error);
   }
-  if (!evidence) return { rejected, bodies, weights: EMPTY_SCREEN.weights };
+  if (!evidence) return { rejected, bodies, weights };
 
   const consulted = consultEvidence(strangers, rejected, undecided, evidence);
   recordSignalEffects('recommendation', mode, consulted.effects);
-  if (mode !== 'enforce') return { rejected, bodies, weights: EMPTY_SCREEN.weights };
-  return { rejected: consulted.rejected, bodies, weights: consulted.weights };
+  if (mode !== 'enforce') return { rejected, bodies, weights };
+  // The stronger adjustment wins. A stored decision clearing a post
+  // overrides heuristics about its text.
+  for (const id of consulted.cleared) weights.delete(id);
+  for (const [id, weight] of consulted.weights)
+    weights.set(id, Math.min(weight, weights.get(id) ?? 1));
+  return { rejected: consulted.rejected, bodies, weights };
 }
 
 /**
@@ -218,6 +248,7 @@ function consultEvidence(
   const rejected = new Map(ruled);
   const weights = new Map<string, number>();
   const effects: SignalEffect[] = [];
+  const cleared = new Set<string>();
   for (const post of strangers) {
     const verdicts = evidence.verdicts.get(post.id) ?? [];
     // A repost shows what it carries, so a ruling about that post covers it.
@@ -233,6 +264,7 @@ function consultEvidence(
       continue;
     }
     if (overruling === 'cleared') {
+      cleared.add(post.id);
       if (rejected.delete(post.id)) effects.push({ effect: 'keep', source: 'vision' });
     } else if (undecided.has(post.id) && !rejected.has(post.id)) {
       const held = SCREEN_RULES.find((rule) => rule === storedRuleReason(verdicts, now));
@@ -251,5 +283,5 @@ function consultEvidence(
       effects.push({ effect: 'weigh', source: 'account' });
     }
   }
-  return { rejected, weights, effects };
+  return { rejected, weights, effects, cleared };
 }

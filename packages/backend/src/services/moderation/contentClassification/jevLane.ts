@@ -15,7 +15,7 @@ export const JEV_EVALUATION_VERSION = 'mention-jev-shadow/2026-10-19.1';
  * Oxy holds for the `mention-kaana-decisions` relationship, so Mention stops
  * before Oxy has to refuse it.
  */
-export const JEV_SHADOW_DAILY_LIMIT = 1500;
+export const JEV_SHADOW_DAILY_LIMIT = 50;
 
 /**
  * The languages Mention's readers write most. TypeSafe trains Jev primarily on

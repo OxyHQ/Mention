@@ -1,3 +1,5 @@
+import { MtnConfig } from '@mention/shared-types';
+import { BASELINE_CLASSIFIER_VERSION } from '../../services/moderation/BaselineContentClassifier';
 import { withShadowReceiptDatabase, type ShadowReceiptDatabase } from './shadowReceiptDatabase';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -15,6 +17,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   ne,
   notExists,
@@ -91,11 +94,26 @@ async function publicProfile(tx: Transaction, owner: string): Promise<boolean> {
   return !settings || settings.visibility === 'public';
 }
 
+// A single link-only heuristic (0.4) is insufficient. A post already
+// downranked or classified needs no second opinion.
+const spamPenalty = MtnConfig.ranking.aiQuality.safety.spamThreshold;
+const needsSpamReview = () =>
+  and(
+    eq(posts.classificationVersion, BASELINE_CLASSIFIER_VERSION),
+    eq(posts.classificationStatus, 'pending'),
+    gte(posts.classificationScoreSpam, 0.45),
+    lt(posts.classificationScoreSpam, spamPenalty),
+  );
+
 /**
  * The claim's snapshot, under the content writers' lock order: the post's
  * content lock, the post row, then the owner's profile-visibility lock.
  */
-async function loadSnapshot(tx: Transaction, postId: string): Promise<ShadowSnapshot | null> {
+async function loadSnapshot(
+  tx: Transaction,
+  postId: string,
+  review = false,
+): Promise<ShadowSnapshot | null> {
   await lockPostContent(tx, postId);
   const [post] = await tx
     .select({
@@ -111,6 +129,7 @@ async function loadSnapshot(tx: Transaction, postId: string): Promise<ShadowSnap
         eq(posts.status, 'published'),
         isNull(posts.repostOf),
         eligibleSource(tx),
+        review ? needsSpamReview() : undefined,
       ),
     )
     .for('update');
@@ -157,6 +176,7 @@ export async function listShadowCandidates(
         eq(posts.status, 'published'),
         isNull(posts.repostOf),
         gte(posts.createdAt, new Date(Date.now() - SHADOW_CANDIDATE_WINDOW_MS)),
+        needsSpamReview(),
         eligibleSource(db),
         openAudienceAuthorSql(),
         notExists(
@@ -201,6 +221,7 @@ export interface ShadowClaim {
   readonly id: string;
   readonly snapshot: ShadowSnapshot;
   readonly fingerprint: string;
+  readonly purpose?: 'spam-review';
 }
 
 /**
@@ -212,11 +233,12 @@ export async function claimPostEvaluation(
   postId: string,
   release: ShadowRelease,
   requestDeadlineAt: Date,
+  purpose?: 'spam-review',
 ): Promise<ShadowClaim | null> {
   validateShadowRelease(release);
   if (!Number.isFinite(requestDeadlineAt.getTime())) throw new Error('Invalid claim deadline');
   return getDb().transaction(async (tx) => {
-    const snapshot = await loadSnapshot(tx, postId);
+    const snapshot = await loadSnapshot(tx, postId, purpose === 'spam-review');
     if (!snapshot) return null;
     const fingerprint = shadowFingerprint(snapshot);
     const abstention = shadowAbstention(snapshot, release);
@@ -234,7 +256,7 @@ export async function claimPostEvaluation(
       .onConflictDoNothing()
       .returning({ id: postEvaluations.id });
     if (!claim || abstention) return null;
-    return { id: claim.id, snapshot, fingerprint };
+    return { id: claim.id, snapshot, fingerprint, purpose };
   });
 }
 
@@ -319,6 +341,19 @@ export async function completePostEvaluation(
       )
       .returning({ id: postEvaluations.id });
     if (!written) return false;
+    // Only a live, validated review under the original content lock can
+    // corroborate the baseline. Never replay historical results, overwrite
+    // a canonical classifier, or reach the discovery rejection threshold.
+    if (
+      claim.purpose === 'spam-review' &&
+      signals.spam >= 0.95 &&
+      spamPenalty < MtnConfig.feed.discoveryGate.spamRejectThreshold
+    ) {
+      await tx
+        .update(posts)
+        .set({ classificationScoreSpam: spamPenalty, updatedAt: posts.updatedAt })
+        .where(and(eq(posts.id, current.postId), needsSpamReview()));
+    }
     if (signals.topics.length) {
       await tx.insert(postEvaluationTopics).values(
         signals.topics.map((topic) => ({

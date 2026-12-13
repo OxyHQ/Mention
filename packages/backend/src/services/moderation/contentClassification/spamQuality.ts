@@ -1,3 +1,4 @@
+import { isDisguisedLink } from '../../quality/textQuality';
 /**
  * Deterministic spam / quality / toxicity heuristics for the Stage-A baseline
  * classifier ({@link ../BaselineContentClassifier}).
@@ -357,6 +358,7 @@ interface TextFeatures {
   rawText: string;
   visible: string;
   urlCount: number;
+  disguisedLink: boolean;
   hashtagCount: number;
   mentionCount: number;
   capsRatio: number;
@@ -391,6 +393,7 @@ function extractFeatures(rawText: string, hashtagCount: number): TextFeatures {
     rawText,
     visible,
     urlCount,
+    disguisedLink: scaffold.some(isDisguisedLink),
     hashtagCount,
     mentionCount,
     capsRatio,
@@ -428,6 +431,10 @@ function computeSpam(
 ): number {
   const cfg = SPAM_QUALITY_CONFIG.spam;
   let spam = 0;
+
+  // The actual host is after @. A misleading host in the credentials
+  // is worth review, while an @ in a path or a normal URL stays neutral.
+  if (features.disguisedLink) spam += 0.5;
 
   // Excessive hashtags.
   if (features.hashtagCount >= cfg.hashtagThreshold) {

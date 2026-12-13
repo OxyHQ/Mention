@@ -1919,6 +1919,7 @@ export class FeedEngine {
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     const preference = await viewerPreferenceFor(definition, ctx);
     const page: CandidatePost[] = [];
+    const lowerOnPage = new Set<string>();
     /** Over a variety cap: they fill the page only if nothing else can. */
     const deferred: CandidatePost[] = [];
     /** The last row the walk consumed, which the cursor continues after. */
@@ -1984,6 +1985,7 @@ export class FeedEngine {
           recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
           if (!measureOnly) continue;
         }
+        if (screen.weights.has(post.id)) lowerOnPage.add(post.id);
         if (variety) {
           const unit = varietyUnitOf([post], post, chosen);
           const verdict = variety.judge(unit);
@@ -2040,7 +2042,9 @@ export class FeedEngine {
     const spaced = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
     // This path pages on the source's keyset, so what the reader wants less of
     // moves to the end of ITS page: held back, it would fall behind the cursor.
-    const lowered = new Set(spaced.filter((post) => preference.weight(post) < 1));
+    const lowered = new Set(
+      spaced.filter((post) => lowerOnPage.has(post.id) || preference.weight(post) < 1),
+    );
     const ordered = [...spaced.filter((post) => !lowered.has(post)), ...lowered];
 
     const hydrated = await postHydrationService.hydratePosts(ordered, {

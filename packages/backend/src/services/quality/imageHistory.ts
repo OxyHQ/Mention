@@ -9,11 +9,10 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
+import type { TextHistory } from './textQuality';
 import { isShortCaptionImage, type PostShape } from './postShape';
 
-export interface AuthorImageHistory {
-  /** Recent original (not reply, not repost) posts looked at. */
-  sample: number;
+export interface AuthorImageHistory extends TextHistory {
   /** How many of them are short-captioned images. */
   shortCaptionImages: number;
 }

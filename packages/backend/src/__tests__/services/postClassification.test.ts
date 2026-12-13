@@ -1,3 +1,4 @@
+import { BASELINE_CLASSIFIER_VERSION } from '../../services/moderation/BaselineContentClassifier';
 import { loadPostSafetyAssessments } from '../../db/posts/postSafetyRepository';
 import {
   postSafetyClassification,
@@ -1589,6 +1590,9 @@ describe('PostClassificationService — imported posts never displace live work'
 });
 
 describe('PostClassificationService — Jev shadow lane', () => {
+  beforeEach(() => {
+    classificationEnabled.value = false;
+  });
   const release: jevShadow.ShadowRelease = {
     evaluationVersion: 'shadow-v1',
     supportedLanguages: ['en'],
@@ -1616,7 +1620,13 @@ describe('PostClassificationService — Jev shadow lane', () => {
     return getDb().select().from(postEvaluations).where(eq(postEvaluations.postId, postId));
   }
   async function englishSubject(text: string) {
-    return seedSubject(text, { classification: { languages: ['en'] } });
+    return seedSubject(text, {
+      classification: {
+        languages: ['en'],
+        version: BASELINE_CLASSIFIER_VERSION,
+        scores: { ...neutralResult(0).scores, spam: 0.55 },
+      },
+    });
   }
 
   it('runs the production lane with the canonical classifier off and records the answering model', async () => {
@@ -1797,33 +1807,18 @@ describe('PostClassificationService — Jev shadow lane', () => {
     expect(await ledgerOf(post.id)).toEqual([]);
   });
 
-  it('finishes canonical classification while a slow shadow evaluation is still pending', async () => {
-    const post = await englishSubject('Synthetic slow projection');
+  it('never sends a second request when the full classifier runs', async () => {
+    classificationEnabled.value = true;
+    const post = await englishSubject('Canonical classification only');
     candidates(post.id);
     await padBatch(1);
     respondWith([]);
-    let finish: ((value: jevShadow.ShadowSignals) => void) | undefined;
-    const projection = new Promise<jevShadow.ShadowSignals>((resolve) => {
-      finish = resolve;
-    });
-    const evaluate = vi.fn(() => projection);
-    const pending = new PostClassificationService({ release, evaluate }).processQueue();
-    try {
-      // Both lanes perform real database I/O. Keep the projection unresolved
-      // while waiting for canonical completion, including on a loaded CI runner.
-      await vi.waitFor(
-        async () => {
-          expect(evaluate).toHaveBeenCalledTimes(1);
-          expect((await classificationOf(post.id)).status).toBe('classified');
-        },
-        { timeout: 5_000 },
-      );
-    } finally {
-      finish?.(signals);
-      await pending;
-    }
-    expect(await ledgerOf(post.id)).toEqual([expect.objectContaining({ state: 'completed' })]);
-  }, 10_000);
+    const evaluate = vi.fn();
+    await new PostClassificationService({ release, evaluate }).processQueue();
+    expect((await classificationOf(post.id)).status).toBe('classified');
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(await ledgerOf(post.id)).toEqual([]);
+  });
 
   it('aborts a hung evaluator at the cycle deadline and keeps its claim cost-uncertain', async () => {
     const post = await englishSubject('Synthetic hung projection');

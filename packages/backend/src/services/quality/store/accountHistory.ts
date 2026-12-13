@@ -4,7 +4,7 @@
  *
  * Read a batch of uncached authors per statement, each author's read bounded by
  * `historyScanLimit` rows off `posts_owner_chrono_idx`, under its own statement
- * budget; the two counts are cached in Redis with a short in-process
+ * budget; the counts are cached in Redis with a short in-process
  * copy in front, so an outage of the shared cache does not turn every page into a
  * history read.
  *
@@ -21,6 +21,7 @@ import { createCache } from '../../../utils/cache';
 import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { metrics } from '../../../utils/metrics';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
+import { textWeight, textHistoryWeight } from '../textQuality';
 import { assessAccount } from '../accountNote';
 import { addToImageHistory, type AuthorImageHistory } from '../imageHistory';
 import { SHAPE_BODY_LIMIT, type PostShape } from '../postShape';
@@ -120,17 +121,36 @@ async function readRecentOriginals(authorIds: string[]): Promise<Map<string, Pos
   return originals;
 }
 
+// Keep a single extra counter with the cached sample. Never persist
+// text assessments as moderation verdicts or account notes.
+function withTextHistory(history: AuthorImageHistory, originals: readonly PostShape[]) {
+  let noisy = 0;
+  for (const post of originals) if (textWeight(post) < 1) noisy++;
+  return noisy ? { ...history, noisyTexts: noisy } : history;
+}
+
+/** Cheap reuse in recommendations. A miss never starts a history query. */
+export function cachedTextWeight(authorId: string): number {
+  return textHistoryWeight(local.get(authorId));
+}
+
 function historyOf(originals: readonly PostShape[]): AuthorImageHistory {
   const history: AuthorImageHistory = { sample: 0, shortCaptionImages: 0 };
   for (const post of originals) addToImageHistory(history, post);
-  return history;
+  return withTextHistory(history, originals);
 }
 
-/** A reading without what only the note keeps: what the caches hold. */
-const historyPart = ({ sample, shortCaptionImages }: AuthorImageHistory): AuthorImageHistory => ({
-  sample,
-  shortCaptionImages,
-});
+const historyPart = (
+  { sample, shortCaptionImages }: AuthorImageHistory,
+  originals: readonly PostShape[],
+): AuthorImageHistory =>
+  withTextHistory(
+    {
+      sample,
+      shortCaptionImages,
+    },
+    originals,
+  );
 
 function readingsOf(originals: ReadonlyMap<string, PostShape[]>) {
   const readAt = new Date();
@@ -245,7 +265,7 @@ async function readAndRemember(authorIds: string[]): Promise<void> {
     for (const [authorId, posts] of originals) histories.set(authorId, historyOf(posts));
   } else {
     for (const [authorId, reading] of readingsOf(originals)) {
-      histories.set(authorId, historyPart(reading));
+      histories.set(authorId, historyPart(reading, originals.get(authorId) ?? []));
       accountNoteWriter.offer(authorId, reading);
     }
     metrics.incrementCounter('quality_account_history_total', stored.size, { source: 'note' });
@@ -260,7 +280,12 @@ async function readAndRemember(authorIds: string[]): Promise<void> {
  * written. Rejects when the read or the write fails.
  */
 export async function refreshAccountNotes(authorIds: readonly string[]): Promise<number> {
-  const readings = readingsOf(await readRecentOriginals([...authorIds]));
-  await remember(new Map([...readings].map(([id, reading]) => [id, historyPart(reading)])));
+  const originals = await readRecentOriginals([...authorIds]);
+  const readings = readingsOf(originals);
+  await remember(
+    new Map(
+      [...readings].map(([id, reading]) => [id, historyPart(reading, originals.get(id) ?? [])]),
+    ),
+  );
   return (await writeAccountReadings(readings, 'review')).written;
 }

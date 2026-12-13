@@ -209,8 +209,8 @@ function importLedgerRow() {
 export class PostClassificationService {
   /**
    * `shadowEvaluation` is the Jev shadow lane (`createJevLane()`): present
-   * whenever this process can authenticate as Mention, and run on every cycle
-   * whatever the canonical classifier's switch says.
+   * when this process can authenticate as Mention. The full classifier
+   * takes precedence over targeted spam review.
    */
   constructor(private readonly shadowEvaluation?: ShadowEvaluation) {}
 
@@ -237,7 +237,7 @@ export class PostClassificationService {
   // post. Keep headroom for all 25 results rather than truncating the last ones.
   private readonly AI_OUTPUT_TOKENS_PER_POST = 320;
   /** Shadow-lane candidates per cycle; the cycle deadline and the daily limit bind first. */
-  private readonly SHADOW_BATCH_SIZE = 25;
+  private readonly SHADOW_BATCH_SIZE = 5;
 
   /** Product switch only; workload attestation is checked at the shared transport. */
   private canonicalEnabled(): boolean {
@@ -303,16 +303,10 @@ export class PostClassificationService {
         // Do not log query details or widen this catch to baseline inference.
         logger.info('[PostClassification] Original usage maintenance unavailable');
       }
-      // Independent lanes: a shadow error never consumes a canonical attempt,
-      // and the canonical switch never gates the shadow lane. The re-entrancy
-      // guard holds until both finish.
-      const outcomes = await Promise.allSettled([
-        canonical ? this.classifyCanonical() : Promise.resolve(),
-        this.runShadowLane(),
-      ]);
-      for (const outcome of outcomes) {
-        if (outcome.status === 'rejected') throw outcome.reason;
-      }
+      // Never pay for a second opinion while the full classifier is
+      // already processing the queue. Receipt maintenance applies to both.
+      if (canonical) await this.classifyCanonical();
+      else await this.runShadowLane();
     } finally {
       this.isClassifying = false;
     }
@@ -635,9 +629,13 @@ export class PostClassificationService {
     if (!evaluation || Date.now() < this.shadowPausedUntil) return;
     const deadline = Date.now() + config.inference.timeoutMs;
     let claims = await countTodaysPostEvaluationClaims();
+    if (claims >= JEV_SHADOW_DAILY_LIMIT) {
+      this.pauseShadowLane('daily_limit');
+      return;
+    }
     const candidates = await listShadowCandidates(
       evaluation.release.evaluationVersion,
-      this.SHADOW_BATCH_SIZE,
+      Math.min(this.SHADOW_BATCH_SIZE, JEV_SHADOW_DAILY_LIMIT - claims),
     );
     for (const postId of candidates) {
       if (claims >= JEV_SHADOW_DAILY_LIMIT) {
@@ -648,7 +646,12 @@ export class PostClassificationService {
       let claim: ShadowClaim | null = null;
       let sent = false;
       try {
-        claim = await claimPostEvaluation(postId, evaluation.release, new Date(deadline));
+        claim = await claimPostEvaluation(
+          postId,
+          evaluation.release,
+          new Date(deadline),
+          'spam-review',
+        );
         if (!claim) continue; // Abstained, ineligible, or another claim won.
         claims += 1;
         const primary = claim.snapshot.renditions.find((rendition) => rendition.position === 0);

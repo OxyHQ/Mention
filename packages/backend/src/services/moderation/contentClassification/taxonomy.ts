@@ -14,7 +14,6 @@ import { SUBTOPICS, TOPIC_CATEGORIES } from './topicHierarchy';
 export const TOPIC_SLUGS = [
   ...TOPIC_CATEGORIES,
   ...SUBTOPICS.map((t) => t.slug),
-  'ai',
   'business',
   'design',
   'travel',

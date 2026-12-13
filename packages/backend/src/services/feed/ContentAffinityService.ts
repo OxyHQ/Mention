@@ -52,6 +52,12 @@
 
 import { MtnConfig, isVideoSurface } from '@mention/shared-types';
 import { and, arrayOverlaps, desc, eq, gte, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { config } from '../../config';
+import { loadQualityEvidence } from '../quality/consume/evidence';
+import { cachedTextWeight } from '../quality/store/accountHistory';
+import { accountWeight } from '../quality/standing';
+import { reputationLift, topicActivity } from '../accounts/accountExpertise';
+import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
 import { profileEvidence } from './topicProfiles';
 import { federatedActors } from '../../db/schema/federation';
 import { getDb } from '../../db/postgres';
@@ -113,7 +119,7 @@ const RECURRING_TOPIC_SCAN_LIMIT = 2000;
 const CACHE_TTL_SECONDS = 120;
 
 /** Redis key namespace for cached content-affinity candidates. */
-const CACHE_PREFIX = 'rec:affinity:v2:';
+const CACHE_PREFIX = 'rec:affinity:v3:';
 
 /**
  * Base weights per signal. Engagement is a direct, intentional signal and is
@@ -151,6 +157,8 @@ export interface ContentCandidate {
   weight: number;
   /** Human-readable signal reasons (e.g. `'hashtag'`, `'engagement'`). */
   reasons: string[];
+  /** Apply the same adjustment to any additional evidence from Oxy. */
+  qualityWeight?: number;
 }
 
 /** Options for {@link ContentAffinityService.getContentCandidates}. */
@@ -171,18 +179,42 @@ interface AuthorAccumulator {
   reasons: Set<string>;
 }
 
+// Older classifications can carry only the child or a snake_case name.
+// Resolve aliases before the indexed query, never on every row in Postgres.
+function coverageTerms(topic: string, hidden: Set<string>): string[] {
+  const parent = SUBTOPICS.find((t) => t.slug === topic)?.parent;
+  if (hidden.has(topic) || (parent && hidden.has(parent))) return [];
+  const terms = new Set([topic]);
+  for (const child of SUBTOPICS) {
+    if ((child.parent === topic || child.slug === topic) && !hidden.has(child.slug)) {
+      terms.add(child.slug);
+      terms.add(child.slug.replaceAll('-', '_'));
+    }
+  }
+  if (terms.has('ai')) {
+    terms.add('machine_learning');
+    terms.add('artificial_intelligence');
+  }
+  if (terms.has('tv')) terms.add('television');
+  // News coverage alone never proves journalism. Require a second signal
+  // from that account's profile before showing related authors.
+  if (topic === 'journalism') terms.add('news');
+  return [...terms].filter((t) => !hidden.has(t));
+}
+
 export class ContentAffinityService {
   // Share only the public evidence while the same topic is being scanned.
   // The caller copies it before applying any viewer-specific rules.
   private readonly inFlightTopics = new Map<string, Promise<Map<string, AuthorAccumulator>>>();
 
-  private recurringAuthors(topic: string, since: Date) {
+  private recurringAuthors(terms: string[], since: Date) {
+    const topic = JSON.stringify(terms);
     const active = this.inFlightTopics.get(topic);
     if (active) return active;
     const pending = this.computeTopicAffinity(
       undefined,
       since,
-      [{ topic, weight: 1 }],
+      terms.map((topic) => ({ topic, weight: 1 })),
       true,
     ).finally(() => this.inFlightTopics.delete(topic));
     this.inFlightTopics.set(topic, pending);
@@ -197,6 +229,7 @@ export class ContentAffinityService {
       const rows = await getDb()
         .selectDistinctOn([federatedActors.oxyUserId], {
           id: federatedActors.oxyUserId,
+          type: federatedActors.type,
           bio: sql<string>`left(${federatedActors.summary}, 1000)`,
         })
         .from(federatedActors)
@@ -212,10 +245,14 @@ export class ContentAffinityService {
           sql`${federatedActors.lastFetchedAt} desc nulls last`,
           federatedActors.id,
         );
-      for (const { id, bio } of rows) {
+      for (const { id, bio, type } of rows) {
         const author = id && authors.get(id);
         if (!author) continue;
-        const relevance = profileEvidence(bio, topic);
+        const relevance = profileEvidence(bio, topic, type);
+        if (!relevance && author.reasons.has('related')) {
+          authors.delete(id);
+          continue;
+        }
         if (relevance) {
           author.weight += 0.5 * relevance;
           author.reasons.add('profile');
@@ -256,9 +293,10 @@ export class ContentAffinityService {
     const since = new Date(Date.now() - WINDOW_MS);
     const behavior = await this.loadBehavior(viewerId);
     const hiddenTopics = this.collectHiddenTopics(behavior);
-    if (opts.topic && hiddenTopics.has(opts.topic)) return [];
+    const terms = opts.topic ? coverageTerms(opts.topic, hiddenTopics) : [];
+    if (opts.topic && !terms.length) return [];
     const signals = opts.topic
-      ? [this.recurringAuthors(opts.topic, since)]
+      ? [this.recurringAuthors(terms, since)]
       : [
           this.computeHashtagAffinity(viewerId, since),
           this.computeTopicAffinity(
@@ -304,15 +342,26 @@ export class ContentAffinityService {
     // candidates get a small bounded boost, and small creators stay ~neutral.
     // Oxy already ranks profiles for reach. Topic chips need subject evidence
     // instead of another remote follower-count lookup.
-    if (opts.topic) await this.weighRemoteProfiles(opts.topic, merged);
-    else await this.applyAuthorityBlend(merged);
+    const [quality] = await Promise.all([
+      config.quality.signals === 'enforce' && merged.size
+        ? loadQualityEvidence('recommendation', { authorIds: [...merged.keys()], postIds: [] })
+        : undefined,
+      opts.topic ? this.weighRemoteProfiles(opts.topic, merged) : this.applyAuthorityBlend(merged),
+    ]);
 
     const candidates: ContentCandidate[] = Array.from(merged.entries())
-      .map(([userId, acc]) => ({
-        userId,
-        weight: acc.weight,
-        reasons: Array.from(acc.reasons).sort(),
-      }))
+      .map(([userId, acc]) => {
+        const qualityWeight = Math.min(
+          cachedTextWeight(userId),
+          accountWeight(quality?.notes.get(userId), quality?.jury.accounts.get(userId)),
+        );
+        return {
+          userId,
+          weight: acc.weight * qualityWeight,
+          reasons: Array.from(acc.reasons).sort(),
+          ...(opts.topic && qualityWeight !== 1 ? { qualityWeight } : {}),
+        };
+      })
       // Highest affinity first; tie-break on id for deterministic output.
       .sort((a, b) => b.weight - a.weight || (a.userId < b.userId ? -1 : 1))
       .slice(0, limit);
@@ -485,11 +534,43 @@ export class ContentAffinityService {
         )
         .as('scanned');
 
-      // Count distinct days for profile suggestions, so a burst never
-      // establishes a recurring subject. Other signals keep their post unit.
-      const evidence = requireRecurring
-        ? sql<number>`count(distinct (${scanned.createdAt} at time zone 'UTC')::date)::int`
-        : sql<number>`count(distinct ${scanned.id})::int`;
+      if (requireRecurring) {
+        // The overlap already established one subject. Avoid expanding the
+        // arrays and counting every parent/child combination again.
+        const days = sql<number>`count(distinct (${scanned.createdAt} at time zone 'UTC')::date)::int`;
+        const last = sql<number>`extract(epoch from max(${scanned.createdAt}))*1000`.mapWith(
+          Number,
+        );
+        const relatedNews = topics.includes('journalism') && topics.includes('news');
+        const direct = relatedNews
+          ? sql<boolean>`count(distinct (${scanned.createdAt} at time zone 'UTC')::date) filter (where ${arrayOverlaps(
+              scanned.classificationTopics,
+              topics.filter((t) => t !== 'news'),
+            )}) >= 2`
+          : sql<boolean>`true`;
+        const authors = await getDb()
+          .select({ id: scanned.oxyUserId, days, last, direct })
+          .from(scanned)
+          .groupBy(scanned.oxyUserId)
+          .having(sql`${days} >= 2`)
+          .orderBy(
+            ...(relatedNews ? [sql`${direct} desc`] : []),
+            sql`${days} desc`,
+            sql`${last} desc`,
+            scanned.oxyUserId,
+          )
+          .limit(MAX_AUTHORS_PER_TOPIC);
+        const now = Date.now();
+        for (const author of authors) {
+          if (!author.id || author.id === viewerId) continue;
+          result.set(author.id, {
+            weight: TOPIC_TAG_WEIGHT + topicActivity(author.days, author.last, now),
+            reasons: new Set(author.direct ? ['topic'] : ['related']),
+          });
+        }
+        return result;
+      }
+      const evidence = sql<number>`count(distinct ${scanned.id})::int`;
       const rows = await getDb()
         .select({
           _id: sql<string>`${scanned.oxyUserId}`,
@@ -515,7 +596,6 @@ export class ContentAffinityService {
         .limit(MAX_AUTHORS_PER_TOPIC);
 
       for (const row of rows) {
-        if (requireRecurring && row.postCount < 2) continue;
         const authorId = row._id;
         if (typeof authorId !== 'string' || authorId.length === 0 || authorId === viewerId) {
           continue;
@@ -617,9 +697,10 @@ export class ContentAffinityService {
 
       const resolved = await resolveUserSummaries(authorIds);
       for (const [authorId, acc] of merged) {
-        const followerCount = resolved.get(authorId)?.followerCount;
+        const summary = resolved.get(authorId);
+        const followerCount = summary?.followerCount;
         const authority = feedRankingService.calculateAuthorityScore(followerCount);
-        acc.weight *= authority;
+        acc.weight *= authority + reputationLift(summary?.reputationTier, summary?.user?.verified);
       }
     } catch (error) {
       logger.warn('[ContentAffinity] authority blend failed; using pure content affinity:', error);

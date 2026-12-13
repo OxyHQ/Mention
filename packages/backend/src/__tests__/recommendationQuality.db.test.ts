@@ -56,6 +56,7 @@ import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { assembleShellRecords, loadPostRecords } from '../db/posts/postRepository';
 import type { PostRecordInput } from '../db/posts/postRecord';
+import { screenRecommendations } from '../mtn/feed/recommendation/screenRecommendations';
 import { ScoreCursor } from '../mtn/feed/CursorBuilder';
 import { FeedEngine } from '../mtn/feed/engine/FeedEngine';
 import { FeedModuleRegistry } from '../mtn/feed/engine/FeedModuleRegistry';
@@ -728,5 +729,54 @@ describe('a view is not a relationship', () => {
     expect((await lane(0.01)).map((candidate) => candidate.id)).toEqual([post.id]);
     expect(bypasses(0)).toBe(false);
     expect(bypasses(0.01)).toBe(true);
+  });
+});
+
+describe('text quality in public originals', () => {
+  const noisy = '🚀'.repeat(14) + ' win';
+  it('distinguishes a one-off from repeated noise and exempts a reader’s own follows', async () => {
+    const ids = await seed([
+      text(noisy, FARM),
+      text(noisy, ARTIST),
+      ...Array.from({ length: 5 }, () => text(noisy, FARM)),
+      ...Array.from({ length: 5 }, () => text(prose(), ARTIST)),
+      text(prose(), FARM),
+      text(prose(), ARTIST),
+    ]);
+    const input = await loadPostRecords(ids);
+    const screened = await screenRecommendations(input, anonymous, 'for_you');
+    expect(screened.rejected.size).toBe(0);
+    expect(screened.weights.get(ids[0])).toBeLessThan(screened.weights.get(ids[1]) ?? 0);
+    expect(screened.weights.get(ids[1])).toBe(0.75);
+    expect(screened.weights.get(ids[12])).toBeLessThan(1);
+    expect(screened.weights.has(ids[13])).toBe(false);
+    const chosen = await screenRecommendations(
+      input,
+      { currentUserId: VIEWER, followingIds: [FARM, ARTIST] },
+      'for_you',
+    );
+    expect(chosen.weights.size).toBe(0);
+  });
+
+  it('does not use private originals to penalize a public account or change score cursors', async () => {
+    const ids = await seed([
+      text(noisy, FARM),
+      ...Array.from({ length: 6 }, () => ({
+        ...text(noisy, FARM),
+        visibility: PostVisibility.PRIVATE,
+      })),
+    ]);
+    const input = await loadPostRecords([ids[0]]);
+    const screened = await screenRecommendations(input, anonymous, 'for_you');
+    expect(screened.weights.get(ids[0])).toBe(0.75);
+    const [regular, next] = await seed([text(prose(), ARTIST), text(prose(), author('next-page'))]);
+    pool = [ids[0], regular, next];
+    const first = await page(popularFeed, anonymous, 2);
+    expect(first.items.map((item) => (item as unknown as { id: string }).id)).toEqual([
+      regular,
+      ids[0],
+    ]);
+    const second = await page(popularFeed, anonymous, 2, first.nextCursor);
+    expect(second.items.map((item) => (item as unknown as { id: string }).id)).toEqual([next]);
   });
 });
