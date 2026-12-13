@@ -43,6 +43,9 @@ let CLIPS_CAPTION_EXPAND = 80
 let CLIPS_PLAY_DISC = 88.0
 /// The replies sheet's detent on a phone: its share of the window's height.
 let CLIPS_REPLIES_HEIGHT = 0.7
+/// The "Following" tab's faces (`FollowingAvatars`' `AccountAvatarGroup`): the first three people the reader follows, 18 each.
+let CLIPS_FOLLOWING_FACES = 3
+let CLIPS_FOLLOWING_FACE = 18.0
 /// The skeleton's avatar, name and caption lines (`VideoSkeleton`: 40, 16, 14).
 let CLIPS_SKELETON_AVATAR = 40.0
 let CLIPS_SKELETON_NAME = 16.0
@@ -340,24 +343,11 @@ public struct ClipsScreen: View {
     return current ?? list.first?.id
   }
 
-  /// The title's place: the two feeds as plain labels over the video, the selected one white.
+  /// The title's place (`VideoFeedTabs`): the two feeds as plain labels over the video, the selected one white, 20 apart.
   func tabs() -> View {
     HStack(alignment: .center, spacing: .xl) {
       for tab in [ClipsFeed.videos, ClipsFeed.following] {
-        Text(
-          tab == .videos ? String(localized: "videos.tabs.forYou", defaultValue: "For You") : String(
-            localized: "videos.tabs.following",
-            defaultValue: "Following",
-          ),
-        )
-        .font("18")
-        .leading("28px")
-        .weight(.semibold)
-        .foregroundStyle(tab == feed ? .white : .white.opacity(0.6))
-        .frame(height: "44")
-        .role(.tab)
-        .onPress { select(tab) }
-        .id(tab.rawValue)
+        ClipsFeedTab(feed: tab, selected: tab == feed, signedIn: signedIn, onPress: { select(tab) })
       }
     }
     .role(.tablist)
@@ -547,6 +537,94 @@ public struct ClipsScreen: View {
       seen.end()
       if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }
       replies.close()
+    }
+  }
+}
+
+/// The first people the reader follows, for the "Following" tab's faces (`FollowingAvatars`): the first three of their graph, in its
+/// order (`OxyFollows`' `viewerFollowing`, the graph the app's root reads).
+public func clipsFollowingIds(_ following: [String]) -> [String] {
+  Array(following.prefix(CLIPS_FOLLOWING_FACES))
+}
+
+/// A face of the "Following" tab (Bloom's `AvatarGroupItem`).
+public struct ClipsFollowingFace: Equatable {
+  public var id: String
+  public var uri: String? = none
+  public var displayName: String? = none
+  public var username: String? = none
+}
+
+/// The faces of `ids` from the accounts Oxy resolved, in the graph's order: an account Oxy did not resolve has no face, and none
+/// stands in for it.
+public func clipsFollowingFaces(_ ids: [String], _ accounts: [ProfileUser]) -> [ClipsFollowingFace] {
+  ids.compactMap { id in
+    accounts.first(where: { $0.id == id }).map { u in
+      ClipsFollowingFace(id: u.id, uri: avatarImageURL(u.avatar), displayName: u.name?.displayName, username: u.username)
+    }
+  }
+}
+
+/// `users.getMany(ids)`: `POST /users/by-ids` on Oxy (in no set order, an array or `{ data }`); a failure reads as none, so no face is
+/// drawn.
+func clipsFollowingAccounts(_ oxy: HTTPClient, _ ids: [String]) async -> [ProfileUser] {
+  if ids.isEmpty { return [] }
+  let body = jsonObject(["ids": Array.encode(ids, { String.encode($0) })])
+  guard let response = try? await oxy.send(.post, "/users/by-ids", json: body) else { return [] }
+  let rows = oxyPayload(try? response.json())?.array ?? []
+  return rows.compactMap { try? ProfileUser.decode($0, "ProfileUser") }
+}
+
+/// The faces read for the "Following" tab, and for which ids: another reader's (or a graph read since) are never drawn.
+struct ClipsFollowingRead: Equatable {
+  var key: String = ""
+  var faces: [ClipsFollowingFace] = []
+}
+
+/// One feed in the title's place (`VideoFeedTabs`' tab): its label (18, semibold, white when selected, else white at 0.6) and, on
+/// "Following" for a signed-in reader, the faces of the first people they follow (`FollowingAvatars`), 6 after it: 18 each, a third
+/// under the next, with no ring over the reel, not pressable and unspoken (the label says it). The whole is a tab, 44 high, with its
+/// own press.
+struct ClipsFeedTab: View {
+  let feed: ClipsFeed
+  let selected: Bool
+  let signedIn: Bool
+  let onPress: () -> Void
+
+  @Environment(\.profileOxyClient) private var oxy
+  @State private var read = ClipsFollowingRead()
+
+  var body: some View {
+    let ids = feed == .following && signedIn ? clipsFollowingIds(OxyFollows.shared.viewerFollowing()) : []
+    let key = ids.joined(separator: ",")
+    HStack(alignment: .center, spacing: .xsPlus) {
+      Text(
+        feed == .videos ? String(localized: "videos.tabs.forYou", defaultValue: "For You") : String(
+          localized: "videos.tabs.following",
+          defaultValue: "Following",
+        ),
+      )
+      .font("18")
+      .leading("28px")
+      .weight(.semibold)
+      .foregroundStyle(selected ? .white : .white.opacity(0.6))
+      if !ids.isEmpty && read.key == key && !read.faces.isEmpty {
+        AvatarGroup(read.faces)
+        .size(CLIPS_FOLLOWING_FACE)
+        .max(CLIPS_FOLLOWING_FACES)
+        .ringColor(.transparent)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+      }
+    }
+    .frame(height: "44")
+    .role(.tab)
+    .onPress { onPress() }
+    .id(feed.rawValue)
+    .task(id: key) {
+      if ids.isEmpty { return }
+      let accounts = await clipsFollowingAccounts(oxy, ids)
+      read = ClipsFollowingRead(key: key, faces: clipsFollowingFaces(ids, accounts))
     }
   }
 }

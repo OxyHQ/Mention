@@ -2,6 +2,7 @@
 // a signed-out Clips shows its skeleton until a reel can be shown, never the empty state while a read can still bring one.
 
 import Home
+import Profile
 
 test("an address waits for the clip it names, read on its own, before any reel is shown") {
   // A cold load or a press in the app: nothing is shown, the feed's first reel included, until the clip's read is done.
@@ -35,3 +36,15 @@ test("signed out, the page after the first batch's last reel is the sign-up call
   #expect(!clipsEndsWithSignUp(reels: 0, signedIn: false, loading: false))
   #expect(!clipsEndsWithSignUp(reels: 3, signedIn: false, loading: true))
 }
+
+test("the Following tab's faces are the first three people the reader follows, in their graph's order, and none stands in for one Oxy did not resolve") {
+  let ids = clipsFollowingIds(["b", "a", "missing", "fourth"])
+  #expect(ids == ["b", "a", "missing"])
+  #expect(clipsFollowingIds([]).isEmpty)
+  let accounts = [ProfileUser(id: "a", username: "ana", avatar: "a.jpg"), ProfileUser(id: "b", username: "bo", avatar: "b.jpg")]
+  let faces = clipsFollowingFaces(ids, accounts)
+  #expect(faces.map { $0.id } == ["b", "a"])
+  #expect(faces.map { $0.username ?? "" } == ["bo", "ana"])
+  #expect(clipsFollowingFaces(ids, []).isEmpty)
+}
+
