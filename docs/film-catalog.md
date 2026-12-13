@@ -240,10 +240,24 @@ the centre (`logo_position`) and scale it (`logo_scale`, 0.5–1.5). Images are 
 logo's alpha awaits Bloom (OxyHQ/Bloom#1989); a title set in type carries Bloom's text shadow.
 
 Only frames of the film itself, the producer's official artwork as published, or artwork Mention made
-where the license allows it; never a third party's poster or logo, and no AI imagery. The Blender and
-Singularity logos are excluded from Singularity's license and are never used; its frames and preview
-avoid the film's title and credit cards. A cover never sets the title in type: a film with no logo
-shows its art alone, its title under the card.
+where the license allows it; never a third party's poster or logo, and no AI imagery. A cover never sets
+the title in type: a film with no logo shows its art alone, its title under the card.
+
+Every film has a title logo from its own official material, its source and license in its definition
+and its credit on its page:
+
+- **Blender Studio's films** (Agent 327, Caminandes, Coffee Run, Cosmos Laundromat, Singularity, Sprite
+  Fright, Wing It): the logo Blender Studio publishes on the film's project page, unmodified (no crop,
+  recolour or redraw). Blender excludes its logos from the films' Creative Commons licenses; Mention shows
+  each film's own as the trademark that names it (Oxy's decision, 2026-12-13), credited "Title logo ©
+  Blender Foundation", and no other Blender logo. Frames and previews still avoid title and credit cards.
+- **Cut out by Mention** (`adapted`, only under a license that allows it): Dominion and Lucent from Farm
+  Transparency Project's official poster and artwork, Calafou from its own title card, The Color of Space
+  from NASA+'s key art, each keyed to a transparent ink of its own colour.
+
+A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
+(`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request
+(deduplicated by content, so every run names the same file) and sets it as the film's title logo.
 
 ## Adding or changing a film
 

@@ -10,7 +10,7 @@
   "scripts": {
     "start": "bun server.ts",
     "dev": "bun --watch server.ts",
-    "build": "tsc",
+    "build": "tsc && bun -e \"require('node:fs').cpSync('assets', 'dist/assets', { recursive: true })\"",
     "lint": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/db/migrate.ts",

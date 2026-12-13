@@ -30,6 +30,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -689,7 +690,45 @@ async function existingFilmFiles(
   return files as FilmFiles;
 }
 
-/** The title logos and backdrop pool a definition names, checked ({@link checkedFiles}); none: it names none. */
+/**
+ * A title logo of `packages/backend/assets/film-logos/`: copied into `dist/assets/` by the build (`dist/src/scripts`: `../../assets`),
+ * beside the source in a checkout.
+ */
+function filmLogoAsset(name: string): string {
+  for (const base of [join(__dirname, '../../assets'), join(__dirname, '../../../assets')]) {
+    const path = join(base, 'film-logos', name);
+    if (existsSync(path)) return path;
+  }
+  throw new Error(`no title logo asset ${name} in assets/film-logos`);
+}
+
+/**
+ * The definition with each title logo it names by `asset` stored in @mention's Oxy Files and named by
+ * its file: the large upload deduplicates by content, so every run names the same file.
+ */
+async function withStoredLogos(
+  accountId: string,
+  film: CatalogFilmDefinition,
+  operatorId?: string,
+): Promise<CatalogFilmDefinition> {
+  if (!film.titleLogos?.some((logo) => 'asset' in logo)) return film;
+  const titleLogos: FilmTitleLogoDefinition[] = [];
+  for (const logo of film.titleLogos) {
+    if (!('asset' in logo)) {
+      titleLogos.push(logo);
+      continue;
+    }
+    const { asset, ...rest } = logo;
+    const fileId = await store(accountId, filmLogoAsset(asset), 'image/png', operatorId);
+    titleLogos.push({ ...rest, fileId });
+  }
+  return { ...film, titleLogos };
+}
+
+/**
+ * The title logos and backdrop pool a definition names, checked ({@link checkedFiles}); none: it names none.
+ * A logo still named by its asset (a plan, before {@link withStoredLogos}) is checked to be there.
+ */
 async function definedArtwork(
   accountId: string,
   film: CatalogFilmDefinition,
@@ -706,12 +745,13 @@ async function definedArtwork(
   ) {
     throw new Error(`${film.slug}: its license allows no adapted title logo`);
   }
+  for (const logo of logos) if ('asset' in logo) filmLogoAsset(logo.asset);
   return checkedFiles(accountId, [
-    ...logos.map((logo) => ({
-      label: `title logo ${logo.language}`,
-      id: logo.fileId,
-      kind: 'image' as const,
-    })),
+    ...logos.flatMap((logo) =>
+      'fileId' in logo
+        ? [{ label: `title logo ${logo.language}`, id: logo.fileId, kind: 'image' as const }]
+        : [],
+    ),
     ...pool.map((variant) => ({
       label: `backdrop ${variant.key}`,
       id: variant.fileId,
@@ -740,7 +780,8 @@ async function attachArtwork(
       ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
     });
   }
-  const logos = film.titleLogos ?? [];
+  // Every logo is named by its file by now ({@link withStoredLogos}).
+  const logos = (film.titleLogos ?? []).flatMap((logo) => ('fileId' in logo ? [logo] : []));
   const original = logos.find((logo) => logo.original);
   await getDb().transaction(async (tx) => {
     await replacePostContent(postId, { ...record.content, media }, [], tx);
@@ -920,7 +961,11 @@ async function main(): Promise<void> {
       } else {
         postId = await createFilm(film, accountId, operatorId);
       }
-      if (artwork) await attachArtwork(postId, film, artwork);
+      if (artwork) {
+        // Its logos named by asset, stored now, and every file checked again as stored.
+        const stored = await withStoredLogos(accountId, film, operatorId);
+        await attachArtwork(postId, stored, (await definedArtwork(accountId, stored)) ?? artwork);
+      }
       // Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made.
       const pending = await patchPostMediaMetadata(postId).catch(() => true);
       if (pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);
