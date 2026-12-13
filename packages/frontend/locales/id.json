@@ -853,7 +853,14 @@
       "poke": "mencolekmu",
       "default": "berinteraksi dengan kontenmu",
       "privateMention": "mengirimi Anda sebutan pribadi",
-      "chatRequest": "mengirimi Anda pesan"
+      "chatRequest": "mengirimi Anda pesan",
+      "storyLike": "menyukai cerita Anda",
+      "storyReaction": "bereaksi pada cerita Anda",
+      "storyReply": "membalas cerita Anda",
+      "storyAnswer": "menjawab cerita Anda",
+      "storyMention": "menyebut Anda di ceritanya",
+      "storyAddYours": "ikut dalam Tambahkan Punyamu Anda",
+      "storyCountdown": "punya hitung mundur yang baru saja selesai"
     },
     "forChannel": "Untuk {{channel}}",
     "someone": "Seseorang",

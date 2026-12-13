@@ -853,7 +853,14 @@
       "poke": "あなたをつつきました",
       "default": "あなたのコンテンツに反応しました",
       "privateMention": "あなたに非公開メンションを送りました",
-      "chatRequest": "あなたにメッセージを送りました"
+      "chatRequest": "あなたにメッセージを送りました",
+      "storyLike": "があなたのストーリーにいいねしました",
+      "storyReaction": "があなたのストーリーにリアクションしました",
+      "storyReply": "があなたのストーリーに返信しました",
+      "storyAnswer": "があなたのストーリーに回答しました",
+      "storyMention": "が自分のストーリーであなたをメンションしました",
+      "storyAddYours": "があなたの「あなたの番」に参加しました",
+      "storyCountdown": "のカウントダウンが終了しました"
     },
     "forChannel": "{{channel}}宛て",
     "someone": "誰か",

@@ -868,7 +868,14 @@
       "poke": "t'ha donat un toc",
       "default": "ha interaccionat amb el teu contingut",
       "privateMention": "t'ha enviat una menció privada",
-      "chatRequest": "t'ha enviat un missatge"
+      "chatRequest": "t'ha enviat un missatge",
+      "storyLike": "li ha agradat la teva història",
+      "storyReaction": "ha reaccionat a la teva història",
+      "storyReply": "ha respost a la teva història",
+      "storyAnswer": "ha contestat la teva història",
+      "storyMention": "t'ha esmentat a la seva història",
+      "storyAddYours": "s'ha afegit al teu Afegeix el teu",
+      "storyCountdown": "té un compte enrere que acaba d'acabar"
     },
     "forChannel": "Per a {{channel}}",
     "someone": "Algú",

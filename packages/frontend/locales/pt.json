@@ -868,7 +868,14 @@
       "poke": "deu-te um toque",
       "default": "interagiu com o teu conteúdo",
       "privateMention": "enviou-lhe uma menção privada",
-      "chatRequest": "enviou-lhe uma mensagem"
+      "chatRequest": "enviou-lhe uma mensagem",
+      "storyLike": "curtiu seu story",
+      "storyReaction": "reagiu ao seu story",
+      "storyReply": "respondeu ao seu story",
+      "storyAnswer": "respondeu ao seu story",
+      "storyMention": "mencionou você no story",
+      "storyAddYours": "participou do seu Adicione o seu",
+      "storyCountdown": "tem uma contagem regressiva que acabou de terminar"
     },
     "forChannel": "Para {{channel}}",
     "someone": "Alguém",

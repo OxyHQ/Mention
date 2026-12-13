@@ -853,7 +853,14 @@
       "poke": "poked you",
       "default": "interacted with your content",
       "privateMention": "sent you a private mention",
-      "chatRequest": "sent you a message"
+      "chatRequest": "sent you a message",
+      "storyLike": "liked your story",
+      "storyReaction": "reacted to your story",
+      "storyReply": "replied to your story",
+      "storyAnswer": "answered your story",
+      "storyMention": "mentioned you in their story",
+      "storyAddYours": "added to your Add Yours",
+      "storyCountdown": "has a countdown that just ended"
     },
     "forChannel": "For {{channel}}",
     "someone": "Someone",

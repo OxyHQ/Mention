@@ -853,7 +853,14 @@
       "poke": "seni dürttü",
       "default": "içeriğinle etkileşime geçti",
       "privateMention": "sana özel bir bahsetme gönderdi",
-      "chatRequest": "sana bir mesaj gönderdi"
+      "chatRequest": "sana bir mesaj gönderdi",
+      "storyLike": "hikayeni beğendi",
+      "storyReaction": "hikayene tepki verdi",
+      "storyReply": "hikayeni yanıtladı",
+      "storyAnswer": "hikayeni cevapladı",
+      "storyMention": "hikayesinde senden bahsetti",
+      "storyAddYours": "«Seninkini ekle» paylaşımına katıldı",
+      "storyCountdown": "geri sayımı az önce bitti"
     },
     "forChannel": "{{channel}} için",
     "someone": "Birisi",

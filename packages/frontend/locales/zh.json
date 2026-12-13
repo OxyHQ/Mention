@@ -853,7 +853,14 @@
       "poke": "戳了你一下",
       "default": "与你的内容进行了互动",
       "privateMention": "向你发送了私密提及",
-      "chatRequest": "向你发送了一条消息"
+      "chatRequest": "向你发送了一条消息",
+      "storyLike": "赞了你的快拍",
+      "storyReaction": "回应了你的快拍",
+      "storyReply": "回复了你的快拍",
+      "storyAnswer": "回答了你的快拍",
+      "storyMention": "在快拍中提到了你",
+      "storyAddYours": "参与了你的“轮到你了”",
+      "storyCountdown": "的倒计时刚刚结束"
     },
     "forChannel": "{{channel}} 的通知",
     "someone": "某人",
