@@ -45,9 +45,10 @@ import {
   type CatalogFilmDefinition,
 } from '../services/watch/catalogFilms';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
-import { srtToVtt } from '../services/watch/filmSubtitles';
-import dominionTeam from '../services/watch/subtitles/dominionTeam.json';
+import { srtToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
+import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
+import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -390,50 +391,74 @@ interface FilmFiles {
 
 /** The producer's own WebVTT tracks kept with the code, by film slug and language. */
 const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  dominion: dominionTeam,
   pendatang: pendatangKuman,
 };
 
+/** Mention's translated WebVTT tracks, by film slug and language. */
+const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  pendatang: pendatangMention,
+  'the-color-of-space': theColorOfSpaceMention,
+};
+
+/** A publisher's SRT, asked again while its server says to wait. */
+async function fetchSrt(url: string): Promise<string> {
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
+    const srt = response.ok ? await response.text() : '';
+    if (srt.includes('-->')) return withoutContactCues(srt);
+    if (response.status !== 429 || attempt >= 6)
+      throw new Error(`${url} answered ${response.status}`);
+    await new Promise((resolve) => setTimeout(resolve, attempt * 10_000));
+  }
+}
+
 /**
- * The film's subtitle tracks as stored: Commons' TimedText fetched (Wikimedia's raw SRT) and
- * converted, the producer's own read from the code; each with its credit and license. Null when the
- * film defines none. A track that cannot be read stops the run: a film never ships a partial set.
+ * The film's subtitle tracks as stored: Commons' TimedText and a publisher's own SRT fetched and
+ * converted, the producer's tracks kept with the code read from it; each with its credit and license.
+ * Null when the film defines none. A track that cannot be read stops the run: a film never ships a
+ * partial set.
  */
 async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSubtitle[] | null> {
   if (!film.subtitles?.length) return null;
   const tracks: StoredFilmSubtitle[] = [];
   for (const track of film.subtitles) {
+    const { language, label } = track;
     if (track.source === 'commons') {
       const page = `TimedText:${track.file}.${track.code}.srt`;
-      const response = await fetch(
+      const srt = await fetchSrt(
         `https://commons.wikimedia.org/w/index.php?title=${encodeURIComponent(page)}&action=raw`,
-        { headers: { 'User-Agent': USER_AGENT } },
       );
-      const srt = response.ok ? await response.text() : '';
-      if (!srt.includes('-->')) throw new Error(`${page} answered ${response.status}`);
       tracks.push({
-        language: track.language,
-        label: track.label,
+        language,
+        label,
         vtt: srtToVtt(srt),
         credit: 'Wikimedia Commons contributors, CC BY-SA',
-        creditUrl: `https://commons.wikimedia.org/wiki/${encodeURI(page)}`,
+        // The file's page, which lists every track of it: one credit line per film, not one per language.
+        creditUrl: `https://commons.wikimedia.org/wiki/File:${encodeURI(track.file.replaceAll(' ', '_'))}`,
         licenseName: COMMONS_TEXT_LICENSE.name,
         licenseUrl: COMMONS_TEXT_LICENSE.url,
       });
-    } else {
-      const vtt = PRODUCER_TRACKS[film.slug]?.[track.language];
-      if (!vtt?.startsWith('WEBVTT'))
-        throw new Error(`no producer track ${film.slug}/${track.language}`);
-      tracks.push({
-        language: track.language,
-        label: track.label,
-        vtt,
-        credit: track.credit,
-        creditUrl: track.creditUrl,
-        licenseName: track.license.name,
-        licenseUrl: track.license.url,
-      });
+      continue;
     }
+    if (track.source === 'translation' && !FILM_LICENSES[film.licenseId].allowsDerivatives) {
+      throw new Error(`${film.slug}: its license allows no translation`);
+    }
+    const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
+    const vtt =
+      track.source === 'url' ? srtToVtt(await fetchSrt(track.url)) : stored[film.slug]?.[language];
+    if (!vtt?.startsWith('WEBVTT')) throw new Error(`no stored track ${film.slug}/${language}`);
+    tracks.push({
+      language,
+      label,
+      vtt,
+      credit: track.credit,
+      // A translation is Mention's own: the film's page is where it is published.
+      creditUrl:
+        track.source === 'translation' ? `https://mention.org/watch/${film.slug}` : track.creditUrl,
+      licenseName: track.license.name,
+      licenseUrl: track.license.url,
+      ...(track.source === 'translation' ? { translated: true } : {}),
+    });
   }
   return tracks;
 }

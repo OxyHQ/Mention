@@ -101,6 +101,8 @@ export interface FilmSubtitle {
   /** Where the track is published (its Commons TimedText page, the producer's upload). */
   creditUrl: string;
   license: { name: string; url: string };
+  /** A machine translation by Mention, listed after the official tracks. */
+  translated?: boolean;
 }
 
 /** A film's page (`GET /watch/films/:slug`). */

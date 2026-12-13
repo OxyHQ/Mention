@@ -66,6 +66,23 @@ export interface CatalogFilmDefinition {
 export type FilmSubtitleDefinition = { language: string; label: string } & (
   | { source: 'commons'; file: string; code: string }
   | {
+      /** An SRT the publisher serves at its own address. */
+      source: 'url';
+      url: string;
+      credit: string;
+      creditUrl: string;
+      license: { name: string; url: string };
+    }
+  | {
+      /**
+       * Mention's machine translation of another track (`subtitles/<film>Mention.json`), with that
+       * track's timings. Only for a film whose license allows derivatives.
+       */
+      source: 'translation';
+      credit: string;
+      license: { name: string; url: string };
+    }
+  | {
       source: 'producer';
       credit: string;
       creditUrl: string;
@@ -97,16 +114,71 @@ const commons = (
   file = PENDATANG_COMMONS_FILE,
 ): FilmSubtitleDefinition => ({ language, label, source: 'commons', file, code });
 
-/** The subtitles the Dominion team publishes (`subtitles/dominionTeam.json`); no license of their own is stated. */
+/** A language's own name, as the player's menu lists it. */
+const languageName = (tag: string): string => {
+  const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag;
+  return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
+};
+
+/** "Translated by Mention", in the track's own language, for its name in the player's menu. */
+const TRANSLATED_BY_MENTION: Record<string, string> = {
+  ar: 'ترجمة Mention',
+  ca: 'traducció de Mention',
+  de: 'Übersetzung von Mention',
+  es: 'traducción de Mention',
+  fr: 'traduction de Mention',
+  hi: 'Mention का अनुवाद',
+  it: 'traduzione di Mention',
+  ja: 'Mention による翻訳',
+  ko: 'Mention 번역',
+  pt: 'tradução da Mention',
+  ru: 'перевод Mention',
+  'zh-Hans': 'Mention 翻译',
+};
+
+/** Mention's machine translations, listed after a film's official tracks. */
+const translatedTracks = (
+  languages: string,
+  from: string,
+  license: { name: string; url: string },
+): FilmSubtitleDefinition[] =>
+  languages.split(' ').map((language) => ({
+    language,
+    label: `${languageName(language)} (${TRANSLATED_BY_MENTION[language]})`,
+    source: 'translation',
+    credit: `Translated by Mention (machine translation) from ${from}`,
+    license,
+  }));
+
+/** Commons' TimedText tracks of a file, by their page codes (their tag is the code's BCP 47 form). */
+const commonsTracks = (file: string, codes: string): FilmSubtitleDefinition[] =>
+  codes.split(' ').map((code) => {
+    const [language = code] = Intl.getCanonicalLocales(code);
+    return commons(language, languageName(language), code, file);
+  });
+
+/** The files the Dominion team publishes (one per language); no license of their own is stated. */
 const DOMINION_SUBTITLES = 'https://www.dominionmovement.com/subtitles';
-const dominion = (language: string, label: string, credit: string): FilmSubtitleDefinition => ({
-  language,
-  label,
-  source: 'producer',
-  credit,
-  creditUrl: DOMINION_SUBTITLES,
-  license: { name: 'Dominion team download', url: DOMINION_SUBTITLES },
-});
+const DOMINION_TRACKS: FilmSubtitleDefinition[] = (
+  'ar:Arabic bs:Bosnian bg:Bulgarian ca:Catalan zh-Hans:Chinese zh-Hant:Chinese_traditional hr:Croatian ' +
+  'cs:Czech da:Danish nl:Dutch en:English fi:Finnish_w_quotes fr:French de:German el:Greek he:Hebrew ' +
+  'hu:Hungarian is:Icelandic it:Italian ja:Japanese ko:Korean lt:Lithuanian no:Norwegian fa:Persian ' +
+  'pl:Polish pt:Portuguese pt-PT:Portuguese_Portugal ro:Romanian ru:Russian sk:Slovak sl:Slovenian ' +
+  'es:Spanish_LatinAmerica es-ES:Spanish_Spain sv:Swedish th:Thai tr:Turkish vi:Vietnamese'
+)
+  .split(' ')
+  .map((entry) => {
+    const [language = '', file = ''] = entry.split(':');
+    return {
+      language,
+      label: languageName(language),
+      source: 'url',
+      url: `https://www.dominionmovement.com/downloads/subtitles/Dominion.${file}.srt`,
+      credit: 'Dominion volunteer translators',
+      creditUrl: DOMINION_SUBTITLES,
+      license: { name: 'Dominion team download', url: DOMINION_SUBTITLES },
+    };
+  });
 
 /** A Commons video and Wikimedia's 1080p transcode of it. */
 const commons1080p = (path: string, file: string) => ({
@@ -193,6 +265,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       kuman('ta', 'தமிழ்'),
       kuman('id', 'Bahasa Indonesia'),
       kuman('ja', '日本語'),
+      // Translated from Commons' English track, so under its license (CC BY-SA).
+      ...translatedTracks(
+        'ca fr de pt ar hi ko ru',
+        'the English subtitles of Wikimedia Commons contributors',
+        COMMONS_TEXT_LICENSE,
+      ),
     ],
   },
   {
@@ -266,10 +344,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 4280 },
     poster: { at: 100, centerX: 0.62 },
     trailer: { at: 128, seconds: 15 },
-    subtitles: [
-      dominion('en', 'English', 'The Dominion team'),
-      dominion('es', 'Español', 'Spanish subtitles: Dominion volunteer translators'),
-    ],
+    subtitles: DOMINION_TRACKS,
   },
   {
     slug: 'paywall',
@@ -320,8 +395,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation'],
     credit: '© Blender Foundation | cloud.blender.org/spring',
     notes:
-      'CC BY 4.0, https://studio.blender.org/projects/spring/pages/about/ (attribution "© Blender Foundation | cloud.blender.org/spring"). No dialogue, so no subtitles. File: Wikimedia\'s 1080p transcode of https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm (license reviewed).',
+      'CC BY 4.0, https://studio.blender.org/projects/spring/pages/about/ (attribution "© Blender Foundation | cloud.blender.org/spring"). No dialogue; subtitles (titles and credits) from Commons TimedText (CC BY-SA 4.0). File: Wikimedia\'s 1080p transcode of https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm (license reviewed).',
     download: commons1080p('a/a5', 'Spring_-_Blender_Open_Movie.webm'),
+    subtitles: commonsTracks(
+      'Spring_-_Blender_Open_Movie.webm',
+      'ar cs en es es-419 fa fr hi hr hu id it ja ka ko lt nl pl pt pt-br ro sr tr vi zh-cn zh-tw',
+    ),
     backdrop: { at: 232, centerX: 0.55 },
     poster: { at: 324, centerX: 0.62 },
     trailer: { at: 228, seconds: 15 },
@@ -373,10 +452,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 188 },
     poster: { at: 214, centerX: 0.52 },
     trailer: { at: 205, seconds: 15 },
-    subtitles: [
-      commons('en', 'English', 'en', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
-      commons('es', 'Español', 'es', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
-    ],
+    subtitles: commonsTracks(
+      'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm',
+      'bn de en es fa hu id it pt ru su',
+    ),
   }),
   blender({
     slug: 'charge',
@@ -399,10 +478,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 26 },
     poster: { at: 120, centerX: 0.47 },
     trailer: { at: 85, seconds: 15 },
-    subtitles: [
-      commons('en', 'English', 'en', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
-      commons('es', 'Español', 'es', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
-    ],
+    subtitles: commonsTracks(
+      'Charge_-_Blender_Open_Movie-full_movie.webm',
+      'az bg de el en es fi fr hi hu id is it ja nl pl ro ru sk sr ta te tr uk ur',
+    ),
   }),
   blender({
     slug: 'wing-it',
@@ -520,7 +599,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'https://commons.wikimedia.org/wiki/File:The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
       licensor: 'NASA',
       notes:
-        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). No subtitles published with it. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark.',
+        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). English captions: the SRT NASA publishes on images.nasa.gov. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark.',
     },
     allowedCountries: null,
     featuredRank: null,
@@ -528,6 +607,24 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       url: 'https://upload.wikimedia.org/wikipedia/commons/e/e8/The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
       mime: 'video/webm',
     },
+    subtitles: [
+      {
+        language: 'en',
+        label: 'English',
+        source: 'url',
+        url: 'https://images-assets.nasa.gov/video/NHQ_2022_0619_The%20Color%20of%20Space%20%20Stories%20of%20Inspiration%20from%20Black%20NASA%20Astronauts/NHQ_2022_0619_The%20Color%20of%20Space%20%20Stories%20of%20Inspiration%20from%20Black%20NASA%20Astronauts.srt',
+        credit: 'NASA, public domain',
+        creditUrl: 'https://images.nasa.gov/',
+        license: {
+          name: 'Public domain (NASA)',
+          url: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+        },
+      },
+      ...translatedTracks('es ca fr de it pt ar hi zh-Hans ja ko ru', "NASA's English captions", {
+        name: 'Public domain (NASA)',
+        url: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+      }),
+    ],
     backdrop: { at: 1030 },
     poster: { at: 1263 },
     trailer: { at: 1018, seconds: 15 },
@@ -550,7 +647,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation'],
     licenseId: 'CC-BY-4.0',
     ageRating: '13',
-    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. $RE_ENCODED`,
     rights: {
       sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
       licensor: 'Netflix',
@@ -569,5 +666,151 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 28 },
     poster: { at: 178 },
     trailer: { at: 74, seconds: 15 },
+  },
+  {
+    slug: 'lucent',
+    kind: 'movie',
+    title: 'Lucent',
+    synopsis: [
+      en(
+        'Using hidden and handheld cameras, Lucent documents what happens inside Australia’s pig farms and slaughterhouses. Contains graphic footage of cruelty to animals.',
+      ),
+      es(
+        'Con cámaras ocultas y de mano, Lucent documenta lo que ocurre dentro de las granjas de cerdos y los mataderos de Australia. Contiene imágenes explícitas de crueldad contra animales.',
+      ),
+    ],
+    year: 2014,
+    runtimeMinutes: 107,
+    director: 'Chris Delforce',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '15',
+    sensitiveContent: true,
+    attribution: `Lucent (2014) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://www.farmtransparency.org/videos?id=7Teq4Icbec',
+      licensor: 'Farm Transparency Project',
+      notes:
+        'CC BY 4.0, stated on the official page ("Please credit: Farm Transparency Project"). Its 1080p download needs a login, so the file is the 720p full copy https://archive.org/details/lucent-2014-full-documentary-720p (1280x720), which states no license of its own. No subtitles published. Age 15+ and graphic-content cover: Oxy editorial, content-based; the artwork and preview avoid graphic footage.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/lucent-2014-full-documentary-720p/lucent_%282014%29_-_full_documentary%20%28720p%29.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 128 },
+    poster: { at: 4224, centerX: 0.3 },
+    trailer: { at: 120, seconds: 12 },
+  },
+  {
+    slug: 'agent-327',
+    kind: 'short',
+    title: 'Agent 327: Operation Barbershop',
+    synopsis: [
+      en(
+        'Agent 327, the Dutch secret agent of Martin Lodewijk’s comics, walks into a barbershop on an undercover mission and finds far more trouble than a haircut.',
+      ),
+      es(
+        'El Agente 327, el agente secreto neerlandés de los cómics de Martin Lodewijk, entra en una barbería en misión encubierta y se encuentra con muchos más problemas que un corte de pelo.',
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 4,
+    director: 'Hjalti Hjálmarsson & Colin Levy',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-ND-2.0',
+    attribution:
+      '(CC) Blender Foundation | studio.blender.org — Agent 327: Operation Barbershop (2017), directed by Hjalti Hjálmarsson and Colin Levy, based on the comics by Martin Lodewijk. Licensed under CC BY-ND 2.0.',
+    rights: {
+      sourceUrl: 'https://studio.blender.org/projects/agent-327/',
+      licensor: 'Blender Studio',
+      notes:
+        'CC BY-ND, https://studio.blender.org/projects/agent-327/pages/about/ (linking by-nd/2.0). NoDerivatives: the whole film with no preview clip, subtitles or logo of Mention’s; Blender publishes no subtitle files for it. File: Blender’s own 1920x804 on https://video.blender.org/w/264ff760-803e-430e-8d81-15648e904183. Poster and backdrop are frames with nothing added.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://video.blender.org/download/web-videos/264ff760-803e-430e-8d81-15648e904183-804.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 13 },
+    poster: { at: 78, centerX: 0.55 },
+  },
+  {
+    slug: 'cosmos-laundromat',
+    kind: 'short',
+    title: 'Cosmos Laundromat',
+    synopsis: [
+      en(
+        'On a desolate island, Franck, a depressed sheep, sees only one way out — until a salesman offers him all the lives he ever wanted. The film deals with suicide.',
+      ),
+      es(
+        'En una isla desolada, Franck, una oveja deprimida, solo ve una salida, hasta que un vendedor le ofrece todas las vidas que siempre quiso. La película trata el suicidio.',
+      ),
+    ],
+    year: 2015,
+    runtimeMinutes: 12,
+    director: 'Mathieu Auvray',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution: `(CC) Blender Foundation | gooseberry.blender.org — Cosmos Laundromat: First Cycle (2015), directed by Mathieu Auvray. Licensed under CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://gooseberry.blender.org/about/',
+      licensor: 'Blender Studio',
+      notes:
+        'CC BY 3.0 per the official project page (the Commons file page tags it CC BY-SA 3.0); logos excluded. Age 13+: the project’s stated audience ("aged 13 and older"). File: the Commons original (2048x858). Subtitles from Commons TimedText (CC BY-SA 4.0). ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/3/36/Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 102 },
+    poster: { at: 394, centerX: 0.45 },
+    trailer: { at: 66, seconds: 15 },
+    subtitles: commonsTracks(
+      'Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm',
+      'apc cs da de en en-gb es fi fr he hu id it ja nb nl pl pt pt-br ru sk sr sv th tr zh-cn zh-hk zh-tw',
+    ),
+  },
+  {
+    slug: 'caminandes-llamigos',
+    kind: 'short',
+    title: 'Caminandes 3: Llamigos',
+    synopsis: [
+      en(
+        'It is winter in Patagonia and food is scarce. Koro the llama and a pesky penguin fight over the last tasty berry.',
+      ),
+      es(
+        'Es invierno en la Patagonia y escasea la comida. Koro la llama y un pingüino fastidioso se pelean por la última baya sabrosa.',
+      ),
+    ],
+    year: 2016,
+    runtimeMinutes: 3,
+    director: 'Pablo Vazquez',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `(CC) Blender Foundation | caminandes.com — Caminandes 3: Llamigos (2016), directed by Pablo Vazquez. Licensed under CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://video.blender.org/videos/watch/23f3ef79-15dc-44c5-aa45-cf92e78a4509',
+      licensor: 'Blender Studio',
+      notes:
+        'CC BY: the licence field of Blender’s own video server ("Attribution") and of its YouTube upload (CC BY 3.0, as the Commons copy records). No dialogue. All ages: content-based. File: Blender’s 1080p download. ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://video.blender.org/download/web-videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-1080.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 81 },
+    poster: { at: 105, centerX: 0.42 },
+    trailer: { at: 33, seconds: 15 },
   },
 ];

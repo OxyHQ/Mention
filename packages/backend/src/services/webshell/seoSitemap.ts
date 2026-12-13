@@ -972,7 +972,7 @@ export function filmSitemapThumbnail(film: CatalogFilmDetail): string | undefine
 /**
  * The catalog's published films as the video sitemap lists them: the page `/watch/<slug>`, its
  * thumbnail ({@link filmSitemapThumbnail}), the stored feature as the content, whether it is
- * family friendly from its age rating (an adults-only film is not), and, for a film shown only in
+ * family friendly from its age rating and content (an adults-only or graphic film is not), and, for a film shown only in
  * some countries, Google's `restriction` naming them. No `player_loc`: a film has no embeddable
  * player, and Google refuses one equal to the page.
  */
@@ -992,7 +992,7 @@ export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
         content: film.video.url,
         durationSec: film.video.durationSec ?? film.runtimeMinutes * 60,
         publishedAt: entry.post.createdAt,
-        familyFriendly: film.ageRating !== '18',
+        familyFriendly: !film.sensitiveContent && film.ageRating !== '18',
         ...(entry.film.allowedCountries ? { allowedCountries: entry.film.allowedCountries } : {}),
       },
     ];

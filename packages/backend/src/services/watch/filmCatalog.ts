@@ -12,7 +12,7 @@
  * whose country is unknown (no header, `XX`, Tor) is shown the worldwide films only.
  */
 
-import { and, eq, type SQL } from 'drizzle-orm';
+import { and, eq, type SQL, getTableColumns, sql } from 'drizzle-orm';
 import type {
   CatalogFilm,
   CatalogFilmDetail,
@@ -60,10 +60,23 @@ function publishedFilmSql(): SQL {
   ) as SQL;
 }
 
+/**
+ * A film's block as the catalog reads it: its subtitle tracks without their text, which only a
+ * track's own address serves (a film may carry dozens).
+ */
+const FILM_COLUMNS = {
+  ...getTableColumns(postFilms),
+  subtitles: sql<
+    PostFilmRow['subtitles']
+  >`(select jsonb_agg(track.value - 'vtt' order by track.position) from jsonb_array_elements(${postFilms.subtitles}) with ordinality as track(value, position))`.mapWith(
+    (value) => (typeof value === 'string' ? JSON.parse(value) : value),
+  ),
+};
+
 /** The films of the catalog ({@link publishedFilmSql}). */
 async function readPublishedEntries(slug?: string): Promise<CatalogEntry[]> {
   const rows = await getDb()
-    .select({ film: postFilms })
+    .select({ film: FILM_COLUMNS })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(publishedFilmSql(), ...(slug ? [eq(postFilms.slug, slug)] : [])));
@@ -229,6 +242,7 @@ export function toCatalogFilmDetail(
       credit: track.credit,
       creditUrl: track.creditUrl,
       license: { name: track.licenseName, url: track.licenseUrl },
+      ...(track.translated ? { translated: true } : {}),
     })),
   };
 }
@@ -240,11 +254,18 @@ export function filmSubtitleUrl(slug: string, language: string): string {
 
 /** A published film's subtitle track in `language` (its BCP 47 tag, any case), or null. */
 export async function filmSubtitle(slug: string, language: string): Promise<string | null> {
-  const entry = await publishedFilm(slug);
   const wanted = language.toLowerCase();
-  return (
-    entry?.film.subtitles?.find((track) => track.language.toLowerCase() === wanted)?.vtt ?? null
-  );
+  const [row] = await getDb()
+    .select({
+      vtt: sql<
+        string | null
+      >`(select track ->> 'vtt' from jsonb_array_elements(${postFilms.subtitles}) as track where lower(track ->> 'language') = ${wanted} limit 1)`,
+    })
+    .from(postFilms)
+    .innerJoin(posts, eq(posts.id, postFilms.postId))
+    .where(and(publishedFilmSql(), eq(postFilms.slug, slug)))
+    .limit(1);
+  return row?.vtt ?? null;
 }
 
 /** The hero first, then by year (newest first), then by title. */

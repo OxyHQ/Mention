@@ -82,6 +82,8 @@ public struct FilmSubtitle: Codable {
   /// Where the track is published (its Commons TimedText page, the producer's upload).
     public var creditUrl: String
     public var license: FilmSubtitleLicense
+  /// A machine translation by Mention, listed after the official tracks.
+    public var translated: Bool? = none
 }
 
 public struct FilmSubtitleLicense: Codable {
