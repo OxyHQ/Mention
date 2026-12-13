@@ -98,13 +98,12 @@ they are: they say what happened.
 
 ## The order
 
-### 0. Stop the false `movedTo` (first, owner OK)
+### 0. Stop the false `movedTo` (done 2026-12-13)
 
-Either turn `movedTo` off until the target is real (drop the two `fill`s in
-`withProductionInstance`), or route mention.org's `/ap/*`, `/.well-known/webfinger`,
-host-meta and nodeinfo GETs to the mention.org identity again. The second must happen anyway
-before step 2, but the first is the safe default today: a `movedTo` must only be published once
-its target lists the old actor and the Moves were delivered.
+Production no longer fills `FEDERATION_MOVED_TO_*` (`withProductionInstance`), so no mention.earth
+actor names a Move target. `movedTo` comes back only in step 2, once the mention.org actors are
+served as their own actors listing the old ones and the Moves were delivered. Federation stays on
+mention.earth meanwhile.
 
 ### 1. Server-to-server hosts to mention.org (low risk, owner OK for the contract parts)
 

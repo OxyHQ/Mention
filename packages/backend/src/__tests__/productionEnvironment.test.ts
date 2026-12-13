@@ -61,11 +61,9 @@ describe('the environment the backend reads', () => {
       PORT: 3_000,
       MENTION_WEB_ORIGIN: 'https://mention.org',
       MENTION_WEB_ALIAS_ORIGINS: ['https://mention.earth'],
-      // The media URLs it writes are on mention.org's API host: api.mention.earth is retired on 2027-01-01.
+      // The media URLs it writes are on mention.org's API host.
       MENTION_PUBLIC_API_URL: 'https://api.mention.org',
       FEDERATION_DOMAIN: 'mention.earth',
-      FEDERATION_MOVED_TO_DOMAIN: 'mention.org',
-      FEDERATION_MOVED_TO_ACCOUNTS: 'all',
       OXY_API_URL: 'https://api.oxy.so',
       WEB_SHELL_ORIGIN: 'https://shell.mention.earth',
       EDGE_CACHE_PURGE_ENABLED: true,
@@ -112,6 +110,13 @@ describe('the environment the backend reads', () => {
     expect(parsed.BOOST_PEABLE_RETURN_URL).toBeUndefined();
     expect(parsed.BOOST_PEABLE_TAX_CODE).toBeUndefined();
     expect(parsed.BOOST_TERMS_VERSION).toBeUndefined();
+  });
+
+  it('publishes no movedTo: the mention.org actors are not a verifiable Move target yet', () => {
+    const production = parseRuntimeEnvironment({ NODE_ENV: 'production' });
+    expect(production.FEDERATION_DOMAIN).toBe('mention.earth');
+    expect(production.FEDERATION_MOVED_TO_DOMAIN).toBeUndefined();
+    expect(production.FEDERATION_MOVED_TO_ACCOUNTS).toEqual([]);
   });
 
   it('gives the mention.org identity its own domains and not the old identity’s Move', () => {

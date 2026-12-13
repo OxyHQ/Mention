@@ -372,9 +372,6 @@ const PRODUCTION_INSTANCE = {
    * resolved on every read, never stored, so nothing written before needs rewriting.
    */
   publicApiUrl: 'https://api.mention.org',
-  /** The old identity that has Moved to the new one: only it publishes `movedTo`. */
-  movedFromDomain: 'mention.earth',
-  movedToDomain: 'mention.org',
 } as const;
 
 /** Cloudflare zone ids of the web hosts, for the post-page edge purge. Ids, not secrets. */
@@ -565,11 +562,14 @@ function withoutPublicAliasDefaults(source: EnvironmentSource): EnvironmentSourc
 }
 
 /**
- * Production's own origins and its Move, for whatever the task did not name.
- * Only a production process that is not a managed deployment takes them, so
- * development, tests and a tenant keep the neutral defaults, and the mention.org
- * identity service (which names its own domains) is never given the old
- * identity's `movedTo`.
+ * Production's own origins, for whatever the task did not name. Only a
+ * production process that is not a managed deployment takes them, so
+ * development, tests and a tenant keep the neutral defaults.
+ *
+ * No `movedTo`: an actor may name a Move target only once that target is served
+ * as its own actor listing the old one in `alsoKnownAs` and the Moves were
+ * delivered (docs/mention-org-vacate-earth.md, step 0). Until then
+ * `FEDERATION_MOVED_TO_*` stay unset, and turning them on is a deliberate step.
  */
 function withProductionInstance(source: EnvironmentSource): EnvironmentSource {
   if (source.NODE_ENV !== 'production' || readManagedDeployment(source)) return source;
@@ -580,11 +580,6 @@ function withProductionInstance(source: EnvironmentSource): EnvironmentSource {
   fill('MENTION_WEB_ORIGIN', PRODUCTION_INSTANCE.webOrigin);
   fill('MENTION_WEB_ALIAS_ORIGINS', PRODUCTION_INSTANCE.webAliasOrigins);
   fill('MENTION_PUBLIC_API_URL', PRODUCTION_INSTANCE.publicApiUrl);
-  const domain = resolved.FEDERATION_DOMAIN?.trim() || undefined;
-  if (!domain || domain === PRODUCTION_INSTANCE.movedFromDomain) {
-    fill('FEDERATION_MOVED_TO_DOMAIN', PRODUCTION_INSTANCE.movedToDomain);
-    fill('FEDERATION_MOVED_TO_ACCOUNTS', ALL_HANDLE_DOMAIN_ACCOUNTS);
-  }
   return resolved;
 }
 
