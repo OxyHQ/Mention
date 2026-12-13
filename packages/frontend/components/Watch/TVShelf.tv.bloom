@@ -1,7 +1,8 @@
 // A shelf of a TV's page (Bloom's docs/tv.mdx §6): the TV bundle's alone (`.tv.bloom`), shared by Home and a channel. A small title over
 // a row of tiles that scrolls sideways to the screen's edge; each tile is its poster (with its views and length at its foot) in BloomUI's
 // `MediaCard`, the one focusable view, so the D-pad's ring and growth are the poster's alone; a wide video's title and channel sit under
-// it, a clip has none.
+// it, a clip has none. The focus resting on a tile plays its video muted in the poster's place (`MediaCard`'s preview), and the shelf,
+// title and tiles, is one focus section, which a TV dims while the page's edge cuts it (docs/tv.mdx §2).
 
 import Core
 import MediaParts
@@ -26,11 +27,24 @@ public struct TVVideoTile: View {
   public var width: Double? = none
   public let onPress: () -> Void
 
+  /// The video muted in the poster's shape, cropped to it as the poster is, playing over and over while the focus rests on the tile; none
+  /// for a video behind a warning or with no address.
+  func preview(tall: Bool) -> View? {
+    guard let url = URL.parse(video.videoUri ?? "") else { return none }
+    return Video(url: url)
+      .contentFit(.cover)
+      .muted(true)
+      .loops()
+      .autoplay()
+      .frame(width: .full)
+      .aspectRatio(tall ? (ratio ?? TV_CLIP_RATIO) : 16.0 / 9.0)
+  }
+
   public var body: some View {
     let side = width ?? (tall ? TV_CLIP_CARD : TV_VIDEO_CARD)
     let title = video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video")
     VStack(alignment: .leading, spacing: .sm) {
-      MediaCard(label: title, onPress: onPress) {
+      MediaCard(label: title, onPress: onPress, preview: preview(tall: tall)) {
         VideoThumbnail(video: video, tall: tall, foot: .stats, round: .small, ratio: tall ? (ratio ?? TV_CLIP_RATIO) : none)
       }
         .frame(width: side)
@@ -81,12 +95,14 @@ public struct TVShelf: View {
           HStack(alignment: .top, spacing: .sm) {
             for (index, video) in videos.enumerated() {
               // A clip opens in the TV's player too, the one screen it has for a video.
+              // Only the page's first shelf names where it starts (the app's start, its first tile); every other shelf the D-pad
+              // enters first at the tile nearest the one it came from.
               TVVideoTile(
                 video: video,
                 tall: tall,
                 onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
               )
-              .defaultFocus(index == 0)
+              .defaultFocus(first && index == 0)
               .id(video.postId)
             }
           }
@@ -97,9 +113,11 @@ public struct TVShelf: View {
         .scrollbar(.never)
         .alignSelf(.stretch)
         .label(title)
-        .focusSection()
       }
       .frame(width: .full)
+      // The shelf, its title with its tiles, is the focus section: coming back to it returns to the tile it left, and a TV dims it whole
+      // while the page's edge cuts it.
+      .focusSection()
       .defaultFocus(first)
     }
   }
