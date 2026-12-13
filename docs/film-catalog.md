@@ -109,8 +109,15 @@ never in code, and is never served by the API, the page or its JSON-LD.
 ## Sitemaps
 
 Each published film's page is in `/sitemaps/videos.xml` (Google's video extension: title, synopsis,
-backdrop as thumbnail, the stored feature as content, duration, and `<video:restriction>` naming its
-countries when it is limited) and, when it is shown everywhere, in `/sitemaps/static.xml`.
+the stored feature as content, duration, `family_friendly` from the age rating (an `18` film is
+not), and `<video:restriction>` naming its countries when it is limited) and, when it is shown
+everywhere, in `/sitemaps/static.xml`. Its thumbnail is the original landscape card or backdrop,
+the first at least 1280 px wide, else the first there is; never a card rendition. It has no
+`player_loc`: a film has no embeddable player, and Google refuses one equal to the page.
+
+The sitemaps are rebuilt by the hourly `oxy-mention-sitemaps` task only when due (every 6 hours) or
+when `SITEMAP_POLICY` changed, so a change to what they list bumps it; the first build after the
+deploy writes it.
 
 ## Artwork
 

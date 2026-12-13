@@ -6,6 +6,7 @@ import {
   renderSitemapIndex,
   renderUrlSet,
   renderVideoUrlSet,
+  filmSitemapThumbnail,
   postPeriod,
   shardPath,
 } from '../services/webshell/seoSitemap';
@@ -159,10 +160,32 @@ describe('the video sitemap', () => {
         thumbnail: 'https://cloud.oxy.so/backdrop',
         content: 'https://cloud.oxy.so/film',
         allowedCountries: ['ES', 'PT'],
+        familyFriendly: false,
       },
     ]);
     expect(xml).not.toContain('<video:player_loc>');
     expect(xml).toContain('<video:restriction relationship="allow">ES PT</video:restriction>');
+    expect(xml).toContain('<video:family_friendly>no</video:family_friendly>');
+  });
+
+  it('shows a film by its first full-size landscape image, else the first there is', () => {
+    const image = (url: string, width?: number) => ({
+      url,
+      thumbUrl: url,
+      ...(width ? { width } : {}),
+    });
+    const film = (images: object) =>
+      ({ video: { url: 'https://cloud.oxy.so/film' }, ...images }) as Parameters<
+        typeof filmSitemapThumbnail
+      >[0];
+    expect(
+      filmSitemapThumbnail(
+        film({ cardLandscape: image('card', 640), backdrop: image('backdrop', 1920) }),
+      ),
+    ).toBe('backdrop');
+    expect(
+      filmSitemapThumbnail(film({ cardLandscape: image('card', 640), poster: image('poster') })),
+    ).toBe('card');
   });
 
   it('is named in the index only when the build listed a video', () => {
