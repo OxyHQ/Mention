@@ -373,6 +373,7 @@ describe('MtnFeedController.getFeed → engine', () => {
   it.each([
     ['explore', 'mtn:quote-v2:locale-v1:explore-v4:reco-v4'],
     ['media', 'mtn:quote-v2:locale-v1:media-v2:reco-v4'],
+    ['videos', 'mtn:quote-v2:locale-v1:videos-v2:reco-v4'],
     ['for_you', 'mtn:quote-v2:locale-v1:reco-v4'],
     ['following', 'mtn:quote-v2:locale-v1'],
   ])(
