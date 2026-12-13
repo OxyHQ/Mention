@@ -4248,11 +4248,6 @@
     },
     "notNow": "Ara no",
     "preview": "Previsualització",
-    "peek": {
-      "title": "El teu feed, de moment",
-      "empty": "Tria un tema per veure com pren forma el teu feed.",
-      "none": "Encara no hi ha publicacions d'aquests temes. Prova'n un altre."
-    },
     "done": {
       "title": "Tot a punt",
       "body": "El teu feed ja està a punt. Pots canviar els teus interessos i qui segueixes quan vulguis.",

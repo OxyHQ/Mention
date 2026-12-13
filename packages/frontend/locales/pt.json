@@ -4248,11 +4248,6 @@
     },
     "notNow": "Agora não",
     "preview": "Pré-visualização",
-    "peek": {
-      "title": "O seu feed, até agora",
-      "empty": "Escolha um tema para ver o seu feed ganhar forma.",
-      "none": "Ainda não há publicações sobre estes temas. Experimente outro."
-    },
     "done": {
       "title": "Tudo pronto",
       "body": "O seu feed está pronto. Pode mudar os seus interesses e quem segue quando quiser.",

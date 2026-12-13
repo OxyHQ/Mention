@@ -4196,11 +4196,6 @@
     },
     "notNow": "Şimdi değil",
     "preview": "Önizleme",
-    "peek": {
-      "title": "Şimdilik akışın",
-      "empty": "Akışının şekillendiğini görmek için bir konu seç.",
-      "none": "Bu konularda henüz gönderi yok. Başka bir konu dene."
-    },
     "done": {
       "title": "Her şey hazır",
       "body": "Akışın hazır. İlgi alanlarını ve kimi takip ettiğini istediğin zaman değiştirebilirsin.",

@@ -4196,11 +4196,6 @@
     },
     "notNow": "Nanti saja",
     "preview": "Pratinjau",
-    "peek": {
-      "title": "Feed kamu sejauh ini",
-      "empty": "Pilih topik untuk melihat feed kamu terbentuk.",
-      "none": "Belum ada postingan tentang topik ini. Coba topik lain."
-    },
     "done": {
       "title": "Semua siap",
       "body": "Feed kamu sudah siap. Kamu bisa mengubah minat dan siapa yang kamu ikuti kapan saja.",

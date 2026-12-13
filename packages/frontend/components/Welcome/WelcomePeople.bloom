@@ -15,6 +15,7 @@ let WELCOME_PEOPLE_SKELETONS = 6
 /// The most member faces a pack shows before its count.
 let WELCOME_PACK_FACES = 5
 /// The pack skeleton's faces and Follow all.
+let WELCOME_FACE = 40.0
 let WELCOME_PACK_FACES_WIDTH = 120.0
 let WELCOME_PACK_BUTTON_WIDTH = 96.0
 let WELCOME_PACK_BUTTON_HEIGHT = 32.0

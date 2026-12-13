@@ -42,8 +42,7 @@ test("a choice toggles in order, and a Follow all takes a group in or out") {
   #expect(!welcomeHasAll(["a"], []))
 }
 
-test("social interest previews direct follows and stays out of topic lookup") {
-  #expect(welcomePeekDescriptors([FRIENDS_AND_FAMILY,"music"]) == ["topic|music","following_direct"])
+test("the social interest is offered once alongside the catalogue") {
   #expect(pickerChoices([friendsTopic(),PickerTopic(slug:"music")]).map { $0.slug } == [FRIENDS_AND_FAMILY,"music"])
 }
 
@@ -53,15 +52,14 @@ test("profile chips grow in order, never repeat or suggest the viewer") {
   #expect(fresh.map { $0.id } == ["a","b"])
 }
 
-test("the peek reads the last three topics chosen, newest first, as topic feeds") {
-  #expect(welcomePeekDescriptors([]) == [])
-  #expect(welcomePeekDescriptors(["a", "b", "c", "d"]) == ["topic|d", "topic|c", "topic|b"])
-}
-
-test("the peek shows one post of each topic before a second of any, each once") {
-  #expect(welcomeInterleave([["1", "2"], ["3", "1"], ["4"]], limit: 3) == ["1", "3", "4"])
-  #expect(welcomeInterleave([["1", "2", "5"], []], limit: 3) == ["1", "2", "5"])
-  #expect(welcomeInterleave([], limit: 3) == [])
+test("the web shell moves only the wide welcome to its context panel and preserves route options") {
+  #expect(welcomePanelURL("/welcome", wide: false) == none)
+  #expect(welcomePanelURL("/", wide: true) == none)
+  #expect(welcomePanelURL("/welcome-back", wide: true) == none)
+  #expect(welcomePanelURL("/welcome", wide: true) != none)
+  let panel = welcomePanelURL("/welcome?preview=1&next=%2Fexplore%3Fq%3Djazz", wide: true)
+  #expect(welcomeIsPreview(panel?.queryValue("preview")))
+  #expect(welcomeDestination(panel?.queryValue("next")) == "/explore?q=jazz")
 }
 
 test("the packs' read asks for the ones the reader has not used, and offers three with members") {

@@ -4196,11 +4196,6 @@
     },
     "notNow": "Nicht jetzt",
     "preview": "Vorschau",
-    "peek": {
-      "title": "Dein Feed bisher",
-      "empty": "Wähle ein Thema und sieh zu, wie dein Feed Gestalt annimmt.",
-      "none": "Zu diesen Themen gibt es noch keine Beiträge. Probier ein anderes."
-    },
     "done": {
       "title": "Alles bereit",
       "body": "Dein Feed ist fertig. Deine Interessen und wem du folgst, kannst du jederzeit ändern.",

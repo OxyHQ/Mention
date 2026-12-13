@@ -2,7 +2,6 @@
 import Core
 import Search
 import Session
-import SettingsAPI
 import StarterPacks
 import ViewerSettings
 import OxyFollow
@@ -69,41 +68,11 @@ public func welcomeHasAll(_ list: [String], _ ids: [String]) -> Bool {
   !ids.isEmpty && ids.allSatisfy { list.contains($0) }
 }
 
-// MARK: - Topics
-
-/// How many topics the feed preview shows posts from, and how many posts.
-public let WELCOME_PEEK_TOPICS = 3
-public let WELCOME_PEEK_POSTS = 3
-
-/// The feeds the preview reads: the last topics chosen, newest first, each as its topic feed (`topic|<slug>` on `/feed/mtn`, the
-/// posts the classifier tagged with it: what For You starts from).
-public func welcomePeekDescriptors(_ chosen: [String]) -> [String] {
-  var out: [String] = []
-  for slug in chosen.reversed() {
-    if out.count == WELCOME_PEEK_TOPICS { break }
-    out.append(slug == FRIENDS_AND_FAMILY ? "following_direct" : "topic|\(slug)")
-  }
-  return out
-}
-
-/// One list from several, taking each list's next item in turn (the newest topic first), each id once, `limit` at most: a preview
-/// of three topics shows one post of each before a second of any.
-public func welcomeInterleave(_ lists: [[String]], limit: Int) -> [String] {
-  var out: [String] = []
-  var depth = 0
-  var more = true
-  while more && out.count < limit {
-    more = false
-    for list in lists {
-      if depth < list.count {
-        more = true
-        let id = list[depth]
-        if !out.contains(id) && out.count < limit { out.append(id) }
-      }
-    }
-    depth += 1
-  }
-  return out
+/// Only the wide web shell has a context panel. Resolve its inputs from the
+/// current address, including preview and the destination interrupted by Welcome.
+public func welcomePanelURL(_ address: String, wide: Bool) -> URL? {
+  guard wide, routePath(address) == "/welcome" else { return none }
+  return URL(string: mentionWebBase + address)
 }
 
 // MARK: - People
@@ -135,13 +104,16 @@ public func welcomePacksUsed(_ packs: [StarterPack], chosen: [String]) -> [Strin
 
 /// The people, in one request, and the packs they came from recorded as used. Nothing in the preview.
 @MainActor
-public func welcomeApplyPeople(preview: Bool, chosen: [String], packs: [StarterPack]) async {
+public func welcomeApplyPeople(preview: Bool, chosen: [String], packs: [StarterPack], onSaved: () -> Void) async {
   if preview { return }
   let session = MentionSession.shared
   if !session.signedIn { return }
   let ids = followTargets(chosen, me: session.accountId)
   if ids.isEmpty { return }
-  let _ = try? await OxyFollows.shared.setMany(session.account, ids, following: true)
+  do {
+    try await OxyFollows.shared.setMany(session.account, ids, following: true)
+    onSaved()
+  } catch { return }
   for id in welcomePacksUsed(packs, chosen: ids) {
     let _ = try? await starterPackSend(starterPackUseRequest(id), session.client(language: ""))
   }

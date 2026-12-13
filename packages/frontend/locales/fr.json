@@ -4248,11 +4248,6 @@
     },
     "notNow": "Plus tard",
     "preview": "Aperçu",
-    "peek": {
-      "title": "Votre fil, pour l'instant",
-      "empty": "Choisissez un sujet pour voir votre fil prendre forme.",
-      "none": "Pas encore de publications sur ces sujets. Essayez-en un autre."
-    },
     "done": {
       "title": "Tout est prêt",
       "body": "Votre fil est prêt. Vous pouvez modifier vos centres d'intérêt et les personnes que vous suivez à tout moment.",

@@ -20,6 +20,7 @@ import SettingsDialog
 import Shell
 import Shortcuts
 import ViewerSettings
+import Welcome
 import Watch
 // The live room's mini bar loads when the reader first joins a room, never with the first page (a chunk of its own on the web).
 import LiveRooms
@@ -37,6 +38,17 @@ import lazy { WatchSuggestionsRail } from "Watch"
 private struct AppStack: View {
   /// The shell's main stack (built once) also holds the settings dialog: one for the app, never one per Deck column.
   var settings: Bool = false
+  var welcomeInPanel: Bool = false
+
+  /// Keep the route and history intact while the main panel shows the real Home screen.
+  func mainRoute(_ route: Route) -> Route {
+    switch route {
+    case .welcomeRoute:
+      return welcomeInPanel ? Route.home : route
+    default:
+      return route
+    }
+  }
   @Environment(\.deckHosted) private var hosted
   @Environment(\.deckOpenSplit) private var split
   @Environment(\.deckChannel) private var channel
@@ -59,7 +71,7 @@ private struct AppStack: View {
       // reads made again and nothing the one before held kept, while the stack keeps its place.
       // The sidebar's and the bar's places are kept once shown (`mentionDestinations`): pressed again, each is the page it was left as.
       NavigationStack(root: Route.home, destinations: mentionDestinations(me: session.profile?.username)) { route in
-        PerAccount { RouteScreen(route: route) }
+        PerAccount { RouteScreen(route: mainRoute(route)) }
       }
       .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
       // A page of the app is `noindex` unless its screen says its own robots (`PageHead.bloom`), as the backend's `X-Robots-Tag` says for
@@ -94,8 +106,16 @@ private struct RouteContextPanel: View {
   let onSearch: (String) -> Void
   @Environment(\.pathname) private var pathname
 
+  private let viewport = Viewport.shared
+
   var body: some View {
-    if pathname == "/clips" || pathname.hasPrefix("/clips/") {
+    if let url = welcomePanelURL(pathname, wide: viewport.wide) {
+      WelcomeScreen(
+        next: url.queryValue("next"),
+        preview: !MentionSession.shared.signedIn || welcomeIsPreview(url.queryValue("preview")),
+        inPanel: true,
+      )
+    } else if pathname == "/clips" || pathname.hasPrefix("/clips/") {
       // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
       // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`).
       Deferred { ClipsContextPanel(onPlace: { path in push(href: path) }) } placeholder: { ListSkeleton() }
@@ -187,6 +207,7 @@ struct RootLayout: View {
   func embedded() -> Bool { pathname.hasPrefix("/embed/") }
 
   var body: some View {
+    let welcomeInPanel = welcomePanelURL(pathname, wide: viewport.wide) != none
     Group {
       if embedded() {
         // Mention's API as a reader nobody signed in as: a framed page reads only what anyone may.
@@ -196,7 +217,8 @@ struct RootLayout: View {
       } else {
         MentionRoot(
           shell: MentionShell(
-            main: AppStack(settings: true),
+            main: AppStack(settings: true, welcomeInPanel: welcomeInPanel),
+            splitWelcome: welcomeInPanel,
             signedOutBar: SignInBanner(),
             deckScreen: { part in AppStack() },
             // The context panel of the page in front (`RouteContext`), kept while the address stays within one kind of page.

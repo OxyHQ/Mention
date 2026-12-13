@@ -111,7 +111,7 @@ public final class TopicChoices {
     return await targets.follow(account, id)
   }
 
-  public func toggle(_ slug: String) {
+  public func toggle(_ slug: String, onSaved: () -> Void = {}) {
     guard ready, pending[slug] != true, let viewer = session.accountId else { return }
     let enabled = !chosen.contains(slug)
     let client = session.client(language: "")
@@ -136,6 +136,7 @@ public final class TopicChoices {
             var tags = (settings.section("interests")["tags"]?.array ?? []).compactMap { $0.string }.filter { $0 != slug }
             if enabled { tags.append(slug) }
             settings.paint("interests", ["tags": Array.encode(tags, { String.encode($0) })])
+            onSaved()
           }
         } catch {
           if slug == FRIENDS_AND_FAMILY { setChosen(slug, !enabled) }

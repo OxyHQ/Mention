@@ -1,6 +1,6 @@
 // `/welcome`: the first run of a new account, three short steps and a finish (docs/welcome.md has the why).
 //
-//   1. Topics   what the person is into; a peek at the feed those topics make updates as they pick.
+//   1. Topics   topics and profiles the reader can follow, alongside Home on wide web windows.
 //   2. People   starter packs (a whole group in one tap) and people picked for them, each one tap from followed.
 //   3. Profile  only while the profile lacks a photo, a name or a bio: the profile as others see it, and Oxy's editors.
 //   ✓  Done     what the feed now starts from, and the way into it.
@@ -20,7 +20,7 @@ import StepFlow
 import OxyCore
 import OxyHost
 
-/// The flow's column: a phone's width, on a desktop too (the flow is the shell's main panel there).
+/// The largest width of a step. In the web shell it fits the context panel.
 let WELCOME_COLUMN = 600.0
 
 /// The finish's mark: it pops in (Bloom's `pop`, 300 ms, outExpo), past its size and back.
@@ -30,15 +30,6 @@ let WELCOME_DONE_POP = KeyframeTrack.scale(
 )
 let WELCOME_DONE_RISE = KeyframeTrack.y(from: 12.0, [Keyframe.linear(12.0, duration: 150.0), Keyframe.timingCurve(0.0, 0.25, 1.0, 0.5, 1.0, duration: 300.0)])
 let WELCOME_DONE_FADE = KeyframeTrack.opacity(from: 0.0, [Keyframe.linear(0.0, duration: 150.0), Keyframe.timingCurve(1.0, 0.25, 1.0, 0.5, 1.0, duration: 300.0)])
-
-/// A step's heading: its title in Mention's display face (a heading) and the line under it.
-func welcomeHeading(_ title: String, _ detail: String) -> View {
-  VStack(alignment: .leading, spacing: .sm) {
-    Text(title).font(.display3).weight(.bold).leading(.tight).headingLevel(1)
-    Text(detail).font(.lg).leading("24px").foregroundStyle(.muted)
-  }
-  .frame(width: .full)
-}
 
 /// The finish: a mark that pops in, what the feed now starts from, and the way into it (the bottom toolbar's).
 struct WelcomeDone: View {
@@ -88,6 +79,21 @@ public struct WelcomeScreen: View {
   var next: String? = none
   /// `?preview=1`: the whole flow, nothing written.
   var preview: Bool = false
+  /// The desktop context panel owns its own controls. Only the main page installs navigation toolbars.
+  var inPanel: Bool = false
+  @State private var feedChange = 0
+
+  func welcomeHeading(_ title: String, _ detail: String) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font(inPanel ? .title2 : .display3).weight(.bold).leading(.tight).headingLevel(1)
+      Text(detail).font(inPanel ? .body : .lg).foregroundStyle(.muted)
+    }
+    .frame(width: .full)
+  }
+
+  func refreshHome() {
+    if inPanel && !preview { feedChange += 1 }
+  }
 
   private let session = MentionSession.shared
 
@@ -119,7 +125,7 @@ public struct WelcomeScreen: View {
     let chosenPeople = people
     let offered = packs
     let dry = preview
-    if from == WelcomeStep.people { Task { await welcomeApplyPeople(preview: dry, chosen: chosenPeople, packs: offered) } }
+    if from == WelcomeStep.people { Task { await welcomeApplyPeople(preview: dry, chosen: chosenPeople, packs: offered, onSaved: { refreshHome() }) } }
   }
 
   func goForward() {
@@ -155,7 +161,7 @@ public struct WelcomeScreen: View {
 
   func toggleTopic(_ slug: String) {
     if preview { previewTopics = welcomeToggled(previewTopics, slug) }
-    else { choices.toggle(slug) }
+    else { choices.toggle(slug, onSaved: { refreshHome() }) }
   }
 
   func topicPeople() -> [String] {
@@ -172,7 +178,9 @@ public struct WelcomeScreen: View {
     let account = session.account
     if follows.pending[id] == true { return }
     Task {
-      if !(await follows.toggle(account, id)) {
+      if await follows.toggle(account, id) {
+        refreshHome()
+      } else {
         toast.error(String(localized: "search.external.followFailed", defaultValue: "Could not follow this account"))
       }
     }
@@ -282,22 +290,26 @@ public struct WelcomeScreen: View {
     .padding(.vertical, .md)
   }
 
+  func actions() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      if preview { Chip(Text(String(localized: "welcome.preview", defaultValue: "Preview"))).size(.sm).style(.outline) }
+      if step() != WelcomeStep.done {
+        Button(String(localized: "welcome.notNow", defaultValue: "Not now"))
+        .size(.compact)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { leave() }
+      }
+    }
+  }
+
+  func canGoBack() -> Bool { current > 0 && step() != WelcomeStep.done }
+
   func toolbar() -> View {
     TopToolbar("")
-    .onBack(current > 0 && step() != WelcomeStep.done ? { goBack() } : none)
+    .onBack(canGoBack() ? { goBack() } : none)
     .backLabel(String(localized: "welcome.back", defaultValue: "Back"))
-    .toolbar(
-      HStack(alignment: .center, spacing: .sm) {
-        if preview { Chip(Text(String(localized: "welcome.preview", defaultValue: "Preview"))).size(.sm).style(.outline) }
-        if step() != WelcomeStep.done {
-          Button(String(localized: "welcome.notNow", defaultValue: "Not now"))
-          .size(.compact)
-          .style(.subtle)
-          .tint(.neutral)
-          .onPress { leave() }
-        }
-      },
-    )
+    .toolbar(actions())
     .inPage()
   }
 
@@ -310,7 +322,7 @@ public struct WelcomeScreen: View {
     )
   }
 
-  public var body: some View {
+  func flow() -> View {
     let count = welcomeProgressCount(steps)
     VStack(alignment: .stretch, spacing: .none) {
       VStack(alignment: .center, spacing: .none) {
@@ -335,13 +347,34 @@ public struct WelcomeScreen: View {
       .grow()
     }
     .frame(width: .full, height: .full)
-    .documentTitle(title())
-    .topToolbar(toolbar())
-    .bottomToolbar(
-      VStack(alignment: .center, spacing: .none) { bottomBar() }.frame(width: .full),
-      { placement: "overlay" },
-    )
-    .replacesBottomBar()
+  }
+
+  public var body: some View {
+    Group {
+      if inPanel {
+        VStack(alignment: .stretch, spacing: .none) {
+          if step() != WelcomeStep.done || preview { toolbar() }
+          flow().grow()
+          bottomBar()
+        }
+        .frame(width: .full, height: .full)
+      } else {
+        flow()
+        .documentTitle(title())
+        .topToolbar(toolbar())
+        .bottomToolbar(
+          VStack(alignment: .center, spacing: .none) { bottomBar() }.frame(width: .full),
+          { placement: "overlay" },
+        )
+        .replacesBottomBar()
+      }
+    }
+    // A burst of successful selections triggers one read, after the last save.
+    .task(id: String(feedChange)) {
+      if !inPanel || feedChange == 0 { return }
+      do { try await sleep(for: .milliseconds(400)) } catch { return }
+      ScreenReselect.shared.fire("index")
+    }
     .task(id: session.accountId ?? "") {
       plan()
       if !preview { await choices.load() }

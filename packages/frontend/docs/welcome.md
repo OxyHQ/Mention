@@ -10,12 +10,12 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
 
 ## The flow
 
-| Step                      | One decision                                                                                                                                | Why it pays off                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **What are you into?**    | Tap topics (chips: outlined off, solid ink with a check on). Related topics join the grid as you pick.                                      | A _peek at your feed_ beside the chips (under them on a phone) shows real posts of the last three topics chosen (`topic | <slug>`on`/feed/mtn`, what For You starts from) and reads again as the choice settles. |
-| **Find people to follow** | Follow a starter pack (its members' faces, Follow all in one tap) or people picked for you (one Follow each, one Follow all).               | The bottom toolbar counts what you are about to follow ("12 to follow").                                                |
-| **Make it yours**         | Only while the profile lacks a photo, a name or a bio. The profile as others see it, live, and a row per field that opens Oxy's own editor. | The card changes as soon as Oxy's editor saves.                                                                         |
-| **You're all set**        | Go to my feed.                                                                                                                              | A check pops in, with chips of what the feed now starts from ("4 topics", "12 people").                                 |
+| Step                      | One decision                                                                                                                                | Why it pays off                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **What are you into?**    | Choose topics and follow profiles in a single grid.                                                                                         | Related topics and profiles appear as the reader picks. On desktop the reader sees Home alongside the choices. |
+| **Find people to follow** | Follow a starter pack (its members' faces, Follow all in one tap) or people picked for you (one Follow each, one Follow all).               | The bottom toolbar counts what you are about to follow ("12 to follow").                                       |
+| **Make it yours**         | Only while the profile lacks a photo, a name or a bio. The profile as others see it, live, and a row per field that opens Oxy's own editor. | The card changes as soon as Oxy's editor saves.                                                                |
+| **You're all set**        | Go to my feed.                                                                                                                              | A check pops in, with chips of what the feed now starts from ("4 topics", "12 people").                        |
 
 - **Never blocking.** _Not now_ sits in the toolbar of every step and goes where the person was going (`?next=`, else Home),
   recording the flow as finished. The primary action reads _Skip_ while a step holds no choice and _Next_ once it does. Back is the
@@ -26,13 +26,14 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
   profiles elsewhere. A second press undoes the choice. The people step skips those already chosen and submits its own
   choices in a batch when the reader moves on.
 - **Topic choices** are shared with Settings. Catalogue chips follow the Oxy target and update one Mention interest after
-  the follow succeeds. Friends and family belongs only to Mention. Its preview reads the reader’s direct Following feed.
+  the follow succeeds. Friends and family belongs only to Mention. It increases the weight of followed accounts in For You.
   Signed-out visits and explicit previews keep all changes local.
 - **Motion.** A step arrives along the shared x axis from the side the person is going (Bloom's `enter`, 300 ms outQuart); none under
   reduced motion (the keyframes are skipped by the runtime).
-- **First paint.** Each step draws its skeletons in its own geometry (pills, pack cards, person rows, peek posts).
-- **Responsive.** A phone gets the flow full screen (the route is one of the shell's full-screen routes). From `lg` the topics and
-  their peek sit side by side in a 1040 column, the peek sticky; the other steps keep a 600 column.
+- **First paint.** Each step draws its skeletons in its own geometry (pills, pack cards, person rows).
+- **Responsive.** On wide web windows, Home occupies the main panel and all welcome steps replace the right rail.
+  The two panels scroll independently. Successful saves refresh Home after a short pause. The usual widgets or the
+  reader's saved Deck return when the flow ends. Smaller windows and native screens show the steps in one column.
 
 ## Preview
 
