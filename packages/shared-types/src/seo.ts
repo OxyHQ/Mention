@@ -126,10 +126,20 @@ export function schemaOrgProfileType(account: {
   isFederated?: boolean;
   /** The page's resolved layout (`resolveProfileLayout`), when the caller knows it. */
   layout?: ProfileLayout;
+  /**
+   * What Oxy says the account is (`GET /app-profiles/self/users/:userId`):
+   * `organization` for an organization, project, community or channel, `person`
+   * for a personal account or a bot. When the caller has it, it decides what the
+   * rules above leave open; it never overrides a remote account (a bridge declares
+   * everyone it mirrors a bot), a publication page or a brand.
+   */
+  accountType?: 'person' | 'organization';
 }): 'Person' | 'Organization' {
   if (account.kind === 'project' && account.verified) return 'Organization';
   if (account.isFederated || account.username?.includes('@')) return 'Person';
   if (account.layout === 'publication') return 'Organization';
   if (account.username && BRAND_HANDLES.has(account.username.toLowerCase())) return 'Organization';
+  if (account.accountType)
+    return account.accountType === 'organization' ? 'Organization' : 'Person';
   return account.kind && ORGANIZATION_KINDS.has(account.kind) ? 'Organization' : 'Person';
 }

@@ -1662,6 +1662,31 @@
       "title": "Upload-Qualität",
       "signInRequired": "Melde dich an, um deine Upload-Qualität zu wählen",
       "signInRequiredDesc": "Wähle die Qualität der Fotos und Videos, die du in Beiträgen teilst."
+    },
+    "appProfile": {
+      "title": "Auf Mention",
+      "description": "Zeige hier etwas anderes als in deinem Oxy-Konto. Alles, was du nicht änderst, folgt deinem Oxy-Konto.",
+      "displayName": "Anzeigename",
+      "photo": "Profilfoto",
+      "bio": "Bio",
+      "links": "Links",
+      "fromOxy": "Aus deinem Oxy-Konto",
+      "forMention": "Für Mention festgelegt",
+      "notSet": "Nicht festgelegt",
+      "useOxy": "Das aus deinem Oxy-Konto verwenden",
+      "useOxyPhoto": "Das Foto deines Oxy-Kontos verwenden",
+      "useOxyShort": "Oxy verwenden",
+      "displayNameHelp": "Wird in deinem Mention-Profil und neben deinen Beiträgen statt deines Oxy-Namens angezeigt. Leer lassen, um den aus deinem Oxy-Konto zu verwenden.",
+      "bioHelp": "Wird in deinem Mention-Profil angezeigt. Leer lassen, um die aus deinem Oxy-Konto zu verwenden.",
+      "linksHelp": "Ein Link pro Zeile, auf Wunsch mit einem Titel nach der Adresse. Leer lassen, um die aus deinem Oxy-Konto zu verwenden.",
+      "conflict": "Dein Profil wurde woanders geändert. Es wurde neu geladen: Prüfe es und speichere erneut.",
+      "nameLocked": "Dein Name ist verifiziert und kann nur in deinem Oxy-Konto geändert werden.",
+      "notAllowed": "Mention kann diesen Teil deines Profils nicht ändern.",
+      "notFound": "Mention hat dein Profil nicht gefunden. Versuche es gleich noch einmal.",
+      "invalid": "Das sieht nicht richtig aus. Prüfe es und versuche es erneut.",
+      "saveFailed": "Dein Profil konnte nicht gespeichert werden. Bitte versuche es erneut.",
+      "linkInvalid": "Jeder Link muss mit https:// oder http:// beginnen.",
+      "tooManyLinks": "Du kannst bis zu {{count}} Links hinzufügen."
     }
   },
   "liveRooms": {

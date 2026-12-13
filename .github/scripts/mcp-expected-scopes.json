@@ -29,6 +29,7 @@
   "social.posts.save",
   "social.posts.update",
   "social.profile.read",
+  "social.profile.update",
   "social.read",
   "social.search",
   "social.starter_packs.create",

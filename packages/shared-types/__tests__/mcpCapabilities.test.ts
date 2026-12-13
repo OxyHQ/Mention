@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  MENTION_MCP_CAPABILITIES,
   MENTION_TOOL_POLICIES,
   mentionCapabilityRequirementsForRequest,
 } from '../src/mcpCapabilities';
@@ -131,7 +132,28 @@ describe('Mention MCP capability routes', () => {
     }
   });
 
-  test('keeps all 107 tool policies in the one shared registry', () => {
-    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(107);
+  test('gates a profile edit on its own write capability, never on the read one', () => {
+    expect(mentionCapabilityRequirementsForRequest('PATCH', '/profile/app-profile')).toEqual([
+      { toolName: 'update-profile', requiredCapabilities: ['social.profile.update'] },
+    ]);
+    expect(MENTION_TOOL_POLICIES['update-profile']).toMatchObject({
+      effect: 'write',
+      idempotency: 'required',
+      exposure: ['internal', 'mcp'],
+      requiredCapabilities: ['social.profile.update'],
+    });
+    // A grant to read profiles (`get-profile`, `get-recommendations`) never reaches the write.
+    expect(MENTION_TOOL_POLICIES['get-profile']?.requiredCapabilities).toEqual([
+      'social.profile.read',
+    ]);
+    expect(MENTION_MCP_CAPABILITIES).toContain('social.profile.update');
+    // The route is closed to MCP for every other method, and the owner's read of it too.
+    expect(mentionCapabilityRequirementsForRequest('GET', '/profile/app-profile')).toEqual([]);
+    expect(mentionCapabilityRequirementsForRequest('PUT', '/profile/app-profile')).toEqual([]);
+    expect(mentionCapabilityRequirementsForRequest('DELETE', '/profile/app-profile')).toEqual([]);
+  });
+
+  test('keeps all 108 tool policies in the one shared registry', () => {
+    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(108);
   });
 });

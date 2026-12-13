@@ -56,6 +56,9 @@ Every reversible action has its inverse: \`unlike-post\`, \`unsave-post\`, \`unr
 
 Tools that act on a person (\`mute-user\`, \`subscribe-to-user\`, \`poke-user\`, \`get-profile\`) take the Oxy user id every post prints on its author line (\`· user id: …\`).
 
+## Your profile on Mention
+\`update-profile\` changes how the ACTIVE account's profile looks on Mention only (display name, bio, avatar, links); it never changes the Oxy account or other apps. A value sets Mention's own, \`null\` returns that field to the Oxy account's value, an omitted field is kept. The avatar is the Oxy file id of one of the account's own images. It needs the \`social.profile.update\` capability, which a connection authorized before it existed lacks until it is re-authorized. A verified name can only be changed from the Oxy account.
+
 ## Insights (analytics)
 \`get-account-insights\` (posts, impressions, interactions, engagement rate, reach, daily series, posts by type), \`get-top-posts\` (up to 10, with a text snippet; \`sort: "views"\` ranks by impressions), \`get-post-insights\` and \`get-account-activity\` (what happened in a window by event date: impressions, reach, post opens, likes/reposts/replies/quotes received, daily series, previous period) report on the **active** account; call \`switch-account\` first to read another connected account. \`get-platform-stats\` is instance-wide: local users (with \`computedAt\` and \`stale\`) and local post totals.
 - Impressions are feed views counted once per viewer per post per 24 h.

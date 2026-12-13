@@ -1,0 +1,330 @@
+// Edit profile's "On Mention" section: Mention's own display name, profile photo, bio and links over the Oxy account's. Oxy keeps one
+// profile per person and an app with a profile surface may override these four fields (OxyHQ/oxy ADR 0073); what is left alone is the
+// Oxy account's, said so on its row, and a field Mention holds its own value of returns to the Oxy account's with "Use your Oxy account's".
+// The data is `AppProfileAPI.bloom`'s (`GET|PATCH /profile/app-profile`).
+
+import Core
+import Session
+import SettingsAPI
+import SettingsDialog
+import OxyHost
+import OxyCore
+import OxyAccountCenter
+
+/// What a field's row says under its name: Mention's own value, else the Oxy account's, else "Not set".
+public func appProfileRowValue(_ value: String) -> String {
+  value.trimmed().isEmpty ? String(localized: "settings.appProfile.notSet", defaultValue: "Not set") : value
+}
+
+/// Where a field's value comes from, at the end of its row: "Set for Mention" or "From your Oxy account".
+public func appProfileSourceLabel(_ own: Bool) -> String {
+  own
+    ? String(localized: "settings.appProfile.forMention", defaultValue: "Set for Mention")
+    : String(localized: "settings.appProfile.fromOxy", defaultValue: "From your Oxy account")
+}
+
+/// The sentence for a refused edit or read (`appProfileErrorKey`).
+public func appProfileErrorLine(_ key: String) -> String {
+  switch key {
+  case "conflict":
+    return String(localized: "settings.appProfile.conflict", defaultValue: "Your profile changed somewhere else. It was reloaded: check it and save again.")
+  case "nameLocked":
+    return String(localized: "settings.appProfile.nameLocked", defaultValue: "Your name is verified, so it can only be changed from your Oxy account.")
+  case "notAllowed":
+    return String(localized: "settings.appProfile.notAllowed", defaultValue: "Mention can't change that part of your profile.")
+  case "notFound":
+    return String(localized: "settings.appProfile.notFound", defaultValue: "Mention couldn't find your profile. Try again in a moment.")
+  case "invalid":
+    return String(localized: "settings.appProfile.invalid", defaultValue: "That doesn't look right. Check it and try again.")
+  default:
+    return String(localized: "settings.appProfile.saveFailed", defaultValue: "Couldn't save your profile. Please try again.")
+  }
+}
+
+/// A text field's editor in a sheet: what the field is for, the text, Save, and, while Mention holds its own value, "Use your Oxy account's".
+/// Saving it blank is the same return to the Oxy account's.
+struct AppProfileTextSheet: View {
+  let title: String
+  let help: String
+  let initial: String
+  let maxLength: Int
+  let rows: Int
+  let own: Bool
+  let saving: Bool
+  let error: String?
+  let onSave: (String) -> Void
+  let onReset: () -> Void
+
+  @State private var text: String = ""
+  @State private var started: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(help).font(.sm).foregroundStyle(.muted)
+      if rows <= 1 {
+        TextField($text, title).maxLength(maxLength).autoFocus()
+      } else {
+        TextEditor($text, title).maxLength(maxLength).rows(rows).autoResize(rows * 3).autoFocus()
+      }
+      if let message = error {
+        Text(message).font(.sm).foregroundStyle(.destructive)
+      }
+      Button(Text(String.common(.save))).size(.large).loading(saving).onPress { onSave(text) }
+      if own {
+        Button(Text(String(localized: "settings.appProfile.useOxy", defaultValue: "Use your Oxy account's")))
+        .style(.subtle)
+        .size(.large)
+        .disabled(saving)
+        .onPress { onReset() }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxl)
+    .task {
+      if !started {
+        started = true
+        text = initial
+      }
+    }
+    .topToolbar(TopToolbar(title).titleAlign(.center))
+  }
+}
+
+/// The section: one row per field (its value, where it comes from, and the editor it opens), the profile photo's row opening Oxy's file picker,
+/// and a "Use your Oxy account's" row under the photo while it is Mention's own. Nothing is drawn signed out or while Mention has no profile of the
+/// account to show.
+struct MentionProfileSection: View {
+  private let session = MentionSession.shared
+  @State private var profile: AppProfile? = none
+  /// The field whose editor is open (`displayName`, `bio`, `links`), none when none is.
+  @State private var editing: String? = none
+  @State private var pickerOpen = false
+  @State private var saving = false
+  /// The refused edit's key (`appProfileErrorKey`), shown in the open editor.
+  @State private var failure: String? = none
+
+  func load() async {
+    guard let id = session.accountId else {
+      profile = none
+      return
+    }
+    let request = appProfileReadRequest()
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path)
+      if session.accountId != id { return }
+      profile = appProfile(try response.json())
+    } catch {
+      if session.accountId == id { profile = none }
+    }
+  }
+
+  /// The edit `fields` makes, then the profile it answers: the editor closes and the rows show it. A refusal keeps the editor open with its
+  /// sentence; a version conflict reads the profile again so the person edits what is there now.
+  func save(_ fields: [String: JSONValue]) {
+    if saving { return }
+    // Whether an editor is open now: a refusal is shown in it, else as a toast.
+    let inEditor = editing != none
+    saving = true
+    failure = none
+    Task {
+      let request = appProfileUpdateRequest(fields)
+      do {
+        let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
+        if let next = appProfile(try response.json()) { profile = next }
+        editing = none
+        pickerOpen = false
+      } catch let refused as HTTPError {
+        let code = (try? JSON.parse(refused.body))?["code"]?.string
+        let key = appProfileErrorKey(status: refused.status, code: code)
+        failure = key
+        if appProfileRefetches(key) { await load() }
+        if !inEditor {
+          toast(appProfileErrorLine(key), type: "error")
+        }
+      } catch {
+        failure = "saveFailed"
+        if !inEditor { toast(appProfileErrorLine("saveFailed"), type: "error") }
+      }
+      saving = false
+    }
+  }
+
+  func open(_ field: String) {
+    failure = none
+    editing = field
+  }
+
+  func saveText(_ field: String, _ text: String) {
+    guard let current = profile else { return }
+    if field == "links" {
+      let draft = appProfileLinksDraft(text, limit: current.linksMax)
+      if draft.invalid != none {
+        failure = "linkInvalid"
+        return
+      }
+      if draft.tooMany {
+        failure = "tooManyLinks"
+        return
+      }
+      save(appProfileLinksPatch(draft.links))
+    } else {
+      save(appProfileTextPatch(field, text))
+    }
+  }
+
+  func picked(_ files: [OxyFile]) {
+    guard let file = files.first, file.contentType.hasPrefix("image/") else {
+      pickerOpen = false
+      return
+    }
+    save(appProfileAvatarPatch(file.id))
+  }
+
+  func initial(_ field: String, _ current: AppProfile) -> String {
+    switch field {
+    case "displayName":
+      return current.displayName
+    case "bio":
+      return current.bio
+    default:
+      return appProfileLinksText(current.links)
+    }
+  }
+
+  func label(_ field: String) -> String {
+    switch field {
+    case "displayName":
+      return String(localized: "settings.appProfile.displayName", defaultValue: "Display name")
+    case "avatar":
+      return String(localized: "settings.appProfile.photo", defaultValue: "Profile photo")
+    case "bio":
+      return String(localized: "settings.appProfile.bio", defaultValue: "Bio")
+    default:
+      return String(localized: "settings.appProfile.links", defaultValue: "Links")
+    }
+  }
+
+  func help(_ field: String) -> String {
+    switch field {
+    case "displayName":
+      return String(localized: "settings.appProfile.displayNameHelp", defaultValue: "Shown on your Mention profile and next to your posts instead of your Oxy name. Leave it empty to use your Oxy account's.")
+    case "bio":
+      return String(localized: "settings.appProfile.bioHelp", defaultValue: "Shown on your Mention profile. Leave it empty to use your Oxy account's.")
+    default:
+      return String(localized: "settings.appProfile.linksHelp", defaultValue: "One link per line, with a title after the address if you like. Leave it empty to use your Oxy account's.")
+    }
+  }
+
+  func maxLength(_ field: String, _ current: AppProfile) -> Int {
+    switch field {
+    case "displayName":
+      return 80
+    case "bio":
+      return current.bioMaxLength
+    default:
+      return 2000
+    }
+  }
+
+  /// The sentence under an open editor: the refusal's, or the links' own two.
+  func editorError(_ current: AppProfile) -> String? {
+    guard let key = failure else { return none }
+    switch key {
+    case "linkInvalid":
+      return String(localized: "settings.appProfile.linkInvalid", defaultValue: "Each link must start with https:// or http://.")
+    case "tooManyLinks":
+      return String(localized: "settings.appProfile.tooManyLinks", args: ["count": "\(current.linksMax)"], defaultValue: "You can add up to {{count}} links.")
+    default:
+      return appProfileErrorLine(key)
+    }
+  }
+
+  func row(_ field: String, _ current: AppProfile, _ value: String) -> View {
+    GroupedSectionItem(label(field))
+    .wrapControl()
+    .description(appProfileRowValue(value))
+    .trailing(Text(appProfileSourceLabel(appProfileIsOwn(current, field))).font(.sm).foregroundStyle(.muted))
+    .onPress { open(field) }
+    .label(label(field))
+  }
+
+  var body: some View {
+    Group {
+    if let current = profile {
+      let photo = label("avatar")
+      SettingsSection(String(localized: "settings.appProfile.title", defaultValue: "On Mention")) {
+        GroupedSection {
+          row("displayName", current, current.displayName)
+          GroupedSectionItem(photo)
+          .wrapControl()
+          .description(appProfileSourceLabel(appProfileIsOwn(current, "avatar")))
+          .trailing(SettingsImagePreview(image: oxyImageURL(current.avatar, variant: avatarVariant)))
+          .chevron(false)
+          .disabled(saving)
+          .onPress {
+            failure = none
+            pickerOpen = true
+          }
+          .label(photo)
+          if appProfileIsOwn(current, "avatar") {
+            GroupedSectionItem(String(localized: "settings.appProfile.useOxyPhoto", defaultValue: "Use your Oxy account's photo"))
+            .wrapControl()
+            .trailing(
+              Button(String(localized: "settings.appProfile.useOxyShort", defaultValue: "Use Oxy's"))
+              .size(.compact)
+              .style(.subtle)
+              .tint(.neutral)
+              .disabled(saving)
+              .label(String(localized: "settings.appProfile.useOxyPhoto", defaultValue: "Use your Oxy account's photo"))
+              .onPress { save(appProfileResetPatch("avatar")) },
+            )
+          }
+          row("bio", current, current.bio)
+          row("links", current, appProfileLinksText(current.links).replacingOccurrences(of: "\n", with: ", "))
+        }
+        Text(String(localized: "settings.appProfile.description", defaultValue: "Show something different here than on your Oxy account. Whatever you leave alone follows your Oxy account."))
+        .font(.sm)
+        .foregroundStyle(.muted)
+      }
+      .sheet(
+        editing != none,
+        {
+          BottomSheet {
+            if let field = editing {
+              AppProfileTextSheet(
+                title: label(field),
+                help: help(field),
+                initial: initial(field, current),
+                maxLength: maxLength(field, current),
+                rows: field == "bio" ? 4 : (field == "links" ? 5 : 1),
+                own: appProfileIsOwn(current, field),
+                saving: saving,
+                error: editorError(current),
+                onSave: { text in saveText(field, text) },
+                onReset: { save(appProfileResetPatch(field)) },
+              )
+            }
+          }
+        },
+        { onDismiss: { editing = none } },
+      )
+      .sheet(
+        pickerOpen,
+        {
+          BottomSheet {
+            FileManagementScreen(
+              account: session.account,
+              use: .pick,
+              options: OxyFilePickOptions(disabledMimeTypes: ["video/", "audio/", "application/pdf"], defaultVisibility: "public"),
+              close: { pickerOpen = false },
+              picked: { files in picked(files) },
+            )
+          }
+        },
+        { onDismiss: { pickerOpen = false } },
+      )
+    }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}

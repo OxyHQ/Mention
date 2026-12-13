@@ -1,0 +1,158 @@
+// What Edit profile's "On Mention" section sends and reads, as data (the tests read them): Mention's own display name, avatar, bio and
+// links over the Oxy account's (`GET|PATCH /profile/app-profile`; Oxy keeps one profile per person and an app may override these four
+// fields, OxyHQ/oxy ADR 0073). A field is either the Oxy account's (`oxy`) or Mention's own (`app`); a blank one is the Oxy account's.
+
+import Core
+
+/// The four fields Mention may show differently from the Oxy account, in the order Edit profile draws them.
+public let APP_PROFILE_FIELDS: [String] = ["displayName", "avatar", "bio", "links"]
+
+/// One link of the profile: its address and the title the person gave it (empty: the address is its label).
+public struct AppProfileLink: Equatable {
+  public let url: String
+  public var title: String = ""
+}
+
+/// The profile Mention shows for the viewer (`GET /profile/app-profile`): what is shown, whether each field is Mention's own, and the
+/// limits Oxy states for what Mention may hold.
+public struct AppProfile: Equatable {
+  public var displayName: String = ""
+  public var avatar: String = ""
+  public var bio: String = ""
+  public var links: [AppProfileLink] = []
+  /// Per field, `"app"` (Mention's own) or `"oxy"` (the Oxy account's).
+  public var sources: [String: String] = [:]
+  public var bioMaxLength: Int = 500
+  public var linksMax: Int = 10
+}
+
+/// Whether Mention shows its own value of `field`, rather than the Oxy account's.
+public func appProfileIsOwn(_ profile: AppProfile, _ field: String) -> Bool {
+  profile.sources[field] == "app"
+}
+
+/// `GET /profile/app-profile`: the profile as Mention shows it. Never cached: it is the editing view.
+public func appProfileReadRequest() -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.get, path: "/profile/app-profile")
+}
+
+/// `PATCH /profile/app-profile` with the edit's fields (`appProfileFieldPatch`, `appProfileResetPatch`).
+public func appProfileUpdateRequest(_ fields: [String: JSONValue]) -> AccountSettingsRequest {
+  AccountSettingsRequest(method: HTTPMethod.patch, path: "/profile/app-profile", body: jsonObject(fields))
+}
+
+/// A field's value as Mention's own: `{ source: "app", value }`.
+public func appProfileOwn(_ value: JSONValue) -> JSONValue {
+  jsonObject(["source": String.encode("app"), "value": value])
+}
+
+/// A field returned to the Oxy account's value: `{ source: "oxy" }`.
+public func appProfileOxy() -> JSONValue {
+  jsonObject(["source": String.encode("oxy")])
+}
+
+/// The edit a text field's draft makes: blank returns the field to the Oxy account's (a blank override would only fall back to it), anything
+/// else is Mention's own, trimmed.
+public func appProfileTextPatch(_ field: String, _ draft: String) -> [String: JSONValue] {
+  let text = draft.trimmed()
+  return [field: text.isEmpty ? appProfileOxy() : appProfileOwn(String.encode(text))]
+}
+
+/// The edit the links' draft makes: none returns them to the Oxy account's, else the list, each with its title.
+public func appProfileLinksPatch(_ links: [AppProfileLink]) -> [String: JSONValue] {
+  if links.isEmpty { return ["links": appProfileOxy()] }
+  return [
+    "links": appProfileOwn(
+      Array.encode(links, { link in jsonObject(["url": String.encode(link.url), "title": String.encode(link.title)]) }),
+    ),
+  ]
+}
+
+/// The edit that returns one field to the Oxy account's value.
+public func appProfileResetPatch(_ field: String) -> [String: JSONValue] {
+  [field: appProfileOxy()]
+}
+
+/// The edit of the avatar to the Oxy file `fileId` (one of the viewer's own images).
+public func appProfileAvatarPatch(_ fileId: String) -> [String: JSONValue] {
+  ["avatar": appProfileOwn(String.encode(fileId))]
+}
+
+/// The profile an answer holds (in the API's `{ data }` envelope or not), or none for an answer that is not one.
+public func appProfile(_ body: JSONValue?) -> AppProfile? {
+  let doc = body?["data"]?.object != none ? body?["data"] : body
+  guard let shown = doc?["profile"], let source = doc?["source"] else { return none }
+  var profile = AppProfile()
+  profile.displayName = shown["displayName"]?.string ?? ""
+  profile.avatar = shown["avatar"]?.string ?? ""
+  profile.bio = shown["bio"]?.string ?? ""
+  for item in shown["links"]?.array ?? [] {
+    guard let url = item["url"]?.string else { continue }
+    profile.links.append(AppProfileLink(url: url, title: item["title"]?.string ?? ""))
+  }
+  for field in APP_PROFILE_FIELDS { profile.sources[field] = source[field]?.string ?? "oxy" }
+  profile.bioMaxLength = Int(doc?["supports"]?["bioMaxLength"]?.number ?? 500.0)
+  profile.linksMax = Int(doc?["supports"]?["linksMax"]?.number ?? 10.0)
+  return profile
+}
+
+/// The links as the editor writes them: one per line, the address and then its title when it has one.
+public func appProfileLinksText(_ links: [AppProfileLink]) -> String {
+  links.map { link in link.title.isEmpty ? link.url : "\(link.url) \(link.title)" }.joined(separator: "\n")
+}
+
+/// Whether `url` is an address a profile link may be: http(s), with something after it.
+public func appProfileLinkAddress(_ url: String) -> Bool {
+  let lower = url.lowercased()
+  if lower.hasPrefix("https://") { return lower.count > 8 }
+  if lower.hasPrefix("http://") { return lower.count > 7 }
+  return false
+}
+
+/// The links the editor's text makes (`appProfileLinksText` reversed): one per non-blank line, the first word its address and the rest its
+/// title, at most `limit` of them. A line whose first word is no http(s) address is `invalid`, so the editor can say which one to fix.
+public struct AppProfileLinksDraft: Equatable {
+  public var links: [AppProfileLink] = []
+  public var invalid: String? = none
+  public var tooMany: Bool = false
+}
+
+public func appProfileLinksDraft(_ text: String, limit: Int) -> AppProfileLinksDraft {
+  var draft = AppProfileLinksDraft()
+  for raw in text.components(separatedBy: "\n") {
+    let line = raw.trimmed()
+    if line.isEmpty { continue }
+    let words = line.components(separatedBy: " ").filter { !$0.isEmpty }
+    let url = words[0]
+    if !appProfileLinkAddress(url) {
+      draft.invalid = url
+      return draft
+    }
+    draft.links.append(AppProfileLink(url: url, title: Array(words.dropFirst()).joined(separator: " ")))
+  }
+  if draft.links.count > limit { draft.tooMany = true }
+  return draft
+}
+
+/// What a refused edit or read says (its key under `settings.appProfile.`), by status and Mention's code: Oxy's refusals keep their code
+/// (`FIELD_NOT_SUPPORTED_FOR_APP`, `APP_PROFILE_SCOPE_REQUIRED`, `NAME_VERIFIED_LOCKED`, `APP_PROFILE_NOT_FOUND`,
+/// `APP_PROFILE_VERSION_CONFLICT`), a 502 or anything else is "could not save".
+public func appProfileErrorKey(status: Int, code: String?) -> String {
+  switch code ?? "" {
+  case "APP_PROFILE_VERSION_CONFLICT":
+    return "conflict"
+  case "NAME_VERIFIED_LOCKED":
+    return "nameLocked"
+  case "FIELD_NOT_SUPPORTED_FOR_APP", "APP_PROFILE_SCOPE_REQUIRED":
+    return "notAllowed"
+  case "APP_PROFILE_NOT_FOUND":
+    return "notFound"
+  case "INVALID_APP_PROFILE":
+    return "invalid"
+  default:
+    return status == 409 ? "conflict" : "saveFailed"
+  }
+}
+
+/// Whether a refused edit is one to answer by reading the profile again and letting the person edit what is now there.
+public func appProfileRefetches(_ key: String) -> Bool { key == "conflict" }

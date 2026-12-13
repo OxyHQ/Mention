@@ -1,0 +1,85 @@
+import Core
+import SettingsAPI
+
+test("app profile: a read is a GET and an edit a PATCH of one route, whole fields only") {
+  #expect(appProfileReadRequest() == AccountSettingsRequest(method: HTTPMethod.get, path: "/profile/app-profile"))
+  let update = appProfileUpdateRequest(["bio": appProfileOwn(String.encode("Hi"))])
+  #expect(update.method == HTTPMethod.patch)
+  #expect(update.path == "/profile/app-profile")
+  #expect(update.body?["bio"]?["source"]?.string == "app")
+  #expect(update.body?["bio"]?["value"]?.string == "Hi")
+}
+
+test("app profile: a text draft is Mention's own trimmed, and blank returns the field to the Oxy account's") {
+  let own = appProfileTextPatch("displayName", "  Ada at Mention ")
+  #expect(own["displayName"]?["source"]?.string == "app")
+  #expect(own["displayName"]?["value"]?.string == "Ada at Mention")
+  let blank = appProfileTextPatch("bio", "   \n ")
+  #expect(blank["bio"]?["source"]?.string == "oxy")
+  #expect(blank["bio"]?["value"] == none)
+  #expect(appProfileResetPatch("avatar")["avatar"]?["source"]?.string == "oxy")
+  #expect(appProfileAvatarPatch("file1")["avatar"]?["value"]?.string == "file1")
+}
+
+test("app profile: links are sent whole with their titles, and none returns them to the Oxy account's") {
+  let links = [AppProfileLink(url: "https://example.com", title: "Site"), AppProfileLink(url: "https://example.org")]
+  let patch = appProfileLinksPatch(links)
+  #expect(patch["links"]?["source"]?.string == "app")
+  #expect(patch["links"]?["value"]?.array?.count == 2)
+  #expect(patch["links"]?["value"]?.array?[0]["title"]?.string == "Site")
+  #expect(patch["links"]?["value"]?.array?[1]["title"]?.string == "")
+  #expect(appProfileLinksPatch([])["links"]?["source"]?.string == "oxy")
+}
+
+test("app profile: the answer is read from the envelope or bare, with where each field comes from") {
+  let body = "{\"data\":{\"userId\":\"u1\",\"accountType\":\"person\",\"profile\":{\"displayName\":\"Ada\",\"avatar\":null,\"bio\":\"Hello\",\"links\":[{\"url\":\"https://example.com\",\"title\":\"Site\"},{\"title\":\"no url\"}]},\"source\":{\"displayName\":\"app\",\"avatar\":\"oxy\",\"bio\":\"oxy\",\"links\":\"app\"},\"supports\":{\"bioMaxLength\":300,\"linksMax\":5},\"version\":2}}"
+  let profile = appProfile(try JSON.parse(body))
+  #expect(profile?.displayName == "Ada")
+  #expect(profile?.avatar == "")
+  #expect(profile?.bio == "Hello")
+  #expect(profile?.links == [AppProfileLink(url: "https://example.com", title: "Site")])
+  #expect(profile?.bioMaxLength == 300)
+  #expect(profile?.linksMax == 5)
+  if let read = profile {
+    #expect(appProfileIsOwn(read, "displayName"))
+    #expect(!appProfileIsOwn(read, "avatar"))
+    #expect(!appProfileIsOwn(read, "bio"))
+    #expect(appProfileIsOwn(read, "links"))
+  }
+  let bare = appProfile(try JSON.parse("{\"profile\":{\"displayName\":null,\"bio\":null,\"links\":[]},\"source\":{}}"))
+  #expect(bare?.displayName == "")
+  #expect(bare?.bioMaxLength == 500)
+  #expect(bare?.linksMax == 10)
+  #expect(bare?.sources["bio"] == "oxy")
+  #expect(appProfile(try JSON.parse("{\"error\":\"X\"}")) == none)
+}
+
+test("app profile: links are written one per line and read back, naming the line that is no address") {
+  let links = [AppProfileLink(url: "https://example.com", title: "My site"), AppProfileLink(url: "http://example.org")]
+  #expect(appProfileLinksText(links) == "https://example.com My site\nhttp://example.org")
+  #expect(appProfileLinksDraft(appProfileLinksText(links), limit: 10).links == links)
+  let loose = appProfileLinksDraft("  https://a.example   Two   words \n\n HTTPS://B.example ", limit: 10)
+  #expect(loose.links == [AppProfileLink(url: "https://a.example", title: "Two words"), AppProfileLink(url: "HTTPS://B.example")])
+  #expect(loose.invalid == none)
+  let wrong = appProfileLinksDraft("https://a.example\nexample.com Site", limit: 10)
+  #expect(wrong.invalid == "example.com")
+  #expect(appProfileLinksDraft("https://a.example\nhttps://b.example", limit: 1).tooMany)
+  #expect(!appProfileLinksDraft("https://a.example", limit: 1).tooMany)
+  #expect(appProfileLinksDraft("", limit: 10).links.isEmpty)
+  #expect(!appProfileLinkAddress("https://"))
+  #expect(!appProfileLinkAddress("javascript:alert(1)"))
+}
+
+test("app profile: Oxy's refusals have their own sentence, a conflict reads the profile again") {
+  #expect(appProfileErrorKey(status: 409, code: "APP_PROFILE_VERSION_CONFLICT") == "conflict")
+  #expect(appProfileErrorKey(status: 409, code: none) == "conflict")
+  #expect(appProfileErrorKey(status: 403, code: "NAME_VERIFIED_LOCKED") == "nameLocked")
+  #expect(appProfileErrorKey(status: 400, code: "FIELD_NOT_SUPPORTED_FOR_APP") == "notAllowed")
+  #expect(appProfileErrorKey(status: 403, code: "APP_PROFILE_SCOPE_REQUIRED") == "notAllowed")
+  #expect(appProfileErrorKey(status: 404, code: "APP_PROFILE_NOT_FOUND") == "notFound")
+  #expect(appProfileErrorKey(status: 400, code: "INVALID_APP_PROFILE") == "invalid")
+  #expect(appProfileErrorKey(status: 502, code: "APP_PROFILE_UNAVAILABLE") == "saveFailed")
+  #expect(appProfileErrorKey(status: 500, code: none) == "saveFailed")
+  #expect(appProfileRefetches("conflict"))
+  #expect(!appProfileRefetches("saveFailed"))
+}

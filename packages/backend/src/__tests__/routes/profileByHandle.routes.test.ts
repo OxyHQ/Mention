@@ -9,18 +9,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * with the viewer's own session and never shared.
  */
 
-const { serviceRequest, callerOxyUser, viewerGet, isBlockedDomain, isAccountErased, cacheStore } =
-  vi.hoisted(() => ({
-    serviceRequest: vi.fn(),
-    callerOxyUser: vi.fn(),
-    viewerGet: vi.fn(),
-    isBlockedDomain: vi.fn((_host: string) => false),
-    isAccountErased: vi.fn(async (_id: string) => false),
-    cacheStore: new Map<string, unknown>(),
-  }));
+const {
+  serviceRequest,
+  appProfileRequest,
+  callerOxyUser,
+  viewerGet,
+  isBlockedDomain,
+  isAccountErased,
+  cacheStore,
+} = vi.hoisted(() => ({
+  serviceRequest: vi.fn(),
+  appProfileRequest: vi.fn(),
+  callerOxyUser: vi.fn(),
+  viewerGet: vi.fn(),
+  isBlockedDomain: vi.fn((_host: string) => false),
+  isAccountErased: vi.fn(async (_id: string) => false),
+  cacheStore: new Map<string, unknown>(),
+}));
 
+// `serviceRequest` is the profile resolution (`/profiles/resolve`); the read of
+// Mention's own override of a local account (`/app-profiles/self/...`) is its own
+// mock, so these tests count the resolutions they were written about.
 vi.mock('../../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({ serviceRequest }),
+  getServiceOxyClient: () => ({
+    serviceRequest: (method: string, path: string, ...rest: unknown[]) =>
+      path.startsWith('/app-profiles/')
+        ? appProfileRequest(method, path, ...rest)
+        : serviceRequest(method, path, ...rest),
+  }),
   callerOxyUser,
 }));
 
@@ -49,6 +65,7 @@ vi.mock('../../utils/cache', async (importOriginal) => {
   };
 });
 
+import { OxyApiError } from '@oxy.so/core';
 import profileByHandleRoutes from '../../routes/profileByHandle.routes';
 import { invalidateProfilesByHandle } from '../../services/accounts/profileByHandle';
 
@@ -113,6 +130,10 @@ function get(handle: string, viewer?: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   cacheStore.clear();
+  // No override by default: Oxy answers an account with no surface or row as not found.
+  appProfileRequest.mockRejectedValue(
+    new OxyApiError('not found', { status: 404, code: 'APP_PROFILE_NOT_FOUND' }),
+  );
   isBlockedDomain.mockImplementation(() => false);
   isAccountErased.mockResolvedValue(false);
   callerOxyUser.mockImplementation((req: { user?: { id: string } }) =>
@@ -415,5 +436,110 @@ describe('GET /profile/by-handle after Oxy changes the account', () => {
     await invalidateProfilesByHandle(['local-alice']);
     await get('atrupar.com@bsky.social');
     expect(serviceRequest).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("GET /profile/by-handle shows Mention's own profile of a local account", () => {
+  const resolved = (overrides: Record<string, unknown> = {}) => ({
+    userId: 'local-alice',
+    accountType: 'organization',
+    profile: {
+      displayName: 'Alice at Mention',
+      avatar: 'mention-avatar-file',
+      bio: 'Mention bio',
+      links: [{ url: 'https://mention.example', title: 'Mention link' }],
+    },
+    source: { displayName: 'app', avatar: 'app', bio: 'app', links: 'app' },
+    supports: { displayName: true, avatar: true, bio: true, links: true },
+    version: 4,
+    ...overrides,
+  });
+  const oxyDefault = {
+    ...local,
+    avatar: 'oxy-avatar-file',
+    bio: 'Oxy bio',
+    description: 'Oxy bio',
+    links: ['https://oxy.example'],
+    linksMetadata: [{ url: 'https://oxy.example', title: 'Oxy link', description: '' }],
+  };
+
+  it('lays the override over the fields it replaces and reports the account type', async () => {
+    serviceRequest.mockResolvedValue(oxyDefault);
+    appProfileRequest.mockResolvedValue(resolved());
+
+    const res = await get('alice').expect(200);
+
+    expect(appProfileRequest).toHaveBeenCalledWith(
+      'GET',
+      '/app-profiles/self/users/local-alice',
+      undefined,
+      { cache: false },
+    );
+    expect(res.body.profile).toMatchObject({
+      accountType: 'organization',
+      name: { displayName: 'Alice at Mention' },
+      avatar: 'mention-avatar-file',
+      bio: 'Mention bio',
+      description: 'Mention bio',
+      links: ['https://mention.example'],
+      linksMetadata: [{ url: 'https://mention.example', title: 'Mention link', description: '' }],
+    });
+  });
+
+  it("leaves a field that still shows Oxy's value as Oxy has it", async () => {
+    serviceRequest.mockResolvedValue(oxyDefault);
+    appProfileRequest.mockResolvedValue(
+      resolved({
+        profile: { displayName: 'Alice', avatar: 'oxy-avatar-file', bio: 'Oxy bio', links: [] },
+        source: { displayName: 'oxy', avatar: 'oxy', bio: 'app', links: 'oxy' },
+      }),
+    );
+
+    const res = await get('alice').expect(200);
+
+    expect(res.body.profile).toMatchObject({
+      name: { displayName: 'Alice' },
+      avatar: 'oxy-avatar-file',
+      links: ['https://oxy.example'],
+      bio: 'Oxy bio',
+    });
+  });
+
+  it('never touches a remote account, which has no override', async () => {
+    serviceRequest.mockResolvedValue(federated);
+
+    await get('atrupar.com@bsky.social').expect(200);
+
+    expect(appProfileRequest).not.toHaveBeenCalled();
+  });
+
+  it("serves Oxy's default, once, when Oxy cannot answer the override", async () => {
+    serviceRequest.mockResolvedValue(oxyDefault);
+    appProfileRequest.mockRejectedValue(oxyError(503));
+
+    const res = await get('alice').expect(200);
+    expect(res.body.profile).toMatchObject({ bio: 'Oxy bio', avatar: 'oxy-avatar-file' });
+    expect(res.body.profile.accountType).toBeUndefined();
+    await get('alice').expect(200);
+    expect(appProfileRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves the edit the moment Oxy's profile.updated or invalidation drops the cache", async () => {
+    serviceRequest.mockResolvedValue(oxyDefault);
+    appProfileRequest.mockResolvedValue(resolved({ version: 4 }));
+    expect((await get('alice')).body.profile.bio).toBe('Mention bio');
+
+    appProfileRequest.mockResolvedValue(
+      resolved({
+        profile: { displayName: 'Alice', avatar: null, bio: 'Edited again', links: [] },
+        source: { displayName: 'oxy', avatar: 'oxy', bio: 'app', links: 'oxy' },
+        version: 5,
+      }),
+    );
+    expect((await get('alice')).body.profile.bio).toBe('Mention bio');
+
+    await invalidateProfilesByHandle(['local-alice']);
+
+    expect((await get('alice')).body.profile.bio).toBe('Edited again');
   });
 });

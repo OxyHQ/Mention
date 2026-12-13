@@ -1683,6 +1683,31 @@
       "title": "Qualità di caricamento",
       "signInRequired": "Accedi per scegliere la qualità di caricamento",
       "signInRequiredDesc": "Scegli la qualità di foto e video che condividi nei post."
+    },
+    "appProfile": {
+      "title": "Su Mention",
+      "description": "Mostra qui qualcosa di diverso dal tuo account Oxy. Quello che non modifichi segue il tuo account Oxy.",
+      "displayName": "Nome visualizzato",
+      "photo": "Foto del profilo",
+      "bio": "Bio",
+      "links": "Link",
+      "fromOxy": "Dal tuo account Oxy",
+      "forMention": "Impostato per Mention",
+      "notSet": "Non impostato",
+      "useOxy": "Usa quello del tuo account Oxy",
+      "useOxyPhoto": "Usa la foto del tuo account Oxy",
+      "useOxyShort": "Usa quello di Oxy",
+      "displayNameHelp": "Viene mostrato sul tuo profilo Mention e accanto ai tuoi post al posto del tuo nome Oxy. Lascia vuoto per usare quello del tuo account Oxy.",
+      "bioHelp": "Viene mostrata sul tuo profilo Mention. Lascia vuoto per usare quella del tuo account Oxy.",
+      "linksHelp": "Un link per riga, con un titolo dopo l'indirizzo se vuoi. Lascia vuoto per usare quelli del tuo account Oxy.",
+      "conflict": "Il tuo profilo è cambiato altrove. È stato ricaricato: controllalo e salva di nuovo.",
+      "nameLocked": "Il tuo nome è verificato, quindi può essere cambiato solo dal tuo account Oxy.",
+      "notAllowed": "Mention non può modificare questa parte del tuo profilo.",
+      "notFound": "Mention non ha trovato il tuo profilo. Riprova tra un momento.",
+      "invalid": "Qualcosa non torna. Controlla e riprova.",
+      "saveFailed": "Impossibile salvare il tuo profilo. Riprova.",
+      "linkInvalid": "Ogni link deve iniziare con https:// o http://.",
+      "tooManyLinks": "Puoi aggiungere fino a {{count}} link."
     }
   },
   "liveRooms": {

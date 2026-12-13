@@ -171,6 +171,13 @@ export interface OxyProfileData {
   kind?: AccountKind;
   /** Oxy verified the account is who it says: what makes a `project` a brand. */
   verified?: boolean;
+  /**
+   * `person` or `organization`, as Oxy's per-application profile answers it
+   * (`readAppProfile`): which schema.org type the page's entity is. Absent for a
+   * remote account and when Oxy could not say; {@link schemaOrgProfileType} then
+   * reads `kind`.
+   */
+  accountType?: 'person' | 'organization';
 }
 
 /**
@@ -628,6 +635,7 @@ export function mapProfileOg(
           ...data,
           isFederated: isFederatedProfile(data),
           layout: profilePageLayout(data, facts),
+          accountType: data.accountType,
         }),
         ...(data.id ? { identifier: data.id } : {}),
         name,

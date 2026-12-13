@@ -46,44 +46,16 @@
  */
 
 import { OXY_USER_INVALIDATION_CHANNEL } from '@oxy.so/contracts';
-import {
-  createOxyUserInvalidationHandler,
-  type OxyIdentityCacheEvictor,
-} from '@oxy.so/core/server';
+import { createOxyUserInvalidationHandler } from '@oxy.so/core/server';
 
-import { getRuntimeOxyClient } from '../../runtime/oxyClient';
 import { createRedisPubSub } from '../../utils/redis';
-import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { logger } from '../../utils/logger';
-import { invalidateViewerLanguages } from '../../utils/viewerLanguage';
-import { invalidate as invalidateUserSummaries } from './userSummaryCache';
-import { invalidateProfilesByHandle } from './profileByHandle';
-import { invalidateOxyAuthorVisibility } from './oxyAuthorVisibilityCache';
+import { bothOxyClients, evictCachedUser } from './cachedUserEviction';
 import { publishAliasChange } from '../federation/aliasPublication';
-import { scheduleAuthorPostPagePurge } from '../webshell/postPageEdgePurge';
 
 /** Handle for shutting the subscriber down. */
 export interface UserInvalidationSubscriber {
   stop: () => Promise<void>;
-}
-
-/**
- * Fan one eviction out to both process-level Oxy clients.
- *
- * They are separate `OxyServer` instances (service-token vs public runtime)
- * and therefore hold SEPARATE response caches, so an invalidation that swept
- * only one would leave the other answering from a stale entry. Resolved lazily
- * per event: `getRuntimeOxyClient` constructs on first use, and building it at
- * module load would drag the Oxy runtime into every importer.
- */
-function bothOxyClients(): { readonly http: OxyIdentityCacheEvictor } {
-  return {
-    http: {
-      invalidateCache: (spec) =>
-        getServiceOxyClient().http.invalidateCache(spec) +
-        getRuntimeOxyClient().http.invalidateCache(spec),
-    },
-  };
 }
 
 /**
@@ -108,17 +80,8 @@ export async function startUserInvalidationSubscriber(): Promise<UserInvalidatio
           // A changed `alsoKnownAs` must reach remote servers before the user
           // presses Move on their old account. Never throws; runs alongside.
           void publishAliasChange(event);
-          return Promise.all([
-            invalidateUserSummaries([event.userId]),
-            invalidateProfilesByHandle([event.userId]),
-            invalidateViewerLanguages([event.userId]),
-            invalidateOxyAuthorVisibility([event.userId]),
-          ]).then(() =>
-            // After the visibility eviction, so the job asks Oxy afresh. Keyed
-            // by the event, so the copy every task receives is one job. Never
-            // throws.
-            scheduleAuthorPostPagePurge(event.userId, `oxy|${event.at}`),
-          );
+          // Keyed by the event, so the copy every task receives is one purge job.
+          return evictCachedUser(event.userId, `oxy|${event.at}`);
         },
         onError: (error, raw) => {
           logger.warn('[UserInvalidation] dropped an invalidation message', {

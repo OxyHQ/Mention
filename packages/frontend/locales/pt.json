@@ -1683,6 +1683,31 @@
       "title": "Qualidade de carregamento",
       "signInRequired": "Inicie sessão para escolher a qualidade de carregamento",
       "signInRequiredDesc": "Escolha a qualidade das fotos e vídeos que partilha nas publicações."
+    },
+    "appProfile": {
+      "title": "No Mention",
+      "description": "Mostre aqui algo diferente da sua conta Oxy. O que você não alterar segue a sua conta Oxy.",
+      "displayName": "Nome de exibição",
+      "photo": "Foto de perfil",
+      "bio": "Bio",
+      "links": "Links",
+      "fromOxy": "Da sua conta Oxy",
+      "forMention": "Definido para o Mention",
+      "notSet": "Não definido",
+      "useOxy": "Usar o da sua conta Oxy",
+      "useOxyPhoto": "Usar a foto da sua conta Oxy",
+      "useOxyShort": "Usar o da Oxy",
+      "displayNameHelp": "Aparece no seu perfil do Mention e ao lado das suas publicações, no lugar do seu nome na Oxy. Deixe vazio para usar o da sua conta Oxy.",
+      "bioHelp": "Aparece no seu perfil do Mention. Deixe vazia para usar a da sua conta Oxy.",
+      "linksHelp": "Um link por linha, com um título depois do endereço, se quiser. Deixe vazio para usar os da sua conta Oxy.",
+      "conflict": "Seu perfil mudou em outro lugar. Ele foi recarregado: confira e salve de novo.",
+      "nameLocked": "Seu nome está verificado, então só pode ser alterado pela sua conta Oxy.",
+      "notAllowed": "O Mention não pode alterar essa parte do seu perfil.",
+      "notFound": "O Mention não encontrou seu perfil. Tente novamente em instantes.",
+      "invalid": "Isso não parece certo. Confira e tente novamente.",
+      "saveFailed": "Não foi possível salvar seu perfil. Tente novamente.",
+      "linkInvalid": "Cada link deve começar com https:// ou http://.",
+      "tooManyLinks": "Você pode adicionar até {{count}} links."
     }
   },
   "liveRooms": {
