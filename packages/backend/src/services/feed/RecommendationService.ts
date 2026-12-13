@@ -30,6 +30,7 @@ import {
   contentAffinityService,
   type ContentAffinityService,
   type ContentCandidate,
+  type GetContentCandidatesOptions,
 } from './ContentAffinityService';
 import { getMentionOxyClientId } from '../../utils/oxyHelpers';
 import { ForegroundRankingError } from '../accounts/ForegroundOxyProfileClient';
@@ -313,11 +314,11 @@ export class RecommendationService {
    */
   private async resolveBoosts(
     viewerId: string | undefined,
-    oxyClient?: OxyClient,
+    options: GetContentCandidatesOptions,
   ): Promise<RecommendationBoostInput[]> {
     if (!viewerId) return [];
     try {
-      const candidates = await this.affinityService.getContentCandidates(viewerId, { oxyClient });
+      const candidates = await this.affinityService.getContentCandidates(viewerId, options);
       return buildBoostsFromCandidates(candidates);
     } catch (error) {
       logger.warn(
@@ -358,20 +359,24 @@ export class RecommendationService {
       return filterExcludedProfiles(cached, excludeIds);
     }
 
-    // Content-affinity boosts are additive and soft-failing, and only need to be
-    // computed on a cache miss.
+    // Both paths share the current request's authoritative privacy read.
+    const options: GetContentCandidatesOptions = {
+      oxyClient,
+      privacy: viewerId && excludeIds ? { viewerId, excludedIds: excludeIds } : undefined,
+    };
     // A topic press asks for that subject alone. Never fill gaps with global
     // suggestions. Keep the usual eligibility, privacy and account filters.
     const authors = input.topic
       ? await this.affinityService.getContentCandidates(viewerId ?? '', {
+          ...options,
           topic: input.topic,
-          oxyClient,
         })
       : undefined;
     if (authors?.length === 0) return toOffsetPage([], 0, limit, 0);
+    const topicAuthors = authors && new Set(authors.map((author) => author.userId));
     const boosts = authors
       ? buildBoostsFromCandidates(authors)
-      : await this.resolveBoosts(viewerId, oxyClient);
+      : await this.resolveBoosts(viewerId, options);
 
     try {
       const { profiles, rawCount } = await this.rankingClient.rank({
@@ -388,9 +393,9 @@ export class RecommendationService {
       // Defend against an upstream ranking regression/race that returns an id
       // it was explicitly asked to exclude.
       const result = filterExcludedProfiles(
-        authors
+        topicAuthors
           ? toOffsetPage(
-              profiles.filter((p) => authors.some((a) => a.userId === p.id)).slice(0, limit),
+              profiles.filter((p) => topicAuthors.has(p.id)).slice(0, limit),
               0,
               limit,
               0,

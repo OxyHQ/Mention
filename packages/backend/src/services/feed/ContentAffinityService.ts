@@ -153,6 +153,8 @@ export interface ContentCandidate {
 
 /** Options for {@link ContentAffinityService.getContentCandidates}. */
 export interface GetContentCandidatesOptions {
+  /** Authoritative privacy read from this recommendation request only. Never cached or taken from request input. */
+  privacy?: { viewerId: string; excludedIds: readonly string[] };
   /** Limit to authors repeatedly covering this explicit topic, independent of history. */
   topic?: string;
   /** Max candidates to return (clamped to [1, MAX_CONTENT_CANDIDATE_LIMIT]). */
@@ -209,7 +211,9 @@ export class ContentAffinityService {
           this.computePreferredAuthorAffinity(behavior),
         ];
     const [relationExcluded, sources] = await Promise.all([
-      this.resolveExcludeIds(viewerId, opts.oxyClient),
+      opts.privacy?.viewerId === viewerId
+        ? opts.privacy.excludedIds
+        : this.resolveExcludeIds(viewerId, opts.oxyClient),
       Promise.all(signals),
     ]);
 

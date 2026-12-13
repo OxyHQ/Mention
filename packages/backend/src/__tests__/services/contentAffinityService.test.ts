@@ -666,6 +666,22 @@ describe('the behavior-derived signals', () => {
     expect(ours(result)[0].reasons).toEqual(['topic']);
   });
 
+  it('reuses exclusions only for the viewer who owns the current request', async () => {
+    const author = id('hidden-in-this-request');
+    const topic = id('biology');
+    const postClassification = { topics: [topic] };
+    await createPost(author, { postClassification, createdAt: new Date() });
+    await createPost(author, { postClassification, createdAt: new Date(Date.now() - 86400000) });
+    const privacy = { viewerId: VIEWER, excludedIds: [author] };
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic, privacy }))).toEqual([]);
+    expect(mocks.loadPrivacyState).not.toHaveBeenCalled();
+    const other = { ...privacy, viewerId: id('another-viewer') };
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic, privacy: other }))).toEqual([
+      author,
+    ]);
+    expect(mocks.loadPrivacyState).toHaveBeenCalledTimes(1);
+  });
+
   it('topic chips require multiple days of public evidence and respect hidden subjects', async () => {
     const topic = id('astronomy');
     const postClassification = { topics: [topic, id('science')] };

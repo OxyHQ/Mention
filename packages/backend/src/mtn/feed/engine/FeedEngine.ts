@@ -637,7 +637,14 @@ export class FeedEngine {
 
     // Consume a raw chronological window before filtering. Keep the overfetch
     // row for the next page, including when several timelines are merged.
-    const raw = Array.from(new Map(sourceResults.flat().map((post) => [post.id, post])).values());
+    // Keep the first position and the last copy, without allocating a flat array and a pair per row.
+    const byId = new Map<string, CandidatePost>();
+    for (const rows of sourceResults) {
+      for (const post of rows) byId.set(post.id, post);
+    }
+    const raw = Array.from(byId.values());
+    // One membership index per window for both screening and merging (up to 5,000 previous IDs).
+    const previouslyScanned = session ? new Set(session.scannedIds) : undefined;
     const poolNeedsTextMedia = this.needsTextMedia(definition.filters, ctx);
     const gateNeedsTextMedia = this.needsTextMedia(definition.discoveryFilters ?? [], ctx);
     // Independent reads over the same raw window: one wave of round trips.
@@ -667,7 +674,7 @@ export class FeedEngine {
         : new Set<string>(),
       screensRecommendations(definition)
         ? screenRecommendations(
-            this.screenableCandidates(enabledSources, sourceResults, session),
+            this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
             ctx,
             definition.id,
           )
@@ -715,8 +722,7 @@ export class FeedEngine {
         const applyGate = !isTrusted && hasGate;
         if (maxPool !== undefined && merged.size >= maxPool) break;
         const id = post?.id;
-        if (!id || numberIds.has(id) || merged.has(id) || session?.scannedIds.includes(id))
-          continue;
+        if (!id || numberIds.has(id) || merged.has(id) || previouslyScanned?.has(id)) continue;
         if (scannedIds && !scannedIds.has(id)) continue;
         if (definition.mode === 'ranked' && cursorExcluded.has(id)) continue;
         const gateView = gateViews.get(id) ?? post;
@@ -827,18 +833,20 @@ export class FeedEngine {
   private screenableCandidates(
     sources: ModuleRef[],
     results: CandidatePost[][],
-    session: RankedFeedSession | undefined,
+    previouslyScanned: ReadonlySet<string> | undefined,
   ): CandidatePost[] {
     const chosenLane = sources.map((ref) => {
       const source = this.registry.getSource(ref.module);
       return source?.trusted === true && source.recommendsUnchosen !== true;
     });
-    const skip = new Set(session?.scannedIds ?? []);
+    const chosen = new Set<string>();
     results.forEach((rows, index) => {
-      if (chosenLane[index]) for (const post of rows) skip.add(post.id);
+      if (chosenLane[index]) for (const post of rows) chosen.add(post.id);
     });
     return results.flatMap((rows, index) =>
-      chosenLane[index] ? [] : rows.filter((post) => !skip.has(post.id)),
+      chosenLane[index]
+        ? []
+        : rows.filter((post) => !previouslyScanned?.has(post.id) && !chosen.has(post.id)),
     );
   }
 

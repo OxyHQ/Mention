@@ -40,10 +40,29 @@ for (const child of children) {
     childrenByTag.set(term.toLowerCase().replace(/[- ]/g, ''), child.topic);
 }
 
-const COMPILED_KEYWORD_RULES = [...KEYWORD_TOPIC_RULES, ...children].map(({ topic, keywords }) => ({
+const rules = [...KEYWORD_TOPIC_RULES, ...children];
+const COMPILED_KEYWORD_RULES = rules.map(({ topic, keywords }) => ({
   topic,
   pattern: new RegExp(`(?<!${WORD})(?:${keywords.map(escapeRegExp).join('|')})(?!${WORD})`, 'iu'),
 }));
+
+// Index by the first word of each term. One pass over prose narrows the rules,
+// while the original Unicode pattern still decides phrases, punctuation and boundaries.
+const words = new RegExp(WORD + '+', 'gu');
+const rulesByWord = new Map<string, Set<number>>();
+const unindexed = new Set<number>();
+for (const [index, rule] of rules.entries()) {
+  for (const keyword of rule.keywords) {
+    const first = keyword.normalize('NFC').toUpperCase().match(words)?.[0];
+    if (!first) {
+      unindexed.add(index);
+      continue;
+    }
+    const indices = rulesByWord.get(first) ?? new Set<number>();
+    indices.add(index);
+    rulesByWord.set(first, indices);
+  }
+}
 
 /**
  * Deterministic, rule-based topic classifier. Combines two signal sources:
@@ -68,10 +87,15 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
 
     const prose = ownText(input.text).normalize('NFC');
     if (prose) {
-      for (const rule of COMPILED_KEYWORD_RULES) {
-        if (rule.pattern.test(prose)) {
-          topics.push(rule.topic);
-        }
+      const candidates = new Set(unindexed);
+      for (const word of prose.toUpperCase().match(words) ?? []) {
+        const matches = rulesByWord.get(word);
+        if (matches) for (const index of matches) candidates.add(index);
+      }
+      // Preserve taxonomy order, even when phrases overlap or occur in reverse order.
+      for (const index of [...candidates].sort((a, b) => a - b)) {
+        const rule = COMPILED_KEYWORD_RULES[index];
+        if (rule.pattern.test(prose)) topics.push(rule.topic);
       }
     }
 

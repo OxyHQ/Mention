@@ -16,6 +16,8 @@ import {
   type TopicClassifier,
   type TopicClassifierInput,
 } from '../../services/moderation/contentClassification/TopicClassifier';
+import { KEYWORD_TOPIC_RULES } from '../../services/moderation/contentClassification/taxonomy';
+import { escapeRegExp } from '@oxy.so/utils/text';
 import { deriveRegion } from '../../services/moderation/contentClassification/region';
 
 describe('BaselineContentClassifier', () => {
@@ -555,6 +557,30 @@ describe('BaselineContentClassifier', () => {
 
 describe('RuleBasedTopicClassifier (direct)', () => {
   const classifier = new RuleBasedTopicClassifier();
+
+  it('matches the exhaustive Unicode rules in taxonomy order for every term and overlapping phrase', () => {
+    const rules = [
+      ...KEYWORD_TOPIC_RULES,
+      ...SUBTOPICS.map((t) => ({
+        topic: t.slug,
+        keywords: [t.en, t.es, ...t.terms],
+      })),
+    ];
+    const word = String.raw`[\p{L}\p{M}\p{N}_]`;
+    const exhaustive = rules.map(({ topic, keywords }) => ({
+      topic,
+      pattern: new RegExp(
+        '(?<!' + word + ')(?:' + keywords.map(escapeRegExp).join('|') + ')(?!' + word + ')',
+        'iu',
+      ),
+    }));
+    const terms = rules.flatMap(({ keywords }) => [...keywords]);
+    for (const [i, term] of terms.entries()) {
+      const text = [terms[terms.length - 1 - i], term.toUpperCase(), term + 'extra'].join(' — ');
+      const hits = exhaustive.filter(({ pattern }) => pattern.test(text)).map(({ topic }) => topic);
+      expect(classifier.classify({ text, hashtagsNorm: [] })).toEqual(withParentTopics(hits));
+    }
+  });
 
   it('returns [] for empty input', async () => {
     expect(classifier.classify({ text: '', hashtagsNorm: [] })).toEqual([]);
