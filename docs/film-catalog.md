@@ -78,9 +78,30 @@ license link and the link to the original file beside it, and no account or prof
 the catalog as a Films shelf (`FilmCatalog.bloom`); a card plays its muted preview while hovered or
 focused (a TV's D-pad too), its backdrop until it starts.
 
+## Subtitles
+
+A film's tracks are `post_films.subtitles` (one per language: its WebVTT, its credit, the page it comes
+from and its license), written by the seed from the film's definition: Wikimedia Commons TimedText
+pages are fetched and converted from SRT, a producer's own tracks are kept with the code
+(`services/watch/subtitles/`). One source per language. Mention serves each at
+`https://mention.org/watch/<slug>/subtitles/<lang>.vtt` (`text/vtt`, same origin as the player), and
+the app hands them to Bloom's player (`Video.captions`: the CC button and the Captions menu). Beside
+the player each source is credited once with its languages and a link: a Commons track to its own
+TimedText page ("Wikimedia Commons contributors, CC BY-SA"), the producer's tracks to their upload.
+
+Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
+official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
+
 ## Artwork
 
-Only frames of the film itself, or artwork Mention made. Never a third party's poster or logo. The
+Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the
+hero, `card_portrait_file_id` 2:3), text-free frames of the film, with the transparent title logo drawn
+over it at the bottom left on a shade, at runtime. A film with no card art uses its backdrop (then its
+poster); one with no title logo has its title set in type. The seed sets them on a film already written
+with `--card-landscape-file-id`, `--card-portrait-file-id` and `--logo-file-id`, each checked to be
+@mention's own.
+
+Only frames of the film itself, the film's own title treatment, or artwork Mention made. Never a third party's poster or logo. The
 Blender and Singularity logos are excluded from Singularity's license and are never used; its frames and
 preview avoid the film's title and credit cards. A film with no title logo of Mention's own is drawn as
 text.

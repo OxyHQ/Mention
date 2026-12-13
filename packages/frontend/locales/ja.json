@@ -4802,7 +4802,8 @@
         "scienceFiction": "SF",
         "documentary": "ドキュメンタリー",
         "comedy": "コメディ"
-      }
+      },
+      "subtitlesCredit": "字幕（{{languages}}）: {{credit}}"
     }
   },
   "colorPreset": {

@@ -39,7 +39,49 @@ export interface CatalogFilmDefinition {
   poster: FilmFrame;
   /** The muted preview played on hover or focus: `seconds` from `at`. */
   trailer: { at: number; seconds: number };
+  /** Its subtitle tracks, one source per language (`scripts/seedCatalogFilms.ts` reads them). */
+  subtitles?: FilmSubtitleDefinition[];
 }
+
+/**
+ * A subtitle track and its source: a Wikimedia Commons TimedText page (`TimedText:<file>.<code>.srt`,
+ * fetched and converted to WebVTT by the seed), or the producer's own upload (its WebVTT kept in
+ * `subtitles/<film>Kuman.json`).
+ */
+export type FilmSubtitleDefinition = { language: string; label: string } & (
+  | { source: 'commons'; file: string; code: string }
+  | {
+      source: 'producer';
+      credit: string;
+      creditUrl: string;
+      license: { name: string; url: string };
+    }
+);
+
+/** Commons' text pages (TimedText among them) are CC BY-SA 4.0. */
+export const COMMONS_TEXT_LICENSE = {
+  name: 'CC BY-SA 4.0',
+  url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+};
+
+/** Kuman Pictures' official upload of Pendatang, CC BY on YouTube, with its own subtitles. */
+const KUMAN_UPLOAD = 'https://www.youtube.com/watch?v=yI50AwTDpiU';
+const PENDATANG_COMMONS_FILE = 'PENDATANG_(2023)_full_movie.webm';
+const kuman = (language: string, label: string): FilmSubtitleDefinition => ({
+  language,
+  label,
+  source: 'producer',
+  credit: 'Kuman Pictures, CC BY 3.0',
+  creditUrl: KUMAN_UPLOAD,
+  license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+});
+const commons = (language: string, label: string, code: string): FilmSubtitleDefinition => ({
+  language,
+  label,
+  source: 'commons',
+  file: PENDATANG_COMMONS_FILE,
+  code,
+});
 
 export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   {
@@ -71,7 +113,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       licensor: 'Kuman Pictures',
       license: 'CC BY 3.0',
       notes:
-        'Original file: https://upload.wikimedia.org/wikipedia/commons/6/62/PENDATANG_%282023%29_full_movie.webm (3840x2160 VP9, 5902 s). First published by Kuman Pictures on YouTube (https://www.youtube.com/watch?v=yI50AwTDpiU) under CC BY 3.0; license reviewed on Wikimedia Commons on 2026-04-20 (YouTubeReview). Commons credit: "Kuman Pictures". Mention stores Wikimedia\'s 1080p transcode of that file in @mention\'s Oxy Files.',
+        "Original file: https://upload.wikimedia.org/wikipedia/commons/6/62/PENDATANG_%282023%29_full_movie.webm (3840x2160 VP9, 5902 s). First published by Kuman Pictures on YouTube (https://www.youtube.com/watch?v=yI50AwTDpiU) under CC BY 3.0; license reviewed on Wikimedia Commons on 2026-04-20 (YouTubeReview). Commons credit: \"Kuman Pictures\". Mention stores Wikimedia's 1080p transcode of that file in @mention's Oxy Files. Subtitles: en, ms, zh-Hans, zh-Hant, it, yue from the Commons TimedText pages of that file (Wikimedia Commons contributors, CC BY-SA 4.0); es, ta, id, ja from Kuman Pictures' official upload https://www.youtube.com/watch?v=yI50AwTDpiU (Kuman Pictures official upload; YouTube licence field: Creative Commons Attribution license (reuse allowed); subtitles es/ta/id/ja by Kuman Pictures, CC BY 3.0). Artwork: poster (frame at 55:00) and backdrop (frame at 10:00) extracted from the 1080p copy; card art landscape (frame at 45:00, 1920x1080) and portrait (frame at 30:00, 1000x1500) extracted text-free from the 4K Commons original, all CC BY 3.0 by Kuman Pictures; title logo: the film's original title treatment cropped from Kuman Pictures' official artwork https://commons.wikimedia.org/wiki/File:Pendatang.jpg (CC BY 3.0, Kuman Pictures), background removed to a transparent PNG. No AI imagery.",
     },
     allowedCountries: null,
     featuredRank: 1,
@@ -82,6 +124,19 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 420 },
     poster: { at: 2940, centerX: 0.33 },
     trailer: { at: 400, seconds: 20 },
+    // One source per language: Commons' tracks, and the producer's own where Commons has none.
+    subtitles: [
+      commons('en', 'English', 'en'),
+      commons('ms', 'Bahasa Melayu', 'ms'),
+      commons('zh-Hans', '中文（简体）', 'zh-hans'),
+      commons('zh-Hant', '中文（繁體）', 'zh-hant'),
+      commons('it', 'Italiano', 'it'),
+      commons('yue', '粵語', 'yue'),
+      kuman('es', 'Español'),
+      kuman('ta', 'தமிழ்'),
+      kuman('id', 'Bahasa Indonesia'),
+      kuman('ja', '日本語'),
+    ],
   },
   {
     slug: 'singularity',

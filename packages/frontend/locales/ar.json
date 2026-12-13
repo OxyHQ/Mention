@@ -5025,7 +5025,8 @@
         "scienceFiction": "خيال علمي",
         "documentary": "وثائقي",
         "comedy": "كوميديا"
-      }
+      },
+      "subtitlesCredit": "الترجمة ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

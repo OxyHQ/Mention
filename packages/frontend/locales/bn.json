@@ -4802,7 +4802,8 @@
         "scienceFiction": "বিজ্ঞান কল্পকাহিনি",
         "documentary": "প্রামাণ্যচিত্র",
         "comedy": "কমেডি"
-      }
+      },
+      "subtitlesCredit": "সাবটাইটেল ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

@@ -622,6 +622,20 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
       '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
   },
   {
+    table: postFilms,
+    column: postFilms.cardLandscapeFileId,
+    reason:
+      "The Oxy file id of a catalog film's landscape card cover in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
+  },
+  {
+    table: postFilms,
+    column: postFilms.cardPortraitFileId,
+    reason:
+      "The Oxy file id of a catalog film's portrait card cover in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
+  },
+  {
     table: stories,
     column: stories.mediaId,
     reason:

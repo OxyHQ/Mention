@@ -11,6 +11,7 @@ import {
   synopsisIn,
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
+import { srtToVtt } from '../../../services/watch/filmSubtitles';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
   return {
@@ -124,6 +125,7 @@ describe('a film’s page', () => {
     license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
     attribution: 'Kuman Pictures',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:PENDATANG_(2023)_full_movie.webm',
+    subtitles: [],
   };
 
   it('is indexed with its Movie and VideoObject where it may be shown', () => {
@@ -146,5 +148,13 @@ describe('a film’s page', () => {
     expect(og.omitCanonical).toBe(true);
     expect(og.jsonLd).toBeUndefined();
     expect(og.video).toBeUndefined();
+  });
+});
+
+describe("a film's subtitles", () => {
+  it('are WebVTT from an SRT: the header, and a point for the comma of each time', () => {
+    expect(srtToVtt('\uFEFF1\r\n00:00:01,166 --> 00:00:03,875\r\nHello\r\n')).toBe(
+      'WEBVTT\n\n1\n00:00:01.166 --> 00:00:03.875\nHello\n',
+    );
   });
 });

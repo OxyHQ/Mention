@@ -4802,7 +4802,8 @@
         "scienceFiction": "Bilim kurgu",
         "documentary": "Belgesel",
         "comedy": "Komedi"
-      }
+      },
+      "subtitlesCredit": "Altyazılar ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

@@ -33,13 +33,19 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { PostType, PostVisibility, type MediaItem } from '@mention/shared-types';
 import { connectPostgres, getDb } from '../db/postgres';
-import { insertPostRecord } from '../db/posts/postRepository';
-import { postFilms } from '../db/schema/films';
+import { insertPostRecord, loadPostRecord, replacePostContent } from '../db/posts/postRepository';
+import { postFilms, type StoredFilmSubtitle } from '../db/schema/films';
 import {
   enqueueMediaMetadataEnrich,
   patchPostMediaMetadata,
 } from '../services/media/mediaMetadataEnrichJob';
-import { CATALOG_FILMS, type CatalogFilmDefinition } from '../services/watch/catalogFilms';
+import {
+  CATALOG_FILMS,
+  COMMONS_TEXT_LICENSE,
+  type CatalogFilmDefinition,
+} from '../services/watch/catalogFilms';
+import { srtToVtt } from '../services/watch/filmSubtitles';
+import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
@@ -240,6 +246,57 @@ interface FilmFiles {
   backdrop?: FilmFile;
   trailer?: FilmFile;
   logo?: FilmFile;
+  cardLandscape?: FilmFile;
+  cardPortrait?: FilmFile;
+}
+
+/** The producer's own WebVTT tracks kept with the code, by film slug and language. */
+const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  pendatang: pendatangKuman,
+};
+
+/**
+ * The film's subtitle tracks as stored: Commons' TimedText fetched (Wikimedia's raw SRT) and
+ * converted, the producer's own read from the code; each with its credit and license. Null when the
+ * film defines none. A track that cannot be read stops the run: a film never ships a partial set.
+ */
+async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSubtitle[] | null> {
+  if (!film.subtitles?.length) return null;
+  const tracks: StoredFilmSubtitle[] = [];
+  for (const track of film.subtitles) {
+    if (track.source === 'commons') {
+      const page = `TimedText:${track.file}.${track.code}.srt`;
+      const response = await fetch(
+        `https://commons.wikimedia.org/w/index.php?title=${encodeURIComponent(page)}&action=raw`,
+        { headers: { 'User-Agent': USER_AGENT } },
+      );
+      const srt = response.ok ? await response.text() : '';
+      if (!srt.includes('-->')) throw new Error(`${page} answered ${response.status}`);
+      tracks.push({
+        language: track.language,
+        label: track.label,
+        vtt: srtToVtt(srt),
+        credit: 'Wikimedia Commons contributors, CC BY-SA',
+        creditUrl: `https://commons.wikimedia.org/wiki/${encodeURI(page)}`,
+        licenseName: COMMONS_TEXT_LICENSE.name,
+        licenseUrl: COMMONS_TEXT_LICENSE.url,
+      });
+    } else {
+      const vtt = PRODUCER_TRACKS[film.slug]?.[track.language];
+      if (!vtt?.startsWith('WEBVTT'))
+        throw new Error(`no producer track ${film.slug}/${track.language}`);
+      tracks.push({
+        language: track.language,
+        label: track.label,
+        vtt,
+        credit: track.credit,
+        creditUrl: track.creditUrl,
+        licenseName: track.license.name,
+        licenseUrl: track.license.url,
+      });
+    }
+  }
+  return tracks;
 }
 
 /** Writes a film's post (its files as its media) and its film block, in one transaction. */
@@ -278,8 +335,11 @@ async function writeFilmPost(
     ...image(files.backdrop, `${film.title}: a frame of the film`),
     ...video(files.trailer, `${film.title}: a preview`),
     ...image(files.logo, film.title),
+    ...image(files.cardLandscape, `${film.title}: its cover`),
+    ...image(files.cardPortrait, `${film.title}: its cover`),
   ];
   const english = film.synopsis.find((text) => text.language === 'en')?.text ?? '';
+  const subtitles = await buildSubtitles(film);
   return getDb().transaction(async (tx) => {
     const post = await insertPostRecord(
       {
@@ -306,6 +366,9 @@ async function writeFilmPost(
       backdropFileId: files.backdrop?.id ?? null,
       trailerFileId: files.trailer?.id ?? null,
       titleLogoFileId: files.logo?.id ?? null,
+      cardLandscapeFileId: files.cardLandscape?.id ?? null,
+      cardPortraitFileId: files.cardPortrait?.id ?? null,
+      subtitles,
       ...filmFields(film),
     });
     return post.id;
@@ -355,8 +418,32 @@ async function createFilm(
 }
 
 /** The roles a film's existing files are named for on the command line. */
-const FILE_ROLES = ['video', 'poster', 'backdrop', 'trailer', 'logo'] as const;
+const FILE_ROLES = [
+  'video',
+  'poster',
+  'backdrop',
+  'trailer',
+  'logo',
+  'cardLandscape',
+  'cardPortrait',
+] as const;
 type FileRole = (typeof FILE_ROLES)[number];
+
+/** A role's flag: `--card-landscape-file-id`. */
+function fileFlag(role: FileRole) {
+  return `${role.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}-file-id`;
+}
+
+/** The film block's column for a role. */
+const FILE_COLUMN = {
+  video: 'videoFileId',
+  poster: 'posterFileId',
+  backdrop: 'backdropFileId',
+  trailer: 'trailerFileId',
+  logo: 'titleLogoFileId',
+  cardLandscape: 'cardLandscapeFileId',
+  cardPortrait: 'cardPortraitFileId',
+} as const satisfies Record<FileRole, keyof typeof postFilms.$inferInsert>;
 
 /**
  * Files already in @mention's Oxy Files, named by id, as a film's files: each read through Oxy
@@ -409,8 +496,36 @@ async function existingFilmFiles(
       mime: file.mime,
     };
   }
-  if (!files.video) throw new Error('--video-file-id is required to use existing files');
   return files as FilmFiles;
+}
+
+/**
+ * Sets existing files on a film already written: each in its column, and added to its post's media
+ * when it is not one of them yet (so Oxy knows Mention uses it). The feature's own stays as written.
+ */
+async function attachFiles(postId: string, files: Partial<FilmFiles>): Promise<void> {
+  const roles = FILE_ROLES.filter((role) => role !== 'video' && files[role]);
+  if (!roles.length) return;
+  const record = await loadPostRecord(postId);
+  if (!record) throw new Error(`film post ${postId} is gone`);
+  const media = [...(record.content.media ?? [])];
+  for (const role of roles) {
+    const file = files[role] as FilmFile;
+    if (media.some((item) => item.id === file.id)) continue;
+    media.push({
+      id: file.id,
+      type: role === 'trailer' ? 'video' : 'image',
+      ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
+      ...(file.durationSec ? { durationSec: file.durationSec } : {}),
+    });
+  }
+  await getDb().transaction(async (tx) => {
+    await replacePostContent(postId, { ...record.content, media }, [], tx);
+    await tx
+      .update(postFilms)
+      .set(Object.fromEntries(roles.map((role) => [FILE_COLUMN[role], files[role]?.id])))
+      .where(eq(postFilms.postId, postId));
+  });
 }
 
 async function main(): Promise<void> {
@@ -418,11 +533,11 @@ async function main(): Promise<void> {
     'apply',
     'slug',
     'operator-oxy-user-id',
-    ...FILE_ROLES.map((role) => `${role}-file-id` as const),
+    ...FILE_ROLES.map(fileFlag),
   ]);
   const fileIds: Partial<Record<FileRole, string>> = {};
   for (const role of FILE_ROLES) {
-    const id = args[`${role}-file-id`]?.trim();
+    const id = args[fileFlag(role)]?.trim();
     if (id) fileIds[role] = id;
   }
   const withFiles = Object.keys(fileIds).length > 0;
@@ -459,15 +574,24 @@ async function main(): Promise<void> {
         postId: existing?.postId,
       });
       if (!apply) continue;
-      const postId = existing
-        ? (await getDb()
-            .update(postFilms)
-            .set({ ...filmFields(film), updatedAt: new Date() })
-            .where(eq(postFilms.postId, existing.postId)),
-          existing.postId)
-        : files
-          ? await writeFilmPost(film, accountId, files)
-          : await createFilm(film, accountId, operatorId);
+      let postId: string;
+      if (existing) {
+        // The block's words, credits, rights, countries and subtitles, from the definition; files named, set.
+        const subtitles = await buildSubtitles(film);
+        await getDb()
+          .update(postFilms)
+          .set({ ...filmFields(film), ...(subtitles ? { subtitles } : {}), updatedAt: new Date() })
+          .where(eq(postFilms.postId, existing.postId));
+        if (files) await attachFiles(existing.postId, files);
+        postId = existing.postId;
+      } else if (files) {
+        if (!files.video) {
+          throw new Error('--video-file-id is required to write a new film from existing files');
+        }
+        postId = await writeFilmPost(film, accountId, files);
+      } else {
+        postId = await createFilm(film, accountId, operatorId);
+      }
       // Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made.
       const pending = await patchPostMediaMetadata(postId).catch(() => true);
       if (pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);

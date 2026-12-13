@@ -105,8 +105,8 @@ public func filmRowTitle(_ row: FilmCatalogRow) -> String {
 }
 
 /// A poster card's width on a shelf: a phone's, then a wider window's.
-public let FILM_CARD = 132.0
-public let FILM_CARD_WIDE = 168.0
+public let FILM_CARD = 240.0
+public let FILM_CARD_WIDE = 300.0
 
 /// A film's poster card (a shelf's): its 2:3 poster, its title under it. Hovered (a mouse) or focused (a keyboard, a TV's D-pad), it
 /// turns into the film's 16:9 preview playing muted over its backdrop, and back when it is left. A press opens the film's page.
@@ -115,6 +115,8 @@ public struct FilmCard: View, Equatable {
   public let onOpen: (String) -> Void
   @State private var previewing: Bool = false
 
+  /// The card's picture, 16:9, in two layers (nothing is baked into an image): the film's landscape cover (a text-free frame), else its
+  /// backdrop, else its poster, with its title logo (or its title set in type) over a shade at the bottom left; the trailer while previewed.
   func picture() -> View {
     ZStack {
       if previewing, let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) {
@@ -124,10 +126,9 @@ public struct FilmCard: View, Equatable {
         .autoplay()
         .contentFit(.cover)
         .frame(width: .full, height: .full)
-      } else if previewing, let backdrop = film.backdrop {
-        Image(backdrop.thumbUrl ?? backdrop.url).contentFit(.cover).frame(width: .full, height: .full)
-      } else if let poster = film.poster {
-        Image(poster.thumbUrl ?? poster.url).contentFit(.cover).frame(width: .full, height: .full)
+      } else if let art = film.cardLandscape ?? film.backdrop ?? film.poster {
+        Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
+        FilmTitleOverlay(film: film, compact: true)
       } else {
         ZStack { Text(film.title).font("16").weight(.bold).foregroundStyle(.foreground).textAlign(.center) }
         .padding(.all, .sm)
@@ -135,7 +136,7 @@ public struct FilmCard: View, Equatable {
       }
     }
     .frame(width: .full)
-    .aspectRatio(2.0 / 3.0)
+    .aspectRatio(16.0 / 9.0)
     .background(.mutedFill)
     .corner(.lg)
     .clipped()
@@ -161,6 +162,40 @@ public struct FilmCard: View, Equatable {
   public static func == (a: Self, b: Self) -> Bool { a.film.slug == b.film.slug && a.film.poster?.url == b.film.poster?.url }
 }
 
+/// A film's title over the bottom of its backdrop: its title logo (Mention's own, transparent), else its title set in type, on a shade
+/// that keeps it legible over any frame.
+public struct FilmTitleOverlay: View {
+  public let film: CatalogFilm
+  public var compact: Bool = false
+
+  public var body: some View {
+    ZStack {
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .clear, location: 0),
+          Gradient.Stop(color: .clear, location: 0.45),
+          Gradient.Stop(color: .black.opacity(0.8), location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(width: .full, height: .full)
+      ZStack {
+        if let logo = film.titleLogo {
+          Image(logo.thumbUrl ?? logo.url).contentFit(.contain).frame(width: "1/2", height: compact ? "28" : "64").label(film.title)
+        } else {
+          Text(film.title).font(compact ? .md : .title2).weight(.bold).foregroundStyle(.white).lineLimit(2)
+        }
+      }
+      .alignment(.bottomLeading)
+      .padding(.all, compact ? .sm : .lg)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full, height: .full)
+    .allowsHitTesting(false)
+  }
+}
+
 /// The browse page's hero: the film's backdrop across the page, its title (Mention's title logo, else the title set large) over the
 /// backdrop's foot with its year and length, its synopsis and Play.
 public struct FilmHero: View {
@@ -169,8 +204,9 @@ public struct FilmHero: View {
 
   public var body: some View {
     ZStack {
-      if let backdrop = film.backdrop {
-        Image(backdrop.url).contentFit(.cover).frame(width: .full, height: .full)
+      // The film's landscape cover (a text-free frame), else its backdrop; its title logo is drawn over it below.
+      if let art = film.cardLandscape ?? film.backdrop {
+        Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
       }
       // The words' shade, so they read over any frame.
       LinearGradient(

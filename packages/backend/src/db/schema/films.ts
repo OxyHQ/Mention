@@ -24,6 +24,20 @@ import {
   FILM_KINDS,
   type FilmLocalizedText,
 } from '@mention/shared-types/film';
+
+/**
+ * One subtitle track of a film as stored: its WebVTT and the credit and license of its source
+ * (Mention serves the text itself, `/watch/<slug>/subtitles/<lang>.vtt`).
+ */
+export interface StoredFilmSubtitle {
+  language: string;
+  label: string;
+  vtt: string;
+  credit: string;
+  creditUrl: string;
+  licenseName: string;
+  licenseUrl: string;
+}
 import { posts } from './posts';
 
 export const postFilms = pgTable(
@@ -54,6 +68,9 @@ export const postFilms = pgTable(
     backdropFileId: text(),
     trailerFileId: text(),
     titleLogoFileId: text(),
+    /** The film's card art, text-free frames of the film (16:9 for rows and the hero, 2:3 for a phone's); the title logo is drawn over them. */
+    cardLandscapeFileId: text(),
+    cardPortraitFileId: text(),
     licenseName: text().notNull(),
     licenseUrl: text().notNull(),
     /** The credit shown beside the player, as the licensor asks for it. */
@@ -63,6 +80,8 @@ export const postFilms = pgTable(
     rightsLicensor: text().notNull(),
     rightsLicense: text().notNull(),
     rightsNotes: text(),
+    /** Its subtitle tracks, one per language; null: none. */
+    subtitles: jsonb().$type<StoredFilmSubtitle[]>(),
     /** ISO 3166-1 alpha-2 codes the film may be shown in; null: worldwide. */
     allowedCountries: text().array(),
     /** A catalog film never federates; the column states it, the CHECK holds it. */

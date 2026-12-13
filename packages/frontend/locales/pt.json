@@ -4858,7 +4858,8 @@
         "scienceFiction": "Ficção científica",
         "documentary": "Documentário",
         "comedy": "Comédia"
-      }
+      },
+      "subtitlesCredit": "Legendas ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

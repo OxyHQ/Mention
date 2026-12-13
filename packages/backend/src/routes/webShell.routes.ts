@@ -92,6 +92,7 @@ import { isCatalogPost } from '../services/watch/catalogPost';
 import {
   filmAllowedIn,
   filmPageUrl,
+  filmSubtitle,
   publishedFilmSlugOfPost,
   publishedFilm,
   toCatalogFilmDetail,
@@ -1829,6 +1830,44 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
 }
 
 const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
+
+// A catalog film's subtitle track (`/watch/<slug>/subtitles/<lang>.vtt`): WebVTT served on the web
+// origin, so the player's caption track is same-origin. The text is the source's own (its credit and
+// license are on the film's page beside the player).
+router.get(
+  namedRoutePattern(
+    /^\/watch\/([a-z0-9-]+)\/subtitles\/([A-Za-z0-9-]{2,16})\.vtt$/,
+    '/watch/:slug/subtitles/:lang.vtt',
+  ),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    try {
+      const vtt = isFilmSlug(req.params[0])
+        ? await filmSubtitle(req.params[0], req.params[1])
+        : null;
+      res.setHeader('X-Robots-Tag', 'noindex');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      if (!vtt) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+      res.status(200).type('text/vtt; charset=utf-8').send(vtt);
+    } catch (error) {
+      logger.warn('[webShell] Film subtitles failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(503).type('text/plain').send('Temporarily unavailable');
+    }
+  },
+);
 
 /**
  * A catalog film's page (`/watch/<slug>`, `services/webshell/filmPage.ts`): indexed with its
