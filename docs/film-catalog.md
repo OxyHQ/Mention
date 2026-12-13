@@ -132,8 +132,15 @@ is written with both null. `GET /watch/films/:slug` returns them as `intro: { st
 is inside it, on the web, the phone and the TV (where the button takes the focus, so the remote's
 centre skips), and seeks to its end.
 
-The times are measured on the stored file itself, never guessed. No film of the catalog has them yet,
-so none offers Skip intro until they are added to its definition.
+The times are measured on the stored file itself (the feature Mention serves, frame by frame), never
+guessed. An intro is an opening-title sequence apart from the story: production logos, credits and the
+title, on black or over images with no story, narration or dialogue under them, at least 10 seconds long;
+its start is its first frame (0 when only black comes before it) and its end the first frame after it. A
+title over the story's own shots, a lone studio logo or title card of a few seconds, or titles only at
+the end are no intro, and the film has none.
+
+Pendatang (0–25.8 s), Dominion (154.3–252.7 s, after its narrated prologue), Paywall (0–18.4 s),
+Dreceres (0–118.3 s) and Cosmos Laundromat (0–17.3 s) have one; the other films have none.
 
 ## Licences
 

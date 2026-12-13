@@ -282,6 +282,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 420 },
     poster: { at: 2940, centerX: 0.33 },
     trailer: { at: 400, seconds: 20 },
+    // The Sunstrong, Kuman and Tapir logos from the opening black; the story's first frame at 25.8 s.
+    intro: { startSec: 0, endSec: 25.8 },
     // One source per language: Commons' tracks, and the producer's own where Commons has none.
     subtitles: [
       commons('en', 'English', 'en'),
@@ -373,6 +375,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 4280 },
     poster: { at: 100, centerX: 0.62 },
     trailer: { at: 128, seconds: 15 },
+    // The opening credits, after the narrated prologue (its last shot ends at 154.3 s): Aussie Farms
+    // presents, the credits over farm footage with no narration, DOMINION, black; Pigs fades in at 252.7 s.
+    intro: { startSec: 154.3, endSec: 252.7 },
     subtitles: DOMINION_TRACKS,
   },
   {
@@ -419,6 +424,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 388 },
     poster: { at: 77, centerX: 0.41 },
     trailer: { at: 22, seconds: 16 },
+    // Utopian Turtletop Productions' animated logo from the opening black, until it whites out at 18.4 s,
+    // where the radio cold open begins (its voice from 19.1 s).
+    intro: { startSec: 0, endSec: 18.4 },
   },
   blender({
     slug: 'spring',
@@ -614,6 +622,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     },
     backdrop: { at: 4082 },
     poster: { at: 4272, centerX: 0.45 },
+    // The opening credits over stills of the colony, then DRECERES / ATAJOS / SHORTCUTS on black; the
+    // story's first shot fades in at 118.3 s.
+    intro: { startSec: 0, endSec: 118.3 },
     titleLogos: [
       {
         language: 'ca',
@@ -845,6 +856,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 102 },
     poster: { at: 394, centerX: 0.45 },
     trailer: { at: 66, seconds: 15 },
+    // Blender Foundation presents, a Blender Institute production, the Gooseberry open movie project, on
+    // black; the story's first frame at 17.3 s. (Its title card at 52 s is over the story.)
+    intro: { startSec: 0, endSec: 17.3 },
     subtitles: commonsTracks(
       'Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm',
       'apc cs da de en en-gb es fi fr he hu id it ja nb nl pl pt pt-br ru sk sr sv th tr zh-cn zh-hk zh-tw',
