@@ -436,14 +436,13 @@ public struct StoryStickerTray: View {
     let type = storyChipType(chip.id)
     let fits = storyDraftCanAdd(draft, type)
     if chip.id == "emoji" {
-      return Card {
-        ZStack { Text("😍").font("28") }
-        .padding(.all, .sm)
-        .background(.white)
-        .corner(.full)
+      return Button(Text("😍").font("28"))
+        .iconOnly()
+        .style(.solid)
+        .tint(.inverse)
+        .shape(.circle)
+        .size(.large)
         .opacity(fits ? "opaque" : "40")
-      }
-        .style(.plain)
         .label(chip.label)
         .onPress { open(chip) }
     }

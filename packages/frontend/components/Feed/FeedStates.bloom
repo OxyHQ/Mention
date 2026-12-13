@@ -321,7 +321,7 @@ public struct NewPostsFace {
 /// page was all new. The feed floats it over its rows under the toolbar (`FeedList.floating`), 8 under the toolbar's
 /// foot (`NEW_POSTS_PILL_GAP`); the wrapper lets touches through everywhere but the button and paints nothing.
 /// The capsule is X's: Bloom's solid Button in the theme's tertiary (`.tint(.action)`), the new posts' authors' faces
-/// overlapping, the arrow in a small circle of the tertiary pair reversed (`onTertiary`, `tertiary`), then the count.
+/// overlapping, the arrow in the Button's own ink, then the count: nothing painted inside it but its tint.
 public struct NewPostsPill: View {
   let count: Int
   let overflow: Bool
@@ -336,13 +336,7 @@ public struct NewPostsPill: View {
             // Cut out of one another by the capsule's own fill (the theme's tertiary).
             AvatarGroup(faces).size(.xs).max(3).ringColor(.tertiary)
           }
-          ZStack {
-            Icon(.arrowUp).size(.xs)
-          }
-          .frame(width: .xl, height: .xl)
-          .background(.onTertiary)
-          .foreground(.tertiary)
-          .corner(.full)
+          Icon(.arrowUp).size(.xs)
           Text(
             overflow ? String(localized: "feed.newPostsOverflow", count: count) : String(
               localized: "feed.newPosts",
