@@ -2,9 +2,11 @@ name: Run catalog-films seed
 
 # Drives `seedCatalogFilms` (docs/film-catalog.md): writes Mention Watch's
 # catalog films (`services/watch/catalogFilms.ts`) as posts of @mention. For a
-# film already there it rewrites the film block's words, credits, rights,
-# countries, intro and subtitles from the definition, sets the artwork the
-# definition names and refreshes the media's metadata; its files stay.
+# film already there it compares the definition with the stored film block and
+# writes only the fields that differ (words, credits, rights, countries, intro,
+# subtitles, the artwork the definition names), then refreshes the media's
+# metadata; its files stay, and so does the catalog status an operator set,
+# unless the definition names one. `only` limits a run to field groups.
 #
 # Shaped like `run-media-metadata-backfill.yml`: IN-VPC (the database is
 # private) and FROM `main` ONLY (the task reuses the live service's role and
@@ -15,9 +17,9 @@ name: Run catalog-films seed
 #   the gate step's `OPERATORS` (comma-separated).
 #
 # WHAT IT WRITES.
-#   mode=dry_run (the default) → reads only; the output says, per film, whether
-#     an applied run would update it or create it, and refuses what it would
-#     refuse (rights, the artwork a definition names).
+#   mode=dry_run (the default) → reads only; the output says, per film, each
+#     field an applied run would change (old → new), or that it has none, and
+#     refuses what it would refuse (rights, the artwork a definition names).
 #   mode=apply → writes, and requires the exact confirmation phrase. No
 #     operator is named, so a film not in the catalog yet (which would be
 #     downloaded and uploaded to @mention's Files) is refused by Oxy; this
@@ -40,6 +42,10 @@ on:
         type: string
       slug:
         description: 'One film only (its slug, a-z 0-9 -); empty: every film'
+        required: false
+        type: string
+      only:
+        description: 'Only these field groups, comma-separated (details, credits, rights, catalog, intro, subtitles, art, media); empty: all'
         required: false
         type: string
 
@@ -155,6 +161,10 @@ jobs:
           MODE: ${{ inputs.mode }}
           CONFIRM_WRITE: ${{ inputs.confirm_write }}
           SLUG: ${{ inputs.slug }}
+          ONLY: ${{ inputs.only }}
+          # The seed's field groups (`FILM_FIELD_GROUPS` in
+          # packages/backend/src/scripts/lib/catalogFilmChanges.ts; a test holds them equal).
+          FIELD_GROUPS: details credits rights catalog intro subtitles art media
         run: |
           set -euo pipefail
           SEED_TASK_DEF=""
@@ -192,8 +202,21 @@ jobs:
             echo "::error::slug must be lowercase letters, digits and dashes (got '$SLUG')."
             exit 1
           fi
+          if [[ -n "$ONLY" ]]; then
+            if [[ ! "$ONLY" =~ ^[a-z]+(,[a-z]+)*$ ]]; then
+              echo "::error::only must be field groups separated by commas, no spaces (got '$ONLY')."
+              exit 1
+            fi
+            IFS=',' read -ra ONLY_GROUPS <<<"$ONLY"
+            for group in "${ONLY_GROUPS[@]}"; do
+              if [[ " $FIELD_GROUPS " != *" $group "* ]]; then
+                echo "::error::only names an unknown field group '$group' (allowed: $FIELD_GROUPS)."
+                exit 1
+              fi
+            done
+          fi
 
-          echo "mode: apply=$APPLY slug=${SLUG:-<every film>}"
+          echo "mode: apply=$APPLY slug=${SLUG:-<every film>} only=${ONLY:-<every field group>}"
 
           # Take the task definition and network config from the LIVE service, so
           # the one-shot runs with the same secrets, roles, subnets and security
@@ -238,8 +261,8 @@ jobs:
           # The container is bounded by busybox `timeout` at 3300s from its start,
           # which the wait below honours, so a run that outlives its window is
           # stopped by the container rather than left running by a workflow that
-          # cannot call `ecs:StopTask`. The seed is idempotent: a re-run rewrites
-          # the same blocks.
+          # cannot call `ecs:StopTask`. The seed is idempotent: a re-run writes
+          # only what still differs.
           #
           # With no `--apply` the script only plans; `--apply=true` and
           # `--confirm` are passed only on a confirmed apply (the script refuses
@@ -248,6 +271,7 @@ jobs:
             --arg name "$CONTAINER" \
             --arg apply "$APPLY" \
             --arg slug "$SLUG" \
+            --arg only "$ONLY" \
             '{containerOverrides:[{
                name: $name,
                command: (
@@ -257,6 +281,7 @@ jobs:
                     then ["--apply=true", "--confirm=seedCatalogFilms"]
                     else [] end)
                  + (if $slug != "" then ["--slug=" + $slug] else [] end)
+                 + (if $only != "" then ["--only=" + $only] else [] end)
                )
              }]}')
           # Where the service runs: its capacity provider strategy when it has
@@ -304,8 +329,8 @@ jobs:
           LOG_GROUP=$(echo "$LOG_OPTS" | jq -r '."awslogs-group"')
           LOG_PREFIX=$(echo "$LOG_OPTS" | jq -r '."awslogs-stream-prefix"')
 
-          # The newest lines: the plan is one line per film, and an apply's
-          # `done` lines are at the end. Printed even when the wait gave up, so
+          # The newest lines: a film's line and one line per field it changes,
+          # and the run's summary at the end. Printed even when the wait gave up, so
           # a run that overstays still reports.
           echo "──────── seed output (last lines) ────────"
           aws logs get-log-events \
@@ -332,7 +357,7 @@ jobs:
               {
                 echo "### Catalog-films seed: COMPLETE"
                 echo ""
-                echo "Mode: \`$MODE\`, slug: \`${SLUG:-every film}\`. The output above has one \`[seedCatalogFilms] update\` or \`create\` line per film, and on an apply a \`done\` line per film written."
+                echo "Mode: \`$MODE\`, slug: \`${SLUG:-every film}\`, only: \`${ONLY:-every field group}\`. The output above has a line per film (its changes, \`no changes\`, \`create\` or \`skipped\`), one line per field it changes (\`group.field: old → new\`) and the run's summary at the end."
                 echo ""
                 echo "On a dry run nothing was written."
               } >> "$GITHUB_STEP_SUMMARY"
@@ -342,7 +367,7 @@ jobs:
               {
                 echo "### Catalog-films seed: PARTIAL (hit the time bound)"
                 echo ""
-                echo "Every film written stands; a re-run rewrites the same blocks and continues."
+                echo "Every film written stands; a re-run writes only what still differs and continues."
               } >> "$GITHUB_STEP_SUMMARY"
               exit 1
               ;;

@@ -347,6 +347,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'Run-completeness assertions and resource teardown; issues no query of its own.',
   },
+  'lib/catalogFilmChanges': {
+    scope: 'caller-scoped',
+    reason:
+      "Compares a catalog film's definition with a row the caller read and formats the changes; issues no query.",
+  },
   'lib/adminScriptCursor': {
     scope: 'caller-scoped',
     reason: 'Keyset cursor arithmetic over values the caller hands it; issues no query.',
