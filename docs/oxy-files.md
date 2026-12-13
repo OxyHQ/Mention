@@ -182,6 +182,24 @@ re-read `GET /posts/:id` until `processing` is gone. The flag is computed at
 hydration, never stored, and the enrich job evicts the post detail cache when
 it stamps the ladder, so the next read sees it.
 
+## Following Oxy's media changes
+
+Oxy publishes a video's ladder rung by rung, lowest first, and each rung moves
+`hlsReadyAt`. `services/media/mediaChangeSync.ts` runs every minute on the
+periodic queue: it reads `oxy.assets.mediaChanges()` (the files Mention owns or
+references whose ladder, poster, captions or video probe changed), re-reads those
+files and writes them onto every post that shows them
+(`services/media/videoMetadataRefresh.ts`). Its cursor (`media-changes` in
+`oxy_account_event_cursors`) moves only past pages whose facts were read. A file
+is listed again when Mention first references it, so a ladder published before
+the reference is not missed. `refresh_videos` below is the backstop, and uses the
+same refresh.
+
+`size_bytes` (32-bit) is being replaced by `byte_size`, because a film's original
+passes 2 GiB. Reads fall back to the old column until
+`backfillMediaByteSize` has copied it; nothing writes it. A value a column cannot
+hold fails only its own row, which is logged.
+
 ## Captions and custom posters
 
 A video's caption tracks and the poster its owner chose live on the Oxy file
@@ -233,7 +251,10 @@ code 75; they are not reported as successfully repaired.
 
 Set `refresh_videos=true` in the same workflow to refresh complete references
 across both media tables. `limit_files` bounds distinct video files per pass
-(default 1000); use 100000 for a full scheduled pass over the current backlog.
+(default 1000). A run with no `after_file_id` goes on where the last one stopped
+(`video-reconciliation` in `oxy_account_event_cursors`) and wraps at the end, so
+repeated bounded runs cover every file however many there are. A dry run neither
+reads nor moves that position.
 The command is included in the normal production runtime image:
 
 ```bash
@@ -268,8 +289,8 @@ overwrite a repaired one. A later successful generation restores normal HLS
 selection through the next scheduled pass.
 
 Every committed batch logs a durable checkpoint. Resume a bounded or interrupted
-run with `--after-file-id` / workflow `after_file_id` set to `resumeAfterFileId`.
-A null cursor means start at the beginning. Do not use `scannedThroughFileId`
+run by running again, or retry from a known point with `--after-file-id` /
+workflow `after_file_id` set to `resumeAfterFileId`. Do not use `scannedThroughFileId`
 when a lookup is unresolved: the resume cursor deliberately stays before the
 first unresolved file. Exit 75 means the file limit or unresolved sources left
 work outstanding. Dry-run checkpoints describe the preview, not applied work.

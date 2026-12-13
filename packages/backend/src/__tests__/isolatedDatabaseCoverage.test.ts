@@ -194,6 +194,7 @@ const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
     call: /\bmigrateGifLibraryToApplicationFiles\s*\(/,
   },
   { name: 'backfillMediaMetadata', call: /\bbackfillMediaMetadata\s*\(/ },
+  { name: 'backfillMediaByteSize', call: /\bbackfillMediaByteSize\s*\(/ },
   { name: 'backfillPostLanguages', call: /\bbackfillPostLanguages\s*\(/ },
   { name: 'backfillCustomFeedDefinitions', call: /\bbackfillCustomFeedDefinitions\s*\(/ },
   { name: 'pruneFederatedRetention', call: /\bpruneFederatedRetention\s*\(/ },

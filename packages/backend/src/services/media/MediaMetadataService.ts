@@ -95,7 +95,8 @@ export function readPersistedMediaFields(raw: Record<string, unknown>): Partial<
   const height = positiveInt(raw.height);
   const durationSec = positiveNumber(raw.durationSec);
   const aspectRatio = positiveNumber(raw.aspectRatio);
-  const sizeBytes = positiveInt(raw.sizeBytes);
+  // A stored row not yet copied to `byte_size` carries its size in the legacy column.
+  const sizeBytes = positiveInt(raw.sizeBytes ?? raw.legacySizeBytes);
 
   if (width) out.width = width;
   if (height) out.height = height;
@@ -169,7 +170,7 @@ export function isRejectedHlsGeneration(
  * none (which clears the file's stored tracks), entries without a language,
  * label or ready time dropped.
  */
-function captionsFromOxy(asset: ServiceAssetMetadata): MediaCaption[] {
+export function captionsFromOxy(asset: ServiceAssetMetadata): MediaCaption[] {
   const raw = (asset as { captions?: unknown }).captions;
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry): MediaCaption[] => {

@@ -657,7 +657,7 @@ export async function listChannelPosts(channelOxyUserId: string): Promise<Source
         width: item.width,
         height: item.height,
         alt: item.alt,
-        sizeBytes: item.sizeBytes,
+        sizeBytes: item.sizeBytes ?? item.legacySizeBytes,
         remoteUrl: item.remoteUrl,
         cachedFromFederation: item.cachedFromFederation,
         withheld: item.withheld,

@@ -21,18 +21,19 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
 const metadataByIds = vi.fn();
+const mediaChanges = vi.fn();
 const { invalidatePostDetailCache } = vi.hoisted(() => ({ invalidatePostDetailCache: vi.fn() }));
 vi.mock('../../services/posts/postDetailCache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/posts/postDetailCache')>()),
   invalidate: invalidatePostDetailCache,
 }));
 vi.mock('../../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({ assets: { metadataByIds } }),
+  getServiceOxyClient: () => ({ assets: { metadataByIds, mediaChanges } }),
 }));
 
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
@@ -43,7 +44,7 @@ import {
   postMedia,
   postVariantMedia,
 } from '../../db/schema/postContent';
-import { insertPostRecord } from '../../db/posts/postRepository';
+import { findPostRecords, insertPostRecord } from '../../db/posts/postRepository';
 import {
   backfillMediaMetadata,
   backfillRemoteFromCache,
@@ -53,6 +54,9 @@ import {
 import { federatedMediaCache } from '../../db/schema/federation';
 import { logger } from '../../utils/logger';
 import { reconcileVideoMetadata } from '../../scripts/lib/reconcileVideoMetadata';
+import { backfillMediaByteSize } from '../../scripts/backfillMediaByteSize';
+import { MEDIA_CHANGES_CURSOR, syncMediaChanges } from '../../services/media/mediaChangeSync';
+import { clearFeedCursor, readFeedCursor } from '../../db/oxyFiles/feedCursorRepository';
 
 let db: Database;
 const created: string[] = [];
@@ -1311,5 +1315,117 @@ describe('bounded video metadata reconciliation', () => {
   ])('rejects invalid bounds or cursor before reading Oxy: %j', async (options) => {
     await expect(reconcileVideoMetadata(options)).rejects.toThrow();
     expect(metadataByIds).not.toHaveBeenCalled();
+  });
+});
+
+describe('video media sync', () => {
+  /** A film's original: past what a 32-bit column holds. */
+  const FILM_BYTES = 2_469_806_847;
+  const readyAt = '2026-12-13T15:00:00.000Z';
+  const fileA = '01a0821e-d61a-7a78-b5d1-000000000001';
+  const fileB = '01a0821e-d61a-7a78-b5d1-000000000002';
+  const asset = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    width: 1920,
+    height: 1080,
+    orientation: 'landscape',
+    aspectRatio: 1920 / 1080,
+    durationSec: 3888,
+    size: FILM_BYTES,
+    hlsReadyAt: readyAt,
+    ...over,
+  });
+  const rowsOf = (postId: string) =>
+    db.select().from(postMedia).where(eq(postMedia.postId, postId)).orderBy(postMedia.position);
+
+  beforeEach(async () => {
+    mediaChanges.mockReset();
+    await clearFeedCursor(MEDIA_CHANGES_CURSOR);
+  });
+
+  it('follows the change feed, stores a size past 2 GiB, and keeps the cursor on a failed lookup', async () => {
+    const postId = await seedWithMedia([{ id: fileA, type: 'video' }]);
+    mediaChanges.mockResolvedValue({
+      changes: [
+        { id: fileA, changedAt: readyAt },
+        { id: fileB, changedAt: readyAt },
+      ],
+      cursor: 'after-a',
+      hasMore: false,
+    });
+    metadataByIds.mockRejectedValueOnce(new Error('Oxy is down'));
+
+    await syncMediaChanges();
+    expect(await readFeedCursor(MEDIA_CHANGES_CURSOR)).toBeUndefined();
+
+    metadataByIds.mockResolvedValue([
+      asset(fileA, { captions: [{ lang: 'en', label: 'English', auto: true, readyAt }] }),
+    ]);
+    await expect(syncMediaChanges()).resolves.toMatchObject({ updatedPosts: 1 });
+
+    // Only a file a post shows is asked about.
+    expect(metadataByIds).toHaveBeenLastCalledWith([fileA]);
+    expect(await rowsOf(postId)).toMatchObject([
+      { sizeBytes: FILM_BYTES, hlsReadyAt: new Date(readyAt) },
+    ]);
+    expect(await readFeedCursor(MEDIA_CHANGES_CURSOR)).toBe('after-a');
+    expect(invalidatePostDetailCache).toHaveBeenCalledWith(postId);
+
+    // The next run starts after what it read.
+    await syncMediaChanges();
+    expect(mediaChanges).toHaveBeenLastCalledWith({ cursor: 'after-a' });
+  });
+
+  it('writes the other rows when the database refuses one', async () => {
+    const postId = await seedWithMedia([
+      { id: fileA, type: 'video' },
+      { id: fileB, type: 'video' },
+    ]);
+    metadataByIds.mockResolvedValue([asset(fileA, { width: 3_000_000_000 }), asset(fileB)]);
+
+    const [pass] = (await reconcileVideoMetadata()).passes;
+
+    expect(pass.rowsUpdated).toBe(1);
+    expect(await rowsOf(postId)).toMatchObject([
+      { mediaId: fileA, hlsReadyAt: null },
+      { mediaId: fileB, hlsReadyAt: new Date(readyAt) },
+    ]);
+  });
+
+  it('goes on where the last bounded pass stopped, so every file is reached', async () => {
+    const postId = await seedWithMedia([
+      { id: fileA, type: 'video' },
+      { id: fileB, type: 'video' },
+    ]);
+    metadataByIds.mockImplementation(async (ids: string[]) => ids.map((id) => asset(id)));
+    const run = () => reconcileVideoMetadata({ limitFiles: 1, resume: true });
+
+    expect((await run()).passes[0]).toMatchObject({ scannedThroughFileId: fileA });
+    expect((await run()).passes[0]).toMatchObject({
+      scannedThroughFileId: fileB,
+      reachedEnd: true,
+    });
+    expect((await rowsOf(postId)).map((row) => row.hlsReadyAt)).toEqual([
+      new Date(readyAt),
+      new Date(readyAt),
+    ]);
+    // Wrapped: the next run starts over.
+    expect((await run()).passes[0]).toMatchObject({ scannedThroughFileId: fileA });
+  });
+
+  it('reads a size still in the 32-bit column, and copies it to the 64-bit one', async () => {
+    const postId = await seedWithMedia([{ id: fileA, type: 'video' }]);
+    await db.update(postMedia).set({ legacySizeBytes: 4242 }).where(eq(postMedia.postId, postId));
+    const sizeRead = async () =>
+      (await findPostRecords(eq(posts.id, postId), { orderBy: [asc(posts.id)] }))[0].content
+        .media?.[0].sizeBytes;
+    expect(await sizeRead()).toBe(4242);
+
+    expect(await backfillMediaByteSize({ batchSize: 1, pauseMs: 0 })).toMatchObject({
+      postMedia: 1,
+    });
+
+    expect(await rowsOf(postId)).toMatchObject([{ sizeBytes: 4242 }]);
+    expect(await backfillMediaByteSize({ pauseMs: 0 })).toMatchObject({ postMedia: 0 });
   });
 });

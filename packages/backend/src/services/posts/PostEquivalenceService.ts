@@ -321,7 +321,9 @@ async function loadCandidate(postId: string): Promise<EquivalenceCandidate | nul
       mediaId: postMedia.mediaId,
       width: postMedia.width,
       height: postMedia.height,
-      sizeBytes: postMedia.sizeBytes,
+      sizeBytes: sql<
+        number | null
+      >`coalesce(${postMedia.sizeBytes}, ${postMedia.legacySizeBytes})`.mapWith(Number),
     })
     .from(postMedia)
     .where(eq(postMedia.postId, postId))

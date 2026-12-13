@@ -234,7 +234,7 @@ function toMediaItem(
     width: optional(row.width),
     height: optional(row.height),
     durationSec: optional(row.durationSec),
-    sizeBytes: optional(row.sizeBytes),
+    sizeBytes: optional(row.sizeBytes ?? row.legacySizeBytes),
     orientation: optional(row.orientation),
     aspectRatio: optional(row.aspectRatio),
     mime: optional(row.mime),

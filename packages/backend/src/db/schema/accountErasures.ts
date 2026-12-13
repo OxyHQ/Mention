@@ -142,6 +142,9 @@ export const accountErasures = pgTable(
  * `services/federation/followSync/FollowSyncJob.ts`). A follow cursor is moved
  * under that job's own rules, not this one's.
  *
+ * The media change sync keeps `media-changes` (Oxy's feed cursor) and
+ * `video-reconciliation` (the last file id a bounded pass read) here.
+ *
  * The follow sync also keeps two kinds of its own state here, in the same
  * key/value shape: `follow-changes:budget` (what it has spent this hour and the
  * breaker's latch, `followSync/budget.ts`) and one `follow-sync:sending:<hash>`

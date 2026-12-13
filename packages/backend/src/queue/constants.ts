@@ -208,6 +208,8 @@ export const PERIODIC_FEDERATED_MEDIA_DELETIONS = 'federation:federated-media-de
 export const PERIODIC_FEDERATED_BANNER_MIRRORS = 'federation:federated-banner-mirrors';
 /** Tell Oxy which files Mention uses (ADR 0043; services/media/oxyFiles/fileReferenceSync.ts). */
 export const PERIODIC_OXY_FILE_REFERENCE_SYNC = 'oxy-files:reference-sync';
+/** Follow Oxy's media change feed (services/media/mediaChangeSync.ts). */
+export const PERIODIC_OXY_MEDIA_CHANGE_SYNC = 'oxy-files:media-change-sync';
 /** Re-crawl followed accounts' graphs and expire stale mirror edges (connectors/remoteGraphMirror.ts). */
 export const PERIODIC_REMOTE_GRAPH_MIRROR = 'federation:remote-graph-mirror';
 
@@ -292,6 +294,9 @@ export const FEDERATED_BANNER_MIRRORS_INTERVAL_MS = 2 * MS_PER_MINUTE;
  * Oxy sees unreferenced for a day is collected.
  */
 export const OXY_FILE_REFERENCE_SYNC_INTERVAL_MS = 30 * MS_PER_SECOND;
+
+/** A video's new HLS rung reaches its posts within a minute or so of Oxy publishing it. */
+export const OXY_MEDIA_CHANGE_SYNC_INTERVAL_MS = 60 * MS_PER_SECOND;
 
 /** Concurrency for the periodic worker. MUST be 1 so a repeatable job never overlaps itself. */
 export const PERIODIC_WORKER_CONCURRENCY = 1;
