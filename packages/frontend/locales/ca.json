@@ -5103,7 +5103,11 @@
     "openChannel": "Obre el canal",
     "share": {
       "scan": "Escaneja amb el telèfon per obrir aquest vídeo"
-    }
+    },
+    "watchClips": "Mira clips",
+    "goToChannel": "Ves al canal",
+    "followers_one": "{{count}} seguidor",
+    "followers_other": "{{count}} seguidors"
   },
   "tvKeyboard": {
     "clear": "Esborra",

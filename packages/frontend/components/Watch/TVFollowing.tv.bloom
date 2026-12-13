@@ -168,7 +168,10 @@ public struct TVFollowing: View {
                 tall: true,
                 ratio: TV_FOLLOWING_CARD / TV_FOLLOWING_CARD_HEIGHT,
                 width: TV_FOLLOWING_CARD,
-                onPress: { open(tvVideoPlace(video)) },
+                onPress: {
+                  TVQueue.shared.play(videos, tall: true, source: String(localized: "tv.following", defaultValue: "Following"))
+                  open(tvVideoPlace(video))
+                },
               )
               .defaultFocus(index == 0)
               .id(video.postId)

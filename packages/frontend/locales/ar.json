@@ -5270,7 +5270,15 @@
     "openChannel": "فتح القناة",
     "share": {
       "scan": "امسح الرمز بهاتفك لفتح هذا الفيديو"
-    }
+    },
+    "watchClips": "شاهد المقاطع",
+    "goToChannel": "انتقل إلى القناة",
+    "followers_zero": "لا متابعين",
+    "followers_one": "متابع واحد",
+    "followers_two": "متابعان",
+    "followers_few": "{{count}} متابعين",
+    "followers_many": "{{count}} متابعًا",
+    "followers_other": "{{count}} متابع"
   },
   "tvKeyboard": {
     "clear": "مسح",

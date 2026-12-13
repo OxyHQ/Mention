@@ -5047,7 +5047,11 @@
     "openChannel": "চ্যানেল খুলুন",
     "share": {
       "scan": "এই ভিডিওটি খুলতে আপনার ফোন দিয়ে স্ক্যান করুন"
-    }
+    },
+    "watchClips": "ক্লিপ দেখুন",
+    "goToChannel": "চ্যানেলে যান",
+    "followers_one": "{{count}} জন ফলোয়ার",
+    "followers_other": "{{count}} জন ফলোয়ার"
   },
   "tvKeyboard": {
     "clear": "মুছুন",

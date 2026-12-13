@@ -56,6 +56,8 @@ public struct WatchPlayer: View {
   var onAction: ((Int) -> Void)? = none
   /// What a TV's player shows under its chrome while it is paused (Explore more, the videos like it); none elsewhere.
   var shelf: View? = none
+  /// The card a TV's player opens from its author (their picture, followers, Watch clips, Go to channel, Follow); none elsewhere.
+  var authorCard: View? = none
   /// What it is, as the system's media controls and a TV's player chrome say it: its caption, its author, their picture.
   var nowPlaying: VideoNowPlaying? = none
   /// The black around the picture; none where the page lights it itself (a TV's player, over its blurred poster).
@@ -138,6 +140,7 @@ public struct WatchPlayer: View {
         .playerActions(actions)
         .onPlayerAction(onAction)
         .playerShelf { if let below = shelf { below } }
+        .playerAuthorCard { if let card = authorCard { card } }
         .nowPlaying(nowPlaying)
         // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
         // player in full screen stays there (never an `.id` that would build it again and drop its full screen).

@@ -5047,7 +5047,11 @@
     "openChannel": "Buka saluran",
     "share": {
       "scan": "Pindai dengan ponsel untuk membuka video ini"
-    }
+    },
+    "watchClips": "Tonton klip",
+    "goToChannel": "Buka kanal",
+    "followers_one": "{{count}} pengikut",
+    "followers_other": "{{count}} pengikut"
   },
   "tvKeyboard": {
     "clear": "Hapus",

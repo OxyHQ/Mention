@@ -291,6 +291,8 @@ struct ProfileTabs: View {
                 label: video.title ??
                   video.author ?? String(localized: "videos.reel", defaultValue: "Video"),
                 onPress: {
+                  // The tab's videos are the player's queue, named by the channel.
+                  TVQueue.shared.play(list, tall: true, source: user.map { profileDisplayName($0.name, $0.username) })
                   push(
                     href: video.landscape ? profileVideoPath(video) : watchAddress(
                       video.postId,

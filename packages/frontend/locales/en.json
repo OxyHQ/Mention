@@ -5047,7 +5047,11 @@
     "openChannel": "Open channel",
     "share": {
       "scan": "Scan with your phone to open this video"
-    }
+    },
+    "watchClips": "Watch clips",
+    "goToChannel": "Go to channel",
+    "followers_one": "{{count}} follower",
+    "followers_other": "{{count}} followers"
   },
   "tvKeyboard": {
     "clear": "Clear",

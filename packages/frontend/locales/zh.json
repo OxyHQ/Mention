@@ -5047,7 +5047,11 @@
     "openChannel": "打开频道",
     "share": {
       "scan": "用手机扫描以打开此视频"
-    }
+    },
+    "watchClips": "观看短片",
+    "goToChannel": "前往频道",
+    "followers_one": "{{count}} 位关注者",
+    "followers_other": "{{count}} 位关注者"
   },
   "tvKeyboard": {
     "clear": "清除",

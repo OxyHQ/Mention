@@ -6,6 +6,10 @@
 // channel; the panel's close, or Back, folds it. Like, Repost and Save are the post's own toggles (`PostEngagement`, the reader's writes
 // over the post read, the room's counts live); signed out they show Oxy's device sign-in, as Search does. The post, its warning, where the
 // reader stopped and the history are Watch's (`WatchPlayer`). A link in a reply goes where the TV has a screen: a video, a channel.
+//
+// As a TV app's player (Bloom's docs/tv.mdx §4 has the key map): the row it plays from (`TVQueue.source`) sits at the chrome's top; the
+// caption, focused, opens into the whole text and its age; up from it, the author opens their card (`TVAuthorCard`: Watch clips plays
+// their clips here, Go to channel, Follow, which signed out shows the device sign-in). The blurred poster fades in behind the picture.
 
 import Core
 import LiveUpdates
@@ -13,6 +17,7 @@ import Media
 import MediaParts
 import MentionTypes
 import OxyAccountSheet
+import OxyFollow
 import Post
 import Profile
 import Routes
@@ -27,6 +32,10 @@ let TV_RELATED = 8
 let TV_EXPLORE_CARD = 180.0
 /// Share's QR side, in points: a phone across a room reads it.
 let TV_SHARE_QR = 180.0
+/// The author card's picture, in points.
+let TV_AUTHOR_AVATAR = 60.0
+/// How many of an author's clips Watch clips reads to play.
+let TV_AUTHOR_CLIPS = 24
 
 @reuse
 /// How much the poster behind the picture is blurred, in points.
@@ -202,11 +211,38 @@ private struct TVPostVideo: View {
     }
   }
 
-  /// What the player's chrome says: the caption, the author, their picture.
+  /// What the player's chrome says: the caption (its first line at rest; focused, the whole text and its age), the author, their
+  /// picture, and the row it plays from.
   func playing(_ shown: HydratedPost) -> VideoNowPlaying {
-    let heading = linkPlainText(watchVideoText(title: shown.content.title, text: shown.content.text).heading)
+    let words = watchVideoText(title: shown.content.title, text: shown.content.text)
+    let heading = linkPlainText(words.heading)
+    let more = linkPlainText(words.description)
+    let whole = more.isEmpty ? heading : heading.isEmpty ? more : "\(heading)\n\n\(more)"
+    let age = watchPublication(shown.metadata.createdAt).relative
     let author = shown.user.name.displayName ?? shown.user.username ?? ""
-    return VideoNowPlaying(title: heading, artist: author.isEmpty ? none : author, artwork: avatarImageURL(shown.user.avatar))
+    return VideoNowPlaying(
+      title: heading.isEmpty ? more : heading,
+      artist: author.isEmpty ? none : author,
+      artwork: avatarImageURL(shown.user.avatar),
+      from: queue.sourceFor(id),
+      text: whole.isEmpty ? none : whole,
+      age: age.isEmpty ? none : age,
+    )
+  }
+
+  /// Watch clips (the author's card): the author's clips play here, the queue from then on, named by the author; with none, their channel.
+  func watchClips(_ shown: HydratedPost) {
+    let author = shown.user
+    Task {
+      let page = try? await descriptorFeedPage(client, authorFeedDescriptor(author.id, "videos"), limit: TV_AUTHOR_CLIPS)
+      let clips = firstVideoEntries(page?.posts ?? [], landscape: false)
+      if let first = clips.first {
+        queue.play(clips, tall: true, source: author.name.displayName ?? author.username)
+        replace(href: tvVideoAddress(first, tall: true))
+      } else if let handle = author.username {
+        push(href: profileTabAddress(handle, "watch"))
+      }
+    }
   }
 
   /// A link of a reply, where the TV has a screen for it: a video, a channel (a person's address is their channel); else nowhere.
@@ -223,7 +259,8 @@ private struct TVPostVideo: View {
   func ambient() -> View {
     ZStack {
       if let shown = post, let poster = watchVideoSource(shown, index: mediaIndex)?.poster {
-        Image(poster).contentFit(.cover).frame(width: .full, height: .full).blur(TV_AMBIENT_BLUR).opacity("40")
+        // It fades in once read, after the picture has cut in.
+        Image(poster).contentFit(.cover).crossFade(.normal).frame(width: .full, height: .full).blur(TV_AMBIENT_BLUR).opacity("40")
       }
     }
     .frame(width: .full, height: .full)
@@ -295,6 +332,7 @@ private struct TVPostVideo: View {
           nowPlaying: playing(shown),
           letterbox: false,
           shelf: explore(),
+          authorCard: TVAuthorCard(post: shown, onClips: { watchClips(shown) }, onSignIn: { signingIn = true }),
         )
         .grow()
         .shrink(.normal)
@@ -391,5 +429,63 @@ private struct TVMorePanel: View {
       Button(String.common(.close)).onPress { onClose() }
     }
     .padding(.all, .lg)
+  }
+}
+
+/// The author's card on a TV (Bloom's `.playerAuthorCard`, opened from the player's author): their picture, their name, "@handle • N
+/// followers" (read as the card opens), then Watch clips (focused first), Go to channel and Follow; signed out, Follow shows the device
+/// sign-in. One's own post offers no Follow.
+private struct TVAuthorCard: View {
+  let post: HydratedPost
+  let onClips: () -> Void
+  let onSignIn: () -> Void
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var account: ProfileUser? = none
+
+  func line(_ handle: String) -> String {
+    guard let read = account, let followers = profileAccountFacts(read, none).followersCount else { return "@\(handle)" }
+    let count = String(
+      localized: "tv.followers",
+      count: followers,
+      args: ["count": profileStatFigure(followers)],
+      defaultValue: followers == 1 ? "{count} follower" : "{count} followers",
+    )
+    return "@\(handle) • \(count)"
+  }
+
+  var body: some View {
+    let author = post.user
+    let handle = author.username ?? ""
+    let name = author.name.displayName ?? handle
+    VStack(alignment: .leading, spacing: .md) {
+      Avatar(avatarImageURL(author.avatar) ?? "", { name: name }).frame(width: TV_AUTHOR_AVATAR, height: TV_AUTHOR_AVATAR).corner(.full)
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(name).font(.title3).weight(.semibold).foreground(.foreground).lines(1)
+        if !handle.isEmpty {
+          Text(line(handle)).font(.body2).foreground(.muted).lines(1)
+        }
+      }
+      VStack(alignment: .leading, spacing: .xs) {
+        Button(String(localized: "tv.watchClips", defaultValue: "Watch clips")).style(.plain).onPress { onClips() }.defaultFocus()
+        if !handle.isEmpty {
+          Button(String(localized: "tv.goToChannel", defaultValue: "Go to channel"))
+          .style(.plain)
+          .onPress { push(href: profileTabAddress(handle, "watch")) }
+        }
+        if session.accountId != author.id {
+          if session.signedIn {
+            OxyFollowButton(account: session.account, userId: author.id, username: author.username, size: .md)
+          } else {
+            Button(String(localized: "common.follow", defaultValue: "Follow")).style(.plain).onPress { onSignIn() }
+          }
+        }
+      }
+    }
+    .task(id: handle) {
+      if handle.isEmpty { return }
+      do { account = try await profileByHandle(client, handle) } catch { account = none }
+    }
   }
 }

@@ -108,7 +108,7 @@ public struct TVShelf: View {
                 tall: tall,
                 width: width,
                 onPress: {
-                  TVQueue.shared.play(videos, tall: tall)
+                  TVQueue.shared.play(videos, tall: tall, source: title)
                   onPlace(tvVideoAddress(video, tall: tall))
                 },
               )
@@ -147,6 +147,8 @@ public struct TVVideoGrid: View {
   /// Its tiles' width and a tall tile's shape, where a page sets its own (Saved's 123 × 175); none: the grid's own.
   public var width: Double? = none
   public var ratio: Double? = none
+  /// The grid's name, which the player shows at its top while it plays the grid's videos (Saved, a search); none: none.
+  public var source: String? = none
   public let onPlace: (String) -> Void
 
   public var body: some View {
@@ -169,7 +171,7 @@ public struct TVVideoGrid: View {
               ratio: ratio,
               width: side,
               onPress: {
-                TVQueue.shared.play(videos, tall: tall)
+                TVQueue.shared.play(videos, tall: tall, source: source)
                 onPlace(tvVideoAddress(video, tall: tall))
               },
             )

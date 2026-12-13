@@ -2,7 +2,8 @@
 // Saved, Search's results), so the player's up and down page through those videos as a TV app's vertical pager does. A shelf or a grid
 // sets it as one of its videos is pressed; the watch page reads it. It lives as long as the app, never in the address (the owner's clean
 // URLs): a video opened from a link or a reply is in no queue, and its pager starts at it. Past the queue's end the pager goes on with
-// the videos like the one playing, each added to the queue, so up always comes back.
+// the videos like the one playing, each added to the queue, so up always comes back. The queue knows where it came from (the row's name:
+// "For you", a channel, Saved), which the player shows at its top while it plays one of its videos.
 
 import Core
 import Profile
@@ -24,10 +25,18 @@ public final class TVQueue {
 
   /// The videos the pager goes through, in the row's order.
   public var items: [TVQueueItem] = []
+  /// Where they came from: the row's or the grid's name ("For you", a channel's, Saved); none when it has none.
+  public var source: String? = none
 
-  /// The videos of the row or grid pressed, in its order: the queue from now on (`tall`: a row of clips).
-  public func play(_ videos: [ProfileVideoEntry], tall: Bool = false) {
+  /// The videos of the row or grid pressed, in its order: the queue from now on (`tall`: a row of clips), and the row's name.
+  public func play(_ videos: [ProfileVideoEntry], tall: Bool = false, source: String? = none) {
     items = videos.map { video in TVQueueItem(video: video, address: tvVideoAddress(video, tall: tall)) }
+    self.source = source
+  }
+
+  /// Where the video of post `postId` plays from: the queue's name while the queue holds it; none out of it (a link, a reply).
+  public func sourceFor(_ postId: String) -> String? {
+    place(postId) == none ? none : source
   }
 
   /// Where the video of post `postId` is in the queue; none when it is in none (opened from a link, a reply).

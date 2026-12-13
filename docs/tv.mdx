@@ -58,18 +58,18 @@ or ✗ gap. Update it in the same commit as the change.
 | Instagram for TV | Mention | Status |
 | --- | --- | --- |
 | Video over a blurred ambient background from the video | Blurred poster behind the player | ✓ |
-| 9:16 video with ~8 corners | Full height, square corners | ✗ |
-| Shelf name top-left | — | ✗ |
+| 9:16 video with ~8 corners | A picture that leaves room around it has Bloom's `Corner.sm` (8) corners; one that fills stays square | ✓ |
+| Shelf name top-left | The queue's source (`TVQueue.source`: the shelf's title, Following, Saved, the search, the channel) at the chrome's top (`VideoNowPlaying.from`) | ✓ |
 | Author, audio line and 2-line caption bottom-left | Author and caption | ✓ |
-| Actions bottom-right: Like, Replies, Repost, Share, Save, with counts | — | ✗ |
-| Focus starts on the scrubber; Left/Right seek ±5 s; Up to the actions | Focus on the picture; ±10 s | ✗ |
-| Down = next video, Up = previous, a ~70 slide carrying each info block | — | ✗ |
-| Caption focused: expands into a scrollable box with the age | — | ✗ |
-| Author focused, Centre: a card with Watch reels / Go to profile / Follow | — | ✗ |
-| Chrome fades in ~300 on a key, hides ~4.5 s after the last with a ~1 s fade | Bloom `TvPlayerChrome` | ✓ |
-| Opening: home darkens ~70, video cuts in ~125, then the ambient | — | ✗ |
-| Back: to the scrubber first, then out with the ambient fading ~150 | Back pops at once | ½ |
-| At the end a video loops once, then the next one plays | — | ✗ |
+| Actions bottom-right: Like, Replies, Repost, Share, Save, with counts | Like, Replies, Repost, Share, Save and More, with counts and states | ✓ |
+| Focus starts on the scrubber; Left/Right seek ±5 s; Up to the actions | The focused picture is the scrubber (its knob shows); ±5 s; up reaches the actions while paused, since playing up and down page (Bloom's `docs/tv.mdx` §4 key map) | ✓ |
+| Down = next video, Up = previous, a ~70 slide carrying each info block | Up and down page through `TVQueue` while it plays; the next source slides in from its side | ✓ |
+| Caption focused: expands into a scrollable box with the age | The whole text and "1 day ago" in a box of the media's scrim, up and down scroll it | ✓ |
+| Author focused, Centre: a card with Watch reels / Go to profile / Follow | Up from the caption, a capsule; Centre opens `TVAuthorCard` (60 avatar, name, "@handle • N followers", Watch clips, Go to channel, Follow; signed out, the device sign-in); Back closes it onto the author | ✓ |
+| Chrome fades in ~300 on a key, hides ~4.5 s after the last with a ~1 s fade | Bloom `TvPlayerChrome`: in on `enter` (300), away on `recede` (1000) 4.5 s after the last key | ✓ |
+| Opening: home darkens ~70, video cuts in ~125, then the ambient | On a TV a pushed screen fades in on `fade` (160) over the darkening page; the picture cuts in at its first frame; the blurred poster cross-fades in | ✓ |
+| Back: to the scrubber first, then out with the ambient fading ~150 | Back: the card, then the controls to the scrubber, then the chrome, then out fading on `dismiss` (150), the focus back on the card it came from | ✓ |
+| At the end a video loops once, then the next one plays | Bloom's TV player plays it once more, then `.onNextVideo` | ✓ |
 | — (no films; a TV film app's Skip intro) | A catalog film's known intro (`intro`, docs/film-catalog.md): Skip intro at the bottom right while it plays, with the chrome or not, taking the focus so Centre skips to its end (Bloom's `.skipRanges`) | ✓ |
 
 ### Channel (profile)

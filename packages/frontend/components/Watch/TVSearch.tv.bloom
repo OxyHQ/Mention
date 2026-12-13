@@ -178,6 +178,7 @@ public struct TVSearch: View {
               videos: videos,
               loading: settled != typed,
               tall: true,
+              source: settled,
               onPlace: { path in open(path) },
             )
           }
