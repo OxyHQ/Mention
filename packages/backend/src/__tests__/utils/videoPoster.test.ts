@@ -185,3 +185,56 @@ describe('extractPosterFrame', () => {
     await expect(access(inputPath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });
+
+describe('early fast-start MP4 posters', () => {
+  function leadingVideo() {
+    const body = Buffer.alloc(2 * 1024 * 1024);
+    body.writeUInt32BE(24, 0);
+    body.write('ftyp', 4);
+    body.writeUInt32BE(128, 24);
+    body.write('moov', 28);
+    return body;
+  }
+  it('ends the download on the first frame even across split headers', async () => {
+    let closed = false;
+    let tail = false;
+    async function* prefix() {
+      try {
+        const body = leadingVideo();
+        yield body.subarray(0, 6);
+        yield body.subarray(6);
+        tail = true;
+        yield Buffer.alloc(1024);
+      } finally {
+        closed = true;
+      }
+    }
+    const result = extractPosterFrame(prefix());
+    await vi.waitFor(() => expect(spawnCalls).toHaveLength(1));
+    nextChild.stdout.end(Buffer.from('jpeg'));
+    nextChild.emit('close', 0);
+    expect(await result).toEqual({ ok: true, jpeg: Buffer.from('jpeg') });
+    expect(closed).toBe(true);
+    expect(tail).toBe(false);
+  });
+
+  it('appends to the same input and retries once when the first frame needs more bytes', async () => {
+    async function* prefix() {
+      yield leadingVideo();
+      yield Buffer.from('more');
+    }
+    const result = extractPosterFrame(prefix());
+    await vi.waitFor(() => expect(spawnCalls).toHaveLength(1));
+    const first = nextChild;
+    nextChild = new FakeChild();
+    first.emit('close', 1);
+    await vi.waitFor(() => expect(spawnCalls).toHaveLength(2));
+    expect(spawnCalls[1].args).toEqual(spawnCalls[0].args);
+    const args = spawnCalls[1].args;
+    const input = await readFile(args[args.indexOf('-i') + 1]);
+    expect(input.length).toBe(2 * 1024 * 1024 + 4);
+    nextChild.stdout.end(Buffer.from('jpeg'));
+    nextChild.emit('close', 0);
+    expect((await result).ok).toBe(true);
+  });
+});

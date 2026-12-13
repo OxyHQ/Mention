@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../config';
@@ -89,6 +89,55 @@ export type PosterResult =
   | { ok: true; jpeg: Buffer }
   | { ok: false; reason: 'no-frame' | 'timeout' | 'output-too-large' | 'spawn-failed' | 'aborted' };
 
+// A fast-start MP4 puts its sample tables before the video. Only try an
+// early decode for an ordinary ftyp + moov prefix, with room for frame data.
+// Unknown layouts keep the normal bounded download. Parsing is only a hint.
+const EARLY_BYTES = 2 * 1024 * 1024;
+
+function hasEarlyIndex(header: Buffer): boolean {
+  if (header.length < 16 || header.toString('latin1', 4, 8) !== 'ftyp') return false;
+  const offset = header.readUInt32BE(0);
+  if (
+    offset < 8 ||
+    offset + 8 > header.length ||
+    header.toString('latin1', offset + 4, offset + 8) !== 'moov'
+  )
+    return false;
+  const size = header.readUInt32BE(offset);
+  return size >= 8 && offset + size <= EARLY_BYTES / 2;
+}
+
+async function decodeStream(
+  inputPath: string,
+  source: AsyncIterable<Buffer>,
+  signal?: AbortSignal,
+): Promise<PosterResult> {
+  const file = await open(inputPath, 'wx');
+  const header = Buffer.alloc(256);
+  let bytes = 0;
+  let triedAt = 0;
+  try {
+    for await (const chunk of source) {
+      signal?.throwIfAborted();
+      if (bytes < header.length) chunk.copy(header, bytes);
+      await file.writeFile(chunk, { signal });
+      bytes += chunk.length;
+      if (bytes >= EARLY_BYTES && !triedAt && hasEarlyIndex(header)) {
+        triedAt = bytes;
+        const result = await runFfmpeg(inputPath, signal);
+        // Returning closes the upstream iterator immediately. Only an
+        // incomplete frame justifies continuing this same download.
+        if (result.ok || result.reason !== 'no-frame') return result;
+      }
+    }
+  } finally {
+    await file.close();
+  }
+  signal?.throwIfAborted();
+  if (triedAt && bytes === triedAt) return { ok: false, reason: 'no-frame' };
+  return runFfmpeg(inputPath, signal);
+}
+
 /**
  * Run ffmpeg on a local temp file holding `videoPrefix` and return one JPEG
  * frame. Pure with respect to the network: the only file ffmpeg can read is the
@@ -109,6 +158,7 @@ export async function extractPosterFrame(
   const inputPath = join(dir, `${randomBytes(TEMP_NAME_RANDOM_BYTES).toString('hex')}.bin`);
 
   try {
+    if (!Buffer.isBuffer(videoPrefix)) return await decodeStream(inputPath, videoPrefix, signal);
     await writeFile(inputPath, videoPrefix, { signal });
     signal?.throwIfAborted();
     return await runFfmpeg(inputPath, signal);

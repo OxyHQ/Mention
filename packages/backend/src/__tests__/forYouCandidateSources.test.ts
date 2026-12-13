@@ -722,3 +722,44 @@ describe('bounds and exclusions', () => {
     );
   });
 });
+
+it('fills an overlapping recent and popular selection once, preserving each lane’s priority and ties', async () => {
+  const topic = 'fyc-overlap';
+  const rows = await db
+    .insert(posts)
+    .values(
+      [80, 0, 0, 0, 100, 100].map((statsLikesCount, i) => ({
+        oxyUserId: AFFINITY,
+        createdAt: at(-i * 1000),
+        statsLikesCount,
+        classificationTopics: [topic],
+      })),
+    )
+    .returning({ id: posts.id, createdAt: posts.createdAt });
+  created.push(...rows.map((p) => p.id));
+  await db.insert(postAuthorships).values(
+    rows.map((row) => ({
+      postId: row.id,
+      oxyUserId: AFFINITY,
+      role: 'owner' as const,
+      status: 'accepted' as const,
+      postCreatedAt: row.createdAt,
+    })),
+  );
+  const params = {
+    viewerId: VIEWER,
+    followingIds: [],
+    seenPostIds: [],
+    candidateLimit: 5,
+    rankingAsOf: HORIZON + 1000,
+    contentAffinityService: affinityStub([AFFINITY]),
+    userBehavior: { preferredTopics: [{ topic, weight: 1 }] },
+  };
+  const ids = (indices: number[]) => indices.map((i) => rows[i].id);
+  expect(idsOf(await gatherTopicsLane(params))).toEqual(ids([4, 5, 0, 1, 2]));
+  expect(idsOf(await gatherAffinityLane(params))).toEqual(ids([0, 1, 2, 4, 5]));
+  expect(idsOf(await gatherAffinityLane({ ...params, seenPostIds: ids([5]) }))).toEqual(
+    ids([0, 1, 2, 4, 3]),
+  );
+  expect(idsOf(await gatherTopicsLane({ ...params, candidateLimit: 3 }))).toEqual(ids([0, 1, 2]));
+});

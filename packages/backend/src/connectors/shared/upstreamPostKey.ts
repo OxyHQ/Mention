@@ -102,7 +102,7 @@ export interface FederatedObjectPost {
 /**
  * The stored post for each of `objectUris`, by its activity id or its upstream
  * key — the batch form of {@link postMatchesFederatedObjectSql}. A URI with no
- * stored post is absent from the map. One query.
+ * stored post is absent from the map. Only unresolved keys need a second read.
  */
 export async function findPostsByFederatedObjects(
   objectUris: readonly string[],
@@ -110,43 +110,42 @@ export async function findPostsByFederatedObjects(
   const found = new Map<string, FederatedObjectPost>();
   const uris = [...new Set(objectUris.filter((uri) => uri.length > 0))];
   if (uris.length === 0) return found;
-  const keyOf = new Map(
-    uris.flatMap((uri) => {
-      const key = upstreamPostKey(uri);
-      return key ? [[uri, key] as const] : [];
-    }),
-  );
-  const keys = [...new Set(keyOf.values())];
-  // Two indexed lookups, not one `or`: `activity_id in (…) or id in (select … from
-  // post_source_keys)` makes Postgres seq-scan all of `posts` (millions of rows) and
-  // all of `post_source_keys` on every call.
+  // The direct id wins even when a bridge and a native transport both
+  // have rows. Do not join back to the key table for an exact match.
   const columns = {
     id: posts.id,
     threadId: posts.threadId,
     activityId: posts.federationActivityId,
-    sourceKey: postSourceKeys.sourceKey,
   };
-  const [byActivity, byKey] = await Promise.all([
-    getDb()
-      .select(columns)
-      .from(posts)
-      .leftJoin(postSourceKeys, eq(postSourceKeys.postId, posts.id))
-      .where(inArray(posts.federationActivityId, uris)),
-    keys.length > 0
-      ? getDb()
-          .select(columns)
-          .from(postSourceKeys)
-          .innerJoin(posts, eq(posts.id, postSourceKeys.postId))
-          .where(inArray(postSourceKeys.sourceKey, keys))
-      : Promise.resolve([]),
-  ]);
-  const rows = [...byActivity, ...byKey];
+  const db = getDb();
+  const direct = await db
+    .select(columns)
+    .from(posts)
+    .where(inArray(posts.federationActivityId, uris));
+  const byUri = new Map(direct.map((row) => [row.activityId, row]));
+  const unresolved = new Map<string, string[]>();
   for (const uri of uris) {
-    const key = keyOf.get(uri);
-    const row =
-      rows.find((candidate) => candidate.activityId === uri) ??
-      (key ? rows.find((candidate) => candidate.sourceKey === key) : undefined);
-    if (row) found.set(uri, { id: row.id, threadId: row.threadId, activityId: row.activityId });
+    if (byUri.has(uri)) continue;
+    const key = upstreamPostKey(uri);
+    if (!key) continue;
+    const aliases = unresolved.get(key);
+    if (aliases) aliases.push(uri);
+    else unresolved.set(key, [uri]);
+  }
+  if (unresolved.size) {
+    const matches = await db
+      .select({ ...columns, sourceKey: postSourceKeys.sourceKey })
+      .from(postSourceKeys)
+      .innerJoin(posts, eq(posts.id, postSourceKeys.postId))
+      .where(inArray(postSourceKeys.sourceKey, [...unresolved.keys()]));
+    for (const { sourceKey, ...post } of matches) {
+      for (const uri of unresolved.get(sourceKey) ?? []) byUri.set(uri, post);
+    }
+  }
+  // Preserve the caller's order, independent of the two index scans.
+  for (const uri of uris) {
+    const post = byUri.get(uri);
+    if (post) found.set(uri, post);
   }
   return found;
 }

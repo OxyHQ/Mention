@@ -61,12 +61,15 @@ import {
   eq,
   exists,
   gt,
+  getTableColumns,
+  sql,
   gte,
   inArray,
   lte,
   or,
   type SQL,
 } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import { getDb } from '../../../db/postgres';
 import {
   engagementRankSql,
@@ -334,6 +337,72 @@ function mergeCandidateSlices(
 }
 
 /**
+ * Evaluate the eligibility predicate once. Both top-N sorts read the same
+ * narrow PostgreSQL CTE (id, time, score). Fetch each selected shell once,
+ * even when a popular post is also recent. The whole selection sees a single
+ * snapshot. Keep the recent tail to refill overlaps between the two slices.
+ * Topics retain separate scans because materializing broad topic matches
+ * prevents early termination on their indexed paths.
+ */
+async function blendedAffinity(
+  conditions: SQL[],
+  cap: number,
+  failOnError: boolean,
+): Promise<CandidatePost[]> {
+  if (cap < 4) return runSource('affinity', conditions, cap, failOnError);
+  const recentFirst = Math.ceil(cap / 2);
+  const engagedCap = cap - recentFirst;
+  try {
+    const db = getDb();
+    const eligible = db.$with('eligible_affinity').as(
+      db
+        .select({
+          id: posts.id,
+          createdAt: posts.createdAt,
+          score: engagementRankSql(posts).as('engagement_score'),
+        })
+        .from(posts)
+        .where(and(...conditions)),
+    );
+    const chronological = [sql`${eligible.createdAt} desc nulls last`, desc(eligible.id)];
+    const ids = unionAll(
+      db
+        .select({ id: eligible.id })
+        .from(eligible)
+        .orderBy(...chronological)
+        .limit(cap),
+      db
+        .select({ id: eligible.id })
+        .from(eligible)
+        .orderBy(desc(eligible.score), ...chronological)
+        .limit(engagedCap),
+    );
+    const rows = await db
+      .with(eligible)
+      .select({ ...getTableColumns(posts), score: engagementRankSql(posts) })
+      .from(posts)
+      .where(inArray(posts.id, ids))
+      .orderBy(...chronoOrderBy());
+    // Stable sort preserves the database's timestamp/id tie break. Restore
+    // the original lane priorities before filling the rest chronologically.
+    const popular = rows
+      .slice()
+      .sort((a, b) => b.score - a.score)
+      .slice(0, engagedCap);
+    const selected = [...new Set([...rows.slice(0, recentFirst), ...popular, ...rows])].slice(
+      0,
+      cap,
+    );
+    return toUnassembledCandidates(selected.map(({ score: _score, ...post }) => post));
+  } catch (error) {
+    logger.warn('[ForYouCandidates] Combined selection failed, trying recent posts', {
+      error,
+    });
+    return runSource('affinity', conditions, cap, failOnError);
+  }
+}
+
+/**
  * Resolve the AFFINITY author-id set: top `preferredAuthors` (by weight, and only
  * those above the relationship floor — see {@link isAffinityRelationship}) unioned
  * with `ContentAffinityService` candidates, de-duplicated, with the viewer and
@@ -564,22 +633,7 @@ export async function gatherAffinityLane(
     ],
     params.viewerLanguages,
   );
-  if (cap < 4) {
-    return runSource('affinity', conditions, cap, failOnError);
-  }
-  const recentCap = Math.ceil(cap / 2);
-  const engagedCap = Math.max(1, cap - recentCap);
-  // The recent scan reads the full `cap`: when the most engaged posts are also
-  // the newest (or engagement is flat) the two halves overlap, and the extra
-  // recent rows refill what the overlap took instead of shrinking the lane.
-  const [recent, engaged] = await Promise.all([
-    runSource('affinity', conditions, cap, failOnError),
-    runSource('affinity-engaged', conditions, engagedCap, false, [
-      desc(engagementRankSql(posts)),
-      ...chronoOrderBy(),
-    ]),
-  ]);
-  return mergeCandidateSlices([...recent.slice(0, recentCap), ...engaged], recent, cap);
+  return blendedAffinity(conditions, cap, failOnError);
 }
 
 /**

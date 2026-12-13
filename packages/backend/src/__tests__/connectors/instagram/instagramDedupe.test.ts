@@ -1,3 +1,4 @@
+import { findPostsByFederatedObjects } from '../../../connectors/shared/upstreamPostKey';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -328,6 +329,23 @@ describe('kilogram first, then the Graph API', () => {
         actorUri: 'https://mastodon.social/users/a',
       }),
     ).not.toHaveProperty('sourcePostKey');
+  });
+
+  it('skips the key table for exact deliveries and resolves only missing aliases in input order', async () => {
+    const post = await ingestKilogramNote(2);
+    const select = vi.spyOn(getDb(), 'select');
+    try {
+      const direct = await findPostsByFederatedObjects([noteIdOf(2), noteIdOf(2), '']);
+      expect(direct.get(noteIdOf(2))?.id).toBe(post.id);
+      expect(select).toHaveBeenCalledTimes(1);
+      select.mockClear();
+      const mixed = await findPostsByFederatedObjects([keyOf(2), keyOf(3), noteIdOf(2), keyOf(2)]);
+      expect([...mixed.keys()]).toEqual([keyOf(2), noteIdOf(2)]);
+      expect(mixed.get(keyOf(2))).toEqual(direct.get(noteIdOf(2)));
+      expect(select).toHaveBeenCalledTimes(2);
+    } finally {
+      select.mockRestore();
+    }
   });
 
   it('merges into the post the bridge already delivered — one post, the Graph copy winning', async () => {
