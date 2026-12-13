@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PostType, PostVisibility, isFilmSlug } from '@mention/shared-types';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import { filterFederatablePosts } from '../../../services/federation/publicationPolicy';
@@ -359,6 +361,21 @@ describe('a film’s license', () => {
     expect(canMonetize(permitted, 'paid')).toBe(false);
     expect(canMonetize({ ...permitted, nonMonetizedLock: true }, 'ads')).toBe(false);
     expect(canMonetize({ ...rights, allowsCommercial: true }, 'paid')).toBe(true);
+  });
+
+  it("names each title logo of the catalog's by a transparent PNG it ships, adapted only where its license allows", () => {
+    for (const film of CATALOG_FILMS) {
+      for (const logo of film.titleLogos ?? []) {
+        if (!('asset' in logo)) continue;
+        const png = readFileSync(join(__dirname, '../../../../assets/film-logos', logo.asset));
+        // The PNG signature, then IHDR's colour type: 6 is RGBA (an alpha channel).
+        expect(png.subarray(1, 4).toString('latin1'), logo.asset).toBe('PNG');
+        expect(png[25], logo.asset).toBe(6);
+        expect(logo.alt, film.slug).toBe(film.title);
+        if (logo.source === 'adapted')
+          expect(FILM_LICENSES[film.licenseId].allowsDerivatives, film.slug).toBe(true);
+      }
+    }
   });
 
   it('publishes every film of the catalog, and cuts nothing from a NoDerivatives one', () => {

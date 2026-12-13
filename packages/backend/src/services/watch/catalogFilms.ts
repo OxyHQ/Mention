@@ -80,17 +80,23 @@ export interface CatalogFilmDefinition {
   intro?: { startSec: number; endSec: number };
 }
 
-export interface FilmTitleLogoDefinition {
+export type FilmTitleLogoDefinition = {
   /** ISO 639-1. */
   language: string;
-  fileId: string;
   /** The title it reads. */
   title: string;
   alt: string;
   source: 'official' | 'adapted';
   /** The film's own title logo (its original language's). */
   original?: true;
-}
+} /** A file already in @mention's Oxy Files. */ & (
+  | { fileId: string }
+  /**
+   * A file of `packages/backend/assets/film-logos/`, which the seed stores in @mention's Oxy Files
+   * (deduplicated by content: the same file on every run) and names as above.
+   */
+  | { asset: string }
+);
 
 /**
  * A subtitle track and its source: a Wikimedia Commons TimedText page (`TimedText:<file>.<code>.srt`,
@@ -222,7 +228,23 @@ const commons1080p = (path: string, file: string) => ({
 
 const RE_ENCODED = 'Re-encoded for streaming, with frames and a preview cut by Mention.';
 const BLENDER_EXCLUSIONS =
-  "Excluded from the license: all logos (the Blender logo, the film's logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid title and credit cards.";
+  "Excluded from the license: all logos (the Blender logo, the film's logo, the Creative Commons logo, sponsor logos) and associated trademarks. Mention shows the film's own logo only, as Blender Studio publishes it (unmodified: no crop, recolour or redraw), as the trademark that names the film (Oxy's decision, 2026-12-13), and no other; its frames and preview avoid title and credit cards.";
+
+/** A title logo that is Blender Foundation's trademark, shown as published: its credit on the film's page. */
+const BLENDER_LOGO_CREDIT =
+  'Title logo © Blender Foundation, shown unmodified as the trademark that names the film.';
+
+/**
+ * A film's one title logo, a file of `assets/film-logos/` ({@link FilmTitleLogoDefinition}): `official`
+ * as the producer publishes it, `adapted` cut out by Mention from the producer's own artwork or the
+ * film's title card (only under a license that allows it).
+ */
+const titleLogo = (
+  asset: string,
+  title: string,
+  alt: string,
+  source: 'official' | 'adapted',
+): FilmTitleLogoDefinition[] => [{ language: 'en', asset, title, alt, source, original: true }];
 
 /** A Blender Studio open movie, CC BY 4.0. */
 const blender = (
@@ -236,7 +258,7 @@ const blender = (
     ...definition,
     kind: 'short',
     licenseId: 'CC-BY-4.0',
-    attribution: `${credit} — ${film.title} (${film.year}), directed by ${film.director}. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    attribution: `${credit} — ${film.title} (${film.year}), directed by ${film.director}. Licensed under CC BY 4.0. ${RE_ENCODED}${film.titleLogos?.length ? ` ${BLENDER_LOGO_CREDIT}` : ''}`,
     rights: {
       sourceUrl: `https://studio.blender.org/projects/${film.slug}/`,
       licensor: 'Blender Studio',
@@ -313,6 +335,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'singularity',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/85/77/8577466d4b7170f4cfe1a9933373e84c.webp, published on https://studio.blender.org/projects/singularity/), stored as published (its WebP re-encoded losslessly to PNG). A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('singularity.png', 'SINGULARITY', 'Singularity', 'official'),
     kind: 'short',
     title: 'Singularity',
     synopsis: [
@@ -332,12 +357,13 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'CC-BY-4.0',
     ageRating: '8',
     attribution:
-      'Blender Studio, CC BY — (CC) Blender Foundation | studio.blender.org. Singularity (2026), directed by Andy Goralczyk. Licensed under CC BY 4.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
+      'Blender Studio, CC BY — (CC) Blender Foundation | studio.blender.org. Singularity (2026), directed by Andy Goralczyk. Licensed under CC BY 4.0. Re-encoded for streaming, with frames and a preview cut by Mention. ' +
+      BLENDER_LOGO_CREDIT,
     rights: {
       sourceUrl: 'https://studio.blender.org/projects/singularity/',
       licensor: 'Blender Studio',
       notes:
-        'License and credit: https://studio.blender.org/projects/singularity/pages/licensing/ — attribution "(CC) Blender Foundation | studio.blender.org". Excluded from the license: all logos (the Blender logo, the Singularity logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid the film\'s title and credit cards. File: the Wikimedia Commons copy https://commons.wikimedia.org/wiki/File:SINGULARITY_-_Blender_Open_Movie-full_movie.webm (from Blender Studio\'s YouTube upload https://www.youtube.com/watch?v=l5OZu-IrXpw); Mention stores that 3840x1608 original in @mention\'s Oxy Files. Age 8+: the director, Andy Goralczyk (https://studio.blender.org/blog/announcing-singularity/: "I wouldn\'t recommend it for kids below the age of 8").',
+        "License and credit: https://studio.blender.org/projects/singularity/pages/licensing/ — attribution \"(CC) Blender Foundation | studio.blender.org\". Excluded from the license: all logos (the Blender logo, the Singularity logo, the Creative Commons logo, sponsor logos) and associated trademarks. Mention shows the Singularity logo only, as Blender Studio publishes it (unmodified), as the trademark that names the film (Oxy's decision, 2026-12-13), and no other; its frames and preview avoid the film's title and credit cards. File: the Wikimedia Commons copy https://commons.wikimedia.org/wiki/File:SINGULARITY_-_Blender_Open_Movie-full_movie.webm (from Blender Studio's YouTube upload https://www.youtube.com/watch?v=l5OZu-IrXpw); Mention stores that 3840x1608 original in @mention's Oxy Files. Age 8+: the director, Andy Goralczyk (https://studio.blender.org/blog/announcing-singularity/: \"I wouldn't recommend it for kids below the age of 8\").",
     },
     allowedCountries: null,
     featuredRank: 2,
@@ -351,6 +377,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'dominion',
+    // Its title logo: the DOMINION title of Farm Transparency Project's official poster (https://www.dominionmovement.com/images/Poster-6-web.jpg, https://www.dominionmovement.com/posters), cut out by Mention to a transparent white ink (CC BY 4.0, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo('dominion.png', 'DOMINION', 'Dominion', 'adapted'),
     kind: 'movie',
     title: 'Dominion',
     synopsis: [
@@ -368,7 +397,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'CC-BY-4.0',
     ageRating: '18',
     sensitiveContent: true,
-    attribution: `Dominion (2018) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    attribution: `Dominion (2018) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED} Title logo cut out by Mention from the film's official poster.`,
     rights: {
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:Dominion_(2018)_%E2%80%93_full_documentary.webm',
@@ -439,6 +468,18 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   blender({
     slug: 'spring',
+    // Its title logo: Blender Studio's own (published on https://studio.blender.org/projects/spring/), as published, already in @mention's Oxy Files. A
+    // trademark, outside the film's license.
+    titleLogos: [
+      {
+        language: 'en',
+        fileId: '01a26fd1-ee9a-7c64-9222-96d49cfcf110',
+        title: 'SPRING',
+        alt: 'Spring',
+        source: 'official',
+        original: true,
+      },
+    ],
     title: 'Spring',
     synopsis: [
       en('A shepherd girl and her dog face ancient spirits to continue the cycle of life.'),
@@ -464,6 +505,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   }),
   blender({
     slug: 'coffee-run',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/d7/f2/d7f2b33ae8c0806edd512b294ca3b0b4.png, published on https://studio.blender.org/projects/coffee-run/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('coffee-run.png', 'coffee RUN', 'Coffee Run', 'official'),
     title: 'Coffee Run',
     synopsis: [
       en(
@@ -489,6 +533,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   }),
   blender({
     slug: 'sprite-fright',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/8a/5a/8a5a7dce55e93c13127cf865782ed159.png, published on https://studio.blender.org/projects/sprite-fright/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('sprite-fright.png', 'SPRITE FRIGHT', 'Sprite Fright', 'official'),
     title: 'Sprite Fright',
     ageRating: '13',
     synopsis: [
@@ -516,6 +563,18 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   }),
   blender({
     slug: 'charge',
+    // Its title logo: Blender Studio's own (published on https://studio.blender.org/projects/charge/), as published, already in @mention's Oxy Files. A
+    // trademark, outside the film's license.
+    titleLogos: [
+      {
+        language: 'en',
+        fileId: '01a26f7e-cfe6-73c0-8b74-604de1f8ae54',
+        title: 'CHARGE',
+        alt: 'Charge',
+        source: 'official',
+        original: true,
+      },
+    ],
     title: 'Charge',
     synopsis: [
       en(
@@ -542,6 +601,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   }),
   blender({
     slug: 'wing-it',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/97/cd/97cd0265392e567290abd8fa2aa6b82c.png, published on https://studio.blender.org/projects/wing-it/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('wing-it.png', 'WING IT! a Pet Project', 'Wing It!', 'official'),
     title: 'Wing It!',
     synopsis: [
       en(
@@ -564,6 +626,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   }),
   {
     slug: 'calafou',
+    // Its title logo: the film's own title card (0:15.5 of the archive.org file), cut out by Mention to a transparent white ink (CC BY 3.0, as the film). No other official logo is published.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'calafou.png',
+      'calafou techno·industrial eco·village',
+      'CALAFOU – Techno Industrial Eco-Village',
+      'adapted',
+    ),
     kind: 'short',
     title: 'CALAFOU – Techno Industrial Eco-Village',
     synopsis: [
@@ -580,7 +650,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['documentary'],
     licenseId: 'CC-BY-3.0',
     attribution:
-      'CALAFOU – Techno Industrial Eco-Village, de la Cooperativa Integral Catalana. Licencia CC BY 3.0. Recodificado para streaming por Mention',
+      'CALAFOU – Techno Industrial Eco-Village, de la Cooperativa Integral Catalana. Licencia CC BY 3.0. Recodificado para streaming por Mention. Logotipo recortado por Mention del rótulo de título de la película.',
     rights: {
       sourceUrl: 'https://archive.org/details/CALAFOU-TechnoIndustrialECO-Village_Castellano_',
       licensor: 'Cooperativa Integral Catalana',
@@ -671,6 +741,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'the-color-of-space',
+    // Its title logo: the title of NASA+'s key art for the film (https://plus.nasa.gov/wp-content/uploads/2024/01/TCOS.jpg, on its NASA+ page), cut out by Mention to a transparent ink of its own yellow (public domain, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'the-color-of-space.png',
+      'THE COLOR OF SPACE',
+      'The Color of Space',
+      'adapted',
+    ),
     kind: 'movie',
     title: 'The Color of Space',
     synopsis: [
@@ -688,7 +766,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'PDM',
     ageRating: '0',
     nonMonetizedLock: true,
-    attribution: `The Color of Space (2022), a NASA documentary. Public domain (U.S. government work). ${RE_ENCODED}`,
+    attribution: `The Color of Space (2022), a NASA documentary. Public domain (U.S. government work). ${RE_ENCODED} Title logo cut out by Mention from NASA+'s key art.`,
     rights: {
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
@@ -766,6 +844,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'lucent',
+    // Its title logo: the LUCENT title of Farm Transparency Project's official artwork (https://www.farmtransparency.org/uploads/documentaries/lucent_wide.jpg, https://www.farmtransparency.org/documentaries/lucent), cut out by Mention to a transparent white ink (CC BY 4.0, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo('lucent.png', 'LUCENT', 'Lucent', 'adapted'),
     kind: 'movie',
     title: 'Lucent',
     synopsis: [
@@ -783,7 +864,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'CC-BY-4.0',
     ageRating: '15',
     sensitiveContent: true,
-    attribution: `Lucent (2014) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    attribution: `Lucent (2014) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED} Title logo cut out by Mention from the film's official artwork.`,
     rights: {
       sourceUrl: 'https://www.farmtransparency.org/videos?id=7Teq4Icbec',
       licensor: 'Farm Transparency Project',
@@ -802,6 +883,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'agent-327',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/dc/18/dc18d546a633047b3407cde0df70b0b1.png, published on https://studio.blender.org/projects/agent-327/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'agent-327.png',
+      'AGENT 327',
+      'Agent 327: Operation Barbershop',
+      'official',
+    ),
     kind: 'short',
     title: 'Agent 327: Operation Barbershop',
     synopsis: [
@@ -818,12 +907,13 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation', 'comedy'],
     licenseId: 'CC-BY-ND-2.0',
     attribution:
-      '(CC) Blender Foundation | studio.blender.org — Agent 327: Operation Barbershop (2017), directed by Hjalti Hjálmarsson and Colin Levy, based on the comics by Martin Lodewijk. Licensed under CC BY-ND 2.0.',
+      '(CC) Blender Foundation | studio.blender.org — Agent 327: Operation Barbershop (2017), directed by Hjalti Hjálmarsson and Colin Levy, based on the comics by Martin Lodewijk. Licensed under CC BY-ND 2.0. ' +
+      BLENDER_LOGO_CREDIT,
     rights: {
       sourceUrl: 'https://studio.blender.org/projects/agent-327/',
       licensor: 'Blender Studio',
       notes:
-        'CC BY-ND, https://studio.blender.org/projects/agent-327/pages/about/ (linking by-nd/2.0). NoDerivatives: the whole film with no preview clip, subtitles or logo of Mention’s; Blender publishes no subtitle files for it. File: Blender’s own 1920x804 on https://video.blender.org/w/264ff760-803e-430e-8d81-15648e904183. Poster and backdrop are frames with nothing added.',
+        'CC BY-ND, https://studio.blender.org/projects/agent-327/pages/about/ (linking by-nd/2.0). NoDerivatives: the whole film with no preview clip, subtitles or logo of Mention’s (its title logo is Blender Studio’s own, unmodified); Blender publishes no subtitle files for it. File: Blender’s own 1920x804 on https://video.blender.org/w/264ff760-803e-430e-8d81-15648e904183. Poster and backdrop are frames with nothing added.',
     },
     allowedCountries: null,
     featuredRank: null,
@@ -836,6 +926,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'cosmos-laundromat',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/fe/b6/feb68ab2e1bc54649654b790347e4ec0.png, published on https://studio.blender.org/projects/cosmos-laundromat/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'cosmos-laundromat.png',
+      'cosmos laundromat first cycle',
+      'Cosmos Laundromat',
+      'official',
+    ),
     kind: 'short',
     title: 'Cosmos Laundromat',
     synopsis: [
@@ -852,7 +950,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation', 'drama'],
     licenseId: 'CC-BY-3.0',
     ageRating: '13',
-    attribution: `(CC) Blender Foundation | gooseberry.blender.org — Cosmos Laundromat: First Cycle (2015), directed by Mathieu Auvray. Licensed under CC BY 3.0. ${RE_ENCODED}`,
+    attribution: `(CC) Blender Foundation | gooseberry.blender.org — Cosmos Laundromat: First Cycle (2015), directed by Mathieu Auvray. Licensed under CC BY 3.0. ${RE_ENCODED} ${BLENDER_LOGO_CREDIT}`,
     rights: {
       sourceUrl: 'https://gooseberry.blender.org/about/',
       licensor: 'Blender Studio',
@@ -879,6 +977,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'caminandes-llamigos',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/af/05/af05345c14503c9a8606a7ef4d515be5.png, published on https://studio.blender.org/projects/caminandes-3/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'caminandes-llamigos.png',
+      'Caminandes Llamigos',
+      'Caminandes 3: Llamigos',
+      'official',
+    ),
     kind: 'short',
     title: 'Caminandes 3: Llamigos',
     synopsis: [
@@ -895,7 +1001,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation', 'comedy'],
     licenseId: 'CC-BY-3.0',
     ageRating: '0',
-    attribution: `(CC) Blender Foundation | caminandes.com — Caminandes 3: Llamigos (2016), directed by Pablo Vazquez. Licensed under CC BY 3.0. ${RE_ENCODED}`,
+    attribution: `(CC) Blender Foundation | caminandes.com — Caminandes 3: Llamigos (2016), directed by Pablo Vazquez. Licensed under CC BY 3.0. ${RE_ENCODED} ${BLENDER_LOGO_CREDIT}`,
     rights: {
       sourceUrl: 'https://video.blender.org/videos/watch/23f3ef79-15dc-44c5-aa45-cf92e78a4509',
       licensor: 'Blender Studio',
