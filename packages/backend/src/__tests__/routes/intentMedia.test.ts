@@ -33,6 +33,7 @@ vi.mock('../../utils/oxyHelpers', () => ({
 }));
 
 import intentMediaRoutes from '../../routes/intentMedia';
+import { jsonExceptInlineMedia } from '../../middleware/inlineMediaBody';
 
 const app = express();
 app.use(express.json());
@@ -139,6 +140,31 @@ describe('POST /posts/intent-media', () => {
 
     expect(res.status).toBe(expected);
     expect(typeof res.body.error).toBe('string');
+  });
+
+  it("reads an inline file past the app's 1 MB JSON limit, which still holds every other route", async () => {
+    const wired = express();
+    wired.use(jsonExceptInlineMedia(express.json({ limit: '1mb' })));
+    wired.use((req, _res, next) => {
+      (req as express.Request & { user?: { id: string }; accessToken?: string }).user = {
+        id: 'user-1',
+      };
+      (req as express.Request & { accessToken?: string }).accessToken = 'test-token';
+      next();
+    });
+    wired.use('/posts/intent-media', intentMediaRoutes);
+    wired.post('/posts', (_req, res) => {
+      res.status(200).end();
+    });
+    const base64 = Buffer.alloc(3 * 1024 * 1024, 7).toString('base64');
+
+    const upload = await request(wired)
+      .post('/posts/intent-media')
+      .send({ base64, mimeType: 'image/png' });
+    expect(upload.status).toBe(200);
+    expect((assetUploadMock.mock.calls[0]?.[0] as File | undefined)?.size).toBe(3 * 1024 * 1024);
+    const other = await request(wired).post('/posts').send({ base64 });
+    expect(other.status).toBe(413);
   });
 
   it('rejects oversized base64 before decode', async () => {

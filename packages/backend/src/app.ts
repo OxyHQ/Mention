@@ -10,6 +10,7 @@ import { OXY_TELEMETRY_REQUEST_HEADERS } from '@oxy.so/telemetry';
 import compression from 'compression';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
 import type { AppRoutes } from './appRoutes';
+import { jsonExceptInlineMedia } from './middleware/inlineMediaBody';
 import { createAppAssociationRouter, wellKnownNotFound } from './routes/appAssociation.routes';
 import { resolveMentionSoftwareVersion } from './services/federation/mentionSoftwareVersion';
 import {
@@ -286,18 +287,18 @@ export function createApp(deps: CreateAppDependencies): express.Express {
   // authentication, so the same position for the same reason.
   app.use('/webhooks', routes.oxyFileEvents);
 
-  app.use(
-    express.json({
-      limit: '1mb',
-      type: ['application/json', ...ACTIVITY_PUB_BODY_TYPES],
-      // A UTF-8 copy of the bytes for ActivityPub HTTP signatures, which cover
-      // the body as it arrived. Only an inbox delivery needs it, so every other
-      // JSON body is not copied a second time.
-      verify: (req: express.Request & { rawBody?: string }, _res, buffer) => {
-        if (buffer?.length && carriesActivityPubBody(req)) req.rawBody = buffer.toString('utf8');
-      },
-    }),
-  );
+  const jsonBody = express.json({
+    limit: '1mb',
+    type: ['application/json', ...ACTIVITY_PUB_BODY_TYPES],
+    // A UTF-8 copy of the bytes for ActivityPub HTTP signatures, which cover
+    // the body as it arrived. Only an inbox delivery needs it, so every other
+    // JSON body is not copied a second time.
+    verify: (req: express.Request & { rawBody?: string }, _res, buffer) => {
+      if (buffer?.length && carriesActivityPubBody(req)) req.rawBody = buffer.toString('utf8');
+    },
+  });
+  // An inline media upload reads its own body, after authentication.
+  app.use(jsonExceptInlineMedia(jsonBody));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
   app.use((req, res, next) => {

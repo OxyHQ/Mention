@@ -21,6 +21,11 @@ export interface ApiError {
 const apiClientConfig = loadApiClientConfig();
 const BASE_URL = apiClientConfig.baseUrl;
 export const API_REQUEST_TIMEOUT_MS = apiClientConfig.requestTimeoutMs;
+/**
+ * A call that stores a file (`POST /posts/intent-media`): the API gives Oxy 75 s to fetch and store it, so
+ * the tool waits that long and a little more.
+ */
+export const MEDIA_REQUEST_TIMEOUT_MS = 90_000;
 const RETRYABLE_GET_STATUSES = new Set([408, 500, 502, 503, 504]);
 const RETRY_BASE_DELAY_MS = 100;
 
@@ -86,8 +91,11 @@ async function request<T = unknown>(
   options?: {
     query?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
+    /** This call's deadline, for one that stores a file (`MEDIA_REQUEST_TIMEOUT_MS`); else the client's. */
+    timeoutMs?: number;
   },
 ): Promise<T> {
+  const timeoutMs = options?.timeoutMs ?? API_REQUEST_TIMEOUT_MS;
   const url = buildUrl(path, options?.query);
   const attempts = method === 'GET' ? 2 : 1;
 
@@ -101,7 +109,7 @@ async function request<T = unknown>(
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, API_REQUEST_TIMEOUT_MS);
+    }, timeoutMs);
     timer.unref?.();
 
     try {
@@ -141,7 +149,7 @@ async function request<T = unknown>(
       if (timedOut) {
         throw {
           status: 504,
-          message: `Mention API timed out after ${API_REQUEST_TIMEOUT_MS}ms.`,
+          message: `Mention API timed out after ${timeoutMs}ms.`,
           body: null,
         } satisfies ApiError;
       }
@@ -232,8 +240,9 @@ export const api = {
     path: string,
     body?: unknown,
     query?: Record<string, string | number | boolean | undefined>,
+    options?: { timeoutMs?: number },
   ): Promise<T> {
-    return request<T>('POST', path, { body, query });
+    return request<T>('POST', path, { body, query, ...options });
   },
 
   put<T = unknown>(path: string, body?: unknown): Promise<T> {

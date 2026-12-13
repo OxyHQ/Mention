@@ -1,6 +1,7 @@
-import { Router, type Response } from 'express';
+import express, { Router, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
+import { INLINE_MEDIA_MAX_BYTES, INLINE_MEDIA_MAX_JSON_BYTES } from '@mention/shared-types/media';
 
 import { logger } from '../utils/logger';
 import { RedisStore } from '../middleware/rateLimitStore';
@@ -33,8 +34,14 @@ const router = Router();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 20;
 const MAX_URL_LENGTH = 2048;
-const MAX_MEDIA_BYTES = 40 * 1024 * 1024;
+const MAX_MEDIA_BYTES = INLINE_MEDIA_MAX_BYTES;
 const MAX_BASE64_LENGTH = Math.ceil((MAX_MEDIA_BYTES * 4) / 3) + 256;
+
+/**
+ * This route's own JSON body: an inline file is far past the app's 1 MB JSON limit, which skips this route
+ * (`middleware/inlineMediaBody.ts`), so it is read here, after authentication and the rate limit.
+ */
+const inlineMediaBody = express.json({ limit: INLINE_MEDIA_MAX_JSON_BYTES });
 const IMPORT_DEADLINE_MS = 75_000;
 const ALLOWED_MEDIA_PREFIXES = ['image/', 'video/'] as const;
 
@@ -206,132 +213,138 @@ async function enrichUploadResponse(
   return responseBody;
 }
 
-router.post('/', intentMediaRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
-  const userId = req.user?.id;
-  if (!userId) {
-    res.status(HTTP_STATUS.UNAUTHORIZED).json({ error: 'Unauthorized' });
-    return;
-  }
-
-  const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
-  const rawBase64 = typeof req.body?.base64 === 'string' ? req.body.base64 : '';
-  const hasUrl = rawUrl.length > 0;
-  const hasBase64 = rawBase64.length > 0;
-
-  if (hasUrl === hasBase64) {
-    res.status(HTTP_STATUS.BAD_REQUEST).json({
-      error:
-        hasUrl && hasBase64
-          ? 'Provide either "url" or "base64", not both'
-          : 'Missing required "url" or "base64" field',
-    });
-    return;
-  }
-
-  if (hasUrl && rawUrl.length > MAX_URL_LENGTH) {
-    res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'URL is too long' });
-    return;
-  }
-
-  // Oxy's fetch is bounded at 60 s; give it that, plus the store.
-  const importAbort = new AbortController();
-  const deadline = setTimeout(() => importAbort.abort(), IMPORT_DEADLINE_MS);
-
-  try {
-    let buffer: Buffer;
-    let contentType: string;
-    let fileName: string;
-
-    if (hasUrl) {
-      let imported: { fileId: string; contentType: string };
-      try {
-        imported = await importRemoteMedia(req, userId, rawUrl, importAbort.signal);
-      } catch (error) {
-        const refusal = importRefusal(error);
-        if (refusal.status === HTTP_STATUS.FORBIDDEN) {
-          logger.warn('[IntentMedia] Rejected target', { reason: describeOxyError(error) });
-        } else if (refusal.status === HTTP_STATUS.BAD_GATEWAY) {
-          logger.warn('[IntentMedia] Import failed', { reason: describeOxyError(error) });
-        }
-        res.status(refusal.status).json({ error: refusal.message });
-        return;
-      }
-      res
-        .status(HTTP_STATUS.OK)
-        .json(await enrichUploadResponse(imported.fileId, imported.contentType));
+router.post(
+  '/',
+  intentMediaRateLimiter,
+  inlineMediaBody,
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(HTTP_STATUS.UNAUTHORIZED).json({ error: 'Unauthorized' });
       return;
-    } else {
-      if (rawBase64.length > MAX_BASE64_LENGTH) {
-        res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Media is too large' });
-        return;
-      }
-      const mimeType = contentTypeFamilyFromString(
-        typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
-      );
-      if (!mimeType || !isComposerMediaType(mimeType)) {
+    }
+
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    const rawBase64 = typeof req.body?.base64 === 'string' ? req.body.base64 : '';
+    const hasUrl = rawUrl.length > 0;
+    const hasBase64 = rawBase64.length > 0;
+
+    if (hasUrl === hasBase64) {
+      res.status(HTTP_STATUS.BAD_REQUEST).json({
+        error:
+          hasUrl && hasBase64
+            ? 'Provide either "url" or "base64", not both'
+            : 'Missing required "url" or "base64" field',
+      });
+      return;
+    }
+
+    if (hasUrl && rawUrl.length > MAX_URL_LENGTH) {
+      res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'URL is too long' });
+      return;
+    }
+
+    // Oxy's fetch is bounded at 60 s; give it that, plus the store.
+    const importAbort = new AbortController();
+    const deadline = setTimeout(() => importAbort.abort(), IMPORT_DEADLINE_MS);
+
+    try {
+      let buffer: Buffer;
+      let contentType: string;
+      let fileName: string;
+
+      if (hasUrl) {
+        let imported: { fileId: string; contentType: string };
+        try {
+          imported = await importRemoteMedia(req, userId, rawUrl, importAbort.signal);
+        } catch (error) {
+          const refusal = importRefusal(error);
+          if (refusal.status === HTTP_STATUS.FORBIDDEN) {
+            logger.warn('[IntentMedia] Rejected target', { reason: describeOxyError(error) });
+          } else if (refusal.status === HTTP_STATUS.BAD_GATEWAY) {
+            logger.warn('[IntentMedia] Import failed', { reason: describeOxyError(error) });
+          }
+          res.status(refusal.status).json({ error: refusal.message });
+          return;
+        }
         res
-          .status(HTTP_STATUS.BAD_REQUEST)
-          .json({ error: 'Valid "mimeType" (image/* or video/*) is required with base64' });
+          .status(HTTP_STATUS.OK)
+          .json(await enrichUploadResponse(imported.fileId, imported.contentType));
         return;
-      }
-      try {
-        buffer = decodeBase64Payload(rawBase64);
-      } catch (error) {
-        if (error instanceof PayloadTooLargeError) {
+      } else {
+        if (rawBase64.length > MAX_BASE64_LENGTH) {
           res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Media is too large' });
           return;
         }
-        res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Invalid base64 payload' });
-        return;
-      }
-      if (buffer.length === 0 || buffer.length > MAX_MEDIA_BYTES) {
-        res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Media is too large' });
-        return;
-      }
-      contentType = mimeType;
-      const requestedName = typeof req.body?.filename === 'string' ? req.body.filename.trim() : '';
-      fileName =
-        requestedName.length > 0
-          ? safeUploadBasename(requestedName)
-          : `upload.${extensionForMime(mimeType)}`;
-    }
-
-    const mcpContext = (req as OxyAuthRequestWithMcp).mcp;
-    const oxySessionToken = req.accessToken;
-    let fileId: string;
-
-    try {
-      if (mcpContext || (req as RequestSafetyContext).capability || req.serviceApp) {
-        const uploaded = await uploadServiceUserMedia({
-          requester: req,
-          ownerUserId: userId,
-          buffer,
-          contentType,
-          fileName,
-        });
-        fileId = uploaded.fileId;
-      } else {
-        const token = oxySessionToken;
-        if (!token) {
-          res.status(HTTP_STATUS.UNAUTHORIZED).json({ error: 'Unauthorized' });
+        const mimeType = contentTypeFamilyFromString(
+          typeof req.body?.mimeType === 'string' ? req.body.mimeType : undefined,
+        );
+        if (!mimeType || !isComposerMediaType(mimeType)) {
+          res
+            .status(HTTP_STATUS.BAD_REQUEST)
+            .json({ error: 'Valid "mimeType" (image/* or video/*) is required with base64' });
           return;
         }
-        fileId = await uploadWithOxySession(token, buffer, contentType, fileName);
+        try {
+          buffer = decodeBase64Payload(rawBase64);
+        } catch (error) {
+          if (error instanceof PayloadTooLargeError) {
+            res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Media is too large' });
+            return;
+          }
+          res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Invalid base64 payload' });
+          return;
+        }
+        if (buffer.length === 0 || buffer.length > MAX_MEDIA_BYTES) {
+          res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Media is too large' });
+          return;
+        }
+        contentType = mimeType;
+        const requestedName =
+          typeof req.body?.filename === 'string' ? req.body.filename.trim() : '';
+        fileName =
+          requestedName.length > 0
+            ? safeUploadBasename(requestedName)
+            : `upload.${extensionForMime(mimeType)}`;
       }
-    } catch (error) {
-      logger.error('[IntentMedia] Upload failed', {
-        reason: error instanceof Error ? error.message : 'unknown',
-        mcp: Boolean(mcpContext),
-      });
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Could not save the media' });
-      return;
-    }
 
-    const responseBody = await enrichUploadResponse(fileId, contentType);
-    res.status(HTTP_STATUS.OK).json(responseBody);
-  } finally {
-    clearTimeout(deadline);
-  }
-});
+      const mcpContext = (req as OxyAuthRequestWithMcp).mcp;
+      const oxySessionToken = req.accessToken;
+      let fileId: string;
+
+      try {
+        if (mcpContext || (req as RequestSafetyContext).capability || req.serviceApp) {
+          const uploaded = await uploadServiceUserMedia({
+            requester: req,
+            ownerUserId: userId,
+            buffer,
+            contentType,
+            fileName,
+          });
+          fileId = uploaded.fileId;
+        } else {
+          const token = oxySessionToken;
+          if (!token) {
+            res.status(HTTP_STATUS.UNAUTHORIZED).json({ error: 'Unauthorized' });
+            return;
+          }
+          fileId = await uploadWithOxySession(token, buffer, contentType, fileName);
+        }
+      } catch (error) {
+        logger.error('[IntentMedia] Upload failed', {
+          reason: error instanceof Error ? error.message : 'unknown',
+          mcp: Boolean(mcpContext),
+        });
+        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Could not save the media' });
+        return;
+      }
+
+      const responseBody = await enrichUploadResponse(fileId, contentType);
+      res.status(HTTP_STATUS.OK).json(responseBody);
+    } finally {
+      clearTimeout(deadline);
+    }
+  },
+);
 
 export default router;

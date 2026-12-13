@@ -670,7 +670,7 @@ challenge.
 
 ## Request behavior
 
-- JSON request bodies are limited to 1 MiB, including ActivityPub JSON types.
+- JSON request bodies are limited to 1 MiB, including ActivityPub JSON types, except an inline media upload (`POST /posts/intent-media` with `base64`): its route reads up to `INLINE_MEDIA_MAX_JSON_BYTES` (a 16 MiB file as base64) after authentication. The MCP server reads the same for an authenticated `/mcp` call, at most four such bodies at once per task (a fifth answers 503 with `Retry-After`).
 - Pagination and error bodies are endpoint-specific; do not assume one global
   envelope.
 - Feed and search cursors are opaque and must be returned unchanged.
