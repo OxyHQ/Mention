@@ -8,6 +8,7 @@
  */
 
 import type { FilmKind, FilmLocalizedText } from '@mention/shared-types';
+import type { FilmLicenseId } from './filmLicense';
 
 /** A frame of the film, by its time in seconds; `centerX` (0–1) is where a narrower crop centres. */
 export interface FilmFrame {
@@ -24,10 +25,15 @@ export interface CatalogFilmDefinition {
   runtimeMinutes: number;
   director: string;
   genres: string[];
-  license: { name: string; url: string };
+  /** Its license; name, URL and permissions come from `filmLicense.ts`. */
+  licenseId: FilmLicenseId;
+  /** `18`: adults only. */
+  ageRating?: '18';
+  /** Never monetized; a noncommercial license needs it to be published. */
+  nonMonetizedLock?: true;
   /** The credit shown beside the player. */
   attribution: string;
-  rights: { sourceUrl: string; licensor: string; license: string; notes: string };
+  rights: { sourceUrl: string; licensor: string; notes: string };
   /** ISO 3166-1 alpha-2 codes; null: worldwide. */
   allowedCountries: string[] | null;
   /** The hero's order (lowest first); null: never the hero. */
@@ -102,16 +108,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 98,
     director: 'Ken Kin',
     genres: ['drama', 'science-fiction'],
-    license: {
-      name: 'CC BY 3.0',
-      url: 'https://creativecommons.org/licenses/by/3.0/',
-    },
+    licenseId: 'CC-BY-3.0',
     attribution:
       'Pendatang (2023) by Kuman Pictures, in association with Sunstrong Entertainment & Tapir Films. Directed by Ken Kin. Licensed under CC BY 3.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
     rights: {
       sourceUrl: 'https://commons.wikimedia.org/wiki/File:PENDATANG_(2023)_full_movie.webm',
       licensor: 'Kuman Pictures',
-      license: 'CC BY 3.0',
       notes:
         "Original file: https://upload.wikimedia.org/wikipedia/commons/6/62/PENDATANG_%282023%29_full_movie.webm (3840x2160 VP9, 5902 s). First published by Kuman Pictures on YouTube (https://www.youtube.com/watch?v=yI50AwTDpiU) under CC BY 3.0; license reviewed on Wikimedia Commons on 2026-04-20 (YouTubeReview). Commons credit: \"Kuman Pictures\". Mention stores Wikimedia's 1080p transcode of that file in @mention's Oxy Files. Subtitles: en, ms, zh-Hans, zh-Hant, it, yue from the Commons TimedText pages of that file (Wikimedia Commons contributors, CC BY-SA 4.0); es, ta, id, ja from Kuman Pictures' official upload https://www.youtube.com/watch?v=yI50AwTDpiU (Kuman Pictures official upload; YouTube licence field: Creative Commons Attribution license (reuse allowed); subtitles es/ta/id/ja by Kuman Pictures, CC BY 3.0). Artwork: poster (frame at 55:00) and backdrop (frame at 10:00) extracted from the 1080p copy; card art landscape (frame at 45:00, 1920x1080) and portrait (frame at 30:00, 1000x1500) extracted text-free from the 4K Commons original, all CC BY 3.0 by Kuman Pictures; title logo: the film's original title treatment cropped from Kuman Pictures' official artwork https://commons.wikimedia.org/wiki/File:Pendatang.jpg (CC BY 3.0, Kuman Pictures), background removed to a transparent PNG. No AI imagery.",
     },
@@ -156,16 +158,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 7,
     director: 'Andy Goralczyk',
     genres: ['animation', 'science-fiction'],
-    license: {
-      name: 'CC BY 4.0',
-      url: 'https://creativecommons.org/licenses/by/4.0/',
-    },
+    licenseId: 'CC-BY-4.0',
     attribution:
       '(CC) Blender Foundation | studio.blender.org — Singularity (2026), directed by Andy Goralczyk. Licensed under CC BY 4.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
     rights: {
       sourceUrl: 'https://studio.blender.org/projects/singularity/',
       licensor: 'Blender Foundation (Blender Studio)',
-      license: 'CC BY 4.0',
       notes:
         "License and credit: https://studio.blender.org/projects/singularity/pages/licensing/ — attribution \"(CC) Blender Foundation | studio.blender.org\". Excluded from the license: all logos (the Blender logo, the Singularity logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid the film's title and credit cards. File: the Wikimedia Commons copy https://commons.wikimedia.org/wiki/File:SINGULARITY_-_Blender_Open_Movie-full_movie.webm (from Blender Studio's YouTube upload https://www.youtube.com/watch?v=l5OZu-IrXpw); Mention stores Wikimedia's 1080p transcode in @mention's Oxy Files.",
     },

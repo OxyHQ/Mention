@@ -92,6 +92,20 @@ TimedText page ("Wikimedia Commons contributors, CC BY-SA"), the producer's trac
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
 official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
 
+## Licences
+
+A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
+`CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
+`license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
+with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
+(`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
+never in code, and is never served by the API, the page or its JSON-LD.
+
+- A film is `published` only when its license allows commercial use, it has a written permission, or
+  it has `non_monetized_lock` (which a noncommercial film needs). The seed refuses otherwise.
+- `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
+  locked film; else commercial use, or a written permission whose scope names that kind.
+
 ## Artwork
 
 Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the

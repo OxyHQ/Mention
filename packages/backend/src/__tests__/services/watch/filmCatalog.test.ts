@@ -11,6 +11,7 @@ import {
   synopsisIn,
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
+import { canMonetize, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt } from '../../../services/watch/filmSubtitles';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
@@ -40,6 +41,17 @@ function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
       rightsLicensor: 'Licensor',
       rightsLicense: 'CC BY 3.0',
       rightsNotes: null,
+      licenseId: 'CC-BY-3.0',
+      sourceUrl: 'https://example.org/film',
+      attributionText: 'Credit',
+      rightsHolder: 'Licensor',
+      allowsCommercial: true,
+      allowsDerivatives: true,
+      shareAlike: false,
+      ageRating: null,
+      permissionDocUrl: null,
+      permissionScope: [],
+      nonMonetizedLock: false,
       allowedCountries: null,
       federate: false,
       catalogStatus: 'published',
@@ -104,6 +116,25 @@ describe('the film catalog', () => {
     expect(isFilmSlug('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBe(false);
     expect(isFilmSlug('2023')).toBe(false);
     expect(isFilmSlug('Bad Slug')).toBe(false);
+  });
+});
+
+describe('a film’s license', () => {
+  const rights = {
+    allowsCommercial: false,
+    permissionDocUrl: null,
+    permissionScope: [] as string[],
+    nonMonetizedLock: false,
+  };
+
+  it('publishes and monetizes only what the license or a written permission allows', () => {
+    expect(mayPublishFilm(rights)).toBe(false);
+    expect(mayPublishFilm({ ...rights, nonMonetizedLock: true })).toBe(true);
+    const permitted = { ...rights, permissionDocUrl: 'doc', permissionScope: ['ads'] };
+    expect(canMonetize(permitted, 'ads')).toBe(true);
+    expect(canMonetize(permitted, 'paid')).toBe(false);
+    expect(canMonetize({ ...permitted, nonMonetizedLock: true }, 'ads')).toBe(false);
+    expect(canMonetize({ ...rights, allowsCommercial: true }, 'paid')).toBe(true);
   });
 });
 

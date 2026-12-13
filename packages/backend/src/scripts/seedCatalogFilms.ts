@@ -44,6 +44,7 @@ import {
   COMMONS_TEXT_LICENSE,
   type CatalogFilmDefinition,
 } from '../services/watch/catalogFilms';
+import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt } from '../services/watch/filmSubtitles';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
@@ -206,8 +207,12 @@ async function store(
   return result.file.id;
 }
 
-/** The film block's words, credits, rights and countries, from its definition. */
+/**
+ * The film block's words, credits, rights and countries, from its definition. A written permission
+ * (`permissionDocUrl`, `permissionScope`) is never set here: it is private and stays as stored.
+ */
 function filmFields(film: CatalogFilmDefinition) {
+  const license = FILM_LICENSES[film.licenseId];
   return {
     kind: film.kind,
     title: film.title,
@@ -216,12 +221,21 @@ function filmFields(film: CatalogFilmDefinition) {
     runtimeMinutes: film.runtimeMinutes,
     director: film.director,
     genres: film.genres,
-    licenseName: film.license.name,
-    licenseUrl: film.license.url,
+    licenseId: film.licenseId,
+    licenseName: license.name,
+    licenseUrl: license.url,
+    sourceUrl: film.rights.sourceUrl,
+    attributionText: film.attribution,
+    rightsHolder: film.rights.licensor,
+    allowsCommercial: license.allowsCommercial,
+    allowsDerivatives: license.allowsDerivatives,
+    shareAlike: license.shareAlike,
+    ageRating: film.ageRating ?? null,
+    ...(film.nonMonetizedLock ? { nonMonetizedLock: true } : {}),
     attribution: film.attribution,
     rightsSourceUrl: film.rights.sourceUrl,
     rightsLicensor: film.rights.licensor,
-    rightsLicense: film.rights.license,
+    rightsLicense: license.name,
     rightsNotes: film.rights.notes,
     allowedCountries: film.allowedCountries,
     federate: false,
@@ -563,7 +577,12 @@ async function main(): Promise<void> {
     const files = withFiles ? await existingFilmFiles(accountId, fileIds) : undefined;
     for (const film of films) {
       const [existing] = await getDb()
-        .select({ postId: postFilms.postId })
+        .select({
+          postId: postFilms.postId,
+          permissionDocUrl: postFilms.permissionDocUrl,
+          permissionScope: postFilms.permissionScope,
+          nonMonetizedLock: postFilms.nonMonetizedLock,
+        })
         .from(postFilms)
         .where(eq(postFilms.slug, film.slug))
         .limit(1);
@@ -573,6 +592,18 @@ async function main(): Promise<void> {
         accountId,
         postId: existing?.postId,
       });
+      // Refused in a plan as in a run, before anything is downloaded or written.
+      const rights = {
+        allowsCommercial: FILM_LICENSES[film.licenseId]?.allowsCommercial ?? false,
+        permissionDocUrl: existing?.permissionDocUrl ?? null,
+        permissionScope: existing?.permissionScope ?? [],
+        nonMonetizedLock: film.nonMonetizedLock || existing?.nonMonetizedLock || false,
+      };
+      if (!FILM_LICENSES[film.licenseId] || !mayPublishFilm(rights)) {
+        throw new Error(
+          `${film.slug}: license ${film.licenseId} may not be published without a written permission or the non-monetized lock`,
+        );
+      }
       if (!apply) continue;
       let postId: string;
       if (existing) {

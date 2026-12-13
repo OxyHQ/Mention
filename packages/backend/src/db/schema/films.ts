@@ -80,6 +80,26 @@ export const postFilms = pgTable(
     rightsLicensor: text().notNull(),
     rightsLicense: text().notNull(),
     rightsNotes: text(),
+    /**
+     * The license as data (`services/watch/filmLicense.ts`), written by the seed: its id, the
+     * permissions it grants, the original's address, the rights holder and the credit shown beside
+     * the player. `licenseUrl` above is its URL.
+     */
+    licenseId: text(),
+    sourceUrl: text(),
+    attributionText: text(),
+    rightsHolder: text(),
+    allowsCommercial: boolean().notNull().default(false),
+    allowsDerivatives: boolean().notNull().default(false),
+    shareAlike: boolean().notNull().default(false),
+    /** `18` for a film for adults only; null otherwise. */
+    ageRating: text(),
+    /** A signed written permission, stored privately: never in the public API, a page or JSON-LD. */
+    permissionDocUrl: text(),
+    /** What that permission covers: `ads`, `paid`, `derivatives`. */
+    permissionScope: text().array().notNull().default(sql`'{}'::text[]`),
+    /** Never monetized: no ads, paywall or paid promotion, whatever its license says. */
+    nonMonetizedLock: boolean().notNull().default(false),
     /** Its subtitle tracks, one per language; null: none. */
     subtitles: jsonb().$type<StoredFilmSubtitle[]>(),
     /** ISO 3166-1 alpha-2 codes the film may be shown in; null: worldwide. */
