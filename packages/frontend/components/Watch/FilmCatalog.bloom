@@ -147,7 +147,7 @@ public func filmCatalogFilms(_ catalog: FilmCatalogResponse?) -> [CatalogFilm] {
 }
 
 /// A film's page in the app (`/watch/<slug>`).
-public func filmAddress(_ slug: String) -> String { "/watch/\(percentEncoded(slug))" }
+public func filmAddress(_ slug: String) -> String { filmPageAddress(slug) }
 
 /// "2023 · 1 h 38 min · Drama": the year, the length and the first genre.
 public func filmMeta(_ film: CatalogFilm) -> String {

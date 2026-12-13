@@ -83,6 +83,11 @@ public struct WatchVideoScreen: View {
     // read, so the player, in full screen or not, stays and only changes source.
     loaded = false
     let read = (await postByID(client, id))?.post
+    // A catalog film's post plays at the film's own page, never as an uploaded video (an address naming its post id).
+    if let film = read?.film {
+      replace(href: filmPageAddress(film.slug))
+      return
+    }
     if let shown = read, let source = watchVideoSource(shown, index: mediaIndex) { startPlayer(shown, source) }
     post = read
     loaded = true

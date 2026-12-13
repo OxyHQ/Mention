@@ -290,9 +290,9 @@ export interface ViewerContext {
   /**
    * The catalog films among the posts asked about that this reader may read as any post: published,
    * and allowed by their country and age (`resolveReadableCatalogFilms`). Every other catalog post,
-   * a draft above all, stays its owner's alone.
+   * a draft above all, stays its owner's alone. Each by its post id, with the film's slug (its page).
    */
-  readableCatalogPostIds: Set<string>;
+  readableCatalogPostIds: Map<string, string>;
 }
 
 export interface ExtendedViewerContext extends ViewerContext {

@@ -10,6 +10,7 @@ func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
 func itemPostOf(_ s: HydratedPostSummary) -> HydratedPost {
   HydratedPost(
     id: s.id,
+    film: s.film,
     content: s.content,
     attachments: s.attachments,
     documents: s.documents,

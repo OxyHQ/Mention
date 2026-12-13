@@ -134,17 +134,32 @@ export async function readableCatalogFilmIds(
   reader: CatalogReader,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<string[]> {
-  if (!postIds.length) return [];
+  return [...(await readableCatalogFilms(postIds, reader, db)).keys()];
+}
+
+/**
+ * {@link readableCatalogFilmIds} with each film's slug, by post id: what a post of a film is called
+ * by in the app (`HydratedPostSummary.film`), so it opens at its one page, `/watch/<slug>`.
+ */
+export async function readableCatalogFilms(
+  postIds: readonly string[],
+  reader: CatalogReader,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Map<string, string>> {
+  if (!postIds.length) return new Map();
   const rows = await db
     .select({
       postId: postFilms.postId,
+      slug: postFilms.slug,
       allowedCountries: postFilms.allowedCountries,
       ageRating: postFilms.ageRating,
     })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(publishedFilmSql(), inArray(postFilms.postId, [...postIds])));
-  return rows.filter((row) => filmShownTo(row, reader)).map((row) => row.postId);
+  return new Map(
+    rows.filter((row) => filmShownTo(row, reader)).map((row) => [row.postId, row.slug]),
+  );
 }
 
 /** The films of the catalog ({@link publishedFilmSql}), by slug or by post id when asked. */

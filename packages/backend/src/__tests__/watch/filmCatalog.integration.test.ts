@@ -9,6 +9,7 @@ import {
   publishedFilm,
   publishedFilmSlugOfPost,
   readableCatalogFilmIds,
+  readableCatalogFilms,
   toCatalogFilmDetail,
 } from '../../services/watch/filmCatalog';
 
@@ -107,6 +108,8 @@ describe('a catalog film, stored', () => {
   it('is a post to read and act on once published, for the readers its rating allows; a draft is not', async () => {
     const anyone = { country: null };
     expect(await readableCatalogFilmIds([postId], anyone)).toEqual([postId]);
+    // Each with its slug: what the post is called by in the app (`HydratedPostSummary.film`).
+    expect([...(await readableCatalogFilms([postId], anyone))]).toEqual([[postId, 'test-film']]);
     await getDb().update(postFilms).set({ ageRating: '18' }).where(eq(postFilms.postId, postId));
     expect(await readableCatalogFilmIds([postId], { country: null, ageBand: 'teen' })).toEqual([]);
     await getDb()

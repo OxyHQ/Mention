@@ -55,6 +55,9 @@ public struct HydratedPost: Codable, Identifiable {
     public var paidPromotion: PaidPromotion? = none
     public var promotionBalance: PromotionBalance? = none
     public var id: String
+  /// Set on a published catalog film's post: which film it is. The app opens it at the film's page,
+  /// never as an uploaded video (a repost or quote of a film, a reply's parent).
+    public var film: HydratedPostFilm? = none
     public var content: PostContent
     public var attachments: PostAttachmentBundle
     public var documents: [Document]? = none
@@ -114,6 +117,9 @@ public struct HydratedPostSummary: Codable, Identifiable {
     public var paidPromotion: PaidPromotion? = none
     public var promotionBalance: PromotionBalance? = none
     public var id: String
+  /// Set on a published catalog film's post: which film it is. The app opens it at the film's page,
+  /// never as an uploaded video (a repost or quote of a film, a reply's parent).
+    public var film: HydratedPostFilm? = none
     public var content: PostContent
     public var attachments: PostAttachmentBundle
     public var documents: [Document]? = none
@@ -409,6 +415,9 @@ public struct ReplyFeedItem: Codable, Identifiable {
     public var paidPromotion: PaidPromotion? = none
     public var promotionBalance: PromotionBalance? = none
     public var id: String
+  /// Set on a published catalog film's post: which film it is. The app opens it at the film's page,
+  /// never as an uploaded video (a repost or quote of a film, a reply's parent).
+    public var film: HydratedPostFilm? = none
     public var content: PostContent
     public var attachments: PostAttachmentBundle
     public var documents: [Document]? = none
@@ -497,6 +506,11 @@ public struct PaidPromotion: Codable {
 public struct PromotionBalance: Codable {
     public var currency: String
     public var amount: Double
+}
+
+/// A catalog film's post's film: the slug of its one page (`/watch/<slug>`).
+public struct HydratedPostFilm: Codable {
+    public var slug: String
 }
 
 public struct PostContent: Codable {

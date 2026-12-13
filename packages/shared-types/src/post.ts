@@ -1706,10 +1706,20 @@ export interface PostImportProvenance {
   sourceUrl: string;
 }
 
+/** A catalog film's post's film: the slug of its one page (`/watch/<slug>`). */
+export interface HydratedPostFilm {
+  slug: string;
+}
+
 export interface HydratedPostSummary {
   paidPromotion?: PaidPromotion;
   promotionBalance?: PromotionBalance;
   id: string;
+  /**
+   * Set on a published catalog film's post: which film it is. The app opens it at the film's page,
+   * never as an uploaded video (a repost or quote of a film, a reply's parent).
+   */
+  film?: HydratedPostFilm;
   content: PostContent;
   attachments: PostAttachmentBundle;
   /**

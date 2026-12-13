@@ -40,3 +40,11 @@ test("a repost's video opens at its original post, and a GIF-like one opens nowh
   #expect(postVideoAddress(repost, "t") == "/clips/o1")
   #expect(postVideoAddress(repost, "g") == none)
 }
+
+test("a repost of a catalog film opens the film's page, never the uploaded video's") {
+  let json = """
+  {\(postBody("r1", media: "")), "repost": {"originalPost": {\(postBody("f1", media: WIDE)), "film": {"slug": "dreceres"}}, "actor": {"id": "u2", "name": {}}}}
+  """
+  let repost = try! JSON.decode(HydratedPost.self, from: json)
+  #expect(postVideoAddress(repost, "w") == "/watch/dreceres")
+}

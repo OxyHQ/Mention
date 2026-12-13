@@ -140,10 +140,11 @@ struct ItemHead {
 /// Where a post's video opens (`handleVideoPress`), by its shape (Core's `videoAddress`): the reel at it for a tall one
 /// (`/clips/<postId>`), the watch page for any other (`/watch/<postId>`), each with the video's index in the post's media only
 /// when it is not the one that page plays by default. A repost's video is its original's (`postViewPost`): the address names
-/// the original post. None for a picture, for a GIF-like video (it plays in its post like a GIF) and for media the post does
-/// not list.
+/// the original post. A catalog film's post (its `film`) opens at the film's page, `/watch/<slug>`, whichever of its media is pressed.
+/// None for a picture, for a GIF-like video (it plays in its post like a GIF) and for media the post does not list.
 public func postVideoAddress(_ post: HydratedPost, _ mediaId: String) -> String? {
   let shown = postViewPost(post)
+  if let film = shown.film { return filmPageAddress(film.slug) }
   let media = shown.content.media ?? shown.attachments.media ?? []
   guard let index = media.firstIndex(where: { $0.id == mediaId }) else { return none }
   return videoAddress(shown.id, media, index: index)
