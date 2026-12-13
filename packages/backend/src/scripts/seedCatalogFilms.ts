@@ -125,25 +125,34 @@ async function probe(path: string): Promise<Probe> {
 }
 
 /**
- * A source with non-square pixels (PAL DV's 720x576 at 64:45), re-encoded whole to square pixels at
- * its own height (1024x576), so no transcoder or frame cut after it can squeeze the picture. Null
- * when its pixels are square already (within the rounding a transcode leaves, under 1%).
+ * The whole film re-encoded for streaming (H.264, 8-bit), no cut: from `video`, which may be a
+ * master read where it is, with its sound from `audio` when the master keeps it apart, and to
+ * square pixels of `size` when given.
  */
-async function squarePixels(source: string, out: string, facts: Probe): Promise<string | null> {
-  if (Math.abs(facts.pixelAspect - 1) <= 0.01) return null;
-  const width = Math.round((facts.width * facts.pixelAspect) / 2) * 2;
+async function encodeForStreaming(
+  video: string,
+  out: string,
+  { size, audio }: { size?: { width: number; height: number }; audio?: string } = {},
+): Promise<void> {
+  const input = (from: string) => [
+    ...(from.startsWith('https:')
+      ? ['-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '30']
+      : []),
+    '-i',
+    from,
+  ];
   await run('ffmpeg', [
     '-nostdin',
     '-loglevel',
     'error',
-    '-i',
-    source,
+    '-xerror',
+    ...input(video),
+    ...(audio ? input(audio) : []),
     '-map',
     '0:v:0',
     '-map',
-    '0:a:0?',
-    '-vf',
-    `scale=${width}:${facts.height},setsar=1`,
+    audio ? '1:a:0' : '0:a:0?',
+    ...(size ? ['-vf', `scale=${size.width}:${size.height},setsar=1`] : []),
     '-c:v',
     'libx264',
     '-preset',
@@ -152,8 +161,7 @@ async function squarePixels(source: string, out: string, facts: Probe): Promise<
     '22',
     '-pix_fmt',
     'yuv420p',
-    '-c:a',
-    'copy',
+    ...(audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'copy']),
     '-map_chapters',
     '-1',
     '-movflags',
@@ -161,7 +169,42 @@ async function squarePixels(source: string, out: string, facts: Probe): Promise<
     '-y',
     out,
   ]);
-  return out;
+}
+
+/**
+ * The square-pixel size a source with non-square pixels (PAL DV's 720x576 at 64:45) is re-encoded
+ * to, at its own height (1024x576), so no transcoder or frame cut after it can squeeze the picture.
+ * Null when its pixels are square already (within the rounding a transcode leaves, under 1%).
+ */
+function squarePixelSize(facts: Probe): { width: number; height: number } | null {
+  if (Math.abs(facts.pixelAspect - 1) <= 0.01) return null;
+  return { width: Math.round((facts.width * facts.pixelAspect) / 2) * 2, height: facts.height };
+}
+
+/** The film's file as it is stored: downloaded, and re-encoded when it is a master or anamorphic. */
+async function filmSource(
+  film: CatalogFilmDefinition,
+  dir: string,
+): Promise<{ path: string; mime: string; facts: Probe }> {
+  const { url, mime, master, audioUrl } = film.download;
+  const encoded = join(dir, `${film.slug}-streaming.mp4`);
+  if (master) {
+    const expected = (await probe(url)).durationSec;
+    await encodeForStreaming(url, encoded, { audio: audioUrl });
+    const facts = await probe(encoded);
+    if (facts.durationSec < expected - 1) {
+      throw new Error(`${film.slug}: encoded ${facts.durationSec}s of a ${expected}s master`);
+    }
+    return { path: encoded, mime: 'video/mp4', facts };
+  }
+  const original = join(dir, `${film.slug}.${mime === 'video/mp4' ? 'mp4' : 'webm'}`);
+  const bytes = await download(url, original);
+  logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
+  const facts = await probe(original);
+  const size = squarePixelSize(facts);
+  if (!size) return { path: original, mime, facts };
+  await encodeForStreaming(original, encoded, { size });
+  return { path: encoded, mime: 'video/mp4', facts: await probe(encoded) };
 }
 
 /** The ffmpeg crop of a frame to `ratio` (width / height), centred on `centerX` (0–1). */
@@ -311,6 +354,7 @@ function filmFields(film: CatalogFilmDefinition) {
     allowsDerivatives: license.allowsDerivatives,
     shareAlike: license.shareAlike,
     ageRating: film.ageRating ?? null,
+    sensitiveContent: film.sensitiveContent ?? false,
     ...(film.nonMonetizedLock ? { nonMonetizedLock: true } : {}),
     attribution: film.attribution,
     rightsSourceUrl: film.rights.sourceUrl,
@@ -478,21 +522,7 @@ async function createFilm(
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-`));
   try {
-    const original = join(
-      dir,
-      `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`,
-    );
-    const bytes = await download(film.download.url, original);
-    logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
-    const originalFacts = await probe(original);
-    const squared = await squarePixels(
-      original,
-      join(dir, `${film.slug}-square.mp4`),
-      originalFacts,
-    );
-    const source = squared ?? original;
-    const mime = squared ? 'video/mp4' : film.download.mime;
-    const facts = squared ? await probe(squared) : originalFacts;
+    const { path: source, mime, facts } = await filmSource(film, dir);
     const art = await cutArtwork(source, dir, film);
     const [posterFacts, backdropFacts, trailerFacts] = await Promise.all([
       probe(art.poster).catch(() => undefined),

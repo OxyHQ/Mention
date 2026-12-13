@@ -4841,7 +4841,7 @@
       "pauseTitle": "Sospendere la cronologia?"
     },
     "films": {
-      "adultsOnly": "18+ · Contenuti espliciti, solo per adulti",
+      "graphicContent": "{{age}}+ · Contenuti espliciti",
       "title": "Film",
       "movies": "Film",
       "shorts": "Cortometraggi",

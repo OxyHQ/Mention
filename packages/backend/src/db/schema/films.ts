@@ -105,8 +105,10 @@ export const postFilms = pgTable(
     allowsCommercial: boolean().notNull().default(false),
     allowsDerivatives: boolean().notNull().default(false),
     shareAlike: boolean().notNull().default(false),
-    /** `18` for a film for adults only; null otherwise. */
+    /** The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); null: not rated. */
     ageRating: text(),
+    /** Graphic content: its page plays nothing until the reader reveals it. */
+    sensitiveContent: boolean().notNull().default(false),
     /** A signed written permission, stored privately: never in the public API, a page or JSON-LD. */
     permissionDocUrl: text(),
     /** What that permission covers: `ads`, `paid`, `derivatives`. */

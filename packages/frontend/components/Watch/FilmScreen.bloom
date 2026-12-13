@@ -57,8 +57,8 @@ public struct FilmScreen: View {
     }
   }
 
-  /// Whether an adults-only film is still behind its warning: nothing of it is requested until the reader reveals it.
-  func concealed(_ film: CatalogFilmDetail) -> Bool { film.ageRating != none && revealed != film.id }
+  /// Whether a film with graphic content is still behind its warning: nothing of it is requested until the reader reveals it.
+  func concealed(_ film: CatalogFilmDetail) -> Bool { film.sensitiveContent == true && revealed != film.id }
 
   /// The one line its license asks for under its title: who holds its rights, and the license, linked.
   func creditLine(_ film: CatalogFilmDetail) -> View {
@@ -99,11 +99,11 @@ public struct FilmScreen: View {
             WatchPlayer(
               video: source(film),
               concealed: concealed(film),
-              warning: String(localized: "watch.films.adultsOnly", defaultValue: "18+ · Graphic content, for adults only"),
+              warning: String(localized: "watch.films.graphicContent", args: ["age": film.ageRating ?? "18"], defaultValue: "{age}+ · Graphic content"),
               onReveal: { revealed = film.id },
               rounded: false,
-              // An adults-only film does not play on away from its page, as no video behind a warning does.
-              dock: film.ageRating != none ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
+              // A film behind a warning does not play on away from its page, as no video behind one does.
+              dock: film.sensitiveContent == true ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
             )
             details(film)
           }

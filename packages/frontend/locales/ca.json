@@ -4841,7 +4841,7 @@
       "pauseTitle": "Vols posar en pausa l’historial?"
     },
     "films": {
-      "adultsOnly": "18+ · Contingut explícit, només per a adults",
+      "graphicContent": "{{age}}+ · Contingut explícit",
       "title": "Pel·lícules",
       "movies": "Pel·lícules",
       "shorts": "Curtmetratges",

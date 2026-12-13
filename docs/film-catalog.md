@@ -122,7 +122,13 @@ deploy writes it.
 ## Artwork
 
 A NoDerivatives film has no preview clip, no subtitles or logo of Mention's, and is hosted whole at its own
-resolution. An adults-only film (`ageRating`) plays nothing on its page until the reader reveals it.
+resolution. A film with graphic content (`sensitive_content`) plays nothing on its page until the reader reveals it.
+
+`age_rating` is the minimum age in years a film is rated for, its source in the rights notes. Under-13
+accounts are supervised and the catalog is not a route opened to them, so they see no film; Oxy gives no
+finer age than the band (under 13, teen, adult).
+
+An editing master (`download.master`) is read where it is and re-encoded whole for streaming.
 
 Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the
 hero, `card_portrait_file_id` 2:3), text-free frames of the film, with the transparent title logo drawn

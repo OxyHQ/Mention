@@ -27,8 +27,10 @@ export interface CatalogFilmDefinition {
   genres: string[];
   /** Its license; name, URL and permissions come from `filmLicense.ts`. */
   licenseId: FilmLicenseId;
-  /** `18`: adults only. */
-  ageRating?: '18';
+  /** The minimum age it is rated for, in years (`0`: all ages), with its source in `rights.notes`; none: not rated. */
+  ageRating?: '0' | '8' | '13' | '15' | '18';
+  /** Graphic content: its page plays nothing until the reader reveals it. */
+  sensitiveContent?: true;
   /** Never monetized; a noncommercial license needs it to be published. */
   nonMonetizedLock?: true;
   /** The credit shown beside the player. */
@@ -39,7 +41,11 @@ export interface CatalogFilmDefinition {
   /** The hero's order (lowest first); null: never the hero. */
   featuredRank: number | null;
   /** The file Mention downloads and stores in the official account's Oxy Files. */
-  download: { url: string; mime: string };
+  /**
+   * `master`: an editing master (ProRes), read where it is and re-encoded whole for streaming,
+   * with `audioUrl` when the master keeps its sound in a file of its own.
+   */
+  download: { url: string; mime: string; master?: true; audioUrl?: string };
   /** The 16:9 backdrop and the 2:3 poster, cut from these frames. */
   backdrop: FilmFrame;
   poster: FilmFrame;
@@ -127,7 +133,7 @@ const blender = (
     attribution: `${credit} — ${film.title} (${film.year}), directed by ${film.director}. Licensed under CC BY 4.0. ${RE_ENCODED}`,
     rights: {
       sourceUrl: `https://studio.blender.org/projects/${film.slug}/`,
-      licensor: 'Blender Foundation (Blender Studio)',
+      licensor: 'Blender Studio',
       notes: `${notes} ${BLENDER_EXCLUSIONS}`,
     },
     allowedCountries: null,
@@ -208,18 +214,19 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     director: 'Andy Goralczyk',
     genres: ['animation', 'science-fiction'],
     licenseId: 'CC-BY-4.0',
+    ageRating: '8',
     attribution:
-      '(CC) Blender Foundation | studio.blender.org — Singularity (2026), directed by Andy Goralczyk. Licensed under CC BY 4.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
+      'Blender Studio, CC BY — (CC) Blender Foundation | studio.blender.org. Singularity (2026), directed by Andy Goralczyk. Licensed under CC BY 4.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
     rights: {
       sourceUrl: 'https://studio.blender.org/projects/singularity/',
-      licensor: 'Blender Foundation (Blender Studio)',
+      licensor: 'Blender Studio',
       notes:
-        "License and credit: https://studio.blender.org/projects/singularity/pages/licensing/ — attribution \"(CC) Blender Foundation | studio.blender.org\". Excluded from the license: all logos (the Blender logo, the Singularity logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid the film's title and credit cards. File: the Wikimedia Commons copy https://commons.wikimedia.org/wiki/File:SINGULARITY_-_Blender_Open_Movie-full_movie.webm (from Blender Studio's YouTube upload https://www.youtube.com/watch?v=l5OZu-IrXpw); Mention stores Wikimedia's 1080p transcode in @mention's Oxy Files.",
+        'License and credit: https://studio.blender.org/projects/singularity/pages/licensing/ — attribution "(CC) Blender Foundation | studio.blender.org". Excluded from the license: all logos (the Blender logo, the Singularity logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid the film\'s title and credit cards. File: the Wikimedia Commons copy https://commons.wikimedia.org/wiki/File:SINGULARITY_-_Blender_Open_Movie-full_movie.webm (from Blender Studio\'s YouTube upload https://www.youtube.com/watch?v=l5OZu-IrXpw); Mention stores that 3840x1608 original in @mention\'s Oxy Files. Age 8+: the director, Andy Goralczyk (https://studio.blender.org/blog/announcing-singularity/: "I wouldn\'t recommend it for kids below the age of 8").',
     },
     allowedCountries: null,
     featuredRank: 2,
     download: {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f2/SINGULARITY_-_Blender_Open_Movie-full_movie.webm/SINGULARITY_-_Blender_Open_Movie-full_movie.webm.1080p.vp9.webm',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/f/f2/SINGULARITY_-_Blender_Open_Movie-full_movie.webm',
       mime: 'video/webm',
     },
     backdrop: { at: 40 },
@@ -244,6 +251,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['documentary'],
     licenseId: 'CC-BY-4.0',
     ageRating: '18',
+    sensitiveContent: true,
     attribution: `Dominion (2018) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED}`,
     rights: {
       sourceUrl:
@@ -346,6 +354,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   blender({
     slug: 'sprite-fright',
     title: 'Sprite Fright',
+    ageRating: '13',
     synopsis: [
       en(
         "An 80's-inspired horror comedy set in Britain: when a group of rowdy teenagers treks into an isolated forest, they discover peaceful mushroom creatures that turn out to be an unexpected force of nature.",
@@ -359,7 +368,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     director: 'Matthew Luhn & Hjalti Hjálmarsson',
     genres: ['animation', 'comedy'],
     notes:
-      'CC BY 4.0, stated on the film\'s end card ("licensed as creative commons attribution 4.0 © Blender Foundation"); https://studio.blender.org/projects/sprite-fright/pages/about/ reads "Attribution 1.0", taken as a typo. File: Wikimedia\'s 1080p transcode of the Commons copy (CC BY 4.0). Subtitles from Commons TimedText (CC BY-SA 4.0).',
+      'CC BY 4.0, stated on the film\'s end card ("licensed as creative commons attribution 4.0 © Blender Foundation"); https://studio.blender.org/projects/sprite-fright/pages/about/ reads "Attribution 1.0", taken as a typo. File: Wikimedia\'s 1080p transcode of the Commons copy (CC BY 4.0). Subtitles from Commons TimedText (CC BY-SA 4.0). Age 13+: a horror comedy (content-based, Oxy editorial).',
     download: commons1080p('7/76', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
     backdrop: { at: 188 },
     poster: { at: 214, centerX: 0.52 },
@@ -486,5 +495,79 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     },
     backdrop: { at: 4082 },
     poster: { at: 4272, centerX: 0.45 },
+  },
+  {
+    slug: 'the-color-of-space',
+    kind: 'movie',
+    title: 'The Color of Space',
+    synopsis: [
+      en(
+        'Seven current and former NASA astronauts, among them Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam and Bobby Satcher, tell their own stories of being selected, training for space and what drove them, in a conversation hosted by Johnson Space Center director Vanessa Wyche.',
+      ),
+      es(
+        'Siete astronautas de la NASA, en activo y retirados, entre ellos Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam y Bobby Satcher, cuentan cómo fueron seleccionados, cómo se entrenaron para ir al espacio y qué los movió, en una conversación presentada por Vanessa Wyche, directora del Centro Espacial Johnson.',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 50,
+    director: 'NASA',
+    genres: ['documentary'],
+    licenseId: 'PDM',
+    ageRating: '0',
+    attribution: `The Color of Space (2024), a NASA documentary. Public domain (U.S. government work). ${RE_ENCODED}`,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
+      licensor: 'NASA',
+      notes:
+        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). No subtitles published with it. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/e/e8/The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 1030 },
+    poster: { at: 1263 },
+    trailer: { at: 1018, seconds: 15 },
+  },
+  {
+    slug: 'sol-levante',
+    kind: 'short',
+    title: 'Sol Levante',
+    synopsis: [
+      en(
+        'A young warrior faces the elements in a painted world. Sol Levante is an experimental anime short by Netflix and Production I.G, the first made in 4K HDR with immersive sound, and released with its production materials as open content.',
+      ),
+      es(
+        'Una joven guerrera se enfrenta a los elementos en un mundo pintado. Sol Levante es un corto de anime experimental de Netflix y Production I.G, el primero hecho en 4K HDR con sonido envolvente, publicado junto con sus materiales de producción como contenido abierto.',
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 4,
+    director: 'Akira Saitoh',
+    genres: ['animation'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '13',
+    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
+      licensor: 'Netflix',
+      notes:
+        'CC BY 4.0: Netflix Open Content ("Our open source content is available under the Creative Commons Attribution 4.0 International Public License") and the license file beside the masters. File: the SDR UHD ProRes master (https://s3.amazonaws.com/download.opencontent.netflix.com/SolLevante/sdr/SolLevante_SDR_UHD_24fps.mov), which has no sound, with the stereo mix of the IMF master; re-encoded to H.264 3840x2160. Age 13+: rated PG-13 in Japan (TMDB, https://www.themoviedb.org/movie/688900).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://s3.amazonaws.com/download.opencontent.netflix.com/SolLevante/sdr/SolLevante_SDR_UHD_24fps.mov',
+      mime: 'video/quicktime',
+      master: true,
+      audioUrl:
+        'https://s3.amazonaws.com/download.opencontent.netflix.com/SolLevante/imf/SolLevante_IMF_DolbyVision_PQP3D65_UHD_24fps/AUDIO_4467fc2f-2536-44ba-b1f9-010e0ae3f6b1.mxf',
+    },
+    backdrop: { at: 28 },
+    poster: { at: 178 },
+    trailer: { at: 74, seconds: 15 },
   },
 ];

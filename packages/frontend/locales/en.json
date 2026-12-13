@@ -4785,7 +4785,7 @@
       "pauseTitle": "Pause watch history?"
     },
     "films": {
-      "adultsOnly": "18+ · Graphic content, for adults only",
+      "graphicContent": "{{age}}+ · Graphic content",
       "title": "Films",
       "movies": "Films",
       "shorts": "Shorts",

@@ -51,6 +51,7 @@ function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
       allowsDerivatives: true,
       shareAlike: false,
       ageRating: null,
+      sensitiveContent: false,
       permissionDocUrl: null,
       permissionScope: [],
       nonMonetizedLock: false,
