@@ -2000,7 +2000,10 @@
     "chat": "聊天"
   },
   "header": {
-    "askAlia": "问 Alia"
+    "askAlia": "问 Alia",
+    "hideTabs": "隐藏标签",
+    "showTabs": "显示标签",
+    "refresh": "刷新"
   },
   "rightBar": {
     "about": "关于",

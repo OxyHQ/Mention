@@ -1,0 +1,19 @@
+// Home's strip of feeds folded away and back by its toolbar's mark (`ShellState.toggleFeedTabs`), for the session.
+
+import Core
+
+test("the strip is shown until the mark is tapped, and each tap folds it away or brings it back") {
+  let shell = ShellState()
+  #expect(!shell.feedTabsHidden)
+  shell.toggleFeedTabs()
+  #expect(shell.feedTabsHidden)
+  shell.toggleFeedTabs()
+  #expect(!shell.feedTabsHidden)
+}
+
+test("the choice is the session's: a new launch shows the strip") {
+  let before = ShellState()
+  before.toggleFeedTabs()
+  #expect(before.feedTabsHidden)
+  #expect(!ShellState().feedTabsHidden)
+}

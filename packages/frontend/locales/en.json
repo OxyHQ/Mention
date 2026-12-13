@@ -2000,7 +2000,10 @@
     "chat": "Chat"
   },
   "header": {
-    "askAlia": "Ask Alia"
+    "askAlia": "Ask Alia",
+    "hideTabs": "Hide tabs",
+    "showTabs": "Show tabs",
+    "refresh": "Refresh"
   },
   "rightBar": {
     "about": "About",

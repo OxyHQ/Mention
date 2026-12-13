@@ -2000,7 +2000,10 @@
     "chat": "Chat"
   },
   "header": {
-    "askAlia": "Tanya Alia"
+    "askAlia": "Tanya Alia",
+    "hideTabs": "Sembunyikan tab",
+    "showTabs": "Tampilkan tab",
+    "refresh": "Muat ulang"
   },
   "rightBar": {
     "about": "Tentang",
