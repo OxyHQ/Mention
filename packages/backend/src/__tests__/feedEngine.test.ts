@@ -1087,12 +1087,37 @@ describe('FeedEngine — ranked fallbacks', () => {
   );
 
   it.each([false, true])(
-    'anonymous home widens an empty pool and Videos still starts on popular (session %s)',
+    'anonymous Videos ranks the recent blend before the all-time fallback (session %s)',
+    async (session) => {
+      sessionMemory.enabled = session;
+      registry.register(sourceReturning('videos', [scored(1, 3), scored(2, 5)]));
+      registry.register(sourceReturning('videoAffinity', []));
+      const fallback = vi.fn(async () => [scored(9, 100)]);
+      registry.register({
+        id: 'popularVideos',
+        kind: 'source',
+        userComposable: false,
+        gather: fallback,
+      });
+      const result = await engine.run(
+        { ...videosDefinition, filters: [], discoveryFilters: [] },
+        {},
+        { limit: 2 },
+      );
+      expect(result.items.map((post) => post.id)).toEqual([id(2), id(1)]);
+      expect(fallback).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    'anonymous home and Videos widen an empty pool (session %s)',
     async (session) => {
       sessionMemory.enabled = session;
       registry.register(sourceReturning('trending', []));
       registry.register(sourceReturning('globalDiscovery', []));
       registry.register(sourceReturning('popular', [makePost(9)]));
+      registry.register(sourceReturning('videos', []));
+      registry.register(sourceReturning('videoAffinity', []));
       registry.register(sourceReturning('popularVideos', [makePost(8)]));
       for (const [preset, expected] of [
         [publicForYouDefinition, 9],

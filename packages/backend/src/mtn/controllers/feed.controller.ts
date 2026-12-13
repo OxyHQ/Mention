@@ -303,9 +303,10 @@ async function readPreviousRulesPage(key: string, requestLanguages: RequestLangu
 
 /**
  * The part of the anonymous keyspace a descriptor's pages are kept in: the part that predates the recommendation rules' own suffix, which
- * keeps cached pages from bypassing the Explore score-version cutover or Media's new primary-ranked anonymous first page.
+ * keeps cached pages from bypassing the Explore score-version cutover or the primary-ranked Media and Videos first pages.
  */
 function anonNamespaceFor(descriptor: FeedDescriptor): string {
+  if (descriptor === 'videos') return `${ANON_FEED_CACHE_NAMESPACE}:videos-v2`;
   return descriptor === 'explore'
     ? `${ANON_FEED_CACHE_NAMESPACE}:explore-v${EXPLORE_RANKING_VERSION}`
     : descriptor === 'media'
@@ -492,7 +493,7 @@ class MtnFeedController {
       // a live build. Authenticated feeds are personalized and must never be cached.
       // The part of the keyspace that predates the recommendation rules' own
       // suffix: keep cached pages from bypassing the Explore score-version cutover
-      // or Media's new primary-ranked anonymous first page.
+      // or the primary-ranked Media and Videos first pages.
       const anonNamespace = anonNamespaceFor(descriptor);
       const anonKeyIn = (namespace: string): string =>
         anonFeedCache.buildKey({

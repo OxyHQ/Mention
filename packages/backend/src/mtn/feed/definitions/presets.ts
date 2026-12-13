@@ -391,6 +391,10 @@ export const videosDefinition: FeedDefinition = {
   execution: {
     sessionPagination: true,
     seenPosts: true,
+    // Signed-out viewers use the same recent/engaged blend without
+    // personal affinities. Reserve the all-time scan for exhausted windows.
+    anonymousRankedFirst: true,
+    mixWindow: true,
     popularFallback: 'popularVideos',
     // The reels screen auto-advances, so exhausting the unseen pool showed an EMPTY
     // reel rather than a feed that ran out — For You already falls back this way.
