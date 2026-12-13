@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "选择哪些第三方媒体播放器可以内嵌加载。"
     },
     "feed": {
+      "customize": "个性化我的动态",
+      "customizeDescription": "选择感兴趣的话题，发现值得关注的人。",
       "following": {
         "title": "正在关注",
         "order": "排序",
@@ -4163,7 +4165,9 @@
     "finish": "完成",
     "interests": {
       "title": "你对什么感兴趣？",
-      "description": "选几个话题。它们会塑造你的信息流，并在每个 Oxy 应用中跟随你。"
+      "friends": "朋友和家人",
+      "friendsHint": "你将在“为你推荐”中看到更多你关注的人的帖子。",
+      "description": "选择话题以发现更多相关话题和用户。点按名字即可关注。"
     },
     "people": {
       "title": "找到想关注的人",
@@ -4194,11 +4198,6 @@
     },
     "notNow": "以后再说",
     "preview": "预览",
-    "peek": {
-      "title": "你目前的动态",
-      "empty": "选择一个话题，看看你的动态如何成形。",
-      "none": "这些话题还没有帖子。试试别的话题。"
-    },
     "done": {
       "title": "一切就绪",
       "body": "你的动态已准备好。你可以随时更改兴趣和关注的人。",

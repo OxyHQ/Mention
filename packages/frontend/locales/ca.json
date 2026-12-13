@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Tria quins reproductors de tercers es poden carregar de manera integrada."
     },
     "feed": {
+      "customize": "Personalitza el meu feed",
+      "customizeDescription": "Tria temes i descobreix a qui seguir.",
       "following": {
         "title": "Seguint",
         "order": "Ordre",
@@ -4213,7 +4215,9 @@
     "finish": "Fet",
     "interests": {
       "title": "Què t'interessa?",
-      "description": "Tria uns quants temes. Donen forma al teu feed i t'acompanyen a totes les apps d'Oxy."
+      "friends": "Amics i família",
+      "friendsHint": "A «Per a tu» veuràs més publicacions de la gent que segueixes.",
+      "description": "Tria un tema per descobrir altres temes i persones. Toca un nom per seguir aquella persona."
     },
     "people": {
       "title": "Troba gent a qui seguir",
@@ -4246,11 +4250,6 @@
     },
     "notNow": "Ara no",
     "preview": "Previsualització",
-    "peek": {
-      "title": "El teu feed, de moment",
-      "empty": "Tria un tema per veure com pren forma el teu feed.",
-      "none": "Encara no hi ha publicacions d'aquests temes. Prova'n un altre."
-    },
     "done": {
       "title": "Tot a punt",
       "body": "El teu feed ja està a punt. Pots canviar els teus interessos i qui segueixes quan vulguis.",

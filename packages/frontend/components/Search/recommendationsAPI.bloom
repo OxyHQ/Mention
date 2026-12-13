@@ -63,8 +63,10 @@ public func fetchRecommendations(
   cursor: String? = none,
   newest: Bool = false,
   excludeTypes: [String] = [],
+  topic: String? = none,
 ) async throws -> RecommendationsPage {
   var query: [String: String] = ["limit": "\(limit)"]
+  if let topic { query["topic"] = topic }
   if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
   if !newest && !excludeTypes.isEmpty { query["excludeTypes"] = excludeTypes.joined(separator: ",") }
   let response = try await client.get(

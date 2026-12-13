@@ -9,33 +9,19 @@
  * trending/personalization use — there is one canonical topic vocabulary.
  */
 
-/**
- * Canonical Stage-A topic slugs. A curated superset of the topic registry's
- * known categories plus a few high-signal sub-slugs the rule layer can emit.
- * Anything the rules produce MUST be a member of this set so downstream
- * reconciliation (P3) has a fixed, known vocabulary.
- */
+import { SUBTOPICS, TOPIC_CATEGORIES } from './topicHierarchy';
+
 export const TOPIC_SLUGS = [
-  'tech',
+  ...TOPIC_CATEGORIES,
+  ...SUBTOPICS.map((t) => t.slug),
   'ai',
-  'science',
-  'news',
-  'politics',
   'business',
-  'finance',
-  'art',
   'design',
-  'photography',
-  'music',
-  'gaming',
-  'sports',
-  'food',
   'travel',
   'fashion',
   'health',
   'lgbtq',
   'memes',
-  'education',
   'entertainment',
 ] as const;
 
@@ -58,6 +44,30 @@ export function isTopicSlug(value: string): value is TopicSlug {
  * (NOT necessarily a topic slug — topic mapping is a separate step).
  */
 export const HASHTAG_ALIASES: Readonly<Record<string, string>> = {
+  animales: 'animals',
+  arte: 'art',
+  libros: 'books',
+  comedia: 'comedy',
+  cómics: 'comics',
+  cultura: 'culture',
+  programación: 'dev',
+  educación: 'education',
+  finanzas: 'finance',
+  cocina: 'food',
+  videojuegos: 'gaming',
+  periodismo: 'journalism',
+  cine: 'movies',
+  música: 'music',
+  naturaleza: 'nature',
+  noticias: 'news',
+  mascotas: 'pets',
+  fotografía: 'photography',
+  política: 'politics',
+  ciencia: 'science',
+  deportes: 'sports',
+  tecnología: 'tech',
+  televisión: 'tv',
+  escritores: 'writers',
   artificialintelligence: 'ai',
   machinelearning: 'ai',
   ml: 'ai',
@@ -162,12 +172,11 @@ export const HASHTAG_ALIASES: Readonly<Record<string, string>> = {
   edu: 'education',
   studytwt: 'education',
   onlinelearning: 'education',
-  movies: 'entertainment',
-  movie: 'entertainment',
-  film: 'entertainment',
-  cinema: 'entertainment',
-  tv: 'entertainment',
-  tvshow: 'entertainment',
+  películas: 'movies',
+  movie: 'movies',
+  film: 'movies',
+  cinema: 'movies',
+  tvshow: 'tv',
   netflix: 'entertainment',
   streaming: 'entertainment',
   celebrity: 'entertainment',
@@ -202,52 +211,10 @@ export const HASHTAG_ALIASES: Readonly<Record<string, string>> = {
   productdesign: 'design',
 } as const;
 
-/**
- * Map of canonical hashtag → topic slug. After hashtag normalization +
- * aliasing, a hashtag that appears here contributes its topic slug. Keys are
- * canonical hashtags (post-alias). Only includes mappings that are
- * unambiguous; ambiguous tags are left to keyword rules or omitted.
- */
-/**
- * The canonical form of a hashtag or bare term.
- *
- * `HASHTAG_ALIASES` maps variants onto canonical slugs (`climate` → `science`,
- * `spotify` → `music`) and {@link HASHTAG_TOPIC_MAP} keys on the canonical form
- * ALONE, so the two only work together if the alias is applied first. Ingest
- * does that; trend labelling classified the raw term and therefore saw a
- * different world from the one its posts were classified in — `climate` mapped
- * to nothing there and to Science here.
- *
- * Exported so both paths call the same function rather than each remembering
- * to do the same step.
- */
+/** Apply the same aliases to hashtags at ingest and to trending terms. */
 export function canonicalHashtag(tag: string): string {
-  return HASHTAG_ALIASES[tag] ?? tag;
+  return Object.hasOwn(HASHTAG_ALIASES, tag) ? HASHTAG_ALIASES[tag] : tag;
 }
-
-export const HASHTAG_TOPIC_MAP: Readonly<Record<string, TopicSlug>> = {
-  ai: 'ai',
-  tech: 'tech',
-  science: 'science',
-  news: 'news',
-  politics: 'politics',
-  business: 'business',
-  finance: 'finance',
-  art: 'art',
-  design: 'design',
-  photography: 'photography',
-  music: 'music',
-  gaming: 'gaming',
-  sports: 'sports',
-  food: 'food',
-  travel: 'travel',
-  fashion: 'fashion',
-  health: 'health',
-  lgbtq: 'lgbtq',
-  memes: 'memes',
-  education: 'education',
-  entertainment: 'entertainment',
-} as const;
 
 /**
  * Keyword → topic slug rules applied to lowercased post text. Each entry lists
@@ -258,8 +225,181 @@ export const HASHTAG_TOPIC_MAP: Readonly<Record<string, TopicSlug>> = {
 export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: readonly string[] }> =
   [
     {
+      topic: 'animals',
+      keywords: [
+        'wildlife',
+        'wild animals',
+        'animal rescue',
+        'birdwatching',
+        'fauna',
+        'animales',
+        'vida silvestre',
+        'aves migratorias',
+      ],
+    },
+    {
+      topic: 'books',
+      keywords: [
+        'books',
+        'book review',
+        'book club',
+        'novels',
+        'audiobook',
+        'libro',
+        'libros',
+        'novela',
+        'novelas',
+        'club de lectura',
+      ],
+    },
+    {
+      topic: 'comedy',
+      keywords: [
+        'standup comedy',
+        'stand-up comedy',
+        'comedy',
+        'comedian',
+        'comedia',
+        'humorista',
+        'monólogo cómico',
+      ],
+    },
+    {
+      topic: 'comics',
+      keywords: [
+        'comic book',
+        'comics',
+        'graphic novel',
+        'webcomic',
+        'manga series',
+        'cómic',
+        'cómics',
+        'novela gráfica',
+        'historieta',
+      ],
+    },
+    {
+      topic: 'culture',
+      keywords: [
+        'cultural heritage',
+        'museum',
+        'theatre',
+        'theater',
+        'museo',
+        'patrimonio cultural',
+        'teatro',
+        'festival cultural',
+      ],
+    },
+    {
+      topic: 'dev',
+      keywords: [
+        'typescript',
+        'javascript',
+        'open source',
+        'source code',
+        'software development',
+        'programming',
+        'developer tools',
+        'pull request',
+        'programación',
+        'programar',
+        'código abierto',
+        'código fuente',
+        'desarrollo web',
+      ],
+    },
+    {
+      topic: 'journalism',
+      keywords: [
+        'investigative reporting',
+        'journalism',
+        'journalist',
+        'newsroom',
+        'periodismo',
+        'periodista',
+        'reportaje',
+        'libertad de prensa',
+      ],
+    },
+    {
+      topic: 'movies',
+      keywords: [
+        'movie',
+        'movies',
+        'cinema',
+        'film festival',
+        'film review',
+        'película',
+        'películas',
+        'cine',
+        'rodaje',
+      ],
+    },
+    {
+      topic: 'nature',
+      keywords: [
+        'nature',
+        'wildlife',
+        'rainforest',
+        'national park',
+        'waterfall',
+        'naturaleza',
+        'bosque',
+        'parque nacional',
+        'cascada',
+        'biodiversidad',
+      ],
+    },
+    {
+      topic: 'pets',
+      keywords: [
+        'pets',
+        'puppy',
+        'kitten',
+        'my dog',
+        'my cat',
+        'mascota',
+        'mascotas',
+        'mi perro',
+        'mi gato',
+        'gatito',
+        'cachorro',
+      ],
+    },
+    {
+      topic: 'tv',
+      keywords: [
+        'tv show',
+        'tv series',
+        'television',
+        'season finale',
+        'televisión',
+        'serie de televisión',
+        'final de temporada',
+        'serie de netflix',
+      ],
+    },
+    {
+      topic: 'writers',
+      keywords: [
+        'writers',
+        'creative writing',
+        'writing community',
+        'writing prompt',
+        'novelist',
+        'escritores',
+        'escritura creativa',
+        'escribiendo mi novela',
+        'novelista',
+      ],
+    },
+    {
       topic: 'ai',
       keywords: [
+        'inteligencia artificial',
+        'aprendizaje automático',
+        'red neuronal',
         'artificial intelligence',
         'machine learning',
         'neural network',
@@ -274,6 +414,12 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'tech',
       keywords: [
+        'tecnología',
+        'tecnologías',
+        'ciberseguridad',
+        'base de datos',
+        'inteligencia artificial',
+        'código abierto',
         'javascript',
         'typescript',
         'kubernetes',
@@ -291,6 +437,13 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'science',
       keywords: [
+        'ciencia',
+        'biología',
+        'astronomía',
+        'física cuántica',
+        'telescopio',
+        'estudio científico',
+        'cambio climático',
         'physics',
         'biology',
         'chemistry',
@@ -306,16 +459,35 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     },
     {
       topic: 'news',
-      keywords: ['breaking news', 'headline', 'press release', 'developing story', 'live updates'],
+      keywords: [
+        'última hora',
+        'noticias',
+        'rueda de prensa',
+        'en directo desde',
+        'breaking news',
+        'headline',
+        'press release',
+        'developing story',
+        'live updates',
+      ],
     },
     {
       topic: 'politics',
       keywords: [
+        'elections',
+        'politics',
+        'elecciones',
+        'senado',
+        'congreso de los diputados',
+        'parlamento',
+        'campaña electoral',
+        'gobierno',
+        'política exterior',
         'election',
         'parliament',
         'senate',
         'congress',
-        'policy',
+        'public policy',
         'legislation',
         'campaign trail',
         'supreme court',
@@ -341,6 +513,11 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'finance',
       keywords: [
+        'bolsa de valores',
+        'inversión',
+        'finanzas',
+        'inflación',
+        'tipos de interés',
         'stock market',
         'inflation',
         'interest rate',
@@ -357,6 +534,11 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'art',
       keywords: [
+        'ilustración',
+        'acuarela',
+        'arte digital',
+        'pintura al óleo',
+        'escultura',
         'painting',
         'sculpture',
         'illustration',
@@ -370,6 +552,8 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'design',
       keywords: [
+        'diseño gráfico',
+        'diseño web',
         'ux design',
         'ui design',
         'typography',
@@ -384,6 +568,12 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'photography',
       keywords: [
+        'fotografía',
+        'fotografías',
+        'fotógrafo',
+        'fotógrafa',
+        'fotografía callejera',
+        'larga exposición',
         'photography',
         'photographer',
         'camera lens',
@@ -396,6 +586,13 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'music',
       keywords: [
+        'música',
+        'concierto',
+        'guitarra',
+        'disco nuevo',
+        'canción',
+        'canciones',
+        'álbum',
         'album',
         'concert',
         'spotify',
@@ -411,6 +608,10 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'gaming',
       keywords: [
+        'videojuegos',
+        'videojuego',
+        'jugabilidad',
+        'consola de juegos',
         'video game',
         'gameplay',
         'playstation',
@@ -426,7 +627,15 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'sports',
       keywords: [
+        'fútbol',
+        'baloncesto',
+        'tenis',
+        'deportes',
+        'liga de campeones',
+        'mundial de fútbol',
+        'juegos olímpicos',
         'football',
+        'soccer',
         'basketball',
         'tennis',
         'marathon',
@@ -442,9 +651,15 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'food',
       keywords: [
+        'receta',
+        'recetas',
+        'restaurante',
+        'gastronomía',
+        'repostería',
+        'cocina casera',
         'recipe',
         'restaurant',
-        'cooking',
+        'cooking dinner',
         'baking',
         'cuisine',
         'home cooking',
@@ -456,6 +671,9 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'travel',
       keywords: [
+        'guía de viaje',
+        'viajes',
+        'vacaciones',
         'vacation',
         'flight booking',
         'backpacking',
@@ -482,6 +700,9 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'health',
       keywords: [
+        'salud mental',
+        'meditación',
+        'nutrición',
         'nutrition',
         'workout',
         'mental health',
@@ -507,6 +728,12 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'education',
       keywords: [
+        'universidad',
+        'educación',
+        'becas',
+        'estudiantes',
+        'docentes',
+        'curso online',
         'university',
         'curriculum',
         'scholarship',

@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "Choose which third-party media players can load inline."
     },
     "feed": {
+      "customize": "Customize my feed",
+      "customizeDescription": "Choose topics and find people to follow.",
       "following": {
         "title": "Following",
         "order": "Order",
@@ -4163,7 +4165,9 @@
     "finish": "Done",
     "interests": {
       "title": "What are you into?",
-      "description": "Pick a few topics. They shape your feed and come with you to every Oxy app."
+      "friends": "Friends and family",
+      "friendsHint": "You’ll see more posts from people you follow in For You.",
+      "description": "Pick a topic to discover more topics and people. Tap a name to follow them."
     },
     "people": {
       "title": "Find people to follow",
@@ -4194,11 +4198,6 @@
     },
     "notNow": "Not now",
     "preview": "Preview",
-    "peek": {
-      "title": "Your feed, so far",
-      "empty": "Pick a topic to see your feed take shape.",
-      "none": "No posts about these yet. Try another topic."
-    },
     "done": {
       "title": "You’re all set",
       "body": "Your feed is ready. You can change your interests and who you follow any time.",

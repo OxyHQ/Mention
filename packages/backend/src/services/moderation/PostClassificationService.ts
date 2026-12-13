@@ -21,6 +21,7 @@ import { PostVisibility, type PostClassificationScores } from '@mention/shared-t
 import { inferenceJSON } from '../../utils/inference';
 import { logger } from '../../utils/logger';
 import { config } from '../../config';
+import { TOPIC_CATEGORIES, withParentTopics } from './contentClassification/topicHierarchy';
 import { topicService } from '../topics/TopicService';
 import { topicObservationReporter } from '../topics/TopicObservationReporter';
 import { resolveVariant } from '../posts/postVariants';
@@ -82,7 +83,7 @@ Classify regardless of the post's language. All scores are floats from 0.0 to 1.
 Use only the primary text field for topics, sentiment, intent, ranking scores and confidence. safetyMaterial is separate complete material for the safety verdict only; never use translations in it as additional ranking evidence.
 
 Fields:
-- topics: up to 5 lowercase, snake_case inferred topics/tags (e.g. "product_feedback", "feed", "machine_learning"). Inferred from content, NOT copied hashtags. Use [] if none.
+- topics: up to 5 lowercase, snake_case inferred topics/tags (e.g. "product_feedback", "feed", "machine_learning"). When clearly relevant, include the primary category from ${TOPIC_CATEGORIES.join(', ')} in English regardless of the post language, then more specific topics. Infer from content, NOT copied hashtags. Use [] if none.
 - entities: up to 5 specific, named real-world things the post is about: people, organisations, products, places, works or events (e.g. "Mark Zuckerberg", "MacBook Pro", "Real Madrid"). Use the common full name as people write it, in its original script, not snake_case. Only things named or unmistakably referred to in the text; never invent one, and never a generic noun (that is a topic). Use [] if none.
 - sentiment: one of "positive", "neutral", "negative", "mixed". Use "mixed" when the post is both positive and negative (e.g. constructive criticism).
 - intent: one of "question", "announcement", "feedback", "opinion", "complaint", "joke", "news", "personal_update", "other".
@@ -135,7 +136,8 @@ const PostClassificationResultSchema = z.object({
         .transform((s) => s.toLowerCase().trim()),
     )
     .max(5)
-    .default([]),
+    .default([])
+    .transform((topics) => withParentTopics(topics).slice(0, 5)),
   // Named things, stored as the registry's `entity` topics. Whitespace is
   // collapsed to the form the registry stores, so a model's double space cannot
   // make a name miss its own topic.

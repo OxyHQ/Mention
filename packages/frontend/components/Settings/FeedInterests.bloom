@@ -1,7 +1,4 @@
-// Interests (`pages/interests.bloom`) and its topic grid (`components/interests/TopicPicker.tsx`): a chip FOLLOWS a topic in the
-// user-owned follow graph every Oxy app shares (`/v2/follows`, kind `oxy.topic`), so a topic picked here is picked everywhere.
-// The catalogue is Mention's (`/topics`, which proxies Oxy's); the follow state is Oxy services' one store of follow targets
-// (`OxyFollowTargets`), seeded once from what the viewer follows.
+// Account-scoped topic choices shared with Welcome.
 
 import Core
 import Home
@@ -10,7 +7,6 @@ import Session
 import SettingsAPI
 import SettingsDialog
 import Illustrations
-import OxyFollow
 
 /// The topic grid (`TopicPicker`): with no query the curated categories, else the catalogue's matches; beside the curated grid,
 /// what the catalogue has learned is related to the topics already chosen. A failed load says so with a retry, never an empty
@@ -22,18 +18,12 @@ import OxyFollow
 struct TopicPicker: View {
   let query: String
   private let session = MentionSession.shared
-  private let targets = OxyFollowTargets.shared
+  private let choices = TopicChoices.shared
+  @Environment(\.locale) private var locale
 
   @State private var topics: [PickerTopic] = []
   /// The catalogue's read: `loading`, `failed` or `ready`.
   @State private var phase: String = "loading"
-  /// What the viewer follows of topics, by follow URI (`useFollowedTopics().byUri`), and whether the sweep landed (`isReady`).
-  @State private var followed: [String: FollowedTopicRecord] = [:]
-  @State private var followsReady: Bool = false
-  /// Follow targets resolved on a press, by slug (`useTopicFollowTarget`).
-  @State private var resolved: [String: String] = [:]
-  /// Topics whose follow target Oxy refused: the grid says why they are inert.
-  @State private var unavailable: Set<String> = Set()
   @State private var related: [PickerTopic] = []
 
   func trimmed() -> String { query.trimmingStart().trimmingEnd() }
@@ -44,65 +34,26 @@ struct TopicPicker: View {
     phase = "loading"
     let request = topicCatalogueRequest(query)
     do {
-      let response = try await session.client(language: "").send(request.method, request.path, query: request.query)
-      topics = pickerTopicsFrom(try response.json())
+      let response = try await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier))
+      let found = pickerTopicsFrom(try response.json())
+      topics = trimmed().isEmpty ? pickerChoices(found) : found
       phase = "ready"
     } catch {
       if !isCancelled(error) { phase = "failed" }
     }
   }
 
-  /// The paged sweep of `GET /v2/me/follows?kind=oxy.topic`, each status handed to the follow store as its seed.
-  func sweep() async {
-    followsReady = false
-    if !session.signedIn { return }
-    var byUri: [String: FollowedTopicRecord] = [:]
-    var cursor: String? = none
-    do {
-      for _ in 0..<TOPIC_FOLLOW_MAX_PAGES {
-        let request = topicFollowsRequest(cursor)
-        let response = try await session.oxyClient(language: "").send(request.method, request.path, query: request.query)
-        let page = followedTopicsPageFrom(try response.json())
-        for record in page.records { byUri[record.uri] = record }
-        cursor = page.nextCursor
-        if cursor == none { break }
-      }
-    } catch { return }
-    var seeds: [String: FollowStatus] = [:]
-    for (_, record) in byUri {
-      seeds[record.targetId] = FollowStatus(
-        relationshipId: record.relationshipId,
-        globalState: record.globalState,
-        applicationMode: record.applicationMode,
-        effectiveState: record.effectiveState,
-        expiresAt: record.expiresAt,
-      )
-    }
-    targets.seed(session.account, seeds)
-    followed = byUri
-    followsReady = true
-  }
-
-  /// The chosen topics asked for related ones (a handful of them), never while searching.
-  func chosenSlugs() -> [String] {
-    var slugs: [String] = []
-    for (uri, _) in followed {
-      if let slug = topicSlugFromFollowUri(uri) { slugs.append(slug) }
-    }
-    return Array(slugs.sorted().prefix(TOPIC_RELATED_SEEDS))
-  }
-
   func loadRelated() async {
-    if !trimmed().isEmpty || !followsReady {
+    if !trimmed().isEmpty || !choices.ready {
       related = []
       return
     }
-    let chosen = chosenSlugs()
+    let chosen = Array(choices.chosen.reversed().filter { $0 != FRIENDS_AND_FAMILY }.prefix(TOPIC_RELATED_SEEDS))
     var answers: [[RelatedPickerTopic]] = []
     for slug in chosen {
       let request = topicRelatedRequest(slug)
       // A topic nothing is learned about yet, or an Oxy that is down, only means no extra chips.
-      if let response = try? await session.client(language: "").send(request.method, request.path, query: request.query) {
+      if let response = try? await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier)) {
         if let body = try? response.json() { answers.append(relatedTopicsFrom(body)) }
       }
     }
@@ -111,69 +62,22 @@ struct TopicPicker: View {
     related = mergeRelatedTopics(answers, exclude: exclude, limit: TOPIC_RELATED_CHIPS)
   }
 
-  func targetId(_ topic: PickerTopic) -> String? {
-    followed[topicFollowUri(topic.slug)]?.targetId ?? resolved[topic.slug]
-  }
-
-  /// A press: the target resolved if it is not known yet, then what the press means (`resolveFollowPrimaryAction`): follow; a
-  /// follow switched off in Mention is shown here again, never unfollowed everywhere; else unfollow.
-  func press(_ topic: PickerTopic) {
-    Task {
-      var id = targetId(topic)
-      if id == none {
-        let request = topicFollowTargetRequest(topic.slug)
-        do {
-          let response = try await session.oxyClient(language: "").send(request.method, request.path)
-          id = topicFollowTargetFrom(try response.json())
-        } catch {}
-        guard let fresh = id else {
-          var refused = unavailable
-          refused.insert(topic.slug)
-          unavailable = refused
-          return
-        }
-        var known = resolved
-        known[topic.slug] = fresh
-        resolved = known
-        // The sweep landed without it: not followed.
-        targets.seed(session.account, [fresh: UNKNOWN_FOLLOW_STATUS])
-      }
-      guard let target = id else { return }
-      let status = targets.status(session.account, target) ?? UNKNOWN_FOLLOW_STATUS
-      switch resolveFollowPrimaryAction(following: isFollowedGlobally(status), applicationMode: status.applicationMode) {
-      case "enable-here":
-        let _ = await targets.setMode(session.account, target, "inherit")
-      case "unfollow":
-        let _ = await targets.unfollow(session.account, target)
-      default:
-        let _ = await targets.follow(session.account, target)
-      }
-    }
-  }
-
   func chip(_ topic: PickerTopic) -> View {
-    let id = targetId(topic)
-    let status = id.flatMap { targets.status(session.account, $0) } ?? UNKNOWN_FOLLOW_STATUS
-    let following = isFollowedGlobally(status)
-    let offHere = following && status.applicationMode == "disabled"
-    let busy = id.map { targets.pending[$0] == true } ?? false
+    let following = choices.chosen.contains(topic.slug)
+    let busy = choices.pending[topic.slug] == true
     let label = topic.label
-    let name = offHere ? String(
-      localized: "settings.interests.chipOffHere",
-      args: ["topic": label],
-      defaultValue: "Show {{topic}} in Mention again",
-    ) : (following ? String(
+    let name = following ? String(
       localized: "settings.interests.chipUnfollow",
       args: ["topic": label],
       defaultValue: "Unfollow {{topic}}",
-    ) : String(localized: "settings.interests.chipFollow", args: ["topic": label], defaultValue: "Follow {{topic}}"))
+    ) : String(localized: "settings.interests.chipFollow", args: ["topic": label], defaultValue: "Follow {{topic}}")
     return Button(label)
     .size(.compact)
-    .style(following && !offHere ? .solid : .subtle)
+    .style(following ? .solid : .subtle)
     .tint(.neutral)
-    .disabled(!followsReady || busy || unavailable.contains(topic.slug))
+    .disabled(!choices.ready || busy)
     .label(name)
-    .onPress { press(topic) }
+    .onPress { choices.toggle(topic.slug) }
     .id(topic.slug)
   }
 
@@ -208,14 +112,15 @@ struct TopicPicker: View {
         ),
       ) {
         VStack(alignment: .leading, spacing: .none) {
-          if !unavailable.isEmpty {
+          if choices.failed {
+            Button(String.common(.retry)).style(.subtle).onPress { await choices.load() }
             Text(String(localized: "settings.interests.followUnavailable"))
             .foregroundStyle(.muted)
             .padding(.horizontal, .lg)
             .padding(.top, .lg)
           }
           HStack(spacing: .sm) {
-            for topic in topics + related { chip(topic) }
+            for topic in visibleTopicChoices(topics + related, chosen: trimmed().isEmpty ? choices.chosen : []) { chip(topic) }
           }
           .wrap()
           .padding(.lg)
@@ -223,8 +128,8 @@ struct TopicPicker: View {
       }
     }
     .task(id: trimmed()) { await loadCatalogue() }
-    .task(id: session.accountId ?? "") { await sweep() }
-    .task(id: "\(trimmed())|\(followsReady)|\(topics.count)") { await loadRelated() }
+    .task(id: session.accountId ?? "") { await choices.load() }
+    .task(id: "\(trimmed())|\(choices.chosen.joined(separator: ","))|\(topics.count)") { await loadRelated() }
   }
 }
 

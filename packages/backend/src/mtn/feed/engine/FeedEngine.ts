@@ -61,10 +61,18 @@ import {
   recordRecommendationRejected,
 } from '../feedMetrics';
 import { recommendationExclusion } from '../recommendation/exclusions';
-import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommendation/policy';
+import { usesFriendEngagement } from '../definitions/socialInputs';
+import { orderByOriginal, originalId } from '../recommendation/originalVariety';
+import {
+  canVaryRecommendations,
+  isVariedPage,
+  screensRecommendations,
+  varietyUnitOf,
+} from '../recommendation/policy';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
+import { interestWeight } from '../recommendation/interests';
 import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
 import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
@@ -387,7 +395,7 @@ export class FeedEngine {
     }
 
     // Anonymous popular-first presets serve the engagement-sorted source
-    // directly. Media opts into primary ranking before this fallback. Note this
+    // directly. Home and Media rank their primary sources first. The fallback
     // returns the page in `items` with an EMPTY `slices` — see
     // `runPopularFallback`, because it makes a working feed look empty.
     if (
@@ -630,7 +638,14 @@ export class FeedEngine {
 
     // Consume a raw chronological window before filtering. Keep the overfetch
     // row for the next page, including when several timelines are merged.
-    const raw = Array.from(new Map(sourceResults.flat().map((post) => [post.id, post])).values());
+    // Keep the first position and the last copy, without allocating a flat array and a pair per row.
+    const byId = new Map<string, CandidatePost>();
+    for (const rows of sourceResults) {
+      for (const post of rows) byId.set(post.id, post);
+    }
+    const raw = Array.from(byId.values());
+    // One membership index per window for both screening and merging (up to 5,000 previous IDs).
+    const previouslyScanned = session ? new Set(session.scannedIds) : undefined;
     const poolNeedsTextMedia = this.needsTextMedia(definition.filters, ctx);
     const gateNeedsTextMedia = this.needsTextMedia(definition.discoveryFilters ?? [], ctx);
     // Independent reads over the same raw window: one wave of round trips.
@@ -660,7 +675,7 @@ export class FeedEngine {
         : new Set<string>(),
       screensRecommendations(definition)
         ? screenRecommendations(
-            this.screenableCandidates(enabledSources, sourceResults, session),
+            this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
             ctx,
             definition.id,
           )
@@ -708,8 +723,7 @@ export class FeedEngine {
         const applyGate = !isTrusted && hasGate;
         if (maxPool !== undefined && merged.size >= maxPool) break;
         const id = post?.id;
-        if (!id || numberIds.has(id) || merged.has(id) || session?.scannedIds.includes(id))
-          continue;
+        if (!id || numberIds.has(id) || merged.has(id) || previouslyScanned?.has(id)) continue;
         if (scannedIds && !scannedIds.has(id)) continue;
         if (definition.mode === 'ranked' && cursorExcluded.has(id)) continue;
         const gateView = gateViews.get(id) ?? post;
@@ -820,18 +834,20 @@ export class FeedEngine {
   private screenableCandidates(
     sources: ModuleRef[],
     results: CandidatePost[][],
-    session: RankedFeedSession | undefined,
+    previouslyScanned: ReadonlySet<string> | undefined,
   ): CandidatePost[] {
     const chosenLane = sources.map((ref) => {
       const source = this.registry.getSource(ref.module);
       return source?.trusted === true && source.recommendsUnchosen !== true;
     });
-    const skip = new Set(session?.scannedIds ?? []);
+    const chosen = new Set<string>();
     results.forEach((rows, index) => {
-      if (chosenLane[index]) for (const post of rows) skip.add(post.id);
+      if (chosenLane[index]) for (const post of rows) chosen.add(post.id);
     });
     return results.flatMap((rows, index) =>
-      chosenLane[index] ? [] : rows.filter((post) => !skip.has(post.id)),
+      chosenLane[index]
+        ? []
+        : rows.filter((post) => !previouslyScanned?.has(post.id) && !chosen.has(post.id)),
     );
   }
 
@@ -1024,7 +1040,12 @@ export class FeedEngine {
       definition.id === 'for_you' && state.phase === 'ranked'
         ? await gatherPromotionWeights(candidates, ctx)
         : new Map<string, RankedPromotion>();
-    candidates = this.orderForReader(candidates, preference, promotions);
+    candidates = this.orderForReader(
+      candidates,
+      preference,
+      promotions,
+      definition.id === 'for_you' ? interestWeight(ctx) : undefined,
+    );
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
     // The page is chosen from this order and the rest stays pending, so the mix
     // decides which orientations reach the page, not only where they sit on it.
@@ -1040,13 +1061,19 @@ export class FeedEngine {
       excludeFetched: excluded,
     });
     const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
+    // Rank whole slices so that a fetched reply parent never defines the original.
+    const vary = canVaryRecommendations(definition, ctx);
+    const chosen = vary ? viewerChoicePredicate(ctx) : undefined;
+    const byId = new Map(vary ? candidates.map((post) => [post.id, post] as const) : []);
+    const anchorOf = (slice: FeedPostSlice) => byId.get(sliceCursorAnchor(slice)?.id ?? '');
+    const ordered = chosen
+      ? orderByOriginal(slices, anchorOf, chosen, state.previousOriginalIds)
+      : slices;
     let selected: FeedPostSlice[];
     let collapsed: FeedPostSlice[] = [];
-    if (isVariedPage(definition, ctx, state.phase === 'popular')) {
-      const chosen = viewerChoicePredicate(ctx);
-      const byId = new Map(candidates.map((post) => [post.id, post]));
+    if (chosen && isVariedPage(definition, ctx, state.phase === 'popular')) {
       const varied = selectVaried(
-        slices,
+        ordered,
         (slice) => this.sliceVarietyUnit(slice, byId, chosen),
         limit,
       );
@@ -1055,13 +1082,19 @@ export class FeedEngine {
       collapsed = varied.duplicates;
     } else {
       selected = selectRankedPage(
-        slices,
+        ordered,
         sliceAuthorKey,
         sliceIsDiscovery,
         limit,
         exec.maxDiscoveryShare,
         maxConsecutive,
       );
+    }
+    if (vary) {
+      state.previousOriginalIds = selected.flatMap((slice) => {
+        const post = anchorOf(slice);
+        return post ? [originalId(post)] : [];
+      });
     }
     const selectedIds = new Set(
       selected.flatMap((slice) => slice.items.map((item) => item.post.id)),
@@ -1101,8 +1134,7 @@ export class FeedEngine {
         requestLanguages: ctx.requestLanguages,
       }),
     ]);
-    if (definition.id === 'for_you' || definition.id === 'friends_popular')
-      await attachSocialFeedContext(hydrated, ctx);
+    if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydrated, ctx);
     if (promotions.size)
       markRankedPromotions(
         FeedResponseBuilder.flattenSlicesToItems(hydrated),
@@ -1128,12 +1160,14 @@ export class FeedEngine {
     candidates: CandidatePost[],
     preference: ViewerPreference,
     promotions: ReadonlyMap<string, RankedPromotion>,
+    interest: (post: CandidatePost) => number = () => 1,
   ): CandidatePost[] {
     const ranks = new Map(
       candidates.map((post) => [
         post,
         (post.finalScore ?? 0) *
           preference.weight(post) *
+          interest(post) *
           promotionMultiplierFor(promotions, post.id),
       ]),
     );
@@ -1390,6 +1424,7 @@ export class FeedEngine {
       // Read with the pool (`gatherPool`); this is the same answer.
       const preference = await viewerPreferenceFor(definition, ctx);
       if (definition.id === 'for_you') promotions = await gatherPromotionWeights(pool, ctx);
+      const interest = definition.id === 'for_you' ? interestWeight(ctx) : () => 1;
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
         const weighed = applyQualityWeight(post);
@@ -1397,6 +1432,7 @@ export class FeedEngine {
           const watchBoost = 1 + (weighed._watchRelatedness ?? 0) / 2;
           weighed.finalScore *=
             preference.weight(weighed) *
+            interest(weighed) *
             watchBoost *
             promotionMultiplierFor(promotions, weighed.id);
         }
@@ -1544,8 +1580,7 @@ export class FeedEngine {
       requestLanguages: ctx.requestLanguages,
     });
 
-    if (definition.id === 'for_you' || definition.id === 'friends_popular')
-      await attachSocialFeedContext(hydratedSlices, ctx);
+    if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydratedSlices, ctx);
     if (promotions.size)
       markRankedPromotions(
         FeedResponseBuilder.flattenSlicesToItems(hydratedSlices),
@@ -1624,7 +1659,7 @@ export class FeedEngine {
     for (let batch = 0; batch < 5; batch += 1) {
       const result = await this.gatherPool(
         definition,
-        { ...ctx, cursor: scanCursor },
+        { ...ctx, chronological: true, cursor: scanCursor },
         exec,
         limit,
         measureOnly,
@@ -1776,7 +1811,7 @@ export class FeedEngine {
    * ON THIS PATH THE POSTS ARE IN `items`, AND `slices` IS DELIBERATELY EMPTY.
    * Thread slicing is a personalized presentation concern, so a flat popular
    * page skips it. The consequence is worth stating because it has cost real
-   * debugging time: a healthy anonymous `videos`/`for_you` page looks like
+   * debugging time: a healthy fallback page looks like
    * `{ slices: [], items: [5 posts], hasMore: true }`, so anything measuring
    * `slices.length` reads a working feed as an empty one — and every OTHER
    * descriptor (`explore`, `trending`) does populate `slices`, which makes the

@@ -1,3 +1,4 @@
+import { selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You + timeline source modules.
@@ -30,6 +31,7 @@ import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
 import {
   type CandidateUserBehavior,
   type GatherForYouCandidatesParams,
+  type PublicDiscoveryParams,
   gatherActivitySubscriptionsLane,
   gatherFollowingLane,
   gatherSubscribedListsLane,
@@ -86,13 +88,22 @@ export function buildFollowingVisibilitySql(
   return publicOnly.length === 0 ? followed : (or(followed, ...publicOnly) as SQL);
 }
 
+function publicDiscoveryParams(ctx: FeedEngineContext, cap?: number): PublicDiscoveryParams {
+  return {
+    rankingAsOf: ctx.rankingAsOf,
+    candidateLimit: ctx.paginationSession || ctx.chronological ? cap : undefined,
+    chronologicalCursor: ctx.chronological ? ctx.cursor : undefined,
+    viewerLanguages: ctx.viewerBaseLanguages,
+    seenPostIds: ctx.seenPostIds ?? [],
+  };
+}
+
 /** Translate the engine context into For You lane params (null when anonymous). */
 function forYouParams(ctx: FeedEngineContext, cap?: number): GatherForYouCandidatesParams | null {
   if (!ctx.currentUserId) return null;
   return {
     viewerId: ctx.currentUserId,
-    rankingAsOf: ctx.rankingAsOf,
-    candidateLimit: ctx.paginationSession ? cap : undefined,
+    ...publicDiscoveryParams(ctx, cap),
     followingIds: ctx.followingIds ?? [],
     activitySubscribedAuthorIds: eligibleActivitySubscriptionAuthors(
       ctx.activitySubscribedAuthorIds,
@@ -102,9 +113,8 @@ function forYouParams(ctx: FeedEngineContext, cap?: number): GatherForYouCandida
     subscribedListMemberIds: ctx.subscribedListMemberIds,
     followedCommunityIds: ctx.followedCommunityIds,
     userBehavior: ctx.userBehavior as CandidateUserBehavior | undefined,
+    selectedTopics: selectedTopics(ctx),
     viewerRegion: ctx.viewerRegion,
-    viewerLanguages: ctx.viewerBaseLanguages,
-    seenPostIds: ctx.seenPostIds ?? [],
     oxyClient: ctx.privacyOxyClient,
   };
 }
@@ -344,7 +354,7 @@ export const trendingSource: SourceModule = {
   id: 'trending',
   kind: 'source',
   userComposable: true,
-  gather: async (ctx, _params, cap) => runForYouLane(ctx, gatherTrendingLane, cap),
+  gather: async (ctx, _params, cap) => gatherTrendingLane(publicDiscoveryParams(ctx, cap)),
 };
 
 /** `globalDiscovery`: For You ranked lane — recent public SFW posts (serendipity). */
@@ -352,7 +362,7 @@ export const globalDiscoverySource: SourceModule = {
   id: 'globalDiscovery',
   kind: 'source',
   userComposable: true,
-  gather: async (ctx, _params, cap) => runForYouLane(ctx, gatherGlobalLane, cap),
+  gather: async (ctx, _params, cap) => gatherGlobalLane(publicDiscoveryParams(ctx, cap)),
 };
 
 /** Bell subscribers explicitly chose these authors; access remains public-only. */

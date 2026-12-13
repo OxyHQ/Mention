@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "Hangi üçüncü taraf oynatıcıların gömülü yüklenebileceğini seç."
     },
     "feed": {
+      "customize": "Akışımı kişiselleştir",
+      "customizeDescription": "Konu seç ve takip edecek kişileri keşfet.",
       "following": {
         "title": "Takip edilenler",
         "order": "Sıralama",
@@ -4163,7 +4165,9 @@
     "finish": "Bitti",
     "interests": {
       "title": "Nelerle ilgileniyorsun?",
-      "description": "Birkaç konu seç. Akışını şekillendirir ve her Oxy uygulamasında seninle olur."
+      "friends": "Arkadaşlar ve aile",
+      "friendsHint": "Sana özel akışında takip ettiğin kişilerin daha fazla gönderisini göreceksin.",
+      "description": "Başka konular ve kişiler keşfetmek için bir konu seç. Takip etmek için kişinin adına dokun."
     },
     "people": {
       "title": "Takip edecek kişiler bul",
@@ -4194,11 +4198,6 @@
     },
     "notNow": "Şimdi değil",
     "preview": "Önizleme",
-    "peek": {
-      "title": "Şimdilik akışın",
-      "empty": "Akışının şekillendiğini görmek için bir konu seç.",
-      "none": "Bu konularda henüz gönderi yok. Başka bir konu dene."
-    },
     "done": {
       "title": "Her şey hazır",
       "body": "Akışın hazır. İlgi alanlarını ve kimi takip ettiğini istediğin zaman değiştirebilirsin.",

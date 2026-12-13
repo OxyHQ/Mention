@@ -6,7 +6,7 @@
  * ./feedSafety}: the language rule was previously spread across a soft ranking
  * penalty (`languageMismatchPenalty`), a per-lane `arrayOverlaps` that read a
  * DIFFERENT input (the learned `preferredLanguages`), and a tuner that was never
- * fed — and the one surface nobody wired, `popularSource`, is the whole
+ * fed — and the one surface nobody wired, `popularSource`, was the whole
  * anonymous For You feed. Measured against production on 2026-09-05, that feed
  * was 48% `de` for a corpus that is 6.8% `de`: a 7x over-selection, because
  * engagement was the only axis the discovery lanes sorted on.

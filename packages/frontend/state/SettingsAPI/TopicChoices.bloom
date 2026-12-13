@@ -1,0 +1,149 @@
+import Core
+import Session
+import ViewerSettings
+import OxyFollow
+
+/// This interest describes the reader's graph. It has no public catalogue page.
+public let FRIENDS_AND_FAMILY = "friends-and-family"
+
+public func friendsTopic() -> PickerTopic {
+  PickerTopic(slug: FRIENDS_AND_FAMILY, displayName: String(localized: "welcome.interests.friends", defaultValue: "Friends and family"))
+}
+
+public func pickerChoices(_ catalogue: [PickerTopic]) -> [PickerTopic] {
+  [friendsTopic()] + catalogue.filter { $0.slug != FRIENDS_AND_FAMILY }
+}
+
+/// Preserve an active choice across navigation even when it came from an older group of suggestions.
+public func visibleTopicChoices(_ topics: [PickerTopic], chosen: [String]) -> [PickerTopic] {
+  var shown = topics
+  for slug in chosen {
+    if !shown.contains(where: { $0.slug == slug }) {
+      shown.append(slug == FRIENDS_AND_FAMILY ? friendsTopic() : PickerTopic(slug: slug))
+    }
+  }
+  return shown
+}
+
+public func interestChange(_ slug: String, enabled: Bool) -> JSONValue {
+  jsonObject(["slug": String.encode(slug), "enabled": Bool.encode(enabled)])
+}
+
+/// Welcome and Settings share the same selection, pending writes and Oxy follow targets.
+@MainActor
+@Observable
+public final class TopicChoices {
+  static let scoped = AccountScoped { _ in TopicChoices() }
+  public static var shared: TopicChoices { TopicChoices.scoped.current }
+
+  public private(set) var chosen: [String] = []
+  public private(set) var pending: [String: Bool] = [:]
+  public private(set) var ready = false
+  public private(set) var failed = false
+  private var revision = 0
+  private var ids: [String: String] = [:]
+  private let targets = OxyFollowTargets.shared
+  private let session = MentionSession.shared
+
+  public func load() async {
+    guard let viewer = session.accountId else { return }
+    if !pending.isEmpty { return }
+    let before = revision
+    failed = false
+    var held: [String: String] = [:]
+    var seeds: [String: FollowStatus] = [:]
+    var selected: [String] = []
+    var cursor: String? = none
+    let client = session.oxyClient(language: "")
+    let settings = ViewerSettings.shared
+    await settings.load()
+    do {
+      for _ in 0..<TOPIC_FOLLOW_MAX_PAGES {
+        let request = topicFollowsRequest(cursor)
+        let response = try await client.send(request.method, request.path, query: request.query)
+        let page = followedTopicsPageFrom(try response.json())
+        for record in page.records {
+          guard let slug = topicSlugFromFollowUri(record.uri), slug != FRIENDS_AND_FAMILY else { continue }
+          held[slug] = record.targetId
+          seeds[record.targetId] = FollowStatus(
+            relationshipId: record.relationshipId,
+            globalState: record.globalState,
+            applicationMode: record.applicationMode,
+            effectiveState: record.effectiveState,
+            expiresAt: record.expiresAt,
+          )
+          if record.effectiveState == "following" { selected.append(slug) }
+        }
+        cursor = page.nextCursor
+        if cursor == none { break }
+      }
+    } catch {
+      if !isCancelled(error) { failed = true }
+      return
+    }
+    if viewer != session.accountId || revision != before || !pending.isEmpty { return }
+    targets.seed(session.account, seeds)
+    ids = held
+    let tags = settings.section("interests")["tags"]?.array ?? []
+    if tags.contains(where: { $0.string == FRIENDS_AND_FAMILY }) { selected.append(FRIENDS_AND_FAMILY) }
+    chosen = selected
+    ready = true
+  }
+
+  func setChosen(_ slug: String, _ enabled: Bool) {
+    chosen = chosen.filter { $0 != slug }
+    if enabled { chosen = chosen + [slug] }
+  }
+
+  func changeFollow(_ slug: String, _ enabled: Bool) async -> Bool {
+    if slug == FRIENDS_AND_FAMILY { return true }
+    let account = session.account
+    if ids[slug] == none {
+      let request = topicFollowTargetRequest(slug)
+      guard let response = try? await session.oxyClient(language: "").send(request.method, request.path),
+            let body = try? response.json(), let id = topicFollowTargetFrom(body) else { return false }
+      ids[slug] = id
+      targets.seed(account, [id: UNKNOWN_FOLLOW_STATUS])
+    }
+    guard let id = ids[slug] else { return false }
+    if !enabled { return await targets.unfollow(account, id) }
+    if targets.status(account, id)?.applicationMode == "disabled" { return await targets.setMode(account, id, "inherit") }
+    return await targets.follow(account, id)
+  }
+
+  public func toggle(_ slug: String, onSaved: () -> Void = {}) {
+    guard ready, pending[slug] != true, let viewer = session.accountId else { return }
+    let enabled = !chosen.contains(slug)
+    let client = session.client(language: "")
+    let settings = ViewerSettings.shared
+    revision += 1
+    pending[slug] = true
+    setChosen(slug, enabled)
+    Task {
+      if viewer != session.accountId {
+        setChosen(slug, !enabled)
+        pending.removeValue(forKey: slug)
+        return
+      }
+      let ok = await changeFollow(slug, enabled)
+      if !ok {
+        setChosen(slug, !enabled)
+        toast.error(String(localized: "settings.interests.followUnavailable"))
+      } else {
+        do {
+          _ = try await client.send(.put, "/profile/settings/interests", json: interestChange(slug, enabled: enabled))
+          if viewer == session.accountId {
+            var tags = (settings.section("interests")["tags"]?.array ?? []).compactMap { $0.string }.filter { $0 != slug }
+            if enabled { tags.append(slug) }
+            settings.paint("interests", ["tags": Array.encode(tags, { String.encode($0) })])
+            onSaved()
+          }
+        } catch {
+          if slug == FRIENDS_AND_FAMILY { setChosen(slug, !enabled) }
+          toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
+        }
+      }
+      pending.removeValue(forKey: slug)
+    }
+  }
+}

@@ -649,6 +649,7 @@ describe('RecommendationService content-affinity boosts', () => {
 
     expect(mocks.getContentCandidates).toHaveBeenCalledWith('self_1', {
       oxyClient: scopedOxyClient,
+      privacy: { viewerId: 'self_1', excludedIds: ['self_1'] },
     });
     const opts = mocks.rank.mock.calls[0][0];
     expect(Array.isArray(opts.boosts)).toBe(true);
@@ -743,4 +744,23 @@ describe('buildBoostsFromCandidates', () => {
       expect(b.weight).toBeGreaterThanOrEqual(1);
     }
   });
+});
+
+it('topic suggestions never pad with unrelated popular profiles', async () => {
+  const service = makeService();
+  const input = { viewerId: 'viewer', topic: 'science', limit: 3 };
+  expect((await service.getRecommendations(input)).recommendations).toEqual([]);
+  expect(mocks.rank).not.toHaveBeenCalled();
+  mocks.getContentCandidates.mockResolvedValue([
+    { userId: 'match', weight: 1, reasons: ['topic'] },
+  ]);
+  mocks.rank.mockResolvedValue({ profiles: [{ id: 'other' }, { id: 'match' }], rawCount: 2 });
+  expect((await service.getRecommendations(input)).recommendations).toEqual([{ id: 'match' }]);
+  expect(mocks.getContentCandidates).toHaveBeenCalledWith(
+    'viewer',
+    expect.objectContaining({
+      topic: 'science',
+      privacy: { viewerId: 'viewer', excludedIds: ['viewer'] },
+    }),
+  );
 });

@@ -19,6 +19,7 @@ import { loadCustomFeedDefinition } from './customFeedDefinition';
 import { loadTopicStatDefinition } from './topicStatDefinition';
 import {
   forYouDefinition,
+  publicForYouDefinition,
   followingDefinition,
   rankedFollowingDefinition,
   directFollowingDefinition,
@@ -108,7 +109,7 @@ async function resolveStandardDefinition(
 
   switch (source) {
     case 'for_you':
-      return forYouDefinition;
+      return ctx?.currentUserId ? forYouDefinition : publicForYouDefinition;
     case 'following':
       return ctx?.followingSort === 'relevance' ? rankedFollowingDefinition : followingDefinition;
     case 'following_direct':

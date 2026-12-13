@@ -83,7 +83,8 @@ vi.mock('../../utils/oxyHelpers', () => ({
   createScopedOxyClient: () => oxyGraphClient,
 }));
 
-import { forYouUsesSocialProof } from '../../mtn/feed/definitions/presets';
+import { socialInputs } from '../../mtn/feed/definitions/socialInputs';
+import { forYouDefinition } from '../../mtn/feed/definitions/presets';
 import { mtnFeedController } from '../../mtn/controllers/feed.controller';
 
 /** Restored on teardown: the flag is process-global and workers are reused. */
@@ -149,7 +150,7 @@ function makeRes() {
 describe('For You feed — federated follow-graph statement budget', () => {
   it('reads federated_follows twice: one shared outbound, one inbound', async () => {
     // The duplication only existed because For You resolves mutuals at all.
-    expect(forYouUsesSocialProof()).toBe(true);
+    expect(socialInputs(forYouDefinition).readMutuals).toBe(true);
 
     const req = {
       accessToken: 'test-viewer-session',

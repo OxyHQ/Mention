@@ -1054,22 +1054,9 @@ export const exploreSource: SourceModule = {
 };
 
 /**
- * `popular`: For You anonymous + never-blank fallback — engagement-sorted recent
- * public thread-root posts, SFW for safe-for-work viewers.
- *
- * This is the WHOLE feed for an anonymous For You viewer (`FeedEngine.run` serves
- * it directly when there is no `currentUserId`) and the never-blank tail for an
- * authenticated one, so it answers to the same editorial rule as the ranked lanes:
- * roots only. It stated that rule by omission — it hand-built its match and simply
- * never asked the question — which is why a signed-out reader of For You saw a
- * pool that was 47.1% replies while the ranked path did not. It now reads the same
- * stored `is_reply` column the `explore` source above it does, so the two
- * discovery surfaces in this file cannot drift on what a reply is.
- *
- * The SAME argument applies to language, and it is why the reader-language
- * predicate is applied here too: this source hand-built its match and never asked
- * that question either. It is also the SOURCE (not just the fallback) behind the
- * `trending` preset, so both surfaces are covered by the one predicate.
+ * Trending's primary source and the wider fallback for both Home profiles.
+ * Both require public, readable roots. The fallback runs outside the regular
+ * gather path for stateless pages, so the query enforces those constraints.
  */
 export const popularSource: SourceModule = {
   pagination: 'popular',

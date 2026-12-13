@@ -6,6 +6,7 @@
 import Core
 import Home
 import Post
+import Routes
 import Session
 import SettingsAPI
 import SettingsDialog
@@ -41,6 +42,11 @@ struct FeedRankingSlider: View {
       if !detail.isEmpty { Text(detail).font(.xs).leading("16px").foregroundStyle(.muted) }
     }
   }
+}
+
+/// Keep the same screen and account choices as Welcome, with just the feed steps.
+public func customizeFeedRoute() -> Route {
+  Route.welcomeRoute(next: none, preview: none, mode: "feed")
 }
 
 /// Feed (`pages/feed.bloom`, `hooks/useFeedSettings.ts`): Following's order, the presets, diversity, recency, quality and Reset.
@@ -109,6 +115,20 @@ public struct FeedSettingsPage: View {
           VStack(spacing: .lg) {
             if saving > 0 { Loading().style(.inline).size(.sm) }
             VStack(spacing: .lg) {
+              GroupedSection {
+                let customize = String(localized: "settings.feed.customize", defaultValue: "Customize my feed")
+                GroupedSectionItem(customize)
+                .wrapControl()
+                .description(String(localized: "settings.feed.customizeDescription", defaultValue: "Choose topics and find people to follow."))
+                .trailing(
+                  Button(String(localized: "common.open", defaultValue: "Open"))
+                    .size(.compact)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .label(customize)
+                    .onPress { mentionSettings.close(then: { push(customizeFeedRoute()) }) },
+                )
+              }
               SettingsSection(String(localized: "settings.feed.following.title")) {
                 GroupedSection {
                   GroupedSectionItem(String(localized: "settings.feed.following.order"))

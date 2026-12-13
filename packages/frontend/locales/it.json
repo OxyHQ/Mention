@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Scegli quali player di terze parti possono caricarsi in linea."
     },
     "feed": {
+      "customize": "Personalizza il mio feed",
+      "customizeDescription": "Scegli argomenti e scopri chi seguire.",
       "following": {
         "title": "Seguiti",
         "order": "Ordine",
@@ -4213,7 +4215,9 @@
     "finish": "Fatto",
     "interests": {
       "title": "Cosa ti interessa?",
-      "description": "Scegli qualche argomento. Danno forma al tuo feed e ti seguono in tutte le app Oxy."
+      "friends": "Amici e famiglia",
+      "friendsHint": "In «Per te» vedrai più post delle persone che segui.",
+      "description": "Scegli un argomento per scoprire altri temi e persone. Tocca un nome per seguire quella persona."
     },
     "people": {
       "title": "Trova persone da seguire",
@@ -4246,11 +4250,6 @@
     },
     "notNow": "Non ora",
     "preview": "Anteprima",
-    "peek": {
-      "title": "Il tuo feed, per ora",
-      "empty": "Scegli un argomento per vedere il tuo feed prendere forma.",
-      "none": "Ancora nessun post su questi argomenti. Provane un altro."
-    },
     "done": {
       "title": "Tutto pronto",
       "body": "Il tuo feed è pronto. Puoi cambiare i tuoi interessi e chi segui in qualsiasi momento.",

@@ -7,17 +7,13 @@
 
 import Illustrations
 import MentionTypes
+import Post
 import Session
 
-/// The skeleton row's measures (`FeedSkeleton`): the avatar (`POST_ITEM_SPACING.AVATAR_SIZE`), a line's
-/// height, an action dot.
-let FEED_SKELETON_AVATAR = 40.0
-let FEED_SKELETON_LINE = 14.0
-let FEED_SKELETON_DOT = 18.0
+/// Keep the post avatar and insets in sync with PostItem, with lighter lines for the text and actions.
+let FEED_SKELETON_LINE = 12.0
+let FEED_SKELETON_DOT = 16.0
 
-/// The post row's skeleton, as `FeedSkeleton` draws it (`px-3 py-3 gap-3`, the avatar's 40, three lines,
-/// four action dots), `count` times: `components/loading/ContentSkeleton.tsx`. Bloom owns the animation
-/// and the announcement.
 public struct FeedSkeleton: View {
   var count: Int = 5
 
@@ -36,7 +32,7 @@ struct FeedSkeletonRow: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: .md) {
-      Skeleton("circle").frame(width: FEED_SKELETON_AVATAR, height: FEED_SKELETON_AVATAR)
+      Skeleton("circle").frame(width: POST_AVATAR_SIZE, height: POST_AVATAR_SIZE)
       VStack(alignment: .leading, spacing: .sm) {
         Skeleton("box").frame(width: "48%", height: FEED_SKELETON_LINE).corner(.xsPlus)
         Skeleton("box").frame(width: "94%", height: FEED_SKELETON_LINE).corner(.xsPlus)
@@ -52,8 +48,8 @@ struct FeedSkeletonRow: View {
       .flex("1")
     }
     .frame(width: .full)
-    .padding(.horizontal, .md)
-    .padding(.vertical, .md)
+    .padding(.horizontal, POST_HPAD)
+    .padding(.vertical, POST_VPAD)
     .border(.border, .thin, .bottom)
   }
 }

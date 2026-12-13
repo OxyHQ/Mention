@@ -666,6 +666,44 @@ describe('the behavior-derived signals', () => {
     expect(ours(result)[0].reasons).toEqual(['topic']);
   });
 
+  it('reuses exclusions only for the viewer who owns the current request', async () => {
+    const author = id('hidden-in-this-request');
+    const topic = id('biology');
+    const postClassification = { topics: [topic] };
+    await createPost(author, { postClassification, createdAt: new Date() });
+    await createPost(author, { postClassification, createdAt: new Date(Date.now() - 86400000) });
+    const privacy = { viewerId: VIEWER, excludedIds: [author] };
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic, privacy }))).toEqual([]);
+    expect(mocks.loadPrivacyState).not.toHaveBeenCalled();
+    const other = { ...privacy, viewerId: id('another-viewer') };
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic, privacy: other }))).toEqual([
+      author,
+    ]);
+    expect(mocks.loadPrivacyState).toHaveBeenCalledTimes(1);
+  });
+
+  it('topic chips require multiple days of public evidence and respect hidden subjects', async () => {
+    const topic = id('astronomy');
+    const postClassification = { topics: [topic, id('science')] };
+    const today = new Date();
+    await createPosts([id('recurring'), id('burst'), id('burst')], {
+      postClassification,
+      createdAt: today,
+    });
+    await createPost(id('recurring'), {
+      postClassification,
+      createdAt: new Date(today.getTime() - 86400000),
+    });
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic }))).toEqual([
+      id('recurring'),
+    ]);
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic: id('science') }))).toEqual([
+      id('recurring'),
+    ]);
+    await seedBehavior(behavior({ hiddenTopics: [topic] }));
+    expect(await service.getContentCandidates(VIEWER, { topic })).toEqual([]);
+  });
+
   it('strips hidden topics from the topic-affinity input', async () => {
     // `crypto` is the STRONGEST preference and also hidden: "more of what you
     // told us to stop showing you" must never come back as a recommendation.

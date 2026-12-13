@@ -23,6 +23,7 @@ import { buildSettingsResponseForViewer } from '../utils/userSettings';
 import {
   UnknownSettingsPathError,
   completeWelcome,
+  setInterestTag,
   ensureUserSettings,
   loadUserSettings,
   updateUserSettings,
@@ -95,6 +96,21 @@ router.get('/settings/me', async (req: AuthRequest, res: Response) => {
     });
     return sendErrorResponse(res, 500, 'Internal Server Error', 'Failed to fetch settings');
   }
+});
+
+// Account-local ranking input. Oxy remains authoritative for catalogue follows.
+router.put('/settings/interests', async (req: AuthRequest, res: Response) => {
+  const { slug, enabled } = req.body ?? {};
+  if (
+    typeof slug !== 'string' ||
+    !slug.trim() ||
+    slug.length > 128 ||
+    typeof enabled !== 'boolean'
+  ) {
+    return sendErrorResponse(res, 400, 'Bad Request', 'Expected a topic slug and enabled flag');
+  }
+  await setInterestTag(getAuthenticatedUserId(req), slug.trim().toLowerCase(), enabled);
+  return sendSuccessResponse(res, 200, { enabled });
 });
 
 /**

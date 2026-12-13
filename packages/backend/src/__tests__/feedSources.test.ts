@@ -59,6 +59,7 @@ import type { PostRecord, PostRecordInput } from '../db/posts/postRecord';
 import {
   followingSource,
   globalDiscoverySource,
+  trendingSource,
   topicSource,
 } from '../mtn/feed/engine/sources/forYouSources';
 import { videosSource } from '../mtn/feed/engine/sources/discoverySources';
@@ -366,6 +367,31 @@ describe('the topic source', () => {
     ).toEqual([oldest.id]);
     expect(await topicSource.gather({}, { slug: 'feedsrc-absent-topic' }, 2)).toEqual([]);
   });
+});
+
+describe('public discovery modules', () => {
+  for (const source of [globalDiscoverySource, trendingSource]) {
+    it(`${source.id} works without a viewer and enforces language, visibility, safety and seen IDs`, async () => {
+      const language = 'feedsrc-es';
+      const postClassification = { languages: [language] };
+      const visible = await create({ postClassification });
+      const seen = await create({ postClassification });
+      await create({ postClassification, visibility: PostVisibility.FOLLOWERS_ONLY });
+      await create({ postClassification, metadata: { isSensitive: true } });
+      await create({ postClassification: { languages: ['feedsrc-en'] } });
+      const result = await source.gather(
+        {
+          viewerBaseLanguages: [language],
+          seenPostIds: [seen.id],
+          paginationSession: true,
+          rankingAsOf: HORIZON + 1000,
+        },
+        {},
+        20,
+      );
+      expect(suiteIdsOf(result)).toEqual([visible.id]);
+    });
+  }
 });
 
 describe('the global discovery source', () => {

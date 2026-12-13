@@ -504,7 +504,7 @@ function deriveCategory(term: string, excerpts: readonly string[]): TrendCategor
   // on-topic token available — a trend on `esports` should not be categorised
   // from the prose around it — and it is evidence about the subject rather than
   // about whatever else its posts happened to mention.
-  // Canonicalized first, exactly as ingest does. `HASHTAG_TOPIC_MAP` keys on
+  // Canonicalized first, exactly as ingest does. The topic lookup uses
   // canonical slugs alone, so the raw term matched only when it already WAS one
   // — and those are refused as candidates now, which left this branch
   // unreachable. Through the alias it answers for `climate`, `spotify` and

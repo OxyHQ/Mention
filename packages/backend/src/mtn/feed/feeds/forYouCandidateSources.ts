@@ -81,7 +81,7 @@ import {
   type EngagementRankWindow,
   selectPostsByEngagementRank,
 } from '../../../db/posts/engagementRankScan';
-import { chronoOrderBy } from '../CursorBuilder';
+import { chronoCursorSql, chronoOrderBy } from '../CursorBuilder';
 import type { CandidatePost as EngineCandidatePost } from '../engine/types';
 import type { OxyClient } from '../../../utils/privacyHelpers';
 
@@ -108,6 +108,7 @@ export interface GatherForYouCandidatesParams {
   followedCommunityIds?: string[];
   /** Viewer behavior document, or undefined when the viewer has none yet. */
   userBehavior?: CandidateUserBehavior;
+  selectedTopics?: readonly string[];
   /**
    * The viewer's DOMINANT learned coarse region, resolved by the controller.
    * Drives the REGION discovery source. Best-effort and usually `undefined`
@@ -130,6 +131,13 @@ export interface GatherForYouCandidatesParams {
   /** Injectable for testing; defaults to the shared singleton. */
   contentAffinityService?: Pick<ContentAffinityService, 'getContentCandidates'>;
 }
+
+// Public discovery also powers anonymous home and public custom feeds. Keep
+// its inputs independent of viewer identity and relationship data.
+export type PublicDiscoveryParams = Pick<
+  GatherForYouCandidatesParams,
+  'candidateLimit' | 'rankingAsOf' | 'viewerLanguages' | 'seenPostIds'
+> & { chronologicalCursor?: string };
 
 /** Candidate post — same shape the feed engine sources return. */
 export type CandidatePost = EngineCandidatePost;
@@ -216,7 +224,7 @@ function baseWindow(since: Date, asOf?: number): EngagementRankWindow {
  * covers every source uniformly (including following and affinity, which have no
  * query-level safety filter at all) and operates on an already-bounded pool.
  */
-function withDiscoveryGuards(conditions: SQL[], params: GatherForYouCandidatesParams): SQL[] {
+function withDiscoveryGuards(conditions: SQL[], params: PublicDiscoveryParams): SQL[] {
   return withViewerLanguage([...conditions, sensitiveExcludeSql()], params.viewerLanguages);
 }
 
@@ -391,8 +399,12 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
     .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
   const names = [
-    ...new Set(entries.map((t) => normalizeTopicAffinityName(t.topic)).filter(Boolean)),
-  ];
+    ...new Set(
+      [...(params.selectedTopics ?? []), ...entries.map((t) => t.topic)]
+        .map(normalizeTopicAffinityName)
+        .filter(Boolean),
+    ),
+  ].slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
   const ids = [
     ...new Set(
       entries.map((t) => (t.topicId ? String(t.topicId) : '')).filter((id) => id.length > 0),
@@ -650,9 +662,7 @@ export async function gatherRegionLane(
  * which the federated boost subset is dampened, so a burst of remote Announces
  * no longer fakes a trending post.
  */
-export async function gatherTrendingLane(
-  params: GatherForYouCandidatesParams,
-): Promise<CandidatePost[]> {
+export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise<CandidatePost[]> {
   const cfg = MtnConfig.feed.candidateSources;
   try {
     // The roots-only rule is in `buildBaseConditions` now, so this lane no longer
@@ -663,6 +673,7 @@ export async function gatherTrendingLane(
       lane: 'trending',
       where: and(
         ...buildBaseConditionsOutsideScan(params.seenPostIds),
+        await chronoCursorSql(params.chronologicalCursor),
         sensitiveExcludeSql(),
       ) as SQL,
       window: baseWindow(
@@ -685,19 +696,17 @@ export async function gatherTrendingLane(
 }
 
 /** GLOBAL (DISCOVERY): recent public, small cap, sensitive excluded (SFW). */
-export async function gatherGlobalLane(
-  params: GatherForYouCandidatesParams,
-): Promise<CandidatePost[]> {
+export async function gatherGlobalLane(params: PublicDiscoveryParams): Promise<CandidatePost[]> {
+  const conditions = buildBaseConditions(
+    params.seenPostIds,
+    recencyStart(params.rankingAsOf),
+    params.candidateLimit === undefined ? undefined : params.rankingAsOf,
+  );
+  const boundary = await chronoCursorSql(params.chronologicalCursor);
+  if (boundary) conditions.push(boundary);
   return runSource(
     'global',
-    withDiscoveryGuards(
-      buildBaseConditions(
-        params.seenPostIds,
-        recencyStart(params.rankingAsOf),
-        params.candidateLimit === undefined ? undefined : params.rankingAsOf,
-      ),
-      params,
-    ),
+    withDiscoveryGuards(conditions, params),
     params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.global,
     params.candidateLimit !== undefined,
   );

@@ -24,6 +24,18 @@ export function screensRecommendations(definition: FeedDefinition): boolean {
   );
 }
 
+/** Shared eligibility for both session-wide and per-page variety. */
+export function canVaryRecommendations(
+  definition: FeedDefinition,
+  ctx: FeedEngineContext,
+): boolean {
+  return (
+    screensRecommendations(definition) &&
+    MtnConfig.feed.recommendationQuality.pageVariety.enabled &&
+    !isViewerChoiceUnknown(ctx)
+  );
+}
+
 /**
  * Whether this page is a page of strangers that variety applies to: any page for
  * a signed-out reader, a popular-fallback page, and every page of a surface that
@@ -34,9 +46,7 @@ export function isVariedPage(
   ctx: FeedEngineContext,
   popularPage: boolean,
 ): boolean {
-  if (!screensRecommendations(definition)) return false;
-  if (!MtnConfig.feed.recommendationQuality.pageVariety.enabled) return false;
-  if (isViewerChoiceUnknown(ctx)) return false;
+  if (!canVaryRecommendations(definition, ctx)) return false;
   return (
     popularPage ||
     !ctx.currentUserId ||

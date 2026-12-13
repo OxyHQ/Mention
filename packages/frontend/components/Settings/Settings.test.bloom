@@ -1,5 +1,6 @@
 import Core
 import Settings
+import Routes
 import SettingsDialog
 
 test("settings: the list's order is declared once, the account first and the shop with the profile") {
@@ -41,4 +42,14 @@ test("settings: the web's dialog opens on the account, and every listed page has
   let groups = settingsPageGroups()
   #expect(firstSettingsPage(groups) == "account")
   for group in groups { for page in group.pages { #expect(settingsPageTitle(page.id) != none) } }
+}
+
+test("feed settings opens the real topic and people picker") {
+  guard case let .welcomeRoute(next, preview, mode) = customizeFeedRoute() else {
+    #expect(false)
+    return
+  }
+  #expect(next == none)
+  #expect(preview == none)
+  #expect(mode == "feed")
 }

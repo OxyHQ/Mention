@@ -179,6 +179,8 @@ describe('MtnFeedController.getFeed → ctx.mutualIds', () => {
       () => getFollowsOfFollowsIds.mockRejectedValueOnce(new Error('oxy down')),
     ],
     ['following', () => getFollowing.mockRejectedValueOnce(new Error('oxy down'))],
+    ['following_direct', () => getFollowing.mockRejectedValueOnce(new Error('oxy down'))],
+    ['following_videos', () => getFollowing.mockRejectedValueOnce(new Error('oxy down'))],
     ['friends_popular', () => getFollowing.mockRejectedValueOnce(new Error('oxy down'))],
   ])(
     'a %s feed answers a retryable 503, not an empty page, when Oxy fails',
@@ -201,6 +203,36 @@ describe('MtnFeedController.getFeed → ctx.mutualIds', () => {
       expect(engineRun).not.toHaveBeenCalled();
     },
   );
+
+  it('distinguishes a delegated two-hop refusal from a retryable outage', async () => {
+    getFollowsOfFollowsIds.mockRejectedValueOnce(
+      Object.assign(new Error('unsupported graph'), { code: 'SERVICE_DELEGATION_NOT_AUTHORIZED' }),
+    );
+    const res = makeRes();
+    await mtnFeedController.getFeed(
+      {
+        accessToken: 'test-viewer-session',
+        query: { descriptor: 'friends_of_friends' },
+        user: { id: VIEWER },
+      } as never,
+      res as never,
+    );
+    expect(res.statusCode).toBe(403);
+    expect(res.body).toMatchObject({ error: { code: 'SERVICE_DELEGATION_NOT_AUTHORIZED' } });
+    expect(engineRun).not.toHaveBeenCalled();
+  });
+
+  it('uses the resolved Following graph for a protected Home viewer', async () => {
+    const req = {
+      accessToken: 'test-viewer-session',
+      query: { descriptor: 'for_you' },
+      user: { id: VIEWER, ageBand: 'teen' },
+    } as never;
+    await mtnFeedController.getFeed(req, makeRes() as never);
+    expect(engineRun).toHaveBeenCalledOnce();
+    expect(getMutualUserIds).not.toHaveBeenCalled();
+    expect(getFollowsOfFollowsIds).not.toHaveBeenCalled();
+  });
 
   it('does NOT compute mutualIds for a descriptor that uses neither (following)', async () => {
     const req = {

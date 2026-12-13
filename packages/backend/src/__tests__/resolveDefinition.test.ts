@@ -19,7 +19,7 @@ describe('resolveDefinition', () => {
   });
 
   it('for_you → ranked definition with the For You sources', async () => {
-    const def = await resolveDefinition('for_you');
+    const def = await resolveDefinition('for_you', { currentUserId: 'viewer' });
     expect(def).not.toBeNull();
     expect(def!.mode).toBe('ranked');
     expect(sourceIds(def!)).toEqual([
@@ -34,6 +34,18 @@ describe('resolveDefinition', () => {
       'globalDiscovery',
     ]);
     expect(def!.execution?.neverBlank).toBe(true);
+  });
+
+  it('anonymous home ranks only public sources before the wider popular fallback', async () => {
+    const home = await resolveDefinition('for_you');
+    expect(sourceIds(home!)).toEqual(['trending', 'globalDiscovery']);
+    expect(home!.signals.map((ref) => ref.module)).toEqual(['engagement', 'recency']);
+    expect(home!.execution).toMatchObject({
+      anonymousRankedFirst: true,
+      popularFallback: 'popular',
+    });
+    expect(home!.execution?.maxDiscoveryShare).toBeUndefined();
+    expect(home!.filters).toContainEqual({ module: 'safety', enabled: true });
   });
 
   it('following → chronological following definition with safety filter', async () => {

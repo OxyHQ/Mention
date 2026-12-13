@@ -173,6 +173,7 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   },
   ...[
     'src/__tests__/mtn/forYouCandidateGatheringStatementBudget.test.ts',
+    'src/__tests__/mtn/forYouLanguageEndToEnd.test.ts',
     'src/__tests__/forYouCandidateSources.test.ts',
   ].map((path) => ({
     path,

@@ -1,23 +1,26 @@
 // `/welcome`: the first run of a new account, three short steps and a finish (docs/welcome.md has the why).
 //
-//   1. Topics   what the person is into; a peek at the feed those topics make updates as they pick.
+//   1. Topics   topics and profiles the reader can follow, alongside Home on wide web windows.
 //   2. People   starter packs (a whole group in one tap) and people picked for them, each one tap from followed.
 //   3. Profile  only while the profile lacks a photo, a name or a bio: the profile as others see it, and Oxy's editors.
 //   ✓  Done     what the feed now starts from, and the way into it.
 //
 // One decision per step, the progress always in sight, Back to change a choice, and Not now on every step: nothing blocks the way
-// into the app. A choice is drawn at once and written when the person moves on (`WelcomeModel`), so nothing waits on the network,
+// into the app. Chips save on press, packs save on leaving their step,
 // and `?preview=1` runs the whole flow with nothing written. The progress and the way a step arrives are BloomUI's `StepFlow` (the
 // shared x axis on Bloom's `enter` motion, nothing under reduced motion). The same file on the web and on Android.
 
 import Core
 import Session
+import SettingsAPI
+import Search
+import OxyFollow
 import StarterPacks
 import StepFlow
 import OxyCore
 import OxyHost
 
-/// The flow's column: a phone's width, on a desktop too (the flow is the shell's main panel there).
+/// The largest width of a step. In the web shell it fits the context panel.
 let WELCOME_COLUMN = 600.0
 
 /// The finish's mark: it pops in (Bloom's `pop`, 300 ms, outExpo), past its size and back.
@@ -27,15 +30,6 @@ let WELCOME_DONE_POP = KeyframeTrack.scale(
 )
 let WELCOME_DONE_RISE = KeyframeTrack.y(from: 12.0, [Keyframe.linear(12.0, duration: 150.0), Keyframe.timingCurve(0.0, 0.25, 1.0, 0.5, 1.0, duration: 300.0)])
 let WELCOME_DONE_FADE = KeyframeTrack.opacity(from: 0.0, [Keyframe.linear(0.0, duration: 150.0), Keyframe.timingCurve(1.0, 0.25, 1.0, 0.5, 1.0, duration: 300.0)])
-
-/// A step's heading: its title in Mention's display face (a heading) and the line under it.
-func welcomeHeading(_ title: String, _ detail: String) -> View {
-  VStack(alignment: .leading, spacing: .sm) {
-    Text(title).font(.display3).weight(.bold).leading(.tight).headingLevel(1)
-    Text(detail).font(.lg).leading("24px").foregroundStyle(.muted)
-  }
-  .frame(width: .full)
-}
 
 /// The finish: a mark that pops in, what the feed now starts from, and the way into it (the bottom toolbar's).
 struct WelcomeDone: View {
@@ -79,12 +73,27 @@ struct WelcomeDone: View {
   }
 }
 
-/// `/welcome`.
 public struct WelcomeScreen: View {
   /// `?next=`: the in-app path the welcome gate interrupted.
   var next: String? = none
   /// `?preview=1`: the whole flow, nothing written.
   var preview: Bool = false
+  var customize: Bool = false
+  @Environment(\.welcomePanelHost) private var panel
+  func inPanel() -> Bool { panel.close != none }
+  @State private var feedChange = 0
+
+  func welcomeHeading(_ title: String, _ detail: String) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font(inPanel() ? .title2 : .display3).weight(.bold).leading(.tight).headingLevel(1)
+      Text(detail).font(inPanel() ? .body : .lg).foregroundStyle(.muted)
+    }
+    .frame(width: .full)
+  }
+
+  func refreshHome() {
+    if inPanel() && !preview { feedChange += 1 }
+  }
 
   private let session = MentionSession.shared
 
@@ -93,10 +102,11 @@ public struct WelcomeScreen: View {
   @State private var current: Int = 0
   /// Whether the last move was forward: the side the next step arrives from.
   @State private var forward: Bool = true
-  /// The topics chosen, and the ones the person already followed (slug to follow target) once the sweep landed.
-  @State private var topics: [String] = []
-  @State private var followedTopics: [String: String] = [:]
-  @State private var seeded: Bool = false
+  private let choices = TopicChoices.shared
+  @State private var previewTopics: [String] = []
+  @State private var previewPeople: [String] = []
+  @State private var profiles: [RecommendedProfile] = []
+  func topics() -> [String] { preview ? previewTopics : choices.chosen }
   /// The people chosen, and the packs offered (recorded as used when all their members are chosen).
   @State private var people: [String] = []
   @State private var packs: [StarterPack] = []
@@ -107,18 +117,21 @@ public struct WelcomeScreen: View {
   /// The steps for this profile, once the account is read.
   func plan() {
     let missing = welcomeMissingProfile(avatar: session.profile?.avatar, displayName: session.profile?.displayName, bio: session.account.user?.bio)
-    steps = welcomeSteps(profileMissing: session.signedIn && !missing.isEmpty)
+    steps = welcomeSteps(profileMissing: session.signedIn && !missing.isEmpty, customize: customize)
   }
 
   /// What leaving `from` writes, in the background: the flow never waits on it.
   func apply(_ from: WelcomeStep) {
-    let chosenTopics = topics
-    let followed = followedTopics
     let chosenPeople = people
     let offered = packs
     let dry = preview
-    if from == WelcomeStep.topics { Task { await welcomeApplyTopics(preview: dry, chosen: chosenTopics, followed: followed) } }
-    if from == WelcomeStep.people { Task { await welcomeApplyPeople(preview: dry, chosen: chosenPeople, packs: offered) } }
+    if from == WelcomeStep.people { Task { await welcomeApplyPeople(preview: dry, chosen: chosenPeople, packs: offered, onSaved: { refreshHome() }) } }
+  }
+
+  func finish() {
+    let dry = preview
+    let editing = customize
+    Task { await welcomeComplete(preview: dry, customize: editing) }
   }
 
   func goForward() {
@@ -127,8 +140,7 @@ public struct WelcomeScreen: View {
     forward = true
     current = min(current + 1, steps.count - 1)
     if step() == WelcomeStep.done {
-      let dry = preview
-      Task { await welcomeComplete(preview: dry) }
+      finish()
     }
   }
 
@@ -146,20 +158,38 @@ public struct WelcomeScreen: View {
     let from = step()
     if from != WelcomeStep.done {
       apply(from)
-      let dry = preview
-      Task { await welcomeComplete(preview: dry) }
+      finish()
     }
-    replace(href: welcomeDestination(next))
+    let destination = welcomeDestination(next)
+    if let close = panel.close { close(destination) }
+    else { replace(href: destination) }
   }
 
-  func toggleTopic(_ slug: String) { topics = welcomeToggled(topics, slug) }
+  func toggleTopic(_ slug: String) {
+    if preview { previewTopics = welcomeToggled(previewTopics, slug) }
+    else { choices.toggle(slug, onSaved: { refreshHome() }) }
+  }
 
-  /// The sweep's answer, taken once: what the person already follows starts chosen.
-  func seedTopics(_ followed: [String: String]) {
-    if seeded { return }
-    seeded = true
-    followedTopics = followed
-    topics = welcomeWithAll(topics, followed.keys.sorted(), on: true)
+  func topicPeople() -> [String] {
+    if preview { return previewPeople }
+    return profiles.filter { OxyFollows.shared.isFollowing(session.account, $0.id) == true }.map { $0.id }
+  }
+
+  func toggleProfile(_ id: String) {
+    if preview {
+      previewPeople = welcomeToggled(previewPeople, id)
+      return
+    }
+    let follows = OxyFollows.shared
+    let account = session.account
+    if follows.pending[id] == true { return }
+    Task {
+      if await follows.toggle(account, id) {
+        refreshHome()
+      } else {
+        toast.error(String(localized: "search.external.followFailed", defaultValue: "Could not follow this account"))
+      }
+    }
   }
 
   func title() -> String {
@@ -179,16 +209,21 @@ public struct WelcomeScreen: View {
     switch step() {
     case WelcomeStep.topics:
       return WelcomeTopicsStep(
-        chosen: topics,
+        chosen: topics(),
         onToggle: { slug in toggleTopic(slug) },
-        onFollowed: { followed in seedTopics(followed) },
+        preview: preview,
+        profiles: profiles,
+        selectedPeople: topicPeople(),
+        onProfiles: { fresh in profiles = welcomeProfileChoices(profiles, fresh, chosen: topicPeople(), me: session.accountId) },
+        onPerson: { id in toggleProfile(id) },
         heading: welcomeHeading(
           title(),
-          String(localized: "welcome.interests.description", defaultValue: "Pick a few topics. They shape your feed and come with you to every Oxy app."),
+          String(localized: "welcome.interests.description", defaultValue: "Pick a topic to discover more topics and people. Tap a name to follow them."),
         ),
       )
     case WelcomeStep.people:
       return WelcomePeopleStep(
+        alreadyChosen: topicPeople(),
         chosen: people,
         onToggle: { id in people = welcomeToggled(people, id) },
         onSetAll: { ids, on in people = welcomeWithAll(people, ids, on: on) },
@@ -206,7 +241,7 @@ public struct WelcomeScreen: View {
         ),
       )
     default:
-      return WelcomeDone(topics: topics.count, people: people.count)
+      return WelcomeDone(topics: topics().count, people: Set(people + topicPeople()).count)
     }
   }
 
@@ -214,7 +249,7 @@ public struct WelcomeScreen: View {
   func primaryLabel() -> String {
     switch step() {
     case WelcomeStep.topics:
-      return topics.isEmpty ? String(localized: "welcome.skip", defaultValue: "Skip") : String(localized: "welcome.next", defaultValue: "Next")
+      return topics().isEmpty ? String(localized: "welcome.skip", defaultValue: "Skip") : String(localized: "welcome.next", defaultValue: "Next")
     case WelcomeStep.people:
       return people.isEmpty ? String(localized: "welcome.skip", defaultValue: "Skip") : String(localized: "welcome.next", defaultValue: "Next")
     case WelcomeStep.profile:
@@ -228,8 +263,8 @@ public struct WelcomeScreen: View {
   func summary() -> String? {
     switch step() {
     case WelcomeStep.topics:
-      if topics.isEmpty { return none }
-      return String(localized: "welcome.done.topics", count: topics.count, defaultValue: topics.count == 1 ? "{{count}} topic" : "{{count}} topics")
+      if topics().isEmpty { return none }
+      return String(localized: "welcome.done.topics", count: topics().count, defaultValue: topics().count == 1 ? "{{count}} topic" : "{{count}} topics")
     case WelcomeStep.people:
       if people.isEmpty { return none }
       return String(localized: "welcome.people.selected", count: people.count, defaultValue: "{{count}} to follow")
@@ -261,24 +296,20 @@ public struct WelcomeScreen: View {
     .padding(.vertical, .md)
   }
 
-  func toolbar() -> View {
-    TopToolbar("")
-    .onBack(current > 0 && step() != WelcomeStep.done ? { goBack() } : none)
-    .backLabel(String(localized: "welcome.back", defaultValue: "Back"))
-    .toolbar(
-      HStack(alignment: .center, spacing: .sm) {
-        if preview { Chip(Text(String(localized: "welcome.preview", defaultValue: "Preview"))).size(.sm).style(.outline) }
-        if step() != WelcomeStep.done {
-          Button(String(localized: "welcome.notNow", defaultValue: "Not now"))
-          .size(.compact)
-          .style(.subtle)
-          .tint(.neutral)
-          .onPress { leave() }
-        }
-      },
-    )
-    .inPage()
+  func actions() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      if preview { Chip(Text(String(localized: "welcome.preview", defaultValue: "Preview"))).size(.sm).style(.outline) }
+      if step() != WelcomeStep.done {
+        Button(String(localized: "welcome.notNow", defaultValue: "Not now"))
+        .size(.compact)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { leave() }
+      }
+    }
   }
+
+  func canGoBack() -> Bool { current > 0 && step() != WelcomeStep.done }
 
   /// What the progress says as one progress bar ("Step 2 of 3").
   func progressLabel(_ count: Int) -> String {
@@ -289,38 +320,62 @@ public struct WelcomeScreen: View {
     )
   }
 
-  public var body: some View {
+  func toolbar() -> View {
     let count = welcomeProgressCount(steps)
-    VStack(alignment: .stretch, spacing: .none) {
+    TopToolbar("")
+    .onBack(canGoBack() ? { goBack() } : none)
+    .backLabel(String(localized: "welcome.back", defaultValue: "Back"))
+    .toolbar(actions())
+    .accessory {
       VStack(alignment: .center, spacing: .none) {
         StepProgress(count: count, current: current, label: progressLabel(count))
         .frame(width: .full, maxWidth: WELCOME_COLUMN)
-        .padding(.horizontal, .lg)
-        .padding(.bottom, .md)
       }
-      ScrollView {
-        VStack(alignment: .center, spacing: .none) {
-          VStack(alignment: .stretch, spacing: .none) { content() }
-          .frame(width: .full, maxWidth: WELCOME_COLUMN)
-          .padding(.horizontal, .lg)
-          .padding(.top, .lg)
-          .padding(.bottom, "3xl")
-          .keyframes(STEP_ARRIVAL_FADE, current + 1)
-          .keyframes(stepArrival(forward: forward), current + 1)
-          .id("\(current)")
-        }
-        .frame(width: .full)
-      }
-      .grow()
+      .frame(width: .full)
     }
-    .frame(width: .full, height: .full)
-    .documentTitle(title())
+    .inPage()
+  }
+
+  func flow() -> View {
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .stretch, spacing: .none) { content() }
+        .frame(width: .full, maxWidth: WELCOME_COLUMN)
+        .padding(.horizontal, .lg)
+        .padding(.top, .lg)
+        .padding(.bottom, "3xl")
+        .keyframes(STEP_ARRIVAL_FADE, current + 1)
+        .keyframes(stepArrival(forward: forward), current + 1)
+        .id("\(current)")
+      }
+      .frame(width: .full)
+    }
     .topToolbar(toolbar())
     .bottomToolbar(
       VStack(alignment: .center, spacing: .none) { bottomBar() }.frame(width: .full),
       { placement: "overlay" },
     )
-    .replacesBottomBar()
-    .task(id: session.accountId ?? "") { plan() }
+  }
+
+  public var body: some View {
+    Group {
+      if inPanel() {
+        flow()
+      } else {
+        flow()
+        .documentTitle(title())
+        .replacesBottomBar()
+      }
+    }
+    // A burst of successful selections triggers one read, after the last save.
+    .task(id: String(feedChange)) {
+      if !inPanel() || feedChange == 0 { return }
+      do { try await sleep(for: .milliseconds(400)) } catch { return }
+      ScreenReselect.shared.fire("index")
+    }
+    .task(id: session.accountId ?? "") {
+      plan()
+      if !preview { await choices.load() }
+    }
   }
 }

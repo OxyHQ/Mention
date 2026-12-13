@@ -26,7 +26,9 @@ import { config } from '../config';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { userBehaviors } from '../db/schema/userProfile';
 import { loadViewerFeedContext } from '../mtn/feed/feedContext';
-import { updateUserSettings } from '../db/userProfile/userSettingsRepository';
+import { interestWeight, selectedTopics } from '../mtn/feed/recommendation/interests';
+import type { CandidatePost } from '../mtn/feed/engine/types';
+import { setInterestTag, updateUserSettings } from '../db/userProfile/userSettingsRepository';
 import { metrics } from '../utils/metrics';
 import { serviceScope } from './helpers/serviceFixtures';
 
@@ -132,4 +134,30 @@ describe('loadViewerFeedContext — the viewer feed settings reach the context',
     // One list expansion and the behavior row plus its three child tables.
     expect(normalCount - statementCount()).toBe(5);
   });
+});
+
+it('concurrent interest presses reach For You independently and are reversible', async () => {
+  const viewer = scope.user('interests');
+  await Promise.all(
+    ['music', 'friends-and-family', 'music'].map((tag) => setInterestTag(viewer, tag, true)),
+  );
+  const ctx = await loadViewerFeedContext(viewer, undefined);
+  expect(ctx.interestTags?.sort()).toEqual(['friends-and-family', 'music']);
+  expect(selectedTopics(ctx)).toEqual(['music']);
+  const graph = {
+    ...ctx,
+    followingIds: ['local', 'remote'],
+    socialGraphUnavailable: false,
+    subscribedListMemberIds: ['list'],
+  };
+  const score = interestWeight(graph);
+  const post = (oxyUserId: string, topics: string[] = []) =>
+    ({ oxyUserId, postClassification: { topics } }) as CandidatePost;
+  expect(score(post('remote'))).toBeGreaterThan(score(post('list')));
+  expect(score(post('local'))).toBeGreaterThan(score(post('other', ['music'])));
+  expect(score(post('other', ['music']))).toBeGreaterThan(score(post('other')));
+  expect(interestWeight({ ...graph, currentUserId: undefined })(post('local'))).toBe(1);
+  expect(interestWeight({ ...graph, socialGraphUnavailable: true })(post('local'))).toBe(1);
+  await setInterestTag(viewer, 'friends-and-family', false);
+  expect((await loadViewerFeedContext(viewer, undefined)).interestTags).toEqual(['music']);
 });

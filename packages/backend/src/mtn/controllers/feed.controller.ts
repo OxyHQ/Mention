@@ -42,7 +42,7 @@ import {
 } from '../feed/definitions/resolveDefinition';
 import { protectionsFor } from '@oxy.so/contracts';
 import { ageBandOf } from '../../utils/ageBand';
-import { forYouUsesSocialProof } from '../feed/definitions/presets';
+import { socialInputs } from '../feed/definitions/socialInputs';
 import { feedEngine } from '../feed/engine/FeedEngine';
 import type { FeedEngineContext } from '../feed/engine/types';
 import { loadViewerFeedContext } from '../feed/feedContext';
@@ -245,20 +245,20 @@ async function computeFriendsOfFriendsIds(oxyClient: OxyClient | undefined): Pro
   return ids.filter((id) => typeof id === 'string' && id.length > 0).slice(0, MAX_FOF_IDS);
 }
 
-/**
- * Feeds that ARE the viewer's graph: with the graph unread there is nothing to
- * show, and "no posts yet" would be a lie the client cannot tell from the truth.
- * Every other feed uses the graph only to rank, and degrades without it.
- */
-const GRAPH_FEED_SOURCES: ReadonlySet<string> = new Set([
-  'following',
-  'friends_popular',
-  'mutuals',
-  'friends_of_friends',
-]);
-
-/** The 503 a graph feed answers when Oxy could not provide the graph. */
+/** Retrying a delegated request cannot supply a graph outside its connection. */
 function graphUnavailable(cause: unknown): ApiError {
+  if (
+    cause &&
+    typeof cause === 'object' &&
+    'code' in cause &&
+    cause.code === 'SERVICE_DELEGATION_NOT_AUTHORIZED'
+  ) {
+    return new ApiError(
+      403,
+      'This connection cannot read the relationships required by this feed. Open it in Mention.',
+      cause.code,
+    );
+  }
   logger.warn('[MtnFeedController] Viewer graph unavailable for a graph feed', cause);
   return new ApiError(
     503,
@@ -592,18 +592,6 @@ class MtnFeedController {
       // fallback so feeds still degrade as they did when no bearer is available.
       const feedOxyClient = requestOxyClient ?? (getRuntimeOxyClient() as unknown as OxyClient);
 
-      // The Mutuals feed ALWAYS needs the viewer's mutual-follow id set; For You
-      // needs it too, but ONLY when the `socialProof` signal is active (Phase 5) —
-      // it widens the network-engager set to `following ∪ mutuals`, so mutuals are
-      // worth the extra Oxy round trip only then. Resolved for exactly those
-      // descriptors so no other feed pays for it.
-      const needsMutuals =
-        !!currentUserId &&
-        (feedSource === 'mutuals' || (feedSource === 'for_you' && forYouUsesSocialProof()));
-      // The Friends-of-Friends feed needs the viewer's follows-of-follows id set.
-      // Resolved ONLY for that descriptor.
-      const needsFof = !!currentUserId && feedSource === 'friends_of_friends';
-
       // Prefetched here so it runs in parallel with the context load; only consumed
       // (awaited) below if the built page actually has slices. `loadMuteWords`
       // never rejects (soft-fails to `[]`), so leaving it un-awaited on a blank page
@@ -661,7 +649,12 @@ class MtnFeedController {
           currentUserId && !relatedTo && definition?.execution?.seenPosts
             ? feedSeenPostsService.getSeenPostIds(currentUserId)
             : undefined;
-        return { definition, resolveContext, seenPostIdsPrefetch };
+        return {
+          definition,
+          resolveContext,
+          seenPostIdsPrefetch,
+          social: socialInputs(definition),
+        };
       })();
 
       const [privacyState, context, mutualIds, fofIds, resolved] = await Promise.all([
@@ -671,22 +664,30 @@ class MtnFeedController {
             })
           : Promise.resolve(null),
         contextRead,
-        // The Mutuals feed cannot be built without its set (503); For You only
-        // widens its social proof with it, so a failed read there just omits it.
-        needsMutuals && currentUserId
-          ? computeMutualIds(currentUserId, requestOxyClient, acceptedOutboundFollowUris).catch(
-              (error): string[] | null => {
-                if (feedSource === 'mutuals') throw graphUnavailable(error);
-                logger.warn('[MtnFeedController] Failed to load mutual ids', error);
-                return null;
-              },
-            )
-          : Promise.resolve<string[] | null>(null),
-        needsFof
-          ? computeFriendsOfFriendsIds(requestOxyClient).catch((error): never => {
-              throw graphUnavailable(error);
-            })
-          : Promise.resolve<string[] | null>(null),
+        // Wait only for the definition. Both reads can still overlap the context
+        // and share the accepted outbound follows already in flight.
+        definitionRead.then(async ({ social }) => {
+          if (!currentUserId || !social.readMutuals) return null;
+          try {
+            return await computeMutualIds(
+              currentUserId,
+              requestOxyClient,
+              acceptedOutboundFollowUris,
+            );
+          } catch (error) {
+            if (social.mutualsRequired) throw graphUnavailable(error);
+            logger.warn('[MtnFeedController] Failed to load mutual ids', error);
+            return null;
+          }
+        }),
+        definitionRead.then(async ({ social }) => {
+          if (!currentUserId || !social.readFriendsOfFriends) return null;
+          try {
+            return await computeFriendsOfFriendsIds(requestOxyClient);
+          } catch (error) {
+            throw graphUnavailable(error);
+          }
+        }),
         definitionRead,
       ]);
       const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
@@ -769,7 +770,7 @@ class MtnFeedController {
             }
           : resolvedDefinition;
 
-      if (context.socialGraphUnavailable && GRAPH_FEED_SOURCES.has(feedSource)) {
+      if (context.socialGraphUnavailable && resolved.social.graphRequired) {
         throw graphUnavailable('following list unreadable');
       }
       // The external generator stub is the only descriptor outside the engine.
