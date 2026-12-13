@@ -1,0 +1,61 @@
+// The TV's play queue (Bloom's docs/tv.mdx §4, §6): the row or grid a video was opened from (a Home shelf, a channel's grid, Following,
+// Saved, Search's results), so the player's up and down page through those videos as a TV app's vertical pager does. A shelf or a grid
+// sets it as one of its videos is pressed; the watch page reads it. It lives as long as the app, never in the address (the owner's clean
+// URLs): a video opened from a link or a reply is in no queue, and its pager starts at it. Past the queue's end the pager goes on with
+// the videos like the one playing, each added to the queue, so up always comes back.
+
+import Core
+import Profile
+
+/// A video of the TV's queue: the video as its card drew it, and the address its card opens.
+public struct TVQueueItem: Equatable {
+  public let video: ProfileVideoEntry
+  public let address: String
+}
+
+/// A card's address on a TV: a clip's watch page by its index (the TV's one player), a wide video's own.
+public func tvVideoAddress(_ video: ProfileVideoEntry, tall: Bool = false) -> String {
+  tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)
+}
+
+@Observable
+public final class TVQueue {
+  public static let shared = TVQueue()
+
+  /// The videos the pager goes through, in the row's order.
+  public var items: [TVQueueItem] = []
+
+  /// The videos of the row or grid pressed, in its order: the queue from now on (`tall`: a row of clips).
+  public func play(_ videos: [ProfileVideoEntry], tall: Bool = false) {
+    items = videos.map { video in TVQueueItem(video: video, address: tvVideoAddress(video, tall: tall)) }
+  }
+
+  /// Where the video of post `postId` is in the queue; none when it is in none (opened from a link, a reply).
+  public func place(_ postId: String) -> Int? {
+    items.firstIndex(where: { $0.video.postId == postId })
+  }
+
+  /// The video after post `postId`'s in the queue; none at its end or out of it.
+  public func next(after postId: String) -> TVQueueItem? {
+    guard let at = place(postId), at + 1 < items.count else { return none }
+    return items[at + 1]
+  }
+
+  /// The video before post `postId`'s in the queue; none at its start or out of it.
+  public func previous(before postId: String) -> TVQueueItem? {
+    guard let at = place(postId), at > 0 else { return none }
+    return items[at - 1]
+  }
+
+  /// `coming` goes after `current` (the video playing, the end of the queue or out of it): the queue goes on with it, so up from it
+  /// comes back. Out of the queue, the queue starts again at `current`.
+  public func extend(_ current: TVQueueItem, with coming: TVQueueItem) {
+    guard let at = place(current.video.postId) else {
+      items = [current, coming]
+      return
+    }
+    var kept = Array(items.prefix(at + 1))
+    kept.append(coming)
+    items = kept
+  }
+}

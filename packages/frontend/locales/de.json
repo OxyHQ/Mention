@@ -5041,6 +5041,11 @@
       "account": "Konto",
       "playback": "Wiedergabe",
       "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden."
+    },
+    "exploreMore": "Mehr entdecken",
+    "openChannel": "Kanal öffnen",
+    "share": {
+      "scan": "Scanne mit deinem Handy, um dieses Video zu öffnen"
     }
   },
   "tvKeyboard": {

@@ -50,9 +50,12 @@ public struct WatchPlayer: View {
   /// The videos before and after it (a TV remote's up and down with its controls hidden, its media keys, the Assistant); none: none.
   var onPrevious: (() -> Void)? = none
   var onNext: (() -> Void)? = none
-  /// The app's actions beside play in the bar (a TV's Replies and channel), and pressing one; none: none.
+  /// The app's actions beside play in the bar (a TV's Like, Replies, Repost, Share, Save and More, each with its count and state), and
+  /// pressing one; none: none.
   var actions: [VideoAction] = []
   var onAction: ((Int) -> Void)? = none
+  /// What a TV's player shows under its chrome while it is paused (Explore more, the videos like it); none elsewhere.
+  var shelf: View? = none
   /// What it is, as the system's media controls and a TV's player chrome say it: its caption, its author, their picture.
   var nowPlaying: VideoNowPlaying? = none
   /// The black around the picture; none where the page lights it itself (a TV's player, over its blurred poster).
@@ -132,6 +135,7 @@ public struct WatchPlayer: View {
         .onNextVideo(onNext)
         .playerActions(actions)
         .onPlayerAction(onAction)
+        .playerShelf { if let below = shelf { below } }
         .nowPlaying(nowPlaying)
         // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
         // player in full screen stays there (never an `.id` that would build it again and drop its full screen).

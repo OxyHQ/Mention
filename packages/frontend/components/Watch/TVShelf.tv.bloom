@@ -2,7 +2,8 @@
 // a row of tiles that scrolls sideways to the screen's edge; each tile is its poster (with its views and length at its foot) in BloomUI's
 // `MediaCard`, the one focusable view, so the D-pad's ring and growth are the poster's alone; a wide video's title and channel sit under
 // it, a clip has none. The focus resting on a tile plays its video muted in the poster's place (`MediaCard`'s preview), and the shelf,
-// title and tiles, is one focus section, which a TV dims while the page's edge cuts it (docs/tv.mdx §2).
+// title and tiles, is one focus section, which a TV dims while the page's edge cuts it (docs/tv.mdx §2). A tile pressed makes its row or grid
+// the TV's play queue (`TVQueue`), which the player's up and down page through.
 
 import Core
 import MediaParts
@@ -72,10 +73,13 @@ public struct TVShelf: View {
   public var kind: VideoCardKind = .watch
   /// The page's first shelf takes the focus as the page is drawn.
   public var first: Bool = false
+  /// Its tiles' width, where the shelf is smaller than a page's (the paused player's Explore more); none: a page's.
+  public var width: Double? = none
   public let onPlace: (String) -> Void
 
   public var body: some View {
     let tall = kind == .clip
+    let side = width ?? (tall ? TV_CLIP_CARD : TV_VIDEO_CARD)
     if loading && videos.isEmpty {
       VStack(alignment: .leading, spacing: .sm) {
         Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
@@ -83,7 +87,7 @@ public struct TVShelf: View {
           for key in 0..<6 {
             // The card's own size, both sides given: a ratio around a width would take the row's whole width.
             Skeleton("box")
-              .frame(width: tall ? TV_CLIP_CARD : TV_VIDEO_CARD, height: tall ? TV_CLIP_CARD / TV_CLIP_RATIO : TV_VIDEO_CARD * 9.0 / 16.0)
+              .frame(width: side, height: tall ? side / TV_CLIP_RATIO : side * 9.0 / 16.0)
               .corner(.sm)
               .id(key)
           }
@@ -102,7 +106,11 @@ public struct TVShelf: View {
               TVVideoTile(
                 video: video,
                 tall: tall,
-                onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
+                width: width,
+                onPress: {
+                  TVQueue.shared.play(videos, tall: tall)
+                  onPlace(tvVideoAddress(video, tall: tall))
+                },
               )
               .defaultFocus(first && index == 0)
               .id(video.postId)
@@ -160,7 +168,10 @@ public struct TVVideoGrid: View {
               tall: tall,
               ratio: ratio,
               width: side,
-              onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
+              onPress: {
+                TVQueue.shared.play(videos, tall: tall)
+                onPlace(tvVideoAddress(video, tall: tall))
+              },
             )
             .defaultFocus(index == 0)
             .id(video.postId)
