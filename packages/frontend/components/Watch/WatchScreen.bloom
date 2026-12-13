@@ -342,21 +342,15 @@ public struct WatchScreen: View {
 
   /// A section's row on All, with "See all" opening its tab (Kids has none: it is the reader's age, not a page).
   func sectionShelf(_ category: WatchCatalogCategory) -> View {
-    let films = filmSection(catalog, category)
     let tabAddress = watchTabs().first(where: { $0.id == category.rawValue })?.address
-    VStack(spacing: .none) {
-      if !films.isEmpty {
-        FilmShelf(
-          title: watchSectionTitle(category),
-          films: films,
-          onOpen: onPlace,
-          action: tabAddress.map { address in
-            MediaShelfAction(label: String(localized: "watch.seeAll", defaultValue: "See all"), onPress: { onPlace(address) })
-          },
-        )
-      }
-    }
-    .frame(width: .full)
+    FilmShelf(
+      title: watchSectionTitle(category),
+      films: filmSection(catalog, category),
+      onOpen: onPlace,
+      action: tabAddress.map { address in
+        MediaShelfAction(label: String(localized: "watch.seeAll", defaultValue: "See all"), onPress: { onPlace(address) })
+      },
+    )
   }
 
   /// A clip card's width on the shelf: 164 from `sm`.
@@ -372,7 +366,11 @@ public struct WatchScreen: View {
           for key in 0..<per { Skeleton("box").frame(width: .full).aspectRatio(wide() ? 16.0 / 9.0 : 2.0 / 3.0).corner(.lg).flex("1").id(key) }
         }
       } else if films.isEmpty {
-        EmptyState(String(localized: "watch.empty", defaultValue: "Nothing to watch here yet"))
+        EmptyState(
+          category == .series
+            ? String(localized: "watch.emptySeries", defaultValue: "No series in the catalog yet")
+            : String(localized: "watch.empty", defaultValue: "Nothing to watch here yet"),
+        )
       } else {
         for start in stride(from: 0, to: films.count, by: per) {
           HStack(alignment: .top, spacing: .xs) {
@@ -390,45 +388,50 @@ public struct WatchScreen: View {
     .padding(.horizontal, .md)
   }
 
-  /// Above the grid: the strip, then the tab's own head.
+  /// The catalog's sections that have titles for this reader, in their order (a section with none is not drawn, and takes no room).
+  func shownSections() -> [WatchCatalogCategory] {
+    [WatchCatalogCategory.films, .documentaries, .series, .kids].filter { !filmSection(catalog, $0).isEmpty }
+  }
+
+  /// Above the grid: the strip of tabs, then the tab's own head. On All the billboard is one block with the strip (it meets the tab bar,
+  /// as a streaming home's does), and every section after it keeps the page's one section rhythm (`.lg`). A section with nothing to show
+  /// is left out altogether, so no empty part ever leaves its share of that rhythm behind.
   func header() -> View {
-    VStack(alignment: .leading, spacing: .lg) {
+    VStack(alignment: .leading, spacing: .none) {
       strip()
-      if tab == "all" {
-        if let featured = catalog?.featured { FilmHero(film: featured, onOpen: onPlace) }
-        if session.signedIn { resumeShelf() }
-        for category in [WatchCatalogCategory.films, .documentaries, .series, .kids] { sectionShelf(category).id(category.rawValue) }
-        if !clips.isEmpty {
-          MediaShelf(
-            title: String(localized: "watch.tabs.clips", defaultValue: "Clips"),
-            icon: .video,
-            action: MediaShelfAction(label: String(localized: "videos.openClips", defaultValue: "Open clips"), onPress: { onClips() }),
-            cardInset: WATCH_CLIP_INSET,
-          ) {
-            for clip in clips { ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId) }
+      if tab == "all", let featured = catalog?.featured { FilmHero(film: featured, onOpen: onPlace) }
+      VStack(alignment: .leading, spacing: .lg) {
+        if tab == "all" {
+          if session.signedIn && (watchedLoading || !watched.isEmpty) { resumeShelf() }
+          for category in shownSections() { sectionShelf(category).id(category.rawValue) }
+          if !clips.isEmpty {
+            MediaShelf(
+              title: String(localized: "watch.tabs.clips", defaultValue: "Clips"),
+              icon: .video,
+              action: MediaShelfAction(label: String(localized: "videos.openClips", defaultValue: "Open clips"), onPress: { onClips() }),
+              cardInset: WATCH_CLIP_INSET,
+            ) {
+              for clip in clips { ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId) }
+            }
+          }
+          if session.signedIn && (followedLoading || !followed.isEmpty) {
+            videoShelf(String(localized: "videos.tabs.following", defaultValue: "Following"), .userFollow, followed, loading: followedLoading)
+          }
+          // The grid's heading, as every shelf's (MediaParts' `MediaShelfHeader`).
+          MediaShelfHeader(title: String(localized: "watch.tabs.videos", defaultValue: "Videos"), icon: .video)
+        } else {
+          Text(watchTabIntro(tab)).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
+          if let category = watchTabSection(tab) { titleGrid(category) }
+          if tab == "videos" {
+            FilterChips(
+              chips: chips(),
+              onToggle: { id in choose(id) },
+              label: String(localized: "search.filters.label", defaultValue: "Filter posts"),
+            )
           }
         }
-        if session.signedIn {
-          videoShelf(String(localized: "videos.tabs.following", defaultValue: "Following"), .userFollow, followed, loading: followedLoading)
-        }
-        Text(String(localized: "watch.tabs.videos", defaultValue: "Videos"))
-        .font("18")
-        .leading("28px")
-        .weight(.bold)
-        .foregroundStyle(.foreground)
-        .headingLevel(2)
-        .padding(.horizontal, .md)
-      } else {
-        Text(watchTabIntro(tab)).font(.sm).leading("20px").foregroundStyle(.muted).padding(.horizontal, .md)
-        if let category = watchTabSection(tab) { titleGrid(category) }
-        if tab == "videos" {
-          FilterChips(
-            chips: chips(),
-            onToggle: { id in choose(id) },
-            label: String(localized: "search.filters.label", defaultValue: "Filter posts"),
-          )
-        }
       }
+      .padding(.top, .lg)
     }
     .padding(.top, .md)
     .padding(.bottom, .lg)

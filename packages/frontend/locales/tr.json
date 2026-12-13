@@ -4839,7 +4839,8 @@
       "series": "Mention'da diziler, bölüm bölüm, katalog için lisanslı ve Mention'ın kendi sunucularından.",
       "videos": "Mention'da paylaşılan en yeni videolar: izle, sevdiğin kanalları takip et ve sohbete katıl.",
       "clips": "Mention'da paylaşılan kısa dikey klipler, art arda: sonrakine kaydır."
-    }
+    },
+    "emptySeries": "Katalogda henüz dizi yok"
   },
   "colorPreset": {
     "teal": "Deniz yeşili",

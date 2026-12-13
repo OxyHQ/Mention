@@ -4839,7 +4839,8 @@
       "series": "Series to watch on Mention, episode by episode, licensed for the catalog and streamed from Mention’s own servers.",
       "videos": "The latest videos people post on Mention: watch them, follow the channels you like and join the conversation.",
       "clips": "Short vertical clips posted on Mention, one after another: swipe to the next."
-    }
+    },
+    "emptySeries": "No series in the catalog yet"
   },
   "colorPreset": {
     "teal": "Teal",

@@ -4895,7 +4895,8 @@
       "series": "Series en Mention, episodio a episodio, con licencia para el catálogo y emitidas desde los servidores de Mention.",
       "videos": "Los últimos vídeos que publica la gente en Mention: míralos, sigue los canales que te gusten y únete a la conversación.",
       "clips": "Clips verticales cortos publicados en Mention, uno tras otro: desliza al siguiente."
-    }
+    },
+    "emptySeries": "Aún no hay series en el catálogo"
   },
   "colorPreset": {
     "teal": "Verde azulado",

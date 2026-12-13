@@ -21,6 +21,7 @@ import type { ViewerContext } from '../../../services/posts/postHydration/types'
 import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
 import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt } from '../../../services/watch/filmSubtitles';
+import { attachHistoryPosts } from '../../../services/watch/watchHistory';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
   return {
@@ -317,6 +318,29 @@ describe('a film’s intro', () => {
   });
 });
 
+describe('a film in the watch history', () => {
+  it('is its film card, never its post, though its post is readable', () => {
+    const at = { mediaIndex: 0, position: 600, duration: 4700, updatedAt: '2026-12-13T00:00:00Z' };
+    const page = attachHistoryPosts(
+      {
+        items: [
+          { postId: 'post-film', ...at },
+          { postId: 'post-video', ...at },
+        ],
+        hasMore: false,
+      },
+      new Map([
+        ['post-film', { id: 'post-film' } as never],
+        ['post-video', { id: 'post-video' } as never],
+      ]),
+      new Map([['post-film', { slug: 'dreceres' } as never]]),
+    );
+    expect(page.items[0]).toMatchObject({ film: { slug: 'dreceres' } });
+    expect(page.items[0]).not.toHaveProperty('post');
+    expect(page.items[1]).toMatchObject({ post: { id: 'post-video' } });
+  });
+});
+
 describe('a film’s license', () => {
   const rights = {
     allowsCommercial: false,
@@ -468,12 +492,15 @@ describe("a film's subtitles", () => {
 });
 
 describe('a film page in the server-rendered HTML', () => {
-  it('names who holds its rights and links its license, with the rest in a collapsed About', () => {
+  it('states its facts on the page, credits its rights with the license linked, and keeps the rest in About', () => {
     const html = filmContent({
       title: 'Pendatang',
       year: 2023,
       runtimeMinutes: 98,
       synopsis: 'A family.',
+      director: 'Ken Kin',
+      genres: ['drama', 'science-fiction'],
+      ageRating: '13',
       rightsHolder: 'Kuman Pictures',
       attribution: 'Pendatang (2023) by Kuman Pictures.',
       license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
@@ -489,7 +516,12 @@ describe('a film page in the server-rendered HTML', () => {
     expect(html).toContain(
       'Kuman Pictures · <a href="https://creativecommons.org/licenses/by/3.0/" rel="license">CC BY 3.0</a>',
     );
-    expect(html).toContain('<details><summary>About</summary>');
-    expect(html).toContain('TimedText:x.en.srt');
+    const [page, about] = html.split('<details><summary>About</summary>');
+    expect(page).toContain('2023 · 1 h 38 min · Drama · Science fiction');
+    expect(page).toContain('Age rating: 13+');
+    expect(page).toContain('Directed by Ken Kin');
+    expect(page).toContain('A family.');
+    expect(about).toContain('TimedText:x.en.srt');
+    expect(about).not.toContain('Directed by');
   });
 });

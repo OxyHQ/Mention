@@ -4895,7 +4895,8 @@
       "series": "Des séries sur Mention, épisode par épisode, sous licence pour le catalogue et diffusées depuis les serveurs de Mention.",
       "videos": "Les dernières vidéos publiées sur Mention : regardez-les, suivez les chaînes que vous aimez et rejoignez la conversation.",
       "clips": "De courts clips verticaux publiés sur Mention, l’un après l’autre : glissez vers le suivant."
-    }
+    },
+    "emptySeries": "Pas encore de séries au catalogue"
   },
   "colorPreset": {
     "teal": "Bleu canard",

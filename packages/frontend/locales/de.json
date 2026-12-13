@@ -4839,7 +4839,8 @@
       "series": "Serien auf Mention, Folge für Folge, für den Katalog lizenziert und von Mentions eigenen Servern gestreamt.",
       "videos": "Die neuesten Videos auf Mention: ansehen, Kanälen folgen, die dir gefallen, und mitreden.",
       "clips": "Kurze Hochformat-Clips auf Mention, einer nach dem anderen: wische zum nächsten."
-    }
+    },
+    "emptySeries": "Noch keine Serien im Katalog"
   },
   "colorPreset": {
     "teal": "Blaugrün",
