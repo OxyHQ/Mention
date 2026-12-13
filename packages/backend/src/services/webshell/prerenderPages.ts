@@ -85,11 +85,19 @@ export function accountContent(page: {
  * rest in a collapsed "About": the full credit, the license, the subtitle languages with each
  * source's credit, and the original file.
  */
+/** The film's own art behind its logo in the heading: decorative (`alt=""`), so the heading's name is the logo's. */
+function titleArt(art: { url: string } | undefined): string {
+  return art ? `<img class="mp-title-art" src="${escapeHtml(art.url)}" alt="">` : '';
+}
+
 export function filmContent(film: {
   title: string;
   /** Its title logo in the page's language, drawn inside the page's one heading (its alt the localized title). */
   titleLogo?: { url: string };
   titleLogoAlt?: string;
+  /** Its landscape art (a text-free frame, else its backdrop), the band its logo sits on. */
+  cardLandscape?: { url: string };
+  backdrop?: { url: string };
   year: number;
   runtimeMinutes: number;
   synopsis: string;
@@ -133,7 +141,7 @@ export function filmContent(film: {
   return (
     // The page's one heading: the title logo, its alt the title in the page's language, else the title.
     (film.titleLogo
-      ? `<h1 class="mp-title"><img class="mp-title-logo" src="${escapeHtml(film.titleLogo.url)}" alt="${escapeHtml(film.titleLogoAlt ?? film.title)}"></h1>`
+      ? `<h1 class="mp-title mp-title-band">${titleArt(film.cardLandscape ?? film.backdrop)}<img class="mp-title-logo" src="${escapeHtml(film.titleLogo.url)}" alt="${escapeHtml(film.titleLogoAlt ?? film.title)}"></h1>`
       : `<h1 class="mp-title">${escapeHtml(film.title)}</h1>`) +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
     `<p class="mp-meta">${escapeHtml(facts)}</p>` +

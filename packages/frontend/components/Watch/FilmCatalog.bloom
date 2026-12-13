@@ -355,41 +355,46 @@ public struct FilmLogo: View {
   }
 }
 
-/// A film page's title (`/watch/<slug>`, Netflix's title spot), the page's one level-1 heading: its official logo (`FilmLogo`), its label the
-/// title in the reader's language (the server's page says the same: the logo inside its one `<h1>`, that title its alt), else the title in
-/// words. The logo sits on the page itself, given a ground only where its ink does not read (`logoInk`: a light ink on the light page, a
-/// dark one on the dark page), never a plate it does not need.
+/// A film's title under its player, the page's one level-1 heading: its logo over a band of the film's own landscape art (a text-free
+/// frame), at its foot on the soft shade a cover has (`FilmTitleOverlay`), so a logo of any ink reads on the light and the dark page
+/// alike with nothing drawn behind it but the film; a film with no logo, its title in words. The art is decorative: the heading's name
+/// is the logo's label, the title in the reader's language.
 public struct FilmTitleSpot: View {
   public let title: String
   public var logo: FilmImage? = none
   /// The logo's own words (`titleLogoAlt`, the title in the reader's language); none: the title.
   public var logoLabel: String? = none
   public var scale: Double? = none
-  public var ink: FilmLogoInk? = none
-
-  /// The logo, the page's heading, its label the localized title.
-  func mark() -> View {
-    ZStack { FilmLogo(logo: logo, title: logoLabel ?? title, scale: scale, surface: .hero) }.alignment(.leading)
-  }
+  /// The film's landscape art behind the logo (its landscape cover, else its backdrop).
+  public var art: FilmImage? = none
 
   public var body: some View {
-    if logo != none && ink == .light {
-      // A light ink: a dark ground on the light page, none on the dark one.
-      mark()
+    if logo != none {
+      ZStack {
+        if let picture = art {
+          Image(picture.url).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden()
+        }
+        LinearGradient(
+          stops: [
+            Gradient.Stop(color: .clear, location: 0),
+            Gradient.Stop(color: .clear, location: 0.3),
+            Gradient.Stop(color: .black.opacity(0.75), location: 1),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        .frame(width: .full, height: .full)
+        ZStack { FilmLogo(logo: logo, title: logoLabel ?? title, scale: scale, surface: .hero) }
+        .alignment(.bottomLeading)
+        .padding(.all, .lg)
+        .frame(width: .full, height: .full)
+      }
       .frame(width: .full)
-      .padding(.all, .md)
-      .background(.black)
+      .aspectRatio(2.4)
+      .background(.mutedFill)
       .corner(.lg)
-      .when(.dark) { v in v.padding(.all, .none).background(.clear) }
+      .clipped()
       .headingLevel(1)
-    } else if logo != none && ink == .dark {
-      // A dark ink: a light ground on the dark page only.
-      mark()
-      .frame(width: .full)
-      .when(.dark) { v in v.padding(.all, .md).background(.white).corner(.lg) }
-      .headingLevel(1)
-    } else if logo != none {
-      mark().frame(width: .full).headingLevel(1)
     } else {
       Text(title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
     }

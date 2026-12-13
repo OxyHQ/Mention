@@ -516,6 +516,7 @@ describe('a film page in the server-rendered HTML', () => {
       title: 'Dreceres – La Revolució Integral',
       titleLogo: { url: 'https://cdn.example/atajos.png' },
       titleLogoAlt: 'Atajos',
+      cardLandscape: { url: 'https://cdn.example/frame.jpg' },
       year: 2014,
       runtimeMinutes: 79,
       synopsis: 'Un documental.',
@@ -532,7 +533,7 @@ describe('a film page in the server-rendered HTML', () => {
     });
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain(
-      '<h1 class="mp-title"><img class="mp-title-logo" src="https://cdn.example/atajos.png" alt="Atajos"></h1>',
+      '<h1 class="mp-title mp-title-band"><img class="mp-title-art" src="https://cdn.example/frame.jpg" alt=""><img class="mp-title-logo" src="https://cdn.example/atajos.png" alt="Atajos"></h1>',
     );
   });
 
