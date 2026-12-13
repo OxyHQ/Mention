@@ -49,7 +49,7 @@ struct Settings: View {
       VStack(alignment: .leading, spacing: .xs) {
         Text(String(localized: "settings.title", defaultValue: "Settings")).font(.title3).weight(.semibold).foreground(.foreground).lines(1)
           .padding(.bottom, .xl)
-        for (index, item) in pages().enumerated() {
+        for item in pages() {
           // The name at the row's leading side, the row across the list.
           Button(HStack(alignment: .center, spacing: .none) { Text(title(item)).lines(1) }.frame(width: .full))
             .style(item == shown ? .subtle : .plain)
@@ -57,7 +57,7 @@ struct Settings: View {
             .fullWidth()
             .onFocusChange { focused in if focused { shown = item } }
             .onPress { shown = item }
-            .defaultFocus(index == 0)
+            .defaultFocus(item == shown)
             .id(title(item))
         }
       }
