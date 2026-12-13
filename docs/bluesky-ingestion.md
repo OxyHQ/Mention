@@ -32,13 +32,14 @@ Every Bluesky post is imported through one path: an AppView `PostView` mapped by
 `connectors/atproto/post.mapper.ts` and created through `getPostCreator().create`,
 deduped on its AT-URI (`posts.federation_activity_id`). The triggers differ:
 
-| Trigger                            | What it reads                                              | Where                                |
-| ---------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
-| Someone opens a profile            | The newest author-feed page, at most every 15 minutes      | `connectors/federatedProfileSync.ts` |
-| Someone follows the account        | The newest author-feed page                                | `AtprotoConnector.followActor`       |
-| Periodic sync of followed accounts | The newest page of each due account                        | `syncFollowedAtprotoAccounts`        |
-| Periodic history backfill          | Older pages, from a saved cursor                           | `advanceAtprotoHistoryBackfills`     |
-| Jetstream, live                    | New posts of followed accounts; deletes of any stored post | `connectors/atproto/jetstream/`      |
+| Trigger                            | What it reads                                                   | Where                                |
+| ---------------------------------- | --------------------------------------------------------------- | ------------------------------------ |
+| Someone opens a profile            | The newest author-feed page, at most every 15 minutes           | `connectors/federatedProfileSync.ts` |
+| Someone follows the account        | The newest author-feed page                                     | `AtprotoConnector.followActor`       |
+| Periodic sync of followed accounts | The newest page of each due account                             | `syncFollowedAtprotoAccounts`        |
+| Periodic history backfill          | Older pages, from a saved cursor                                | `advanceAtprotoHistoryBackfills`     |
+| Jetstream, live                    | New posts of followed accounts; deletes of any stored post      | `connectors/atproto/jetstream/`      |
+| Someone opens a post               | Its direct replies (`getPostThread`, depth 1), a page at a time | `connectors/remoteRepliesImport.ts`  |
 
 An account nobody here follows gets no other refresh: Jetstream and the periodic
 sync read followed accounts only. Opening its profile therefore refreshes it

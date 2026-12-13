@@ -2567,6 +2567,16 @@
         "title": "Encara no hi ha respostes",
         "subtitle": "Sigues el primer a respondre!"
       },
+      "origin": {
+        "importing": {
+          "title": "Carregant respostes de Bluesky",
+          "subtitle": "Apareixeran aquí en un moment."
+        },
+        "failed": {
+          "title": "No s’han pogut carregar les respostes de Bluesky",
+          "subtitle": "Les respostes són a Bluesky. Torna-ho a provar d’aquí a un moment."
+        }
+      },
       "likes": {
         "title": "Encara no hi ha m'agrada",
         "subtitle": "Les publicacions que t'agradin apareixeran aquí."

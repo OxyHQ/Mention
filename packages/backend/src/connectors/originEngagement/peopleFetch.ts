@@ -58,8 +58,8 @@ const NEXT_MAX_ID = /<[^<>]*[?&]max_id=(\d{1,30})(?:&[^<>]*)?>\s*;\s*rel="next"/
 /** A server that wants credentials, or refuses us, for a list anyone else may not read. */
 const CLOSED_STATUSES: ReadonlySet<number> = new Set([401, 403, 422]);
 
-/** Labels that take an account out of every list. */
-const HIDDEN_ACCOUNT_LABELS = ['!takedown', '!suspend', '!hide'] as const;
+/** Labels that take an account out of every list (and its replies out of an imported thread). */
+export const HIDDEN_ACCOUNT_LABELS = ['!takedown', '!suspend', '!hide'] as const;
 /** Labels under which an account's picture is not shown unasked. */
 const WITHHELD_AVATAR_LABELS = [
   '!warn',

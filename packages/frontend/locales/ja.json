@@ -2531,6 +2531,16 @@
         "title": "まだ返信はありません",
         "subtitle": "最初に返信してみましょう！"
       },
+      "origin": {
+        "importing": {
+          "title": "Bluesky から返信を読み込んでいます",
+          "subtitle": "まもなくここに表示されます。"
+        },
+        "failed": {
+          "title": "Bluesky から返信を読み込めませんでした",
+          "subtitle": "返信は Bluesky にあります。しばらくしてからもう一度お試しください。"
+        }
+      },
       "likes": {
         "title": "まだいいねはありません",
         "subtitle": "いいねした投稿はここに表示されます。"

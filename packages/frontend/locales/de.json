@@ -2531,6 +2531,16 @@
         "title": "Noch keine Antworten",
         "subtitle": "Antworte als Erste*r!"
       },
+      "origin": {
+        "importing": {
+          "title": "Antworten von Bluesky werden geladen",
+          "subtitle": "Sie erscheinen gleich hier."
+        },
+        "failed": {
+          "title": "Antworten von Bluesky konnten nicht geladen werden",
+          "subtitle": "Die Antworten sind auf Bluesky. Versuche es gleich noch einmal."
+        }
+      },
       "likes": {
         "title": "Noch keine Likes",
         "subtitle": "Beiträge, die dir gefallen, erscheinen hier."

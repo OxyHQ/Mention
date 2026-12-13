@@ -2531,6 +2531,16 @@
         "title": "Henüz yanıt yok",
         "subtitle": "İlk yanıtlayan sen ol!"
       },
+      "origin": {
+        "importing": {
+          "title": "Bluesky'den yanıtlar yükleniyor",
+          "subtitle": "Birazdan burada görünecekler."
+        },
+        "failed": {
+          "title": "Bluesky'den yanıtlar yüklenemedi",
+          "subtitle": "Yanıtları Bluesky'de. Birazdan tekrar dene."
+        }
+      },
       "likes": {
         "title": "Henüz beğeni yok",
         "subtitle": "Beğendiğin gönderiler burada görünür."

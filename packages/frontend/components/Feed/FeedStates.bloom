@@ -149,6 +149,33 @@ func feedEmptyIllustration(_ type: FeedType?) -> View {
   }
 }
 
+/// What the replies feed says of an imported post's replies at their origin (`ReplyFeedOrigin`, beside a first page's items):
+/// `importing` while Mention copies them, `failed` when it could not just now, none otherwise. `reads` moves with every first page
+/// read, so a screen waiting on the copy reads again after each answer that still says `importing`.
+@Observable
+public final class OriginReplies {
+  /// A screen whose replies are still `importing` reads them again this long after each answer, for a reader the post's room tells
+  /// nothing (signed out), and stops after this many reads: the server says `failed` for a copy that died.
+  public static let pollMilliseconds = 4000.0
+  public static let maxReads = 8
+
+  public private(set) var status: String? = none
+  public private(set) var reads: Int = 0
+
+  public init() {}
+
+  /// A first page's answer.
+  public func read(_ status: String?) {
+    self.status = status
+    reads += 1
+  }
+
+  public var importing: Bool { status == "importing" }
+
+  /// Whether a screen should read again after a pause: still `importing`, and not read too often yet.
+  public var pending: Bool { importing && reads < OriginReplies.maxReads }
+}
+
 /// A feed with no rows: its skeleton while a read is in flight, "Couldn't load posts" with "Try again"
 /// when the read failed and there is nothing to show, else the copy of its kind (`FeedEmptyState`).
 ///
@@ -161,14 +188,46 @@ public struct FeedEmptyState: View {
   let failure: FeedFailureKind?
   var type: FeedType? = none
   var isThread: Bool = false
+  /// An imported post's replies at their origin (`OriginReplies.status`): while they are being copied or could not be, the thread
+  /// says so instead of "No replies yet", whose count says otherwise.
+  var origin: String? = none
   /// "Try again": the first page read again.
   var onRetry: () async -> Void = {}
 
   @State private var retrying: Bool = false
 
+  func retryButton() -> View {
+    Button {
+      Icon(.refresh)
+      Text(String.common(.retry))
+    }
+    .loading(retrying)
+      .onPress {
+        retrying = true
+        Task {
+          await onRetry()
+          retrying = false
+        }
+      }
+  }
+
   var body: some View {
     if loading {
       FeedSkeleton()
+    } else if failure == none, origin == "importing" {
+      EmptyState(String(localized: "feed.emptyState.origin.importing.title", defaultValue: "Loading replies from Bluesky"))
+        .illustration(feedEmptyIllustration(type))
+        .description(
+          String(localized: "feed.emptyState.origin.importing.subtitle", defaultValue: "They’ll appear here in a moment."),
+        )
+        .action(retryButton())
+    } else if failure == none, origin == "failed" {
+      EmptyState(String(localized: "feed.emptyState.origin.failed.title", defaultValue: "Couldn’t load replies from Bluesky"))
+        .illustration(feedEmptyIllustration(type))
+        .description(
+          String(localized: "feed.emptyState.origin.failed.subtitle", defaultValue: "Its replies are on Bluesky. Try again in a moment."),
+        )
+        .action(retryButton())
     } else if let failure {
       EmptyState(String(localized: "feed.empty.title"))
         // The connection art only offline, the one failure the reader can act on; a passing failure draws none.
@@ -179,20 +238,7 @@ public struct FeedEmptyState: View {
             defaultValue: "No connection. Check your network and try again.",
           ) : String(localized: "feed.empty.message"),
         )
-        .action(
-          Button {
-            Icon(.refresh)
-            Text(String.common(.retry))
-          }
-          .loading(retrying)
-            .onPress {
-              retrying = true
-              Task {
-                await onRetry()
-                retrying = false
-              }
-            },
-        )
+        .action(retryButton())
     } else {
       let copy = feedEmptyCopy(type, isThread: isThread)
       EmptyState(copy.title).illustration(feedEmptyIllustration(type)).description(copy.subtitle)

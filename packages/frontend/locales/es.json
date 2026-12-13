@@ -2567,6 +2567,16 @@
         "title": "Aún no hay respuestas",
         "subtitle": "¡Sé el primero en responder!"
       },
+      "origin": {
+        "importing": {
+          "title": "Cargando respuestas de Bluesky",
+          "subtitle": "Aparecerán aquí en un momento."
+        },
+        "failed": {
+          "title": "No se pudieron cargar las respuestas de Bluesky",
+          "subtitle": "Sus respuestas están en Bluesky. Vuelve a intentarlo en un momento."
+        }
+      },
       "likes": {
         "title": "Aún no hay me gusta",
         "subtitle": "Las publicaciones que te gusten aparecerán aquí."
