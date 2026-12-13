@@ -4807,7 +4807,8 @@
       "auto": "Automatique",
       "loop": "Lire en boucle",
       "sleepTimer": "Minuteur de mise en veille",
-      "endOfVideo": "Fin de la vidéo"
+      "endOfVideo": "Fin de la vidéo",
+      "skipIntro": "Passer l'intro"
     },
     "transcript": {
       "title": "Transcription",

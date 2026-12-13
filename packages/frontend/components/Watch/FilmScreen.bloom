@@ -52,6 +52,8 @@ public struct FilmScreen: View {
       durationSec: film.video.durationSec,
       // Its subtitle tracks: Bloom's player offers them (the CC button, the Captions menu), served by Mention as WebVTT.
       captions: film.subtitles.map { track in VideoCaption(url: track.url, lang: track.language, label: track.label) },
+      // Its opening titles, when both ends are known: Bloom's player offers Skip intro while they play and seeks to their end.
+      skipRanges: filmSkipRanges(film.intro),
     )
   }
 
@@ -203,6 +205,12 @@ public struct FilmSubtitleCredit: Equatable {
   public let languages: String
   public let credit: String
   public let url: String
+}
+
+/// A film's intro as the player's skip ranges: Skip intro from its start to its end; none when it is not known.
+public func filmSkipRanges(_ intro: FilmIntro?) -> [VideoSkipRange] {
+  guard let window = intro, window.endSec > window.startSec else { return [] }
+  return [VideoSkipRange(start: window.startSec, end: window.endSec, label: String(localized: "watch.player.skipIntro", defaultValue: "Skip intro"))]
 }
 
 /// The subtitles' credits, one per source page (tracks of one producer's upload share a credit; each Commons page has its own).
