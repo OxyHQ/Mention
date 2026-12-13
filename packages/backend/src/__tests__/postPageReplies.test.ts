@@ -7,6 +7,7 @@ import {
   selectIndexableReplies,
   withPageReplies,
 } from '../services/webshell/postPageReplies';
+import { renderPostList } from '../services/webshell/prerender';
 import { mapPostOg, type OgData, type PostOgSafety } from '../services/webshell/webShellRenderer';
 
 const SAFE: PostOgSafety = { requiresWarning: false };
@@ -144,6 +145,26 @@ describe('selectIndexableReplies', () => {
     expect(eligible).toBe(12);
   });
 
+  it('loses only the reply whose author could not be read, and asks no further batch', async () => {
+    const rows = Array.from({ length: PAGE_REPLY_LIMIT * 2 }, (_, index) => replyRow(`r${index}`));
+    const asked: string[] = [];
+    const outage = new Error('Request timed out after 5000ms');
+
+    const { chosen, eligible, failure } = await selectIndexableReplies(
+      thread(rows),
+      async (row) => {
+        asked.push(row.id);
+        if (row.id === 'r1') throw outage;
+        return { indexable: true };
+      },
+    );
+
+    expect(ids(chosen)).toEqual(['r0', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9']);
+    expect(failure?.error).toBe(outage);
+    expect(eligible).toBe(rows.length - 1);
+    expect(asked).toHaveLength(PAGE_REPLY_LIMIT);
+  });
+
   it('is empty for a post nobody answered', async () => {
     expect(await selectIndexableReplies(thread([]), everyoneIndexable)).toEqual({
       chosen: [],
@@ -209,6 +230,31 @@ describe('pageReplies', () => {
     expect(shown.comment.map((comment) => comment.url)).toEqual(
       shown.list.map((item) => `https://mention.earth${item.path}`),
     );
+  });
+
+  it('states the likes and reposts the page prints, never a zero, a hidden or a reply count', () => {
+    const shown = pageReplies([
+      hydratedReply('1', 'liked', {
+        engagement: { likes: 3, reposts: 1, replies: 4, downvotes: 0 },
+      }),
+      hydratedReply('2', 'quiet', { engagement: { likes: 0, reposts: null, replies: 0 } }),
+    ]);
+
+    expect(shown.comment[0]?.interactionStatistic).toEqual([
+      expect.objectContaining({
+        interactionType: 'https://schema.org/LikeAction',
+        userInteractionCount: 3,
+      }),
+      expect.objectContaining({
+        interactionType: 'https://schema.org/ShareAction',
+        userInteractionCount: 1,
+      }),
+    ]);
+    expect(shown.comment[1]).not.toHaveProperty('interactionStatistic');
+    const html = renderPostList(shown.list, 'Replies');
+    expect(html).toContain('<b>3</b> likes');
+    expect(html).toContain('<b>1</b> repost<');
+    expect(html.match(/class="mp-item-counts"/g)).toHaveLength(1);
   });
 
   it('says what the page shows, down to a long reply being cut', () => {
@@ -313,12 +359,38 @@ describe('withPageReplies', () => {
     expect(counters(og).CommentAction).toBe(1);
   });
 
-  it('keeps the card’s own counts when the replies could not be read', () => {
-    const og = withPageReplies(postCard(3), pageReplies([]), undefined);
+  it('states no count at all, not the card’s, when the replies could not be read', () => {
+    const card = {
+      ...postCard(3),
+      prerender: { counts: { likes: 2, replies: 3 } },
+    } as unknown as OgData;
+    const og = withPageReplies(card, pageReplies([]), undefined);
 
-    expect(og.jsonLd?.commentCount).toBe(3);
-    expect(counters(og).CommentAction).toBe(3);
+    expect(og.jsonLd).not.toHaveProperty('commentCount');
     expect(og.jsonLd).not.toHaveProperty('comment');
+    expect(counters(og)).toEqual({ LikeAction: 2, ShareAction: 1 });
+    expect(og.prerender?.counts).toEqual({ likes: 2, replies: undefined });
+  });
+
+  it('counts only what it lists when some replies could not be read', () => {
+    const og = withPageReplies(postCard(9), pageReplies([hydratedReply('1', 'read')]), 8, true);
+
+    expect(og.jsonLd?.comment).toHaveLength(1);
+    expect(og.jsonLd?.commentCount).toBe(1);
+    expect(counters(og).CommentAction).toBe(1);
+  });
+
+  it('states no count, not even 0, when replies exist and none can be listed', () => {
+    // Every reply lookup failed; every hydrated reply was unshowable; a long
+    // thread whose first replies are all hidden.
+    for (const og of [
+      withPageReplies(postCard(4), pageReplies([]), 4, true),
+      withPageReplies(postCard(4), pageReplies([hydratedReply('1', ' ')]), 1),
+      withPageReplies(postCard(100), pageReplies([]), 70),
+    ]) {
+      expect(og.jsonLd).not.toHaveProperty('commentCount');
+      expect(counters(og)).not.toHaveProperty('CommentAction');
+    }
   });
 
   it('says nothing of a count its author hid', () => {

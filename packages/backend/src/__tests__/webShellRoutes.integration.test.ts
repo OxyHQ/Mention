@@ -2390,6 +2390,117 @@ describe('webShell post OG sensitivity gate', () => {
       expect(res.text).toContain('<b>12</b> replies');
     });
 
+    it('quotes the direct replies of a nested thread, and an answer on the reply’s own page', async () => {
+      const postId = await seedOgPost();
+      const reply = await seedOgPost({ parentPostId: postId });
+      const answer = await seedOgPost({ parentPostId: reply });
+      hydrateRepliesAsWords();
+
+      const root = profileJsonLd((await crawl(postId)).text);
+      const nested = profileJsonLd((await crawl(reply)).text);
+
+      const urls = (jsonLd: Record<string, unknown>) =>
+        ((jsonLd.comment ?? []) as Record<string, unknown>[]).map((c) => c.url);
+      expect(urls(root)).toEqual([`https://mention.earth/p/${reply}`]);
+      expect(root.commentCount).toBe(1);
+      expect(urls(nested)).toEqual([`https://mention.earth/p/${answer}`]);
+      expect(nested.commentCount).toBe(1);
+    });
+
+    describe('when the replies cannot be read', () => {
+      const FLAKY = scope.user('flaky-replier');
+
+      /** The post's card says 12 replies; {@link FLAKY} is a reply author Oxy fails to serve. */
+      async function crawlWithFailingAuthor(postId: string) {
+        const lookup = getUsersByIds.getMockImplementation();
+        const profile = byUsernameInScope.getMockImplementation();
+        if (!lookup || !profile) throw new Error('the Oxy stand-ins have no implementation');
+        getUsersByIds.mockImplementation(async (ids) =>
+          ids.map((id) => {
+            const username = id === FLAKY ? 'flaky' : 'nate';
+            return { id, username, name: { displayName: username } };
+          }),
+        );
+        byUsernameInScope.mockImplementation(async (handle, options) => {
+          if (handle === 'flaky') throw new Error('Request timed out after 5000ms');
+          return profile(handle, options);
+        });
+        try {
+          return await crawl(postId);
+        } finally {
+          getUsersByIds.mockImplementation(lookup);
+          byUsernameInScope.mockImplementation(profile);
+        }
+      }
+
+      const flakyReply = (parentPostId: string) => ({
+        parentPostId,
+        oxyUserId: FLAKY,
+        authorship: [{ oxyUserId: FLAKY, role: 'owner' as const, status: 'accepted' as const }],
+      });
+
+      /** The page says nothing about replies: not in its JSON-LD, not in its frame. */
+      function expectNoReplyClaims(res: { status: number; text: string }) {
+        expect(res.status).toBe(200);
+        const jsonLd = profileJsonLd(res.text);
+        expect(jsonLd).not.toHaveProperty('comment');
+        expect(jsonLd).not.toHaveProperty('commentCount');
+        expect(commentActionCount(jsonLd)).toBeUndefined();
+        expect(res.text).not.toContain('<h2 class="mp-heading">Replies</h2>');
+        expect(res.text).not.toMatch(/<\/b> repl(y|ies)</);
+        expect(res.text).toContain('<b>1</b> like<');
+      }
+
+      it('states no reply count when choosing them fails, and keeps the page briefly', async () => {
+        const warn = vi.spyOn(logger, 'warn');
+        const postId = await seedOgPost();
+        await seedOgPost(flakyReply(postId));
+        hydrateRepliesAsWords();
+
+        const res = await crawlWithFailingAuthor(postId);
+
+        expectNoReplyClaims(res);
+        expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
+        expect(warn).toHaveBeenCalledWith(
+          '[webShell] Post replies for structured data failed',
+          expect.objectContaining({ postId, reason: 'Request timed out after 5000ms' }),
+        );
+      });
+
+      it('lists and counts the replies it could read when only some fail', async () => {
+        const postId = await seedOgPost();
+        const read = await seedOgPost({ parentPostId: postId });
+        await seedOgPost(flakyReply(postId));
+        hydrateRepliesAsWords();
+
+        const res = await crawlWithFailingAuthor(postId);
+
+        const jsonLd = profileJsonLd(res.text);
+        const comment = (jsonLd.comment ?? []) as Record<string, unknown>[];
+        expect(comment.map((c) => c.url)).toEqual([`https://mention.earth/p/${read}`]);
+        expect(jsonLd.commentCount).toBe(1);
+        expect(commentActionCount(jsonLd)).toBe(1);
+        expect(res.text).toContain('<b>1</b> reply<');
+        expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
+      });
+
+      it('states no reply count when hydrating them fails', async () => {
+        const postId = await seedOgPost();
+        await seedOgPost({ parentPostId: postId });
+        hydrateRepliesAsWords();
+        const asWords = vi.mocked(postHydrationService.hydratePosts).getMockImplementation();
+        vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows, options) => {
+          if ((rows as { id: string }[])[0]?.id !== postId)
+            throw new Error('HTTP 502: Bad Gateway');
+          return asWords?.(rows, options) ?? [];
+        });
+
+        const res = await crawl(postId);
+
+        expectNoReplyClaims(res);
+      });
+    });
+
     it('counts only the replies search engines may see: all hidden is 0 with no comment', async () => {
       const postId = await seedOgPost();
       // The one reply is public, but its author kept it out of search engines.

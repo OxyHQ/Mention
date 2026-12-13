@@ -10,6 +10,12 @@
  * prints. Nothing is invented: a post nobody answered has no `comment` and a
  * reply count of 0.
  *
+ * The list is the post's direct replies, so the `comment`s are flat: an answer
+ * to a reply is on that reply's own page, as its `comment`.
+ *
+ * When the replies cannot be read, the page says nothing about them: no count,
+ * not the cached card's and not 0 ({@link pageReplyCount}).
+ *
  * Which replies are eligible is the post page's own indexing rule: the rows rule
  * the sitemaps list by (`indexablePost`, in `postPageReplyRows.ts`: public and
  * published, no content warning, an author who has not opted out, a federated
@@ -63,6 +69,11 @@ export interface ReplySelection<Reply> {
    * at the limit, less the ones inspected on the way that may not be quoted.
    */
   eligible: number;
+  /**
+   * The first error reading a reply author's policy, when one failed: that reply
+   * is left out, undecided, so the list and `eligible` may fall short.
+   */
+  failure?: { error: unknown };
 }
 
 /**
@@ -77,6 +88,10 @@ export interface ReplySelection<Reply> {
  * first replies all list costs one batch of lookups, not one per candidate. The
  * cheap row checks come first: a reply that is not public, or is sensitive, never
  * costs a lookup. Replies past the ones needed are not inspected.
+ *
+ * A lookup that fails costs only its own reply, never the ones already decided.
+ * No further batch is asked after one: the source is failing, and each wait is a
+ * request timeout long.
  */
 export async function selectIndexableReplies<Reply extends PostRecord>(
   rows: { rows: readonly Reply[]; total: number },
@@ -86,14 +101,18 @@ export async function selectIndexableReplies<Reply extends PostRecord>(
   const candidates = rows.rows;
   const chosen: Reply[] = [];
   let turnedAway = 0;
-  for (let at = 0; at < candidates.length && chosen.length < limit; at += limit) {
+  let failure: ReplySelection<Reply>['failure'];
+  for (let at = 0; at < candidates.length && chosen.length < limit && !failure; at += limit) {
     const batch = candidates.slice(at, at + limit);
     const askable = batch.filter(
       (reply) => isPublicReply(reply) && !isAdultRecord(reply) && hasWords(reply),
     );
-    const policies = new Map(
-      await Promise.all(askable.map(async (reply) => [reply, await policyFor(reply)] as const)),
-    );
+    const answers = await Promise.allSettled(askable.map(async (reply) => policyFor(reply)));
+    const policies = new Map<Reply, { indexable: boolean }>();
+    for (const [index, answer] of answers.entries()) {
+      if (answer.status === 'fulfilled') policies.set(askable[index], answer.value);
+      else failure ??= { error: answer.reason };
+    }
     for (const reply of batch) {
       if (chosen.length >= limit) break;
       const policy = policies.get(reply);
@@ -101,7 +120,11 @@ export async function selectIndexableReplies<Reply extends PostRecord>(
       else turnedAway += 1;
     }
   }
-  return { chosen, eligible: Math.max(chosen.length, rows.total - turnedAway) };
+  return {
+    chosen,
+    eligible: Math.max(chosen.length, rows.total - turnedAway),
+    ...(failure ? { failure } : {}),
+  };
 }
 
 /** The same replies, as the page lists them and as its structured data does. */
@@ -115,15 +138,29 @@ export interface PageReplies {
 }
 
 /**
+ * The likes and reposts a listed reply states: those above zero whose author
+ * shows them (a hidden count is `null`). A reply count is not one of them: it
+ * would count answers a search engine may not see.
+ */
+function replyCounts(reply: HydratedPost): PrerenderListPost['counts'] {
+  const shown = (value: number | null | undefined) => (value ? value : undefined);
+  return {
+    likes: shown(reply.engagement?.likes),
+    reposts: shown(reply.engagement?.reposts),
+  };
+}
+
+/**
  * Hydrated replies as the page's list and its `comment`s. A reply with no author
  * to name, nothing to say or no date (`mapReplyComment`) is in neither, so the
- * two always agree, down to each reply's words.
+ * two always agree, down to each reply's words and counts.
  */
 export function pageReplies(replies: readonly HydratedPost[]): PageReplies {
   const shown: PageReplies = { list: [], comment: [], skipped: 0 };
   for (const reply of replies) {
-    const item = prerenderListPost(reply);
-    const comment = item ? mapReplyComment(reply, String(reply.id), item.text) : null;
+    const listed = prerenderListPost(reply);
+    const item = listed ? { ...listed, counts: replyCounts(reply) } : null;
+    const comment = item ? mapReplyComment(reply, String(reply.id), item.text, item.counts) : null;
     if (!item || !comment) {
       shown.skipped += 1;
       continue;
@@ -135,50 +172,67 @@ export function pageReplies(replies: readonly HydratedPost[]): PageReplies {
 }
 
 /**
- * The reply count a page states: the replies a search engine may see
- * (`ReplySelection.eligible`), less any that could not be shown, never below
- * the replies listed. Undefined when it is not known (the read failed) or the card
- * carries no count, which is how a count its author hid is left unsaid.
+ * The reply count a page states, or undefined to state none. It never claims
+ * replies the page cannot list, beyond a total larger than the ones listed:
+ *
+ * - `eligible` is `ReplySelection.eligible`, less any reply that could not be
+ *   shown, never below the replies listed.
+ * - `incomplete`, or a reply that could not be shown, with fewer than
+ *   {@link PAGE_REPLY_LIMIT} listed: the listed ones are all the page can vouch for.
+ * - Nothing listed: 0 only when the post has no eligible reply at all; a failed
+ *   read (`eligible` undefined) or replies that exist but cannot be listed leave
+ *   the count unsaid.
+ *
+ * Also unsaid when the card carries no count, which is how a count its author
+ * hid is left out.
  */
 export function pageReplyCount(
   og: OgData,
   eligible: number | undefined,
   replies: PageReplies,
+  incomplete = false,
 ): number | undefined {
   if (!og.jsonLd || !('commentCount' in og.jsonLd) || typeof eligible !== 'number') {
     return undefined;
   }
-  return Math.max(replies.comment.length, eligible - replies.skipped);
+  const listed = replies.comment.length;
+  const short = incomplete || replies.skipped > 0;
+  if (listed === 0) return !short && eligible === 0 ? 0 : undefined;
+  if (short && listed < PAGE_REPLY_LIMIT) return listed;
+  return Math.max(listed, eligible - replies.skipped);
 }
 
 /**
  * An indexed post's card with its replies: the `comment` array, and the one reply
  * count — `commentCount`, the `CommentAction` counter and the frame's own counts
- * row — set from the same number, the replies a search engine may see. A post with
- * none gets the count 0 and no `comment`; nothing is invented.
+ * row — set from the same number ({@link pageReplyCount}). The card's own count,
+ * which is older and counts replies the page may not show, never survives: with no
+ * number to state, all three are left out. A post nobody answered gets the count 0
+ * and no `comment`; nothing is invented.
+ *
+ * Only for a page whose replies were read (or failed to be).
  */
 export function withPageReplies(
   og: OgData,
   replies: PageReplies,
   eligible: number | undefined,
+  incomplete = false,
 ): OgData {
   if (!og.jsonLd) return og;
-  const count = pageReplyCount(og, eligible, replies);
-  const stats =
-    count === undefined
-      ? undefined
-      : (Array.isArray(og.jsonLd.interactionStatistic) ? og.jsonLd.interactionStatistic : [])
-          .filter((counter) => !String(counter?.interactionType).endsWith('/CommentAction'))
-          .concat(interactionCounter('CommentAction', count));
+  const count = pageReplyCount(og, eligible, replies, incomplete);
+  const { commentCount: _cardCount, interactionStatistic, ...jsonLd } = og.jsonLd;
+  const stats = (Array.isArray(interactionStatistic) ? interactionStatistic : [])
+    .filter((counter) => !String(counter?.interactionType).endsWith('/CommentAction'))
+    .concat(interactionCounter('CommentAction', count));
   return {
     ...og,
     jsonLd: {
-      ...og.jsonLd,
+      ...jsonLd,
       ...(count === undefined ? {} : { commentCount: count }),
-      ...(stats?.length ? { interactionStatistic: stats } : {}),
+      ...(stats.length ? { interactionStatistic: stats } : {}),
       ...(replies.comment.length ? { comment: replies.comment } : {}),
     },
-    ...(og.prerender && count !== undefined
+    ...(og.prerender
       ? { prerender: { ...og.prerender, counts: { ...og.prerender.counts, replies: count } } }
       : {}),
   };

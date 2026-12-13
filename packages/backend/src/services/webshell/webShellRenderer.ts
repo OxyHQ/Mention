@@ -924,8 +924,8 @@ function authorJsonLd(
 
 /**
  * A public reply as a `Comment` on the post it answers — the `comment` a
- * discussion page is read by: its permalink, who wrote it, when, and what it
- * says. Null for a reply with no author to name, nothing to say or no date: Google
+ * discussion page is read by: its permalink, who wrote it, when, what it says
+ * and the likes and reposts the page prints for it (`counts`). Null for a reply with no author to name, nothing to say or no date: Google
  * needs all three.
  *
  * `text` is the words the page shows for the reply (`prerenderListPost`), so the
@@ -937,18 +937,24 @@ export function mapReplyComment(
   reply: HydratedPost,
   id: string,
   text: string = cardText(reply.content?.text),
+  counts?: { likes?: number; reposts?: number },
 ): Record<string, unknown> | null {
   const handle = getNormalizedUserHandle(reply.user);
   const published = new Date(reply.metadata?.createdAt ?? Number.NaN);
   if (!handle || !text || Number.isNaN(published.getTime())) return null;
 
   const name = reply.user.name?.displayName?.trim() || `@${handle}`;
+  const interactionStatistic = [
+    ...interactionCounter('LikeAction', counts?.likes),
+    ...interactionCounter('ShareAction', counts?.reposts),
+  ];
   return {
     '@type': 'Comment',
     url: `${WEB_ORIGIN}/p/${encodeURIComponent(id)}`,
     text,
     datePublished: published.toISOString(),
     author: authorJsonLd(reply.user, name, handle, ogImageForAvatar(reply.user.avatar)),
+    ...(interactionStatistic.length ? { interactionStatistic } : {}),
   };
 }
 
