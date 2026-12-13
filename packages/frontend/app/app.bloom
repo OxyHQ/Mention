@@ -1,0 +1,8 @@
+/// `/app`: the one "get the app" link (the QR of "Scan to get the app", BloomUI's `GetTheAppQR`). On the web the backend answers it first,
+/// through the edge (`getTheAppHandler`: Play for an Android phone, the web's home for anything else); a phone that already has the app
+/// opens the address here, through its App Links, and is home.
+struct GetTheAppLink: View {
+  var body: some View {
+    Redirect(to: "/")
+  }
+}

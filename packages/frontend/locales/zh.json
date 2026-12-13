@@ -5079,5 +5079,9 @@
     "digits": "数字和符号",
     "accents": "带重音的字母",
     "space": "空格"
+  },
+  "getTheApp": {
+    "scan": "扫码获取应用",
+    "title": "获取应用"
   }
 }

@@ -5079,5 +5079,9 @@
     "digits": "Rakamlar ve simgeler",
     "accents": "Aksanlı harfler",
     "space": "Boşluk"
+  },
+  "getTheApp": {
+    "scan": "Uygulamayı almak için tarayın",
+    "title": "Uygulamayı edinin"
   }
 }

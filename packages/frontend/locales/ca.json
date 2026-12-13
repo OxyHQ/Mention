@@ -5136,5 +5136,9 @@
     "digits": "Números i símbols",
     "accents": "Lletres amb accent",
     "space": "Espai"
+  },
+  "getTheApp": {
+    "scan": "Escaneja per obtenir l'app",
+    "title": "Obtén l'app"
   }
 }

@@ -5079,5 +5079,9 @@
     "digits": "Zahlen und Symbole",
     "accents": "Buchstaben mit Akzent",
     "space": "Leerzeichen"
+  },
+  "getTheApp": {
+    "scan": "Scannen, um die App zu holen",
+    "title": "Hol dir die App"
   }
 }

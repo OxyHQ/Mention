@@ -9,6 +9,7 @@
 
 import Core
 import Deck
+import GetTheApp
 import Home
 import LiveRoomsData
 import Profile
@@ -223,6 +224,20 @@ struct RootLayout: View {
   /// The player other sites frame (`app/embed/[id].bloom`, `/embed/<id>`): the screen alone, with none of the shell, the sign-in or the session around it.
   func embedded() -> Bool { pathname.hasPrefix("/embed/") }
 
+  /// `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the video upload, whose own
+  /// bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides the chrome over (`page: true`,
+  /// `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
+  func fullScreen() -> Bool {
+    ["/compose", "/write", "/welcome", "/video-upload"].contains(
+      where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
+    )
+  }
+
+  /// "Scan to get the app" in the window's corner (`MentionGetTheApp`): a signed-out reader on a page with the sign-in band.
+  func getTheApp() -> Bool {
+    showsGetTheApp(resolving: session.resolving, signedIn: session.signedIn, fullScreen: fullScreen(), immersive: onClips())
+  }
+
   var body: some View {
     let welcomeInPanel = showsWelcomePanel(pathname, wide: viewport.wide)
     Group {
@@ -244,14 +259,12 @@ struct RootLayout: View {
               onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
             ),
             immersive: onClips(),
-            // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the
-            // video upload, whose own bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides
-            // the chrome over (`page: true`, `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
-            fullScreen: ["/compose", "/write", "/welcome", "/video-upload"].contains(
-              where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
-            ),
+            fullScreen: fullScreen(),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
             dock: LiveRoomSession.shared.docked ? Deferred { LiveRoomDock() } : none,
+            // "Scan to get the app" in the window's corner for a signed-out reader; the right rail's foot keeps clear of it.
+            corner: MentionGetTheApp(shown: getTheApp()),
+            cornerRoom: getTheApp() ? getTheAppRoom() : 0.0,
             onGo: { id in go(id) },
             onCompose: { write() },
             onSignIn: { MentionSession.shared.signIn() },

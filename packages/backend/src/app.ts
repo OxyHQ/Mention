@@ -11,7 +11,11 @@ import compression from 'compression';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
 import type { AppRoutes } from './appRoutes';
 import { jsonExceptInlineMedia } from './middleware/inlineMediaBody';
-import { createAppAssociationRouter, wellKnownNotFound } from './routes/appAssociation.routes';
+import {
+  createAppAssociationRouter,
+  getTheAppHandler,
+  wellKnownNotFound,
+} from './routes/appAssociation.routes';
 import { resolveMentionSoftwareVersion } from './services/federation/mentionSoftwareVersion';
 import {
   MENTION_NODEINFO,
@@ -457,6 +461,8 @@ export function createApp(deps: CreateAppDependencies): express.Express {
   app.use(routes.mcpOAuth);
   // App Links / Universal Links. Pure and connection-free, so mounted directly.
   app.use(createAppAssociationRouter());
+  // The one "get the app" link: the Play listing for an Android phone, the web's home for anything else.
+  app.get('/app', getTheAppHandler(deps.frontendUrl ?? `https://${deps.federationDomain}`));
   // Every well-known document is served above. Anything else under this prefix
   // is a 404 here, NEVER a fall-through to the apex proxy below, whose SPA
   // fallback answers 200 text/html for any path — which is how
