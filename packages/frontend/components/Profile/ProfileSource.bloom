@@ -95,6 +95,9 @@ public struct ProfileUser: Codable, Equatable {
   public var reputationTotal: Int? = none
   /// `personal`, `organization`, `project`, `bot`, `channel`, `community`.
   public var kind: String? = none
+  /// `person` or `organization`, as Oxy says the account is for Mention (`GET /profile/by-handle` adds it for a local account): the
+  /// schema.org type of its page's entity. None for a remote account, or when Oxy could not say.
+  public var accountType: String? = none
   /// `local`, `federated`, `agent`, `automated`.
   public var type: String? = none
   public var isFederated: Bool? = none

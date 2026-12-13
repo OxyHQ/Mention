@@ -13,9 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * non-2xx would be retried and dead-lettered), and a forged one is neither.
  */
 
-const verify = vi.hoisted(() => vi.fn());
 const verifyEvent = vi.hoisted(() => vi.fn());
-const clientShape = vi.hoisted(() => ({ hasVerifyEvent: true }));
 const acceptAccountEvent = vi.hoisted(() => vi.fn(async () => ({ inserted: true })));
 const evictCachedUser = vi.hoisted(() => vi.fn(async () => undefined));
 const evictOxyIdentityCache = vi.hoisted(() => vi.fn());
@@ -24,7 +22,7 @@ const httpInvalidate = vi.hoisted(() => vi.fn(() => 0));
 vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/oxyHelpers')>()),
   getServiceOxyClient: () => ({
-    accountEvents: clientShape.hasVerifyEvent ? { verify, verifyEvent } : { verify },
+    accountEvents: { verifyEvent },
     http: { invalidateCache: httpInvalidate },
   }),
 }));
@@ -85,7 +83,6 @@ function post(body = TOKEN) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clientShape.hasVerifyEvent = true;
   acceptAccountEvent.mockResolvedValue({ inserted: true });
   evictCachedUser.mockResolvedValue(undefined);
 });
@@ -175,35 +172,5 @@ describe('POST /webhooks/oxy/account-events: deletions still erase', () => {
     expect(acceptAccountEvent).toHaveBeenCalledWith(deleted, 'webhook');
     expect(res.body).toMatchObject({ received: true, eventId: 'evt-deleted-1', duplicate: false });
     expect(evictCachedUser).not.toHaveBeenCalled();
-  });
-});
-
-describe('POST /webhooks/oxy/account-events: an @oxy.so/core without verifyEvent', () => {
-  beforeEach(() => {
-    clientShape.hasVerifyEvent = false;
-  });
-
-  it('verifies a deletion with verify, as before', async () => {
-    verify.mockResolvedValue(deleted);
-
-    await post().expect(202);
-
-    expect(verify).toHaveBeenCalledWith(TOKEN);
-    expect(acceptAccountEvent).toHaveBeenCalledWith(deleted, 'webhook');
-  });
-
-  it('acknowledges a profile notice, which its verify refuses as an unknown event, instead of failing it', async () => {
-    verify.mockRejectedValue(refusal('Account event token carries an unknown event'));
-
-    const res = await post().expect(202);
-
-    expect(res.body).toEqual({ received: true, ignored: true });
-    expect(acceptAccountEvent).not.toHaveBeenCalled();
-  });
-
-  it('still refuses a forged token', async () => {
-    verify.mockRejectedValue(refusal('Account event token signature is invalid'));
-
-    await post().expect(401);
   });
 });

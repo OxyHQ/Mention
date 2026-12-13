@@ -1,107 +1,51 @@
 /**
  * THE ONE PLACE Mention touches Oxy's per-application profile contract
- * (OxyHQ/oxy docs/identity/app-profiles.md, ADR 0073).
+ * (OxyHQ/oxy ADR 0073; `@oxy.so/contracts` `appProfiles`, `@oxy.so/core` `oxy.appProfiles`).
  *
  * Oxy owns a person's identity and keeps one default profile. Mention (an
  * application with a profile surface) may hold an override of four fields:
- * display name, avatar, bio and links. Per field `source` is `oxy` (show Oxy's
- * value) or `app` (show Mention's, a blank one falling back to Oxy).
+ * display name, avatar, bio and links. Per field `source` is `oxy` (show the Oxy
+ * account's value) or `app` (show Mention's, a blank one falling back to Oxy's).
  *
- * - READ `GET /app-profiles/self/users/:userId`: as Mention's own workload (its
+ * - READ `oxy.appProfiles.self.get(userId)`: as Mention's own workload (its
  *   service token). The application is the verified credential's, never an
  *   argument, so there is no way to ask for another application's profile.
- * - WRITE `PATCH` of the same path: Mention acts for the person
- *   (`X-Oxy-User-Id`, `oxy:app-profiles` in Oxy's registry, ADR 0066): no
- *   scopes, every supported field.
- *
- * The wire types and calls are written against the HTTP contract with the SDK's
- * generic requests because `oxy.appProfiles` (and `@oxy.so/contracts`' wire
- * types) are merged in OxyHQ/oxy#2607 but not released yet (`@oxy.so/core`
- * 7.81.1 and `@oxy.so/contracts` 7.21.0 are the newest published). When they
- * ship, this module becomes `oxy.appProfiles.self.get` / `.actingFor(..).update`
- * and its schemas the contract's; nothing outside this file changes.
+ * - WRITE `oxy.appProfiles.actingFor({ accountId }).update(userId, patch)`:
+ *   Mention acts for the person (`X-Oxy-User-Id`, `oxy:app-profiles` in Oxy's
+ *   registry, ADR 0066): no scopes, no consent, every supported field.
  */
 
-import type { ActingFor } from '@oxy.so/core/server';
+import {
+  APP_PROFILE_ERROR_CODES as CONTRACT_ERROR_CODES,
+  appProfilePatchSchema as contractPatchSchema,
+  type ResolvedAppProfile,
+} from '@oxy.so/contracts';
 import { OxyApiError } from '@oxy.so/core';
-import { z } from 'zod';
+import type { ActingFor } from '@oxy.so/core/server';
+import type { z } from 'zod';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 
-export const APP_PROFILE_FIELDS = ['displayName', 'avatar', 'bio', 'links'] as const;
-export type AppProfileField = (typeof APP_PROFILE_FIELDS)[number];
-
-const sourceSchema = z.enum(['oxy', 'app']);
-
-const linkSchema = z.object({
-  url: z.string(),
-  title: z.string(),
-});
-export type AppProfileLink = z.infer<typeof linkSchema>;
-
-/** `accountType` is what schema.org's `Person` vs `Organization` follows. */
-export const appProfileAccountTypeSchema = z.enum(['person', 'organization']);
-export type AppProfileAccountType = z.infer<typeof appProfileAccountTypeSchema>;
-
-/** `GET|PATCH /app-profiles/self/users/:userId` (`ResolvedAppProfile`). */
-export const resolvedAppProfileSchema = z.object({
-  userId: z.string(),
-  accountType: appProfileAccountTypeSchema,
-  /** The EFFECTIVE values: the override where its source is `app`, else Oxy's. */
-  profile: z.object({
-    displayName: z.string().nullable(),
-    avatar: z.string().nullable(),
-    bio: z.string().nullable(),
-    links: z.array(linkSchema),
-  }),
-  source: z.object({
-    displayName: sourceSchema,
-    avatar: sourceSchema,
-    bio: sourceSchema,
-    links: sourceSchema,
-  }),
-  supports: z.object({
-    displayName: z.boolean(),
-    avatar: z.boolean(),
-    bio: z.boolean(),
-    links: z.boolean(),
-    bioMaxLength: z.number().optional(),
-    linksMax: z.number().optional(),
-  }),
-  /** The override's version (`0` when there is none): keys a cache and guards a write. */
-  version: z.number().int().nonnegative(),
-});
-export type ResolvedAppProfile = z.infer<typeof resolvedAppProfileSchema>;
-
-const fieldPatch = <T extends z.ZodType>(value: T) =>
-  z.union([
-    z.object({ source: z.literal('oxy') }).strict(),
-    z.object({ source: z.literal('app'), value }).strict(),
-  ]);
+export type { ResolvedAppProfile };
 
 /**
  * The body of a profile edit: per field `{ source: 'oxy' }` returns it to Oxy's
- * default and `{ source: 'app', value }` sets Mention's override. Strict, so a
- * field Oxy's contract does not name (`linkToOtherProfiles` is the owner's, never
- * the application's) is refused here rather than forwarded.
+ * default and `{ source: 'app', value }` sets Mention's override. Oxy's own schema
+ * (strict, at least one field), which also names `linkToOtherProfiles`: the
+ * owner's choice, never the application's, so a body naming it is refused here
+ * rather than forwarded.
  */
-export const appProfilePatchSchema = z
-  .object({
-    displayName: fieldPatch(z.string()),
-    avatar: fieldPatch(z.string()),
-    bio: fieldPatch(z.string()),
-    links: fieldPatch(z.array(linkSchema)),
-  })
-  .partial()
-  .strict()
-  .refine((patch) => Object.keys(patch).length > 0, { message: 'Name at least one field' });
+export const appProfilePatchSchema = contractPatchSchema.refine(
+  (patch) => patch.linkToOtherProfiles === undefined,
+  { message: "linkToOtherProfiles is the account holder's own choice" },
+);
 export type AppProfilePatch = z.infer<typeof appProfilePatchSchema>;
 
-/** Oxy's codes for a refused profile edit (`APP_PROFILE_ERROR_CODES`). */
+/** Oxy's codes for a refused profile edit, with the one the contract does not name. */
 export const APP_PROFILE_ERROR_CODES = {
-  fieldNotSupported: 'FIELD_NOT_SUPPORTED_FOR_APP',
-  notFound: 'APP_PROFILE_NOT_FOUND',
-  versionConflict: 'APP_PROFILE_VERSION_CONFLICT',
-  scopeRequired: 'APP_PROFILE_SCOPE_REQUIRED',
+  fieldNotSupported: CONTRACT_ERROR_CODES.fieldNotSupported,
+  notFound: CONTRACT_ERROR_CODES.notFound,
+  versionConflict: CONTRACT_ERROR_CODES.versionConflict,
+  scopeRequired: CONTRACT_ERROR_CODES.insufficientScope,
   nameVerifiedLocked: 'NAME_VERIFIED_LOCKED',
 } as const;
 
@@ -156,8 +100,6 @@ export function toAppProfileError(error: unknown): unknown {
   return new AppProfileError(status, error.code, MESSAGES[error.code]);
 }
 
-const profilePath = (userId: string) => `/app-profiles/self/users/${encodeURIComponent(userId)}`;
-
 /**
  * What Mention shows for `userId`: the effective values, which of them are
  * Mention's own, and what Mention may override. Read on Mention's own credential
@@ -171,13 +113,7 @@ const profilePath = (userId: string) => `/app-profiles/self/users/${encodeURICom
  */
 export async function readAppProfile(userId: string): Promise<ResolvedAppProfile> {
   try {
-    const body = await getServiceOxyClient().serviceRequest<unknown>(
-      'GET',
-      profilePath(userId),
-      undefined,
-      { cache: false },
-    );
-    return resolvedAppProfileSchema.parse(body);
+    return await getServiceOxyClient().appProfiles.self.get(userId);
   } catch (error) {
     throw toAppProfileError(error);
   }
@@ -194,13 +130,9 @@ export async function updateAppProfile(
   patch: AppProfilePatch,
 ): Promise<ResolvedAppProfile> {
   try {
-    const body = await getServiceOxyClient()
-      .actingFor(acting)
-      .request<unknown>('PATCH', profilePath(acting.accountId), patch, {
-        cache: false,
-        retry: false,
-      });
-    return resolvedAppProfileSchema.parse(body);
+    return await getServiceOxyClient()
+      .appProfiles.actingFor(acting)
+      .update(acting.accountId, patch);
   } catch (error) {
     throw toAppProfileError(error);
   }

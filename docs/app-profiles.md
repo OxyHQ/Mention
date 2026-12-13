@@ -12,10 +12,10 @@ there is `6a2f851751b784a86fd0e916`.
 
 `packages/backend/src/services/accounts/oxyAppProfiles.ts`:
 
-|       | Call                                     | As                                                                                                                     |
-| ----- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Read  | `GET /app-profiles/self/users/:userId`   | Mention's own workload (service token)                                                                                 |
-| Write | `PATCH /app-profiles/self/users/:userId` | Mention acting for the person (`X-Oxy-User-Id`, `oxy:app-profiles` in Oxy's registry, ADR 0066): no scopes, no consent |
+|       | Call                                                                | As                                                                                                                     |
+| ----- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Read  | `oxy.appProfiles.self.get` (`GET /app-profiles/self/users/:userId`) | Mention's own workload (service token)                                                                                 |
+| Write | `oxy.appProfiles.actingFor(..).update` (`PATCH` of the same path)   | Mention acting for the person (`X-Oxy-User-Id`, `oxy:app-profiles` in Oxy's registry, ADR 0066): no scopes, no consent |
 
 The application is always the verified credential's, never an argument. Oxy's
 refusals keep their code: `FIELD_NOT_SUPPORTED_FOR_APP` (400),
@@ -24,13 +24,9 @@ refusals keep their code: `FIELD_NOT_SUPPORTED_FOR_APP` (400),
 Oxy's validation refuses is `INVALID_APP_PROFILE` (400); anything else is a 502
 that names nothing of Oxy's.
 
-> `oxy.appProfiles` and `verifyEvent` are in OxyHQ/oxy#2607 but not in a
-> published `@oxy.so/core` yet (7.81.1 is the newest). Until they are, this file
-> speaks the HTTP contract through the SDK's generic requests and `webhook`
-> falls back to `verify`. When they ship, bump `@oxy.so/core` and
-> `@oxy.so/contracts` in `workspaces.catalog`, use `oxy.appProfiles.self.get` /
-> `.actingFor(..).update` and the contract's schemas here, and drop the
-> `verifyEvent` fallback in `oxyAccountEvents.ts`. Nothing else changes.
+The calls are the SDK's (`@oxy.so/core` 7.82, `@oxy.so/contracts` 7.22): `oxy.appProfiles.self.get`,
+`oxy.appProfiles.actingFor(..).update` and `oxy.accountEvents.verifyEvent`; the wire schemas are the
+contract's.
 
 ## Where it shows
 
