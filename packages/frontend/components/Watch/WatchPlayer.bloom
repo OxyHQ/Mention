@@ -57,6 +57,8 @@ public struct WatchPlayer: View {
   var nowPlaying: VideoNowPlaying? = none
   /// The black around the picture; none where the page lights it itself (a TV's player, over its blurred poster).
   var letterbox: Bool = true
+  /// Where it is now, in seconds, as it plays (a film's page counts a play from it).
+  var onTime: (Double) -> Void = { _ in }
 
   @Environment(\.profileClient) private var client
   private let state = WatchState.shared
@@ -122,6 +124,7 @@ public struct WatchPlayer: View {
         .onTimeUpdate { seconds in
           playback?.position(seconds)
           state.playing(video.postId, at: seconds)
+          onTime(seconds)
           WatchProgress.shared.played(client, postId: video.postId, mediaIndex: video.mediaIndex, seconds: seconds, duration: video.durationSec ?? 0)
         }
         .onEnded { playback?.ended() }

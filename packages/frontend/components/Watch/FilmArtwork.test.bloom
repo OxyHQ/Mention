@@ -1,0 +1,45 @@
+import MentionTypes
+import Watch
+
+let pool = [
+  FilmBackdropVariant(key: "frame", image: FilmImage(url: "frame", width: 1024)),
+  FilmBackdropVariant(key: "bridge", image: FilmImage(url: "bridge", width: 640)),
+  FilmBackdropVariant(key: "tree", image: FilmImage(url: "tree", width: 1672)),
+]
+
+test("a viewer is shown the same backdrop of a film each time") {
+  let first = filmArtworkOf(pool, filmId: "film", .landscape, seed: "user:a")
+  #expect(first?.key == filmArtworkOf(pool, filmId: "film", .landscape, seed: "user:a")?.key)
+  #expect(filmArtworkHash("user:a:film") == filmArtworkHash("user:a:film"))
+}
+
+test("a backdrop is shown only where it is wide enough, and never on a portrait card") {
+  for seed in ["user:a", "user:b", "device:c", "device:d"] {
+    #expect(filmArtworkOf(pool, filmId: "film", .hero, seed: seed)?.key == "tree")
+  }
+  #expect(filmArtworkOf(pool, filmId: "film", .portrait, seed: "user:a")?.key == none)
+  #expect(filmArtworkOf(none, filmId: "film", .landscape, seed: "user:a")?.key == none)
+}
+
+test("the hero never enlarges art narrower than it") {
+  var film = filmFixture()
+  film.backdrop = FilmImage(url: "small", width: 1024)
+  #expect(filmHeroArt(film) == none)
+  film.backdrop = FilmImage(url: "wide", width: 1672)
+  #expect(filmHeroArt(film)?.url == "wide")
+}
+
+func filmFixture() -> CatalogFilm {
+  CatalogFilm(
+    id: "film",
+    slug: "a-film",
+    kind: .movie,
+    title: "A film",
+    synopsis: "",
+    year: 2014,
+    runtimeMinutes: 79,
+    director: "",
+    genres: [],
+    url: "https://mention.org/watch/a-film",
+  )
+}

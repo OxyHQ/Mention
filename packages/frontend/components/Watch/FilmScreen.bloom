@@ -28,6 +28,8 @@ public struct FilmScreen: View {
   @State private var revealed: String? = none
   /// The About sheet is open.
   @State private var about: Bool = false
+  /// The film this visit counted a play of (`recordFilmArtwork`), once.
+  @State private var played: String? = none
 
   func load() async {
     read = none
@@ -61,6 +63,16 @@ public struct FilmScreen: View {
     case .missing: return filmMissingHead()
     case .failed: return DocumentHead()
     }
+  }
+
+  /// How far into a film a play counts (`.play` of the artwork stats): past an autoplay's first seconds, a reader who stayed.
+  let PLAY_COUNTED_AT = 30.0
+
+  /// The player at `seconds`: past `PLAY_COUNTED_AT`, once per visit, the play is counted by the backdrop the reader was shown.
+  func timed(_ film: CatalogFilmDetail, _ seconds: Double) {
+    if seconds < PLAY_COUNTED_AT || played == film.id { return }
+    played = film.id
+    recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .play, surface: .page)
   }
 
   /// Whether a film with graphic content is still behind its warning: nothing of it is requested until the reader reveals it.
@@ -110,6 +122,7 @@ public struct FilmScreen: View {
               rounded: false,
               // A film behind a warning does not play on away from its page, as no video behind one does.
               dock: film.sensitiveContent == true ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
+              onTime: { seconds in timed(film, seconds) },
             )
             details(film)
             // The post's own action bar (like, reply, repost and quote, send, share, save, with their counts), the one every post has.
