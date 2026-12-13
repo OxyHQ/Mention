@@ -5107,6 +5107,7 @@
     "watchClips": "Ver clips",
     "goToChannel": "Ir al canal",
     "followers_one": "{{count}} seguidor",
+    "followers_many": "{{count}} de seguidores",
     "followers_other": "{{count}} seguidores"
   },
   "tvKeyboard": {

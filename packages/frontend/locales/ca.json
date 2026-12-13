@@ -5107,6 +5107,7 @@
     "watchClips": "Mira clips",
     "goToChannel": "Ves al canal",
     "followers_one": "{{count}} seguidor",
+    "followers_many": "{{count}} de seguidors",
     "followers_other": "{{count}} seguidors"
   },
   "tvKeyboard": {
