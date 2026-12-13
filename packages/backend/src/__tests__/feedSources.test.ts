@@ -339,19 +339,21 @@ describe('the topic source', () => {
 
   it('reaches a historically common topic after a full recent window with no hits', async () => {
     const slug = 'feedsrc-history';
+    // Just beyond the 4096 recent rows with enough older matches to
+    // saturate the 257-id probe. Larger fixtures pay for every FK cascade.
     const owner = 'feedsrc-historical-probe';
     try {
       await db.execute(sql`
         insert into posts (id, oxy_user_id, created_at, classification_topics)
         select 'feedsrc-history-' || n, ${owner}, ${at(0).toISOString()}::timestamptz - n * interval '1 second',
-           case when n > 16400 then array[${slug}::text] end
-        from generate_series(1,16700) n
+           case when n > 4100 then array[${slug}::text] end
+        from generate_series(1,4400) n
       `);
       const result = await topicSource.gather({}, { slug }, 3);
       expect(idsOf(result)).toEqual([
-        'feedsrc-history-16401',
-        'feedsrc-history-16402',
-        'feedsrc-history-16403',
+        'feedsrc-history-4101',
+        'feedsrc-history-4102',
+        'feedsrc-history-4103',
       ]);
       await runWithQueryAccounting(async (queries) => {
         const next = await topicSource.gather(
@@ -371,7 +373,7 @@ describe('the topic source', () => {
       await db.update(posts).set({ classificationTopics: [] }).where(eq(posts.id, result[1].id));
       const fresh = await create({ createdAt: at(1000), postClassification: { topics: [slug] } });
       const refreshed = await topicSource.gather({}, { slug }, 3);
-      expect(idsOf(refreshed)).toEqual([fresh.id, result[2].id, 'feedsrc-history-16404']);
+      expect(idsOf(refreshed)).toEqual([fresh.id, result[2].id, 'feedsrc-history-4104']);
     } finally {
       await db.delete(posts).where(eq(posts.oxyUserId, owner));
     }
