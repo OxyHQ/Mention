@@ -1,4 +1,4 @@
-import { withParentTopics } from '../../../services/moderation/contentClassification/topicHierarchy';
+import { varietyTopic } from '../../../services/moderation/contentClassification/topicHierarchy';
 import type { CandidatePost } from '../engine/types';
 
 // Coarse provenance only. A permalink describes the transport of a post,
@@ -54,12 +54,12 @@ export function mixKey(post: CandidatePost): MixKey {
   return {
     author: post.oxyUserId ?? undefined,
     source: originOf(post),
-    topic: tags?.length ? withParentTopics(tags)[0] : undefined,
+    topic: varietyTopic(tags),
     reply: post.isReply,
   };
 }
 
-export const MIX_HISTORY = 4;
+export const MIX_HISTORY = 8;
 
 /**
  * Stable, bounded lookahead. Prefer a different author, then interrupt a run
@@ -85,6 +85,11 @@ export function mixWindow<T>(
     return v;
   };
   for (let i = 0; i < Math.min(limit, out.length); i++) {
+    const topicCounts = new Map<string, number>();
+    for (const item of recent) {
+      if (item.topic) topicCounts.set(item.topic, (topicCounts.get(item.topic) ?? 0) + 1);
+    }
+    const lastFour = recent.slice(-4);
     let best = i;
     let cost = Infinity;
     for (let j = i; j < Math.min(i + 16, out.length); j++) {
@@ -99,11 +104,12 @@ export function mixWindow<T>(
       if (
         current.topic &&
         (recent.at(-1)?.topic === current.topic ||
-          recent.filter((k) => k.topic === current.topic).length >= 2)
+          (topicCounts.get(current.topic) ?? 0) >= 3 ||
+          lastFour.filter((k) => k.topic === current.topic).length >= 2)
       )
         penalty += 4;
       if (current.reply && recent.at(-1)?.reply) penalty += 2;
-      if (current.source && recent.filter((k) => k.source === current.source).length >= 3)
+      if (current.source && lastFour.filter((k) => k.source === current.source).length >= 3)
         penalty += 1;
       if (penalty < cost) {
         cost = penalty;

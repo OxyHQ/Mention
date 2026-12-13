@@ -283,13 +283,20 @@ export async function applyImpressionSignals(
         dwellMs > 0 && dwellMs < MtnConfig.preferences.dwellSkipThresholdMs ? 'skip' : 'view';
       // Online metric: the derived view/skip signal for this impression.
       recordInteractionSignal(signal, impression.feedDescriptor);
-      const signals = preferenceSignals.get(impression.userId) ?? [];
-      signals.push({
-        postId: post.id,
-        type: signal,
-        context: { surface: impression.feedDescriptor },
-      });
-      preferenceSignals.set(impression.userId, signals);
+      // Without a measured duration we can count a view, but cannot infer
+      // reading intent. Don't turn a missing sample into a topic preference.
+      if (Number.isFinite(dwellMs) && dwellMs > 0) {
+        const signals = preferenceSignals.get(impression.userId) ?? [];
+        signals.push({
+          postId: post.id,
+          type: signal,
+          context: {
+            surface: impression.feedDescriptor,
+            dwellMs: Math.min(dwellMs, MtnConfig.preferences.maxDwellMs),
+          },
+        });
+        preferenceSignals.set(impression.userId, signals);
+      }
 
       try {
         // Deduped real view count. Returns the post's new total ONLY for the

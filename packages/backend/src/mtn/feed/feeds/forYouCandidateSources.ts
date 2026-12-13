@@ -59,7 +59,6 @@ import {
   arrayOverlaps,
   desc,
   eq,
-  exists,
   gt,
   getTableColumns,
   sql,
@@ -84,6 +83,8 @@ import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signa
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../feedLanguage';
 import { isAffinityRelationship } from '../recommendation/viewerChoice';
+import { topicCandidateIds } from './topicCandidateWindow';
+import { isStatementTimeout, withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { logger } from '../../../utils/logger';
 import { followedAuthorsSql } from '../../../utils/postAuthorship';
 import {
@@ -341,20 +342,20 @@ function mergeCandidateSlices(
  * narrow PostgreSQL CTE (id, time, score). Fetch each selected shell once,
  * even when a popular post is also recent. The whole selection sees a single
  * snapshot. Keep the recent tail to refill overlaps between the two slices.
- * Topics retain separate scans because materializing broad topic matches
- * prevents early termination on their indexed paths.
+ * Only pass bounded predicates. A topic alone can match millions of posts.
  */
-async function blendedAffinity(
+async function blendedSource(
+  lane: 'affinity' | 'topics',
   conditions: SQL[],
   cap: number,
   failOnError: boolean,
 ): Promise<CandidatePost[]> {
-  if (cap < 4) return runSource('affinity', conditions, cap, failOnError);
-  const recentFirst = Math.ceil(cap / 2);
-  const engagedCap = cap - recentFirst;
+  if (cap < 4) return runSource(lane, conditions, cap, failOnError);
+  const recentFirst = lane === 'affinity' ? Math.ceil(cap / 2) : 0;
+  const engagedCap = lane === 'affinity' ? cap - recentFirst : Math.ceil(cap / 2);
   try {
     const db = getDb();
-    const eligible = db.$with('eligible_affinity').as(
+    const eligible = db.$with(lane === 'affinity' ? 'eligible_affinity' : 'eligible_topics').as(
       db
         .select({
           id: posts.id,
@@ -398,7 +399,7 @@ async function blendedAffinity(
     logger.warn('[ForYouCandidates] Combined selection failed, trying recent posts', {
       error,
     });
-    return runSource('affinity', conditions, cap, failOnError);
+    return runSource(lane, conditions, cap, failOnError);
   }
 }
 
@@ -633,7 +634,7 @@ export async function gatherAffinityLane(
     ],
     params.viewerLanguages,
   );
-  return blendedAffinity(conditions, cap, failOnError);
+  return blendedSource('affinity', conditions, cap, failOnError);
 }
 
 /**
@@ -650,20 +651,13 @@ export async function gatherTopicsLane(
   const { names, ids } = resolvePreferredTopicKeys(params);
   if (names.length === 0 && ids.length === 0) return [];
   const db = getDb();
-  const refMatch = exists(
-    db
-      .select({ postId: postClassificationTopicRefs.postId })
-      .from(postClassificationTopicRefs)
-      .where(
-        and(
-          eq(postClassificationTopicRefs.postId, posts.id),
-          or(
-            names.length > 0 ? inArray(postClassificationTopicRefs.name, names) : undefined,
-            ids.length > 0 ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
-          ),
-        ),
-      ),
-  );
+  // A scalar lookup by (post_id, name) prevents a hashed EXISTS subplan
+  // from reading an entire popular topic's history before the first result.
+  const refs = postClassificationTopicRefs;
+  const refMatch = sql`(select true from ${refs} where ${refs.postId} = ${posts.id} and ${or(
+    names.length ? inArray(refs.name, names) : undefined,
+    ids.length ? inArray(refs.topicId, ids) : undefined,
+  )} limit 1)`;
   const topicMatch =
     names.length > 0 ? or(arrayOverlaps(posts.classificationTopics, names), refMatch) : refMatch;
   const cap = params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.topics;
@@ -679,20 +673,46 @@ export async function gatherTopicsLane(
     ],
     params,
   );
-  if (cap < 4) {
-    return runSource('topics', conditions, cap, failOnError);
+  // Keep the new end live between seed refreshes. Use the root chronology
+  // index for this window; applying topics or languages here defeats the bound.
+  const recent = db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(
+      and(
+        eq(posts.isReply, false),
+        eq(posts.visibility, 'public'),
+        eq(posts.status, 'published'),
+        gte(posts.createdAt, recencyStart(params.rankingAsOf)),
+        params.rankingAsOf === undefined
+          ? undefined
+          : lte(posts.createdAt, new Date(params.rankingAsOf)),
+        excludeSeenSql(params.seenPostIds),
+      ),
+    )
+    .orderBy(...chronoOrderBy())
+    .limit(Math.max(64, cap));
+  const seeds = await topicCandidateIds(names, ids, params.seenPostIds, cap);
+  const window = sql`${posts.id} = any(array(${recent}) || ${sql.param(seeds)}::text[])`;
+  const matches = await blendedSource('topics', [window, ...conditions], cap, failOnError);
+  if (matches.length >= cap) return matches;
+  // A niche language or topic can be absent from both windows. Keep an
+  // independent chronological path for it, under a fixed statement budget.
+  try {
+    const extra = await withStatementTimeout(1000, (tx) =>
+      tx
+        .select()
+        .from(posts)
+        .where(and(...conditions))
+        .orderBy(...chronoOrderBy())
+        .limit(cap),
+    );
+    return mergeCandidateSlices(matches, toUnassembledCandidates(extra), cap);
+  } catch (error) {
+    if (!isStatementTimeout(error) && failOnError) throw error;
+    if (!isStatementTimeout(error)) logger.warn('[ForYouCandidates] Topic refill failed', error);
+    return matches;
   }
-  const engagedCap = Math.ceil(cap / 2);
-  // Full `cap` for the recent scan, for the overlap reason given in the
-  // affinity lane: the merge fills what the engaged half did not bring.
-  const [engaged, recent] = await Promise.all([
-    runSource('topics-engaged', conditions, engagedCap, false, [
-      desc(engagementRankSql(posts)),
-      ...chronoOrderBy(),
-    ]),
-    runSource('topics', conditions, cap, failOnError),
-  ]);
-  return mergeCandidateSlices(engaged, recent, cap);
 }
 
 /** REGION (DISCOVERY): region match, sensitive excluded (SFW). */

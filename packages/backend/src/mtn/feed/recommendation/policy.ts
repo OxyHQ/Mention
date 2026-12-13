@@ -10,6 +10,7 @@ import {
   type FeedDescriptor,
 } from '@mention/shared-types';
 import { config } from '../../../config';
+import { varietyTopic } from '../../../services/moderation/contentClassification/topicHierarchy';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
 import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
@@ -72,7 +73,7 @@ export function varietyUnitOf(
     authors,
     text: anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '',
     story: storyOf(classification?.trendTerms, getStoryIndex()) ?? undefined,
-    topic: classification?.topics?.[0]?.toLowerCase(),
+    topic: varietyTopic(classification?.topics),
     exempt: chosen(anchor),
   };
 }

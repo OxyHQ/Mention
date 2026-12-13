@@ -304,3 +304,25 @@ describe('UserPreferenceService — canonical topic learning (topicRefs prefer /
     expect((await loadUserBehavior(VIEWER))?.preferredPostTypes.text).toBe(1);
   });
 });
+
+it('weights sustained reading below saves, learns a duplicated tag once and respects skips', async () => {
+  const post = await seedPost(scope, {
+    hashtags: ['cooking'],
+    postClassification: { status: 'baseline', topics: ['cooking'] },
+  });
+  const read = async (ms: number) => {
+    await userPreferenceService.recordInteraction(VIEWER, post.id, 'view', { dwellMs: ms });
+    return (await prefByTopic('cooking'))?.interactionCount ?? 0;
+  };
+  const brief = await read(2000);
+  const long = await read(8000);
+  const extreme = await read(Number.MAX_SAFE_INTEGER);
+  expect(brief).toBeCloseTo(0.1);
+  expect(long - brief).toBeCloseTo(0.4);
+  expect(extreme - long).toBeCloseTo(long - brief);
+  await userPreferenceService.recordInteraction(VIEWER, post.id, 'skip');
+  const skipped = (await prefByTopic('cooking'))?.interactionCount ?? 0;
+  expect(skipped).toBeLessThan(extreme);
+  await userPreferenceService.recordInteraction(VIEWER, post.id, 'save');
+  expect(((await prefByTopic('cooking'))?.interactionCount ?? 0) - skipped).toBeCloseTo(1.5);
+});

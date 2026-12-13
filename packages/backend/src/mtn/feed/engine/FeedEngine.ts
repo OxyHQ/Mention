@@ -79,7 +79,7 @@ import {
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
-import { interestWeight } from '../recommendation/interests';
+import { interestWeight, presetWeight } from '../recommendation/interests';
 import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
 import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
@@ -1054,7 +1054,7 @@ export class FeedEngine {
       candidates,
       preference,
       promotions,
-      definition.id === 'for_you' ? interestWeight(ctx) : undefined,
+      presetWeight(definition.id, ctx),
     );
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
     // The page is chosen from this order and the rest stays pending, so the mix

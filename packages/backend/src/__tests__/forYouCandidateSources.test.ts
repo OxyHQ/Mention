@@ -763,3 +763,24 @@ it('fills an overlapping recent and popular selection once, preserving each lane
   );
   expect(idsOf(await gatherTopicsLane({ ...params, candidateLimit: 3 }))).toEqual(ids([0, 1, 2]));
 });
+
+it('rechecks registry-only, seen and sensitive posts for each topic reader', async () => {
+  const post = await create({
+    postClassification: {
+      topics: [],
+      topicRefs: [{ name: 'registry-subject', topicId: 'fyc-registry' }],
+    },
+  });
+  const args = {
+    viewerId: VIEWER,
+    followingIds: [],
+    seenPostIds: [],
+    candidateLimit: 8,
+    userBehavior: { preferredTopics: [{ topic: 'fyc-other', topicId: 'fyc-registry', weight: 1 }] },
+  };
+  expect(idsOf(await gatherTopicsLane(args))).toEqual([post.id]);
+  expect(await gatherTopicsLane({ ...args, seenPostIds: [post.id] })).toEqual([]);
+  const other = await create({ postClassification: { topics: ['fyc-other'], sensitive: true } });
+  expect(idsOf(await gatherTopicsLane({ ...args, viewerId: FOLLOW }))).not.toContain(other.id);
+  expect(await gatherTopicsLane({ ...args, viewerLanguages: ['fyc-unreadable'] })).toEqual([]);
+});
