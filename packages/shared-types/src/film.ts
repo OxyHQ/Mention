@@ -351,6 +351,14 @@ export interface FilmCatalogResponse {
   sections?: FilmCatalogSection[];
 }
 
+/**
+ * `GET /search/films?q=`: the films of the catalog that match what was typed, for the reader's
+ * country, in their language; the ones whose title matches first, then in the catalog's order.
+ */
+export interface FilmSearchResponse {
+  films: CatalogFilm[];
+}
+
 /** `GET /watch/films/:slug` answered 451: the film exists, and the reader's country may not show it. */
 export interface FilmBlockedResponse {
   error: 'unavailable_in_country';

@@ -8,6 +8,8 @@
  *                                   for a signed-in minor's age
  *   POST /watch/films/:slug/artwork-events  counts a card opened or the film played, by the backdrop
  *                                   variant the reader was shown (no reader is named)
+ *   GET /search/films?q=…&lang=es   the films that match what was typed, for the same reader
+ *                                   (`filmSearchRoutes`)
  *
  * The reader's country is Cloudflare's `CF-IPCountry` and their age band Oxy's (optional auth);
  * the answers differ by both, so they are the reader's own (`private`) and never kept by a shared
@@ -28,6 +30,7 @@ import {
   publishedCatalog,
   publishedFilm,
   recordFilmArtworkEvent,
+  searchCatalog,
   toCatalogFilmDetail,
 } from '../services/watch/filmCatalog';
 import { filmRatingAllowed } from '@mention/shared-types/film';
@@ -130,5 +133,22 @@ router.post(
     }
   },
 );
+
+/** The longest search a reader types, in characters. */
+const FILM_SEARCH_MAX_LENGTH = 200;
+
+/** `/search/films`: the catalog's films that match `q`, for the reader's country and age, in their language. */
+export const filmSearchRoutes = Router();
+
+filmSearchRoutes.get('/', async (req: Request, res: Response) => {
+  const query = (queryString(req.query.q) ?? '').trim().slice(0, FILM_SEARCH_MAX_LENGTH);
+  try {
+    const found = searchCatalog(await publishedCatalog(), query, catalogReader(req), language(req));
+    res.set('Cache-Control', CATALOG_CACHE).set('Vary', CATALOG_VARY).json(found);
+  } catch (error) {
+    logger.error('[filmCatalog] film search failed', { error });
+    res.set('Cache-Control', 'no-store').status(503).json({ error: 'Catalog unavailable' });
+  }
+});
 
 export default router;

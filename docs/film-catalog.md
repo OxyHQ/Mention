@@ -51,8 +51,9 @@ and the normal reporting; it has no film block.
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /watch/films?lang=es`       | The browse page: `featured` (the hero, the first featured film the reader may watch), `rows` (a row per kind, then per genre) and `sections` (Films, Documentaries, Series, Kids: `WATCH_CATALOG_CATEGORIES`, a series once by its first episode). |
 | `GET /watch/films/:slug?lang=es` | A film's page. `404` when there is none (or it is a draft, or not rated for a signed-in minor's age); `451` `{ error: 'unavailable_in_country', slug, title }` where the reader's country may not show it.                                         |
+| `GET /search/films?q=…&lang=es`  | `{ films }`: the titles the reader may be shown (country and age; no episodes) where every word typed begins a word of the title, director, kind, genres or a synopsis in any language; title matches first, at most 30.                           |
 
-Both are public with optional auth, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry, Authorization`.
+All three are public with optional auth, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry, Authorization`.
 
 **Sections.** A title is in Series when it is an episode, else in Documentaries when its genres name
 `documentary`, else in Films; it is also in Kids when it is rated 8 or under (`filmCategories`).
@@ -72,6 +73,7 @@ row of kind `episode` naming it (`series_id`), with its `season_number` and `epi
 **Watch history.** A film's position is recorded as any video's (`PUT /watch/history/:postId`, its
 post id), allowed when the reader may be shown it, and `GET /watch/history` returns the entry with
 the film's card (`film`) in place of a post, which is what Watch's Continue watching row draws.
+`GET /watch/history/positions` gives a page its place back (Resume on the TV's film page).
 
 **Geo-blocking.** The reader's country is Cloudflare's `CF-IPCountry` (`utils/readerCountry.ts`; `XX`
 and `T1` are no country), and it counts only when the request proves it crossed Mention's own zone
@@ -101,7 +103,7 @@ like a post id (`isFilmSlug`: words with a letter past `f`), so `/watch/<id>` st
 The app (`packages/frontend/components/Watch/FilmScreen.bloom`) draws the player with the credit, the
 license link and the link to the original file beside it, and no account or profile. Watch's home shows
 the catalog as a Films shelf (`FilmCatalog.bloom`); a card plays its muted preview while hovered or
-focused (a TV's D-pad too), its backdrop until it starts.
+focused, its backdrop until it starts.
 
 ## Subtitles
 
