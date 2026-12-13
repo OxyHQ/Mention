@@ -4975,6 +4975,11 @@
     "feedEmpty": "まだ何もありません",
     "following": "フォロー中",
     "saved": "保存済み",
+    "fromFollowing": "フォロー中のユーザーから",
+    "storyChannel": "{name}さんのチャンネル",
+    "folders": "フォルダ",
+    "private": "非公開",
+    "savedVideos": "動画とクリップ",
     "settings": {
       "account": "アカウント",
       "playback": "再生",

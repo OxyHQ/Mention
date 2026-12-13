@@ -93,7 +93,8 @@ import {
 } from '../../controllers/posts/bookmarks';
 import { likePost } from '../../controllers/posts/likes';
 import { getPostLikes, getPostReposts } from '../../controllers/posts/engagementLists';
-import type { PostRecord } from '../../db/posts/postRecord';
+import type { PostRecord, PostRecordInput } from '../../db/posts/postRecord';
+import { PostType } from '@mention/shared-types';
 
 const scope = serviceScope('post-likes-bookmarks');
 const VIEWER = scope.user('viewer');
@@ -454,10 +455,15 @@ describe('createBookmarkFolder', () => {
 
 describe('getSavedPosts', () => {
   /** Save a post carrying `text`, optionally into a folder. */
-  async function seedSaved(text: string, folder: string | null = null): Promise<PostRecord> {
+  async function seedSaved(
+    text: string,
+    folder: string | null = null,
+    overrides: Partial<PostRecordInput> = {},
+  ): Promise<PostRecord> {
     const post = await seedPost(scope, {
       oxyUserId: scope.user('author'),
       content: { variants: [{ source: 'author', text, tag: 'en' }] },
+      ...overrides,
     });
     if (folder)
       await getDb()
@@ -493,6 +499,24 @@ describe('getSavedPosts', () => {
     await seedSaved('unfiled');
 
     expect(await saved({ folder: 'reading' })).toEqual([filed.id]);
+  });
+
+  it('narrows to the saved videos with videos=true, in a folder too: top level, no repost', async () => {
+    const filedVideo = await seedSaved('a filed video', 'trips', { type: PostType.VIDEO });
+    await seedSaved('a filed text post', 'trips');
+    const unfiledVideo = await seedSaved('an unfiled video', null, { type: PostType.VIDEO });
+    // A saved reply that is a video is no video of the list: a reply is never a list's video.
+    await seedSaved('a video reply', 'trips', {
+      type: PostType.VIDEO,
+      parentPostId: filedVideo.id,
+    });
+
+    expect(await saved({ folder: 'trips', videos: 'true' })).toEqual([filedVideo.id]);
+    expect((await saved({ videos: 'true' })).sort()).toEqual(
+      [filedVideo.id, unfiledVideo.id].sort(),
+    );
+    // Anything but `true` leaves the list whole.
+    expect(await saved({ folder: 'trips', videos: 'false' })).toHaveLength(3);
   });
 
   it('searches the renditions, so a saved post matches by ANY language its author wrote', async () => {

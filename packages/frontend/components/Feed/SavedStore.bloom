@@ -1,9 +1,9 @@
 // What Saved Posts reads and writes (the original's `services/feedService.ts` saved and bookmark-folder calls with
 // `services/savedPostsRequest.ts`), as data: the page of saved posts (`GET /posts/saved`, cursor-paged, with the search and the
 // folder), the folders (`GET /posts/bookmarks/folders`), creating one (`POST /posts/bookmarks/folders`) and moving a saved post
-// into one (`PATCH /posts/bookmarks/by-post/:postId/folder`). Pure builders and readers the screen sends and the tests read.
+// into one (`PATCH /posts/bookmarks/by-post/:postId/folder`). Pure builders and readers the screen sends and the tests read. The
+// TV's Saved reads the folders and a folder's videos with them (`videos`).
 
-import Feed
 import MentionTypes
 
 /// `PAGE_SIZE`: the saved posts read 30 at a time.
@@ -32,12 +32,20 @@ public struct SavedRequest: Equatable {
   public var body: JSONValue? = none
 }
 
-/// A page of saved posts (`buildSavedPostsRequestConfig`): after the cursor, else page 1; the search and the folder only when set.
-public func savedPostsRequest(cursor: String?, search: String, folder: String?, limit: Int = SAVED_PAGE_SIZE) -> SavedRequest {
+/// A page of saved posts (`buildSavedPostsRequestConfig`): after the cursor, else page 1; the search and the folder only when set;
+/// `videos`, the saved posts that are videos alone (the server's `videos=true`: top level, no repost, carrying a video).
+public func savedPostsRequest(
+  cursor: String?,
+  search: String,
+  folder: String?,
+  limit: Int = SAVED_PAGE_SIZE,
+  videos: Bool = false,
+) -> SavedRequest {
   var query: [String: String] = ["limit": "\(limit)"]
   if let cursor { query["cursor"] = cursor } else { query["page"] = "1" }
   if !search.isEmpty { query["search"] = search }
   if let folder, !folder.isEmpty { query["folder"] = folder }
+  if videos { query["videos"] = "true" }
   return SavedRequest(method: HTTPMethod.get, path: "/posts/saved", query: query)
 }
 

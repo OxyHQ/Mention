@@ -5031,6 +5031,11 @@
     "feedEmpty": "Encara no hi ha res",
     "following": "Seguint",
     "saved": "Desat",
+    "fromFollowing": "De persones que segueixes",
+    "storyChannel": "Canal de {name}",
+    "folders": "Carpetes",
+    "private": "Privat",
+    "savedVideos": "Vídeos i clips",
     "settings": {
       "account": "Compte",
       "playback": "Reproducció",

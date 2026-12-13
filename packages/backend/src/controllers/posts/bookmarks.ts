@@ -50,6 +50,7 @@ import {
 } from '../../services/accounts/BookmarkFolderService';
 import { POST_PAGE_LIMIT } from './postPageBounds';
 import { foldedContains } from '../../utils/searchPredicates';
+import { videoPostSql } from '../../utils/feedQueryBuilder';
 
 /** The save counter a response may carry: `null` when the author hides it. */
 async function visibleSavesCount(post: EngagementPostSnapshot): Promise<number | null> {
@@ -163,6 +164,9 @@ export const getSavedPosts = async (req: AuthRequest, res: Response) => {
     const searchQuery = queryString(req.query.search);
 
     const folderFilter = queryString(req.query.folder);
+    // `videos=true`: the saved posts that are videos (`videoPostSql`), as Saved videos lists
+    // them — a TV's folder of saved videos and its cover read only those.
+    const videosOnly = queryString(req.query.videos) === 'true';
 
     // Build query for posts
     // Don't filter by visibility - users should be able to see their saved posts regardless of visibility
@@ -191,6 +195,8 @@ export const getSavedPosts = async (req: AuthRequest, res: Response) => {
           ),
       ) as SQL,
     ];
+
+    if (videosOnly) conditions.push(videoPostSql());
 
     // Add search filter if provided
     if (searchQuery && searchQuery.trim()) {

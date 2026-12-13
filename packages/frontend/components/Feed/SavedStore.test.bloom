@@ -1,6 +1,6 @@
 // Saved Posts' requests and readers (`savedPostsRequest.test.ts`, `feedServiceBookmarkFolders.test.ts`): what is sent, never sending it.
 
-import Home
+import Feed
 import MentionTypes
 
 test("a first page asks page 1 of 30; a next page its cursor; search and folder only when set") {
@@ -11,6 +11,12 @@ test("a first page asks page 1 of 30; a next page its cursor; search and folder 
   let next = savedPostsRequest(cursor: "c2", search: "cats", folder: "Recipes")
   #expect(next.query == ["cursor": "c2", "limit": "30", "search": "cats", "folder": "Recipes"])
   #expect(savedPostsRequest(cursor: none, search: "", folder: "").query["folder"] == none)
+}
+
+test("a folder's videos ask for the saved videos alone, as many as the TV shows") {
+  let cover = savedPostsRequest(cursor: none, search: "", folder: "Trips", limit: 1, videos: true)
+  #expect(cover.query == ["page": "1", "limit": "1", "folder": "Trips", "videos": "true"])
+  #expect(savedPostsRequest(cursor: none, search: "", folder: "Trips").query["videos"] == none)
 }
 
 test("folders are read, created and moved into with the original's routes") {

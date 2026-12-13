@@ -91,6 +91,16 @@ export function carriesVideoSql(): SQL {
 }
 
 /**
+ * A video post as every list of videos holds it: top level (no reply), no repost, carrying a
+ * video ({@link carriesVideoSql}). A channel's videos tab, Subscriptions (`following_videos`),
+ * Saved videos (`saved_videos`) and a saved folder's videos (`GET /posts/saved?videos=true`)
+ * all narrow by it, so each page is spent on videos alone.
+ */
+export function videoPostSql(): SQL {
+  return and(carriesVideoSql(), eq(posts.isReply, false), notARepostSql()) as SQL;
+}
+
+/**
  * "This post is not a boost."
  *
  * A column is always present (there is no separate "missing field" state), so the disjunction collapses to one `IS NULL` — and unlike
