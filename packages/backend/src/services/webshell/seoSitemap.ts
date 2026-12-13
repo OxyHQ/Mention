@@ -68,7 +68,7 @@ import {
 import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
 import { embedUrl, videoPagePath } from './videoPage';
 import { filmPageUrl, publishedCatalog, toCatalogFilmDetail } from '../watch/filmCatalog';
-import { CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
+import { type CatalogFilmDetail, CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
 import {
@@ -124,7 +124,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, remote pages included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 8;
+export const SITEMAP_POLICY = 9;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -482,6 +482,8 @@ export interface SitemapVideo {
   publishedAt?: Date | string;
   /** The only countries it may be shown in (ISO 3166-1 alpha-2); absent: everywhere. */
   allowedCountries?: readonly string[];
+  /** Whether SafeSearch may show it; absent: Google's default (yes). */
+  familyFriendly?: boolean;
 }
 
 /** What an author wrote, as XML text: escaped, without the characters XML 1.0 forbids. */
@@ -514,6 +516,9 @@ export function renderVideoUrlSet(videos: readonly SitemapVideo[]): string {
         (video.player ? `<video:player_loc>${xmlEscape(video.player)}</video:player_loc>` : '') +
         (duration ? `<video:duration>${duration}</video:duration>` : '') +
         (published ? `<video:publication_date>${published}</video:publication_date>` : '') +
+        (video.familyFriendly === undefined
+          ? ''
+          : `<video:family_friendly>${video.familyFriendly ? 'yes' : 'no'}</video:family_friendly>`) +
         (video.allowedCountries
           ? `<video:restriction relationship="allow">${xmlEscape(video.allowedCountries.join(' '))}</video:restriction>`
           : '') +
@@ -949,16 +954,33 @@ async function buildPostSitemaps(
   return { pages: await writer.finish(), rows, videos: await writeVideoSitemap(videos) };
 }
 
+/** The narrowest thumbnail Google is given for a film: its large-thumbnail size. */
+const FILM_THUMBNAIL_MIN_WIDTH = 1280;
+
+/**
+ * The image a film's sitemap entry shows: its landscape card or backdrop at full size, the first
+ * at least {@link FILM_THUMBNAIL_MIN_WIDTH} wide (their stored width; an unknown width does not
+ * qualify), else the first present, else the poster or the feature's own frame. Always the
+ * original file, never a card rendition.
+ */
+export function filmSitemapThumbnail(film: CatalogFilmDetail): string | undefined {
+  const landscape = [film.cardLandscape, film.backdrop];
+  const large = landscape.find((image) => (image?.width ?? 0) >= FILM_THUMBNAIL_MIN_WIDTH);
+  return (large ?? landscape.find(Boolean) ?? film.poster)?.url ?? film.video.posterUrl;
+}
+
 /**
  * The catalog's published films as the video sitemap lists them: the page `/watch/<slug>`, its
- * backdrop (else poster) as the thumbnail, the stored feature as the content, and, for a film
- * shown only in some countries, Google's `restriction` naming them.
+ * thumbnail ({@link filmSitemapThumbnail}), the stored feature as the content, whether it is
+ * family friendly from its age rating (an adults-only film is not), and, for a film shown only in
+ * some countries, Google's `restriction` naming them. No `player_loc`: a film has no embeddable
+ * player, and Google refuses one equal to the page.
  */
 export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
   const entries = await publishedCatalog();
   return entries.flatMap((entry): SitemapVideo[] => {
     const film = toCatalogFilmDetail(entry, 'en');
-    const thumbnail = film?.backdrop?.url ?? film?.poster?.url ?? film?.video.posterUrl;
+    const thumbnail = film ? filmSitemapThumbnail(film) : undefined;
     if (!film || !thumbnail || !/^https?:\/\//i.test(film.video.url)) return [];
     return [
       {
@@ -970,6 +992,7 @@ export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
         content: film.video.url,
         durationSec: film.video.durationSec ?? film.runtimeMinutes * 60,
         publishedAt: entry.post.createdAt,
+        familyFriendly: film.ageRating !== '18',
         ...(entry.film.allowedCountries ? { allowedCountries: entry.film.allowedCountries } : {}),
       },
     ];
