@@ -69,6 +69,13 @@ import {
   screensRecommendations,
   varietyUnitOf,
 } from '../recommendation/policy';
+import {
+  spaceSocialPage,
+  mixWindow,
+  mixKey,
+  MIX_HISTORY,
+  type MixKey,
+} from '../recommendation/windowMix';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
@@ -1064,21 +1071,52 @@ export class FeedEngine {
     // Rank whole slices so that a fetched reply parent never defines the original.
     const vary = canVaryRecommendations(definition, ctx);
     const chosen = vary ? viewerChoicePredicate(ctx) : undefined;
-    const byId = new Map(vary ? candidates.map((post) => [post.id, post] as const) : []);
+    const byId = new Map(
+      vary || exec.mixWindow ? candidates.map((post) => [post.id, post] as const) : [],
+    );
     const anchorOf = (slice: FeedPostSlice) => byId.get(sliceCursorAnchor(slice)?.id ?? '');
-    const ordered = chosen
+    const byOriginal = chosen
       ? orderByOriginal(slices, anchorOf, chosen, state.previousOriginalIds)
       : slices;
+    const shouldMix =
+      exec.mixWindow &&
+      ctx.feedSettings?.diversity?.enabled !== false &&
+      (vary || !exec.recommendation);
+    const keyOf = (slice: FeedPostSlice): MixKey => {
+      const anchor = anchorOf(slice);
+      return anchor ? mixKey(anchor) : { author: sliceAuthorKey(slice) };
+    };
+    const ordered = shouldMix
+      ? mixWindow(byOriginal, keyOf, limit, state.previousMix, maxConsecutive)
+      : byOriginal;
     let selected: FeedPostSlice[];
     let collapsed: FeedPostSlice[] = [];
-    if (chosen && isVariedPage(definition, ctx, state.phase === 'popular')) {
+    const variedPage = isVariedPage(definition, ctx, state.phase === 'popular');
+    if (chosen && (variedPage || shouldMix)) {
       const varied = selectVaried(
         ordered,
-        (slice) => this.sliceVarietyUnit(slice, byId, chosen),
+        (slice) => ({
+          ...this.sliceVarietyUnit(slice, byId, chosen),
+          source: shouldMix ? keyOf(slice).source : undefined,
+        }),
         limit,
       );
       for (const reason of varied.held) recordRecommendationHeld(reason, definition.id);
-      selected = diversifyByAuthor(varied.page, sliceAuthorKey, { maxConsecutive });
+      // Signed-in Home still reserves its followed share. Keep alternatives
+      // beyond the inspected prefix available for the trusted floor.
+      if (variedPage) {
+        selected = diversifyByAuthor(varied.page, sliceAuthorKey, { maxConsecutive });
+      } else {
+        const inspected = varied.page.length + varied.deferred.length + varied.duplicates.length;
+        selected = selectRankedPage(
+          [...varied.page, ...ordered.slice(inspected), ...varied.deferred],
+          sliceAuthorKey,
+          sliceIsDiscovery,
+          limit,
+          exec.maxDiscoveryShare,
+          maxConsecutive,
+        );
+      }
       collapsed = varied.duplicates;
     } else {
       selected = selectRankedPage(
@@ -1089,6 +1127,12 @@ export class FeedEngine {
         exec.maxDiscoveryShare,
         maxConsecutive,
       );
+    }
+    if (shouldMix) {
+      state.previousMix = [
+        ...(state.previousMix ?? []),
+        ...selected.slice(-MIX_HISTORY).map(keyOf),
+      ].slice(-MIX_HISTORY);
     }
     if (vary) {
       state.previousOriginalIds = selected.flatMap((slice) => {
@@ -1724,7 +1768,17 @@ export class FeedEngine {
       viewerId: ctx.currentUserId,
     });
 
-    const hydratedSlices = await postHydrationService.hydrateSlices(rawSlices, {
+    // Social discovery timelines page by the unmodified chronological watermark.
+    // Keep explicit most-recent subscriptions and profile/list timelines untouched.
+    const display =
+      exec.mixWindow && ctx.feedSettings?.diversity?.enabled !== false
+        ? spaceSocialPage(
+            rawSlices,
+            sliceAuthorKey,
+            ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor,
+          )
+        : rawSlices;
+    const hydratedSlices = await postHydrationService.hydrateSlices(display, {
       viewerId: ctx.currentUserId,
       oxyClient: ctx.oxyClient,
       safetyRequester: ctx.safetyRequester,

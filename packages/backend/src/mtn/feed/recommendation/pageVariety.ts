@@ -16,13 +16,14 @@ export interface VarietyUnit {
   authors: ReadonlyMap<string, number>;
   /** The body compared for copies. */
   text: string;
+  source?: string;
   story?: string;
   topic?: string;
   /** The reader chose this author: counted, never held back. */
   exempt: boolean;
 }
 
-export type VarietyVerdict = 'accept' | 'duplicate' | 'author' | 'story' | 'topic';
+export type VarietyVerdict = 'accept' | 'duplicate' | 'author' | 'story' | 'topic' | 'source';
 
 /** Enough of a body to recognise a copy by. */
 const COMPARED_CHARACTERS = 2000;
@@ -72,10 +73,13 @@ export class PageVariety {
   private readonly stories = new Map<string, number>();
   private readonly topics = new Map<string, number>();
   private readonly prints: TextPrint[] = [];
+  private readonly sources = new Map<string, number>();
+  private readonly maxPerSource: number;
   private readonly maxPerTopic: number;
 
   constructor(limit: number) {
     const { maxTopicShare, minPerTopic } = MtnConfig.feed.recommendationQuality.pageVariety;
+    this.maxPerSource = Math.max(3, Math.ceil(limit * 0.6));
     this.maxPerTopic = Math.max(minPerTopic, Math.floor(limit * maxTopicShare));
   }
 
@@ -99,6 +103,7 @@ export class PageVariety {
     const { maxPerStory } = MtnConfig.feed.recommendationQuality.pageVariety;
     if (unit.story && (this.stories.get(unit.story) ?? 0) >= maxPerStory) return 'story';
     if (unit.topic && (this.topics.get(unit.topic) ?? 0) >= this.maxPerTopic) return 'topic';
+    if (unit.source && (this.sources.get(unit.source) ?? 0) >= this.maxPerSource) return 'source';
     return 'accept';
   }
 
@@ -106,6 +111,7 @@ export class PageVariety {
     for (const [author, count] of unit.authors) {
       this.authors.set(author, (this.authors.get(author) ?? 0) + count);
     }
+    if (unit.source) this.sources.set(unit.source, (this.sources.get(unit.source) ?? 0) + 1);
     if (unit.story) this.stories.set(unit.story, (this.stories.get(unit.story) ?? 0) + 1);
     if (unit.topic) this.topics.set(unit.topic, (this.topics.get(unit.topic) ?? 0) + 1);
     const print = printOf(unit);

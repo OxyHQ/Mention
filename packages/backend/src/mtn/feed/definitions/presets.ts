@@ -211,6 +211,7 @@ export const forYouDefinition: FeedDefinition = {
   // lists are never gated. Rollout mode is resolved dynamically by the engine.
   discoveryFilters: resolveDiscoveryGate(),
   execution: {
+    mixWindow: true,
     sessionPagination: true,
     maxPool: MtnConfig.feed.candidateSources.maxPool,
     seenPosts: true,
@@ -251,7 +252,12 @@ function socialTimeline(
   id: string,
   title: string,
   source: ModuleRef,
-  options: { allowViewerPreference?: true; hydrateMaxDepth: 0 | 1; overfetchMultiplier?: number },
+  options: {
+    allowViewerPreference?: true;
+    hydrateMaxDepth: 0 | 1;
+    overfetchMultiplier?: number;
+    mixWindow?: true;
+  },
 ): FeedDefinition {
   return {
     id,
@@ -269,6 +275,7 @@ function socialTimeline(
       replyContext: true,
       hydrateMaxDepth: options.hydrateMaxDepth,
       overfetchMultiplier: options.overfetchMultiplier,
+      ...(options.mixWindow ? { mixWindow: true } : {}),
     },
   };
 }
@@ -289,7 +296,7 @@ export const rankedFollowingDefinition: FeedDefinition = {
   ...followingDefinition,
   mode: 'ranked',
   signals: ALL_RANKING_SIGNALS,
-  execution: { ...followingDefinition.execution, sessionPagination: true },
+  execution: { ...followingDefinition.execution, sessionPagination: true, mixWindow: true },
 };
 
 /** Direct follows only — the contract promised by the Android Following widget. */
@@ -346,6 +353,7 @@ export const exploreDefinition: FeedDefinition = {
   filters: [enabled('safety')],
   discoveryFilters: resolveDiscoveryGate(),
   execution: {
+    mixWindow: true,
     sessionPagination: true,
     preScored: true,
     threadGrouping: true,
@@ -473,11 +481,12 @@ export const trendingDefinition: FeedDefinition = {
   id: 'trending',
   title: 'Trending',
   mode: 'ranked',
-  sources: [enabled('popular')],
+  sources: [enabled('popular'), enabled('globalDiscovery', { engagedOnly: true })],
   signals: engagementAndRecency(),
   filters: [enabled('safety')],
   discoveryFilters: resolveRecommendationGate(),
   execution: {
+    mixWindow: true,
     sessionPagination: true,
     threadGrouping: true,
     replyContext: false,
@@ -492,6 +501,7 @@ export const trendingDefinition: FeedDefinition = {
  * hydration (`maxDepth:1`) so mutual replies/reposts render in full.
  */
 export const mutualsDefinition = socialTimeline('mutuals', 'Mutuals', enabled('mutuals'), {
+  mixWindow: true,
   allowViewerPreference: true,
   hydrateMaxDepth: 1,
 });
@@ -510,6 +520,7 @@ export const friendsPopularDefinition: FeedDefinition = {
   signals: [enabled('friendEngagement'), enabled('recency')],
   filters: [enabled('safety')],
   execution: {
+    mixWindow: true,
     sessionPagination: true,
     preScored: false,
     hydrateMaxDepth: 1,
@@ -529,7 +540,7 @@ export const friendsOfFriendsDefinition = socialTimeline(
   'friends_of_friends',
   'Friends of Friends',
   enabled('friendsOfFriends'),
-  { hydrateMaxDepth: 1 },
+  { hydrateMaxDepth: 1, mixWindow: true },
 );
 
 /** Saved — the viewer's bookmarks, in bookmark order (ordered, items-only). */

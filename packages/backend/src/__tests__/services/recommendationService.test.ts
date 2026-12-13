@@ -764,3 +764,44 @@ it('topic suggestions never pad with unrelated popular profiles', async () => {
     }),
   );
 });
+
+it('ranks relevant specialists before a generic popular account only among eligible authors', async () => {
+  const service = makeService();
+  const authors = [
+    'company',
+    'professor',
+    'reporter',
+    'developer',
+    'athlete',
+    'executive',
+    'press',
+  ];
+  mocks.getContentCandidates.mockResolvedValue(
+    authors.map((userId) => ({ userId, weight: 1.6, reasons: ['topic'] })),
+  );
+  const bios = [
+    'We protect websites',
+    'Professor of physics',
+    'Periodista y corresponsal',
+    'Software engineer',
+    'Baloncesto profesional, atleta',
+    'CEO and founder',
+    'Daily newspaper',
+  ];
+  mocks.rank.mockResolvedValue({
+    profiles: [
+      { id: 'outside', description: 'Professor of physics' },
+      ...authors.map((id, i) => ({ id, description: bios[i] })),
+    ],
+    rawCount: 8,
+  });
+  const first = async (topic: string, limit = 1) =>
+    (await service.getRecommendations({ viewerId: 'viewer', topic, limit })).recommendations.map(
+      (p) => p.id,
+    );
+  expect(await first('science')).toEqual(['professor']);
+  expect(await first('journalism')).toEqual(['reporter']);
+  expect(await first('news')).toEqual(['press']);
+  expect(await first('tech', 2)).toEqual(['developer', 'executive']);
+  expect(await first('sports')).toEqual(['athlete']);
+});

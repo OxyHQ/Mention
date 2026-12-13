@@ -19,6 +19,7 @@ const unitOf = (item: Item): VarietyUnit => ({
   authors: new Map([[item.author ?? `author-${item.id}`, item.posts ?? 1]]),
   text: item.text ?? '',
   story: item.story,
+  source: item.source,
   topic: item.topic,
   exempt: item.exempt ?? false,
 });
@@ -123,4 +124,14 @@ describe('page caps', () => {
     );
     expect(ids(result.page)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'free']);
   });
+});
+
+it('makes room for other networks without starving a single-source page', () => {
+  const imports = Array.from({ length: 20 }, (_, i) => ({ id: String(i), source: 'bluesky' }));
+  const locals = Array.from({ length: 4 }, (_, i) => ({ id: 'local' + i, source: 'native' }));
+  expect(choose(imports).page).toHaveLength(10);
+  const selection = choose([...imports, ...locals]);
+  expect(selection.page.filter((p) => p.source === 'native')).toHaveLength(4);
+  expect(selection.deferred).toHaveLength(14);
+  expect(selection.duplicates).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import type { MixKey } from './recommendation/windowMix';
 import { MtnConfig } from '@mention/shared-types';
 import { DEFAULT_RANKING_VERSION, rankingVersionFor } from './CursorBuilder';
 import { createHash, randomUUID } from 'node:crypto';
@@ -30,6 +31,7 @@ export interface RankedFeedSession {
   deliveredIds: string[];
   /** Direct quote/repost targets or post IDs from the last page, one per slice. */
   previousOriginalIds?: string[];
+  previousMix?: MixKey[];
   sourceCursors: Record<string, string | undefined>;
   exhaustedSources: string[];
   phase: 'ranked' | 'popular';

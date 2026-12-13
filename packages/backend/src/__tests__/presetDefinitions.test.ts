@@ -12,7 +12,8 @@ describe('trending definition', () => {
     const def = await resolveDefinition('trending');
     expect(def).not.toBeNull();
     expect(def!.mode).toBe('ranked');
-    expect(def!.sources.map((s) => s.module)).toEqual(['popular']);
+    expect(def!.sources.map((s) => s.module)).toEqual(['popular', 'globalDiscovery']);
+    expect(def!.sources[1].params).toEqual({ engagedOnly: true });
     expect(def!.signals.map((s) => s.module)).toEqual(['engagement', 'recency']);
     expect(def!.filters.map((f) => f.module)).toEqual(['safety']);
   });

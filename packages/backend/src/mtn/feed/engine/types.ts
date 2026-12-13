@@ -296,6 +296,8 @@ export interface ModuleRef {
  * common value.
  */
 export interface FeedExecution {
+  /** Mix whole slices within this preset's candidate window. */
+  mixWindow?: boolean;
   /** Preserve ranked deferrals and source progress in Redis for this surface. */
   sessionPagination?: boolean;
   /** Enable self-thread grouping during slicing. Default `true`. */

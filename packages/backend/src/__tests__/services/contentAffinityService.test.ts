@@ -33,6 +33,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { federationScope, clearFederationScope, seedActor } from '../helpers/federationFixtures';
 import { eq, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
@@ -759,4 +760,27 @@ describe('the behavior-derived signals', () => {
     expect(ourIds(result)).toEqual([id('tag-author')]);
     expect(weightOf(result, id('tag-author'))).toBeCloseTo(1 + VOLUME_BONUS_1_POST, 10);
   });
+});
+
+it('uses recurring specialist biographies before truncation, with independent exclusions for concurrent readers', async () => {
+  const scope = federationScope('affsvc-specialist');
+  const expert = id('z-specialist');
+  const general = id('a-general');
+  const topic = 'astronomy';
+  try {
+    await seedActor(scope, { oxyUserId: expert, summary: 'Astronomer, professor of astronomy' });
+    for (const days of [1, 2])
+      await createPosts([general, expert], {
+        postClassification: { topics: [topic] },
+        createdAt: new Date(Date.now() - days * 86400000),
+      });
+    const read = (viewerId: string, excludedIds: string[]) =>
+      service.getContentCandidates(viewerId, { topic, privacy: { viewerId, excludedIds } });
+    const [open, hidden] = await Promise.all([read(VIEWER, []), read(id('second'), [expert])]);
+    expect(ourIds(open)).toEqual([expert, general]);
+    expect(ours(open)[0].reasons).toContain('profile');
+    expect(ourIds(hidden)).toEqual([general]);
+  } finally {
+    await clearFederationScope(scope);
+  }
 });

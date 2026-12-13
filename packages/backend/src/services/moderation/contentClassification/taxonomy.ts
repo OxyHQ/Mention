@@ -312,6 +312,11 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'journalism',
       keywords: [
+        'correspondent',
+        'corresponsal',
+        'reporter',
+        'news agency',
+        'agencia de noticias',
         'investigative reporting',
         'journalism',
         'journalist',
@@ -370,6 +375,12 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'tv',
       keywords: [
+        'television',
+        'series finale',
+        'season premiere',
+        'televisión',
+        'serie de televisión',
+        'episodio de estreno',
         'tv show',
         'tv series',
         'television',
@@ -414,6 +425,16 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'tech',
       keywords: [
+        'technology',
+        'artificial intelligence',
+        'machine learning',
+        'semiconductors',
+        'programming',
+        'programación',
+        'aprendizaje automático',
+        'robotics',
+        'robótica',
+        'operating system',
         'tecnología',
         'tecnologías',
         'ciberseguridad',
@@ -437,6 +458,20 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'science',
       keywords: [
+        'science',
+        'scientific research',
+        'scientists',
+        'científicos',
+        'investigación científica',
+        'astrophysics',
+        'astrofísica',
+        'neuroscience',
+        'neurociencia',
+        'peer-reviewed',
+        'exoplanet',
+        'space telescope',
+        'laboratory',
+        'laboratorio',
         'ciencia',
         'biología',
         'astronomía',
@@ -460,6 +495,11 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'news',
       keywords: [
+        'news bulletin',
+        'news update',
+        'noticia de última hora',
+        'últimas noticias',
+        'boletín informativo',
         'última hora',
         'noticias',
         'rueda de prensa',
@@ -474,6 +514,16 @@ export const KEYWORD_TOPIC_RULES: ReadonlyArray<{ topic: TopicSlug; keywords: re
     {
       topic: 'politics',
       keywords: [
+        'white house',
+        'republicans',
+        'democrats',
+        'filibuster',
+        'electoral',
+        'senator',
+        'casa blanca',
+        'diputados',
+        'senador',
+        'campaña presidencial',
         'elections',
         'politics',
         'elecciones',
