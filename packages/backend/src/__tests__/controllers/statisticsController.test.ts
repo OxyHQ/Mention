@@ -131,8 +131,8 @@ interface SeedPostOptions {
   createdAt?: Date;
   /** Override the nullable denormalized timestamp on its owner row. */
   authorshipCreatedAt?: Date | null;
-  type?: 'text' | 'image' | 'video' | 'poll' | 'boost' | 'quote';
-  visibility?: 'public' | 'followers_only' | 'private';
+  type?: 'text' | 'image' | 'video' | 'poll' | 'boost' | 'quote' | 'film';
+  visibility?: 'public' | 'followers_only' | 'private' | 'catalog';
   status?: 'draft' | 'published' | 'scheduled' | 'restricted';
   views?: number;
   likes?: number;
@@ -295,6 +295,24 @@ describe('GET /statistics/user — the overview totals', () => {
     expect(body.dailyBreakdown).toEqual([]);
     expect(body.topPosts).toEqual([]);
     expect(body.postsByType).toEqual({});
+  });
+
+  it("leaves the catalog's films out: they are Mention Watch's titles, not the account's posting", async () => {
+    const userId = owner();
+    await seedPost({ owner: userId, likes: 2, views: 4 });
+    // A catalog film of the account, and a half-written one carrying either mark alone.
+    await seedPost({ owner: userId, type: 'film', visibility: 'catalog', likes: 50, views: 900 });
+    await seedPost({ owner: userId, type: 'video', visibility: 'catalog', likes: 50, views: 900 });
+
+    const res = await call(getUserStatistics, { user: { id: userId }, query: {} });
+    const body = res.body as {
+      overview: { totalPosts: number; totalViews: number };
+      topPosts: unknown[];
+      postsByType: Record<string, number>;
+    };
+    expect(body.overview).toMatchObject({ totalPosts: 1, totalViews: 4 });
+    expect(body.topPosts).toHaveLength(1);
+    expect(body.postsByType).toEqual({ text: 1 });
   });
 
   it('ignores posts the user only COLLABORATES on', async () => {

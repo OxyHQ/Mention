@@ -12,7 +12,7 @@
  * whose country is unknown (no header, `XX`, Tor) is shown the worldwide films only.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, type SQL } from 'drizzle-orm';
 import type {
   CatalogFilm,
   CatalogFilmDetail,
@@ -49,21 +49,23 @@ export function filmAllowedIn(
   return allowedCountries.includes(country.toUpperCase());
 }
 
-/** The films of the catalog: published, on a published `film` post of visibility `catalog`. */
+/** A published film: its block published, on a published `film` post of visibility `catalog`. */
+function publishedFilmSql(): SQL {
+  return and(
+    eq(postFilms.catalogStatus, 'published'),
+    eq(posts.type, 'film'),
+    eq(posts.visibility, 'catalog'),
+    eq(posts.status, 'published'),
+  ) as SQL;
+}
+
+/** The films of the catalog ({@link publishedFilmSql}). */
 async function readPublishedEntries(slug?: string): Promise<CatalogEntry[]> {
   const rows = await getDb()
     .select({ film: postFilms })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
-    .where(
-      and(
-        eq(postFilms.catalogStatus, 'published'),
-        eq(posts.type, 'film'),
-        eq(posts.visibility, 'catalog'),
-        eq(posts.status, 'published'),
-        ...(slug ? [eq(postFilms.slug, slug)] : []),
-      ),
-    );
+    .where(and(publishedFilmSql(), ...(slug ? [eq(postFilms.slug, slug)] : [])));
   if (!rows.length) return [];
   const records = await loadPostRecords(rows.map((row) => row.film.postId));
   const byId = new Map(records.map((record) => [record.id, record]));
@@ -95,12 +97,16 @@ export async function publishedFilm(slug: string): Promise<CatalogEntry | null> 
   return entry ?? null;
 }
 
-/** The slug of a film post's page, whatever its status; null for any other post. */
-export async function filmSlugOfPost(postId: string): Promise<string | null> {
+/**
+ * The slug of a PUBLISHED film's page ({@link publishedFilmSql}); null for a draft and for any
+ * other post, so nothing names a film before it is published.
+ */
+export async function publishedFilmSlugOfPost(postId: string): Promise<string | null> {
   const [row] = await getDb()
     .select({ slug: postFilms.slug })
     .from(postFilms)
-    .where(eq(postFilms.postId, postId))
+    .innerJoin(posts, eq(posts.id, postFilms.postId))
+    .where(and(eq(postFilms.postId, postId), publishedFilmSql()))
     .limit(1);
   return row?.slug ?? null;
 }

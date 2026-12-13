@@ -1,8 +1,9 @@
 /**
  * The country Cloudflare places the reader's address in (`CF-IPCountry`, ISO 3166-1 alpha-2).
- * Cloudflare sets the header on every request that reaches this API through its edge and replaces
- * any value the client sent; its `XX` (unknown) and `T1` (Tor) are no country. A page the Bloom web's
- * edge Worker asks for carries the READER's country instead of the Worker's (`bloomEdgeIdentity`).
+ * The header reaches this function only when it is proven (`middleware/bloomEdgeIdentity.ts`
+ * removes it otherwise): a request that crossed Mention's own zone, where Cloudflare sets it and
+ * replaces any value the client sent, or a page the Bloom web's edge Worker asks for, which carries
+ * the READER's country instead of the Worker's. Its `XX` (unknown) and `T1` (Tor) are no country.
  *
  * Read for the Plus checkout's billing country (a suggestion: the payer can choose another) and for
  * the film catalog's geo-blocking (`services/watch/filmCatalog.ts`).

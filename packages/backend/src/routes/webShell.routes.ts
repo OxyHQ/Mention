@@ -92,7 +92,7 @@ import { isCatalogPost } from '../services/watch/catalogPost';
 import {
   filmAllowedIn,
   filmPageUrl,
-  filmSlugOfPost,
+  publishedFilmSlugOfPost,
   publishedFilm,
   toCatalogFilmDetail,
 } from '../services/watch/filmCatalog';
@@ -1635,7 +1635,18 @@ router.get(
       // changes a post's visibility, status, authorship or text invalidates — so
       // the decisions below still read the current row.
       const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
-      if (!post) {
+
+      // A catalog film's one page is its film page (`/watch/<slug>`): a PUBLISHED film's post
+      // address sends there, permanently.
+      const filmSlug = post && isCatalogPost(post) ? await publishedFilmSlugOfPost(post.id) : null;
+      if (filmSlug) {
+        res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+        res.redirect(301, filmPageUrl(filmSlug));
+        return;
+      }
+
+      // No post, or a film not published (a draft): nothing is there, and nothing names it.
+      if (!post || isCatalogPost(post)) {
         await serveShell(
           res,
           noindexPage(
@@ -1646,17 +1657,6 @@ router.get(
           404,
         );
         return;
-      }
-
-      // A catalog film's one page is its film page (`/watch/<slug>`): its post's address sends
-      // there, permanently.
-      if (isCatalogPost(post)) {
-        const slug = await filmSlugOfPost(post.id);
-        if (slug) {
-          res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
-          res.redirect(301, filmPageUrl(slug));
-          return;
-        }
       }
 
       if (post.visibility !== 'public' || post.status !== 'published') {

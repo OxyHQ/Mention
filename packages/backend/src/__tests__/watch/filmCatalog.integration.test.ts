@@ -4,7 +4,11 @@ import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
 import { postFilms } from '../../db/schema/films';
 import { eq } from 'drizzle-orm';
-import { publishedFilm, toCatalogFilmDetail } from '../../services/watch/filmCatalog';
+import {
+  publishedFilm,
+  publishedFilmSlugOfPost,
+  toCatalogFilmDetail,
+} from '../../services/watch/filmCatalog';
 
 const OWNER = 'official-account';
 const VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
@@ -62,6 +66,23 @@ describe('a catalog film, stored', () => {
     expect(detail?.synopsis).toBe('Una prueba.');
     expect(detail?.video.durationSec).toBe(600);
     expect(detail?.url).toMatch(/\/watch\/test-film$/);
+  });
+
+  it("names its page from its post only once published: a draft's post address names nothing", async () => {
+    expect(await publishedFilmSlugOfPost(postId)).toBe('test-film');
+    await getDb()
+      .update(postFilms)
+      .set({ catalogStatus: 'draft' })
+      .where(eq(postFilms.postId, postId));
+    try {
+      expect(await publishedFilmSlugOfPost(postId)).toBeNull();
+      expect(await publishedFilm('test-film')).toBeNull();
+    } finally {
+      await getDb()
+        .update(postFilms)
+        .set({ catalogStatus: 'published' })
+        .where(eq(postFilms.postId, postId));
+    }
   });
 
   it('cannot be marked to federate', async () => {

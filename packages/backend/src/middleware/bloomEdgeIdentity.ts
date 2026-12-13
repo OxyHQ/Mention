@@ -24,6 +24,20 @@
  * anything reads them: a header anyone can send never counts. Mounted before
  * every other middleware, so request logging, limiters and the crawler checks
  * all read the same answer. None of these is ever logged or echoed.
+ *
+ * ## The reader's country on every other request
+ *
+ * `CF-IPCountry` is Cloudflare's only on a request that came through Mention's
+ * own zone, where Cloudflare sets it and replaces what the client sent. The
+ * origin admits only Cloudflare's addresses (oxy-infra's `oxy-edge`), but those
+ * are every Cloudflare customer's too: a Worker of anyone's can reach it with a
+ * country of its choosing. So the country counts only with a proof that the
+ * request crossed our zone: `X-Cloudflare-Origin-Key`, the same key, which a
+ * request-header Transform Rule of the zone sets on the API hosts (and so
+ * replaces whatever a client sent). Without it, `CF-IPCountry` is removed and
+ * the reader's country is unknown (`utils/readerCountry.ts`): the film catalog
+ * then shows its worldwide films only, and the Plus checkout suggests no
+ * country.
  */
 import { timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -35,6 +49,9 @@ export const BLOOM_EDGE_KEY_HEADER = 'x-bloom-edge-key';
 export const BLOOM_CLIENT_IP_HEADER = 'x-bloom-client-ip';
 export const BLOOM_VERIFIED_BOT_HEADER = 'x-bloom-verified-bot';
 export const BLOOM_CLIENT_COUNTRY_HEADER = 'x-bloom-client-country';
+/** The zone's proof that a request crossed it, set by its Transform Rule (see the module's head). */
+export const CLOUDFLARE_ORIGIN_KEY_HEADER = 'x-cloudflare-origin-key';
+const COUNTRY_HEADER = 'cf-ipcountry';
 
 const IDENTITY_HEADERS = [
   BLOOM_EDGE_KEY_HEADER,
@@ -75,7 +92,11 @@ export function bloomEdgeIdentity(
   return (req: Request, _res: Response, next: NextFunction) => {
     const presented = single(req.headers[BLOOM_EDGE_KEY_HEADER]);
     const carries = IDENTITY_HEADERS.some((name) => req.headers[name] !== undefined);
+    const zoneProof = single(req.headers[CLOUDFLARE_ORIGIN_KEY_HEADER]);
+    delete req.headers[CLOUDFLARE_ORIGIN_KEY_HEADER];
     if (!key || !presented || !sameKey(presented, key)) {
+      // Cloudflare's country counts only on a request that proves it crossed our zone.
+      if (!key || !zoneProof || !sameKey(zoneProof, key)) delete req.headers[COUNTRY_HEADER];
       if (carries) {
         strip(req);
         if (presented) {
@@ -102,8 +123,8 @@ export function bloomEdgeIdentity(
     else delete req.headers[crawlerHeader];
     // The Worker's own `CF-IPCountry` is where the Worker ran, not where the reader is.
     const country = single(req.headers[BLOOM_CLIENT_COUNTRY_HEADER])?.trim().toUpperCase();
-    if (country && /^[A-Z0-9]{2}$/.test(country)) req.headers['cf-ipcountry'] = country;
-    else delete req.headers['cf-ipcountry'];
+    if (country && /^[A-Z0-9]{2}$/.test(country)) req.headers[COUNTRY_HEADER] = country;
+    else delete req.headers[COUNTRY_HEADER];
     metrics.incrementCounter('bloom_edge_identity_total', 1, { result: 'trusted' });
     strip(req);
     next();

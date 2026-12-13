@@ -115,7 +115,7 @@ import * as postRenderBudget from '../services/webshell/postRenderBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
-import { federatedActors, postOriginEngagement, userSettings } from '../db/schema';
+import { federatedActors, postFilms, postOriginEngagement, userSettings } from '../db/schema';
 import { resolveBannerUrl } from '../utils/mediaResolver';
 import { eq } from 'drizzle-orm';
 import { PostVisibility } from '@mention/shared-types';
@@ -1773,6 +1773,54 @@ describe('webShell routes (integration)', () => {
     );
     expect(res.text).toContain('<div id="root"></div>');
     expect(res.text).not.toContain('data-mention-seo-fallback="true"');
+  });
+
+  it("sends a published catalog film's post to its page, and answers a draft's as no post at all", async () => {
+    const postId = await seedOgPost({
+      type: PostType.FILM,
+      visibility: PostVisibility.CATALOG,
+      status: 'published',
+    });
+    const slug = `test-film-${ABSENT_POST_ID.slice(-4)}`;
+    await getDb()
+      .insert(postFilms)
+      .values({
+        postId,
+        slug,
+        kind: 'short',
+        title: 'A test film',
+        synopsis: [{ language: 'en', text: 'A test.' }],
+        year: 2026,
+        runtimeMinutes: 10,
+        director: 'Someone',
+        videoFileId: '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        attribution: 'Credit',
+        rightsSourceUrl: 'https://example.org/film',
+        rightsLicensor: 'Licensor',
+        rightsLicense: 'CC BY 4.0',
+        catalogStatus: 'draft',
+      });
+
+    // A draft: nothing there, and nothing names its slug.
+    const draft = await request(makeApp())
+      .get(`/p/${postId}`)
+      .set('User-Agent', 'Slackbot-LinkExpanding 1.0');
+    expect(draft.status).toBe(404);
+    expect(draft.headers.location).toBeUndefined();
+    expect(draft.text).toContain('<title data-mention-seo="true">Post not found</title>');
+    expect(draft.text).not.toContain(slug);
+
+    await getDb()
+      .update(postFilms)
+      .set({ catalogStatus: 'published' })
+      .where(eq(postFilms.postId, postId));
+    const published = await request(makeApp())
+      .get(`/p/${postId}`)
+      .set('User-Agent', 'Slackbot-LinkExpanding 1.0');
+    expect(published.status).toBe(301);
+    expect(published.headers.location).toMatch(new RegExp(`/watch/${slug}$`));
   });
 });
 

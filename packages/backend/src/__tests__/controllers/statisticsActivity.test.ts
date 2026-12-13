@@ -30,7 +30,8 @@ const createdPostIds: string[] = [];
 async function seedPost(options: {
   owner: string;
   createdAt?: Date;
-  type?: 'text' | 'boost' | 'quote';
+  type?: 'text' | 'boost' | 'quote' | 'film';
+  visibility?: 'public' | 'catalog';
   repostOf?: string;
   parentPostId?: string;
   quoteOf?: string;
@@ -41,7 +42,7 @@ async function seedPost(options: {
     .values({
       oxyUserId: options.owner,
       type: options.type ?? 'text',
-      visibility: 'public',
+      visibility: options.visibility ?? 'public',
       status: 'published',
       createdAt,
       ...(options.repostOf ? { repostOf: options.repostOf } : {}),
@@ -142,6 +143,27 @@ describe('queryAccountActivity', () => {
       likes: 1,
     });
     expect(activity.daily[0]).toMatchObject({ impressions: 0, likes: 0 });
+  });
+
+  it("leaves the catalog's films out: their views are Mention Watch's, not the account's", async () => {
+    const account = `activity-${randomUUID()}`;
+    const post = await seedPost({ owner: account, createdAt: daysAgo(3) });
+    const film = await seedPost({ owner: account, type: 'film', visibility: 'catalog' });
+    await seedEvent(post, 'viewer-a', 'impression', now);
+    await seedEvent(film, 'viewer-a', 'impression', now);
+    await seedEvent(film, 'viewer-b', 'impression', now);
+    await seedEvent(film, 'viewer-b', 'click', now);
+    await db.insert(likes).values({ userId: 'liker-1', postId: film, createdAt: now });
+
+    const activity = await queryAccountActivity(account, 7, now);
+
+    expect(activity.totals).toMatchObject({
+      impressions: 1,
+      views: 1,
+      reach: 1,
+      postOpens: 0,
+      likes: 0,
+    });
   });
 
   it('reads a window over 30 days from the daily summaries, today raw, and leaves gaps out', async () => {
