@@ -276,12 +276,15 @@ export async function loadResumePositions(
 export function attachHistoryPosts(
   page: { items: WatchHistoryEntry[]; hasMore: boolean; nextCursor?: string },
   postsById: ReadonlyMap<string, WatchHistoryEntry['post']>,
+  filmsById: ReadonlyMap<string, NonNullable<WatchHistoryEntry['film']>> = new Map(),
 ): WatchHistoryPage {
   return {
     ...page,
     items: page.items.map((item) => {
       const post = postsById.get(item.postId);
-      return post ? { ...item, post } : item;
+      if (post) return { ...item, post };
+      const film = filmsById.get(item.postId);
+      return film ? { ...item, film } : item;
     }),
   };
 }

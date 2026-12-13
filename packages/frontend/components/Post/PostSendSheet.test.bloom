@@ -11,10 +11,14 @@ func shareActionIds(_ post: HydratedPost) -> [String] {
   postSendActions(post, close: {}).map { $0.id }
 }
 
-test("the actions under the grid: Add to your story for a public post where stories are made, then Copy link and Share") {
+test("the actions under the grid: Add to your story for a public post where stories are made, then Post to Mention, Copy link and Share") {
   let story: [String] = STORY_CREATION ? ["story"] : []
-  #expect(await shareActionIds(samplePost()) == story + ["copy", "share"])
-  #expect(await shareActionIds(samplePost(visibility: "followers_only")) == ["copy", "share"])
+  #expect(await shareActionIds(samplePost()) == story + ["post", "copy", "share"])
+  #expect(await shareActionIds(samplePost(visibility: "followers_only")) == ["post", "copy", "share"])
+}
+
+test("a post is shared by its permalink when it has no video") {
+  #expect(postShareAddress(samplePost()) == postPermalink("p1"))
 }
 
 @MainActor

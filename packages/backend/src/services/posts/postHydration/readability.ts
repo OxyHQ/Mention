@@ -1,6 +1,7 @@
 /** Whether one viewer may read one post: ownership, recipients and the channel-authority question. */
 import { PostVisibility, type PostAuthorshipEntry } from '@mention/shared-types';
 import { getViewerEntry } from '../../../utils/postAuthorship';
+import { resolveId } from './postId';
 import type { RawPost, ViewerContext } from './types';
 
 /**
@@ -28,14 +29,13 @@ function ownershipDecidesReadability(
   if ((post.status ?? 'published') !== 'published') return true;
 
   const visibility = (post.visibility ?? PostVisibility.PUBLIC) as PostVisibility;
-  // A catalog film is read through Mention Watch's catalog (`services/watch/filmCatalog.ts`),
-  // never through the post API: there only its owner reads it.
-  if (
-    visibility === PostVisibility.PRIVATE ||
-    visibility === PostVisibility.DIRECT ||
-    visibility === PostVisibility.CATALOG
-  )
-    return true;
+  if (visibility === PostVisibility.PRIVATE || visibility === PostVisibility.DIRECT) return true;
+  // A catalog film is never listed as a post, but once published it is one to read and act on
+  // (liked, reposted, quoted, replied to, saved) for every reader its countries and age rating
+  // allow (`resolveReadableCatalogFilms`). A draft, and a film this reader may not be shown, is
+  // its owner's alone.
+  if (visibility === PostVisibility.CATALOG)
+    return !viewerContext.readableCatalogPostIds.has(resolveId(post));
 
   const viewerFollowsAuthor =
     Boolean(viewerContext.viewerId) && viewerContext.follows.has(authorId);

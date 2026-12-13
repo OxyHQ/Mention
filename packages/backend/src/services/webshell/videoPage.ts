@@ -20,6 +20,7 @@ import {
 } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { config } from '../../config';
+import { shareImageOg } from './shareImage';
 import {
   type OgData,
   canonicalProfilePath,
@@ -230,7 +231,8 @@ export function mapVideoPageOg(
   return {
     title,
     description,
-    image: facts.poster,
+    // Indexed, the drawn share image of its canonical page (`<page>/share.jpg`); else the poster.
+    ...(indexed ? shareImageOg(canonical) : { image: facts.poster }),
     ...(facts.alt ? { imageAlt: facts.alt } : {}),
     url,
     type: 'video.other',

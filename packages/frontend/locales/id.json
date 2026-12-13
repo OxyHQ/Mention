@@ -2973,6 +2973,10 @@
     "trendGraph": {
       "title": "Relasi tren - Mention",
       "description": "Bagaimana istilah-istilah di balik tren Mention saling berkaitan."
+    },
+    "watch": {
+      "title": "Mention Watch: film, serial, video, dan klip",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4809,6 +4813,32 @@
       "credit": "Kredit",
       "subtitles": "Subtitle",
       "ageRating": "Rating usia: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "Semua",
+      "films": "Film",
+      "documentaries": "Dokumenter",
+      "series": "Serial",
+      "videos": "Video",
+      "clips": "Klip"
+    },
+    "sections": {
+      "kids": "Anak"
+    },
+    "seeAll": "Lihat semua",
+    "empty": "Belum ada tontonan di sini",
+    "share": {
+      "post": "Posting ke Mention",
+      "image": "Gambar untuk dibagikan"
+    },
+    "intro": {
+      "all": "Tonton gratis film, dokumenter, dan serial berlisensi untuk Mention, serta video dan klip yang diposting orang, semuanya dari server Mention sendiri.",
+      "films": "Film gratis di Mention: film panjang dan pendek berlisensi untuk katalog, diputar dari server Mention sendiri.",
+      "documentaries": "Dokumenter gratis di Mention, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
+      "series": "Serial di Mention, episode demi episode, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
+      "videos": "Video terbaru yang diposting di Mention: tonton, ikuti kanal favoritmu, dan ikut berdiskusi.",
+      "clips": "Klip vertikal pendek di Mention, satu demi satu: geser ke berikutnya."
     }
   },
   "colorPreset": {

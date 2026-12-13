@@ -2,14 +2,14 @@ import Core
 import Routes
 import Watch
 
-/// Watch (`app/(app)/watch/index.tsx`, MentionWatch's `WatchScreen`): Open clips is the Clips screen; a card, a video's watch page
-/// or a clip open where their addresses lead, and Upload is the app's own `/video-upload`.
+/// Mention Watch (`/watch`, its All tab): the billboard, Continue watching, the catalog's rows, Clips, Following and the grid of videos
+/// people post (`WatchScreen`). A card opens where its address leads; Open clips is the reel at `/watch/clips`; Upload is `/video-upload`.
 struct Watch: View {
-
   var body: some View {
     WatchScreen(
+      tab: "all",
       onPlace: { path in push(href: path) },
-      onClips: { push(Route.clips(postId: none, mediaIndex: none)) },
+      onClips: { push(href: "/watch/clips") },
       onUpload: { push(href: "/video-upload") },
     )
   }

@@ -1443,6 +1443,13 @@
       "when": 1797162848751,
       "tag": "0205_film_sensitive_content",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797164908726,
+      "tag": "0206_watch_series_and_ratings",
+      "breakpoints": true
     }
   ]
 }

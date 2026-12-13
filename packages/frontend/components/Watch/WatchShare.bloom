@@ -1,0 +1,84 @@
+// Share for everything Mention Watch shows (a film, an episode, a clip, a video): one menu, the same on the home, a tab, a row, the
+// clips reel and a title's page. It copies the title's link, opens the composer with the link already in it ("Post to Mention", the
+// composer's link intent: `/compose?text=&url=`, docs/INTENT_URL.md), and opens the title's share image: the 1200×630 card Mention
+// renders from the artwork on its own servers (`/watch/<slug>/share.jpg`, `/clips/<id>/share.jpg`), the same picture a link to it
+// unfurls with elsewhere.
+
+import ActionMenu
+import Core
+import MentionTypes
+
+/// What Share hands out: the title's words, its page and its share image.
+public struct WatchShareItem: Equatable {
+  public let title: String
+  /// The title's page, absolute (`https://mention.org/watch/<slug>`).
+  public let url: String
+  /// The card Mention renders for it, absolute; none: the page's own unfurl only.
+  public var image: String? = none
+}
+
+/// A catalog title's share: its page and its rendered card. An episode is named with its series.
+public func filmShareItem(_ film: CatalogFilm) -> WatchShareItem {
+  let title = film.series.map { "\($0.title) · \(film.title)" } ?? film.title
+  return WatchShareItem(title: title, url: film.url, image: "\(mentionWebBase)/watch/\(percentEncoded(film.slug))/share.jpg")
+}
+
+/// A post's video share (a clip or a wide video): its canonical page and its rendered card.
+public func videoShareItem(postId: String, title: String, landscape: Bool) -> WatchShareItem {
+  let kind = landscape ? "watch" : "clips"
+  let page = "\(mentionWebBase)/\(kind)/\(percentEncoded(postId))"
+  return WatchShareItem(title: title, url: page, image: "\(page)/share.jpg")
+}
+
+/// The composer with the title's link in it: Mention's own link intent.
+public func watchComposeAddress(_ item: WatchShareItem) -> String {
+  "/compose?text=\(percentEncoded(item.title))&url=\(percentEncoded(item.url))"
+}
+
+/// Share's menu: Post to Mention (the composer, `onPlace`), Copy link, and the share image (`onOpenURL`).
+public func showWatchShare(_ item: WatchShareItem, onPlace: (String) -> Void, onOpenURL: (URL) -> Void) {
+  var rows = [
+    ActionMenuItem(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox),
+    ActionMenuItem(id: "link", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .link),
+  ]
+  if item.image != none {
+    rows.append(ActionMenuItem(id: "image", label: String(localized: "watch.share.image", defaultValue: "Share image"), icon: .image))
+  }
+  showActionMenu(
+    label: String(localized: "videos.share", defaultValue: "Share"),
+    groups: [rows],
+    onSelect: { id in
+      switch id {
+      case "post":
+        onPlace(watchComposeAddress(item))
+      case "image":
+        if let image = item.image, let url = URL(string: image) { onOpenURL(url) }
+      default:
+        Task { await Pasteboard.general.setString(item.url) }
+        toast(String(localized: "videos.link_copied", defaultValue: "Link copied"), type: "info", id: "watch-link-copied")
+      }
+    },
+  )
+}
+
+/// Share's button: the glyph and "Share", or the glyph alone (`compact`) over a picture.
+public struct WatchShareButton: View {
+  public let item: WatchShareItem
+  public let onPlace: (String) -> Void
+  public var compact: Bool = false
+  @Environment(\.openURL) private var openURL
+
+  public var body: some View {
+    if compact {
+      Button(Icon(.shareForward))
+      .shape(.circle)
+      .style(.glass)
+      .onPress { showWatchShare(item, onPlace: onPlace, onOpenURL: { url in openURL(url) }) }
+      .label(String(localized: "videos.share", defaultValue: "Share"))
+    } else {
+      Button(Icon(.shareForward), Text(String(localized: "videos.share", defaultValue: "Share")))
+      .style(.subtle)
+      .onPress { showWatchShare(item, onPlace: onPlace, onOpenURL: { url in openURL(url) }) }
+    }
+  }
+}

@@ -3012,6 +3012,10 @@
     "trendGraph": {
       "title": "Relaciones entre tendencias - Mention",
       "description": "Cómo se relacionan entre sí los términos detrás de las tendencias de Mention."
+    },
+    "watch": {
+      "title": "Mention Watch: películas, series, vídeos y clips",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4865,6 +4869,32 @@
       "credit": "Créditos",
       "subtitles": "Subtítulos",
       "ageRating": "Clasificación por edad: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "Todo",
+      "films": "Películas",
+      "documentaries": "Documentales",
+      "series": "Series",
+      "videos": "Vídeos",
+      "clips": "Clips"
+    },
+    "sections": {
+      "kids": "Infantil"
+    },
+    "seeAll": "Ver todo",
+    "empty": "Aún no hay nada que ver aquí",
+    "share": {
+      "post": "Publicar en Mention",
+      "image": "Imagen para compartir"
+    },
+    "intro": {
+      "all": "Mira gratis películas, documentales y series con licencia para Mention, y los vídeos y clips que publica la gente, todo desde los servidores de Mention.",
+      "films": "Películas gratis en Mention: largometrajes y cortos con licencia para el catálogo, emitidos desde los servidores de Mention.",
+      "documentaries": "Documentales gratis en Mention, con licencia para el catálogo y emitidos desde los servidores de Mention.",
+      "series": "Series en Mention, episodio a episodio, con licencia para el catálogo y emitidas desde los servidores de Mention.",
+      "videos": "Los últimos vídeos que publica la gente en Mention: míralos, sigue los canales que te gusten y únete a la conversación.",
+      "clips": "Clips verticales cortos publicados en Mention, uno tras otro: desliza al siguiente."
     }
   },
   "colorPreset": {

@@ -327,6 +327,16 @@ public func explorePageHead() -> DocumentHead {
   )
 }
 
+/// A Mention Watch page (`/watch` and its tabs, the backend's `watchPages.ts`): indexed, its own canonical, `title` the tab's name in
+/// the reader's language and `intro` its description.
+public func watchTabHead(_ tab: String, title: String, intro: String) -> DocumentHead {
+  let url = tab == "all" ? "\(mentionWebBase)/watch" : "\(mentionWebBase)/watch/\(tab)"
+  let page = tab == "all"
+    ? String(localized: "seo.watch.title", defaultValue: "Mention Watch: films, series, videos and clips")
+    : String(localized: "seo.watch.tab", args: ["tab": title], defaultValue: "{tab} - Mention Watch")
+  return DocumentHead(title: page, description: intro, robots: "index,follow", canonical: url, structuredData: collectionPageData(page, url))
+}
+
 /// A page of the app with no page of the backend's (lists, communities, a feed, a signed-in tool…): its title, and
 /// `noindex` as the backend's `X-Robots-Tag` says for it (`appRoutePolicy`), no canonical.
 public func appPageHead(_ title: String) -> DocumentHead {

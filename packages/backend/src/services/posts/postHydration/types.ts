@@ -12,6 +12,7 @@ import type { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
 import type { OperatedAccountReader } from '../../accounts/publishAsAccount';
 import type { RequestLanguages } from '../../../utils/viewerLanguage';
 import type { PostMetadata, StoredPostContent } from '@mention/shared-types';
+import type { CatalogReader } from '../../watch/filmCatalog';
 
 /**
  * A raw post plain-object as returned by `.lean()` or `.toObject()`.
@@ -240,6 +241,14 @@ export interface HydrationOptions {
    * their own queued post rather than as a leak.
    */
   operatedAccountReader?: OperatedAccountReader;
+  /**
+   * Who the reader is for Mention Watch's catalog: their country and age band (`catalogReader`).
+   * A published catalog film is read, and acted on, as any post only by a reader its countries and
+   * age rating allow (`readableCatalogFilmIds`). Omitted, the reader's country is unknown and they
+   * are no known minor, which is how the catalog treats a signed-out reader: the films shown
+   * worldwide, every rating.
+   */
+  catalogReader?: CatalogReader;
 }
 
 export interface HydratedGraphNode {
@@ -278,10 +287,18 @@ export interface ViewerContext {
    * scheduled queue — see that option for why this is not resolved here.
    */
   operatedAccountIds: Set<string>;
+  /**
+   * The catalog films among the posts asked about that this reader may read as any post: published,
+   * and allowed by their country and age (`resolveReadableCatalogFilms`). Every other catalog post,
+   * a draft above all, stays its owner's alone.
+   */
+  readableCatalogPostIds: Set<string>;
 }
 
 export interface ExtendedViewerContext extends ViewerContext {
   _channelAuthorityResolved?: boolean;
+  /** The catalog posts {@link ViewerContext.readableCatalogPostIds} has already answered for. */
+  _catalogPostsResolved?: Set<string>;
   includeFullArticleBody?: boolean;
   includeFullMetadata?: boolean;
   _authorPrivacyCache?: Map<string, typeof DEFAULT_PRIVACY>;

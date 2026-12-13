@@ -8,6 +8,7 @@ import {
   filmSubtitle,
   publishedFilm,
   publishedFilmSlugOfPost,
+  readableCatalogFilmIds,
   toCatalogFilmDetail,
 } from '../../services/watch/filmCatalog';
 
@@ -101,6 +102,25 @@ describe('a catalog film, stored', () => {
     expect(entry?.film.subtitles?.[0]).not.toHaveProperty('vtt');
     expect(await filmSubtitle('test-film', 'ZH-HANS')).toContain('zh-Hans');
     expect(await filmSubtitle('test-film', 'fr')).toBeNull();
+  });
+
+  it('is a post to read and act on once published, for the readers its rating allows; a draft is not', async () => {
+    const anyone = { country: null };
+    expect(await readableCatalogFilmIds([postId], anyone)).toEqual([postId]);
+    await getDb().update(postFilms).set({ ageRating: '18' }).where(eq(postFilms.postId, postId));
+    expect(await readableCatalogFilmIds([postId], { country: null, ageBand: 'teen' })).toEqual([]);
+    await getDb()
+      .update(postFilms)
+      .set({ ageRating: null, catalogStatus: 'draft' })
+      .where(eq(postFilms.postId, postId));
+    try {
+      expect(await readableCatalogFilmIds([postId], anyone)).toEqual([]);
+    } finally {
+      await getDb()
+        .update(postFilms)
+        .set({ catalogStatus: 'published' })
+        .where(eq(postFilms.postId, postId));
+    }
   });
 
   it('cannot be marked to federate', async () => {

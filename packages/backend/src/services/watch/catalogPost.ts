@@ -10,7 +10,8 @@
  * {@link notCatalogPostSql}: a film is the catalog's, not part of @mention's posting.
  */
 
-import { and, ne, type SQL } from 'drizzle-orm';
+import { and, eq, ne, type SQL } from 'drizzle-orm';
+import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 
 /**
@@ -30,4 +31,17 @@ export function isCatalogPost(post: { type?: string | null; visibility?: string 
  */
 export function notCatalogPostSql(): SQL {
   return and(ne(posts.type, 'film'), ne(posts.visibility, 'catalog')) as SQL;
+}
+
+/**
+ * Whether the post with this id is a catalog film ({@link isCatalogPost}), for a write that lists
+ * posts by id (a playlist): a published film is read and acted on as any post, but never listed.
+ */
+export async function isCatalogPostId(postId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ type: posts.type, visibility: posts.visibility })
+    .from(posts)
+    .where(eq(posts.id, postId))
+    .limit(1);
+  return row ? isCatalogPost(row) : false;
 }

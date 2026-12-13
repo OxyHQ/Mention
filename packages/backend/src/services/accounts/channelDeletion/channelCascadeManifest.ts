@@ -1760,6 +1760,10 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ['post_films.titleLogoFileId', "an Oxy file id of a catalog film's title logo"],
   ['post_films.cardLandscapeFileId', "an Oxy file id of a catalog film's landscape card cover"],
   ['post_films.cardPortraitFileId', "an Oxy file id of a catalog film's portrait card cover"],
+  [
+    'post_films.seriesId',
+    "an episode's catalog series (`film_series`, `ON DELETE RESTRICT`), never an account",
+  ],
   ['gifs.previewFileId', 'an Oxy file id'],
   [
     'labeler_label_definitions.labelerId',

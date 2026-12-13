@@ -21,6 +21,9 @@ import { listOperatedChannelIds } from '../../accounts/publishAsAccount';
 import { languageLadder, loadViewerLanguages } from '../../../utils/viewerLanguage';
 import type { ExtendedViewerContext, HydrationOptions, RawPost, ViewerContext } from './types';
 import { mayNeedCurrentChannelAuthority } from './readability';
+import { resolveId } from './postId';
+import { readableCatalogFilmIds } from '../../watch/filmCatalog';
+import { PostVisibility } from '@mention/shared-types';
 
 /**
  * The viewer's ordered language preference ({@link languageLadder}): an
@@ -57,6 +60,7 @@ export async function buildViewerContext(
     boostedPosts: new Set<string>(),
     privateProfileIds: new Set<string>(),
     operatedAccountIds: new Set<string>(options?.operatedAccountIds ?? []),
+    readableCatalogPostIds: new Set<string>(),
     includeFullArticleBody: options?.includeFullArticleBody ?? true,
     includeFullMetadata: options?.includeFullMetadata ?? true,
   };
@@ -273,6 +277,52 @@ export async function resolveCurrentChannelAuthority(
     context.operatedAccountIds.add(accountId);
   }
   context._channelAuthorityResolved = true;
+}
+
+/**
+ * Which catalog films among these posts this reader may read as any post
+ * (`readableCatalogFilmIds`): published, and allowed by their country and age.
+ *
+ * Asked only when a post of the batch has the `catalog` visibility and is
+ * published, so a feed, which never lists one, asks nothing; a repost or quote of
+ * a film, or a reply under one, asks once for the films it names. A post already
+ * answered for is not asked again. A failed read admits no film (the post stays
+ * its owner's), and in an access check (`accessDb`) it rejects, as every other
+ * read of the context does.
+ */
+export async function resolveReadableCatalogFilms(
+  posts: readonly object[],
+  context: ExtendedViewerContext,
+  options: HydrationOptions | undefined,
+  accessDb?: DatabaseOrTransaction,
+): Promise<void> {
+  context._catalogPostsResolved ??= new Set<string>();
+  const resolved = context._catalogPostsResolved;
+  const ids = [
+    ...new Set(
+      (posts as RawPost[])
+        .filter(
+          (post) =>
+            post?.visibility === PostVisibility.CATALOG &&
+            (post.status ?? 'published') === 'published',
+        )
+        .map((post) => resolveId(post))
+        .filter((id) => id && !resolved.has(id)),
+    ),
+  ];
+  if (!ids.length) return;
+  try {
+    const readable = await readableCatalogFilmIds(
+      ids,
+      options?.catalogReader ?? { country: null },
+      accessDb,
+    );
+    for (const id of readable) context.readableCatalogPostIds.add(id);
+    for (const id of ids) resolved.add(id);
+  } catch (error) {
+    if (accessDb) throw error;
+    logger.warn('[PostHydration] Failed to read catalog films:', error);
+  }
 }
 
 /**

@@ -28,9 +28,10 @@ const VISIBILITY_RANK: Record<PostVisibility, number> = {
   [PostVisibility.FOLLOWERS_ONLY]: 2,
   [PostVisibility.DIRECT]: 1,
   [PostVisibility.PRIVATE]: 0,
-  // A catalog film takes no replies (only its owner reads it through the post API); were one
-  // written, it could be no wider than a private post.
-  [PostVisibility.CATALOG]: 0,
+  // A published catalog film is read as a public post by every reader it may be shown to, and a
+  // reply under it keeps the audience its author chose (a reply never takes `catalog` itself: a
+  // tie keeps the requested visibility). Who may reply at all is the read gate's answer.
+  [PostVisibility.CATALOG]: 3,
 };
 
 /** The parent facts a reply's audience is decided from. */

@@ -237,9 +237,9 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // A playlist and someone's public playlists open signed out; the rest of `/playlists` falls
   // through to the authenticated mount below.
   publicApi.use('/playlists', optionalAuth, publicPlaylistsRouter);
-  // Mention Watch's film catalog, the same for every reader in a country (`/watch` itself is the
-  // reader's history, below).
-  publicApi.use('/watch/films', filmCatalogRoutes);
+  // Mention Watch's film catalog, by the reader's country and, signed in, their age (`/watch`
+  // itself is the reader's history, below).
+  publicApi.use('/watch/films', optionalAuth, filmCatalogRoutes);
 
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));

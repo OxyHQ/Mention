@@ -2973,6 +2973,10 @@
     "trendGraph": {
       "title": "トレンドの関連性 - Mention",
       "description": "Mentionのトレンドを構成する言葉どうしの関連性を見る。"
+    },
+    "watch": {
+      "title": "Mention Watch：映画、シリーズ、動画、クリップ",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4809,6 +4813,32 @@
       "credit": "クレジット",
       "subtitles": "字幕",
       "ageRating": "年齢制限: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "すべて",
+      "films": "映画",
+      "documentaries": "ドキュメンタリー",
+      "series": "シリーズ",
+      "videos": "動画",
+      "clips": "クリップ"
+    },
+    "sections": {
+      "kids": "キッズ"
+    },
+    "seeAll": "すべて見る",
+    "empty": "まだ視聴できるものはありません",
+    "share": {
+      "post": "Mentionに投稿",
+      "image": "シェア画像"
+    },
+    "intro": {
+      "all": "Mention向けにライセンスされた無料の映画・ドキュメンタリー・シリーズと、みんなが投稿した動画やクリップを、Mention自身のサーバーから配信。",
+      "films": "Mentionの無料映画：カタログ向けにライセンスされた長編と短編を、Mention自身のサーバーから配信。",
+      "documentaries": "Mentionの無料ドキュメンタリー。カタログ向けにライセンスされ、Mention自身のサーバーから配信。",
+      "series": "Mentionのシリーズを1話ずつ。カタログ向けにライセンスされ、Mention自身のサーバーから配信。",
+      "videos": "Mentionに投稿された最新の動画：観て、好きなチャンネルをフォローして、会話に参加しよう。",
+      "clips": "Mentionに投稿された縦型の短いクリップを次々に。スワイプで次へ。"
     }
   },
   "colorPreset": {

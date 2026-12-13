@@ -36,6 +36,7 @@ import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import { playlistItems, playlists } from '../../db/schema/watch';
 import { userSettings } from '../../db/schema/userProfile';
 import { ApiError } from '../../utils/error';
+import { isCatalogPostId } from './catalogPost';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../../utils/chronoCursor';
 import { checkFollowAccess, requiresAccessCheck, type OxyClient } from '../../utils/privacyHelpers';
 
@@ -112,10 +113,19 @@ function parsePosition(value: unknown): number {
   return position;
 }
 
+/**
+ * A post a playlist may hold: one the owner may read, and never a catalog film, which is read and
+ * acted on as any post but never listed as one (docs/film-catalog.md). Anything else is not found.
+ */
+async function assertListablePost(postId: string, canRead: CanReadPost): Promise<void> {
+  if (!(await canRead(postId)) || (await isCatalogPostId(postId)))
+    throw new ApiError(404, 'Post not found', 'POST_NOT_FOUND');
+}
+
 async function parseCoverPostId(value: unknown, canRead: CanReadPost): Promise<string | null> {
   if (value === null) return null;
   const postId = parsePostId(value, 'coverPostId');
-  if (!(await canRead(postId))) throw new ApiError(404, 'Post not found', 'POST_NOT_FOUND');
+  await assertListablePost(postId, canRead);
   return postId;
 }
 
@@ -516,7 +526,7 @@ export async function addPlaylistItem(
   const postId = parsePostId(input.postId);
   const requested = input.position === undefined ? undefined : parsePosition(input.position);
   const row = await ownedPlaylist(ownerId, id);
-  if (!(await canRead(postId))) throw new ApiError(404, 'Post not found', 'POST_NOT_FOUND');
+  await assertListablePost(postId, canRead);
 
   try {
     const { item, added } = await withLockedPlaylist(row, async (tx, itemCount) => {

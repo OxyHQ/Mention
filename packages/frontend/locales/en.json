@@ -2973,6 +2973,10 @@
     "trendGraph": {
       "title": "Trend relations - Mention",
       "description": "How the terms behind Mention's trends relate to each other."
+    },
+    "watch": {
+      "title": "Mention Watch: films, series, videos and clips",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4809,6 +4813,32 @@
       "credit": "Credit",
       "subtitles": "Subtitles",
       "ageRating": "Age rating: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "All",
+      "films": "Films",
+      "documentaries": "Documentaries",
+      "series": "Series",
+      "videos": "Videos",
+      "clips": "Clips"
+    },
+    "sections": {
+      "kids": "Kids"
+    },
+    "seeAll": "See all",
+    "empty": "Nothing to watch here yet",
+    "share": {
+      "post": "Post to Mention",
+      "image": "Share image"
+    },
+    "intro": {
+      "all": "Watch free films, documentaries and series licensed for Mention, and the videos and clips people post, all streamed from Mention’s own servers.",
+      "films": "Free films to watch on Mention: features and shorts licensed for the catalog, streamed from Mention’s own servers.",
+      "documentaries": "Free documentaries to watch on Mention, licensed for the catalog and streamed from Mention’s own servers.",
+      "series": "Series to watch on Mention, episode by episode, licensed for the catalog and streamed from Mention’s own servers.",
+      "videos": "The latest videos people post on Mention: watch them, follow the channels you like and join the conversation.",
+      "clips": "Short vertical clips posted on Mention, one after another: swipe to the next."
     }
   },
   "colorPreset": {

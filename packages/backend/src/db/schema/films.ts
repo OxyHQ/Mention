@@ -20,6 +20,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -33,6 +34,7 @@ import {
   FILM_KINDS,
   FILM_LOGO_POSITIONS,
   type FilmLocalizedText,
+  RESERVED_WATCH_SLUGS,
 } from '@mention/shared-types/film';
 
 /**
@@ -51,6 +53,20 @@ export interface StoredFilmSubtitle {
   translated?: boolean;
 }
 import { posts } from './posts';
+
+/**
+ * A series of the catalog: its title and synopsis. Its episodes are `post_films` rows of kind
+ * `episode` naming it (`series_id`), each with its season and number; a card of the series is drawn
+ * from its first episode's art.
+ */
+export const filmSeries = pgTable('film_series', {
+  id: text().primaryKey(),
+  title: text().notNull(),
+  /** The synopsis per language (ISO 639-1), as a film's. */
+  synopsis: jsonb().$type<FilmLocalizedText[]>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 export const postFilms = pgTable(
   'post_films',
@@ -107,10 +123,17 @@ export const postFilms = pgTable(
     allowsCommercial: boolean().notNull().default(false),
     allowsDerivatives: boolean().notNull().default(false),
     shareAlike: boolean().notNull().default(false),
-    /** The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); null: not rated. */
+    /**
+     * The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); null: not rated,
+     * never shown to a minor (`filmRatingAllowed`).
+     */
     ageRating: text(),
     /** Graphic content: its page plays nothing until the reader reveals it. */
     sensitiveContent: boolean().notNull().default(false),
+    /** An episode's series, season and number; null for a film. */
+    seriesId: text().references(() => filmSeries.id, { onDelete: 'restrict' }),
+    seasonNumber: integer(),
+    episodeNumber: integer(),
     /** A signed written permission, stored privately: never in the public API, a page or JSON-LD. */
     permissionDocUrl: text(),
     /** What that permission covers: `ads`, `paid`, `derivatives`. */
@@ -137,11 +160,26 @@ export const postFilms = pgTable(
       'post_films_catalog_status_check',
       sql`${t.catalogStatus} in (${sql.raw(inList(FILM_CATALOG_STATUSES))})`,
     ),
-    // Words joined by hyphens, with a letter past `f`: never read as a post's id (`isFilmSlug`).
+    // Words joined by hyphens, with a letter past `f`: never read as a post's id, and never one of
+    // Watch's own pages (`isFilmSlug`, `RESERVED_WATCH_SLUGS`).
     check(
       'post_films_slug_check',
-      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and ${t.slug} ~ '[g-z]'`,
+      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and ${t.slug} ~ '[g-z]' and ${t.slug} not in (${sql.raw(inList(RESERVED_WATCH_SLUGS))})`,
     ),
+    check(
+      'post_films_age_rating_check',
+      sql`${t.ageRating} is null or ${t.ageRating} ~ '^(0|[1-9][0-9]?)$'`,
+    ),
+    // An episode, and only an episode, names its series and its place in it.
+    check(
+      'post_films_episode_check',
+      sql`(${t.kind} = 'episode') = (${t.seriesId} is not null and ${t.episodeNumber} is not null)`,
+    ),
+    check(
+      'post_films_episode_number_check',
+      sql`(${t.seasonNumber} is null or ${t.seasonNumber} > 0) and (${t.episodeNumber} is null or ${t.episodeNumber} > 0)`,
+    ),
+    index('post_films_series_idx').on(t.seriesId),
     check('post_films_year_check', sql`${t.year} between 1870 and 2200`),
     check('post_films_runtime_check', sql`${t.runtimeMinutes} > 0`),
     check(

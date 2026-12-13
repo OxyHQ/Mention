@@ -11,7 +11,8 @@ import { getOrLoadPostRecords } from '../postDetailCache';
 import { logger } from '../../../utils/logger';
 import { normalizeAuthorship } from '../../../utils/postAuthorship';
 import type { ExtendedViewerContext, HydratedGraphNode, HydrationOptions, RawPost } from './types';
-import { resolveCurrentChannelAuthority } from './viewerContext';
+import { resolveCurrentChannelAuthority, resolveReadableCatalogFilms } from './viewerContext';
+import { resolveId } from './postId';
 import { canViewerReadPost, viewerIsRecipient, viewerOwnsPost } from './readability';
 
 /**
@@ -79,6 +80,9 @@ export async function decideGraphAccess(
     operationFor: (postId: string) => PostSafetyApplicationAccess['operation'];
   },
 ): Promise<Map<string, SafetyDecision> | null> {
+  // The films first: whether a post is withheld at all is what decides if the
+  // channel-authority round trip is worth making.
+  await resolveReadableCatalogFilms(policyPosts, viewerContext, options);
   await resolveCurrentChannelAuthority(policyPosts, viewerContext, options);
   const applicationAccess = new Map<string, PostSafetyApplicationAccess>();
   const eligiblePosts = policyPosts.filter((post) => {
@@ -268,9 +272,4 @@ export function extractReferenceIds(post: RawPost): string[] {
   return ids.filter(Boolean);
 }
 
-export function resolveId(post: RawPost): string {
-  if (!post) return '';
-  if (typeof post.id === 'string') return post.id;
-  if (post._id) return String(post._id);
-  return '';
-}
+export { resolveId };

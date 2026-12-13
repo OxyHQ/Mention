@@ -1,0 +1,23 @@
+// Mention Watch's home and share (`WatchScreen`, `FilmCatalog`, `WatchShare`): what never reads as a title, how an episode is named, and
+// what Post to Mention hands the composer.
+
+import MentionTypes
+import Watch
+
+test("Watch's own pages are never a title's slug") {
+  #expect(isFilmSlug("pendatang"))
+  #expect(!isFilmSlug("films"))
+  #expect(!isFilmSlug("peliculas"))
+  #expect(!isFilmSlug("64b7f0c2a1d3e4f5a6b7c8d9"))
+}
+
+test("Post to Mention opens the composer with the title and its link") {
+  let item = WatchShareItem(title: "Pendatang", url: "https://mention.org/watch/pendatang")
+  #expect(watchComposeAddress(item) == "/compose?text=Pendatang&url=https%3A%2F%2Fmention.org%2Fwatch%2Fpendatang")
+}
+
+test("each tab has its own address, Clips the reel's") {
+  #expect(watchTabs().map { $0.address } == ["/watch", "/watch/films", "/watch/documentaries", "/watch/series", "/watch/videos", "/watch/clips"])
+  #expect(watchTabSection("documentaries") == WatchCatalogCategory.documentaries)
+  #expect(watchTabSection("videos") == none)
+}

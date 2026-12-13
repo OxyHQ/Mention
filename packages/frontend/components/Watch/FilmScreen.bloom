@@ -8,6 +8,7 @@ import Core
 import Media
 import MediaParts
 import MentionTypes
+import Post
 import Profile
 
 public struct FilmScreen: View {
@@ -20,6 +21,9 @@ public struct FilmScreen: View {
   @Environment(\.openURL) private var openURL
   private let state = WatchState.shared
   @State private var read: FilmRead? = none
+  /// The film's post, as every post is read (`GET /posts/:id`): its counts and the reader's own state, for the post's action bar and its
+  /// replies, as a video post's watch page has them. None until read, or when it cannot be.
+  @State private var post: HydratedPost? = none
   /// The adults-only film this visit revealed. The screen's own, so another visit, or another account, is asked again.
   @State private var revealed: String? = none
   /// The About sheet is open.
@@ -30,6 +34,8 @@ public struct FilmScreen: View {
     let result = await readFilm(client, slug, language: locale.identifier)
     if case .film(let film) = result { state.begin(film.id, at: 0) }
     read = result
+    post = none
+    if case .film(let film) = result { post = (await postByID(client, film.id))?.post }
   }
 
   /// The player's source: the HLS ladder once Oxy has made it, the stored file behind it.
@@ -106,6 +112,20 @@ public struct FilmScreen: View {
               dock: film.sensitiveContent == true ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
             )
             details(film)
+            // The post's own action bar (like, reply, repost and quote, send, share, save, with their counts), the one every post has.
+            if let shown = post { PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch") }
+            // Its replies, as a video's on its watch page: the reply composer first for a signed-in reader.
+            if let shown = post {
+              VideoComments(
+                post: shown,
+                count: postReplyCount(shown),
+                onOpen: { id in onPlace("/p/\(id)") },
+                onLink: onPlace,
+                inline: true,
+                onTime: { seconds in state.seek(shown.id, to: seconds) },
+                duration: film.video.durationSec ?? 0,
+              )
+            }
           }
           .padding(.bottom, "3xl")
           .sheet(

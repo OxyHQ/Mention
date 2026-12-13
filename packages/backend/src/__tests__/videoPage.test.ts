@@ -137,7 +137,8 @@ describe('mapVideoPageOg', () => {
     expect(html).toContain('property="og:video:type" content="video/mp4"');
     expect(html).toContain('property="og:video:width" content="1920"');
     expect(html).toContain('property="og:video:height" content="1080"');
-    expect(html).toContain(`property="og:image" content="${VIDEO.posterUrl}"`);
+    expect(html).toContain(`property="og:image" content="${ORIGIN}/watch/p1/share.jpg"`);
+    expect(html).toContain('property="og:image:width" content="1200"');
     expect(html).toContain('name="twitter:card" content="player"');
     expect(html).toContain(`name="twitter:player" content="${ORIGIN}/embed/p1"`);
     expect(html).toContain('name="twitter:player:width" content="1920"');

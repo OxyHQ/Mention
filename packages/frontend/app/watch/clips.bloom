@@ -1,0 +1,31 @@
+import Core
+import Home
+import Profile
+import Routes
+import Session
+import Watch
+
+/// Watch's Clips tab (`/watch/clips`): the Clips reel, vertical and full screen, one swipe to the next (`ClipsScreen`, the same reel as
+/// `/clips`). Its address stays Watch's page while the reel moves (each clip keeps its own page, `/clips/<postId>`, for sharing); Back
+/// leaves it. A reel's post and its author open as the app's routes, "Following" signed out asks to sign in.
+struct WatchClips: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    ClipsScreen(
+      signedIn: session.signedIn,
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in
+        let clips = profileTabAddress(user.username ?? "", "clips")
+        push(href: clips.isEmpty ? personAddress(user) : clips)
+      },
+      onUpload: { push(href: "/video-upload") },
+      onSignIn: { MentionSession.shared.signIn() },
+      onAddress: { _ in },
+      // Watch's Clips page (the backend's `watchPages.ts`): indexed, its own canonical, whatever reel is in front.
+      pageHead: watchTabHead("clips", title: String(localized: "watch.tabs.clips", defaultValue: "Clips"), intro: watchTabIntro("clips")),
+      targetPostId: none,
+      targetMediaIndex: none,
+    )
+  }
+}

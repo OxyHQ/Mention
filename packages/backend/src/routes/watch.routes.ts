@@ -28,6 +28,7 @@ import {
   recordWatchPosition,
   setWatchHistoryPaused,
 } from '../services/watch/watchHistory';
+import { catalogFilmsForReader, catalogReader } from '../services/watch/filmCatalog';
 import { ApiError } from '../utils/error';
 import { logger } from '../utils/logger';
 import { queryString } from '../utils/queryParams';
@@ -78,11 +79,14 @@ router.get(
       max: MAX_WATCH_HISTORY_LIMIT,
     });
     const page = await listWatchHistory(readerId, queryString(req.query.cursor), limit);
-    const readable = await loadReadablePosts(
-      req,
-      page.items.map((item) => item.postId),
-    );
-    res.json(attachHistoryPosts(page, new Map(readable.map((post) => [post.id, post]))));
+    const ids = page.items.map((item) => item.postId);
+    // A catalog film is never readable as a post: its entry carries the film's card instead, when
+    // the reader's country and age still allow it.
+    const [readable, films] = await Promise.all([
+      loadReadablePosts(req, ids),
+      catalogFilmsForReader(ids, catalogReader(req), queryString(req.query.lang)),
+    ]);
+    res.json(attachHistoryPosts(page, new Map(readable.map((post) => [post.id, post])), films));
   }),
 );
 
@@ -139,8 +143,13 @@ router.put(
   handle('recording a watch position', async (readerId, req, res) => {
     const position = parseWatchPosition(req.body);
     const body: UpdateWatchPositionResponse = {
-      recorded: await recordWatchPosition(readerId, postIdParam(req), position, (postId) =>
-        canRequestReadPost(req, postId),
+      recorded: await recordWatchPosition(
+        readerId,
+        postIdParam(req),
+        position,
+        async (postId) =>
+          (await canRequestReadPost(req, postId)) ||
+          (await catalogFilmsForReader([postId], catalogReader(req))).has(postId),
       ),
     };
     res.json(body);

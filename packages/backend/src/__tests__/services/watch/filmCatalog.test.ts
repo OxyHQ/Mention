@@ -12,6 +12,8 @@ import {
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
 import { filmContent } from '../../../services/webshell/prerenderPages';
+import { canViewerReadPost } from '../../../services/posts/postHydration/readability';
+import type { ViewerContext } from '../../../services/posts/postHydration/types';
 import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
 import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt } from '../../../services/watch/filmSubtitles';
@@ -52,6 +54,9 @@ function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
       shareAlike: false,
       ageRating: null,
       sensitiveContent: false,
+      seriesId: null,
+      seasonNumber: null,
+      episodeNumber: null,
       permissionDocUrl: null,
       permissionScope: [],
       nonMonetizedLock: false,
@@ -82,7 +87,7 @@ describe('the film catalog', () => {
         entry('singularity', { kind: 'short', genres: ['animation'], year: 2026 }),
         entry('spain-only', { allowedCountries: ['ES'] }),
       ],
-      'US',
+      { country: 'US' },
       'es-ES',
     );
     expect(catalog.featured?.slug).toBe('pendatang');
@@ -96,6 +101,51 @@ describe('the film catalog', () => {
     const slugs = catalog.rows.flatMap((row) => row.films.map((film) => film.slug));
     expect(slugs).not.toContain('spain-only');
     expect(synopsisIn([{ language: 'en', text: 'x' }], 'fr')).toBe('x');
+  });
+
+  it('sorts titles into sections, a series once, and shows a minor only what is rated for them', () => {
+    const entries = [
+      entry('feature', { ageRating: '13' }),
+      entry('docu', { genres: ['documentary'], ageRating: '0' }),
+      entry('adults', { ageRating: '18' }),
+      entry('unrated'),
+      ...[2, 1].map((episode) => ({
+        ...entry(`show-${episode}`, {
+          kind: 'episode' as const,
+          seriesId: 'show',
+          seasonNumber: 1,
+          episodeNumber: episode,
+          ageRating: '8',
+        }),
+        series: { id: 'show', title: 'The Show' },
+      })),
+    ];
+    const sections = (band?: string) =>
+      Object.fromEntries(
+        buildCatalog(entries, { country: null, ageBand: band }).sections.map((section) => [
+          section.category,
+          section.films.map((film) => film.slug),
+        ]),
+      );
+    expect(sections()).toEqual({
+      films: ['adults', 'feature', 'unrated'],
+      documentaries: ['docu'],
+      series: ['show-1'],
+      kids: ['docu', 'show-1'],
+    });
+    expect(sections('teen')).toEqual({
+      films: ['feature'],
+      documentaries: ['docu'],
+      series: ['show-1'],
+      kids: ['docu', 'show-1'],
+    });
+    expect(sections('under13')).toEqual({
+      documentaries: ['docu'],
+      series: ['show-1'],
+      kids: ['docu', 'show-1'],
+    });
+    const show = buildCatalog(entries, { country: null }).sections[2]?.films[0];
+    expect(show?.series).toEqual({ id: 'show', title: 'The Show', season: 1, episode: 1 });
   });
 
   it('never federates a catalog film', async () => {
@@ -112,6 +162,36 @@ describe('the film catalog', () => {
     ).toEqual([]);
   });
 
+  it('is read and acted on as any post once published, and stays its owner’s as a draft', () => {
+    const reader = (viewerId: string, readable: string[] = []): ViewerContext => ({
+      viewerId,
+      languageCandidates: [],
+      blockedIds: new Set(),
+      restrictedIds: new Set(),
+      follows: new Set(),
+      followedBy: new Set(),
+      likedPosts: new Set(),
+      downvotedPosts: new Set(),
+      savedPosts: new Set(),
+      boostedPosts: new Set(),
+      privateProfileIds: new Set(),
+      operatedAccountIds: new Set(),
+      readableCatalogPostIds: new Set(readable),
+    });
+    const film = { id: 'film', visibility: PostVisibility.CATALOG, status: 'published' };
+    const read = (post: typeof film, viewer: ViewerContext) =>
+      canViewerReadPost(post, 'mention', [], viewer);
+    // Published, its block published and allowed for this reader (`readableCatalogFilmIds`).
+    expect(read(film, reader('someone', ['film']))).toBe(true);
+    expect(read(film, reader('', ['film']))).toBe(true);
+    // A draft block, or a film this reader's country or age does not allow: never in the set.
+    expect(read(film, reader('someone'))).toBe(false);
+    // A draft post, whatever the set says; its owner reads it.
+    const draft = { ...film, status: 'draft' };
+    expect(read(draft, reader('someone', ['film']))).toBe(false);
+    expect(read(draft, reader('mention'))).toBe(true);
+  });
+
   it('tells a film’s slug from a post id', () => {
     expect(isFilmSlug('pendatang')).toBe(true);
     expect(isFilmSlug('the-big-film-2')).toBe(true);
@@ -119,6 +199,9 @@ describe('the film catalog', () => {
     expect(isFilmSlug('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBe(false);
     expect(isFilmSlug('2023')).toBe(false);
     expect(isFilmSlug('Bad Slug')).toBe(false);
+    // Watch's own pages are never a title's slug.
+    expect(isFilmSlug('films')).toBe(false);
+    expect(isFilmSlug('peliculas')).toBe(false);
   });
 });
 
@@ -178,6 +261,7 @@ describe('a film’s page', () => {
     license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
     attribution: 'Kuman Pictures',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:PENDATANG_(2023)_full_movie.webm',
+    rightsHolder: 'Kuman Pictures',
     subtitles: [],
   };
 
@@ -186,6 +270,12 @@ describe('a film’s page', () => {
     expect(og.robots).toBe('index,follow');
     expect(og.omitCanonical).toBeUndefined();
     expect(og.url).toBe('https://mention.org/watch/pendatang');
+    expect(og.image).toBe('https://mention.org/watch/pendatang/share.jpg');
+    // A title with graphic content unfurls with the brand image, never its artwork.
+    expect(
+      mapFilmPageOg({ ...detail, ageRating: '18', sensitiveContent: true }, { allowed: true })
+        .image,
+    ).toBeUndefined();
     const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
     const movie = graph.find((node) => node['@type'] === 'Movie');
     const video = graph.find((node) => node['@type'] === 'VideoObject');
@@ -193,6 +283,32 @@ describe('a film’s page', () => {
     expect(movie?.duration).toBe('PT1H38M22S');
     expect(video?.contentUrl).toBe('https://cdn.example/film.webm');
     expect(video?.license).toBe('https://creativecommons.org/licenses/by/3.0/');
+  });
+
+  it('states its post’s counts in the Movie and in its first frame, never a hidden one', () => {
+    const engagement = { likes: 12, downvotes: null, reposts: 1, replies: null, quotes: 2 };
+    const og = mapFilmPageOg(detail, { allowed: true, engagement });
+    const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
+    const movie = graph.find((node) => node['@type'] === 'Movie');
+    expect(movie?.interactionStatistic).toEqual([
+      {
+        '@type': 'InteractionCounter',
+        interactionType: 'https://schema.org/LikeAction',
+        userInteractionCount: 12,
+      },
+      {
+        '@type': 'InteractionCounter',
+        interactionType: 'https://schema.org/ShareAction',
+        userInteractionCount: 1,
+      },
+    ]);
+    const frame = filmContent({ ...detail, engagement });
+    expect(frame).toContain('<h1 class="mp-title">Pendatang</h1>');
+    expect(frame).toContain('A family.');
+    expect(frame).toContain('<b>12</b> likes');
+    expect(frame).toContain('<b>1</b> repost<');
+    expect(frame).toContain('<b>2</b> quotes');
+    expect(frame).not.toContain('repl');
   });
 
   it('is noindex, with no canonical and no file, where it may not', () => {

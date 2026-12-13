@@ -148,6 +148,8 @@ public struct WatchHistoryEntry: Codable {
     public var updatedAt: String
   /// The post as this reader may see it; absent when it is no longer readable.
     public var post: HydratedPost? = none
+  /// A catalog film's or episode's card, when the entry is one the reader may still watch (never with `post`).
+    public var film: CatalogFilm? = none
 }
 
 @unknownCase(other) public enum PlaylistKind: String, Codable, CaseIterable {

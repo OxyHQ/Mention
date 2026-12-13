@@ -223,6 +223,8 @@ public struct ClipsScreen: View {
   var targetMediaIndex: Int? = none
   /// The page's address to put in place of the one it has, for the reel in front (no new history entry: Back leaves Clips).
   var onAddress: ((String) -> Void)? = none
+  /// The page's own head when the reel is a page of its own (`/watch/clips`, Watch's Clips tab): kept whatever reel is in front.
+  var pageHead: DocumentHead? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -326,6 +328,7 @@ public struct ClipsScreen: View {
   func documentHead(_ list: [ClipReel]) -> DocumentHead {
     // The reel in front, found here rather than in the body: the body reads no `current`, so the page in front changing recomposes the
     // title and the tasks that read it (Bloom's scoped `.documentTitle` and `.task(id:)`), not the whole screen.
+    if let own = pageHead { return own }
     let id = current == CLIPS_SIGN_UP_PAGE ? list.last?.id : (current ?? list.first?.id)
     let shown = list.first(where: { $0.id == id })
     // The author as the backend names them (`videoFacts`): the display name, else `@handle`.
@@ -443,6 +446,7 @@ public struct ClipsScreen: View {
     .documentTitle(documentHead(list).title)
     .documentMeta("description", documentHead(list).description)
     .documentMeta("robots", documentHead(list).robots)
+    .documentLink("canonical", documentHead(list).canonical)
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(

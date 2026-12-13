@@ -2973,6 +2973,10 @@
     "trendGraph": {
       "title": "趋势关联 - Mention",
       "description": "Mention 热门趋势背后的词条之间有何关联。"
+    },
+    "watch": {
+      "title": "Mention Watch：电影、剧集、视频和短片",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4809,6 +4813,32 @@
       "credit": "署名",
       "subtitles": "字幕",
       "ageRating": "年龄分级：{{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "全部",
+      "films": "电影",
+      "documentaries": "纪录片",
+      "series": "剧集",
+      "videos": "视频",
+      "clips": "短片"
+    },
+    "sections": {
+      "kids": "儿童"
+    },
+    "seeAll": "查看全部",
+    "empty": "这里还没有可观看的内容",
+    "share": {
+      "post": "发布到 Mention",
+      "image": "分享图片"
+    },
+    "intro": {
+      "all": "免费观看为 Mention 授权的电影、纪录片和剧集，以及大家发布的视频和短片，全部由 Mention 自己的服务器播放。",
+      "films": "Mention 上的免费电影：为目录授权的长片和短片，由 Mention 自己的服务器播放。",
+      "documentaries": "Mention 上的免费纪录片，为目录授权，由 Mention 自己的服务器播放。",
+      "series": "Mention 上的剧集，逐集观看，为目录授权，由 Mention 自己的服务器播放。",
+      "videos": "Mention 上最新发布的视频：观看、关注你喜欢的频道并加入讨论。",
+      "clips": "Mention 上发布的竖屏短片，一个接一个：滑动看下一个。"
     }
   },
   "colorPreset": {

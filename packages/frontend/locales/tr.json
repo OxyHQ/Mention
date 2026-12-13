@@ -2973,6 +2973,10 @@
     "trendGraph": {
       "title": "Gündem ilişkileri - Mention",
       "description": "Mention'ın gündemindeki terimlerin birbiriyle nasıl ilişkili olduğu."
+    },
+    "watch": {
+      "title": "Mention Watch: filmler, diziler, videolar ve klipler",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4809,6 +4813,32 @@
       "credit": "Künye",
       "subtitles": "Altyazılar",
       "ageRating": "Yaş sınırı: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "Tümü",
+      "films": "Filmler",
+      "documentaries": "Belgeseller",
+      "series": "Diziler",
+      "videos": "Videolar",
+      "clips": "Klipler"
+    },
+    "sections": {
+      "kids": "Çocuklar"
+    },
+    "seeAll": "Tümünü gör",
+    "empty": "Burada henüz izlenecek bir şey yok",
+    "share": {
+      "post": "Mention'da paylaş",
+      "image": "Paylaşım görseli"
+    },
+    "intro": {
+      "all": "Mention için lisanslı ücretsiz filmler, belgeseller ve diziler ile insanların paylaştığı videolar ve klipler; hepsi Mention'ın kendi sunucularından.",
+      "films": "Mention'da ücretsiz filmler: katalog için lisanslı uzun ve kısa filmler, Mention'ın kendi sunucularından.",
+      "documentaries": "Mention'da ücretsiz belgeseller, katalog için lisanslı ve Mention'ın kendi sunucularından.",
+      "series": "Mention'da diziler, bölüm bölüm, katalog için lisanslı ve Mention'ın kendi sunucularından.",
+      "videos": "Mention'da paylaşılan en yeni videolar: izle, sevdiğin kanalları takip et ve sohbete katıl.",
+      "clips": "Mention'da paylaşılan kısa dikey klipler, art arda: sonrakine kaydır."
     }
   },
   "colorPreset": {

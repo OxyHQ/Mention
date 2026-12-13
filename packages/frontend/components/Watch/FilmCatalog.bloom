@@ -9,9 +9,9 @@ import MediaParts
 import MentionTypes
 
 /// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a film's slug is lowercase words joined by
-/// hyphens with at least one letter past `f`, so it never reads as a post's id.
+/// hyphens with at least one letter past `f`, so it never reads as a post's id, and never one of Watch's own pages (`/watch/films`…).
 public func isFilmSlug(_ value: String) -> Bool {
-  if value.isEmpty || value.count > 80 { return false }
+  if value.isEmpty || value.count > 80 || RESERVED_WATCH_SLUGS.contains(value) { return false }
   let words = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
   let lettered = (try? Regex.compile("[g-z]"))?.isMatch(value) ?? false
   return words && lettered
@@ -94,6 +94,33 @@ public func filmGenreName(_ slug: String) -> String {
   }
 }
 
+/// A section's heading (`WATCH_CATALOG_CATEGORIES`): Films, Documentaries, Series, Kids.
+public func watchSectionTitle(_ category: WatchCatalogCategory) -> String {
+  switch category {
+  case .documentaries: return String(localized: "watch.tabs.documentaries", defaultValue: "Documentaries")
+  case .series: return String(localized: "watch.tabs.series", defaultValue: "Series")
+  case .kids: return String(localized: "watch.sections.kids", defaultValue: "Kids")
+  default: return String(localized: "watch.tabs.films", defaultValue: "Films")
+  }
+}
+
+/// A section's titles in the catalog the reader was given; none when it has none for them.
+public func filmSection(_ catalog: FilmCatalogResponse?, _ category: WatchCatalogCategory) -> [CatalogFilm] {
+  (catalog?.sections ?? []).first(where: { $0.category == category })?.films ?? []
+}
+
+/// Whether a title has graphic content: it never previews on a card, its card says its age, and its page plays it behind its cover.
+public func filmGraphicContent(_ film: CatalogFilm) -> Bool { film.sensitiveContent == true }
+
+/// What a card names a title by: an episode by its series ("The Show · S1 E2"), anything else by its own title.
+public func filmCardTitle(_ film: CatalogFilm) -> String {
+  guard let series = film.series else { return film.title }
+  var place = ""
+  if let season = series.season { place = "S\(filmWhole(season)) " }
+  if let episode = series.episode { place += "E\(filmWhole(episode))" }
+  return place.isEmpty ? series.title : "\(series.title) · \(place.trimmed())"
+}
+
 /// A row's heading: the kind's plural ("Films", "Shorts") or the genre's name.
 public func filmRowTitle(_ row: FilmCatalogRow) -> String {
   if row.rowKind == .kind {
@@ -117,6 +144,9 @@ public struct FilmCard: View, Equatable {
   public let onOpen: (String) -> Void
   /// A row's card (16:9) or a phone's (2:3).
   public var surface: FilmSurface = .landscape
+  /// Where the reader stopped in it and its length, in seconds (Continue watching): the red line along the picture's foot.
+  public var progress: Double? = none
+  public var duration: Double? = none
   @State private var previewing: Bool = false
 
   func portrait() -> Bool { surface == .portrait }
@@ -130,7 +160,8 @@ public struct FilmCard: View, Equatable {
   /// backdrop, else its poster, with its title logo (or its title set in type) over a shade at the bottom left; the trailer while previewed.
   func picture() -> View {
     ZStack {
-      if previewing, let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) {
+      // A title with graphic content never plays its preview on a card: its first frames are behind its page's cover.
+      if previewing && !filmGraphicContent(film), let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) {
         Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
         .muted()
         .loops()
@@ -145,6 +176,25 @@ public struct FilmCard: View, Equatable {
         .padding(.all, .sm)
         .frame(width: .full, height: .full)
       }
+      if filmGraphicContent(film) {
+        ZStack {
+          Text("\(film.ageRating ?? "18")+").font(.xs).weight(.bold).foregroundStyle(.white)
+          .padding(.horizontal, .xs)
+          .padding(.vertical, "2xs")
+          .background("black/80")
+          .corner(.sm)
+        }
+        .alignment(.topTrailing)
+        .padding(.all, .sm)
+        .frame(width: .full, height: .full)
+        .allowsHitTesting(false)
+      }
+      if let position = progress {
+        ZStack { ResumeBar(position: position, duration: duration ?? film.runtimeMinutes * 60) }
+        .alignment(.bottom)
+        .frame(width: .full, height: .full)
+        .allowsHitTesting(false)
+      }
     }
     .frame(width: .full)
     .aspectRatio(portrait() ? 2.0 / 3.0 : 16.0 / 9.0)
@@ -157,7 +207,7 @@ public struct FilmCard: View, Equatable {
     VStack(alignment: .leading, spacing: .sm) {
       picture()
       VStack(alignment: .leading, spacing: "2xs") {
-        Text(film.title).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
+        Text(filmCardTitle(film)).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
         Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
       }
       .padding(.horizontal, "2xs")
@@ -167,11 +217,11 @@ public struct FilmCard: View, Equatable {
     .focusable()
     .onPress { onOpen(filmAddress(film.slug)) }
     .role(.link)
-    .label("\(film.title), \(filmMeta(film))")
+    .label("\(filmCardTitle(film)), \(filmMeta(film))")
   }
 
   public static func == (a: Self, b: Self) -> Bool {
-    a.film.slug == b.film.slug && a.surface == b.surface && a.film.titleLogo?.url == b.film.titleLogo?.url
+    a.film.slug == b.film.slug && a.surface == b.surface && a.progress == b.progress && a.film.titleLogo?.url == b.film.titleLogo?.url
       && a.film.cardLandscape?.url == b.film.cardLandscape?.url && a.film.cardPortrait?.url == b.film.cardPortrait?.url
   }
 }
@@ -305,9 +355,13 @@ public struct FilmHero: View {
           }
           Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
           Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
-          Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
-          .defaultFocus(true)
-          .onPress { onOpen(filmAddress(film.slug)) }
+          HStack(alignment: .center, spacing: .sm) {
+            Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+            .defaultFocus(true)
+            .onPress { onOpen(filmAddress(film.slug)) }
+            // Share: the title's link, Post to Mention, its share image (`WatchShare.bloom`).
+            WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
+          }
         }
         .padding(.all, .lg)
       }
