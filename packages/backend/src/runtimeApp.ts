@@ -12,6 +12,7 @@ import { createOptionalAuth } from './middleware/optionalAuth';
 import { routeRateLimitByBearer } from './mcp/middleware/mcpRateLimiter';
 import { requestObservability } from './middleware/requestObservability';
 import { contentAccessScope } from './services/moderation/contentAccessBatcher';
+import { atprotoConnector } from './connectors/atproto/AtprotoConnector';
 import {
   nodeinfoLocalUsersCached,
   nodeinfoStatisticsCached,
@@ -65,6 +66,7 @@ export function createRuntimeApp(activity?: RequestHandler) {
       ),
       activity,
       requestObservability,
+      handleHost: atprotoConnector.handleHost(config.frontendUrl),
       contentAccessScope,
       rateLimiter,
       bruteForceProtection,

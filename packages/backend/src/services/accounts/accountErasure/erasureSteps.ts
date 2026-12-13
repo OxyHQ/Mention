@@ -1,3 +1,4 @@
+import { atprotoAccounts } from '../../../db/schema/atproto';
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
 import {
@@ -1131,6 +1132,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     federatedActors,
     federatedActors.id,
     accountIs(federatedActors.oxyUserId),
+  ),
+  'atproto_accounts.oxyUserId': deleteRows(
+    'federation',
+    atprotoAccounts,
+    atprotoAccounts.oxyUserId,
+    accountIs(atprotoAccounts.oxyUserId),
   ),
   'federated_banner_mirrors.oxyUserId': deleteRows(
     'federation',

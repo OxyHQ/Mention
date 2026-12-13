@@ -36,6 +36,11 @@ export interface AppMiddleware {
   edgeIdentity?: RequestHandler;
   activity?: RequestHandler;
   requestObservability: RequestHandler;
+  /**
+   * Bluesky handle hosts, `<label>.mention.earth` (`connectors/atproto/pds/handleHost.ts`):
+   * answered whole before any route, so no app surface is served on them.
+   */
+  handleHost?: RequestHandler;
   /** Request-scoped Oxy content decisions (`services/moderation/contentAccessBatcher`). */
   contentAccessScope: RequestHandler;
   rateLimiter: RequestHandler;
@@ -155,6 +160,7 @@ export function createApp(deps: CreateAppDependencies): express.Express {
   if (middleware.edgeIdentity) app.use(middleware.edgeIdentity);
   if (middleware.activity) app.use(middleware.activity);
   app.use(middleware.requestObservability);
+  if (middleware.handleHost) app.use(middleware.handleHost);
   // One content-decision scope per request: its Oxy policy questions batch together.
   app.use(middleware.contentAccessScope);
 

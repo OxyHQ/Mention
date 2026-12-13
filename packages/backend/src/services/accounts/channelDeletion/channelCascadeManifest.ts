@@ -876,6 +876,20 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'Remote accounts following the channel. Read BEFORE deletion to address the Delete(actor) broadcast.',
   },
   {
+    table: 'atproto_accounts',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The channel's own Bluesky account (docs/bluesky-native.md). Its records cascade.",
+  },
+  {
+    table: 'atproto_records',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'database',
+    why: "Records written into the channel's Bluesky repository; `ON DELETE CASCADE` from `atproto_accounts`.",
+  },
+  {
     table: 'actor_key_pairs',
     column: 'oxyUserId',
     scope: 'channel-account',

@@ -191,6 +191,36 @@ describe('createApp', () => {
     expect(order).toEqual(['edgeIdentity', 'activity:1', 'requestObservability']);
   });
 
+  it('lets the handle host answer its hosts before any route, after request observability', async () => {
+    const { createApp } = await import('../app');
+    const deps = createDependencies();
+    const order: string[] = [];
+    deps.middleware.requestObservability = (_req, _res, next) => {
+      order.push('requestObservability');
+      next();
+    };
+    deps.middleware.handleHost = (req, res, next) => {
+      order.push('handleHost');
+      if (req.headers.host === 'nate.mention.earth') {
+        res.redirect(301, 'https://mention.org/@nate');
+        return;
+      }
+      next();
+    };
+    await request(createApp(deps))
+      .get('/health/live')
+      .set('Host', 'nate.mention.earth')
+      .expect(301)
+      .expect('Location', 'https://mention.org/@nate');
+    await request(createApp(deps)).get('/health/live').expect(200, 'live');
+    expect(order).toEqual([
+      'requestObservability',
+      'handleHost',
+      'requestObservability',
+      'handleHost',
+    ]);
+  });
+
   it('serves health without runtime bootstrap', async () => {
     const { createApp } = await import('../app');
     await request(createApp(createDependencies())).get('/health/live').expect(200, 'live');
