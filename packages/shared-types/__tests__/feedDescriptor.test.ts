@@ -11,6 +11,7 @@ describe('feed descriptors', () => {
     expect(isValidFeedDescriptor('following')).toBe(true);
     expect(isValidFeedDescriptor('following_direct')).toBe(true);
     expect(isValidFeedDescriptor('following_videos')).toBe(true);
+    expect(isValidFeedDescriptor('photos')).toBe(true);
     expect(isValidFeedDescriptor('author|user-1')).toBe(true);
     expect(isValidFeedDescriptor('author|user-1|replies')).toBe(true);
     // Every profile tab must resolve to an author descriptor, and `videos` is a
@@ -25,6 +26,7 @@ describe('feed descriptors', () => {
     expect(isValidFeedDescriptor('author|user-1|unknown')).toBe(false);
     expect(isValidFeedDescriptor('following|arbitrary')).toBe(false);
     expect(isValidFeedDescriptor('following_videos|x')).toBe(false);
+    expect(isValidFeedDescriptor('photos|x')).toBe(false);
     expect(isValidFeedDescriptor('custom|')).toBe(false);
     expect(isValidFeedDescriptor('custom|one|two')).toBe(false);
     expect(isValidFeedDescriptor('unknown')).toBe(false);

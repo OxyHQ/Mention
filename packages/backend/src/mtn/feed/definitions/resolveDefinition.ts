@@ -26,6 +26,8 @@ import {
   exploreDefinition,
   videosDefinition,
   mediaDefinition,
+  photosDefinition,
+  signedOutPhotosDefinition,
   savedDefinition,
   trendingDefinition,
   mutualsDefinition,
@@ -118,6 +120,8 @@ async function resolveStandardDefinition(
       return videosDefinition;
     case 'media':
       return mediaDefinition;
+    case 'photos':
+      return ctx?.currentUserId ? photosDefinition : signedOutPhotosDefinition;
     case 'saved':
       return savedDefinition;
     case 'trending':

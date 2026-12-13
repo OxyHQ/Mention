@@ -1473,3 +1473,77 @@ describe('FeedEngine — persistent ranked windows', () => {
     ).rejects.toMatchObject({ statusCode: 410, code: 'FEED_CURSOR_EXPIRED' });
   });
 });
+
+describe('FeedEngine — orientation mix (the photos feed)', () => {
+  const LANDSCAPE = { id: 'file-l', type: 'image' as const, width: 4000, height: 3000 };
+  const PORTRAIT = { id: 'file-p', type: 'image' as const, width: 3000, height: 4000 };
+
+  /** Four landscape photos outscore both portrait ones. */
+  function photoPool(): CandidatePost[] {
+    const landscape = [1, 2, 3, 4].map((n) =>
+      scored(n, 100 - n, { content: { media: [LANDSCAPE] } } as Partial<CandidatePost>),
+    );
+    const portrait = [5, 6].map((n) =>
+      scored(n, 50 - n, { content: { media: [PORTRAIT] } } as Partial<CandidatePost>),
+    );
+    return [...landscape, ...portrait];
+  }
+
+  function registerPhotos(posts: CandidatePost[]): void {
+    for (const post of posts) sessionMemory.posts.set(post.id, post);
+    registry.register({
+      id: 'photoPool',
+      kind: 'source',
+      userComposable: false,
+      gather: async (ctx, _params, cap) => {
+        const excluded = new Set(ctx.seenPostIds);
+        return posts.filter((post) => !excluded.has(post.id)).slice(0, cap);
+      },
+    });
+  }
+
+  function photosLike(orientationMix: boolean): FeedDefinition {
+    return {
+      id: 'photos-test',
+      title: 'Photos',
+      mode: 'ranked',
+      sources: [{ module: 'photoPool', enabled: true }],
+      filters: [],
+      signals: [],
+      execution: { sessionPagination: true, threadGrouping: false, orientationMix },
+    };
+  }
+
+  const orientationOf = (post: { id: string }) =>
+    Number.parseInt(post.id.slice(-2), 10) >= 5 ? 'P' : 'L';
+
+  it('a session brings the lower-scored portrait photos onto the first page, alternating', async () => {
+    sessionMemory.enabled = true;
+    const posts = photoPool();
+    registerPhotos(posts);
+    const first = await engine.run(photosLike(true), {}, { limit: 4 });
+    expect(first.items.map(orientationOf)).toEqual(['L', 'P', 'L', 'P']);
+    const next = await engine.run(photosLike(true), {}, { limit: 4, cursor: first.nextCursor });
+    // Nothing is lost: the deferred landscape photos follow.
+    expect([...first.items, ...next.items].map((post) => post.id).sort()).toEqual(
+      posts.map((post) => post.id).sort(),
+    );
+  });
+
+  it('without the knob a session page is the score order', async () => {
+    sessionMemory.enabled = true;
+    registerPhotos(photoPool());
+    const first = await engine.run(photosLike(false), {}, { limit: 4 });
+    expect(first.items.map(orientationOf)).toEqual(['L', 'L', 'L', 'L']);
+  });
+
+  it('the stateless path mixes within its score window only', async () => {
+    sessionMemory.enabled = false;
+    registerPhotos(photoPool());
+    const whole = await engine.run(photosLike(true), {}, { limit: 6 });
+    expect(whole.items.map(orientationOf)).toEqual(['L', 'P', 'L', 'P', 'L', 'L']);
+    // A window of four landscape photos has no portrait one to bring in.
+    const top = await engine.run(photosLike(true), {}, { limit: 4 });
+    expect(top.items.map(orientationOf)).toEqual(['L', 'L', 'L', 'L']);
+  });
+});

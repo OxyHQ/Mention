@@ -118,6 +118,20 @@ The `videos` feed reads one orientation's lane: `&orientation=portrait` (the
 default; Clips) or `&orientation=landscape` (Watch). Another value answers
 `400`; a square video is in neither lane.
 
+`photos` is the TV screensaver's feed: trending photos, and for a signed-in
+reader the last month's photos of the accounts they follow, portrait and
+landscape alternating. A photo is an image Oxy serves, with a known size whose
+long side is at least 1080 px; never a video, a video's poster or a GIF, and
+never a media row still holding its origin URL. Only public, sensitive-free
+thread roots are served, whatever the reader's sensitive-content setting, and
+blocked and muted authors are left out. Each item is the usual hydrated post:
+`content.media[]` carries each image's `url` (the original), `fullUrl` (Oxy's
+`w2048` rendition), `thumbUrl` (`w320`), `width`, `height` and `orientation`
+(the original's), and `user` carries `username`, `name` and `avatar`. The
+trending pool is the same for everyone and kept five minutes per process; a
+signed-out first page is cached like other anonymous pages. A protected (minor)
+account is answered `403`, like every ranked feed.
+
 Watch requests one page of suggestions with
 `GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<postId>`.
 The anchor must be readable by the requesting viewer. The response omits the

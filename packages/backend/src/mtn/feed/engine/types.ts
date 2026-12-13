@@ -361,6 +361,14 @@ export interface FeedExecution {
    * `MtnConfig.feed.recommendationQuality.enabled`.
    */
   recommendation?: { variedForEveryone?: boolean };
+  /**
+   * Alternate portrait and landscape posts on a page (the photos feed), reading
+   * each post's first photo (`mtn/feed/photos.ts`). It reorders and never drops:
+   * a ranked session orders its whole pool this way before choosing the page; the
+   * stateless path only reorders within its fixed score window, so its cursor
+   * stays a prefix of the score order. Default `false`.
+   */
+  orientationMix?: boolean;
 }
 
 /** The two execution modes a feed definition can run in. */

@@ -5,11 +5,16 @@ import {
   anonFreshMsFor,
   anonKeepSecondsFor,
 } from '../../services/feed/anonFeedFreshness';
+import { TRENDING_PHOTO_POOL_TTL_MS } from '../../mtn/feed/engine/sources/photoSources';
 
 describe('anonFreshMsFor', () => {
-  it('keeps Explore, whose build reads ~45,000 blocks, fresh longer than any other anonymous page', () => {
+  it('keeps Explore, whose build reads ~45,000 blocks, fresh longer than the default', () => {
     expect(anonFreshMsFor('explore')).toBe(5 * 60 * 1000);
     expect(anonFreshMsFor('explore')).toBeGreaterThan(ANON_FRESH_MS);
+  });
+
+  it('keeps photos fresh as long as their trending pool is kept', () => {
+    expect(anonFreshMsFor('photos')).toBe(TRENDING_PHOTO_POOL_TTL_MS);
   });
 
   it('leaves every other descriptor on the default window', () => {
