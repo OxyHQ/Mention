@@ -20,7 +20,7 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
 - **Never blocking.** _Not now_ sits in the toolbar of every step and goes where the person was going (`?next=`, else Home),
   recording the flow as finished. The primary action reads _Skip_ while a step holds no choice and _Next_ once it does. Back is the
   toolbar's back.
-- **Progress always in sight.** One segment per step under the toolbar, read as one progress bar ("Step 2 of 3").
+- **Progress always in sight.** The top toolbar’s accessory shows one segment per step, read as one progress bar ("Step 2 of 3").
 - **Chips save on press.** The topic grid offers related topics and profiles in the same row of wrapping chips. The most
   recent choice drives suggestions after a short pause. Profile chips show an avatar and use the same Oxy follow state as
   profiles elsewhere. A second press undoes the choice. The people step skips those already chosen and submits its own
@@ -32,8 +32,9 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
   reduced motion (the keyframes are skipped by the runtime).
 - **First paint.** Each step draws its skeletons in its own geometry (pills, pack cards, person rows).
 - **Responsive.** On wide web windows, Home occupies the main panel and all welcome steps replace the right rail.
-  The two panels scroll independently. Successful saves refresh Home after a short pause. The usual widgets or the
-  reader's saved Deck return when the flow ends. Smaller windows and native screens show the steps in one column.
+  Welcome uses a single `ScrollView` with `.topToolbar` and `.bottomToolbar` in both layouts. The two panels scroll
+  independently. Successful saves refresh Home after a short pause. The usual widgets or the reader's saved Deck return when
+  the flow ends. Smaller windows and native screens show the steps in one column.
 
 ## Preview
 

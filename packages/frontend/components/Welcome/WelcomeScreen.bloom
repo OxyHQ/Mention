@@ -79,7 +79,7 @@ public struct WelcomeScreen: View {
   var next: String? = none
   /// `?preview=1`: the whole flow, nothing written.
   var preview: Bool = false
-  /// The desktop context panel owns its own controls. Only the main page installs navigation toolbars.
+  /// In the desktop panel, Home keeps the page title and the app’s navigation.
   var inPanel: Bool = false
   @State private var feedChange = 0
 
@@ -305,14 +305,6 @@ public struct WelcomeScreen: View {
 
   func canGoBack() -> Bool { current > 0 && step() != WelcomeStep.done }
 
-  func toolbar() -> View {
-    TopToolbar("")
-    .onBack(canGoBack() ? { goBack() } : none)
-    .backLabel(String(localized: "welcome.back", defaultValue: "Back"))
-    .toolbar(actions())
-    .inPage()
-  }
-
   /// What the progress says as one progress bar ("Step 2 of 3").
   func progressLabel(_ count: Int) -> String {
     String(
@@ -322,50 +314,50 @@ public struct WelcomeScreen: View {
     )
   }
 
-  func flow() -> View {
+  func toolbar() -> View {
     let count = welcomeProgressCount(steps)
-    VStack(alignment: .stretch, spacing: .none) {
+    TopToolbar("")
+    .onBack(canGoBack() ? { goBack() } : none)
+    .backLabel(String(localized: "welcome.back", defaultValue: "Back"))
+    .toolbar(actions())
+    .accessory {
       VStack(alignment: .center, spacing: .none) {
         StepProgress(count: count, current: current, label: progressLabel(count))
         .frame(width: .full, maxWidth: WELCOME_COLUMN)
-        .padding(.horizontal, .lg)
-        .padding(.bottom, .md)
       }
-      ScrollView {
-        VStack(alignment: .center, spacing: .none) {
-          VStack(alignment: .stretch, spacing: .none) { content() }
-          .frame(width: .full, maxWidth: WELCOME_COLUMN)
-          .padding(.horizontal, .lg)
-          .padding(.top, .lg)
-          .padding(.bottom, "3xl")
-          .keyframes(STEP_ARRIVAL_FADE, current + 1)
-          .keyframes(stepArrival(forward: forward), current + 1)
-          .id("\(current)")
-        }
-        .frame(width: .full)
-      }
-      .grow()
+      .frame(width: .full)
     }
-    .frame(width: .full, height: .full)
+    .inPage()
+  }
+
+  func flow() -> View {
+    ScrollView {
+      VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .stretch, spacing: .none) { content() }
+        .frame(width: .full, maxWidth: WELCOME_COLUMN)
+        .padding(.horizontal, .lg)
+        .padding(.top, .lg)
+        .padding(.bottom, "3xl")
+        .keyframes(STEP_ARRIVAL_FADE, current + 1)
+        .keyframes(stepArrival(forward: forward), current + 1)
+        .id("\(current)")
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(toolbar())
+    .bottomToolbar(
+      VStack(alignment: .center, spacing: .none) { bottomBar() }.frame(width: .full),
+      { placement: "overlay" },
+    )
   }
 
   public var body: some View {
     Group {
       if inPanel {
-        VStack(alignment: .stretch, spacing: .none) {
-          if step() != WelcomeStep.done || preview { toolbar() }
-          flow().grow()
-          bottomBar()
-        }
-        .frame(width: .full, height: .full)
+        flow()
       } else {
         flow()
         .documentTitle(title())
-        .topToolbar(toolbar())
-        .bottomToolbar(
-          VStack(alignment: .center, spacing: .none) { bottomBar() }.frame(width: .full),
-          { placement: "overlay" },
-        )
         .replacesBottomBar()
       }
     }
