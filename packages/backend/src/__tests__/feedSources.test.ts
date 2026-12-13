@@ -47,7 +47,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
 import { config } from '../config';
@@ -336,6 +336,27 @@ describe('the topic source', () => {
     );
     expect(idsOf(gathered)).toEqual([viaRefs.id, viaSlug.id]);
   });
+
+  it('reaches a historically common topic after a full recent window with no hits', async () => {
+    const slug = 'feedsrc-history';
+    const owner = 'feedsrc-historical-probe';
+    try {
+      await db.execute(sql`
+        insert into posts (id, oxy_user_id, created_at, classification_topics)
+        select 'feedsrc-history-' || n, ${owner}, ${at(0).toISOString()}::timestamptz - n * interval '1 second',
+           case when n > 16400 then array[${slug}::text] end
+        from generate_series(1,16700) n
+      `);
+      const result = await topicSource.gather({}, { slug }, 3);
+      expect(idsOf(result)).toEqual([
+        'feedsrc-history-16401',
+        'feedsrc-history-16402',
+        'feedsrc-history-16403',
+      ]);
+    } finally {
+      await db.delete(posts).where(eq(posts.oxyUserId, owner));
+    }
+  }, 30000);
 
   it('deduplicates both topic encodings and preserves nullable arrays and chronological cursors', async () => {
     const newest = await create({

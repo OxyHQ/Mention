@@ -10,6 +10,7 @@
  */
 
 import type { HydratedPost, SlicedFeedResponse } from '@mention/shared-types';
+import type { ChronoAnchor } from '../../../utils/chronoCursor';
 import type { FeedContext } from '../FeedAPI';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import type { OxyClient } from '../../../utils/privacyHelpers';
@@ -99,6 +100,8 @@ export type DiscoveryGateBucket = 'gate-on' | 'gate-off';
 export interface FeedEngineContext extends FeedContext {
   /** Chronological merges advance all participating sources on the same boundary. */
   chronological?: boolean;
+  /** Report where a bounded chronological read stopped short of exhaustion. */
+  onScanLimit?: (through: ChronoAnchor) => void;
   /** Bounded server-side pagination supplies per-source progress. */
   paginationSession?: boolean;
   /**
