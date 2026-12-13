@@ -8,6 +8,7 @@
  */
 
 import type { FilmKind, FilmLocalizedText } from '@mention/shared-types';
+import type { FilmLicenseId } from './filmLicense';
 
 /** A frame of the film, by its time in seconds; `centerX` (0–1) is where a narrower crop centres. */
 export interface FilmFrame {
@@ -24,10 +25,15 @@ export interface CatalogFilmDefinition {
   runtimeMinutes: number;
   director: string;
   genres: string[];
-  license: { name: string; url: string };
+  /** Its license; name, URL and permissions come from `filmLicense.ts`. */
+  licenseId: FilmLicenseId;
+  /** `18`: adults only. */
+  ageRating?: '18';
+  /** Never monetized; a noncommercial license needs it to be published. */
+  nonMonetizedLock?: true;
   /** The credit shown beside the player. */
   attribution: string;
-  rights: { sourceUrl: string; licensor: string; license: string; notes: string };
+  rights: { sourceUrl: string; licensor: string; notes: string };
   /** ISO 3166-1 alpha-2 codes; null: worldwide. */
   allowedCountries: string[] | null;
   /** The hero's order (lowest first); null: never the hero. */
@@ -75,13 +81,59 @@ const kuman = (language: string, label: string): FilmSubtitleDefinition => ({
   creditUrl: KUMAN_UPLOAD,
   license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
 });
-const commons = (language: string, label: string, code: string): FilmSubtitleDefinition => ({
+const commons = (
+  language: string,
+  label: string,
+  code: string,
+  file = PENDATANG_COMMONS_FILE,
+): FilmSubtitleDefinition => ({ language, label, source: 'commons', file, code });
+
+/** The subtitles the Dominion team publishes (`subtitles/dominionTeam.json`); no license of their own is stated. */
+const DOMINION_SUBTITLES = 'https://www.dominionmovement.com/subtitles';
+const dominion = (language: string, label: string, credit: string): FilmSubtitleDefinition => ({
   language,
   label,
-  source: 'commons',
-  file: PENDATANG_COMMONS_FILE,
-  code,
+  source: 'producer',
+  credit,
+  creditUrl: DOMINION_SUBTITLES,
+  license: { name: 'Dominion team download', url: DOMINION_SUBTITLES },
 });
+
+/** A Commons video and Wikimedia's 1080p transcode of it. */
+const commons1080p = (path: string, file: string) => ({
+  url: `https://upload.wikimedia.org/wikipedia/commons/transcoded/${path}/${file}/${file}.1080p.vp9.webm`,
+  mime: 'video/webm',
+});
+
+const RE_ENCODED = 'Re-encoded for streaming, with frames and a preview cut by Mention.';
+const BLENDER_EXCLUSIONS =
+  "Excluded from the license: all logos (the Blender logo, the film's logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid title and credit cards.";
+
+/** A Blender Studio open movie, CC BY 4.0. */
+const blender = (
+  film: Omit<
+    CatalogFilmDefinition,
+    'kind' | 'licenseId' | 'attribution' | 'rights' | 'allowedCountries' | 'featuredRank'
+  > & { notes: string; credit?: string },
+): CatalogFilmDefinition => {
+  const { notes, credit = '(CC) Blender Foundation | studio.blender.org', ...definition } = film;
+  return {
+    ...definition,
+    kind: 'short',
+    licenseId: 'CC-BY-4.0',
+    attribution: `${credit} — ${film.title} (${film.year}), directed by ${film.director}. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: `https://studio.blender.org/projects/${film.slug}/`,
+      licensor: 'Blender Foundation (Blender Studio)',
+      notes: `${notes} ${BLENDER_EXCLUSIONS}`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+  };
+};
+
+const en = (text: string): FilmLocalizedText => ({ language: 'en', text });
+const es = (text: string): FilmLocalizedText => ({ language: 'es', text });
 
 export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   {
@@ -102,16 +154,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 98,
     director: 'Ken Kin',
     genres: ['drama', 'science-fiction'],
-    license: {
-      name: 'CC BY 3.0',
-      url: 'https://creativecommons.org/licenses/by/3.0/',
-    },
+    licenseId: 'CC-BY-3.0',
     attribution:
       'Pendatang (2023) by Kuman Pictures, in association with Sunstrong Entertainment & Tapir Films. Directed by Ken Kin. Licensed under CC BY 3.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
     rights: {
       sourceUrl: 'https://commons.wikimedia.org/wiki/File:PENDATANG_(2023)_full_movie.webm',
       licensor: 'Kuman Pictures',
-      license: 'CC BY 3.0',
       notes:
         "Original file: https://upload.wikimedia.org/wikipedia/commons/6/62/PENDATANG_%282023%29_full_movie.webm (3840x2160 VP9, 5902 s). First published by Kuman Pictures on YouTube (https://www.youtube.com/watch?v=yI50AwTDpiU) under CC BY 3.0; license reviewed on Wikimedia Commons on 2026-04-20 (YouTubeReview). Commons credit: \"Kuman Pictures\". Mention stores Wikimedia's 1080p transcode of that file in @mention's Oxy Files. Subtitles: en, ms, zh-Hans, zh-Hant, it, yue from the Commons TimedText pages of that file (Wikimedia Commons contributors, CC BY-SA 4.0); es, ta, id, ja from Kuman Pictures' official upload https://www.youtube.com/watch?v=yI50AwTDpiU (Kuman Pictures official upload; YouTube licence field: Creative Commons Attribution license (reuse allowed); subtitles es/ta/id/ja by Kuman Pictures, CC BY 3.0). Artwork: poster (frame at 55:00) and backdrop (frame at 10:00) extracted from the 1080p copy; card art landscape (frame at 45:00, 1920x1080) and portrait (frame at 30:00, 1000x1500) extracted text-free from the 4K Commons original, all CC BY 3.0 by Kuman Pictures; title logo: the film's original title treatment cropped from Kuman Pictures' official artwork https://commons.wikimedia.org/wiki/File:Pendatang.jpg (CC BY 3.0, Kuman Pictures), background removed to a transparent PNG. No AI imagery.",
     },
@@ -156,16 +204,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 7,
     director: 'Andy Goralczyk',
     genres: ['animation', 'science-fiction'],
-    license: {
-      name: 'CC BY 4.0',
-      url: 'https://creativecommons.org/licenses/by/4.0/',
-    },
+    licenseId: 'CC-BY-4.0',
     attribution:
       '(CC) Blender Foundation | studio.blender.org — Singularity (2026), directed by Andy Goralczyk. Licensed under CC BY 4.0. Re-encoded for streaming, with frames and a preview cut by Mention.',
     rights: {
       sourceUrl: 'https://studio.blender.org/projects/singularity/',
       licensor: 'Blender Foundation (Blender Studio)',
-      license: 'CC BY 4.0',
       notes:
         "License and credit: https://studio.blender.org/projects/singularity/pages/licensing/ — attribution \"(CC) Blender Foundation | studio.blender.org\". Excluded from the license: all logos (the Blender logo, the Singularity logo, the Creative Commons logo, sponsor logos) and associated trademarks; Mention uses none of them, and its frames and preview avoid the film's title and credit cards. File: the Wikimedia Commons copy https://commons.wikimedia.org/wiki/File:SINGULARITY_-_Blender_Open_Movie-full_movie.webm (from Blender Studio's YouTube upload https://www.youtube.com/watch?v=l5OZu-IrXpw); Mention stores Wikimedia's 1080p transcode in @mention's Oxy Files.",
     },
@@ -178,5 +222,231 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 40 },
     poster: { at: 160, centerX: 0.4 },
     trailer: { at: 125, seconds: 15 },
+  },
+  {
+    slug: 'dominion',
+    kind: 'movie',
+    title: 'Dominion',
+    synopsis: [
+      en(
+        '18+: graphic footage of cruelty to animals. Using drones, hidden and handheld cameras, Dominion exposes animal agriculture and other ways humans use animals — for food, clothing, entertainment and research — and questions the morality of our dominion over them. Filmed in Australia.',
+      ),
+      es(
+        'Para mayores de 18 años: imágenes explícitas de crueldad contra animales. Con drones y cámaras ocultas y de mano, Dominion expone la ganadería y otras formas en que los humanos usan a los animales —alimentación, ropa, entretenimiento e investigación— y cuestiona la moralidad de nuestro dominio sobre ellos. Filmado en Australia.',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 120,
+    director: 'Chris Delforce',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '18',
+    attribution: `Dominion (2018) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Dominion_(2018)_%E2%80%93_full_documentary.webm',
+      licensor: 'Farm Transparency Project',
+      notes:
+        'License reviewed on the Wikimedia Commons file page: {{CC-BY-4.0}}, with the producer\'s confirmation by email ("Yes CCBY for Dominion is intentional – it belongs to the movement"). Mention stores Wikimedia\'s 1080p transcode. Subtitles en and es (Latin America; translation by Jacqueline Guzmán and Nicolás Fassi) from https://www.dominionmovement.com/subtitles, which states no separate license. 18+: graphic animal cruelty; the artwork and preview avoid it.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: commons1080p('0/0b', 'Dominion_%282018%29_%E2%80%93_full_documentary.webm'),
+    backdrop: { at: 4280 },
+    poster: { at: 100, centerX: 0.62 },
+    trailer: { at: 128, seconds: 15 },
+    subtitles: [
+      dominion('en', 'English', 'The Dominion team'),
+      dominion('es', 'Español', 'Spanish subtitles: Dominion volunteer translators'),
+    ],
+  },
+  {
+    slug: 'paywall',
+    kind: 'movie',
+    title: 'Paywall: The Business of Scholarship',
+    synopsis: [
+      en(
+        'A documentary on the need for open access to research and science. It questions the $25.2 billion a year that flows to for-profit academic publishers and the 35–40% profit margin of the largest of them, Elsevier, higher than that of some of the most profitable technology companies.',
+      ),
+      es(
+        'Un documental sobre la necesidad del acceso abierto a la investigación y la ciencia. Cuestiona los 25.200 millones de dólares anuales que van a las editoriales académicas con ánimo de lucro y el margen de beneficio del 35-40 % de la mayor de ellas, Elsevier, superior al de algunas de las tecnológicas más rentables.',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 65,
+    director: 'Jason Schmitt',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-4.0',
+    attribution: `Paywall: The Business of Scholarship (2018), produced and directed by Jason Schmitt. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://archive.org/details/PaywallTheBusinessOfScholarshipFinalMovieMastered',
+      licensor: 'Jason Schmitt',
+      notes:
+        "CC BY 4.0: the director's own Internet Archive upload (licenseurl by/4.0) and the Wikimedia Commons file page. File: the 1080p copy https://archive.org/details/paywall_the_business_of_scholarship_documentary (licenseurl by/4.0). paywallthemovie.com no longer belongs to the film (it serves unrelated content, checked 2026-12-13). No licensed subtitles found.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/paywall_the_business_of_scholarship_documentary/paywall_the_business_of_scholarship_1080p.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 388 },
+    poster: { at: 77, centerX: 0.41 },
+    trailer: { at: 22, seconds: 16 },
+  },
+  blender({
+    slug: 'spring',
+    title: 'Spring',
+    synopsis: [
+      en('A shepherd girl and her dog face ancient spirits to continue the cycle of life.'),
+      es(
+        'Una pastora y su perro se enfrentan a espíritus ancestrales para que el ciclo de la vida continúe.',
+      ),
+    ],
+    year: 2019,
+    runtimeMinutes: 8,
+    director: 'Andy Goralczyk',
+    genres: ['animation'],
+    credit: '© Blender Foundation | cloud.blender.org/spring',
+    notes:
+      'CC BY 4.0, https://studio.blender.org/projects/spring/pages/about/ (attribution "© Blender Foundation | cloud.blender.org/spring"). No dialogue, so no subtitles. File: Wikimedia\'s 1080p transcode of https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm (license reviewed).',
+    download: commons1080p('a/a5', 'Spring_-_Blender_Open_Movie.webm'),
+    backdrop: { at: 232, centerX: 0.55 },
+    poster: { at: 324, centerX: 0.62 },
+    trailer: { at: 228, seconds: 15 },
+  }),
+  blender({
+    slug: 'coffee-run',
+    title: 'Coffee Run',
+    synopsis: [
+      en(
+        'Fuelled by caffeine, a young woman runs through the bittersweet memories of a past relationship.',
+      ),
+      es(
+        'Impulsada por la cafeína, una joven corre a través de los recuerdos agridulces de una relación pasada.',
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 3,
+    director: 'Hjalti Hjálmarsson',
+    genres: ['animation', 'drama'],
+    notes:
+      "CC BY 4.0, https://studio.blender.org/projects/coffee-run/pages/licensing/. No subtitles published. File: Blender's own 1080p on https://video.blender.org/w/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1.",
+    download: {
+      url: 'https://video.blender.org/download/web-videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-804.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 48 },
+    poster: { at: 77, centerX: 0.34 },
+    trailer: { at: 36, seconds: 15 },
+  }),
+  blender({
+    slug: 'sprite-fright',
+    title: 'Sprite Fright',
+    synopsis: [
+      en(
+        "An 80's-inspired horror comedy set in Britain: when a group of rowdy teenagers treks into an isolated forest, they discover peaceful mushroom creatures that turn out to be an unexpected force of nature.",
+      ),
+      es(
+        'Una comedia de terror al estilo de los años 80 ambientada en Gran Bretaña: un grupo de adolescentes alborotadores se adentra en un bosque aislado y descubre unas pacíficas criaturas-seta que resultan ser una inesperada fuerza de la naturaleza.',
+      ),
+    ],
+    year: 2021,
+    runtimeMinutes: 10,
+    director: 'Matthew Luhn & Hjalti Hjálmarsson',
+    genres: ['animation', 'comedy'],
+    notes:
+      'CC BY 4.0, stated on the film\'s end card ("licensed as creative commons attribution 4.0 © Blender Foundation"); https://studio.blender.org/projects/sprite-fright/pages/about/ reads "Attribution 1.0", taken as a typo. File: Wikimedia\'s 1080p transcode of the Commons copy (CC BY 4.0). Subtitles from Commons TimedText (CC BY-SA 4.0).',
+    download: commons1080p('7/76', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
+    backdrop: { at: 188 },
+    poster: { at: 214, centerX: 0.52 },
+    trailer: { at: 205, seconds: 15 },
+    subtitles: [
+      commons('en', 'English', 'en', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
+      commons('es', 'Español', 'es', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
+    ],
+  }),
+  blender({
+    slug: 'charge',
+    title: 'Charge',
+    synopsis: [
+      en(
+        'In a bleak world where power is scarce, an old man breaks into a battery factory and finds himself facing a deadly security droid.',
+      ),
+      es(
+        'En un mundo desolado donde la energía escasea, un anciano se cuela en una fábrica de baterías y acaba enfrentándose a un letal androide de seguridad.',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 4,
+    director: 'Hjalti Hjálmarsson',
+    genres: ['animation', 'science-fiction'],
+    notes:
+      'CC BY 4.0, stated on the film\'s end card ("Licensed as Creative Commons Attribution 4.0 © Blender Foundation | studio.blender.org/charge"). File: Wikimedia\'s 1080p transcode of the Commons copy. Subtitles (captions of its sounds) from Commons TimedText (CC BY-SA 4.0).',
+    download: commons1080p('7/7a', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
+    backdrop: { at: 26 },
+    poster: { at: 120, centerX: 0.47 },
+    trailer: { at: 85, seconds: 15 },
+    subtitles: [
+      commons('en', 'English', 'en', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
+      commons('es', 'Español', 'es', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
+    ],
+  }),
+  blender({
+    slug: 'wing-it',
+    title: 'Wing It!',
+    synopsis: [
+      en(
+        'An uptight engineer gets an unwelcome visit from an enthusiastic wannabe pilot, and both are launched on a flight neither of them is ready for.',
+      ),
+      es(
+        'Un ingeniero muy estricto recibe la visita inoportuna de un entusiasta aspirante a piloto, y ambos acaban lanzados en un vuelo para el que ninguno está preparado.',
+      ),
+    ],
+    year: 2023,
+    runtimeMinutes: 4,
+    director: 'Rik Schutte',
+    genres: ['animation', 'comedy'],
+    notes:
+      "CC BY 4.0, https://studio.blender.org/projects/wing-it/pages/licensing/. No subtitles published in a licensed source. File: Wikimedia's 1080p transcode of the Commons copy.",
+    download: commons1080p('3/38', 'WING_IT%21_-_Blender_Open_Movie-full_movie.webm'),
+    backdrop: { at: 90 },
+    poster: { at: 80, centerX: 0.45 },
+    trailer: { at: 88, seconds: 15 },
+  }),
+  {
+    slug: 'calafou',
+    kind: 'short',
+    title: 'CALAFOU – Techno Industrial Eco-Village',
+    synopsis: [
+      en(
+        'A look at Calafou, the Cooperativa Integral Catalana’s post-capitalist eco-industrial colony: an old factory village with more than 30 homes and space for production, where its members build economic and technological alternatives in cooperative, peaceful and sustainable ways. In Spanish.',
+      ),
+      es(
+        'Un retrato de Calafou, la colonia ecoindustrial poscapitalista de la Cooperativa Integral Catalana: un antiguo pueblo fabril con más de 30 viviendas y espacio productivo donde sus integrantes construyen alternativas económicas y tecnológicas en formas cooperativas, pacíficas y sostenibles.',
+      ),
+    ],
+    year: 2011,
+    runtimeMinutes: 5,
+    director: 'Sheryle Carlson',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      'CALAFOU – Techno Industrial Eco-Village, de la Cooperativa Integral Catalana. Licencia CC BY 3.0. Recodificado para streaming por Mention',
+    rights: {
+      sourceUrl: 'https://archive.org/details/CALAFOU-TechnoIndustrialECO-Village_Castellano_',
+      licensor: 'Cooperativa Integral Catalana',
+      notes:
+        'CC BY 3.0, the Internet Archive item\'s licenseurl (http://creativecommons.org/licenses/by/3.0/), uploaded by comunicacio@cooperativaintegral.cat. Shot and edited by Sheryle Carlson, "music copyleft" (end card). Spoken in Spanish; no licensed subtitles found.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/CALAFOU-TechnoIndustrialECO-Village_Castellano_/technoindustrialecovillagecalafouespanol.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 6 },
+    poster: { at: 92, centerX: 0.25 },
+    trailer: { at: 72, seconds: 15 },
   },
 ];

@@ -1752,6 +1752,7 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ['feed_reviews.feedId', 'the CustomFeed being reviewed'],
   ['gifs.klipyId', 'an upstream GIF provider id'],
   ['gifs.mp4FileId', 'an Oxy file id'],
+  ['post_films.licenseId', "a catalog film's license id (CC-BY-4.0), not a row"],
   ['post_films.videoFileId', "an Oxy file id of a catalog film's feature"],
   ['post_films.posterFileId', "an Oxy file id of a catalog film's poster"],
   ['post_films.backdropFileId', "an Oxy file id of a catalog film's backdrop"],
