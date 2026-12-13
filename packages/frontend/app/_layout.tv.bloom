@@ -1,9 +1,11 @@
 // Mention's root on a TV (the TV bundle, `bloom build android --tv`; Bloom's docs/tv.mdx §6): Watch alone, in BloomUI's `TVShell`, inside
 // what the root is on every platform (`MentionRoot`: the session, Mention's colour, the sheets). The rail is the account at its top and
 // then Home (the shelves) and Search; no other screen. A TV has no keyboard for a password: the account's press, signed out, shows the
-// device sign-in in the page (BloomUI's `TVSignIn`), which a phone approves; signed in, it signs out after asking.
+// device sign-in in the page (Oxy's `OxyDeviceSignIn`, the same screen as the web's and the phone's), which a phone approves; signed in, it
+// signs out after asking.
 
 import Core
+import OxyAccountSheet
 import OxyHost
 import Routes
 import Session
@@ -86,24 +88,12 @@ struct RootLayout: View {
   }
 }
 
-/// The device sign-in (`OxyAccount.qr`): a code asked for as the page shows, a new one when it expires, none left behind when it goes.
+/// The device sign-in (`OxyAccount.qr`, Oxy's `OxyDeviceSignIn`): the QR, the approval page's address and the code, asked for as the page
+/// shows, renewed as it expires and cancelled as it goes.
 private struct TVSignInPage: View {
   let account: OxyAccount
 
   var body: some View {
-    TVSignIn(
-      title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"),
-      scan: String(localized: "tv.signIn.scan", defaultValue: "Scan the code with your phone’s camera."),
-      type: String(localized: "tv.signIn.type", defaultValue: "Or open this address on your phone and enter the code:"),
-      payload: account.qr?.payload,
-      approvalUrl: account.qr?.approvalUrl,
-      code: account.qr?.authorizeCode,
-    )
-    .task { if account.qr == none && !account.pending { await account.requestQR() } }
-    // A code only lives a few minutes: an expired one is replaced, not reported.
-    .onChange(of: account.error) { _, failure in
-      if failure?.code == SIGN_IN_EXPIRED { Task { await account.requestQR() } }
-    }
-    .onDisappear { account.cancelSignIn() }
+    OxyDeviceSignIn(account: account, title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"))
   }
 }
