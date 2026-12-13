@@ -588,6 +588,11 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
   },
   {
     table: postFilms,
+    column: postFilms.licenseId,
+    reason: "A license's SPDX-style id (`CC-BY-4.0`, `services/watch/filmLicense.ts`), not a row.",
+  },
+  {
+    table: postFilms,
     column: postFilms.videoFileId,
     reason:
       "The Oxy file id of a catalog film's feature in the official account's files (also one of the film post's " +
