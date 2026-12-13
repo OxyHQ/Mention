@@ -4808,7 +4808,8 @@
       "loop": "Repeteix",
       "sleepTimer": "Temporitzador",
       "endOfVideo": "Al final del vídeo",
-      "skipIntro": "Salta la intro"
+      "skipIntro": "Salta la intro",
+      "audio": "Àudio"
     },
     "transcript": {
       "title": "Transcripció",
@@ -4869,7 +4870,13 @@
       "about": "Informació",
       "credit": "Crèdits",
       "subtitles": "Subtítols",
-      "ageRating": "Classificació per edats: {{rating}}+"
+      "ageRating": "Classificació per edats: {{rating}}+",
+      "resume": "Continua",
+      "documentaries": "Documentals",
+      "graphicContentAsk": "Aquesta pel·lícula mostra contingut explícit. Vols veure-la?",
+      "moreInfo": "Més informació",
+      "moreLikeThis": "Més com aquesta",
+      "left": "Queden {{time}}"
     },
     "title": "Watch",
     "tabs": {

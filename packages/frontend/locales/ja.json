@@ -4752,7 +4752,8 @@
       "loop": "ループ再生",
       "sleepTimer": "スリープタイマー",
       "endOfVideo": "動画の終了時",
-      "skipIntro": "イントロをスキップ"
+      "skipIntro": "イントロをスキップ",
+      "audio": "音声"
     },
     "transcript": {
       "title": "文字起こし",
@@ -4813,7 +4814,13 @@
       "about": "詳細",
       "credit": "クレジット",
       "subtitles": "字幕",
-      "ageRating": "年齢制限: {{rating}}+"
+      "ageRating": "年齢制限: {{rating}}+",
+      "resume": "続きから再生",
+      "documentaries": "ドキュメンタリー",
+      "graphicContentAsk": "この映画には刺激の強い映像が含まれます。視聴しますか？",
+      "moreInfo": "詳細情報",
+      "moreLikeThis": "似た作品",
+      "left": "残り{{time}}"
     },
     "title": "Watch",
     "tabs": {

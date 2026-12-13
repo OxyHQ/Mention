@@ -4752,7 +4752,8 @@
       "loop": "लूप",
       "sleepTimer": "स्लीप टाइमर",
       "endOfVideo": "वीडियो के आखिर में",
-      "skipIntro": "इंट्रो छोड़ें"
+      "skipIntro": "इंट्रो छोड़ें",
+      "audio": "ऑडियो"
     },
     "transcript": {
       "title": "ट्रांसक्रिप्ट",
@@ -4813,7 +4814,13 @@
       "about": "जानकारी",
       "credit": "श्रेय",
       "subtitles": "उपशीर्षक",
-      "ageRating": "आयु रेटिंग: {{rating}}+"
+      "ageRating": "आयु रेटिंग: {{rating}}+",
+      "resume": "फिर से शुरू करें",
+      "documentaries": "डॉक्यूमेंट्री",
+      "graphicContentAsk": "इस फ़िल्म में विचलित करने वाले दृश्य हैं। क्या आप इसे देखना चाहते हैं?",
+      "moreInfo": "और जानकारी",
+      "moreLikeThis": "ऐसे और",
+      "left": "{{time}} बाकी"
     },
     "title": "Watch",
     "tabs": {

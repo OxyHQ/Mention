@@ -2,11 +2,16 @@
 // a focus section the D-pad enters as one: the app starts on the first shelf's first video, up and down go to the nearest video of the
 // next shelf and back to the one left there, and Back walks back to a shelf's start, then to the rail (Bloom's TV focus, §2). Continue
 // watching (each card with where the reader stopped) and Following for a signed-in reader, For you (the wide videos), Clips (the tall
-// ones) and one shelf per topic; each on its skeleton while it is read and gone when it has nothing. The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip too (the TV's one player).
+// ones), the catalog's Films and Documentaries (docs/film-catalog.md: every film the reader's country may show, then the documentary
+// row; a film's tile opens its TV page) and one shelf per topic; each on its skeleton while it is read and gone when it has nothing.
+// Behind them, a film's hero (BloomUI's `MediaHero`): its art across the screen under the shades, and at the top its title logo, its
+// details, its synopsis, Play and More info; it starts on the catalog's featured film and follows the film tile the focus settles on.
+// The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip too (the TV's one player).
 
 import Core
 import Media
 import MediaParts
+import MentionTypes
 import Profile
 import Routes
 import Session
@@ -17,6 +22,10 @@ let TV_HOME_MARK = 28.0
 
 /// How many topics have a shelf.
 let TV_TOPIC_SHELVES = 6
+/// The hero's room at the top of Home, in points: most of a 540-point TV, the first shelf showing under it.
+let TV_HOME_HERO = 300.0
+/// The hero's synopsis measure, in points.
+let TV_HOME_HERO_TEXT = 440.0
 
 struct Home: View {
   @Environment(\.profileClient) private var client
@@ -31,6 +40,12 @@ struct Home: View {
   @State private var clips: [ProfileVideoEntry] = []
   @State private var clipsLoading = true
   @State private var topics: [WatchTopic] = []
+  /// The film catalog for the reader's country, in their language (`GET /watch/films`).
+  @State private var catalog: FilmCatalogResponse? = none
+  @State private var catalogLoading = true
+  /// The film tile the focus is on, and the film the hero shows (it follows the focus once it settles).
+  @State private var heroFocus = ""
+  @State private var heroSlug = ""
 
   func open(_ path: String) { push(href: path) }
 
@@ -66,22 +81,104 @@ struct Home: View {
     clipsLoading = false
   }
 
+  func readCatalog() async {
+    catalogLoading = true
+    let read = await readFilmCatalog(client, language: locale.identifier)
+    catalog = read
+    if heroSlug.isEmpty { heroSlug = read?.featured?.slug ?? filmCatalogFilms(read).first?.slug ?? "" }
+    catalogLoading = false
+  }
+
+  /// The film the hero shows.
+  func heroFilm() -> CatalogFilm? { filmCatalogFilms(catalog).first(where: { $0.slug == heroSlug }) }
+
+  /// Where Play starts the hero's film: where the reader stopped, else the start.
+  func heroStart(_ film: CatalogFilm) -> Double {
+    let stopped = WatchProgress.shared.resumeSeconds(film.id, mediaIndex: 0)
+    return stopped.flatMap { mediaResumePoint($0, duration: film.runtimeMinutes * 60.0) } ?? 0
+  }
+
+  /// The hero's words at the top of the page: the title logo, the details, the synopsis, Play and More info.
+  func heroWords(_ film: CatalogFilm) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      FilmHeroTitle(film: film)
+      Text(filmDetailsLine(film)).font(.sm).weight(.semibold).foreground(.foreground).lines(1)
+      Text(film.synopsis).font(.body2).foreground(.foreground).lines(2).frame(maxWidth: TV_HOME_HERO_TEXT)
+      HStack(alignment: .center, spacing: .sm) {
+        // The app starts here, as a TV app with a hero does: its words are on screen from the first frame.
+        Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+        .style(.subtle)
+        .tint(.neutral)
+        .defaultFocus()
+        .onPress { open(filmPlayAddress(film.slug, from: heroStart(film))) }
+        Button(Icon(.information), Text(String(localized: "watch.films.moreInfo", defaultValue: "More info")))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { open(filmAddress(film.slug)) }
+      }
+      .focusSection()
+      .defaultFocus()
+    }
+    .justify(.end)
+    .padding(.horizontal, .sm)
+    .frame(width: .full, minHeight: TV_HOME_HERO)
+  }
+
   var body: some View {
+    ZStack {
+      // The hero's art across the screen, behind the shelves, crossfading to the film the focus settles on.
+      MediaHero(focus: heroFocus, shown: $heroSlug, picture: heroFilm().flatMap { filmHeroArt($0)?.url }) {
+        if heroFilm() != none {
+          FilmHeroShade()
+          // The shelves over the art: it darkens down the page, so their words read over any frame.
+          LinearGradient(
+            stops: [
+              Gradient.Stop(color: .clear, location: 0),
+              Gradient.Stop(color: .black.opacity(0.55), location: 0.6),
+              Gradient.Stop(color: .black.opacity(0.85), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+          )
+          .frame(width: .full, height: .full)
+        }
+      }
+      .frame(width: .full, height: .full)
+      shelves()
+    }
+    .frame(width: .full, height: .full)
+    .task {
+      Task { await readForYou() }
+      Task { await readClips() }
+      Task { await readCatalog() }
+      topics = await watchTopics(client, language: locale.identifier)
+    }
+    // The reader's own shelves: read again when the session says who it is, and when the page comes back in front (a video watched since
+    // moves to the front of Continue watching).
+    .task(id: "\(session.signedIn)|\(session.accountId ?? "")") {
+      Task { await readFollowed() }
+      await readWatched()
+    }
+    .onScreenFocus { if session.signedIn { Task { await readWatched() } } }
+  }
+
+  func shelves() -> View {
     ScrollView {
       VStack(alignment: .leading, spacing: .md) {
         // Mention's mark at the top of the page, centred, as a TV app shows its logo: the phone's and the web's own `MentionMark`, its
         // stroke running while the shelves are read as it runs while Home's feed refreshes (a TV has no pull); it scrolls with the shelves.
         HStack(alignment: .center, spacing: .none) {
-          MentionMark(size: TV_HOME_MARK, refreshing: forYouLoading || clipsLoading || watchedLoading || followedLoading).label("Mention")
+          MentionMark(size: TV_HOME_MARK, refreshing: forYouLoading || clipsLoading || watchedLoading || followedLoading || catalogLoading).label("Mention")
         }
           .justify(.center)
           .frame(width: .full)
+        if let film = heroFilm() { heroWords(film) }
         if session.signedIn {
           TVShelf(
             title: String(localized: "watch.home.continue", defaultValue: "Continue watching"),
             videos: watched,
             loading: watchedLoading,
-            first: true,
+            first: !catalogLoading && heroFilm() == none,
             onPlace: { path in open(path) },
           )
         }
@@ -89,8 +186,9 @@ struct Home: View {
           title: String(localized: "watch.home.forYou", defaultValue: "For you"),
           videos: forYou,
           loading: forYouLoading,
-          // The app starts on the page's first shelf: For you when Continue watching has nothing (signed out, or nothing watched yet).
-          first: !session.signedIn || (!watchedLoading && watched.isEmpty),
+          // The app starts on the hero's Play; with no film to show, on the page's first shelf: For you when Continue watching has
+          // nothing (signed out, or nothing watched yet).
+          first: (!catalogLoading && heroFilm() == none) && (!session.signedIn || (!watchedLoading && watched.isEmpty)),
           onPlace: { path in open(path) },
         )
         if session.signedIn {
@@ -101,6 +199,20 @@ struct Home: View {
             onPlace: { path in open(path) },
           )
         }
+        TVFilmShelf(
+          title: String(localized: "watch.films.title", defaultValue: "Films"),
+          films: filmCatalogFilms(catalog),
+          loading: catalogLoading,
+          onFocus: { slug in heroFocus = slug },
+          onPlace: { path in open(path) },
+        )
+        TVFilmShelf(
+          title: String(localized: "watch.films.documentaries", defaultValue: "Documentaries"),
+          films: filmCatalogRow(catalog, "genre:documentary"),
+          loading: catalogLoading,
+          onFocus: { slug in heroFocus = slug },
+          onPlace: { path in open(path) },
+        )
         TVShelf(
           title: String(localized: "videos.clips", defaultValue: "Clips"),
           videos: clips,
@@ -116,18 +228,6 @@ struct Home: View {
       .safeAreaPadding(.vertical)
     }
     .frame(width: .full, height: .full)
-    .task {
-      Task { await readForYou() }
-      Task { await readClips() }
-      topics = await watchTopics(client, language: locale.identifier)
-    }
-    // The reader's own shelves: read again when the session says who it is, and when the page comes back in front (a video watched since
-    // moves to the front of Continue watching).
-    .task(id: "\(session.signedIn)|\(session.accountId ?? "")") {
-      Task { await readFollowed() }
-      await readWatched()
-    }
-    .onScreenFocus { if session.signedIn { Task { await readWatched() } } }
   }
 }
 

@@ -99,6 +99,22 @@ or ✗ gap. Update it in the same commit as the change.
 | Back: grid → first key → rail | — | ✗ |
 | Signed out | Search is the TV's sign-in (Mention's search needs an account) | ✓ |
 
+### Films (Mention Watch's catalog)
+
+The reference here is a TV film app (Netflix-style title-logo covers); the
+catalog itself is docs/film-catalog.md.
+
+| A TV film app | Mention | Status |
+| --- | --- | --- |
+| Films and Documentaries shelves on Home | `TVFilmShelf`: every film the reader's country may show, then the documentary row (`GET /watch/films`) | ✓ |
+| Landscape covers: the art with the title logo over a shade | `TVFilmTile`: the phone's `FilmArt` in BloomUI's `MediaCard`, 268 wide at 16:9, the logo sized from its own shape (`filmLogoWidth`), the title in type where there is no logo | ✓ |
+| Focused cover: ring, scale, Back chain, a muted preview after a rest | `MediaCard` (Bloom's `FocusLook`, the shelf's Back), the film's own preview | ✓ |
+| A film page: the art across the screen, the title logo, the credit and the synopsis | `TVFilmScreen` on `FilmBillboard` (the hero's), the credit line (rights holder · license), About as the phone's sheet | ✓ |
+| Play, and Resume where the reader stopped | Resume (the focus) when there is a place: this session's, else the server's (`GET /watch/history/positions`); Play from the start | ✓ |
+| Subtitles chosen with the D-pad | Bloom's TV chrome: Captions at the end of the bar, a menu of Off and each track (`.captions`) | ✓ |
+| An adults-only film asks before it plays | `TVFilmPlayer`: the warning with Play (the focus) or Cancel; nothing is requested before Play | ✓ |
+| Films in Search | A Films shelf over the videos (`GET /search/films`); Search signed out is still the sign-in, so not yet seen on a TV | ½ |
+
 ### Following and Saved
 
 | Instagram for TV | Mention | Status |

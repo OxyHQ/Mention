@@ -126,6 +126,7 @@ public struct WatchPlayer: View {
           sleepTimer: String(localized: "watch.player.sleepTimer", defaultValue: "Sleep timer"),
           sleepTimerOff: String(localized: "watch.player.off", defaultValue: "Off"),
           endOfVideo: String(localized: "watch.player.endOfVideo", defaultValue: "End of video"),
+          audio: String(localized: "watch.player.audio", defaultValue: "Audio"),
         })
         .startAt(state.startAt(video.postId))
         .onTimeUpdate { seconds in

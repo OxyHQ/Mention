@@ -4808,7 +4808,8 @@
       "loop": "Ripeti",
       "sleepTimer": "Timer di spegnimento",
       "endOfVideo": "Fine del video",
-      "skipIntro": "Salta intro"
+      "skipIntro": "Salta intro",
+      "audio": "Audio"
     },
     "transcript": {
       "title": "Trascrizione",
@@ -4869,7 +4870,13 @@
       "about": "Informazioni",
       "credit": "Crediti",
       "subtitles": "Sottotitoli",
-      "ageRating": "Età consigliata: {{rating}}+"
+      "ageRating": "Età consigliata: {{rating}}+",
+      "resume": "Riprendi",
+      "documentaries": "Documentari",
+      "graphicContentAsk": "Questo film mostra contenuti espliciti. Vuoi guardarlo?",
+      "moreInfo": "Altre info",
+      "moreLikeThis": "Titoli simili",
+      "left": "Mancano {{time}}"
     },
     "title": "Watch",
     "tabs": {

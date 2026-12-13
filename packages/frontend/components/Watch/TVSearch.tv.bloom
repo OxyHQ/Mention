@@ -2,10 +2,12 @@
 // (Bloom's Search: it shows what the keyboard types, and the TV's own keyboard and voice search type into it too), BloomUI's `TVKeyboard`
 // under it at the left, the suggestions at its right as pills (what is typed, the recent searches that match it, the phone's history,
 // and the accounts that match it with their picture and handle), and the videos that match (the Videos tab's read, `searchVideosPage`)
-// under them as `TVVideoGrid`'s six portrait tiles with their views. A video opens its watch page, an account its channel
-// (`/@<handle>/watch`); what was typed joins the recent searches then, and on Search.
+// under them as `TVVideoGrid`'s six portrait tiles with their views, after the catalog's films that match (`GET /search/films`) as a
+// Films shelf. A video or a film opens its page, an account its channel (`/@<handle>/watch`); what was typed joins the recent searches
+// then, and on Search.
 
 import Core
+import MentionTypes
 import Profile
 import Search
 import Session
@@ -45,9 +47,12 @@ public struct TVSearch: View {
   private let session = MentionSession.shared
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxyClient
+  @Environment(\.locale) private var locale
   @State private var text: String = ""
   @State private var videos: [ProfileVideoEntry] = []
   @State private var people: [SearchUser] = []
+  /// The catalog's films that match, for the reader's country.
+  @State private var films: [CatalogFilm] = []
   @State private var history: [String] = []
   /// The words the videos on screen were read for: until they are what is typed, the grid is still being read.
   @State private var settled: String = ""
@@ -60,19 +65,28 @@ public struct TVSearch: View {
     } catch { return [] }
   }
 
+  /// The catalog's films that match: none when their search fails, which leaves their shelf out, never the videos.
+  func catalogFilms(_ words: String) async -> [CatalogFilm] {
+    do {
+      return try await searchFilms(client, words, language: locale.identifier)
+    } catch { return [] }
+  }
+
   func read(_ typed: String) async {
     let words = typed.trimmed()
     if words.isEmpty {
       videos = []
       people = []
+      films = []
       settled = ""
       failed = false
       return
     }
     // Typing again cancels the wait: only the words the typing rested on are read.
     do { try await sleep(for: .milliseconds(TV_SEARCH_DELAY)) } catch { return }
-    // The accounts beside the videos, read together.
+    // The accounts and the films beside the videos, read together.
     async let matching = accounts(words)
+    async let found = catalogFilms(words)
     do {
       let page = try await searchVideosPage(client, words)
       videos = Array(
@@ -86,6 +100,7 @@ public struct TVSearch: View {
       failed = true
     }
     people = await matching
+    films = await found
     settled = words
   }
 
@@ -170,9 +185,17 @@ public struct TVSearch: View {
             EmptyState(
               String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos"),
             )
-          } else if videos.isEmpty && settled == typed {
+          } else if videos.isEmpty && films.isEmpty && settled == typed {
             EmptyState(String(localized: "search.noResults", defaultValue: "No results found"))
           } else {
+            if settled == typed {
+              TVFilmShelf(
+                title: String(localized: "watch.films.title", defaultValue: "Films"),
+                films: films,
+                loading: false,
+                onPlace: { path in open(path) },
+              )
+            }
             // Skeletons while the first videos are read; the videos already shown stay while the next words are.
             TVVideoGrid(
               videos: videos,

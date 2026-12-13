@@ -521,3 +521,192 @@ public struct FilmShelf: View {
     .focusSection()
   }
 }
+
+// MARK: A TV's pieces (the TV bundle's Home, film page and search; `TVFilm.tv.bloom`, `TVShelf.tv.bloom`)
+
+/// The films of one row of the browse page (`kind:movie`, `genre:documentary`); none when the catalog has no such row.
+public func filmCatalogRow(_ catalog: FilmCatalogResponse?, _ id: String) -> [CatalogFilm] {
+  catalog?.rows.first(where: { $0.id == id })?.films ?? []
+}
+
+/// `GET /search/films?q=` in the reader's language: the catalog's films that match the words (those whose title does first), for the
+/// reader's country.
+public func searchFilms(_ client: HTTPClient, _ words: String, language: String) async throws -> [CatalogFilm] {
+  let response = try await client.send(.get, "/search/films", query: ["q": words, "lang": language])
+  return try FilmSearchResponse.decode(try response.json(), "FilmSearchResponse").films
+}
+
+/// A film playing from `seconds` (`/watch/<slug>?t=<seconds>`, a time as YouTube's: the TV's player, the page's Play and Resume).
+public func filmPlayAddress(_ slug: String, from seconds: Double) -> String { "\(filmAddress(slug))?t=\(Int(max(0, seconds)))" }
+
+/// A film's page read as the catalog's card of it (the same fields), for the pieces both draw: its art, its title over it.
+/// A film's page read as the catalog's card of it (the same fields), for the pieces both draw: its art, its title over it.
+public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {
+  CatalogFilm(
+    id: film.id,
+    slug: film.slug,
+    kind: film.kind,
+    title: film.title,
+    synopsis: film.synopsis,
+    year: film.year,
+    runtimeMinutes: film.runtimeMinutes,
+    director: film.director,
+    genres: film.genres,
+    ageRating: film.ageRating,
+    sensitiveContent: film.sensitiveContent,
+    series: film.series,
+    poster: film.poster,
+    backdrop: film.backdrop,
+    titleLogo: film.titleLogo,
+    titleLogoAlt: film.titleLogoAlt,
+    titleLogos: film.titleLogos,
+    backdrops: film.backdrops,
+    cardLandscape: film.cardLandscape,
+    cardPortrait: film.cardPortrait,
+    logoPosition: film.logoPosition,
+    logoScale: film.logoScale,
+    trailer: film.trailer,
+    url: film.url,
+  )
+}
+
+/// "2023 · 1 h 38 min · 13+ · Drama, Science fiction": the year, the length, the age it is rated for (none for all ages or unrated)
+/// and every genre: what a focused tile and a film page say of it.
+public func filmDetailsLine(_ film: CatalogFilm) -> String {
+  var parts = ["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))]
+  if let rating = film.ageRating, rating != "0", !rating.isEmpty { parts.append("\(rating)+") }
+  if !film.genres.isEmpty { parts.append(film.genres.map { filmGenreName($0) }.joined(separator: ", ")) }
+  return parts.joined(separator: " · ")
+}
+
+/// The films like `film` in the catalog: those sharing a genre with it, the most genres shared first, then in the catalog's order;
+/// never itself.
+public func filmsLike(_ catalog: FilmCatalogResponse?, _ film: CatalogFilm) -> [CatalogFilm] {
+  let all = filmCatalogFilms(catalog).filter { $0.slug != film.slug }
+  var scored: [(CatalogFilm, Int, Int)] = []
+  for (index, other) in all.enumerated() {
+    let shared = other.genres.filter { film.genres.contains($0) }.count
+    if shared > 0 { scored.append((other, shared, index)) }
+  }
+  scored.sort { a, b in a.1 != b.1 ? a.1 > b.1 : a.2 < b.2 }
+  return scored.map { $0.0 }
+}
+
+/// A film's card picture in its shape (16:9, a phone's 2:3), in two layers (nothing is baked into an image): its art (`filmCardArt`)
+/// with its official logo over a shade at its foot (`FilmTitleOverlay`; no logo, the art alone; no art, the muted ground). A phone's
+/// and the web's card and a TV's tile draw it.
+public struct FilmArt: View {
+  public let film: CatalogFilm
+  public var surface: FilmSurface = .landscape
+
+  public var body: some View {
+    ZStack {
+      if let picture = filmArtwork(film, surface)?.image ?? filmCardArtOf(film, surface) {
+        Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
+        FilmTitleOverlay(film: film, surface: surface)
+      }
+    }
+    .frame(width: .full)
+    .aspectRatio(surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0)
+    .background(.mutedFill)
+  }
+}
+
+/// A film's short preview in a card's shape, muted and looping, its backdrop until it starts; none for a film with none.
+public func filmPreview(_ film: CatalogFilm, _ surface: FilmSurface = .landscape) -> View? {
+  // A title with graphic content never plays a preview: its first frames are behind its page's cover.
+  guard !filmGraphicContent(film), let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) else { return none }
+  return Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
+    .muted()
+    .loops()
+    .autoplay()
+    .contentFit(.cover)
+    .frame(width: .full)
+    .aspectRatio(surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0)
+}
+
+/// A film's art across its frame, under the shades that keep words legible over any frame (from the left, from the bottom), and at its
+/// foot's leading side its title logo (Mention's, sized for the hero), else its title set large, over what the caller puts under it.
+/// The browse page's hero and a TV's film page draw it.
+public struct FilmBillboard: View {
+  public let film: CatalogFilm
+  /// The column inside the screen's safe area (a TV's page across the whole screen) rather than the hero's own inset.
+  public var safeArea: Bool = false
+  /// Under the title: the hero's year, synopsis and Play; a TV page's credit and its buttons.
+  public let content: View
+
+  func column() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      FilmHeroTitle(film: film)
+      content
+    }
+  }
+
+  public var body: some View {
+    ZStack {
+      // The film's landscape cover (a text-free frame), else its backdrop; its title logo is drawn over it below.
+      if let art = filmHeroArt(film) { Image(art.url).contentFit(.cover).frame(width: .full, height: .full) }
+      // The words' shade, from the left and from the bottom, so they read over any frame.
+      FilmHeroShade()
+      ZStack {
+        if safeArea {
+          column().safeAreaPadding(.horizontal).safeAreaPadding(.vertical)
+        } else {
+          column().padding(.all, .lg)
+        }
+      }
+      .alignment(.bottomLeading)
+      .frame(width: .full, height: .full)
+    }
+    .background(.black)
+    .clipped()
+    .label(film.title)
+  }
+}
+
+/// A hero's title (the billboard's, a TV home's): the film's official logo at the hero's share of the width (`FilmLogo`), as the page's
+/// level-1 heading; nothing for a film with no logo (a billboard never sets the title in type).
+public struct FilmHeroTitle: View {
+  public let film: CatalogFilm
+
+  public var body: some View {
+    FilmLogo(logo: film.titleLogo, title: film.title, scale: film.logoScale, surface: .hero).headingLevel(1)
+  }
+}
+
+/// The shades that keep words legible over a film's art, from the left and from the bottom (the billboard's, a TV home's hero).
+public struct FilmHeroShade: View {
+  public var body: some View {
+    ZStack {
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .black.opacity(0.75), location: 0),
+          Gradient.Stop(color: .black.opacity(0.3), location: 0.45),
+          Gradient.Stop(color: .clear, location: 0.75),
+        ],
+        startPoint: .leading,
+        endPoint: .trailing
+      )
+      .frame(width: .full, height: .full)
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .clear, location: 0),
+          Gradient.Stop(color: .clear, location: 0.5),
+          Gradient.Stop(color: .black.opacity(0.8), location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full, height: .full)
+    .allowsHitTesting(false)
+  }
+}
+
+
+/// A card's art for `surface` when the film has no backdrop pool: its text-free frame of that shape, else its backdrop (landscape) or
+/// poster (portrait), else the other one.
+public func filmCardArtOf(_ film: CatalogFilm, _ surface: FilmSurface) -> FilmImage? {
+  surface == .portrait ? (film.cardPortrait ?? film.poster ?? film.cardLandscape ?? film.backdrop) : (film.cardLandscape ?? film.backdrop ?? film.poster)
+}

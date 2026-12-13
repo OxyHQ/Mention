@@ -4808,7 +4808,8 @@
       "loop": "Repetir",
       "sleepTimer": "Temporizador",
       "endOfVideo": "Al final del vídeo",
-      "skipIntro": "Saltar intro"
+      "skipIntro": "Saltar intro",
+      "audio": "Audio"
     },
     "transcript": {
       "title": "Transcripción",
@@ -4869,7 +4870,13 @@
       "about": "Acerca de",
       "credit": "Créditos",
       "subtitles": "Subtítulos",
-      "ageRating": "Clasificación por edad: {{rating}}+"
+      "ageRating": "Clasificación por edad: {{rating}}+",
+      "resume": "Reanudar",
+      "documentaries": "Documentales",
+      "graphicContentAsk": "Esta película muestra contenido explícito. ¿Quieres verla?",
+      "moreInfo": "Más información",
+      "moreLikeThis": "Más títulos similares",
+      "left": "Quedan {{time}}"
     },
     "title": "Watch",
     "tabs": {

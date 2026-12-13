@@ -21,6 +21,16 @@ test("the history pages, removes one post or all of it, and pauses") {
   #expect(pause.body?.object?["paused"]?.bool == true)
 }
 
+test("where the reader stopped in a post is read from the positions it asks for") {
+  let request = watchPositionsRequest(["a", "b"])
+  #expect(request.method == HTTPMethod.get)
+  #expect(request.path == "/watch/history/positions")
+  #expect(request.query == ["postIds": "a,b"])
+  let body = try JSON.parse("{\"positions\":{\"a\":{\"position\":312,\"mediaIndex\":0}}}")
+  #expect(watchSpot(from: body, "a") == WatchSpot(mediaIndex: 0, position: 312.0))
+  #expect(watchSpot(from: body, "b") == none)
+}
+
 test("a history page keeps each entry, its post only when it decodes") {
   let body = try JSON.parse(
     "{\"items\":[{\"postId\":\"a\",\"mediaIndex\":0,\"position\":42,\"duration\":null,\"updatedAt\":\"2026-12-01T00:00:00Z\",\"post\":{\"id\":1}}],\"hasMore\":true,\"nextCursor\":\"n\"}",

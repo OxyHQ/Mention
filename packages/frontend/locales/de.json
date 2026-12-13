@@ -4752,7 +4752,8 @@
       "loop": "Wiederholen",
       "sleepTimer": "Sleep-Timer",
       "endOfVideo": "Ende des Videos",
-      "skipIntro": "Intro überspringen"
+      "skipIntro": "Intro überspringen",
+      "audio": "Audio"
     },
     "transcript": {
       "title": "Transkript",
@@ -4813,7 +4814,13 @@
       "about": "Info",
       "credit": "Credits",
       "subtitles": "Untertitel",
-      "ageRating": "Altersfreigabe: {{rating}}+"
+      "ageRating": "Altersfreigabe: {{rating}}+",
+      "resume": "Fortsetzen",
+      "documentaries": "Dokumentarfilme",
+      "graphicContentAsk": "Dieser Film zeigt drastische Inhalte. Möchtest du ihn ansehen?",
+      "moreInfo": "Mehr Infos",
+      "moreLikeThis": "Ähnliche Titel",
+      "left": "Noch {{time}}"
     },
     "title": "Watch",
     "tabs": {

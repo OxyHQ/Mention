@@ -1,0 +1,48 @@
+import Watch
+import MentionTypes
+
+/// A film of the catalog with what these tests read.
+func catalogTestFilm(_ slug: String, genres: [String], rating: String? = none) -> CatalogFilm {
+  CatalogFilm(
+    id: "post-\(slug)",
+    slug: slug,
+    kind: .movie,
+    title: slug,
+    synopsis: "",
+    year: 2023,
+    runtimeMinutes: 98,
+    director: "Someone",
+    genres: genres,
+    ageRating: rating,
+    url: "https://mention.org/watch/\(slug)",
+  )
+}
+
+test("a focused tile and a film page say the year, the length, the age rating and every genre") {
+  #expect(filmDetailsLine(catalogTestFilm("a", genres: ["drama", "science-fiction"], rating: "13")) == "2023 · 1 h 38 min · 13+ · Drama, Science fiction")
+  // All ages, or not rated, says no age.
+  #expect(filmDetailsLine(catalogTestFilm("b", genres: ["comedy"], rating: "0")) == "2023 · 1 h 38 min · Comedy")
+  #expect(filmDetailsLine(catalogTestFilm("c", genres: [])) == "2023 · 1 h 38 min")
+}
+
+test("the films like one share a genre with it, the most shared first, never itself") {
+  let film = catalogTestFilm("pendatang", genres: ["drama", "science-fiction"])
+  let catalog = FilmCatalogResponse(
+    featured: film,
+    rows: [
+      FilmCatalogRow(
+        id: "kind:movie",
+        rowKind: .kind,
+        key: "movie",
+        films: [
+          film,
+          catalogTestFilm("coffee-run", genres: ["drama", "animation"]),
+          catalogTestFilm("charge", genres: ["science-fiction", "drama"]),
+          catalogTestFilm("dominion", genres: ["documentary"]),
+        ],
+      ),
+    ],
+  )
+  #expect(filmsLike(catalog, film).map { $0.slug } == ["charge", "coffee-run"])
+  #expect(filmsLike(none, film).isEmpty)
+}

@@ -4808,7 +4808,8 @@
       "loop": "Repetir",
       "sleepTimer": "Timer de desligamento",
       "endOfVideo": "Fim do vídeo",
-      "skipIntro": "Pular abertura"
+      "skipIntro": "Pular abertura",
+      "audio": "Áudio"
     },
     "transcript": {
       "title": "Transcrição",
@@ -4869,7 +4870,13 @@
       "about": "Sobre",
       "credit": "Créditos",
       "subtitles": "Legendas",
-      "ageRating": "Classificação etária: {{rating}}+"
+      "ageRating": "Classificação etária: {{rating}}+",
+      "resume": "Retomar",
+      "documentaries": "Documentários",
+      "graphicContentAsk": "Este filme mostra conteúdo explícito. Quer assistir?",
+      "moreInfo": "Mais informações",
+      "moreLikeThis": "Títulos semelhantes",
+      "left": "Faltam {{time}}"
     },
     "title": "Watch",
     "tabs": {
