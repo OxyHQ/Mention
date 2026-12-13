@@ -10,34 +10,80 @@
  * Geo-blocking: a film with `allowed_countries` null is shown worldwide; otherwise only where
  * the reader's country (Cloudflare's `CF-IPCountry`, `readerCountry`) is one of them. A reader
  * whose country is unknown (no header, `XX`, Tor) is shown the worldwide films only.
+ *
+ * Age: a signed-in minor (their Oxy age band, oxy ADR 0067) is shown only the titles rated for
+ * their age (`filmRatingAllowed`); an unrated title never. Everyone else sees every title, an
+ * adults-only one behind its 18+ cover. A reader is either shown a title everywhere (the rows, its
+ * page, their history) or nowhere ({@link filmShownTo}).
  */
 
-import { and, eq, type SQL, getTableColumns, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, type SQL, sql } from 'drizzle-orm';
 import type {
   CatalogFilm,
   CatalogFilmDetail,
   FilmCatalogResponse,
   FilmCatalogRow,
+  FilmCatalogSection,
   FilmImage,
   FilmLocalizedText,
   FilmVideo,
   MediaItem,
 } from '@mention/shared-types';
+import {
+  filmCategories,
+  filmRatingAllowed,
+  WATCH_CATALOG_CATEGORIES,
+} from '@mention/shared-types/film';
 import { config } from '../../config';
-import { getDb } from '../../db/postgres';
+import { type DatabaseOrTransaction, getDb } from '../../db/postgres';
 import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
-import { postFilms } from '../../db/schema/films';
+import { filmSeries, postFilms } from '../../db/schema/films';
 import { posts } from '../../db/schema/posts';
+import { ageBandOf } from '../../utils/ageBand';
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
+import { readerCountry } from '../../utils/readerCountry';
 
 export type PostFilmRow = typeof postFilms.$inferSelect;
 
-/** A published film: its film block and its post. */
+/** An episode's series, as its card and page name it. */
+export interface CatalogSeries {
+  id: string;
+  title: string;
+}
+
+/** A published film: its film block and its post, and an episode's series. */
 export interface CatalogEntry {
   film: PostFilmRow;
   post: PostRecord;
+  series?: CatalogSeries | null;
+}
+
+/** Who is asking: their country (null: unknown) and their Oxy age band (undefined: unknown). */
+export interface CatalogReader {
+  country: string | null;
+  ageBand?: string;
+}
+
+/** Who a request is: Cloudflare's `CF-IPCountry` and, signed in, the Oxy age band of its user. */
+export function catalogReader(req: {
+  headers?: Readonly<Record<string, string | readonly string[] | undefined>>;
+  user?: unknown;
+}): CatalogReader {
+  const ageBand = ageBandOf(req.user as Record<string, unknown> | undefined);
+  return { country: readerCountry(req.headers?.['cf-ipcountry']), ...(ageBand ? { ageBand } : {}) };
+}
+
+/** Whether a title may be shown to a reader at all: its countries and its age rating. */
+export function filmShownTo(
+  film: Pick<PostFilmRow, 'allowedCountries' | 'ageRating'>,
+  reader: CatalogReader,
+): boolean {
+  return (
+    filmAllowedIn(film.allowedCountries, reader.country) &&
+    filmRatingAllowed(film.ageRating, reader.ageBand)
+  );
 }
 
 /** Whether a film may be shown to a reader in `country` (null: unknown, worldwide films only). */
@@ -73,19 +119,53 @@ const FILM_COLUMNS = {
   ),
 };
 
-/** The films of the catalog ({@link publishedFilmSql}). */
-async function readPublishedEntries(slug?: string): Promise<CatalogEntry[]> {
-  const rows = await getDb()
-    .select({ film: FILM_COLUMNS })
+/**
+ * Which of these posts are published films this reader may be shown ({@link filmShownTo}): the
+ * catalog films the post API reads and acts on as any post (`postHydration/readability.ts`). A
+ * draft film, and a film the reader's country or age does not allow, is not among them.
+ */
+export async function readableCatalogFilmIds(
+  postIds: readonly string[],
+  reader: CatalogReader,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<string[]> {
+  if (!postIds.length) return [];
+  const rows = await db
+    .select({
+      postId: postFilms.postId,
+      allowedCountries: postFilms.allowedCountries,
+      ageRating: postFilms.ageRating,
+    })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
-    .where(and(publishedFilmSql(), ...(slug ? [eq(postFilms.slug, slug)] : [])));
+    .where(and(publishedFilmSql(), inArray(postFilms.postId, [...postIds])));
+  return rows.filter((row) => filmShownTo(row, reader)).map((row) => row.postId);
+}
+
+/** The films of the catalog ({@link publishedFilmSql}), by slug or by post id when asked. */
+async function readPublishedEntries(
+  filter: { slug?: string; postIds?: readonly string[] } = {},
+): Promise<CatalogEntry[]> {
+  const rows = await getDb()
+    .select({ film: FILM_COLUMNS, seriesTitle: filmSeries.title })
+    .from(postFilms)
+    .innerJoin(posts, eq(posts.id, postFilms.postId))
+    .leftJoin(filmSeries, eq(filmSeries.id, postFilms.seriesId))
+    .where(
+      and(
+        publishedFilmSql(),
+        ...(filter.slug ? [eq(postFilms.slug, filter.slug)] : []),
+        ...(filter.postIds ? [inArray(postFilms.postId, [...filter.postIds])] : []),
+      ),
+    );
   if (!rows.length) return [];
   const records = await loadPostRecords(rows.map((row) => row.film.postId));
   const byId = new Map(records.map((record) => [record.id, record]));
-  return rows.flatMap(({ film }) => {
+  return rows.flatMap(({ film, seriesTitle }) => {
     const post = byId.get(film.postId);
-    return post ? [{ film, post }] : [];
+    if (!post) return [];
+    const series = film.seriesId && seriesTitle ? { id: film.seriesId, title: seriesTitle } : null;
+    return [{ film, post, series }];
   });
 }
 
@@ -107,8 +187,23 @@ export function publishedCatalog(now = Date.now()): Promise<CatalogEntry[]> {
 
 /** One published film by its slug, read fresh. */
 export async function publishedFilm(slug: string): Promise<CatalogEntry | null> {
-  const [entry] = await readPublishedEntries(slug);
+  const [entry] = await readPublishedEntries({ slug });
   return entry ?? null;
+}
+
+/** The published films among `postIds` that `reader` may be shown, by post id (a history's films). */
+export async function catalogFilmsForReader(
+  postIds: readonly string[],
+  reader: CatalogReader,
+  language?: string,
+): Promise<Map<string, CatalogFilm>> {
+  if (!postIds.length) return new Map();
+  const entries = await readPublishedEntries({ postIds });
+  return new Map(
+    entries
+      .filter((entry) => filmShownTo(entry.film, reader))
+      .map((entry) => [entry.film.postId, toCatalogFilm(entry, language)]),
+  );
 }
 
 /**
@@ -188,7 +283,10 @@ function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefin
 }
 
 /** A film as a card or the hero draws it. */
-export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): CatalogFilm {
+export function toCatalogFilm(
+  { film, post, series }: CatalogEntry,
+  language?: string,
+): CatalogFilm {
   const poster = filmImage(post, film.posterFileId);
   const backdrop = filmImage(post, film.backdropFileId);
   const titleLogo = filmImage(post, film.titleLogoFileId);
@@ -207,6 +305,16 @@ export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): 
     genres: film.genres,
     ...(film.ageRating ? { ageRating: film.ageRating } : {}),
     ...(film.sensitiveContent ? { sensitiveContent: true } : {}),
+    ...(series
+      ? {
+          series: {
+            id: series.id,
+            title: series.title,
+            ...(film.seasonNumber ? { season: film.seasonNumber } : {}),
+            ...(film.episodeNumber ? { episode: film.episodeNumber } : {}),
+          },
+        }
+      : {}),
     ...(poster ? { poster } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(titleLogo ? { titleLogo } : {}),
@@ -277,17 +385,53 @@ function catalogOrder(a: PostFilmRow, b: PostFilmRow): number {
   return a.title.localeCompare(b.title);
 }
 
+/** An episode's place in its series: season, then number (a season-less episode first). */
+function episodeOrder(a: PostFilmRow, b: PostFilmRow): number {
+  return (
+    (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0) || (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0)
+  );
+}
+
 /**
- * The browse page for a reader in `country`: the hero (the first featured film they may
- * watch), a row per kind (movies, then shorts) and a row per genre (the fullest first).
+ * The catalog's sections (`WATCH_CATALOG_CATEGORIES`), each with its titles in catalog order; a
+ * series stands once in its section, as its first episode the reader may watch, and an episode
+ * counts toward Kids by its own rating. A section with no title is left out.
+ */
+export function catalogSections(
+  shown: readonly CatalogEntry[],
+  language?: string,
+): FilmCatalogSection[] {
+  const firstEpisodes = new Map<string, CatalogEntry>();
+  for (const entry of shown) {
+    const seriesId = entry.film.seriesId;
+    if (entry.film.kind !== 'episode' || !seriesId) continue;
+    const known = firstEpisodes.get(seriesId);
+    if (!known || episodeOrder(entry.film, known.film) < 0) firstEpisodes.set(seriesId, entry);
+  }
+  const listed = shown.filter(
+    (entry) =>
+      entry.film.kind !== 'episode' || firstEpisodes.get(entry.film.seriesId ?? '') === entry,
+  );
+  return WATCH_CATALOG_CATEGORIES.flatMap((category): FilmCatalogSection[] => {
+    const films = listed
+      .filter((entry) => filmCategories(entry.film).includes(category))
+      .map((entry) => toCatalogFilm(entry, language));
+    return films.length ? [{ category, films }] : [];
+  });
+}
+
+/**
+ * The browse page for `reader`: the hero (the first featured film they may watch), a row per
+ * kind (movies, then shorts), a row per genre (the fullest first) and the catalog's sections. Only
+ * the titles their country and age allow ({@link filmShownTo}).
  */
 export function buildCatalog(
   entries: readonly CatalogEntry[],
-  country: string | null,
+  reader: CatalogReader,
   language?: string,
 ): FilmCatalogResponse {
   const shown = entries
-    .filter((entry) => filmAllowedIn(entry.film.allowedCountries, country))
+    .filter((entry) => filmShownTo(entry.film, reader))
     .sort((a, b) => catalogOrder(a.film, b.film));
   const featured = shown.find((entry) => entry.film.featuredRank !== null);
   const rows: FilmCatalogRow[] = [];
@@ -303,7 +447,8 @@ export function buildCatalog(
     }
   }
   const genres = new Map<string, CatalogEntry[]>();
-  for (const entry of shown) {
+  // A genre row lists films; a series stands in the sections, never once per episode.
+  for (const entry of shown.filter((shownEntry) => shownEntry.film.kind !== 'episode')) {
     for (const genre of entry.film.genres) genres.set(genre, [...(genres.get(genre) ?? []), entry]);
   }
   for (const [genre, films] of [...genres].sort(
@@ -316,5 +461,9 @@ export function buildCatalog(
       films: films.map((entry) => toCatalogFilm(entry, language)),
     });
   }
-  return { ...(featured ? { featured: toCatalogFilm(featured, language) } : {}), rows };
+  return {
+    ...(featured ? { featured: toCatalogFilm(featured, language) } : {}),
+    rows,
+    sections: catalogSections(shown, language),
+  };
 }

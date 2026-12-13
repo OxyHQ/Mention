@@ -135,6 +135,8 @@ const ROOTS = [
   'WATCH_LATER_PLAYLIST_ID',
   'WatchHistoryPage',
   'FilmCatalogResponse',
+  'RESERVED_WATCH_SLUGS',
+  'WATCH_CATALOG_CATEGORIES',
   'CatalogFilmDetail',
   'FilmBlockedResponse',
   'FilmSubtitle',

@@ -1,4 +1,6 @@
 import { PostVisibility } from '@mention/shared-types';
+import { canRequestReadPost } from '../services/posts/access/postReadAccess';
+import type { RequestSafetyContext } from './safetyRequester';
 
 export type ShareTargetPost = {
   status?: string;
@@ -10,6 +12,11 @@ export type ShareValidationResult = { ok: true } | { ok: false; status: number; 
 
 export type ShareValidationOptions = {
   action: 'repost' | 'quote';
+  /**
+   * The target is a catalog film this request may read (`canRequestReadPost`): a published film
+   * is reposted and quoted as a public post is. Set by {@link validateShareTarget} only.
+   */
+  readableCatalogFilm?: boolean;
 };
 
 /**
@@ -31,7 +38,11 @@ export function validatePublicShareTarget(
     return { ok: false, status: 403, message: `You cannot ${options.action} this post` };
   }
 
-  if ((targetPost.visibility ?? PostVisibility.PUBLIC) !== PostVisibility.PUBLIC) {
+  const visibility = targetPost.visibility ?? PostVisibility.PUBLIC;
+  if (
+    visibility !== PostVisibility.PUBLIC &&
+    !(visibility === PostVisibility.CATALOG && options.readableCatalogFilm)
+  ) {
     return { ok: false, status: 403, message: `You cannot ${options.action} this post` };
   }
 
@@ -40,4 +51,21 @@ export function validatePublicShareTarget(
   }
 
   return { ok: true };
+}
+
+/**
+ * {@link validatePublicShareTarget} for a request: a catalog film, which is never public, may be
+ * reposted or quoted exactly when the request may read it (published, and allowed by the
+ * reader's country and age); one it may not read answers as a missing post.
+ */
+export async function validateShareTarget(
+  req: RequestSafetyContext,
+  targetPost: (ShareTargetPost & { id: string }) | null | undefined,
+  options: Omit<ShareValidationOptions, 'readableCatalogFilm'>,
+): Promise<ShareValidationResult> {
+  if (targetPost?.visibility !== PostVisibility.CATALOG)
+    return validatePublicShareTarget(targetPost, options);
+  if (!(await canRequestReadPost(req, targetPost.id)))
+    return { ok: false, status: 404, message: 'Post not found' };
+  return validatePublicShareTarget(targetPost, { ...options, readableCatalogFilm: true });
 }

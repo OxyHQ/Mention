@@ -1,0 +1,15 @@
+import Core
+import Routes
+import Watch
+
+/// Watch's Documentaries tab (`/watch/documentaries`): the catalog's documentaries, the strip of tabs at its head (`WatchScreen`).
+struct WatchDocumentaries: View {
+  var body: some View {
+    WatchScreen(
+      tab: "documentaries",
+      onPlace: { path in push(href: path) },
+      onClips: { push(href: "/watch/clips") },
+      onUpload: { push(href: "/video-upload") },
+    )
+  }
+}

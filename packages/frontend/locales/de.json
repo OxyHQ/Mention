@@ -2973,6 +2973,10 @@
     "trendGraph": {
       "title": "Trend-Beziehungen – Mention",
       "description": "Wie die Begriffe hinter den Trends von Mention zusammenhängen."
+    },
+    "watch": {
+      "title": "Mention Watch: Filme, Serien, Videos und Clips",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4809,6 +4813,32 @@
       "credit": "Credits",
       "subtitles": "Untertitel",
       "ageRating": "Altersfreigabe: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "Alle",
+      "films": "Filme",
+      "documentaries": "Dokumentationen",
+      "series": "Serien",
+      "videos": "Videos",
+      "clips": "Clips"
+    },
+    "sections": {
+      "kids": "Kinder"
+    },
+    "seeAll": "Alle ansehen",
+    "empty": "Hier gibt es noch nichts zu sehen",
+    "share": {
+      "post": "Auf Mention posten",
+      "image": "Teilbild"
+    },
+    "intro": {
+      "all": "Kostenlose Filme, Dokumentationen und Serien, für Mention lizenziert, und die Videos und Clips der Leute – alles von Mentions eigenen Servern.",
+      "films": "Kostenlose Filme auf Mention: Spiel- und Kurzfilme, für den Katalog lizenziert, von Mentions eigenen Servern gestreamt.",
+      "documentaries": "Kostenlose Dokumentationen auf Mention, für den Katalog lizenziert und von Mentions eigenen Servern gestreamt.",
+      "series": "Serien auf Mention, Folge für Folge, für den Katalog lizenziert und von Mentions eigenen Servern gestreamt.",
+      "videos": "Die neuesten Videos auf Mention: ansehen, Kanälen folgen, die dir gefallen, und mitreden.",
+      "clips": "Kurze Hochformat-Clips auf Mention, einer nach dem anderen: wische zum nächsten."
     }
   },
   "colorPreset": {

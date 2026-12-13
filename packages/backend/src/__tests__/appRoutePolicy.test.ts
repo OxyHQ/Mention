@@ -9,7 +9,16 @@ describe('apex app route policy', () => {
   });
 
   it('indexes only what the web shell renders with its own content', () => {
-    for (const path of ['/', '/@nate/media', '/explore', '/p/1', '/hashtag/cats', '/watch/1']) {
+    for (const path of [
+      '/',
+      '/@nate/media',
+      '/explore',
+      '/p/1',
+      '/hashtag/cats',
+      '/watch',
+      '/watch/1',
+      '/watch/films',
+    ]) {
       expect(appRoutePolicy(path)).toEqual({ status: 200, noindex: false });
     }
   });
@@ -18,7 +27,6 @@ describe('apex app route policy', () => {
     for (const path of [
       '/channels',
       '/videos',
-      '/watch',
       '/watch/1/extra',
       '/lists',
       '/lists/create',

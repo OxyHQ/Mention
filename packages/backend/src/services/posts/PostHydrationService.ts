@@ -46,7 +46,11 @@ import {
   resolveId,
   storedMediaIds,
 } from './postHydration/graph';
-import { buildViewerContext, populateViewerInteractions } from './postHydration/viewerContext';
+import {
+  buildViewerContext,
+  populateViewerInteractions,
+  resolveReadableCatalogFilms,
+} from './postHydration/viewerContext';
 import {
   buildClarityDocumentMap,
   buildCrosspostMap,
@@ -715,7 +719,10 @@ export class PostHydrationService {
   async canViewerReadPostId(
     postId: string,
     viewerId: string,
-    options?: Pick<HydrationOptions, 'oxyClient' | 'operatedAccountReader' | 'safetyRequester'>,
+    options?: Pick<
+      HydrationOptions,
+      'oxyClient' | 'operatedAccountReader' | 'safetyRequester' | 'catalogReader'
+    >,
     db: DatabaseOrTransaction = getDb(),
   ): Promise<boolean> {
     // Read fresh, through the caller's handle: this answer may authorize a write
@@ -728,6 +735,7 @@ export class PostHydrationService {
     const authorId = post.oxyUserId ?? '';
     if (!authorId && !post.federation) return false;
     const viewerContext = await buildViewerContext([post], viewerId, options, db);
+    await resolveReadableCatalogFilms([post], viewerContext, options, db);
     const authorship = normalizeAuthorship(post.authorship);
     const resourceGrant =
       viewerOwnsPost(authorId, authorship, viewerContext) || viewerIsRecipient(post, viewerContext);

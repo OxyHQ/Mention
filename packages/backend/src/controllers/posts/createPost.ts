@@ -40,7 +40,7 @@ import {
 import { warmClarityDocumentForText } from '../../utils/clarityDocumentWarm';
 import { trackBackgroundWork } from '../../runtime/backgroundWork';
 import { resolveVariant, validateAuthorVariants } from '../../services/posts/postVariants';
-import { validatePublicShareTarget } from '../../utils/postAccessControl';
+import { validateShareTarget } from '../../utils/postAccessControl';
 import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
 import { LaneAssignmentError } from '../../utils/laneAssignment';
 import { assertParentAcceptsReplies, ChannelReplyError } from '../../utils/channelReplyGate';
@@ -466,7 +466,7 @@ export const createPost = async (req: AuthRequest, res: Response) => {
 
     if (quoted_post_id) {
       const quotedPost = await loadPostRecord(String(quoted_post_id));
-      const quoteValidation = validatePublicShareTarget(quotedPost, { action: 'quote' });
+      const quoteValidation = await validateShareTarget(req, quotedPost, { action: 'quote' });
       if (!quoteValidation.ok) {
         return res.status(quoteValidation.status).json({ message: quoteValidation.message });
       }
@@ -474,7 +474,7 @@ export const createPost = async (req: AuthRequest, res: Response) => {
 
     if (repost_of) {
       const repostedPost = await loadPostRecord(String(repost_of));
-      const repostValidation = validatePublicShareTarget(repostedPost, { action: 'repost' });
+      const repostValidation = await validateShareTarget(req, repostedPost, { action: 'repost' });
       if (!repostValidation.ok) {
         return res.status(repostValidation.status).json({ message: repostValidation.message });
       }

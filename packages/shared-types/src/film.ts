@@ -4,11 +4,127 @@
  * A catalog film is a post of the official account (type `film`, visibility `catalog`) with a
  * film block: a platform title with Oxy as its editor and a rights record of its own, shown
  * only by Mention Watch at its one official page, `/watch/<slug>`, in the countries its rights
- * allow. It is never federated and never listed as a post.
+ * allow. It is never federated and never listed as a post, but once published it is a post like
+ * any other to act on: liked, reposted, quoted, replied to and saved through the post API.
  */
 
-export const FILM_KINDS = ['movie', 'short'] as const;
+import type { PostEngagementSummary } from './post';
+
+/** A feature, a short, or one episode of a series (`series` names it). */
+export const FILM_KINDS = ['movie', 'short', 'episode'] as const;
 export type FilmKind = (typeof FILM_KINDS)[number];
+
+/**
+ * A title's age rating is the minimum age it is rated for, in whole years, as a string (`0`: all
+ * ages; `8`, `13`, `15`, `18`…); none: not rated. Whether its page covers it until revealed is a
+ * separate fact, `sensitiveContent`.
+ */
+export const FILM_AGE_RATING_PATTERN = /^(0|[1-9][0-9]?)$/;
+
+/** The highest rating a Kids row lists. */
+export const KIDS_MAX_FILM_AGE = 8;
+/** The highest rating an under-13 reader is shown (Oxy's `under13` band), and a teen's. */
+export const UNDER13_MAX_FILM_AGE = 12;
+export const TEEN_MAX_FILM_AGE = 17;
+
+/** A rating as its minimum age in years, or null when it is absent or not one. */
+export function filmMinimumAge(rating: string | null | undefined): number | null {
+  return rating && FILM_AGE_RATING_PATTERN.test(rating) ? Number(rating) : null;
+}
+
+/**
+ * Whether a reader in Oxy age band `band` (oxy ADR 0067: `under13`, `teen`, `adult`) may be shown a
+ * title rated `rating`. A reader with no band (signed out, or no date of birth) is not treated as a
+ * minor: they see every title, one with graphic content behind its cover. A minor sees only titles
+ * rated for their age; a title with no rating is never shown to them.
+ */
+export function filmRatingAllowed(
+  rating: string | null | undefined,
+  band: string | null | undefined,
+): boolean {
+  if (band !== 'under13' && band !== 'teen') return true;
+  const age = filmMinimumAge(rating);
+  if (age === null) return false;
+  return age <= (band === 'under13' ? UNDER13_MAX_FILM_AGE : TEEN_MAX_FILM_AGE);
+}
+
+/**
+ * The catalog's sections, each a row of Watch's home and a page of its own: films (features and
+ * shorts that are not documentaries), documentaries, series (one card per series) and kids (titles
+ * rated for children, `KIDS_MAX_FILM_AGE` or under, any kind).
+ */
+export const WATCH_CATALOG_CATEGORIES = ['films', 'documentaries', 'series', 'kids'] as const;
+export type WatchCatalogCategory = (typeof WATCH_CATALOG_CATEGORIES)[number];
+
+/** The sections a title belongs to (`WATCH_CATALOG_CATEGORIES`). */
+export function filmCategories(film: {
+  kind: string;
+  genres: readonly string[];
+  ageRating?: string | null;
+}): WatchCatalogCategory[] {
+  const out: WatchCatalogCategory[] = [];
+  if (film.kind === 'episode') out.push('series');
+  else out.push(film.genres.includes('documentary') ? 'documentaries' : 'films');
+  const age = filmMinimumAge(film.ageRating);
+  if (age !== null && age <= KIDS_MAX_FILM_AGE) out.push('kids');
+  return out;
+}
+
+/**
+ * Watch's tabs, each its own page: All is `/watch`, the others `/watch/<slug>`
+ * ({@link WATCH_TAB_SLUGS}), with English slugs as every route of the app has.
+ */
+export const WATCH_TABS = ['all', 'films', 'documentaries', 'series', 'videos', 'clips'] as const;
+export type WatchTab = (typeof WATCH_TABS)[number];
+
+/** Each tab's one canonical address segment (`/watch/<slug>`); All is bare `/watch`. */
+export const WATCH_TAB_SLUGS: Readonly<Record<Exclude<WatchTab, 'all'>, string>> = {
+  films: 'films',
+  documentaries: 'documentaries',
+  series: 'series',
+  videos: 'videos',
+  clips: 'clips',
+};
+
+/**
+ * Localized aliases of a tab's address (Spanish: `/watch/peliculas`, `/watch/documentales`), each
+ * answered with a permanent redirect to the tab's canonical page.
+ */
+export const WATCH_TAB_ALIASES: Readonly<Record<string, Exclude<WatchTab, 'all'>>> = {
+  peliculas: 'films',
+  documentales: 'documentaries',
+};
+
+/**
+ * Segments under `/watch/` that are pages of Watch, never a title's slug: every tab, every alias
+ * and the sections kept for later pages. `isFilmSlug` refuses them and `post_films_slug_check`
+ * holds it in the database.
+ */
+export const RESERVED_WATCH_SLUGS = [
+  'films',
+  'documentaries',
+  'series',
+  'videos',
+  'clips',
+  'peliculas',
+  'documentales',
+  'kids',
+  'history',
+  'later',
+  'playlists',
+  'search',
+] as const;
+
+/** The tab a `/watch/<segment>` names: canonical (its own slug) or an alias to redirect. */
+export function watchTabOfSegment(
+  segment: string,
+): { tab: Exclude<WatchTab, 'all'>; canonical: boolean } | undefined {
+  for (const [tab, slug] of Object.entries(WATCH_TAB_SLUGS)) {
+    if (slug === segment) return { tab: tab as Exclude<WatchTab, 'all'>, canonical: true };
+  }
+  const alias = WATCH_TAB_ALIASES[segment];
+  return alias ? { tab: alias, canonical: false } : undefined;
+}
 
 /** `published` films are the catalog; a `draft` is the editor's alone. */
 export const FILM_CATALOG_STATUSES = ['draft', 'published'] as const;
@@ -62,10 +178,15 @@ export interface CatalogFilm {
   director: string;
   /** Genre slugs. */
   genres: string[];
-  /** The minimum age it is rated for, in years (`0`: all ages); none: not rated. */
+  /**
+   * The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); none: not rated,
+   * never shown to a minor (`filmRatingAllowed`).
+   */
   ageRating?: string;
   /** Graphic content: its page plays nothing until the reader reveals it. */
   sensitiveContent?: boolean;
+  /** The series an episode belongs to, with its season and number. */
+  series?: FilmSeriesRef;
   /** 2:3, a frame of the film. */
   poster?: FilmImage;
   /** 16:9, a frame of the film. */
@@ -105,6 +226,14 @@ export interface FilmSubtitle {
   translated?: boolean;
 }
 
+/** An episode's series: its id and title, and where the episode sits in it. */
+export interface FilmSeriesRef {
+  id: string;
+  title: string;
+  season?: number;
+  episode?: number;
+}
+
 /** A film's page (`GET /watch/films/:slug`). */
 export interface CatalogFilmDetail extends CatalogFilm {
   video: FilmVideo;
@@ -119,6 +248,11 @@ export interface CatalogFilmDetail extends CatalogFilm {
   rightsHolder: string;
   /** Its subtitle tracks, one per language. */
   subtitles: FilmSubtitle[];
+  /**
+   * Its post's counts (likes, reposts, replies, saves, quotes), exactly as `GET /posts/:id` draws
+   * them for any post: a count its owner hides is `null`. Absent when they could not be read.
+   */
+  engagement?: PostEngagementSummary;
 }
 
 /** What a row of the browse page groups: a kind of film or a genre. */
@@ -134,11 +268,22 @@ export interface FilmCatalogRow {
   films: CatalogFilm[];
 }
 
-/** `GET /watch/films`: the browse page, for the reader's country. */
+/** One section of the catalog (`WATCH_CATALOG_CATEGORIES`) and its titles; a series once, by its first episode. */
+export interface FilmCatalogSection {
+  category: WatchCatalogCategory;
+  films: CatalogFilm[];
+}
+
+/** `GET /watch/films`: the browse page, for the reader's country and age. */
 export interface FilmCatalogResponse {
   /** The hero: the first featured film the reader may watch. */
   featured?: CatalogFilm;
   rows: FilmCatalogRow[];
+  /**
+   * Every section that has a title for this reader, in `WATCH_CATALOG_CATEGORIES` order. Optional on
+   * the wire so an app newer than the server reads an older answer as having none.
+   */
+  sections?: FilmCatalogSection[];
 }
 
 /** `GET /watch/films/:slug` answered 451: the film exists, and the reader's country may not show it. */
@@ -151,8 +296,14 @@ export interface FilmBlockedResponse {
 /**
  * Whether a `/watch/<id>` address names a film rather than a post: a film's slug is lowercase
  * words joined by hyphens with at least one letter past `f` (`post_films_slug_check` holds it), so
- * it never reads as a post's id, whatever spelling Oxy's ids take.
+ * it never reads as a post's id, whatever spelling Oxy's ids take, and never one of Watch's own pages
+ * ({@link RESERVED_WATCH_SLUGS}).
  */
 export function isFilmSlug(value: string): boolean {
-  return value.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) && /[g-z]/.test(value);
+  return (
+    value.length <= 80 &&
+    /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) &&
+    /[g-z]/.test(value) &&
+    !(RESERVED_WATCH_SLUGS as readonly string[]).includes(value)
+  );
 }

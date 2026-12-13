@@ -78,7 +78,7 @@ import { toFederationPostPayload } from '../services/serviceRegistry';
 import { normalizeMediaItems } from '../utils/mediaInput';
 import { queryString } from '../utils/queryParams';
 import { buildAuthorship } from '../utils/postAuthorship';
-import { validatePublicShareTarget } from '../utils/postAccessControl';
+import { validateShareTarget } from '../utils/postAccessControl';
 import { postIsAuthoredByChannel } from '../utils/channelReplyGate';
 import { baselineContentClassifier } from '../services/moderation/BaselineContentClassifier';
 import { carriesOnlyText } from '../services/moderation/contentClassification/linkOnly';
@@ -768,7 +768,7 @@ class FeedController {
       }
 
       const originalPost = await loadPostRecord(originalPostId);
-      const shareValidation = validatePublicShareTarget(originalPost, { action: 'repost' });
+      const shareValidation = await validateShareTarget(req, originalPost, { action: 'repost' });
       if (!shareValidation.ok) {
         return res.status(shareValidation.status).json({ error: shareValidation.message });
       }

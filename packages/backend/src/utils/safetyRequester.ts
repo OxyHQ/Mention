@@ -14,7 +14,11 @@ export interface RequestSafetyContext {
     /** The person, when they operate `userId` rather than own it (ADR 0066). */
     requesterId?: string;
   };
-  headers?: { authorization?: string | readonly string[] };
+  headers?: {
+    authorization?: string | readonly string[];
+    /** The reader's country (`readerCountry`), for the catalog films a post read may name. */
+    'cf-ipcountry'?: string | readonly string[];
+  };
   mcp?: { activeUserId?: string; requesterAccountId?: string };
   capability?: {
     ticket?: string;

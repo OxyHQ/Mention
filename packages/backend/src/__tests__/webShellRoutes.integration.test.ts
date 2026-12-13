@@ -589,7 +589,10 @@ describe('webShell routes (integration)', () => {
       expect(res.text).toContain('name="robots" content="index,follow"');
       expect(res.text).toContain('property="og:type" content="video.other"');
       expect(res.text).toContain('property="og:video" content="https://cloud.oxy.so/v1"');
-      expect(res.text).toContain('property="og:image" content="https://cloud.oxy.so/v1-poster"');
+      // The share image drawn from the poster (`shareImage.ts`).
+      expect(res.text).toContain(
+        `property="og:image" content="https://mention.earth/watch/${postId}/share.jpg"`,
+      );
       expect(res.text).toContain('name="twitter:card" content="player"');
       expect(res.text).toContain(
         `name="twitter:player" content="https://mention.earth/embed/${postId}"`,

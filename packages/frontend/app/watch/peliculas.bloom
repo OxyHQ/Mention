@@ -1,0 +1,7 @@
+import Core
+
+/// `/watch/peliculas`, Films' Spanish address: the backend answers it with a permanent redirect (`WATCH_TAB_ALIASES`); inside the app it
+/// takes the reader to `/watch/films` in its place.
+struct WatchPeliculas: View {
+  var body: some View { Redirect(to: "/watch/films") }
+}

@@ -86,17 +86,37 @@ import {
   videoOembed,
   videoPagePath,
 } from '../services/webshell/videoPage';
-import { isFilmSlug } from '@mention/shared-types/film';
+import {
+  isFilmSlug,
+  WATCH_TAB_SLUGS,
+  type WatchCatalogCategory,
+  type WatchTab,
+  watchTabOfSegment,
+} from '@mention/shared-types/film';
 import { mapFilmPageOg } from '../services/webshell/filmPage';
+import { filmEngagement } from '../services/watch/filmEngagement';
 import { isCatalogPost } from '../services/watch/catalogPost';
 import {
+  buildCatalog,
   filmAllowedIn,
   filmPageUrl,
   filmSubtitle,
+  publishedCatalog,
   publishedFilmSlugOfPost,
   publishedFilm,
+  toCatalogFilm,
   toCatalogFilmDetail,
 } from '../services/watch/filmCatalog';
+import {
+  mapWatchTabOg,
+  type WatchListEntry,
+  watchTabContent,
+} from '../services/webshell/watchPages';
+import {
+  filmShareArtwork,
+  renderShareImage,
+  type ShareImageSource,
+} from '../services/webshell/shareImage';
 import { readerCountry } from '../utils/readerCountry';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
@@ -196,6 +216,7 @@ import {
   sitemapIndex,
   sitemapShard,
   staticSitemap,
+  readWatchPageLists,
   topSitemapHashtags,
   videoSitemap,
 } from '../services/webshell/seoSitemap';
@@ -1896,20 +1917,29 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
     const detail = entry ? toCatalogFilmDetail(entry) : null;
     // No film there: the address is answered as any `/watch/<id>` naming no video.
     if (!entry || !detail) return false;
-    const allowed = filmAllowedIn(
-      entry.film.allowedCountries,
-      readerCountry(req.headers['cf-ipcountry']),
-    );
+    const country = readerCountry(req.headers['cf-ipcountry']);
+    const allowed = filmAllowedIn(entry.film.allowedCountries, country);
     const worldwide = entry.film.allowedCountries === null;
+    // The counts a signed-out reader is shown: the page is the same for everyone it is cached for.
+    const engagement = allowed
+      ? await filmEngagement(entry.post, {
+          safetyRequester: { accessToken: null },
+          catalogReader: { country },
+        })
+      : undefined;
     await serveShell(
       res,
-      mapFilmPageOg(detail, { allowed, uploadDate: entry.post.createdAt?.toISOString() }),
+      mapFilmPageOg(detail, {
+        allowed,
+        uploadDate: entry.post.createdAt?.toISOString(),
+        engagement,
+      }),
       200,
       undefined,
       worldwide ? ENTITY_PREVIEW_CACHE : 'private, no-store',
       // Where it may be shown, its words for crawlers and readers without JavaScript: the credit line
-      // its license asks for, and the rest in a collapsed "About" (`filmContent`).
-      allowed ? filmFrame(detail) : null,
+      // its license asks for, its post's counts, and the rest in a collapsed "About" (`filmContent`).
+      allowed ? filmFrame({ ...detail, engagement }) : null,
     );
     return true;
   } catch (error) {
@@ -1931,6 +1961,101 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
   }
 }
 
+/**
+ * What a Watch page lists, for every reader alike (no country, no age: the page caches as one):
+ * the worldwide catalog's titles of its section, or the newest videos or clips of the last sitemap
+ * build (`readWatchPageLists`), never a request-time read of posts. All lists the catalog first.
+ */
+async function watchTabEntries(tab: WatchTab): Promise<WatchListEntry[]> {
+  const catalog = buildCatalog(await publishedCatalog(), { country: null }, 'en');
+  const titles = (category?: WatchCatalogCategory): WatchListEntry[] => {
+    const films = category
+      ? ((catalog.sections ?? []).find((section) => section.category === category)?.films ?? [])
+      : [
+          ...(catalog.featured ? [catalog.featured] : []),
+          ...(catalog.sections ?? []).flatMap((section) => section.films),
+        ];
+    const seen = new Set<string>();
+    return films.flatMap((film) => {
+      if (seen.has(film.slug)) return [];
+      seen.add(film.slug);
+      const image = film.cardLandscape?.url ?? film.backdrop?.url ?? film.poster?.url;
+      return [
+        { url: film.url, name: film.series?.title ?? film.title, ...(image ? { image } : {}) },
+      ];
+    });
+  };
+  if (tab === 'films' || tab === 'documentaries' || tab === 'series') return titles(tab);
+  const lists = await readWatchPageLists();
+  if (tab === 'videos') return lists.videos;
+  if (tab === 'clips') return lists.clips;
+  return [...titles(), ...lists.videos.slice(0, 10), ...lists.clips.slice(0, 10)];
+}
+
+/** A Watch page: its head, and its plain first frame for crawlers and readers without JavaScript. */
+async function serveWatchTab(req: Request, res: Response, tab: WatchTab): Promise<void> {
+  try {
+    if (!wantsDocumentParts(req) && !(await getShell())) {
+      res.status(502).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      res.type('text/plain').send('Application temporarily unavailable');
+      return;
+    }
+    const entries = await watchTabEntries(tab);
+    const content = watchTabContent(tab, entries);
+    await serveShell(res, mapWatchTabOg(tab, entries), 200, undefined, HOMEPAGE_CACHE, {
+      html: renderPrerenderPage(content, { landing: true }),
+      noscript: content,
+    });
+  } catch (error) {
+    logger.warn('[webShell] Watch page failed', { path: req.path, ...describeShellFailure(error) });
+    res.setHeader('Retry-After', '60');
+    await serveShell(
+      res,
+      noindexPage(
+        `${config.web.origin}${req.path}`,
+        'Mention is temporarily unavailable',
+        'Please try again shortly.',
+      ),
+      503,
+    );
+  }
+}
+
+// Mention Watch (`/watch`) and its tabs (`/watch/films`…, `watchPages.ts`), ahead of `/watch/<id>`:
+// a tab's slug is reserved, never a title's (`RESERVED_WATCH_SLUGS`). A localized alias
+// (`/watch/peliculas`) is sent once, permanently, to its tab's one page, its query kept.
+router.get('/watch', webShellRateLimiter, async (req: Request, res: Response, next) => {
+  if (!isApexHost(req)) {
+    next();
+    return;
+  }
+  warmShell(req);
+  await serveWatchTab(req, res, 'all');
+});
+
+router.get(
+  namedRoutePattern(/^\/watch\/([a-z]+)$/, '/watch/:tab'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    const named = watchTabOfSegment(req.params[0] ?? '');
+    if (!isApexHost(req) || !named) {
+      next();
+      return;
+    }
+    if (!named.canonical) {
+      const query = req.originalUrl.indexOf('?');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.redirect(
+        301,
+        `/watch/${WATCH_TAB_SLUGS[named.tab]}${query >= 0 ? req.originalUrl.slice(query) : ''}`,
+      );
+      return;
+    }
+    warmShell(req);
+    await serveWatchTab(req, res, named.tab);
+  },
+);
+
 /** A video page with nothing of a video to show: `noindex`, no canonical, the brand card. */
 function plainVideoPage(path: string, description: string, robots: OgData['robots']): OgData {
   return {
@@ -1942,6 +2067,88 @@ function plainVideoPage(path: string, description: string, robots: OgData['robot
     omitCanonical: true,
   };
 }
+
+/**
+ * A share image the edge keeps: the same for every reader (a worldwide title, a public post's
+ * video), redrawn at most daily by a browser and weekly by Cloudflare.
+ */
+const SHARE_IMAGE_PUBLIC_CACHE = 'public, max-age=86400, s-maxage=604800';
+/** A title shown only in some countries: the reader's own, never kept by the edge for another country. */
+const SHARE_IMAGE_PRIVATE_CACHE = 'private, max-age=3600';
+
+/** What a share image is drawn from, and how it may be cached; null when there is none to show. */
+async function shareImageSource(
+  kind: 'watch' | 'clips',
+  id: string,
+  req: Request,
+): Promise<{ key: string; source: ShareImageSource; cache: string } | null> {
+  if (kind === 'watch' && isFilmSlug(id)) {
+    const entry = await publishedFilm(id);
+    if (entry) {
+      const film = toCatalogFilm(entry);
+      const artworkUrl = filmShareArtwork(film);
+      // An adults-only title's artwork is never drawn where anyone may see it.
+      if (film.sensitiveContent || !artworkUrl) return null;
+      const countries = entry.film.allowedCountries;
+      if (!filmAllowedIn(countries, readerCountry(req.headers['cf-ipcountry']))) return null;
+      const logoUrl = film.titleLogo?.url;
+      return {
+        key: `film:${film.slug}:${artworkUrl}:${logoUrl ?? ''}`,
+        source: { artworkUrl, ...(logoUrl ? { logoUrl } : {}) },
+        cache: countries === null ? SHARE_IMAGE_PUBLIC_CACHE : SHARE_IMAGE_PRIVATE_CACHE,
+      };
+    }
+  }
+  // A post's video: shown exactly when its pages may show it.
+  const video = await resolveVideoPost(id, req);
+  if (video.status !== 'ok' || !video.facts) return null;
+  return {
+    key: `post:${video.facts.postId}:${video.facts.poster}`,
+    source: { artworkUrl: video.facts.poster },
+    cache: SHARE_IMAGE_PUBLIC_CACHE,
+  };
+}
+
+// Share images: `/watch/<slug>/share.jpg` (a catalog title), `/watch/<id>/share.jpg` and
+// `/clips/<id>/share.jpg` (a post's video), the 1200x630 `og:image` of their pages, drawn from the
+// artwork (`services/webshell/shareImage.ts`). Nothing that may not be shown is drawn: 404.
+router.get(
+  namedRoutePattern(/^\/(watch|clips)\/([^/]+)\/share\.jpg$/, '/:kind/:id/share.jpg'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    res.setHeader('X-Robots-Tag', 'noindex');
+    try {
+      const found = await shareImageSource(req.params[0] as 'watch' | 'clips', req.params[1], req);
+      if (!found) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      const image = await renderShareImage(found.key, found.source);
+      if (!image.ok) {
+        logger.warn('[webShell] Share image not drawn', { path: req.path, reason: image.reason });
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Retry-After', '60');
+        res.status(503).type('text/plain').send('Temporarily unavailable');
+        return;
+      }
+      res.setHeader('Cache-Control', found.cache);
+      res.status(200).type('image/jpeg').send(image.jpeg);
+    } catch (error) {
+      logger.warn('[webShell] Share image failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Retry-After', '60');
+      res.status(503).type('text/plain').send('Temporarily unavailable');
+    }
+  },
+);
 
 // Watch and Clips: `/watch/<id>` and `/clips/<id>` play a post's video in the
 // app. A video's canonical page is `/clips/<id>` when it is tall and
@@ -1964,6 +2171,14 @@ for (const kind of ['watch', 'clips'] as const) {
       if (kind === 'watch' && isFilmSlug(id) && (await serveFilmPage(req, res, id))) return;
       try {
         const video = await resolveVideoPost(id, req);
+        // A published catalog film's post plays at its film page only (`/watch/<slug>`), as its
+        // post's page sends there: a link naming its post id (a share of a repost of it) follows.
+        const filmSlug = video.status === 'unavailable' ? await publishedFilmSlugOfPost(id) : null;
+        if (filmSlug) {
+          res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+          res.redirect(301, filmPageUrl(filmSlug));
+          return;
+        }
         const page =
           video.status === 'ok' && video.facts
             ? mapVideoPageOg(video.facts, kind, { indexed: video.indexed })

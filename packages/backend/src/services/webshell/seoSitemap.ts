@@ -107,7 +107,17 @@ const TOP_HASHTAG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const STATIC_SITEMAP_PATH = '/sitemaps/static.xml';
 /** Mention's own videos, one child sitemap (Google reads 50,000 videos in one). */
 export const VIDEO_SITEMAP_PATH = '/sitemaps/videos.xml';
-const STATIC_PAGES = ['/', '/explore'] as const;
+const STATIC_PAGES = [
+  '/',
+  '/explore',
+  // Mention Watch and its tabs (`watchPages.ts`), each its own indexed page.
+  '/watch',
+  '/watch/films',
+  '/watch/documentaries',
+  '/watch/series',
+  '/watch/videos',
+  '/watch/clips',
+] as const;
 /** Google reads at most 1,000 images per URL; a post has a handful. */
 const SITEMAP_IMAGES_PER_URL = 20;
 const OXY_BULK_BATCH_SIZE = 100;
@@ -124,7 +134,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, remote pages included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 9;
+export const SITEMAP_POLICY = 10;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -533,6 +543,46 @@ export function renderVideoUrlSet(videos: readonly SitemapVideo[]): string {
 }
 
 const VIDEO_SITEMAP_KEY = `${SITEMAP_CACHE_PREFIX}videos`;
+const WATCH_LISTS_KEY = `${SITEMAP_CACHE_PREFIX}watch-lists`;
+
+/** One video a Watch page lists: its page, its words and its picture. */
+export interface WatchPageVideo {
+  url: string;
+  name: string;
+  image: string;
+}
+
+/** What Watch's Videos and Clips pages list: the newest of the video sitemap's wide videos and clips. */
+export interface WatchPageLists {
+  videos: WatchPageVideo[];
+  clips: WatchPageVideo[];
+}
+
+/** How many videos each list keeps. */
+const WATCH_LIST_LENGTH = 30;
+
+/**
+ * The newest wide videos and clips of the videos the sitemap lists (`videos` in id order, so
+ * time order): the same vetting (listable authors, indexable, never adult), read again by no page.
+ */
+export function watchPageListsOf(videos: readonly SitemapVideo[]): WatchPageLists {
+  const newest = [...videos].reverse();
+  const pick = (segment: string): WatchPageVideo[] =>
+    newest
+      .filter((video) => new URL(video.loc).pathname.startsWith(`/${segment}/`))
+      .slice(0, WATCH_LIST_LENGTH)
+      .map((video) => ({ url: video.loc, name: video.title, image: video.thumbnail }));
+  return { videos: pick('watch'), clips: pick('clips') };
+}
+
+async function writeWatchPageLists(videos: readonly SitemapVideo[]): Promise<void> {
+  await sitemapCache.set(WATCH_LISTS_KEY, watchPageListsOf(videos));
+}
+
+/** Watch's lists from the last sitemap build; empty before one. Never a request-time read of posts. */
+export async function readWatchPageLists(): Promise<WatchPageLists> {
+  return (await sitemapCache.get<WatchPageLists>(WATCH_LISTS_KEY)) ?? { videos: [], clips: [] };
+}
 
 /**
  * The video sitemap, from the cache. `absent` when the last build listed no
@@ -552,7 +602,7 @@ export async function videoSitemap(): Promise<SitemapShardLookup> {
 }
 
 /**
- * The child sitemap of the pages that exist whatever the posts hold: home, explore, and each catalog
+ * The child sitemap of the pages that exist whatever the posts hold: home, explore, Watch and its tabs, and each catalog
  * film's page (`/watch/<slug>`) that is published and shown everywhere (the file is the same for
  * every country; a film limited to some is in the video sitemap with its countries).
  */
@@ -948,6 +998,8 @@ async function buildPostSitemaps(
       if (video) videos.push(video);
     }
   }
+  // The newest wide videos and clips, as Watch's Videos and Clips pages list them.
+  await writeWatchPageLists(videos);
   // Mention Watch's catalog films (docs/film-catalog.md), each at its one page, newest last so
   // the cap never drops them.
   videos.push(...(await catalogSitemapVideos()));

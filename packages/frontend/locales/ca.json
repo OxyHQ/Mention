@@ -3012,6 +3012,10 @@
     "trendGraph": {
       "title": "Relacions entre tendències - Mention",
       "description": "Com es relacionen entre si els termes que hi ha darrere de les tendències de Mention."
+    },
+    "watch": {
+      "title": "Mention Watch: pel·lícules, sèries, vídeos i clips",
+      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -4865,6 +4869,32 @@
       "credit": "Crèdits",
       "subtitles": "Subtítols",
       "ageRating": "Classificació per edats: {{rating}}+"
+    },
+    "title": "Watch",
+    "tabs": {
+      "all": "Tot",
+      "films": "Pel·lícules",
+      "documentaries": "Documentals",
+      "series": "Sèries",
+      "videos": "Vídeos",
+      "clips": "Clips"
+    },
+    "sections": {
+      "kids": "Infantil"
+    },
+    "seeAll": "Mostra-ho tot",
+    "empty": "Encara no hi ha res per veure aquí",
+    "share": {
+      "post": "Publica a Mention",
+      "image": "Imatge per compartir"
+    },
+    "intro": {
+      "all": "Mira gratis pel·lícules, documentals i sèries amb llicència per a Mention, i els vídeos i clips que publica la gent, tot des dels servidors de Mention.",
+      "films": "Pel·lícules gratis a Mention: llargmetratges i curts amb llicència per al catàleg, emesos des dels servidors de Mention.",
+      "documentaries": "Documentals gratis a Mention, amb llicència per al catàleg i emesos des dels servidors de Mention.",
+      "series": "Sèries a Mention, episodi a episodi, amb llicència per al catàleg i emeses des dels servidors de Mention.",
+      "videos": "Els últims vídeos que publica la gent a Mention: mira'ls, segueix els canals que t'agradin i uneix-te a la conversa.",
+      "clips": "Clips verticals curts publicats a Mention, un rere l'altre: llisca al següent."
     }
   },
   "colorPreset": {

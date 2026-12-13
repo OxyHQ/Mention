@@ -4,6 +4,7 @@
  * docs/api.mdx "Watch history" and "Playlists".
  */
 
+import type { CatalogFilm } from './film';
 import type { HydratedPost } from './post';
 
 /** Who can open a playlist: anyone and listed on the profile, anyone with the link, the owner. */
@@ -51,6 +52,8 @@ export interface WatchHistoryEntry {
   updatedAt: string;
   /** The post as this reader may see it; absent when it is no longer readable. */
   post?: HydratedPost;
+  /** A catalog film's or episode's card, when the entry is one the reader may still watch (never with `post`). */
+  film?: CatalogFilm;
 }
 
 export interface WatchHistoryPage {

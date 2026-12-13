@@ -9,10 +9,11 @@
  * `noindex` and names no canonical and no file, as every page that may not be indexed.
  */
 
-import type { CatalogFilmDetail } from '@mention/shared-types';
+import type { CatalogFilmDetail, PostEngagementSummary } from '@mention/shared-types';
 import { config } from '../../config';
+import { filmShareArtwork, shareImageOg } from './shareImage';
 import { isoDuration } from './videoPage';
-import { cutAtWord, type OgData } from './webShellRenderer';
+import { cutAtWord, interactionCounter, type OgData } from './webShellRenderer';
 
 const DESCRIPTION_LENGTH = 200;
 
@@ -27,11 +28,12 @@ function pageTitle(film: Pick<CatalogFilmDetail, 'title' | 'year'>): string {
  * The head of a film's page.
  *
  * `allowed`: whether the reader's country may show the film. Not allowed, the page is
- * `noindex,follow` and states only the film's title.
+ * `noindex,follow` and states only the film's title. `engagement`: its post's counts, stated as
+ * the `Movie`'s `interactionStatistic`.
  */
 export function mapFilmPageOg(
   film: CatalogFilmDetail,
-  options: { allowed: boolean; uploadDate?: string },
+  options: { allowed: boolean; uploadDate?: string; engagement?: PostEngagementSummary },
 ): OgData {
   if (!options.allowed) {
     return {
@@ -51,6 +53,12 @@ export function mapFilmPageOg(
     (url): url is string => Boolean(url),
   );
   const director = { '@type': 'Person', name: film.director };
+  // The film's post's counts, as a post page states them; a count its owner hides stays unsaid.
+  const interactionStatistic = [
+    ...interactionCounter('LikeAction', options.engagement?.likes),
+    ...interactionCounter('ShareAction', options.engagement?.reposts),
+    ...interactionCounter('CommentAction', options.engagement?.replies),
+  ];
   const video = {
     '@type': 'VideoObject',
     '@id': `${film.url}#video`,
@@ -67,7 +75,15 @@ export function mapFilmPageOg(
   return {
     title: pageTitle(film),
     description,
-    ...(image ? { image } : {}),
+    // The drawn share image (`/watch/<slug>/share.jpg`). A title with graphic content never has its
+    // artwork in its card (it unfurls with the brand image), as its page shows none before its cover.
+    ...(film.sensitiveContent
+      ? {}
+      : filmShareArtwork(film)
+        ? shareImageOg(film.url)
+        : image
+          ? { image }
+          : {}),
     url: film.url,
     type: 'video.movie',
     robots: 'index,follow',
@@ -96,6 +112,7 @@ export function mapFilmPageOg(
           license: film.license.url,
           creditText: film.attribution,
           video: { '@id': `${film.url}#video` },
+          ...(interactionStatistic.length ? { interactionStatistic } : {}),
         },
         video,
       ],

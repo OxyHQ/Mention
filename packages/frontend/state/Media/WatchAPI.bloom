@@ -70,7 +70,8 @@ public func watchHistoryPauseRequest(_ paused: Bool) -> WatchRequest {
   )
 }
 
-/// One video of the history: where the reader stopped in it, and the post when they may still read it.
+/// One video of the history: where the reader stopped in it, and the post when they may still read it, or the catalog title's card
+/// when it is a film or an episode they may still watch.
 public struct WatchHistoryItem: Identifiable, Equatable {
   public let id: String
   public let mediaIndex: Int
@@ -78,6 +79,7 @@ public struct WatchHistoryItem: Identifiable, Equatable {
   public var duration: Double? = none
   public let updatedAt: String
   public var post: HydratedPost? = none
+  public var film: CatalogFilm? = none
 
   public static func == (a: Self, b: Self) -> Bool {
     a.id == b.id && a.position == b.position && a.mediaIndex == b.mediaIndex && a.updatedAt == b.updatedAt
@@ -96,7 +98,13 @@ func watchPost(_ value: JSONValue?) -> HydratedPost? {
   return try? HydratedPost.decode(item, "HydratedPost")
 }
 
-/// `GET /watch/history`'s answer, each entry's post decoded on its own.
+/// A catalog title of a page, decoded on its own: none when absent or when the types do not read it.
+func watchFilm(_ value: JSONValue?) -> CatalogFilm? {
+  guard let item = value, item.object != none else { return none }
+  return try? CatalogFilm.decode(item, "CatalogFilm")
+}
+
+/// `GET /watch/history`'s answer, each entry's post (or film) decoded on its own.
 public func watchHistoryList(from body: JSONValue) -> WatchHistoryList {
   var page = WatchHistoryList()
   for entry in body.object?["items"]?.array ?? [] {
@@ -109,6 +117,7 @@ public func watchHistoryList(from body: JSONValue) -> WatchHistoryList {
         duration: fields["duration"]?.number,
         updatedAt: fields["updatedAt"]?.string ?? "",
         post: watchPost(fields["post"]),
+        film: watchFilm(fields["film"]),
       ),
     )
   }

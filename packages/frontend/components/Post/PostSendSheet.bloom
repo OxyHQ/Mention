@@ -22,8 +22,17 @@ import Stories
   mentionAlloPeople(language: language)
 }
 
-/// The actions under the grid for `post`: Add to your story (where stories are made, for a public post), Copy link and Share. Each
-/// closes the sheet first; `close` is the host's.
+/// The address a post is shared as: its video's page when it has one (`/clips/<id>`, `/watch/<id>`, which unfurl with the video's share
+/// image), else its permalink.
+public func postShareAddress(_ post: HydratedPost) -> String {
+  let shown = postViewPost(post)
+  let media = shown.content.media ?? shown.attachments.media ?? []
+  if let video = media.first(where: { $0.type == .video }), let path = postVideoAddress(post, video.id) { return "\(mentionWebBase)\(path)" }
+  return postPermalink(shown.id)
+}
+
+/// The actions under the grid for `post`: Add to your story (where stories are made, for a public post), Post to Mention (the composer
+/// with the post's link in it, Mention's link intent), Copy link and Share. Each closes the sheet first; `close` is the host's.
 @MainActor public func postSendActions(_ post: HydratedPost, close: () -> Void) -> [AlloShareAction] {
   let shown = postViewPost(post)
   var actions: [AlloShareAction] = []
@@ -35,6 +44,12 @@ import Stories
       }),
     )
   }
+  actions.append(
+    AlloShareAction(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox, onPress: {
+      close()
+      push(href: "/compose?url=\(percentEncoded(postShareAddress(post)))")
+    }),
+  )
   actions.append(
     AlloShareAction(id: "copy", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .linkM, onPress: {
       close()

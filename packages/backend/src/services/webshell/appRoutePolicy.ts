@@ -87,16 +87,17 @@ export const CHANNEL_OPERATOR_PAGES: ReadonlySet<string> = new Set([
 
 /**
  * The paths whose page the web shell renders with its own content and indexing
- * policy: a first segment, and how many segments the path has. `/watch/<id>`
- * is one: the shell answers it as the post's video page (`videoPage.ts`), with
- * its own canonical and verdict, so no `X-Robots-Tag` may contradict that. Bare
- * `/watch` is not.
+ * policy: a first segment, and the segment counts it does so at. `/watch/<id>`
+ * is one: the shell answers it as the post's video page (`videoPage.ts`), a
+ * film's page (`filmPage.ts`) or a Watch tab (`watchPages.ts`), each with its
+ * own canonical and verdict, so no `X-Robots-Tag` may contradict that; bare
+ * `/watch`, Watch's home, is one too.
  */
-const INDEXED_PATHS: ReadonlyMap<string, number> = new Map([
-  ['explore', 1],
-  ['p', 2],
-  ['hashtag', 2],
-  ['watch', 2],
+const INDEXED_PATHS: ReadonlyMap<string, readonly number[]> = new Map([
+  ['explore', [1]],
+  ['p', [2]],
+  ['hashtag', [2]],
+  ['watch', [1, 2]],
 ]);
 
 export interface AppRoutePolicy {
@@ -125,5 +126,5 @@ export function appRoutePolicy(path: string): AppRoutePolicy {
     return { status: 404, noindex: true };
   }
 
-  return { status: 200, noindex: INDEXED_PATHS.get(first) !== segments.length };
+  return { status: 200, noindex: !INDEXED_PATHS.get(first)?.includes(segments.length) };
 }

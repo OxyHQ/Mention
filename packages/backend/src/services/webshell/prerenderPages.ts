@@ -1,9 +1,11 @@
 /**
- * The content of the plain first frames: home, explore, a hashtag, and an account
- * (a channel, or a profile whose design the server does not reproduce). Pure: the
- * route hands each what it read.
+ * The content of the plain first frames: home, explore, a hashtag, an account
+ * (a channel, or a profile whose design the server does not reproduce) and a
+ * catalog film. Pure: the route hands each what it read.
  */
+import type { PostEngagementSummary } from '@mention/shared-types';
 import {
+  countLabel,
   type PrerenderListPost,
   hashtagLinks,
   originLink,
@@ -79,7 +81,8 @@ export function accountContent(page: {
  * A catalog film's page as its first frame and `<noscript>` say it: its title, the one credit line its
  * license asks for (who holds its rights, and the license linked), its synopsis, and the rest in a
  * collapsed "About": year, length, age rating, the full credit, the subtitle languages with each
- * source's credit, and the original file.
+ * source's credit, and the original file. Its post's counts follow the synopsis, in the post page's
+ * words; a count its owner hides, or one that could not be read, is left out.
  */
 export function filmContent(film: {
   title: string;
@@ -92,7 +95,17 @@ export function filmContent(film: {
   sourceUrl: string;
   ageRating?: string;
   subtitles: readonly { label: string; credit: string; creditUrl: string }[];
+  engagement?: PostEngagementSummary;
 }): string {
+  const shown = (value: number | null | undefined) =>
+    typeof value === 'number' && value >= 0 ? value : undefined;
+  const counts = [
+    countLabel(shown(film.engagement?.likes), 'like', 'likes'),
+    countLabel(shown(film.engagement?.replies), 'reply', 'replies'),
+    countLabel(shown(film.engagement?.reposts), 'repost', 'reposts'),
+    countLabel(shown(film.engagement?.quotes), 'quote', 'quotes'),
+    countLabel(shown(film.engagement?.saves), 'save', 'saves'),
+  ].join('');
   const link = (href: string, label: string, rel?: string) =>
     `<a href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''}>${escapeHtml(label)}</a>`;
   const hours = Math.floor(film.runtimeMinutes / 60);
@@ -109,6 +122,7 @@ export function filmContent(film: {
     `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
     `<p>${escapeHtml(film.synopsis)}</p>` +
+    (counts ? `<p class="mp-counts">${counts}</p>` : '') +
     '<details><summary>About</summary><dl>' +
     `<dt>Year</dt><dd>${film.year}</dd><dt>Length</dt><dd>${length}</dd>` +
     (film.ageRating ? `<dt>Age rating</dt><dd>${escapeHtml(film.ageRating)}+</dd>` : '') +

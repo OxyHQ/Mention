@@ -8,7 +8,7 @@
  * Read for the Plus checkout's billing country (a suggestion: the payer can choose another) and for
  * the film catalog's geo-blocking (`services/watch/filmCatalog.ts`).
  */
-export function readerCountry(header: string | string[] | undefined): string | null {
+export function readerCountry(header: string | readonly string[] | undefined): string | null {
   const value = (Array.isArray(header) ? header[0] : header)?.trim().toUpperCase();
   if (!value || !/^[A-Z]{2}$/.test(value) || value === 'XX' || value === 'T1') return null;
   return value;

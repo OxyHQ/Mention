@@ -506,7 +506,7 @@ export function breadcrumbList(crumbs: readonly Crumb[]): Record<string, unknown
 }
 
 /** The site's root, the first crumb of every trail. */
-function homeCrumb(): Crumb {
+export function homeCrumb(): Crumb {
   return { name: config.deployment?.branding.name ?? 'Mention', url: `${WEB_ORIGIN}/` };
 }
 

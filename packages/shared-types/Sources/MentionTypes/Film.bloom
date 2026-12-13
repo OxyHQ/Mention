@@ -1,11 +1,24 @@
 // Generated from `src/film.ts` by scripts/generateBloomTypes.mjs: do not edit.
 
-/// `GET /watch/films`: the browse page, for the reader's country.
+/// `GET /watch/films`: the browse page, for the reader's country and age.
 public struct FilmCatalogResponse: Codable {
   /// The hero: the first featured film the reader may watch.
     public var featured: CatalogFilm? = none
     public var rows: [FilmCatalogRow]
+  /// Every section that has a title for this reader, in `WATCH_CATALOG_CATEGORIES` order. Optional on
+  /// the wire so an app newer than the server reads an older answer as having none.
+    public var sections: [FilmCatalogSection]? = none
 }
+
+/// Segments under `/watch/` that are pages of Watch, never a title's slug: every tab, every alias
+/// and the sections kept for later pages. `isFilmSlug` refuses them and `post_films_slug_check`
+/// holds it in the database.
+public let RESERVED_WATCH_SLUGS: [String] = ["films", "documentaries", "series", "videos", "clips", "peliculas", "documentales", "kids", "history", "later", "playlists", "search"]
+
+/// The catalog's sections, each a row of Watch's home and a page of its own: films (features and
+/// shorts that are not documentaries), documentaries, series (one card per series) and kids (titles
+/// rated for children, `KIDS_MAX_FILM_AGE` or under, any kind).
+public let WATCH_CATALOG_CATEGORIES: [String] = ["films", "documentaries", "series", "kids"]
 
 /// A film's page (`GET /watch/films/:slug`).
 public struct CatalogFilmDetail: Codable {
@@ -21,6 +34,9 @@ public struct CatalogFilmDetail: Codable {
     public var rightsHolder: String
   /// Its subtitle tracks, one per language.
     public var subtitles: [FilmSubtitle]
+  /// Its post's counts (likes, reposts, replies, saves, quotes), exactly as `GET /posts/:id` draws
+  /// them for any post: a count its owner hides is `null`. Absent when they could not be read.
+    public var engagement: PostEngagementSummary? = none
   /// The film's post.
     public var id: String
     public var slug: String
@@ -33,10 +49,13 @@ public struct CatalogFilmDetail: Codable {
     public var director: String
   /// Genre slugs.
     public var genres: [String]
-  /// The minimum age it is rated for, in years (`0`: all ages); none: not rated.
+  /// The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); none: not rated,
+  /// never shown to a minor (`filmRatingAllowed`).
     public var ageRating: String? = none
   /// Graphic content: its page plays nothing until the reader reveals it.
     public var sensitiveContent: Bool? = none
+  /// The series an episode belongs to, with its season and number.
+    public var series: FilmSeriesRef? = none
   /// 2:3, a frame of the film.
     public var poster: FilmImage? = none
   /// 16:9, a frame of the film.
@@ -105,10 +124,13 @@ public struct CatalogFilm: Codable {
     public var director: String
   /// Genre slugs.
     public var genres: [String]
-  /// The minimum age it is rated for, in years (`0`: all ages); none: not rated.
+  /// The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); none: not rated,
+  /// never shown to a minor (`filmRatingAllowed`).
     public var ageRating: String? = none
   /// Graphic content: its page plays nothing until the reader reveals it.
     public var sensitiveContent: Bool? = none
+  /// The series an episode belongs to, with its season and number.
+    public var series: FilmSeriesRef? = none
   /// 2:3, a frame of the film.
     public var poster: FilmImage? = none
   /// 16:9, a frame of the film.
@@ -138,6 +160,12 @@ public struct FilmCatalogRow: Codable {
     public var films: [CatalogFilm]
 }
 
+/// One section of the catalog (`WATCH_CATALOG_CATEGORIES`) and its titles; a series once, by its first episode.
+public struct FilmCatalogSection: Codable {
+    public var category: WatchCatalogCategory
+    public var films: [CatalogFilm]
+}
+
 /// A playable file of the film: its adaptive stream when Oxy has one, and the file itself.
 public struct FilmVideo: Codable {
   /// The progressive file (what plays when there is no stream yet).
@@ -160,7 +188,16 @@ public struct FilmLocalizedText: Codable {
 @unknownCase(other) public enum FilmKind: String, Codable, CaseIterable {
   case short
   case movie
+  case episode
   case other
+}
+
+/// An episode's series: its id and title, and where the episode sits in it.
+public struct FilmSeriesRef: Codable, Identifiable {
+    public var id: String
+    public var title: String
+    public var season: Double? = none
+    public var episode: Double? = none
 }
 
 /// An image of the film, at the sizes the catalog draws it.
@@ -183,6 +220,14 @@ public struct FilmImage: Codable {
 @unknownCase(other) public enum FilmRowKind: String, Codable, CaseIterable {
   case kind
   case genre
+  case other
+}
+
+@unknownCase(other) public enum WatchCatalogCategory: String, Codable, CaseIterable {
+  case films
+  case documentaries
+  case series
+  case kids
   case other
 }
 

@@ -30,8 +30,14 @@ and the normal reporting; it has no film block.
   visibility with an allowlist (`public`, or `public` + `followers_only`), so `catalog` is never listed;
   `@mention`'s post counts count public posts only. The reads of an account's OWN posts, which admit
   every visibility (its statistics, `ownedPostsCreatedBetween`, and its activity, `ownedPosts`), leave
-  the films out with `notCatalogPostSql`. Through the post API (`GET /posts/:id`, likes, replies,
-  history) only its owner can read it (`postHydration/readability.ts`).
+  the films out with `notCatalogPostSql`.
+- **Acted on as any post once published.** Through the post API (`GET /posts/:id`, like, repost,
+  quote, reply, save, their counts) a film whose post and block are both published is read as a
+  public post by every reader its countries and age rating allow (`readableCatalogFilmIds`, asked by
+  the read gate in `postHydration/readability.ts` and `canRequestReadPost`); a repost or quote of it
+  is a public post like any other, and a reply under it keeps its author's audience. A draft, and a
+  film the reader may not be shown, is its owner's alone. `GET /watch/films/:slug` carries the post's
+  counts as `engagement`, and the page states them (`interactionStatistic` and its first frame).
 - **Never federated.** `isCatalogPost` refuses it in `filterFederatablePosts` (outbox, featured, note
   dereference, community relay), in `authorizeFederationDelivery` (every queued activity, at send time),
   in `ConnectorRegistry.deliverToEnabledConnectors` and in `FollowService.federationTargetOf` (nothing
@@ -41,12 +47,31 @@ and the normal reporting; it has no film block.
 
 ## Reading it
 
-|                                  |                                                                                                                                                                  |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /watch/films?lang=es`       | The browse page: `featured` (the hero, the first featured film the reader may watch) and `rows` (a row per kind, then per genre).                                |
-| `GET /watch/films/:slug?lang=es` | A film's page. `404` when there is none (or it is a draft); `451` `{ error: 'unavailable_in_country', slug, title }` where the reader's country may not show it. |
+|                                  |                                                                                                                                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /watch/films?lang=es`       | The browse page: `featured` (the hero, the first featured film the reader may watch), `rows` (a row per kind, then per genre) and `sections` (Films, Documentaries, Series, Kids: `WATCH_CATALOG_CATEGORIES`, a series once by its first episode). |
+| `GET /watch/films/:slug?lang=es` | A film's page. `404` when there is none (or it is a draft, or not rated for a signed-in minor's age); `451` `{ error: 'unavailable_in_country', slug, title }` where the reader's country may not show it.                                         |
 
-Both are public, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry`.
+Both are public with optional auth, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry, Authorization`.
+
+**Sections.** A title is in Series when it is an episode, else in Documentaries when its genres name
+`documentary`, else in Films; it is also in Kids when it is rated 8 or under (`filmCategories`).
+
+**Age ratings and minors.** `post_films.age_rating` is the minimum age a title is rated for, in whole
+years (`0`: all ages; `post_films_age_rating_check`), or null (not rated). A signed-in reader's Oxy
+age band (oxy ADR 0067, `utils/ageBand.ts`) decides what they are shown (`filmRatingAllowed`): an
+`under13` reader titles rated 12 or under, a `teen` titles rated 17 or under, never an unrated one;
+everyone else (adults, signed out, no date of birth) every title, one with graphic content behind its
+cover. A title a reader may not be shown is absent everywhere for them: the rows, its page (`404`),
+their watch history and the actions on its post.
+
+**Series.** A series is a `film_series` row (its title and synopsis). Each episode is a `post_films`
+row of kind `episode` naming it (`series_id`), with its `season_number` and `episode_number`
+(`post_films_episode_check`), played and shared at its own `/watch/<slug>`.
+
+**Watch history.** A film's position is recorded as any video's (`PUT /watch/history/:postId`, its
+post id), allowed when the reader may be shown it, and `GET /watch/history` returns the entry with
+the film's card (`film`) in place of a post, which is what Watch's Continue watching row draws.
 
 **Geo-blocking.** The reader's country is Cloudflare's `CF-IPCountry` (`utils/readerCountry.ts`; `XX`
 and `T1` are no country), and it counts only when the request proves it crossed Mention's own zone
@@ -110,12 +135,34 @@ never in code, and is never served by the API, the page or its JSON-LD.
 - `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
   locked film; else commercial use, or a written permission whose scope names that kind.
 
+## Watch's pages
+
+`/watch` (All) and one page per tab, `/watch/films`, `/watch/documentaries`, `/watch/series`,
+`/watch/videos` and `/watch/clips` (`WATCH_TAB_SLUGS`, English as every route of the app), each its
+own indexed page with its own title, intro, canonical and a `CollectionPage` whose main entity is an
+`ItemList` of what it lists (`services/webshell/watchPages.ts`); the plain first frame says the same
+for readers without JavaScript. One URL serves every language, so there are no `hreflang`
+alternates; the Spanish `/watch/peliculas` and `/watch/documentales` answer `301` to their tab
+(`WATCH_TAB_ALIASES`). Every tab slug and alias is in `RESERVED_WATCH_SLUGS`, which `isFilmSlug`
+refuses and `post_films_slug_check` holds, so no title can take one. The Videos and Clips lists are
+the newest of the video sitemap's videos, written by its build (`readWatchPageLists`).
+
+## Share images
+
+`/watch/<slug>/share.jpg` and `/clips/<id>/share.jpg` (`/watch/<id>/share.jpg` for a wide video) are
+1200×630 JPEGs drawn from the artwork by the ffmpeg in the runtime image
+(`services/webshell/shareImage.ts`): the artwork over a blurred fill, the title logo at its foot. They
+are the pages' `og:image`. A title with graphic content (`sensitive_content`) has none, and its page unfurls with
+the brand image; its card never previews and says its age.
+Watch's Share menu (`components/Watch/WatchShare.bloom`) offers Post to Mention (the composer's link
+intent), Copy link and the image; a post's share sheet offers Post to Mention too.
+
 ## Sitemaps
 
 Each published film's page is in `/sitemaps/videos.xml` (Google's video extension: title, synopsis,
 the stored feature as content, duration, `family_friendly` from the age rating (an `18` film is
 not), and `<video:restriction>` naming its countries when it is limited) and, when it is shown
-everywhere, in `/sitemaps/static.xml`. Its thumbnail is the original landscape card or backdrop,
+everywhere, in `/sitemaps/static.xml`, beside Watch's pages. Its thumbnail is the original landscape card or backdrop,
 the first at least 1280 px wide, else the first there is; never a card rendition. It has no
 `player_loc`: a film has no embeddable player, and Google refuses one equal to the page.
 

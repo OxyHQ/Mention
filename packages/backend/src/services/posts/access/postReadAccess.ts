@@ -1,6 +1,7 @@
 import type { DatabaseOrTransaction } from '../../../db/postgres';
 import { callerOxyUser, createScopedOxyClient } from '../../../utils/oxyHelpers';
 import { safetyRequesterFor, type RequestSafetyContext } from '../../../utils/safetyRequester';
+import { catalogReader } from '../../watch/filmCatalog';
 import { postHydrationService } from '../PostHydrationService';
 
 /**
@@ -11,8 +12,8 @@ import { postHydrationService } from '../PostHydrationService';
  * quote controls — asks THIS question first, and it is the read gate itself
  * (`PostHydrationService.canViewerReadPostId`): drafts and scheduled posts,
  * private and direct posts and their recipients, followers-only posts, blocks
- * and restrictions, private profiles and central safety decisions, all in one
- * place. An action that skipped it turned the post id into an oracle: a 404 for
+ * and restrictions, private profiles and central safety decisions, and a catalog
+ * film's countries and age rating (`catalogReader`), all in one place. An action that skipped it turned the post id into an oracle: a 404 for
  * a missing post against a 200 for a hidden one, the hidden post's counters, a
  * notification to the author of a post the actor was never shown.
  *
@@ -31,6 +32,8 @@ export function canRequestReadPost(
       safetyRequester: safetyRequesterFor(req),
       oxyClient: createScopedOxyClient(req),
       operatedAccountReader: callerOxyUser(req),
+      // A catalog film is acted on only where its countries and age rating allow this reader.
+      catalogReader: catalogReader(req),
     },
     db,
   );
