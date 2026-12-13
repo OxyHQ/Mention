@@ -20,6 +20,8 @@ public struct FilmScreen: View {
   @Environment(\.openURL) private var openURL
   private let state = WatchState.shared
   @State private var read: FilmRead? = none
+  /// The adults-only film this visit revealed. The screen's own, so another visit, or another account, is asked again.
+  @State private var revealed: String? = none
 
   func load() async {
     read = none
@@ -54,7 +56,7 @@ public struct FilmScreen: View {
   }
 
   /// Whether an adults-only film is still behind its warning: nothing of it is requested until the reader reveals it.
-  func concealed(_ film: CatalogFilmDetail) -> Bool { film.ageRating != none && !state.isRevealed(film.id) }
+  func concealed(_ film: CatalogFilmDetail) -> Bool { film.ageRating != none && revealed != film.id }
 
   /// The credit beside the player: the attribution as the licensor asks for it, the license and the original file.
   func credit(_ film: CatalogFilmDetail) -> View {
@@ -129,9 +131,10 @@ public struct FilmScreen: View {
               video: source(film),
               concealed: concealed(film),
               warning: String(localized: "watch.films.adultsOnly", defaultValue: "18+ · Graphic content, for adults only"),
-              onReveal: { state.reveal(film.id) },
+              onReveal: { revealed = film.id },
               rounded: false,
-              dock: concealed(film) ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
+              // An adults-only film does not play on away from its page, as no video behind a warning does.
+              dock: film.ageRating != none ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
             )
             details(film)
           }
