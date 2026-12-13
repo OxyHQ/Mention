@@ -1,3 +1,4 @@
+import { atprotoAccounts } from '../../../db/schema/atproto';
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
@@ -274,6 +275,11 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: federatedFollows,
     where: accountEq(federatedFollows.localUserId),
+  },
+  'atproto_accounts.oxyUserId|channel-account': {
+    phase: 'account',
+    table: atprotoAccounts,
+    where: accountEq(atprotoAccounts.oxyUserId),
   },
   'actor_key_pairs.oxyUserId|channel-account': {
     phase: 'account',
