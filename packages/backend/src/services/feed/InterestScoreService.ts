@@ -23,6 +23,7 @@ import { config } from '../../config';
 import { withStatementTimeout } from '../../utils/withStatementTimeout';
 import { posts } from '../../db/schema/posts';
 import { getRedisClient } from '../../utils/redis';
+import { createRedisLock } from '../../utils/redisLock';
 import { logger } from '../../utils/logger';
 import { oxySignalsClient, type OxySignalsClient, type InterestSignal } from './OxySignalsClient';
 import { chunk } from '@oxy.so/utils/text';
@@ -51,6 +52,11 @@ const LAST_PUSHED_HASH = 'interest:lastPushed:v1';
  */
 export const LAST_RUN_KEY = 'interest:lastRun:v1';
 
+// Cover the 30-day scan and delta pushes through a leadership change.
+// A crashed worker must release well before the next six-hour tick.
+const scoreLock = createRedisLock();
+const RUN_LOCK_TTL_MS = 10 * 60 * 1000;
+
 /** How much earlier than the cadence the freshness key expires. */
 const LAST_RUN_SLACK_MS = 10 * 60 * 1000;
 
@@ -70,6 +76,8 @@ function clamp01(value: number): number {
   if (value > 1) return 1;
   return value;
 }
+
+type ScheduledResult = { scored: number; pushed: number } | { skipped: true };
 
 export class InterestScoreService {
   constructor(private readonly signalsClient: OxySignalsClient = oxySignalsClient) {}
@@ -214,10 +222,19 @@ export class InterestScoreService {
    * written only after a run SUCCEEDS, so a failed run is retried at the next
    * tick rather than suppressed for six hours.
    */
-  async runIfDue(
-    intervalMs: number,
-    now: number = Date.now(),
-  ): Promise<{ scored: number; pushed: number } | { skipped: true }> {
+  async runIfDue(intervalMs: number, now: number = Date.now()): Promise<ScheduledResult> {
+    // Take the lease before checking freshness. An outgoing leader can still
+    // be pushing deltas when its successor starts the next scheduled run.
+    const lock = await scoreLock.tryAcquire('interest:running:v1', RUN_LOCK_TTL_MS);
+    if (lock.status === 'held') return { skipped: true };
+    try {
+      return await this.runUnlessFresh(intervalMs, now);
+    } finally {
+      if (lock.status === 'acquired') await lock.release();
+    }
+  }
+
+  private async runUnlessFresh(intervalMs: number, now: number): Promise<ScheduledResult> {
     const client = getRedisClient();
     const redisReady = Boolean(client?.isReady);
     if (client && redisReady) {
