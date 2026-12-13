@@ -401,6 +401,20 @@ public func notificationActionPhrase(_ type: String) -> String {
     return String(localized: "collab.actionAccepted", defaultValue: "accepted your collaboration invite")
   case "collab_declined":
     return String(localized: "collab.actionDeclined", defaultValue: "declined your collaboration invite")
+  case "story_like":
+    return String(localized: "notification.action.storyLike", defaultValue: "liked your story")
+  case "story_reaction":
+    return String(localized: "notification.action.storyReaction", defaultValue: "reacted to your story")
+  case "story_reply":
+    return String(localized: "notification.action.storyReply", defaultValue: "replied to your story")
+  case "story_answer":
+    return String(localized: "notification.action.storyAnswer", defaultValue: "answered your story")
+  case "story_mention":
+    return String(localized: "notification.action.storyMention", defaultValue: "mentioned you in their story")
+  case "story_add_yours":
+    return String(localized: "notification.action.storyAddYours", defaultValue: "added to your Add Yours")
+  case "story_countdown":
+    return String(localized: "notification.action.storyCountdown", defaultValue: "has a countdown that just ended")
   case "welcome":
     return String(localized: "notification.welcome.body", defaultValue: "")
   default:
@@ -454,11 +468,21 @@ public func notificationActorsLine(_ actors: [NotificationActor], total: Int) ->
 /// profile notice's actor; none otherwise.
 public func notificationAddress(_ group: NotificationGroup, actor: NotificationActor) -> String? {
   if group.type == "chat_request" { return "/chat" }
+  if let story = notificationStoryAddress(group.type) { return story }
+  // Someone's own story the reader is in (a mention, an "Add yours" answered, a countdown ended): their profile, whose ring opens it.
+  if group.entityType == "story" { return notificationProfileAddress(actor) }
   if !group.entityId.isEmpty {
     if group.type == "event_updated" || group.type == "event_cancelled" { return "/events/\(group.entityId)" }
     if group.entityType == "post" || group.entityType == "reply" { return "/p/\(group.entityId)" }
   }
   if group.entityType == "profile" { return notificationProfileAddress(actor) }
+  return none
+}
+
+/// Where a notification about the reader's own story leads (a heart, an emoji, a sticker's answer on it): their story archive, where
+/// the story is; none for any other type.
+public func notificationStoryAddress(_ type: String) -> String? {
+  if type == "story_like" || type == "story_reaction" || type == "story_answer" { return "/stories/archive" }
   return none
 }
 

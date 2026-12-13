@@ -104,6 +104,22 @@ test("a group's byline names two actors, then the count of the rest") {
   #expect(notificationActorLabel(c) == "Someone")
 }
 
+/// A notification about a story, of `type`.
+func storyNotification(_ type: String) -> NotificationGroup {
+  NotificationGroup(
+    key: type,
+    type: type,
+    entityId: "s1",
+    entityType: "story",
+    hasUnread: false,
+    createdAt: "",
+    actors: [],
+    totalActors: 1,
+    ids: ["n"],
+    lead: activityNote("n", type: type, actor: "a", at: ""),
+  )
+}
+
 test("a row leads to its event, its post, or its actor's profile") {
   let rows = groupNotifications([activityNote("1", type: "like", actor: "a", entity: "p9", at: "2026-12-10T10:00:00.000Z")])
   #expect(notificationAddress(rows[0], actor: rows[0].actors[0]) == "/p/p9")
@@ -122,6 +138,10 @@ test("a row leads to its event, its post, or its actor's profile") {
   #expect(notificationAddress(follow, actor: NotificationActor(id: "a", username: "ana")) == "/@ana")
   #expect(notificationAddress(follow, actor: NotificationActor(id: "c", username: "news", kind: "channel")) == "/@news")
   #expect(notificationAddress(follow, actor: NotificationActor(id: "x")) == none)
+  // A heart on the reader's story opens their archive; a story of someone else's the reader is in opens that person's profile.
+  #expect(notificationAddress(storyNotification("story_like"), actor: NotificationActor(id: "a", username: "ana")) == "/stories/archive")
+  #expect(notificationAddress(storyNotification("story_mention"), actor: NotificationActor(id: "a", username: "ana")) == "/@ana")
+  #expect(notificationActionPhrase("story_reaction") == "reacted to your story")
 }
 
 test("a chat request says its sender sent a message and opens the chats, on its own row") {

@@ -95,9 +95,12 @@ public struct ProfileHighlights: View {
         known = known.setting(wanted, read.items.map { storyItem($0) })
         reels = known
       } else if wanted == id && open == id {
-        // Unread, or nothing of it the reader may see any more: no viewer to show it in, and the cover stops waiting.
+        // Unread, or nothing of it the reader may see any more: no viewer to show it in, and the cover stops waiting. The owner's
+        // highlight left with no story (its last deleted) opens in the editor, as an empty one pressed does.
         open = ""
-        if found == none {
+        if found != none && own(), let highlight = highlights().first(where: { $0.id == id }) {
+          editing = HighlightEditing(highlight: highlight, items: [])
+        } else if found == none {
           toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
         }
         return

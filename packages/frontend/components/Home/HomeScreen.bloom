@@ -106,6 +106,8 @@ public struct HomeScreen: View {
   /// tab's feed is refreshing.
   @State private var pull = 0.0
   @State private var refreshing = false
+  /// How many times Home was read again (reselected, or a feed pulled to refresh): the stories tray reads itself again with it.
+  @State private var storyReloads: Int = 0
 
   /// The descriptor tab `key` reads (`currentTab`, For You while the key is not among the tabs).
   func descriptor(_ key: String) -> String { tabs.first(where: { $0.key == key })?.descriptor ?? "for_you" }
@@ -115,7 +117,7 @@ public struct HomeScreen: View {
     // first child, not a sticky section): only the floating toolbar stays, the posts passing under it. Built once and handed
     // to each tab's feed, so it is one tray and one strip, which go with the tab shown.
     let header = VStack(spacing: .none) {
-      HomeStories(reader: reader, onLink: onLink)
+      HomeStories(reader: reader, onLink: onLink, reloadKey: storyReloads)
       Tabs($feed) {
         // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
         for tab in tabs {
@@ -153,12 +155,20 @@ public struct HomeScreen: View {
           reloadKey: reloads[key] ?? 0,
           // The toolbar's mark is the pull's indicator: only the tab in front is pulled, and only it tells the mark it refreshes.
           onPull: { progress in pull = progress },
-          onRefreshing: { now in if key == feed { refreshing = now } },
+          onRefreshing: { now in
+            if key == feed {
+              refreshing = now
+              if now { storyReloads += 1 }
+            }
+          },
         )
       }
     }
     // Home pressed again while it is in front, at its top (`reselect={{ refresh: reloadCurrentTab }}`): the tab in front reads itself again.
-    .onChange(of: reselect.generation("index")) { _, _ in reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1) }
+    .onChange(of: reselect.generation("index")) { _, _ in
+      reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1)
+      storyReloads += 1
+    }
     // Another tab in front: the mark is at rest until that tab is pulled.
     .onChange(of: feed) { _, _ in
       pull = 0.0

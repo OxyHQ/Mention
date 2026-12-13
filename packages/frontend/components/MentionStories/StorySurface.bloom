@@ -32,6 +32,14 @@ public func storyOwnMenu() -> [StoryMenuAction] {
   ]
 }
 
+/// A question a story's menu asks (Delete?) is open: the viewer holds the story still under it (`storySheetsHold`).
+@Observable
+@MainActor
+public final class StoryAsking {
+  public static let shared = StoryAsking()
+  public var open: Bool = false
+}
+
 /// A menu action: the reader's own story deleted (asked first) or added to a highlight (its sheet), or the person's stories muted.
 @MainActor
 public func storyMenuAction(
@@ -42,6 +50,7 @@ public func storyMenuAction(
 ) async {
   let store = StoryStore.shared
   if action == "delete" {
+    StoryAsking.shared.open = true
     let confirmed = await confirm(
       title: String(localized: "stories.delete.title", defaultValue: "Delete this story?"),
       message: String(
@@ -52,7 +61,12 @@ public func storyMenuAction(
       cancelLabel: String.common(.cancel),
       destructive: true,
     )
-    if confirmed { await store.delete(client, item) }
+    StoryAsking.shared.open = false
+    if confirmed {
+      await store.delete(client, item)
+      // A highlight that held it loses it (the server drops it, and the cover it was): the author's row is read again.
+      await HighlightStore.shared.load(client, user, reader: user)
+    }
   } else if action == "highlight" {
     StoryHighlightAdding.shared.show(itemId: item, userId: user)
   } else if action == "mute" {
@@ -105,6 +119,8 @@ public struct StoryViewersSheet: View {
   @State private var failed: Bool = false
 
   func read() async {
+    // Closing empties the id while the sheet leaves: nothing to read then (it asked for `/stories//viewers`).
+    if itemId.isEmpty { return }
     do {
       let reply = try await readStoryViewers(client, itemId)
       viewers = reply.viewers

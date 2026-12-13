@@ -24,6 +24,8 @@ public struct HomeStories: View {
   let reader: SessionReader?
   /// A link's address, or the app's path a mention opens (`/@handle`).
   var onLink: (String) -> Void = { _ in }
+  /// Changes when Home reads itself again (reselected, pulled to refresh): the tray is read again with it.
+  var reloadKey: Int = 0
 
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxy
@@ -99,12 +101,17 @@ public struct HomeStories: View {
       if reader == none { return }
       let stop = StoryStickerStore.shared.follow()
       let stopRooms = liveRooms.watch()
+      // Back in front (another app, a hidden tab): the tray again, with the stories posted and expired meanwhile.
+      let stopForeground = AppLifecycle.onForeground { Task { await store.loadTray(client) } }
       defer {
         stop()
         stopRooms()
+        stopForeground()
       }
       await Task.cancellation
     }
+    // Home read again (reselected, pulled): the tray too, so stories posted since appear and expired ones go.
+    .task(id: reloadKey) { if reloadKey > 0 && reader != none { await store.loadTray(client) } }
     // The rooms, now and again on each live-rooms signal.
     .task(id: "\(reader?.id ?? "")#\(liveRooms.generation)") { await readRooms() }
     .onChange(of: reader != none && store.trayLoaded) {
