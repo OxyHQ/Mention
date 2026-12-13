@@ -141,11 +141,11 @@ public struct ExploreTrendsStrip: View {
     .task(id: "\(locale.identifier)|\(live.trendsGeneration)") {
       while true {
         do {
-          let page = try await fetchTrends(
-            client: client,
-            limit: 10,
-            languages: locale.identifier == "" ? [] : [locale.identifier],
-          )
+          let language = locale.identifier
+          // One read for every strip that asks at once (`QueryCache`): signed out, the server takes 10 list reads a second from an address.
+          let page = try await QueryCache.shared.fetch(QuerySpec(key: ["trends-strip", language, "\(live.trendsGeneration)"], staleTime: .minutes(1), retry: .count(0)) { _ in
+            try await fetchTrends(client: client, limit: 10, languages: language == "" ? [] : [language])
+          })
           trends = page.trends
           summary = page.summary
         } catch { if isCancelled(error) { return } }
