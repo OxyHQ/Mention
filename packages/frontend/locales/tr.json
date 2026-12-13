@@ -4785,6 +4785,7 @@
       "pauseTitle": "İzleme geçmişi duraklatılsın mı?"
     },
     "films": {
+      "adultsOnly": "18+ · Rahatsız edici içerik, yalnızca yetişkinler için",
       "title": "Filmler",
       "movies": "Filmler",
       "shorts": "Kısa filmler",

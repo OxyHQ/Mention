@@ -53,6 +53,9 @@ public struct FilmScreen: View {
     }
   }
 
+  /// Whether an adults-only film is still behind its warning: nothing of it is requested until the reader reveals it.
+  func concealed(_ film: CatalogFilmDetail) -> Bool { film.ageRating != none && !state.isRevealed(film.id) }
+
   /// The credit beside the player: the attribution as the licensor asks for it, the license and the original file.
   func credit(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
@@ -124,8 +127,11 @@ public struct FilmScreen: View {
           VStack(alignment: .leading, spacing: .lg) {
             WatchPlayer(
               video: source(film),
+              concealed: concealed(film),
+              warning: String(localized: "watch.films.adultsOnly", defaultValue: "18+ · Graphic content, for adults only"),
+              onReveal: { state.reveal(film.id) },
               rounded: false,
-              dock: WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
+              dock: concealed(film) ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
             )
             details(film)
           }

@@ -4785,6 +4785,7 @@
       "pauseTitle": "要暂停观看记录吗？"
     },
     "films": {
+      "adultsOnly": "18+ · 含血腥画面，仅限成人观看",
       "title": "电影",
       "movies": "电影",
       "shorts": "短片",
