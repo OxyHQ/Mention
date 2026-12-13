@@ -128,29 +128,11 @@ public struct ProfileMenu: View {
     }
   }
 
-  /// Block (`handleBlock`): asked first, then written on Oxy, Mention told to drop its held lists (best effort), and said.
+  /// Block (`handleBlock`): asked first, then written, and said (`profileBlockAsking`).
   func block() {
     let handle = account.username
     let userId = account.id
-    Task {
-      let sure = await confirm(
-        title: String(localized: "profile.blockUser", args: ["username": handle], defaultValue: "Block @{username}"),
-        message: String(
-          localized: "profile.blockConfirm",
-          args: ["username": handle],
-          defaultValue: "They won't be able to find your profile, posts, or mentions. They won't be notified that you blocked them.",
-        ),
-        confirmLabel: String(localized: "profile.block", defaultValue: "Block"),
-        cancelLabel: String.common(.cancel),
-        destructive: true,
-      )
-      if !sure { return }
-      if await profileBlock(userId, mention: client, oxy: oxy) {
-        toast(String(localized: "profile.blocked", args: ["username": handle], defaultValue: "@{username} has been blocked"), type: "success")
-      } else {
-        toast(String(localized: "profile.blockFailed", defaultValue: "Failed to block user"), type: "error")
-      }
-    }
+    Task { await profileBlockAsking(userId, handle: handle, mention: client, oxy: oxy) }
   }
 
   /// A curation sheet for the person, once the menu has closed: the account as a post's author, which the sheets take.
@@ -182,18 +164,10 @@ public struct ProfileMenu: View {
     }
   }
 
-  /// The report sent (`reportService.reportUser`): a person already reported (409) counts as reported.
+  /// The report sent and said (`profileReportSending`).
   func report(_ categories: [String], _ details: String?) {
-    let request = profileReportRequest(account.id, categories: categories, details: details)
-    Task {
-      var kept = true
-      do { let _ = try await send(request) } catch { kept = profileModerationKept(request, error) }
-      if kept {
-        toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
-      } else {
-        toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
-      }
-    }
+    let userId = account.id
+    Task { await profileReportSending(userId, categories, details, mention: client, oxy: oxy) }
   }
 
   /// Copy `text` and say so (`shareLink`'s and the "Copy link" row's toasts).
@@ -211,15 +185,9 @@ public struct ProfileMenu: View {
       host(shareUrl)
       return
     }
-    let name = profileDisplayName(account.name, account.username)
-    let message = String(
-      localized: "profile.share.message",
-      args: ["name": name],
-      defaultValue: "Check out {name}'s profile on Mention!",
-    )
-    let title = String(localized: "profile.share.title", args: ["name": name], defaultValue: "{name} on Mention")
+    let shared = account
     let url = shareUrl
-    Task { shareSaid(await share(url: url, title: title, text: message)) }
+    Task { await profileShareLink(shared, url: url) }
   }
 
   var body: some View {
@@ -313,4 +281,58 @@ public struct ProfileMenu: View {
       { onDismiss: { reporting = false } },
     )
   }
+}
+
+/// Blocks `userId` as the reader after asking (`handleBlock`): written on Oxy, Mention told to drop its held lists (best effort), and
+/// said with the original's toast. The phone's "…" menu and a TV channel's More.
+public func profileBlockAsking(_ userId: String, handle: String, mention: HTTPClient, oxy: HTTPClient) async {
+  let sure = await confirm(
+    title: String(localized: "profile.blockUser", args: ["username": handle], defaultValue: "Block @{username}"),
+    message: String(
+      localized: "profile.blockConfirm",
+      args: ["username": handle],
+      defaultValue: "They won't be able to find your profile, posts, or mentions. They won't be notified that you blocked them.",
+    ),
+    confirmLabel: String(localized: "profile.block", defaultValue: "Block"),
+    cancelLabel: String.common(.cancel),
+    destructive: true,
+  )
+  if !sure { return }
+  if await profileBlock(userId, mention: mention, oxy: oxy) {
+    toast(String(localized: "profile.blocked", args: ["username": handle], defaultValue: "@{username} has been blocked"), type: "success")
+  } else {
+    toast(String(localized: "profile.blockFailed", defaultValue: "Failed to block user"), type: "error")
+  }
+}
+
+/// The report of `userId` sent (`reportService.reportUser`) and said: a person already reported (409) counts as reported. The report
+/// sheet's submit, on the phone's "…" menu and a TV channel's More.
+public func profileReportSending(
+  _ userId: String,
+  _ categories: [String],
+  _ details: String?,
+  mention: HTTPClient,
+  oxy: HTTPClient,
+) async {
+  let request = profileReportRequest(userId, categories: categories, details: details)
+  var kept = true
+  do { let _ = try await profileModerationSend(request, mention: mention, oxy: oxy) } catch { kept = profileModerationKept(request, error) }
+  if kept {
+    toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
+  } else {
+    toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
+  }
+}
+
+/// The profile shared (`handleShare`'s own sheet-less path): Bloom's `share` (the system sheet, Web Share, else the message and the link
+/// copied), with `shareLink`'s toasts. The phone's "…" › Share and a TV channel's Share.
+public func profileShareLink(_ account: ProfileUser, url: String) async {
+  let name = profileDisplayName(account.name, account.username)
+  let message = String(
+    localized: "profile.share.message",
+    args: ["name": name],
+    defaultValue: "Check out {name}'s profile on Mention!",
+  )
+  let title = String(localized: "profile.share.title", args: ["name": name], defaultValue: "{name} on Mention")
+  shareSaid(await share(url: url, title: title, text: message))
 }

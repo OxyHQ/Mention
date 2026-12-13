@@ -76,15 +76,17 @@ or ✗ gap. Update it in the same commit as the change.
 | Instagram for TV | Mention | Status |
 | --- | --- | --- |
 | Full screen, no rail, on a gradient of the account's colour | Same | ✓ |
-| Handle large, name, bio, "N followers · N following · N posts", Follow, ~110 avatar | Same (counts missing for federated accounts) | ½ |
-| Pill tabs that switch on focus | Pill tabs that switch on Centre | ½ |
-| 6-column grid of 123×184 | `TVVideoGrid`: 6 clips or 4 videos wide | ✓ |
-| Focus starts on the video you came from | First tile | ✗ |
-| Up from the grid: tab → Follow → stats → bio; Centre on the bio expands it | — | ✗ |
-| Centre on the stats: a followers / following panel | — | ✗ |
-| More (…): Report, Block | — | ✗ |
-| Back: the first tile, then out | Bloom's `Grid`: Back to the first tile, then out | ✓ |
-| A skeleton fades in ~150 until the channel loads | Skeleton tiles | ½ |
+| Handle large, name, bio with "… more", "N followers · N following · N posts" with the figures in bold, Follow, Share, More, ~110 avatar | Same (counts missing for federated accounts; Share is Mention's share) | ✓ |
+| Pill tabs that switch on focus | BloomUI's `TVTabs`: Videos, Popular, Clips | ✓ |
+| 6-column grid of 123×184, step 129 | Same, every tab in 2:3 tiles | ✓ |
+| Focus starts on the video you came from | The player's video when the tab has it, else the first tile (`.focused`) | ✓ |
+| Up from the grid: tab → Follow → stats → bio; Centre on the bio expands it | Same | ✓ |
+| Centre on the stats: a 394-wide followers / following panel, its tabs switching on focus, 346×66 rows with Follow | Same; Back closes it | ✓ |
+| More (…): Report (focused), Block | Bloom's `Menu` under the button; Mention's report sheet and Block after asking | ✓ |
+| Back: the first tile, then out | Same (the sign-in and the panel close first) | ✓ |
+| Header scrolls with the grid; the focused row ends at the bottom | The header scrolls with the grid; the focused row sits at Bloom's pivot (a third down) | ½ |
+| A skeleton fades in ~150 until the channel loads | The head's bars, the picture, the pills and a row of tiles | ½ |
+| Signed out: Follow and the actions open the TV's sign-in | Oxy's device sign-in in the page | ✓ |
 
 ### Search
 

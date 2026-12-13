@@ -1,12 +1,23 @@
-// A channel on a TV (Bloom's docs/tv.mdx §6), a whole page with no rail, as a TV app's profile: the channel's colour behind it, its head
-// (the handle large, the name, the bio, the counts and Follow, the picture at the trailing side), its tabs as pills (Latest, Popular,
-// Clips) and the tab's videos as a grid, each row a focus section. The TV bundle carries only the channel's Watch tab
-// (`/@<handle>/watch`, `app.tv.routes`), and this view draws it whole: the phone's tabs are not the TV's.
+// A channel on a TV (Bloom's docs/tv.mdx §6), a TV app's profile: the whole screen with no rail, in the channel's colour fading into the
+// page. Its head (the handle large, the name, the bio that opens in place, the counts, Follow, Share and More, the picture at the trailing
+// side) scrolls with its tabs (Videos, Popular, Clips, BloomUI's `TVTabs`, chosen as the focus moves onto them) and the tab's videos as a
+// grid of 2:3 tiles. The TV bundle carries only the channel's Watch tab (`/@<handle>/watch`, `app.tv.routes`), and this view draws it
+// whole: the phone's tabs are not the TV's.
+//
+// The D-pad: the focus starts on the video the person came from when it is in the grid (the player's, `WatchState.startFor`), else on the
+// first tile; up from a tile is its tab, then Follow, the counts and the bio. The bio's press opens it in place; the counts' opens the
+// followers and following in a panel at the side, whose tabs choose as the focus moves and whose rows open a channel or follow it. More
+// is a menu with Report and Block, Mention's own flows (the report sheet, Block after asking). Back closes the deepest layer first (the
+// sign-in, the panel), then goes to the first tile, then leaves. Signed out, Follow and the actions show Oxy's device sign-in in the page.
 
 import Core
+import MediaParts
+import OxyAccountSheet
 import OxyFollow
+import Post
 import Profile
 import Session
+import TVShell
 import Watch
 
 struct ProfileTabs: View {
@@ -14,125 +25,643 @@ struct ProfileTabs: View {
   let content: View
 
   @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
   private let session = MentionSession.shared
   @State private var user: ProfileUser? = none
+  @State private var design: ProfileDesign? = none
   @State private var read = false
-  @State private var latest: [ProfileVideoEntry] = []
+  @State private var videos: [ProfileVideoEntry] = []
   @State private var popular: [ProfileVideoEntry] = []
   @State private var clips: [ProfileVideoEntry] = []
-  @State private var shelvesRead = false
+  /// Which tabs have been read (Videos, Popular, Clips).
+  @State private var tabsRead: [Bool] = [false, false, false]
+  /// The tab in front: Videos, Popular, Clips.
+  @State private var tab = 0
+  /// The tile the focus is on, or is sent to (`.focused`), by its post: the video the person came from as the page opens, the first
+  /// tile on Back; none while the focus is elsewhere.
+  @State private var focusedTile: String? = none
+  /// The bio opened in place.
+  @State private var bioOpen = false
+  /// The followers or following panel at the side, while it is open.
+  @State private var connections: ConnectionList? = none
+  /// The focus sent into the panel as it opens, and back to the counts as it closes.
+  @State private var panelFocused = false
+  @State private var countsFocused = false
+  /// Oxy's device sign-in over the page, asked for by Follow or an action signed out; the focus goes back to Follow as it closes.
+  @State private var signingIn = false
+  @State private var followFocused = false
+  /// The report sheet (Mention's, the phone's) is open.
+  @State private var reporting = false
+
+  /// A tab's videos: the channel's newest (wide and tall), its most watched, its clips.
+  func readTab(_ id: String, _ index: Int) async {
+    let feed = authorFeedDescriptor(id, "videos")
+    if index == 0 {
+      let page = try? await descriptorFeedPage(client, feed, limit: TV_CHANNEL_PAGE)
+      videos = tvChannelEntries(page?.posts ?? [])
+    } else if index == 1 {
+      let page = try? await descriptorFeedPage(
+        client,
+        feed,
+        limit: TV_CHANNEL_PAGE,
+        sort: "popular",
+      )
+      popular = tvChannelEntries(page?.posts ?? [])
+    } else {
+      let page = try? await descriptorFeedPage(client, feed, limit: TV_CHANNEL_PAGE * 2)
+      clips = Array(firstVideoEntries(page?.posts ?? [], landscape: false).prefix(TV_CHANNEL_PAGE))
+    }
+    var now = tabsRead
+    now[index] = true
+    tabsRead = now
+  }
 
   func readChannel() async {
     read = false
+    focusedTile = none
+    tabsRead = [false, false, false]
     var found: ProfileUser? = none
     do { found = try await profileByHandle(client, username) } catch { found = none }
     user = found
+    guard let id = found?.id else {
+      read = true
+      return
+    }
+    // The posts count is Mention's half of the account, read beside the videos.
+    Task {
+      let found = try? await profileDesign(client, id)
+      design = found ?? none
+    }
+    await readTab(id, 0)
     read = true
-    guard let id = found?.id else { return }
-    let videos = authorFeedDescriptor(id, "videos")
-    let recent = try? await descriptorFeedPage(client, videos, limit: TV_SHELF_PAGE, orientation: "landscape")
-    latest = firstVideoEntries(recent?.posts ?? [], landscape: true)
-    let watched = try? await descriptorFeedPage(client, videos, limit: TV_SHELF_PAGE, orientation: "landscape", sort: "popular")
-    popular = firstVideoEntries(watched?.posts ?? [], landscape: true)
-    let tall = try? await descriptorFeedPage(client, videos, limit: TV_SHELF_PAGE * 2)
-    clips = Array(firstVideoEntries(tall?.posts ?? [], landscape: false).prefix(TV_SHELF_PAGE))
-    shelvesRead = true
+    // The focus starts on the video the person came from (the player's), when this tab has it; else on the first tile.
+    let from = WatchState.shared.startFor
+    focusedTile = videos.contains(where: { $0.postId == from }) ? from : videos.first?.postId
+    await readTab(id, 1)
+    await readTab(id, 2)
   }
 
-  /// The tab in front: Latest, Popular, Clips.
-  @State private var tab = 0
+  func shown() -> [ProfileVideoEntry] { tab == 0 ? videos : tab == 1 ? popular : clips }
 
-  func shown() -> [ProfileVideoEntry] { tab == 0 ? latest : tab == 1 ? popular : clips }
+  /// The channel's tabs' names.
+  func channelTabs() -> [String] {
+    [
+      String(localized: "tv.channelVideos", defaultValue: "Videos"),
+      String(localized: "tv.channelPopular", defaultValue: "Popular"),
+      String(localized: "videos.clips", defaultValue: "Clips"),
+    ]
+  }
+
+  /// A write that needs the reader's session: the write signed in, else the device sign-in in the page.
+  func signedIn(_ write: () -> Void) { if session.signedIn { write() } else { signingIn = true } }
+
+  /// Back: the deepest layer first (the sign-in, the panel), then the first tile, then out of the channel.
+  func back() {
+    if signingIn {
+      signingIn = false
+      followFocused = true
+    } else if connections != none {
+      connections = none
+      countsFocused = true
+    } else if let first = shown().first?.postId, focusedTile != first {
+      focusedTile = first
+    } else {
+      dismiss()
+    }
+  }
+
+  /// A tile's focus, as `.focused` binds it: whether it is the one the focus is on, and the focus arriving or leaving.
+  func tileFocus(_ postId: String) -> Binding<Bool> {
+    Binding(
+      get: focusedTile == postId,
+      set: { on in
+        let was = focusedTile
+        if on { focusedTile = postId } else if was == postId { focusedTile = none }
+      },
+    )
+  }
+
+  /// The followers or following, in the panel at the side, the focus sent into it.
+  func openConnections(_ list: ConnectionList) {
+    connections = list
+    panelFocused = true
+  }
+
+  /// The report sheet, once the menu that was pressed has closed (opened in the same press, the menu's closing dismissed it).
+  func openReport() {
+    Task {
+      try? await sleep(for: .milliseconds(80.0))
+      reporting = true
+    }
+  }
+
+  /// The head: the handle large, the name, the bio, the counts and the actions at the leading side; the picture at the trailing side.
+  func head(_ account: ProfileUser) -> View {
+    let name = profileDisplayName(account.name, account.username)
+    let bio = account.bio ?? account.description ?? ""
+    let own = session.accountId == account.id
+    HStack(alignment: .top, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .sm) {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(account.username).font(.display4).weight(.semibold).foreground(.foreground).lines(1)
+          Text(name).font(.title3).foreground(.foreground).lines(1)
+        }
+        .padding(.horizontal, .xs)
+        if !bio.isEmpty {
+          // The bio, two lines and "more" until it is pressed; then whole, in place.
+          Card {
+            VStack(alignment: .leading, spacing: "2xs") {
+              Text(bio).font(.body).foreground(.muted).lines(bioOpen ? 0 : 2)
+              if !bioOpen && tvBioFolds(bio) {
+                Text(String(localized: "videos.more", defaultValue: "more"))
+                .font(.body)
+                .weight(.semibold)
+                .foreground(.foreground)
+              }
+            }
+            .padding(.all, .xs)
+          }
+          .style(.plain)
+          .corner(.sm)
+          .label(bio)
+          .onPress { bioOpen = !bioOpen }
+        }
+        Card { TVChannelCounts(account: account, design: design).padding(.all, .xs) }
+        .style(.plain)
+        .corner(.sm)
+        .onPress { openConnections(.followers) }
+        .focused($countsFocused)
+        HStack(alignment: .center, spacing: .sm) {
+          if session.signedIn {
+            OxyFollowButton(
+              account: session.account,
+              userId: account.id,
+              username: account.username,
+              size: .md,
+            )
+            .defaultFocus()
+          } else {
+            Button(String(localized: "common.follow", defaultValue: "Follow"))
+            .style(.solid)
+            .tint(.inverse)
+            .size(.md)
+            .shape(.pill)
+            .onPress { signingIn = true }
+            .defaultFocus()
+            .focused($followFocused)
+          }
+          Button(Icon(.sendPlane))
+          .style(.subtle)
+          .shape(.circle)
+          .size(.md)
+          .label(String(localized: "profile.actions.share", defaultValue: "Share…"))
+          .onPress {
+            let url = "\(mentionWebBase)\(profileBasePath(account.username))"
+            Task { await profileShareLink(account, url: url) }
+          }
+          if !own {
+            // More: Report (where the focus lands) and Block, each signed in, Mention's own flows.
+            Menu(
+              Button(Icon(.more))
+                .style(.subtle)
+                .shape(.circle)
+                .size(.md)
+                .label(
+                  String(
+                    localized: "profile.actions.more",
+                    args: ["handle": account.username],
+                    defaultValue: "More options for @{handle}",
+                  ),
+                ),
+            ) {
+              Item(String(localized: "profile.reportUser", defaultValue: "Report"))
+              .onPress { signedIn { openReport() } }
+              Item(String(localized: "profile.block", defaultValue: "Block"))
+              .destructive()
+              .onPress {
+                signedIn {
+                  let id = account.id
+                  let handle = account.username
+                  Task { await profileBlockAsking(id, handle: handle, mention: client, oxy: oxy) }
+                }
+              }
+            }
+            .menuStyle(.dropdown)
+          }
+        }
+        .padding(.top, .xs)
+        .focusSection()
+      }
+      .grow()
+      .shrink(.normal)
+      Avatar(avatarImageURL(account.avatar) ?? "", { name: name })
+      .frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR)
+      .corner(.full)
+    }
+  }
+
+  /// The tab's videos in rows of six, each a 2:3 tile in BloomUI's `MediaCard` (the D-pad's ring and growth); the skeleton's tiles
+  /// while the tab is read, the tab's empty state when it has none.
+  func grid() -> View {
+    let list = shown()
+    VStack(alignment: .leading, spacing: TV_CHANNEL_GAP) {
+      if list.isEmpty && !tabsRead[tab] {
+        HStack(alignment: .top, spacing: TV_CHANNEL_GAP) {
+          for key in 0..<TV_CHANNEL_COLUMNS {
+            Skeleton("box")
+            .frame(width: TV_CHANNEL_TILE, height: TV_CHANNEL_TILE / TV_CLIP_RATIO)
+            .corner(.sm)
+            .id(key)
+          }
+        }
+      } else if list.isEmpty {
+        EmptyState(
+          tab == 2 ? String(
+            localized: "profile.clips.empty.title",
+            defaultValue: "No clips yet",
+          ) : String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
+        )
+        .frame(width: .full)
+      } else {
+        for row in profileVideoRows(list, columns: TV_CHANNEL_COLUMNS) {
+          HStack(alignment: .top, spacing: TV_CHANNEL_GAP) {
+            for video in row {
+              MediaCard(
+                label: video.title ??
+                  video.author ?? String(localized: "videos.reel", defaultValue: "Video"),
+                onPress: {
+                  push(
+                    href: video.landscape ? profileVideoPath(video) : watchAddress(
+                      video.postId,
+                      index: video.index,
+                    ),
+                  )
+                },
+              ) {
+                VideoThumbnail(
+                  video: video,
+                  tall: true,
+                  foot: .stats,
+                  round: .small,
+                  ratio: TV_CLIP_RATIO,
+                )
+              }
+              .frame(width: TV_CHANNEL_TILE)
+              .focused(tileFocus(video.postId))
+              .id(video.postId)
+            }
+          }
+          .id(row.first?.postId ?? "")
+        }
+      }
+    }
+  }
+  func page() -> View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .xl) {
+        if let account = user, read {
+          head(account)
+          TVTabs(titles: channelTabs(), selected: tab, onSelect: { index in tab = index })
+          grid()
+        } else if !read {
+          TVChannelSkeleton()
+        } else {
+          EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
+        }
+      }
+      .padding(.horizontal, TV_CHANNEL_INSET)
+      .safeAreaPadding(.horizontal)
+      .safeAreaPadding(.vertical)
+    }
+  }
 
   var body: some View {
     ZStack {
       // The channel's own colour behind the page, fading into the page (its profile's colour, a TV app's tinted profile).
       if let tint = user?.color {
         LinearGradient(
-          stops: [Gradient.Stop(color: Color(hex: tint), location: 0), Gradient.Stop(color: .clear, location: 0.7)],
+          stops: [
+            Gradient.Stop(color: Color(hex: tint), location: 0),
+            Gradient.Stop(color: .clear, location: 0.7),
+          ],
           startPoint: .top,
-          endPoint: .bottom
+          endPoint: .bottom,
         )
         .opacity("45")
       }
-      ScrollView {
-        VStack(alignment: .leading, spacing: .xl) {
-          if let account = user {
-            TVChannelHead(account: account)
-          } else if !read {
-            HStack(alignment: .center, spacing: .lg) {
-              Skeleton("box").frame(width: "1/3", height: "28").corner(.sm).grow()
-              Skeleton("circle").frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR)
-            }
-          } else {
-            EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
-          }
-          if user != none {
-            // The channel's tabs, as pills: the one in front filled.
-            HStack(alignment: .center, spacing: .sm) {
-              for (index, title) in channelTabs().enumerated() {
-                Button(title).style(index == tab ? .solid : .plain).shape(.pill).onPress { tab = index }.id(title)
-              }
-            }
-            .focusSection()
-            TVVideoGrid(videos: shown(), loading: !shelvesRead, tall: tab == 2, onPlace: { path in push(href: path) })
-          }
+      HStack(alignment: .top, spacing: .none) {
+        page().grow().shrink(.normal)
+        if let list = connections, let account = user {
+          TVConnectionsPanel(account: account, list: list, onList: { next in connections = next })
+          .focused($panelFocused)
         }
-        .padding(.horizontal, TV_CHANNEL_INSET)
-        .safeAreaPadding(.horizontal)
-        .safeAreaPadding(.vertical)
+      }
+      .frame(width: .full, height: .full)
+      .hidden(signingIn && !session.signedIn)
+      if signingIn && !session.signedIn {
+        OxyDeviceSignIn(
+          account: session.account,
+          title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"),
+        )
       }
     }
     .frame(width: .full, height: .full)
+    .onExitCommand { back() }
     .task(id: username) { await readChannel() }
-  }
-
-  /// The channel's tabs' names: its latest videos, its most watched, its clips.
-  func channelTabs() -> [String] {
-    [
-      String(localized: "tv.channelLatest", defaultValue: "Latest"),
-      String(localized: "tv.channelPopular", defaultValue: "Popular"),
-      String(localized: "videos.clips", defaultValue: "Clips"),
-    ]
+    // Signed in from the phone: the sign-in goes, and the focus is back on Follow.
+    .onChange(of: session.signedIn) {
+      _, now in
+      if now && signingIn {
+        signingIn = false
+        followFocused = true
+      }
+    }
+    .sheet(
+      reporting,
+      {
+        BottomSheet {
+          ReportSheet(
+            target: "user",
+            onSubmit: {
+              categories, details in
+              if let account = user {
+                Task {
+                  await profileReportSending(
+                    account.id,
+                    categories,
+                    details,
+                    mention: client,
+                    oxy: oxy,
+                  )
+                }
+              }
+            },
+            onClose: { reporting = false },
+          )
+        }
+        .label(reportSheetTitle("user"))
+      },
+      { onDismiss: { reporting = false } },
+    )
   }
 }
 
-/// The room past the safe area at the channel page's sides, in points.
+/// The room past the safe area at the channel page's sides, in points (the content starts 93 from the screen's edge on a 960-point TV).
 let TV_CHANNEL_INSET = 46.0
 /// The channel's picture on a TV, in points.
-let TV_CHANNEL_AVATAR = 116.0
+let TV_CHANNEL_AVATAR = 110.0
+/// The grid: six 2:3 tiles across, 123 wide, a 129-point step.
+let TV_CHANNEL_COLUMNS = 6
+let TV_CHANNEL_TILE = 123.0
+let TV_CHANNEL_GAP: Space = "xsPlus"
+/// How many videos a tab reads: four rows.
+let TV_CHANNEL_PAGE = 24
+/// The followers panel at the side, and its rows, in points.
+let TV_CONNECTIONS_WIDTH = 394.0
+let TV_CONNECTION_ROW = 66.0
+/// The skeleton's bars, in points: the handle's, the name's, a line of the bio's, Follow's and a tab's; a control's height.
+let TV_SKELETON_HANDLE = 220.0
+let TV_SKELETON_HANDLE_HEIGHT = 34.0
+let TV_SKELETON_NAME = 160.0
+let TV_SKELETON_NAME_HEIGHT = 20.0
+let TV_SKELETON_LINE = 360.0
+let TV_SKELETON_LINE_HEIGHT = 16.0
+let TV_SKELETON_FOLLOW = 117.0
+let TV_SKELETON_TAB = 88.0
+let TV_CHANNEL_CONTROL = 36.0
+/// A bio longer than this many characters, or of more than two lines, folds behind "more".
+let TV_BIO_FOLD = 110
 
-/// The channel's head: its handle large, its name, its bio and counts and Follow at the leading side; its picture at the trailing side.
-private struct TVChannelHead: View {
+/// Whether a bio is longer than its two folded lines.
+func tvBioFolds(_ bio: String) -> Bool {
+  bio.count > TV_BIO_FOLD || bio.components(separatedBy: "\n").count > 2
+}
+
+/// A tab's videos, each post's first video once, wide and tall alike (the grid's tiles are all 2:3).
+func tvChannelEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
+  var out: [ProfileVideoEntry] = []
+  for entry in profileVideoEntries(posts) {
+    if !out.contains(where: { $0.postId == entry.postId }) { out.append(entry) }
+  }
+  return out
+}
+
+/// The counts, one line: "1.2K Followers · 300 Following · 87 Posts", the figures in bold; a count the account does not have is left out.
+private struct TVChannelCounts: View {
   let account: ProfileUser
+  let design: ProfileDesign?
 
+  var body: some View {
+    let facts = profileAccountFacts(account, design)
+    HStack(alignment: .center, spacing: .xs) {
+      for (index, count) in tvChannelCounts(facts, kind: account.kind).enumerated() {
+        if index > 0 { Text("·").font(.body).foreground(.muted) }
+        Text(count.value).font(.body).weight(.semibold).foreground(.foreground).lines(1)
+        Text(count.label).font(.body).foreground(.muted).lines(1)
+      }
+    }
+  }
+}
+
+/// A count of the channel's head: its figure and what it counts.
+struct TVChannelCount: Equatable {
+  let value: String
+  let label: String
+}
+
+/// The head's counts in a TV app's order: Followers (Members for a community), Following, Posts.
+func tvChannelCounts(_ facts: ProfileAccountFacts, kind: String?) -> [TVChannelCount] {
+  var counts: [TVChannelCount] = []
+  if let followers = facts.followersCount {
+    counts
+    .append(
+      TVChannelCount(
+        value: profileStatFigure(followers),
+        label: kind == "community" ? String(
+          localized: "profile.members",
+          defaultValue: "Members",
+        ) : String(localized: "profile.followers", defaultValue: "Followers"),
+      ),
+    )
+  }
+  if let following = facts.followingCount {
+    counts
+    .append(
+      TVChannelCount(
+        value: profileStatFigure(following),
+        label: String(localized: "profile.following", defaultValue: "Following"),
+      ),
+    )
+  }
+  if let posts = facts.postsCount {
+    counts
+    .append(
+      TVChannelCount(
+        value: profileStatFigure(posts),
+        label: String(localized: "profile.stats.posts", count: posts, defaultValue: "Posts"),
+      ),
+    )
+  }
+  return counts
+}
+
+/// The page while the channel is read: the head's bars and picture, the tabs' pills and a row of tiles.
+private struct TVChannelSkeleton: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xl) {
+      HStack(alignment: .top, spacing: .xl) {
+        VStack(alignment: .leading, spacing: .sm) {
+          Skeleton("box")
+          .frame(width: TV_SKELETON_HANDLE, height: TV_SKELETON_HANDLE_HEIGHT)
+          .corner(.sm)
+          Skeleton("box")
+          .frame(width: TV_SKELETON_NAME, height: TV_SKELETON_NAME_HEIGHT)
+          .corner(.sm)
+          Skeleton("box")
+          .frame(width: TV_SKELETON_LINE, height: TV_SKELETON_LINE_HEIGHT)
+          .corner(.sm)
+          Skeleton("box")
+          .frame(width: TV_SKELETON_LINE * 0.75, height: TV_SKELETON_LINE_HEIGHT)
+          .corner(.sm)
+          HStack(alignment: .center, spacing: .sm) {
+            Skeleton("box")
+            .frame(width: TV_SKELETON_FOLLOW, height: TV_CHANNEL_CONTROL)
+            .corner(.full)
+            Skeleton("circle").frame(width: TV_CHANNEL_CONTROL, height: TV_CHANNEL_CONTROL)
+            Skeleton("circle").frame(width: TV_CHANNEL_CONTROL, height: TV_CHANNEL_CONTROL)
+          }
+        }
+        .grow()
+        Skeleton("circle").frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR)
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        for key in 0..<3 {
+          Skeleton("box")
+          .frame(width: TV_SKELETON_TAB, height: TV_CHANNEL_CONTROL)
+          .corner(.full)
+          .id(key)
+        }
+      }
+      HStack(alignment: .top, spacing: TV_CHANNEL_GAP) {
+        for key in 0..<TV_CHANNEL_COLUMNS {
+          Skeleton("box")
+          .frame(width: TV_CHANNEL_TILE, height: TV_CHANNEL_TILE / TV_CLIP_RATIO)
+          .corner(.sm)
+          .id(key)
+        }
+      }
+    }
+  }
+}
+
+/// The followers and following of a channel, in a panel at the page's side: their tabs (chosen as the focus moves onto them) and a
+/// row for each person (their picture, name and handle, which opens their channel, and Follow).
+private struct TVConnectionsPanel: View {
+  let account: ProfileUser
+  let list: ConnectionList
+  let onList: (ConnectionList) -> Void
+
+  @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
+  @State private var people: [ConnectionUser] = []
+  @State private var read = false
 
-  func counts() -> String {
-    profilePreviewCounts(profileAccountFacts(account, none), kind: account.kind).map { count in "\(count.value) \(count.label)" }.joined(separator: " · ")
+  func readList() async {
+    read = false
+    people = []
+    let page = try? await profileConnections(client, account.id, list)
+    people = page?.users ?? []
+    read = true
   }
 
   var body: some View {
-    let name = profileDisplayName(account.name, account.username)
-    HStack(alignment: .top, spacing: .xl) {
-      VStack(alignment: .leading, spacing: .sm) {
-        Text(account.username).font(.title1).weight(.semibold).foreground(.foreground).lines(1)
-        Text(name).font(.title3).foreground(.foreground).lines(1)
-        if let bio = account.bio ?? account.description, !bio.isEmpty {
-          Text(bio).font(.body).foreground(.muted).lines(2)
+    VStack(alignment: .leading, spacing: .lg) {
+      TVTabs(
+        titles: [
+          String(localized: "profile.followers", defaultValue: "Followers"),
+          String(localized: "profile.following", defaultValue: "Following"),
+        ],
+        selected: list == .following ? 1 : 0,
+        onSelect: { index in onList(index == 1 ? .following : .followers) },
+      )
+      ScrollView {
+        VStack(alignment: .leading, spacing: .xs) {
+          if !read {
+            for key in 0..<5 {
+              HStack(alignment: .center, spacing: .md) {
+                Skeleton("circle").frame(width: "44", height: "44")
+                Skeleton("box")
+                .frame(width: TV_SKELETON_NAME, height: TV_SKELETON_LINE_HEIGHT)
+                .corner(.sm)
+              }
+              .frame(height: TV_CONNECTION_ROW)
+              .id(key)
+            }
+          } else if people.isEmpty {
+            Text(
+              list == .following ? String(
+                localized: "connections.emptyFollowing",
+                defaultValue: "Not following anyone yet",
+              ) : String(localized: "connections.emptyFollowers", defaultValue: "No followers yet"),
+            )
+            .font(.body)
+            .foreground(.muted)
+          } else {
+            for person in people { TVConnectionRow(person: person).id(person.id) }
+          }
         }
-        let line = counts()
-        if !line.isEmpty {
-          Text(line).font(.body).foreground(.muted).lines(1)
-        }
-        OxyFollowButton(account: session.account, userId: account.id, username: account.username)
-          .defaultFocus()
-          .padding(.top, .sm)
       }
       .grow()
+    }
+    .padding(.all, .xl)
+    .safeAreaPadding(.vertical)
+    .safeAreaPadding(.right)
+    .frame(width: TV_CONNECTIONS_WIDTH, height: .full)
+    .background(.surfaceFill)
+    .focusSection()
+    .task(id: "\(account.id)|\(list.rawValue)") { await readList() }
+  }
+}
+
+/// A person of the panel: their picture, name and handle, which opens their channel; Follow beside it, signed in.
+private struct TVConnectionRow: View {
+  let person: ConnectionUser
+
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let handle = person.username ?? ""
+    let name = profileDisplayName(person.name, person.username)
+    HStack(alignment: .center, spacing: .sm) {
+      Card {
+        HStack(alignment: .center, spacing: .md) {
+          Avatar(avatarImageURL(person.avatar) ?? "", { name: name })
+          .frame(width: "44", height: "44")
+          .corner(.full)
+          VStack(alignment: .leading, spacing: "2xs") {
+            Text(name).font(.body).weight(.semibold).foreground(.foreground).lines(1)
+            if !handle.isEmpty { Text("@\(handle)").font(.caption1).foreground(.muted).lines(1) }
+          }
+          .grow()
+          .shrink(.normal)
+        }
+        .padding(.horizontal, .xs)
+        .frame(height: TV_CONNECTION_ROW)
+      }
+      .style(.plain)
+      .corner(.sm)
+      .label(name)
+      .onPress { if !handle.isEmpty { push(href: profileTabAddress(handle, "watch")) } }
+      .grow()
       .shrink(.normal)
-      .focusSection()
-      Avatar(avatarImageURL(account.avatar) ?? "", { name: name }).frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR).corner(.full)
+      if session.signedIn {
+        OxyFollowButton(
+          account: session.account,
+          userId: person.id,
+          username: person.username,
+          size: .sm,
+        )
+      }
     }
   }
 }
