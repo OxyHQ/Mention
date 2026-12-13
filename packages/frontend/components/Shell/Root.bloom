@@ -190,6 +190,8 @@ public struct MentionRoot: View {
     // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with `AskAlia.shared.ask()`, the
     // toolbar's "Ask Alia" and a profile's sparkle among them.
     .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
+    // The app's strings in the account's language (Oxy's Language), the device's signed out unless one was chosen here.
+    .task(id: session.interfaceLanguage) { session.showLanguage(session.interfaceLanguage) }
     .task {
       // Whether an account wears the gold reputation check: everyone's answer, one store for every account.
       ReputationChecks.shared.connect(session.sharedClient(language: locale.identifier))

@@ -20,6 +20,7 @@
 // saved bearer had expired, rather than going out as nobody's.
 
 import Core
+import OxyAccountCenter
 import OxyCore
 import OxyClient
 import OxyHost
@@ -34,6 +35,16 @@ public enum SessionPhase: Equatable {
   case resolving
   case signedOut
   case signedIn(String)
+}
+
+/// The language the app's strings are shown in (Oxy's Language: "the first is your primary interface language"; `""` is the device's).
+/// Signed in, the account's primary once `GET /users/me` answered (the device's when it names none); while that is read, or the session
+/// is still resolving, the one shown last on this device (`last`), so a cold boot is drawn in it at once and never flips to the device's
+/// and back; signed out, the first language chosen on this device (Oxy's guest list), else the device's.
+public func mentionInterfaceLanguage(resolving: Bool, signedIn: Bool, read: Bool, languages: [String], guest: [String], last: String?) -> String {
+  if signedIn && read { return languages.first ?? "" }
+  if signedIn || resolving { return last ?? "" }
+  return guest.compactMap { normalizedLocale($0) }.first ?? ""
 }
 
 /// Who the signed-in account is, as `GET /users/me` says it (the account's `OxyUser`).
@@ -99,6 +110,8 @@ public final class MentionSession {
   /// The colour last worn, kept across launches as Bloom's theme persistence keeps the preset: a cold boot paints it at once, before the
   /// account is read.
   private let theme = KeyValueStore(name: "mention.theme")
+  /// The interface language last shown (`interfaceLanguage`), kept across launches as the colour is.
+  private let language = KeyValueStore(name: "mention.language")
 
   /// The languages the account reads, most preferred first (`getUserLanguages`): its declared locales (`user.languages`), each in its
   /// canonical form once, those Oxy does not support left out; empty signed out or before `GET /users/me` answered.
@@ -108,6 +121,25 @@ public final class MentionSession {
       if let canonical = normalizedLocale(tag), !out.contains(canonical) { out.append(canonical) }
     }
     return out
+  }
+
+  /// The language the app's strings are shown in (`mentionInterfaceLanguage`): the root prefers it (`Locale.prefer`), so the account's
+  /// Language in Oxy is the app's, as Settings → Language says it is.
+  public var interfaceLanguage: String {
+    mentionInterfaceLanguage(
+      resolving: resolving,
+      signedIn: signedIn,
+      read: account.user != none,
+      languages: languages,
+      guest: (RawLocalStorage.string(GUEST_LANGUAGES_KEY) ?? "").components(separatedBy: ","),
+      last: language.string("tag"),
+    )
+  }
+
+  /// Shows the app's strings in `tag` (`""`: the device's) and keeps it for the next launch.
+  public func showLanguage(_ tag: String) {
+    Locale.prefer(Locale(identifier: tag))
+    language.set(tag, for: "tag")
   }
 
   /// The palettes of the account's colour and its theme's, as Oxy solved them where they were saved (`colorPalette`, `themePalette` of
