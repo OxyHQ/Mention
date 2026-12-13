@@ -19,14 +19,16 @@ export async function recommendationExclusion(
   definition: FeedDefinition,
   ctx: FeedEngineContext,
 ): Promise<PostExclusion | undefined> {
-  if (!screensRecommendations(definition) || isViewerChoiceUnknown(ctx)) return undefined;
+  if (isViewerChoiceUnknown(ctx)) return undefined;
+  if (!screensRecommendations(definition)) return ctx.readerInterests?.excludes;
   const [ruled, preference] = await Promise.all([
     ruledPostIds(),
     viewerPreferenceFor(definition, ctx),
   ]);
-  if (ruled.size === 0 && preference === NO_PREFERENCE) return undefined;
+  if (ruled.size === 0 && preference === NO_PREFERENCE) return ctx.readerInterests?.excludes;
   const chosen = viewerChoicePredicate(ctx);
   return (post) =>
     preference.excludes(post) ||
+    !!ctx.readerInterests?.excludes(post) ||
     (!chosen(post) && (ruled.has(post.id) || Boolean(post.boostOf && ruled.has(post.boostOf))));
 }

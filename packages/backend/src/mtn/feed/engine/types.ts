@@ -11,6 +11,7 @@
 
 import type { HydratedPost, SlicedFeedResponse } from '@mention/shared-types';
 import type { ChronoAnchor } from '../../../utils/chronoCursor';
+import type { readerInterests } from '../recommendation/interests';
 import type { FeedContext } from '../FeedAPI';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import type { OxyClient } from '../../../utils/privacyHelpers';
@@ -60,6 +61,8 @@ export type CandidatePost = PostRecord & {
    * variety (`mtn/feed/recommendation`). An assembled candidate carries its own.
    */
   _recommendationText?: string;
+  /** Normalized evidence for this request only. Never written to the post. */
+  _recommendationTopics?: string[];
   /** Rank multiplier the recommendation screen gave a stranger's post, below 1. */
   _qualityWeight?: number;
   /** Relevance to the currently opened Watch video, available only in its suggestions. */
@@ -100,6 +103,8 @@ export type DiscoveryGateBucket = 'gate-on' | 'gate-off';
 export interface FeedEngineContext extends FeedContext {
   /** Chronological merges advance all participating sources on the same boundary. */
   chronological?: boolean;
+  /** Resolved once per request, including the fallback and pending pool. */
+  readerInterests?: ReturnType<typeof readerInterests>;
   /** Report where a bounded chronological read stopped short of exhaustion. */
   onScanLimit?: (through: ChronoAnchor) => void;
   /** Bounded server-side pagination supplies per-source progress. */

@@ -118,7 +118,6 @@ function forYouParams(ctx: FeedEngineContext, cap?: number): GatherForYouCandida
     subscribedListMemberIds: ctx.subscribedListMemberIds,
     followedCommunityIds: ctx.followedCommunityIds,
     userBehavior: ctx.userBehavior as CandidateUserBehavior | undefined,
-    selectedTopics: selectedTopics(ctx),
     viewerRegion: ctx.viewerRegion,
     oxyClient: ctx.privacyOxyClient,
   };
@@ -402,6 +401,8 @@ async function runForYouLane(
 ): Promise<CandidatePost[]> {
   const p = forYouParams(ctx, cap);
   if (!p) return [];
+  if (lane === gatherTopicsLane)
+    p.selectedTopics = ctx.readerInterests?.selected ?? selectedTopics(ctx);
   return lane(p);
 }
 

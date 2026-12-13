@@ -286,40 +286,35 @@ function columnsForPath(path: string, value: unknown, unset: boolean): Partial<S
   return { [column]: resolved } as Partial<SettingsInsert>;
 }
 
-/** Assemble the flat row (plus its label actions) into the nested record. */
-function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSettingsRecord {
-  const externalEmbeds: ExternalEmbedsSettings = {};
-  for (const source of EXTERNAL_EMBED_SOURCES) {
-    const column = SETTINGS_COLUMN_BY_PATH[`externalEmbeds.${source}`];
-    const value = column ? row[column as keyof SettingsRow] : undefined;
-    if (value === 'show' || value === 'hide') externalEmbeds[source] = value;
-  }
+// The feed consumes only these columns. Its hot path never needs profile
+// media, appearance, notification preferences or the separate label table.
+const feedColumns = {
+  tuningMinLengthEnabled: userSettings.tuningMinLengthEnabled,
+  tuningMinLength: userSettings.tuningMinLength,
+  tuningLowEffortGateEnabled: userSettings.tuningLowEffortGateEnabled,
+  tuningMinMeaningfulTextLength: userSettings.tuningMinMeaningfulTextLength,
+  tuningNativeEngagementEnabled: userSettings.tuningNativeEngagementEnabled,
+  tuningMinNativeEngagement: userSettings.tuningMinNativeEngagement,
+  tuningMinQualityEnabled: userSettings.tuningMinQualityEnabled,
+  tuningMinQuality: userSettings.tuningMinQuality,
+  tuningNoContentWarningEnabled: userSettings.tuningNoContentWarningEnabled,
+  interestTags: userSettings.interestTags,
+  feedFollowingSort: userSettings.feedFollowingSort,
+  feedDiversityEnabled: userSettings.feedDiversityEnabled,
+  feedSameAuthorPenalty: userSettings.feedSameAuthorPenalty,
+  feedSameTopicPenalty: userSettings.feedSameTopicPenalty,
+  feedMaxConsecutiveSameAuthor: userSettings.feedMaxConsecutiveSameAuthor,
+  feedRecencyHalfLifeHours: userSettings.feedRecencyHalfLifeHours,
+  feedRecencyMaxAgeHours: userSettings.feedRecencyMaxAgeHours,
+  feedMinEngagementRate: userSettings.feedMinEngagementRate,
+  feedBoostHighQuality: userSettings.feedBoostHighQuality,
+  privacyShowSensitiveContent: userSettings.privacyShowSensitiveContent,
+  privacyHideBoostedPosts: userSettings.privacyHideBoostedPosts,
+};
 
-  // The DISCRIMINATOR decides which variant the shared columns hold. Reading a
-  // variant-specific column to decide would surface a replaced item's leftovers.
-  let profileMedia: ProfileMedia | null = null;
-  if (row.profileMediaType === 'song') {
-    profileMedia = {
-      type: 'song',
-      syraTrackId: row.profileMediaSyraTrackId ?? '',
-      title: row.profileMediaTitle ?? '',
-      artist: row.profileMediaArtist ?? '',
-      ...(row.profileMediaArtworkUrl ? { artworkUrl: row.profileMediaArtworkUrl } : {}),
-      previewUrl: row.profileMediaPreviewUrl ?? '',
-      startSec: row.profileMediaStartSec ?? 0,
-      ...(row.profileMediaDurationSec == null ? {} : { durationSec: row.profileMediaDurationSec }),
-    };
-  } else if (row.profileMediaType === 'podcast') {
-    profileMedia = {
-      type: 'podcast',
-      syraPodcastId: row.profileMediaSyraPodcastId ?? '',
-      title: row.profileMediaTitle ?? '',
-      ...(row.profileMediaAuthor ? { author: row.profileMediaAuthor } : {}),
-      ...(row.profileMediaArtworkUrl ? { artworkUrl: row.profileMediaArtworkUrl } : {}),
-      showUrl: row.profileMediaShowUrl ?? '',
-    };
-  }
-
+function feedFields(
+  row: Pick<SettingsRow, keyof typeof feedColumns>,
+): Pick<UserSettingsRecord, 'interests' | 'feedSettings' | 'feedTuning'> {
   const forYou = {
     ...(row.tuningMinLengthEnabled == null && row.tuningMinLength == null
       ? {}
@@ -371,6 +366,82 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
   };
 
   return {
+    ...(row.interestTags ? { interests: { tags: row.interestTags } } : {}),
+    feedSettings: {
+      following: { sort: row.feedFollowingSort },
+      diversity: {
+        enabled: row.feedDiversityEnabled,
+        sameAuthorPenalty: row.feedSameAuthorPenalty,
+        sameTopicPenalty: row.feedSameTopicPenalty,
+        ...(row.feedMaxConsecutiveSameAuthor == null
+          ? {}
+          : { maxConsecutiveSameAuthor: row.feedMaxConsecutiveSameAuthor }),
+      },
+      recency: {
+        halfLifeHours: row.feedRecencyHalfLifeHours,
+        maxAgeHours: row.feedRecencyMaxAgeHours,
+      },
+      quality: {
+        ...(row.feedMinEngagementRate == null
+          ? {}
+          : { minEngagementRate: row.feedMinEngagementRate }),
+        boostHighQuality: row.feedBoostHighQuality,
+      },
+    },
+    ...(Object.keys(forYou).length > 0 ? { feedTuning: { forYou } } : {}),
+  };
+}
+
+export async function loadFeedSettings(oxyUserId: string, db: DatabaseOrTransaction = getDb()) {
+  const [row] = await db
+    .select(feedColumns)
+    .from(userSettings)
+    .where(eq(userSettings.oxyUserId, oxyUserId));
+  if (!row) return null;
+  return {
+    ...feedFields(row),
+    privacy: {
+      showSensitiveContent: row.privacyShowSensitiveContent,
+      hideBoostedPosts: row.privacyHideBoostedPosts,
+    },
+  };
+}
+
+/** Assemble the flat row (plus its label actions) into the nested record. */
+function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSettingsRecord {
+  const externalEmbeds: ExternalEmbedsSettings = {};
+  for (const source of EXTERNAL_EMBED_SOURCES) {
+    const column = SETTINGS_COLUMN_BY_PATH[`externalEmbeds.${source}`];
+    const value = column ? row[column as keyof SettingsRow] : undefined;
+    if (value === 'show' || value === 'hide') externalEmbeds[source] = value;
+  }
+
+  // The DISCRIMINATOR decides which variant the shared columns hold. Reading a
+  // variant-specific column to decide would surface a replaced item's leftovers.
+  let profileMedia: ProfileMedia | null = null;
+  if (row.profileMediaType === 'song') {
+    profileMedia = {
+      type: 'song',
+      syraTrackId: row.profileMediaSyraTrackId ?? '',
+      title: row.profileMediaTitle ?? '',
+      artist: row.profileMediaArtist ?? '',
+      ...(row.profileMediaArtworkUrl ? { artworkUrl: row.profileMediaArtworkUrl } : {}),
+      previewUrl: row.profileMediaPreviewUrl ?? '',
+      startSec: row.profileMediaStartSec ?? 0,
+      ...(row.profileMediaDurationSec == null ? {} : { durationSec: row.profileMediaDurationSec }),
+    };
+  } else if (row.profileMediaType === 'podcast') {
+    profileMedia = {
+      type: 'podcast',
+      syraPodcastId: row.profileMediaSyraPodcastId ?? '',
+      title: row.profileMediaTitle ?? '',
+      ...(row.profileMediaAuthor ? { author: row.profileMediaAuthor } : {}),
+      ...(row.profileMediaArtworkUrl ? { artworkUrl: row.profileMediaArtworkUrl } : {}),
+      showUrl: row.profileMediaShowUrl ?? '',
+    };
+  }
+
+  return {
     oxyUserId: row.oxyUserId,
     appearance: {
       themeMode: row.appearanceThemeMode,
@@ -415,29 +486,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
     ...(row.channelAccountSignPosts === null || row.channelAccountSignPosts === undefined
       ? {}
       : { channelAccount: { signPosts: row.channelAccountSignPosts } }),
-    ...(row.interestTags ? { interests: { tags: row.interestTags } } : {}),
-    feedSettings: {
-      following: { sort: row.feedFollowingSort },
-      diversity: {
-        enabled: row.feedDiversityEnabled,
-        sameAuthorPenalty: row.feedSameAuthorPenalty,
-        sameTopicPenalty: row.feedSameTopicPenalty,
-        ...(row.feedMaxConsecutiveSameAuthor == null
-          ? {}
-          : { maxConsecutiveSameAuthor: row.feedMaxConsecutiveSameAuthor }),
-      },
-      recency: {
-        halfLifeHours: row.feedRecencyHalfLifeHours,
-        maxAgeHours: row.feedRecencyMaxAgeHours,
-      },
-      quality: {
-        ...(row.feedMinEngagementRate == null
-          ? {}
-          : { minEngagementRate: row.feedMinEngagementRate }),
-        boostHighQuality: row.feedBoostHighQuality,
-      },
-    },
-    ...(Object.keys(forYou).length > 0 ? { feedTuning: { forYou } } : {}),
+    ...feedFields(row),
     notificationPreferences: {
       pushEnabled: row.notifyPushEnabled,
       likes: row.notifyLikes,

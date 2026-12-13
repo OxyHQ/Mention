@@ -83,8 +83,8 @@ import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signa
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../feedLanguage';
 import { isAffinityRelationship } from '../recommendation/viewerChoice';
+import { wantsPolitics } from '../recommendation/interests';
 import { topicCandidateIds } from './topicCandidateWindow';
-import { isStatementTimeout, withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { logger } from '../../../utils/logger';
 import { followedAuthorsSql } from '../../../utils/postAuthorship';
 import {
@@ -317,26 +317,6 @@ async function runSource(
   }
 }
 
-/** Merge two candidate slices while preserving priority order and deduplicating by id. */
-function mergeCandidateSlices(
-  primary: readonly CandidatePost[],
-  secondary: readonly CandidatePost[],
-  cap: number,
-): CandidatePost[] {
-  const merged = new Map<string, CandidatePost>();
-  for (const post of primary) {
-    if (!post?.id || merged.has(post.id)) continue;
-    merged.set(post.id, post);
-    if (merged.size >= cap) return Array.from(merged.values());
-  }
-  for (const post of secondary) {
-    if (!post?.id || merged.has(post.id)) continue;
-    merged.set(post.id, post);
-    if (merged.size >= cap) return Array.from(merged.values());
-  }
-  return Array.from(merged.values());
-}
-
 /**
  * Evaluate the eligibility predicate once. Both top-N sorts read the same
  * narrow PostgreSQL CTE (id, time, score). Fetch each selected shell once,
@@ -473,10 +453,14 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
   names: string[];
   ids: string[];
 } {
+  const selected = params.selectedTopics ?? [];
+  const skipPolitical = selected.length > 0 && !wantsPolitics(selected);
   const entries = (params.userBehavior?.preferredTopics ?? [])
     .filter(
       (t): t is { topic: string; topicId?: unknown; weight?: number } =>
-        typeof t.topic === 'string' && t.topic.length > 0,
+        typeof t.topic === 'string' &&
+        t.topic.length > 0 &&
+        (!skipPolitical || !wantsPolitics([t.topic])),
     )
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
     .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
@@ -692,31 +676,15 @@ export async function gatherTopicsLane(
     )
     .orderBy(...chronoOrderBy())
     .limit(Math.max(256, cap));
-  const seeds = await topicCandidateIds(names, ids, params.seenPostIds, cap);
+  const seeds = await topicCandidateIds(
+    names,
+    ids,
+    params.seenPostIds,
+    cap,
+    viewerLanguageFilter(params.viewerLanguages),
+  );
   const window = sql`${posts.id} = any(array(${recent}) || ${sql.param(seeds)}::text[])`;
-  const matches = await blendedSource('topics', [window, ...conditions], cap, failOnError);
-  // This is one of several inputs to Home. A useful partial batch already
-  // supplies the topic share of the page. A full history scan to fill every
-  // slot would hold the whole feed open for the slowest optional input.
-  if (matches.length >= cap || (params.candidateLimit !== undefined && matches.length >= 5))
-    return matches;
-  // A niche language or topic can be absent from both windows. Keep an
-  // independent chronological path for it, under a fixed statement budget.
-  try {
-    const extra = await withStatementTimeout(350, (tx) =>
-      tx
-        .select()
-        .from(posts)
-        .where(and(...conditions))
-        .orderBy(...chronoOrderBy())
-        .limit(cap),
-    );
-    return mergeCandidateSlices(matches, toUnassembledCandidates(extra), cap);
-  } catch (error) {
-    if (!isStatementTimeout(error) && failOnError) throw error;
-    if (!isStatementTimeout(error)) logger.warn('[ForYouCandidates] Topic refill failed', error);
-    return matches;
-  }
+  return blendedSource('topics', [window, ...conditions], cap, failOnError);
 }
 
 /** REGION (DISCOVERY): region match, sensitive excluded (SFW). */

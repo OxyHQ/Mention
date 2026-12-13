@@ -1,17 +1,120 @@
+import { scanTextEntities } from '@mention/shared-types/textEntities';
+import {
+  canonicalHashtag,
+  isTopicSlug,
+} from '../../../services/moderation/contentClassification/taxonomy';
+import { ruleBasedTopicClassifier } from '../../../services/moderation/contentClassification/TopicClassifier';
+import { withParentTopics } from '../../../services/moderation/contentClassification/topicHierarchy';
+import { getPrimaryVariant } from '../../../services/posts/postVariants';
+import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signalContext';
+import { explicitChoicePredicate, isViewerChoiceUnknown } from './viewerChoice';
+import type { ViewerPreference } from './viewerPreference';
 import type { CandidatePost, FeedEngineContext } from '../engine/types';
 
 // A reader's relationship to an author, never a subject to classify or search for.
 const FRIENDS_AND_FAMILY = 'friends-and-family';
 
+function normalized(tag: string): string {
+  const name = normalizeTopicAffinityName(tag).replace(/[ _]+/g, '-');
+  // A picker slug like javascript is more specific than its hashtag alias.
+  return isTopicSlug(name) ? name : canonicalHashtag(name);
+}
+
 export function selectedTopics(ctx: FeedEngineContext): string[] {
-  const hidden = new Set(ctx.userBehavior?.hiddenTopics?.map((t) => t.toLowerCase()));
-  return (ctx.interestTags ?? []).filter((tag) => tag !== FRIENDS_AND_FAMILY && !hidden.has(tag));
+  const hidden = new Set(ctx.userBehavior?.hiddenTopics?.map(normalized));
+  return [
+    ...new Set(
+      (ctx.interestTags ?? [])
+        .map(normalized)
+        .filter(
+          (tag) =>
+            tag &&
+            tag !== FRIENDS_AND_FAMILY &&
+            !withParentTopics([tag]).some((name) => hidden.has(name)),
+        ),
+    ),
+  ];
+}
+
+export function wantsPolitics(topics: readonly string[]): boolean {
+  return withParentTopics(topics.map(normalized)).includes('politics');
+}
+
+// Old imports may be unclassified, classified only through refs or filed
+// as generic news. Reuse text already loaded for screening. The reader's
+// preferences never modify the persisted classification.
+function readTopics(post: CandidatePost, view = post): string[] {
+  if (post._recommendationTopics) return post._recommendationTopics;
+  const meta = post.postClassification;
+  const tags = [...(post.hashtags ?? []), ...(meta?.hashtagsNorm ?? [])].map(normalized);
+  const text = (
+    post._recommendationText ??
+    getPrimaryVariant(view.content ?? {})?.text ??
+    ''
+  ).slice(0, 1200);
+  if (!tags.length && text.includes('#')) {
+    for (const entity of scanTextEntities(text, { kinds: ['url', 'hashtag'] })) {
+      if (entity.kind === 'hashtag' && entity.value) tags.push(normalized(entity.value));
+    }
+  }
+  const topics = withParentTopics([
+    ...(meta?.topics ?? []).map(normalized),
+    ...(meta?.topicRefs ?? []).flatMap((ref) => (ref.name ? [normalized(ref.name)] : [])),
+    ...ruleBasedTopicClassifier.classify({ text, hashtagsNorm: tags }),
+  ]);
+  post._recommendationTopics = topics;
+  return topics;
+}
+
+export function readerInterests(id: string, ctx: FeedEngineContext) {
+  if ((id !== 'for_you' && id !== 'explore') || !ctx.currentUserId || isViewerChoiceUnknown(ctx))
+    return undefined;
+  const selected = selectedTopics(ctx);
+  if (!selected.length) return undefined;
+  const topics = new Set(selected);
+  const political = wantsPolitics(selected);
+  const chosen = explicitChoicePredicate(ctx);
+  return {
+    selected,
+    // Following an account is an explicit choice. A learned affinity or
+    // choosing News isn't a request for political recommendations.
+    excludes(post: CandidatePost, view = post) {
+      return !political && !chosen(post) && readTopics(post, view).includes('politics');
+    },
+    // Draw from different selected topics before giving a second slot to
+    // the same one. Move only discovery posts, never the reader's own
+    // follows or lists. Session pagination preserves the deferred scores.
+    arrange(pool: CandidatePost[], limit: number, preference: ViewerPreference): CandidatePost[] {
+      const room = Math.ceil(limit / 3);
+      const preferred: CandidatePost[] = [];
+      const represented = new Set<string>();
+      const others: CandidatePost[] = [];
+      for (const post of pool) {
+        if (chosen(post)) continue;
+        const topic =
+          preferred.length < room &&
+          (post._qualityWeight ?? 1) >= 1 &&
+          preference.weight(post) >= 1 &&
+          readTopics(post).find(
+            (name) => topics.has(name) && !represented.has(withParentTopics([name])[0]),
+          );
+        if (topic) {
+          preferred.push(post);
+          represented.add(withParentTopics([topic])[0]);
+        } else others.push(post);
+      }
+      if (!preferred.length) return pool;
+      const ordered = [...preferred, ...others];
+      let index = 0;
+      return pool.map((post) => (chosen(post) ? post : ordered[index++]));
+    },
+  };
 }
 
 /** Soft boosts leave the other For You sources, safety checks and variety limits intact. */
 export function interestWeight(ctx: FeedEngineContext): (post: CandidatePost) => number {
   if (!ctx.currentUserId || !ctx.interestTags?.length) return () => 1;
-  const topics = new Set(selectedTopics(ctx));
+  const topics = new Set(ctx.readerInterests?.selected ?? selectedTopics(ctx));
   const following = new Set(
     !ctx.socialGraphUnavailable && ctx.interestTags.includes(FRIENDS_AND_FAMILY)
       ? ctx.followingIds
@@ -23,7 +126,7 @@ export function interestWeight(ctx: FeedEngineContext): (post: CandidatePost) =>
       post.authorship?.some((a) => a.status === 'accepted' && following.has(a.oxyUserId))
     )
       return 1.5;
-    return post.postClassification?.topics?.some((topic) => topics.has(topic)) ? 1.25 : 1;
+    return topics.size && readTopics(post).some((topic) => topics.has(topic)) ? 1.4 : 1;
   };
 }
 

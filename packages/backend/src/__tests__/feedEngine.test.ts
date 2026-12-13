@@ -1562,6 +1562,55 @@ describe('FeedEngine — persistent ranked windows', () => {
     expect(served).toHaveLength(30);
   });
 
+  it.each(['for_you', 'explore'])(
+    'keeps Spanish recommendations in %s aligned with explicit interests across pages',
+    async (tab) => {
+      sessionMemory.enabled = true;
+      const spanish = (n: number, text: string) =>
+        scored(n, 1000 - n * 50, { content: { variants: [{ source: 'author', text }] } });
+      registerPool('pool', [
+        spanish(1, 'La campaña electoral empieza esta tarde'),
+        spanish(2, 'El gobierno presenta sus presupuestos'),
+        spanish(3, 'El parlamento debate la propuesta'),
+        spanish(4, 'La diputada abre la sesión'),
+        spanish(5, 'Un paseo por las calles de Valencia'),
+        spanish(6, 'Otro café al sol junto al río'),
+        spanish(7, 'Un partido de fútbol bajo la lluvia'),
+        spanish(8, 'Un telescopio descubre un nuevo planeta'),
+      ]);
+      const def = { ...definition(['pool']), id: tab };
+      const reader = {
+        currentUserId: 'reader',
+        followingIds: ['author-2'],
+        interestTags: ['science', 'music', 'sports', 'news'],
+      };
+      const page = await engine.run(def, reader, { limit: 3 });
+      const next = await engine.run(def, reader, { limit: 3, cursor: page.nextCursor });
+      expect(page.items.map((row) => row.id)).toContain(id(2));
+      expect(page.items.map((row) => row.id)).toContain(id(7));
+      expect([...page.items, ...next.items].map((row) => row.id).sort()).toEqual(
+        [2, 5, 6, 7, 8].map(id),
+      );
+    },
+  );
+
+  it('applies reader interests to popular fallback', async () => {
+    registry.register(
+      sourceReturning('popular', [scored(1, 100, { hashtags: ['#Política'] }), scored(2, 5)]),
+    );
+    const def = {
+      ...definition([]),
+      id: 'for_you',
+      execution: { neverBlank: true, popularFallback: 'popular' },
+    };
+    const result = await engine.run(
+      def,
+      { currentUserId: 'viewer', interestTags: ['news'] },
+      { limit: 10 },
+    );
+    expect(result.items.map((p) => p.id)).toEqual([id(2)]);
+  });
+
   it('applies the numeric rule to anonymous popular fallback as well as ranked sources', async () => {
     const bare = scored(1, 100, { content: { variants: [{ source: 'author', text: '3' }] } });
     const useful = scored(2, 0);

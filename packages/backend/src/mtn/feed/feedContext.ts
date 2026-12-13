@@ -18,7 +18,7 @@ import { MtnConfig, toBaseLanguages, type FeedTuning } from '@mention/shared-typ
 import type { FeedContext } from './FeedAPI';
 import type { OxyClient } from '../../utils/privacyHelpers';
 import { getFollowingIds, getFollowerIds } from '../../utils/privacyHelpers';
-import { loadUserSettings } from '../../db/userProfile/userSettingsRepository';
+import { loadFeedSettings } from '../../db/userProfile/userSettingsRepository';
 import { listSubscriptionService } from '../../services/accounts/ListSubscriptionService';
 import { userPreferenceService } from '../../services/feed/UserPreferenceService';
 import { mergeFederatedFollowIds } from '../../services/feed/viewerFollowGraph';
@@ -99,17 +99,12 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
 }> {
   if (!userId) return { showSensitiveContent: false };
   try {
-    const doc = await loadUserSettings(userId);
+    const doc = await loadFeedSettings(userId);
     return {
       feedTuning: doc?.feedTuning ?? undefined,
       feedSettings: doc?.feedSettings ?? undefined,
       interestTags: doc?.interests?.tags,
-      // Only an explicit stored `true` opts in — the same rule
-      // `loadShowSensitiveContent` states for the surfaces that read it on its
-      // own (search, notifications). Folded in here rather than loaded beside
-      // this: it is a THIRD field of the row this already reads in full, and the
-      // separate loader made the feed path issue a second query for one column
-      // of a document it was holding.
+      // Only an explicit stored true opts in.
       showSensitiveContent: doc?.privacy?.showSensitiveContent === true,
       hideBoostedPosts: doc?.privacy?.hideBoostedPosts === true,
     };
